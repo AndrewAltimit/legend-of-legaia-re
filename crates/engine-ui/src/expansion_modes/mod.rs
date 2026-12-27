@@ -20,11 +20,11 @@
 
 mod binder;
 mod cards;
+pub mod chrome;
 mod duel;
 mod golf;
 mod hunt;
 mod items;
-pub mod light;
 pub mod netplay;
 pub mod party;
 mod poker;
@@ -229,6 +229,16 @@ impl Canvas {
         self.label(text, x, y, color, Align::Right);
     }
 
+    /// A panel that opens over a list. Labels draw over every panel, so the
+    /// ones on the lines it covers, across `span` (`x`, `w`), come off.
+    pub fn popup(&mut self, (x, y, w, h): (i32, i32, i32, i32), span: (i32, i32)) {
+        self.labels.retain(|l| {
+            let across = l.x >= span.0 && l.x <= span.0 + span.1;
+            !(across && l.y + LINE > y && l.y < y + h)
+        });
+        self.panel(x, y, w, h, [16, 22, 36, 255], ink::HIGHLIGHT);
+    }
+
     /// A label held to a box `w` pixels wide (see [`Label::max_w`]).
     pub fn text_in(
         &mut self,
@@ -278,6 +288,8 @@ pub enum ModeScreen<'a> {
         /// Recent event lines, newest last.
         log: &'a [String],
         quit_prompt: bool,
+        /// The rules are up before the first frame of play.
+        briefing: bool,
     },
     /// A golf round or race played in the world on its pack map: the field
     /// draws under it, so this is only the HUD - the hole and scorecard or
@@ -287,6 +299,8 @@ pub enum ModeScreen<'a> {
         mode: &'a ActiveMode,
         log: &'a [String],
         quit_prompt: bool,
+        /// The rules are up before the first frame of play.
+        briefing: bool,
         /// The stage's banner ("Birdie!", "Lap 2", the countdown).
         banner: Option<&'a str>,
         /// A duel table's reaction shot is up: the HUD steps aside.
@@ -363,6 +377,7 @@ pub fn seat_screen(seat: &PackModeSeat) -> ModeScreen<'_> {
                 mode,
                 log: &seat.log,
                 quit_prompt: *quit_prompt,
+                briefing: seat.briefing,
                 banner: seat.stage_frame.as_ref().and_then(|f| f.banner.as_deref()),
                 outro: seat
                     .stage_frame
@@ -375,6 +390,7 @@ pub fn seat_screen(seat: &PackModeSeat) -> ModeScreen<'_> {
             mode,
             log: &seat.log,
             quit_prompt: *quit_prompt,
+            briefing: seat.briefing,
         },
         ModeStage::Results {
             name,
@@ -404,11 +420,15 @@ pub fn seat_screen(seat: &PackModeSeat) -> ModeScreen<'_> {
 /// `text` as it fits `max_w` pixels in `font`: whole when it fits, else cut
 /// at the longest prefix that leaves room for a `..` mark (trailing spaces
 /// dropped), or nothing when not even the mark fits.
+///
+/// Lines of `text` are wordings of one label, longest first: the first that
+/// fits is drawn, and the last is the one cut.
 pub fn fit_text(font: &legaia_font::Font, text: &str, max_w: i32) -> String {
     let width = |s: &str| font.layout_ascii(s).advance_x as i32;
-    if width(text) <= max_w {
-        return text.to_string();
+    if let Some(whole) = text.split('\n').find(|t| width(t) <= max_w) {
+        return whole.to_string();
     }
+    let text = text.rsplit('\n').next().unwrap_or(text);
     let mark = width("..");
     if mark > max_w {
         return String::new();
@@ -421,6 +441,18 @@ pub fn fit_text(font: &legaia_font::Font, text: &str, max_w: i32) -> String {
         }
     }
     "..".to_string()
+}
+
+/// `name` behind `lead` as [`fit_text`] wordings: whole, else its last word
+/// ("Keeper Odalric", "Odalric"), which tells rivals apart where a cut name
+/// may not.
+pub(crate) fn name_wordings(lead: &str, name: &str) -> String {
+    match name.rsplit_once(' ') {
+        Some((_, last)) if last.starts_with(char::is_alphabetic) => {
+            format!("{lead}{name}\n{lead}{last}")
+        }
+        _ => format!("{lead}{name}"),
+    }
 }
 
 pub(crate) fn labels_to_draws(font: &legaia_font::Font, labels: &[Label]) -> Vec<TextDraw> {
@@ -464,6 +496,7 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
             mode,
             log,
             quit_prompt,
+            briefing,
             banner,
             outro,
         } => {
@@ -483,25 +516,22 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
                     stage_banner_at(&mut c, text, (top_band + 4).max(STAGE_BANNER_Y))
                 }
             }
-            if quit_prompt {
-                modal(
-                    &mut c,
-                    "Leave this game?",
-                    &["Nothing is won by leaving early."],
-                    "Cross: leave    Circle: keep playing",
-                );
-            }
+            rules_card(&mut c, mode, briefing, quit_prompt);
         }
         ModeScreen::Picker {
             heading,
             entries,
             cursor,
             error,
-        } => picker(&mut c, heading, entries, cursor, error),
+        } => {
+            picker(&mut c, heading, entries, cursor, error);
+            c = c.in_chrome();
+        }
         ModeScreen::Playing {
             mode,
             log,
             quit_prompt,
+            briefing,
         } => {
             header(&mut c, &mode.name, mode.kind().label());
             match mode.view() {
@@ -511,14 +541,7 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
                 ModeView::Race(v) => race::draw(&mut c, mode, &v, log),
                 ModeView::PropHunt(v) => hunt::draw(&mut c, mode, &v, log),
             }
-            if quit_prompt {
-                modal(
-                    &mut c,
-                    "Leave this game?",
-                    &["Nothing is won by leaving early."],
-                    "Cross: leave    Circle: keep playing",
-                );
-            }
+            rules_card(&mut c, mode, briefing, quit_prompt);
         }
         ModeScreen::Results {
             over_world: true,
@@ -554,13 +577,20 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
     c
 }
 
+/// The room a label needs in the dialog font, stage pixels: a little over
+/// its average advance. For sizing a box by its words; the text layer still
+/// measures and cuts what does not fit.
+pub(crate) fn text_room(text: &str) -> i32 {
+    text.chars().count() as i32 * 7
+}
+
 /// The title bar: the instance name and the mode kind.
 pub(crate) fn header(c: &mut Canvas, name: &str, kind: &str) {
     c.rect(0, 0, STAGE_W, 16, ink::BAR);
     c.rect(0, 16, STAGE_W, 1, ink::PANEL_EDGE);
-    // The kind's box first: a mode kind is a short word, the name takes
-    // the rest of the bar.
-    let kind_w = 90;
+    // The right side's box first (a mode kind, or a screen's gold and
+    // count), as wide as its words; the name takes the rest of the bar.
+    let kind_w = text_room(kind).clamp(90, 190);
     c.text_in(
         name,
         6,
@@ -663,15 +693,45 @@ pub(crate) fn log_box(c: &mut Canvas, x: i32, y: i32, w: i32, lines: usize, log:
     }
 }
 
+/// The rules over the game: before the first frame of play (`briefing`),
+/// and with the way out while it is paused (`paused`).
+fn rules_card(c: &mut Canvas, mode: &ActiveMode, briefing: bool, paused: bool) {
+    if !briefing && !paused {
+        return;
+    }
+    let mut body: Vec<String> = (mode.rules().iter())
+        .map(|l| crate::prompt_words::prompt_words(l))
+        .collect();
+    let hint = if briefing {
+        body.push(crate::prompt_words::prompt_words(
+            "Start: pause, read this again, or leave.",
+        ));
+        "Cross: play"
+    } else {
+        body.push("Nothing is won by leaving early.".into());
+        "Cross: leave    Circle: keep playing"
+    };
+    let body: Vec<&str> = body.iter().map(String::as_str).collect();
+    let title = if briefing {
+        format!("How to play: {}", mode.kind().label())
+    } else {
+        "Paused - leave this game?".to_string()
+    };
+    modal(c, &title, &body, hint);
+}
+
 /// A centred dialog over a shade.
 pub(crate) fn modal(c: &mut Canvas, title: &str, body: &[&str], hint: &str) {
     c.rect(0, 0, STAGE_W, STAGE_H, ink::SHADE);
     let h = 34 + body.len() as i32 * LINE + LINE;
-    let (w, x) = (260, (STAGE_W - 260) / 2);
+    let (w, x) = (304, (STAGE_W - 304) / 2);
     let y = (STAGE_H - h) / 2;
     // Text draws over every panel, so what the box covers goes.
     c.labels.retain(|l| {
-        let (left, right) = l.span().unwrap_or((l.x, l.x + 1));
+        let (left, right) = l.span().unwrap_or(match l.align {
+            Align::Right => (l.x - 1, l.x),
+            _ => (l.x, l.x + 1),
+        });
         l.y + LINE <= y || l.y >= y + h || right <= x || left >= x + w
     });
     c.panel(x, y, w, h, ink::PANEL, ink::HIGHLIGHT);
@@ -703,11 +763,14 @@ fn picker(
     cursor: usize,
     error: Option<&str>,
 ) {
-    header(c, "Game modes", heading);
+    // Eight rows leave room under the list for what the focused mode is.
+    const ROWS: usize = 8;
+    // A list longer than its panel says where in it the cursor is.
+    let long = entries.len() > ROWS;
+    let place = format!("{heading}  {}/{}", cursor + 1, entries.len());
+    header(c, "Game modes", if long { &place } else { heading });
     let (x, w) = (40, 240);
     let top = 30;
-    // Eleven rows fit between the title bar and the error / hint lines.
-    const ROWS: usize = 11;
     let first = cursor.saturating_sub(ROWS - 1);
     if entries.is_empty() {
         c.text_centre("No modes to play.", STAGE_W / 2, top + 20, pen::DIM);
@@ -744,10 +807,21 @@ fn picker(
             if on { pen::GOLD } else { pen::DIM },
         );
     }
+    // An arrow at each end that has more rows behind it.
+    let bottom = top + shown.max(1) as i32 * 16 + 6;
+    let mid = x + w / 2;
+    for i in 0..4 {
+        if first > 0 {
+            c.rect(mid - 1 - i, top - 6 + i, 2 * i + 2, 1, ink::HIGHLIGHT);
+        }
+        if first + ROWS < entries.len() {
+            c.rect(mid - 1 - i, bottom + 5 - i, 2 * i + 2, 1, ink::HIGHLIGHT);
+        }
+    }
     // What the focused mode is, under the list: the names are a pack's own
     // ("Practice Barn"), and the kind column alone says little.
     if let Some(e) = entries.get(cursor) {
-        let below = top + shown.max(1) as i32 * 16 + 6 + 6;
+        let below = bottom + 8;
         // Clear of the error line's seat; a full list leaves no room.
         let fits = ((STAGE_H - 34 - below) / LINE).clamp(0, 2) as usize;
         for (i, line) in wrap(e.kind.blurb(), (w / 6) as usize)
@@ -787,12 +861,14 @@ fn results(
 ) {
     header(c, name, kind.label());
     let (x, w) = (40, 240);
-    let title = if !completed {
-        "Left early"
-    } else if rows.iter().any(|p| p.seat == me && p.place == 1) {
-        "You win!"
-    } else {
-        "Game over"
+    let mine = rows.iter().find(|p| p.seat == me).map(|p| p.place);
+    let title = match mine {
+        _ if !completed => "Left early".to_string(),
+        Some(1) if rows.iter().filter(|p| p.place == 1).count() > 1 => "A draw".to_string(),
+        Some(1) => "You win!".to_string(),
+        Some(2) if rows.len() == 2 => "You lose".to_string(),
+        Some(p) => format!("You came {}", place_label(p)),
+        None => "Game over".to_string(),
     };
     c.text_centre(title, STAGE_W / 2, 26, pen::GOLD);
     let y0 = 46;
@@ -828,16 +904,24 @@ fn results(
     }
     let gy = y0 + h + 10;
     if granted.is_empty() {
-        c.text_centre("Nothing won", STAGE_W / 2, gy, pen::DIM);
+        let line = if completed && mine == Some(1) {
+            "No prize in this game."
+        } else {
+            "Nothing won"
+        };
+        c.text_centre(line, STAGE_W / 2, gy, pen::DIM);
     } else {
-        c.text_centre("Won", STAGE_W / 2, gy, pen::GOLD);
+        let lost_only = granted.iter().all(|g| g.starts_with('-'));
+        let head = if lost_only { "Lost" } else { "Won" };
+        c.text_centre(head, STAGE_W / 2, gy, pen::GOLD);
         for (i, g) in granted.iter().enumerate() {
             let ink = if g.starts_with('-') {
                 pen::RED
             } else {
                 pen::GREEN
             };
-            c.text_centre(g.clone(), STAGE_W / 2, gy + LINE + i as i32 * LINE, ink);
+            let g = if lost_only { &g[1..] } else { g };
+            c.text_centre(g, STAGE_W / 2, gy + LINE + i as i32 * LINE, ink);
         }
     }
     footer(c, "Cross: continue");

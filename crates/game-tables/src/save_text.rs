@@ -16,6 +16,9 @@ use std::collections::HashMap;
 pub const SAVE_SCREEN_LINES: &[(&str, u32)] = &[
     ("Save", 0x801C_EF0C),
     ("Load", 0x801C_EF14),
+    ("No MEMORY CARD inserted", 0x801C_EF8C),
+    ("No Legend of Legaia data on this MEMORY CARD", 0x801C_EFB0),
+    ("Not enough free blocks on MEMORY CARD", 0x801C_EFE0),
     ("Yes", 0x801C_F080),
     ("No", 0x801C_F084),
     ("Do not remove MEMORY CARD", 0x801C_F0C0),
@@ -57,6 +60,14 @@ impl SaveScreenText {
             })
             .collect();
         Self { lines }
+    }
+
+    /// Fold the lines' `oe` pairs as the French executable draws them
+    /// ([`legaia_font::fold_oe`]).
+    pub fn fold_oe(&mut self) {
+        for s in self.lines.values_mut() {
+            *s = legaia_font::bytes_text(&legaia_font::fold_oe(&legaia_font::text_bytes(s)));
+        }
     }
 
     /// Whether real disc text was read.

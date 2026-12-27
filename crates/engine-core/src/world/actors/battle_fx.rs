@@ -999,7 +999,7 @@ impl World {
                 || self.cast_armed_wash().is_none())
     }
 
-    /// The farthest ordering-table entry this battle frame draws undithered
+    /// The farthest ordering-table entry this frame draws undithered
     /// behind a draw-mode packet linked part of the way down the table, or
     /// `None`: everything from entry `0` through it is written with no
     /// dither, the farther entries on [`Self::frame_dither`].
@@ -1035,8 +1035,14 @@ impl World {
     /// of its own. A frame [`Self::frame_dither`] already draws undithered
     /// has no cut.
     ///
+    /// **A Baka Fighter duel** has the cabinet's own
+    /// ([`BakaFight::dither_cut`](legaia_engine_minigames::baka_fighter::BakaFight::dither_cut)).
+    ///
     /// REF: FUN_801F726C, FUN_80024EE4, FUN_80059010, overlay_summon_aluru_0916_801f69f8
-    pub fn battle_dither_cut(&self) -> Option<u32> {
+    pub fn dither_cut(&self) -> Option<u32> {
+        if let (SceneMode::BakaFighter, true) = (self.mode, self.frame_dither()) {
+            return self.minigames.baka_fighter.as_ref()?.dither_cut();
+        }
         if self.mode != SceneMode::Battle || !self.frame_dither() {
             return None;
         }

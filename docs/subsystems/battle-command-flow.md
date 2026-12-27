@@ -20,7 +20,7 @@ Sections of this page:
 | Driver | `FUN_801D0748`, battle overlay (PROT 0898, base `0x801CE818`); 2781 instructions |
 | State byte | `ctx[+0x06]` (context pointer `_DAT_8007BD24`). Dispatch is a comparison tree at `0x801D0C84..0x801D0DC8`, not a jump table |
 | Hand-off to the action SM | `0xFE` stores `ctx[+0x06] = 0xFF`, `ctx[+0x07] = 0` |
-| Hand-back from the action SM | its `0xFF` arm stores `ctx[+0x06] = 0x14` and bumps the round index `ctx[+0x28A]` |
+| Hand-back from the action SM | its `0xFF` arm stores `ctx[+0x06] = 0x14` and increments the round index `ctx[+0x28A]` |
 | Input word | `s2`, the **packed** pad: Left `0x8000`, Right `0x2000`, Down `0x4000`, Up `0x1000`; confirm mask `_DAT_800846D0`, cancel mask `_DAT_800846D4` |
 | Command-step helper | `FUN_801D388C(step)` (window choreography per step), cursor step `FUN_801D32BC` |
 | Next-member scans | `FUN_801DB81C` (from the current member), `FUN_801DBA04` (from zero) |
@@ -626,7 +626,7 @@ seating for each; `engine-battle-menus::battle_open` composes the banner and
 set, and which a mid-round reopen does not. The ambush's lost round is already
 the `ctx[+0x290]` side lockout in `World::reseed_initiative`.
 
-A direction press takes the chip drawn on that side of the screen in the same frame, with no confirm, as in retail. On the ring Up commits `Item`, Left `Attack`, Right the magic arm, Down `Spirit` (`battle_input::ring_pick`), and on both two-chip prompts Left is always the left chip and Right the right chip (`battle_input::pair_press`). Cross also commits whatever the cursor is on, which is how a scripted harness that cannot aim a direction plays, and Circle backs out, or selects `Run` on the round prompt.
+A direction press takes the chip drawn on that side of the screen in the same frame, with no confirm, as in retail. On the ring Up commits `Item`, Left `Attack`, Right the magic arm, Down `Spirit` (`battle_input::ring_pick`), and on both two-chip prompts Left is always the left chip and Right the right chip (`battle_input::pair_press`). Cross also commits the option under the cursor (a scripted harness that cannot aim a direction uses this), and Circle backs out, or selects `Run` on the round prompt.
 
 Every screen's cursor opens on its Left chip, because that is the arm retail's confirm mask takes. Under the default directional entry the confirm is handled by the Left arm's test: on the ring at `0x801D152C..0x801D1540` (after Up and Right, before Down), so Cross on the ring is `Attack`; on the attack-mode prompt at `0x801D1774..0x801D1794`, so Cross there is `Auto`. Under the cross-button entry the highlight word `ctx[+0x880]` starts on the same arm (`0x8000`, from `0x801D0ECC` and `FUN_801D388C`'s `0x801D4C74`).
 
@@ -642,8 +642,7 @@ The port splits `FUN_801D0748` into a [`battle_input::BattleCommandSession`](../
   on** `CommandPhase::RoundPrompt` whenever the flow byte says the round is
   opening (battle entry leaves it `Idle`; the round boundary parks it on
   `TurnPrompt`), matching retail's unconditional `0x14 -> 0x1E` store. The session is constructed in that phase (not switched on a later tick) because `battle_command.is_some()` is the only edge a host has, and `Run` lives on that prompt alone. A session reopened
-  mid-round (a submenu backed out of) finds the flow on a window state and
-  opens on the ring, which is where retail's own cancel arms land.
+  mid-round (a submenu backed out of) finds the flow on a window state and opens on the ring, as retail's own cancel arms do.
 - **Target confirm.** `CommandPhase::Confirmed` is the Attack path, which retail
   routes `0x5A → 0x28` for the next member or `0x5A → 0x6E` after the last; state `100` is the item window's own target step and has
   no engine hook point yet.
@@ -685,7 +684,7 @@ Overlay 967 shows the instruction boxes of the Tetsu sparring fight, which teach
 
 Vahn fights Tetsu alone only because the party is Vahn alone at that point in the story. Battle init seats one actor per non-zero id in the present-party list `DAT_8007BD10` (`FUN_80052FA0` counts them into `ctx[+0]`, `FUN_800513F0` loads each), and neither routine reads the stage id while doing so.
 
-The port makes it a rule, because the lessons follow one member's commands and a fuller party would wait through prompts that never address it. `World::enter_battle_from_formation` seats Vahn's record alone whenever the fight is the spar (`World::sparring_fight_pending`: the disc's arm flag or a forced tutorial), whatever the field party holds, such as a `--party` debug party or a save with more members. `World::finish_battle` restores the field composition. No disc patch is needed for the randomizer: no `legaia-patcher` feature edits the party composition, so a patched disc reaches the spar with the retail party.
+The port makes it a rule, because the lessons follow one member's commands and a fuller party would wait through prompts that never address it. `World::enter_battle_from_formation` seats Vahn's record alone whenever the fight is the spar (`World::sparring_fight_pending`: the disc's arm flag or a forced tutorial). This applies even when the field party has more members, as with a `--party` debug party or a later save. `World::finish_battle` restores the field composition. No disc patch is needed for the randomizer: no `legaia-patcher` feature edits the party composition, so a patched disc reaches the spar with the retail party.
 
 ### Location on the disc
 

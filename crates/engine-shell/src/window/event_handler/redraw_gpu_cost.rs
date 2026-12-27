@@ -96,14 +96,24 @@ pub(super) fn price_scene_draws(
 }
 
 /// The screen primitives' part: each a four-corner packet in the display's
-/// own coordinates.
+/// own coordinates. PROT 0920's streaks (`rain`) are one line packet each,
+/// where the primitives hold a quad for every run of pixels a line lights.
 pub(super) fn price_screen_prims(
     cost: &mut TableCost,
-    prims: &[legaia_render_kernels::screen_prim::ScreenPrim],
+    prims: [&[legaia_render_kernels::screen_prim::ScreenPrim]; 2],
+    rain: &[legaia_render_kernels::cast_rain::RainLine],
 ) {
+    use legaia_render_kernels::cast_rain::RAIN_OT;
     use legaia_render_kernels::screen_prim::ScreenPrim;
     cost.link_at(0);
-    for p in prims {
+    for l in rain {
+        let p = |(x, y): (i16, i16)| [i32::from(x), i32::from(y)];
+        cost.add_line(p(l.head), p(l.tail));
+    }
+    for p in prims.into_iter().flatten() {
+        if !rain.is_empty() && matches!(p, ScreenPrim::Flat(q) if q.ot_index == RAIN_OT) {
+            continue;
+        }
         let (shaded, textured, semi) = match p {
             ScreenPrim::Textured(q) => (q.gouraud.is_some(), true, q.semi_transparent),
             ScreenPrim::Flat(q) => (q.gouraud.is_some(), false, q.semi_transparent),

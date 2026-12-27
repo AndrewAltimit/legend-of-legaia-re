@@ -63,6 +63,16 @@ impl World {
                         .unwrap_or(false);
                     let flinches = survives && !self.casting.module_fold_knocks_down;
                     self.queue_battle_reaction(target as usize, flinches);
+                    // The hit arm staged the victim's `+0x1F1` on the action
+                    // channel where the seat's bytes hold it: Cort's, which
+                    // his shield's break writes. The reaction channel plays
+                    // it, and the same id committed behind it would drop the
+                    // ladder's get-up, and the get-up's cue with it.
+                    if let Some(a) = self.actors.get_mut(target as usize)
+                        && a.battle_reaction_entry == Some(a.battle.queued_anim)
+                    {
+                        a.battle.queued_anim = 0;
+                    }
                 }
             }
             O::Heal { target, amount } => {

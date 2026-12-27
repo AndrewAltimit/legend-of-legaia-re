@@ -67,8 +67,8 @@
   <h3 id="updates">Updates</h3>
   <p>When a newer release is out, the launcher shows an <em>Update to x.y.z</em> button beside <em>Play online</em>, and Legaia Explorer shows one beside its <em>Play</em>. Clicking it downloads the archive for your system, checks it against <code>SHA256SUMS</code> and installs it over the unpacked folder. Your settings and saves are kept (<a href="../tooling/releases.html#updating">details</a>).</p>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-update.png" width="960" height="720" alt="The launcher with the disc ready: Play, then Play online beside a gold Update button, Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right" loading="lazy">
-    <figcaption>The launcher with an update available: the gold button beside <em>Play online</em>.</figcaption>
+    <img src="../img/guides/launcher-update.png" width="960" height="720" alt="The launcher with the disc ready: Play, then Play online beside a blue Update button, Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right" loading="lazy">
+    <figcaption>The launcher with an update available: the blue button beside <em>Play online</em>.</figcaption>
   </figure>
 </section>
 
@@ -147,7 +147,7 @@
       <title id="gs-fig-title">One run of legaia-extract: the disc image goes in, eight steps run in order, and each step writes one part of the extracted tree - the raw files, the per-entry PROT folder, the classification, the streaming sub-assets and their PNGs, the audio WAVs, the texture catalogs and the dialog font.</title>
       <defs><marker id="gs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-edge-label" x="285" y="20" text-anchor="middle">legaia-extract, in order</text>
-      <text class="dg-edge-label" x="436" y="20">what lands in extracted/</text>
+      <text class="dg-edge-label" x="436" y="20">contents of extracted/</text>
       <rect class="dg-node" x="20" y="133" width="110" height="52" rx="5"/>
       <text class="dg-label" x="75" y="155">your disc</text>
       <text class="dg-sub" x="75" y="172">.bin or .cue</text>
@@ -204,8 +204,8 @@
 
 <section class="doc-section" id="tool-index">
   <h2>Programs in the archive</h2>
-  <p>To play or to use Legaia Explorer you do not need this list. The command-line programs are grouped by what they are for: open a group to see them.</p>
-  <p>Except for Legaia Explorer, these are in the <code>command-line-tools</code> folder. Each one answers <code>--help</code> and <code>--version</code>, and each subcommand has its own help (for example <code>./asset monster-archive --help</code>). In a source build the same programs are in <code>target/release/</code> after <code>cargo build --release</code>, so replace <code>./tool</code> with <code>./target/release/tool</code>.</p>
+  <p>You do not need this list to play or to use Legaia Explorer. The command-line programs are grouped by purpose. Open a group to see them.</p>
+  <p>Except for Legaia Explorer, these are in the <code>command-line-tools</code> folder. Each one accepts <code>--help</code> and <code>--version</code>, and each subcommand has its own help (for example <code>./asset monster-archive --help</code>). In a source build the same programs are in <code>target/release/</code> after <code>cargo build --release</code>, so replace <code>./tool</code> with <code>./target/release/tool</code>.</p>
   <details class="disclosure">
     <summary>Extraction</summary>
     <div class="disclosure-body">

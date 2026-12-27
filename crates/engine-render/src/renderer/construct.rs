@@ -196,7 +196,7 @@ impl Renderer {
         let (width, height) = (config.width, config.height);
         temporal_aa::set_dlss_status(upscaler_reason.clone());
         crate::profile::startup("surface + device");
-        let mut pipes = pipes::Pipes::new(&device, &adapter_info, view_format, &adapter_line);
+        let mut pipes = pipes::Pipes::new(&device, &adapter_info);
         // The 2D screens' pipelines are the warm-up's first tier: a host
         // can end its loading screen on them while the 3D ones go on.
         pipes.set_tier(pipes::PipelineTier::Ui);
@@ -301,7 +301,13 @@ impl Renderer {
         let (viewport_fill_vbuf, viewport_fill_ibuf) = screen_overlay::build_viewport_fill(&device);
 
         let depth_view = create_depth_view(&device, config.width, config.height);
-        let pipe_keeper = pipes.finish(warm_pipelines, surface.is_some());
+        let pipe_keeper = pipes.finish(
+            &adapter_info,
+            view_format,
+            &adapter_line,
+            warm_pipelines,
+            surface.is_some(),
+        );
         crate::profile::startup("shaders + layouts (pipelines deferred)");
         Self {
             pipe_keeper,
@@ -337,6 +343,7 @@ impl Renderer {
             adapter_line,
             surface,
             wait: std::cell::Cell::new(std::time::Duration::ZERO),
+            unseen: std::cell::Cell::new(false),
             window_overlay: std::cell::RefCell::new(None),
             device,
             queue,

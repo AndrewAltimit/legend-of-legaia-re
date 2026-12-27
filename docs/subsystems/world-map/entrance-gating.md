@@ -12,12 +12,12 @@ trigger tiles are not entrances at all.
 
 ### Flags on the record
 
-`enter_world_map_scene` runs each trigger site's `P2` record through `partition2_record_gates` +
-`World::p2_record_gates_pass` and installs a portal only when the gate passes. This is retail
-`FUN_8003BDE0`: C1 blocks the spawn if ANY listed flag is set, C2 requires ALL set. Most Drake
-entrances carry empty gates; the Ravine (`keikoku`) portals carry `C1=[0x193]`. The portal set is
-rebuilt each time the overworld loads, so a flag set during a dungeon run takes effect on the next
-arrival.
+`enter_world_map_scene` runs each trigger site's `P2` record through
+`partition2_record_gates` + `World::p2_record_gates_pass` and installs a portal only
+when the conditions are met. This is retail `FUN_8003BDE0`: C1 blocks the spawn if ANY
+listed flag is set, C2 requires ALL set. Most Drake entrances have empty lists, and the
+Ravine (`keikoku`) portals have `C1=[0x193]`. The portal set is rebuilt each time the
+overworld loads, so a flag set during a dungeon run takes effect on the next arrival.
 
 ### Destination chosen by a flag
 
@@ -54,11 +54,12 @@ gate-0 bind), so a picked `garmel` enters where the Garmel mouth leads, tile `(0
 
 ### Trigger tiles without a destination
 
-Not every gate-1 kind-1 tile trigger on a hub is a portal. The Drake mist-wall bands (`map01`
-`P2[34..36]`, `C1=[0x482]`) carry no `0x3F` and move nobody. Each record's whole script is
-`21 26 FE FF`, a `Nop` and a `JmpRel` onto itself, which the runner ends in the slice it spawns on
-([choreography wrap](../field-locomotion/trigger-block.md#kind-1-gate-1-walk-on-record-spawn)). A
-crossing spawns one while `0x482` is clear, and the record does nothing else.
+Not every gate-1 kind-1 tile trigger on a hub is a portal. The Drake mist-wall bands
+(`map01` `P2[34..36]`, `C1=[0x482]`) contain no `0x3F` and do not move the player. Each
+record's whole script is `21 26 FE FF`, a `Nop` and a `JmpRel` onto itself, which the
+runner ends in the slice it spawns on
+([choreography wrap](../field-locomotion/trigger-block.md#kind-1-gate-1-walk-on-record-spawn)).
+A crossing spawns one while `0x482` is clear, and the record does nothing else.
 
 `SceneHost::dispatch_walk_on_trigger` runs in both field and world-map mode. On the overworld a
 gate-1 trigger whose record is a portal (`p2_record_is_portal`) is left to the entity SM. Other

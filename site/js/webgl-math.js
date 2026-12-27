@@ -61,8 +61,33 @@ function programLinked(gl, prog) {
   return !ext || !!gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR);
 }
 
+/* A function that says, without waiting, whether the GPU process is through
+ * everything asked of `gl` before this call. */
+function gpuSettled(gl) {
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return () => !sync || gl.isContextLost() || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED;
+}
+
+/* Read the statuses of the programs started and linked now, while the GPU
+ * process has nothing else to do: a pass that takes its program behind the
+ * scene's first draw would wait for that draw's compile to be told them. One
+ * that failed keeps its statuses for the pass to report. */
+function readStartedPrograms(gl) {
+  for (const p of (gl.__pendingPrograms || new Map()).values()) {
+    if (p.read || !gl.getProgramParameter(p.prog, gl.LINK_STATUS)) continue;
+    gl.deleteShader(p.vs);
+    gl.deleteShader(p.fs);
+    p.read = true;
+  }
+}
+
 function compileProgram(gl, vsSrc, fsSrc) {
   const started = gl.__pendingPrograms && gl.__pendingPrograms.get(vsSrc + '\u0000' + fsSrc);
+  if (started && started.read) {
+    gl.__pendingPrograms.delete(vsSrc + '\u0000' + fsSrc);
+    return started.prog;
+  }
   if (started) {
     /* The same program, its statuses read now: the checks and their errors
      * are the ones below. */
@@ -823,6 +848,18 @@ function buildTopDownVp(viewportW, viewportH, worldExtent, cam) {
   return mulMat4(P, V);
 }
 
+/* The orbit camera's vertical field of view (~52 deg - close to the retail
+ * world-map FOV feel). */
+const WORLD_ORBIT_FOV_Y = 0.9;
+
+/* The orbit eye's distance from its target: the vertical half-extent at the
+ * target plane equals the window's (the perspective analogue of the ortho
+ * window), letterboxed by the ortho path's rule. */
+function worldOrbitDistance(cam, aspect) {
+  const hh = Math.max(cam.halfHeight, cam.halfWidth / aspect);
+  return Math.max(hh / Math.tan(WORLD_ORBIT_FOV_Y / 2), 1.0);
+}
+
 /* Perspective orbit view-projection for the assembled world view.
  *
  * The retail world map is genuinely 3D (GTE RTPT perspective; confirmed by
@@ -861,15 +898,7 @@ function buildWorldOrbitVp(viewportW, viewportH, worldExtent, cam) {
    * still wins while an XR session presents. */
   if (cam && cam.vp) return cam.vp;
   const aspect = viewportW / viewportH;
-  let hw = cam.halfWidth;
-  let hh = cam.halfHeight;
-  /* Same letterbox rule as the ortho path: expand the shorter axis. */
-  if (hw / hh < aspect) hw = hh * aspect; else hh = hw / aspect;
-
-  /* Distance so the vertical half-extent at the target plane equals hh
-   * (perspective analogue of the ortho window). */
-  const FOV_Y = 0.9;   /* ~52 deg - close to the retail world-map FOV feel */
-  const dist = Math.max(hh / Math.tan(FOV_Y / 2), 1.0);
+  const dist = worldOrbitDistance(cam, aspect);
 
   const yaw = cam.yaw || 0;
   const pitch = Math.max(0, Math.min(1.45, cam.pitch || 0));
@@ -916,7 +945,7 @@ function buildWorldOrbitVp(viewportW, viewportH, worldExtent, cam) {
   const worldSpan = Math.max(wx, wz);
   const near = Math.max(dist / 500, 1.0);
   const far = dist + worldSpan * 10 + 4096;
-  const P = perspective(FOV_Y, aspect, near, far);
+  const P = perspective(WORLD_ORBIT_FOV_Y, aspect, near, far);
   /* Mirror screen X (retail horizontal flip) - the perspective matrix
    * keeps X only in element [0], so negating it is the full mirror. */
   P[0] = -P[0];

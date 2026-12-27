@@ -389,6 +389,19 @@ struct LinkWalkPlaces {
 }
 
 impl LinkWalk {
+    /// The walk of a mesh rebuilt from this one's: its `i`-th primitive takes
+    /// the place of the source primitive `from` names (a slab clip's fan
+    /// links every piece where the whole primitive would have linked).
+    pub fn rebuilt(&self, from: impl Iterator<Item = usize>) -> Self {
+        let places = &self.0.places;
+        let last = places.last().copied().unwrap_or(0);
+        Self::placed(
+            from.map(|i| places.get(i).copied().unwrap_or(last))
+                .collect(),
+            self.0.span,
+        )
+    }
+
     /// The `(textured, untextured)` walks of a body whose halves both draw,
     /// the textured one linking first; `None` when either half is empty
     /// (one mesh is its own walk).
@@ -502,6 +515,15 @@ pub struct MeshCpuCopy {
 }
 
 impl UploadedVramMesh {
+    /// The mesh's half of its body's walk, for a copy of the same
+    /// `index_count` corners under other colours or places to link at; `None`
+    /// for a copy that is not the same primitives.
+    pub fn link_walk_of(&self, index_count: usize) -> Option<LinkWalk> {
+        (self.index_count as usize == index_count)
+            .then(|| self.link_walk.clone())
+            .flatten()
+    }
+
     /// The upload's CPU streams, when the renderer kept them.
     pub fn cpu_copy(&self) -> Option<&MeshCpuCopy> {
         self.cpu.as_deref()
@@ -569,6 +591,13 @@ pub struct UploadedColorMesh {
 }
 
 impl UploadedColorMesh {
+    /// [`UploadedVramMesh::link_walk_of`] of the untextured half.
+    pub fn link_walk_of(&self, index_count: usize) -> Option<LinkWalk> {
+        (self.index_count as usize == index_count)
+            .then(|| self.link_walk.clone())
+            .flatten()
+    }
+
     /// The upload's CPU streams, when the renderer kept them.
     pub fn cpu_copy(&self) -> Option<&MeshCpuCopy> {
         self.cpu.as_deref()

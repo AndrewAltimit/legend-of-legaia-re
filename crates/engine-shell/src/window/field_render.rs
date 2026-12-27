@@ -160,6 +160,7 @@ impl PlayWindowApp {
         let mut keys: std::collections::HashMap<(usize, [[i32; 3]; 3]), usize> =
             std::collections::HashMap::new();
         let sources = &lit.sources;
+        let env_meshes = &self.meshes;
         let shaded = &mut lit.meshes;
         // A terrain / decoration cell folds its record angles into the light
         // matrix in the per-cell prep's own order (`cell_light_matrix`); a
@@ -198,13 +199,17 @@ impl PlayWindowApp {
             let mut cba_tsb = mesh.cba_tsb.clone();
             legaia_engine_field::field_lit_mesh::tag_lit_rows(&mut cba_tsb, lit_vertices);
             let up = r
-                .upload_vram_mesh(
+                .upload_vram_mesh_linked(
                     &mesh.positions,
                     &mesh.uvs,
                     &cba_tsb,
                     &mesh.normals,
                     &colors,
                     &mesh.indices,
+                    env_meshes
+                        .get(mesh_idx)
+                        .and_then(|m| m.link_walk_of(mesh.indices.len())),
+                    &[],
                 )
                 .map_err(|e| log::warn!("lit env mesh upload skipped: {e:#}"))
                 .ok()?;

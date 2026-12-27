@@ -216,6 +216,9 @@ pub trait CameraWorld {
     /// knows to draw the mover's pair at its seat next frame
     /// ([`Self::take_mover_shake_draws`]). The default ignores it.
     fn set_camera_mover_live(&mut self, _live: bool) {}
+    /// How many of the standing mover's axes move, `None` with no mover:
+    /// what its tick costs the frame. The default ignores it.
+    fn set_camera_mover_axes(&mut self, _axes: Option<u32>) {}
     /// Whether a ledge hop is in flight.
     fn ledge_hop_active(&self) -> bool;
     /// Whether the player's scripted arc is live.

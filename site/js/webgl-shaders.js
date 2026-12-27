@@ -301,6 +301,13 @@ float logDepthOfW(float w) {
 }
 `;
 
+/* Loops with a run-time bound. A driver's compiler unrolls a loop whose count it
+ * knows and inlines every call, so eight lights of nine shadow taps, a dozen
+ * filter taps or four corners through the GTE's arithmetic were each compiled
+ * that many times over, and most of what the scene program took to link was
+ * those copies. Where the count is a uniform's or a vertex's, the body is
+ * compiled once; `min` with the most it can be says the loop ends. The counts
+ * run are the same. */
 const VS_SRC = `#version 300 es
 precision highp float;
 precision highp int;
@@ -1094,8 +1101,8 @@ in uvec4 a_uv_cba_tsb;
  * (texel * colour / 128 - the PSX GPU's texture blend, which is the whole
  * of retail's field lighting). The alpha only says which.
  *
- * A mesh that binds no stream reads the context-global attribute constant,
- * which the renderer sets to the neutral 0x80 triple, so an un-coloured draw
+ * A mesh that binds no stream reads the renderer's default for the input
+ * (_initAttribDefaults), the neutral 0x80 triple, so an un-coloured draw
  * is texel * 1.0. u_use_flat_colors gates only the untextured branch. */
 in vec4 a_flat_rgba;
 /* The continent ground's flat bucket-depth reference - the GLSL twin of
@@ -1104,15 +1111,15 @@ in vec4 a_flat_rgba;
  * [x0, z0, x1, z1] / [y00, y10, y01, y11]; retail links the cell
  * (FUN_801F89B8) at (max corner SZ >> 5) + 14 of the ordering table the fog
  * sheets link into, so on the overworld (u_curve > 0) the whole cell draws
- * at that bucket's depth. Every other mesh leaves both unbound and reads the
- * generic-attribute default (0, 0, 0, 1): x1 <= x0, per-pixel depth. */
+ * at that bucket's depth. Every other mesh reads zeros for both: x1 <= x0,
+ * per-pixel depth. */
 in vec4 a_ground_ref_xz;
 in vec4 a_ground_ref_y;
 /* Smoothed per-vertex normal (object space) for the opt-in dynamic light -
  * the twin of the native VRAM mesh's normal stream (legaia_tmd::mesh::
  * compute_smooth_normals; JS twin computeSmoothNormals in webgl-tmd.js).
- * Bound only while dynamic lighting is on; unbound it reads the generic
- * default (0, 0, 0), which the light treats as "use the facet normal". */
+ * Bound only while dynamic lighting is on; unbound it reads zeros, which the
+ * light treats as "use the facet normal". */
 in vec3 a_normal;
 
 /* Affine (screen-linear) UV and gouraud colour, as the PSX rasteriser and
@@ -1239,10 +1246,9 @@ float ndcTurn(vec2 a, vec2 b, vec2 c) {
 int overworldUnbentWinding(mat4 m, bool ground) {
   if (u_nclip_cull < 2 || ground || a_prim_c0.w < 2.5 || u_curve <= 0.0
       || u_curve == 1.0 + 1.0 / 4096.0) return 0;
-  vec3 a = unbentCornerNdc(m, a_prim_c0.xyz);
-  vec3 b = unbentCornerNdc(m, a_prim_c1);
-  vec3 c = unbentCornerNdc(m, a_prim_c2);
-  vec3 d = a_prim_c0.w > 3.5 ? unbentCornerNdc(m, a_prim_c3) : c;
+  vec3 at[4] = vec3[4](a_prim_c0.xyz, a_prim_c1, a_prim_c2, a_prim_c3);
+  for (int k = 0; k < (a_prim_c0.w > 3.5 ? 4 : 3); k++) at[k] = unbentCornerNdc(m, at[k]);
+  vec3 a = at[0], b = at[1], c = at[2], d = a_prim_c0.w > 3.5 ? at[3] : at[2];
   if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) return 0;
   /* The pass drops the front-facing copy (retail's back face). */
   float t0 = ndcTurn(a.xy, b.xy, c.xy);
@@ -1286,10 +1292,10 @@ bool overworldGroundDropped(mat4 m, vec4 fa, vec4 fb) {
     ? gteEyePoint(m, c1, true).z
     : (m * vec4(hi.x, fb.y, lo.y, 1.0)).w * u_curve;
   if (clamp(floor(sz), 0.0, 65535.0) < 64.0) return true;
-  vec3 p0 = cornerStage(m, vec3(lo.x, fb.x - GROUND_SINK, lo.y), true);
-  vec3 p1 = cornerStage(m, c1, true);
-  vec3 p2 = cornerStage(m, vec3(lo.x, fb.z - GROUND_SINK, hi.y), true);
-  vec3 p3 = cornerStage(m, vec3(hi.x, fb.w - GROUND_SINK, hi.y), true);
+  vec3 at[4] = vec3[4](vec3(lo.x, fb.x - GROUND_SINK, lo.y), c1,
+    vec3(lo.x, fb.z - GROUND_SINK, hi.y), vec3(hi.x, fb.w - GROUND_SINK, hi.y));
+  for (int k = 0; k < (u_curve > 0.0 ? 4 : 0); k++) at[k] = cornerStage(m, at[k], true);
+  vec3 p0 = at[0], p1 = at[1], p2 = at[2], p3 = at[3];
   if (min(min(p0.z, p1.z), min(p2.z, p3.z)) < 0.0) return false;
   float first = (p3.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p3.y - p1.y);
   float second = (p0.x - p1.x) * (p2.y - p1.y) - (p2.x - p1.x) * (p0.y - p1.y);
@@ -1312,8 +1318,11 @@ void primCornerStage(mat4 m, bool ground) {
     n = 4;
   }
   if (n < 3) return;
-  vec3 a = cornerStage(m, c0, ground), b = cornerStage(m, c1, ground), c = cornerStage(m, c2, ground);
-  vec3 d = n == 4 ? cornerStage(m, c3, ground) : c;
+  vec3 at[4] = vec3[4](c0, c1, c2, c3);
+  /* A run-time bound (above VS_SRC). */
+  for (int k = 0; k < min(n, 4); k++) at[k] = cornerStage(m, at[k], ground);
+  if (n == 3) at[3] = at[2];
+  vec3 a = at[0], b = at[1], c = at[2], d = at[3];
   if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) return;
   v_corner_x = vec4(a.x, b.x, c.x, d.x);
   v_corner_y = vec4(a.y, b.y, c.y, d.y);
@@ -1762,7 +1771,10 @@ in vec3 v_world;
 uniform vec4 u_eclip_m;
 uniform vec2 u_eclip_b;
 
-out vec4 o_color;
+layout(location = 0) out vec4 o_color;
+/* The G-buffer word's depth once more, for the passes that read no normal
+ * (webgl-ssao.js). Dropped by every framebuffer with one attachment. */
+layout(location = 1) out float o_depth;
 
 /* The SSAO pre-pass (webgl-ssao.js; 0 = off, the GL default): the scene
  * program draws the opaque scene a second time into the G-buffer, and
@@ -1862,6 +1874,7 @@ float stage_fx_w(float own_w) {
  * pre-pass. */
 void emit(vec4 c) {
   o_color = u_gbuf != 0 ? g_word : c;
+  o_depth = o_color.w;
 }
 
 /* Log-depth write on (LOG_DEPTH_GLSL): 1 on the play page's perspective
@@ -2068,11 +2081,10 @@ float light_shadow(int i, vec3 wp) {
   vec2 uv = ndc.xy * 0.5 + 0.5;
   float ref = ndc.z * 0.5 + 0.5 - u_shadow.z;
   float sum = 0.0;
-  for (int dy = -1; dy <= 1; dy++) {
-    for (int dx = -1; dx <= 1; dx++) {
-      vec2 o = vec2(float(dx), float(dy)) * u_shadow.y;
-      sum += textureGrad(u_shadow_maps, vec4(uv + o, float(i), ref), vec2(0.0), vec2(0.0));
-    }
+  /* Nine taps, under a run-time bound (above VS_SRC). */
+  for (int k = 0; k < min(int(u_shadow.x * 9.0 + 0.5), 9); k++) {
+    vec2 o = vec2(float(k % 3 - 1), float(k / 3 - 1)) * u_shadow.y;
+    sum += textureGrad(u_shadow_maps, vec4(uv + o, float(i), ref), vec2(0.0), vec2(0.0));
   }
   return sum / 9.0;
 }
@@ -2083,8 +2095,7 @@ float light_shadow(int i, vec3 wp) {
 vec3 point_gain(vec3 n) {
   vec3 g = vec3(0.0);
   float n_len = length(n);
-  for (int i = 0; i < 8; i++) {
-    if (i >= u_light_count) break;
+  for (int i = 0; i < min(u_light_count, 8); i++) {
     vec3 to_l = u_light_pr[i].xyz - v_world;
     float d = length(to_l);
     float r = u_light_pr[i].w;
@@ -2313,7 +2324,7 @@ PrimTexel bilinear_prim_texel(vec2 p_uv, UvRect lim, uint cba, uint tsb, bool pa
   vec2 f = p - base;
   float cw[3] = float[3](0.0, 0.0, 0.0);
   vec3 crgb[3] = vec3[3](vec3(0.0), vec3(0.0), vec3(0.0));
-  for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < min(u_tex_filter * 4, 4); k++) {
     vec2 o = vec2(float(k & 1), float(k >> 1));
     float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
     uint word = filter_tap_word(base + o, lim, cba, tsb, palette_on);
@@ -2345,18 +2356,18 @@ PrimTexel xbr_prim_texel(vec2 p_uv, vec2 uv_dx, vec2 uv_dy, UvRect lim, uint cba
   vec2 fr = p_uv - e0;
   vec2 s = vec2(fr.x >= 0.5 ? 1.0 : -1.0, fr.y >= 0.5 ? 1.0 : -1.0);
   vec2 q = vec2(fr.x >= 0.5 ? fr.x : 1.0 - fr.x, fr.y >= 0.5 ? fr.y : 1.0 - fr.y);
-  uint E = filter_tap_word(e0, lim, cba, tsb, palette_on);
-  uint B = filter_tap_word(e0 + s * vec2(0.0, -1.0), lim, cba, tsb, palette_on);
-  uint C = filter_tap_word(e0 + s * vec2(1.0, -1.0), lim, cba, tsb, palette_on);
-  uint D = filter_tap_word(e0 + s * vec2(-1.0, 0.0), lim, cba, tsb, palette_on);
-  uint F = filter_tap_word(e0 + s * vec2(1.0, 0.0), lim, cba, tsb, palette_on);
-  uint G = filter_tap_word(e0 + s * vec2(-1.0, 1.0), lim, cba, tsb, palette_on);
-  uint H = filter_tap_word(e0 + s * vec2(0.0, 1.0), lim, cba, tsb, palette_on);
-  uint I = filter_tap_word(e0 + s * vec2(1.0, 1.0), lim, cba, tsb, palette_on);
-  uint F4 = filter_tap_word(e0 + s * vec2(2.0, 0.0), lim, cba, tsb, palette_on);
-  uint H5 = filter_tap_word(e0 + s * vec2(0.0, 2.0), lim, cba, tsb, palette_on);
-  uint I4 = filter_tap_word(e0 + s * vec2(2.0, 1.0), lim, cba, tsb, palette_on);
-  uint I5 = filter_tap_word(e0 + s * vec2(1.0, 2.0), lim, cba, tsb, palette_on);
+  const vec2 TAPS[12] = vec2[12](
+    vec2(0.0), vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 0.0),
+    vec2(1.0, 0.0), vec2(-1.0, 1.0), vec2(0.0, 1.0), vec2(1.0, 1.0),
+    vec2(2.0, 0.0), vec2(0.0, 2.0), vec2(2.0, 1.0), vec2(1.0, 2.0));
+  uint W[12];
+  /* Twelve taps under xBR, the filter's code 2, and a run-time bound (above
+   * VS_SRC). */
+  for (int k = 0; k < min(u_tex_filter * 6, 12); k++) {
+    W[k] = filter_tap_word(e0 + s * TAPS[k], lim, cba, tsb, palette_on);
+  }
+  uint E = W[0], B = W[1], C = W[2], D = W[3], F = W[4], G = W[5];
+  uint H = W[6], I = W[7], F4 = W[8], H5 = W[9], I4 = W[10], I5 = W[11];
   float wd_edge = xbr_dist(E, C, stp_routes) + xbr_dist(E, G, stp_routes)
     + xbr_dist(I, F4, stp_routes) + xbr_dist(I, H5, stp_routes)
     + 4.0 * xbr_dist(H, F, stp_routes);

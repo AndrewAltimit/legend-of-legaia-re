@@ -814,14 +814,6 @@ impl World {
             .is_some_and(|t| !t.is_done())
     }
 
-    /// Whether the overworld's frame leaves out the party leader's figure:
-    /// while a cutscene timeline owns the map, so the opening fly-in shows
-    /// the bare continent. Both hosts ask it, the window's world-map draw
-    /// list and the page's lead draw (`play_player_drawn`).
-    pub fn overworld_hides_lead(&self) -> bool {
-        self.shows_overworld() && self.cutscene_timeline_active()
-    }
-
     /// `true` while a modal timeline that has taken a slice owns the camera.
     ///
     /// A walk-on record the tile dispatch spawns this frame has not run yet
@@ -882,7 +874,13 @@ impl World {
         // An expansion-pack cutscene holds the player the same way, from
         // its first frame to its last (`CutsceneRuntime::locks_player`;
         // never with no pack).
+        // A Door item's session keeps the bit its menu raised: the handler
+        // chain drops it once the control block's `+0x3E` is clear
+        // (`0x801F1648..0x801F16A4`), which the plain close's phase 5 does
+        // (`0x801ED520`) and the two travel arts' phases never do.
+        // REF: FUN_801F159C, FUN_801ED308 (`0x801ED530..0x801ED578`)
         self.expansion.cutscene.locks_player()
+            || self.pause_session_active()
             || self.scene_transition_hold.is_some()
             || self.pending_named_scene_transition.is_some()
             || self.pending_scene_transition.is_some()
@@ -909,6 +907,7 @@ impl World {
     /// REF: FUN_801DA51C (`0x801DA794`), FUN_80039B7C (`0x80039DB8`)
     pub fn engaged_bit_holds_system_pass(&self) -> bool {
         self.expansion.cutscene.locks_player()
+            || self.pause_session_active()
             || self.scene_transition_hold.is_some()
             || self.pending_named_scene_transition.is_some()
             || self.pending_scene_transition.is_some()
@@ -1259,6 +1258,9 @@ impl World {
         if self.clock.display_frame_step != 1 {
             return;
         }
+        // A last step owed since an earlier vsync is this frame's walk's; one
+        // the count below defers waits for the next.
+        let owed = self.field_vm.glide_lands_next_walk;
         // The mover's clock: a frame that runs past its step credits only
         // the step (`FrameClock::frame_credited`).
         if self.clock.frame_credited {
@@ -1289,13 +1291,19 @@ impl World {
             // and retail's record moves on at `757`, its next mover stepping
             // there behind the dead one. The mover has its last step behind
             // it once its credited frames since the arm reach the glide.
+            //
+            // The other way round, armed on a step-`4` frame and run on at
+            // `3`, the count leads the mover and can run out on an opening
+            // vsync with a step still owed: `map03` `P2[13]`'s `418`-frame
+            // glide has banked `417` there, and retail's camera takes one
+            // more step before the record's next shot starts from it.
             let mover_arrived = self
                 .clock
                 .credited_frames
                 .saturating_sub(self.field_vm.glide_arm_credited)
                 >= u64::from(self.field_vm.glide_apply);
             if was > 0 && *glide == 0 {
-                if !due && self.field_vm.glide_count_trails_mover && !mover_arrived {
+                if self.field_vm.glide_count_trails_mover && !mover_arrived {
                     self.field_vm.glide_lands_next_walk = true;
                 } else {
                     self.field_vm.glide_landed_on_frame = due;
@@ -1303,7 +1311,7 @@ impl World {
                 }
             }
         }
-        if self.field_vm.glide_lands_next_walk && self.clock.script_slice_due() {
+        if owed && self.clock.script_slice_due() {
             self.field_vm.glide_lands_next_walk = false;
             self.field_vm.glide_landed_on_frame = true;
             self.field_vm.dead_mover_slices = 2;
@@ -1880,6 +1888,8 @@ impl World {
                 self.clock.frame_step,
                 &mut self.dialog.auto_press,
                 &mut self.dialog.cursor_sprites,
+                confirm && live && !typed,
+                !frame_pad,
             );
         }
         // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a

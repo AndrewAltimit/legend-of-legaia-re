@@ -593,8 +593,8 @@ impl NetPlay {
                 Ok(None) => break,
                 Err(_) => {
                     if !self.closed {
-                        self.note("Connection lost".into());
-                        self.notice = Some("Connection lost".into());
+                        self.note("Connection lost. Leave the room and join again".into());
+                        self.notice = Some("Connection lost. Leave the room and join again".into());
                     }
                     self.closed = true;
                     self.leave_mode(world, false);
@@ -779,7 +779,7 @@ impl NetPlay {
         if let Some(d) = desync {
             let d: legaia_netplay::lockstep::DesyncReport = d;
             let text = format!(
-                "Desync at frame {} (seat {}): back to the lobby",
+                "The games stopped matching (frame {}, player {}). Back in the room",
                 d.frame,
                 d.remote_seat + 1
             );
@@ -1710,24 +1710,26 @@ impl NetPlay {
 /// The notice a refusal shows; `own` is this peer's engine build id.
 fn reject_text(r: &RejectReason, own: &str) -> String {
     let text = match r {
-        RejectReason::ProtocolMismatch { .. } => "The relay speaks another protocol version",
+        RejectReason::ProtocolMismatch { .. } => {
+            "The host has another version. Use the same release"
+        }
         RejectReason::BuildMismatch { host } => {
             return format!(
-                "The host runs {}; this is {}. Players must run the same release",
+                "The host has {}, you have {}. Use the same release",
                 build_label(host),
                 build_label(own)
             );
         }
-        RejectReason::PackMismatch => "The host runs another expansion pack",
-        RejectReason::NoSuchRoom => "No room with that code",
-        RejectReason::RoomFull => "The room is full",
-        RejectReason::ServerFull => "The relay is full",
-        RejectReason::InGame => "That room is in a game; try again after it",
-        RejectReason::BadRequest => "The relay refused the request",
-        RejectReason::RateLimited => "Too many messages; disconnected",
-        RejectReason::Malformed => "The relay could not read a message",
+        RejectReason::PackMismatch => "The host uses another expansion pack. Load the same one",
+        RejectReason::NoSuchRoom => "No room has that code. Check it with the host",
+        RejectReason::RoomFull => "The room is full. Wait for someone to leave",
+        RejectReason::ServerFull => "The host has no space for more rooms",
+        RejectReason::InGame => "The room is in a game. Try again when it ends",
+        RejectReason::BadRequest => "The host refused the request. Try again",
+        RejectReason::RateLimited => "Too many messages sent, so you were disconnected",
+        RejectReason::Malformed => "The host could not read a message. Try again",
         RejectReason::NotHost => "Only the host can do that",
-        RejectReason::NotReady => "Everyone seated must be ready first",
+        RejectReason::NotReady => "Every player must choose Ready first",
         RejectReason::Unexpected => "That is not possible right now",
     };
     text.to_string()

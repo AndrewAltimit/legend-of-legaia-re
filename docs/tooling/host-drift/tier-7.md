@@ -39,13 +39,13 @@ The last two resolve `EnvDraw`s and env-pack meshes in the same way as the first
 therefore derives its surfaces: it reads every non-test source under the render roots, and a new
 surface is included automatically.
 
-The roots have to name where the surfaces are. They are the whole `engine-shell/src` (the native
-window is in the library's `src/window`, so `HeadlessPlayWindow` can import it), and
-`engine-world-views` and `engine-screens`, which hold the single assemblers. If a surface moves
-out of its root, every rule still passes but only counts the remaining ones, so check a rule's
-surface count when it drops: `1` in the shared crate is the
-[single-assembler](#the-version-of-this-tier-that-needs-no-rule) form, and `0` means that the rule
-points at a directory that no longer holds its draw list.
+The roots have to name where the surfaces are. They are the whole `engine-shell/src`
+(the native window is in the library's `src/window`, so `HeadlessPlayWindow` can import
+it), and `engine-world-views` and `engine-screens`, which contain the single assemblers.
+If a surface moves out of its root, every rule still passes but counts only the
+remaining ones. Check a rule's surface count when it drops: `1` in the shared crate is
+the [single-assembler](#the-version-of-this-tier-that-needs-no-rule) form, and `0` means
+that the rule points at a directory that no longer contains its draw list.
 
 <a id="the-two-rule-kinds"></a>
 

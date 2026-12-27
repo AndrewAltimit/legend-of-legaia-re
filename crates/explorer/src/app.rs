@@ -3,6 +3,7 @@
 mod actors_ui;
 mod media_ui;
 mod place_ui;
+mod randomize_ui;
 mod script_ui;
 mod viewport;
 #[cfg(test)]
@@ -30,10 +31,17 @@ pub enum Mode {
     Actors,
     Media,
     Extract,
+    Randomize,
 }
 
 impl Mode {
-    const ALL: [Mode; 4] = [Mode::Browse, Mode::Actors, Mode::Media, Mode::Extract];
+    const ALL: [Mode; 5] = [
+        Mode::Browse,
+        Mode::Actors,
+        Mode::Media,
+        Mode::Extract,
+        Mode::Randomize,
+    ];
 
     /// The settings / `LEGAIA_EXPLORER_TAB` spelling.
     fn key(self) -> &'static str {
@@ -42,6 +50,7 @@ impl Mode {
             Mode::Actors => "actors",
             Mode::Media => "media",
             Mode::Extract => "extract",
+            Mode::Randomize => "randomize",
         }
     }
 
@@ -218,7 +227,7 @@ fn default_export_dir() -> PathBuf {
 
 /// `name` in `dir`, or `stem (2).ext`, `stem (3).ext`, ... when it is
 /// taken: an export without a dialog never writes over an earlier one.
-fn unused_name(dir: &Path, name: &str) -> PathBuf {
+pub(crate) fn unused_name(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
     if !first.exists() {
         return first;
@@ -237,6 +246,9 @@ fn unused_name(dir: &Path, name: &str) -> PathBuf {
 /// The width (points) the top bar's right-aligned View and About buttons
 /// need, with their spacing.
 const VIEW_ABOUT_W: f32 = 110.0;
+/// The bar width below which two views go by the first word of their names,
+/// so the bar stays one row at the minimum window width.
+const FULL_NAMES_W: f32 = 830.0;
 /// The bar width from which the first row also carries the app's name.
 const TITLE_ROOM_W: f32 = 860.0;
 /// The room the *Game options* button takes with its long label and the
@@ -447,6 +459,7 @@ pub struct App {
     map: Option<place_ui::MapView>,
     actors: actors_ui::ActorsState,
     media: media_ui::MediaState,
+    randomizer: randomize_ui::RandomizeState,
     /// The library [`Self::actors`] and [`Self::media`] list from
     /// ([`Self::forget_old_disc`]).
     listed_disc: Option<std::sync::Arc<crate::Library>>,
@@ -541,7 +554,7 @@ pub struct App {
     asking: Option<(DialogAnswer, crate::file_browser::Purpose)>,
     /// The in-app file browser while it is open (`crate::file_browser`).
     file_browser: Option<crate::file_browser::FileBrowser>,
-    /// The disc offered on the start page's gold button: the one the game
+    /// The disc offered on the start page's main button: the one the game
     /// itself boots while it is not on the recent list
     /// ([`crate::launch::engine_disc_offer`]), the disc opened last found
     /// in another folder, or a dump found on a first run.
@@ -588,7 +601,7 @@ impl App {
         let open = initial.or_else(|| last.clone().filter(|p| p.exists()));
         // A disc that moved is looked for under its own name in the usual
         // folders, as the game's launcher looks for its remembered disc: found,
-        // it takes the start page's gold button in place of the warning.
+        // it takes the start page's main button in place of the warning.
         let mut moved = None;
         if open.is_none()
             && let Some(gone) = last.filter(|p| !p.exists())
@@ -637,6 +650,9 @@ impl App {
         } else {
             legaia_updater::Checker::start()
         };
+        let engine = std::env::current_exe()
+            .ok()
+            .and_then(|exe| crate::launch::find_engine(&exe));
         let mut app = Self {
             explorer,
             mode,
@@ -682,9 +698,8 @@ impl App {
             out_text,
             job: None,
             log_warnings_only: false,
-            engine: std::env::current_exe()
-                .ok()
-                .and_then(|exe| crate::launch::find_engine(&exe)),
+            randomizer: randomize_ui::RandomizeState::new(engine.as_deref()),
+            engine,
             game: None,
             game_is_launcher: false,
             error_report: None,
@@ -1042,6 +1057,13 @@ impl App {
         if row(ui, "Extract", "Unpack everything into folders (Ctrl+4)") {
             self.mode = Mode::Extract;
         }
+        if row(
+            ui,
+            "Randomize",
+            "Make a new game with shuffled items and monsters (Ctrl+5)",
+        ) {
+            self.mode = Mode::Randomize;
+        }
         ui.add_space(12.0);
         for line in [
             "Or search on the left (Ctrl+F) for a place, a character, a monster or a song.",
@@ -1268,6 +1290,7 @@ impl App {
             && !self.media.busy()
             && !self.map_building()
             && !self.actors.reading()
+            && !self.randomizer.busy()
             && !self.updater.busy();
         if !idle && self.explorer.error.is_none() {
             self.settle_since = None;
@@ -1427,6 +1450,9 @@ impl App {
     /// [`default_export_dir`]. A controller's export lands here; the save
     /// window opens here.
     fn export_dir(&self) -> PathBuf {
+        if let Some(dir) = &self.auto.export_dir {
+            return dir.clone();
+        }
         self.explorer
             .settings
             .last_export_dir
@@ -1605,7 +1631,7 @@ impl App {
     }
 
     /// The app-wide shortcuts that are not tied to a widget: Ctrl+O, F5
-    /// (Play), Ctrl+1..4 (the views), Ctrl+E (save what the view shows).
+    /// (Play), Ctrl+1..5 (the views), Ctrl+E (save what the view shows).
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let cmd = |k| egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k);
         if ctx.input_mut(|i| i.consume_shortcut(&cmd(egui::Key::O))) {
@@ -1635,6 +1661,7 @@ impl App {
             (egui::Key::Num2, Mode::Actors),
             (egui::Key::Num3, Mode::Media),
             (egui::Key::Num4, Mode::Extract),
+            (egui::Key::Num5, Mode::Randomize),
         ] {
             if ctx.input_mut(|i| i.consume_shortcut(&cmd(key))) {
                 self.mode = mode;
@@ -1658,11 +1685,18 @@ impl App {
                 );
                 ui.separator();
             }
+            let wide = ui.available_width() >= FULL_NAMES_W;
+            let (actors, media) = if wide {
+                ("Characters & monsters", "Music & movies")
+            } else {
+                ("Characters", "Music")
+            };
             for (mode, label, key) in [
                 (Mode::Browse, "Browse", "Ctrl+1"),
-                (Mode::Actors, "Characters & monsters", "Ctrl+2"),
-                (Mode::Media, "Music & movies", "Ctrl+3"),
+                (Mode::Actors, actors, "Characters & monsters (Ctrl+2)"),
+                (Mode::Media, media, "Music & movies (Ctrl+3)"),
                 (Mode::Extract, "Extract", "Ctrl+4"),
+                (Mode::Randomize, "Randomize", "Ctrl+5"),
             ] {
                 ui.selectable_value(&mut self.mode, mode, label)
                     .on_hover_text(key);
@@ -1683,7 +1717,7 @@ impl App {
                 }
                 if ui
                     .button("Extracted folder...")
-                    .on_hover_text("A folder legaia-extract (or Extract) wrote")
+                    .on_hover_text("A folder that Extract wrote earlier")
                     .clicked()
                 {
                     action = Some(1);
@@ -1804,7 +1838,7 @@ impl App {
                 let n = self.explorer.classified();
                 if n < lib.entries.len() {
                     ui.spinner();
-                    ui.label(format!("classifying {n}/{}", lib.entries.len()));
+                    ui.label(format!("reading entries: {n} of {}", lib.entries.len()));
                 }
             } else {
                 ui.label("No disc open. Legaia Explorer reads your own Legend of Legaia disc image; no game data is included.");
@@ -2281,8 +2315,7 @@ impl App {
         if self.game.is_some() {
             return;
         }
-        if let (Some(engine), Ok(bin)) = (self.engine.clone(), disc) {
-            self.player.stop();
+        if let Ok(bin) = disc {
             // The path as chosen (a `.cue` stays a `.cue`), like the game's
             // own picker.
             let chosen = self
@@ -2292,11 +2325,43 @@ impl App {
                 .clone()
                 .filter(|p| p.is_file())
                 .unwrap_or_else(|| bin.clone());
-            let args = if launcher {
-                crate::launch::launcher_args(&chosen)
+            let (args, status) = if launcher {
+                (
+                    crate::launch::launcher_args(&chosen),
+                    "Opened the game's options. Its Play starts the game with them.".to_string(),
+                )
             } else {
-                crate::launch::play_args(&bin)
+                (
+                    crate::launch::play_args(&bin),
+                    format!("Started the game on {}", bin.display()),
+                )
             };
+            self.run_engine(args, &chosen, launcher, status);
+        }
+    }
+
+    /// Start the engine with `args` and say `status`; `chosen` becomes the
+    /// disc the game remembers.
+    fn run_engine(
+        &mut self,
+        args: Vec<std::ffi::OsString>,
+        chosen: &Path,
+        launcher: bool,
+        status: String,
+    ) {
+        if self.game.is_some() {
+            return;
+        }
+        if let Some(engine) = self.engine.clone() {
+            self.player.stop();
+            // Remember the disc for the game itself, so starting it directly
+            // later does not ask for it again. Before the start: the
+            // launcher reads it for the disc a patch goes onto.
+            if let Some(file) = crate::launch::engine_launcher_settings()
+                && let Err(e) = crate::launch::record_disc_for_engine(&file, chosen)
+            {
+                log::warn!("not recording the disc for the game: {e:#}");
+            }
             // An earlier game's, so it is not taken for this one's.
             if let Some(d) = crate::launch::engine_data_dir() {
                 let _ = crash_report::take("legaia-engine", &d);
@@ -2307,22 +2372,11 @@ impl App {
                 crate::launch::engine_data_dir().as_deref(),
             ) {
                 Ok(g) => {
-                    self.explorer.status = Some(if launcher {
-                        "Opened the game's options. Its Play starts the game with them.".into()
-                    } else {
-                        format!("Started the game on {}", bin.display())
-                    });
+                    self.explorer.status = Some(status);
                     self.explorer.error = None;
                     self.last_written = None;
                     self.game = Some(g);
                     self.game_is_launcher = launcher;
-                    // Remember the disc for the game itself, so starting it
-                    // directly later does not ask for it again.
-                    if let Some(file) = crate::launch::engine_launcher_settings()
-                        && let Err(e) = crate::launch::record_disc_for_engine(&file, &chosen)
-                    {
-                        log::warn!("not recording the disc for the game: {e:#}");
-                    }
                 }
                 Err(e) => self.explorer.error = Some(format!("Could not start the game: {e:#}")),
             }
@@ -3994,7 +4048,7 @@ impl App {
                         .on_hover_text(
                             "Finds every texture on the disc, compressed ones too, and writes \
                              them into a folder named tim_scan. Left out, \
-                             only a few images are written. Command line: --all-textures",
+                             only a few images are written.",
                         );
                     s.skip_all_textures = !every;
                     // Every step reads as what it writes, ticked when it
@@ -4005,25 +4059,28 @@ impl App {
                         (
                             &mut s.skip_verify,
                             "Check the disc image against the known dumps",
-                            "Compares the image's SHA-256 with the known dumps. Left out: \
-                             --skip-verify",
+                            "Says whether your copy of the disc is complete and unchanged.",
                         ),
                         (
                             &mut s.skip_png,
                             "PNGs of the streamed textures",
-                            "Left out: --skip-png",
+                            "The pictures the game loads while you walk around.",
                         ),
                         (
                             &mut s.skip_xa,
                             "Voice and streamed music as WAV",
-                            "Left out: --skip-xa",
+                            "Spoken lines and the music that plays from the disc.",
                         ),
                         (
                             &mut s.skip_catalog,
                             "Texture lists (.tsv)",
-                            "Left out: --skip-catalog",
+                            "Two tables naming every texture, for a spreadsheet.",
                         ),
-                        (&mut s.skip_font, "The dialog font", "Left out: --skip-font"),
+                        (
+                            &mut s.skip_font,
+                            "The dialog font",
+                            "The letters of the game's text boxes, as a picture.",
+                        ),
                     ] {
                         let mut on = !*skip;
                         ui.checkbox(&mut on, label).on_hover_text(hover);
@@ -4299,6 +4356,7 @@ impl eframe::App for App {
         self.poll_asking(ctx);
         self.poll_game(ctx);
         self.poll_export(ctx);
+        self.poll_randomize(ctx);
         // A sound that has played out stops reading as playing.
         self.player.poll();
         self.forget_old_disc();
@@ -4430,7 +4488,9 @@ impl App {
             // every view that needs a disc to show anything (a view restored
             // from the last session used to open on a bare "open a disc
             // first" line with no way to do it).
-            Mode::Browse | Mode::Actors | Mode::Media if self.explorer.library.is_none() => {
+            Mode::Browse | Mode::Actors | Mode::Media | Mode::Randomize
+                if self.explorer.library.is_none() =>
+            {
                 egui::CentralPanel::default().show(ui, |ui| self.start_page(ui));
             }
             Mode::Browse => {
@@ -4446,6 +4506,7 @@ impl App {
             Mode::Extract => {
                 egui::CentralPanel::default().show(ui, |ui| self.extract_panel(ui));
             }
+            Mode::Randomize => self.randomize_mode(ui),
         }
         if self.take_export_key() {
             self.explorer.status = Some(nothing_to_export(self.mode).into());
@@ -4647,7 +4708,10 @@ fn pad_menu_button<R>(
 const KEYS: &[(&str, &str)] = &[
     ("Ctrl+O", "open a disc image"),
     ("Ctrl+L", "type a path to open"),
-    ("Ctrl+1 .. Ctrl+4", "Browse, Characters, Music, Extract"),
+    (
+        "Ctrl+1 .. Ctrl+5",
+        "Browse, Characters, Music, Extract, Randomize",
+    ),
     ("F5", "play the open disc"),
     ("Shift+F5", "the game's options, keys and saves"),
     ("Ctrl+E", "save the view's texture, model, entry or frame"),
@@ -4785,7 +4849,7 @@ impl App {
                         let mut first_focus: Option<egui::Response> = None;
                         // A disc already on this computer (found by name, or
                         // the one the game uses) is the first-run's one-press
-                        // way in: it takes the gold button, and the file
+                        // way in: it takes the main button, and the file
                         // dialog steps beside it.
                         let offer = self.game_disc.clone().map(|disc| {
                             let name = disc.file_name().map_or_else(
@@ -4831,7 +4895,7 @@ impl App {
                                 crate::theme::primary_button(label)
                             };
                             let open = ui.add(button.min_size(big)).on_hover_text(
-                                "Your .bin (a raw dump, 2352-byte sectors) or its .cue. Ctrl+O",
+                                "The .bin file of your disc, or its .cue. Ctrl+O",
                             );
                             if open.clicked() {
                                 self.pick_disc();
@@ -4841,7 +4905,7 @@ impl App {
                             }
                             if ui
                                 .add(egui::Button::new("Open extracted folder...").min_size(big))
-                                .on_hover_text("A folder legaia-extract (or Extract) wrote")
+                                .on_hover_text("A folder that Extract wrote earlier")
                                 .clicked()
                             {
                                 self.pick_folder();
@@ -4947,6 +5011,11 @@ impl App {
                                         "Unpack the whole disc into a folder: textures as \
                                          PNG, voice and streamed music as WAV, raw models and \
                                          data.",
+                                    ),
+                                    (
+                                        "Randomize",
+                                        "Shuffle items, monsters and more into a new game \
+                                         from a seed, then play it or share it.",
                                     ),
                                     (
                                         "Play",
@@ -5081,6 +5150,7 @@ fn nothing_to_export(mode: Mode) -> &'static str {
             "Ctrl+E saves the shown movie frame; for voice and music, use a channel's WAV button."
         }
         Mode::Extract => "Ctrl+E saves single assets; this view unpacks the whole disc instead.",
+        Mode::Randomize => "Ctrl+E saves single assets; this view makes a randomized game.",
     }
 }
 

@@ -40,14 +40,13 @@ lit kinds and every overworld mesh the disc ships bends. See
 
 ### `OFY` in the table
 
-The builder sets
-`H` and the matrix but not the screen offset, and stores `SY - 0x78`, so
-every entry is offset by whatever `OFY` the GTE held at the call, less `120`.
-Two routines set `OFY` (`SetGeomOffset`, `FUN_8005B7F8`, has two callers
-disc-wide): the frame-begin pass `FUN_8001698C` sets half the draw height
-(`0x1F80038E >> 1`, `0x80016A3C..0x80016A50`), `114` on the field's
-`228`-row area, and the display-env setup `FUN_8001DAF8` ends on
-`(160, 0x78)` (`0x8001DCD0`). Three calls build the table disc-wide:
+The builder sets `H` and the matrix but not the screen offset, and stores `SY - 0x78`,
+so every entry is offset by the `OFY` in the GTE at the time of the call, less `120`.
+Two routines set `OFY` (`SetGeomOffset`, `FUN_8005B7F8`, has two callers disc-wide): the
+frame-begin pass `FUN_8001698C` sets half the draw height (`0x1F80038E >> 1`,
+`0x80016A3C..0x80016A50`), `114` on the field's `228`-row area, and the display-env
+setup `FUN_8001DAF8` ends on `(160, 0x78)` (`0x8001DCD0`). Three calls build the table
+disc-wide:
 
 | Call | Site | `OFY` | Entry `0` |
 |---|---|---|---|
@@ -55,46 +54,47 @@ disc-wide): the frame-begin pass `FUN_8001698C` sets half the draw height
 | map display mode `1`, flat `(0, 0)` | PROT 0981 `0x801CE958` | `114` | `-6` |
 | map display mode `3`, saved coefficients | PROT 0981 `0x801CEB88` | `114` | `-6` |
 
-The map display runs inside a mode-`0x0D` frame, after the frame-begin pass,
-so opening it lifts every bent overworld draw six rows: the display's own
-frame, and the walk frame after it until the next scene load rebuilds the
-table. Every overworld state in the retail comparison corpus holds an
-unbiased table except `sebucus_overworld_resident`, whose entry `0` is `-6`:
-its player had opened the map since the kingdom loaded.
+The map display runs inside a mode-`0x0D` frame, after the frame-begin pass, so opening
+it lifts every bent overworld draw six rows. The lift affects the display's own frame,
+and the walk frame after it until the next scene load rebuilds the table. Every
+overworld state in the retail comparison corpus has an unbiased table except
+`sebucus_overworld_resident`, whose entry `0` is `-6`: its player had opened the map
+since the kingdom loaded.
 
 ### Port
 
-`render-kernels::overworld_curvature`, pinned entry for entry against
-the `keikoku_chest_preload` capture. The fog sheets and the drop shadow add
-it on the CPU. The continent, its landmarks, the player mesh and the
-overworld markers bend in the hosts' mesh shaders, which evaluate the table
-in closed form (`OVERWORLD_CURVE_WGSL`, the page's `overworldCurve`, both
-pinned by `curvature_closed_form`) with a per-frame scale
-(`frame_curve_scale`): `1` under the walk camera, whose matrix carries the 6x
-world scale; `6` under a `1x` scripted shot; `0` under the top-view debug
-camera. The build offset is `World::overworld_curve_bias` - `0` from the
-scene load, `REBUILD_BIAS` from the display's mode `1` - and every consumer
-adds it at any scale: the fog sheets and the drop shadow beside the entry,
-the native renderer as a constant row offset folded into each scene draw's
-clip matrix (`Renderer::set_overworld_curve_bias`), the play page as the
-GLSL `u_curve_bias`. A PSX-mode frame under the GTE's whole registers adds it
-to the integer `SY` in the vertex stage instead (`overworld_table_rows`), as
-retail's leaves do after the divide. Folded into the matrix, it took the `y` row
-off whole q3.12 entries, and far corners of `sebucus_overworld_resident` landed
-a row low.
+The port is `render-kernels::overworld_curvature`, pinned entry for entry against the
+`keikoku_chest_preload` capture. The fog sheets and the drop shadow add it on the CPU.
+The continent, its landmarks, the player mesh and the overworld markers bend in the
+hosts' mesh shaders, which evaluate the table in closed form (`OVERWORLD_CURVE_WGSL`,
+the page's `overworldCurve`, both pinned by `curvature_closed_form`).
+
+A per-frame scale (`frame_curve_scale`) adjusts the depth the shaders use: `1` under the
+walk camera, whose matrix includes the 6x world scale; `6` under a `1x` scripted shot;
+`0` under the top-view debug camera.
+
+The build offset is `World::overworld_curve_bias`: `0` from the scene load,
+`REBUILD_BIAS` from the display's mode `1`. Every consumer adds it at any scale. The fog
+sheets and the drop shadow add it beside the entry. The native renderer adds it as a
+constant row offset folded into each scene draw's clip matrix
+(`Renderer::set_overworld_curve_bias`), and the play page as the GLSL `u_curve_bias`. A
+PSX-mode frame under the GTE's whole registers adds it to the integer `SY` in the vertex
+stage instead (`overworld_table_rows`), as retail's leaves do after the divide. Folded
+into the matrix, it moved the `y` row off whole q3.12 entries, and far corners of
+`sebucus_overworld_resident` were drawn a row low.
 
 <a id="fun_8003daa8-is-a-cd-driver-not-a-present-driver"></a>
 
 ## `FUN_8003DAA8`
 
-Despite the counters it advances, `FUN_8003DAA8` is the CD load-kick /
-completion driver the asset queue drains through. The four routines it calls
+Despite the counters it advances, `FUN_8003DAA8` does not present frames. It is the CD
+load-kick / completion driver the asset queue drains through. The four routines it calls
 are **libcd**, not libgpu: `FUN_8005C42C` is the LBA to BCD-MSF conversion,
-`FUN_8005C034` the `CdControl` retry wrapper over `FUN_8005CF80`, and
-`FUN_8005BEE4` / `FUN_8005BECC` the ready / sync callback installers. The
-`gp+0x8E8` / `gp+0x964` pair are load counters, and `_DAT_8007B876 & 1` is
-the read-in-progress flag, not a display mode. Full contract in
-[`boot.md`](../boot.md) § the CD-read API; the `FUN_8005C034` identity is in
+`FUN_8005C034` the `CdControl` retry wrapper over `FUN_8005CF80`, and `FUN_8005BEE4` /
+`FUN_8005BECC` the ready / sync callback installers. The `gp+0x8E8` / `gp+0x964` pair
+are load counters, and `_DAT_8007B876 & 1` is the read-in-progress flag, not a display
+mode. Full contract in [`boot.md`](../boot.md) § the CD-read API; the `FUN_8005C034`
+identity is in
 [`re-settled-threads.md`](../../reference/re-settled-threads/audio.md#fun_80018db0-is-a-rumble-cadence-not-an-audio-one).
 See `ghidra/scripts/funcs/8003daa8.txt`.
 
@@ -102,7 +102,8 @@ See `ghidra/scripts/funcs/8003daa8.txt`.
 
 ## Battle backdrop mesh builders
 
-One TMD and one second-copy transform go through two builders:
+The two hosts build the backdrop from the same TMD and the same second-copy transform,
+but through different builders:
 
 | | native `play-window` | browser play page |
 |---|---|---|
@@ -116,15 +117,13 @@ under `SecondCopy`), so neither draws it as a second `SceneDraw`; the single
 once. Retail draws it twice, and which transform the copy takes is per stage
 (`legaia_scene_formats::battle_backdrop`).
 
-The split is real, and the host-drift gate cannot see it because both hosts
-do reach a backdrop builder. It is not a shading divergence: both builders
-carry the same per-vertex colours and the same ABE bit, and both of
-`site/js/webgl-shaders.js`'s paths are retail (the untextured branch draws
-the packet colour, the textured branch applies `texel * colour / 128`). If
-the browser's sky and mountain arc show repeating lighter vertical bands,
-suspect a Lambert off the screen-space normal in the fragment shader, not the
-builder - a sky dome's panels sweep every azimuth
-([`host-drift.md`](../../tooling/host-drift.md)).
+The host-drift gate cannot see this split, because both hosts do reach a backdrop
+builder. The shading is the same: both builders keep the same per-vertex colours and the
+same ABE bit, and both of `site/js/webgl-shaders.js`'s paths are retail (the untextured
+branch draws the packet colour, the textured branch applies `texel * colour / 128`). If
+the browser's sky and mountain arc show repeating lighter vertical bands, suspect a
+Lambert off the screen-space normal in the fragment shader, not the builder: a sky
+dome's panels cover every azimuth ([`host-drift.md`](../../tooling/host-drift.md)).
 
 Reproducing a backdrop on the browser host needs no encounter roll:
 `play_battle/session_exports.rs` exports a wasm `debug_force_battle(row)` mirroring native
@@ -143,36 +142,34 @@ unreachable in the browser.
 | Draw offset | `(0, 4)` / `(0, 244)` | GPU `OffsX/OffsY`, alternating buffers |
 | Display window | `320` x **228** scanlines | GPU `DisplayFB_*` + `DisplayVStart/End` = `(28, 256)` |
 
-All five hold across a nine-state corpus spanning field, battle, battle load
-and the dance minigame, on both halves of the double buffer. `H` does vary -
-it is written per phase (`256` in battle, `512` in the field) - so the
-constancy is a finding, not a property of the measurement. Oracle:
+All five are constant across a nine-state corpus spanning field, battle, battle load and
+the dance minigame, on both halves of the double buffer. `H` does vary, because it is
+written per phase (`256` in battle, `512` in the field), so the method can detect a
+change and the constancy of the five is a real result. Oracle:
 `crates/mednafen/tests/gte_projection_real.rs` for the control file,
 `mednafen-state vram-dump --regs` for the GPU registers.
 
-`OFY = 114` is `228 / 2`: dead centre of the display window, two rows below
-the centre of the 224-row drawing area. It reads as "six pixels above centre"
-only against a 240-row frame, which retail never draws. `SetGeomOffset`
-writes `(width / 2, height / 2)`, and Legaia's height is 228.
+`OFY = 114` is `228 / 2`, the exact centre of the display window and two rows below the
+centre of the 224-row drawing area. It looks like "six pixels above centre" only against
+a 240-row frame, which retail never draws. `SetGeomOffset` writes
+`(width / 2, height / 2)`, and Legaia's height is 228.
 
 ### Port
 
-Both hosts keep a 320x**240** logical screen, because every 2D rect
-the port draws is a retail draw-area coordinate copied verbatim (HUD panels,
-dialog boxes, menu windows), authored in the space `OFY = 114` lives in. The
-projection puts the GTE origin on row 114 of the port's frame as well, as a
-constant `w`-scaled term on clip `y`, `GTE_OFY_NDC_BIAS = (120 - OFY) / 120`,
-which survives the perspective divide:
-`legaia_engine_camera::projection::battle_vp` (shared by the play page)
-and `psx_camera_mvp` (native window). Guard:
-`the_projected_origin_lands_on_the_retail_screen_centre`, which reads the
-expected row from `GTE_OFY`, so a projection rebuilt on `240 / 2` fails it.
+Both hosts keep a 320x**240** logical screen, because every 2D rect the port draws is a
+retail draw-area coordinate copied verbatim (HUD panels, dialog boxes, menu windows),
+authored in the same space as `OFY = 114`. The projection puts the GTE origin on row 114
+of the port's frame as well, as a constant `w`-scaled term on clip `y`,
+`GTE_OFY_NDC_BIAS = (120 - OFY) / 120`, which survives the perspective divide:
+`legaia_engine_camera::projection::battle_vp` (shared by the play page) and
+`psx_camera_mvp` (native window). The test
+`the_projected_origin_lands_on_the_retail_screen_centre` reads the expected row from
+`GTE_OFY`, so a projection rebuilt on `240 / 2` fails it.
 
-The residual is the frame height: retail's picture occupies `224 / 240` of
-the port's vertical extent, so everything reads about 7% smaller relative to
-the window and the bottom 16 rows are frame the hardware never shows.
-Closing it moves every pinned 2D rect - a screen-convention change, not a
-projection one.
+The frame height still differs. Retail's picture occupies `224 / 240` of the port's
+vertical extent, so everything looks about 7% smaller relative to the window, and the
+bottom 16 rows are frame the hardware never shows. Closing the difference would move
+every pinned 2D rect, because it changes the screen convention and not the projection.
 
 A packet retail ends on its literal bottom row `0xE0` leaves those 16 rows black, a bar
 under the picture, unless its emitter runs on to the port's stage. The shutter bars

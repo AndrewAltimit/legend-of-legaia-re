@@ -517,9 +517,7 @@ pub(super) fn walk_arm_prior_end(ram: &[u8], ctx: u32) -> Option<[Option<i32>; 9
         ]
     };
     let (a, t) = (ring(actor, 4), ring(target, 4));
-    let heading = (f64::from(t[0] - a[0]).atan2(f64::from(t[1] - a[1])) * 4096.0
-        / std::f64::consts::TAU)
-        .round() as i32;
+    let heading = walk_bearing(a, t);
     // The counter climbs ahead of the arm, so the walk's last arm read it
     // short of the RAM's by this pass's rung and the one before.
     let rungs: i32 = pass_steps(ram)
@@ -2394,6 +2392,20 @@ pub(super) fn clip_clock_end_shift(ram: &[u8], ctx: u32) -> Option<i32> {
     (step > 0).then_some(-2 * step)
 }
 
+/// The heading a walk stores on an attacker at `a` for a target at `t`, both
+/// `[x, z]`: `(FUN_80019B28(t, a) + 0x800) & 0xFFF`. The routine truncates its
+/// arctan, so a rounded one stands a unit off on half the bearings
+/// (`battle_rikuroa2_vera_strike` drew `2086`, not `2087`).
+fn walk_bearing(a: [i32; 2], t: [i32; 2]) -> i32 {
+    let bearing = legaia_engine_battle_vm::battle_action::bearing_12bit_approx(
+        t[1] as i16,
+        t[0] as i16,
+        a[1] as i16,
+        a[0] as i16,
+    );
+    i32::from(bearing.wrapping_add(0x800) & 0xFFF)
+}
+
 /// The walk's last heading on a monster strike whose displayed frame **is** that
 /// walk pass, read off the attacker's position ring.
 ///
@@ -2415,7 +2427,7 @@ pub(super) struct WalkHeading {
 /// [`WalkHeading`] on a monster's first swing: the walk's last pass stands the
 /// attacker nearest the target and the loop's first moves it away again, so
 /// nearest on slot `2` the displayed frame is that pass, and it drew and handed
-/// on the walk's bearing. `battle_korb2_warhalf_strike`'s body stands on `1836`
+/// on the walk's bearing. `battle_korb2_warhalf_strike`'s body stands on `1837`
 /// where the RAM holds `1730`, the table the RAM's replaced chased an endpoint
 /// `112` further, and the walk back lands on yaw `795` where the RAM's endpoint
 /// alone gives `759`.
@@ -2487,8 +2499,8 @@ pub(super) fn walk_heading(ram: &[u8], ctx: u32) -> Option<WalkHeading> {
     // target's, shifted by `off`.
     let bearing = |k: u32, off: [f64; 2]| {
         let (a, t) = (ring(actor, k), ring(target, k));
-        (f64::atan2(t[0] + off[0] - a[0], t[1] + off[1] - a[1]) * 4096.0 / std::f64::consts::TAU)
-            .round() as i32
+        let at = |p: [f64; 2]| [p[0] as i32, p[1] as i32];
+        walk_bearing(at(a), at([t[0] + off[0], t[1] + off[1]]))
     };
     let displayed = bearing(3, [0.0, 0.0]);
     let turn = (bearing(2, body_off) - displayed + 2048).rem_euclid(4096) - 2048;

@@ -35,7 +35,13 @@ impl<'m> DrawCtx<'_, 'm> {
         // OverworldLinkClass`): the lead, the landmarks, the decorations in
         // the sweep's order, the ground last.
         use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
-        let actor_rank = overworld_link_rank(Link::Actor, (0, 0));
+        // A landmark's two halves link as one walk, object by object.
+        let landmark_rank = |key: Option<&legaia_engine_scene::field_view_window::CellKey>| {
+            legaia_engine_field::camera_frame::field_object_link_rank(
+                false,
+                key.map_or((0, 0), |k| k.cell),
+            )
+        };
         // Only a PSX frame links by entry (`Renderer::prim_link_order_active`),
         // so only it marks; room for every terrain draw's mark at once.
         let link_marks = self.r.psx_mode();
@@ -313,7 +319,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     link_rank_marks.push((
                         draws.len(),
                         if i < deco_start {
-                            actor_rank
+                            landmark_rank(app.world_map_terrain_cells.get(i))
                         } else {
                             overworld_link_rank(
                                 Link::Decoration,
@@ -402,14 +408,14 @@ impl<'m> DrawCtx<'_, 'm> {
                     color_link_rank_marks.push((
                         color_draws.len(),
                         if i < color_deco_start {
-                            actor_rank
+                            landmark_rank(app.world_map_terrain_color_cells.get(i)) + 1
                         } else {
                             overworld_link_rank(
                                 Link::Decoration,
                                 app.world_map_terrain_color_cells
                                     .get(i)
                                     .map_or((0, 0), |k| k.cell),
-                            )
+                            ) + 1
                         },
                     ));
                 }
@@ -448,7 +454,7 @@ impl<'m> DrawCtx<'_, 'm> {
             };
             if let Some(mesh) = baked {
                 if link_marks {
-                    link_rank_marks.push((draws.len(), actor_rank));
+                    link_rank_marks.push((draws.len(), landmark_rank(Some(&p.key))));
                 }
                 order_marks.push((draws.len(), record_order(Some(&p.key))));
                 draws.push(SceneDraw {
@@ -461,7 +467,7 @@ impl<'m> DrawCtx<'_, 'm> {
         for p in &store.posed.posed_prop_live_v {
             let mesh = &p.mesh;
             if link_marks {
-                link_rank_marks.push((draws.len(), actor_rank));
+                link_rank_marks.push((draws.len(), landmark_rank(Some(&p.key))));
             }
             order_marks.push((draws.len(), record_order(Some(&p.key))));
             draws.push(SceneDraw {
@@ -474,7 +480,8 @@ impl<'m> DrawCtx<'_, 'm> {
             let mesh_idx = &p.mesh;
             if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
                 if link_marks {
-                    color_link_rank_marks.push((color_draws.len(), actor_rank));
+                    color_link_rank_marks
+                        .push((color_draws.len(), landmark_rank(Some(&p.key)) + 1));
                 }
                 color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
                 color_draws.push(ColorSceneDraw {
@@ -487,7 +494,7 @@ impl<'m> DrawCtx<'_, 'm> {
         for p in &store.posed.posed_prop_live_c {
             let mesh = &p.mesh;
             if link_marks {
-                color_link_rank_marks.push((color_draws.len(), actor_rank));
+                color_link_rank_marks.push((color_draws.len(), landmark_rank(Some(&p.key)) + 1));
             }
             color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
             color_draws.push(ColorSceneDraw {
@@ -513,83 +520,81 @@ impl<'m> DrawCtx<'_, 'm> {
         // same PROT 0874 mesh as the field. Both world-map cameras
         // compose FIELD_WORLD_FLIP, so the un-flipped `actor_model`
         // (translation * heading yaw) is the correct frame, same as
-        // the field branch. Hidden while a cutscene timeline owns
-        // the map (the opening fly-in shows the bare continent) -
-        // the same gate the marker overlay uses.
+        // the field branch. A cutscene draws him too unless its script
+        // hides him (render scale `0`, as the opening fly-in does): Noa
+        // looks about her on the overworld the first time she leaves
+        // Snowdrift Cave (`map01` P2[9]).
         // Everything after the landmarks is the leader: an actor draw
         // (no SSAO on it, as on the field).
         self.r
             .set_occlusion_env_draws(draws.len(), color_draws.len());
-        if !app.session.host.world.overworld_hides_lead() {
-            let w = &app.session.host.world;
-            let player = w.player_actor_slot.and_then(|pslot| {
-                // Only a successfully uploaded player mesh draws: the
-                // naive pre-bind (actor K -> scene TMD K) would show
-                // an unrelated scene mesh as "the player".
-                if !app.drained_spawn_slots.contains(&pslot) {
-                    return None;
+        let w = &app.session.host.world;
+        let player = w.player_actor_slot.and_then(|pslot| {
+            // Only a successfully uploaded player mesh draws: the
+            // naive pre-bind (actor K -> scene TMD K) would show
+            // an unrelated scene mesh as "the player".
+            if !app.drained_spawn_slots.contains(&pslot) {
+                return None;
+            }
+            let slot = pslot as usize;
+            let tmd_idx = w.actors.get(slot)?.tmd_binding?;
+            Some((slot, tmd_idx))
+        });
+        if let Some((slot, tmd_idx)) = player {
+            let mesh = posed_overrides
+                .get(slot)
+                .and_then(|o| o.as_ref())
+                .or_else(|| store.meshes.get(tmd_idx));
+            // A GTE-placed body (`PosedFrame::posed_exact`, under PSX
+            // mode) is world space: the camera alone, its clip too.
+            let exact = store.posed.posed_exact.get(slot).copied().unwrap_or(false)
+                && posed_overrides.get(slot).is_some_and(Option::is_some);
+            let model = if exact {
+                Mat4::IDENTITY
+            } else {
+                app.actor_model(slot)
+            };
+            if let Some(mesh) = mesh {
+                if let Some(c) = effect_clip(
+                    legaia_engine_field::object_tint::ActorTintKey::Player,
+                    &model,
+                ) {
+                    clip_marks.push((draws.len(), c));
                 }
-                let slot = pslot as usize;
-                let tmd_idx = w.actors.get(slot)?.tmd_binding?;
-                Some((slot, tmd_idx))
-            });
-            if let Some((slot, tmd_idx)) = player {
-                let mesh = posed_overrides
-                    .get(slot)
-                    .and_then(|o| o.as_ref())
-                    .or_else(|| store.meshes.get(tmd_idx));
-                // A GTE-placed body (`PosedFrame::posed_exact`, under PSX
-                // mode) is world space: the camera alone, its clip too.
-                let exact = store.posed.posed_exact.get(slot).copied().unwrap_or(false)
-                    && posed_overrides.get(slot).is_some_and(Option::is_some);
-                let model = if exact {
+                if link_marks {
+                    link_rank_marks.push((draws.len(), overworld_link_rank(Link::Player, (0, 0))));
+                }
+                draws.push(SceneDraw {
+                    mesh,
+                    mvp: cam * model,
+                    cue: player_tint_cue,
+                });
+            }
+            // The untextured colour half (pants / sleeves), same
+            // pairing as the field branch.
+            if let Some((cidx, cslot)) = app.player_color_draw
+                && let Some(cmesh) = player_color_posed
+                    .as_ref()
+                    .or_else(|| store.color_meshes.get(cidx))
+            {
+                let cmodel = if store.posed.player_exact && player_color_posed.is_some() {
                     Mat4::IDENTITY
                 } else {
-                    app.actor_model(slot)
+                    app.actor_model(cslot)
                 };
-                if let Some(mesh) = mesh {
-                    if let Some(c) = effect_clip(
-                        legaia_engine_field::object_tint::ActorTintKey::Player,
-                        &model,
-                    ) {
-                        clip_marks.push((draws.len(), c));
-                    }
-                    if link_marks {
-                        link_rank_marks
-                            .push((draws.len(), overworld_link_rank(Link::Player, (0, 0))));
-                    }
-                    draws.push(SceneDraw {
-                        mesh,
-                        mvp: cam * model,
-                        cue: player_tint_cue,
-                    });
+                if let Some(c) = effect_clip(
+                    legaia_engine_field::object_tint::ActorTintKey::Player,
+                    &cmodel,
+                ) {
+                    color_clip_marks.push((color_draws.len(), c));
                 }
-                // The untextured colour half (pants / sleeves), same
-                // pairing as the field branch.
-                if let Some((cidx, cslot)) = app.player_color_draw
-                    && let Some(cmesh) = player_color_posed
-                        .as_ref()
-                        .or_else(|| store.color_meshes.get(cidx))
-                {
-                    let cmodel = if store.posed.player_exact && player_color_posed.is_some() {
-                        Mat4::IDENTITY
-                    } else {
-                        app.actor_model(cslot)
-                    };
-                    if let Some(c) = effect_clip(
-                        legaia_engine_field::object_tint::ActorTintKey::Player,
-                        &cmodel,
-                    ) {
-                        color_clip_marks.push((color_draws.len(), c));
-                    }
-                    color_link_rank_marks
-                        .push((color_draws.len(), overworld_link_rank(Link::Player, (0, 0))));
-                    color_draws.push(ColorSceneDraw {
-                        mesh: cmesh,
-                        mvp: cam * cmodel,
-                        cue: player_tint_cue,
-                    });
-                }
+                color_link_rank_marks
+                    .push((color_draws.len(), overworld_link_rank(Link::Player, (0, 0))));
+                color_draws.push(ColorSceneDraw {
+                    mesh: cmesh,
+                    mvp: cam * cmodel,
+                    cue: player_tint_cue,
+                });
             }
         }
         // The placed actors walk with the leader's draws: the fishing signs, a

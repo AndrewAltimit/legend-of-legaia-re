@@ -786,7 +786,7 @@ pub fn battle_spell_window_text(
         // a space on - with the escape sprites attached, lay it out whole.
         if let Some(op) = row.icon.filter(|op| font.escape_cell(*op).is_some()) {
             let mut bytes = vec![0xCE, op, b' '];
-            bytes.extend(row.name.bytes());
+            bytes.extend(legaia_font::text_bytes(row.name));
             emit_layout(
                 &mut out,
                 &font.layout(&bytes),

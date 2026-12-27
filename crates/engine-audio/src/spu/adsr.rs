@@ -240,12 +240,18 @@ impl AdsrState {
             return out;
         }
         self.divider = 0;
+        self.take_step(cfg, spec.step);
+        out
+    }
+
+    /// Move the level by one `step` and turn the phase where that ends it.
+    fn take_step(&mut self, cfg: &AdsrConfig, step: i32) {
         let rising = match self.phase {
             Phase::Attack => true,
             Phase::Sustain => !cfg.sustain_decrease,
             _ => false,
         };
-        let next = i32::from(self.level) + spec.step;
+        let next = i32::from(self.level) + step;
         self.level = if next > 0x7FFF {
             if rising { 0x7FFF } else { 0 }
         } else if next < 0 {
@@ -275,7 +281,57 @@ impl AdsrState {
             }
             _ => {}
         }
-        out
+    }
+}
+
+impl AdsrState {
+    /// `n` ticks at once, for a voice nobody listens to: the state after them
+    /// is the one `n` calls of [`Self::tick`] leave, reached by going from one
+    /// level step to the next instead of a sample at a time.
+    pub fn advance(&mut self, cfg: &AdsrConfig, mut n: u32) {
+        while n > 0 && self.phase != Phase::Off {
+            if self.phase == Phase::Attack && self.level == 0x7FFF {
+                self.phase = Phase::Decay;
+            }
+            // A sustain that rises has nowhere to go from the peak. Its
+            // divider is left where it stands: the key-off that ends the
+            // phase zeroes it.
+            if self.phase == Phase::Sustain && !cfg.sustain_decrease && self.level == 0x7FFF {
+                return;
+            }
+            let phase = self.phase;
+            let EnvStep { step, divinco } = self.step_spec(cfg);
+            if divinco == 0 {
+                return;
+            }
+            // Every increment is a power of two, so the ticks to the next
+            // carry are a shift.
+            let shift = divinco.trailing_zeros();
+            let ticks = |left: u32| (left + divinco - 1) >> shift;
+            let carry = ticks(0x8000 - self.divider);
+            if carry > n {
+                self.divider += n * divinco;
+                return;
+            }
+            self.divider = 0;
+            self.take_step(cfg, step);
+            n -= carry;
+            // A straight ramp repeats the same step: take all that stay
+            // short of the end the phase turns at.
+            let straight = match self.phase {
+                Phase::Attack => !cfg.attack_exp,
+                Phase::Sustain => !cfg.sustain_exp,
+                Phase::Release => !cfg.release_exp,
+                Phase::Decay | Phase::Off => false,
+            };
+            if straight && phase == self.phase {
+                let level = i32::from(self.level);
+                let room = if step < 0 { level - 1 } else { 0x7FFE - level };
+                let steps = (n / ticks(0x8000)).min((room.max(0) / step.abs()) as u32);
+                self.level = (level + step * steps as i32) as u16;
+                n -= steps * ticks(0x8000);
+            }
+        }
     }
 }
 
@@ -340,6 +396,47 @@ mod tests {
     fn step(s: &mut AdsrState, cfg: &AdsrConfig) -> u16 {
         s.tick(cfg);
         s.level
+    }
+
+    /// Many ticks at once leave the envelope where the same ticks one by one
+    /// do, over every phase and rate class, with a key-off in between.
+    #[test]
+    fn advance_lands_where_single_ticks_do() {
+        let words = [
+            (0x80FF, 0x5FD1),
+            (0x0000, 0x0000),
+            (0xA8C7, 0xDFCC),
+            (0x3FA8, 0x4A2F),
+            (0xFF85, 0x9FE6),
+            (0x2B1F, 0x7FFF),
+        ];
+        // Those, and a spread over every bit of both words.
+        let spread = (1..400u32).map(|k| {
+            let w = k.wrapping_mul(0x9E37_79B1);
+            ((w >> 16) as u16, w as u16)
+        });
+        for (a, b) in words.into_iter().chain(spread) {
+            let cfg = AdsrConfig::from_words(a, b);
+            let (mut one, mut many) = (AdsrState::default(), AdsrState::default());
+            one.key_on();
+            many.key_on();
+            for k in 0..400u32 {
+                if k == 150 {
+                    one.key_off();
+                    many.key_off();
+                }
+                let n = 1 + (k * 37) % 800;
+                for _ in 0..n {
+                    one.tick(&cfg);
+                }
+                many.advance(&cfg, n);
+                assert_eq!(
+                    (one.phase, one.level),
+                    (many.phase, many.level),
+                    "{a:04x} {b:04x} after {k}"
+                );
+            }
+        }
     }
 
     /// Default ADSR (all-zero shifts) ramps to peak in three ticks: each

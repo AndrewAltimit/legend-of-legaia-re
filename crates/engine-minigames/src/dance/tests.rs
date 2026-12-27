@@ -835,9 +835,9 @@ fn the_widget_ids_upper_bits_override_the_records_blend() {
 }
 
 #[test]
-fn the_human_always_lands_in_the_centre_score_box() {
-    // Whichever mode, slot 0 (the human) is in the centre box except in
-    // the finals, where the mode global rotates the trio.
+fn the_human_has_the_centre_score_box_except_in_the_finals() {
+    // The tuple is (centre, left, right) and slot 0 is the human. The finals
+    // (mode 1) put the human on the right.
     assert_eq!(dance_score_box_slots(0), Some((0, 1, 2)));
     assert_eq!(dance_score_box_slots(1), Some((1, 2, 0)));
     assert_eq!(dance_score_box_slots(2), Some((0, 2, 1)));

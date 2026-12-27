@@ -7,48 +7,48 @@
 <section class="doc-section" id="terms">
   <a id="pages"></a>
   <h2>Terms</h2>
-  <p><a href="../subsystems/cast-module.html">Cast modules</a> are the 64 small overlays, PROT 0903 to 0966, that each hold the program of one summon or special attack. An entry names a module by its PROT number or by its summon (Gimard is PROT 0903, Theeder 0904, Gizam 0906).</p>
+  <p><a href="../subsystems/cast-module.html">Cast modules</a> are the 64 small overlays, PROT 0903 to 0966, that each contain the program of one summon or special attack. An entry names a module by its PROT number or by its summon (Gimard is PROT 0903, Theeder 0904, Gizam 0906).</p>
   <dl class="kv terms stack">
     <dt>Vsync, pass, tick</dt>
     <dd>A <strong>vsync</strong> is one screen refresh, 60 a second. A <strong>pass</strong> is one run of the game's per-frame logic; in battle it is also called a battle frame. A <strong>tick</strong> in the port is one <code>World::tick</code>, which advances the simulation by exactly one vsync. All three are in the <a href="../reference/glossary.html#t-vsync-pass-frame-step">glossary</a>.</dd>
     <dt>Frame step</dt>
-    <dd>How many vsyncs one pass spans: the scratchpad byte <code>0x1F800393</code>, <code>1</code> to <code>4</code>. Timers and movement inside a pass are scaled by it, so one retail pass drains a timer by the whole step. The entries write it as <code>step</code> or <code>delta</code>.</dd>
+    <dd>How many vsyncs one pass covers: the scratchpad byte <code>0x1F800393</code>, <code>1</code> to <code>4</code>. Timers and movement inside a pass are scaled by it, so one retail pass decreases (<em>drains</em>) a timer by the whole step. The entries write it as <code>step</code> or <code>delta</code>.</dd>
     <dt>Scalar</dt>
-    <dd>The speed scalar byte <code>*(0x1F80037D)</code>. A module's countdown is seeded as a multiple of it and drained each pass by a multiple of the frame step, which is why the entries write drains as <code>scalar * step</code>.</dd>
+    <dd>The speed scalar byte <code>*(0x1F80037D)</code>. A module's countdown starts at a multiple of it, and each pass drains it in proportion to the frame step. The entries write such a drain as <code>scalar * step</code>.</dd>
     <dt>Tick body</dt>
-    <dd>The routine of a cast module that the battle state machine re-enters every pass until it answers "done". It is a dispatcher over its own phase byte at battle context <code>+0x279</code> (<a href="../subsystems/cast-module.html#phase">the module phase machine</a>).</dd>
+    <dd>The routine of a cast module that the battle state machine calls every pass until it returns "done". It is a dispatcher over its own phase byte at battle context <code>+0x279</code> (<a href="../subsystems/cast-module.html#phase">the module phase machine</a>).</dd>
     <dt><a href="../reference/glossary.html#t-arm">Arm</a></dt>
-    <dd>One phase of a module: "Gimard's arm 11" is phase 11 of that summon's tick body. The last arm, <code>0xFF</code> or the one that answers zero, is Done.</dd>
+    <dd>One phase of a module: "Gimard's arm 11" is phase 11 of that summon's tick body. The last arm, <code>0xFF</code> or the one that returns zero, is Done.</dd>
     <dt><a href="../reference/glossary.html#t-seat">Seat</a></dt>
     <dd>One of the eight slots of the battle actor table: the party in <code>0</code> to <code>2</code>, monsters from <code>3</code>, and seat <code>7</code> for a summoned creature. Offsets such as <code>+0x04</code> (the colour word) or <code>+0x72</code> (the render node scale) are into a seat's actor record.</dd>
     <dt>Walk</dt>
     <dd>A test that runs a whole module in the interpreter from arm 0 to its end, pass by pass, and compares after every pass. The <a href="retail-kernel-differential-cast-walks.html">cast walks page</a> introduces the capture walk, the summon walk and the chain-body walk; this page adds the tick-body walk.</dd>
     <dt>Shadow</dt>
-    <dd>An engine <code>World</code> seated off the same actor records as the retail run and stepped beside it, so every layer of the engine that writes a seat is in the comparison.</dd>
+    <dd>An engine <code>World</code> that is set up from the same actor records as the retail run and stepped beside it, so that the comparison includes every layer of the engine that writes a seat.</dd>
     <dt>Director, band, host, fold</dt>
-    <dd>Names for the port's side. A <strong>director</strong> is the Rust counterpart of one module: it carries the module's phase chain and builds its camera shots. The <a href="../reference/glossary.html#t-band"><strong>band</strong></a> is the run of action-state-machine states that plays a cast, and the engine code that runs a module under them; its <em>module half</em> is the creature feeds, the module's pass, and the creature and seat writes. The <strong>host</strong> is that surrounding <code>World</code> code. The <strong>fold</strong> is the host landing a module's hit (damage, reaction, turn) on the pass the director's hit arm leaves.</dd>
+    <dd>Names for the port's side. A <strong>director</strong> is the Rust counterpart of one module. It follows the module's phase chain and builds its camera shots. The <a href="../reference/glossary.html#t-band"><strong>band</strong></a> is the range of action-state-machine states that plays a cast, and also the engine code that runs a module in those states. Its <em>module half</em> is the creature's inputs, the module's pass, and the creature and seat writes. The <strong>host</strong> is that surrounding <code>World</code> code. In the <strong>fold</strong>, the host applies a module's hit (damage, reaction, turn) on the pass on which the director's hit arm ends.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="the-tick-body-walk">
   <h2>The tick-body walk</h2>
-  <p>A summon's tick body is the routine that the battle re-enters on every pass while the cast plays. <code>cast_theeder</code>'s walk runs a tick body from arm 0 to its end beside the band's module half (<code>World::drive_summon_module_pass</code>) on retail's phase, like the <a href="retail-kernel-differential-cast-walks.html#the-summon-band-shadow">summon walk</a>.</p>
+  <p>A summon's tick body is the routine that the battle calls on every pass while the cast plays. <code>cast_theeder</code>'s walk runs a tick body from arm 0 to its end beside the band's module half (<code>World::drive_summon_module_pass</code>) on retail's phase, like the <a href="retail-kernel-differential-cast-walks.html#the-summon-band-shadow">summon walk</a>.</p>
   <a id="tick-walk-layouts"></a><a id="tick-walk-barra"></a><a id="tick-walk-solo"></a><a id="tick-walk-spikefish"></a>
   <h3 id="runs">Runs</h3>
   <ul class="bullets">
-    <li>Each layout runs twice more mirrored. The sides are swapped, so the creature faces the other half-turn and every sine and cosine rounding fix-up runs both ways.</li>
-    <li>Every layout runs once on the row as a group, and once on one seat with a monster fallen and one Stoned.</li>
-    <li>Every wait is made to hold: the band's timer runs into the side-band arm, the creature's clip is held off its park, each struck monster plays its reaction for 250 passes, and a kill fades slowly.</li>
-    <li>Each image's drive poll answers busy for its arm's first three passes, with the shadow's drive in flight.</li>
-    <li>Every body also runs on a solo party: <code>ctx+0 = 1</code>, the roster bytes <code>0x8007BD10</code> of seats 1 and 2 cleared (the group aim <code>FUN_801DCEAC</code> reads a party seat live on its byte), and the shadow seated on one party slot with the monsters straight after it, its target codes and scripted rolls mapped between the two seat spaces. This drives the loops over the party after the lead (<code>ctx+0 - 1</code>, PROT 0919's <code>0x801F8408</code>, PROT 0930's <code>0x801F7C18</code>).</li>
-    <li>PROT 0917 (Barra) runs on two more layouts, its victim on a seat that the rolls leave standing and the row off the floor, with the side-band stage raised again once arm 1's TR y climb is through and the creature's word held up on arm <code>0xF</code>'s first spent passes.</li>
-    <li>PROT 0925's arm 8 runs once on a scripted fight, which takes the round tail in place of the flee (<code>0x801F73F0</code>), over party rows with a member down and item turns with and without a turn left, against <code>spikefish_round_tail</code>.</li>
+    <li>Each layout also runs twice mirrored. The sides are swapped, so the creature faces the opposite way and every rounding correction of a sine or cosine is tested with both signs.</li>
+    <li>Every layout runs once with the whole row as the target, and once with a single target, one dead monster and one Stoned.</li>
+    <li>Every wait is made to last: the band's timer keeps running into the side-band arm, the creature's clip ends late, each struck monster plays its reaction for 250 passes, and a killed monster fades slowly.</li>
+    <li>Each image's drive poll returns "busy" for its arm's first three passes, and the shadow's drive is busy for the same time.</li>
+    <li>Every body also runs with a party of one. <code>ctx+0</code> is <code>1</code> and the roster bytes <code>0x8007BD10</code> of seats 1 and 2 are cleared, because the group aim <code>FUN_801DCEAC</code> treats a party seat as occupied if its byte is set. The shadow has one party slot with the monsters directly after it, so its target codes and scripted rolls are converted between the two seat numberings. These runs test the loops over the party after the lead (<code>ctx+0 - 1</code>, PROT 0919's <code>0x801F8408</code>, PROT 0930's <code>0x801F7C18</code>).</li>
+    <li>PROT 0917 (Barra) runs on two more layouts, one with its victim on a seat that survives the rolls and one with the row off the floor. In these the side-band stage is set again after arm 1's TR y climb, and the creature's word stays set for the first passes of arm <code>0xF</code> after its countdown.</li>
+    <li>PROT 0925's arm 8 runs once in a scripted fight, where it runs the end of the round (<code>0x801F73F0</code>) instead of the flee. It is compared with <code>spikefish_round_tail</code>, over party rows with a dead member and item turns with and without a turn left.</li>
   </ul>
   <a id="tick-walk-compare"></a><a id="tick-walk-facing"></a><a id="tick-walk-camera"></a><a id="tick-walk-gaps"></a>
-  <h3 id="what-is-compared">What is compared</h3>
+  <h3 id="what-is-compared">Compared values</h3>
   <p>After each pass these must match: the port's phase, the shot it builds (<code>FUN_801D829C</code>'s arguments against the run's <code>camera_shot</code>), every seat's colour word, render flag, status word and HP, and each monster's staged reaction and facing.</p>
-  <p>The walk also compares where the camera is headed. The walk's builder puts each shot on the camera globals at once, and the shadow's battle camera stands on the globals as each pass opens, so the directors read retail's live yaw, pitch, TR and focus (<code>World::feed_seru_cam</code>). The band's run (its shot, drift, TR z store and nudge) on the globals that the pass opened on is compared with the globals that retail's pass leaves. This covers the host's module half as well as the director, and lets the walk drive PROT 0917 (Barra, whose arm 1 climbs the TR y that arm 0's shot stored) and PROT 0922 (Puera, whose parts the walk hands out as it spawns them) through to Done.</p>
-  <p>Left out of the camera comparison (<code>camera_gaps</code> in the test) are PROT 0928's roll, PROT 0925's arm 8 exit and PROT 0908's arm 8, where the creature stands on the victim. Theeder's arm-12 cone is paced apart on purpose: it is tested on the port's step-4 ticks, so the pass that strikes a seat is not compared, only that each seat the port strikes retail strikes and that both store the same.</p>
+  <p>The walk also compares the camera's target position. The walk's builder writes each shot to the camera globals at once. The shadow's battle camera is set to the globals at the start of each pass, so the directors read retail's current yaw, pitch, TR and focus (<code>World::feed_seru_cam</code>). The band then applies its shot, drift, TR z store and nudge to these globals, and the result is compared with the globals after retail's pass. This covers the host's module half as well as the director. It also allows the walk to run two more modules to Done: PROT 0917 (Barra), whose arm 1 climbs from the TR y that arm 0's shot stored, and PROT 0922 (Puera), whose parts the walk provides as they are spawned.</p>
+  <p>The camera comparison leaves out PROT 0928's roll, PROT 0925's arm 8 exit and PROT 0908's arm 8, where the creature stands on the victim (<code>camera_gaps</code> in the test). The timing of Theeder's arm-12 cone differs from retail's on purpose, because the port tests the cone on its step-4 ticks. For this arm the test does not compare the pass on which a seat is struck. It checks that retail strikes each seat that the port strikes and that both store the same values.</p>
   <a id="tick-walk-theeder-gizam"></a>
   <h3 id="differences-found">Differences found</h3>
   <div class="table-wrap">
@@ -56,158 +56,158 @@
     <thead><tr><th>Module</th><th>Arm</th><th>Retail</th></tr></thead>
     <tbody>
       <tr><td>PROT 0904 (Theeder)</td><td>strike</td><td>Stores the full blue flash <code>0x3FF00000</code> (<code>lui 0x3ff0</code> at <code>0x801F7DA8</code>). The port stored <code>0x03FF0000</code>.</td></tr>
-      <tr><td>PROT 0904 (Theeder)</td><td>13</td><td>Retracts its trail once a pass. The World marks each battle frame's first tick (<code>TheederTrail::set_pass</code>); a fixed count of four ticks a pass had held the arm four times as long in one-vsync passes.</td></tr>
-      <tr><td>PROT 0906 (Gizam)</td><td>sweep</td><td>Sets its Venom bit on every seat that it reaches (<code>0x801F749C</code>) and turns the struck seats. The port set no bit, since the band feeds that body no roll, and turned none.</td></tr>
+      <tr><td>PROT 0904 (Theeder)</td><td>13</td><td>Retracts its trail once a pass. The World marks each battle frame's first tick (<code>TheederTrail::set_pass</code>). The port used a fixed count of four ticks a pass, so the arm took four times as long in one-vsync passes.</td></tr>
+      <tr><td>PROT 0906 (Gizam)</td><td>sweep</td><td>Sets its Venom bit on every seat that it reaches (<code>0x801F749C</code>) and turns the struck seats. The port did not set the bit, because the band gives that body no roll, and did not turn the seats.</td></tr>
       <tr><td>Zenoir</td><td>6</td><td>Turns its creature and its victim</td></tr>
       <tr><td>PROT 0920</td><td>10</td><td>Waits for the row. The port ended on the countdown.</td></tr>
-      <tr><td>Spoon</td><td>8</td><td>Reads its yaw as the pass opens (<code>0x801F84E0</code>), before the drain at <code>0x801F8520</code></td></tr>
-      <tr><td>Gilium</td><td><code>0x16</code></td><td>Pulls on every pass, ahead of the word's test and through the row wait (<code>0x801F8A74..0x801F8AA0</code>). The port pulled only while the word ran.</td></tr>
+      <tr><td>Spoon</td><td>8</td><td>Reads its yaw at the start of the pass (<code>0x801F84E0</code>), before the drain at <code>0x801F8520</code></td></tr>
+      <tr><td>Gilium</td><td><code>0x16</code></td><td>Pulls on every pass, before the word's test and during the wait for the row (<code>0x801F8A74..0x801F8AA0</code>). The port pulled only while the word ran.</td></tr>
       <tr><td>PROT 0917 (Barra)</td><td><code>0xF</code></td><td>Waits on the creature's word, so the cast does not end before the fade (<code>0x801F816C..0x801F8174</code>)</td></tr>
-      <tr><td>PROT 0917 (Barra)</td><td><code>0xC</code></td><td>Leaves the focus on arm <code>0xB</code>'s cut, twice the victim's drop. The port zeroed it.</td></tr>
-      <tr><td>PROT 0934 (Ozma)</td><td>5 to 9</td><td>Reads the pass word <code>0x801FA408</code> for its low bit and bumps it once a pass (<code>0x801F6FAC..0x801F701C</code>), so the shake flips on every battle frame. The port flipped it every four vsyncs, which agrees at step 4 alone.</td></tr>
+      <tr><td>PROT 0917 (Barra)</td><td><code>0xC</code></td><td>Keeps the focus of arm <code>0xB</code>'s cut, twice the victim's drop. The port set it to zero.</td></tr>
+      <tr><td>PROT 0934 (Ozma)</td><td>5 to 9</td><td>Uses the low bit of the pass word <code>0x801FA408</code> and adds one to the word each pass (<code>0x801F6FAC..0x801F701C</code>), so the shake changes direction on every battle frame. The port changed it every four vsyncs, which is right only at step 4.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Facing is compared on every pass over the summon and Seru bodies whose strikes turn their seats (PROT 0905, 0908, 0916, 0920, 0921, 0923, 0927, 0930, 0932, 0934; <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module/notes-seru.md#a-strike-turns-the-seat-it-hits" target="_blank" rel="noopener">the cast-module page's table</a>), on runs that the summon walk's fold does not make.</p>
+  <p>Facing is compared on every pass for the summon and Seru bodies whose strikes turn the struck seats (PROT 0905, 0908, 0916, 0920, 0921, 0923, 0927, 0930, 0932, 0934; <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module/notes-seru.md#a-strike-turns-the-seat-it-hits" target="_blank" rel="noopener">the cast-module page's table</a>), on runs that the summon walk's fold does not make.</p>
 </section>
 
 <section class="doc-section" id="both-walks-at-frame-steps-above-1">
   <a id="step-how"></a>
-  <h2>Both walks at frame steps above 1</h2>
-  <p>A console's battle CD timing gives battle frames of 2 vsyncs and more, and the engine's own clock runs Zenoir's arms 8 to 12 at step 4 in a PCSX-paced cast. Both walks therefore run every body at frame steps 1, 2, 3 and 4: retail's step byte <code>0x1F800393</code>, the director's <code>frame_step</code> and the shadow's battle frame clock.</p>
-  <p>The shadow's pass is the host's (<code>World::drive_summon_module_frame</code>, <code>World::module_pass</code> over <code>delta</code> one-vsync ticks, stopping on the tick where an arm hands over). The summon walk runs its director the same way, feeds the live yaw, pitch, TR and the creature's cursor between ticks, and applies the rest of the pass's drift and nudge after a handing tick, as the host does (<code>World::drift_rest_of_pass</code>). At step 1 every tick is a pass.</p>
+  <h2>Frame steps above 1</h2>
+  <p>On a console, CD timing gives battle frames of 2 vsyncs and more, and the engine's own clock runs Zenoir's arms 8 to 12 at step 4 in a PCSX-paced cast. The summon walk and the tick-body walk therefore run every body at frame steps 1, 2, 3 and 4. The step is set in retail's step byte <code>0x1F800393</code>, the director's <code>frame_step</code> and the shadow's battle frame clock.</p>
+  <p>The shadow runs its pass with the host's code (<code>World::drive_summon_module_frame</code>): <code>World::module_pass</code> runs <code>delta</code> one-vsync ticks and stops at the tick on which an arm ends. On this page that tick is the arm's <em>last tick</em>. The summon walk runs its director the same way and gives it the current yaw, pitch, TR and the creature's cursor between ticks. After an arm's last tick it applies the rest of the pass's drift and nudge, as the host does (<code>World::drift_rest_of_pass</code>). At step 1 every tick is a pass.</p>
   <a id="step-first-round"></a><a id="step-shot-word"></a><a id="step-owed-store"></a><a id="step-poll-drain"></a><a id="step-mule-wave"></a><a id="step-iota-pull"></a>
   <h3 id="rules-for-a-pass-longer-than-one-tick">Rules for a pass longer than one tick</h3>
-  <p>The differences that appear only above step 1 are places where the port did on every tick what retail does once a pass. Each is fixed from the disassembly and falls under one of these rules.</p>
+  <p>The differences that appear only above step 1 are places where the port did something on every tick that retail does once a pass. Each was fixed from the disassembly and falls under one of these rules.</p>
   <a id="step-gate-latch"></a><a id="step-second-round"></a>
-  <h4 id="gate-words">Gate words</h4>
-  <p>A gate reads the word that the pass opened on. Retail tests a word once, ahead of its drain (<code>if (word &gt; 0) { word -= drain; &lt;push&gt;; busy }</code>), and takes that branch for the whole pass. Run per tick, a later tick found the word spent and pushed nothing, or left the arm a pass early. The host latches the word (<code>ModuleCamState::latch_pass_word</code>) and the gates read it (<code>pass_word</code>).</p>
+  <h4 id="gate-words">Gates test the word from the start of the pass</h4>
+  <p>A gate is the test that decides whether an arm goes on or ends. It uses the value that the word has at the start of the pass. Retail tests the word once, before it drains it (<code>if (word &gt; 0) { word -= drain; &lt;push&gt;; busy }</code>), and that decision is valid for the whole pass. When the port tested on every tick, a later tick could find that the word had run out. It then moved nothing, or ended the arm a pass early. The host now saves the word at the start of the pass (<code>ModuleCamState::latch_pass_word</code>), and the gates read the saved value (<code>pass_word</code>).</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Where</th><th>Detail</th></tr></thead>
     <tbody>
-      <tr><td>Slippery's arms 1 to 3 and last arm, Iota's drained arms, Gilium's <code>counted_if_positive</code>, Puera's drifts, Spoon's and Ultimate Rave's pushes, the poll hold's spent test</td><td>read <code>pass_word</code></td></tr>
+      <tr><td>Slippery's arms 1 to 3 and last arm, Iota's arms with a drain, Gilium's <code>counted_if_positive</code>, Puera's drifts, Spoon's and Ultimate Rave's pushes, the poll wait's test for a finished word</td><td>read <code>pass_word</code></td></tr>
       <tr><td>Barra's arm 1 climb</td><td>tests its TR y the same way (<code>pass_tr_y</code>)</td></tr>
-      <tr><td>Drained pushes of Gimard, Theeder, Gizam, Gola Gola, Palma, Mule and Meta</td><td>inside the word's <code>blez</code></td></tr>
-      <tr><td>Puera's arm 4 slide</td><td><code>0x801F6E40</code>; carries the creature past <code>0x80</code> at step 3</td></tr>
+      <tr><td>Pushes of Gimard, Theeder, Gizam, Gola Gola, Palma, Mule and Meta that go with a drain</td><td>inside the word's <code>blez</code></td></tr>
+      <tr><td>Puera's arm 4 slide</td><td><code>0x801F6E40</code>; moves the creature past <code>0x80</code> at step 3</td></tr>
       <tr><td>Gilium's arm 4 rise</td><td>its pass stores <code>z = 0x400</code> and scale <code>0x1000</code> (<code>0x801F718C</code> / <code>0x801F71A4</code>)</td></tr>
-      <tr><td>Puera's arm 8 cursor</td><td>a word tested against the pass's whole step decides on the opening tick (<code>slt</code> on <code>scalar * delta</code> at <code>0x801F714C</code>, <code>Gate::RampDown</code>)</td></tr>
+      <tr><td>Puera's arm 8 cursor</td><td>the word is compared with the pass's whole step, so the first tick decides (<code>slt</code> on <code>scalar * delta</code> at <code>0x801F714C</code>, <code>Gate::RampDown</code>)</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Barra's arm 6 arc is the exception and tests the pass's end word (<code>slti 0xa1</code>).</p>
-  <h4 id="aim-of-a-shot">Aim of a shot</h4>
-  <p>A shot aims on the word as the pass opened it. Ultimate Rave's arm 4 sweep, Barra's arm <code>0xF</code> ease, Puera's arm 12 and Spoon's arm 8 aim on the same word on every tick. Barra's arm <code>0xF</code> reads its word unclamped (<code>0x801F8084</code>).</p>
-  <h4 id="stores-owed-at-a-hand-over">Stores owed at a hand-over</h4>
-  <p>The tick that hands over to the next arm owes the rest of the pass. Retail makes a store of the whole <code>scalar * delta</code> in one pass, often ahead of the gate that leaves the arm.</p>
+  <p>Barra's arm 6 arc is the exception and tests the word at the end of the pass (<code>slti 0xa1</code>).</p>
+  <h4 id="aim-of-a-shot">Camera shots also use the word from the start of the pass</h4>
+  <p>In Ultimate Rave's arm 4 sweep, Barra's arm <code>0xF</code> ease, Puera's arm 12 and Spoon's arm 8, the shot is aimed with the same word on every tick of the pass. Barra's arm <code>0xF</code> reads its word unclamped (<code>0x801F8084</code>).</p>
+  <h4 id="stores-owed-at-a-hand-over">Movement on the last pass of an arm</h4>
+  <p>In retail, one pass moves a value by the whole <code>scalar * delta</code>, often before the gate that ends the arm. When an arm of the port ends in the middle of a pass, its last tick therefore has to add the movement of the ticks that no longer run.</p>
   <div class="table-wrap">
   <table class="compact">
-    <thead><tr><th>Cast</th><th>Stores owed</th></tr></thead>
+    <thead><tr><th>Cast</th><th>Movement to complete</th></tr></thead>
     <tbody>
       <tr><td>Mule</td><td>arm 3 and 4 anchor and count</td></tr>
-      <tr><td>Zenoir</td><td>arm 9, <code>0xA</code>, <code>0xB</code> and <code>0xC</code> lift; arm 7 word ahead of its tween</td></tr>
+      <tr><td>Zenoir</td><td>arm 9, <code>0xA</code>, <code>0xB</code> and <code>0xC</code> lift; arm 7 word before its tween</td></tr>
       <tr><td>Jedo</td><td>arm 5 and 6 creature advance</td></tr>
       <tr><td>Iota</td><td>arm 1 drain; arm 9 sink and shrink</td></tr>
       <tr><td>Gilium</td><td>arm 1 drain</td></tr>
       <tr><td>Gola Gola</td><td>hit-arm yaw (the shot reads the global after the pass's whole drift)</td></tr>
       <tr><td>Mushura</td><td>arms 6 to 8 creature run</td></tr>
-      <tr><td>Puera</td><td>arm 4 slide; arm 12 sink; arm <code>0xB</code> sink of <code>2 * scalar * delta</code> ahead of its gate (<code>0x801F7330..0x801F734C</code>)</td></tr>
+      <tr><td>Puera</td><td>arm 4 slide; arm 12 sink; arm <code>0xB</code> sink of <code>2 * scalar * delta</code> before its gate (<code>0x801F7330..0x801F734C</code>)</td></tr>
       <tr><td>Terra</td><td>arms <code>0x13</code> / <code>0x14</code> creature walk and row turn</td></tr>
       <tr><td>Juggernaut</td><td>arm 19 walk</td></tr>
       <tr><td>Barra</td><td>arm <code>0xD</code> ramp and word; arm <code>0xE</code> flight</td></tr>
       <tr><td>Ozma</td><td>arms 5 and 8 shake rise</td></tr>
       <tr><td>Spikefish</td><td>arm 8 adds <code>step &lt;&lt; 3</code> to the creature's shatter word (<code>spikefish_shatter_add</code>)</td></tr>
-      <tr><td>Gimard</td><td>arm 4 sinks the creature by <code>step * scalar</code> (<code>0x801F6E78..0x801F6E94</code>). Settle arm 12 adds <code>2 * step * scalar</code> to the shatter word on every pass, the one that stores <code>0xFF</code> included (<code>0x801F7698</code> falls into the add at <code>0x801F76A4</code>; <code>gimard_shatter_add</code>, run at steps 1 to 4 by <code>gimards_settle_arm_breaks_the_creature_up_as_retail_does</code>).</td></tr>
+      <tr><td>Gimard</td><td>arm 4 sinks the creature by <code>step * scalar</code> (<code>0x801F6E78..0x801F6E94</code>). Arm 12 (the settle) adds <code>2 * step * scalar</code> to the shatter word on every pass, including the one that stores <code>0xFF</code> (<code>0x801F7698</code> falls into the add at <code>0x801F76A4</code>; <code>gimard_shatter_add</code>, run at steps 1 to 4 by <code>gimards_settle_arm_breaks_the_creature_up_as_retail_does</code>).</td></tr>
       <tr><td>Aluru</td><td>arms <code>0x12</code> / <code>0x13</code> band growth</td></tr>
-      <tr><td>Dark Typhoon</td><td>arm 3 sinks the vortex records by <code>-12 * step</code> a pass ahead of its gate (<code>0x801F71C0..0x801F721C</code>)</td></tr>
+      <tr><td>Dark Typhoon</td><td>arm 3 sinks the vortex records by <code>-12 * step</code> a pass before its gate (<code>0x801F71C0..0x801F721C</code>)</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Dark Typhoon's handing tick had walked once, which left the vortex <code>12</code> short of retail's <code>-0x300</code> and the swirl a row low through the rest of the cast. The part walk of the held ticks (<code>ModulePassMoves::parts</code>, the deltas of <code>CapturePartWrite</code> on the axes that it stores no position of) repeats for the rest of a handing pass beside the seat moves (<code>World::repeat_module_seat_moves</code>). An axis that the handing tick stores takes none: arm 2 parks the vortex at <code>(0, 0x300)</code> on its pass.</p>
+  <p>In Dark Typhoon, the last tick of the arm moved the vortex only once. This left it <code>12</code> short of retail's <code>-0x300</code>, and the swirl was a row too low for the rest of the cast. The host now repeats the movement of the effect parts for the rest of the pass (<code>ModulePassMoves::parts</code>), together with the seat moves (<code>World::repeat_module_seat_moves</code>). It uses the deltas of <code>CapturePartWrite</code>, on the axes for which no position is stored. If the last tick stores a position on an axis, no movement is added there. Arm 2, for example, puts the vortex at <code>(0, 0x300)</code> on its pass.</p>
   <h4 id="stored-values">Stored values</h4>
-  <p>A value that is stored outright is not repeated for the rest of the pass: Aluru's arm 6 yaw store (<code>set_yaw</code>) and Jedo's arm <code>0x1E</code> TR y. A poll that holds an arm about to pass had also kept that tick's rest-of-pass drain (<code>polled_countdown</code>), so Slippery's side-band arm 1 drained <code>3 p</code> a pass, where retail drains <code>2 p</code>.</p>
+  <p>A value that is stored directly is not repeated for the rest of the pass. Examples are Aluru's arm 6 yaw store (<code>set_yaw</code>) and Jedo's arm <code>0x1E</code> TR y. There was a similar error where a poll makes an arm wait that was about to end: the port still applied that tick's drain for the rest of the pass (<code>polled_countdown</code>). Slippery's side-band arm 1 therefore drained <code>3 p</code> a pass, where retail drains <code>2 p</code>.</p>
   <h4 id="routines-that-run-once-a-pass">Routines that run once a pass</h4>
-  <p>These run on one tick of the pass:</p>
+  <p>These run on only one tick of the pass:</p>
   <ul class="bullets">
-    <li>Mule's arm 16 wave walks the front, lifts and rolls the row and strikes once, on the tick that ends the pass. Per tick it rolled damage twice a pass at step 2.</li>
-    <li>Iota's arm 9 pulls each plane coordinate once a pass, a positive one down a step and then a negative one up a step, so a coordinate under one step stands still. Per tick it walked to zero.</li>
-    <li>Fatal Decision scales every drain, spin, spread and snap by the step once a pass. Per tick, arm 7's slowdown spun on each tick's drained word and the wheel could stop on another slot. The host runs the body on the pass's opening tick at the pass's step (<code>World::run_fatal_decision</code>).</li>
+    <li>Mule's arm 16 wave moves the front, lifts and rolls the row and strikes once, on the tick that ends the pass. When it ran on every tick, it rolled damage twice a pass at step 2.</li>
+    <li>Iota's arm 9 pulls each plane coordinate once a pass. It moves a positive one down a step and then a negative one up a step, so a coordinate smaller than one step ends where it was. When it ran on every tick, the coordinate went to zero.</li>
+    <li>Fatal Decision scales every drain, spin, spread and snap by the step once a pass. When it ran on every tick, arm 7's slowdown used a different word on each tick, and the wheel could stop on another slot. The host runs the body on the first tick of the pass with the pass's step (<code>World::run_fatal_decision</code>).</li>
   </ul>
   <h4 id="order-inside-the-pass">Order inside the pass</h4>
-  <p>Mushura's arms 7 and 8 move the creature before the exit's cut reads it (<code>sh v1,0x38(s4)</code> at <code>0x801F72EC</code>, the cut at <code>0x801F7400</code>), so the host runs them ahead of the director. Arm 9 steps the victim back <code>0xCA</code> (<code>0x801F7494</code>) before it turns the creature onto it (<code>0x801F7578</code>).</p>
+  <p>Mushura's arms 7 and 8 move the creature before the exit's cut reads it (<code>sh v1,0x38(s4)</code> at <code>0x801F72EC</code>, the cut at <code>0x801F7400</code>), so the host runs them before the director. Arm 9 moves the victim back by <code>0xCA</code> (<code>0x801F7494</code>) before it turns the creature to face it (<code>0x801F7578</code>).</p>
   <a id="step-four-puera"></a><a id="step-nighto"></a>
   <h3 id="other-differences-by-module">Other differences by module</h3>
   <ul class="bullets">
-    <li><strong>Meta.</strong> Arm 6's exit stores TR y <code>0x3A0</code> and TR z <code>0x720</code> (<code>0x801F70BC..0x801F70C4</code>). At step 1 the drift happens to land there.</li>
-    <li><strong>Puera.</strong> Arm <code>0x13</code> places the creature off the word that its pass has drained, unclamped (<code>0x801F81C4</code>), so a pass that overshoots zero carries it past the end. Arm <code>0x18</code>'s row wait had let go on the port's cap (<code>SETTLE_TICK_LIMIT</code>) before a slow fade ended; the cap counts battle frames and not vsyncs.</li>
-    <li><strong>PROT 0947.</strong> Arm 3 aims on the pass's drained word off the blade that the pass opened on (<code>0x801F70C4..0x801F7104</code>), and arm 4 runs the blade by <code>sin * step &gt;&gt; 6</code> once a pass (<code>0x801F752C..0x801F7594</code>). The port's trail was off retail's points above step 1.</li>
-    <li><strong>PROT 0956.</strong> Arm 3 adds <code>4 * scalar * step</code> to the parts' level once a pass and leaves on a level past <code>0x1000</code> (<code>slti 0x1001</code> at <code>0x801F7130</code>). The port left on reaching it, a pass early at any step.</li>
-    <li><strong>Nighto (PROT 0907).</strong> The kill leg, arm <code>0xE</code>, drains its halfword by the pass's <code>scalar * step</code> (<code>0x801F7E98..0x801F7EB4</code>). The port drained the whole pass on every tick, so above step 1 a resisted instant death ran its wait one and a half to two and a half times too fast. It runs on the walk's fallen runs and odd-step live runs: arm 0's fork word <code>0x801F8534</code> is zeroed, and on the fallen runs the resist word <code>0x801F853C</code> too. The leg's hold on the victim's fade is the tick body's, so the walk leaves that arm's pace to the band shadow.</li>
+    <li><strong>Meta.</strong> Arm 6's exit stores TR y <code>0x3A0</code> and TR z <code>0x720</code> (<code>0x801F70BC..0x801F70C4</code>). At step 1 the drift happens to end on the same values.</li>
+    <li><strong>Puera.</strong> Arm <code>0x13</code> places the creature with the word after the pass's drain, without a clamp (<code>0x801F81C4</code>), so a pass that goes below zero moves it past the end. Arm <code>0x18</code>'s wait for the row used to end at the port's time limit (<code>SETTLE_TICK_LIMIT</code>) before a slow fade had finished. The limit now counts battle frames and not vsyncs.</li>
+    <li><strong>PROT 0947.</strong> Arm 3 aims with the word after the pass's drain and with the blade's position at the start of the pass (<code>0x801F70C4..0x801F7104</code>). Arm 4 moves the blade by <code>sin * step &gt;&gt; 6</code> once a pass (<code>0x801F752C..0x801F7594</code>). Above step 1, the port's trail points differed from retail's.</li>
+    <li><strong>PROT 0956.</strong> Arm 3 adds <code>4 * scalar * step</code> to the parts' level once a pass and ends when the level is above <code>0x1000</code> (<code>slti 0x1001</code> at <code>0x801F7130</code>). The port ended when the level reached that value, a pass early at any step.</li>
+    <li><strong>Nighto (PROT 0907).</strong> Arm <code>0xE</code>, the branch for a kill, drains its halfword by the pass's <code>scalar * step</code> (<code>0x801F7E98..0x801F7EB4</code>). The port drained the whole pass on every tick, so above step 1 the wait after a resisted instant death ran one and a half to two and a half times too fast. The branch runs on the walk's fallen runs and odd-step live runs, where arm 0's fork word <code>0x801F8534</code> is set to zero. On the fallen runs the resist word <code>0x801F853C</code> is zero too. The tick body makes this arm wait for the victim's fade, so its timing is compared in the band shadow and not in this walk.</li>
   </ul>
   <a id="step-gaps-empty"></a>
   <h3 id="waits-on-a-dead-victim">Waits on a dead victim</h3>
-  <p>Aluru's arm <code>0x14</code> and Barra's arm <code>0xF</code> wait on a dead victim's colour word alone (<code>lw v0,4(s3)</code> / <code>bnez</code> at <code>0x801F8870</code> in PROT 0916 and <code>0x801F81A4</code> in PROT 0917), and on a live victim's clip <code>+0x1D9</code> reading idle. The word eases out only under the defeat fade, which the commit's monster-death arm starts at the knockdown's end (<code>0x8004B66C</code>). The port had also let both arms go on the down clip, which above step 1 came before the fade's end.</p>
-  <p>A dead body left lit outside the fade is put into it by the battle fade pass (<code>DEAD_IDLE_FADE_PASSES</code>), so the wait always ends. <code>STEP_GAPS</code>, the test's list of arms that differ above step 1, is empty.</p>
+  <p>For a dead victim, Aluru's arm <code>0x14</code> and Barra's arm <code>0xF</code> wait only for the colour word to reach zero (<code>lw v0,4(s3)</code> / <code>bnez</code> at <code>0x801F8870</code> in PROT 0916 and <code>0x801F81A4</code> in PROT 0917). For a live victim they wait until the clip <code>+0x1D9</code> is idle. Only the defeat fade brings the word to zero, and the commit's monster-death arm starts that fade at the end of the knockdown (<code>0x8004B66C</code>). The port also ended both arms on the down clip, which above step 1 came before the end of the fade.</p>
+  <p>If a dead body is still visible and not fading, the battle fade pass starts its fade (<code>DEAD_IDLE_FADE_PASSES</code>), so the wait always ends. No arm is known to differ above step 1: <code>STEP_GAPS</code>, the test's list of such arms, is empty.</p>
   <a id="step-other-tests"></a><a id="step-capture-side"></a><a id="step-command-prompts"></a>
   <h3 id="other-tests-at-several-steps">Other tests at several steps</h3>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Test</th><th>Steps</th></tr></thead>
     <tbody>
-      <tr><td><code>mule_wave</code>, 600 rounds; the wave's damage, spirit and XP compared live</td><td>1, 2, 3</td></tr>
+      <tr><td><code>mule_wave</code>, 600 rounds; the wave's damage, spirit and XP compared with the real damage wrapper</td><td>1, 2, 3</td></tr>
       <tr><td><code>ozma_ladder</code>, PROT 0934's arm <code>0x18</code> hit ladder</td><td>1, 2, 3</td></tr>
-      <tr><td><code>chain_ticks</code>: summon tick bodies' phase walk, and the chain bodies with every tick's seat writes, the calls that the host stages once a pass and the countdown word that retail's passing pass leaves</td><td>1 to 4</td></tr>
+      <tr><td><code>chain_ticks</code>: summon tick bodies' phase walk, and the chain bodies with every tick's seat writes, the calls that the host stages once a pass and the countdown word after the last pass of an arm in retail</td><td>1 to 4</td></tr>
       <tr><td>Spoon and Vera heal arms</td><td>random</td></tr>
       <tr><td><code>capture_curse</code>, the single Curse</td><td>1 to 4</td></tr>
       <tr><td><code>fatal_outcomes</code>, Fatal Decision's phase chain</td><td>1 to 4</td></tr>
       <tr><td>Spikefish's arm 8 on words either side of its drain</td><td>1 to 4</td></tr>
-      <tr><td><code>command_prompts</code>: the battle open's intro hold, whose per-vsync ticks must end inside retail's last held pass, and the idle orbit</td><td>1 to 4</td></tr>
+      <tr><td><code>command_prompts</code>: the wait of the battle intro, whose per-vsync ticks must end inside the last pass of retail's wait, and the idle orbit</td><td>1 to 4</td></tr>
     </tbody>
   </table>
   </div>
-  <p>In the capture-side walks each pass runs as the host runs it: <code>step</code> one-vsync ticks of the director with the countdown's rest <code>step - 1 - i</code>, stopping on the tick that passes. The step-3 runs drive Mule's backdrop follow on a negative pitch both ways (<code>0x801F8B80</code>).</p>
-  <p>The idle orbit is the battle tick's. On the round prompt, the flee confirm and the commit confirm the prologue turns the shared yaw <code>0x8007B792</code> by <code>2 * step</code> (<code>0x801D078C..0x801D07CC</code>), and <code>BattleCamera</code>'s Menu phase takes the turn over on the same pass. The ring and the attack-mode prompt leave the word alone; on their frames the action state machine turns it.</p>
+  <p>In the capture-side walks, each pass runs as in the host: <code>step</code> one-vsync ticks of the director, with <code>step - 1 - i</code> ticks left in the countdown, stopping at the arm's last tick. The step-3 runs test Mule's backdrop follow at a negative pitch in both directions (<code>0x801F8B80</code>).</p>
+  <p>The battle tick turns the camera in the idle orbit. On the round prompt, the flee confirm and the commit confirm, the prologue turns the shared yaw <code>0x8007B792</code> by <code>2 * step</code> (<code>0x801D078C..0x801D07CC</code>), and <code>BattleCamera</code>'s Menu phase continues the turn on the same pass. The ring and the attack-mode prompt do not change the word. On their frames the action state machine turns it.</p>
 </section>
 
 <section class="doc-section" id="case-notes-by-module">
   <h2>Case notes by module</h2>
-  <p>The modules below run as paced directors or have comparisons of their own.</p>
+  <p>In the modules below, the port's director sets the timing, or a separate test compares them.</p>
   <a id="step-gimard"></a>
   <h3 id="gimard-prot-0903">Gimard (PROT 0903)</h3>
-  <p>Its CD word <code>0x8007BDB0</code> is idle, so arm 2 stores the creature stream's <code>7</code> itself. Its arm 11 range poll <code>FUN_8004E2F0(7, victim)</code> answers out of reach on the arm's first calls, and the shadow's walk-in reads the same answer. Arm 11 skips a Stoned victim (<code>andi 4</code> / <code>bne</code> at <code>0x801F7494..0x801F749C</code>): no roll, no reaction and no turn onto the creature. The host's fold struck and turned it; Gimard is in <code>STONE_SKIPPING_HITS</code>.</p>
+  <p>Its CD word <code>0x8007BDB0</code> is idle, so arm 2 stores the creature stream's <code>7</code> itself. Its arm 11 range poll <code>FUN_8004E2F0(7, victim)</code> returns "out of reach" on the arm's first calls, and the shadow gets the same result as its creature walks in. Arm 11 skips a Stoned victim (<code>andi 4</code> / <code>bne</code> at <code>0x801F7494..0x801F749C</code>), which gets no roll and no reaction and does not turn to face the creature. The host's fold struck and turned it. Gimard is now in <code>STONE_SKIPPING_HITS</code>.</p>
   <a id="step-kemaro"></a>
   <h3 id="kemaro-prot-0918">Kemaro (PROT 0918)</h3>
-  <p>Its part handles are real, so the spear's <code>+0x16</code> that arm <code>0x11</code> frames on is the part's own. Its arm <code>0xE</code> framing call <code>FUN_801F0348</code> runs live, since arm <code>0x12</code> and the shots after it read the depth that it stores.</p>
+  <p>The walk gives this module real part handles, so arm <code>0x11</code> frames the shot with the spear part's own <code>+0x16</code>. Its arm <code>0xE</code> framing call <code>FUN_801F0348</code> is not a stub, because arm <code>0x12</code> and the shots after it read the depth that it stores.</p>
   <ul class="bullets">
-    <li>The creature grows in. Arm 4's seat leaves the node scale <code>+0x72</code> at <code>0</code> (<code>0x801F7204</code>), and arm 6 adds <code>4 * scalar * step</code> a pass, clamped to <code>0x1000</code> (<code>0x801F7328..0x801F73B0</code>). The port drew it at full size.</li>
-    <li>Arm 13 reads its word once a pass, ahead of the drain (<code>0x801F7C2C</code>, drain at <code>0x801F7DA0</code>). Its spawns and its creature walk start on the pass that opens at or under <code>scalar &lt;&lt; 5</code>, and the walk steps the whole pass, the leaving one included. The port started a pass early, ended a pass short and spawned the records again on the leaving tick.</li>
-    <li>Arm 8's height and pitch read the same opening word at every frame step.</li>
-    <li>Arm <code>0x12</code>'s hit stages no clip, a kill's knockdown included (<code>0x801F87A4..0x801F8834</code>). The fold staged the knockdown (<code>module_fold_unstaged</code>).</li>
-    <li>Arm <code>0x12</code> stands monsters <code>0x4B</code> and <code>0xB3</code> at <code>z = -0x600</code> (<code>0x801F86B8..0x801F86E0</code>). In a scripted fight, arm <code>0x13</code> lays a victim that the spear killed half a unit in front of the caster (<code>0x801F89BC..0x801F8A48</code>).</li>
+    <li>The creature grows as it appears. Arm 4 seats it with the node scale <code>+0x72</code> at <code>0</code> (<code>0x801F7204</code>), and arm 6 adds <code>4 * scalar * step</code> a pass, clamped to <code>0x1000</code> (<code>0x801F7328..0x801F73B0</code>). The port drew it at full size.</li>
+    <li>Arm 13 reads its word once a pass, before the drain (<code>0x801F7C2C</code>, drain at <code>0x801F7DA0</code>). Its spawns and its creature's walk start on the pass that begins with the word at or below <code>scalar &lt;&lt; 5</code>, and the creature walks for the whole of each pass, including the last. The port started a pass early, ended a pass short and spawned the records again on the last tick.</li>
+    <li>Arm 8's height and pitch also use the word from the start of the pass, at every frame step.</li>
+    <li>Arm <code>0x12</code>'s hit stages no clip, not even the knockdown of a kill (<code>0x801F87A4..0x801F8834</code>). The fold staged the knockdown (<code>module_fold_unstaged</code>).</li>
+    <li>Arm <code>0x12</code> puts monsters <code>0x4B</code> and <code>0xB3</code> at <code>z = -0x600</code> (<code>0x801F86B8..0x801F86E0</code>). In a scripted fight, arm <code>0x13</code> puts a victim that the spear killed half a unit in front of the caster (<code>0x801F89BC..0x801F8A48</code>).</li>
   </ul>
   <a id="step-spoon"></a>
   <h3 id="spoon-prot-0919">Spoon (PROT 0919)</h3>
-  <p>Arm 2's pass seats the creature and its five parts together (<code>0x801F6DA8..0x801F6E5C</code>); the port seated the parts a pass later, on arm 3. It gives the creature its colour word <code>0xFFFFF</code> after the installer's reset (<code>0x801F6DB0..0x801F6DD4</code>). Arm 4's twenty eye parts sit on the arm's cut angles (<code>a1 = sp+0x20</code>, <code>SpawnAnchor::CreatureOnShot</code>), not on the creature's.</p>
-  <p>The walk seeds the battle context's five eye poses <code>ctx[+0x6F4]</code> with offsets of both signs and turns the caster off the axis. It then compares every eye part's <code>+0x14..+0x18</code> through arms 4 to 7 against <code>spoon_eye_seat</code>, the kernel that <code>World::seat_spoon_eye_parts</code> places them with.</p>
+  <p>Arm 2's pass seats the creature and its five parts together (<code>0x801F6DA8..0x801F6E5C</code>). The port seated the parts a pass later, on arm 3. Arm 2 gives the creature its colour word <code>0xFFFFF</code> after the installer's reset (<code>0x801F6DB0..0x801F6DD4</code>). Arm 4's twenty eye parts use the angles of the arm's camera cut (<code>a1 = sp+0x20</code>, <code>SpawnAnchor::CreatureOnShot</code>), not the creature's.</p>
+  <p>The walk sets the battle context's five eye poses <code>ctx[+0x6F4]</code> to offsets of both signs and turns the caster away from the axis. In arms 4 to 7 it then compares every eye part's <code>+0x14..+0x18</code> with <code>spoon_eye_seat</code>, the kernel that <code>World::seat_spoon_eye_parts</code> uses to place them.</p>
   <a id="step-aluru"></a>
   <h3 id="aluru-prot-0916">Aluru (PROT 0916)</h3>
-  <p>The summon walk runs a lone-monster layout and compares the module's band packets (every <code>AddPrim</code> of arms <code>0x11..0x13</code> and the tpage that its <code>SetDrawMode</code> takes) against <code>aluru_band_prims</code> at the spread that its director leaves each pass on. Its fallen and odd-step live runs take the kill path (the verdict word <code>0x801F9010</code> at <code>0</code>). On a kill, arm <code>0x12</code> skips its wrapper (<code>0x801F8598</code>), so the victim plays no hit reaction, takes no spirit and gets no impact store (<code>0x801F8684</code>). The port's fold had run.</p>
+  <p>The summon walk runs a layout with a single monster. It compares the drawing packets of the module's band effect (every <code>AddPrim</code> of arms <code>0x11..0x13</code> and the tpage passed to <code>SetDrawMode</code>) with <code>aluru_band_prims</code>, at the spread that the director has at the end of each pass. Its fallen and odd-step live runs follow the kill path (the verdict word <code>0x801F9010</code> at <code>0</code>). On a kill, arm <code>0x12</code> skips its wrapper (<code>0x801F8598</code>), so the victim plays no hit reaction, gains no spirit and gets no impact store (<code>0x801F8684</code>). The port ran its fold here.</p>
   <a id="step-water-crystals"></a>
   <h3 id="water-crystals-prot-0949">Water Crystals (PROT 0949)</h3>
-  <p>This is a single-body module that runs at its image's own entry. Arm 0 hides the monster row by its count (<code>3 .. 3 + ctx[+0x01]</code>, <code>0x801F6D98..0x801F6E04</code>) and arm 5 shows it again, so a fifth monster at seat 7 hides and shows with the rest. The port's seven-seat walk left it standing. Arm 5 waits on the victim (<code>0x801F7438..0x801F7478</code>): a live one idle, a fallen one on clip <code>8</code> or faded out, which the port's victim settle reads (<code>CaptureVictimSettle::RestOrFaded</code>). The walk also drives its hit past the victim's HP and a victim radius past its framing cap.</p>
+  <p>This module has a single body, which starts at its image's own entry. Arm 0 hides as many monster seats as the row has (<code>3 .. 3 + ctx[+0x01]</code>, <code>0x801F6D98..0x801F6E04</code>) and arm 5 shows them again, so a fifth monster at seat 7 is hidden and shown with the rest. The port's loop over seven seats left it visible. Arm 5 waits for the victim (<code>0x801F7438..0x801F7478</code>) until a live one is idle, or a fallen one is on clip <code>8</code> or faded out. The port tests the same condition (<code>CaptureVictimSettle::RestOrFaded</code>). The walk also tests a hit above the victim's HP and a victim radius above the framing cap.</p>
   <a id="step-row-settle"></a>
   <h3 id="row-settles">Row settles</h3>
-  <p>The chain-body walk holds a row settle as well as the victim's: PROT 0935's arm 6 over the row that its target names (<code>0x801F7E2C..0x801F7F50</code>) and PROT 0936's arm 8 over the party (<code>0x801F7B18..0x801F7B90</code>), one seat busy at a time, with fallen monsters lit until the hold ends. PROT 0937's arm 7 settles once its fourth hit has landed (<code>0x801F8098</code>, <code>0x801F77AC</code>). Its step-3 walks run 2, 3, 4, 4, so a word of whole scalars overshoots its gate.</p>
+  <p>A <em>settle</em> is the wait at the end of an arm until the struck seats have finished their reactions. The chain-body walk also tests settles that wait for a whole row. These are PROT 0935's arm 6, for the row that its target names (<code>0x801F7E2C..0x801F7F50</code>), and PROT 0936's arm 8, for the party (<code>0x801F7B18..0x801F7B90</code>). One seat is busy at a time, and fallen monsters stay visible until the wait ends. PROT 0937's arm 7 settles after its fourth hit (<code>0x801F8098</code>, <code>0x801F77AC</code>). Its step-3 walks use steps of 2, 3, 4, 4, so that a word that is a multiple of the scalar goes past its gate.</p>
   <a id="step-thunder-storm"></a>
   <h3 id="thunder-storm-prot-0933-and-terra">Thunder Storm, PROT 0933 and Terra</h3>
   <ul class="bullets">
-    <li>Thunder Storm's party sweep rolls the seats that are alive and out of Stone (<code>0x801F74E8</code> / <code>0x801F74FC</code>), and the host's fold strikes the same ones. A Stoned seat stays whole and does not react, and a roll past HP leaves a seat on <code>0</code>. Arm 6's pool level (<code>0x801F78B8..0x801F78E0</code>) is compared with the director's on a part standing in the pool.</li>
-    <li>PROT 0933's two whirl records are seated in the part pool beside the module's own part, with the same two in the shadow's scene, and each pass's <code>+0x7A</code>, <code>+0x16</code> and retire are compared.</li>
-    <li>Terra's orbit radius takes <code>|sin(a) * x| + |cos(a) * z'|</code> off the seat that its arm 0 copied, with <code>z' = z - 0x613</code>. Every seat of both seat families stands at <code>z</code> from 600 to 1400, so the second product's fix-ups never run (<code>terras_orbit_products_keep_their_sign_on_every_seat</code>).</li>
+    <li>Thunder Storm's party sweep rolls the seats that are alive and out of Stone (<code>0x801F74E8</code> / <code>0x801F74FC</code>), and the host's fold strikes the same ones. A Stoned seat takes no damage and does not react, and a roll above HP leaves a seat at <code>0</code>. Arm 6's pool level (<code>0x801F78B8..0x801F78E0</code>) is compared with the director's, using a part that is in the pool.</li>
+    <li>PROT 0933's two whirl records are put in the part pool beside the module's own part, and the same two are in the shadow's scene. Each pass compares their <code>+0x7A</code> and <code>+0x16</code> and the pass on which they retire.</li>
+    <li>Terra's orbit radius is <code>|sin(a) * x| + |cos(a) * z'|</code>, from the seat that its arm 0 copied, with <code>z' = z - 0x613</code>. Every seat of both seat families has a <code>z</code> from 600 to 1400, so the second product's sign corrections never run (<code>terras_orbit_products_keep_their_sign_on_every_seat</code>).</li>
   </ul>
   <a id="step-rumble"></a>
   <h3 id="rumble">Rumble</h3>
-  <p>The chain-body walk compares the rumble words every pass against <code>module_rumble_due</code>, with the Battles vibration row <code>0x800845C8</code> off on the odd-seeded walks. Genocidal Cannon's arms 7 and 9 store arm <code>0xB</code>'s rumble, because both leave through its tail (<code>j 0x801F77E0</code> at <code>0x801F73B8</code> / <code>0x801F75A0</code>). The port shook the pad on one arm of the three.</p>
+  <p>The chain-body walk compares the rumble words every pass against <code>module_rumble_due</code>, with the Battles vibration option <code>0x800845C8</code> off on the walks with an odd seed. Genocidal Cannon's arms 7 and 9 store arm <code>0xB</code>'s rumble, because both end through its tail (<code>j 0x801F77E0</code> at <code>0x801F73B8</code> / <code>0x801F75A0</code>). The port vibrated the pad on only one of the three arms.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

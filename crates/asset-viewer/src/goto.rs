@@ -65,10 +65,6 @@ pub(crate) fn goto_target(typed: u32, count: usize, one_based: bool) -> Option<u
     (pos < count).then_some(pos)
 }
 
-/// The keys the browse modes answer, worded for the window title.
-pub(crate) const BROWSE_KEYS: &str =
-    "N/P or arrows step, PgDn/PgUp 10, Home/End, type a number + Enter to jump, Esc quits";
-
 #[cfg(test)]
 mod tests {
     use super::*;

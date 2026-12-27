@@ -166,7 +166,7 @@ tool wrote it with data from `0867` at the end ([entry sizes](#entry-sizes)).
 ./legaia-engine export-glb --party --out glb-export             # Vahn, Noa and Gala in their field forms
 ```
 
-- A scene export has the world (ground, terrain and buildings, with their
+- A scene export contains the world (ground, terrain and buildings, with their
   textures, where the game places them), an animated `.glb` for each NPC, the
   animated props such as Rim Elm's windmills and doors, and a `manifest.json`
   with every position.
@@ -212,9 +212,9 @@ effects:
 ./vab extract extracted/PROT/<entry>.BIN --out vab_out --wav
 ```
 
-`list` says whether an entry holds a bank and how many samples are in it. Nearly
-every entry of the `music_01` block (`0990_music_01.BIN` and the ones after it)
-holds the bank its song plays.
+`list` says whether an entry contains a bank and how many samples are in it. Nearly every
+entry of the `music_01` block (`0990_music_01.BIN` and the ones after it) contains the
+bank for its song.
 
 <a id="background-music-seq---the-wrapped-bgm-story"></a>
 
@@ -318,8 +318,9 @@ two.
   $N" placeholders `0x01/0x02/0x03`. The shop screen stops before them, and
   the list marks them.
 - The tool searches the script for shops instead of reading it from start to
-  end. Many shops come after a choice in the dialogue, whose jump table makes
-  a linear reader lose its place and miss the shop without an error. The
+  end. Many shops come after a choice in the dialogue. The choice has a jump
+  table, which makes a
+  linear reader lose its place and miss the shop without an error. The
   vendor at Biron Monastery is an example.
 - The entry number is an extraction index, and the scene name comes from
   `CDNAME.TXT`, where `#define <name> N` refers to extraction entry `N - 2`.

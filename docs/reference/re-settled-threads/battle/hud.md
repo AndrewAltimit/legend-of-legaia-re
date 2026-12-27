@@ -4,7 +4,13 @@ One area of the [settled reverse-engineering threads](../../re-settled-threads.m
 one of the [battle area's pages](../battle.md). The evidence grades (`disassembly` / `capture` / `decompiled-C` / `inference`) are defined on
 [the index page](../../re-settled-threads.md#the-evidence-column).
 
-The battle HUD and its chrome, banners, badges and captions, the Muscle Dome and slot-machine screens.
+This page covers what the battle screen draws besides the 3D scene (names, gauges, banners, badges
+and captions), and the screens of the Muscle Dome and the slot machine. A *seat* is a fighter's
+place in the battle (0..2 party, 3 and up enemies), and `ctx` is the battle's main memory block.
+The Muscle Dome's *hub* is the set of screens between its fights. A *still* is a saved state used
+as one frame of the picture comparison, and its *score* is the share of matching pixels (`1.000` =
+all). A *packet* is one drawing command for the GPU, and the *ordering table* (OT) decides their
+order. `dt` is the number of vsyncs per frame.
 
 ## Detailed write-ups
 
@@ -24,89 +30,93 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
-| Why did the engine still name Thunder Blast on the frame before a wipe's results? | resolved (the Done band's list wipe takes the label) | `disassembly` + `capture` | The `0x51` teardown resets the element list (`FUN_801D99BC` at `0x801E6170`) before it re-spawns its closes on gliding mode `1` (`0x801E6178..0x801E6204`), and the label (records 76 / 77, opened by the `0x28` arm's `FUN_801D8DE8(0x4C, 0)`) is not among them, so it is gone until the next action's open. The port hides it on the same latch (`BattleState::action_hud_wiped`, `engine-battle-hud::battle_move_name`); `battle_jou_party_wipe_results_retail` reads `image` `1.000`. |
-| What draws the speed lines behind an art's banner? | resolved (a static ray fan; the capture's miss was its seat, not a `rand()` deal) | `capture` | The effect-script table arm's code `45` (record `0x801F5628`, library mesh `13`; codes `10`, `46`, `47` likewise), seated by `FUN_801DEA50` on the actor's facing plus `0x800`. Its program sets a colour, a lane, a level rate and a wait and halts: nothing moves it, and both ordering tables of `minigame_muscle_dome_retail_skeleton_hyper_arts` hold the same eleven `POLY_GT3` pairs under two camera depths. Seated on the RAM's pose the frame reads `.980`. [retail-compare](../../../tooling/retail-compare.md#battle-states) |
-| Where does the battle HUD read a zeroed maximum MP? | resolved (the seat's own `+0x152`, which the port carries) | `disassembly` + `capture` | Battle init copies the record's maximum into `+0x152` (`FUN_80053CB8`, `0x80053E50..0x80053E58`; a monster's from its record `+0x10`, `FUN_80054CB0` `0x8005518C`), and every in-battle reader takes the seat's: the MP tint (`FUN_80046A20` `0x80046B74`, `FUN_801D8DE8`), the item applier's clamp and the validator through their actor pointer tables. The dumped corpus stores it only there, in Lapis Wave (`0x801F6D1C`) and in Fatal Decision; nothing restores it or copies it back to the record. `battle_deene_lapis_strike` reads `0/0` on every seat on both sides. [`battle.md`](../../../subsystems/battle.md) |
-| What do the Baka Fighter impact pair's templates spawn? | resolved (a sprite-arm flip-book and two stage meshes) | `disassembly` | Templates A (`0x801DB8FC` / `0x801DB960`) are op-`0x23` sprite-arm quads (`FUN_8002A5A4`) stepping a 16-cell flip-book; B (`0x801DBBA4` / `0x801DBBD4`) are stage TMDs 1 / 2 (`gp[+0x754]` zeroed at `0x801CF1B0`), faded through `+0x78` from `0x1000` under an additive colour word. Port `engine-minigames::baka_impact_fx` ([minigame-baka-fighter.md](../../../subsystems/minigame-baka-fighter.md#the-round-start-cameo)). |
-| Where does the target cursor's name plaque sit? | resolved (placement record `0x29`, centred on `x = 0xE8`) | `disassembly` + `capture` | `FUN_801D5854`'s target arm (`0x801D5B08..0x801D5BAC`) measures the target's name (`jal 0x80035F04`) and seats the box at `x = 0xE8 - w/2`, pulled back to `0x130 - w` past `0x130`, row `162`; the live seat starts at `max(x + 0x80, 0x148)` and slides in. On `party_basic_attack_vs_gobu_gobu` "Gobu Gobu" measures `55` and rests at `(205, 162)` ([`battle-action.md`](../../../subsystems/battle-action.md#the-target-select-plaque-record-0x29)). |
-| What does the dome hub's first visit draw, and in what order? | resolved (course card over title art; last emitted paints first) | `disassembly` | Arms 4 / 5 call the course card `FUN_801D042C` (six corner draws from records `5 + course` and 8), arm `0x14` raises nothing on a first visit, and `FUN_801D1610` is a subtractive `POLY_G4` (tpage `0x46`, ABR 2). Every hub emitter links at OT slot 3 through the LIFO `FUN_8003D2C4`, so the last packet emitted draws first, and retail clears record 4's semi byte before each face (`sb zero,0x176b` at `0x801CFAF8`) ([`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md)). |
-| What do the first-visit dome hub arms draw? | resolved (course card, title art, backdrop ramp) | `disassembly` + `capture` | Arms 4 / 5 draw the course card `FUN_801D042C` over the title art; arm 2 raises the backdrop level by `4 * dt` while the intro card fades; arm 6 drains it and kicks the battle load (`0x801CF9E4`, `0x801CFC48`). The ROUND banner `FUN_801D02F0` is drawn by arm `0x15` only. |
-| What does the dome tally screen draw? | resolved (six rows, and the HP accumulator sits between lanes 2 and 3) | `disassembly` | The rows are `[lane0 pending, lane1 pending, lane2 pending, the HP accumulator 0x801D1AC8, lane3 pending, the running tally 0x80084440]`, at per-lane brightnesses `[0, 1, 2, 0, 3, 3]` - four steps, not six. The six rows draw through `FUN_801D1308` -> `FUN_801D050C` with the brightness argument **unclamped**; the `0x100 -> 0xFF` clamp at `0x801D08FC` belongs to `FUN_801D08EC`, the corner-anchored sibling, which no tally row calls. `FUN_801D1184` re-forms the `0x801D` base into a different register between the product and the store (`0x801D11E0` / `0x801D11F0`), so `0x801D1ACC` is the round lane. |
-| What does the dome arena seed `0x8007BAC0` with before any story flag matches? | resolved (`1`) | `disassembly` | `sw $s2` at `0x801CEB8C`, with `$s2` loaded `1` forty-three instructions and three `jal`s earlier: course 0 with no bans, a seeded word. The `0x101` / `0x111` / `0x321` values (and with them a `0x100` in every seed) belong to the three flagged arms only. |
-| Where does a retail value-readout quad put its far corner? | resolved (**inclusively**) | `capture` | Retail's own readout quads name the last texel, not one past it: 31 against 31, 47 against 47, 55 against 55 over the sampled frames. An exclusive corner draws every quad one texel wide; the inclusive one leaves a digit gap of 0. |
-| What does the dance count-in banner draw? | resolved (a sprite record, 160 x 32) | `disassembly` | Record 0 of the 20-byte HUD table at `0x801D46CC` - texel seat `(0x48, 0x90)`, texel cell `0xA0` x `0x20`, CBA `0x7D0A` - seated by `FUN_801D2F38`, which halves the cell at the caller's `0x1000` unit scale (`(w * scale) >> 13` at `0x801D3180..0x801D319C`) and centres the result on the seat. Reading `+0x0A` as half-extents doubles it to 320 x 64. It is not text; its animator samples once per three vsyncs. |
-| Is `FUN_801D0748` the Muscle Dome's match SM? | resolved (**no** - it is the round SM every battle runs) | `disassembly` + `capture` | It has exactly **one** `jal` across `SCUS_942.54`, every based overlay image and every raw PROT entry: `0x80047014`, inside the SCUS battle frame driver `FUN_80046A20`, with no test in front of it and the fall-through rejoining at `0x8004701C`. Three non-dome battle states enter it 350 / 313 / 255 times over 700 vsyncs each, every entry with `ra = 0x8004701C`. See [`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md). |
-| What draws the dome panel still at VRAM `(384, 0)`? | resolved (`FUN_801D00F8` in the contest hub PROT 0977) | `disassembly` + `capture` | Two `POLY_FT4` quads, tpage `0x106` over screen `(0,-20)-(192,220)` and `0x109` over `(192,-20)-(320,220)`, sampling `(384, 0)..(704, 240)`; `*(0x801D1A7C)` is broadcast into all three colour lanes, a fade level, and the call is skipped at zero. The emitter never materialises `384` - a textured primitive addresses VRAM through the packed `tpage` page index, `384 / 64 = 6` - so no `0x180` literal exists. Geometry in [`ringside-still.md`](../../../formats/ringside-still.md#what-draws-it). |
-| What raises the still's fork `_DAT_801D1AE0`? | resolved (the arena init, on **re-entry**) | `disassembly` + `capture` | Not the match teardown: `FUN_801CEA6C` forks on the arena word `_DAT_8007BAC0`, storing `0` to the latch at `0x801CEB54` on a first entry (op `0x3E` leaves the word clear) and `1` at `0x801CEC04` on every later one. A 3600-vsync walk into the arena enters the emitter 79 times, taking the six-tile arm every time. The checkpoint RAM of a natural three-visit dome run reads latch `1`, hub arm `0x0A` and level `8` at the second and third visits, both still packets (`0x2C080808`) in the primitive pool. [`ringside-still.md`](../../../formats/ringside-still.md#on-a-natural-re-entry) |
-| Who raises the Arts banner selector `ctx[+0x28B]`? | resolved (SCUS `FUN_8004AD80`, in sequence, not as alternatives) | `disassembly` | Every `sb ...,0x28b` on the disc is in `FUN_8004AD80`: the raises at `0x8004B774` (`3`), `0x8004B80C` and `0x8004B87C` (`2`), all in the `actor[+0x1DA] == 0x1A` SpecialStarter arm - and `0x8004ADDC` adds `4` to a live one for the matching seat. `0x8004B774` falls through to `0x8004B7D8`, whose read of the side array `0x801F6990` (`0x8004B804`) overwrites the `3`. The four positions are `1` NEW (build-starter mark), `2` HYPER (default), `3` MIRACLE (`ctx[+0x28D + slot]`), `4` SUPER (super-starter mark). [`battle-action.md`](../../../subsystems/battle-action.md#the-raiser-and-why-its-three-writes-are-not-alternatives) |
-| At what level does a re-entered hub draw the ringside still? | resolved (`*(0x801D1A7C)` across six hub arms) | `disassembly` | The re-entry init seeds hub arm `0x0A` at `0x801CEE2C` and zeroes the level at `0x801CECD0`. Arm `0x0A` raises it `4 dt` to `0x80`; `0x0B` lowers it `2 dt` to `0x40` while tally lane 0 sits at its clamp; `0x0C` holds; `0x14` raises it `4 dt` to `0x80` on the latch-`1` arm only; `0x15` holds under the ROUND banner; `0x16` drains it `2 dt` to `0`. Dispatch is the hub's 51-entry table at `0x801CE990`. [`ringside-still.md`](../../../formats/ringside-still.md#on-a-natural-re-entry) |
-| How does the battle-intro banner name a repeated monster? | resolved (drop the last character, then append `* N`) | `disassembly` | For a repeated species the label loses its final character (the instance letter) and `strcat` (`0x801D9E60`) appends the rodata string at `0x801CECA8`, giving `Killer Bee * 3`. The banner is skipped when the first monster id is `0xB5` (`0x801D0DF0`). Engine: `battle_hud::battle_intro_names`. |
-| Which stage-dome objects does the battle backdrop draw? | resolved (drop index 1, not "keep index 0") | `disassembly` + `capture` | The registration edits the object list, not truncates it: each backdrop actor owns a private `0x9c` part table at `+0x44` (allocated at `0x80021184`), and `0x80051ad4..0x80051bac` applies one `count -= 1` plus one `entry[i] = entry[i+1]` shift from index 1 to each. Object **1** is dropped and the rest kept, gated on `_DAT_8007b64b == 0` - the same as "draw object 0" on the two-object shells, but on the seven four-object domes it keeps sky, mountains and the ground ring. See [battle.md](../../../subsystems/battle.md#object-1-is-dropped). |
-| Which element the screen-element `+0x0E` **kind pair** selects, per value | resolved (it is a table index, not a style enum) | `disassembly` + `capture` | [details ↓](#the-chrome-kind-byte-is-an-index-into-the-widget-class-table) |
-| The element-**badge** palette selector | resolved (the badge record's own palette byte) | `disassembly` + `capture` | [details ↓](#the-element-badge-palette-selector) |
-| The status-element badge sheet `0x18..=0x20` | resolved (nine 48x16 word tags; ladder assignment independently confirmed) | `disassembly` + `capture` | [details ↓](#the-status-element-badge-sheet-0x180x20) |
-| Battle face-stamp issuing site | resolved | `capture` | [details ↓](#battle-face-stamp-issuing-site) |
-| Battle party mesh pack `other5` = **PROT 1204** (battle form; Baka Fighter reuses it) | resolved (empirical) | `capture` | [details ↓](#battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling) |
-| The battle-**intro** enemy-name banner - which placement record raises it | resolved (**none does** - the composer places it itself) | `disassembly` + `capture` | [details ↓](#the-battle-intro-enemy-name-banner) |
-| What are the halfwords of a `0x80076C10` screen-element record? | resolved (a two-seat pair over shared width / height / string) | `disassembly` | Seat A `(+0x00 id, +0x02 x, +0x04 y, +0x0E kind)` and seat B `(+0x01, +0x0A, +0x0C, +0x0F)`, shared `+0x06` width, `+0x08` height, `+0x14` **content string** (measured by `FUN_80035F04`, the rendered-width kernel - not an animation descriptor). `FUN_801D8DE8` has one spawn arm per seat (`0x801D92E8` / `0x801D935C`, by `mode & 1`) and glides toward the *other* seat. Movers: `FUN_801D5718` land, `FUN_801D5778` launch (seat B pushed `-0x140`), `FUN_801D57E8` clone. `+0x10` is `13` on the framed rows and unread; `+0x12` is zero in all 103 records. Which seat parks is per record. |
-| The slot machine's cabinet emitter | resolved (a mesh, not a packet: PROT 1200 descriptor 1) | `disassembly` | PROT 1200 carries three descriptors - `TIM_LIST`, a 2160-byte untextured Legaia **TMD** (65 verts, 76 prims, baked greys / dark reds / navy) and a `MOVE` table. The slot init `FUN_801CEC94` loads the entry (`FUN_8003EB98(0x4B2, ..)` at `0x801CEE2C`), `FUN_80020224(0)` at `0x801CEE44` dispatches all three, and `FUN_80020DE0(0x801D3618, ..)` at `0x801CEEA8` spawns the actor bound to model slot 0. Its extents enclose paylines, dot matrix, reels and pedestals. See [`minigame-slot-machine.md`](../../../subsystems/minigame-slot-machine.md). |
-| Does the slot machine draw its bonus-round lamps (`FUN_801d079c`)? | resolved (no; nothing refers to it) | `disassembly` + disc census | A scan of every PROT image and SCUS finds no `jal`, `j`, branch, `lui` pair or table word for `0x801D079C`; the same scan finds the call of its neighbour `FUN_801d2914` (`0x801D0058`). [`minigame-slot-machine.md`](../../../subsystems/minigame-slot-machine.md#the-unused-bonus-lamps) |
-| The slot machine's in-game BGM | resolved (host-scene authored, not the overlay's) | `capture` (disc read of the scene MANs; script data, not code) | `koin1` (PROT 543, Sol Tower's minigame floor, whose MAN carries the `0x3E` warps `op0 = 103 / 104 / 105`) picks the track in its entry script by spawn bbox: `2018` (M16, the casino floor), `2024` (the bar), `2045` otherwise (op-`0x35` words in `P1[0]`, decoded MAN `0x22C..0x30B`); `balden` (the Vidna cabinet) plays `2058` / `2010`. |
-| Which payline does a forced slot stop land on? | resolved (one of the five, chosen per spin by `rand % 5`) | `disassembly` | `FUN_801d2440` reads `0x801D3630[DAT_801d4134 * 16 + reel * 4]` (`0x801D2444..0x801D2464`) and stops a hit at raw row `R` at `R + 3 + word` (`0x801D24F4..0x801D2520`); the display's `+0x10` bias puts the target on the top, middle or bottom row for word `0` / `21` / `22`, and the five rows are the three horizontals and both diagonals. `DAT_801d4134` is `rand % 5` (`0x801D25A0..0x801D25D0`). The search window is raw `cur + 1 ..= cur + depth`. Port `land_row`; [`minigame-slot-machine.md`](../../../subsystems/minigame-slot-machine.md#reel-landing---fun_801d2114--fun_801d2440). |
-| The Muscle Dome's Auto arm - which routine picks the commands? | resolved (none on the screen; the Auto flag makes `FUN_801F0450` rebuild the queue every round) | `disassembly` | `FUN_801DA34C` (called at `0x801D15C8` on the phase-`0x28` Attack confirm) reloads the record's 16-byte command string (`+0x1A7` / `+0x1B7`), which `FUN_801DA59C` writes back and the review screen shows. The swings come from elsewhere: the Auto pick raises the per-fighter flag `ctx[+0x266 + seat]` (`0x801D17D0` / `0x801D164C`), and `FUN_801F0450` rebuilds that fighter's queue (`sb` at `0x801F0B04`) at action state `0x00`, which runs every round (Begin sets flow `0xFE`, whose arm writes `ctx[7] = 0` at `0x801D3224`). Engine: `World::run_auto_attack_pool_arms`. |
-| The dome's three UI cue ids (`0x21` / `0x22` / `0x23`) | resolved (accept / highlight moved / refused-or-back) | `disassembly` | 37 `jal FUN_8004FCC8` sites in `FUN_801D0748` (15 / 7 / 15), not 34. By content: every cancel-mask (`*(0x800846D4)`) press is `0x23`, every confirm-mask (`*(0x800846D0)`) press `0x21`, and the pre-pass `0x22` sites fire only when the pressed bit differs from `ctx+0x880`. Arm boundaries come from the compare chain `0x801D0C84..0x801D0DCC`. |
-| `FUN_801F2410` / `FUN_801F2E10` - dome routines or shared? | resolved (neither is the dome's) | `disassembly` | `801F2410` is the cast **colour wash** - screen-wide `POLY_G4` bands onto `*(0x1F8003A0)` tinted `ctx[+0x27E..+0x280] * ctx[+0x27A] / 255` in mode 0, a textured one-line `POLY_FT4` backdrop in modes 1 and 2, called only from the cast dispatchers' epilogues (`0x801F2144`, `0x801F23F4`). `801F2E10` has no reference in SCUS or any overlay; its 11 callers are all in slot-B module PROT 0909. |
-| Is `_DAT_8007B64B` clear during a Muscle Dome contest? | resolved (yes - the dust decal is trimmed) | `capture` | `FUN_800513F0` entered once (`ra = 0x80046F7C`) with the byte `0x00`; at `0x80051ACC` the trim arm ran, and a write watch logged zero writes over 1800 vsyncs (`koin1`, modes `0x03 → 0x18 → 0x19 → 0x14 → 0x15`). The field handoff `FUN_801D9E1C` never runs on the arena path. Probe `autorun_w4d_dome_decal_flag.lua`. |
-| What are placement-record `+0x0E`/`+0x0F` and `+0x10`? | resolved (`+0x10` is the widget **kind**, `+0x0E`/`+0x0F` the frame **style**) | `disassembly` | `+0x10` reaches `FUN_8003541C` as `a1` from `0x801D8E8C` and lands on node `+0x1C`, the kind the widget dispatcher switches on; `+0x0E`/`+0x0F` land on node `+0x1D` and thence `gp+0x14C`, which `FUN_8002C69C` reads to pick a frame style from `{0x31, 0x33, 0x34, 0x35}`. No image reads `+0x11..+0x13`. Detail in [`battle-action.md`](../../../subsystems/battle-action.md#0x0e0x0f-is-the-frame-style-and-0x10-is-the-kind). |
-| What does the dome's contest restore (`FUN_801D0ED8`) do? | resolved (one-shot per contest, and it leaves the accessories alone) | `disassembly` | The caller `FUN_801CEA6C` tests `_DAT_8007BAC0` at `0x801CEB58` and jumps past the `jal 0x801D0ED8` at `0x801CEBF0` when it is already non-zero, so a contest refills once when it opens and a leg boundary never does. It refills party slot 0's HP / MP / SP to their maxima (`+0x104` / `+0x108` / `+0x10C`), and its stripped arm zeroes only `+0x196` / `+0x197` / `+0x198` / `+0x19A` - the Seru-lock byte `+0x199` and the accessories survive. Detail in [`functions/minigames-debug.md`](../../functions/minigames-debug.md#801d0ed8). |
-| Do the dome's hub screens run on frame counts? | resolved (no - they are fade / hold / fade envelopes) | `disassembly` | `DAT_801D1A80` and its siblings are `0..0x80` **brightness** levels, not durations (`slti 0x81` / `li 0x80` at `0x801CF944..0x801CF958`), and the two card holds end on `pad & 0xF4` (`0x801CFBE0`, `0x801CFFE4`) rather than on a timer. The tally arm tests the same mask a third time (`0x801CFD60..0x801CFD7C`) to latch the fast roll `DAT_801D1AB4`. Frame counts end the screens at the wrong instants and lose the button skip. See [`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md#the-hub-screens-are-envelopes-not-frame-counts). |
-| Which dome chip seats does the AP-cost re-centring apply to? | resolved (both `x` seats, `+0x2` and `+0xA`) | `disassembly` | The term is `(cost - 30) * K[slot] / 2` with `K = DAT_8007B650 = [2, 1, 1, 0]` and truncate-toward-zero halving, applied to each of the record's two seat-x halfwords; anchors are `176 / 216 / 216 / 256` from `0x80076BBC`. `K` grows the arm chip away from the D-pad glyph between the pair. |
+| Why did the engine still show the name "Thunder Blast" on the last frame before the results of a lost battle? | resolved (retail removes the label when it clears the list of HUD elements) | `disassembly` + `capture` | When action state `0x51` ends an action, it clears the element list (`FUN_801D99BC` at `0x801E6170`) and then lets some elements slide out with mode `1` (`0x801E6178..0x801E6204`). The label (records 76 / 77, opened in state `0x28` with `FUN_801D8DE8(0x4C, 0)`) is not one of them, so it is gone until the next action opens it. The port hides it under the same condition (`BattleState::action_hud_wiped`, `engine-battle-hud::battle_move_name`), and `battle_jou_party_wipe_results_retail` scores `image` `1.000`. |
+| What draws the speed lines behind an art's banner? | resolved (a fixed fan of rays; the capture was wrong about its position, not about a `rand()`) | `capture` | It is code `45` of the effect-script table (record `0x801F5628`, library mesh `13`; codes `10`, `46`, `47` are similar), which `FUN_801DEA50` places at the actor's facing plus `0x800`. Its program sets a colour, a lane, a brightness rate and a wait, and stops. Nothing moves it: both ordering tables of `minigame_muscle_dome_retail_skeleton_hyper_arts` have the same eleven `POLY_GT3` pairs at two camera depths. Placed with the pose from RAM, the frame scores `.980`. [retail-compare](../../../tooling/retail-compare.md#battle-states) |
+| Where does the battle HUD read a maximum MP of zero? | resolved (from the seat's own `+0x152`; the port does the same) | `disassembly` + `capture` | Battle init copies the maximum from the record to `+0x152` (`FUN_80053CB8`, `0x80053E50..0x80053E58`; for a monster from its record `+0x10`, `FUN_80054CB0` `0x8005518C`). Every reader in battle uses the seat's value: the MP colour (`FUN_80046A20` `0x80046B74`, `FUN_801D8DE8`), and the item code's limit and validity test through their actor tables. In the dumped code only two attacks set it to zero, Lapis Wave (`0x801F6D1C`) and Fatal Decision. Nothing restores it or copies it back to the record. `battle_deene_lapis_strike` shows `0/0` on every seat in both games. [`battle.md`](../../../subsystems/battle.md) |
+| What do the two templates for Baka Fighter's hit effect create? | resolved (an animated sprite and two meshes) | `disassembly` | Templates A (`0x801DB8FC` / `0x801DB960`) are sprite quads from op `0x23` (`FUN_8002A5A4`) that go through 16 pictures. Templates B (`0x801DBBA4` / `0x801DBBD4`) are stage TMDs 1 / 2 (`gp[+0x754]` set to zero at `0x801CF1B0`), which fade through `+0x78` from `0x1000` with an additive colour word. Port `engine-minigames::baka_impact_fx` ([minigame-baka-fighter.md](../../../subsystems/minigame-baka-fighter.md#the-round-start-cameo)). |
+| Where is the plate with the target's name drawn? | resolved (placement record `0x29`, centred at `x = 0xE8`) | `disassembly` + `capture` | `FUN_801D5854` (`0x801D5B08..0x801D5BAC`) measures the name (`jal 0x80035F04`) and puts the box at `x = 0xE8 - w/2`, or at `0x130 - w` if it would go past `0x130`, on row `162`. The box starts at `max(x + 0x80, 0x148)` and slides in. In `party_basic_attack_vs_gobu_gobu` "Gobu Gobu" is `55` wide and stops at `(205, 162)` ([`battle-action.md`](../../../subsystems/battle-action.md#the-target-select-plaque-record-0x29)). |
+| What does the dome hub draw on the first visit, and in what order? | resolved (the course card over the title picture; the packet added last is drawn first) | `disassembly` | Hub states 4 / 5 call the course card `FUN_801D042C` (six corner draws from records `5 + course` and 8), and state `0x14` brightens nothing on a first visit. `FUN_801D1610` is a subtractive `POLY_G4` (tpage `0x46`, ABR 2). Everything in the hub is linked at OT slot 3 through `FUN_8003D2C4`, which puts the newest entry first, so the last packet is drawn first. Retail clears the semi-transparency byte of record 4 before each face (`sb zero,0x176b` at `0x801CFAF8`) ([`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md)). |
+| What does each hub state draw on the first visit to the dome? | resolved (the course card, the title picture and a background that brightens) | `disassembly` + `capture` | States 4 / 5 draw the course card `FUN_801D042C` over the title picture. State 2 raises the background's brightness by `4 * dt` while the first card fades. State 6 lowers it and starts loading the battle (`0x801CF9E4`, `0x801CFC48`). Only state `0x15` draws the ROUND banner `FUN_801D02F0`. |
+| What is on the dome's results screen? | resolved (six rows; the HP total is between lanes 2 and 3) | `disassembly` | The rows are `[lane0 pending, lane1 pending, lane2 pending, the HP accumulator 0x801D1AC8, lane3 pending, the running tally 0x80084440]`, with brightness per lane `[0, 1, 2, 0, 3, 3]`, which is four steps and not six. They are drawn by `FUN_801D1308` -> `FUN_801D050C`, whose brightness is **not limited**. The limit `0x100 -> 0xFF` at `0x801D08FC` belongs to `FUN_801D08EC`, a similar routine that no row uses. `FUN_801D1184` forms the base `0x801D` again in another register between the product and the store (`0x801D11E0` / `0x801D11F0`), so `0x801D1ACC` is the lane for the round. |
+| Which value does the dome give `0x8007BAC0` before it tests any story flag? | resolved (`1`) | `disassembly` | `sw $s2` at `0x801CEB8C` stores it; `$s2` was set to `1` forty-three instructions and three `jal`s earlier. This is course 0 without forbidden commands. The values `0x101` / `0x111` / `0x321` are stored only when one of the three flags is set, so `0x100` is not part of every start value. |
+| Where is the far corner of the quads that show numbers in retail? | resolved (on the last texel, **inclusive**) | `capture` | Retail's quads name the last texel and not the one after it: 31 against 31, 47 against 47, 55 against 55 over the sampled frames. An exclusive corner makes every quad one texel too wide. With the inclusive corner there is no gap between digits. |
+| What does the banner that counts in the dance draw? | resolved (a sprite, 160 x 32) | `disassembly` | It is record 0 of the 20-byte HUD table at `0x801D46CC`: position `(0x48, 0x90)`, texture cell `0xA0` x `0x20`, CBA `0x7D0A`. `FUN_801D2F38` halves the cell at the scale `0x1000` that its caller passes (`(w * scale) >> 13` at `0x801D3180..0x801D319C`) and centres the result. Reading `+0x0A` as half the size would give 320 x 64. It is not text. Its animation changes once every three vsyncs. |
+| Does `FUN_801D0748` run only the Muscle Dome's fights? | resolved (**no**, it runs the rounds of every battle) | `disassembly` + `capture` | It has exactly **one** `jal` in `SCUS_942.54`, all overlay images with a known base and all raw PROT entries: `0x80047014`, in the SCUS battle frame driver `FUN_80046A20`, without a test before it, continuing at `0x8004701C`. Three battle states outside the dome call it 350 / 313 / 255 times in 700 vsyncs each, always with `ra = 0x8004701C`. See [`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md). |
+| What draws the picture of the dome's ringside that is stored in VRAM at `(384, 0)`? | resolved (`FUN_801D00F8` in the hub overlay, PROT 0977) | `disassembly` + `capture` | It draws two `POLY_FT4` quads: tpage `0x106` over screen `(0,-20)-(192,220)` and `0x109` over `(192,-20)-(320,220)`, from VRAM `(384, 0)..(704, 240)`. The word `*(0x801D1A7C)` is the brightness of all three colours, and at zero nothing is drawn. The code never contains `384`: a textured primitive names VRAM through its page index, `384 / 64 = 6`, so a search for `0x180` finds nothing. See [`ringside-still.md`](../../../formats/ringside-still.md#what-draws-it). |
+| What sets `_DAT_801D1AE0`, which decides whether the ringside picture is drawn? | resolved (the arena's start code, when the hub is **entered again**) | `disassembly` + `capture` | The end of a match does not set it. `FUN_801CEA6C` tests the arena word `_DAT_8007BAC0`. On a first entry (op `0x3E` leaves the word clear) it stores `0` at `0x801CEB54`, and on every later one `1` at `0x801CEC04`. In a walk into the arena over 3600 vsyncs the drawing routine is called 79 times and takes the six-tile branch every time. In a natural run with three visits, RAM has `1`, hub state `0x0A` and brightness `8` at the second and third visit, and both packets of the picture (`0x2C080808`) are in the primitive pool. [`ringside-still.md`](../../../formats/ringside-still.md#on-a-natural-re-entry) |
+| What selects the banner of an art (NEW, HYPER, MIRACLE, SUPER) in `ctx[+0x28B]`? | resolved (SCUS `FUN_8004AD80`; its writes are not alternatives) | `disassembly` | Every store that sets it is there; `0x801E263C` in the reader `FUN_801E2524` clears it. `0x8004B774` (`3`), `0x8004B80C` and `0x8004B87C` (`2`) are in the code for `actor[+0x1DA] == 0x1A`, the start of a special art; `0x8004ADDC` adds `4` for the matching seat. After `0x8004B774` the code continues at `0x8004B7D8`, where a read of the array `0x801F6990` (`0x8004B804`) overwrites the `3`. The values are `1` NEW (mark of a first use), `2` HYPER (default), `3` MIRACLE (`ctx[+0x28D + slot]`), `4` SUPER (mark of a super art). [Details](../../../subsystems/battle-action.md#the-raiser-and-why-its-three-writes-are-not-alternatives) |
+| How bright is the ringside picture when the hub is entered again? | resolved (`*(0x801D1A7C)`, which changes over six hub states) | `disassembly` | Entering again starts hub state `0x0A` at `0x801CEE2C` and sets the brightness to zero at `0x801CECD0`. State `0x0A` raises it by `4 dt` to `0x80`. `0x0B` lowers it by `2 dt` to `0x40` while results lane 0 is at its limit, and `0x0C` holds it. `0x14` raises it by `4 dt` to `0x80`, only when the word above is `1`; `0x15` holds it under the ROUND banner; `0x16` lowers it by `2 dt` to `0`. The states are in the hub's 51-entry table at `0x801CE990`. [`ringside-still.md`](../../../formats/ringside-still.md#on-a-natural-re-entry) |
+| How does the banner at the start of a battle name several monsters of one kind? | resolved (it drops the last character and appends `* N`) | `disassembly` | For a repeated species the label loses its last character, the letter of the individual, and `strcat` (`0x801D9E60`) appends the string at `0x801CECA8`, which gives `Killer Bee * 3`. The banner is left out when the first monster id is `0xB5` (`0x801D0DF0`). Engine: `battle_hud::battle_intro_names`. |
+| Which objects of the stage model does the battle background draw? | resolved (all except object 1; it is not "only object 0") | `disassembly` + `capture` | Setting up the background changes its list of objects. Each background actor has its own `0x9c` part table at `+0x44` (allocated at `0x80021184`), and `0x80051ad4..0x80051bac` does `count -= 1` and one shift `entry[i] = entry[i+1]` from index 1. Object **1** is dropped and the rest stays, if `_DAT_8007b64b == 0`. For stages with two objects this equals "draw object 0", but the seven stages with four keep sky, mountains and the ring of ground. See [battle.md](../../../subsystems/battle.md#object-1-is-dropped). |
+| What does each value of the byte pair at `+0x0E` of a screen element select? | resolved (it is an index into a table, not a list of styles) | `disassembly` + `capture` | [details ↓](#the-chrome-kind-byte-is-an-index-into-the-widget-class-table) |
+| What selects the palette of an element **badge**? | resolved (the palette byte in the badge's own record) | `disassembly` + `capture` | [details ↓](#the-element-badge-palette-selector) |
+| What are the status badges `0x18..=0x20`? | resolved (nine words of 48x16; which status each stands for was confirmed in a second way) | `disassembly` + `capture` | [details ↓](#the-status-element-badge-sheet-0x180x20) |
+| What draws the changing faces of the characters in battle? | resolved | `capture` | [details ↓](#battle-face-stamp-issuing-site) |
+| Where do the party's battle meshes come from, and what is `other5` = **PROT 1204**? | resolved (from the player files; PROT 1204 is the version that Baka Fighter uses) | `capture` | [details ↓](#battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling) |
+| Which placement record shows the enemies' names at the **start** of a battle? | resolved (**none**; the code places them itself) | `disassembly` + `capture` | [details ↓](#the-battle-intro-enemy-name-banner) |
+| What are the halfwords of a screen-element record at `0x80076C10`? | resolved (two positions, with a shared width, height and string) | `disassembly` | Position A is `(+0x00 id, +0x02 x, +0x04 y, +0x0E kind)` and B is `(+0x01, +0x0A, +0x0C, +0x0F)`. Shared are `+0x06` width, `+0x08` height and `+0x14`, the **text** (measured by `FUN_80035F04`; it is not an animation descriptor). `FUN_801D8DE8` creates the element at one position (`0x801D92E8` / `0x801D935C`, by `mode & 1`) and moves it to the *other*. Other movers: `FUN_801D5718` arrive, `FUN_801D5778` leave (B moved by `-0x140`), `FUN_801D57E8` copy. `+0x10` is `13` on the framed rows and unread; `+0x12` is zero in all 103 records. Each record decides which position is the resting one. |
+| What draws the cabinet of the slot machine? | resolved (a mesh, PROT 1200 descriptor 1) | `disassembly` | PROT 1200 has three descriptors: `TIM_LIST`, a 2160-byte untextured Legaia **TMD** (65 vertices, 76 primitives, in greys, dark reds and navy) and a `MOVE` table. The slot machine's start code `FUN_801CEC94` loads the entry (`FUN_8003EB98(0x4B2, ..)` at `0x801CEE2C`), `FUN_80020224(0)` at `0x801CEE44` handles all three, and `FUN_80020DE0(0x801D3618, ..)` at `0x801CEEA8` creates the actor with model slot 0. The mesh surrounds the paylines, the dot matrix, the reels and the pedestals. See [`minigame-slot-machine.md`](../../../subsystems/minigame-slot-machine.md). |
+| Does the slot machine draw its bonus-round lamps (`FUN_801d079c`)? | resolved (no; nothing refers to it) | `disassembly` + disc census | A search of every PROT image and SCUS finds no `jal`, `j`, branch, `lui` pair or table word for `0x801D079C`, while it does find the call of the routine next to it, `FUN_801d2914` (`0x801D0058`). [`minigame-slot-machine.md`](../../../subsystems/minigame-slot-machine.md#the-unused-bonus-lamps) |
+| Which music plays during the slot machine? | resolved (the one of the surrounding scene; the overlay has none) | `capture` (disc read of the scene MANs; script data, not code) | In `koin1` (PROT 543, the minigame floor of Sol Tower, whose MAN has the `0x3E` warps `op0 = 103 / 104 / 105`) the entry script chooses the track by the player's position: `2018` (M16, the casino floor), `2024` (the bar), otherwise `2045` (op-`0x35` words in `P1[0]`, decoded MAN `0x22C..0x30B`). `balden` (the cabinet in Vidna) plays `2058` / `2010`. |
+| On which payline does a forced stop of the slot machine put the symbols? | resolved (on one of the five, chosen per spin by `rand % 5`) | `disassembly` | `FUN_801d2440` reads `0x801D3630[DAT_801d4134 * 16 + reel * 4]` (`0x801D2444..0x801D2464`) and stops a hit in raw row `R` at `R + 3 + word` (`0x801D24F4..0x801D2520`). The display adds `+0x10`, so word `0` / `21` / `22` puts the symbol in the top, middle or bottom row. The five lines are the three rows and both diagonals. `DAT_801d4134` is `rand % 5` (`0x801D25A0..0x801D25D0`). The code searches raw rows `cur + 1 ..= cur + depth`. Port `land_row`; [`minigame-slot-machine.md`](../../../subsystems/minigame-slot-machine.md#reel-landing---fun_801d2114--fun_801d2440). |
+| Which routine chooses the commands in the Muscle Dome's Auto mode? | resolved (none that is shown; with Auto on, `FUN_801F0450` builds a new queue every round) | `disassembly` | `FUN_801DA34C` (called at `0x801D15C8` when Attack is confirmed in phase `0x28`) reloads the record's 16-byte command string (`+0x1A7` / `+0x1B7`), which `FUN_801DA59C` writes back and the review screen shows. The strikes come from elsewhere. Choosing Auto sets the fighter's flag `ctx[+0x266 + seat]` (`0x801D17D0` / `0x801D164C`), and `FUN_801F0450` then builds that fighter's queue (`sb` at `0x801F0B04`) in action state `0x00`. That state runs every round, because Begin sets flow `0xFE`, whose code writes `ctx[7] = 0` at `0x801D3224`. Engine: `World::run_auto_attack_pool_arms`. |
+| What do the dome's three menu sounds (`0x21` / `0x22` / `0x23`) stand for? | resolved (accept / cursor moved / refused or back) | `disassembly` | `FUN_801D0748` has 37 `jal FUN_8004FCC8` sites (15 / 7 / 15), not 34. Every press in the cancel mask (`*(0x800846D4)`) plays `0x23` and every press in the confirm mask (`*(0x800846D0)`) `0x21`. The `0x22` sites, in the code before the phases, play only when the pressed bit differs from `ctx+0x880`. The comparisons at `0x801D0C84..0x801D0DCC` show where each phase begins. |
+| Do `FUN_801F2410` and `FUN_801F2E10` belong to the dome? | resolved (no, neither does) | `disassembly` | `801F2410` draws the **colour over the screen** during a cast: in mode 0 full-width `POLY_G4` bands in `*(0x1F8003A0)` with the colour `ctx[+0x27E..+0x280] * ctx[+0x27A] / 255`, in modes 1 and 2 a textured `POLY_FT4` background of one line. Only the ends of the cast dispatchers call it (`0x801F2144`, `0x801F23F4`). `801F2E10` has no reference in SCUS or any overlay; its 11 callers are all in the slot-B module PROT 0909. |
+| Is `_DAT_8007B64B` clear during a contest in the Muscle Dome? | resolved (yes, so the stage's dust layer is dropped) | `capture` | `FUN_800513F0` was called once (`ra = 0x80046F7C`) with the byte at `0x00`. The code at `0x80051ACC` that drops the object ran, and a write watch saw no writes in 1800 vsyncs (`koin1`, modes `0x03 → 0x18 → 0x19 → 0x14 → 0x15`). `FUN_801D9E1C`, which prepares a battle from the field, never runs on the way into the arena. Probe `autorun_w4d_dome_decal_flag.lua`. |
+| What are `+0x0E`/`+0x0F` and `+0x10` of a placement record? | resolved (`+0x10` is the widget **kind**, `+0x0E`/`+0x0F` the frame **style**) | `disassembly` | `+0x10` is passed to `FUN_8003541C` as `a1` at `0x801D8E8C` and stored in node `+0x1C`, the kind by which the widget code branches. `+0x0E`/`+0x0F` are stored in node `+0x1D` and from there in `gp+0x14C`, which `FUN_8002C69C` reads to choose a frame style from `{0x31, 0x33, 0x34, 0x35}`. No image reads `+0x11..+0x13`. Detail in [`battle-action.md`](../../../subsystems/battle-action.md#0x0e0x0f-is-the-frame-style-and-0x10-is-the-kind). |
+| What does `FUN_801D0ED8` restore at the start of a dome contest? | resolved (HP, MP and SP, once per contest; accessories stay) | `disassembly` | Its caller `FUN_801CEA6C` tests `_DAT_8007BAC0` at `0x801CEB58` and jumps past the `jal 0x801D0ED8` at `0x801CEBF0` if it is not zero. A contest therefore refills once when it begins and never between fights. The routine sets HP / MP / SP of party slot 0 to their maxima (`+0x104` / `+0x108` / `+0x10C`). In a contest without equipment it clears only `+0x196` / `+0x197` / `+0x198` / `+0x19A`; the Seru-lock byte `+0x199` and the accessories stay. Detail in [`functions/minigames-debug.md`](../../functions/minigames-debug.md#801d0ed8). |
+| Do the dome's hub screens last a fixed number of frames? | resolved (no; they fade in, wait and fade out) | `disassembly` | `DAT_801D1A80` and the words next to it are **brightness** levels `0..0x80` and not times (`slti 0x81` / `li 0x80` at `0x801CF944..0x801CF958`). The two cards wait for `pad & 0xF4` (`0x801CFBE0`, `0x801CFFE4`) and not for a timer. The results screen tests the same buttons a third time (`0x801CFD60..0x801CFD7C`) to set the fast count `DAT_801D1AB4`. A port that counts frames ends the screens at the wrong moment and cannot skip them. See [`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md#the-hub-screens-are-envelopes-not-frame-counts). |
+| Which positions of the dome's command chips are shifted according to the AP cost? | resolved (both `x` values, `+0x2` and `+0xA`) | `disassembly` | The shift is `(cost - 30) * K[slot] / 2` with `K = DAT_8007B650 = [2, 1, 1, 0]`, rounded toward zero, and is added to both x halfwords of the record. The base positions are `176 / 216 / 216 / 256` from `0x80076BBC`. `K` moves the arm chip away from the D-pad symbol between the pair. |
 
 <a id="the-battle-huds-per-phase-surfaces-are-the-sub-draw-script-table"></a>
 
 ### Battle HUD surfaces by phase
 
-*Status:* resolved. Evidence: `disassembly`, corroborated by the handle lists of sixteen states.
+*Status:* resolved. Evidence: `disassembly`, confirmed by the element lists of sixteen states.
 
-Which readouts a battle frame shows (roster card, full-width pill, plaque, AP plate, target plaque,
-move name) is a table of per-step element lists, not computed.
+Which parts of the HUD a battle frame shows (roster card, full-width bar, plates for name, AP and
+target, name of the move) is not computed. It is read from a table with a list of elements for
+each step.
 
-- The menu SM `FUN_801D0748` runs `FUN_801D388C(step)` on every `ctx[+0x06]` edge (`0x801D0EE4`,
-  `0x801D109C`, `0x801D13F0`, `0x801D14C8`, `0x801D1658`, ...).
-- `step` indexes `PTR_DAT_801F4D34`: fifty `[count][anim][panel]` + `count` x
-  `(placement record, mode)` records in the battle overlay's rodata, walked at
-  `0x801D4BA4..0x801D4CBC`. `anim = 1` hard-resets the handle list first, so the pairs are the whole
-  screen.
-- `FUN_801D8DE8(record, mode)` takes the record straight into `0x80076C10 + id * 0x18`. Mode bit 0
-  picks the spawn seat (`+0x02/+0x04` or `+0x0A/+0x0C`) and the glide runs to the other; bit 1
-  suppresses the glide (`0x801D92E0..0x801D93DC`).
-- The action SM's openers are the `0x0C` seed (`0x801E2F24`: bar for a party target byte `+0x1DD`,
-  panels for `8`) and the Item / Spirit pre-arm `0x3C` (`0x801E3DA0`); every close is in the `0x51`
-  band (`0x801E6170..0x801E6364`).
-- The item window's `0x64` "target strip" is record 7 again (step `0x12`: `07/0`, `34/1`), its
-  packet-pinned pens the ring bar's seat for seat; the port draws the bar there and the item window
-  keeps only its breadcrumbs.
-- Each `mednafen` state's `ctx[+0x1074]` walk agrees element for element; the disc-gated
-  `crates/engine-scene/tests/battle_hud_subdraw_disc.rs` holds the port's constants to the table's
-  bytes.
+- **When a list is run.** `FUN_801D0748`, which runs the menus, calls `FUN_801D388C(step)`
+  whenever `ctx[+0x06]` changes (`0x801D0EE4`, `0x801D109C`, `0x801D13F0`, `0x801D14C8`,
+  `0x801D1658`, ...).
+- **The table.** `step` indexes `PTR_DAT_801F4D34`: fifty records of `[count][anim][panel]` and
+  `count` x `(placement record, mode)` in the battle overlay, read at `0x801D4BA4..0x801D4CBC`.
+  With `anim = 1` the current elements are removed first, so the list describes the whole screen.
+- **One element.** `FUN_801D8DE8(record, mode)` uses `0x80076C10 + id * 0x18`. Mode bit 0 chooses
+  the starting position (`+0x02/+0x04` or `+0x0A/+0x0C`), from which the element slides to the
+  other; bit 1 prevents the sliding (`0x801D92E0..0x801D93DC`).
+- **During an action.** The code that runs an action opens elements in state `0x0C` (`0x801E2F24`:
+  the bar if the target byte `+0x1DD` is a party member, the panels for `8`) and in state `0x3C`
+  for Item and Spirit (`0x801E3DA0`). It closes all of them in state `0x51`
+  (`0x801E6170..0x801E6364`).
+- **Item window.** The target strip of state `0x64` is record 7 again (step `0x12`: `07/0`,
+  `34/1`). Its text positions, read from packets, equal those of the command ring's bar for every
+  seat, so the port draws the bar there and the item window keeps only its headings.
+- **Checks.** The element list at `ctx[+0x1074]` agrees in every `mednafen` state.
+  `crates/engine-scene/tests/battle_hud_subdraw_disc.rs`, which needs a disc, compares the port's
+  constants with the table's bytes.
 
-The resulting per-phase rule is on the owning page:
+The resulting rule for each phase is in
 [`battle.md`](../../../subsystems/battle.md#the-per-phase-rule---what-the-sub-draw-script-builds).
 
 <a id="the-combo-counters-glide-is-placement-record-80s"></a>
 
 ### Movement of the combo counter
 
-*Status:* resolved. Evidence: `capture` (the live glide record); the stepper by `disassembly`.
+*Status:* resolved. Evidence: `capture` (the movement record in a live state); the routine that
+moves it by `disassembly`.
 
-- The `HIT` / `TOTAL` / `DAMAGE` cluster hangs off screen-element record 80: seat A `(328, 170)`,
-  seat B `(168, 170)`, opened at mode 0 and closed in the `0x51` band (`FUN_801D8DE8(0x50, 1)` at
-  `0x801E6360`, gated on the damage finisher's `_DAT_8007BD14`).
-- `battle_melee_hit_spark` carries the glide record live at `ctx[+0x11B4 + slot * 0xC]`: total `0x10`,
-  elapsed `0x0C`, start `(328, 168)`, target `(168, 168)`, handle at `x = 208` - the `+40` every packet
-  of the cluster shows against the settled seats of `player_steal_skeleton_banner`.
-- `FUN_801D9BBC` steps it linearly (`start + (target - start) * elapsed / total`, snap on arrival):
-  160 px over sixteen frames.
+- The `HIT` / `TOTAL` / `DAMAGE` group belongs to screen-element record 80, with position A
+  `(328, 170)` and B `(168, 170)`. It is opened with mode 0 and closed in state `0x51`
+  (`FUN_801D8DE8(0x50, 1)` at `0x801E6360`, if `_DAT_8007BD14` from the damage code is set).
+- `battle_melee_hit_spark` has the movement in progress at `ctx[+0x11B4 + slot * 0xC]`: total
+  `0x10`, elapsed `0x0C`, start `(328, 168)`, target `(168, 168)`, current `x = 208`. This is the
+  `+40` by which every packet of the group differs from its final place in
+  `player_steal_skeleton_banner`.
+- `FUN_801D9BBC` moves it evenly (`start + (target - start) * elapsed / total`, and exactly to the
+  target at the end): 160 px over sixteen frames.
 
 Port: `engine-battle-vm::battle_value_readout::combo_slide`.
 
@@ -116,72 +126,77 @@ Port: `engine-battle-vm::battle_value_readout::combo_slide`.
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
-A [screen-element](../../memory-map/cells.md#0x80076c10---one-table-three-names) record's `+0x0E` byte is a
-**record index into the widget-class table** at `0x800732A4`; the record is the sprite the element is
-framed in.
+The byte at `+0x0E` of a
+[screen-element](../../memory-map/cells.md#0x80076c10---one-table-three-names) record is an
+**index into the table of widget classes** at `0x800732A4`. The class is the sprite that frames
+the element.
 
-- **Dispatcher.** `FUN_8002C69C` (`ghidra/scripts/funcs/8002c69c.txt`, the `POLY_FT4` / `SPRT`
-  emitter) reads the kind out of `gp+0x14C`, multiplies by `0x0C` (`sll`/`addu`/`sll` at
-  `0x8002C7A0..0x8002C7AC`) and adds `0x800732A4`.
-- **Exact join.** Every kind byte, high and low, on all 103 initialised placement records names a real
-  widget record. `+0x0E` and `+0x0F` are both indices, equal on all but five records, where the pair
-  reads `(gold, blue)`.
-- **Chain field.** Widget `+0x02` is a **signed** hop (`lb v1, 0x2(s7)` at `0x8002FF00`, added into
-  the index and re-entered at `0x8002C780` unless zero), so one kind draws a whole readout. The `0x2B`
-  chain from the bar's pen `(16, 192)` reproduces the packet walk's four seats `(80, 194)`,
+- **What reads it.** `FUN_8002C69C` (`ghidra/scripts/funcs/8002c69c.txt`, which writes the
+  `POLY_FT4` / `SPRT` packets) takes the kind from `gp+0x14C`, multiplies it by `0x0C`
+  (`sll`/`addu`/`sll` at `0x8002C7A0..0x8002C7AC`) and adds `0x800732A4`.
+- **It always fits.** Every kind byte, high and low, on all 103 initialised placement records
+  names a real widget record. `+0x0E` and `+0x0F` are both indices. They are equal in all but five
+  records, where the pair is `(gold, blue)`.
+- **Chains.** `+0x02` of a widget is a **signed** step to another widget (`lb v1, 0x2(s7)` at
+  `0x8002FF00`, added to the index and entered again at `0x8002C780` unless it is zero), so one
+  kind can draw a whole readout. The `0x2B` chain from the bar's position `(16, 192)` gives the
+  four positions found in the packets: `(80, 194)`, `(136, 188)`, `(192, 194)`, `(240, 188)`.
   `(136, 188)`, `(192, 194)`, `(240, 188)`.
 
 | Kind | Widget record | What it is |
 |---|---|---|
-| `0x01` | `(192, 0)` 16x20, sub-palette 4, class 3 | blue plate body - the command chips |
-| `0x02` | `(192, 64)` 16x20, sub-palette 12, class 3 | carved-gold plate body - the name plaque |
-| `0x03` / `0x04` / `0x44` | class 0, tile-set 0 | the rectangular gold 9-slice window |
+| `0x01` | `(192, 0)` 16x20, sub-palette 4, class 3 | the blue plate of the command chips |
+| `0x02` | `(192, 64)` 16x20, sub-palette 12, class 3 | the plate of the name, in carved gold |
+| `0x03` / `0x04` / `0x44` | class 0, tile-set 0 | the rectangular gold window, drawn from nine pieces |
 | `0x07` | chain `0x07 → 0x08 → 0x09` | a roster panel: `HP` row, `MP` row, 102x48 plate |
-| `0x2B` | chain `0x2B → 0x2C → 0x2D → 0x2E → 0x2F` | the active-actor bar's two label / separator pairs, then its plate |
+| `0x2B` | chain `0x2B → 0x2C → 0x2D → 0x2E → 0x2F` | the bar of the acting character: its two pairs of label and separator, then its plate |
 | `0x33` / `0x34` / `0x35` | the panel chain plus the status marker | the three roster panels, one kind per party slot |
 
-The panel placement records (6, 78, 79) carry kind `0x07`; `0x33` / `0x34` / `0x35` are the sibling
-kinds that add the level / status marker, special-cased at the head of `FUN_8002C69C` into
-`FUN_8002C2E4(slot)`.
+The placement records of the panels (6, 78, 79) have kind `0x07`. `0x33` / `0x34` / `0x35` add the
+marker for level and status; the start of `FUN_8002C69C` sends them to `FUN_8002C2E4(slot)`.
 
-Parser `legaia_ui_formats::ui_widgets`, disc oracle `crates/ui-formats/tests/ui_widgets_real.rs`. Owning page:
+The parser is `legaia_ui_formats::ui_widgets`, and the test with a disc is
+`crates/ui-formats/tests/ui_widgets_real.rs`. This is described in full in
 [`battle.md`](../../../subsystems/battle.md#the-widget-class-table---where-every-chrome-sprite-comes-from).
 
 ### The element-badge palette selector
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
-The selector is the badge record's own palette byte.
+The palette byte in the badge's own record selects it.
 
-- Each badge is a widget record (`0x8B..=0x92`, `20 x 12` at a 32-texel pitch from `u = 6` on row
-  `v = 192`) whose `+0x03` palette byte is `0x40 + index`.
-- Bit 6 of that byte switches both draw routines onto a second CLUT decode,
-  `fb_y = 498 + ((b & 0x3F) >> 2)`, `fb_x = 896 + (b & 3) * 16` - a 4-wide by 2-tall sub-palette
-  block - computed as `((((b & 0x3F) >> 2) + 0x1F2) << 6) + 0x38 + (b & 3)` at `0x8002C5E0..0x8002C604`
-  in `FUN_8002C488` and at each of `FUN_8002C69C`'s packet sites (`0x8002C8B8`, `0x8002C97C`, ...):
+- Each badge is a widget record (`0x8B..=0x92`, `20 x 12`, 32 texels apart from `u = 6` on row
+  `v = 192`) whose palette byte at `+0x03` is `0x40 + index`.
+- If bit 6 of that byte is set, both drawing routines compute the CLUT in a second way:
+  `fb_y = 498 + ((b & 0x3F) >> 2)`, `fb_x = 896 + (b & 3) * 16`, a block of palettes 4 wide and 2
+  high. The code is `((((b & 0x3F) >> 2) + 0x1F2) << 6) + 0x38 + (b & 3)` at
+  `0x8002C5E0..0x8002C604` in `FUN_8002C488` and at each place in `FUN_8002C69C` that writes a
+  packet (`0x8002C8B8`, `0x8002C97C`, ...):
 
 ```text
 badge i -> palette 0x40 + i -> CLUT ( 896 + (i % 4) * 16 , 498 + i / 4 )
 ```
 
-- It reproduces all four captured pairs from the disc alone: `u = 6` with `(896, 498)`, `38` with
+- This gives all four captured pairs from the disc alone: `u = 6` with `(896, 498)`, `38` with
   `(912, 498)`, `166` with `(912, 499)`, `230` with `(944, 499)`.
-- The `v = 208` "winged" strip is a **separate** set of eight records (`0x94..=0x9B`), `28 x 12` from
-  `u = 2`, on the second CLUT block (`0x48 + index`, rows 500 / 501). Record `0x9B` reads `v = 192`,
-  so the eighth wide badge samples the square-framed art on the plain row while its seven siblings
-  sample the winged row; the winged eighth badge exists in VRAM and no record selects it.
+- The badges with wings on row `v = 208` are **separate** records (`0x94..=0x9B`), eight of
+  `28 x 12` from `u = 2`, with the second block of palettes (`0x48 + index`, rows 500 / 501).
+  Record `0x9B` has `v = 192`, so the eighth wide badge shows the picture with the square frame
+  while the other seven show wings. The eighth picture with wings is in VRAM, but no record uses
+  it.
 
 ### The status-element badge sheet (`0x18..=0x20`)
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
-The nine ids `FUN_8002C2E4`'s exclusive ladder emits are widget records `0x18..=0x20`: 48x16 cells in
-a two-column block on the resident system-UI sheet (VRAM page `(896, 256)`), each on its own row-511
-sub-palette, drawn by `FUN_8002C488` at the caller's seat with no bias. The ladder is the
-`li a2` chain `0x8002C39C..0x8002C464` into one `jal 0x8002C488` at `0x8002C468`, tested in order
-HP `+0x6CE == 0` (`0x20`), then status `+0x6F6` bits `0x4`, `0x400`, `0x800`, `0x380`, `0x78`,
-`0x1000`, `0x2`, `0x1`; the first hit wins. The art is a **word tag**, not an icon, which confirms
-the per-bit assignment independently of the accessory-guard derivation
+`FUN_8002C2E4` chooses one of nine ids, the widget records `0x18..=0x20`. They are cells of 48x16
+in two columns on the system-UI sheet that is always loaded (VRAM page `(896, 256)`), each with
+its own palette on row 511. `FUN_8002C488` draws them at the caller's position without an offset.
+The tests are the `li a2` chain `0x8002C39C..0x8002C464` before one `jal 0x8002C488` at
+`0x8002C468`, in the order HP `+0x6CE == 0` (`0x20`), then status `+0x6F6` bits `0x4`, `0x400`,
+`0x800`, `0x380`, `0x78`, `0x1000`, `0x2`, `0x1`. The first match is used. The picture is a
+**word** and not a symbol, so it confirms which bit is which status, independently of the
+derivation from the accessories that guard against them
 ([`accessory-passive-table.md`](../../../formats/accessory-passive-table.md#status-guard-clear-masks)).
 
 | Sprite | Mask | Cell | Sub-palette | Reads |
@@ -196,92 +211,101 @@ the per-bit assignment independently of the accessory-guard derivation
 | `0x1F` | `0x1000` | `(48, 64)` | 13 | `Curse` |
 | `0x20` | HP `== 0` | `(48, 96)` | 18 | `Faint` |
 
-- The zero-HP arm reading `Faint` makes the KO test and the bit ladder one selector over one sheet.
-- The block's tenth cell (`(0, 112)`) is other art; there is no tenth badge.
-- Row 511's sub-palette strip runs past the sixteen the chrome plates use: these badges alone reach
-  index 18, VRAM x 288.
+- For zero HP the word is `Faint`, so one routine and one sheet cover both knocked-out fighters
+  and the status bits.
+- The tenth cell of the block (`(0, 112)`) is another picture; there is no tenth badge.
+- The palettes on row 511 go beyond the sixteen that the frames use: only these badges reach index
+  18, VRAM x 288.
 
 ### Battle face-stamp issuing site
 
 *Status:* resolved. Evidence: `capture`.
 
-The facial-texel overwrite is the per-frame **facial animator `FUN_8004C7B4`**, called from the
-render-node update with the clip's frame cursor (Terra skipped).
+The routine **`FUN_8004C7B4`** animates the faces every frame. The update of the render node calls
+it with the position in the clip (not for Terra).
 
-- Action-entry facial tracks at `+0x8C` (eyes) / `+0x98` (mouth) select frames from static
-  per-character SCUS tables, stamped by `MoveImage` every frame.
-- Pinned live across a battle entry (`karisto_sol_pre_encounter` + the MoveImage trace probe).
-- `FUN_8004CCD4` is **not a stamp** but the equipment mesh-variant swap (same caller + guards, re-run
-  per ghost by the arts trail renderer), driven by the entry's third track at `+0xA4`; retail windows
-  Noa-only.
+- An action has tracks for the eyes at `+0x8C` and the mouth at `+0x98`. They select pictures from
+  fixed SCUS tables per character, which `MoveImage` copies every frame.
+- This was confirmed live at the start of a battle (`karisto_sol_pre_encounter` with the MoveImage
+  trace probe).
+- `FUN_8004CCD4` does **not** copy faces. It exchanges parts of the equipment's mesh (same caller
+  and tests, and run again for each ghost by the code that draws an art's trail), controlled by
+  the entry's third track at `+0xA4`. In retail only Noa has such tracks.
 
-Owning page: `battle-data-pack.md` § Facial animation tracks + § Equipment-variant track.
+This is described in full in `battle-data-pack.md` § Facial animation tracks + § Equipment-variant
+track.
 
 <a id="battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling"></a>
 
 ### Source of the battle party meshes
 
-*Status:* resolved (static chain + byte-verified)
+*Status:* resolved (the code was followed from start to end, and the bytes were compared)
 
-A main-game battle renders each party member from a **merged TMD assembled at battle setup** out of
-that character's player battle file (`data\battle\PLAYER<n>`, extraction 0863..0866), one section per
-equipment slot selected by the equipped item ids (char record `+0x196..+0x19A`); textures and palette
-come from the same file. PROT 1204 is the Baka Fighter / default-equipment sibling, not the runtime
-source, and battle does not reuse the field pack 0874 section 0.
+In a normal battle each party member's model is **one TMD put together at the start of the
+battle** from the character's player file (`data\battle\PLAYER<n>`, extraction 0863..0866). It has
+one section per equipment slot, chosen by the ids of the equipped items (character record
+`+0x196..+0x19A`). Textures and palette come from the same file. PROT 1204 is the version with
+default equipment for Baka Fighter and is not used here, and a battle does not reuse section 0 of
+the field pack 0874.
 
-**Assembly chain**
+**Putting the model together**
 
-- `FUN_80052770` case 4 (section select: an equipment-id-matched entry or the `id == 0` separator =
-  unequipped default) → `FUN_80052FA0` (assembler, blob at `ctx+0x50`) → `FUN_800536BC` x5 (object
-  splice; `nobj += section_nobj`, bone-id byte per object, surplus objects = equipment visual
-  meshes) → `FUN_80053898` (retag 200 / 201 / 100+, attach bones at `blob+nobj`, sort) →
-  `FUN_800513F0` registers `blob+0x18` into `DAT_8007C018[slot]`.
-- `nobj` 15 → 17 is the weapon + Ra-Seru sections' extra objects (not `FUN_8001EBEC`, which only
-  toggles a pose transform).
-- Byte-verified in the full-party Gobu Gobu save: `DAT_8007C018[0] = ctx+0x50+0x18`, `nobj = 17`, bone
-  bytes `[0..14,200,201]`, attach `[5,8]`, all 17 vertex pools found in PLAYER1's sections. Only 12
-  of Vahn's 17 pools match 1204 (the byte-shared default geometry); the 5 equipped-variant objects
-  (Hunter Clothes body x2, Survival Knife piece + extra, the Ra-Seru piece) are only in the
-  player-file sections.
-- Baka Fighter loads PROT 1204 (`overlay_baka_fighter` loads `data\field\other5.lzs` + PROT
-  1205 / 1206, debug `"OTHER5 %d %d"`): the same characters with default equipment. Field-pack
-  distinctness: `battle_char_pack_real::battle_pack_is_distinct_from_field_pack`.
+- `FUN_80052770` case 4 chooses the sections: an entry with the equipment id, or the `id == 0`
+  separator as the default without equipment. `FUN_80052FA0` puts them together (block at
+  `ctx+0x50`) and calls `FUN_800536BC` x5, which adds objects (`nobj += section_nobj`, one bone id
+  per object; extra objects are the visible equipment). `FUN_80053898` renumbers (200 / 201 /
+  100+), stores the attachment bones at `blob+nobj` and sorts. `FUN_800513F0` registers
+  `blob+0x18` in `DAT_8007C018[slot]`.
+- `nobj` rises from 15 to 17 because of the extra objects in the sections for the weapon and the
+  Ra-Seru, and not because of `FUN_8001EBEC`, which only switches the transform of a pose.
+- Checked byte by byte in the save with the full party against Gobu Gobu:
+  `DAT_8007C018[0] = ctx+0x50+0x18`, `nobj = 17`, bone bytes `[0..14,200,201]`, attachments
+  `[5,8]`, and all 17 vertex lists are in PLAYER1's sections. Only 12 of Vahn's 17 equal those in
+  1204 (the shared default geometry). The 5 objects of the equipped items (Hunter Clothes body x2,
+  Survival Knife piece + extra, the Ra-Seru piece) are only in the player file.
+- Baka Fighter loads PROT 1204 (`overlay_baka_fighter` loads `data\field\other5.lzs` + PROT 1205 /
+  1206, debug `"OTHER5 %d %d"`): the same characters with default equipment. The test
+  `battle_char_pack_real::battle_pack_is_distinct_from_field_pack` shows that it differs from the
+  field pack.
 
-**Install into `DAT_8007C018[0..=2]`**
+**Storing the model in `DAT_8007C018[0..=2]`**
 
-- Static SCUS, through the generic registrar `FUN_80026B4C` (store `0x80026BA8`), from two battle
-  state handlers reached by indirect dispatch (so a static cross-reference on `0x8007C018` finds no
-  writer): `FUN_800513F0` (lead / active actors - `tmd_register(*(actor+0x50)+0x18, 0)` in a
-  `while<3` loop over the active-actor table `0x801C9360`, after the `FUN_80052FA0` palette decode)
-  and `FUN_800542C8` (additional members - loop bounded by `*(rec+0x4a)`, `tmd_register(*(*rec+4), 0)`).
-- The battle loader `FUN_800520F0` registers PROT `0x36a` (`etmd.dat`) into the *effect* window
+- SCUS does this through the general routine `FUN_80026B4C` (store `0x80026BA8`), from two
+  handlers that are called through a table, so a search for references to `0x8007C018` finds no
+  writer. `FUN_800513F0` handles the active actors (`tmd_register(*(actor+0x50)+0x18, 0)` in a
+  `while<3` loop over the table `0x801C9360`, after `FUN_80052FA0` has decoded the palette).
+  `FUN_800542C8` handles further members (loop limited by `*(rec+0x4a)`,
+  `tmd_register(*(*rec+4), 0)`).
+- The battle loader `FUN_800520F0` registers PROT `0x36a` (`etmd.dat`) in the *effects'* part,
   `DAT_8007C018[3..]`.
-- Capture: write-watchpoint on `DAT_8007C018[0..2]` across the auto-starting Queen Bee field → battle
-  transition
-  ([`autorun_battle_party_mesh_install.lua`](../../../../scripts/pcsx-redux/autorun_battle_party_mesh_install.lua)):
-  all three installs fire at `game_mode 0x15`, pointers byte-matching the battle form (Vahn →
+- Capture: a write watch on `DAT_8007C018[0..2]` during the change from field to the Queen Bee
+  battle, which starts by itself
+  ([`autorun_battle_party_mesh_install.lua`](../../../../scripts/pcsx-redux/autorun_battle_party_mesh_install.lua)).
+  All three writes happen in `game_mode 0x15`, and the pointers lead to the battle models (Vahn →
   `0x80165F48`). Dumps `funcs/800513f0.txt` / `800542c8.txt`; trace in `funcs/8002541c.txt` /
   `800198e0.txt` / `800520f0.txt`.
 
-**Player-file load**
+**Loading the player file**
 
-- `"data\battle\PLAYER1"` is a dev-tree label, not an ISO9660 file: the retail open `FUN_800608f0` is a
-  `trap` stub, so `FUN_800558fc` always takes its debug branch → `FUN_8003e8a8(char+0x360)` reads
-  `toc[idx+2]` (in-RAM PROT TOC `0x801C70F0`) as a sector offset into PROT.DAT.
-- Raw `0x361..0x364` (Vahn / Noa / Gala / Terra) = PROT.DAT `0x36E8000` / `0x3791000` / `0x3828800` /
-  `0x3897800` → extraction 0863..0866 (raw index - 2). Extraction 0861 / 0862 are 1-sector stubs whose
-  over-read tail begins Vahn's file `0x1000` in, so a "0861 window" match is the same bytes.
+- `"data\battle\PLAYER1"` is a path from development and not a file on the ISO9660 disc. In retail
+  the open routine `FUN_800608f0` is a `trap` stub, so `FUN_800558fc` always takes its debug
+  branch → `FUN_8003e8a8(char+0x360)`, which reads `toc[idx+2]` (PROT TOC in RAM, `0x801C70F0`) as
+  a sector offset in PROT.DAT.
+- Raw `0x361..0x364` (Vahn / Noa / Gala / Terra) are PROT.DAT `0x36E8000` / `0x3791000` /
+  `0x3828800` / `0x3897800` → extraction 0863..0866 (raw index - 2). Extraction 0861 / 0862 are
+  stubs of 1 sector. Reading past their end reaches Vahn's file at `0x1000`, so a match found in
+  "0861" is the same bytes.
 
-**Textures and relocation**
+**Textures and their place in VRAM**
 
-- Texels upload from the player files' per-section texture pools at the static rect table `0x800775B8`
-  (`FUN_80052FA0` → `FUN_80053B9C` LoadImage front-end): >= 99.6% band reproduction against clean
-  full-party battles, where the 1204 atlases match only 73-98% (the shortfall is the equipped-variant
-  texels). See
-  [`battle-data-pack.md` § Texture-pool VRAM placement](../../../formats/battle-data-pack.md#texture-pool-vram-placement).
-- At battle entry every prim's TSB + CBA is rewritten into a packed per-slot runtime band; the CBA
-  column is preserved and a character's two disc rows collapse to one runtime row (one 256-colour
-  palette per character):
+- The texels come from the texture pool of each section and are uploaded to the rectangles in the
+  fixed table `0x800775B8` (`FUN_80052FA0` → `FUN_80053B9C`, which calls LoadImage). They
+  reproduce >= 99.6% of the area in clean battles with the full party. The textures of 1204 match
+  only 73-98%, because the equipped items are missing. See [`battle-data-pack.md` § Texture-pool
+  VRAM placement](../../../formats/battle-data-pack.md#texture-pool-vram-placement).
+- At the start of a battle the TSB and CBA of every primitive are rewritten for a compact area per
+  slot. The column of the CBA stays, and the two rows that a character has on the disc become one
+  (one palette of 256 colours per character):
 
   | Char | Disc pages, rows | Runtime pages, row |
   |---|---|---|
@@ -289,137 +313,150 @@ source, and battle does not reuse the field pack 0874 section 0.
   | Noa | (640,256) / (704,256), rows 492 / 493 | (640,256) / (704,256), row 482 |
   | Gala | (512,0) / (576,0), rows 494 / 495 | (768,256) / (832,256), row 483 |
 
-- Disc sub-CLUT use: Vahn 0,1,4,5 / 0,1,7,8; Noa 0,1,2,5,6,7 / 0,3,4,8; the two auxiliary 1204 meshes
-  use row 496 page (448,256) and row 497 page (512,256). The disc TSB / CBA are the authoring layout
-  Baka Fighter uses directly; walked as-is in a normal battle the mesh renders incoherently. The
-  runtime TMD dumped from a clean battle save (`flags=1`, absolute pointers; convert `p → p - base - 12`)
-  renders the correct characters from the save's VRAM.
-- The texpage → CLUT-row table `0x8007BEC0` (32 x u16, written by `FUN_800198E0` as
-  `table[texpage & 0x1f] = clut_row`) is the **scene** renderer's; rows 490..497 hold scene
-  environment palette shared by a scene's field and battle modes, not party palette.
+- Palettes used on the disc: Vahn 0,1,4,5 / 0,1,7,8; Noa 0,1,2,5,6,7 / 0,3,4,8. The two extra
+  meshes of 1204 use row 496 page (448,256) and row 497 page (512,256). Baka Fighter uses the
+  disc's TSB / CBA directly; in a normal battle a mesh drawn with them looks broken. The TMD
+  dumped from a clean battle save (`flags=1`, absolute pointers; convert `p → p - base - 12`)
+  gives the correct characters with the save's VRAM.
+- The table from texture page to CLUT row at `0x8007BEC0` (32 x u16, written by `FUN_800198E0` as
+  `table[texpage & 0x1f] = clut_row`) belongs to the **scene** renderer. Rows 490..497 are
+  palettes of the environment, which the field and battle of a scene share, and not of the party.
 
 **Palette**
 
-- A battle-allocated resident block per character, DMA'd to rows 481 / 482 / 483: contiguous at
-  `0x800ebee8` / `0x800ec0c8` / `0x800ec2a8` (Vahn / Noa / Gala) in a clean full-party save, stride
-  `0x1E0` = 15 x 16-colour sub-CLUTs, one per disc mesh object, at `arena_base + 0x4048`; the work
-  arena is zeroed at load by the `sw $zero` loop at SCUS `0x80055F14` (`base = *(0x8007BD3C)`,
-  `0x1e8d` words).
-- Produced at battle load: absent in name-entry / front-of-Tetsu / load-initiating saves, one copy
-  once the battle is up, byte-identical between the Tetsu and Drake fights.
-- Assembler `FUN_80053B9C` (per-colour store `sh a0, 0x894(v0)` at `0x80053C6C`; write-watchpoint
-  `autorun_battle_palette_writer.lua`, clean Tetsu fight) copies a source CLUT struct
-  `[u16 base][u16 count][BGR555]` to `dst = arena + slot*0x1E0 + (base+idx)*2`, OR-ing `0xFFFF8000`
-  (STP / bit 15) onto every non-zero colour. Source pointer `s0 = *(*(0x801C92F0)+8) + per-char-off`,
-  a transient `0x800Dxxxx` buffer filled by the LZS decoder `FUN_8001A55C` (write-watchpoint on the
-  struct header `0x800D6C98`).
-- So the disc form is LZS-compressed and bit-15-**clear** (`0x1D40...`), the runtime form
-  bit-15-**set** (`0x9D40...`): the palette exists nowhere verbatim (`lzs-decode find` over every PROT
-  entry, SCUS and `init_data`; 6372 strict TIMs; LZS output windows to 24 KB).
-- Source records: the player file is self-describing relative to `record[0]` (header offsets,
-  `[id, running_a, size]` descriptor entries, `id == 0` = section separator), with 5 sub-records at
-  `sec_base = rec0 + align_up(recbase - rec0, 0x2000)` (a `0x1000` alignment fits Vahn and Noa but
-  lands Gala's subs on a zero-padded `0x7000` block; the `0x2000` stride in RAM is only the loader's
-  staging buffer). Layout on the owning page.
-- Decode: `FUN_8001A55C`'s first argument is an **output-byte budget** (decremented per literal and per
-  match-copied byte; loop `while budget > 0`). One `psx_lzs::decompress(stream, budget)` per record,
-  `record[0]` + the 5 staged sub-records into one work buffer as `FUN_80052FA0` does, reproduces
-  Vahn's palette byte-exact in all 3 bands: `base=0x00` = `record[0]`'s CLUT B, `base=0x40` = sub#0's
-  trailing CLUT, `base=0x70` = sub#4's trailing CLUT. A budget-less decode runs into the next record
-  (29/32 with 3 diffs).
-- Noa = PROT 0864, Gala = PROT 0865, by matching each `record0` CLUT against full-party battle VRAM:
-  Noa → row 482 98%, Gala → row 483 100% (the misses are equipment patches in late-game captures).
-  Gala's bands at `0x00` / `0x30` / `0x50` / `0x80` cover all mesh columns. Party order from the names
-  at `0x80084708 + n*0x414 + 0x2A7`. Probe `autorun_clut_decode_capture.lua` captured the 5 sub-record
-  streams.
-- Distinctness: only 10 of Vahn's 130 battle-novel colours (0 of Noa's / Gala's) are in any field-pack
-  CLUT; 146 of Vahn's 256 runtime colours are in no CLUT the 1204 pack ships (bundled row-492 CLUT vs
-  retail row 492 = 0/256).
-- Parser `legaia_actor_formats::battle_char_palette` (`find_record0` + `parse_record` +
-  `collect_palette`: record0 CLUT A / B + each separator's `id=0` trailing CLUT + the final record,
-  filtered to the columns the mesh samples; STP set on upload); disc-gated `battle_char_palette_real`
-  (byte-exact against extraction 0863 with `record0` at file offset 0) and
-  `noa_gala_collected_palettes_cover_mesh_columns`.
+- **Where it is in RAM:** each character has a block that is uploaded to rows 481 / 482 / 483. In
+  a clean save with the full party they follow one another at `0x800ebee8` / `0x800ec0c8` /
+  `0x800ec2a8` (Vahn / Noa / Gala), `0x1E0` apart, which is 15 palettes of 16 colours, one per
+  mesh object on the disc, at `arena_base + 0x4048`. The `sw $zero` loop at SCUS `0x80055F14`
+  clears the work memory at load (`base = *(0x8007BD3C)`, `0x1e8d` words).
+- **When it is made:** when the battle loads. It is missing in saves from the name entry, in front
+  of Tetsu, and at the start of the load; there is one copy once the battle runs, and it is
+  byte-identical in the Tetsu and Drake fights.
+- **What writes it:** `FUN_80053B9C` (one store per colour, `sh a0, 0x894(v0)` at `0x80053C6C`;
+  write watch `autorun_battle_palette_writer.lua`, clean Tetsu fight) copies a CLUT struct
+  `[u16 base][u16 count][BGR555]` to `dst = arena + slot*0x1E0 + (base+idx)*2` and ORs
+  `0xFFFF8000` (STP / bit 15) into every non-zero colour. The source is
+  `s0 = *(*(0x801C92F0)+8) + per-char-off`, a temporary buffer at `0x800Dxxxx` that the LZS
+  decoder `FUN_8001A55C` fills (write watch on the struct header `0x800D6C98`).
+- **Why it cannot be found on the disc:** there it is LZS-compressed and has bit 15 **clear**
+  (`0x1D40...`), while in RAM the bit is **set** (`0x9D40...`). The palette is nowhere on the disc
+  in this form (`lzs-decode find` over every PROT entry, SCUS and `init_data`; 6372 strict TIMs;
+  LZS output windows to 24 KB).
+- **Source records:** the player file describes itself relative to `record[0]` (header offsets,
+  descriptors `[id, running_a, size]`, `id == 0` = separator of sections). The 5 sub-records are
+  at `sec_base = rec0 + align_up(recbase - rec0, 0x2000)`. An alignment of `0x1000` fits Vahn and
+  Noa but puts Gala's on an empty `0x7000` block; the `0x2000` spacing in RAM is only the loader's
+  temporary buffer. The layout is on the page named below.
+- **Decoding:** the first argument of `FUN_8001A55C` is a **number of output bytes** (reduced for
+  each literal and each copied byte; loop `while budget > 0`). One
+  `psx_lzs::decompress(stream, budget)` per record, `record[0]` and the 5 sub-records into one
+  buffer as in `FUN_80052FA0`, gives Vahn's palette byte for byte in all 3 parts: `base=0x00` =
+  `record[0]`'s CLUT B, `base=0x40` = the CLUT at the end of sub#0, `base=0x70` = the one at the
+  end of sub#4. Without the limit the decoder runs into the next record (29/32 with 3 diffs).
+- **The other characters:** Noa = PROT 0864, Gala = PROT 0865, found by comparing each `record0`
+  CLUT with VRAM from battles with the full party: Noa → row 482 98%, Gala → row 483 100% (the
+  misses are equipment in late saves). Gala's parts at `0x00` / `0x30` / `0x50` / `0x80` cover all
+  columns of the mesh. The party order comes from the names at `0x80084708 + n*0x414 + 0x2A7`.
+  Probe `autorun_clut_decode_capture.lua` recorded the 5 sub-record streams.
+- **It is a separate palette:** only 10 of Vahn's 130 colours that are new in battle (0 of Noa's /
+  Gala's) are in any CLUT of the field pack. 146 of Vahn's 256 colours are in no CLUT of 1204 (its
+  row-492 CLUT against retail's row 492 = 0/256).
+- **Parser:** `legaia_actor_formats::battle_char_palette` (`find_record0` + `parse_record` +
+  `collect_palette`: record0 CLUT A / B, the CLUT at the end of each `id=0` separator and the last
+  record, limited to the columns the mesh uses; STP set on upload). Tests with a disc:
+  `battle_char_palette_real` (byte-exact against extraction 0863 with `record0` at file offset 0)
+  and `noa_gala_collected_palettes_cover_mesh_columns`.
 
 **Port**
 
-- Assembly `legaia_actor_formats::battle_char_assembly`; PROT 1204 `legaia_actor_formats::battle_char_pack`;
-  palette as above. The web viewer's `battle_char_mesh_cba_tsb`
-  returns the nominal disc CBA, the right pairing for the 1204 authoring-layout (Baka form) render.
+- Assembly is in `legaia_actor_formats::battle_char_assembly`, PROT 1204 in
+  `legaia_actor_formats::battle_char_pack`, and the palette as above. The web viewer's
+  `battle_char_mesh_cba_tsb` returns the CBA from the disc, which is right for 1204 as Baka
+  Fighter draws it.
 
-**GPU upload path and battle-init reads**
+**Uploading to the GPU, and disc reads at the start of a battle**
 
-- Scene TIM upload: `FUN_800520F0` (battle loader) → `FUN_800198E0` (per-TIM uploader) →
-  `FUN_800583C8` (PsyQ `LoadImage`) → `FUN_8005A1C0` (GPU-queue enqueue, op-type 8 = `FUN_80059BD4`
-  via handler table `0x80078D0C`) → ring `0x801C9590` → `FUN_8005A4A0` (once-per-frame flush) →
-  `FUN_80059BD4` (GP0 `0xA0` / DMA2; `a0 = RECT{x,y,w,h}`, `a1 = src_ptr`). See
-  [`functions.md`](../../functions.md).
-- Battle-init disc reads are party-independent (PCSX-Redux, Vahn-only vs full-party: byte-identical
-  raw-TOC index set; raw → extraction is -2): monster `0x365` → 867; conditional stream + `etim` +
-  `etmd` `0x367/8/9` → 869 / 870 / 871; `efect` `0x36B` → 873; `readef` `0x380` → 894; overlay
-  `0x384` → 898; `0x37A` → 888; music raw 1016; field-scene re-read `0x5A` → 88. The player files
-  stream earlier, and no character-CLUT read fires at battle entry.
-- Same captures, scene side: a map01 battle uploads CLUT rows 488 / 490 / 495..499 and character image
-  pages 512 / 576 / 640 / 704 / 768 / 832 / 864 / 960 at y=0 through `FUN_80059BD4`; the row-490
-  source is the resident field-scene buffer (`0x800E9690`). `map01` / `map02` sec0 carry row 490 as a
-  flag-`0x80000008` 256x1 TIM, whose reserved high bit makes `parse_strict` reject it. Per-scene
-  row-49x 16x1 CLUTs (35 scenes incl. town01) are field-actor palettes.
-- Not the party palette source: scene-bundle sec0 CLUTs (0400_doman rows 488-492, 0061_dolk, PROT 1200
-  `other4` rows 490-494 are field-form / other-pack palettes), the 1204 bundled CLUTs (1204 / 1205 /
-  1206 are uncompressed copies of the same authoring defaults), or a `town0c` scene-bundle LZS stream
-  at `0x23430` (the scene bundle decompressing into the shared work arena: `0x800ebee8` held
-  `0x7965481F`, not the Vahn palette `0x409d...`).
-- Capture tooling:
-  [`autorun_clut_upload_hook.lua`](../../../../scripts/pcsx-redux/autorun_clut_upload_hook.lua) and
+- **Upload of a scene's TIMs:** `FUN_800520F0` (battle loader) → `FUN_800198E0` (one TIM) →
+  `FUN_800583C8` (PsyQ `LoadImage`) → `FUN_8005A1C0` (adds to the GPU queue, op-type 8 =
+  `FUN_80059BD4` through the handler table `0x80078D0C`) → ring `0x801C9590` → `FUN_8005A4A0`
+  (empties the queue once per frame) → `FUN_80059BD4` (GP0 `0xA0` / DMA2; `a0 = RECT{x,y,w,h}`,
+  `a1 = src_ptr`). See [`functions.md`](../../functions.md).
+- **Disc reads at the start of a battle** do not depend on the party (PCSX-Redux, Vahn alone and
+  full party: the same raw TOC indices; extraction is raw - 2): monster `0x365` → 867; conditional
+  stream + `etim` + `etmd` `0x367/8/9` → 869 / 870 / 871; `efect` `0x36B` → 873; `readef` `0x380`
+  → 894; overlay `0x384` → 898; `0x37A` → 888; music raw 1016; the field scene again `0x5A` → 88.
+  The player files are read earlier, and no CLUT of a character is read at this point.
+- **The scene in the same captures:** a map01 battle uploads CLUT rows 488 / 490 / 495..499 and
+  image pages 512 / 576 / 640 / 704 / 768 / 832 / 864 / 960 at y=0 through `FUN_80059BD4`. Row 490
+  comes from the field scene's buffer (`0x800E9690`). In sec0 of `map01` / `map02` it is a 256x1
+  TIM with flag `0x80000008`, which `parse_strict` rejects because the high bit is reserved. The
+  16x1 CLUTs on rows 49x in 35 scenes, including town01, are palettes of field actors.
+- **These are not the source of the party's palette:** the CLUTs in sec0 of scene bundles
+  (0400_doman rows 488-492, 0061_dolk, PROT 1200 `other4` rows 490-494 belong to field models or
+  other packs), the CLUTs in 1204 (1204 / 1205 / 1206 are uncompressed copies of the same
+  defaults), and an LZS stream at `0x23430` of `town0c`'s bundle (the scene bundle is decompressed
+  into the same work memory: `0x800ebee8` was `0x7965481F` and not the Vahn palette `0x409d...`).
+- **Capture tools:**
+  [`autorun_clut_upload_hook.lua`](../../../../scripts/pcsx-redux/autorun_clut_upload_hook.lua)
+  and
   [`autorun_clut_upload_watch_live.lua`](../../../../scripts/pcsx-redux/autorun_clut_upload_watch_live.lua)
-  (per-upload `(rect, src)`),
+  (`(rect, src)` per upload),
   [`autorun_clut_uploader_pc.lua`](../../../../scripts/pcsx-redux/autorun_clut_uploader_pc.lua)
-  (read-watchpoint that pinned `FUN_80059BD4`),
+  (the read watch that found `FUN_80059BD4`),
   [`autorun_find_clut_decode.lua`](../../../../scripts/pcsx-redux/autorun_find_clut_decode.lua)
-  (LZS-output scanner),
+  (searches LZS output),
   [`autorun_battle_char_clut_source.lua`](../../../../scripts/pcsx-redux/autorun_battle_char_clut_source.lua)
-  (disc-read logger) + [`map_clut_disc_reads.py`](../../../../scripts/pcsx-redux/map_clut_disc_reads.py).
+  (logs disc reads) and
+  [`map_clut_disc_reads.py`](../../../../scripts/pcsx-redux/map_clut_disc_reads.py).
 
-Owning pages: [`battle-data-pack.md`](../../../formats/battle-data-pack.md),
-[`character-mesh.md` § Battle form](../../../formats/character-mesh.md#battle-form---assembled-from-the-player-files).
+This is described in full in [`battle-data-pack.md`](../../../formats/battle-data-pack.md) and
+[`character-mesh.md` § Battle
+form](../../../formats/character-mesh.md#battle-form---assembled-from-the-player-files).
 
 ### The battle-intro enemy-name banner
 
-*Status:* resolved - the question had a false premise.
+*Status:* resolved; the question assumed something that is not true.
 
-No placement record raises the banner. The flow-`0x0A` composer `FUN_801D9D3C` (sole reference in the corpus:
-the `jal` at `0x801D0DFC`) lays the labels out itself and hands each to the text-actor spawner
-`FUN_8003541C` with immediate geometry.
+No placement record shows the banner. `FUN_801D9D3C`, which runs in flow state `0x0A` (its only
+reference in the dumped code is the `jal` at `0x801D0DFC`), arranges the labels itself and passes
+each to `FUN_8003541C`, which creates a text actor, with the geometry as constants.
 
-- One label per distinct monster group: id = group index `0..=3`, class `0`, kind `3`, pen
-  `(laid-out x, 48)`, box `measured width x 12`.
-- The only placement-table field the intro touches is record 67's `+0x14` string-pointer cell (the
-  back-attack / pre-emptive line), drawn under id `4` at pen `(16, 12)`, 288 wide, as literals;
-  record 67 proper opens afterwards, by the post-intro sub-draw, under its `+0x01` id `0x2B`. The
-  disc `w = 0` width overwrite is record 68's (spawned at the measured name width).
-- Capture (`scripts/pcsx-redux/autorun_battle_intro_banner.lua`, breakpointing the spawner and the
-  teardown sweep `FUN_800355F0`, walking the text-actor list at `gp[+0x148]`): an ambush raises
-  `Queen Bee` at `(176, 48)` 55 wide, `Killer Bee * 3` at `(78, 48)` 79 wide and `Ambushed!` at
-  `(16, 12)` 288 wide, all from `$ra` inside the composer, held 120 frames; an ordinary encounter
-  raises two labels for 90 frames and no line. Nothing glides: the composer calls neither
-  `FUN_801D8DE8` nor the glide `FUN_801DB7B0`.
-- One monster suppresses the banner: monster-slot-0 id `0xB5` (evolved Cort) skips the composer and
-  parks `ctx[+0x06] = 0x0C`, which the flow ladder at `0x801D0C84` has no arm for; the boss stage
-  module moves it on (see [Evolved Cort's battle intro](casts-films-arts.md#the-evolved-cort-flow-park)).
+- There is one label per group of equal monsters: id = group index `0..=3`, class `0`, kind `3`,
+  position `(laid-out x, 48)`, box `measured width x 12`.
+- The only field of the placement table that is used is the string pointer at `+0x14` of record
+  67, the line for a back attack or a pre-emptive strike. It is drawn under id `4` at `(16, 12)`,
+  288 wide, with constants. Record 67 itself opens later, in the HUD step after the intro, under
+  its `+0x01` id `0x2B`. Record 68, not 67, has `w = 0` on the disc; it is created with the
+  measured width of the name.
+- Capture (`scripts/pcsx-redux/autorun_battle_intro_banner.lua`, with breakpoints on
+  `FUN_8003541C` and on `FUN_800355F0`, which removes the labels, and a walk over the text actors
+  at `gp[+0x148]`): an ambush shows `Queen Bee` at `(176, 48)` 55 wide, `Killer Bee * 3` at
+  `(78, 48)` 79 wide and `Ambushed!` at `(16, 12)` 288 wide, all with `$ra` inside `FUN_801D9D3C`,
+  for 120 frames. An ordinary encounter shows two labels for 90 frames and no line. Nothing
+  slides: the routine calls neither `FUN_801D8DE8` nor `FUN_801DB7B0`, which moves elements.
+- One monster prevents the banner. Id `0xB5` (the evolved Cort) in monster slot 0 skips the
+  routine and sets `ctx[+0x06] = 0x0C`, for which the tests at `0x801D0C84` have no case. The
+  boss's stage module changes it later (see [Evolved Cort's battle
+  intro](casts-films-arts.md#the-evolved-cort-flow-park)).
 
-Owning page: [`battle.md`](../../../subsystems/battle.md#the-battle-intro-enemy-name-banner).
+This is described in full in
+[`battle.md`](../../../subsystems/battle.md#the-battle-intro-enemy-name-banner).
 
 ### The dome panel-still arming
 
-*Status:* resolved - a generic battle-end teardown, not a dome condition. Evidence: `disassembly`
+*Status:* resolved. The general end of a battle causes the load, not a condition of the dome.
+Evidence: `disassembly`
 
-- `ctx[+0xC] = 1` is written at `0x800474CC` in the per-frame anim-node tick `FUN_80047430`, for an
-  enemy node (`node[+0x5A] >= 3`) under `gp[+0xA48] & 0x80` and `gp[+0x9F4] != 0xB5`, together with
-  `node[+0x10] |= 8`.
-- `ctx[+0xC]` is a three-value teardown machine: `1` frees the actor table and writes `2`; `2` ticks
-  `FUN_80025358`, which stages PROT 0978 into the freed space - from three sites (`0x8004E65C`
-  escape, `0x8004F82C` victory tail, `0x80056428` in `FUN_80056208`).
-- `ctx[+0x7] == 0x67` is only the successful-escape hold written by case `0x66` of `FUN_801E295C`.
-- What draws the still is `FUN_801D00F8` (the VRAM `(384, 0)` row above).
+- `0x800474CC` in `FUN_80047430`, which ticks the animation nodes every frame, writes
+  `ctx[+0xC] = 1` for an enemy (`node[+0x5A] >= 3`) if `gp[+0xA48] & 0x80` and
+  `gp[+0x9F4] != 0xB5`, together with `node[+0x10] |= 8`.
+- `ctx[+0xC]` has three values during the end of a battle. At `1` the actor table is freed and `2`
+  is written. At `2` `FUN_80025358` runs and loads PROT 0978 into the freed memory. It is called
+  from three places: `0x8004E65C` (escape), `0x8004F82C` (end of a victory) and `0x80056428` in
+  `FUN_80056208`.
+- `ctx[+0x7] == 0x67` is only the wait after a successful escape, written by case `0x66` of
+  `FUN_801E295C`.
+- `FUN_801D00F8` draws the picture (see the row on VRAM `(384, 0)` above).
 
-Owning page: [`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md#what-arms-the-load).
+This is described in full in
+[`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md#what-arms-the-load).

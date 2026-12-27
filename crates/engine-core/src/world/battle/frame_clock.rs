@@ -65,6 +65,7 @@ impl World {
         self.battle.load_hold = 0;
         self.battle.loader_pass = None;
         self.battle.loader_walk = None;
+        self.battle.departing_step = 0;
         let fallback = self.battle.frame_clock.step.clamp(1, ENTRY_FIRST_PASS_STEP);
         if !self.toggles.battle_opening_frame_cost || !self.toggles.battle_sm_frame_cadence {
             return fallback;
@@ -299,10 +300,12 @@ impl World {
                 // step `4` under the polls on every retail frame, which the
                 // line without the share reads `3`.
                 let p = &self.casting.module_pres;
-                let wash = self.cast_module_resident()
-                    && p.wash_live
-                    && p.wash.armed()
-                    && matches!(p.wash.mode, 1 | 2);
+                let strips = if self.cast_module_resident() && p.wash_live {
+                    legaia_render_kernels::cast_colour_wash::scanline_strips(&p.wash)
+                } else {
+                    0
+                };
+                let wash = legaia_engine_battle_loop::frame_clock::scanline_wash_cycles(strips);
                 // Over the line: a sinking body's full-TMD walk
                 // (`floor_clip_walk_work`) and the effects' own ticks, which
                 // link nothing: each live move-VM part and pool child
@@ -313,7 +316,7 @@ impl World {
                 // retail's, fate by fate, and the frame is priced on them unit
                 // by unit (`leaf_frame_work`); the one-price line was fitted on
                 // the float rules' counts.
-                let backdrop = wash || self.battle_backdrop_drawn();
+                let backdrop = wash > 0 || self.battle_backdrop_drawn();
                 let floor = legaia_engine_battle_loop::frame_clock::floor_clip_walk_work(
                     self.battle.floor_clip_walk,
                 );
@@ -438,7 +441,7 @@ impl World {
                         // every cell, which runs only while the grid draws
                         // (`WorldToggles::battle_leaf_grid_walk`).
                         let leaf_backdrop = if self.toggles.battle_leaf_grid_walk {
-                            wash || self.battle_ground_grid_drawn()
+                            wash > 0 || self.battle_ground_grid_drawn()
                         } else {
                             backdrop
                         };
@@ -488,7 +491,7 @@ impl World {
                 };
                 // The resident module's scanline wash, a screen layer the
                 // census does not count (`SCANLINE_WASH_WORK`).
-                let wash_work = if wash {
+                let wash_work = if wash > 0 {
                     legaia_engine_battle_loop::frame_clock::SCANLINE_WASH_WORK
                 } else {
                     0
@@ -497,10 +500,16 @@ impl World {
                 // Both pricings of this census for the recorder, whichever
                 // one the push takes (`BattleState::price_diag`).
                 let mut grounded = None;
+                // The counted routines that link nothing the census reads.
+                let own = wash + self.battle.uncounted_cycles;
                 if let Some(units) = self.battle.derived_units {
-                    diag = Some((w, self.derived_battle_terms(&units, wash)));
-                    let (t, gw) = self.grounded_battle_terms(&units, wash, leaf_terms.0);
+                    diag = Some((w, self.derived_battle_terms(&units, own)));
+                    let (t, mut gw) = self.grounded_battle_terms(&units, own, leaf_terms.0);
+                    gw.own_console_cycles +=
+                        legaia_engine_battle_loop::console_cost::scanline_wash_cycles(strips);
                     grounded = Some(t.hblanks());
+                    // The console clock holds those routines at their own rate.
+                    gw.extra_cycles = gw.extra_cycles.saturating_sub(own);
                     grounded_diag = Some((t.hblanks(), t, gw));
                     self.battle.console_diag =
                         Some(legaia_engine_battle_loop::console_cost::work_terms(&units, &gw));
@@ -514,8 +523,12 @@ impl World {
                 // `245` read `681` and step `3`.
                 // So does an escape's exit, whatever prices the fight
                 // (`Self::escape_exit_on_table`).
+                // And a cast band on its own frames' cost
+                // (`Self::band_on_grounded_table`).
                 let grounded = grounded.filter(|_| {
-                    self.battle_grounded_in_force() || self.escape_exit_on_table()
+                    self.battle_grounded_in_force()
+                        || self.escape_exit_on_table()
+                        || self.band_on_grounded_table()
                 });
                 // The fitted leaves' price of the same census, which a
                 // shout's poll ratios were fitted over: without the
@@ -534,7 +547,7 @@ impl World {
                     // frame's own paths, interrupts in.
                     (_, _, Some(g)) => (g, line),
                     (true, Some(units), _) => {
-                        let d = self.derived_battle_work(&units, wash);
+                        let d = self.derived_battle_work(&units, own);
                         (d, line)
                     }
                     _ => (w, line),
@@ -562,7 +575,8 @@ impl World {
                             // vertical blank retail's cross.
                             None if self.toggles.battle_console_twin_cost
                                 || opening
-                                || self.capture_band_priced() =>
+                                || self.capture_band_priced()
+                                || self.band_on_own_frames() =>
                             {
                                 let gw = legaia_engine_battle_loop::grounded_cost::GroundedWorld {
                                     extra_cycles: 0,
@@ -614,9 +628,13 @@ impl World {
         // The results sequencer's heavy passes link nothing either.
         let me_decode = std::mem::take(&mut self.battle.me_decode_work)
             .saturating_add(std::mem::take(&mut self.battle.sequencer_work));
-        let derived = (self.toggles.battle_derived_frame_cost || self.battle_grounded_in_force())
+        let derived = (self.toggles.battle_derived_frame_cost
+            || self.battle_grounded_in_force()
+            || self.band_on_grounded_table())
             && self.battle.derived_units.is_some();
         self.battle.me_decode_cycles = 0;
+        self.battle.uncounted_cycles = 0;
+        self.battle.uncounted_console_cycles = 0;
         self.battle.selector_seek_cycles = 0;
         self.battle.clip_issue_cycles = 0;
         let with_me = |w: u16| {
@@ -635,6 +653,7 @@ impl World {
         let births = if console_clock
             && !self.toggles.battle_console_twin_cost
             && !self.capture_band_priced()
+            && !self.band_on_own_frames()
         {
             use legaia_engine_battle_loop::console_cost as cc;
             cc::hblanks(u64::from(self.battle.part_births) * cc::PART_BIRTH_CYCLES)
@@ -680,7 +699,7 @@ impl World {
         // The frame's cycles under the grounded table with no blank in, which
         // a clip's polls stretch (`grounded_cost::polled_hblanks`).
         let grounded_open = grounded_diag
-            .filter(|_| self.battle_grounded_in_force())
+            .filter(|_| self.battle_grounded_in_force() || self.band_on_grounded_table())
             .map(|(_, t, gw)| {
                 (
                     legaia_engine_battle_loop::grounded_cost::open_cycles(&t, &gw),
@@ -688,6 +707,34 @@ impl World {
                     gw.blank_score,
                 )
             });
+        // Only with more than one party seat up: the recorded steps hold a
+        // lone caster's bodies already.
+        let arm_floor = if self.toggles.battle_arm_step_floor {
+            match (
+                grounded_diag.filter(|(_, _, gw)| gw.party > 1),
+                self.battle.derived_units,
+            ) {
+                (Some((_, _, gw)), Some(units)) if console_clock => {
+                    let own = legaia_engine_battle_loop::console_cost::frame_hblanks(&units, &gw);
+                    // The stop watch polls through the module's line as it
+                    // does through any other clip (`FUN_8003D764`), so the
+                    // frame's own work runs under its share.
+                    match self.toggles.battle_cd_timing {
+                        _ if self.audio.battle_xa_load_frames == 0 => own,
+                        CdTiming::Mednafen => {
+                            legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(own)
+                        }
+                        _ => legaia_engine_battle_loop::console_cost::polled(own),
+                    }
+                }
+                (Some((_, t, _)), _) if self.toggles.battle_cd_timing == CdTiming::PcsxRedux => {
+                    t.hblanks()
+                }
+                _ => 0,
+            }
+        } else {
+            0
+        };
         let polls_left = (u32::from(self.audio.battle_xa_load_frames)
             * legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC)
             .saturating_sub(u32::from(self.audio.battle_xa_load_short));
@@ -713,160 +760,164 @@ impl World {
         // clip's read span runs the frame on the CD interrupt path
         // (`FUN_8005DAB0`) once the stream is up, and an arm table's step
         // stands in for a cost the world cannot price.
-        let price = |poly: Option<u16>, work: u16, work_line: u16| -> (Option<u16>, u16, u16) {
-            let poll_wait = self.audio.battle_xa_poll_wait;
-            let loaded =
-                xa_passes.map(|n| match (poly, self.toggles.battle_cd_timing, poll_wait) {
-                    // On the grounded table the stop watch takes its own
-                    // share of the time, over the frame's own cycles.
-                    (Some(_), CdTiming::PcsxRedux, Some(wait))
-                        if let Some((open, held, score)) = grounded_open =>
-                    {
-                        legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                            open, wait, polls_left, held, &score,
-                        )
-                    }
-                    // ... and the same share under a module's own line: the
-                    // enemy casts' recordings hold `.68` of `8529` such
-                    // frames on the vsync count the arts' share gives them,
-                    // where a ratio over the line's work holds a half.
-                    (Some(_), CdTiming::PcsxRedux, None)
-                        if let Some((open, held, score)) = grounded_open
-                            && n > 1 =>
-                    {
-                        legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                            open, 0, polls_left, held, &score,
-                        )
-                    }
-                    // A clip whose seek the port times: its polls open `wait`
-                    // hblanks into this pass, from the cue's own pass on.
-                    (Some(_), CdTiming::PcsxRedux, Some(wait)) => {
-                        use legaia_engine_battle_loop::frame_clock as fc;
-                        let work = work_polled;
-                        if !self.toggles.battle_arts_shout_cd {
-                            let ratio = self.toggles.battle_arts_shout_ratio_milli;
-                            let c = fc::xa_partly_polled_cost(wait, work, |w| {
-                                fc::module_line_polled_cost(w, ratio)
-                            });
-                            // The stop watch's `Pause` ends the polls part
-                            // way into the window's last pass
-                            // (`WorldToggles::battle_arts_shout_window`).
-                            if self.toggles.battle_arts_shout_window {
-                                let left = (u32::from(self.audio.battle_xa_load_frames)
-                                    * fc::HBLANKS_PER_VSYNC)
-                                    .saturating_sub(u32::from(self.audio.battle_xa_load_short));
-                                fc::xa_poll_tail_cost_hblanks(left, work, c)
+        let price =
+            |poly: Option<u16>, work: u16, work_line: u16| -> (Option<u16>, u16, u16, u16) {
+                let poll_wait = self.audio.battle_xa_poll_wait;
+                let loaded =
+                    xa_passes.map(|n| match (poly, self.toggles.battle_cd_timing, poll_wait) {
+                        // On the grounded table the stop watch takes its own
+                        // share of the time, over the frame's own cycles.
+                        (Some(_), CdTiming::PcsxRedux, Some(wait))
+                            if let Some((open, held, score)) = grounded_open =>
+                        {
+                            legaia_engine_battle_loop::grounded_cost::polled_hblanks(
+                                open, wait, polls_left, held, &score,
+                            )
+                        }
+                        // ... and the same share under a module's own line: the
+                        // enemy casts' recordings hold `.68` of `8529` such
+                        // frames on the vsync count the arts' share gives them,
+                        // where a ratio over the line's work holds a half.
+                        (Some(_), CdTiming::PcsxRedux, None)
+                            if let Some((open, held, score)) = grounded_open
+                                && n > 1 =>
+                        {
+                            legaia_engine_battle_loop::grounded_cost::polled_hblanks(
+                                open, 0, polls_left, held, &score,
+                            )
+                        }
+                        // A clip whose seek the port times: its polls open `wait`
+                        // hblanks into this pass, from the cue's own pass on.
+                        (Some(_), CdTiming::PcsxRedux, Some(wait)) => {
+                            use legaia_engine_battle_loop::frame_clock as fc;
+                            let work = work_polled;
+                            if !self.toggles.battle_arts_shout_cd {
+                                let ratio = self.toggles.battle_arts_shout_ratio_milli;
+                                let c = fc::xa_partly_polled_cost(wait, work, |w| {
+                                    fc::module_line_polled_cost(w, ratio)
+                                });
+                                // The stop watch's `Pause` ends the polls part
+                                // way into the window's last pass
+                                // (`WorldToggles::battle_arts_shout_window`).
+                                if self.toggles.battle_arts_shout_window {
+                                    let left = (u32::from(self.audio.battle_xa_load_frames)
+                                        * fc::HBLANKS_PER_VSYNC)
+                                        .saturating_sub(u32::from(self.audio.battle_xa_load_short));
+                                    fc::xa_poll_tail_cost_hblanks(left, work, c)
+                                } else {
+                                    c
+                                }
                             } else {
-                                c
+                                let c = fc::xa_partly_polled_cost(
+                                    wait,
+                                    work,
+                                    fc::arts_shout_polled_work_cost,
+                                );
+                                // The polls stop at the `Pause` past the end
+                                // sector, part way into the pass the window
+                                // closes in.
+                                fc::xa_poll_tail_cost(
+                                    u32::from(self.audio.battle_xa_load_frames),
+                                    work,
+                                    c,
+                                )
                             }
-                        } else {
+                        }
+                        (None, CdTiming::PcsxRedux, Some(wait)) => {
+                            legaia_engine_battle_loop::frame_clock::xa_partly_polled_cost(
+                                wait,
+                                work,
+                                legaia_engine_battle_loop::frame_clock::xa_loaded_frame_cost,
+                            )
+                        }
+                        // The frame's own work under the stop watch's polls, a band
+                        // module's line as the funnel's: the polls run for every clip
+                        // the player starts (`FUN_8003D764`), so a frame's span under
+                        // one is its work over the share they leave.
+                        // On the one-price line's work, which the poll ratio was
+                        // fitted over.
+                        (Some(_), CdTiming::PcsxRedux, None) => match n {
+                            0 => work,
+                            1 => work_line.saturating_add(XA_STREAM_ONSET_COST),
+                            // A polled frame costs a fixed multiple of its own
+                            // work, whichever line polls
+                            // (`WorldToggles::battle_polled_leaf_cost`).
+                            _ if self.toggles.battle_polled_leaf_cost => {
+                                legaia_engine_battle_loop::frame_clock::arts_shout_census_cost(work)
+                            }
+                            _ => module_line_polled_cost(
+                                work_line,
+                                self.toggles.battle_module_line_ratio_milli,
+                            ),
+                        },
+                        // Mednafen's polls take their own share of a frame priced
+                        // on its own clock. A frame off the state table stands on
+                        // PCSX-Redux's, which a console's share reads nearer.
+                        //
+                        // A shout's open where its seek ends, inside the cue's
+                        // own pass, and end part way into the last
+                        // (`World::time_arts_voice_seek`).
+                        (Some(_), CdTiming::Mednafen, Some(wait)) if console_clock => {
+                            use legaia_engine_battle_loop::frame_clock as fc;
                             let c = fc::xa_partly_polled_cost(
                                 wait,
                                 work,
-                                fc::arts_shout_polled_work_cost,
+                                legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost,
                             );
-                            // The polls stop at the `Pause` past the end
-                            // sector, part way into the pass the window
-                            // closes in.
-                            fc::xa_poll_tail_cost(
-                                u32::from(self.audio.battle_xa_load_frames),
-                                work,
-                                c,
-                            )
+                            let left = (u32::from(self.audio.battle_xa_load_frames)
+                                * fc::HBLANKS_PER_VSYNC)
+                                .saturating_sub(u32::from(self.audio.battle_xa_load_short));
+                            fc::xa_poll_tail_cost_hblanks(left, work, c)
                         }
-                    }
-                    (None, CdTiming::PcsxRedux, Some(wait)) => {
-                        legaia_engine_battle_loop::frame_clock::xa_partly_polled_cost(
-                            wait,
+                        (Some(_), CdTiming::Mednafen, None) if console_clock && n > 0 => {
+                            legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(work)
+                        }
+                        // ... and a console's their own, from the pass behind the
+                        // cue's on.
+                        (Some(_), CdTiming::Console, _) if console_clock && n > 0 => {
+                            legaia_engine_battle_loop::console_cost::polled(work)
+                        }
+                        _ => legaia_engine_battle_loop::frame_clock::xa_stream_pass_cost(
+                            n,
                             work,
-                            legaia_engine_battle_loop::frame_clock::xa_loaded_frame_cost,
-                        )
-                    }
-                    // The frame's own work under the stop watch's polls, a band
-                    // module's line as the funnel's: the polls run for every clip
-                    // the player starts (`FUN_8003D764`), so a frame's span under
-                    // one is its work over the share they leave.
-                    // On the one-price line's work, which the poll ratio was
-                    // fitted over.
-                    (Some(_), CdTiming::PcsxRedux, None) => match n {
-                        0 => work,
-                        1 => work_line.saturating_add(XA_STREAM_ONSET_COST),
-                        // A polled frame costs a fixed multiple of its own
-                        // work, whichever line polls
-                        // (`WorldToggles::battle_polled_leaf_cost`).
-                        _ if self.toggles.battle_polled_leaf_cost => {
-                            legaia_engine_battle_loop::frame_clock::arts_shout_census_cost(work)
-                        }
-                        _ => module_line_polled_cost(
-                            work_line,
-                            self.toggles.battle_module_line_ratio_milli,
+                            self.toggles.battle_cd_timing,
+                            self.toggles.battle_frame_span_law && self.audio.battle_xa_poll_load,
                         ),
-                    },
-                    // Mednafen's polls take their own share of a frame priced
-                    // on its own clock. A frame off the state table stands on
-                    // PCSX-Redux's, which a console's share reads nearer.
-                    //
-                    // A shout's open where its seek ends, inside the cue's
-                    // own pass, and end part way into the last
-                    // (`World::time_arts_voice_seek`).
-                    (Some(_), CdTiming::Mednafen, Some(wait)) if console_clock => {
-                        use legaia_engine_battle_loop::frame_clock as fc;
-                        let c = fc::xa_partly_polled_cost(
-                            wait,
-                            work,
-                            legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost,
-                        );
-                        let left = (u32::from(self.audio.battle_xa_load_frames)
-                            * fc::HBLANKS_PER_VSYNC)
-                            .saturating_sub(u32::from(self.audio.battle_xa_load_short));
-                        fc::xa_poll_tail_cost_hblanks(left, work, c)
+                    });
+                let cost = match (arm_step, poly) {
+                    // The frame runs its own counted work whatever the module
+                    // adds to it (`WorldToggles::battle_arm_step_floor`).
+                    (Some(step), None) => cost_of_step(step).max(arm_floor),
+                    _ => loaded.unwrap_or(work),
+                };
+                let cpu = cost;
+                let cost = match self.battle.waited_table_cost {
+                    // Mednafen's GPU draws at a cost, and its entry is the wait's
+                    // where the table outlasts the CPU (`max(cpu, gpu)`). Its arm
+                    // tables are recorded steps and hold it already.
+                    Some(gpu)
+                        if self.toggles.battle_gpu_cost_step
+                            || (poly.is_some() && self.toggles.battle_mednafen_gpu_wait()) =>
+                    {
+                        cost.max(gpu)
                     }
-                    (Some(_), CdTiming::Mednafen, None) if console_clock && n > 0 => {
-                        legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(work)
-                    }
-                    // ... and a console's their own, from the pass behind the
-                    // cue's on.
-                    (Some(_), CdTiming::Console, _) if console_clock && n > 0 => {
-                        legaia_engine_battle_loop::console_cost::polled(work)
-                    }
-                    _ => legaia_engine_battle_loop::frame_clock::xa_stream_pass_cost(
-                        n,
-                        work,
-                        self.toggles.battle_cd_timing,
-                        self.toggles.battle_frame_span_law && self.audio.battle_xa_poll_load,
-                    ),
-                });
-            let cost = match (arm_step, poly) {
-                (Some(step), None) => cost_of_step(step),
-                _ => loaded.unwrap_or(work),
+                    _ => cost,
+                };
+                let span = cost;
+                let cost = if seek_held {
+                    // The frame's own length, hold and all. The driver clamps the
+                    // entry it stores to `0x2BC` but steps off the raw duration
+                    // (`0x800170F8..0x80017154`): the pass behind the hold runs at
+                    // `4`, the fifteen behind that at the clamp's `3`.
+                    let span =
+                        u32::from(held) * legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC;
+                    cost.saturating_add(u16::try_from(span).unwrap_or(u16::MAX))
+                } else {
+                    cost
+                };
+                (loaded, cpu, cost, span)
             };
-            let cpu = cost;
-            let cost = match self.battle.waited_table_cost {
-                // Mednafen's GPU draws at a cost, and its entry is the wait's
-                // where the table outlasts the CPU (`max(cpu, gpu)`). Its arm
-                // tables are recorded steps and hold it already.
-                Some(gpu)
-                    if self.toggles.battle_gpu_cost_step
-                        || (poly.is_some() && self.toggles.battle_mednafen_gpu_wait()) =>
-                {
-                    cost.max(gpu)
-                }
-                _ => cost,
-            };
-            let cost = if seek_held {
-                // The frame's own length, hold and all. The driver clamps the
-                // entry it stores to `0x2BC` but steps off the raw duration
-                // (`0x800170F8..0x80017154`): the pass behind the hold runs at
-                // `4`, the fifteen behind that at the clamp's `3`.
-                let span =
-                    u32::from(held) * legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC;
-                cost.saturating_add(u16::try_from(span).unwrap_or(u16::MAX))
-            } else {
-                cost
-            };
-            (loaded, cpu, cost)
-        };
-        let (loaded, cpu, cost) = price(poly, work, work_line);
+        let (loaded, cpu, cost, span) = price(poly, work, work_line);
         self.battle.frame_cpu_cost = cpu;
         self.battle.waited_table_cost = self.battle.drawn_table_cost;
         if let Some(u) = self.battle.derived_units {
@@ -920,6 +971,10 @@ impl World {
         // at their step, the port's line outlived them and loaded arms 13 to
         // 17 on step `4` where retail's run `2`.
         match (arm_step, poly) {
+            // The hold has been waited out (`drive_held_vsyncs` counts the
+            // vsyncs it took): it stands in the ring, and a frame that ran
+            // it again would spend the seek twice.
+            (_, Some(_)) if seek_held => span,
             (None, _) | (Some(_), Some(_)) => cost,
             (Some(_), None) if self.audio.battle_xa_poll_load => loaded.unwrap_or(0),
             (Some(_), None) => match (xa_passes, arm_census, self.toggles.battle_cd_timing) {
@@ -941,6 +996,10 @@ impl World {
                         ),
                     }
                 }
+                // A frame longer than its step's vsyncs runs them out: the
+                // opening's first frame with the enemies back up costs `285`
+                // hblanks on step `1` and takes two vsyncs.
+                (None, ..) => arm_floor,
                 _ => 0,
             },
         }
@@ -955,15 +1014,10 @@ impl World {
     fn derived_battle_terms(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
-        wash: bool,
+        wash: u64,
     ) -> (u16, legaia_engine_battle_loop::derived_cost::DerivedTerms) {
         use legaia_engine_battle_loop::derived_cost as dc;
         let parts = self.priced_parts();
-        let wash = if wash {
-            u64::from(legaia_engine_battle_loop::frame_clock::SCANLINE_WASH_WORK) * 2152
-        } else {
-            0
-        };
         let walker = self.effect_walk_counts();
         let extra = self.battle.me_decode_cycles + wash;
         (
@@ -1050,7 +1104,7 @@ impl World {
     fn grounded_battle_terms(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
-        wash: bool,
+        wash: u64,
         hud_packets: i16,
     ) -> (
         legaia_engine_battle_loop::grounded_cost::GroundedTerms,
@@ -1059,11 +1113,6 @@ impl World {
         use legaia_engine_battle_loop::frame_clock as fc;
         use legaia_engine_battle_loop::grounded_cost as gc;
         let parts = self.priced_parts();
-        let wash = if wash {
-            u64::from(fc::SCANLINE_WASH_WORK) * 2152
-        } else {
-            0
-        };
         let party = u32::from(self.party.party_count);
         let (mut actors, mut living, mut drawn) = (0, 0, 0u32);
         for (i, a) in self.actors.iter().enumerate().filter(|(i, a)| {
@@ -1096,7 +1145,7 @@ impl World {
                 self.battle.part_births
             }),
             part_paths: self
-                .battle_grounded_in_force()
+                .grounded_paths_in_force()
                 .then_some(self.effect_walk_noted)
                 .flatten()
                 .map(|n| gc::PartPaths {
@@ -1126,6 +1175,7 @@ impl World {
             extra_cycles: self.battle.me_decode_cycles
                 + wash
                 + u64::from(self.battle.sequencer_work) * 2152,
+            own_console_cycles: self.battle.uncounted_console_cycles,
             cd_command_cycles: self.pass_cd_command_cycles(),
             blank_score: self.pass_blank_score(),
             open_score: self.pass_open_score(),
@@ -1228,17 +1278,14 @@ impl World {
             return None;
         }
         let start = self.battle.frame_start_ticks[0]?;
-        // The stage walk steps at a pass's head for the applier that closed
-        // the pass before it, so the pass it names the issue's is one ahead
-        // of the frame the commands go out in.
-        let second_sector = st.read_at.map(|read| {
+        let second_sector = st.issue.map(|read| {
             (read as i64 + i64::from(st.seek) - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
                 + legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES as i64
                 + cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64
         });
         Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
             second_sector,
-            issues: st.read_at == Some(start),
+            issues: st.issue == Some(start),
         })
     }
 
@@ -1255,7 +1302,7 @@ impl World {
         {
             return None;
         }
-        let (head, read, start) = (st.head?, st.read_at?, self.battle.frame_start_ticks[0]?);
+        let (head, read, start) = (st.head?, st.issue?, self.battle.frame_start_ticks[0]?);
         Some(
             (read as i64 - start as i64) * cd::CONSOLE_VSYNC_CYCLES as i64
                 + cd::seeking_first_sector_cycles(head, st.lba) as i64,
@@ -1265,16 +1312,10 @@ impl World {
     fn derived_battle_work(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
-        wash: bool,
+        wash: u64,
     ) -> u16 {
         use legaia_engine_battle_loop::derived_cost as dc;
         let parts = self.priced_parts();
-        let wash = if wash {
-            // `SCANLINE_WASH_WORK` is an instruction count over `2152`.
-            u64::from(legaia_engine_battle_loop::frame_clock::SCANLINE_WASH_WORK) * 2152
-        } else {
-            0
-        };
         dc::frame_hblanks(
             units,
             u32::from(parts),
@@ -1498,11 +1539,15 @@ impl World {
 
     /// Whether a summon band's arms run on their own frames' cost, the census's
     /// work and the stop watch's polls while the module's line plays, in place
-    /// of the arm table a recording of one fight holds: the modules of
+    /// of the arm table a recording of one fight holds. Every module's does
+    /// under [`Self::band_on_own_frames`]; with that down, the modules of
     /// [`OWN_COST_SUMMONS`](legaia_engine_cast::cast_module_frame_step::OWN_COST_SUMMONS)
     /// ([`crate::world::WorldToggles::battle_summon_own_cost`]). On PCSX-Redux's
     /// timing alone: a console's and Mednafen's arms keep their own tables.
     pub(in crate::world) fn summon_band_priced(&self) -> bool {
+        if self.band_on_own_frames() {
+            return self.casting.summon_stager.is_some();
+        }
         self.toggles.battle_summon_own_cost
             && self.toggles.battle_cd_timing
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
@@ -1526,6 +1571,9 @@ impl World {
     /// [`OWN_COST_CAPTURES`](legaia_engine_cast::cast_module_frame_step::OWN_COST_CAPTURES),
     /// behind the same toggle.
     pub(in crate::world) fn capture_band_priced(&self) -> bool {
+        if self.band_on_own_frames() {
+            return self.casting.capture_spell.is_some();
+        }
         self.battle_ctx.action_state
             == legaia_engine_battle_vm::battle_action::ActionState::MagicCapturePhase2.as_byte()
             && self.toggles.battle_summon_own_cost
@@ -1538,6 +1586,49 @@ impl World {
             && self.casting.capture_spell.is_some_and(|s| {
                 legaia_engine_cast::cast_module_frame_step::OWN_COST_CAPTURES.contains(&s)
             })
+    }
+
+    /// Whether a cast module's band costs what its frames draw, times the
+    /// share the stop watch's polls leave while the module's line plays, and
+    /// no recorded step: an enemy cast's
+    /// ([`crate::world::WorldToggles::battle_capture_band_cost`]) or a
+    /// summon's ([`crate::world::WorldToggles::battle_summon_band_cost`]).
+    ///
+    /// The driver measures a cast's frame as any other (`FUN_80016B6C`), so a
+    /// table read in one fight holds that fight's stage, party and enemies.
+    /// The work is the grounded table's on PCSX-Redux's timing
+    /// (`grounded_cost`, cycle counts of retail's own routines) and the
+    /// console table's on the others. The share is the one the arts' shouts
+    /// were measured at.
+    pub(in crate::world) fn band_on_own_frames(&self) -> bool {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_battle_vm::battle_action::ActionState as S;
+        let banded = match S::from_byte(self.battle_ctx.action_state) {
+            Some(S::MagicCapturePhase2) => self.toggles.battle_capture_band_cost,
+            Some(S::SummonSustain | S::SummonReturn) => {
+                self.toggles.battle_summon_band_cost
+                    && (self.toggles.battle_cd_timing != CdTiming::Console
+                        || self.toggles.battle_summon_band_console)
+            }
+            _ => false,
+        };
+        banded
+            && self.toggles.battle_poly_frame_cost
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some()
+            && match self.toggles.battle_cd_timing {
+                CdTiming::PcsxRedux => {
+                    self.toggles.battle_census_retail_culls && self.toggles.battle_frame_span_law
+                }
+                _ => self.toggles.battle_console_frame_cost,
+            }
+    }
+
+    /// [`Self::band_on_own_frames`] on PCSX-Redux's timing, whose clock the
+    /// grounded table's cycles are.
+    fn band_on_grounded_table(&self) -> bool {
+        self.toggles.battle_cd_timing == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.band_on_own_frames()
     }
 
     /// Whether a capture-band module's own CD-XA line loads the frame now:
@@ -1703,12 +1794,19 @@ impl World {
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
     }
 
+    /// Whether a pass's price is the grounded table's whole, each part and
+    /// walker branch by the path it took: the table in force, or a cast
+    /// module's band on its own frames.
+    fn grounded_paths_in_force(&self) -> bool {
+        self.battle_grounded_in_force() || self.band_on_own_frames()
+    }
+
     /// The walk of the frame the census counted, while the price reads it
     /// there: under `WorldToggles::battle_walker_census_frame`, and always
     /// under the grounded pricing, whose every other term is that frame's.
     fn noted_walk(&self) -> Option<crate::world::NotedWalk> {
         self.effect_walk_noted
-            .filter(|_| self.toggles.battle_walker_census_frame || self.battle_grounded_in_force())
+            .filter(|_| self.toggles.battle_walker_census_frame || self.grounded_paths_in_force())
     }
 
     /// The live move-VM parts the pass is priced with, off the same frame.
@@ -2498,7 +2596,14 @@ impl World {
         // not the lead-in's table prices for the intro's frames.
         self.battle.frame_cost_ring = match self.battle.film_cost_ring.take() {
             Some((entries, cursor)) => {
-                legaia_engine_battle_loop::frame_clock::FrameCostRing::from_entries(entries, cursor)
+                let ring = legaia_engine_battle_loop::frame_clock::FrameCostRing::from_entries(
+                    entries, cursor,
+                );
+                // So does the frame the film opened in, which the lead-in
+                // left on its own step: a vsync over retail's where the
+                // capture stands on step `2`.
+                self.seat_gate_frame_step(ring.step());
+                ring
             }
             None => before,
         };
@@ -2872,6 +2977,9 @@ impl World {
         const BRANCH_READ_VSYNCS: u64 = 14;
         const FADE_READ_VSYNCS: u64 = 4;
         self.battle.capture_read_frame_until = None;
+        if self.battle_grounded_in_force() {
+            self.battle.clip_issue_cycles += Self::cast_read_issue_cycles(to);
+        }
         let vsyncs = if to == S::MagicCaptureBranch.as_byte() {
             // A film's recording seats its own hold: the passes that open on
             // `0x6E`, the last of which leaves (a harness seat).
@@ -2894,6 +3002,27 @@ impl World {
             return;
         };
         self.battle.capture_read_until = self.clock.display_frames + vsyncs;
+    }
+
+    /// Cycles the CD commands of the pass that enters `to` hold it for. A cast
+    /// queues its module's read as it leaves for `0x32` (a summon) or `0x6E`
+    /// (the capture band): `CdlSetloc`, `CdlSetmode` and `CdlReadN` through the
+    /// queue `FUN_8003E800`, a side-band slot's own three
+    /// (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`). `0x6E`'s last pass seeks the
+    /// voice file with the read landed (`FUN_8003EAE4`,
+    /// `grounded_cost::SELECTOR_SEEK_CYCLES`). `--cd-trace` recordings of
+    /// Rogue's Flame and of Gimard's summon send them on those passes.
+    /// Charged with the grounded table on alone.
+    ///
+    /// REF: FUN_8003E800, FUN_8003EAE4
+    fn cast_read_issue_cycles(to: u8) -> u64 {
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        use legaia_engine_battle_vm::battle_action::ActionState as S;
+        match S::from_byte(to) {
+            Some(S::SummonInvoke | S::MagicCaptureBranch) => gc::SIDE_BAND_ISSUE_CYCLES,
+            Some(S::MagicCaptureFade) => gc::SELECTOR_SEEK_CYCLES.0,
+            _ => 0,
+        }
     }
 
     /// The clip file the capture band's `0x6E` seeks for the acting seat's
@@ -4949,6 +5078,35 @@ mod tests {
         assert_eq!(w.battle.pending_frame_step, Some(4));
     }
 
+    /// An item's clip opens its polls one seek past the cue, on
+    /// PCSX-Redux's timing alone: a console's cue leaves the wait unset.
+    #[test]
+    fn a_funnel_clip_opens_its_polls_one_seek_past_the_cue() {
+        use legaia_engine_battle_loop::frame_clock::{CdTiming, HBLANKS_PER_VSYNC};
+        let timed = |timing, law| {
+            let mut w = World::new();
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_frame_span_law = true;
+            w.toggles.battle_funnel_clip_seek = law;
+            w.audio.battle_xa_load_frames = 1;
+            w.time_funnel_clip(0, 300);
+            w
+        };
+        let w = timed(CdTiming::PcsxRedux, true);
+        let wait = w.audio.battle_xa_poll_wait.expect("the seek is timed");
+        assert!(wait > 0, "the head is not on the clip");
+        assert!(w.audio.battle_xa_load_frames > 1);
+        assert_eq!(w.audio.battle_xa_load_frames, w.audio.battle_xa_retail_left);
+        assert!(u32::from(w.audio.battle_xa_load_short) < HBLANKS_PER_VSYNC);
+        for w in [
+            timed(CdTiming::Console, true),
+            timed(CdTiming::PcsxRedux, false),
+        ] {
+            assert_eq!(w.audio.battle_xa_poll_wait, None);
+            assert_eq!(w.audio.battle_xa_load_frames, 1);
+        }
+    }
+
     /// A clip's stream loads the frame from the second pass after its cue:
     /// the Amethyst Heal recording costs `392`, `507`, then the clamp.
     #[test]
@@ -5448,11 +5606,7 @@ mod tests {
         });
         let slot = w.side_band_slot_in_frame().expect("a stage walk on passes");
         assert_eq!((slot.second_sector, slot.issues), (None, false));
-        // The walk names the issue a pass ahead of the frame that sends it.
-        w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(100);
-        let slot = w.side_band_slot_in_frame().unwrap();
-        assert_eq!((slot.second_sector, slot.issues), (None, false));
-        w.casting.sideband_turn_passes.as_mut().unwrap().read_at = Some(103);
+        w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(103);
         w.battle.frame_start_ticks[0] = Some(103);
         let slot = w.side_band_slot_in_frame().unwrap();
         let first = cd::PCSX_READ_SECOND_SECTOR_CYCLES as i64
@@ -6019,13 +6173,13 @@ mod tests {
         assert_eq!(w.battle.part_births, 0);
     }
 
-    /// Glare's band runs on its own frames' cost on a console's clock and on
-    /// its step table on PCSX-Redux's; another capture cast keeps its table
-    /// on both.
+    /// Every enemy cast's band runs on its own frames' cost on all three
+    /// timings. With `battle_capture_band_cost` down Glare's alone does, on a
+    /// console's clock, and another cast keeps its step table.
     #[test]
-    fn a_capture_band_is_priced_on_a_consoles_clock_alone() {
+    fn a_capture_band_is_priced_on_its_own_frames() {
         use legaia_engine_cast::cast_module_frame_step::CdTiming;
-        let priced = |timing: CdTiming, spell: u8, own: bool| {
+        let priced = |timing: CdTiming, spell: u8, own: bool, band: bool| {
             let mut w = World::new();
             w.mode = legaia_engine_mode::mode::SceneMode::Battle;
             w.battle_ctx.action_state = 0x70;
@@ -6033,16 +6187,23 @@ mod tests {
             w.toggles.battle_cd_timing = timing;
             w.toggles.battle_poly_frame_cost = true;
             w.toggles.battle_console_frame_cost = true;
+            w.toggles.battle_census_retail_culls = true;
+            w.toggles.battle_frame_span_law = true;
             w.toggles.battle_summon_own_cost = own;
+            w.toggles.battle_capture_band_cost = band;
             w.note_linked_polys(2600);
             w.note_derived_units(Default::default());
             w.capture_band_priced()
         };
-        assert!(priced(CdTiming::Mednafen, 0x3C, true));
-        assert!(priced(CdTiming::Console, 0x3C, true));
-        assert!(!priced(CdTiming::PcsxRedux, 0x3C, true));
-        assert!(!priced(CdTiming::Console, 0x3C, false));
-        assert!(!priced(CdTiming::Console, 0x6E, true));
+        for timing in [CdTiming::Mednafen, CdTiming::Console, CdTiming::PcsxRedux] {
+            assert!(priced(timing, 0x3C, false, true));
+            assert!(priced(timing, 0x6E, false, true));
+        }
+        assert!(priced(CdTiming::Mednafen, 0x3C, true, false));
+        assert!(priced(CdTiming::Console, 0x3C, true, false));
+        assert!(!priced(CdTiming::PcsxRedux, 0x3C, true, false));
+        assert!(!priced(CdTiming::Console, 0x3C, false, false));
+        assert!(!priced(CdTiming::Console, 0x6E, true, false));
     }
 
     /// A pass waits on the table built before the one its census counted.
@@ -6161,6 +6322,63 @@ mod tests {
         assert_eq!(pass(0x36, 9), (4, 3));
         // A capture cast's hold keeps its frame's cost.
         assert_eq!(pass(0x70, 9), pass(0x70, 0));
+    }
+
+    /// The vsyncs a seek held are behind the pass that prices them: on its own
+    /// frames' cost the band's ring takes the hold and the pass's length does
+    /// not, where it once ran the seek out a second time.
+    #[test]
+    fn a_seek_hold_is_waited_out_once() {
+        use legaia_engine_battle_loop::frame_clock::HBLANKS_PER_VSYNC;
+        let pass = |held: u8| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.party.party_count = 1;
+            w.battle_ctx.action_state = 0x35;
+            w.toggles.battle_poly_frame_cost = true;
+            w.toggles.battle_census_retail_culls = true;
+            w.toggles.battle_frame_span_law = true;
+            w.note_linked_polys(500);
+            w.note_derived_units(Default::default());
+            w.arm_summon_stager(0, 0x8E);
+            w.casting.drive_held_vsyncs = held;
+            let span = w.push_frame_cost(None);
+            (span, w.battle.push_diag.0)
+        };
+        let (bare, entry) = pass(0);
+        assert_eq!(bare, entry);
+        let (span, entry) = pass(23);
+        assert_eq!(span, bare);
+        assert_eq!(u32::from(entry), u32::from(bare) + 23 * HBLANKS_PER_VSYNC);
+    }
+
+    /// A summon's band runs on its own frames' cost on the two recorded
+    /// machines' timings; on a console's it waits for
+    /// `battle_summon_band_console`.
+    #[test]
+    fn a_summon_band_is_priced_on_its_own_frames() {
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        let priced = |timing: CdTiming, band: bool, console: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.battle_ctx.action_state = 0x36;
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_poly_frame_cost = true;
+            w.toggles.battle_console_frame_cost = true;
+            w.toggles.battle_census_retail_culls = true;
+            w.toggles.battle_frame_span_law = true;
+            w.toggles.battle_summon_band_cost = band;
+            w.toggles.battle_summon_band_console = console;
+            w.note_linked_polys(2600);
+            w.note_derived_units(Default::default());
+            w.band_on_own_frames()
+        };
+        for timing in [CdTiming::Mednafen, CdTiming::PcsxRedux] {
+            assert!(priced(timing, true, false));
+            assert!(!priced(timing, false, true));
+        }
+        assert!(!priced(CdTiming::Console, true, false));
+        assert!(priced(CdTiming::Console, true, true));
     }
 
     /// The leaves' backdrop share is the grid's walk: a frame that draws the

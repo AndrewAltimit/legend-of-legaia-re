@@ -139,9 +139,10 @@ impl LegaiaViewer {
                 } else {
                     console_log("equip_stats::from_scus skipped: table not found in SCUS");
                 }
-                if let Some(table) =
+                if let Some(mut table) =
                     legaia_game_tables::spell_names::SpellNameTable::from_scus(&scus)
                 {
+                    table.map_text(legaia_font::latin::plain_text);
                     self.spell_names = Some(table);
                 } else {
                     console_log("spell_names::from_scus skipped: table not found in SCUS");

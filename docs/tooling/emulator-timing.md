@@ -17,7 +17,7 @@ the function; no emulator source is copied here.
 
 | Part | Rule | Where |
 |---|---|---|
-| Instruction | `2` cycles each (`Emulator::BIAS`), whatever it is | `psxinterpreter.cc`, the interpreter's step; `psxemulator.h` |
+| Instruction | `2` cycles for every instruction (`Emulator::BIAS`) | `psxinterpreter.cc`, the interpreter's step; `psxemulator.h` |
 | Data access | `+1` a read or write through the memory map, in every region (scratchpad included) | `psxmem.cc`, `Memory::read8/16/32` (data reads only), `write8/16/32` |
 | Instruction cache, load delay, `MULT` / `DIV`, GTE | no cycle cost | `psxinterpreter.cc`; `gte-instructions.cc` keeps no count |
 | GPU | free: the chain DMA completes a cycle a word, the raster is instantaneous, the status reads idle | `gpu.cc`, `GPU::dma`; `src/gpu/soft` |
@@ -55,8 +55,7 @@ GTE command latencies (`psx/gte.cpp`, each command's return value): `RTPS` `15`,
 The GPU keeps a time budget, `DrawTimeAvail`, in units of half a CPU cycle: `GPU_Update`
 adds two a CPU cycle and caps it at `256`, every drawing command spends from it, and
 `ProcessFIFO` will not start a command while it is negative. The GPU's idle bit reads set
-only with the budget at or above zero, the FIFO empty and no command half-done, which is
-what `DrawSync` waits for.
+only with the budget at or above zero, the FIFO empty and no command half-done. `DrawSync` waits for this bit.
 
 | Command | Units spent | Where |
 |---|---|---|
@@ -108,11 +107,11 @@ steps the same Mednafen state twice, once as saved and once with the CdSync call
 reads each game frame's CPU word `gp+0x3A8` on both. Over Theeder's arms 13 and 14
 (`theeder_summon_value_rows_rising` and `_parked`, `20` frames on the same frame
 numbers), a frame costs `1.27..1.29` times its pollless self at the median, so the polls
-take `.21..0.23` of Mednafen's CPU:
+take `0.21..0.23` of Mednafen's CPU:
 
 | Machine | Response | Polls' share of the CPU | Source |
 |---|---:|---:|---|
-| PCSX-Redux | `2048` cycles | `.62..0.67` | `--cd-trace` recordings |
+| PCSX-Redux | `2048` cycles | `0.62..0.67` | `--cd-trace` recordings |
 | Mednafen | `20815..23815` | `.22` | the callback cleared |
 | Console | `0xC4E1` on average | `.108` | psx-spx, at the poll's work on the console clock |
 
@@ -122,7 +121,7 @@ PCSX-Redux's: the handler runs from a cold cache between frames of work, and its
 register reads cost `+6` a byte.
 
 Mednafen's frames are its own on both counts, a poll share three times a console's and a
-CPU that runs a battle frame's work at `.67..1.12` of PCSX-Redux's price, arm by arm. On
+CPU that runs a battle frame's work at `0.67..1.12` of PCSX-Redux's price, arm by arm. On
 Theeder's band its steps are `3`, `1`, `1`, `2`, `2`, `3` where a console's table reads
 `2` throughout and PCSX-Redux's `4`, `3`, `3`, `4`, `4`, `4` (arms 5, 7, 8, 9, 12, 13).
 `CdTiming::Mednafen` (`LEGAIA_BATTLE_CD_TIMING=mednafen`) carries it, and a Mednafen
@@ -243,6 +242,10 @@ the film's `398` to `410`, and `488` to `503` against `511` to `521` under two a
 GPU-cost frame steps in place of DuckStation's, and `WorldToggles::field_gpu_cost_step`
 (`LEGAIA_FIELD_GPU_COST=1`) gives the field the same `max(cpu, gpu of the previous table)`
 the battle step has. All three are off by default and touch nothing while off.
+
+Play's field frames wait for the GPU by another route, on by default: the field price times each
+packet it links on these rules, with no table from the host
+([on a console's clock](../subsystems/engine/derived-frame-cost.md#on-a-consoles-clock)).
 
 <a id="where-the-two-cpus-part"></a>
 

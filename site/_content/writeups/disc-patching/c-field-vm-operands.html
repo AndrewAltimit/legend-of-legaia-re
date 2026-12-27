@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier C</div>
   <h1>Tier C - rewriting field-VM bytecode</h1>
-  <p class="lede">What is in a chest, what a shop sells, which monsters a zone throws at you, which house door leads where: none of it is stored as data. Each is an operand inside the scene's script - the bytecode the game's <a href="../../reference/glossary.html#t-field-vm">field VM</a> (its scene-script interpreter) runs when you walk into a town. Editing it means treating the script as code: decode it, rewrite one instruction's argument, recompress into the original footprint.</p>
+  <p class="lede">What is in a chest, what a shop sells, which monsters appear in a zone and which house door leads where are not stored in data tables. Each is an operand inside the scene's script, the bytecode that the game's <a href="../../reference/glossary.html#t-field-vm">field VM</a> (its scene-script interpreter) runs when you walk into a town. To change one, the patcher decodes the script as code, rewrites one instruction's argument, and recompresses the script into the original footprint.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  Walk each script record instruction by instruction from its true entry point, skipping inline dialogue, until the target opcode is reached; overwrite its operand at the same size; recompress the whole script and confirm it still fits the space it came from. A raw byte scan is not enough, because it takes dialogue bytes for instructions.
+  Decode each script record instruction by instruction from its true entry point, skipping inline dialogue, until the target opcode is reached; overwrite its operand at the same size; recompress the whole script and confirm it still fits the space it came from. A raw byte scan does not work, because it mistakes dialogue bytes for instructions.
 </div>
 
 <section class="doc-section" id="what-for">
@@ -14,26 +14,26 @@
   <p>This is tier C, number 3 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
     <dt>Lets you change</dt><dd>What a scene's script hands out or points at: a chest's item, a shop's stock, the monsters in a zone's encounters, where a house door leads</dd>
-    <dt>Needs first</dt><dd>A field-VM disassembler, so an operand can be found by decoding instructions and not by scanning bytes, plus tier B's encoder under a stricter bound: a scene script has no padding after it, so the recompressed stream must fit the original footprint</dd>
-    <dt>Beyond tier B</dt><dd><a href="b-lzs-slots.html">Tier B</a> edits a field at a known offset in a fixed-layout record. Here the target has no fixed offset: it is the argument of a variable-width instruction, interleaved with dialogue text</dd>
+    <dt>Needs first</dt><dd>A field-VM disassembler, so that an operand can be found by decoding instructions, and tier B's encoder. The size limit is stricter than in tier B: a scene script has no padding after it, so the recompressed stream must fit the original footprint</dd>
+    <dt>Beyond tier B</dt><dd><a href="b-lzs-slots.html">Tier B</a> edits a field at a known offset in a fixed-layout record. Here the target has no fixed offset: it is the argument of a variable-width instruction in code that is mixed with dialogue text</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="finding">
   <h2>Finding the operand</h2>
-  <p>Field-VM bytecode is variable-width and interleaved with dialogue: runs of glyph segments introduced by <code>0x1F</code> that are not opcodes. A chest's give almost always sits <em>after</em> the dialogue that announces it. The finder therefore:</p>
+  <p>Field-VM instructions vary in width and are mixed with dialogue. The dialogue consists of runs of glyph segments that start with <code>0x1F</code> and are not opcodes. The instruction that gives a chest's item almost always comes <em>after</em> the dialogue that announces it. The finder therefore:</p>
   <ul>
     <li>starts each record at its true entry point, from the MAN's record-offset table;</li>
     <li>decodes opcode by opcode with the disassembler;</li>
-    <li>treats a decode error <em>at a <code>0x1F</code></em> as a dialogue segment - skips to its terminating <code>0x00</code> and resumes;</li>
+    <li>treats a decode error <em>at a <code>0x1F</code></em> as a dialogue segment, skips to its terminating <code>0x00</code> and resumes;</li>
     <li>stops on any other decode error, and never runs past the next record's start.</li>
   </ul>
-  <p>A chest carries two bytes that must move together: the <code>GIVE_ITEM</code> operand that grants the item, and a separate <code>0xC2 id</code> dialogue token that renders the item's <em>name</em> in the announcement. Patch only the give and the text still names the old item.</p>
+  <p>A chest has two bytes that must change together: the <code>GIVE_ITEM</code> operand that grants the item, and a separate <code>0xC2 id</code> dialogue token that renders the item's <em>name</em> in the announcement. If only the first is patched, the text still names the old item.</p>
   <table class="layout">
     <thead><tr><th>Opcode</th><th>Meaning</th><th>What the mod rewrites</th></tr></thead>
     <tbody>
       <tr><td><code>0x39 id</code></td><td>give item</td><td>the id, plus the paired <code>0xC2 id</code> display token</td></tr>
-      <tr><td><code>0x49</code> sub-op 0</td><td>shop stock list</td><td>the inline item ids (the unsellable template tail is not stock)</td></tr>
+      <tr><td><code>0x49</code> sub-op 0</td><td>shop stock list</td><td>the inline item ids (the unsellable entries at the end of the template are not stock)</td></tr>
       <tr><td>encounter record</td><td>formation monster ids</td><td>the id bytes; count and reserved bytes preserved</td></tr>
       <tr><td><code>0xA3 0xF8</code></td><td>intra-town warp</td><td>player-warp operands, class-preserving across IN/OUT records</td></tr>
     </tbody>
@@ -42,7 +42,7 @@
 
 <section class="doc-section" id="budget">
   <h2>The footprint budget</h2>
-  <p>After the edit the MAN is recompressed, and the new stream must still fit where the old one lived. The budget is read from the <strong>descriptor boundary</strong>, not from the just-written stream. Several passes (encounter, chest, shop) re-pack the same MAN; the project's packer is often a touch tighter than Sony's, so a budget read back from the just-written, shorter stream would shrink each time and a later pass would overflow a scene it should have edited.</p>
+  <p>After the edit the MAN is recompressed, and the new stream must fit in the space of the old one. The budget is read from the <strong>descriptor boundary</strong>, not from the just-written stream. Several passes (encounter, chest, shop) re-pack the same MAN; the project's packer often compresses slightly better than Sony's. A budget read back from the just-written, shorter stream would therefore shrink each time, and a later pass would report an overflow for a scene that it could have edited.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 150" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original MAN stream with headroom before the next descriptor, and the re-packed stream, shorter, with more headroom; the budget is the fixed distance from data_offset to the descriptor boundary">
       <title>MAN recompression must fit within the descriptor-boundary footprint</title>
@@ -71,24 +71,24 @@
       <text x="820" y="140" class="mb-addr" text-anchor="end">next descriptor</text>
       <text x="470" y="140" class="mb-lab" text-anchor="middle">budget = boundary &minus; data_offset (constant across passes)</text>
     </svg>
-    <figcaption>Both streams must end left of the next descriptor. A scene whose re-pack would overflow is skipped rather than corrupted.</figcaption>
+    <figcaption>Both streams must end before the next descriptor. A scene whose re-pack would overflow is skipped rather than corrupted.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="composition">
-  <h2>Composition</h2>
-  <p>Tier-C edits are same-size at the operand level, but several target the same scene. They compose under one rule: every pass reads the footprint budget from the descriptor boundary. The variable-length cousin - an edit that must change a byte count - is <a href="d-man-relocation.html">tier D</a>.</p>
+  <h2>Combining edits</h2>
+  <p>Tier-C edits are same-size at the operand level, but several target the same scene. They can be combined because every pass reads the footprint budget from the descriptor boundary. An edit that must change a byte count belongs to <a href="d-man-relocation.html">tier D</a>.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>Facts and tests</h2>
   <dl class="kv">
     <dt>Target</dt><dd>An opcode's inline operand in a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (the per-scene script-and-data bundle, compressed with <a href="../../reference/glossary.html#t-lzs">LZS</a>, the game's compression scheme)</dd>
-    <dt>Find</dt><dd>Opcode-aware, dialogue-skipping walk with the field-VM disassembler (<code>legaia_scene_formats::field_disasm</code>)</dd>
+    <dt>Find</dt><dd>Decode the record with the field-VM disassembler, skipping dialogue (<code>legaia_scene_formats::field_disasm</code>)</dd>
     <dt>Write</dt><dd>Same-size operand overwrite &rarr; recompress &rarr; must fit the footprint budget</dd>
-    <dt>Budget</dt><dd>Distance from the MAN's <code>data_offset</code> to the next descriptor's (the scene bundle lists each asset as a descriptor holding the offset of its compressed stream) - read from the boundary, never from a rewritten stream</dd>
+    <dt>Budget</dt><dd>Distance from the MAN's <code>data_offset</code> to the next descriptor's (the scene bundle lists each asset as a descriptor holding the offset of its compressed stream) . It is read from the boundary, never from a rewritten stream</dd>
     <dt>Mods</dt><dd><code>--chests</code> &middot; <code>--shops</code> &middot; <code>--encounters</code> &middot; <code>--house-doors</code></dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - opcode encodings from the dispatcher; oracles re-decode every patched scene</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> The opcode encodings come from the dispatcher, and oracles re-decode every patched scene</dd>
     <dt>Oracles</dt><dd><code>chest_patch_real.rs</code> &middot; <code>shop_patch_real.rs</code> &middot; <code>encounter_patch_real.rs</code> &middot; <code>house_door_patch_real.rs</code></dd>
   </dl>
 </section>
@@ -99,7 +99,7 @@
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>
       <tr><td>Operand encodings</td><td>Field-VM dispatcher <code>FUN_801DE840</code> (43 opcodes), overlay-resident</td><td><a href="../../subsystems/script-vm.html">script-vm</a></td></tr>
-      <tr><td>Shop stock is a script operand, not a table</td><td>Op <code>0x49</code> sub-op 0 carries the ids; prices come from the SCUS item record</td><td><a href="../../subsystems/shop.html">shop</a></td></tr>
+      <tr><td>Shop stock is a script operand, not a table</td><td>Op <code>0x49</code> sub-op 0 contains the ids; prices come from the SCUS item record</td><td><a href="../../subsystems/shop.html">shop</a></td></tr>
       <tr><td>Encounter record shape</td><td>Reader at <code>FUN_801DA51C</code>: <code>[3 reserved][count][ids]</code></td><td><a href="../../formats/encounter.html">encounter</a></td></tr>
       <tr><td>Chest give follows the dialogue</td><td>Disassembly of every chest site; the display token and the give are distinct bytes</td><td><code>chest_patch_real.rs</code></td></tr>
     </tbody>
@@ -107,9 +107,9 @@
 </section>
 
 <details class="disclosure">
-  <summary>History: the walk that stopped at the first dialogue</summary>
+  <summary>History: a finder that stopped at the first dialogue</summary>
   <div class="disclosure-body">
-    <p>A finder that halts at the first <code>0x1F</code> misses the give at most chest sites, silently and without error - the give sits after the announcement. Resuming after each dialogue segment keeps the inter-segment control bytes in sync and reaches the real give. A byte scan for <code>0x39</code> fails the other way: it matches glyphs and operands.</p>
+    <p>A finder that halts at the first <code>0x1F</code> misses the give instruction of most chests without reporting an error, because the instruction comes after the announcement. Resuming after each dialogue segment keeps the decoder in step with the control bytes between segments, and it reaches the real give. A byte scan for <code>0x39</code> has the opposite problem: it also matches glyphs and operands.</p>
   </div>
 </details>
 
@@ -117,7 +117,7 @@
   <summary>Details: adding a tier-C mod</summary>
   <div class="disclosure-body">
     <ol>
-      <li>Find sites with an opcode-aware walk bounded to each record - never a raw byte scan.</li>
+      <li>Find sites by decoding instructions within each record. Do not use a raw byte scan.</li>
       <li>Patch any paired display token alongside the operand.</li>
       <li>Recompress, reading the budget from the descriptor boundary; skip scenes that overflow.</li>
       <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it) that re-decodes the scene.</li>

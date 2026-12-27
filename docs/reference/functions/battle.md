@@ -14,7 +14,7 @@ From the formation id to the actors standing on the stage: files, meshes, textur
 
 | Address | Role |
 |---|---|
-| `801D0088` | **Arena / special-battle init** (PROT 0977). Writes the **low byte** of `0x8007BAC0` and nothing else - but that does *not* mean the dome sets no restriction bit: its sibling `FUN_801CEA6C` seeds the whole word (`0x101` / `0x111` / `0x321` at `0x801CEBA0` / `0x801CEBB4` / `0x801CEBC8`, on story flags `0x536` / `0x537` / `0x538`), so a seeded course bars Item and the top one bars magic. `FUN_801D0748`, the match SM it feeds, is byte-identical in the dome and 0898 dumps. |
+| `801D0088` | **Arena / special-battle init** (PROT 0977). Writes only the **low byte** of `0x8007BAC0`. The dome does set restriction bits: its sibling `FUN_801CEA6C` seeds the whole word (`0x101` / `0x111` / `0x321` at `0x801CEBA0` / `0x801CEBB4` / `0x801CEBC8`, on story flags `0x536` / `0x537` / `0x538`), so a seeded course bars Item and the top one bars magic. `FUN_801D0748`, the match SM it feeds, is byte-identical in the dome and 0898 dumps. |
 | `80052FA0` / `800536BC` / `80053898` / `80053a28` | Party battle-mesh assembler (equipment-section splice) + CLUT decode + TSB/CBA relocation - [details ↓](#80052fa0) |
 | `80052770` / `800558fc` / `8003e8a8` | Player-file loader (Vahn/Noa/Gala/Terra battle records) - [details ↓](#80052770--800558fc--8003e8a8) |
 | `800520F0` | Battle scene loader (SCUS) - [details ↓](#800520f0) |
@@ -49,7 +49,7 @@ Who acts, what they choose, whom it targets and how the action runs.
 | `801EC0DC` | **Monster escape roll** (battle overlay 0898): `(slot) -> bool`, "does this monster break off and flee?" The enemy-side mirror of the party roll `FUN_801E791C` - [details ↓](#801ec0dc). Ported as `engine-battle-vm::battle_formulas::monster_escape_roll`. |
 | `801DF570` | **Attack-approach distance clamp** (0898): `(slot, requested) -> i16`. Projects the attacker/target separation along the reverse bearing and clamps the requested step into `[3d/4, d]` - [details ↓](#801df570). Ported as `engine-battle-vm::battle_approach`. |
 | `8003FB10` | Per-slot target-validity walker (action validator). 18-arm jump table on the arm byte; tests per-slot HP/MP quads (battle-actor table / char records per mode), stats, party indirection, system flags, and the `FUN_80046898` inventory leaf, writing per-slot validity bits. Does **not** call `FUN_800431D0`. Ported: `engine-battle-vm::battle_action::validate_action`. |
-| `801EF9E4` | **Super Art tail-replace** (battle overlay). Rewrites the tail of the built action queue with the Super's own expansion and marks its starter `4` at `0x801EFBA8` - the ordinary build loop marks `1` at `0x801EF788`, which is why an Attack x2 (compare `bne v0,a1`, `a1 = 1` in `FUN_801E295C`'s refill pass) does not consume it. Also raises the shared "a Super fired this build" latch `0x801F696C = 1` at `0x801EFBD4`. See [`battle-action-queue.md`](../../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4). |
+| `801EF9E4` | **Super Art tail-replace** (battle overlay). Rewrites the tail of the built action queue with the Super's own expansion and marks its starter `4` at `0x801EFBA8` - the ordinary build loop marks `1` at `0x801EF788`, so an Attack x2 (compare `bne v0,a1`, `a1 = 1` in `FUN_801E295C`'s refill pass) does not consume it. Also raises the shared "a Super fired this build" latch `0x801F696C = 1` at `0x801EFBD4`. See [`battle-action-queue.md`](../../subsystems/battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4). |
 | `801F138C` | **Phantom print of PROT 0898's `FUN_801DABA4`** (`recompute_battle_order`, row below) - `overlay_0897_xxx_dat_801f138c.txt` and its `0896` twin are mis-based dumps of that body ([`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md)). The bag credit this row used to call a **captured-monster item pay** is the dead-slot sweep's **Item refund**: for a dead actor still holding an unspent key with category byte `+0x1DE == 1` (Item), `FUN_800421D4(actor[+0x1DF], 1)` at `0x801DAC54..0x801DAC5C` hands the committed item back and the category is cleared. No capture is involved. |
 | `8004E2F0` | Battle range / line-of-sight: `(actor_a_id, actor_b_id) -> i16 distance`. Reads `[0x801C9370 + id*4]` for both, sums `+0x1F` size bytes, clamps per-tier. |
 | `80050E2C` | Generic linear pointer-table first-byte search: `(table, tag, count) -> idx_or_0xFF`. The battle-action SM resolves monster attack anims with it (tags `0x20`/`1`/`0x21`/`0x22` over the `+0x4C` action-record array); also battle UI lookups. First-match (not last) and the `0xFF` sentinel are confirmed against `SCUS_942.54` directly - the dump reports `0 instructions` and carries only decompiled C. |
@@ -57,7 +57,7 @@ Who acts, what they choose, whom it targets and how the action runs.
 | `801DB81C` | Next-valid-target scan (battle overlay). 152 bytes / 10 callers. Returns the next party slot after `_DAT_8007BD24[0x13]` whose battle actor has `+0x14C != 0` (alive) and `+0x16E & 0xF84 == 0` (no death/stone/silence). Used in level-up and action-select to advance the character cursor. `overlay_battle_action_801db81c.txt`. |
 | `801E295C` | Battle action state machine - [details ↓](#801e295c) |
 | `801E9FD4` | Monster-AI action picker - [details ↓](#801e9fd4) |
-| `801E7320` | **Monster-AI target resolver** - the `monster_setup` hook (`FUN_801E295C` `ActionSeed`, gated on `actor[+0x16e] & 0x380`). Expands the targeting class in `actor[+0x1DD]`: class `0..2` → living monster slot (`rand % ctx[+1] + 3` - `addiu a0,v1,0x3` at `0x801E73B8`; monster pool slots are fixed from 3, whatever the party size), `3..6` → living party slot (`rand % ctx[+0]`), `8`/other → `rand%3` gate for all-target codes `8`/`9` / self. Ported exactly as `engine-core::World::resolve_monster_target`. `overlay_battle_action_801e7320.txt`. |
+| `801E7320` | **Monster-AI target resolver** - the `monster_setup` hook (`FUN_801E295C` `ActionSeed`, gated on `actor[+0x16e] & 0x380`). Expands the targeting class in `actor[+0x1DD]`: class `0..2` → living monster slot (`rand % ctx[+1] + 3` - `addiu a0,v1,0x3` at `0x801E73B8`; monster pool slots always start at 3, for any party size), `3..6` → living party slot (`rand % ctx[+0]`), `8`/other → `rand%3` gate for all-target codes `8`/`9` / self. Ported exactly as `engine-core::World::resolve_monster_target`. `overlay_battle_action_801e7320.txt`. |
 | `801DABA4` | **`recompute_battle_order`** - picks the next actor to act. Its first loop sweeps the dead: a slot with `+0x14C == 0` and an unspent key has the key zeroed (`0x801DABF8`), Spirit `+0x170` clamped to 100, `ctx[+0x25]` bumped, and a staged Item (`+0x1DE == 1`) refunded via `FUN_800421D4(+0x1DF, 1)`. Then the living actor with the highest key wins, ties at random into `_DAT_8007BD24[0x274]`; a monster pick drives `FUN_801E9FD4`. Also seeds `ctx+0x277` per turn and, with no enemy alive, requests the `"ME"` archive ([`summon-readef.md`](../../formats/summon-readef.md#streaming-state-machine)). Port `World::next_combatant_by_initiative`. `overlay_battle_action_801daba4.txt`. |
 | `801E791C` | **Run / escape roll** (battle overlay 0898). `() -> 0/1`. Called by the state-`0x64` arm of `FUN_801E295C`; writes the `_DAT_8007726C` outcome pointer. Party score = per-slot `(SPD*3)>>1 + missingHP>>4`, enemy score = `SPD + missingHP>>5`, two rand draws modulo the scores; ability bits 52/55 (Chicken Heart x1.5 / Chicken King forced tie) fold from living wearers; fail iff `roll_p < roll_e` or the scripted-fight flag `ctx+0x287` (set at battle init by `FUN_800513F0`); `ctx+0x291` is latched from `ctx+0x290` (`FUN_80051D84`). Full decode: [battle-action § escape roll](../../subsystems/battle-action-helpers.md#the-escape-roll-fun_801e791c). Ported as `battle_formulas::escape_roll` / `World::roll_battle_escape`. `see ghidra/scripts/funcs/overlay_battle_action_801e791c.txt`. |
 | `801E7824` | **Captured-monster takedown** (battle overlay 0898). `(monster_slot)`. The state-`0x68` (capture-start) arm of `FUN_801E295C` calls it with the active slot: queues the monster-record action-table anim (`FUN_80050E2C(rec + 0x4C, 1, rec[0x4A])`, record from `(&DAT_801C9348)[slot - 3]`), increments the `+0x1DC` flag byte (raw `+1`), zeroes the HP pair (`+0x172` / `+0x14C`) and facing (`+0x46`), bumps the `+0x227` counter, retargets to `8`, points `_DAT_8007726C` at the ctx name buffer (`+0x1B9`) and copies the monster's name into it (`FUN_8003CA78` / `FUN_8003CAC4`), then opens the run-UI banner (`FUN_801D8DE8(0x43, 0)`). Ported as `capture_takedown` in `crates/engine-battle-vm/src/battle_action.rs`. `see ghidra/scripts/funcs/overlay_battle_action_801e7824.txt`. |
@@ -242,12 +242,12 @@ image a dump was taken from, never a second routine
 
 | Address | Capture-mode role of the routine documented above |
 |---|---|
-| `801D0748` | The round driver in capture mode. Same body, same `ctx+6` sub-states `0x1E`/`0x32`/`0x6E`/`0xFE` updating camera yaw - and the same single caller `0x80047014`, which is why a dome capture and a field-encounter capture are the same routine. |
+| `801D0748` | The round driver in capture mode. Same body, same `ctx+6` sub-states `0x1E`/`0x32`/`0x6E`/`0xFE` updating camera yaw - and the same single caller `0x80047014`, so a dome capture and a field-encounter capture use the same routine. |
 | `801D388C` | The presentation-step driver, unchanged ([`minigame-muscle-dome.md`](../../subsystems/minigame-muscle-dome.md#presentation-script-fun_801d388c)). |
 | `801D5854` | The per-pose camera/presentation driver, unchanged. |
 | `801D8DE8` | The HUD element renderer, unchanged - 757 instructions, the 80-entry jump table at `0x801CEB68`. |
 | `801E295C` | The battle action state machine reached with `_DAT_8007BD24[7]` holding the capture-specific action types `0xB`/`0xC`; the arms are cases of the one 4099-instruction body, not a capture build of it. |
-| `801EC3E4` | The arms execution / melee damage kernel, which is where retail decides a Seru capture (the killing-blow absorb): it passes the monster record's Seru id `record[+0x3E]` to the already-learned check `FUN_801E91E8` at `0x801EE2C0`. Same 2502-instruction body as `overlay_battle_action_801ec3e4.txt`. See [`battle.md` § the retail capture roll](../../subsystems/battle.md#the-retail-capture-roll-fun_801ec3e4). |
+| `801EC3E4` | The arms execution / melee damage kernel. It also decides a Seru capture (the killing-blow absorb): it passes the monster record's Seru id `record[+0x3E]` to the already-learned check `FUN_801E91E8` at `0x801EE2C0`. Same 2502-instruction body as `overlay_battle_action_801ec3e4.txt`. See [`battle.md` § the retail capture roll](../../subsystems/battle.md#the-retail-capture-roll-fun_801ec3e4). |
 | `801E9FD4` | The monster-AI action picker documented above, unchanged - its escape leg calls `FUN_801EC0DC` at `0x801EA980`. Byte-identical to `overlay_battle_action_801e9fd4.txt`, 2114 instructions each. |
 
 ## Slot-B summon / cast modules (PROT 0903..0966)
@@ -269,7 +269,7 @@ are the way into the whole band. Dumps are one Ghidra program per PROT entry
 | `0x801CF4EC` (data) | **Cast-tick arm table** (0898): 32 words, the jump targets of `FUN_801F1ED4`'s switch, one per action id `0x81..0xA0` = PROT 0903..0934. |
 | Trampolines (21) | A capture-class module's `Tick` column below is usually a **trampoline**, not the choreography: it re-reads `caster[+0x1DF]` and picks a body. The band holds **21** of them carrying **48** `(action id -> body)` arms over **32** distinct bodies - the six-trampoline figure this row used to give was the subset then ported. A body VA is **not** a key: `0x801F69D8` is a tick body in six different modules, so the port seams on the pair `(entry, body)`. Map in [`cast-module.md`](../../subsystems/cast-module.md#the-trampolines-are-their-own-port-and-one-cell-holds-six-spells). |
 | `801F2160` | **Capture-class cast-tick dispatcher** (0898, file `+0x23948`; `0x801F2160..0x801F2410`, 688 B with arms + epilogue). `()`. Same caster derivation as `FUN_801F1ED4`, but the key is different: it reads `caster[+0x1DF]`, indexes the static spell table `0x800754C8` at `id * 12`, takes the record's `+1` **capture-class sub-id**, bounds it `sltiu v0, sub_id, 0x20` and jumps through the 32-slot table at `0x801CF56C`. Arms are hard-coded `jal`s plus `s0 = v0`; the epilogue `0x801F23D8` mirrors `FUN_801F1ED4`'s own at `0x801F2128`. Called from **one** SM `jal` site, `0x801E50C8`. This is how the capture-class band's tick is entered - the question [`cast-module.md`](../../subsystems/cast-module.md#the-entry-tables-and-where-the-addresses-live) recorded as open. |
-| `801F726C` / `801F69EC` (938), `801F6A20` / `801F77E8` (951), `801F7118` (952), `801F69D8` (965) | The six **damaging** trampoline-reached tick bodies: Chaos Breath, Mystic Circle, Chaos Flare, Scythe Wind, Bloody Horns, Doomsday. Three of them sweep the whole actor row with the kill-capable clamp shape, which is why "whole row implies a never-kill clamp" is false. Sizes, phase bounds and damage sites: [`cast-module.md`](../../subsystems/cast-module/routine-catalogue.md#the-twelve-bodies-the-trampoline-map-names). |
+| `801F726C` / `801F69EC` (938), `801F6A20` / `801F77E8` (951), `801F7118` (952), `801F69D8` (965) | The six **damaging** trampoline-reached tick bodies: Chaos Breath, Mystic Circle, Chaos Flare, Scythe Wind, Bloody Horns, Doomsday. Three of them sweep the whole actor row with the kill-capable clamp shape, so "whole row implies a never-kill clamp" is false. Sizes, phase bounds and damage sites: [`cast-module.md`](../../subsystems/cast-module/routine-catalogue.md#the-twelve-bodies-the-trampoline-map-names). |
 | `801F8F0C` / `801F86A4` / `801F7FA4` / `801F767C` / `801F7158` / `801F6A28` (all PROT 0955) | The six **non-damaging** bodies of the six-spell cell: White Shield (defence x3/2), Kiss of Death (a coin flip, the `0x400` status mark at `0x801F8CFC`, and a literal 1 HP), Melt Spray (a five-stat `-10%` floored at `1`), Terror Scream (a turn thief), Power Charge (ATK `+= x >> 2`, capped 999 at `0x801F74D4`), Void Accessories (strips one of the three Goods slots and refunds it). All twelve are ported as `legaia_engine_cast::cast_module_ticks`. |
 | `801F69D8` (903, 904, 905, 908, 911, 912), `801F69F4` (906, 909), `801F69E8` (907), `801F69EC` (910), `801F69F0` (913) | The eleven **player Seru-magic tick bodies**, action ids `0x81..0x8B`, each reached from its own `0x801CF4EC` arm through a 16-byte stub at `0x801F1F3C + i * 0x10`. Five VAs cover eleven routines, so the pair `(entry, VA)` is the key. Ports: `legaia_engine_cast::seru_magic_ticks` (plus 0910's applier `801F81DC`); gates and camera arms are each module's director ([directors](../../subsystems/cast-module/camera.md#summon-band-camera)). Per-body detail [below](#the-eleven-player-seru-tick-bodies); columns and the re-measured phase census in [`cast-module.md`](../../subsystems/cast-module/routine-catalogue.md#the-player-seru-bands-tick-bodies-are-code-not-data). |
 | `801F7240` / `801F78B8` (940), `801F730C` / `801F6A04` (941), `801F6EF4` / `801F6A04` (943), `801F6A04` / `801F7470` (944), `801F79F8` / `801F6A24` (950), `801F7298` (956), `801F7AE4` / `801F74A0` / `801F6D54` (962) | The **fourteen trampoline-reached arms** of PROT 0940..0962 - the band's other tick bodies, 1264..4052 B each. `801F6A04` alone is an arm in three images at three sizes. Port `legaia_engine_cast::cast_arm_ticks`, keyed on `(entry, body)`. Two of them are the band's odd ones out: PROT 0940's `0x50` / `0xAE` body allocates a battle seat, and PROT 0941's `0x51` Steal reaches no damage wrapper at all. Detail [below](#the-fourteen-trampoline-reached-arms). |
@@ -632,7 +632,7 @@ New battle-overlay (`0898`) functions the S5 trace found live (`game_mode 0x15`)
 
 ## Battle sparring-tutorial overlay (PROT 0967)
 
-A discrete overlay the [S5 trace](../../tooling/playthrough-coverage.md) surfaced: it drives the **in-battle tutorial prompts** of the scripted Tetsu sparring fight (the how-to-fight tutorial - basic attacks, items, spirit, Hyper-Arts lessons + the practice combo). Extraction **PROT 0967** (a distinct 14 KB overlay), loaded **co-resident at base `0x801F69D8`** (the shared summon/move-FX buffer `*DAT_80010390`), so its `0x801F6xxx..0x801F7xxx` code physically overlaps overlay `0898`'s *rodata* tail - `0898`'s own bytes there are menu label strings, which is why that region disassembled to garbage from the `0898` image.
+A discrete overlay the [S5 trace](../../tooling/playthrough-coverage.md) surfaced: it drives the **in-battle tutorial prompts** of the scripted Tetsu sparring fight (the how-to-fight tutorial - basic attacks, items, spirit, Hyper-Arts lessons + the practice combo). Extraction **PROT 0967** (a distinct 14 KB overlay), loaded **co-resident at base `0x801F69D8`** (the shared summon/move-FX buffer `*DAT_80010390`), so its `0x801F6xxx..0x801F7xxx` code physically overlaps overlay `0898`'s *rodata* tail - `0898`'s own bytes there are menu label strings, so that region disassembled to garbage from the `0898` image.
 
 The line count `FUN_801F747C` sizes its box from is
 `engine-system::scus_leaf_kernels::text_line_count`. Two details of that walk are
@@ -774,9 +774,10 @@ All four addresses are filed under the ignore list's `unreferenced` section
 ([`worklist-classification.md`](../../tooling/worklist-classification.md#the-reachability-claim)),
 except `8005126C`, which was ported before the sweep ran.
 
-Re-run across all 1234 images (SCUS and the 1233 PROT entries), the reference scan still finds nothing for
-`8005126C` in any of the five forms, which is what moves the port's row from
-the wiring worklist to `REPLACED-BY`: a worklist row names a host that should
+Re-run across all 1234 images (SCUS and the 1233 PROT entries), the reference scan
+still finds nothing for `8005126C` in any of the five forms. The port's row is
+therefore marked `REPLACED-BY` and is not on the wiring worklist: a worklist row names
+a host that should
 call the port, and here there is no caller to find. `80042FE8`
 ([`menus.md`](menus.md)) and `801D5C2C` measure the same way. The sibling
 `8005567C` is not in that class - it has callers - but its port is a
@@ -819,8 +820,7 @@ It is a per-frame tick, not a call: its address is the `+0x08` word of the
 before returning is `FUN_80020DE0(0x800767F4, _DAT_8007C34C)` at `0x80051D3C` -
 so the selector goes resident for the whole battle and runs once per frame from
 the system actor pool. Nothing calls it directly, on the disc or anywhere else;
-the template word is its only reference, which is why a `jal` sweep finds no
-caller for it (see
+the template word is its only reference, so a `jal` sweep finds no caller for it (see
 [`address-reference-scan.md`](../../tooling/address-reference-scan.md)).
 
 A seek is armed only when all four gates pass:
@@ -1084,8 +1084,9 @@ Its monster resolution is **unbounded** - `0x8004AF08` indexes the record's
 spell-entry offsets by the staged clip, with no count test. The routine also does three jobs that
 the name "anim commit" does not suggest, each read from the instructions.
 
-*Arts banner selector.* It holds every writer of `ctx[+0x28B]`. The four
-`sb ...,0x28b` sites on the disc are `0x8004ADDC` (adds `4` to a live non-zero
+*Arts banner selector.* It holds every store that sets `ctx[+0x28B]`. (The disc's fifth
+`sb ...,0x28b`, `0x801E263C` in the banner's reader `FUN_801E2524`, clears it.) The four are
+`0x8004ADDC` (adds `4` to a live non-zero
 selector for the matching seat) and, in the `actor[+0x1DA] == 0x1A`
 SpecialStarter arm, `0x8004B774` (`3`, when `ctx[+0x28D + slot]` is set),
 `0x8004B80C` and `0x8004B87C` (`2`). They are not alternatives: `0x8004B774`
@@ -1094,8 +1095,8 @@ falls through to `0x8004B7D8`, whose read of the queue-builder side array
 are `1` NEW (build-starter mark), `2` HYPER (default), `3` MIRACLE and `4` SUPER
 (super-starter mark); see
 [`battle-action.md`](../../subsystems/battle-action.md#the-raiser-and-why-its-three-writes-are-not-alternatives).
-An overlay-only sweep for the raiser finds nothing, which is how it read as
-missing ([falsified](../re-do-not-re-walk.md#battle--arts--level-up)).
+An overlay-only sweep for the raiser finds nothing, so it was once reported as missing
+([falsified](../re-do-not-re-walk.md#battle--arts--level-up)).
 
 *Steal-result captions.* The disc's three `jal FUN_8003CB54`
 sites are all here - `0x8004B2F8`, `0x8004B338`, `0x8004B60C` - each after a
@@ -1195,8 +1196,8 @@ pen advance `addiu $s3, $s3, 0x1c2` sits in the blank test's delay slot, so it
 runs on **every** slot including the skipped one - which is what keeps the two
 words of the label evenly spaced rather than butted together. The stagger
 accumulator `addiu $s1, $s1, 0xf0` sits inside the spawn arm, so the wait timers
-count **letters**, not slots. The pen is symmetric about zero by construction:
-nine slots at `0x1C2` from `-0x708` give `-1800..+1800`, centre slot on the
+count **letters**, not slots. The pen positions are symmetric about zero: nine slots at
+`0x1C2` from `-0x708` give `-1800..+1800`, centre slot on the
 origin.
 
 Phases 1 and 2 are a deliberate non-port - host emission (GPU state, heap, CD
@@ -1431,8 +1432,8 @@ below `DAT_1F800393`. Ported as `engine-vm::effect_vm` (the pool walk in `effect
 ### `801F0450`
 
 It is in overlay `0898`'s render tail, the `0x801F0000..0x801F8000` band -
-a neighbourhood fact, not a property of this routine, which is why the
-directory row above no longer carries those bounds. Two already-documented
+that range describes the neighbourhood and not this routine, so the directory row above
+does not give it. Two already-documented
 neighbours share the band: `FUN_801EFE44`'s formation-recentre arm at `+0x48C`, and
 `FUN_801F17F8`, the side-band streaming SM. Neither address appears anywhere in
 this routine's own dump, and a row that cites one is offering somebody else's

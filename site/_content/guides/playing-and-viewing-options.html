@@ -28,7 +28,7 @@
     <tbody>
       <tr><td>Fullscreen</td><td>Fill the screen with a borderless window.</td><td>off</td><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td></tr>
       <tr><td>Window size</td><td>The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as <em>Aspect</em> draws the picture. Dragging its edge still resizes it.</td><td>720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100%</td><td>-</td></tr>
-      <tr><td>Pixel-exact scaling</td><td>Hold the picture to a whole multiple of 320x240, black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges.</td><td>off</td><td>-</td></tr>
+      <tr><td>Pixel-exact scaling</td><td>Keep the picture at a whole multiple of 320x240, with black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges.</td><td>off</td><td>-</td></tr>
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
       <tr><td>Automatic quality</td><td>Where the picture runs slow for a while, turn the heaviest effects off until you close the game. Your settings stay as they are.</td><td>on</td><td>-</td></tr>
@@ -95,15 +95,15 @@
     <tbody>
       <tr><td>Free-angle movement</td><td>Walk at any angle. Off keeps the original eight directions.</td><td>on</td><td><kbd>R</kbd></td><td>-</td></tr>
       <tr><td>Action movement</td><td>A faster, platformer-style walk in towns and dungeons: Square jumps (twice in the air), R2 dashes. Not in the original.</td><td>off</td><td>-</td><td><code>--action-movement</code></td></tr>
-      <tr><td>Instant controls</td><td>Your character answers a button on the frame you press it. Off acts on it a frame late, as the original does.</td><td>on</td><td>-</td><td>off = <code>--no-instant-controls</code></td></tr>
-      <tr><td>Skip loading pauses</td><td>Skips the black loading holds around menus, shops, doors and battles, which the original waits through.</td><td>on</td><td>-</td><td>off = <code>--load-pauses</code></td></tr>
+      <tr><td>Instant controls</td><td>Your character reacts to a button on the frame you press it. Off reacts a frame later, as the original does.</td><td>on</td><td>-</td><td>off = <code>--no-instant-controls</code></td></tr>
+      <tr><td>Skip loading pauses</td><td>Skips the black loading screens around menus, shops, doors and battles, where the original waits for the disc.</td><td>on</td><td>-</td><td>off = <code>--load-pauses</code></td></tr>
       <tr><td><a href="playing-and-viewing.html#casts">Cast speed controls</a></td><td>During a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn. Damage and results are the same.</td><td>on</td><td>Cross / Triangle during a cast</td><td>-</td></tr>
       <tr><td>Smarter monsters</td><td>Monsters aim single-target attacks at your weakest party member, not at random. Harder than the original.</td><td>off</td><td>-</td><td><code>--smart-monsters</code></td></tr>
       <tr><td>Saved-chain Arts list</td><td>In battle, Arts opens a list of your saved combos to pick from, instead of entering each press (<a href="#saved-chain-arts">below</a>).</td><td>off</td><td>-</td><td><code>--arts-saved-list</code></td></tr>
       <tr><td>Heal numbers</td><td>Show the amount, in green, over a character healed in battle. The original only counts the HP figure up.</td><td>off</td><td>-</td><td>on = <code>--heal-numerals</code></td></tr>
       <tr><td>Reduce flashing</td><td>Softens fast-flashing light effects (a photosensitivity guard). Off shows them exactly as the original does.</td><td>on</td><td>-</td><td>-</td></tr>
-      <tr><td>Pause when not focused</td><td>Hold the game and its music still while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming.</td><td>off</td><td>-</td><td>-</td></tr>
-      <tr><td>Stick dead zone</td><td>How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Higher ignores a worn stick's drift; lower answers a lighter push.</td><td>50%</td><td>-</td><td>-</td></tr>
+      <tr><td>Pause when not focused</td><td>Pause the game and its music while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming.</td><td>off</td><td>-</td><td>-</td></tr>
+      <tr><td>Stick dead zone</td><td>How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Raise it if a worn stick drifts. Lower it to react to a lighter push.</td><td>50%</td><td>-</td><td>-</td></tr>
     </tbody>
   </table>
   </div>
@@ -118,12 +118,12 @@
       <tr><td>Run-away EXP</td><td>Running away from a battle still earns a little experience. The original gives nothing for fleeing.</td><td>off</td><td><code>--flee-exp</code></td></tr>
       <tr><td>Bonus equipment drops</td><td>Now and then a won battle also gives a random piece of equipment, on top of the normal drop.</td><td>off</td><td><code>--equipment-drops</code></td></tr>
       <tr><td>Save anywhere</td><td>The pause menu's Save works everywhere, not only on the world map and at save points as in the original.</td><td>off</td><td><code>--save-anywhere</code></td></tr>
-      <tr><td>Fortress battles fix</td><td>Fixes Jette's fortress having no battles and a dead Door of Light after escaping the floating castle with under a minute left.</td><td>on</td><td>off = <code>--no-fortress-encounter-fix</code></td></tr>
+      <tr><td>Fortress battles fix</td><td>Fixes a bug where Jette's Fortress has no battles and its Door of Light does not work, if you escaped the Floating Castle with under a minute left.</td><td>on</td><td>off = <code>--no-fortress-encounter-fix</code></td></tr>
       <tr><td>Tetsu spar order fix</td><td>Sparring with Tetsu before Mei measures you still counts, so the hunters come home. In the original the game cannot go on.</td><td>on</td><td>off = <code>--no-tetsu-spar-fix</code></td></tr>
-      <tr><td>Enemy items aim at enemies</td><td>The Point Card and Lippian Flute aim only at monsters. In the original one press can turn them on your party.</td><td>on</td><td>off = <code>--no-enemy-item-cursor-fix</code></td></tr>
+      <tr><td>Enemy items aim at enemies</td><td>The Point Card and Lippian Flute aim only at monsters. In the original one button press can aim them at your own party.</td><td>on</td><td>off = <code>--no-enemy-item-cursor-fix</code></td></tr>
       <tr><td>Boss casts respect jewels</td><td>Elemental jewels and guards protect against the bosses' signature attacks too, which the original lets through.</td><td>off</td><td><code>--jewel-fix</code></td></tr>
       <tr><td>Battle freeze guard</td><td>Stops a rare original bug where a battle freezes with the camera circling forever after a party member's HP gauge stops counting.</td><td>on</td><td>off = <code>--no-hp-readout-guard</code></td></tr>
-      <tr><td>Stoned foes keep their size</td><td>After Iota's attack, a monster turned to stone stands back at full size. The original leaves it shrunk to a sliver.</td><td>on</td><td>off = <code>--no-stone-scale-fix</code></td></tr>
+      <tr><td>Stoned foes keep their size</td><td>After Iota's attack, a monster turned to stone returns to full size. The original leaves it shrunk very thin.</td><td>on</td><td>off = <code>--no-stone-scale-fix</code></td></tr>
       <tr><td>Bio Castle from any side</td><td>Walking into the Bio Castle from any side takes you in. The original opens its door from the west only.</td><td>on</td><td>off = <code>--no-bio-castle-approach</code></td></tr>
     </tbody>
   </table>
@@ -145,6 +145,7 @@
   </table>
   </div>
   <p>The gameplay tweaks and battle tuning are features of the disc patcher that the engine can run without a patched disc. Each matches an option of <code>legaia-patcher</code>, except the battle freeze guard, which is the engine's own fix. <a href="../subsystems/gameplay-tweaks.html">Gameplay tweaks</a> describes each one and lists the patcher features that the engine does not have.</p>
+  <p>Smarter monsters and the rows of <em>Battle tuning</em> belong to a game once it has begun. In the launcher and on the title screen they are what a new game starts with, and the New Game rules screen opens on them. While you play, the same rows show the values of your game: change one and only this game changes, and its saves keep the value. If you started on a difficulty such as Hard, the change makes it <em>Custom</em>. The flags are starting values too, so they do not change a game you load.</p>
   <p>On the play page you can also set the two rates for one visit in the address: <code>?exp-rate=2</code> or <code>?gold-rate=1.5x</code>. They are not stored.</p>
 
   <h4 id="opt-sound">Sound</h4>
@@ -189,9 +190,9 @@
     <tbody>
       <tr><td>Opening the pause menu or a shop, and going back to the map</td><td>About a second on the last picture, then on black, while it loads</td><td>Opens and closes at once</td></tr>
       <tr><td>Backing out of the Save or Load screen</td><td>Black for almost two seconds; a button press cuts it short</td><td>At once</td></tr>
-      <tr><td>A door</td><td>Holds black for three to four seconds while the next scene loads, longer when the music changes</td><td>Enters the next scene at once</td></tr>
-      <tr><td>The way into a battle</td><td>Holds black for two to three seconds after the screen breaks up, with the battle music playing</td><td>At once</td></tr>
-      <tr><td>The way back from a battle</td><td>Holds black for five to seven seconds</td><td>At once</td></tr>
+      <tr><td>A door</td><td>Black for three to four seconds while the next scene loads, longer when the music changes</td><td>Enters the next scene at once</td></tr>
+      <tr><td>The way into a battle</td><td>Black for two to three seconds after the screen breaks up, with the battle music playing</td><td>At once</td></tr>
+      <tr><td>The way back from a battle</td><td>Black for five to seven seconds</td><td>At once</td></tr>
       <tr><td>The start of a Muscle Dome round</td><td>Black for two to three seconds after the round card</td><td>At once</td></tr>
       <tr><td>The L1 overworld map</td><td>Runs at twelve frames a second, panning a tile at a time</td><td>Moves every frame at the same speed and reads every button tap</td></tr>
       <tr><td>Reading the controller on the field and the world map</td><td>Once a game frame, acting on a press two screen refreshes late, so a very short tap can be missed</td><td>Reads a press at the next refresh</td></tr>
@@ -241,10 +242,10 @@
     <li><em>Pillarbox cutscenes</em> (<code>--pillarbox-cutscenes</code>) plays scripted scenes at 4:3. It is off by default.</li>
     <li>The play page takes these from its address for one visit: <code>?aspect=16:9</code> (<code>4:3</code>, <code>16:10</code>, <code>21:9</code>, <code>window</code>), <code>?render-scale=native</code> (<code>window</code>, <code>2x</code>, <code>3x</code>, <code>4x</code>) and <code>?ui-layout=wide</code> (<code>original</code>, <code>wide-large</code>).</li>
   </ul>
-  <h4 id="widescreen-limits">Where 4:3 still shows</h4>
+  <h4 id="widescreen-limits">Screens that stay 4:3</h4>
   <ul class="bullets">
     <li>The logos, the title, the New Game rules and the movies are 4:3 pictures, so they have black at the sides.</li>
-    <li>A few rooms end just past the old screen edge, so the sides show darkness beyond them.</li>
+    <li>A few rooms end just past the edge of the original picture, so the sides show darkness beyond them.</li>
     <li>The special openings of a few battles (a curtain, a swirl and two particle bursts) play in the middle with black beside them. The usual shatter covers the whole picture, and so do fades, tints and fog.</li>
     <li>If the window is narrower than a fixed shape, the desktop version cuts the picture at the window's edges, and the browser shows it smaller with bars.</li>
   </ul>
@@ -252,7 +253,7 @@
   <h3 id="window-size">Window size and scaling</h3>
   <p><em>Window size</em> is a multiple of the PlayStation's 240 lines (<code>--window-scale 2..6</code>). The default is 3, which is 720 lines; the launcher's first start on a 1440p or 4K screen that the desktop leaves at 100% picks 4 or 6, so the game does not open as a small window there. The width follows <em>Aspect</em>: 960x720 at 4:3, 1280x720 at 16:9, and with <em>Match window</em> the shape of your screen, between 4:3 and 21:9.</p>
   <p>The picture reaches the edges of the window or the screen at every size. The only black bars are the ones the shape needs: 4:3 on a wide screen has black at the sides, and <em>Match window</em> has none on a screen between 4:3 and 32:9.</p>
-  <p><em>Pixel-exact scaling</em> holds the picture to a whole multiple of 320x240 instead, with black around it, so that every pixel of the original is exactly the same size. On a 1080p screen that is 960 lines, with 60 black lines above and below. 1200, 1440 and 2160 lines are whole multiples already, so the option changes nothing there.</p>
+  <p><em>Pixel-exact scaling</em> keeps the picture at a whole multiple of 320x240 instead, with black around it, so that every pixel of the original is the same size. On a 1080p screen that is 960 lines, with 60 black lines above and below. 1200, 1440 and 2160 lines are whole multiples already, so the option changes nothing there.</p>
 
   <h3 id="saved-chain-arts">The saved-chain Arts list</h3>
   <p>This is an addition of the port. In the original, <strong>Arts</strong> in battle makes you enter each command with the D-pad until the AP runs out. With this option on, it opens a list of the combos you have saved for that character. You create and name them in the chain editor (press Triangle on the pause menu's <em>Status</em> screen).</p>
@@ -264,10 +265,10 @@
   <h3 id="reading-the-list">Colours and marks in the list</h3>
   <ul class="bullets">
     <li>A key after the name, such as <em>Bloom F10</em>, changes the option during the game.</li>
-    <li>A small gold dot marks an option you changed. The help box shows its default (<em>Default: On (Delete). Original: Off.</em>).</li>
+    <li>A small blue dot marks an option you changed. The help box shows its default (<em>Default: On (Delete). Original: Off.</em>).</li>
     <li>A green value is something the original does not have. The help box gives the original's value (<em>Not as in the original game (Off).</em>).</li>
     <li>A dim value is the same as in the original.</li>
-    <li>A gold value belongs to an option that the original has no equivalent of, such as the window size, menu colours and time of day.</li>
+    <li>A blue value belongs to an option that has no equivalent in the original, such as the window size, menu colours and time of day.</li>
     <li>A faint row has no effect with the current settings, and its help says why. You can still change its value.</li>
   </ul>
 
@@ -294,7 +295,7 @@
   <h3 id="panel-settings">Settings</h3>
   <figure class="screenshot">
     <img src="../img/desktop/port-settings.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Settings page: the Start here section, 1 of 5, with Look and feel focused on Enhanced, then picture, fullscreen with its key F11, pixel-exact scaling, aspect, resolution, automatic quality, UI layout, UI layout file, pillarbox cutscenes, menu colours and the PlayStation pixel look, and the focused row's help and the controls line below" loading="lazy">
-    <figcaption>The Settings page. The gold bar at the left edge marks the selected row.</figcaption>
+    <figcaption>The Settings page. The blue bar at the left edge marks the selected row.</figcaption>
   </figure>
   <p>This page has every launcher option except <em>Window size</em>, in the same order. Changes apply at once and are stored for the next time.</p>
   <ul class="bullets">
@@ -305,7 +306,7 @@
   </ul>
 
   <figure class="screenshot">
-    <img src="../img/desktop/port-settings-light.jpg" width="960" height="720" alt="The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in gold" loading="lazy">
+    <img src="../img/desktop/port-settings-light.jpg" width="960" height="720" alt="The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in blue" loading="lazy">
     <figcaption>The panel follows <em>Menu colours</em>, which is set to <em>Light</em> here.</figcaption>
   </figure>
 
@@ -341,8 +342,8 @@
       <tr><td>Debug camera</td><td>A wide orbit view of the field instead of the follow camera</td><td><kbd>F3</kbd></td></tr>
       <tr><td>Auto-battle</td><td>From the next round on, each party turn attacks the first living monster by itself</td><td><code>--no-player-battle</code></td></tr>
       <tr><td>Battle cadence</td><td>On: battles advance once a battle frame, as the original does. Off: once a display frame.</td><td><code>LEGAIA_BATTLE_FRAME_CADENCE</code></td></tr>
-      <tr><td>Field voice pacing</td><td>On: voiced cutscenes keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.</td><td>-</td></tr>
-      <tr><td>Battle voice pacing</td><td>On: voiced battle lines keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.</td><td>-</td></tr>
+      <tr><td>Field voice pacing</td><td>On: voiced cutscenes use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing.</td><td>-</td></tr>
+      <tr><td>Battle voice pacing</td><td>On: voiced battle lines use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing.</td><td>-</td></tr>
       <tr><td>Overworld markers</td><td>A marker over each place on the world map. Not in the original game.</td><td>-</td></tr>
     </tbody>
   </table>
@@ -358,6 +359,7 @@
 
   <h3 id="panel-browser">The play page's settings</h3>
   <p>On the play page, the display settings are in the <strong>Visual enhancements</strong> panel below the picture. Each row has its key and a short description, and says whether it is an addition of the port or part of the original's drawing. The panel starts with <em>Look and feel</em> and <em>No enhancements</em>, and <strong>Reset to defaults</strong> resets it.</p>
+  <p>To change settings in fullscreen or with a controller, press <kbd>?</kbd>, Select + Start, or the <strong>Settings</strong> button that appears in fullscreen when the pointer moves. The panels open beside the picture and the game pauses, except in an online room. Up and Down choose a setting, Left and Right change it, Cross or <kbd>Enter</kbd> uses a button, L1 and R1 go to the previous and next panel, and Circle, Start or <kbd>Esc</kbd> closes them. In fullscreen, <kbd>Esc</kbd> also leaves fullscreen.</p>
 </section>
 
 <section class="doc-section" id="see-also">

@@ -43,6 +43,29 @@ pub struct NpcRow {
     pub ambient: bool,
     /// The record cursor (`+0x9E`); the port leaves `0`.
     pub pc: u16,
+    /// The flat index a script keeps it turned to, `0xFFFF` for none; the
+    /// port leaves `0xFFFF`.
+    pub watch: u16,
+}
+
+/// No [`NpcRow::watch`].
+const NOBODY: u16 = 0xFFFF;
+
+/// The actor node `n` was last turned to by a face op with no budget
+/// (`4C 85` / `8E` / `8F`, whose payload pointer stays at `+0x94`).
+///
+/// REF: FUN_801DE840 (`0x4C` nibble 8 sub `5` / `E` / `F`), FUN_8003774C
+fn retail_watch(ram: &[u8], n: u32) -> u16 {
+    let op = game_anchors::u32_at(ram, n + 0x94);
+    if !(0x8000_0000..0x801F_FFF0).contains(&op) {
+        return NOBODY;
+    }
+    let b = |i: u32| u16::from(game_anchors::u8_at(ram, op + i));
+    let faces = b(0) == 0xCC
+        && b(1) == game_anchors::u16_at(ram, n + 0x50)
+        && matches!(b(2), 0x85 | 0x8E | 0x8F)
+        && b(3) | b(4) == 0;
+    if faces { b(5) } else { NOBODY }
 }
 
 /// Every partition-1 placement of the state's actor lists.
@@ -76,6 +99,7 @@ pub fn retail_npc_rows(ram: &[u8]) -> Vec<NpcRow> {
                 local: u(0x62),
                 ambient: retail_ambient_heading(ram, n),
                 pc: u(0x9E),
+                watch: retail_watch(ram, n),
             }
         })
         .collect()
@@ -127,6 +151,7 @@ pub(super) fn engine_npc_rows(world: &legaia_engine_core::world::World, n0: u16)
                 local: anim.map_or(c.ctx.local_flags, |a| a.flags),
                 ambient: world.npcs.ambient.contains_key(&slot),
                 pc: 0,
+                watch: NOBODY,
             })
         })
         .collect()
@@ -137,6 +162,34 @@ pub(super) fn enabled() -> bool {
     std::env::var_os("LEGAIA_DIAG_NPC_CENSUS").is_some()
 }
 
+/// The passes of the entry script that run with the player on the tile the
+/// scene was entered at.
+const ENTRY_TICKS: u64 = 8;
+
+/// Run the first passes of a state's scene with the player where retail
+/// entered it (`_DAT_80073EF4`), ahead of the seat the state was saved on.
+/// `balden2` `P1[0]` retires the chests or the statues of its other half by
+/// a box test on the arriving player, so a state saved in the half the player
+/// did not arrive in holds the cast of the half they did.
+pub(super) fn run_entry(
+    session: &mut NativeSession,
+    retail: &RetailObs,
+    director: &mut RecordingDirector,
+) -> Result<()> {
+    let (x, z) = retail.entry_operand;
+    if !retail.scripts.running.is_empty()
+        || retail.class != StateClass::Field
+        || !session.host.debug_seat_standing(x, z)
+    {
+        return Ok(());
+    }
+    for _ in 0..ENTRY_TICKS {
+        session.tick()?;
+        super::engine_run::route_bgm(session, director)?;
+    }
+    Ok(())
+}
+
 /// `<dir>/<label>.flags`: the system flag bank a cast was entered on.
 pub(super) fn entry_flags(label: &str) -> Option<Vec<u8>> {
     let dir = std::env::var_os("LEGAIA_DIAG_NPC_CENSUS")?;
@@ -144,7 +197,7 @@ pub(super) fn entry_flags(label: &str) -> Option<Vec<u8>> {
 }
 
 /// `<dir>/<label>.csv`: the two sides' rows, `side` `r` or `e`.
-pub(super) fn write(label: &str, retail: &RetailObs, engine: &EngineObs) {
+pub(super) fn write(extracted: &Path, label: &str, retail: &RetailObs, engine: &EngineObs) {
     let Some(dir) = std::env::var_os("LEGAIA_DIAG_NPC_CENSUS") else {
         return;
     };
@@ -157,7 +210,7 @@ pub(super) fn write(label: &str, retail: &RetailObs, engine: &EngineObs) {
         let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
         writeln!(
             f,
-            "side,scene,script,flat,x,y,z,heading,flags,clip,cursor,rate,model,scale,tint,blend,local,ambient,pc"
+            "side,scene,script,flat,x,y,z,heading,flags,clip,cursor,rate,model,scale,tint,blend,local,ambient,pc,watch,last"
         )?;
         // A state inside a running record is compared at the record's phase
         // when the port reached it: `met`, else `off`.
@@ -166,11 +219,51 @@ pub(super) fn write(label: &str, retail: &RetailObs, engine: &EngineObs) {
             (_, Some(p)) if p.met_at.is_some() => "met",
             _ => "off",
         };
-        for (side, rows) in [("r", &retail.npc_rows), ("e", &engine.npc_rows)] {
+        // The flat index of the last placement: past it are the records of
+        // partition 2, whose contexts retail keeps on the same lists.
+        let last = super::corpus_run::scene_man(extracted, &retail.scene)
+            .and_then(|man| {
+                let mf = legaia_scene_formats::man_section::parse(&man).ok()?;
+                let [n0, n1, _] = mf.header.partition_counts.map(|n| i32::from(n.max(0)));
+                Some(n0 + n1 - 1)
+            })
+            .unwrap_or(0);
+        let replays = replay_events(extracted, retail, engine);
+        let sides = [
+            ("r".to_string(), &retail.npc_rows),
+            ("e".into(), &engine.npc_rows),
+        ];
+        let events = replays.iter().map(|(rec, rows)| (format!("p{rec}"), rows));
+        let differs = |r: &NpcRow| {
+            engine
+                .npc_rows
+                .iter()
+                .any(|e| e.flat == r.flat && apart(r, e))
+        };
+        let n0 = engine.npc_rows.first().map_or(0, |e| e.flat)
+            - engine
+                .npc_around
+                .casts()
+                .find_map(|(_, c)| c.first())
+                .map_or(0, |e| e.flat);
+        let around: Vec<_> = engine
+            .npc_around
+            .casts()
+            .filter(|_| retail.npc_rows.iter().any(differs))
+            .map(|(t, rows)| {
+                let shifted = rows.iter().map(|r| NpcRow {
+                    flat: r.flat + n0,
+                    ..*r
+                });
+                (format!("t{t}"), shifted.collect::<Vec<_>>())
+            })
+            .collect();
+        let around = around.iter().map(|(t, rows)| (t.clone(), rows));
+        for (side, rows) in sides.into_iter().chain(events).chain(around) {
             for r in rows {
                 writeln!(
                     f,
-                    "{side},{},{script},{},{},{},{},{},{:08x},{},{},{},{},{},{:08x},{},{:04x},{},{}",
+                    "{side},{},{script},{},{},{},{},{},{:08x},{},{},{},{},{},{:08x},{},{:04x},{},{},{},{last}",
                     retail.scene,
                     r.flat,
                     r.pos[0],
@@ -187,7 +280,8 @@ pub(super) fn write(label: &str, retail: &RetailObs, engine: &EngineObs) {
                     r.blend,
                     r.local,
                     u8::from(r.ambient),
-                    r.pc
+                    r.pc,
+                    r.watch
                 )?;
             }
         }
@@ -197,6 +291,239 @@ pub(super) fn write(label: &str, retail: &RetailObs, engine: &EngineObs) {
         eprintln!("[npc-census] {label}: {e}");
     }
 }
+
+/// The vsyncs either side of a met script phase whose casts are kept.
+const AROUND: usize = 48;
+
+/// The port's casts around the vsync it met a running script's phase on, by
+/// the vsync's distance from that one. A script's own wait and the walk
+/// beside it do not have to be at one phase on both sides: the whole cast is
+/// then the same some vsyncs away, and that distance is the difference.
+#[derive(Debug, Default)]
+pub struct Around(std::collections::VecDeque<Vec<NpcRow>>, Vec<Vec<NpcRow>>);
+
+impl Around {
+    /// Keep the cast as it is ahead of a tick.
+    pub(super) fn before(&mut self, session: &NativeSession) {
+        if !enabled() {
+            return;
+        }
+        if self.0.len() == AROUND {
+            self.0.pop_front();
+        }
+        self.0.push_back(engine_npc_rows(&session.host.world, 0));
+    }
+
+    /// Run on past the sample.
+    pub(super) fn after(
+        &mut self,
+        session: &mut NativeSession,
+        director: &mut RecordingDirector,
+    ) -> Result<()> {
+        if !enabled() {
+            return Ok(());
+        }
+        for _ in 0..AROUND {
+            session.tick()?;
+            session.field_vram_tick();
+            super::engine_run::route_bgm(session, director)?;
+            self.1.push(engine_npc_rows(&session.host.world, 0));
+        }
+        Ok(())
+    }
+
+    /// `(vsyncs from the met one, cast)`.
+    fn casts(&self) -> impl Iterator<Item = (i64, &Vec<NpcRow>)> {
+        let n = self.0.len() as i64;
+        let back = self
+            .0
+            .iter()
+            .enumerate()
+            .map(move |(i, c)| (i as i64 - n, c));
+        back.chain(self.1.iter().enumerate().map(|(i, c)| (i as i64 + 1, c)))
+    }
+}
+
+/// Within eight tiles of the park tile's centre, `16320`: off the map.
+const PARK_EDGE: i32 = 16320 - 1024;
+
+/// Whether a placement is apart from retail's in a word the port decides.
+fn apart(r: &NpcRow, e: &NpcRow) -> bool {
+    let word = |n: &NpcRow| {
+        let at = (n.pos[0], n.pos[2], n.heading, n.clip, n.flags & 1);
+        (at, n.scale, n.blend)
+    };
+    let falls = r.flags & 2 == 0 && r.pos[1] != e.pos[1];
+    // One a motion stream walks is compared on being on the map at all.
+    let off = |n: &NpcRow| n.pos[0] >= PARK_EDGE && n.pos[2] >= PARK_EDGE;
+    if e.ambient && r.ambient {
+        return off(r) != off(e);
+    }
+    word(e) != word(r) || falls
+}
+
+/// Ticks a replayed record may take to its end.
+const EVENT_DEADLINE: u64 = 12_000;
+
+/// Ticks the scene's entry runs ahead of a replayed record.
+const EVENT_ENTRY_TICKS: u64 = 40;
+
+/// The rows an event left, by the event's partition-2 record.
+type EventRows = BTreeMap<usize, Vec<NpcRow>>;
+
+/// Play the scene's finished events again in the port, for a placement that
+/// stands apart from retail's: each partition-2 record that names the
+/// placement and whose own latch (C1) the state holds up, from its first
+/// opcode to its end, with every box paged on. The rows are the cast the
+/// record leaves, so a placement an event moved is compared on what the
+/// port's own run of that event does with it.
+///
+/// `LEGAIA_DIAG_NPC_EVENTS=1` turns it on.
+fn replay_events(extracted: &Path, retail: &RetailObs, engine: &EngineObs) -> EventRows {
+    let mut out = EventRows::new();
+    if std::env::var_os("LEGAIA_DIAG_NPC_EVENTS").is_none() || retail.entry_flags.is_some() {
+        return out;
+    }
+    let moved: std::collections::BTreeSet<u16> = retail
+        .npc_rows
+        .iter()
+        .filter(|r| {
+            engine
+                .npc_rows
+                .iter()
+                .any(|e| e.flat == r.flat && apart(r, e))
+        })
+        .map(|r| r.flat)
+        .collect();
+    let (Some(save), false) = (retail.seed_save(), moved.is_empty()) else {
+        return out;
+    };
+    let Some(man) = super::corpus_run::scene_man(extracted, &retail.scene) else {
+        return out;
+    };
+    for (rec, latches) in finished_records(&man, &moved, &save) {
+        match replay_event(extracted, retail, save.clone(), &man, rec, &latches) {
+            Ok(Some(mut rows)) => {
+                rows.retain(|r| moved.contains(&r.flat));
+                out.insert(rec, rows);
+            }
+            Ok(None) => {}
+            Err(e) => eprintln!("[npc-census] {} P2[{rec}]: {e:#}", retail.scene),
+        }
+    }
+    out
+}
+
+/// `(record, flags it raises)` of each partition-2 record that names one of
+/// `flats` and whose C1 latch `save` holds up.
+fn finished_records(
+    man: &[u8],
+    flats: &std::collections::BTreeSet<u16>,
+    save: &legaia_save::SaveFile,
+) -> Vec<(usize, Vec<u16>)> {
+    use legaia_scene_formats::field_disasm::{FlagKind, InsnInfo, LinearWalker};
+    let Ok(mf) = legaia_scene_formats::man_section::parse(man) else {
+        return Vec::new();
+    };
+    (0..mf.header.partition_counts[2].max(0) as usize)
+        .filter_map(|rec| {
+            let (c1, _) =
+                legaia_engine_field::man_field_scripts::partition2_record_gates(&mf, man, rec)?;
+            let (start, pc0, len) =
+                legaia_engine_field::man_field_scripts::partition_record_span(&mf, man, 2, rec)?;
+            let body = man.get(start..start + len)?;
+            let mut names = false;
+            let mut raises = c1.clone();
+            for i in LinearWalker::new(body, pc0).flatten() {
+                names |= i.extended.is_some_and(|f| flats.contains(&u16::from(f)));
+                if let InsnInfo::SystemFlag {
+                    kind: FlagKind::Set,
+                    idx,
+                    ..
+                } = i.info
+                {
+                    raises.push(idx);
+                }
+            }
+            let ran = raises
+                .iter()
+                .any(|&f| super::save_flags::system_flag_held(save, f));
+            (names && ran).then_some((rec, raises))
+        })
+        .collect()
+}
+
+/// The cast partition-2 record `rec` leaves, `None` when it did not end in
+/// its own scene by the deadline.
+fn replay_event(
+    extracted: &Path,
+    retail: &RetailObs,
+    mut save: legaia_save::SaveFile,
+    man: &[u8],
+    rec: usize,
+    raises: &[u16],
+) -> Result<Option<Vec<NpcRow>>> {
+    use legaia_engine_system::input::PadButton;
+    for &f in raises {
+        set_system_flag(&mut save, f, false);
+    }
+    let cfg = BootConfig {
+        scene: retail.scene.clone(),
+        enable_audio: false,
+    };
+    let mut s = NativeSession::open(extracted, &cfg)?;
+    pin_seed_retail(&mut s.host.world.toggles, false);
+    s.host.world.toggles.use_vm_dialogue = true;
+    super::save_flags::resume_state(&mut s, save, &retail.scene, &FieldLiveOpts::default());
+    legaia_engine_session::scene_actors::bind_scene_actors(&mut s.host);
+    let (x, z) = retail.entry_operand;
+    s.host.debug_seat_standing(x, z);
+    let mut director = RecordingDirector::default();
+    let step = |s: &mut NativeSession, director: &mut RecordingDirector, pad: u16| {
+        s.host.world.input.set_pad(pad);
+        s.tick()?;
+        s.field_vram_tick();
+        super::engine_run::route_bgm(s, director)
+    };
+    for _ in 0..EVENT_ENTRY_TICKS {
+        step(&mut s, &mut director, 0)?;
+    }
+    let mf = legaia_scene_formats::man_section::parse(man)?;
+    if s.host.world.cutscene_timeline_active()
+        || !s
+            .host
+            .world
+            .install_cutscene_timeline_record(&mf, man, 2, rec, false)
+    {
+        return Ok(None);
+    }
+    for t in 0..EVENT_DEADLINE {
+        let press = s.host.world.dialogue_owns_input() && t % 2 == 0;
+        step(
+            &mut s,
+            &mut director,
+            if press { PadButton::Cross.mask() } else { 0 },
+        )?;
+        if s.host.scene.as_ref().map(|s| s.name.as_str()) != Some(retail.scene.as_str()) {
+            return Ok(None);
+        }
+        if !s.host.world.cutscene_timeline_active() && !s.host.world.dialogue_owns_input() {
+            // The passes the record's last moves and turns take to land.
+            for _ in 0..EVENT_ENTRY_TICKS {
+                step(&mut s, &mut director, 0)?;
+            }
+            return Ok(Some(engine_npc_rows(
+                &s.host.world,
+                mf.header.partition_counts[0].max(0) as u16,
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// The vsyncs of the entered scene ahead of a cast's save: `LEGAIA_STAND`'s
+/// default in `scripts/pcsx-redux/autorun_scene_cast_sweep.lua`.
+pub(super) const CAST_STAND_TICKS: u64 = 90;
 
 /// How long a planned entry settles before its cast is read: past the
 /// prologues, short of what a stream does with a wanderer.

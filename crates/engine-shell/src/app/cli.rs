@@ -1271,8 +1271,13 @@ pub(crate) enum Cmd {
         flee_exp: bool,
         /// EXP multiplier for every monster's reward (`1` = retail, `0.1` to
         /// `5`; e.g. `2`, `1.5x`) - the engine twin of the patcher's
-        /// `--exp-scale`. `--retail` holds it at `1`. The launcher's EXP rate
-        /// row; the play page's "EXP rate" selector.
+        /// `--exp-scale`. A starting value: a New Game takes it into its
+        /// rules (the rules screen opens on it), a loaded save keeps its own,
+        /// and a scene opened directly plays with it. `--gold-rate`,
+        /// `--smart-monsters`, `--spirit-ap`, `--damage-ap`,
+        /// `--seru-catch-rate`, `--enemy-attack-count` and
+        /// `--enemy-stat-scale` are the same. `--retail` holds it at `1`. The
+        /// launcher's EXP rate row; the play page's "EXP rate" selector.
         #[arg(long, value_name = "MULT", value_parser = parse_exp_rate)]
         exp_rate: Option<u16>,
         /// Gold multiplier for every monster's reward (`1` = retail, `0.1` to
@@ -1370,6 +1375,11 @@ pub(crate) enum Cmd {
         /// `--enemy-stat-scale`. EXP, gold and drops stay as they are.
         #[arg(long, value_name = "MULT", value_parser = parse_exp_rate)]
         enemy_stat_scale: Option<u16>,
+        /// The options an earlier version applied on top of every run, as
+        /// JSON: a save of that time takes them into its rules once, when it
+        /// is loaded. The launcher passes it from its settings file.
+        #[arg(long, value_name = "JSON", value_parser = parse_carried, hide = true)]
+        carry_tweaks: Option<legaia_engine_run_rules::values::RunValues>,
         /// Bonus equipment drop: a 5% roll after each won battle for one
         /// extra random piece of equipment - the engine twin of the patcher's
         /// `--equipment-drops`. Not retail; `--retail` holds it off.
@@ -1514,6 +1524,10 @@ pub(crate) enum Cmd {
         /// Cheat: set the casino coin bank (clamped to 9,999,999).
         #[arg(long, value_name = "COINS")]
         cheat_coins: Option<u32>,
+        /// Cheat: set the fishing points the prize counters take (clamped to
+        /// 999,999, the most the game holds).
+        #[arg(long, value_name = "POINTS")]
+        cheat_fishing: Option<u32>,
         /// Cheat: add an item to the bag, `ITEM[:QTY]` (QTY defaults to 1,
         /// stacks cap at 99). ITEM is a decimal / `0x` id or an item name
         /// (`healing-leaf:5`, `0x77:5`). Repeatable.
@@ -2034,6 +2048,11 @@ pub(crate) enum ConfigCmd {
 #[cfg(feature = "oracles")]
 fn parse_hex_u16(v: &str) -> Result<u16, String> {
     u16::from_str_radix(v.trim_start_matches("0x"), 16).map_err(|e| e.to_string())
+}
+
+/// `--carry-tweaks` value.
+fn parse_carried(v: &str) -> Result<legaia_engine_run_rules::values::RunValues, String> {
+    serde_json::from_str(v).map_err(|e| e.to_string())
 }
 
 /// `--exp-rate` / `--gold-rate` value: a multiplier (`2`, `1.5`, `0.5x`) in `0.1..=5`, as

@@ -19,7 +19,7 @@ legaia-engine play-window --disc game.bin --expansion my-harbor/build/my_harbor-
       <tr><td><code>event</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/harbor-quest"><code>packs/examples/harbor-quest</code></a></td><td>A map, an NPC, a quest offered in a scripted talk, an ambush, a reward, a warp</td></tr>
       <tr><td><code>party</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/delilas-road"><code>packs/examples/delilas-road</code></a></td><td>Playing as the Delilas siblings (<code>party.toml</code>), with a quest of its own</td></tr>
       <tr><td><code>tuning</code></td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/tree/main/packs/examples/hard-mode"><code>packs/examples/hard-mode</code></a></td><td>A harder game in one <code>progression.toml</code></td></tr>
-      <tr><td><code>minimal</code></td><td>-</td><td>A manifest and nothing else</td></tr>
+      <tr><td><code>minimal</code></td><td>-</td><td>Only a manifest</td></tr>
     </tbody>
   </table>
   <p>Each example has a cover image, <code>assets/cover.png</code>, named by <code>cover</code> in its <code>pack.toml</code>. A new project starts with its template's cover; replace it with your own.</p>
@@ -35,7 +35,7 @@ events/*.event       event scripts: compiled into cutscenes.toml (source only)
 mod.toml             SDK settings (source only)
 AGENTS.md            the rules for coding agents (source only)
 schema/, build/      generated: JSON Schemas, built bundles</code></pre>
-  <p>The files in the pack layout go into the bundle unchanged. The files marked source only are never included, so a shared <code>.lxpack</code> holds only the data that the <a href="../formats/expansion-pack.html">format</a> defines, and no scripts. The <a href="../formats/expansion-pack-bundle.html#sharing-and-trust">sharing checks</a> are the same as for any pack.</p>
+  <p>The files in the pack layout go into the bundle unchanged. The files marked source only are never included, so a shared <code>.lxpack</code> contains only the data that the <a href="../formats/expansion-pack.html">format</a> defines, and no scripts. The <a href="../formats/expansion-pack-bundle.html#sharing-and-trust">sharing checks</a> are the same as for any pack.</p>
   <p>The optional <code>mod.toml</code> has two settings:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -65,7 +65,7 @@ schema/, build/      generated: JSON Schemas, built bundles</code></pre>
   </table>
   <h3>Diagnostics</h3>
   <p>Every problem prints as <code>file:line:column: severity: message [field]</code>, a form most editors can parse. <code>--json</code> prints the same list as JSON. The line is where the problem was written: a script step, the <code>on</code> line that attaches a cutscene, or the TOML key that the field path refers to (<code>quests.toml:8:1</code> for <code>quests[1].objectives[0].formation</code>). An error stops <code>build</code>. A warning does not, unless you pass <code>--strict</code>.</p>
-  <p>Without <code>--disc</code>, the tool only checks that each disc number is in range (monster <code>1..=186</code>, PROT entry <code>0..=1232</code>). With <code>--disc</code>, it looks each one up on the disc with the same code the workbench uses: the scene must exist, the placement must be there and the monster record must hold data.</p>
+  <p>Without <code>--disc</code>, the tool only checks that each disc number is in range (monster <code>1..=186</code>, PROT entry <code>0..=1232</code>). With <code>--disc</code>, it looks each one up on the disc with the same code the workbench uses: the scene must exist, the placement must be there and the monster record must contain data.</p>
   <h3>Checking a set of packs</h3>
   <p><code>legaia-mod validate my-mod --with sample.lxpack --with other-pack/</code> checks the project together with other packs, the way the launcher and the play page load a set. It checks the load order, missing <code>requires</code> entries, active <code>conflicts</code>, ids used by two packs, and two packs that change the same game data under different ids: one scene's encounters, an art on the same arrows, or entrances on the same tiles (<a href="../formats/expansion-pack-bundle.html#clashes-by-target">clashes by target</a>).</p>
   <p>A clash that would stop the set from loading is an error on the project's own file. A clash where one pack overrides the other is a warning. For example:</p>

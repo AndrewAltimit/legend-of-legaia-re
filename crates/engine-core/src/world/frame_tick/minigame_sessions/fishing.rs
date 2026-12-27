@@ -392,6 +392,7 @@ impl World {
             return;
         }
         self.fishing_motor_copy();
+        let console = self.toggles.field_cd_timing != crate::world::CdTiming::PcsxRedux;
         // The venue's hub menu (Triangle / Select on the idle shore) owns the
         // frame while it is up, the exchange list it opens included.
         if self.tick_fishing_hub() || self.minigames.fishing_exchange.is_some() {
@@ -400,6 +401,7 @@ impl World {
             // tick keeps its cadence under either.
             if let Some(s) = self.minigames.fishing.as_mut() {
                 s.set_frame_cost(self.toggles.fishing_frame_cost);
+                s.set_console_cost(console);
                 s.hold_vsync();
             }
             self.minigames.fishing_events.clear();
@@ -411,6 +413,7 @@ impl World {
                 let (phase, casts) = (s.phase(), s.persist().casts);
                 // The venue's game frame, on the step its frame cost gives.
                 s.set_frame_cost(self.toggles.fishing_frame_cost);
+                s.set_console_cost(console);
                 s.vsync(pond_input, FISHING_CAST_STEP);
                 (s.take_events(), s.take_spent_lures(), phase, casts)
             }

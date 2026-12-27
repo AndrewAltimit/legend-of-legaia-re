@@ -271,6 +271,11 @@ pub struct SummonPartDraw {
     /// The part's primitives link ten ordering-table buckets nearer
     /// ([`crate::effect_ribbon::links_near_buckets`]).
     pub near_buckets: bool,
+    /// The view depth under which the dispatcher skips the part whole. A mesh
+    /// part takes the same arm as a draw-kind-4 node
+    /// ([`crate::effect_ribbon::node_near_reject_depth`]): any part
+    /// whose origin stands behind the camera draws nothing.
+    pub near_reject_depth: Option<f32>,
 }
 
 impl SummonPartDraw {

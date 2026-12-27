@@ -64,6 +64,14 @@ pub const RETAIL_POINT_CARD_OFFSET: usize = 0x474;
 /// Muscle Dome contest tally - saturates here.
 pub const COIN_BANK_MAX: i32 = 0x0098_967F;
 
+/// Ceiling of the fishing-point pool: a catch's award is added and held here
+/// (`0x801D5590..0x801D55CC` in the fishing overlay).
+pub const FISHING_POINTS_MAX: i32 = 999_999;
+
+/// Ceiling of the Point Card bank: a shop purchase credits it up to here
+/// (`FUN_801DB7F4`).
+pub const POINT_CARD_MAX: i32 = 9_999_999;
+
 /// Bytes of the `LGX7` body: eleven little-endian words.
 pub const MINIGAME_SAVE_BODY_LEN: usize = 11 * 4;
 /// Bytes of the shortest `LGX7` body a reader accepts: the nine words the

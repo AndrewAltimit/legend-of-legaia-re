@@ -248,7 +248,7 @@ fn spell_name_draws(
 ) -> Vec<TextDraw> {
     if let Some(op) = icon.filter(|op| font.escape_cell(*op).is_some()) {
         let mut bytes = vec![0xCE, op, b' '];
-        bytes.extend(name.bytes());
+        bytes.extend(legaia_font::text_bytes(name));
         return text_draws_for(&font.layout(&bytes), pen, color);
     }
     let advance = if ra_seru {

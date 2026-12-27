@@ -100,7 +100,9 @@ impl World {
     /// the cleared ring the second frame runs on. PCSX-Redux films read `2`,
     /// then `3` on `jou`'s return, and `3`, then `2` on `rugi`'s after a fled
     /// fight. Opened on the field's own step, the entry fade and every clip
-    /// stood a vsync off retail's until the scene was left. A frame the model
+    /// stood a vsync off retail's until the scene was left. A minigame's
+    /// return goes through the same init and opens the same way (`koin1`'s
+    /// hall behind the contest hub reads `2`, then `3`). A frame the model
     /// does not price keeps the field's step, since nothing would resolve it
     /// again.
     ///

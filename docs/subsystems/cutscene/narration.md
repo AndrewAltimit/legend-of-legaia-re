@@ -299,7 +299,7 @@ through, frees the wait under the scroll. The player keeps no `+0x10` word in th
 <a id="the-lines-x"></a>
 #### Line position
 
-A line sits one pixel left of `160 - advance / 2`, whatever its advance's parity, because the
+A line sits one pixel left of `160 - advance / 2`, for odd and even advances, because the
 measured width includes the page's lead byte. The roller measures the whole page, its `0x1F` lead
 included (`jal 0x80035F04` with `a0 = s1` at `0x80037588`), and draws from the page's second byte
 (`a0 = s1 + 1` at `0x80037594`) at `x = (0x140 - width) >> 1`. The measure walks every byte to the

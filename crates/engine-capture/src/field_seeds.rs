@@ -464,6 +464,18 @@ pub fn view_window_from_env(v: &str) -> Option<[i8; 4]> {
     w.try_into().ok()
 }
 
+/// A state's latched walk-region box as `LEGAIA_SEAT_REGION_BOX`,
+/// `:`-joined.
+pub fn region_box_env(b: &[u8; 4]) -> String {
+    b.map(|b| b.to_string()).join(":")
+}
+
+/// Parse [`region_box_env`]; `None` unless it names four bytes.
+pub fn region_box_from_env(v: &str) -> Option<[u8; 4]> {
+    let b: Vec<u8> = v.split(':').filter_map(|e| e.parse().ok()).collect();
+    b.try_into().ok()
+}
+
 /// One actor of the windowed static-object list: its descriptor (`+0x60`) and
 /// position. Its height names the rung the ladder held when the sweep
 /// (`FUN_801D7B50`) spawned it, which a later `4C 9E` does not move.

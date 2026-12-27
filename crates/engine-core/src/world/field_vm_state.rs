@@ -345,6 +345,18 @@ pub struct FieldVmState {
     /// record that closes (`FUN_80039B7C`'s clear at `0x80039EE8`) opens the
     /// system script's next pass on the frame after, not on its own.
     pub engaged_ahead_of_records: bool,
+    /// A record spawned this pass took its first slice since the text
+    /// balloon's handler last read the player's engaged bit. The spawn holds
+    /// one share of the runner's depth (`FUN_8003BDE0`,
+    /// `0x8003C0C0..0x8003C0CC`), so the system node's closing `0x21` leaves
+    /// the bit up (`0x80039EF0`) and every handler between the system node and
+    /// the new record reads it raised, even when the record's one slice ends
+    /// it. A place whose arrival tile runs such a record shows no name plate
+    /// (`stone` `P2[0]`, a bare `21`).
+    pub spawn_held_player: bool,
+    /// The entry script's install slice is executing
+    /// ([`crate::world::World::run_entry_script_install_slice`]).
+    pub in_install_slice: bool,
     /// The last field clone's serial ([`crate::world::ClonePose::serial`]).
     pub clone_serial: u32,
     /// A clone was spawned and the pool has not been found empty of them
@@ -482,6 +494,8 @@ impl FieldVmState {
             widget_behind_stepping: false,
             record_behind_stepping: false,
             engaged_ahead_of_records: false,
+            spawn_held_player: false,
+            in_install_slice: false,
             clone_serial: 0,
             clones_seen: false,
             system_slice_ops: (0, 0),

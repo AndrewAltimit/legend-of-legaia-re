@@ -17,7 +17,7 @@ addition of the port; the original game has none.
    the address as a WebSocket URL (`ws://192.168.1.4:7462/`), the room code
    and a name, and press Join.
 
-![The Multiplayer screen: a menu with Host on port 7462, Host a room focused, Address, Room code, Name, Join and Close, a help box saying that others join at this machine's address and that Enter on a field types into it, and a controls line](../../site/img/desktop/port-multiplayer.jpg)
+![The Multiplayer screen: a menu with Host on port 7462, Host a room focused, Address, Room code, Name, Join and Close, a help box saying to host a room and share its address and code, or to type the host's before joining, and a controls line](../../site/img/desktop/port-multiplayer.jpg)
 
 Both versions remember the last address and your name. Every room has a new
 code. The last line of the desktop screen shows the release you are running,
@@ -67,13 +67,13 @@ one for one.
 ## Games
 
 The host chooses from the modes of the loaded expansion pack, or from the
-built-in practice set without a pack. Your own seat is marked "You". Start
+built-in practice set without a pack. Your own place is marked "You". Start
 during a game asks to leave, which ends the game for everyone. Online games
 give no coins, gold or cards.
 
 | Game | How it runs | Effect |
 |---|---|---|
-| Golf, racing, prop hunt | Lockstep | Every player's computer runs the game from everyone's button presses. If a player's connection stalls, the game waits and names them. If they disconnect, the computer takes the seat. |
+| Golf, racing, prop hunt | Lockstep | Every player's computer runs the game from everyone's button presses. If a player's connection stalls, the game waits and names them. If they disconnect, the computer plays for them. |
 | Poker, Grid Duel | On the host | Only the host runs the table, so nobody receives another player's hole cards before the showdown. The game ends if the host leaves. |
 
 [Netplay](../subsystems/netplay.md) describes both methods.

@@ -105,6 +105,7 @@ pub(crate) fn check_detail(
     }
     for (i, l) in m.lighting.lamps.iter().enumerate() {
         let at = format!("lighting.lamps[{i}]");
+        l.gone.check(cx, &format!("{at}.gone"));
         if !on(l.tile) {
             cx.error(
                 &format!("{at}.tile"),
@@ -206,6 +207,7 @@ pub(crate) fn check_detail(
     }
     for (i, e) in m.emitters.iter().enumerate() {
         let at = format!("emitters[{i}]");
+        e.gone.check(cx, &format!("{at}.gone"));
         if !on([e.rect[0], e.rect[1]]) || !on([e.rect[2], e.rect[3]]) {
             cx.error(&format!("{at}.rect"), "the rectangle runs off the map");
         }
@@ -223,6 +225,12 @@ pub(crate) fn check_detail(
         if e.life.is_some_and(|l| l < 1) {
             cx.error(&format!("{at}.life"), "a particle lives at least 1 frame");
         }
+    }
+    if !(0.0..=1.0).contains(&m.fog.strength) {
+        cx.error(
+            "fog.strength",
+            format!("{} is outside 0..=1", m.fog.strength),
+        );
     }
     for (i, f) in m.fog.regions.iter().enumerate() {
         let at = format!("fog.regions[{i}]");

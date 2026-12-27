@@ -251,34 +251,79 @@ function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link, atMean
   return otEntry(linkSz, n, link.farCorner && !atMean, link.shift) + link.deeper;
 }
 
+/* The slack on an edge of the picture, as a share of w, a semi prim is judged
+ * by (engine-render's `view_cull::SLACK`): more than a temporal frame's jitter. */
+const SEMI_OFF_SLACK = 0.02;
+
+/* Marks in `out` (1 a prim) each semi prim whose corners all lie outside one
+ * edge of the picture under `mvp`: on no pixel, so a clean frame neither sorts
+ * nor draws it (engine-render's `view_cull`). `rows` is whether the top and
+ * bottom edges may be judged: not where the vertex stage bends the overworld. */
+function semiPrimsOff(out, prims, indices, positions, mvp, rows) {
+  const n = prims.length / 3;
+  for (let k = 0; k < n; k++) {
+    const i = prims[k * 3 + 2];
+    let all = rows ? 31 : 7;
+    for (let c = 0; c < 3 && all; c++) {
+      const v = indices[i + c] * 3;
+      const x = positions[v], y = positions[v + 1], z = positions[v + 2];
+      const w = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+      const cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
+      const edge = w + Math.abs(w) * SEMI_OFF_SLACK;
+      let bits = 0;
+      if (w <= 0) bits |= 1;
+      if (cx > edge) bits |= 2;
+      if (-cx > edge) bits |= 4;
+      if (rows) {
+        const cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+        if (cy > edge) bits |= 8;
+        if (-cy > edge) bits |= 16;
+      }
+      all &= bits;
+    }
+    out[k] = all ? 1 : 0;
+  }
+  return out;
+}
+
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)
  * over `positions`, in f32 as the window keys them; `o.order` holds the
  * prim slots far to near. `plan` is the mesh's primitive-corner plan
  * (`m.primPlan`), or null to key each triangle on its own corners. With
  * `link` (`_linkDraw`, a frame drawn by entry) a prim keys at its entry and
  * ties on its link ordinal (`psx_blend::push_linked_draw_prims`), left in
- * `o.rank`. */
-function orderSemiPrims(o, indices, positions, mvp, plan, link) {
+ * `o.rank`. A prim `off` marks (semiPrimsOff) is left out of the order.
+ * `keysOnly` leaves the slots in `o.order` in mesh order, for a caller that
+ * sorts them with other meshes'. */
+function orderSemiPrims(o, indices, positions, mvp, plan, link, off, keysOnly) {
   const n = o.seq.length;
+  const slots = o.slots || (o.slots = o.order);
+  let live = 0;
   const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
   if (link) {
     const atMean = o.prims.linksAtMean;
     const rank = o.rank || (o.rank = new Uint32Array(n));
     for (let k = 0; k < n; k++) {
+      if (off && off[k]) continue;
       const i = o.prims[k * 3 + 2];
       o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link.of ? link.of(k) : link,
         !!atMean && atMean[k] === 1);
       rank[k] = link.ordinals ? link.ordinals[indices[i]] : 0;
-      o.order[k] = k;
+      slots[live++] = k;
     }
+    o.order = live === n ? slots : slots.subarray(0, live);
+    if (keysOnly) return;
     const key = o.key;
     o.order.sort((p, q) => (key[q] - key[p]) || (rank[q] - rank[p]) || (p - q));
     return;
   }
   for (let k = 0; k < n; k++) {
+    if (off && off[k]) continue;
     o.key[k] = snapDepthKey(semiPrimKey(indices, o.prims[k * 3 + 2], positions, plan, mx, my, mz, mw));
-    o.order[k] = k;
+    slots[live++] = k;
   }
+  o.order = live === n ? slots : slots.subarray(0, live);
+  if (keysOnly) return;
   const key = o.key, seq = o.seq;
   o.order.sort((p, q) => (key[q] - key[p]) || (seq[q] - seq[p]));
 }
@@ -486,42 +531,77 @@ class TmdRenderer {
     if (gl.__parallelCompile === undefined) {
       gl.__parallelCompile = gl.getExtension('KHR_parallel_shader_compile') || null;
     }
+    /* Asked for ahead of the programs: the first ask is answered by the GPU
+     * process, and behind a compile that answer takes as long as it does. */
+    gl.getExtension('EXT_color_buffer_float');
     const progs = [
       startProgram(gl, VS_SRC, FS_SRC),
       startProgram(gl, GLOW_VS_SRC, GLOW_FS_SRC),
       startProgram(gl, OCEAN_VS_SRC, OCEAN_FS_SRC),
       ...(passes || []).flatMap((p) => p.start(gl)),
     ];
-    return () => progs.every((p) => programLinked(gl, p));
+    /* A context that cannot be asked about a link is asked whether the GPU
+     * process is through everything above. */
+    if (!gl.__parallelCompile) {
+      const settled = gpuSettled(gl);
+      return () => [settled() ? progs.length : 0, progs.length];
+    }
+    return () => [progs.filter((p) => programLinked(gl, p)).length, progs.length];
   }
+
+  /* A function that says whether the GPU process is through what this context
+   * has asked of it so far. */
+  startSettle() { return gpuSettled(this.gl); }
+
+  /* The passes' started programs, their links read ahead of the first draw. */
+  readStarted() { readStartedPrograms(this.gl); }
 
   /* Queue the scene program's first draw, a triangle of no size, and answer a
    * function that says whether the GPU process is through it. Some drivers
    * compile at a program's first draw, not at its link, and a frame that then
    * asks the context anything waits for that on the main thread. */
   startFirstDraw() {
-    const gl = this.gl, p = this.program;
-    const INT = [gl.INT, gl.INT_VEC2, gl.INT_VEC3, gl.INT_VEC4];
-    const UINT = [gl.UNSIGNED_INT, gl.UNSIGNED_INT_VEC2, gl.UNSIGNED_INT_VEC3, gl.UNSIGNED_INT_VEC4];
-    gl.useProgram(p);
-    gl.bindVertexArray(null);
-    /* An unbound integer attribute needs an integer value to draw at all;
-     * each is put back as it was. */
-    const were = [];
-    for (let i = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES) - 1; i >= 0; i--) {
-      const { name, type } = gl.getActiveAttrib(p, i);
-      const loc = gl.getAttribLocation(p, name);
-      if (loc < 0 || !(INT.includes(type) || UINT.includes(type))) continue;
-      const was = gl.getVertexAttrib(loc, gl.CURRENT_VERTEX_ATTRIB);
-      if (was instanceof Float32Array) were.push([loc, was]);
-      if (INT.includes(type)) gl.vertexAttribI4i(loc, 0, 0, 0, 0);
-      else gl.vertexAttribI4ui(loc, 0, 0, 0, 0);
-    }
+    const gl = this.gl;
+    gl.useProgram(this.program);
+    /* The inputs a scene mesh draws with (`_sceneVao`): a driver may compile
+     * again for a set of arrays it has not drawn before. */
+    const vao = this._sceneVao();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.attribDefaults.buf);
+    this._streamAttrib(this.locPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(this.locUvCbaTsb);
+    gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    for (const [loc, was] of were) gl.vertexAttrib4fv(loc, was);
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    return () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED;
+    /* And into the ambient-occlusion pre-pass's kind of target
+     * (webgl-ssao.js), which a driver compiles for on its own: the same
+     * attachments in the same formats as `SsaoPass._ensure`'s, or the
+     * compile lands on the loading screen. */
+    if (gl.getExtension('EXT_color_buffer_float')) {
+      const tex = gl.createTexture(), word = gl.createTexture();
+      const depth = gl.createRenderbuffer(), fbo = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1, 1);
+      gl.bindTexture(gl.TEXTURE_2D, word);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, 1, 1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 1, 1);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, word, 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fbo);
+      gl.deleteRenderbuffer(depth);
+      gl.deleteTexture(tex);
+      gl.deleteTexture(word);
+    }
+    gl.bindVertexArray(null);
+    gl.deleteVertexArray(vao);
+    return gpuSettled(gl);
   }
 
   constructor(canvas) {
@@ -813,6 +893,7 @@ class TmdRenderer {
         .map(n => gl.getAttribLocation(this.program, n));
       this.locInstM = this.locInstanced && locs.every(l => l >= 0) ? locs : null;
     }
+    this._initAttribDefaults();
     /* An instanced run's whole-register matrices under the GTE draw camera
      * (`u_gte_inst`, RGBA32F, five texels a row, one row per instance). */
     this.locGteInst = gl.getUniformLocation(this.program, 'u_gte_inst');
@@ -882,7 +963,7 @@ class TmdRenderer {
      * position buffer afterwards (MeshView only re-uploads on frame change). */
     this.ghostTrail = null;
 
-    this.vao    = gl.createVertexArray();
+    this.vao    = this._sceneVao();
     this.posBuf = gl.createBuffer();
     this.ctBuf  = gl.createBuffer();
     this.flatBuf = gl.createBuffer();
@@ -1146,15 +1227,11 @@ class TmdRenderer {
         if (!this.groundRefBuf) this.groundRefBuf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, this.groundRefBuf);
         gl.bufferData(gl.ARRAY_BUFFER, groundRefs, gl.DYNAMIC_DRAW);
-        gl.enableVertexAttribArray(locXz);
-        gl.vertexAttribPointer(locXz, 4, gl.FLOAT, false, 32, 0);
-        gl.enableVertexAttribArray(locY);
-        gl.vertexAttribPointer(locY, 4, gl.FLOAT, false, 32, 16);
+        this._streamAttrib(locXz, 4, gl.FLOAT, false, 32, 0);
+        this._streamAttrib(locY, 4, gl.FLOAT, false, 32, 16);
       } else {
-        gl.disableVertexAttribArray(locXz);
-        gl.disableVertexAttribArray(locY);
-        gl.vertexAttrib4f(locXz, 0, 0, 0, 0);
-        gl.vertexAttrib4f(locY, 0, 0, 0, 0);
+        this._defaultAttrib(locXz);
+        this._defaultAttrib(locY);
       }
     }
 
@@ -1174,11 +1251,9 @@ class TmdRenderer {
     if (this.useFlatColors) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.flatBuf);
       gl.bufferData(gl.ARRAY_BUFFER, flatRgba, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(this.locFlatRgba);
-      gl.vertexAttribPointer(this.locFlatRgba, 4, gl.UNSIGNED_BYTE, true, 0, 0);
-    } else if (this.locFlatRgba >= 0) {
-      gl.disableVertexAttribArray(this.locFlatRgba);
-      this._setNeutralPacketColor();
+      this._streamAttrib(this.locFlatRgba, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+    } else {
+      this._defaultAttrib(this.locFlatRgba);
     }
 
     /* The original index range, then the per-ABR-mode semi tail the

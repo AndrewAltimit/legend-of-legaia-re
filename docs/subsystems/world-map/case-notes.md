@@ -23,17 +23,17 @@ button](entity-tick.md#talk-to-the-action-button). `map03` `P1[19]`, from its in
 | Fade | `34 01 FF FF FF 28`, `4A 30` | A white screen fade, then a 48-frame wait. |
 | Warp | `3E 64` | Mode-24 door warp, `sub_id 0` (fishing). |
 
-`map02` `P1[7]` is the same record without the frozen-lake gate. Each refusal ends on a jump back
-to the interaction entry, so the next press asks again. Pins:
+`map02` `P1[7]` is the same record without the frozen-lake test. Each refusal ends on a
+jump back to the interaction entry, so the next press asks again. The tests are
 `world_map_fishing_signboard_runs_its_record_into_fishing` and
 `world_map_fishing_signboard_refuses_frozen_lake_and_no_rod`
 (`crates/engine-session/tests/world_map_live.rs`).
 
 ### Bio Castle door
 
-Once story flag `0x3BA` is up, `map01` rebuilds Rim Elm's site as the fused castle. `town0d`
-`P2[31]` raises the flag before `MV4.STR`, whose hand-off enters `jou`. Four disc records do the
-work:
+Once story flag `0x3BA` is set, `map01` rebuilds Rim Elm's site as the fused castle.
+`town0d` `P2[31]` sets the flag before `MV4.STR`, and the movie's hand-off enters `jou`.
+Four disc records make the change:
 
 | Record | Effect with `0x3BA` set |
 |---|---|
@@ -104,14 +104,16 @@ Record 441 is a plain decoration at the road crossing `(12224, 6336)` and draws 
 (placed, flags `0x0017`, grid cell over the river at `(10688, 5312)`) is spawned by a script and
 does not rest at its cell.
 
-Record 349's bind record and record 414's (pack mesh 31, cell `(96, 20)` in the sea south of Rim
-Elm's gate) both open with `23 7F 7F`, the move to the off-map hide box. A retail capture at the
-gate holds both actors at `(0x3FC0, 0x3FC0)` with meshes resolved. The rule is in [landmarks
-hidden by their script](terrain-load.md#landmarks-hidden-by-their-script).
+Record 349's bind record and record 414's (pack mesh 31, cell `(96, 20)` in the sea
+south of Rim Elm's gate) both open with `23 7F 7F`, the move to the off-map hide box. In
+a retail capture at the gate, both actors are at `(0x3FC0, 0x3FC0)` with meshes
+resolved.
+[Landmarks hidden by their script](terrain-load.md#landmarks-hidden-by-their-script)
+describes the rule.
 
 ### Posed landmarks
 
-The kingdom maps carry four landmarks [posed by a clip](terrain-load.md#posed-landmarks):
+The kingdom maps have four landmarks [posed by a clip](terrain-load.md#posed-landmarks):
 
 | Map | Record | Clip | Frame |
 |---|---|---|---|
@@ -119,28 +121,30 @@ The kingdom maps carry four landmarks [posed by a clip](terrain-load.md#posed-la
 | `map02` | 476 / 477 (three stamps) | 4 | frame 0 with `0x1D5` set, looping with it clear |
 | `map03` | 458, Conkram's shell lid | 4 | frame 0 or the last, on flag `0x4C8` |
 
-**Conkram's lid** is pack mesh 16 at cell `(66, 104)`, ANM record 3, one bone, 15 frames. The town
-under it is the decoration cell `459` (mesh 17) and the window sweep's record 457 (mesh 15, draw
-kind `5`, unposed). Frame 0 lifts the lid `160` units, moves it `264` units north and pitches it
-back (`r_x = 0xEA0`). Drawn unposed, the lid lies flat in front of the town; posed off both arms
-of its script at once, it lies over the town. A retail capture beside the town holds the lid actor
-at `+0x56 = 1`, `+0x5C = 4`, `+0x62 = 0x1F`, cursor `0`. Disc-gated:
+**Conkram's lid** is pack mesh 16 at cell `(66, 104)`, ANM record 3, one bone, 15
+frames. The town under it is the decoration cell `459` (mesh 17) and the window sweep's
+record 457 (mesh 15, draw kind `5`, unposed). Frame 0 lifts the lid `160` units, moves
+it `264` units north and pitches it back (`r_x = 0xEA0`). Drawn unposed, the lid lies
+flat in front of the town. If a port applies both branches of the lid's script at once,
+the lid lies over the town. In a retail capture beside the town the lid actor has
+`+0x56 = 1`, `+0x5C = 4`, `+0x62 = 0x1F`, cursor `0`. Disc-gated tests:
 `crates/engine-scene-host/tests/map03_conkram_shell_disc.rs`,
 `crates/web-play/tests/map03_conkram_shell_page.rs`.
 
-**`map02`'s stamps** test `0x1D5` (`71 D5 05 00`), set holding frame 0 (`4C 35`). Every retail
-`map02` state in the library has it up and holds the stamps at `+0x62 = 0x1F`, cursor `0`.
-**`map01` record 409** snaps to frame 0 and then, with `0x27B` set (`72 7B 05 00`), to its last
-frame (`4C 36`). A `map01` state with `0x27B` up holds it at `+0x62 = 0x9F`, cursor `304` (frame
-19 of 20). The engine's bank reads the same words in the image child.
+**`map02`'s stamps** test `0x1D5` (`71 D5 05 00`) and stay on frame 0 (`4C 35`) while it
+is set. Every retail `map02` state in the library has the flag set, with the stamps at
+`+0x62 = 0x1F`, cursor `0`. **`map01` record 409** snaps to frame 0 and then, with
+`0x27B` set (`72 7B 05 00`), to its last frame (`4C 36`). In a `map01` state with
+`0x27B` set it is at `+0x62 = 0x9F`, cursor `304` (frame 19 of 20). The engine's bank
+reads the same words in the image child.
 
 ### Floating castle and cart
 
-Zora's Floating Castle is `map03` `P1[1]`. Its script picks one of four positions on the story
-word `0x56D..0x570`, raises the fixed-height bit (`31 1D`) and sets `+0x8E = 900` (`4C 42 84 03`),
-and its motion stream drifts it across the kingdom. A retail `map03` capture holds the actor (pool
-model 49) at `(8256, -900, 6304)`. The Karisto cart (`map02` `P1[3..5]`, `map03` `P1[3]` /
-`P1[4]`) holds `228` the same way.
+Zora's Floating Castle is `map03` `P1[1]`. Its script picks one of four positions from
+the story word `0x56D..0x570`, sets the fixed-height bit (`31 1D`) and `+0x8E = 900`
+(`4C 42 84 03`), and its motion stream drifts it across the kingdom. In a retail `map03`
+capture the actor (pool model 49) is at `(8256, -900, 6304)`. The Karisto cart (`map02`
+`P1[3..5]`, `map03` `P1[3]` / `P1[4]`) is fixed at height `228` the same way.
 
 In `map02` the cart only stands at its station, running its clip (flag `0x1D4` up and, for its first
 two bodies, `0x467`; the third while `0x3E9` is down). In `map03` (flags `0x38F` and `0x466`) it

@@ -11,7 +11,9 @@
 //! (`B - F`, the shadow's word `0x8A000000`), one behind an after-image adds.
 //! So are the untextured primitives of a battle body whose colour word blends
 //! (the near-camera pass, the capture fade): most follow a packet of their own
-//! body, and one behind a subtracting ray subtracts.
+//! body, and one behind a subtracting ray subtracts. So are those of an
+//! after-image ghost, whose word always blends: over a ground shadow they
+//! subtract.
 //!
 //! The walk order is the table's: the farthest entry first, and inside one
 //! entry the last link first (`AddPrim` prepends). So the packet drawn
@@ -25,6 +27,8 @@
 //! band).
 //!
 //! REF: FUN_800485BC, FUN_80043390, FUN_800480D8
+
+pub mod map_display;
 
 use glam::Mat4;
 use legaia_engine_battle_loop::battle_state::BodyDrawModes;
@@ -68,8 +72,9 @@ pub struct PageDraw {
     /// The draw goes through the table renderer, which puts [`Self::abr`] in
     /// the page's place (`battle_body_blend::table_page_word`).
     pub replaces: bool,
-    /// The body slot whose untextured primitives want their modes.
-    pub wants: Option<u8>,
+    /// The body slot, and the ghost of it, whose untextured primitives want
+    /// their modes.
+    pub wants: Option<(u8, Option<u8>)>,
 }
 
 /// An untextured primitive of a wanted body and where it stands in the draw
@@ -77,6 +82,7 @@ pub struct PageDraw {
 #[derive(Debug, Clone, Copy)]
 struct OpenLink {
     slot: u8,
+    ghost: Option<u8>,
     object: u8,
     /// Its place in the walk, `None` for one its leaf drops.
     at: Option<(i32, u32, u32)>,
@@ -148,7 +154,7 @@ impl DrawModeWalk {
     /// One untextured primitive of the current draw, in the object's own
     /// order: linked at `(otz, farthest SZ)`, or dropped by its leaf.
     pub fn untextured(&mut self, linked: Option<(i64, i32)>) {
-        let Some(slot) = self.draw.wants else {
+        let Some((slot, ghost)) = self.draw.wants else {
             return;
         };
         let at = linked.map(|(otz, far)| {
@@ -160,6 +166,7 @@ impl DrawModeWalk {
         });
         self.open.push(OpenLink {
             slot,
+            ghost,
             object: self.object,
             at,
         });
@@ -177,9 +184,13 @@ impl DrawModeWalk {
                     .partition_point(|l| (l.entry, l.rank, l.seq) < at);
                 self.links.get(i).map(|l| l.abr)
             });
-            if out.last().is_none_or(|b| b.slot != o.slot) {
+            if out
+                .last()
+                .is_none_or(|b| (b.slot, b.ghost) != (o.slot, o.ghost))
+            {
                 out.push(BodyDrawModes {
                     slot: o.slot,
+                    ghost: o.ghost,
                     prims: Vec::new(),
                 });
             }
@@ -313,8 +324,8 @@ fn link_built_mesh(
 
 /// The draw modes this frame's packets without one blend under: each quad of
 /// the weapon-trail bands in emission order (`BattleState::trail_draw_modes`),
-/// and each untextured primitive of the bodies whose colour word blends
-/// (`BattleState::body_draw_modes`). The frame's textured links are walked as
+/// and each untextured primitive of the bodies whose colour word blends and of
+/// the after-image ghosts (`BattleState::body_draw_modes`). The frame's textured links are walked as
 /// the GPU reads them, and not at all when neither draws.
 pub fn frame_draw_modes(
     world: &World,
@@ -345,7 +356,12 @@ pub fn frame_draw_modes(
             && !bd::battle_actor_table_rendered(world, i)
             && plan_of(i).is_some_and(|p| p.drawn && p.semi_mode().is_some())
     };
-    if bands.is_empty() && !untextured.iter().any(|&i| wants(i)) {
+    let ghosts = bd::battle_ghost_draws_live(world);
+    let ghost_wants = |g: &legaia_engine_core::world::BattleGhostDraw| {
+        g.shatter.is_none() && untextured.contains(&usize::from(g.actor_slot))
+    };
+    if bands.is_empty() && !untextured.iter().any(|&i| wants(i)) && !ghosts.iter().any(ghost_wants)
+    {
         return Default::default();
     }
     walk.clear();
@@ -355,7 +371,7 @@ pub fn frame_draw_modes(
     // The pool's billboards, each at its centre's entry.
     walk.begin(PageDraw::of_word(BattleLinkClass::Pool.rank(), 0));
     for s in world.active_effect_sprites() {
-        let sz = place.eye_translation(s.world_pos)[2].clamp(0, 0xFFFF);
+        let sz = i32::from(place.billboard_centre(s.world_pos)[2]).max(0);
         walk.link(i64::from(sz >> 2), sz, s.packet_tsb());
     }
 
@@ -375,7 +391,7 @@ pub fn frame_draw_modes(
         };
         walk.begin(PageDraw {
             replaces: a.battle.floor_clip,
-            wants: wants(i).then_some(i as u8),
+            wants: wants(i).then_some((i as u8, None)),
             ..PageDraw::of_word(battle_body_link_rank(i, BodyLink::Body), plan.draw_colour)
         });
         let drawn = bd::battle_drawn_objects(world, i, mesh.object_count());
@@ -383,7 +399,13 @@ pub fn frame_draw_modes(
         let bones = frame.bone_outputs.as_slice();
         link_body(mesh, &place, inputs, bones, drawn.as_deref(), faces, walk);
     }
-    for g in bd::battle_ghost_draws_live(world) {
+    let mut nth = (u8::MAX, 0);
+    for g in &ghosts {
+        nth = if nth.0 == g.actor_slot {
+            (nth.0, nth.1 + 1)
+        } else {
+            (g.actor_slot, 0)
+        };
         let i = usize::from(g.actor_slot);
         let (Some(mesh), Some((_, angles, scale))) = (
             body_key(world, i).and_then(|k| geom.body(i, k)),
@@ -394,6 +416,7 @@ pub fn frame_draw_modes(
         let word = legaia_engine_battle::battle_afterimage::ghost_draw_word(g.color);
         walk.begin(PageDraw {
             deeper: GHOST_ENTRIES_DEEPER,
+            wants: ghost_wants(g).then_some((g.actor_slot, Some(nth.1))),
             ..PageDraw::of_word(battle_body_link_rank(i, BodyLink::Ghosts), word)
         });
         let drawn = g.drawn_objects(mesh.object_count());
@@ -570,7 +593,7 @@ mod tests {
         let mut w = DrawModeWalk::default();
         w.clear();
         w.begin(PageDraw {
-            wants: Some(1),
+            wants: Some((1, None)),
             ..PageDraw::of_word(5, 0x8000_0000)
         });
         w.link(10 * 4, 0, 1 << 5);

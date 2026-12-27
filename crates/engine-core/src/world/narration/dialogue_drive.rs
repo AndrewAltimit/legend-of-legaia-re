@@ -229,6 +229,8 @@ impl World {
                     self.clock.frame_step,
                     &mut self.dialog.auto_press,
                     &mut self.dialog.cursor_sprites,
+                    confirm && live && !typed,
+                    !frame_pad,
                 );
             }
             // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
@@ -2481,6 +2483,28 @@ impl World {
         );
     }
 
+    /// The leg a re-run spawn section's `37` / `41` / `38` at `pc` leaves on
+    /// placement `slot` (op `4C C3`): armed only, for the actor's next tick
+    /// to step off the seat the section has just written.
+    pub(crate) fn arm_reseat_leg(&mut self, slot: u8, bc: &[u8], pc: usize) {
+        use crate::world::narration::field_channels::{compass_walk_operands, rotate_operands};
+        if let Some((body0, body1, rate)) = compass_walk_operands(bc, pc) {
+            self.npcs.glide_legs.insert(
+                slot,
+                legaia_engine_field::cutscene_timeline::TimelineNpcGlide {
+                    slot,
+                    state: legaia_engine_motion_vm::motion_vm::MotionState::default(),
+                    body0,
+                    body1,
+                    rate,
+                    frames: 0,
+                },
+            );
+        } else if let Some((op0, op1)) = rotate_operands(bc, pc) {
+            self.arm_npc_rotate_leg(slot, op0, op1);
+        }
+    }
+
     /// Capture alignment: stand placement `flat`'s actor (`+0x50`) on a
     /// budgeted op-`0x38` turn with `spent` frames of it already run
     /// (`+0x54`), under its halt bit, as a retail state saved mid-turn holds
@@ -2502,6 +2526,43 @@ impl World {
         if let Some(leg) = self.npcs.rotate_legs.get_mut(&slot) {
             leg.state.op_accum = spent;
         }
+        true
+    }
+
+    /// Capture alignment: put placement `flat`'s compass walk `spent` units
+    /// in at `pos`, as a retail state saved mid-walk holds it. Only a leg the
+    /// port has in flight with the same operands moves; `false` when none
+    /// does.
+    pub fn seat_npc_walk_leg(
+        &mut self,
+        flat: u16,
+        body: (u8, u8),
+        spent: u16,
+        pos: (i16, i16),
+    ) -> bool {
+        let Some(slot) = self
+            .field_vm
+            .channels
+            .iter()
+            .find(|c| !c.object_bind && c.ctx.script_id == flat)
+            .and_then(|c| u8::try_from(c.placement_index).ok())
+        else {
+            return false;
+        };
+        let Some(leg) = self
+            .cutscene
+            .timeline
+            .iter_mut()
+            .chain(self.field_vm.helper_contexts.iter_mut())
+            .flat_map(|tl| tl.npc_glides.iter_mut())
+            .chain(self.npcs.glide_legs.values_mut())
+            .find(|g| g.slot == slot && (g.body0, g.body1) == body)
+        else {
+            return false;
+        };
+        leg.state.op_accum = spent;
+        self.npcs.positions.insert(slot, pos);
+        self.npcs.glide_from.remove(&slot);
         true
     }
 

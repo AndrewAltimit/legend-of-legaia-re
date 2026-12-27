@@ -853,6 +853,11 @@ impl PlayWindowApp {
                         m.env,
                     );
                 }
+                if let Some(b) = sc.seat_region_box
+                    && self.session.host.world.seat_region_box(b)
+                {
+                    eprintln!("capture seat: walk region box {b:?}");
+                }
                 if let Some(w) = sc.seat_view_window {
                     let view = self.session.host.world.npcs.cull_view.as_mut();
                     self.session.camera.seat_unset_view_window(view, w);

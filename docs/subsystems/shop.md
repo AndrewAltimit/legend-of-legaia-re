@@ -12,9 +12,9 @@ a menu-overlay session - see [inn.md](inn.md).)
 
 | Question | Answer |
 |---|---|
-| What opens a shop? | Field-VM op `0x49` sub-op `0`, carrying `[count][item ids][vendor name]` ([stock source](#gold-shop-stock-source)). |
+| What opens a shop? | Field-VM op `0x49` sub-op `0`, with the operand `[count][item ids][vendor name]` ([stock source](#gold-shop-stock-source)). |
 | Where are prices? | Item record `+2` (`u16`) in the SCUS item table; sell price is exactly half. |
-| What draws the buy list? | The shared kind-4 list kernel, from rows built by `FUN_80030628` case `0x0B` - no dedicated renderer ([row layout](#row-layout-whose-list-this-is)). |
+| What draws the buy list? | The shared kind-4 list kernel, from rows built by `FUN_80030628` case `0x0B` - no dedicated renderer ([row layout](#row-layout)). |
 | Is there a Yes / No confirm? | No. The quantity stepper commits the transaction itself. |
 | Stack cap | 99 per item id. |
 | Extra purses | The Point Card bank (`_DAT_800845B4`, [below](#point-card)); the casino coin bank belongs to the prize exchange, a separate table. |
@@ -64,8 +64,8 @@ Gold and inventory deltas are applied when the quantity stepper confirms -
 retail has no Yes / No screen between the number and the transaction:
 `MenuRuntime::tick_quantity` takes the stepper's `Bought` / `Sold` event to
 `apply_quantity_buy` / `apply_quantity_sell`. `ShopSession::try_buy` /
-`try_sell` remain as kernels the live path does not call; the menu graph's
-Confirm commit reaches them only with no stepper installed, and `try_sell` pays
+`try_sell` are kernels that the live path does not call; the menu graph's Confirm
+commit uses them only with no stepper installed, and `try_sell` pays
 the same sale credit the stepper does: `(price * qty) >> 1` on the product, off
 the item table's price.
 
@@ -74,10 +74,10 @@ the item table's price.
 A retail shop screen is a set of menu-overlay windows on a **black**
 backdrop. The shop is a menu-overlay session (the field overlay is swapped
 out), so nothing draws the scene: on open the field fades to black and the
-windows slide in over it. Which windows are up is the widget scripts'
-business (see [window-script.md](../formats/window-script.md)); what each
-screen leaves on screen, in draw order, capture-confirmed on Retock's Items
-Shop (`scripts/pcsx-redux/autorun_talk_to_npc.lua` driving the merchant, pad
+windows slide in over it. The widget scripts decide which windows are open (see
+[window-script.md](../formats/window-script.md)). The table lists what each screen
+shows, in draw order, confirmed by capture on Retock's Items Shop
+(`scripts/pcsx-redux/autorun_talk_to_npc.lua` driving the merchant, pad
 steps scripted per screen):
 
 | Screen | Windows | Scripts |
@@ -90,15 +90,15 @@ steps scripted per screen):
 | Sell quantity | 33, 32, 38, 39, 37 | `0x801E4F08` |
 
 The buy-list program `0x801E4E64` is `[05][01 21][01 20][0A 28][01 28][01 22][01 29]`:
-its close-all starts every window out, the next ops turn the plate, purse,
-list and info back home and open 41, and the picker, which no op reopens,
+its close-all op starts every window sliding out, the next ops send the plate, purse,
+list and info back to their places and open 41, and the picker, which no op reopens,
 slides out to the left while 41 slides in over it (the Retock film, a vsync
 at a time). The list window is re-created in place (`[0A 28]`), but the
 sub-screen's input phase reads the slide latch before its pad, so the list
 stays parked (no hand, every row in its pen) until the frame after the
 windows land, and windows 34 and 41 show the hovered item a frame after
 that. The press frame draws the root screen whole.
-The Point Card toast (window 31) rides over whichever set is up. The root
+The Point Card toast (window 31) is drawn over the windows that are open. The root
 screen shows the buy list **parked** - no hand, no page triangles, every row
 in its pen - which is why its stock reads white there and greys only once the
 hand enters the list. Window 41 shows the hovered item's party compare for the
@@ -132,8 +132,8 @@ A buy-list row whose stack is already at 99 is **refused at the list**: the
 kernel tests the row word's `0x800` bit on confirm and buzzes before the
 sub-screen's own state-2 dispatch runs, so the hand stays on the row
 (capture-confirmed: a 99-stack row neither opens the stepper nor buys).
-The same kernel refuses a dim row of the sell list (`0x80032D0C`): an item
-without a price stands there in grey, and a confirm on it buzzes. The port
+The same kernel refuses a dim row of the sell list (`0x80032D0C`): an item without a
+price is shown there in grey, and a confirm on it buzzes. The port
 refuses it in the commit gate (`MenuRuntime`'s `sell_row_refused`).
 
 The sell detail window prints its line through the item-detail printer
@@ -143,14 +143,14 @@ can wear it and its best stat, anything else its description
 
 Port: `engine-menus::shop::{ShopScreenPhase, shop_screen_windows}`,
 `engine-world-views::shop::party_compare_members` and `MenuRuntime::{shop_screen_phase,
-covers_field}`; `engine-ui::shop_screen` composes the frames (window 33
-wears the carved plaque), the picker, the paged list, window 41 and the
+covers_field}`; `engine-ui::shop_screen` composes the frames (window 33 is drawn with
+the carved plaque), the picker, the paged list, window 41 and the
 painters' hand / currency-pictogram sprites, and
 `legaia_engine_screens::gold_shop_screen` projects the live session into it,
 so the native window and the browser play page draw one screen through one
 call. Both clear to black under a shop.
 
-The casino prize counter is the same stack: on black, the "Exchange" plaque
+The casino prize counter is built the same way: on black, the "Exchange" plaque
 (window 43, kind 2), the framed prize list (44) and coin counter (45), and the
 purchase confirm (46) while it is up (the `casino_prize_shop` library state).
 Both hosts frame it through `engine-ui::shop_screen::prize_screen_draws`.
@@ -161,13 +161,13 @@ left, and back the same way on the close, with the field overlay's reload
 behind them on black *(capture)*. Port: `MenuRuntime::prize_slide_motion` over
 the same `ShopSlides`.
 
-**Slides.** The shop's windows ride the same window walker as the pause
-menu's (`FUN_80031AE4`, twelve frames a slide at the menu's step of `1`): a
+**Slides.** The shop's windows are moved by the same window walker as the pause menu's
+(`FUN_80031AE4`, twelve frames a slide at the menu's step of `1`): a
 window that joins a screen is created on the park `FUN_800326AC` computes off
 its descriptor's park edge (`+0x1`: bottom `y = 0xE4 + 0xC`, left
 `x = -w - 0x14`, top `y = 4 - h - 0x14`, right `x = 0x140 + 0xC`, the diagonals
-by the smaller clearance, off the display box `(0, 4, 0x140, 0xE4)` every
-retail state holds at scratchpad `0x1F800388`) and stands at `park + (home - park) * p / 12` on its
+by the smaller clearance, off the display box `(0, 4, 0x140, 0xE4)` every retail state
+has at scratchpad `0x1F800388`) and is at `park + (home - park) * p / 12` on its
 `p`-th frame, already a twelfth of the way in on its first and home on its
 twelfth, all of a screen's new windows together; a window that leaves travels
 back out along the same line. The Retock capture, stepped one vsync at a time,
@@ -183,15 +183,15 @@ Filmed against retail, the buy list's open and close slides agree at about
 
 **Curtain.** The shop and the prize counter open and close through the pause
 menu's own session, `FUN_801ED308`, so the field goes behind the same two
-black bands ([save-screen.md](save-screen.md)), not a fade. Three waits stand
+black bands ([save-screen.md](save-screen.md)), not a fade. There are three waits
 between the merchant's last line and the first window:
 
 - The op-`0x49` actor `FUN_801F159C` does nothing until the pager word
-  `0x801F2734` reads free (`1`, `4` or `7`, `0x801F15AC..0x801F15C8`), so the
-  curtain waits for the text box to fold shut. The actor's first pass is its
+  `0x801F2734` reads free (`1`, `4` or `7`, `0x801F15AC..0x801F15C8`), so the curtain
+  waits for the text box to close. The actor's first pass is its
   state pick, and the level starts to climb on the next game frame.
 - The level climbs `10 * frame_step` a game frame and the menu is spawned at
-  `140`. The field runs on under the closing curtain; game mode `0x16` starts
+  `140`. The field continues to run under the closing curtain; game mode `0x16` starts
   the frame after the spawn.
 - The menu overlay loads behind the shut curtain, and its first pass runs `60`
   vsyncs after the spawning one. The first two passes set the level up and
@@ -210,11 +210,11 @@ the overlay is swapped in (`MenuRuntime::suspends_field`) and again from the
 end of the reload. The two loads are held in the retail-faithful mode only
 (`WorldToggles::skip_load_holds` off; `SHOP_LOAD_HOLD_CLOSE` for the reload).
 With the holds skipped the curtain still closes and lifts. Filmed against
-retail from the Retock shops, the curtain, the windows and the townsfolk
-behind them stand on retail's vsyncs both ways.
+retail from the Retock shops, the curtain, the windows and the townsfolk behind them
+move on the same vsyncs as in retail, both when opening and when closing.
 
-The party readout comes back a whole idle countdown after the last of this,
-because the session holds the player engaged while it runs
+The party readout returns one full idle countdown after the end of this,
+because the session keeps the player marked as engaged while it runs
 (`world_map_panel_host::field_hud_rearm_held`). The readout's routine is
 called from the player's tick, so its countdown loses the frame step once a
 game frame rather than `1` a vsync.
@@ -226,32 +226,31 @@ window slides back out to its park edge; it then waits for the widget VM to
 go idle (`_DAT_8007BB80 == 0`, `0x801DD17C`) before it starts the fade
 (`DAT_801E46A0 = 0xF2`, session state `3`, `0x801DD18C..0x801DD19C`). The exit
 draws **no text** of its own; whatever line follows is the merchant's script
-resuming past op `0x49`. The port's `ShopExit` beat is that sub-screen: it
-holds for `SHOP_SLIDE_FRAMES` with the session (and so the windows' content)
-still up while `ShopSlides` steps every window out, and the session is dropped
-on the way out of the beat. Neither host draws a caption on `ShopExit`,
+resuming past op `0x49`. The port's `ShopExit` state is that sub-screen: it lasts for
+`SHOP_SLIDE_FRAMES` with the session (and so the windows' content)
+still up while `ShopSlides` steps every window out, and the session is dropped when the
+state ends. Neither host draws a caption on `ShopExit`,
 `Closing` or `Deactivate`.
 
 **Under and after a quantity screen** the sell list stays on the row it was
 confirmed on. The sell stepper's phase 0 (`FUN_801DBD94`,
 `0x801DBDE4..0x801DBE40`) sets the kind-4 list mode `_DAT_8007BB94` to `0`
 and writes neither the scroll top `_DAT_8007BB90` nor the selection
-`_DAT_8007BB98`, so the kernel `FUN_80032A44` goes on drawing the same page
+`_DAT_8007BB98`, so the kernel `FUN_80032A44` continues to draw the same page
 with a static hand on the same row and no page triangles (the hand's mode
 argument and the triangles both key on the browsing flag `s4`,
-`0x80032F5C..0x80032FD4`). When the stepper closes the hand is still there,
+`0x80032F5C..0x80032FD4`). When the stepper closes the hand is still on that row,
 clamped to the rebuilt list after a sale. The menu VM's route into
-`ShopQuantity` drops the engine's menu cursor to `0`, so the composition
-reads the held row through `MenuRuntime::shop_list_cursor`, not the cursor.
+`ShopQuantity` drops the engine's menu cursor to `0`, so the composition reads the kept
+row through `MenuRuntime::shop_list_cursor`, not the cursor.
 
 ## Window text
 
-Every label a shop window prints is a string in the menu overlay's own pool,
-loaded by VA by the window's renderer; none is computed. The port reads them
+Every label in a shop window is a string in the menu overlay's own pool, which the
+window's renderer loads by VA. The port reads them
 out of the user's PROT 0899 at boot (`engine-menus::shop::ShopLabels`,
 installed by `World::install_menu_overlay_tables` on `World::menu.shop_labels`)
-and a session without the overlay draws those windows with no label text
-rather than with invented text.
+and a session without the overlay draws those windows without label text.
 
 | Window | Renderer | Labels (overlay VA) |
 |---|---|---|
@@ -263,12 +262,12 @@ rather than with invented text.
 | 39 sell detail | `FUN_801D5AE8` | price `0x801CEC54`, unsellable `0x801CEC5C` |
 | 31 Point Card toast | `FUN_801DCE20` | heading `0x801CEA40`, unit `0x801CEA50` |
 
-Three of these carry the string primitive's **name escapes**, two bytes each
+Three of these contain the string primitive's **name escapes**, two bytes each
 and expanded at draw time (`FUN_80036888`): every recipient row opens with
 `0xC1 n`, character `n`'s record name, so a row reads as that character's
 own sentence; and the toast heading opens with `0xC2 0xFE`, item `0xFE`'s
-name. An escape's operand can be `0`, which is why a plain C-string read of
-those labels stops at the operand (`ShopLabel::read` keeps escapes whole).
+name. An escape's operand can be `0`, so a plain C-string read of those labels stops at
+the operand (`ShopLabel::read` keeps escapes whole).
 Port: `engine-menus::shop::{ShopLabel, expand_name_escapes}`;
 `legaia_engine_screens::shop::menu_name_escape` resolves the names off the
 live roster and item table.
@@ -280,9 +279,8 @@ live roster and item table.
 member, the name at the origin. A member who has not joined has no block. For
 each member, in order:
 
-1. any of the member's eight equip bytes (`+0x196..+0x19D`) equal to the
-   staged id prints the equipped note at `(WX + 0xC, Y + 0x14)` and nothing
-   else;
+1. any of the member's eight equip bytes (`+0x196..+0x19D`) equal to the staged id
+   prints only the equipped note at `(WX + 0xC, Y + 0x14)`;
 2. otherwise a non-equipment id (item record `+0 != 1`) prints the member's
    current ATK / UDF / LDF - labels at `WX + 4`, 3-cell values at `WX + 0x2C`,
    rows `0xD` apart from `Y + 0xD` - with no arrows;
@@ -350,8 +348,8 @@ escape for the font's byte layout and has its name escapes expanded. Port:
 
 All of the above is capture-confirmed on Retock's Arms Shop and Items Shop
 (retail, `retock_field_card_boot`). The shops are interiors of the same
-scene, reached only through their doors - a position poke straight into a
-shop leaves its room inactive, its merchant neither drawn nor talkable. A
+scene, reached only through their doors - a position poke straight into a shop leaves
+its room inactive: its merchant is not drawn and cannot be talked to. A
 tile poke onto the door at `(4800, 9152)` arrives in the Arms Shop at
 `(12864, 1152)`, merchant record `+0x90 = 0x800EACF6`; the door at
 `(4800, 10432)` arrives in the Items Shop at `(12736, 2816)`, merchant
@@ -416,11 +414,11 @@ The stock list `FUN_801D5DE0` re-runs the identical four-way decode against
 its own word `_DAT_8007BB98`; the shared kernel is
 `engine-menus::shop::shop_cursor_mode`.
 
-The rows outlive the sub-screens. Backing out of Buy leaves the list under the
+The rows are kept between the sub-screens. Backing out of Buy leaves the list under the
 picker on the page it was on, and Buy opens again on the same row. Both lists
 share one page and row pair (`_DAT_8007BB90` / `_DAT_8007BB98`), so a visit to
 Sell sends the buy list back to its first page. The picker keeps its own row:
-after Sell the hand stands on Sell (filmed at Retock's Items Shop). Port:
+after Sell the hand is on Sell (filmed at Retock's Items Shop). Port:
 `MenuRuntime::shop_buy_row`.
 
 Input lives in the picker dispatcher `FUN_801dafd4` (its sub-state var is
@@ -442,11 +440,11 @@ height field - to grow the panel to four rows; see
 `crates/code-hooks/src/seru_overlay/consts.rs` and
 [randomizer.md](../tooling/randomizer.md).)
 
-## Row layout: whose list this is
+## Row layout
 
 Two list renderers are easy to confuse. `FUN_801D5DE0` is the **casino prize
-list**, not the shop buy list: the `overlay_shop_save` dump it sits in names
-the image it was dumped from, and that image carries menu and casino code too.
+list**, not the shop buy list: the `overlay_shop_save` dump it is in is named after the
+image it was dumped from, and that image contains menu and casino code too.
 
 `FUN_801D5DE0` indexes the casino prize table
 `0x801E4518` at `base + block*0x60 + row*8`, taking the block byte from the
@@ -457,8 +455,8 @@ prize-exchange window set (43 tab / 44 list / 45 coin counter / 46 confirm).
 
 The shop's own buy list has no dedicated renderer: it is a content-builder
 list window, `FUN_80030628` case `0x0B`, drawn by the shared kind-4 list
-kernel from row words the builder emits. Its geometry is therefore the
-kernel's, not the prize list's - the strides below do not carry over. See
+kernel from row words the builder emits. Its geometry is therefore the kernel's, and
+the strides below do not apply to it. See
 [the buy-list builder](#the-buy-list-builder-fun_80030628-case-0x0b) for the
 row words themselves and
 [field-menu.md](field-menu/submenus.md#the-kind-4-list-kernel-scus-fun_80032a44) for
@@ -479,34 +477,30 @@ table through the row-order byte array at `DAT_801EF0E0`; the window renderer
 draws **no currency footer** - the counter is its own window (45), and
 `FUN_801D5DE0` reads the coin bank `_DAT_800845A4` only to decide a row's ink.
 
-**The counter's cues.** The session `FUN_801DC1CC` never picks a cue for a
-plain step: the list kernel `FUN_801D688C` pushes `0x21` (step), `0x36`
-(confirm) or `0x37` (cancel) itself, and the session overwrites it through
-`FUN_80035BD0` where it disagrees. A redeem the coin bank or the 99 cap
+**The counter's cues.** The session `FUN_801DC1CC` does not choose a cue for a plain step. The list kernel `FUN_801D688C` pushes `0x21` (step), `0x36`
+(confirm) or `0x37` (cancel) itself, and the session overwrites it through `FUN_80035BD0` when a different cue is needed. A redeem the coin bank or the 99 cap
 refuses replaces the confirm with the buzz `0x23` (`0x801DC3F8`). A confirm on
 the Yes / No prompt replaces it with cue `0`, which plays nothing
-(`0x801DC474`, and again on the Yes leg at `0x801DC48C`), so No is silent and
-Yes is heard as the coin jingle `0x25` the commit state pushes on the next
-frame (`0x801DC4C0`). Port: `PrizeEvent::cue`, returned to both hosts by
+(`0x801DC474`, and again on the Yes leg at `0x801DC48C`), so No is silent and Yes plays the coin jingle `0x25`, which the commit state pushes on the next frame (`0x801DC4C0`). Port: `PrizeEvent::cue`, returned to both hosts by
 `MenuRuntime::step_field_session` on the channel the shop's own screens use.
 
-**The commit is its own frame.** Yes stores state `3` (`0x801DC494`) and
-nothing else; the next frame's state 3 reads no pad, grants the copy, debits
+**The commit takes a separate frame.** Yes only stores state `3` (`0x801DC494`); the next
+frame's state 3 reads no pad, grants the copy, debits
 the coin bank, raises the one-shot gate and rebuilds the rows. The port's
 session answers Yes with `PrizeEvent::Committing` and the commit with
-`PrizeEvent::Redeemed` on the tick after, which is where its host applies it.
+`PrizeEvent::Redeemed` on the tick after, when its host applies it.
 The [kernel differential](../tooling/retail-kernel-differential.md) runs the
 session against `FUN_801DC1CC` frame by frame.
 
-**Up and Down only, and only once the windows land.** Both the list and the
+**Input.** Both the list and the
 Yes / No prompt step through `FUN_801D688C` (`0x801DC354`, `0x801DC454`), which
-reads Up (`0x1000`) and Down (`0x4000`) of the held pad and nothing on the
-other axis, and the port's counter reads the same two.
+reads Up (`0x1000`) and Down (`0x4000`) of the held pad and ignores Left and Right, and
+the port's counter reads the same two.
 Each input phase first loads the window-slide latch `_DAT_8007BB80` and reads
 nothing while a window moves (`0x801DC334`, `0x801DC438`): the opening
 program `0x801E4F18` slides the exchange set in, an affordable row's confirm
 slides window 46 in (`0x801DC41C`), and No, a cancel or the commit slides it
-back out (`0x801DC4B0`, `0x801DC674`). The port's counter waits the same way,
+back out (`0x801DC4B0`, `0x801DC674`). The port's counter also waits,
 through `MenuRuntime::step_field_session`
 ([field-menu.md](field-menu/submenus.md#the-window-slide-input-lock)).
 
@@ -542,32 +536,31 @@ top of the list.
 The band's width is `3 - padding_len`, because a second filter decides how far
 the emit loop walks. Ids below `0x1A` are skipped, and the same test first
 *shrinks* the row count (`0x80030E10..0x80030E44`) - so the loop covers
-`count - low_ids` entries. Every item id below `0x1A` carries price `0` in the
-static item table, which is why retail's id-range filter and this page's
+`count - low_ids` entries. Every item id below `0x1A` has price `0` in the static
+item table, so retail's id-range filter and this page's
 price-`> 0` sellable mask agree over the whole id space; it also means the
 builder **depends** on the unsellable ids being a trailing run, since it walks
 a prefix rather than filtering in place.
 
-That closes the loop on the "template padding" the record `count`
-over-counts: every record reserves three tail slots and pads the unused ones
+This explains the "template padding" that the record `count` includes: every record
+reserves three tail slots and pads the unused ones
 with `Ra-Seru Meta $N`. On the retail disc the padding is 3, 1 or 0 ids, so the
-band is 0, 2 or 3 rows wide, and the widths line up one-for-one with the `*`
-markers the curated walkthrough tables carry
+band is 0, 2 or 3 rows wide, and the widths match the `*` markers in the curated walkthrough tables exactly
 ([gamedata.md](../reference/gamedata.md)). Rim Elm's Variety Shop is the worked
 example: its record decodes ten ids with no padding, and hoisting the last
 three reproduces the walkthrough's order (Hunter Clothes / Scarlet Jewel /
 Azure Jewel first, then Survival Knife onward) exactly - for a party that can
 see those three at all (next section).
 
-#### The three-row tail is the Platinum Card's
+#### Platinum Card rows
 
 Whether those last three record entries are walked at all is decided before
 any of it, by two probes at `0x80030D54..0x80030DE8`: the held-count lookup
 `FUN_80042F4C(0xFF)` and an eight-byte `0xFF` sweep of every present party
 member's equipment block (`char + 0x196..+0x19D` - armour, head gear, weapon,
-the Seru lock byte, leg gear and the three accessory slots). Either probe
-answering non-empty keeps the tail; both empty subtracts `3` from the walk,
-dropping the band.
+the Seru lock byte, leg gear and the three accessory slots). If either probe finds the
+item, the tail is kept; if both find nothing, `3` is subtracted from the walk and the
+band is dropped.
 
 Item `0xFF` is the **Platinum Card** (the item table at `0x80074368` names it,
 next to the Point Card at `0xFE`), a Goods item - which is why the second probe
@@ -577,8 +570,8 @@ empty sentinel is id `0` ([inventory.md](inventory.md)), so the first probe is
 "a Platinum Card is carried", not a free-slot test. The band is therefore the
 card's exclusive stock: a record padded with three template ids loses nothing
 without the card, and a shorter-padded one withholds two or three items. Across
-the disc's shop records, the ones carrying a band are the ones a card-less
-party sees shortened (`crates/engine-scene-host/tests/shop_catalog_disc.rs` pins that
+the disc's shop records, the ones with a band are the ones that are shorter for a party
+without the card (`crates/engine-scene-host/tests/shop_catalog_disc.rs` pins that
 the card-less list is always the card list minus its band).
 
 Retail confirms the gate. `scripts/pcsx-redux/autorun_shop_buy_list.lua`
@@ -594,7 +587,7 @@ is the first ten entries in record order, all class `0x3000`. The unit test
 `retock_items_shop_rows_match_the_retail_capture_with_and_without_the_card` in
 `engine-menus::menu_list_rows` pins both word lists.
 
-Three readings this rules out: `0xFF` is an item, not an empty-slot marker;
+This rules out three other explanations: `0xFF` is an item, not an empty-slot marker;
 the probes are not "all but always satisfied" (the retail captures in the
 save-state library hold no `0xFF` equipment byte in any party, so a card-less
 party fails both); and the band is not "new in this town" stock - the same
@@ -607,7 +600,7 @@ open through `take_pending_field_shop`) runs the live probe over the party;
 `shop_catalog::scene_shops`, which has no party, lists the band as a card
 holder sees it.
 
-### Row ink is last-rule-wins, not first-match
+### Row colours
 
 Three tests run in a fixed order and each one **overwrites** the previous
 verdict, so the ink is not a priority list:
@@ -670,17 +663,16 @@ sentinel that suppresses the draw.
 
 The whole body is gated on the staged id word `DAT_801E46B0` being
 **positive**, with one exception: the `0x90 x 0x28` shade box at
-`(WX, WY + 0x45)` draws unconditionally, so an empty panel is not an empty
-rectangle. Ported as `engine-menus::shop::{shop_sell_detail_panel,
+`(WX, WY + 0x45)` draws unconditionally, so a panel with no item still shows this box.
+Ported as `engine-menus::shop::{shop_sell_detail_panel,
 item_passive_index}`; **both** hosts draw it for the sell list in place of the
 buy-side info window 34, through one shared draw
 (`legaia_engine_screens::sell_detail_window_draws`). The two windows are alternatives, not
-siblings - their rects overlap and both print the name / description head - so a
-host that drew 34 and 39 together would double that text rather than gain a
-panel.
+siblings - their rects overlap and both print the name / description head - so a host
+that drew 34 and 39 together would print that text twice.
 
 The equipment arm of that passive chain is **inert on an unmodified disc**:
-every equipment bonus record carries the `0x40` sentinel in `+5`, so every
+every equipment bonus record has the `0x40` sentinel in `+5`, so every
 passive line this window prints in practice comes from the item-effect arm. See
 [equipment-table.md](../formats/equipment-table.md) for the measurement and for
 why the port's mirror of the column is row-keyed.
@@ -694,8 +686,8 @@ fallback panels.
 
 Item `0xFE` is a **third purse**, not a consumable: its own on-disc
 description says it earns "points worth 5% of the price when you shop", and
-the effect descriptor its subtype resolves to carries **neither** the field
-nor a meaningful use arm - the item is passive while held.
+the effect descriptor its subtype resolves to has **neither** the field nor a
+meaningful use arm - the item is passive while held.
 
 The counter is `_DAT_800845B4` (u32, cap `9,999,999` - the same
 `0x0098967F` clamp as the gold purse). The retail buy commit `FUN_801db7f4`
@@ -716,8 +708,8 @@ a script whose entire body is `01 1F` plus the terminator - one command,
 "open window `0x1F`" (`0x801E4EDC` from the quantity commit, `0x801E4EA8`
 from the recipient picker), and then parks in a phase that returns to the
 buy list only on a confirm / cancel press. The quantity commit closes the
-stepper first (`0x801E4ED4` is `04 23`), so the toast rides over windows 33,
-32, 34 and 41 alone, the buy list coming back with `0x801E4E64` after the
+stepper first (`0x801E4ED4` is `04 23`), so the toast is drawn over windows 33, 32, 34
+and 41 only, and the buy list returns with `0x801E4E64` after the
 press (capture-confirmed; `shop_screen_windows(BuyQuantity, true)`). Window 31's renderer
 `FUN_801DCE20` prints the counter as an 8-digit field between a heading and
 a "point(s)" unit label; see
@@ -733,9 +725,9 @@ Port: `World::minigames.point_card` is the bank, with `World::point_card_held` /
 `World::credit_point_card` beside it (the accrual + clamp);
 `engine-menus::shop::{point_card_credit, apply_point_card}` are the
 arithmetic kernels. `MenuRuntime` runs the accrual on the stepper's `Bought`
-event (`arm_point_card_toast`) and on both recipient-picker arms, and holds
-`MenuRuntime::point_card_toast` - the window-31 beat - until a press, with
-the menu VM frozen behind it.
+event (`arm_point_card_toast`) and on both recipient-picker arms, and keeps
+`MenuRuntime::point_card_toast` (window 31) up until a press, with the menu VM stopped
+behind it.
 
 ### What spends it
 
@@ -744,43 +736,41 @@ effect-arm jump table `0x80014FA0` (`0x8004209C`) reads `_DAT_800845B4`,
 does nothing when it is zero, otherwise takes `min(bank, 9999)`, subtracts
 that from the bank and applies it as damage to a battle target - the
 `0x801C9370` actor table, HP at `+0x14C`, the usual reaction-byte staging at
-`+0x1DA`/`+0x1DC`. That is the Point Card **strike**, and it is why the
-capture harness's `LEGAIA_POINT_CARD_MAX` knob one-shots bosses (see
+`+0x1DA`/`+0x1DC`. This is the Point Card **strike**. The capture harness's
+`LEGAIA_POINT_CARD_MAX` knob uses it to defeat bosses in one hit (see
 [pcsx-redux-automation.md](../tooling/pcsx-redux-automation.md)).
 
-Two things about that arm are worth keeping straight, because both cut
-against the obvious reading:
+Two facts about that arm are easy to get wrong:
 
 - **No item on the disc selects arm 14 through its effect descriptor.**
-  Decoding all 256 item records against the descriptor table yields classes
-  `0..8`, `11..13`, `126..131` and nothing else. The Point Card's own
+  Decoding all 256 item records against the descriptor table yields only classes
+  `0..8`, `11..13`, `126..131`. The Point Card's own
   descriptor is class `1`. So the arm is staged from the **battle** side -
   the battle-action caller passes the actor's `+0x1E8` byte as the selector,
   not a descriptor class - and the "jump table indexed by the descriptor
   class byte" model in
   [item-effect-table.md](../formats/item-effect-table.md) describes only the
   field item-use caller.
-- **The Point Card's descriptor carries flag bit `0x40`**, and that bit is the
+- **The Point Card's descriptor has flag bit `0x40` set**, and that bit is the
   descriptor's **target side**: set means the enemy party. The battle Item
   command reads it at `0x801D18E0` in `FUN_801D0748` and forks with `0x20`
   (all vs. one) into four target modes; the same fork runs on the spell table's
   `+2` byte at `0x801D1C50`. So the five `0x40` subtypes - the Point Card and
-  the two summon-flute pairs - are simply the consumables that point at the
-  enemies rather than the party, which is the same reason the Point Card's
-  effect is staged from the battle side. Decoded in
+  the two summon-flute pairs - are the consumables that target the enemies and not the
+  party. The Point Card's effect is staged from the battle side for the same reason.
+  Decoded in
   [item-effect-table.md](../formats/item-effect-table.md#0x40-is-the-target-side-and-it-has-exactly-one-reader).
 
 ## Retail quantity pickers (menu-overlay sub-screens)
 
-The pause-shop's quantity screens are two sibling state machines in the
-menu overlay, and **neither is a list**. Both share one pad decode on a
+The shop's two quantity screens are separate state machines in the menu overlay, and
+**neither is a list**. Both share one pad decode on a
 scalar at `DAT_801E46B4` - Right (`andi 0x2000`) `+1`, Left (`andi 0x8000`)
 `-1`, Down (`andi 0x4000`) `+10`, Up (`andi 0x1000`) `-10`, clamped to
-`[1, max]`, every step gated so walking off either end is a silent no-op.
+`[1, max]`, and a step past either end does nothing and makes no sound.
 Neither calls `FUN_801D688C`, the cursor-nav primitive the recipient picker
 on the same screen does call, and neither reads a row table or a stride.
-Confirm commits straight out of the stepper; there is no Yes / No
-sub-screen between them and the transaction.
+Confirm commits the transaction from the stepper itself, with no Yes / No sub-screen.
 
 - **Buy** (`FUN_801DB7F4`): `max = min(gold / price, 99, 99 - held)`;
   the commit runs Point Card accrual, bag add, gold debit
@@ -803,11 +793,12 @@ wrap inside a page, Left / Right flip it -
 `pause_screens::list_kernel_navigate_rows` over `shop::shop_list_page_rows`)
 from one flat cursor whose page is derived, and the hand returns to its row
 when a quantity stepper closes, clamped to the rebuilt list - the kind-4 list
-keeps its selection behind the stepper. Selling away a lone last-page row so
+keeps its selection behind the stepper. Selling the only row of the last page therefore
 leaves the hand on the new last row a page back, which is the fix-up's step.
 
-Their sibling is the **buy recipient picker** (`FUN_801DB380`): before
-the quantity screen the buy flow asks who the purchase is for - row 0
+Their sibling is the **buy recipient picker** (`FUN_801DB380`). Equipment
+opens it in place of the quantity screen (the kind switch at
+`0x801DB338..0x801DB364`), and it asks who the purchase is for - row 0
 buys one copy into the bag, a party row runs an equippability check
 (equip-record `+6` mask vs the per-character mask byte
 `0x801E43F0[char]`; mismatch buzzes) and on a match buys **and equips
@@ -839,31 +830,30 @@ The piece that byte held goes back to the bag (`FUN_800421D4(old, 1)`,
 `0x801DB69C..0x801DB6A8`) and the new id is stored over it (`sb v0,0x75e(s0)`,
 `0x801DB6B8`; `0x75E` is record `+0x196` seen from the `0x80084140` window).
 The pause menu's Equip screen resolves the same bytes from the same class
-(`FUN_801E5A08`), so a piece is worn in one place whichever screen put it on.
-Port: `engine-menus::equip_session::record_byte_for_category`, the one rule
-the shop commit, the party compare's trial equip and the Equip screen share.
+(`FUN_801E5A08`), so it does not matter which screen the piece was equipped from.
+Port: `engine-menus::equip_session::record_byte_for_category`, the single rule used by
+the shop commit, the party compare's trial equip and the Equip screen.
 The record byte order is not the engine's `EquipSlot` order (weapon-first):
-indexing a record with the enum files body armour on Vahn's weapon byte and a
+indexing a record with the enum puts body armour on Vahn's weapon byte and a
 weapon on the body byte. The disc-gated sweep `shop_equip_slot_disc`
 (`engine-menu-runtime`) buys every piece of equipment every gold shop sells
-for every character who can wear it and holds the shop's byte to the Equip
-screen's.
+for every character who can wear it and checks the shop's byte against the Equip screen's.
 
-A save can carry the misfiling: a record with **body armour on byte `2`** or
+A save can contain this error: a record with **body armour on byte `2`** or
 **a weapon on byte `0`**, which no retail writer produces. The load puts such
 a piece back (`World::repair_misfiled_equipment`, run by the save load): to
 its own byte when that byte is empty, else to the bag, clearing the byte it
 left. The same load returns a misplaced
 [Ra-Seru stage](../formats/equipment-table.md#ra-seru-stages), from the bag or
 from any other equipment byte, to its owner's Ra-Seru byte when that byte is
-empty. If the byte already holds a stage, that one stays and the stray is dropped.
+empty. If the byte already holds a stage, that one stays and the misplaced one is dropped.
 A record lifted from a retail card matches none of these patterns and loads
 untouched.
 
 Both prices are the **item table's** halfword (`0x80074368 + id*0xC +
-2`) - the retail item shop carries no per-shop gold price, which is
-why the sell-side proceeds derive from the same table the buy list
-shows. (The casino prize exchange's coin table at `0x801E4518` is a
+2`) - the retail item shop has no per-shop gold price, so the sell price comes from the
+same table as the buy list's. (The casino prize exchange's coin table at `0x801E4518`
+is a
 separate system with its own stock records.)
 
 Wiring: the **recipient picker is live**. `MenuRuntime`'s buy-list
@@ -873,29 +863,29 @@ affordability refusal beat plus the item-record `+0` kind switch), and
 an equipment row opens `BuyRecipientSession` behind the
 `MenuRuntime::retail_equipment_buy` opt-in - both play hosts enable it and
 draw windows 36 / 25 / 41 over the parked buy list.
-The two quantity **sessions** are the hosts' quantity screen.
-`MenuRuntime::quantity_session` installs one the moment a list stages a
-stack (`shop::QuantityPicker`) and takes the pad for the whole screen, the
-way the recipient picker does; the buy list opens the buy picker, the sell
+Both hosts use the two quantity **sessions** as their quantity screen.
+`MenuRuntime::quantity_session` installs one as soon as a list selects a stack
+(`shop::QuantityPicker`) and takes the pad for the whole screen, as the recipient
+picker does; the buy list opens the buy picker, the sell
 list the sell one, a cancel hands the pad back to the list it came from, and
 a whole-stack sale that empties the bag still runs the exit delay back to
-the shop root. `MenuRuntime::quantity_view` is what a host lays the window
-out from, so neither host reads a list cursor for that screen and neither
+the shop root. `MenuRuntime::quantity_view` gives a host the data for the window, so
+neither host reads a list cursor for that screen and neither
 builds rows for it.
 
 The Point Card accrual and its window-31 toast *are* live on both the
-quantity picker's own commit and the recipient picker - `MenuRuntime` owns the
-gate and the beat, `World::minigames.point_card` the bank. It stays out of
+quantity picker's own commit and the recipient picker - `MenuRuntime` has the check and
+the toast, and `World::minigames.point_card` is the bank. It stays out of
 `World::buy_from_shop` on purpose: that kernel is also the randomizer
 runtime oracles' entry point, and retail's own kernel-equivalent (the
-bag add plus the purse store, `FUN_801DB7F4` case 3) carries no accrual
-either - the accrual is the sub-screen's, one phase earlier.
+bag add plus the purse store, `FUN_801DB7F4` case 3) has no accrual either. The
+sub-screen does it, one phase earlier.
 
 ### State-machine routing
 
 The menu state machine (`engine-menus::menu`) owns the per-screen transition graph
 (`commit_route` for Cross, `back_route` for a cancel); the `MenuHost` commit
-hooks only apply side effects. The graph still carries a `ShopConfirm` node,
+hooks only apply side effects. The graph still has a `ShopConfirm` node,
 but the live flow leaves `ShopQuantity` through the stepper's own commit and
 never enters it:
 
@@ -935,7 +925,7 @@ Triangle is in neither mask - it is the field's open-the-menu button
 (`0x800846D8 = 0x10`) and does nothing on a retail shop screen. The port
 takes it as a **second cancel** on every shop level, an engine convenience.
 The router and the cue read one predicate, `engine-menus::menu::MenuInput::cancel`,
-so the button that sounds the cancel is the button that backs out. L1 and L2,
+so the button that plays the cancel cue is always the button that goes back. L1 and L2,
 retail's alternates for confirm and cancel, are not read by the port's menu
 input. `shop_cancel_levels` (`engine-menu-runtime`) walks each level with
 each button and counts the cue. `ShopExit` is auto-advancing: on entry it fires its
@@ -946,8 +936,8 @@ routes to the menu's `Closing` state, dropping the shop session as it leaves.
 ## Gold-shop stock source
 
 A gold town merchant's stock is **not** an overlay data table - it lives **inline
-in the scene's field-VM script** (the MAN, asset type `0x03`), as field-VM op
-`0x49` (`STATE_RESUME`) sub-op `0` carrying `[count][item_ids][ASCII name]`. The
+in the scene's field-VM script** (the MAN, asset type `0x03`), as field-VM op `0x49`
+(`STATE_RESUME`) sub-op `0` with the operand `[count][item_ids][ASCII name]`. The
 `count` over-counts the purchasable stock by a trailing run of unsellable,
 price-`0` *template* ids (the `Ra-Seru Meta $N` placeholders `0x01/0x02/0x03`, or
 a lone `0x03`) that the on-screen shop skips - see the sellable-mask note below.
@@ -972,8 +962,7 @@ inside `PROT.DAT` for the ids, and `SCUS_942.54`'s item record table for the
 names and prices - and prints one block per shop. Full walkthrough:
 [extracting-assets.md](../guides/extracting-assets.md#shop-inventories---a-table-joined-from-two-files).
 
-Three things the output is deliberately explicit about, each a trap when the
-same thing is done by hand:
+The output states three things explicitly, because each is an easy mistake when the same work is done by hand:
 
 | Trap | What the tool does |
 |---|---|
@@ -981,9 +970,8 @@ same thing is done by hand:
 | a linear opcode walk desyncs on a confirm-picker's option-jump table and silently misses shops (Biron Monastery's Corey) | byte-scans for the op-`0x49` signature; never walks |
 | CDNAME `#define <name> N` names extraction entry `N − 2`, so a filename label can disagree with the retail scene at a block edge | resolves the scene column through `block_for_extraction_index`; the entry column stays extraction-space |
 
-The curated walkthrough shop tables and this command are two halves of one
-check: the tables are human-readable ground truth, the command is the decoded
-record. Agreement confirms both.
+The curated walkthrough shop tables and this command check each other: the tables come
+from the walkthrough and the command prints the decoded record.
 
 ### Live trigger (op `0x49` sub-0)
 
@@ -992,8 +980,8 @@ On the Idle->arm edge the VM hands the host the instruction bytes
 (`FieldDialogMenuHost::op49_menu_request`); `World::try_arm_field_shop` runs the same
 sellable-mask-gated record validation directly on those bytes, and on a match
 stages a priced `ShopSession` on `World::shops.pending_shop` and arms the
-op-0x49 tristate (so the script stays suspended exactly the way the name-entry
-overlay suspends it). The host drains `World::take_pending_field_shop`, drives
+op-0x49 tristate (so the script stays suspended, as it does for the name-entry
+overlay). The host drains `World::take_pending_field_shop`, drives
 the buy/sell UI (the engine's `MenuRuntime` shop screens), and calls
 `World::finish_field_shop` when the player leaves - flipping the tristate
 Armed -> Done so the field VM resumes past the merchant op. Non-shop op-0x49
@@ -1004,12 +992,12 @@ shop on the pending signal and finishes on close).
 
 A merchant's record reaches the op through a **talk**, so the context that
 parks on it is the inline dialogue runner
-(`World::step_inline_dialogue`), not the field script. The runner holds the
-conversation on the op for as long as the shop is armed and takes the Done
-edge once the field has lifted out of black behind the closed screen, which
-is what clears the arm (`op49_clear`). A talk that ended at the op instead would leave the arm
-standing with nothing to resume it, and the next talk to reach a shop op
-would spend that stale Done edge and open no shop.
+(`World::step_inline_dialogue`), not the field script. The runner keeps the
+conversation on the op for as long as the shop is armed and takes the Done edge once
+the field has lifted out of black behind the closed screen, and that edge
+clears the arm (`op49_clear`). If the talk ended at the op instead, the op would stay
+armed with nothing to resume it, and the next talk to reach a shop op would use up that
+old Done edge and open no shop.
 
 The press that closes the merchant's last line usually runs the talk into
 the op on that same tick, and the pager draws the box that press dispatched
@@ -1017,8 +1005,8 @@ for its own frame only (`HeldBox`). Each talk step retires such a box at its
 top, but the shop suspends the field, so no step comes until the screen
 closes. The session's per-tick step retires it instead
 (`World::drop_press_frame_held_boxes`, from `MenuRuntime::step_field_session`
-on every tick but the opening one); without it the merchant's line stayed
-drawn over the whole shop. A `0x24` continuation's box is taken down by the
+on every tick but the opening one); without it the merchant's line would stay on screen
+over the whole shop. A `0x24` continuation's box is taken down by the
 op's installer ([script-vm.md](script-vm/overlay-0897.md#the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c)).
 
 The Done edge is the pause-menu session's last phase, not the close.
@@ -1038,21 +1026,20 @@ The casino prize counter (sub-7) parks the same way. Retail's op `0x49`
 does not look at the sub-op while the park word is up: `FUN_801DE840`
 loads `_DAT_8007B450` at `0x801E08C8`, takes the Done arm on `1`, and on
 any other non-zero value returns the unchanged PC (`bne v0,zero` at
-`0x801E097C`), so every screen the op opens holds its record until that
-screen closes.
+`0x801E097C`), so every screen the op opens stops its record until that screen closes.
 
 Buy **prices** come from the static `SCUS_942.54` item table - the `u16` at item
 record `+2` (`legaia_game_tables::item_names::item_price`, base `TABLE_BASE_VA`), the
 same field the gold-debiting buy handler `FUN_801db380` reads (`_DAT_8008459C -=
 price[item_id]`). A price of `0` marks a quest / key / found-only / internal item
-the game never sells, so the price table doubles as a **sellable mask** (price
-`> 0`) for the shop-record scan. The mask does double duty: a record must lead
+the game never sells, so the price table also works as a **sellable mask** (price
+`> 0`) for the shop-record scan. The mask is used twice: a record must lead
 with a sellable item (rejecting non-shop `0x49` payloads - inn / save prompts
 carry MES text, not a priced list), and the trailing unsellable template-id
 padding the `count` over-counts (the `Ra-Seru Meta $N` slots `0x01..=0x03`, which
-*are* named but priced `0`) is trimmed out of the stock. Across the disc every
-shop partitions cleanly - a leading priced run then an unsellable tail (≤3 ids),
-never interleaved - and the priced prefix matches the curated walkthrough stock
+*are* named but priced `0`) is trimmed out of the stock. On the whole disc every shop
+has a leading priced run and then an unsellable tail (≤3 ids), never interleaved, and
+the priced prefix matches the curated walkthrough stock
 (e.g. "Market" decodes to 10 ids but sells 7). Both the engine and the randomizer
 use this mask, so each surfaces exactly the real stock and the whole gold-shop
 population decodes. Validated against the Rim Elm Variety Store's 10 pinned ids
@@ -1082,19 +1069,19 @@ gate in the grant kernel (`World::buy_from_shop` refuses a buy that would
 push the held count past `shop::SHOP_HELD_CAP` = 99; the picker side is
 `shop::buy_qty_max`).
 
-### The quantity screen is a stepper
+### Quantity screen
 
-The screen both hosts draw is retail's: one number, bounded, moving under
-Right / Left (by one) and Down / Up (by ten), each step gated so walking off
-either end is a silent no-op, and a confirm that commits straight into the
-transaction. It is not a list whose cursor is the quantity, and no Yes / No
+The screen both hosts draw is retail's: one number, bounded, changed with Right / Left
+(by one) and Down / Up (by ten). A step past either end does nothing, and a confirm
+commits the transaction at once. It is not a list whose cursor is the quantity, and no
+Yes / No
 screen follows it: `MenuState::ShopConfirm` is not reached from the shop's buy
 or sell flow. Detail: [the pickers](#retail-quantity-pickers-menu-overlay-sub-screens).
 
 ## Sound
 
-Every shop screen keys its own blips, and none of them is the pause menu's
-edge rule. The buy list (built by `FUN_80030628` case `0x0B`) and the sell
+Every shop screen plays its own cues, and none of them follows the pause menu's edge
+rule. The buy list (built by `FUN_80030628` case `0x0B`) and the sell
 list are paged by the kind-4 list kernel `FUN_80032A44`, which pushes a cursor step `0x21` only when the hand
 actually moved, a confirm `0x20` on an enabled row or the dim-row buzz
 `0x23` on a dim one (a buy the purse cannot cover), and a cancel `0x37`.
@@ -1103,7 +1090,7 @@ The Buy / Sell / Quit mode select is not a kernel list. Its handler
 `FUN_801D688C(&DAT_801E46BC, 3, 1)` (`0x801DB09C`), whose confirm pushes
 `0x36`, and writes over that pick only twice: Quit silences it and pushes the
 cancel `0x37` (`0x801DB0D0` / `0x801DB0D8`), and Sell over an empty bag
-buzzes `0x23` (`0x801DB184`). Buy, and Sell with goods, sound the bare `0x36`;
+buzzes `0x23` (`0x801DB184`). Buy, and Sell with goods, play the plain `0x36`;
 the engine-only Trade row does too. Port:
 `engine-menus::shop_cues::shop_root_confirm_cue`. The Point Card notice's
 dismiss sounds `0x20` (`0x801DBC2C` after a quantity buy, `0x801DB7B4` after
@@ -1121,7 +1108,7 @@ so the player hears one cue. The port raises the final cue of a tick from
 `MenuRuntime::tick` (`MenuRuntime::take_ui_cue`) and both play hosts key it
 through their SFX channel. The quantity commit sounds one tick after the press
 in the port, on the tick the transaction lands. The casino prize counter's
-cues are its own session's ([above](#row-layout-whose-list-this-is)).
+cues are its own session's ([above](#row-layout)).
 
 ## Key data structures
 

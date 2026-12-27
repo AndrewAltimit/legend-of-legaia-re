@@ -162,12 +162,44 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*/level", "absdown"),
         ("films/*/missing", "down"),
         ("films/*/extra", "down"),
+        ("films/*/steady", "up"),
+        ("films/*/aligned", "up"),
+        ("films/*", "skip"),
+    ],
+    # One battle action a film, the same score.
+    "scripts/ci/played-battle-baseline.json": [
+        ("films/*/within", "up"),
+        ("films/*/level", "absdown"),
+        ("films/*/missing", "down"),
+        ("films/*/extra", "down"),
+        ("films/*/steady", "up"),
+        ("films/*/aligned", "up"),
         ("films/*", "skip"),
     ],
     # A picture film: the shares of equal pixels, the worst pass, and the paired
     # and identical passes rise; the passes either side has alone fall. The
     # digest names the recording.
     "scripts/ci/motion-films-baseline.json": [
+        ("films/*/exact", "up"),
+        ("films/*/step", "up"),
+        ("films/*/worst", "up"),
+        ("films/*/passes", "up"),
+        ("films/*/identical", "up"),
+        ("films/*/retail_alone", "down"),
+        ("films/*/engine_alone", "down"),
+        ("films/*", "skip"),
+    ],
+    "scripts/ci/entrance-films-baseline.json": [
+        ("films/*/exact", "up"),
+        ("films/*/step", "up"),
+        ("films/*/worst", "up"),
+        ("films/*/passes", "up"),
+        ("films/*/identical", "up"),
+        ("films/*/retail_alone", "down"),
+        ("films/*/engine_alone", "down"),
+        ("films/*", "skip"),
+    ],
+    "scripts/ci/title-films-baseline.json": [
         ("films/*/exact", "up"),
         ("films/*/step", "up"),
         ("films/*/worst", "up"),

@@ -229,7 +229,7 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
 <header class="page-header">
   <div class="breadcrumb"><a href="index.html">home</a> · characters</div>
   <h1 data-search="Vahn, Noa, Gala, equipment models">Characters</h1>
-  <p class="lede">The models of Vahn, Noa and Gala, read from your own disc image. The page has the detailed battle model, dressed in any equipment on the disc; the simpler field model from the towns; and the Baka Fighter minigame's model. Each plays its clips from the game: idle, hit reactions, weapon swings and every Tactical Art. Nothing is uploaded.</p>
+  <p class="lede">The models of Vahn, Noa and Gala, read from your own disc image. The page has the detailed battle model, dressed in any equipment on the disc; the simpler field model from the towns; and the Baka Fighter minigame's model. Each one plays its own animations from the game, such as idle, hit reactions, weapon swings and Tactical Arts. Nothing is uploaded.</p>
 </header>
 
 <div class="disc-bar">
@@ -264,17 +264,17 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
           <button id="char-anm-play-btn" type="button" class="char-play-btn" title="Play / pause (Space)" disabled>▶ play</button>
           <span class="char-anm-clip-name" id="char-anm-clip-name">-</span>
           <span class="char-transport-spacer"></span>
-          <select id="char-anm-speed" title="Playback speed - 1x is the record's own retail rate">
+          <select id="char-anm-speed" title="Playback speed. 1x is the speed in the game.">
             <option value="0.25">¼×</option>
             <option value="0.5">½×</option>
             <option value="1" selected>1×</option>
           </select>
-          <label class="char-smooth-label" title="On: blend between keyframes on every display frame (an enhancement). Off: retail stepping - the game's own cursor, moved once a battle frame and blended only to its 1/16-keyframe step.">
+          <label class="char-smooth-label" title="On: smooth movement on every frame, an addition of this site. Off: the original's steps, one per battle frame.">
             <input type="checkbox" id="char-anm-smooth" checked> smooth
           </label>
           <div class="char-transport-view">
             <button id="char-spin-btn" type="button" title="Auto-rotate the view">⏸ spin</button>
-            <button id="char-reset-btn" type="button" title="Reset the camera (double-click the view does the same)">↺ view</button>
+            <button id="char-reset-btn" type="button" title="Reset the camera (double-clicking the view does the same)">↺ view</button>
           </div>
         </div>
 
@@ -304,8 +304,8 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
 
         <div class="char-section-label">Download</div>
         <div class="char-controls">
-          <button id="char-glb-btn" class="btn-accent" type="button" title="Download this character as a textured glTF model with the form's real animation clips baked in (battle: the action bank, the weapon swings and every Tactical Art; field: the party walk/idle locomotion bank; Baka Fighter: the 9-record battle bank)">Download .glb</button>
-          <button id="char-tmd-btn" class="btn-accent" type="button" title="Download the (possibly equipment-patched) Legaia TMD body">Download .tmd</button>
+          <button id="char-glb-btn" class="btn-accent" type="button" title="Download this character as a textured glTF model with the animations of this form (battle: the action bank, the weapon swings and every Tactical Art; field: walk and idle; Baka Fighter: its 9 clips)">Download .glb</button>
+          <button id="char-tmd-btn" class="btn-accent" type="button" title="Download the model, with the equipment change if one is set, in the game's TMD format">Download .tmd</button>
         </div>
 
         <div class="char-section-label">Animation</div>
@@ -313,7 +313,7 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
           Clips from your disc for the model shown: the party's walk and idle bank in field form, and the character's 9-record battle bank in Baka Fighter form. <em>Browse all</em> lists every other bundle. Encoding: <a href="formats/anm.html">ANM format</a>.
         </div>
         <details class="char-adv" id="char-anm-adv">
-          <summary title="The default view lists only the clips that apply to the shown model. Open to browse every ANM bundle and record on the disc - the page doubles as an RE tool.">Browse every ANM bundle on the disc</summary>
+          <summary title="The default view lists only the clips that apply to the model on screen. Open this to browse every ANM bundle and record on the disc.">Browse every ANM bundle on the disc</summary>
           <label class="char-info-note">
             <input type="checkbox" id="char-anm-show-all"> browse all bundles / records
           </label>
@@ -332,8 +332,8 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
   <h3 id="at-a-glance">Summary</h3>
     <ul class="bullets">
       <li>Each character has a field model and a battle model on the disc. The game builds the battle model from the equipped gear when a battle loads.</li>
-      <li>A weapon or a piece of armour is a replacement body part, and not a separate object. This page can still separate the item, by its palette.</li>
-      <li>The animations are the game's own, and the page poses the body parts the way the game's renderer does.</li>
+      <li>A weapon or a piece of armour is stored as a replacement body part, so the disc has no separate object for it. This page can still separate a weapon from the hand, by its palette.</li>
+      <li>The animations come from the disc, and the page poses the body parts the way the game's renderer does.</li>
       <li>The models are drawn with the colours stored on the disc and no light source, as on the console.</li>
     </ul>
 
@@ -355,15 +355,15 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
   </div>
 
   <h3 id="equipment-loadout">Equipment on the models</h3>
-    <p>In the field form, one arm shows the Ra-Seru. Each mesh on the disc has that arm twice, with the Ra-Seru and bare, beside the parts in use. The loader picks one by the character's Ra-Seru slot, and a script picks again in the scene where the character receives the Ra-Seru. Vahn's bracer, Noa's green wedge and Gala's blue glove are all this swap.</p>
-    <p>The battle form is built from a table of five sections in the character's battle file: body, head, weapon, Ra-Seru and feet, in an order that differs between characters. Each section has one entry per item the character can equip. When a battle loads, the game matches the entries against the equipment in the save record and joins the matching 3D objects into one model. Choosing a piece in the equipment panel does the same from your disc.</p>
+    <p>In the field form, one arm shows the Ra-Seru. Each mesh on the disc has two spare copies of that arm, one with the Ra-Seru and one bare. The loader picks one according to the character's Ra-Seru slot, and a script switches it in the scene where the character receives the Ra-Seru. This is how Vahn's bracer, Noa's green wedge and Gala's blue glove appear.</p>
+    <p>The battle form is built from a table of five sections in the character's battle file: body, head, weapon, Ra-Seru and feet, in an order that differs between characters. Each section has one entry per item the character can equip. When a battle loads, the game matches the entries against the equipment in the save record and joins the matching 3D objects into one model. When you choose a piece in the equipment panel, this page builds the model the same way from your disc.</p>
     <p>There is no separate object for an item. Equipping a Survival Knife replaces the right hand with another hand that has a blade built into it: Vahn's hand goes from 40 vertices to 71, and to 109 with a two-handed weapon. Armour replaces the body in the same way and can have fewer vertices than the default. A full set of late-game gear replaces most of the body. For this reason the main <code>.glb</code> download is always the whole character, named after the gear.</p>
 
     <h3 id="item-cut">Separating an item</h3>
-    <p>A weapon is drawn from its own palette column, and across all 81 weapon and Ra-Seru records on the disc no primitive (polygon) uses both the item's palette and the hand's. The page can therefore select the item's polygons exactly, by palette. The side panel has two downloads per equipped piece:</p>
+    <p>A weapon is drawn from its own palette column, and across all 81 weapon and Ra-Seru records on the disc no primitive (polygon) uses both the item's palette and the hand's. The page can therefore use the palette to select the item's polygons without error. The side panel has two downloads per equipped piece:</p>
     <ul class="bullets">
-      <li>The <em>record-keeping cut</em> has the item and the limb it came from, as two named nodes in one file. Armour, headgear and footwear have no palette boundary, so for them you get the piece as the game joins it.</li>
-      <li>The <em>item-alone cut</em>, from the panel's Download buttons, has the great axe without the hand or the helmet without the face. Nothing on the disc marks which polygons belong to the item, so this cut follows a general rule and a hand-checked table per record. <em>preview</em> shows what the file will contain.</li>
+      <li>The <em>record-keeping cut</em> contains the item and the limb it came from, as two named nodes in one file. Armour, headgear and footwear have no palette boundary, so for them you get the piece as the game joins it.</li>
+      <li>The <em>item-alone cut</em>, from the panel's Download buttons, contains only the item: the great axe without the hand, or the helmet without the face. The disc does not mark which polygons belong to the item, so this cut uses a general rule and a hand-checked table for each record. <em>preview</em> shows what the file will contain.</li>
     </ul>
     <p>Each piece has a label that says how well it separates, and the root node of the glTF file has the same words. The disc's 132 equipment records fall into four groups:</p>
     <table>
@@ -375,19 +375,19 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
         <tr><td>fused with the host limb</td><td>Every armour, headgear and footwear record and one Ra-Seru armband. Exported with the body part it is built on</td><td>52</td></tr>
       </tbody>
     </table>
-    <p>The item-alone cut drops the polygons that are the character's own skin or an unchanged part of the character. For held items and headgear it compares colours with the bare limb. For body and footwear it compares both shape and colour, because the default outfit is itself a garment, and a dark robe should not be dropped only because the default robe is dark. Every card says which comparison was used and whether the record was checked by hand. Every equipped section has a download, even where the cut is not clean.</p>
-    <p>Some polygons show both the item and the skin beside it: the forehead around Noa's clips, the shoulders above her robes' neckline, the brow under Vahn's seals, and the neck inside his armour's collar. For these, the page makes the skin pixels transparent. It copies the polygon's texture to a spare corner of the character's texture memory, clears the skin-coloured areas and points the polygon at the copy. A polygon is treated this way only when a good part of it is clearly not skin, so horns, claw tips and bone blades, which are one warm material shaded from light to dark, stay whole.</p>
+    <p>The item-alone cut drops the polygons that are the character's own skin or an unchanged part of the character. For held items and headgear it compares colours with the bare limb. For body and footwear it compares both shape and colour, because the default outfit is also clothing, and a dark robe should not be dropped only because the default robe is dark. Every card says which comparison was used and whether the record was checked by hand. Every equipped section has a download, even where the cut is not clean.</p>
+    <p>Some polygons show both the item and the skin beside it: the forehead around Noa's clips, the shoulders above her robes' neckline, the brow under Vahn's seals, and the neck inside his armour's collar. For these, the page makes the skin pixels transparent. It copies the polygon's texture to a spare corner of the character's texture memory, clears the skin-coloured areas and points the polygon at the copy. A polygon is treated this way only when a good part of it is clearly not skin, so horns, claw tips and bone blades, which are a single warm colour shaded from light to dark, are kept whole.</p>
 
     <h3 id="grip-repair">Grip repair</h3>
     <p>The part of a weapon's shaft inside the closed fist was never modelled. Vahn's Great Axe, cut from his hand, is an axe head on a short length of shaft and a separate pommel end, each with an open ring where it met the fingers. When two such rings have similar sizes and face each other along one axis across the width of a hand, the item-alone cut joins them with a tube. It marks the result <em>grip inferred</em> on the card, in the summary and in the name of the glTF root node. Nine of the 81 held-item records are joined, all of them Vahn's axes, maces and shorter blades.</p>
     <p>The rule does not join rings that face away from each other (a Ra-Seru armband, a helmet's neck hole), does not close a single ring, and only pairs rings on the same bone. It never changes the record-keeping cut. A tube between two existing ends is a reasonable inference, but a cap on a single open end would add a shape that the disc gives no evidence for.</p>
-    <p>The <em>diff highlight</em> switch shows what the equipment changed on the character. It dims the geometry that the equipped part shares with the bare one, brightens what extends past it, and draws the replaced geometry beside it in blue. The boundary is an approximate test by radius, and not the exact palette cut. The table below it has the counts per object.</p>
+    <p>The <em>diff highlight</em> switch shows what the equipment changed on the character. It dims the geometry that the equipped part shares with the bare one, brightens what extends past it, and draws the replaced geometry beside it in blue. The highlight finds the boundary with an approximate test by radius. The downloads use the exact palette cut. The table below it has the counts per object.</p>
     <details class="disclosure">
       <summary>Other ways of separating items that were tried</summary>
       <div class="disclosure-body">
         <ul class="bullets">
           <li>By connected geometry: works for Gala and Noa, whose weapons are separate components, but not for Vahn, whose weapons are joined to the hand.</li>
-          <li>By geometry the bare hand does not have: fails because equipping an item re-textures the whole hand. Vahn's bare fist uses one palette column, and his fist with a knife uses two entirely different ones.</li>
+          <li>By looking for geometry that the bare hand does not have: fails because equipping an item re-textures the whole hand. Vahn's bare fist uses one palette column, and his fist with a knife uses two entirely different ones.</li>
           <li>By joining rings across bones, compared in the rest pose: finds no real grip on this disc. Vahn's swords have the blade on the hand and the pommel on the forearm, both closed at the fist. It also wrongly joins the elbow-facing rings of two Ra-Seru arm plates. This is why the repair only pairs rings on the same bone.</li>
         </ul>
       </div>
@@ -566,9 +566,9 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
     const haveBattle = !!battlePack && battlePack.slots && battlePack.slots.length > 0;
     const hero = selectedSlot === null || isHero(selectedSlot);
     const tabs = [
-      { val: 'battle', label: 'battle form', hint: 'The higher-detail model a real battle assembles from the character\'s equipment sections - pick what they wear in the equipment panel below the viewer; plays the action bank, the weapon swings and every Tactical Art', enabled: !!equipPack && hero },
-      { val: 'field',  label: 'field form',  hint: 'The low-poly model the game keeps loaded across every town and dungeon; plays the party walk / idle locomotion bank', enabled: !!pack },
-      { val: 'baka',   label: 'Baka Fighter', hint: 'The disc\'s pre-baked default-gear copy of the battle model, as the Baka Fighter fist-fight minigame draws it (its own palette; the true in-battle colours are one toggle away)', enabled: haveBattle && hero },
+      { val: 'battle', label: 'battle form', hint: 'The detailed model used in battle. Choose the equipment in the panel below the viewer. It plays the action bank, the weapon swings and every Tactical Art', enabled: !!equipPack && hero },
+      { val: 'field',  label: 'field form',  hint: 'The simpler model used in towns and dungeons. It plays the walk and idle clips', enabled: !!pack },
+      { val: 'baka',   label: 'Baka Fighter', hint: 'The battle model in its default gear, as the Baka Fighter minigame shows it. It uses the minigame\'s colours, and a switch shows the battle colours', enabled: haveBattle && hero },
     ];
     const cur = tabOf(curForm);
     formToggle.innerHTML = tabs.map(b => `
@@ -966,7 +966,7 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
     }).join('');
     equipPanelEl.innerHTML = `<div class="char-equip-panel-head">
         <h3>Equipment</h3>
-        <span>every piece the disc offers ${escapeHtml(meta.label)}, each drawn on its own · click to put on, &#8595; to save it alone</span>
+        <span>every piece ${escapeHtml(meta.label)} can wear, each shown separately · click to put on, &#8595; to save it alone</span>
         <button class="char-equip-btn" id="char-panel-strip" type="button"${worn ? '' : ' disabled'}>strip all</button>
       </div>` + slots;
     // Paint cached cards now; queue the rest. The equipment panel is
@@ -994,8 +994,8 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
     const off = isEquipLoadoutForm(curForm);
     tmdBtn.disabled = off;
     tmdBtn.title = off
-      ? 'No on-disc TMD for this form - the battle model is spliced from five equipment sections at battle load, so the downloads here are glTF instead'
-      : 'Download the (possibly equipment-patched) Legaia TMD body';
+      ? 'The disc has no single TMD for this form, because the game builds the battle model from five equipment sections. Download it as glTF instead'
+      : 'Download the model, with the equipment change if one is set, in the game\'s TMD format';
   }
 
   function renderEquipToggle() {
@@ -1017,20 +1017,20 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
     if (selectedSlot === null) { equipToggle.innerHTML = ''; return; }
     if (isBattlePackForm(curForm)) {
       equipToggle.innerHTML = `<button class="char-equip-btn is-active" disabled>n/a (pre-baked copy)</button>`;
-      equipNote.textContent = 'The pre-baked battle model has no field-style swap variants - switch to battle form to dress the character from its equipment sections.';
+      equipNote.textContent = 'This model has fixed equipment. Switch to battle form to change what the character wears.';
       return;
     }
     const slot = pack.slots[selectedSlot];
     if (!slot.patch) {
       equipToggle.innerHTML = `<button class="char-equip-btn is-active" disabled>disc form</button>`;
       equipNote.textContent = slot.slot === 3
-        ? 'The savepoint mesh ships as-is - it\'s an interactable object, not a character, so no equipment swap applies.'
-        : 'Auxiliary slots ship as-is - only the three active-party characters carry equipment-swap variants.';
+        ? 'The save point is an object and not a character, so it has no equipment to swap.'
+        : 'Only the three party members have equipment to swap.';
       return;
     }
-    equipNote.textContent = 'Mirrors the game\'s runtime swap: one byte in the save record picks which pre-baked variant of the weapon-holding part is shown.';
+    equipNote.textContent = 'The same swap as in the game: one byte in the save record chooses which version of the weapon-holding part is shown.';
     const buttons = [
-      { val: -1, label: 'disc form', hint: 'The model exactly as it lives on disc (swap variants hidden)' },
+      { val: -1, label: 'disc form', hint: 'The model as stored on the disc (swap variants hidden)' },
       { val: 0, label: 'unequipped', hint: 'The variant shown when the equipment byte is zero' },
       { val: 1, label: 'equipped', hint: 'The variant shown when the equipment byte is set' },
     ];
@@ -1375,7 +1375,7 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
     try { summary = JSON.parse(raw); } catch (e) { summary = null; }
     equipSummary = summary;
     if (!summary || !summary.ok) {
-      statsEl.innerHTML = `<span style="color:var(--text-dim)">This loadout did not assemble: ${escapeHtml(summary ? String(summary.why) : 'unknown')}</span>`;
+      statsEl.innerHTML = `<span style="color:var(--text-dim)">The model could not be built with this equipment: ${escapeHtml(summary ? String(summary.why) : 'unknown')}</span>`;
       renderDiffPanel();
       return;
     }
@@ -1954,7 +1954,7 @@ canvas.char-viewer-canvas:active { cursor: grabbing; }
     const prog = LoadProgress.create(status);
     try {
       const buf = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising decoder…');
+      prog.indeterminate('Starting the decoder…');
       const mod = await LegaiaWasm.load();
       viewer = new mod.LegaiaViewer('char-viewer-canvas');
       prog.indeterminate('Parsing PROT.DAT…');

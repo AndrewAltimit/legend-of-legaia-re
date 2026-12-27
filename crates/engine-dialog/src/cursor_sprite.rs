@@ -116,7 +116,30 @@ pub struct CursorSprites {
     kinds: [KindState; 4],
 }
 
+/// One kind's words in a retail RAM image: the frame (`0x801C6000 +
+/// kind*4`), the timer (`0x801C6010 + kind*4`) and the position of the last
+/// animated call (record `+4` / `+6`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CursorWords {
+    pub frame: i32,
+    pub timer: i32,
+    pub last: (i16, i16),
+}
+
 impl CursorSprites {
+    /// Take every kind's state from a retail RAM image. The state outlives
+    /// the screens that call the primitive: a mark drawn again where the
+    /// last one stood runs on from it.
+    pub fn seat_words(&mut self, words: &[CursorWords; 4]) {
+        for (st, w) in self.kinds.iter_mut().zip(words) {
+            *st = KindState {
+                frame: w.frame,
+                timer: w.timer,
+                last: Some(w.last),
+            };
+        }
+    }
+
     /// One animated (`mode 1`) call for `kind` at `(x, y)` on a game frame
     /// `frame_step` vsyncs long. Returns the frame and bob this call draws.
     /// A `kind` past the table draws nothing in retail (`slti v0,t3,4`) and

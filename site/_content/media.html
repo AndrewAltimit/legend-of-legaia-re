@@ -149,7 +149,7 @@
       <input type="search" id="bgm-search" placeholder="Filter by name, id, context or PROT…" autocomplete="off">
       <span id="bgm-summary">&nbsp;</span>
       <span style="margin-left:auto; display: flex; gap: 0.6rem; align-items: center;">
-        <label title="Post-mixer gain, applied after the SPU mix. Default 1x is the unscaled mixer output; raise it only if a quiet bank needs help." style="display: flex; gap: 0.3rem; align-items: center;">
+        <label title="Extra volume, applied after the sound chip mixes the track. 1x is the original level. Raise it only if a track is too quiet." style="display: flex; gap: 0.3rem; align-items: center;">
           gain <input type="range" id="bgm-gain" min="1" max="10" step="1" value="1" style="width: 6rem;">
           <span id="bgm-gain-value" style="min-width: 2.5rem; text-align: right;">1x</span>
         </label>
@@ -215,7 +215,7 @@
           with a soundfont.</td>
           <td>The project's recreation of the PlayStation sound chip and sequencer plays it, as in
           the <a href="play.html">engine port</a> (<a href="subsystems/audio.html">audio subsystem</a>).
-          It is rendered ahead in one-minute chunks, so there is no live pause.</td>
+          The page renders the music ahead in one-minute chunks, so you cannot pause it at an exact point.</td>
         </tr>
         <tr>
           <td>FMV</td>
@@ -1012,7 +1012,7 @@
     const prog = LoadProgress.create(status);
     try {
       const bytes = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising decoder…');
+      prog.indeterminate('Starting the decoder…');
       if (!wasmMod) {
         wasmMod = await LegaiaWasm.load();
       }

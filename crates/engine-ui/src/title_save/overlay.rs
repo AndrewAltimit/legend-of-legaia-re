@@ -481,7 +481,7 @@ pub fn save_select_overlay_draws(
         shift_right(&mut sprites, room, stage_scale);
         shift_right(&mut texts, room, stage_scale);
         if rects.is_some()
-            && let Some((x, y, w, h)) = super::now_checking::card_banner_frame(banner)
+            && let Some((x, y, w, h)) = super::now_checking::card_banner_frame(Some(font), banner)
         {
             let mut frames = vec![(x + room, y, w, h)];
             if banner.work {
@@ -587,6 +587,7 @@ pub fn save_select_overlay_draws(
             // The badge sits on the prompt bar, so it draws after it.
             if let Some(p) = view.preview.as_ref() {
                 out.sprites.extend(confirm_dialog_badge_draws_for(
+                    font,
                     prompt,
                     p.cell,
                     y,

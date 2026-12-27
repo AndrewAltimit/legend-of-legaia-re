@@ -21,7 +21,7 @@
  * "Tiers are corner heights").
  */
 
-import { h, field, grid, freshId, gateBox, listEd } from './expansion-workbench-forms.js';
+import { h, field, grid, freshId, gateBox, GONE, listEd } from './expansion-workbench-forms.js';
 import { propMeshEditor, propDetail, renderDetail, entrancesEd } from './expansion-workbench-detail.js';
 import { restBox, refreshRest } from './expansion-workbench-detail-forms.js';
 import { TERRAIN_TOOL, drawTerrain, renderTerrain, sculptDown, sculptUp } from './expansion-workbench-terrain.js';
@@ -1427,8 +1427,11 @@ function renderSelection(ctx, mctx, side, map) {
     // How it fires: on entry, or as an examine (`press`).
     const how = h('select', { 'aria-label': 'Fires' },
       h('option', { value: 'walk', selected: !o.press }, 'when the player steps on it'),
-      h('option', { value: 'press', selected: !!o.press }, 'when the player examines it (action button)'));
-    how.addEventListener('change', () => { if (how.value === 'press') o.press = true; else delete o.press; ctx.changed(true); });
+      h('option', { value: 'press', selected: !!o.press && !o.idle }, 'when the player examines it (action button)'),
+      h('option', { value: 'idle', selected: !!o.press && !!o.idle }, 'when an examine there gets no other answer'));
+    how.addEventListener('change', () => { if (how.value === 'walk') delete o.press; else o.press = true;
+      if (how.value === 'idle') o.idle = true; else delete o.idle;
+      ctx.changed(true); });
     box.append(h('label', { class: 'xw-field', 'data-path': `${p}.press` }, h('span', {}, 'Fires', h('span', { class: 'xw-hint' }, ' an examine fires while standing on it or facing it from the next tile')), how));
     box.append(grid(mctx, o, [{ k: 'once', t: 'bool', label: 'Once ever', hint: 'fires the first time only; a flag remembers it across visits and saves' }], p));
     const ev = o.event;
@@ -1484,11 +1487,13 @@ function renderSelection(ctx, mctx, side, map) {
       { k: 'rotation', t: 'tuple', n: 3, float: true, label: 'Rotation (deg)', hint: 'y is the yaw' },
       { k: 'scale', t: 'ofloat', label: 'Scale' },
       { k: 'solid', t: 'bool', label: 'Solid (closes its tile)' },
+      { k: 'line', t: 'oref', kind: 'line', label: 'Examine line', hint: 'said when the player presses the action button facing it', none: '(none)' },
       { k: 'top', t: 'oint', label: 'Standable top', hint: 'world units up; action movement stands on it' },
       { k: 'footprint', t: 'tuple', n: 2, label: 'Top footprint', hint: '[x, z] world units; untouched = the tile' },
     ], p));
     box.append(restBox(mctx, map, o, p));
     box.append(propDetail(mctx, o, p));
+    box.append(gateBox(mctx, o, 'gone', p, GONE));
   } else if (sel.type === 'npcs') {
     box.append(grid(mctx, o, [{ k: 'id', label: 'Id', hint: 'the quest talk key' }, { k: 'label', label: 'Label' }, { k: 'tile', t: 'tuple', n: 2, label: 'Tile' },
       { k: 'facing', t: 'sel', num: true, opts: Array.from({ length: 8 }, (_, i) => [String(i), `sector ${i} (${i * 45} deg)`]), label: 'Facing' }], p));

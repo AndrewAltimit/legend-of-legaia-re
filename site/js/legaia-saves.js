@@ -867,7 +867,7 @@
       dl.title = 'Download this save as a file';
       dl.addEventListener('click', function () {
         var stored = meta.bytes ? { bytes: meta.bytes } : getSession(meta.id);
-        if (!stored) { setStatus('The bytes for that save are gone from this browser.', 'bad'); return; }
+        if (!stored) { setStatus('That save is no longer stored in this browser.', 'bad'); return; }
         triggerDownload(stored.bytes, downloadName(meta));
       });
       row2.appendChild(dl);
@@ -952,7 +952,7 @@
       if (!sessions.length) {
         var empty = el('div', 'lgrb-empty');
         empty.appendChild(el('div', 'lgrb-empty-text', null)).innerHTML =
-          opts.emptyText || 'No saves in this browser yet. Nothing is uploaded - saves stay here.';
+          opts.emptyText || 'No saves in this browser yet. Saves stay here and nothing is uploaded.';
         box.appendChild(empty);
       } else {
         var row = el('div', 'lgrb-row');

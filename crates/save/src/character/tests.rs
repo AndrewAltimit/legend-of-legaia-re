@@ -313,22 +313,17 @@ fn magic_rank_writes_byte_at_offset_0x130() {
     assert_eq!(r.magic_rank(), 99);
 }
 
-/// "All Summons Level 9" stamps `0x09` into 16 bytes at
-/// `+0x161..+0x178`.
+/// The spell levels at `+0x161` span every list position, summons included.
 #[test]
-fn summon_levels_round_trip_16_bytes() {
+fn spell_levels_round_trip_the_whole_list() {
     let mut r = CharacterRecord::zeroed();
-    let levels = [0x09u8; SUMMON_SLOT_COUNT];
-    r.set_summon_levels(levels);
-    assert_eq!(r.summon_levels(), levels);
-    assert!(
-        r.raw[0x161..0x161 + SUMMON_SLOT_COUNT]
-            .iter()
-            .all(|&b| b == 0x09)
-    );
-    // Bytes outside the window must be untouched.
-    assert_eq!(r.raw[0x160], 0);
-    assert_eq!(r.raw[0x161 + SUMMON_SLOT_COUNT], 0);
+    let mut list = r.spell_list();
+    list.levels = [9; MAX_SPELLS];
+    r.set_spell_list(list);
+    assert_eq!(r.spell_list().levels, [9; MAX_SPELLS]);
+    assert!(r.raw[0x161..0x185].iter().all(|&b| b == 9));
+    // Bytes outside the window are untouched.
+    assert_eq!((r.raw[0x160], r.raw[0x185]), (0, 0));
 }
 
 /// Magic-slot-activator gate at `+0x13C`. Cheat sets to 0x24.
@@ -377,7 +372,6 @@ fn snapshot_includes_new_cheat_derived_fields() {
     assert_eq!(snap.magic_rank, 42);
     assert_eq!(snap.magic_slot_activator, 0x24);
     assert_eq!(snap.record_stats.cap_constant, RECORD_CAP_CONSTANT);
-    assert_eq!(snap.summon_levels.len(), SUMMON_SLOT_COUNT);
 }
 
 /// The two auto command strings round-trip through the raw buffer and do

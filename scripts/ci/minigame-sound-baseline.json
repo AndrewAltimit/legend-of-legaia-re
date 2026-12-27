@@ -127,7 +127,7 @@
       "cues": {
         "retail": 8,
         "paired": 8,
-        "spread": 11,
+        "spread": 10,
         "engine_only": 0
       },
       "voices": {
@@ -145,7 +145,7 @@
       "track": {
         "retail": 1,
         "paired": 1,
-        "spread": 5,
+        "spread": 4,
         "engine_only": 0
       },
       "silent": 0
@@ -349,7 +349,7 @@
       "cues": {
         "retail": 10,
         "paired": 10,
-        "spread": 4,
+        "spread": 2,
         "engine_only": 0
       },
       "voices": {
@@ -367,7 +367,7 @@
       "track": {
         "retail": 2,
         "paired": 2,
-        "spread": 151,
+        "spread": 149,
         "engine_only": 0
       },
       "silent": 0
@@ -377,7 +377,7 @@
       "cues": {
         "retail": 10,
         "paired": 10,
-        "spread": 5,
+        "spread": 3,
         "engine_only": 0
       },
       "voices": {
@@ -395,7 +395,7 @@
       "track": {
         "retail": 2,
         "paired": 2,
-        "spread": 150,
+        "spread": 148,
         "engine_only": 0
       },
       "silent": 0

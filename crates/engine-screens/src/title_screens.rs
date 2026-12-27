@@ -20,7 +20,7 @@ pub fn title_band_state(session: &TitleSession) -> Option<TitleBandState> {
             let shade = session.card_shade();
             st.dim = (shade < 0x80).then_some(shade);
         }
-        TitlePhase::Attract { .. } => {}
+        TitlePhase::Attract { .. } => st.dim = Some(session.card_shade()),
     }
     Some(st)
 }

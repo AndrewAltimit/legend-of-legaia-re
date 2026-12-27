@@ -1,46 +1,46 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; gate replay</div>
   <h1>Gate replay</h1>
-  <p class="lede">A pad recording made on the port cannot be played blind on the original game for long. The two sides reach a door, or close a page of dialogue, a few frames apart; every later press then lands somewhere else, and the two runs part for good. The gate replay plays the port's own pad on retail one <em>beat</em> at a time and lines the two back up at every beat's end, so a disagreement stays inside the beat that caused it and can be measured there.</p>
+  <p class="lede">A pad recording made on the port cannot simply be played on the original game for long. The two sides reach a door, or close a page of dialogue, a few frames apart. After that every press comes at the wrong time and the two runs differ for good. The gate replay plays the port's pad recording on retail in short sections called <em>beats</em>, and realigns the two sides at the end of each beat. A difference then affects only the beat that caused it and can be measured there.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Question</dt><dd>Given the same hands on the pad, where do the port and retail spend a different number of frames, stand in a different place, or draw a different number of random values?</dd>
-    <dt>Engine side</dt><dd>One line a session tick from <code>LEGAIA_DIAG_TICK_DIGEST</code> (<code>crates/engine-session/src/host_trace.rs</code>), taken from a <a href="full-game-ladder.html">full-game ladder</a> segment's pad pass</dd>
+    <dt>Question</dt><dd>With the same button presses, where do the port and retail take a different number of frames, have the player in a different place, or draw a different number of random values?</dd>
+    <dt>Engine side</dt><dd>One line per session tick from <code>LEGAIA_DIAG_TICK_DIGEST</code> (<code>crates/engine-session/src/host_trace.rs</code>), taken from a <a href="full-game-ladder.html">full-game ladder</a> segment's pad pass</dd>
     <dt>Retail side</dt><dd><code>scripts/pcsx-redux/autorun_gate_replay.lua</code> under PCSX-Redux, started from a retail save state</dd>
-    <dt>Report</dt><dd><code>scripts/ci/gate-replay.py</code> cuts the beats, runs the probe and prints the table. It gates nothing, like the <a href="walk-film.html">walk film</a></dd>
-    <dt>Output</dt><dd><code>captures/gate-replay/</code>. It is read from retail RAM and stays out of the repository</dd>
+    <dt>Report</dt><dd><code>scripts/ci/gate-replay.py</code> cuts the beats, runs the probe and prints the table. Like the <a href="walk-film.html">walk film</a>, it has no pass or fail</dd>
+    <dt>Output</dt><dd><code>captures/gate-replay/</code>. It contains data from retail RAM and is not committed</dd>
   </dl>
   <h3 id="terms">Words this page uses</h3>
   <dl class="kv terms">
     <dt>Pad</dt><dd>The controller. A <em>pad recording</em> is the list of buttons held on each frame of a run.</dd>
     <dt>Tick, vsync</dt><dd>The port advances in ticks and retail is sampled once per screen refresh (a vsync). The table compares a beat's length in each.</dd>
-    <dt>Gate, beat</dt><dd>A gate is a change of state both sides can see in their own memory; a beat runs from one gate to the next (<a href="#beats-and-gates">below</a>).</dd>
+    <dt>Gate, beat</dt><dd>A gate is a change of state that can be read from memory on both sides. A beat is the section from one gate to the next (<a href="#beats-and-gates">below</a>).</dd>
     <dt>Digest</dt><dd>The port's side of the comparison: a text file with one line per tick, written while a full-game ladder segment plays.</dd>
     <dt>Probe</dt><dd>The script that drives the retail game inside the PCSX-Redux emulator and logs what it does.</dd>
-    <dt>Synthetic input</dt><dd>A press the probe adds because the recording ran out before retail reached the gate. Every one is counted.</dd>
+    <dt>Synthetic input</dt><dd>A press that the probe adds because the recording ended before retail reached the gate. Every one is counted.</dd>
   </dl>
   <h3 id="running">Running it</h3>
-  <p>A run is two commands. The first plays a ladder segment on the port and writes the digest; the second cuts the digest into beats, replays them on retail and prints the table.</p>
+  <p>A run needs two commands. The first plays a ladder segment on the port and writes the digest; the second cuts the digest into beats, replays them on retail and prints the table.</p>
 <pre><code>LEGAIA_FGL_ONLY=tetsu_spar LEGAIA_FGL_TRACE=1 LEGAIA_FGL_PIN_RETAIL=1 \
 LEGAIA_FGL_RNG_SEED=0x1a1193df LEGAIA_DIAG_TICK_DIGEST=/path/digest.txt \
 XMODIFIERS=@im=none cargo test -p legaia-engine-shell --profile release-test \
   --test integration full_game_ladder::part_b_ -- --nocapture --test-threads 1
 
 scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3700</code></pre>
-  <p>Three things have to be set up for the two sides to be comparable:</p>
+  <p>To make the two sides comparable:</p>
   <ul>
-    <li><strong>Start both on one random stream.</strong> Read the state's seed word at <code>0x80009010</code> and pass it as <code>LEGAIA_FGL_RNG_SEED</code>, or the draw columns compare two different deals.</li>
-    <li><strong>Run the ladder as <code>full_game_ladder::part_b_</code>.</strong> The digest then holds the seated and pad passes of the one segment, and its last session is the pad pass. The unfiltered name also runs part C and leaves gigabytes of sessions ahead of it.</li>
-    <li><strong>A walk through encounter country parts at the first fight only one side rolls.</strong> To measure the field between fights, take the digest with <code>LEGAIA_FGL_NO_ENCOUNTERS=1</code> and pass <code>--no-encounters</code>, which holds retail's setting byte <code>0x8007B5F8</code> at the value where the encounter routine skips its roll.</li>
+    <li><strong>Start both with the same random numbers.</strong> Read the state's seed word at <code>0x80009010</code> and pass it as <code>LEGAIA_FGL_RNG_SEED</code>. Otherwise the random-draw columns cannot be compared.</li>
+    <li><strong>Run the ladder as <code>full_game_ladder::part_b_</code>.</strong> The digest then contains only the two passes of this segment, first the one that starts from set-up state and then the pad pass, which is the last session. The unfiltered name also runs part C and writes gigabytes of other sessions first.</li>
+    <li><strong>Turn off random encounters for long walks.</strong> Otherwise the two runs separate at the first fight that happens on only one side. Take the digest with <code>LEGAIA_FGL_NO_ENCOUNTERS=1</code> and pass <code>--no-encounters</code>, which keeps retail's setting byte <code>0x8007B5F8</code> at the value where the encounter routine skips its roll.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="beats-and-gates" data-doc="beats-and-gates">
-  <h2>Beats and gates: where the two runs are lined back up</h2>
-  <p>A <em>gate</em> is a change of state both sides can see in their own memory: a script taking hold of the player, a battle opening, a dialogue page finishing its typing. A <em>beat</em> runs from one gate to the next. The engine's run is cut into beats first; retail then plays each beat's pad and the probe waits for the same gate before the next beat starts.</p>
+  <h2>Beats and gates</h2>
+  <p>Examples of gates are a script taking control of the player, a battle starting, or a dialogue page finishing its typing. The engine's run is cut into beats first. Retail then plays each beat's pad, and the probe waits for the same gate before the next beat starts.</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two timelines. The engine's run is cut into four beats at three gates: engaged, page 1, battle. Retail plays the same beats. Beat one ends on retail a few vsyncs later than on the engine: the gap. Beat two reaches its gate early on retail, so the rest of its pad rows are dropped. Beat three's gate does not come when the pad runs out, so retail waits, and after a while a synthetic Cross is pressed and counted. At every gate the next beat's pad starts from where retail really is, so each beat's gap is its own.">
       <defs>
@@ -78,13 +78,13 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
       <text class="dg-sub" x="650" y="294">logged and counted as a finding</text>
       <text class="dg-sub dg-start" x="20" y="320">each beat's pad is timed from its own opening gate, so a gap in one beat is not carried into the next</text>
     </svg>
-    <figcaption>The engine's session above, retail's replay below. The marked slivers are what the table measures: retail's extra vsyncs, and the input the engine's log did not supply.</figcaption>
+    <figcaption>The engine's session is above and retail's replay below. The marked parts are measured in the table: retail's extra vsyncs, and the input that was not in the engine's log.</figcaption>
   </figure>
   <div class="table-wrap"><table>
     <thead><tr><th>Gate</th><th>On the engine</th><th>On retail</th></tr></thead>
     <tbody>
-      <tr><td><code>engaged=0/1</code></td><td>A script context holds the player</td><td>Bit <code>0x80000</code> of the player record's flags at <code>+0x10</code></td></tr>
-      <tr><td><code>battle=0/1</code></td><td>The world's mode is battle</td><td>The mode byte <code>0x8007B83C</code> reads <code>0x15</code>. The battle context pointer outlives the fight, so it says nothing</td></tr>
+      <tr><td><code>engaged=0/1</code></td><td>A script has control of the player</td><td>Bit <code>0x80000</code> of the player record's flags at <code>+0x10</code></td></tr>
+      <tr><td><code>battle=0/1</code></td><td>The world's mode is battle</td><td>The mode byte <code>0x8007B83C</code> reads <code>0x15</code>. The battle context pointer stays set after the fight, so it is not used</td></tr>
       <tr><td><code>scene=NAME</code></td><td>The active scene label</td><td>The scene name at <code>0x8007050C</code></td></tr>
       <tr><td><code>warp</code></td><td>The player moved over 300 units in one tick</td><td>The same, between two vsyncs</td></tr>
       <tr><td><code>page=N</code></td><td>The open box's window reaches state <code>0x19</code></td><td>The pager state <code>_DAT_801F2734</code> reaches <code>0x19</code>; pages are counted, not timed</td></tr>
@@ -93,29 +93,29 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
     </tbody>
   </table></div>
   <ul>
-    <li><strong>Walks are gated on position, not time.</strong> A retail walk and an engine walk start a pass of position apart, and a door or a ledge fires on where the player stands. Each turn is therefore a gate on the spot, and the next leg's pad starts where retail really is.</li>
-    <li><strong>Levels, not edges.</strong> Where a gate is a level (engaged, battle, scene), retail matches the level, so two gates the sides reach in the other order read as a zero-length beat and not a stall. Pages, prompts and action starts are ordinals, so a page only one side shows costs one beat and not the rest of the run.</li>
-    <li><strong>A door holds retail's engaged bit from its trigger to its landing,</strong> where the engine's word stays clear. A retail engaged interval that contains a warp is that hold and does not satisfy an <code>engaged=1</code> gate.</li>
-    <li><strong>Field gates are not cut inside a battle,</strong> where the field player record says nothing. An engaged run shorter than three ticks is a script pulse and is ignored (<code>--min-dwell</code>).</li>
-    <li><strong>The press that moves a battle surface closes its own beat.</strong> The engine's flow byte changes in the row of the press that caused it, so such a gate ends one tick later and keeps the press: it is what the beat repeats if it does not land.</li>
+    <li><strong>Walks use gates on position.</strong> A retail walk and an engine walk differ by one step of movement at the start, and doors and ledges depend on where the player is. Each turn is therefore a gate on the position, and the next part of the walk starts when retail is there.</li>
+    <li><strong>Order of gates.</strong> For the engaged, battle and scene gates, the probe checks the current value and not the moment of change. If the two sides reach two gates in a different order, the result is a beat of zero length and the run does not stall. Pages, prompts and action starts are counted, so a page that only one side shows affects one beat and not the rest of the run.</li>
+    <li><strong>At a door, retail keeps the engaged bit set from the trigger to the arrival,</strong> and the engine's word stays clear. If a retail engaged interval contains a warp, it is such a door and does not count for an <code>engaged=1</code> gate.</li>
+    <li><strong>There are no field gates inside a battle,</strong> because the field player record is not used there. An engaged interval shorter than three ticks is ignored (<code>--min-dwell</code>).</li>
+    <li><strong>A press that changes a battle menu belongs to the beat that it ends.</strong> The engine's flow byte changes in the row of the press that caused it. Such a gate therefore ends one tick later, so that the beat includes the press and can repeat it if retail misses it.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="replaying-a-beat" data-doc="replaying-a-beat">
-  <h2>Replaying a beat: what happens at the closing gate</h2>
-  <p>Each beat's pad rows are timed from its opening gate. A press is held at least two ticks (<code>--min-press</code>), because a one-vsync press can fall between two of retail's game passes and be lost, and a widened press keeps one released tick after it so a run of pulses stays separate edges. What happens at the closing gate depends on who got there first:</p>
+  <h2>Replaying a beat</h2>
+  <p>Each beat's pad rows are timed from its opening gate. A press is held at least two ticks (<code>--min-press</code>), because a one-vsync press can fall between two of retail's game passes and be lost, and at least one released tick follows it, so that repeated presses stay separate. What happens at the closing gate depends on which side arrived first:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>What the probe does</th><th>Where it shows</th></tr></thead>
     <tbody>
       <tr><td>Retail reaches the gate first</td><td>Ends the beat and drops its remaining rows</td><td><code>drop</code> counts the Cross presses among them</td></tr>
-      <tr><td>Retail is late</td><td>Waits. A walking player keeps the beat's last direction held; an engaged player and a battle hold nothing</td><td><code>wait</code></td></tr>
-      <tr><td>A walk closed by a door or a talk comes up short</td><td>Steers to where the engine stood when the gate fired, then keeps pressing the last direction</td><td><code>synthetic_seek</code> and <code>synthetic_push</code> rows; <code>synth</code></td></tr>
-      <tr><td>Retail is still waiting on an engaged beat or a battle prompt after <code>--synth-after</code> vsyncs</td><td>Gives a two-vsync Cross every 30 vsyncs until the gate comes. The usual cause is a page the replay's presses did not close</td><td><code>synthetic_cross</code> rows; <code>synth</code>. A finding, not a repair</td></tr>
-      <tr><td>A battle press did not take</td><td>Repeats the beat's last logged press while the command flow sits on a byte that waits for input, at most <code>--repulse-max</code> times</td><td><code>synthetic_repulse</code> rows; <code>synth</code></td></tr>
-      <tr><td>The gate never comes</td><td>Stops after <code>--max-wait</code> vsyncs</td><td>Status <code>timeout</code>; everything after is unmeasured</td></tr>
+      <tr><td>Retail is late</td><td>Waits. For a walking player the beat's last direction stays pressed; when engaged or in a battle nothing is pressed</td><td><code>wait</code></td></tr>
+      <tr><td>A walk closed by a door or a talk comes up short</td><td>Steers to where the engine's player was at the gate, then keeps pressing the last direction</td><td><code>synthetic_seek</code> and <code>synthetic_push</code> rows; <code>synth</code></td></tr>
+      <tr><td>Retail is still waiting on an engaged beat or a battle prompt after <code>--synth-after</code> vsyncs</td><td>Presses Cross for two vsyncs every 30 vsyncs until the gate comes. The usual cause is a page that the recorded presses did not close</td><td><code>synthetic_cross</code> rows; <code>synth</code>. This is a difference to investigate</td></tr>
+      <tr><td>A battle press had no effect</td><td>Repeats the beat's last logged press while the command flow is on a byte that waits for input, at most <code>--repulse-max</code> times</td><td><code>synthetic_repulse</code> rows; <code>synth</code></td></tr>
+      <tr><td>The gate never comes</td><td>Stops after <code>--max-wait</code> vsyncs</td><td>Status <code>timeout</code>; nothing after it is measured</td></tr>
     </tbody>
   </table></div>
-  <p>Synthetic input is input the engine's log did not supply. Every one is a row in <code>gate_events.csv</code> with the press and what it found, so a run that needed help says where. Nothing is pressed while the action state machine owns the frame, or on a flow byte no surface reads the pad on.</p>
+  <p>Every synthetic input is a row in <code>gate_events.csv</code> with the press and the state at that moment, so the log shows where a run needed help. Nothing is pressed while the action state machine is running, or on a flow byte where no menu reads the pad.</p>
 </section>
 
 <section class="doc-section" id="reading-the-table" data-doc="reading-the-table">
@@ -125,27 +125,27 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
     <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>E</code>, <code>R</code>, <code>gap</code></td><td>The beat's length in engine ticks, in retail vsyncs, and <code>R - E</code></td></tr>
-      <tr><td><code>wait</code>, <code>drop</code>, <code>synth</code></td><td>Vsyncs retail waited past the pad, Cross presses dropped, synthetic inputs</td></tr>
+      <tr><td><code>wait</code>, <code>drop</code>, <code>synth</code></td><td>Vsyncs that retail waited after the pad rows ended, Cross presses dropped, synthetic inputs</td></tr>
       <tr><td><code>pos diff</code></td><td>Retail minus engine player <code>x,z</code> at the closing gate; <code>-</code> in a battle</td></tr>
-      <tr><td><code>E rng</code>, <code>R rng</code></td><td>Draws of the <code>rand()</code> generator over the beat. A <code>+Nj</code> suffix counts values the generator cannot reach from the last one, which is a reseed or a stomp</td></tr>
+      <tr><td><code>E rng</code>, <code>R rng</code></td><td>Draws of the <code>rand()</code> generator over the beat. A <code>+Nj</code> suffix counts values that the generator cannot reach from the last one, which means that the seed was set again or overwritten</td></tr>
     </tbody>
   </table></div>
-  <p>A beat with a small gap and a matching position says the two sides agree <em>there</em>, whatever came before it. That is what the resynchronisation buys. A second table, <code>page waits</code>, has a row per page gate: when each side's pager finished the page, their difference (which carries the drift of the beats before it) and the part this page added.</p>
+  <p>A beat with a small gap and a matching position means that the two sides agree in <em>that</em> beat, even if earlier beats differed. A second table, <code>page waits</code>, has a row per page gate. It shows when each side's pager finished the page, their difference (including the drift of earlier beats) and how much this page added.</p>
   <aside class="callout callout-limit">
-    <p class="callout-title">What it cannot see</p>
-    <p>What a player on retail would have pressed instead. The replay plays the port's own pad, so each row says how retail answers those presses over one beat. It gates nothing.</p>
+    <p class="callout-title">What it does not show</p>
+    <p>The replay does not show what a player on retail would have pressed. It plays the port's pad recording, and each row shows how retail reacts to those presses over one beat. It has no pass or fail.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="what-the-town01-run-shows" data-doc="the-town01-run">
-  <h2>What the Rim Elm run shows</h2>
-  <p>The first run replays the walk to Tetsu, the talk and the sparring fight from a Rim Elm free-roam state. With every surface gated, the fight replays to its end.</p>
+  <h2>Results of the Rim Elm run</h2>
+  <p>The first run replays the walk to Tetsu, the talk and the sparring fight from a Rim Elm free-roam state. With a gate on every menu of the battle, the fight replays to its end.</p>
   <ul>
-    <li><strong>Engaged holds.</strong> Retail holds the player's engaged bit across a door's whole trigger-to-landing run, and across the talk to Tetsu from its first page to its last.</li>
-    <li><strong>The fight's opening.</strong> Retail's command flow walks <code>0xFD</code>, <code>0x00</code>, <code>0x0A</code>, <code>0x0B</code>, <code>0x14</code>, <code>0x1E</code> before the first round prompt. The action state machine passes through <code>0x5A</code> after every action, between two actors of one round as well as at a round's end, so the prompt is gated on the command flow's <code>0x1E</code>.</li>
-    <li><strong>One-vsync presses get lost.</strong> With one-tick presses two of the talk's page turns wait on a synthetic Cross and the first round prompt ignores six logged pulses; with two-tick presses the same turns close on the logged presses.</li>
-    <li><strong>The ring.</strong> Up in the command ring opens the item window on retail as on the engine. Both sides ignore the ring for about 16 ticks after entering it, and a mash merged into one solid hold gives retail a single edge that lands before the ring shows.</li>
-    <li><strong>Every surface holds the pad for its glide.</strong> The engine dispatches on the eighteenth tick after the flow byte moves and retail about two vsyncs later, on its two-vsync pass:</li>
+    <li><strong>Engaged bit.</strong> Retail keeps the player's engaged bit set at a door from the trigger to the arrival, and during the talk to Tetsu from its first page to its last.</li>
+    <li><strong>The fight's opening.</strong> Retail's command flow goes through <code>0xFD</code>, <code>0x00</code>, <code>0x0A</code>, <code>0x0B</code>, <code>0x14</code>, <code>0x1E</code> before the first round prompt. The action state machine passes through <code>0x5A</code> after every action, between two actors of one round as well as at a round's end, so the gate for the prompt uses the command flow's <code>0x1E</code>.</li>
+    <li><strong>One-vsync presses get lost.</strong> With one-tick presses, two of the talk's page turns wait for a synthetic Cross and the first round prompt misses six logged presses. With two-tick presses, the same pages close on the logged presses.</li>
+    <li><strong>The command ring.</strong> Up in the ring opens the item window on both sides. Both ignore input for about 16 ticks after entering the ring. If repeated presses are merged into one long press, retail sees a single press, and it comes before the ring is shown.</li>
+    <li><strong>Every battle menu ignores the pad while it slides in.</strong> The engine acts on input on the eighteenth tick after the flow byte changes. Retail runs one pass every two vsyncs and acts about two vsyncs later:</li>
   </ul>
   <div class="table-wrap"><table>
     <thead><tr><th>Surface entered</th><th>Engine ticks to the next surface</th><th>Retail vsyncs to the next surface</th></tr></thead>
@@ -158,9 +158,9 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
     </tbody>
   </table></div>
   <ul>
-    <li><strong>Where the actions differ.</strong> A round's actions run the same states on both sides with the same dwell except at the close of each: <code>0x51</code> holds 62 ticks on the engine against 76 vsyncs on retail, and retail then walks <code>0x5A</code> where the engine walks <code>0x00</code>. The item band and the Spirit band are shorter on the engine.</li>
-    <li><strong>The boxes that close themselves.</strong> Retail's first-round box and its sign-off box wait for a press and otherwise close on their own hold: with no Cross offered, retail spends 364 vsyncs in <code>0x14</code> and 427 in <code>0xC8</code> before the fight closes. A press skips the long hold on both sides.</li>
-    <li><strong>The hits are one kernel.</strong> The thirteen melee hits of this fight, fed through the port's <code>physical_rolls</code> with retail's stats and retail's own <code>rand()</code> draws, give retail's raw and guarded damage on every hit. The two sides' damage differs only where the rolls and swing counts differ, and those follow the random stream, which parts in the first round.</li>
+    <li><strong>Where the actions differ.</strong> A round's actions run the same states on both sides for the same time, except at the end of each: <code>0x51</code> takes 62 ticks on the engine and 76 vsyncs on retail, and retail then goes to <code>0x5A</code> where the engine goes to <code>0x00</code>. The states for items and for Spirit are shorter on the engine.</li>
+    <li><strong>Boxes that close without a press.</strong> Retail's first-round box and its last box wait for a press, and close after a time without one. With no Cross, retail spends 364 vsyncs in <code>0x14</code> and 427 in <code>0xC8</code> before the fight ends. A press skips the wait on both sides.</li>
+    <li><strong>The damage calculation matches.</strong> The thirteen melee hits of this fight, fed through the port's <code>physical_rolls</code> with retail's stats and retail's own <code>rand()</code> draws, give retail's raw and guarded damage on every hit. The two sides' damage differs only where the rolls and swing counts differ, and those depend on the random numbers, which differ from the first round on.</li>
   </ul>
 </section>
 

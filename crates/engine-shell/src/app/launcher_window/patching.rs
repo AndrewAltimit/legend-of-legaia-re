@@ -6,7 +6,7 @@
 
 use super::*;
 use launcher::{DiscText, LanguageOffer, Patch, PatchProblem, Patched};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 /// A patched copy being made.
 pub(super) struct PatchJob {
@@ -15,6 +15,8 @@ pub(super) struct PatchJob {
     /// The percentage on the screen.
     shown: u8,
     name: String,
+    /// Set to end the run early ([`LauncherApp::stop_patching`]).
+    stop: Arc<AtomicBool>,
 }
 
 /// The Mods page's heading over the languages.
@@ -61,8 +63,15 @@ impl LauncherApp {
         let percent = Arc::new(AtomicU8::new(0));
         let (done, answer) = std::sync::mpsc::channel();
         let at = percent.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = stop.clone();
         std::thread::spawn(move || {
-            let made = patch.apply(&bases, &out_dir, |p| at.store(p, Ordering::Relaxed));
+            let made = patch.apply(
+                &bases,
+                &out_dir,
+                |p| at.store(p, Ordering::Relaxed),
+                &stopped,
+            );
             let _ = done.send(made);
         });
         self.patching = Some(PatchJob {
@@ -70,20 +79,57 @@ impl LauncherApp {
             percent,
             shown: 0,
             name,
+            stop,
         });
         self.show_patching();
     }
 
     fn show_patching(&mut self) {
         if let Some(job) = &self.patching {
+            // The copy is written, but putting the patch on it and checking
+            // that it plays take as long again on a slow drive: a full bar
+            // that stood there read as stuck.
+            if job.stop.load(Ordering::Relaxed) {
+                self.status = Some(vec![("Stopping...".into(), DIM)]);
+                return;
+            }
+            let how_far = if job.shown >= 100 {
+                format!("Applying {}... almost done", job.name)
+            } else {
+                format!("Applying {}... {}%", job.name, job.shown)
+            };
+            let esc = self
+                .pad_last
+                .map_or_else(|| "Esc".to_string(), |g| self.pad_label("Circle", g));
             self.status = Some(vec![
-                (format!("Applying {}... {}%", job.name, job.shown), GOLD),
+                (how_far, ACCENT),
                 (
-                    "Making a copy of your disc with it. Your own disc is not changed.".into(),
+                    format!(
+                        "Making a copy of your disc with it. Your own disc is not changed. {esc} \
+                         stops."
+                    ),
                     DIM,
                 ),
             ]);
             self.win.request_redraw();
+        }
+    }
+
+    /// End the run early. Its thread removes the unfinished copy and answers;
+    /// [`Self::poll_patching`] says so.
+    pub(super) fn stop_patching(&mut self) {
+        if let Some(job) = &self.patching {
+            job.stop.store(true, Ordering::Relaxed);
+            self.show_patching();
+        }
+    }
+
+    /// The launcher is closing: end the run and wait for its unfinished
+    /// copy, a whole disc's size, to be removed.
+    pub(super) fn drop_patching(&mut self) {
+        if let Some(job) = self.patching.take() {
+            job.stop.store(true, Ordering::Relaxed);
+            let _ = job.answer.recv_timeout(Duration::from_secs(5));
         }
     }
 
@@ -112,8 +158,17 @@ impl LauncherApp {
         };
         evl.set_control_flow(ControlFlow::Wait);
         let name = job.name.clone();
+        let stopped = job.stop.load(Ordering::Relaxed);
         self.patching = None;
+        self.patch_ended = Some(Instant::now());
         match made {
+            Err(_) if stopped => {
+                self.status = Some(vec![(
+                    format!("Stopped. {name} was not applied, and your disc is as it was."),
+                    DIM,
+                )]);
+                self.win.request_redraw();
+            }
             Ok(made) => self.use_patched(made),
             Err(e) => self.patch_refused(&name, &e),
         }

@@ -143,8 +143,15 @@ impl FieldActors {
             return;
         };
         let mut players = std::collections::BTreeMap::new();
+        // A pack map's people borrow clips for models of their own shape.
+        let retail_models = scene.overrides.is_none();
         for e in &n.pack.entries {
             let slot = e.placement.index as u8;
+            // A scene model's node has the model's own object count; a party
+            // model's is resized to its clips' ten.
+            if retail_models && !e.special {
+                host.world.seat_npc_node_objects(slot, e.nobj as usize);
+            }
             let bundle = Self::clip_bank(host, banks, slot, e.special);
             let (Some(b), Some(rec)) = (bundle, (e.placement.anim_id as usize).checked_sub(1))
             else {

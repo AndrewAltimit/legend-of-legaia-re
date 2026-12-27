@@ -26,15 +26,19 @@ asset-viewer battle-scene [--queued-action N]   # battle-action SM driver
 asset-viewer world <SCENE> [--max-actors N]     # engine-core World composite demo
 ```
 
-With no subcommand (a double-click in a file manager) the viewer runs `prot`
-on `extracted/PROT.DAT` in the current folder, else `PROT.DAT` there, else
-`extracted/PROT.DAT` beside the binary. With none of them, a start from a
-terminal prints how to make one (and that `legaia-explorer` browses a disc
-image directly); a double-click, with no terminal to read that in, gets a
-desktop dialog instead (`src/first_run.rs`) with *Choose folder...* (the
-extracted folder, or the one holding it, which the viewer then browses) and
-*Legaia Explorer* (started from the release archive or the build folder,
-`legaia_app_theme::release_layout::find_explorer`). On Windows the viewer
+`asset-viewer <FILE>` browses a disc image (`.bin` / `.cue`), an extracted
+folder or a `PROT.DAT` (`src/source.rs`); `prot` takes the same. With no
+argument the viewer browses `extracted/PROT.DAT` in the current folder, else
+`PROT.DAT` there, else `extracted/PROT.DAT` beside the binary, else the
+archive it showed last. With none of them its first screen comes up
+(`src/home.rs`): the discs the launcher and Legaia Explorer already use
+(`source::known_discs`), a file window for a disc image or an extracted
+folder, and Legaia Explorer
+(`legaia_app_theme::release_layout::find_explorer`). `O` brings the screen
+back over an open archive, a dropped file opens, and a file that does not open
+says on that screen what is wrong with it. The screen is painted in software in
+the `legaia_app_theme` palette, in the theme the launcher's *Menu colours* row
+sets. A controller works the browse views (`src/pad.rs`). On Windows the viewer
 is a `windows`-subsystem program, so a double-click opens no console window
 at all; a start from `cmd.exe` or PowerShell attaches to that terminal
 (`AttachConsole`) so help, log and errors print there, and the prompt comes
@@ -132,7 +136,7 @@ The keys are drawn in the window, over the preview, at start and on `H` or
 `F1` (any key closes them), with the entry's full name, which the title bar
 cuts short; the font is the dialog font of the first extracted tree at or
 above a path the viewer was given, or `extracted/` in the working directory.
-With no font found the title carries the key list instead. While a number is
+With no font found the built-in one is used. While a number is
 typed the title shows it; an out-of-range number says the valid range there.
 `Esc` cancels a typed number, and otherwise quits. An entry with nothing to
 draw (a table, a script, a sound bank) is not left as an empty window: the

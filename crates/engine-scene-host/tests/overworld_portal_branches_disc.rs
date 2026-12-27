@@ -185,3 +185,50 @@ fn map01_installs_the_object_bound_garmel_mouth() {
     }
     eprintln!("[ran] map01 object portals: open {open:?}; 0x19A {shut:?}");
 }
+
+/// `map03` P2[13] plays the Soren's take-off before its change to `son`, so
+/// the crossing runs it as a script; the plain entrances keep the entity SM.
+#[test]
+fn the_entrance_to_the_soren_camp_plays_its_flight_first() {
+    use legaia_engine_field::man_field_scripts::partition2_record_path_trace;
+    use legaia_engine_scene_host::scene_host::SceneTickEvent;
+    let Some(extracted) = extracted_dir() else {
+        return;
+    };
+    let index = ProtIndex::open_extracted(&extracted).expect("open PROT");
+    let man = Scene::load(&index, "map03")
+        .expect("load map03")
+        .field_man_payload(&index)
+        .expect("MAN")
+        .expect("map03 has a MAN");
+    let mf = legaia_scene_formats::man_section::parse(&man).expect("parse MAN");
+    let staged = |rec: usize| {
+        partition2_record_path_trace(&mf, &man, rec, &|_| false)
+            .expect("walks")
+            .staged
+    };
+    assert!(staged(13));
+    assert!(!staged(3), "Nivora Ravine's entrance only changes scene");
+
+    let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+    host.enter_world_map_scene("map03").expect("enter map03");
+    let slot = usize::from(host.world.player_actor_slot.expect("player"));
+    for _ in 0..3 {
+        host.tick().expect("tick");
+    }
+    // The retail film's own seat on the entrance tile.
+    host.world.actors[slot].move_state.world_x = 5824;
+    host.world.actors[slot].move_state.world_z = 10816;
+    let (mut flight, mut entered) = (0usize, None);
+    for _ in 0..3000 {
+        if let SceneTickEvent::SceneEntered { name } = host.tick().expect("tick") {
+            entered = Some(name);
+            break;
+        }
+        flight += usize::from(host.world.cutscene_timeline_active());
+    }
+    assert_eq!(entered.as_deref(), Some("son"));
+    // The Soren's lift alone runs `0x2D0` vsyncs (`CC 2A 42 2E 04 D0 02`).
+    assert!(flight > 0x2D0, "the flight was cut to {flight} ticks");
+    eprintln!("[ran] map03 -> son after {flight} ticks of its record");
+}

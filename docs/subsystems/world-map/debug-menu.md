@@ -54,12 +54,13 @@ digits wide. This is not a camera angle: the arm forms neither `_DAT_80089120` n
 
 ### `CLOSED` rows
 
-`MAP CHANGE` and `CARD OPTION` read `CLOSED` when `_DAT_8007B868` is set. The flag only selects
-the string. Cases 0 and 1 of `FUN_801EAD98` read it and branch on zero (`0x801EAE40` /
-`0x801EB31C`), loading the row's own label on the zero leg and `CLOSED` on the fall-through; no
-other arm consults it. `DevMenuSession::row_label` is that selection.
-`DevMenuSession::closed_gate` is a host input that defaults to `0` (nothing in the engine
-publishes `_DAT_8007B868`), so every row draws its name, as retail does with the gate clear.
+`MAP CHANGE` and `CARD OPTION` read `CLOSED` when `_DAT_8007B868` is set. The flag only
+selects the string. Cases 0 and 1 of `FUN_801EAD98` read it and branch on zero
+(`0x801EAE40` / `0x801EB31C`): with zero they load the row's own label, otherwise
+`CLOSED`. No other case reads it. `DevMenuSession::row_label` makes the same choice.
+`DevMenuSession::closed_gate` is a host input that defaults to `0` (nothing in the
+engine publishes `_DAT_8007B868`), so every row draws its name, as retail does with the
+flag clear.
 
 <a id="fun_801eca08---world-map-panel-sizer--list-picker-256-bytes"></a>
 
@@ -118,12 +119,13 @@ The cursor step is named `dev_menu_cursor_step` because `legaia_engine_minigames
 has a free function called `cursor_step`, and the port catalog's reachability pass identifies free
 functions by name ([`stale-not-wired-triage.md`](../../tooling/stale-not-wired-triage.md)).
 
-The host is `legaia_engine_menus::dev_menu_host::DevMenuSession`, the engine's opt-in developer
-screen. Its row list is the subset whose backing state the engine has, and each row carries
-retail's own list index (`DevMenuRow::retail_index`), so the `CLOSED` string, row formatter, panel
-geometry, cursor step and draw gate are all retail's kernels. Both hosts drive the screen through
-`tick_host(world, camera, edge, held)` (engine-core's `DevMenuWorldExt`, the `World` seam), which
-also carries the `CAMERA` row's state in and out.
+The screen is `legaia_engine_menus::dev_menu_host::DevMenuSession`, the engine's opt-in
+developer screen. It lists only the rows whose backing state the engine has. Each row
+stores retail's own list index (`DevMenuRow::retail_index`), so the `CLOSED` string, row
+formatter, panel geometry, cursor step and draw gate all come from the ported retail
+kernels. Both hosts drive the screen through `tick_host(world, camera, edge, held)`
+(engine-core's `DevMenuWorldExt`, implemented for `World`), which also passes the
+`CAMERA` row's state in and out.
 
 The drawing half is in `engine-ui`, in place of retail's GPU-packet emitters `FUN_8001AA68` /
 `FUN_80034B78` / `FUN_80034E4C` / `FUN_8003C1F8` / `FUN_8003CC98`:
@@ -254,13 +256,12 @@ linear flow. It is the same body.
 
 ### Port of the panel windows
 
-`legaia_engine_field::world_map_panel` carries the first two: `PanelCommand` /
-`PanelEffect` / `decode_panel_command` / `run_panel_script` /
-`party_panel_geometry` for `FUN_801E9B3C` and `list_cursor_input` for
-`FUN_801E9DC8`. `legaia_engine_dev_menu::dev_menu_action` carries
-`FUN_801EA9B0`'s bound, park-phase and constant-return contract, one crate
-below both the field kernels and the menu front end whose dev-menu screen
-calls it. The cheat arms' global pokes are not modelled.
+`legaia_engine_field::world_map_panel` has the first two: `PanelCommand` / `PanelEffect`
+/ `decode_panel_command` / `run_panel_script` / `party_panel_geometry` for
+`FUN_801E9B3C` and `list_cursor_input` for `FUN_801E9DC8`.
+`legaia_engine_dev_menu::dev_menu_action` ports `FUN_801EA9B0`'s bound, park phase and
+constant return. It is one crate below both the field kernels and the menu front end
+whose dev-menu screen calls it. The global pokes of the cheat rows are not modelled.
 
 `legaia_engine_field::world_map_panel_host::PanelWindowHost` owns the
 `0x801F2B98` descriptor array and one window object per slot; `run_script`

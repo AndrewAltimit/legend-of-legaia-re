@@ -477,8 +477,11 @@ impl VenueCameraDriver {
                     self.camera.wind_up(facing, step);
                 }
             }
-            P::Flight | P::Snapped => {}
-            P::Waiting | P::Hooked => {
+            P::Flight => {}
+            // The line breaks in the lure tick's tail (`0x801D3C0C`), behind
+            // the pose write of that same tick: the break's own frame still
+            // moves the camera, and the frames after it have no lure.
+            P::Waiting | P::Hooked | P::Snapped => {
                 if let Some(found) = f.in_water {
                     let heading = lure_heading(found.spawn, found.lure);
                     self.camera.in_water(facing, heading, found.record, step);
@@ -492,6 +495,7 @@ impl VenueCameraDriver {
         // tick's in-water pose and the line actor's close-up run after it.
         let lagged = match f.phase {
             P::Waiting | P::Hooked => true,
+            P::Snapped => f.in_water.is_some(),
             P::Landed => {
                 matches!(self.catch, Catch::CloseUp(..))
                     || (matches!(self.catch, Catch::Restored) && f.close_up_done)
@@ -718,6 +722,27 @@ mod tests {
         d.frame(frame(P::Idle));
         assert_eq!(d.camera().tr, [0, 0x580, 0x974]);
         assert_eq!(d.camera().rot, [0, 0, 0]);
+    }
+
+    /// The break's own frame still turns the camera with the lure; the frames
+    /// after it have no lure and hold the pose.
+    #[test]
+    fn the_break_frame_still_follows_the_lure() {
+        use crate::fishing::PondPhase as P;
+        let mut d = VenueCameraDriver::default();
+        d.frame(frame(P::Idle));
+        for _ in 0..4 {
+            d.frame(frame(P::Hooked));
+        }
+        let before = *d.camera();
+        d.frame(frame(P::Snapped));
+        let broke = *d.camera();
+        assert_ne!(broke, before, "the break frame moves on");
+        d.frame(VenueCameraFrame {
+            in_water: None,
+            ..frame(P::Snapped)
+        });
+        assert_eq!(*d.camera(), broke, "and the camera holds after it");
     }
 
     #[test]

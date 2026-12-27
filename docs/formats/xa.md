@@ -105,12 +105,12 @@ The predictor history is the full-precision reconstructed `value`, **not** the r
 
 The 8-bit mode (subheader `coding_info` bits 4..5 = `01`) uses the **same 128-byte group** but packs **4 sound units of 28 full-byte samples** instead of 8 nibble units:
 
-- **Parameter bytes (0..16).** The 4 unit params live at bytes 0..4, mirrored three more times at 4..8 / 8..12 / 12..16; the live copy is bytes 0..4. Same `(filter << 4) | range` encoding.
+- **Parameter bytes (0..16).** The 4 unit parameters are at bytes 0..4, and three more copies are at 4..8 / 8..12 / 12..16. The decoder uses bytes 0..4. The encoding is the same `(filter << 4) | range`.
 - **Sample bytes (16..128).** 28 lines of 4 bytes; unit `u` reads byte `u` of each line (one full 8-bit sample per byte, no nibble split).
-- **Reconstruction.** Identical filter math, but the sample sits in the top byte of the 16-bit word before the gain shift: `shifted = (sign_extend(byte, 8) << 8) >> range` (8 bits of headroom vs the 4-bit path's 12). The 8-bit byte is signed (`0x80` = -128).
+- **Reconstruction.** The filter calculation is the same, but the sample is placed in the top byte of the 16-bit word before the range shift: `shifted = (sign_extend(byte, 8) << 8) >> range` (a shift of 8 bits, compared with 12 in 4-bit mode). The 8-bit byte is signed (`0x80` = -128).
 - **Stereo de-interleave.** LEFT = even units (0,2), RIGHT = odd units (1,3), pairing `(0,1),(2,3)`.
 
-This yields 112 samples/group (4 × 28) vs the 4-bit path's 224. Select it with `psx_xa::DecodeOptions { bits: BitsPerSample::Eight, .. }` (the demux path maps each channel's reported width automatically; the CLI exposes `--bits 8`). The whole NA corpus is 4-bit, so 4-bit is the default and the 8-bit path is exercised by synthetic unit tests (silence, full-byte sign-extension, the stereo split).
+This gives 112 samples per group (4 × 28), compared with 224 in 4-bit mode. Select it with `psx_xa::DecodeOptions { bits: BitsPerSample::Eight, .. }` (the demultiplexer uses the width that each channel reports; the CLI exposes `--bits 8`). All XA audio on the NA disc is 4-bit, so 4-bit is the default. The 8-bit decoder is tested only with invented data (silence, full-byte sign extension, the stereo split).
 
 ## Demuxing
 
@@ -126,9 +126,8 @@ channel mode read from its own subheaders (no guessed global rate):
     --out extracted/xa_demux
 ```
 
-One WAV lands per `(file_no, ch_no)` channel under `extracted/xa_demux/`, named
-`<xa-stem>_fileN_chM.wav`. The single-file `xa demux-disc --lba --size` variant
-targets one entry by directory offset. `legaia-extract` runs the demux
+It writes one WAV per `(file_no, ch_no)` channel to `extracted/xa_demux/`, named
+`<xa-stem>_fileN_chM.wav`. `xa demux-disc --lba --size` extracts a single file, given its position on the disc. `legaia-extract` runs the demux
 automatically and writes the WAVs to `extracted/XA_WAV/`.
 
 Pacing is data-driven per channel. The decoder handles 4-bit and 8-bit widths
@@ -142,7 +141,7 @@ warning rather than mis-decoded.
 Legaia's XA files use the standard interleave. They look non-standard when the sectors are read as Form 1, which keeps 2048 bytes of each and:
 
 1. **drops 276 bytes of audio per sector** (Form 2 payload is 2324 bytes), and
-2. **collapses every channel into one shuffled byte sequence**, because the per-sector `(file_no, ch_no)` subheader is discarded.
+2. **mixes all channels into one byte sequence that cannot be separated again**, because the per-sector `(file_no, ch_no)` subheader is lost.
 
 In that stream only about 10 % of 128-byte sound groups pass the standard XA validation rule `bytes 8..16 == bytes 0..8`, and a stereo track read as mono plays at 2x speed.
 
@@ -161,7 +160,7 @@ and [Playback level](../subsystems/audio/voice-shouts.md#the-cd-input-volume).
 
 ## Scope limits
 
-- 8-bit ADPCM is decoded but has no disc to test against. Every channel on the NA disc is 4-bit at 37.8 kHz ([settled](../reference/re-settled-threads/audio.md)), so the 8-bit path (see "Sound-group decode (8-bit)" above) is covered by synthetic unit tests only. It is wired through the demux, CLI and cutscene consumers, which map each channel's reported width, so a disc that uses 8-bit would decode without code changes; it is not verified bit-exact against a real 8-bit reference.
+- 8-bit ADPCM is decoded but has no disc to test against. Every channel on the NA disc is 4-bit at 37.8 kHz ([settled](../reference/re-settled-threads/audio.md)), so the 8-bit path (see "Sound-group decode (8-bit)" above) is covered by synthetic unit tests only. The demultiplexer, the CLI and the cutscene player all use the width that each channel reports, so a disc with 8-bit audio would decode without code changes; it is not verified bit-exact against a real 8-bit reference.
 - Which event plays which channel is not part of this format. `demux-disc` emits one WAV per channel keyed by `(file_no, ch_no)`. The clip → channel routing is game logic: the voice-cue dispatchers and SCUS cue tables in [`audio/voice-clips.md`](../subsystems/audio/voice-clips.md) and the movie channel selection in [`cutscene.md`](../subsystems/cutscene.md#xa-channel-selection). The extracted WAV filenames carry no scene labels.
 
 ## Provenance
@@ -171,8 +170,8 @@ and [Playback level](../subsystems/audio/voice-shouts.md#the-cd-input-volume).
 | Mode 2 / Form 2 sector layout | PSX BIOS docs + `psx-iso::raw` |
 | Subheader interpretation | [`crates/xa/src/demux.rs`](../../crates/xa/src/demux.rs) |
 | 4-bit ADPCM filter coefficients | [`crates/xa/src/lib.rs`](../../crates/xa/src/lib.rs) |
-| Sound-group decode (param + nibble layout, predictor) | bit-exact, sample-for-sample, against an external lossless reference decode of a real cutscene track; pinned by the disc-gated `xa_pcm_matches_reference` oracle in [`crates/xa/tests/pcm_reference.rs`](../../crates/xa/tests/pcm_reference.rs). |
-| Form-1-truncation diagnosis | direct comparison: 90 % of 128-byte groups in the truncated `extracted/XA/*.XA` bytes fail the `bytes 8..16 == bytes 0..8` invariant; the demuxed channels pass. |
+| Sound-group decode (param + nibble layout, predictor) | every sample equal to an independent lossless decode of a real cutscene track; checked by the disc-gated test `xa_pcm_matches_reference` in [`crates/xa/tests/pcm_reference.rs`](../../crates/xa/tests/pcm_reference.rs). |
+| Form-1-truncation diagnosis | direct comparison: 90 % of 128-byte groups in the truncated `extracted/XA/*.XA` bytes fail the check `bytes 8..16 == bytes 0..8`; the demultiplexed channels pass. |
 
 ## See also
 

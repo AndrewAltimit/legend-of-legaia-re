@@ -42,7 +42,7 @@ matching option of `play-window` in a terminal.
 |---|---|---|---|
 | Fullscreen | Fill the screen with a borderless window. | off | `F11`, `Alt`+`Enter` |
 | Window size | The game window's size when not fullscreen: 480 to 1440 lines tall in steps of the PlayStation's 240, as wide as *Aspect* draws the picture. Dragging its edge still resizes it. | 720 lines (1280x720 on a 16:9 screen); 960 or 1440 on a first start on a 1440p or 4K screen the desktop leaves at 100% | - |
-| Pixel-exact scaling | Hold the picture to a whole multiple of 320x240, black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges. | off | - |
+| Pixel-exact scaling | Keep the picture at a whole multiple of 320x240, with black around it: 960 lines on a 1080p screen. Off: the picture reaches the edges. | off | - |
 | Aspect | Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars. | Match window | - |
 | Resolution | Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it. | Window | - |
 | Automatic quality | Where the picture runs slow for a while, turn the heaviest effects off until you close the game. Your settings stay as they are. | on | - |
@@ -102,15 +102,15 @@ off.
 |---|---|---|---|---|
 | Free-angle movement | Walk at any angle. Off keeps the original eight directions. | on | `R` | - |
 | Action movement | A faster, platformer-style walk in towns and dungeons: Square jumps (twice in the air), R2 dashes. Not in the original. | off | - | `--action-movement` |
-| Instant controls | Your character answers a button on the frame you press it. Off acts on it a frame late, as the original does. | on | - | off = `--no-instant-controls` |
-| Skip loading pauses | Skips the black loading holds around menus, shops, doors and battles, which the original waits through. | on | - | off = `--load-pauses` |
+| Instant controls | Your character reacts to a button on the frame you press it. Off reacts a frame later, as the original does. | on | - | off = `--no-instant-controls` |
+| Skip loading pauses | Skips the black loading screens around menus, shops, doors and battles, where the original waits for the disc. | on | - | off = `--load-pauses` |
 | [Cast speed controls](playing-and-viewing.md#speed-up-or-skip-a-long-spell) | During a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn. Damage and results are the same. | on | Cross / Triangle during a cast | - |
 | Smarter monsters | Monsters aim single-target attacks at your weakest party member, not at random. Harder than the original. | off | - | `--smart-monsters` |
 | Saved-chain Arts list | In battle, Arts opens a list of your saved combos to pick from, instead of entering each press ([below](#the-saved-chain-arts-list)). | off | - | `--arts-saved-list` |
 | Heal numbers | Show the amount, in green, over a character healed in battle. The original only counts the HP figure up. | off | - | on = `--heal-numerals` |
 | Reduce flashing | Softens fast-flashing light effects (a photosensitivity guard). Off shows them exactly as the original does. | on | - | - |
-| Pause when not focused | Hold the game and its music still while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming. | off | - | - |
-| Stick dead zone | How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Higher ignores a worn stick's drift; lower answers a lighter push. | 50% | - | - |
+| Pause when not focused | Pause the game and its music while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming. | off | - | - |
+| Stick dead zone | How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Raise it if a worn stick drifts. Lower it to react to a lighter push. | 50% | - | - |
 
 [Smooth
 actors](../subsystems/field-locomotion.md#smooth-field-actors-enhancement)
@@ -126,12 +126,12 @@ the stick dead zone is in the *Controls* card.
 | Run-away EXP | Running away from a battle still earns a little experience. The original gives nothing for fleeing. | off | `--flee-exp` |
 | Bonus equipment drops | Now and then a won battle also gives a random piece of equipment, on top of the normal drop. | off | `--equipment-drops` |
 | Save anywhere | The pause menu's Save works everywhere, not only on the world map and at save points as in the original. | off | `--save-anywhere` |
-| Fortress battles fix | Fixes Jette's fortress having no battles and a dead Door of Light after escaping the floating castle with under a minute left. | on | off = `--no-fortress-encounter-fix` |
+| Fortress battles fix | Fixes a bug where Jette's Fortress has no battles and its Door of Light does not work, if you escaped the Floating Castle with under a minute left. | on | off = `--no-fortress-encounter-fix` |
 | Tetsu spar order fix | Sparring with Tetsu before Mei measures you still counts, so the hunters come home. In the original the game cannot go on. | on | off = `--no-tetsu-spar-fix` |
-| Enemy items aim at enemies | The Point Card and Lippian Flute aim only at monsters. In the original one press can turn them on your party. | on | off = `--no-enemy-item-cursor-fix` |
+| Enemy items aim at enemies | The Point Card and Lippian Flute aim only at monsters. In the original one button press can aim them at your own party. | on | off = `--no-enemy-item-cursor-fix` |
 | Boss casts respect jewels | Elemental jewels and guards protect against the bosses' signature attacks too, which the original lets through. | off | `--jewel-fix` |
 | Battle freeze guard | Stops a rare original bug where a battle freezes with the camera circling forever after a party member's HP gauge stops counting. | on | off = `--no-hp-readout-guard` |
-| Stoned foes keep their size | After Iota's attack, a monster turned to stone stands back at full size. The original leaves it shrunk to a sliver. | on | off = `--no-stone-scale-fix` |
+| Stoned foes keep their size | After Iota's attack, a monster turned to stone returns to full size. The original leaves it shrunk very thin. | on | off = `--no-stone-scale-fix` |
 | Bio Castle from any side | Walking into the Bio Castle from any side takes you in. The original opens its door from the west only. | on | off = `--no-bio-castle-approach` |
 
 #### Battle tuning
@@ -151,6 +151,14 @@ the engine can run without a patched disc. Each matches an option of
 `legaia-patcher`, except the battle freeze guard, which is the engine's own
 fix. [Gameplay tweaks](../subsystems/gameplay-tweaks.md) describes each one
 and lists the patcher features that the engine does not have.
+
+Smarter monsters and the rows of *Battle tuning* belong to a game once it has
+begun. In the launcher and on the title screen they are what a new game starts
+with, and the New Game rules screen opens on them. While you play, the same
+rows show the values of your game: change one and only this game changes, and
+its saves keep the value. If you started on a difficulty such as Hard, the
+change makes it *Custom*. The flags are starting values too, so they do not
+change a game you load.
 
 On the play page you can also set the two rates for one visit in the address:
 `?exp-rate=2` or `?gold-rate=1.5x`. They are not stored.
@@ -200,9 +208,9 @@ It also brings back the original's pacing:
 |---|---|---|
 | Opening the pause menu or a shop, and going back to the map | About a second on the last picture, then on black, while it loads | Opens and closes at once |
 | Backing out of the Save or Load screen | Black for almost two seconds; a button press cuts it short | At once |
-| A door | Holds black for three to four seconds while the next scene loads, longer when the music changes | Enters the next scene at once |
-| The way into a battle | Holds black for two to three seconds after the screen breaks up, with the battle music playing | At once |
-| The way back from a battle | Holds black for five to seven seconds | At once |
+| A door | Black for three to four seconds while the next scene loads, longer when the music changes | Enters the next scene at once |
+| The way into a battle | Black for two to three seconds after the screen breaks up, with the battle music playing | At once |
+| The way back from a battle | Black for five to seven seconds | At once |
 | The start of a Muscle Dome round | Black for two to three seconds after the round card | At once |
 | The L1 overworld map | Runs at twelve frames a second, panning a tile at a time | Moves every frame at the same speed and reads every button tap |
 | Reading the controller on the field and the world map | Once a game frame, acting on a press two screen refreshes late, so a very short tap can be missed | Reads a press at the next refresh |
@@ -260,11 +268,11 @@ for a single session.
   (`4:3`, `16:10`, `21:9`, `window`), `?render-scale=native` (`window`, `2x`,
   `3x`, `4x`) and `?ui-layout=wide` (`original`, `wide-large`).
 
-#### Where 4:3 still shows
+#### Screens that stay 4:3
 
 - The logos, the title, the New Game rules and the movies are 4:3 pictures, so
   they have black at the sides.
-- A few rooms end just past the old screen edge, so the sides show darkness
+- A few rooms end just past the edge of the original picture, so the sides show darkness
   beyond them.
 - The special openings of a few battles (a curtain, a swirl and two particle
   bursts) play in the middle with black beside them. The usual shatter covers
@@ -285,9 +293,9 @@ The picture reaches the edges of the window or the screen at every size. The
 only black bars are the ones the shape needs: 4:3 on a wide screen has black
 at the sides, and *Match window* has none on a screen between 4:3 and 32:9.
 
-*Pixel-exact scaling* holds the picture to a whole multiple of 320x240
-instead, with black around it, so that every pixel of the original is exactly
-the same size. On a 1080p screen that is 960 lines, with 60 black lines above
+*Pixel-exact scaling* keeps the picture at a whole multiple of 320x240 instead, with black
+around it, so that every pixel of the original is the same size. On a 1080p
+screen that is 960 lines, with 60 black lines above
 and below. 1200, 1440 and 2160 lines are whole multiples already, so the
 option changes nothing there.
 
@@ -315,13 +323,13 @@ colours.
 
 - A key after the name, such as *Bloom F10*, changes the option during the
   game.
-- A small gold dot marks an option you changed. The help box shows its default
+- A small blue dot marks an option you changed. The help box shows its default
   (*Default: On (Delete). Original: Off.*).
 - A green value is something the original does not have. The help box gives
   the original's value (*Not as in the original game (Off).*).
 - A dim value is the same as in the original.
-- A gold value belongs to an option that the original has no equivalent of,
-  such as the window size, menu colours and time of day.
+- A blue value belongs to an option that has no equivalent in the original, such
+  as the window size, menu colours and time of day.
 - A faint row has no effect with the current settings, and its help says why.
   You can still change its value.
 
@@ -380,7 +388,7 @@ Changes apply at once and are stored for the next time.
 - *All options back to default*, the last row, resets every option when you
   press it twice. Keys, saves and the disc are not changed.
 
-![The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in gold](../../site/img/desktop/port-settings-light.jpg)
+![The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in blue](../../site/img/desktop/port-settings-light.jpg)
 
 ### Cheats
 
@@ -417,7 +425,7 @@ minigame.
   not work during a fight, a movie, an open menu or an online room. *Back to
   launcher* leaves the game for the launcher, also on the second press. The
   first press says whether the game is [kept for the
-  launcher](launcher.md#going-on-where-you-quit); if it is not, progress since
+  launcher](launcher.md#continuing-where-you-quit); if it is not, progress since
   your last save is lost.
 - *Expansion pack* switches to another installed pack, or turns the pack off
   (*None*). It does not work before you start or continue a game, during a
@@ -445,8 +453,8 @@ and are not stored:
 | Debug camera | A wide orbit view of the field instead of the follow camera | `F3` |
 | Auto-battle | From the next round on, each party turn attacks the first living monster by itself | `--no-player-battle` |
 | Battle cadence | On: battles advance once a battle frame, as the original does. Off: once a display frame. | `LEGAIA_BATTLE_FRAME_CADENCE` |
-| Field voice pacing | On: voiced cutscenes keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's. | - |
-| Battle voice pacing | On: voiced battle lines keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's. | - |
+| Field voice pacing | On: voiced cutscenes use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing. | - |
+| Battle voice pacing | On: voiced battle lines use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing. | - |
 | Overworld markers | A marker over each place on the world map. Not in the original game. | - |
 
 ### Keys

@@ -53,7 +53,7 @@ Every return is a small bitfield:
 
 | Type | Return |
 |---|---|
-| 0x00 TIM | 0 (the arm never touches the accumulator; only `TIM_LIST` raises bit 0) |
+| 0x00 TIM | 0 (its case never changes the accumulator; only `TIM_LIST` sets bit 0) |
 | 0x01 TIM_LIST | 0x01 |
 | 0x02 TMD | 0x02 |
 | 0x03 MAN | 0x04 |
@@ -61,7 +61,7 @@ Every return is a small bitfield:
 | 0x05 MOVE | 0x10 |
 | 0x06 ANM | 0x20 |
 | 0x07 VDF | 0x40 |
-| 0x08 SIN | 0 (`0x80` is the bit its failed allocation raises in the error word `_DAT_8007B828`, not a return) |
+| 0x08 SIN | 0 (`0x80` is the bit a failed allocation sets in the error word `_DAT_8007B828`, not a return) |
 | 0x09 TMD2 | 0 (success) or asset-error bit |
 | 0x0B MOVE2 | 0x10 (same bit as MOVE) |
 | 0x0A | `0xA00` (`type << 8`) - pure flag |
@@ -75,15 +75,15 @@ return_value & 0x00FF  = bit per data-bearing asset type seen
 return_value & 0xFF00  = bit per FLAG-type marker seen
 ```
 
-The `asset_dispatch` differential holds every row above to the routine, in both storage modes.
+The `asset_dispatch` differential checks every row above against the routine, in both storage modes.
 
-The `VDF` record table at `0x80083E58` is not rewound by an install: its counter `_DAT_8007B7EC` runs on, so a scene
+The `VDF` record table at `0x80083E58` is not reset by an install: its counter `_DAT_8007B7EC` keeps increasing, so a scene
 that stages two `VDF` buffers (`edbalden`: a bundle slot, then a stream chunk) ends with both buffers' records in the
 table. A reader indexes the buffer at `DAT_8007B7DC`, which is the last one installed.
 
 ## Why FLAG types exist
 
-The FLAG cases let the dispatcher accept chunks whose `type_byte` falls outside the data-bearing range without aborting the streaming walk. The data bytes are still skipped by the walker (`advance = 4 + (size & ~3)`), but the dispatcher never reads them. So FLAG chunks act as **stream-level out-of-band markers** - any code that calls `FUN_8002541C` and looks at the returned bitfield can detect that "this stream contained a `0x14`-typed marker chunk" without that marker carrying a parsed asset.
+The FLAG cases let the dispatcher accept chunks whose `type_byte` falls outside the data-bearing range without aborting the streaming walk. The data bytes are still skipped by the walker (`advance = 4 + (size & ~3)`), but the dispatcher never reads them. So FLAG chunks act as **stream-level out-of-band markers** - any code that calls `FUN_8002541C` and looks at the returned bitfield can detect that "this stream contained a `0x14`-typed marker chunk" even though the marker contains no asset to parse.
 
 The descriptor walker's markers are consumed by the field init: it shifts the status word right by 8 and hands the result to `FUN_8002541C` as its stream mode (`801d6bf8`: `sra s1, s4, 0x8`, then `jal 0x8002541c`), so a `0x14` marker means "stream `<scene>.pac`" and `0x0A` means "stream `tim.dat`" ([`field-pack.md`](field-pack.md#the-bundles-flag-descriptor-is-the-mode-argument)). Nothing reads past a stream's terminator: the [DATA_FIELD trailer](data-field.md#trailer-data) is sector fill.
 
@@ -128,9 +128,8 @@ and the jump table's entries for the seven in-range gaps are all
 `0x8001F660` is not a default handler - it is the function's return tail.
 `$s4` is zeroed at `0x8001F084` and nothing on an unknown path writes it, so an
 unknown type byte returns 0 having done nothing: no allocation, no
-`jal 0x8001A55C` (LZS), no `jal 0x8001A8B0` (copy), no registration. It also
-raises no error, unlike the allocation-failure paths, which set the error word
-and print. It is a silent no-op. (The three FLAG arms differ only in writing
+`jal 0x8001A55C` (LZS), no `jal 0x8001A8B0` (copy), no registration. It also raises no
+error, whereas the allocation-failure paths set the error word and print a message. (The three FLAG cases differ only in writing
 `$s4` before falling into the same tail - `0xA00` at `0x8001F574`, `0xF00` at
 `0x8001F60C`, `0x1400` at `0x8001F658`, so their return values are `type << 8`.)
 
@@ -154,8 +153,8 @@ The third is **overlay-resident**: `0x801D4DA8` in PROT 0976
 (`baka_fighter`), an in-overlay re-implementation of the same DATA_FIELD walk
 with the same `advance = 4 + (size & ~3)` step. It passes `copy_only = 1` and
 discards the return value rather than folding it into an accumulator, so
-the FLAG bitfield above is a two-caller property, not a three-caller one. The
-`jal` itself is a byte fact (the target is encoded absolutely) at file offset
+the FLAG bitfield above is a two-caller property, not a three-caller one. The `jal` can be
+read directly from the bytes (the target is encoded absolutely). It is at file offset
 `0x6590`, inside 0976's own `content_bytes`; the printed VA depends on that
 image's `static`-graded base.
 

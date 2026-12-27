@@ -34,12 +34,14 @@ mod test_control;
 pub(crate) use gpu_guard::guarded_source;
 pub use gpu_guard::{GuardLevel, gpu_guard_level, gpu_workaround_notice, note_app_suspended};
 mod pipeline_probe;
+mod pipeline_store;
 pub(crate) mod pipes;
 use look::{Look, PerLook, look_source};
 pub use pipeline_probe::{ShaderWorkaround, run_pipeline_probe};
 use pipes::{Module, Pipe, PipeKeeper, Pipes};
 pub use pipes::{
-    PipelineTier, set_pipeline_cache_dir, set_pipeline_cache_dir_unguarded, stop_pipeline_warmup,
+    PipelineTier, frames_wait_for_warmup, hold_warmup, set_pipeline_cache_dir,
+    set_pipeline_cache_dir_unguarded, skip_other_look, stop_pipeline_warmup,
 };
 pub mod post_fx;
 mod render;
@@ -57,7 +59,10 @@ mod state;
 pub mod temporal_aa;
 mod upload;
 mod uploaded;
+mod view_cull;
 mod window_overlay;
+mod window_surface;
+pub use window_surface::WINDOW_REFUSED;
 
 /// Re-exported for `tests::color_space`; `new_async` calls it via `construct`.
 #[cfg(test)]

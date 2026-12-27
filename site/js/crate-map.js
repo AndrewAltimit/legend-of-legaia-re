@@ -491,7 +491,7 @@
       .then(init)
       .catch(function (err) {
         $('cm-bands').innerHTML = '<p class="cm-empty">The crate map could not load (' + esc(String(err.message || err)) +
-          '). The <a href="https://github.com/AndrewAltimit/legend-of-legaia-re#how-it-fits-together">README</a> carries the same map as a picture.</p>';
+          '). The <a href="https://github.com/AndrewAltimit/legend-of-legaia-re#how-it-fits-together">README</a> has the same map as a picture.</p>';
       });
   }
 

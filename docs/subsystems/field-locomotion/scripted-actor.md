@@ -8,9 +8,9 @@ The field / event VM (`FUN_801DE840`, [`script-vm.md`](../script-vm.md)) reaches
 
 | Handler | Role |
 |---|---|
-| `FUN_801d03a4` | Place actor at operand tile: `+0x14` / `+0x18` from the two 7-bit tile bytes (`bit 0x80` = half-tile `+0x40`), terrain-conform `+0x16` via `func_0x80019278`. For the player (`_DAT_8007c364`) it re-centres the follow camera (`func_0x80017ec8`); otherwise it stores the tile into `+0x8c` / `+0x8d`. |
+| `FUN_801d03a4` | Place actor at operand tile: `+0x14` / `+0x18` from the two 7-bit tile bytes (`bit 0x80` = half-tile `+0x40`), height `+0x16` from the floor sample `func_0x80019278`. For the player (`_DAT_8007c364`) it re-centres the follow camera (`func_0x80017ec8`); otherwise it stores the tile into `+0x8c` / `+0x8d`. |
 | `FUN_801d3f24` | Spawn / init actor at tile: Z from the operand, motion-script cursor `+0x9e`, speed `+0x72 = 0x1000`, walk counter `+0x5c`, clip control `+0x62 = 0x15`, residual motion fields cleared, anchor tile `+0x8c` / `+0x8d` derived from the world position. |
-| `FUN_801d30b8` (interior label `801d3170`) | Step actor along a facing: nudges Z `+0x40`, sets heading `+0x26` from the 8-direction LUT at SCUS `0x80073F04` (index `(op[3] & 0xf) * 2`), terrain-conforms `+0x16`. |
+| `FUN_801d30b8` (interior label `801d3170`) | Step actor along a facing: nudges Z `+0x40`, sets heading `+0x26` from the 8-direction LUT at SCUS `0x80073F04` (index `(op[3] & 0xf) * 2`), sets the height `+0x16` from the floor. |
 | `FUN_801d2968` | Set the per-actor speed multiplier `+0x72` from the operand (single store). |
 | `FUN_801d2774` | Set the clip control word `+0x62` (clears `bit 0x80`, ORs `0x20a`). |
 | `FUN_801d207c` | Set clip control `+0x62` (mask `0xd3ff`, OR `0x1000`) and the direction byte `+0x6c`; clears `+0x7c`; VM advance `+3`. |

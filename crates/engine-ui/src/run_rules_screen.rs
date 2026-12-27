@@ -493,10 +493,14 @@ fn compose_menu(v: &RulesMenuView<'_>, font: Option<&legaia_font::Font>) -> Menu
         // One grid per line count: each cell's label left, its value right
         // against the cell's end, so the columns of every line agree.
         let cell_w = info_w / line.len() as i32;
-        let label_w = cell_w / 2;
         for (j, (label, value)) in line.iter().enumerate() {
             let x = MENU_LABEL_X + j as i32 * cell_w;
             let end = x + cell_w - INFO_CELL_GAP;
+            // The label has what its value leaves of the cell.
+            let label_w = font.map_or(cell_w / 2, |f| {
+                let value_w = f.layout_ascii(value).advance_x as i32;
+                (end - x - value_w - 3).max(cell_w / 2)
+            });
             c.label(label.clone(), x, y, label_w, white, Align::Left);
             c.label(
                 value.clone(),

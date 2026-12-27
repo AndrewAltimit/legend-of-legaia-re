@@ -56,7 +56,8 @@ to the round start match retail's count on the Queen Bee, `vozz_genesis_tree_son
 notes](case-notes.md#opening-rand-streams). Grade `disassembly` + `capture`.
 
 The passes a formation banner (`Pre-emptive`, `Ambushed`) holds are priced too
-(`World::price_opening_pass`): retail's pacer measures every pass, whatever the driver waits on. The
+(`World::price_opening_pass`): retail's pacer measures every pass, including those on
+which the driver waits. The
 name timer counts vsyncs, so a price moves the number of passes under a banner and not its length.
 
 The field's actor-pool parts take no pass from the moment the intro owns the frame. The intro's init

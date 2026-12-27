@@ -66,6 +66,19 @@ fn mashing_does_not_begin_a_run_or_skip() {
     }
 }
 
+/// The key hint gives way to why nothing happens, and comes back.
+#[test]
+fn a_mashed_rules_screen_says_what_it_waits_for_or_skip() {
+    let Some(mut w) = player_window() else { return };
+    mash_to_rules(&mut w, START);
+    for f in 0..60 {
+        w.display_frame(if f % 10 < 3 { START } else { 0 }, 1);
+    }
+    assert!(w.rules_hint_held().is_some_and(|h| !h.is_empty()));
+    idle(&mut w, MASHING_QUIET_TICKS + 1);
+    assert_eq!(w.rules_hint_held(), None);
+}
+
 /// The window system hands over the presses of a blocked frame after it.
 #[test]
 fn presses_queued_behind_a_slow_open_do_nothing_or_skip() {

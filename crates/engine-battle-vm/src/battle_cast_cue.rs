@@ -594,12 +594,20 @@ pub fn module_head_seek(image: &[u8]) -> Option<u32> {
 fn dispatch_bodies(words: &[u32], lo: usize, load: usize) -> Vec<Option<usize>> {
     let phase_reg = ((words[load] >> 16) & 0x1F) as usize;
     let mut constants = [None; 32];
+    let mut spills = std::collections::BTreeMap::new();
     for &w in &words[lo..load] {
         // The prologue's `li`s: PROT 0904's tree compares against one.
         let (op, rs, rt) = (w >> 26, (w >> 21) & 0x1F, ((w >> 16) & 0x1F) as usize);
         if op == 0x09 && rs == 0 {
             constants[rt] = Some(w as u16 as i16 as i32 as u32);
-        } else if (0x20..=0x26).contains(&op) {
+        } else if op == 0x2B && rs as usize == STACK_POINTER {
+            // PROT 0916's tree compares arm `1` against one of them, spilled
+            // here and reloaded mid-way.
+            match constants[rt] {
+                Some(v) => spills.insert(w as u16, v),
+                None => spills.remove(&(w as u16)),
+            };
+        } else if (0x20..=0x26).contains(&op) || op == 0x09 {
             constants[rt] = None;
         }
     }
@@ -610,6 +618,7 @@ fn dispatch_bodies(words: &[u32], lo: usize, load: usize) -> Vec<Option<usize>> 
                 let mut walk = TreeWalk {
                     words,
                     regs: constants,
+                    spills: &spills,
                     phase_reg,
                     in_head: true,
                 };
@@ -695,6 +704,8 @@ fn table_dispatch(words: &[u32], load: usize, phase_reg: u32) -> Option<Vec<usiz
 struct TreeWalk<'a> {
     words: &'a [u32],
     regs: [Option<u32>; 32],
+    /// The prologue's constants on the stack, by `sp` offset.
+    spills: &'a std::collections::BTreeMap<u16, u32>,
     phase_reg: usize,
     /// Still ahead of the tree's first branch, where the tick's head loads
     /// its pointers between the phase load and the first compare.
@@ -724,9 +735,8 @@ impl TreeWalk<'_> {
             0x09 if rs == 0 => self.set(rt, Some(simm)),
             0x0A if a.is_some() => self.set(rt, a.map(|v| u32::from((v as i32) < simm as i32))),
             0x0B if a.is_some() => self.set(rt, a.map(|v| u32::from(v < simm))),
+            0x23 if rs == STACK_POINTER => self.set(rt, self.spills.get(&(w as u16)).copied()),
             0x23 | 0x09 if self.in_head => self.set(rt, None),
-            // PROT 0916's tree spills a constant and reloads it mid-way.
-            0x23 if rs == STACK_POINTER => self.set(rt, None),
             _ => return false,
         }
         true
@@ -748,7 +758,7 @@ impl TreeWalk<'_> {
                 0x02 => {
                     Some(((w & 0x03FF_FFFF) << 2).wrapping_sub(base & 0x0FFF_FFFF) as usize / 4)
                 }
-                // A spilled constant only ever separates arm `1`, past every cue.
+                // A compare against a word the walk cannot read.
                 0x04 if rs == self.phase_reg && b.is_none() => Some(pc + 2),
                 0x04 => a
                     .zip(b)

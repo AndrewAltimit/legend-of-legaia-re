@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier D</div>
   <h1>Tier D - variable-length relocation</h1>
-  <p class="lede">On a door-randomizer seed the exit from Rim Elm can lead to Biron Monastery. That single change breaks the one rule every other data tier keeps: a scene-transition door carries its destination's <em>name</em> inline, so pointing it somewhere with a longer name makes the record longer. Everything positioned after it in the script moves, and every table that recorded a position is wrong.</p>
+  <p class="lede">On a door-randomizer seed the exit from Rim Elm can lead to Biron Monastery. The other data tiers never change the size of anything, but this edit does. A scene-transition door has its destination's <em>name</em> inline, so a destination with a longer name makes the record longer. Everything after it in the script moves, and every table that recorded a position is wrong.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  Rebuild the decompressed scene script with the record resized, fix the five kinds of offset the resize disturbs in one pass, recompress, and require the result to fit the asset's original on-disc footprint. If it does not fit, the scene is left vanilla. The disc never grows.
+  Rebuild the decompressed scene script with the record resized, fix the five kinds of offset the resize disturbs in one pass, recompress, and require the result to fit the asset's original on-disc footprint. If it does not fit, the scene is left unchanged. The disc never grows.
 </div>
 
 <section class="doc-section" id="what-for">
@@ -14,14 +14,14 @@
   <p>This is tier D, number 4 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
     <dt>Lets you change</dt><dd>Anything whose edit changes a script record's length: a scene-transition door's destination, whose name is stored inline, or a block of new instructions inserted into a script</dd>
-    <dt>Needs first</dt><dd>The scene script container's full layout - every table, length and jump delta that encodes a position - and an engine that rebuilds them all. The result is still bounded by the original compressed footprint; a scene that does not fit stays unedited</dd>
-    <dt>Beyond tier C</dt><dd><a href="c-field-vm-operands.html">Tier C</a> overwrites an operand with one of the same size. It cannot re-point a door at a destination with a longer name, and it cannot add an instruction</dd>
+    <dt>Needs first</dt><dd>The scene script container's full layout (every table, length and jump delta that encodes a position) and an engine that rebuilds them all. The result is still bounded by the original compressed footprint; a scene that does not fit stays unedited</dd>
+    <dt>Beyond tier C</dt><dd><a href="c-field-vm-operands.html">Tier C</a> overwrites an operand with one of the same size. It cannot point a door at a destination with a longer name, and it cannot add an instruction</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="resize">
   <h2>What a resize disturbs</h2>
-  <p>A MAN is a partitioned bundle: a header with partition tables, then records reached through a per-partition offset table. A door's destination lives in a partition-2 record, name inline. Grow that record and every structure encoding a position past it is stale.</p>
+  <p>A MAN is a partitioned bundle: a header with partition tables, then records reached through a per-partition offset table. A door's destination is in a partition-2 record, with its name inline. If that record grows, every structure that encodes a position after it is out of date.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 150" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Before: records, the door record, later records. After: the door record is longer and the later records are shifted; five classes of offset are fixed up">
       <title>A record grows; offset tables and deltas are fixed in one rebuild</title>
@@ -51,39 +51,39 @@
 
       <text x="90" y="138" class="rl-fx">fix-ups: partition tables &middot; record-offset table &middot; u24 length &middot; jump deltas &middot; descriptor size word</text>
     </svg>
-    <figcaption>The door record grows by &Delta;; five classes of offset are corrected in one rebuild. If the recompressed result will not fit the footprint, the scene stays vanilla.</figcaption>
+    <figcaption>The door record grows by &Delta;; five classes of offset are corrected in one rebuild. If the recompressed result does not fit the footprint, the scene is left unchanged.</figcaption>
   </figure>
   <table class="layout">
     <thead><tr><th>Structure</th><th>Why it breaks</th></tr></thead>
     <tbody>
       <tr><td>partition tables</td><td>every partition after the edit starts &Delta; bytes later</td></tr>
-      <tr><td>partition-2 record-offset table</td><td>indexes the very records that moved, including the door destinations</td></tr>
+      <tr><td>partition-2 record-offset table</td><td>indexes the records that moved, including the door destinations</td></tr>
       <tr><td><code>u24</code> length at <code>+0x28</code></td><td>records the bundle's decompressed size</td></tr>
-      <tr><td>intra-record jump deltas</td><td>a relative branch that straddles the edit lands &Delta; bytes short or long</td></tr>
+      <tr><td>intra-record jump deltas</td><td>a relative branch across the edit jumps &Delta; bytes too short or too far</td></tr>
       <tr><td>external descriptor size word</td><td>the loader reads the decompressed size from the scene bundle's descriptor, outside the MAN</td></tr>
     </tbody>
   </table>
-  <p>Miss one and the script desyncs or the door points into garbage. The relocation engine fixes all five in one rebuild - byte layout on the <a href="../../formats/man-relocation.html">MAN relocation</a> page.</p>
+  <p>If one is missed, the script is decoded from the wrong position or the door points into garbage. The relocation engine fixes all five in one rebuild. The <a href="../../formats/man-relocation.html">MAN relocation</a> page has the byte layout.</p>
 </section>
 
 <section class="doc-section" id="examples">
-  <h2>Two shapes of edit</h2>
+  <h2>Two kinds of edit</h2>
   <ul>
-    <li>Re-point a record (<code>--doors</code>): the canonical relocation: the inline name resizes the record, the engine fixes the offsets, the MAN recompresses within footprint. Coupling is bidirectional (a door and its return both move) or one-way, by flag.</li>
-    <li>Insert a block (<code>--starting-items</code>, the <em>splice</em> variant). The high-capacity starting bag inserts a guarded grant block into the opening scene's script - a <a href="../../reference/glossary.html#t-story-flag">story-flag</a> test, a run of give-item ops, and a flag set so it fires once. <code>man_edit::apply_insertions</code> relocates it like any other length change, lifting the seven-slot cap of the same-size new-game seed path.</li>
+    <li>Re-point a record (<code>--doors</code>): the inline name resizes the record, the engine fixes the offsets, and the MAN is recompressed within its footprint. A flag chooses whether a door and its return change together or only one way changes.</li>
+    <li>Insert a block (<code>--starting-items</code>, the <em>splice</em> variant). The high-capacity starting bag inserts a guarded grant block into the opening scene's script. It has a <a href="../../reference/glossary.html#t-story-flag">story-flag</a> test, a run of give-item ops, and an instruction that sets the flag so the block runs only once. <code>man_edit::apply_insertions</code> relocates it like any other length change. This removes the limit of seven item slots that applies to the same-size edit of the new-game data.</li>
   </ul>
-  <p>Relocation composes with the same-size tiers because they leave descriptor offsets fixed: a relocation pass runs on the stable footprint the <a href="c-field-vm-operands.html#budget">tier-C budget</a> is read from.</p>
+  <p>Relocation can be combined with the same-size tiers because they leave descriptor offsets fixed. The <a href="c-field-vm-operands.html#budget">tier-C budget</a> is read from the same offsets, so the footprint is the same for both.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>Facts and tests</h2>
   <dl class="kv">
-    <dt>Target</dt><dd>A record of a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (its script-and-data bundle) whose length changes - the <code>0x3F</code> scene-transition's inline destination name, or an inserted block of instructions</dd>
-    <dt>Engine</dt><dd><code>legaia_scene_formats::man_edit</code> - rebuild, resize, fix every disturbed offset</dd>
+    <dt>Target</dt><dd>A record of a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (its script-and-data bundle) whose length changes: the <code>0x3F</code> scene-transition's inline destination name, or an inserted block of instructions</dd>
+    <dt>Engine</dt><dd><code>legaia_scene_formats::man_edit</code>, which resizes the record, rebuilds the script and fixes every disturbed offset</dd>
     <dt>Fix-ups</dt><dd>Partition tables &middot; partition-2 record-offset table &middot; the <code>u24</code> length at <code>+0x28</code> &middot; intra-record jump deltas &middot; the external descriptor size word</dd>
     <dt>Bound</dt><dd>Recompressed stream must fit the asset footprint; otherwise the scene is skipped</dd>
     <dt>Mods</dt><dd><code>--doors</code> &middot; <code>--starting-items</code> (variant: splice)</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - oracles re-decode every relocated scene and walk its scripts</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> Oracles re-decode every relocated scene and walk its scripts</dd>
     <dt>Oracles</dt><dd><code>door_patch_real.rs</code> &middot; <code>starting_bag_real.rs</code></dd>
   </dl>
 </section>
@@ -94,9 +94,9 @@
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>
       <tr><td>MAN partition layout + the <code>+0x28</code> length</td><td>Scene-bundle loader walk; parser <code>legaia_scene_formats::man_edit</code></td><td><a href="../../formats/man-relocation.html">man-relocation</a>, <a href="../../formats/scene-bundles.html">scene-bundles</a></td></tr>
-      <tr><td>Door op <code>0x3F</code> carries the name inline</td><td>Field-VM dispatcher <code>FUN_801DE840</code></td><td><a href="../../subsystems/script-vm.html">script-vm</a></td></tr>
+      <tr><td>Door op <code>0x3F</code> has the name inline</td><td>Field-VM dispatcher <code>FUN_801DE840</code></td><td><a href="../../subsystems/script-vm.html">script-vm</a></td></tr>
       <tr><td>Grant block ops <code>0x70</code> / <code>0x39</code> / <code>0x50</code></td><td>Same dispatcher; the engine's field VM executes the inserted block in the runtime oracle</td><td><code>starting_bag_real.rs</code></td></tr>
-      <tr><td>Every fix-up is sufficient</td><td>Door oracle re-decodes each relocated scene and walks every record to its terminator</td><td><code>door_patch_real.rs</code></td></tr>
+      <tr><td>The five fix-ups are sufficient</td><td>Door oracle re-decodes each relocated scene and walks every record to its terminator</td><td><code>door_patch_real.rs</code></td></tr>
     </tbody>
   </table>
 </section>

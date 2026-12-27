@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; routine catalogue</div>
   <h1>Cast modules: routine catalogue</h1>
-  <p class="lede">This page lists every routine the 64 module images hold, with the image that contains it, what it reads and writes, and whether the port treats it as data, as a hand port or not at all. The stagers come first, then the tick bodies by family, each with notes. Read the <a href="cast-module.html">cast-module tour</a> first; this page uses <a href="cast-module.html#terms">its terms</a>.</p>
+  <p class="lede">This page lists every routine in the 64 module images, with the image that contains it, what it reads and writes, and whether the port treats it as data, as a hand port or not at all. The stagers come first, then the tick bodies by family, each with notes. Read the <a href="cast-module.html">cast-module tour</a> first; this page uses <a href="cast-module.html#terms">its terms</a>.</p>
 </header>
 
 <section class="doc-section" id="routine-catalogue">
@@ -10,10 +10,10 @@
   <p>The band is the 64 module images, PROT <code>0903..=0966</code>. Every routine in it is one of three things:</p>
   <ul class="bullets">
     <li>one of the two routines per module that PROT 0898&rsquo;s tables name, the <strong>tick</strong> and the <strong>stager</strong>;</li>
-    <li>a body one of those reaches;</li>
-    <li>an artefact: a null stager, an unreferenced routine, or inherited residue.</li>
+    <li>a body that one of those calls;</li>
+    <li>code that does nothing for the cast: a null stager, an unreferenced routine, or bytes left over from another image (residue).</li>
   </ul>
-  <p>Every image loads at the same base, so an address names a routine only together with its owning image. "Owner" is the image whose 0898 table row or own trampoline names the VA, established from the bytes.</p>
+  <p>Every image loads at the same base, so an address identifies a routine only together with its owning image. "Owner" is the image whose 0898 table row or own trampoline names the VA, established from the bytes.</p>
 </section>
 
 <section class="doc-section" id="stagers">
@@ -24,14 +24,14 @@
   <table class="compact stack">
     <thead><tr><th>Verdict</th><th>Meaning</th><th>Where it is recorded</th></tr></thead>
     <tbody>
-      <tr><td><strong>DATA</strong></td><td>an arm switch on <code>a1</code> whose arms only call <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> / <code>FUN_801DFDF0</code> / <code>FUN_80024E80</code> with a module-resident record pointer and a scale literal. The spawn pool produces its whole output, so nothing needs porting</td><td>a scope row under <code>[slot_b_spawn_stagers]</code> in <code>scripts/ci/port-catalog-ignore.toml</code></td></tr>
-      <tr><td><strong>PORT (spawn-only)</strong></td><td>the same shape, ported by hand. The engine runs the arms one by one and seats each spawn call on the arm and pass that makes it, not the whole record set at once. The routine writes no simulation state</td><td><code>cast_module_ticks</code>' <code>*_stager_spawns</code> modules, each with a <code>// PORT:</code> tag and none on the ignore list</td></tr>
+      <tr><td><strong>DATA</strong></td><td>an arm switch on <code>a1</code> whose arms only call <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> / <code>FUN_801DFDF0</code> / <code>FUN_80024E80</code> with a module-resident record pointer and a scale literal. The port's spawn pool already produces all of its output, so nothing needs porting</td><td>a scope row under <code>[slot_b_spawn_stagers]</code> in <code>scripts/ci/port-catalog-ignore.toml</code></td></tr>
+      <tr><td><strong>PORT (spawn-only)</strong></td><td>the same kind of routine, ported by hand. The engine runs the arms one by one and makes each spawn on the arm and pass where retail makes it, instead of creating all records at once. The routine writes no simulation state</td><td><code>cast_module_ticks</code>' <code>*_stager_spawns</code> modules, each with a <code>// PORT:</code> tag and none on the ignore list</td></tr>
       <tr><td><strong>PORT</strong></td><td>reads or writes simulation state: a damage roll with the HP clamp, the staged-clip bytes, <code>ctx+0x279</code>, <code>ctx+0x278</code>, the victim's fields</td><td><code>cast_module_ticks</code></td></tr>
       <tr><td><strong>SCOPE-IGNORE</strong></td><td>no code to port: six null stagers and PROT 0909's three unreferenced routines (the table lists the one beside the stager)</td><td>scope rows under <code>[slot_b_cast_module]</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p><code>crates/overlay-images/tests/cast_module_data_rows_real.rs</code> checks the spawn-only shape against the disc for every DATA and PORT (spawn-only) row, and for PROT 0912's stager <code>0x801F835C</code>. Each routine must frame-match in its owning image, have the spawn count given below and call no damage wrapper.</p>
+  <p><code>crates/overlay-images/tests/cast_module_data_rows_real.rs</code> checks against the disc that every DATA and PORT (spawn-only) row, and PROT 0912's stager <code>0x801F835C</code>, is spawn-only. Each routine must have a matching stack frame in its owning image, the spawn count given below and no call to a damage wrapper.</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>VA</th><th>Owner</th><th>Routine</th><th>Verdict</th></tr></thead>
@@ -42,7 +42,7 @@
       <tr><td><code>801F81DC</code></td><td>951 (<code>cast_chaos_flare</code>)</td><td>spawn stager, 4 spawn calls</td><td>DATA</td></tr>
       <tr><td><code>801F81DC</code></td><td>910 (<code>summon_swordie</code>)</td><td>per-slash damage applier, three <code>jal</code>s from the tick; rolls <code>FUN_801DD0AC(0x12, 7)</code>, run-time cap, writes HP <code>+0x14C</code>, <code>+0x1DA</code>, <code>+0x1DC</code></td><td>PORT</td></tr>
       <tr><td><code>801F8EAC</code></td><td>904 (<code>summon_theeder</code>)</td><td>spawn stager, 1 spawn call (residue in 908, 910)</td><td>DATA</td></tr>
-      <tr><td><code>801F6A0C</code></td><td>952 (<code>cast_bloody_horns</code>)</td><td>cast tick body (<code>0xB8</code>, Astral Slash), 5 phase arms; arms 2..4 arm the module camera and hold both pairs; writes <code>+0x1DA</code>, <code>+0x1DC</code>, anim rate <code>+0x21D</code>, <code>ctx+0x279</code>, strike cursor <code>ctx+0x15</code>; no damage site (<a href="cast-module-enemy-casts.html#astral-slash">Astral Slash</a>)</td><td>PORT</td></tr>
+      <tr><td><code>801F6A0C</code></td><td>952 (<code>cast_bloody_horns</code>)</td><td>cast tick body (<code>0xB8</code>, Astral Slash), 5 phase arms; arms 2..4 start the module camera's shots and keep both position pairs fixed; writes <code>+0x1DA</code>, <code>+0x1DC</code>, anim rate <code>+0x21D</code>, <code>ctx+0x279</code>, strike cursor <code>ctx+0x15</code>; no damage site (<a href="cast-module-enemy-casts.html#astral-slash">Astral Slash</a>)</td><td>PORT</td></tr>
       <tr><td><code>801F6DD8</code></td><td>958 (<code>cast_blazing_slash</code>)</td><td>cast tick body via the trampoline; damage roll (bypass); writes HP <code>+0x14C</code>, <code>+0x1DA</code>, <code>+0x1DC</code>, <code>ctx+0x278</code></td><td>PORT</td></tr>
       <tr><td><code>801F6EDC</code></td><td>945 (<code>cast_water_column</code>)</td><td>cast tick body via the trampoline; damage roll (resist); writes HP <code>+0x14C</code>, status <code>+0x16E</code>, <code>+0x1DA</code>, <code>+0x1DC</code></td><td>PORT</td></tr>
       <tr><td><code>801F7F2C</code></td><td>944 (<code>cast_guilty_cross</code>)</td><td>spawn stager, 3 spawn calls (residue in 945)</td><td>PORT (spawn-only)</td></tr>
@@ -108,12 +108,12 @@
     </tbody>
   </table>
   </div>
-  <p>A null stager is only <code>jr ra</code> + <code>nop</code>. Four of the PORT rows have an arm map recovered from the bytes, because their head is a word table: the stagers of PROT 0906, 0909 and 0949, and the Astral Slash tick of PROT 0952.</p>
+  <p>A null stager is only <code>jr ra</code> + <code>nop</code>. For four of the PORT rows the arm map was recovered from the raw bytes, because their image starts with a word table: the stagers of PROT 0906, 0909 and 0949, and the Astral Slash tick of PROT 0952.</p>
 </section>
 
 <section class="doc-section" id="tick-bodies">
   <h2>Tick bodies</h2>
-  <p>Every body in this section is ported unless its row says otherwise, and <code>World::run_cast_module_code</code> runs them. Sizes are the frame-matched extent in the owning image. "Wrapper calls" counts the <code>jal</code>s to the damage-roll wrappers <code>FUN_801DD0AC</code>, <code>FUN_801DD4B0</code> and <code>FUN_801DD6B4</code>.</p>
+  <p>Every body in this section is ported unless its row says otherwise, and <code>World::run_cast_module_code</code> runs them. Sizes run from the start to the end of the stack frame in the owning image. "Wrapper calls" counts the <code>jal</code>s to the damage-roll wrappers <code>FUN_801DD0AC</code>, <code>FUN_801DD4B0</code> and <code>FUN_801DD6B4</code>.</p>
 
   <h3 id="player-seru-magic-prot-09030913">Player Seru magic (PROT 0903..0913)</h3>
   <span id="the-player-seru-bands-tick-bodies-are-code-not-data"></span>
@@ -137,29 +137,29 @@
   </table>
   </div>
   <p><code>(+n)</code> on 0910's row is what its callee <code>0x801F81DC</code> adds (<a href="cast-module-damage.html#the-three-clamp-shapes">the three clamp shapes</a>). The image labels are those of <code>static-overlays.toml</code>, kept so that filenames stay stable. <code>summon_stager_x83</code> is Vera (<a href="../formats/spell-table.html">spell table</a>), whose tick restores HP and cures status and so calls no wrapper.</p>
-  <p>Live RAM confirms the arm pairing and the entry addresses. A probe that decodes the <code>jal</code> in each 16-byte <code>0x801CF4EC</code> arm reads the same eleven targets. PROT 0907 enters at <code>0x801F69E8</code> with <code>ra = 0x801F1F84</code> (stub 4 + 8), 0910 at <code>0x801F69EC</code> with <code>ra = 0x801F1FB4</code>, and 0911 at <code>0x801F69D8</code> with <code>ra = 0x801F1FC4</code>.</p>
+  <p>Live RAM confirms the arm pairing and the entry addresses. A probe that decodes the <code>jal</code> in each 16-byte <code>0x801CF4EC</code> arm finds the same eleven targets. PROT 0907 enters at <code>0x801F69E8</code> with <code>ra = 0x801F1F84</code> (stub 4 + 8), 0910 at <code>0x801F69EC</code> with <code>ra = 0x801F1FB4</code>, and 0911 at <code>0x801F69D8</code> with <code>ra = 0x801F1FC4</code>.</p>
   <p>The ports are in <code>seru_magic_ticks</code>: <code>gimard_tick</code>, <code>theeder_tick</code>, <code>vera_tick</code>, <code>gizam_tick</code>, <code>nighto_tick</code>, <code>zenoir_tick</code>, <code>viguro_tick</code>, <code>swordie_tick</code> with <code>swordie_slash</code>, <code>orb_tick</code>, <code>freed_tick</code> and <code>nova_tick</code>, plus PROT 0919's <code>spoon_cure_sweep</code>.</p>
   <p>The module heal amounts <code>vera_heal_amount</code>, <code>orb_heal_amount</code> and <code>spoon_heal_amount</code> are in <code>battle_formulas</code>. The damage is applied once, at <code>World::cast_spell_on_slots_prepaid</code>, with the module's magnitudes passed in (Vera's <code>level * 0x20 + 0xE0</code>, Orb's <code>(level &lt;&lt; 6) + 0x1C0</code>), so no body applies HP twice.</p>
 
-  <h4 id="numerals-on-heals">Numerals on heals</h4>
+  <h4 id="numerals-on-heals">Numbers shown on heals</h4>
   <span id="a-module-restore-raises-no-number"></span>
-  <p>A module that restores HP shows no number over its target. Vera's arm 9 stores <code>+0x14C += heal</code> and <code>+0x10 = -heal</code> (<code>0x801F7CFC</code> / <code>0x801F7D0C</code>), and the HP readout then rolls up by itself.</p>
-  <p>None of the three healing images (PROT 0905, 0911, 0919) calls the popup routine <code>FUN_801F44A0</code>, which every damaging module calls beside its HP write. The <code>0x83</code> and <code>0x89</code> recordings show the readout roll and no number. The port omits its heal popup for these casts.</p>
+  <p>A module that restores HP shows no number over its target. Vera's arm 9 stores <code>+0x14C += heal</code> and <code>+0x10 = -heal</code> (<code>0x801F7CFC</code> / <code>0x801F7D0C</code>), and the HP readout then counts up.</p>
+  <p>None of the three healing images (PROT 0905, 0911, 0919) calls the popup routine <code>FUN_801F44A0</code>, which every damaging module calls next to its HP write. In the <code>0x83</code> and <code>0x89</code> recordings the readout counts up and no number appears. The port omits its heal popup for these casts.</p>
 
-  <h4 id="numerals-on-row-sweeps">Numerals on row sweeps</h4>
+  <h4 id="numerals-on-row-sweeps">Numbers shown on row sweeps</h4>
   <span id="a-sweep-arm-throws-its-numbers-where-it-rolls"></span>
-  <p>A row sweep raises each number on the pass that rolls it. The three trampoline-arm sweeps call the popup routine once per swept seat, on the raw wrapper roll, between the roll and the clamp:</p>
+  <p>A row sweep (one hit on a whole row) shows each number on the pass that rolls it. The three sweeps reached through a trampoline call the popup routine once per seat, with the raw wrapper roll, between the roll and the clamp:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Sweep</th><th>Sites</th></tr></thead>
     <tbody>
       <tr><td>PROT 0941 <code>0xB9</code></td><td><code>jal 0x801dd4b0</code> / <code>jal 0x801f44a0</code> at <code>0x801F6FAC..0x801F6FC0</code></td></tr>
       <tr><td>PROT 0950 <code>0xAB</code></td><td><code>0x801F770C..0x801F7720</code></td></tr>
-      <tr><td>PROT 0956 <code>0x71</code></td><td><code>0x801F78D0..0x801F78E4</code>, the other leg's at <code>0x801F7A40</code></td></tr>
+      <tr><td>PROT 0956 <code>0x71</code></td><td><code>0x801F78D0..0x801F78E4</code>, the other branch's at <code>0x801F7A40</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>The tick applies the HP here and the port's later fold is skipped, so the port raises the numerals from the tick as well (<code>World::push_sweep_popups</code>). In retail's recording of Water Hazard the three numbers stay over the party through the whole of arm 3. An audit of the arm in which each seat's HP changes finds every other cast of the enemy set applying its hit on retail's arm. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>The tick applies the HP here and the port's later fold is skipped, so the port also shows the numbers from the tick (<code>World::push_sweep_popups</code>). In retail's recording of Water Hazard the three numbers stay over the party through the whole of arm 3. A check of the arm in which each seat's HP changes shows that every other cast of the enemy set applies its hit in the same arm as retail. Grade <code>disassembly</code> + <code>capture</code>.</p>
 
   <h3 id="other-directly-called-ticks">Other directly-called ticks</h3>
   <div class="table-wrap">
@@ -176,7 +176,7 @@
   </table>
   </div>
   <p>The summon-branch wrapper <code>FUN_801DD0AC(0x12, 7)</code> can kill: the ticks of PROT 0922 and 0927 pair it with clamp shape A. PROT 0918's damage arm also credits a kill. Past the clamp it increments the word at <code>+0x664</code> of the caster's per-character record in the <code>0x80084140 + n * 0x414</code> block (<code>0x801F87D4..0x801F881C</code>).</p>
-  <p>The summon ticks of PROT 0914..0917, 0920, 0921, 0923 and 0928..0934 are ported as directors, not as tick bodies. A director carries the whole phase chain of its module (<a href="cast-module-summons.html">summon-creature directors</a>), and the band applies the damage on the director's hit arm.</p>
+  <p>The summon ticks of PROT 0914..0917, 0920, 0921, 0923 and 0928..0934 are ported as directors, not as tick bodies. A director has the whole phase chain of its module (<a href="cast-module-summons.html">summon-creature directors</a>), and the band applies the damage on the director's hit arm.</p>
 
   <h3 id="twelve-capture-class-bodies-with-full-ports">Twelve capture-class bodies with full ports</h3>
   <span id="the-twelve-bodies-the-trampoline-map-names"></span>

@@ -1,0 +1,706 @@
+{
+  "films": {
+    "aluru_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.03,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        43,
+        108
+      ],
+      "recording": "542d3c9f5dbb"
+    },
+    "barra_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        623,
+        565
+      ],
+      "recording": "e0e4d595d7ba"
+    },
+    "battle_gimard_tail_fire_a": {
+      "within": 1.0,
+      "level": 0.05,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        0,
+        183
+      ],
+      "recording": "904665a1efc2"
+    },
+    "battle_gimard_tail_fire_b": {
+      "within": 1.0,
+      "level": 0.11,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        2,
+        130
+      ],
+      "recording": "844e726cc056"
+    },
+    "battle_melee_hit_spark": {
+      "within": 1.0,
+      "level": -0.0,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        358,
+        103
+      ],
+      "recording": "e154c8956120"
+    },
+    "che_delilas_megaton_press_mid_cast": {
+      "within": 1.0,
+      "level": 0.06,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 0.96,
+      "clipped": [
+        335,
+        208
+      ],
+      "recording": "a94462e9ef6e"
+    },
+    "cort_evil_seru_magic_mid_cast": {
+      "within": 1.0,
+      "level": -0.05,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        1758,
+        1388
+      ],
+      "recording": "03b2771b18ce"
+    },
+    "cort_evolved_final_crisis_mid_cast": {
+      "within": 0.778,
+      "level": -0.03,
+      "missing": 0,
+      "extra": 0,
+      "steady": 0.722,
+      "aligned": 0.833,
+      "clipped": [
+        2443,
+        4407
+      ],
+      "recording": "458fb627e51a"
+    },
+    "cort_evolved_ultra_charge_mid_cast": {
+      "within": 1.0,
+      "level": -0.08,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        5,
+        5
+      ],
+      "recording": "6e646560eacb"
+    },
+    "cort_guilty_cross_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        34,
+        36
+      ],
+      "recording": "b87429198fc5"
+    },
+    "cort_mystic_circle_mid_cast": {
+      "within": 1.0,
+      "level": 0.15,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        484,
+        525
+      ],
+      "recording": "268b9cc42e7b"
+    },
+    "cort_mystic_shield_mid_cast": {
+      "within": 1.0,
+      "level": -0.07,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        3,
+        7
+      ],
+      "recording": "0e6e94a84400"
+    },
+    "evil_medallion_rage_battle": {
+      "within": 1.0,
+      "level": -0.01,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        702,
+        726
+      ],
+      "recording": "f7814a2837d0"
+    },
+    "freed_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.07,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        8473,
+        6882
+      ],
+      "recording": "74c0de86e745"
+    },
+    "gi_delilas_blazing_slash_mid_cast": {
+      "within": 1.0,
+      "level": 0.13,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        3918,
+        2798
+      ],
+      "recording": "d6d90268a01d"
+    },
+    "gilium_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        2956,
+        3233
+      ],
+      "recording": "f4b3d9e288e5"
+    },
+    "gizam_summon_mid_cast": {
+      "within": 1.0,
+      "level": -0.05,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        2826,
+        3993
+      ],
+      "recording": "6770a84065ac"
+    },
+    "gola_gola_summon_mid_cast": {
+      "within": 0.909,
+      "level": 0.05,
+      "missing": 0,
+      "extra": 0,
+      "steady": 0.909,
+      "aligned": 0.909,
+      "clipped": [
+        1356,
+        1326
+      ],
+      "recording": "33c07ce0ce3f"
+    },
+    "horn_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.04,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        1,
+        191
+      ],
+      "recording": "8c94ae9a5fd5"
+    },
+    "iota_summon_mid_cast": {
+      "within": 1.0,
+      "level": -0.06,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        1316,
+        1295
+      ],
+      "recording": "866ef3075a55"
+    },
+    "jedo_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 0.972,
+      "aligned": 1.0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "d97cc5c28d30"
+    },
+    "juggernaut_summon_mid_cast": {
+      "within": 1.0,
+      "level": -0.01,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        3,
+        9
+      ],
+      "recording": "723e7dbe4aed"
+    },
+    "lu_delilas_plasma_strike_mid_cast": {
+      "within": 1.0,
+      "level": 0.01,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        4403,
+        4036
+      ],
+      "recording": "a888e52a71bd"
+    },
+    "meta_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.03,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        0,
+        1
+      ],
+      "recording": "6742c3010f1d"
+    },
+    "mule_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        630,
+        378
+      ],
+      "recording": "55b8708e7421"
+    },
+    "mushura_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.1,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        59,
+        305
+      ],
+      "recording": "d9ed4bcbd862"
+    },
+    "nighto_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.28,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        10,
+        68
+      ],
+      "recording": "b07bf6350003"
+    },
+    "noa_levelup_fight_pre": {
+      "within": 1.0,
+      "level": -0.11,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        296,
+        485
+      ],
+      "recording": "e503fcdf5da4"
+    },
+    "nova_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.03,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        877,
+        843
+      ],
+      "recording": "e383932439f1"
+    },
+    "orb_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        47,
+        282
+      ],
+      "recording": "79791e7865c6"
+    },
+    "ozma_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.0,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        0,
+        2
+      ],
+      "recording": "521fdfdcf229"
+    },
+    "palma_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.12,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        70,
+        171
+      ],
+      "recording": "05bf832eb44a"
+    },
+    "party_battle_gala_string_pre": {
+      "within": 1.0,
+      "level": -0.03,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        109,
+        106
+      ],
+      "recording": "6c2b41b0db40"
+    },
+    "party_battle_noa_spirit_pre": {
+      "within": 1.0,
+      "level": 0.13,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        132,
+        485
+      ],
+      "recording": "e20eb6a8f095"
+    },
+    "party_battle_noa_string_pre": {
+      "within": 1.0,
+      "level": 0.05,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        188,
+        798
+      ],
+      "recording": "aeeb9c36b443"
+    },
+    "party_battle_vahn_healing_leaf_pre": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        117,
+        166
+      ],
+      "recording": "fd55c879a424"
+    },
+    "party_battle_vahn_hyper_elbow_pre": {
+      "within": 1.0,
+      "level": 0.03,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        578,
+        543
+      ],
+      "recording": "811d4a45ce07"
+    },
+    "party_battle_vahn_string_pre": {
+      "within": 1.0,
+      "level": 0.03,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        609,
+        455
+      ],
+      "recording": "bcf3aa3b21c9"
+    },
+    "player_steal_skeleton_pre": {
+      "within": 1.0,
+      "level": -0.32,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        1320,
+        1300
+      ],
+      "recording": "bc1ed856a948"
+    },
+    "puera_summon_mid_cast": {
+      "within": 0.962,
+      "level": 0.04,
+      "missing": 0,
+      "extra": 0,
+      "steady": 0.885,
+      "aligned": 0.962,
+      "clipped": [
+        759,
+        899
+      ],
+      "recording": "6431209f5371"
+    },
+    "slippery_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        967,
+        838
+      ],
+      "recording": "d7f766cb1f66"
+    },
+    "swordie_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.09,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 0.938,
+      "clipped": [
+        19,
+        37
+      ],
+      "recording": "c16af6ec8ed8"
+    },
+    "terra_party_battle_terra_string_pre": {
+      "within": 1.0,
+      "level": 0.0,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        0,
+        75
+      ],
+      "recording": "9de875308b7c"
+    },
+    "terra_summon_mid_cast": {
+      "within": 1.0,
+      "level": -0.0,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        7,
+        2
+      ],
+      "recording": "1f87a24395cf"
+    },
+    "tetsu_spar_tetsu_attack_pre": {
+      "within": 1.0,
+      "level": 0.09,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        290,
+        366
+      ],
+      "recording": "2c6a288b198c"
+    },
+    "tetsu_spar_vahn_string_pre": {
+      "within": 1.0,
+      "level": -0.01,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        175,
+        641
+      ],
+      "recording": "ee4ee57a70e0"
+    },
+    "theeder_summon_mid_cast": {
+      "within": 1.0,
+      "level": -0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        925,
+        576
+      ],
+      "recording": "e40a8f2d365b"
+    },
+    "vera_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.06,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "792785e7db05"
+    },
+    "viguro_summon_mid_cast": {
+      "within": 1.0,
+      "level": 0.02,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        3381,
+        3611
+      ],
+      "recording": "a279670e5c13"
+    },
+    "zenoir_summon_mid_cast": {
+      "within": 1.0,
+      "level": -0.01,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        4379,
+        3736
+      ],
+      "recording": "6f2d1655b4f9"
+    },
+    "zeto_big_wave_mid_cast": {
+      "within": 1.0,
+      "level": -0.0,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        1003,
+        1139
+      ],
+      "recording": "9d0c9ddf3ee1"
+    },
+    "zeto_call_wave_mid_cast": {
+      "within": 1.0,
+      "level": -0.08,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        195,
+        168
+      ],
+      "recording": "014258542629"
+    },
+    "zora_glare_petrify_post": {
+      "within": 1.0,
+      "level": 0.27,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        0,
+        0
+      ],
+      "recording": "7ff6efd64fe7"
+    },
+    "zora_glare_petrify_pre": {
+      "within": 1.0,
+      "level": 0.05,
+      "missing": 0,
+      "extra": 0,
+      "steady": 1.0,
+      "aligned": 1.0,
+      "clipped": [
+        28,
+        42
+      ],
+      "recording": "bfe0b8e3897e"
+    }
+  }
+}

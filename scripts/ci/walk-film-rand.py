@@ -182,7 +182,9 @@ def film(label: str, out: Path, exe: str, timeout: int) -> tuple[str, dict | Non
     kv = read_kv(src / "manifest.txt")
     cmd = [sys.executable, str(DRIVER), label, "--pad", kv.get("pad", ""), "--frames", kv.get("frames", "240"),
            "--no-retail", "--out", str(work), "--show", "0"]
-    env = dict(os.environ, LEGAIA_ENGINE_BIN=exe)
+    # The frame-cost model's own price, as in play and in the cutscene films: the
+    # level a state's ring gives is a few hblanks off it, and moves a frame across a rung.
+    env = {**os.environ, "LEGAIA_RC_NO_COST_ANCHOR": "1", "LEGAIA_ENGINE_BIN": exe}
     try:
         with open(out / f"{label}.log", "w") as log:
             rc = subprocess.run(cmd, cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout).returncode

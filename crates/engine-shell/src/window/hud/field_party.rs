@@ -72,12 +72,16 @@ impl PlayWindowApp {
                 p.move_state.world_z as f32,
                 1.0,
             );
-        if v.w <= 0.0 {
-            return None;
-        }
-        // wgpu NDC has +Y up; the stage is 240 lines with +Y down.
-        let stage_y: f32 = (1.0 - v.y / v.w) * 120.0;
-        Some(stage_y.clamp(-4096.0, 4096.0) as i16)
+        let (sz_per_w, h) = legaia_engine_field::camera_frame::gte_saturation(
+            world.mode,
+            true,
+            self.session.camera.globals.0[9] as f32,
+            1.0,
+            None,
+        )?;
+        Some(legaia_engine_field::world_map_panel_actors::hud_stage_row(
+            v.y, v.w, sz_per_w, h,
+        ))
     }
 
     /// Advance the field party HUD's countdown one frame.

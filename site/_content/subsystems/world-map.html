@@ -166,7 +166,7 @@
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>Diagonals.</strong> The walk code moves each held axis by 2 units, with a separate collision probe for each, so a diagonal slides along a wall. It reduces a diagonal by a quarter only under camera mode 4. Every kingdom camera uses mode 1, so an overworld diagonal moves the full step on each axis: in a retail film, holding Up+Right moves 10 units on both axes every three vsyncs.</li>
+    <li><strong>Diagonals.</strong> The walk code moves each held axis by 2 units, with a separate collision probe for each, so a diagonal slides along a wall. It reduces a diagonal by a quarter only under camera mode 4. Every kingdom camera uses mode 1, so an overworld diagonal moves the full step on each axis: in a retail film, holding Up+Right moves 10 units on both axes every three vsyncs. A frame that fits two vsyncs moves 6.</li>
     <li><strong>Facing.</strong> The facing angle is the ring index plus four, so retail's heading 0 is world <code>Z&minus;</code>. The port's heading 0 is <code>Z+</code>, which is corrected where the animation sector is looked up.</li>
     <li><strong>Player scale.</strong> The overworld figure is three quarters of its town size. Each kingdom's entry script sets the player's scale word to <code>0xC00</code>, where a town holds <code>0x1000</code>. The same word multiplies the walking speed.</li>
   </ul>
@@ -238,7 +238,7 @@
   <p>For example, <code>dolk</code> and <code>dolk2</code> share one trigger and arrival tile on Drake's map, and flag <code>0x142</code> selects the interior before or after the boss. All of Drake's entrances are listed on <a href="world-map-case-notes.html#drake-entrances">case notes</a>, and the exits of each town are on the <a href="history-world-map.html">chapter-1 hub sweep</a>.</p>
   <p>NPCs, signposts and the two fishing signboards on the map are partition-1 placement records. The action button runs the record of the placement in front of the player through the same conversation code as in a town. A signboard checks the lake, the rod and the lure and asks for confirmation before it opens the fishing minigame.</p>
   <h3 id="sidecar">Sidecar trigger table</h3>
-  <p>Every scene has two walk-on trigger tables: one inside the <code>.MAP</code>, and a one-sector <code>.PCH</code> sidecar loaded just after it in memory and searched second. Five scenes have all their doors in the sidecar (<a href="world-map-case-notes.html#sidecar-doors">list</a>), so a tool that reads only the <code>.MAP</code> finds no exits in them.</p>
+  <p>Every scene has two walk-on trigger tables: one inside the <code>.MAP</code>, and a one-sector <code>.PCH</code> sidecar loaded just after it in memory and searched second. Four scenes have all their doors in the sidecar, so a tool that reads only the <code>.MAP</code> finds no exits in them, and a fifth has one door tile in each table (<a href="world-map-case-notes.html#sidecar-doors">list</a>).</p>
 </section>
 
 <section class="doc-section" id="terrain" data-doc="terrain-and-geometry">
@@ -299,7 +299,7 @@
   </table>
   </div>
   <ul class="bullets">
-    <li>Cells with no object record have no ground quad in retail either, because an environment mesh covers them. A hole in such a place means the mesh is missing.</li>
+    <li>Cells with no object record have no ground quad in retail either, because an environment mesh covers them. If a hole appears there, the mesh is missing.</li>
     <li>No overworld mesh has a light-source row, so nothing on the continent is lit. All colour is stored in the meshes.</li>
     <li>Slot 4 of the kingdom bundle holds no geometry. It is the scene's animation bank (<a href="../formats/world-map-overlay.html">slot-4 records</a>).</li>
     <li>The horizon's control words are also set by field-VM op <code>4C</code> subs A&ndash;C in three scenes, where they produce a <a href="world-map-case-notes.html#field-ripple">full-screen ripple</a>.</li>
@@ -332,14 +332,14 @@
   <h2>Map display</h2>
   <p>Pressing L1 on a kingdom map opens a top-down view with the names of the places the party has found. It is a separate game mode with its own code (PROT 0981, a <code>0x1000</code>-byte module) loaded over the start of the field overlay. While it is open the walk frame does not run, so the player, the field VM and the encounter roll are stopped.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="State machine of the map display. The walk frame, on an L1 press, starts a fade ramp that draws a grey quad until it reaches full; game mode 12 then swaps the map module in. Inside the module: mode 0 seeds a timer, mode 1 stages the survey camera, mode 2 fades in and seats the camera over the player, the interactive mode pans and steps the place cursor, and on L2 or Circle modes 3, 4 and 5 fade out, restore the walk camera and hand game mode 12 back, which restores the field overlay's head and returns to the walk frame.">
+    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="State machine of the map display. The walk frame, on an L1 press, starts a fade ramp that draws a grey quad until it reaches full; game mode 12 then swaps the map module in. Inside the module: mode 0 seeds a timer, mode 1 stages the survey camera, mode 2 fades in and places the camera over the player, the interactive mode pans and steps the place cursor, and on L2 or Circle modes 3, 4 and 5 fade out, restore the walk camera and store game mode 12 again, which restores the field overlay's head and returns to the walk frame.">
       <defs><marker id="wm-md-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="20" width="140" height="56" rx="5"/><text class="dg-label" x="90" y="44">walk frame</text><text class="dg-sub" x="90" y="62">game mode 3</text>
       <rect class="dg-node" x="200" y="20" width="150" height="56" rx="5"/><text class="dg-label" x="275" y="44">fade ramp</text><text class="dg-sub" x="275" y="62">grey quad to full</text>
       <rect class="dg-node" x="390" y="20" width="170" height="56" rx="5"/><text class="dg-label" x="475" y="44">game mode 12</text><text class="dg-sub" x="475" y="62">swap module in / out</text>
       <rect class="dg-node-accent" x="600" y="20" width="240" height="56" rx="5"/><text class="dg-label" x="720" y="44">modes 0, 1, 2</text><text class="dg-sub" x="720" y="62">timer, survey camera, fade in</text>
       <rect class="dg-node-ok" x="600" y="170" width="240" height="60" rx="5"/><text class="dg-label" x="720" y="195">interactive</text><text class="dg-sub" x="720" y="214">pan, place cursor, overlay mode</text>
-      <rect class="dg-node-accent" x="250" y="170" width="260" height="60" rx="5"/><text class="dg-label" x="380" y="195">modes 3, 4, 5</text><text class="dg-sub" x="380" y="214">fade out, restore camera, hand back</text>
+      <rect class="dg-node-accent" x="250" y="170" width="260" height="60" rx="5"/><text class="dg-label" x="380" y="195">modes 3, 4, 5</text><text class="dg-sub" x="380" y="214">fade out, restore camera, return</text>
 
       <path class="dg-edge" d="M160 48 L198 48" marker-end="url(#wm-md-arrow)"/>
       <text class="dg-edge-label" x="180" y="38" text-anchor="middle">L1</text>
@@ -352,7 +352,7 @@
       <path class="dg-edge-dim" d="M410 76 L410 124 L90 124 L90 78" marker-end="url(#wm-md-arrow)"/>
       <text class="dg-edge-label" x="104" y="142">field overlay head restored</text>
     </svg>
-    <figcaption>Map display states. Game mode 12 loads the map module over the field overlay's first <code>0x4000</code> bytes and restores them on the way out, so the two are never resident together.</figcaption>
+    <figcaption>Map display states. Game mode 12 loads the map module over the field overlay's first <code>0x4000</code> bytes and restores them on the way out, so the two are never in memory together.</figcaption>
   </figure>
   <p id="the-top-view-image-on-the-disc-is-prot-0981">The world map has no overlay of its own. The walk is the field overlay (PROT 0897) running a kingdom scene. PROT 0981 contains one function with a stack frame, the display tick, which is a dispatcher with six arms (numbered cases) on its own mode word. It also contains three leaf routines: enter / reset (which saves the walk camera into the module&rsquo;s own block), the place-record stepper and the camera clamp. All four are ported in <code>legaia_engine_field::map_display</code>.</p>
   <table class="data-table compact narrow">
@@ -375,7 +375,7 @@
   <p>The camera has a fixed pose with a steep pitch, a long distance and its own projection distance, and the curvature table is flattened so that the continent is flat. The d-pad pans it one tile a frame inside a limited rectangle.</p>
   <p>Drawing the whole kingdom takes five vsyncs a frame on <code>map02</code> and six on <code>map03</code>. <code>map01</code> takes five while the display opens and six once it is up. The display therefore runs at ten to twelve frames a second, and the port keeps each kingdom's rate. The fades, the pan and the pad all use it: a held d-pad pans one tile a frame, and a tap shorter than a frame can be missed. Before the first frame the game shows black for about 25 vsyncs while it loads the module. The port's retail mode waits for the same time.</p>
   <p>By default the port draws the display at the full rate. It keeps the original's speeds, a tile of pan per original frame and the same fade lengths, but moves the camera a slice of a tile, steps the fades and reads the pad every vsync. The retail-faithful mode (<code>--retail</code>) runs the original's frames.</p>
-  <p>The world under the display stands still. Its mode draws the actors and the mist without stepping them. The sea keeps moving, because its palettes are stepped while drawing.</p>
+  <p>The world does not move while the display is open. Its mode draws the actors and the mist without stepping them. The sea keeps moving, because its palettes are stepped while drawing.</p>
 
   <h3>Controls</h3>
   <table class="data-table compact narrow">
@@ -401,7 +401,7 @@
     <div class="disclosure-body">
   <h3>Player pointer</h3>
   <p>The pointer is a move-VM part that the module attaches to the leader from its spawn record at <code>0x801CF6E8</code>. It is the last mesh of the kingdom pack, rotates at a constant rate, and is drawn by both hosts through the field part pass.</p>
-  <p>Its colour word requests additive blending, but the dispatcher applies a word's blend mode only to textured packets. The pointer's flat red facets have only the semi-transparency bit and use the draw mode left by the rest of the frame, which averages. This gives the dark red seen in retail.</p>
+  <p>Its colour word requests additive blending, but the dispatcher applies a word's blend mode only to textured packets. The pointer's flat red facets have only the semi-transparency bit, and each uses the draw mode left by the packet before it. Most average, which gives the dark red seen in retail; one behind a cloud sheet is added, and one behind a sea shadow is subtracted.</p>
 
   <h3>Developer panel shortcuts</h3>
   <p>The port's developer panel shortcuts (single buttons on Square, L1, L2, R1, R2 and Start) are off unless the dev menu option is enabled on either host. A scene picked by name does not enable them. With them on, L1 whitens the screen and a second press starts the Riremito travel art in place of the map.</p>

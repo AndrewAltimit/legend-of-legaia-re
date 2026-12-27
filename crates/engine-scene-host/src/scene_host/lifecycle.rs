@@ -56,6 +56,7 @@ impl SceneHost {
             battle_party_forms: None,
             party_form_memo: Default::default(),
             battle_stage_memo: Default::default(),
+            map_display_links: Default::default(),
             battle_link: None,
             battle_link_scratch: Default::default(),
             battle_link_pages: Default::default(),
@@ -442,6 +443,18 @@ impl SceneHost {
             self.world.world_map.seat_hold_tile = Some((tx, tz));
         }
         true
+    }
+
+    /// [`Self::debug_seat_standing`] for a player the scene has only just
+    /// taken in: no tile is stored yet, so a trigger under the seat fires on
+    /// the first compare, as at a door's arrival (`bylon`'s `P2[19]`, whose
+    /// `4C 30` raises the mist under the tile the map's door lands on).
+    pub fn debug_seat_arriving(&mut self, x: i16, z: i16) -> bool {
+        let seated = self.debug_seat_standing(x, z);
+        if seated {
+            self.last_trigger_tile = None;
+        }
+        seated
     }
 
     /// `true` when the world position `(world_x, world_z)` falls on a tile that

@@ -249,7 +249,10 @@ impl ShopStacking {
     /// Two windows of one column cross as a screen changes, one sliding out
     /// and one in, and the layout stretches each slide by its own distance to
     /// the picture's edge: cut where they cross on the stage, a window showed
-    /// the cut as a gap beside the other.
+    /// the cut as a gap beside the other. Returns the further parts of the
+    /// letters a window's corner cut, for the host's text list
+    /// ([`crate::pause_menu::occlude_placed`]).
+    #[must_use]
     pub fn place(
         &self,
         preset: legaia_engine_camera::widescreen::UiLayoutPreset,
@@ -257,7 +260,7 @@ impl ShopStacking {
         sprites: &mut [SpriteDraw],
         texts: &mut [TextDraw],
         windows: &[crate::ui_layout::WindowElement],
-    ) {
+    ) -> Vec<TextDraw> {
         use crate::pause_menu::{PlacedList, occlude_placed};
         use crate::ui_layout::{Measure, UiGroup, apply_windows_measured};
         let [text_homes, sprite_homes] = self.owner_homes();
@@ -295,7 +298,7 @@ impl ShopStacking {
                 },
             ],
             &self.frames,
-        );
+        )
     }
 }
 

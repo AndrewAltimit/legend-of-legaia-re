@@ -206,7 +206,7 @@
       done = new mod.TranslatedDisc(new Uint8Array(await blob.arrayBuffer()), patch.yaml);
     } catch (e) {
       if (e instanceof RangeError || e instanceof WebAssembly.RuntimeError) {
-        throw new Error('this device has too little memory free to translate the disc in the browser');
+        throw new Error('this device does not have enough free memory to translate the disc in the browser');
       }
       throw e;
     }

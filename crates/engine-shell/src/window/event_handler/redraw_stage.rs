@@ -51,6 +51,10 @@ pub(super) struct PosedFrame {
     /// The field player's posed halves stand where the GTE puts them, in
     /// world space (`ExactActorPlace`): drawn through the camera alone.
     pub player_exact: bool,
+    /// Those halves are clipped already, as the table renderer clips a raised
+    /// body (`battle_draws::field_player_table_clip`): no clip and no winding
+    /// test of the draw's own.
+    pub player_clipped: bool,
     /// Each battle body's untextured half this frame, by actor slot
     /// (`build_battle_body_color_meshes`).
     pub battle_color_posed: Vec<Option<UploadedColorMesh>>,
@@ -397,7 +401,7 @@ impl PlayWindowApp {
         // For each active actor with a tmd_binding and a current
         // pose_frame, regenerate and re-upload the posed mesh.
         // posed_overrides[slot] replaces the slot's meshes[tmd_binding] when present.
-        let (posed_overrides, player_color_posed, player_exact, posed_exact) =
+        let (posed_overrides, player_color_posed, player_exact, player_clipped, posed_exact) =
             self.build_posed_actor_overrides(r);
         let (battle_color_posed, battle_color_exact) = self.build_battle_body_color_meshes(r);
         // Arts after-image ghosts: the actor's mesh at rate-scheduled
@@ -418,8 +422,13 @@ impl PlayWindowApp {
         // the draw loops below substitute them for the static uploads
         // (`field_morph_live` - the `FUN_8001C604` render substitution).
         let color_halves = field_morph_rebuilds.iter().filter_map(|m| m.color.as_ref());
+        // A morph moves corners and keeps every primitive, so a morphed half
+        // links where its rest mesh does.
+        let rest_walk = |rest: &[UploadedVramMesh], at: usize, m: &legaia_tmd::mesh::VramMesh| {
+            rest.get(at).and_then(|u| u.link_walk_of(m.indices.len()))
+        };
         for (at, cmesh) in color_halves {
-            if let Some(m) = upload_color_half(r, cmesh) {
+            if let Some(m) = upload_morphed_color(r, cmesh, self.color_meshes.get(*at)) {
                 self.field_morph_color_live.insert(*at, m);
             }
         }
@@ -427,13 +436,15 @@ impl PlayWindowApp {
             .iter()
             .filter_map(|m| m.textured.as_ref());
         for (mesh_idx, vmesh) in textured_halves {
-            if let Ok(m) = r.upload_vram_mesh(
+            if let Ok(m) = r.upload_vram_mesh_linked(
                 &vmesh.positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
                 &vmesh.normals,
                 &vmesh.colors,
                 &vmesh.indices,
+                rest_walk(&self.meshes, *mesh_idx, vmesh),
+                &[],
             ) {
                 self.field_morph_live.insert(*mesh_idx, m);
                 if let Some(d) = self.draw_census.as_mut() {
@@ -453,20 +464,22 @@ impl PlayWindowApp {
         // this frame's new lane sets, then drop the ones no object draws.
         for (sig, halves) in self.pending_object_morphs.drain(..) {
             if let Some((at, cmesh)) = &halves.color
-                && let Some(m) = upload_color_half(r, cmesh)
+                && let Some(m) = upload_morphed_color(r, cmesh, self.color_meshes.get(*at))
             {
                 self.field_morph_color_sig.insert((*at, sig), m);
             }
             let Some((at, vmesh)) = halves.textured else {
                 continue;
             };
-            if let Ok(m) = r.upload_vram_mesh(
+            if let Ok(m) = r.upload_vram_mesh_linked(
                 &vmesh.positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
                 &vmesh.normals,
                 &vmesh.colors,
                 &vmesh.indices,
+                rest_walk(&self.meshes, at, &vmesh),
+                &[],
             ) {
                 self.field_morph_sig.insert((at, sig), m);
             }
@@ -514,6 +527,7 @@ impl PlayWindowApp {
             posed_overrides,
             player_color_posed,
             player_exact,
+            player_clipped,
             battle_color_posed,
             battle_color_exact,
             posed_exact,
@@ -661,9 +675,9 @@ impl PlayWindowApp {
         // other frame stages the identity on all three.
         r.set_draw_dither(self.session.host.world.frame_dither());
         // A draw-mode packet part of the way down a battle frame's table
-        // (`World::battle_dither_cut`): the overlay compares entries, the
+        // (`World::dither_cut`): the overlay compares entries, the
         // mesh passes the stretch's far edge as a link depth.
-        r.set_dither_cut(self.session.host.world.battle_dither_cut().map(|through| {
+        r.set_dither_cut(self.session.host.world.dither_cut().map(|through| {
             (
                 through,
                 legaia_engine_screens::battle_fx::battle_link_depth(through + 1),
@@ -1806,6 +1820,18 @@ fn place_npc_exact(
     if !rewrote {
         *cm = upload_color(c);
     }
+}
+
+/// [`upload_color_half`] of a mesh a vertex morph moved, at the places of its
+/// `rest` mesh in the model's walk.
+fn upload_morphed_color(
+    r: &legaia_engine_render::Renderer,
+    m: &legaia_tmd::mesh::ColorMesh,
+    rest: Option<&UploadedColorMesh>,
+) -> Option<UploadedColorMesh> {
+    let walk = rest.and_then(|u| u.link_walk_of(m.indices.len()));
+    r.upload_color_mesh_linked(&m.positions, &m.colors, &m.indices, &m.blend, walk)
+        .ok()
 }
 
 /// Upload an untextured mesh half; `None` when the renderer refuses it.

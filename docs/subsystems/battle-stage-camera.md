@@ -1,9 +1,9 @@
 # Battle stage and camera
 
-A battle has no arena of its own. The game makes one from three parts: a flat
+A battle has no stored arena. The game builds one from three parts: a flat
 floor generated on every frame, a piece of scenery shaped like half a bowl and
-drawn twice (the scene's own `scene_tmd_stream` mesh), and the combatants on
-fixed seats. A scripted camera films it. On each battle frame one dispatcher,
+drawn twice (the scene's own `scene_tmd_stream` mesh), and the combatants at
+fixed positions, called seats. The camera is scripted. On each battle frame one dispatcher,
 `FUN_801D5854`, selects one of ten framings, and a tween builder eases the live
 pose toward it. This page is the map of the pages about the stage and its
 colour, the camera from the battle-entry sweep to the post-strike shots, and the

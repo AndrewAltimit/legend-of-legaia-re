@@ -19,7 +19,8 @@
 //! - Each NPC, examine point and offer is pressed with Cross from a
 //!   reached sub-cell, its dialogue is paged with Cross (the first option of
 //!   every offer is the fight), and every fight it starts is entered and won
-//!   on auto at a hundredth of the enemies' stats.
+//!   on auto at a hundredth of the enemies' stats, a member under half his
+//!   HP healed.
 //! - Every step settles: the field comes back free (no dialogue, cutscene,
 //!   battle or scene change holding it) within a tick budget, or the test
 //!   names the step that softlocked.
@@ -31,6 +32,8 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
+use legaia_actor_formats::monster_archive;
+use legaia_engine_battle::spells::SpellOutcome;
 use legaia_engine_cheats::cheats::{PlayerCheat, WorldCheats};
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::expansion_map::tile_centre_world;
@@ -38,7 +41,8 @@ use legaia_engine_session::native::NativeSession;
 use legaia_engine_session::session::{BootConfig, FieldLiveOpts};
 use legaia_engine_system::input::PadButton;
 use legaia_expansion_format::ExpansionPack;
-use legaia_expansion_format::map::{ExitTarget, MapDef, TileRect};
+use legaia_expansion_format::map::{ExitTarget, MapDef, MapEvent, TileRect};
+use legaia_expansion_format::refs::DiscRef;
 
 /// Ticks one step may take to hand the field back.
 const SETTLE_TICKS: u32 = 120_000;
@@ -162,6 +166,15 @@ impl Run {
             for def in self.s.host.world.tables.monster_catalog.by_id.values_mut() {
                 def.swing_class = 0;
             }
+            // The auto party uses no healing item. A member under half his HP
+            // is healed as a player would heal him, so the damage rolls do
+            // not decide whether the chain plays on.
+            let party = usize::from(self.s.host.world.party.party_count);
+            for a in self.s.host.world.actors.iter_mut().take(party) {
+                if a.battle.hp > 0 && a.battle.hp < a.battle.max_hp / 2 {
+                    a.battle.hp = a.battle.max_hp;
+                }
+            }
         }
         self.s.host.world.set_pad(pad);
         self.s.tick().expect("tick");
@@ -248,6 +261,17 @@ impl Run {
                 .map(|p| p.line.clone()),
             self.log.join("\n")
         );
+    }
+
+    /// The run's enemies at a hundredth of their stats (below what the
+    /// options offer): the pack's chain is under test, not its balance.
+    fn weaken_enemies(&mut self) {
+        let rules = &mut self.s.host.world.run_rules.rules;
+        rules.custom = Some(legaia_engine_run_rules::rules::Knobs {
+            enemy_stat_permille: 10,
+            ..rules.knobs()
+        });
+        rules.difficulty = legaia_engine_run_rules::rules::Difficulty::Custom;
     }
 
     fn level(&mut self, level: u8) {
@@ -583,7 +607,7 @@ fn the_sample_pack_main_line_plays_from_a_new_game_to_the_first_breath() {
     run.s
         .enter_field_live("town01", &opts)
         .expect("enter Rim Elm");
-    run.s.host.world.toggles.enemy_stat_permille = 10;
+    run.weaken_enemies();
     run.level(30);
     run.settle("Rim Elm");
 
@@ -765,7 +789,7 @@ fn the_sample_pack_isles_chain_plays_from_the_sea_gate_to_the_pearl() {
     let opts = Run::opts();
     assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
     run.s.host.world.abandon_opening_chain();
-    run.s.host.world.toggles.enemy_stat_permille = 10;
+    run.weaken_enemies();
     run.level(30);
     // The Atrium, by the Travel page this time (the entrance is open).
     run.s
@@ -807,4 +831,388 @@ fn the_sample_pack_isles_chain_plays_from_the_sea_gate_to_the_pearl() {
         run.battles,
         run.log.join(" | ")
     );
+}
+
+impl Run {
+    /// Press Cross from up to `limit` reached sub-cells round `rect` (nearest
+    /// first), on every facing, until `answered` holds. Every try starts from
+    /// a quiet field; the answer is dropped, not played.
+    fn answers(&mut self, rect: &TileRect, grow: i32, answered: impl Fn(&Run) -> bool) -> bool {
+        let reach = self.flood();
+        let mid = |i: usize| i32::from(rect[i]) + i32::from(rect[i + 2]) + 1;
+        let mut cells = reach.cells_in(rect, grow);
+        cells.sort_by_key(|&(sc, sr)| (sc - mid(0)).pow(2) + (sr - mid(1)).pow(2));
+        for (sc, sr) in cells {
+            for sector in 0..8i16 {
+                self.seat(sc, sr, Some(((sector << 9) - 0x800 + 0x100) & 0x0FFF));
+                self.tick(0);
+                self.hush();
+                self.tick(PadButton::Cross.mask());
+                self.tick(0);
+                let yes = answered(self);
+                self.hush();
+                if yes {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// The state of a party that has finished the pack.
+    fn finish_everything(&mut self) {
+        use legaia_engine_expansion::quest::{QuestState, QuestStatus};
+        self.level(99);
+        let w = &mut self.s.host.world;
+        let p = &mut w.expansion.quests.progress;
+        for q in &self.pack.quests.quests {
+            let state = QuestState {
+                status: QuestStatus::Completed,
+                objectives: vec![1; q.objectives.len()],
+                completions: 1,
+                last_completed_at: u32::MAX,
+            };
+            p.quests.insert(q.id.clone(), state);
+            for f in &q.rewards.set_flags {
+                p.flags.set(f);
+            }
+        }
+        for f in [
+            "throne_broken",
+            "hollow_heard",
+            "map.genesis_1f.dais_guardian",
+        ] {
+            p.flags.set(f);
+        }
+        for (key, b) in &self.pack.battle.bosses {
+            if b.once {
+                w.expansion.battle.cleared_bosses.insert(key.clone());
+            }
+        }
+    }
+
+    /// Drop whatever the last press or step started.
+    fn hush(&mut self) {
+        let w = &mut self.s.host.world;
+        w.dialog.inline = None;
+        w.expansion.quests.dialog.pending = None;
+        w.expansion.quests.dialog.queued.clear();
+        w.expansion.cutscene.clear();
+        if w.mode == SceneMode::Expansion {
+            w.exit_pack_mode();
+        }
+    }
+
+    fn says(&self) -> Option<&str> {
+        let d = &self.s.host.world.expansion.quests.dialog;
+        d.pending
+            .as_ref()
+            .map(|p| p.line.as_str())
+            .or(d.queued.first().map(String::as_str))
+    }
+}
+
+/// Nothing that looks usable does nothing: on every map, for a party of
+/// level 1 with no quest started and again for one that has finished the
+/// pack, each person, each thing with a `press` trigger that talks, and each
+/// prop with a line says something when the player presses Cross at it.
+#[test]
+fn everything_that_invites_a_press_answers_before_and_after_the_story() {
+    let Some(mut run) = Run::open() else {
+        return;
+    };
+    let opts = Run::opts();
+    assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
+    run.s.host.world.abandon_opening_chain();
+    run.s
+        .enter_field_live("town01", &opts)
+        .expect("enter Rim Elm");
+    run.s.host.quiet_expansion_arrivals = true;
+    let mut silent = Vec::new();
+    let mut asked = 0;
+    for done in [false, true] {
+        if done {
+            run.finish_everything();
+        }
+        let maps: Vec<String> = run.pack.maps.keys().cloned().collect();
+        for map in maps {
+            run.s.host.enter_expansion_map(&map, "").expect("enter");
+            for _ in 0..30 {
+                run.tick(0);
+            }
+            run.hush();
+            let def = run.def().clone();
+            let at = |t: [u16; 2]| [t[0], t[1], t[0], t[1]];
+            for n in def.npcs.iter().filter(|n| !n.scenery && n.shop.is_none()) {
+                asked += 1;
+                let mut rect = at(n.tile);
+                for p in &n.patrol {
+                    rect = [
+                        rect[0].min(p[0]),
+                        rect[1].min(p[1]),
+                        rect[2].max(p[0]),
+                        rect[3].max(p[1]),
+                    ];
+                }
+                if !run.answers(&rect, 1, |r| r.says().is_some()) {
+                    silent.push(format!("{map}: npc {} (finished: {done})", n.id));
+                }
+            }
+            for t in def.triggers.iter().filter(|t| {
+                t.press && matches!(t.event, MapEvent::Dialog { .. } | MapEvent::Talk { .. })
+            }) {
+                asked += 1;
+                if !run.answers(&t.rect, 1, |r| r.says().is_some()) {
+                    silent.push(format!("{map}: trigger {} (finished: {done})", t.id));
+                }
+            }
+            for p in def.props.iter().filter(|p| !p.line.is_empty() && !done) {
+                asked += 1;
+                if !run.answers(&at(p.tile), 4, |r| r.says() == Some(&p.line)) {
+                    silent.push(format!("{map}: prop {}", p.id));
+                }
+            }
+        }
+    }
+    eprintln!("[ran] {asked} people and things asked");
+    assert!(asked > 200);
+    assert!(silent.is_empty(), "silent:\n{}", silent.join("\n"));
+}
+
+/// Losing to the Thornwood Queen is not a game over: a level 1 party that
+/// wakes her comes to on its feet by the hermit's fire, and she still waits.
+#[test]
+fn a_party_the_thornwood_queen_beats_wakes_by_the_hermits_fire() {
+    let Some(mut run) = Run::open() else {
+        return;
+    };
+    let opts = Run::opts();
+    assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
+    run.s.host.world.abandon_opening_chain();
+    run.s
+        .enter_field_live("town01", &opts)
+        .expect("enter Rim Elm");
+    run.s
+        .host
+        .enter_expansion_map("isles_thornwood", "from_grotto")
+        .expect("enter");
+    run.settle("the arrival");
+    run.walk_onto("hive_gate");
+    let lines: Vec<&str> = run.lines.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(lines.first(), Some(&"isles_queen_offer"), "{lines:?}");
+    assert_eq!(lines.last(), Some(&"isles_queen_lost"), "{lines:?}");
+    assert_eq!(run.battles, 1);
+    let def = run.def();
+    let camp = def.spawns.iter().find(|s| s.id == "hermit_camp").unwrap();
+    let (sc, sr) = run.player_sub();
+    assert_eq!([sc / 2, sr / 2], camp.tile.map(i32::from));
+    let w = &run.s.host.world;
+    let hms = w.party.roster.members[0].hp_mp_sp();
+    assert_eq!((hms.hp_cur, hms.mp_cur), (hms.hp_max, hms.mp_max));
+    assert!(w.expansion.battle.cleared_bosses.is_empty());
+    assert!(!w.system_flag_test(0), "the loss latch is spent");
+}
+
+/// Dress the first three members in the best armament each may wear, from the
+/// disc's own equipment table.
+fn wear_the_best(run: &mut Run) {
+    use legaia_game_tables::equip_stats::EquipSlot as Cat;
+    let w = &mut run.s.host.world;
+    let table = w.tables.equip_stats.clone().expect("the equipment table");
+    for slot in 0..3u8 {
+        let mut eq = w.party.roster.members[usize::from(slot)].equipment();
+        for (cat, byte) in [
+            (Cat::Body, 0),
+            (Cat::Head, 1),
+            (Cat::Weapon, legaia_game_tables::ra_seru::weapon_byte(slot)),
+            (Cat::Footwear, 4),
+        ] {
+            let best = (1u8..=255)
+                .filter(|&id| table.is_equipment(id) && !table.is_ra_seru_stage(id))
+                .filter_map(|id| table.bonus(id).map(|b| (id, b)))
+                .filter(|(_, b)| b.slot() == cat && b.equips_party_slot(slot))
+                .max_by_key(|(_, b)| {
+                    u32::from(b.attack()) + u32::from(b.def_up()) + u32::from(b.def_down())
+                });
+            if let Some((id, _)) = best {
+                eq.slots[byte] = id;
+            }
+        }
+        w.party.roster.members[usize::from(slot)].set_equipment(eq);
+    }
+    w.seed_party_battle_stats();
+}
+
+/// Fight `boss` with a level `level` party in full gear, on the menu's
+/// automatic attacks. Once a round the member worst off is healed to full, or
+/// raised, when under 45% HP. The party walks `lead_in` ticks longer before the
+/// fight, which gives it another random stream. Returns whether the party won,
+/// and the rounds.
+fn fight(run: &mut Run, map: &str, boss: &str, level: u8, lead_in: u32) -> (bool, u32) {
+    let opts = FieldLiveOpts {
+        live_loop: true,
+        player_battle: true,
+        battle_bgm: None,
+    };
+    assert!(run.s.start_new_game(&opts).is_some(), "the New Game enters");
+    run.s.host.world.abandon_opening_chain();
+    run.s
+        .enter_field_live("town01", &opts)
+        .expect("enter Rim Elm");
+    let table = run.s.host.world.tables.starting_party.clone().unwrap();
+    run.s.host.world.seed_picker_party(&table, None);
+    run.level(level);
+    wear_the_best(run);
+    run.s.host.enter_expansion_map(map, "").expect("enter");
+    let press = |i: u32| {
+        if i.is_multiple_of(6) {
+            PadButton::Cross.mask()
+        } else {
+            0
+        }
+    };
+    for i in 0..1500 + lead_in {
+        run.tick(press(i));
+    }
+    run.s.host.world.apply_cheat(&PlayerCheat::Restore, None);
+    let _ = run.s.host.world.start_expansion_boss(boss);
+    let (mut seen, mut rounds, mut at, mut still) = (false, 0u32, String::new(), 0u32);
+    for t in 0..120_000 {
+        let w = &mut run.s.host.world;
+        if w.mode == SceneMode::Battle {
+            seen = true;
+            let round = u32::from(w.expansion.battle.boss_round);
+            if round != rounds {
+                rounds = round;
+                let (target, hp, max) = (0u8..3)
+                    .map(|k| {
+                        let b = &w.actors[usize::from(k)].battle;
+                        (k, b.hp, b.max_hp)
+                    })
+                    .min_by_key(|&(_, hp, max)| u32::from(hp) * 100 / u32::from(max.max(1)))
+                    .unwrap();
+                // Through the item's own outcome: HP alone would leave a
+                // fallen member out of the turn order.
+                if hp == 0 {
+                    w.fold_spell_outcome(SpellOutcome::Revive { target, hp: max });
+                } else if u32::from(hp) * 100 < u32::from(max) * 45 {
+                    let amount = max - hp;
+                    w.fold_spell_outcome(SpellOutcome::Heal { target, amount });
+                }
+            }
+        } else if seen {
+            return (true, rounds);
+        }
+        // A member whose Attack is sealed picks something else.
+        let phase = w.battle.command.as_ref().map(|c| format!("{:?}", c.phase));
+        let here = format!("{}{phase:?}", w.battle_ctx.active_actor);
+        let commands = w.battle_ctx.action_state == 0x5A;
+        still = if commands && here == at { still + 1 } else { 0 };
+        at = here;
+        const OTHERS: [PadButton; 5] = [
+            PadButton::Down,
+            PadButton::Left,
+            PadButton::Circle,
+            PadButton::Up,
+            PadButton::Right,
+        ];
+        let pad = if still > 90 && t % 12 == 0 {
+            OTHERS[(t / 12 % 5) as usize].mask()
+        } else {
+            press(t)
+        };
+        w.set_pad(pad);
+        run.s.tick().expect("tick");
+        let w = &run.s.host.world;
+        if w.game_over || w.game_over_hold {
+            return (false, rounds);
+        }
+    }
+    panic!("{boss}: the fight never ended ({rounds} rounds)");
+}
+
+/// Every keeper can be beaten at the level its quest asks for by a party in
+/// full gear that only attacks and heals, and none falls in a few rounds or
+/// takes an evening. One
+/// fight is one random stream, and the party makes no choices that would save an
+/// unlucky one, so a lost fight is fought on four more streams and most of the
+/// five have to be won.
+#[test]
+fn a_geared_party_that_heals_beats_every_keeper() {
+    let mut failures = Vec::new();
+    for (map, boss, level) in [
+        ("isles_thornwood", "isles_hive_queen", 35),
+        ("genesis_2f", "cinder_warden", 50),
+        ("genesis_4f", "verdant_colossus", 62),
+        ("genesis_6f", "iron_regent", 72),
+        ("genesis_7f", "azure_seraph", 82),
+        ("genesis_8f", "hollow_sovereign", 92),
+        ("genesis_8f", "throne_echo", 97),
+        ("genesis_1f", "first_breath", 99),
+    ] {
+        let mut fights = Vec::new();
+        for lead_in in [0, 7, 13, 29, 41] {
+            let Some(mut run) = Run::open() else {
+                return;
+            };
+            let (won, rounds) = fight(&mut run, map, boss, level, lead_in);
+            eprintln!("{boss} at level {level}: won {won} in {rounds} rounds");
+            fights.push((won, rounds));
+            if fights[0].0 {
+                break;
+            }
+        }
+        let won = fights.iter().filter(|f| f.0).count();
+        if won * 2 <= fights.len() || fights.iter().any(|f| f.0 && !(8..=32).contains(&f.1)) {
+            failures.push(format!("{boss}: {fights:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// Every attack a pack boss script names lands: the clip of a few retail
+/// bosses that only cast carries no hit inside its own length.
+#[test]
+fn every_scripted_attack_has_a_hit() {
+    let Some(mut run) = Run::open() else {
+        return;
+    };
+    // A scene fills the monster catalog the scripts index into.
+    run.s
+        .enter_field_live("town01", &Run::opts())
+        .expect("enter Rim Elm");
+    let path = ["extracted", "../extracted", "../../extracted"]
+        .iter()
+        .map(|d| std::path::Path::new(d).join("PROT/0867_battle_data.BIN"))
+        .find(|p| p.exists());
+    let Some(bytes) = path.and_then(|p| std::fs::read(p).ok()) else {
+        eprintln!("[skip] the monster archive is not extracted");
+        return;
+    };
+    let mut dead = Vec::new();
+    for (key, monster) in &run.pack.battle.monsters {
+        let (DiscRef::Monster { id }, Some(script)) = (&monster.base, &monster.script) else {
+            continue;
+        };
+        let catalog = &run.s.host.world.tables.monster_catalog;
+        let entries = &catalog.get(*id).expect("a catalog entry").action_entries;
+        let clips = monster_archive::animations_by_entry(&bytes, *id)
+            .expect("the archive reads")
+            .expect("the monster has a block");
+        for phase in script.phases.iter().chain(&script.enrage) {
+            for n in phase.moves.iter().filter_map(|m| m.attack) {
+                let clip = entries
+                    .get(usize::from(n))
+                    .and_then(|&e| clips.get(usize::from(e))?.as_ref());
+                let first = clip.and_then(|c| c.entry_event_frames()).map(|f| f[0]);
+                let frames = clip.map_or(0, |c| c.frame_count);
+                if !first.is_some_and(|f| f != 0 && usize::from(f) <= frames) {
+                    dead.push(format!(
+                        "{key} attack {n}: hit {first:?} of {frames} frames"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(dead.is_empty(), "{dead:#?}");
 }

@@ -166,7 +166,7 @@ allocator and one walker pass against it.
   dispatcher; the action SM's one-shots and the stage modules call it.
 - The sparring tutorial adds no cue of its own. Its hook `FUN_801F6B70` runs on the flow state a
   press has already committed, and neither it nor its box emitter `FUN_801F747C` calls a cue
-  routine, so a wrong-lesson pick sounds the commit and nothing else.
+  routine, so a wrong-lesson pick plays only the commit sound.
 
 ## Port
 

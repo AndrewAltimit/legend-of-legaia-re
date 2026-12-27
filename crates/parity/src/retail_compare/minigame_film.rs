@@ -35,9 +35,33 @@ pub(super) struct MinigameFilm {
     /// `LEGAIA_SEAT_POND_FRAMES=<film csv>`: retail's own pad word, frame
     /// counter and frame step, vsync by vsync ([`Self::seat_pond`]).
     pond: [Vec<u32>; 5],
+    /// `LEGAIA_SEAT_MINIGAME_FIELD_STEPS=<passes.csv>@<vsyncs>`: the frames
+    /// of the field behind the minigame ([`Self::field_frame`]).
+    field_frames: Vec<(u64, u8)>,
     /// `LEGAIA_SEAT_BAKA_FRAMES=<film csv>`: the same for the cabinet
     /// ([`Self::seat_baka`]).
     baka: [Vec<u32>; 5],
+}
+
+/// The field frames of a picture recording's `passes.csv`, each as its age in
+/// vsyncs from the field's first frame and its step. The recorder's first
+/// mode-`3` pass opens as that first frame ends, so its length comes with the
+/// path (`<path>@<vsyncs>`).
+fn field_frames(spec: &str) -> Option<Vec<(u64, u8)>> {
+    let (path, first) = spec.rsplit_once('@')?;
+    let first: u64 = first.parse().ok()?;
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut lines = text.lines();
+    let head: Vec<&str> = lines.next()?.split(',').collect();
+    let [vsync, mode, step] = ["vsync", "mode", "step"].map(|c| head.iter().position(|h| *h == c));
+    let (vsync, mode, step) = (vsync?, mode?, step?);
+    let rows: Vec<(u64, u8)> = lines
+        .map(|l| l.split(',').collect::<Vec<_>>())
+        .filter(|r| r.get(mode) == Some(&"3"))
+        .filter_map(|r| Some((r.get(vsync)?.parse().ok()?, r.get(step)?.parse().ok()?)))
+        .collect();
+    let from = rows.first()?.0;
+    Some(rows.iter().map(|&(v, s)| (v - from + first, s)).collect())
 }
 
 /// Child ticks from the tick that made a film row to the frame that shows
@@ -122,6 +146,10 @@ impl MinigameFilm {
                 Some((a.parse().ok()?, b.parse().ok()?, button(name.trim())?))
             })
             .collect();
+        let field_frames = std::env::var("LEGAIA_SEAT_MINIGAME_FIELD_STEPS")
+            .ok()
+            .and_then(|v| field_frames(&v))
+            .unwrap_or_default();
         let shots = std::env::var("LEGAIA_RC_MINIGAME_FILM_SHOTS")
             .unwrap_or_default()
             .split(',')
@@ -137,6 +165,7 @@ impl MinigameFilm {
         Some(Self {
             spans,
             field_spans,
+            field_frames,
             names,
             ticks,
             out,
@@ -255,6 +284,20 @@ impl MinigameFilm {
         Ok(())
     }
 
+    /// The frame a vsync `age` into the field behind the minigame falls in,
+    /// as the recording ran it. The pictures are judged apart from the
+    /// pacing, as a walk film's are. `None` past the recording, and with
+    /// none given.
+    pub(super) fn field_frame(&self, age: u64) -> Option<legaia_engine_core::world::SeatedFrame> {
+        let i = self.field_frames.partition_point(|&(a, _)| a < age);
+        let &(at, step) = self.field_frames.get(i)?;
+        Some(legaia_engine_core::world::SeatedFrame {
+            opens: at == age,
+            step,
+            cost: None,
+        })
+    }
+
     /// Run tick `t`'s pond on retail's frame: it opens on the vsync retail's
     /// frame counter moved, on retail's step, under the pad word that frame
     /// read. The frame-cost model and the closed-loop pad are the state
@@ -292,7 +335,12 @@ impl MinigameFilm {
     }
 
     /// [`Self::seat_pond`] for the Baka Fighter cabinet.
-    pub(super) fn seat_baka(&self, session: &mut NativeSession, t: u64) -> Option<u16> {
+    pub(super) fn seat_baka(
+        &self,
+        session: &mut NativeSession,
+        mg: &RetailMinigame,
+        t: u64,
+    ) -> Option<u16> {
         let [held, edge, gframe, dt, intro] = &self.baka;
         let i = usize::try_from(t).ok()?.checked_sub(1)?;
         let now = *gframe.get(i)?;
@@ -306,6 +354,9 @@ impl MinigameFilm {
                 }
                 fight.frame_on_step(0, 0, 0, 1);
             }
+            // The word is the state's, and the frames above ran past it.
+            let ran = fight.cabinet().intro_clock() - mg.baka_intro;
+            fight.seat_blink(mg.baka_blink + ran);
         }
         let opens = i == 0 || gframe[i - 1] != now;
         let span = gframe[i..].iter().take_while(|&&g| g == now).count();
@@ -389,8 +440,12 @@ impl MinigameFilm {
                     }
                 }
                 // The dance draws off the world's stream (the rivals' feed,
-                // the good-step sting's variant).
-                MinigameSubId::Dance => session.host.world.rng_state = seed,
+                // the good-step sting's variant), and so does the hall the
+                // contest hub returns to: its placements' clip phases are
+                // drawn as it spawns them.
+                MinigameSubId::Dance | MinigameSubId::MuscleDome => {
+                    session.host.world.rng_state = seed
+                }
                 _ => {}
             }
         }

@@ -691,12 +691,29 @@ fn the_exit_fades_the_picture_it_left() {
     let mut levels = Vec::new();
     for _ in 0..12 {
         f.tick(1);
+        assert!(f.picture_held(), "nothing is posed again");
         assert!(f.cabinet_frame().draw_arena);
         levels.push(f.cabinet_frame().exit_fade.expect("fading"));
     }
     // The clock times six, in five bits: 0, 8, 16, 24, 24, 32, 40, 48, ...
     assert_eq!(levels[..8], [0, 8, 16, 32, 40, 64, 80, 112]);
     assert_eq!(levels[11], 0xF0);
+}
+
+/// The wipe and the all-clear fade lower the dither bit at their own bucket,
+/// and the farther of the two covers the other.
+#[test]
+fn a_wipe_or_a_clear_fade_undithers_what_is_nearer() {
+    use crate::baka_cabinet::{CLEAR_FADE_BUCKET, CabinetWipe};
+    let mut f = paused_ready_fight();
+    assert_eq!(f.dither_cut(), None);
+    f.cabinet_frame.wipe = Some(CabinetWipe {
+        clock: CabinetWipe::CLOSED,
+        bucket: 6,
+    });
+    assert_eq!(f.dither_cut(), Some(6));
+    f.cabinet_frame.clear_fade = Some(8);
+    assert_eq!(f.dither_cut(), Some(CLEAR_FADE_BUCKET));
 }
 
 /// The walk has read `next` before the opponent's tick spawns anything, and
@@ -1715,14 +1732,16 @@ fn the_secret_tally_runs_a_game_tick_every_fourth_vsync() {
 
 /// The opponent install (`0x1E`) loads its fighter synchronously, so with
 /// retail's load holds the cabinet stands in it for the read
-/// ([`OPPONENT_INSTALL_LOAD_VSYNCS`], a PCSX-Redux film's `26`) before the
-/// arm runs on; without them the arm runs on the first vsync.
+/// ([`OPPONENT_INSTALL_LOAD_VSYNCS`], a PCSX-Redux film's `26`, or a console
+/// drive's `51`) before the arm runs on; without them the arm runs on the first vsync.
 #[test]
 fn the_opponent_install_holds_for_its_load_only_under_retail_holds() {
+    use super::pacing::CdPollTiming;
     use crate::baka_cabinet::ST_OPPONENT_INSTALL;
-    let vsyncs_in_install = |hold: bool| {
+    let vsyncs_in_install = |hold: bool, timing: CdPollTiming| {
         let mut f = fight();
         f.set_install_load_hold(hold);
+        f.set_cd_timing(timing);
         f.cabinet.seat_state(ST_OPPONENT_INSTALL);
         let mut n = 1;
         while f.cabinet.state() == ST_OPPONENT_INSTALL {
@@ -1734,8 +1753,17 @@ fn the_opponent_install_holds_for_its_load_only_under_retail_holds() {
         }
         n
     };
-    assert_eq!(vsyncs_in_install(false), 1);
-    assert_eq!(vsyncs_in_install(true), OPPONENT_INSTALL_LOAD_VSYNCS as u32);
+    let redux = CdPollTiming::PcsxRedux;
+    assert_eq!(vsyncs_in_install(false, redux), 1);
+    assert_eq!(vsyncs_in_install(false, CdPollTiming::Console), 1);
+    assert_eq!(
+        vsyncs_in_install(true, redux),
+        OPPONENT_INSTALL_LOAD_VSYNCS as u32
+    );
+    assert_eq!(
+        vsyncs_in_install(true, CdPollTiming::Console),
+        CONSOLE_OPPONENT_INSTALL_LOAD_VSYNCS as u32
+    );
 }
 
 /// The all-clear on PCSX-Redux against a retail capture
@@ -1830,4 +1858,28 @@ fn the_round_banner_clears_the_best_streak_and_the_choice_sheet_ends_slow_motion
     f.cabinet.seat_state(ST_CHOICE);
     f.frame(0, 0, 0);
     assert_eq!(f.rate_divisor(), STRIKE_RATE_DIVISOR);
+}
+
+/// The round SM pushes both fighters between the two combat ticks: the
+/// player's disc has been drawn by then, the opponent's has not, and the
+/// ghosts stand by the frame before.
+#[test]
+fn a_blow_leaves_the_players_disc_and_ghosts_a_push_behind() {
+    let mut f = striking_fight(16, &[2], &[1, 3]);
+    assert!(f.choose(0, BakaAttack::B)); // B beats A: the player lands it
+    assert!(f.choose(1, BakaAttack::A));
+    for _ in 0..10 {
+        let before = [0, 1].map(|s| f.fighter_position(s)[0]);
+        f.tick(1);
+        if f.last_exchange().is_none() {
+            continue;
+        }
+        let now = [0, 1].map(|s| f.fighter_position(s)[0]);
+        assert_ne!(now, before);
+        assert_eq!(f.disc_position(0)[0], before[0]);
+        assert_eq!(f.disc_position(1)[0], now[1]);
+        assert_eq!(f.ghost_stand().unwrap().at.map(|p| p[0]), before);
+        return;
+    }
+    panic!("the strike lands");
 }

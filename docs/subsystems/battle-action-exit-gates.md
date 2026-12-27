@@ -13,7 +13,7 @@ For each of the two states, this page describes the wait, the condition it relie
 | Waits on | `FUN_801E7250` answering "settled" | range check `FUN_8004E2F0` returning 0 |
 | Invariant | displayed HP minus live HP equals the pending accumulator, on every party slot | a clip with root motion is playing while the poll fails |
 | Broken by | a displayed/live mismatch left with a zero accumulator | a stale exit-to-idle flag (`+0x1DC` bit 2) ending the approach clip |
-| Retail trigger | the Point Card used on a living party member; on paper also a restore's assigning seed landing on a drain still in flight | Kemaro putting a walk-less monster back with the flag still set, then that monster's out-of-reach melee inside one idle cycle |
+| Retail trigger | the Point Card used on a living party member; on paper also a restore's assigning seed applied while a drain is still running | Kemaro puts back a monster without a walk clip while the flag is still set, and that monster then starts a melee from out of reach within one idle cycle |
 | Caught in unmodified play | yes - the Point Card aimed at a party member, on pad input alone | yes - Gaza 2, scenario `battle_gaza2_park_0x19` |
 | Self-recovers | on a poison / regen tick of the affected member | never |
 | Disc patch | none | `legaia-patcher randomize --approach-softlock-fix` |
@@ -310,7 +310,7 @@ An automatic revive is the only case in which an assigning seed can land on a mo
 
 - **Mechanism.** `FUN_801E6968`, run by state `0x50`, calls `FUN_800402F4` twice (`0x801E6A24`, `0x801E6BD0`), both with `a0 = 4, a1 = 1`: effect class 4 (revive), tier 1 (full). Class 4 dispatches through the jump table at `0x80014FA0` into the revive arm at `0x80040F14`, whose seed `0x800410BC` is a bare assign. Each call is guarded by `lhu v0,0x14c(<actor>); bne v0,zero,<skip>`, so it fires only on a member whose live HP has just reached zero.
 - **Effect.** If the readout is still dropping when the revive lands, the assign discards the remainder, the readout settles above live HP, and `0x50`'s only successor is `0x51`. The park lands on the action that triggered the revive.
-- **Menu restores.** They do not cause it. A party-targeted action holds its own `0x51` open until every party readout settles, so the drain has always finished before the battle menu can act. A **Phoenix** (class 4) reaches the same arm and the class 0 / 1 heals reach the sibling seed `0x800408FC`, but never mid-drain. The intra-action Final Heal is the only crack.
+- **Menu restores.** They do not cause it. A party-targeted action stays in its own `0x51` until every party readout settles, so the drain has always finished before the battle menu can act. A **Phoenix** (class 4) reaches the same arm and the class 0 / 1 heals reach the sibling seed `0x800408FC`, but never mid-drain. The intra-action Final Heal is the only crack.
 
 Measured on the Gaza 2 save (`scripts/pcsx-redux/autorun_gaza2_acc_discard.lua`: Exec breakpoints on every `+0x10` writer plus the two Final Heal call sites, no harness write to any HP / readout / accumulator field):
 
@@ -318,7 +318,7 @@ Measured on the Gaza 2 save (`scripts/pcsx-redux/autorun_gaza2_acc_discard.lua`:
 - Credits land per strike, early in the resolution; `0x50` arrives only after the remaining targets resolve and the effects tear down. Last-credit to first `0x51` settle check: minimum 90 vsyncs (~27 rendered frames at the light-load 3-4 vsync cadence), median ~110-220.
 - Against that tail, the drain takes 20-30 frames (table above). A LV23 party (readouts 1289-1382, 23 frames) clears the fastest observed tail by ~4 frames; a `9999` readout (30 frames) does not.
 
-From these numbers (inference), the park is most likely for parties with high maximum HP killed by moves whose effects end quickly. Two points limit this. The frame-vs-vsync clocking of the tail states shifts the line by a few frames (timed states compensate by `DAT_1F800393`, animation waits do not). A community capture of the live softlock (Japanese version; reported on both regions) shows a mid-game pool, `1476/1476`, on the target panel, so a large readout is not necessary. That panel shows a healthy member exactly at max, so the desynced slot is off-panel and the parked action is party-wide (`+0x1DD == 8`), which is what a boss's all-party cast uses.
+From these numbers (inference), the park is most likely for parties with high maximum HP killed by moves whose effects end quickly. Two points limit this. The frame-vs-vsync clocking of the tail states shifts the line by a few frames (timed states compensate by `DAT_1F800393`, animation waits do not). A community capture of the live softlock (Japanese version; reported on both regions) shows a mid-game pool, `1476/1476`, on the target panel, so a large readout is not necessary. That panel shows a healthy member exactly at max, so the desynced slot is off-panel and the parked action is party-wide (`+0x1DD == 8`), the value that a boss's all-party cast uses.
 
 <a id="consequences-for-instrumentation"></a>
 ### Measurement notes
@@ -517,7 +517,7 @@ In the captured park every party HP triple is synced (`+0x14C == +0x172`, `+0x10
 State `0x19` only tests the distance; it does not move the attacker. It recomputes the facing from the target's position, calls `FUN_8004E2F0(acting_seat, actor[+0x1DD])`, and advances to `0x1E` only when that returns 0 (`FUN_801E295C` dump, `case 0x19`). The not-in-range path is the shared stall label `0x801E35D0`, which adds the frame delta to `ctx[+0x6D4]` and breaks. The state has no timeout.
 
 - **Reach.** Party attackers use the static table `DAT_80078870[acting_seat]` = `{256, 384, 1024}`. Monster attackers use a size-scaled reach (~416 for Gaza's `0x1A`).
-- **All-target sentinel.** `FUN_8004E2F0` returns 1 for any target `>= 8`, so an all-target action can never satisfy a range poll.
+- **All-target sentinel.** `FUN_8004E2F0` returns 1 for any target `>= 8`, so an all-target action can never pass the range check.
 - **Distance word.** It is not a timeout. `ctx[+0x6D4]` and `ctx[+0x6D2]` (the facing delta `0x14` computes) are read only by the arms / interference resolver `FUN_801EC3E4`, which adds them into an agility-style contested roll.
 
 ### Cause: walk-tag fallback in state `0x14`
@@ -622,7 +622,7 @@ The `+0x21D = 8` Kemaro writes also explains Gaza 2's doubled speed scale: the c
 
 `legaia-patcher randomize --approach-softlock-fix` (`legaia_code_hooks::approach_fix`, `crates/code-hooks/src/approach_fix.rs`; off by default, also offered by the site's ROM patcher). The `0x19` arm spends nine words at `0x801E3568` re-deriving facing every frame, which is redundant: the target does not move during an approach, and states `0x14` and `0x1E` derive facing themselves. The patch replaces those nine words with a guard: if the staged clip is dead (`+0x1DA == 0`) while the poll still fails, set the state byte back to `0x14`.
 
-Retail's own `0x14` arm then re-runs the staging next frame and the monster resumes walking. By the time the guard fires, the commit that killed the clip has consumed the stale bit, so the re-staged clip loops cleanly. The same bounce rescues a party attacker whose run clip dies. Healthy approaches never see a dead clip and are unaffected.
+Retail's own `0x14` arm then re-runs the staging next frame and the monster resumes walking. By the time the guard fires, the commit that killed the clip has consumed the stale bit, so the re-staged clip loops cleanly. The same bounce rescues a party attacker whose run clip dies. A healthy approach never has a dead clip and is unaffected.
 
 Verification: `autorun_gaza2_approach_fix_verify.lua` pokes the nine words into both live park states and touches nothing else - the guard bounces once, retail re-stages `1/1`, the boss walks in at ~19 units/vsync, the strike lands and the round completes. The byte-level edit is pinned by the `approach_fix_real` disc oracle (`crates/patcher/tests/approach_fix_real.rs`).
 

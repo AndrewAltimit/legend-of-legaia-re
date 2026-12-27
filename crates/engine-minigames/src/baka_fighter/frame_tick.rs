@@ -145,6 +145,8 @@ impl BakaFight {
                 self.installs_held += 1;
                 self.install_wait = if self.installs_held > 1 {
                     super::NEXT_OPPONENT_INSTALL_LOAD_VSYNCS
+                } else if self.pacer.timing() == super::pacing::CdPollTiming::Console {
+                    super::CONSOLE_OPPONENT_INSTALL_LOAD_VSYNCS
                 } else {
                     super::OPPONENT_INSTALL_LOAD_VSYNCS
                 };
@@ -392,6 +394,12 @@ impl BakaFight {
             }
         }
         self.camera.tick(frame_step);
+        // The draw walk stores every pooled actor's eye-space translation
+        // under the view the walk left.
+        self.ghost_stand = self.stood.replace(super::GhostStand {
+            at: [0, 1].map(|s| self.fighter_position(s)),
+            view: self.camera.actor_view(),
+        });
     }
 
     /// What the cabinet does to the stage ahead of the pool walk: the camera
@@ -635,6 +643,7 @@ impl BakaFight {
         self.tick_cabinet(frame_step, face_button);
         self.cabinet_epilogue(frame_step);
         self.run_cabinet_spawns(frame_step);
+        self.disc_at = [0, 1].map(|s| self.fighter_position(s));
         if self.cabinet.front_end() {
             // Attract and player select: retail spawns the round SM only at
             // `0x0E`, so nothing of the fight runs yet.

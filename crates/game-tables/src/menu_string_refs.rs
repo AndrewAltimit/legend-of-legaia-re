@@ -522,6 +522,27 @@ pub const POOL_REFS: &[(u32, PoolRef)] = &[
         },
     ),
     (
+        0x801C_EF8C,
+        PoolRef::Pair {
+            lui: 0x801D_E560,
+            lo: 0x801D_E568,
+        },
+    ),
+    (
+        0x801C_EFB0,
+        PoolRef::Pair {
+            lui: 0x801D_E6E8,
+            lo: 0x801D_E6EC,
+        },
+    ),
+    (
+        0x801C_EFE0,
+        PoolRef::Pair {
+            lui: 0x801D_E754,
+            lo: 0x801D_E758,
+        },
+    ),
+    (
         0x801C_F080,
         PoolRef::Pair {
             lui: 0x801E_2870,

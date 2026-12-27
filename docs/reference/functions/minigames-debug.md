@@ -10,10 +10,10 @@ Each minigame's per-frame controller, with the full per-overlay function tables 
 
 | Address | Role |
 |---|---|
-| `801CEC94` | **Slot-machine init** (PROT 0975). Loads the cabinet bundle `FUN_8003EB98(0x4B2, *(0x8007B85C), 1)` at `0x801CEE2C`, dispatches all three PROT 1200 descriptors through `FUN_80020224(0)` at `0x801CEE44` (the second is the cabinet's untextured TMD, bound into the model bank), and spawns the cabinet actor with `FUN_80020DE0(0x801D3618, *(0x8007C34C))` at `0x801CEEA8` after writing model slot 0 into `template+4`. The cabinet is bound geometry drawn by the shared TMD renderer, which is why no slot function emits it. The session state it seeds - the LCG seed, the balance taken from the coin bank, the dev-launch fallback - is on the same routine's section in [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machine.md#entry-init---fun_801cec94). |
+| `801CEC94` | **Slot-machine init** (PROT 0975). Loads the cabinet bundle `FUN_8003EB98(0x4B2, *(0x8007B85C), 1)` at `0x801CEE2C`, dispatches all three PROT 1200 descriptors through `FUN_80020224(0)` at `0x801CEE44` (the second is the cabinet's untextured TMD, bound into the model bank), and spawns the cabinet actor with `FUN_80020DE0(0x801D3618, *(0x8007C34C))` at `0x801CEEA8` after writing model slot 0 into `template+4`. The cabinet is bound geometry drawn by the shared TMD renderer, so no slot function emits it. The session state it seeds - the LCG seed, the balance taken from the coin bank, the dev-launch fallback - is on the same routine's section in [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machine.md#entry-init---fun_801cec94). |
 | `801CF3BC` | **Fishing** per-frame mode driver; `DAT_801d926c` state machine (rod-select / cast / reel / catch / exit). Case `0x14` is the cast: it seats the lure at `anchor.xz - polar(facing, 200)` (`li a1, 0xc8` at `0x801CFC50`, `subu` at `0x801CFCD4`), latches the point at `0x801D918C` and shifts it `<< 8` into the 24.8 accumulator the bite tick drifts. See [`minigame-fishing.md`](../../subsystems/minigame-fishing.md). `overlay_fishing_801cf3bc.txt`. |
 | `801CF070` | **Fishing bring-up** (PROT 0972, base + `0x858`, 844 B) - **arm 0** of the mode-24 OTHER init switch `FUN_80025980` (`jal` at SCUS `0x80025A80`). Arms audio (`FUN_80062004` with a pitch from `_DAT_8007B910`, `FUN_8005FB84` x3), streams three assets through `FUN_8001FC00`, calls `FUN_8003DE7C` six times, spawns the fishing actor from the template at `0x801D8FF4`, seeds the 16-entry floor-height LUT the terrain emitters index, and ends on a **rod-ownership scan** that rewrites the persistent rod index. [Detail](#801cf070). Port `legaia_engine_fishing::fishing::entry_rod_index`. `overlay_fishing_0972_801cf070.txt`. |
-| `801CF0D8` | **Slot machine** per-frame reel state machine (states 0..100; commits the overlay-local balance to coin bank `0x800845A4` on cash-out). The body is **3864 bytes** (`0x801CF0D8..0x801CFFF0`, frame `0x50`), not the 3060 the earlier capture dump reported - the last 804 bytes were carved off, which is what the byte worklist's `0x801CFF88` run was. See [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machine.md). `overlay_slot_machine_0975_801cf0d8.txt`. |
+| `801CF0D8` | **Slot machine** per-frame reel state machine (states 0..100; commits the overlay-local balance to coin bank `0x800845A4` on cash-out). The body is **3864 bytes** (`0x801CF0D8..0x801CFFF0`, frame `0x50`), not the 3060 the earlier capture dump reported - the last 804 bytes were carved off and appeared in the byte worklist as the `0x801CFF88` run. See [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machine.md). `overlay_slot_machine_0975_801cf0d8.txt`. |
 | `801D3380` | **Slot machine** payline draw. Emits the five paylines as `LINE_F2` prims (GP0 `0x43` - flat, semi-transparent) from the 5 x 16-byte geometry table `DAT_801d3680`, each endpoint projected on its own. Idle colour `0x808080`; the line whose index equals `DAT_801d3c8c` has only its three colour bytes overwritten with `(0xFF, 0xFF, 0x80)`, so a lit line keeps the `0x43` code. Ported as `legaia_engine_minigames::slot_machine::payline_prims`. See [`minigame-slot-machine.md`](../../subsystems/minigame-slot-machine.md#the-paylines-are-3d-lines---fun_801d3380). `overlay_slot_machine_801d3380.txt`. |
 | `801CF388` | **Baka Fighter** cabinet mode state machine - the overlay's top-level per-frame driver, a 37-way switch on `DAT_801DBF44`. See [`minigame-baka-fighter.md`](../../subsystems/minigame-baka-fighter.md#cabinet-state-machine-fun_801cf388). `overlay_baka_fighter_801cf388.txt`. |
 | `801D3468` | **Baka Fighter** round/match resolution state machine (rock-paper-scissors exchange of attack types). See [`minigame-baka-fighter.md`](../../subsystems/minigame-baka-fighter.md). `overlay_baka_fighter_801d3468.txt`. |
@@ -26,7 +26,7 @@ Each minigame's per-frame controller, with the full per-overlay function tables 
 | `801D3A2C` | **Dance** floor render cluster: per-frame draw pass `801D3A2C` (actor list + tile grid) + tile-grid blit `801D2A10` + two-layer step-marker lookup `801D3EC0`→`801D3F54`. Reuses the field scene buffer `_DAT_1f8003ec` (grid `+0x8000`, step layers `+0x10000`/`+0x12000`) + actor list `_DAT_8007c36c`. Live-pinned to the dance overlay via the resident mode-24 slot-A help text. See [`minigame-dance.md` § Dance-floor rendering](../../subsystems/minigame-dance.md#dance-floor-rendering). `overlay_dance_801d3a2c.txt`. |
 | `801D6028` | **Scene ground-height solver** - shared slot-A overlay-band code (byte-identical in the fishing / slot-machine / debug-menu images). Returns the world height under an actor off the scene floor buffer `_DAT_1F8003EC` and maintains the actor's `0x800000` off-floor flag. Bilinear corner blend, or a step-layer patch path via `801D79E0`. See [`minigame-fishing.md` § The scene floor buffer](../../subsystems/minigame-fishing.md#the-scene-floor-buffer). `overlay_fishing_801d6028.txt`. |
 | `801D6BBC` | **Scene floor pass** - the shared-band sibling of `801D3A2C`: same cell walk, same tile-actor spawn, different overlay-local globals, and it opens with a bounds debug print. Not the field-VM tile board. `overlay_fishing_801d6bbc.txt`. |
-| `801CEF54` | **Dance init entry** (PROT 0980, 1308 B) - **arm 6** of the mode-24 OTHER-game init switch `FUN_80025980` (`jal 0x801cef54` at SCUS `0x80025AE0`, jump table `0x80010AE4`, 7 arms; see [`boot.md`](../../subsystems/boot.md)). The seven arms are the seven minigame overlays' init entries, which is what pins each overlay's identity from SCUS rather than from a label. Sets the display environment, loads the venue's field file at index `0x4CC`, spawns the floor, arms audio, and calls the face-stamp rig selector `FUN_801D03C4` five times before the beat SM `FUN_801CF470` takes over. Port `legaia_engine_minigames::dance::dance_scene_entry`, the inverse of the teardown `FUN_801D414C`; live through `dance_venue`. `overlay_dance_0980_801cef54.txt`. |
+| `801CEF54` | **Dance init entry** (PROT 0980, 1308 B) - **arm 6** of the mode-24 OTHER-game init switch `FUN_80025980` (`jal 0x801cef54` at SCUS `0x80025AE0`, jump table `0x80010AE4`, 7 arms; see [`boot.md`](../../subsystems/boot.md)). The seven arms are the seven minigame overlays' init entries, so each overlay's identity is known from SCUS and not only from a label. Sets the display environment, loads the venue's field file at index `0x4CC`, spawns the floor, arms audio, and calls the face-stamp rig selector `FUN_801D03C4` five times before the beat SM `FUN_801CF470` takes over. Port `legaia_engine_minigames::dance::dance_scene_entry`, the inverse of the teardown `FUN_801D414C`; live through `dance_venue`. `overlay_dance_0980_801cef54.txt`. |
 | `801D03C4` | **Dance** dancer face stamp (PROT 0980, **636 B**; the 500-byte dump was a short read, and `0x801D05B8` is not an entry at all - it is a head *interior* to this body). Bounds its rig id with `sltiu s0, 5` at `0x801D0444` over four rigged arms, each doing two `FUN_80058490` (`MoveImage`) blits - an eye cell and a mouth cell - inside that dancer's VRAM strip. Nine in-image callers, five of them from the bring-up above. Per-rig strips, frame tables and cell sizes are tabulated in [`minigame-dance.md`](../../subsystems/minigame-dance.md#the-dancer-face-stamp-fun_801d03c4). `overlay_dance_0980_801d03c4.txt`. |
 | `801D0640` | **Dance** step-marker **mesh flipbook** (PROT 0980, 272 B). `(actor)`. Counts `actor+0x54` down by the frame delta `DAT_1F800393`; on expiry it reads a `[mesh, duration]` halfword pair from the table at `0x801D44CC` - 128-byte rows selected by `actor+0x50`, cursor `actor+0x9C` - stages the mesh through `FUN_80024E08(actor, mesh + _DAT_8007B6F8)`, latches the duration into `+0x54`, steps the cursor by 2 halfwords, and wraps to 0 when the next entry's first halfword reads negative. Then advances the move buffer with `FUN_800204F8` when `+0x5C > 0` or `actor+0x10` carries flag `0x1000`. Port `legaia_engine_field::dance_marker::step_marker`. See [the flipbook detail below](#801d0640-marker-tile-mesh-animation). `overlay_dance_0980_801d0640.txt`. |
 | `801D32F8` | **Dance** groove-gauge routine (PROT 0980, 1412 B): reads the gauge word `DAT_801D544C`, scales it through the `0x10624DD3` reciprocal, and draws via the shared sprite emitter `FUN_801D2F38`. Four in-image callers including the beat SM `FUN_801CF470`. **VA-aliases** the move-VM overlay-extension sub-handler `0x801D32F8` in PROT 0897 - different bytes, different routine. `overlay_dance_0980_801d32f8.txt`. |
@@ -159,7 +159,7 @@ readouts are its volume and CD-return lines.
 
 | Address | Role |
 |---|---|
-| `801CE8A0` | **OTHER2 init** (PROT 0973, base + `0x88`, 76 B) - the documented sub-id-1 entry. Display env `FUN_8001DAF8(0x140)`, boot-mode init `FUN_8001DCF8(0xB)`, one actor spawn `FUN_80020DE0` from the in-image descriptor at `0x801CEFD0`, then the packet/OT allocator `FUN_8001E3B8(0x32000)`. Reached by `jal` from SCUS `0x80025A90` - **arm 1** of `FUN_80025980`, which is what pins the sub-id from SCUS rather than from the image label. The template's `+0x08` word is the tick `801CE8EC`. `overlay_other2_dev_0973_801ce8a0.txt`. |
+| `801CE8A0` | **OTHER2 init** (PROT 0973, base + `0x88`, 76 B) - the documented sub-id-1 entry. Display env `FUN_8001DAF8(0x140)`, boot-mode init `FUN_8001DCF8(0xB)`, one actor spawn `FUN_80020DE0` from the in-image descriptor at `0x801CEFD0`, then the packet/OT allocator `FUN_8001E3B8(0x32000)`. Reached by `jal` from SCUS `0x80025A90` - **arm 1** of `FUN_80025980`, so the sub-id is known from SCUS and not only from the image label. The template's `+0x08` word is the tick `801CE8EC`. `overlay_other2_dev_0973_801ce8a0.txt`. |
 | `801CE8EC` | **OTHER2 per-frame tick** (620 B) - the `+0x08` tick word of the template `801CE8A0` spawns (the word at `0x801CEFD8`), also `jal`'d from SCUS `0x80025C9C`. Prints its head string through the dev-print `FUN_8001A068`, tests the pad **edge** word for `0x100` before calling `FUN_80026018`, then edits the viewed object's translate / rotate fields from the **held** pad mask `_DAT_8007B850` and hands two wrapped counters plus those fields to the worker below. [Detail](#801ce8ec). `overlay_other2_dev_0973_801ce8ec.txt`. |
 | `801CEB58` | **OTHER2 primitive/clip worker** (1144 B, frame `0xC0`) - the harness body, opening with a `FUN_80017888(0, 0x5000)` scratch allocation. The one function the OTHER2 image's own internal `jal` names. `overlay_other2_dev_0973_801ceb58.txt`. |
 | `801CE85C` | **OTHER3 bring-up** (PROT 0974, base + `0x44`, 1292 B) - the largest routine in the image: three dev prints, four `FUN_8001FC00` asset streams, three `FUN_8001E54C` SEQ arms, six `FUN_8005FB84` audio calls and five `FUN_8003DE7C` actor stages. `overlay_other3_dev_0974_801ce85c.txt`. |
@@ -235,15 +235,13 @@ The table's shape comes from the bytes: four `0x80`-byte rows at
 `[mesh, duration]` pairs closed by a `[-1, -1]` sentinel and zero-padded.
 Durations are `12` and `6` ticks; the four rows are the same 25-step loop at
 four different phase offsets, so the marker classes flip out of step with each
-other. Row `0x200` onward is unrelated data, which is what bounds the table at
-four rows.
+other. Row `0x200` onward is unrelated data, so the table has four rows.
 
 ### The contest score-tally screen (`FUN_801CF074`)
 
 `FUN_801CF074(alpha)` is one whole screen: four count-up lanes and the
 twelve quads that show them. It returns non-zero while the count-up is still
-running and `0` once it has finished, which is how its caller knows to hold
-the screen.
+running and `0` once it has finished; its caller holds the screen until then.
 
 Each lane accumulates the scratchpad frame delta (`0x1F800393`) into its own
 fade counter, clamps that counter at `0x10`, and then - if its pending value
@@ -259,8 +257,8 @@ rows fill in sequence.
 | 2 | `0x801D1AC4` | `0x801D1AD4` | `0x801D1AC8` |
 | 3 | `0x801D1AB8` | `0x801D1AAC` | `_DAT_80084440` |
 
-Lane 3's sink is the running contest score tally the settlement routine
-`FUN_801D0F60` settles, which is what identifies the screen.
+Lane 3's sink is the running contest score tally the settlement routine `FUN_801D0F60`
+settles, and that identifies the screen.
 
 The draw is six label strips (records `10..=15`, corner-anchored at `x=0x40`,
 `y=0x50` stepping `0x10`, scale `0x1000`) followed by six decimal values
@@ -314,8 +312,8 @@ packet is a `POLY_GT4`, thirteen words including the tag, not a flat sprite.
 The `sel` argument packs a table index in its low ten bits and a **variant**
 above them (`sel / 0x400`, truncating). A non-zero variant is a *write* into
 the shared record: it sets `+0x0F` to `1` and `+0x13` to the variant, and
-those stay set for every later call on that record. Variant `2` additionally
-draws with `CLUT + 1`, which the record itself never sees.
+those stay set for every later call on that record. Variant `2` additionally draws with
+`CLUT + 1`, which is not written to the record.
 
 Geometry differs only between the two emitters. `FUN_801D050C` halves the
 extent (`(texels * size) >> 13`, then `* scale >> 12`) and brackets the
@@ -343,8 +341,7 @@ word `_DAT_8007BAC0` at `0x801CEB58` and, when it is already non-zero, jumps
 straight to the re-entry arm at `0x801CEC00` - past the `jal 0x801D0ED8` at
 `0x801CEBF0`. So a contest refills the fighter once, when it opens, and a leg
 boundary never does. The course byte the callee gates on is written in that
-`jal`'s own delay slot (`sw v1, 0x1A90(v0)`), which is why "no equipment" keys
-on the course and not on the round.
+`jal`'s own delay slot (`sw v1, 0x1A90(v0)`), so "no equipment" depends on the course and not on the round.
 
 The three restored pairs are `(max, cur)` halfwords on the live game-state
 window - `0x6CC/0x6CE`, `0x6D0/0x6D2`, `0x6D4/0x6D6` - i.e. the **lead** party

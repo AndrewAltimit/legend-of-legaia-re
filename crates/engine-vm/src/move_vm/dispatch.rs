@@ -1065,3 +1065,34 @@ fn packed_word(a: u16, b: u16, c: u16) -> u32 {
     a.wrapping_add(b.wrapping_shl(8))
         .wrapping_add(c.wrapping_shl(16)) as u32
 }
+
+/// The cycles of each move-VM opcode's arm on PCSX-Redux's interpreter scale
+/// (`2` an instruction, `1` a data access), from its jump-table target
+/// (`0x80010778`) to the tail at `0x80024150`, counted off the disassembly.
+/// An arm that branches takes the path that does its work (`0x0A`, `0x15`,
+/// `0x19`, `0x1B`, `0x3C`, `0x3D`). An arm that calls out holds its own
+/// instructions, and `0x2F` the `115` its extension handler `FUN_801D362C`
+/// costs on most calls (`retail-exec frame-cost --calls`: `87..123`).
+#[rustfmt::skip]
+const OP_ARM_CYCLES: [u16; 0x47] = [
+    32, 56, 12, 73, 32, 41, 10, 34, 14, 14, 106, 0, 41, 12, 10, 12,
+    10, 12, 10, 136, 42, 30, 11, 11, 18, 24, 18, 24, 12, 12, 63, 68,
+    19, 58, 4, 116, 54, 41, 34, 18, 15, 10, 12, 26, 54, 41, 32, 125,
+    20, 15, 15, 16, 66, 28, 25, 18, 15, 26, 12, 14, 104, 78, 10, 10,
+    46, 10, 128, 12, 28, 63, 57,
+];
+
+/// The fetch at `0x800230B0` and the tail at `0x80024150`, run on every pass.
+const OP_PASS_CYCLES: u32 = 35 + 12;
+/// The routine's entry and return around the loop.
+pub const VM_CALL_CYCLES: u32 = 42 + 31;
+
+/// What one pass of the dispatch loop over `word` costs.
+///
+/// REF: FUN_80023070
+pub fn op_pass_cycles(word: u16) -> u32 {
+    OP_PASS_CYCLES
+        + OP_ARM_CYCLES
+            .get(usize::from(word))
+            .map_or(0, |&c| u32::from(c))
+}

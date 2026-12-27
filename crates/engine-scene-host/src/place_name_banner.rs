@@ -111,14 +111,16 @@ pub fn man_scene_name_bytes(man: &[u8]) -> Vec<u8> {
 /// recorded as `(is_set, flag)` in order, every `0x7x` TEST is resolved
 /// against `flag_set` (plus the writes already made) and followed - taken to
 /// its target when the flag is set, fallen through otherwise, the field VM's
-/// own `0x70` arm - and the walk stops at the first instruction of any other
-/// kind. Empty when the record does not walk.
+/// own `0x70` arm - a relative jump (`0x26`) is followed, and the walk stops
+/// at the first instruction of any other kind. Empty when the record does not walk.
 ///
 /// The overworld entrance records are where this matters: in the three
 /// kingdom MANs every clean SET of [`PLACE_NAME_BANNER_FLAG`] sits in a
 /// record that also carries a `0x3F` scene change, most often as its opening
 /// instruction (`50 02`, then `b1 34`, then the `0x3F`), sometimes behind a
-/// flag test (Rim Elm's `map01` entrance opens `73 ..`). Nothing but flag
+/// flag test (Rim Elm's `map01` entrance opens `73 ..`; four of `map03`'s
+/// choose between two forms of the place with a test and a jump, Nivora
+/// Ravine's `P2[3]` among them). Nothing but flag
 /// operations runs before the stop, so the bank ends up exactly as the field
 /// VM would leave it at that point.
 ///
@@ -178,6 +180,10 @@ pub fn record_leading_flag_writes(
                     pc = target;
                     continue;
                 }
+            }
+            InsnInfo::JmpRel { target, .. } => {
+                pc = target;
+                continue;
             }
             _ => break,
         }

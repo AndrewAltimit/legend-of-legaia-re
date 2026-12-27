@@ -77,7 +77,11 @@ impl World {
     /// Items / Magic pause screens read it through
     /// [`legaia_engine_menus::pause_screens::MenuTextTables`].
     pub fn install_menu_text(&mut self, scus: &[u8]) {
-        self.menu.text = Some(legaia_engine_menus::pause_screens::MenuTextTables::from_scus(scus));
+        let mut text = legaia_engine_menus::pause_screens::MenuTextTables::from_scus(scus);
+        if self.toggles.oe_ligature {
+            text.fold_oe();
+        }
+        self.menu.text = Some(text);
         // A run that redeals the spell costs keeps them on the new table.
         self.run_tables_reinstalled_spells(false);
         self.run_tables_apply_spells();
@@ -159,7 +163,10 @@ impl World {
             self.menu.shop_labels = shop;
         }
         // The save and load screens' lines, off the same pool.
-        let save = legaia_game_tables::save_text::SaveScreenText::from_menu_overlay(overlay);
+        let mut save = legaia_game_tables::save_text::SaveScreenText::from_menu_overlay(overlay);
+        if self.toggles.oe_ligature {
+            save.fold_oe();
+        }
         if save.is_installed() {
             self.menu.save_text = save;
         }

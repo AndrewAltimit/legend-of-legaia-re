@@ -39,8 +39,8 @@ impl World {
                 i += 2;
                 continue;
             }
-            if (0x20..0x7F).contains(&b) {
-                out.push(b as char);
+            if legaia_game_tables::menu_pool::is_glyph(b) {
+                out.push(char::from(b));
             }
             i += 1;
         }
@@ -114,6 +114,7 @@ impl World {
             self.battle.end = None;
             return;
         }
+        self.battle.departing_step = self.battle_frame_step();
         // A battle that ran the end-of-battle presentation credited its
         // rewards on the results frame (`world::battle::victory`); a direct
         // caller (the runner path, tests) credits them here and arms the

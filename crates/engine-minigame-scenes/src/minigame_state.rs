@@ -563,23 +563,22 @@ pub struct FishingCaptionText {
 }
 
 impl FishingCaptionText {
-    /// Resolve the overlay's raw row against the item-name table. Bytes
-    /// outside printable ASCII are dropped (the HUD draws with the ASCII
-    /// font layout).
+    /// Resolve the overlay's raw row against the item-name table. Bytes the
+    /// font draws no glyph for are dropped.
     pub fn resolve(
         raw: &legaia_minigame_formats::fishing_captions::FishingCaptionsRaw,
         item_name: impl Fn(u8) -> Option<String>,
     ) -> Self {
-        let ascii = |b: &[u8]| {
+        let glyphs = |b: &[u8]| {
             b.iter()
-                .filter(|c| c.is_ascii_graphic() || **c == b' ')
-                .map(|&c| c as char)
+                .filter(|&&c| legaia_game_tables::menu_pool::is_glyph(c))
+                .map(|&c| char::from(c))
                 .collect::<String>()
         };
         Self {
             lure_names: raw.lure_items.map(|id| item_name(id).unwrap_or_default()),
-            lures_left: ascii(&raw.lures_left),
-            suffix: ascii(&raw.suffix),
+            lures_left: glyphs(&raw.lures_left),
+            suffix: glyphs(&raw.suffix),
             species_names: Vec::new(),
         }
     }
@@ -597,7 +596,7 @@ impl FishingCaptionText {
         self.species_names = fishing_species::parse(overlay)
             .unwrap_or_default()
             .iter()
-            .map(|sp| sp.name(overlay).unwrap_or_default().to_string())
+            .map(|sp| sp.name(overlay).unwrap_or_default())
             .collect();
         self
     }

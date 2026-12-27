@@ -90,8 +90,8 @@ writes the same files on its own.
 
 The CD-XA step reads the raw 2352-byte sectors of the disc image and writes one
 WAV per `(file_no, ch_no)` channel, at the rate and stereo mode in each sector's
-subheader. The files in `extracted/XA/` are not usable as audio. The disc-walk
-step copies them as Form-1 files, which cuts every Form-2 audio sector from 2324
+subheader. The files in `extracted/XA/` are not usable as audio. The first step copies them as
+Form-1 files, which cuts every Form-2 audio sector from 2324
 to 2048 bytes and mixes a file's channels into one stream. The USA disc has 34
 files with 316 channels, all 4-bit at 37.8 kHz. The decoder is bit-exact. It
 handles 4-bit groups only, and skips other channels with a warning.

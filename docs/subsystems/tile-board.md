@@ -102,7 +102,7 @@ Runtime state:
 **Field overlay only.** Every install / walk-SM / fill / render site lives in
 `0897` and is reached from the field/event VM. The `_DAT_8007b450` references in
 the minigame overlays (`dance` / `slot_machine` / `baka_fighter` / `fishing`)
-all sit inside one shared library function, `FUN_801e5b4c` - the
+are all inside one shared library function, `FUN_801e5b4c` - the
 equipment/stat **comparison-panel renderer** (2228 bytes, byte-identical across
 the `dance`/`cutscene`/`world_map`/`slot_machine` overlay dumps), which reads
 `_DAT_8007b450` only as a boolean layout hint (`== 0` -> row pitch `0xe`, else
@@ -123,9 +123,7 @@ FUN_80017888(0, width * height)` at `0x801EF3E8..0x801EF3F4`, with `width` and
 byte per cell, unpadded. `FUN_80017888` is the logging wrapper over the game's
 allocator `FUN_8002B468` (a best-fit walk of a doubly-linked free list,
 `(size + 3) & ~3` alignment, heap index in `a0`); its failure arm prints
-`malloc err size %d` and bumps a byte counter at `gp+0x510`. The pointer has
-exactly **one** writer in the disc corpus (12 references across 84 images, one
-store), so this is the allocation.
+`malloc err size %d` and bumps a byte counter at `gp+0x510`. Only **one** instruction on the disc writes the pointer (12 references across 84 images, one store), so this is the allocation.
 
 The fill at **`0x801EF334`** (an interior label of the walk SM - see the
 [address note](#address-note-there-is-no-fun_801e0b1c)) then runs three phases:
@@ -142,8 +140,7 @@ start cell, so a trigger tile dropped there ends the board on arrival.
 
 The teardown state `0xE` frees the buffer and the tile-actor table
 `DAT_801F35BC` through the matching wrapper `FUN_80017B94` (`0x801EFE78` /
-`0x801EFE88`; it decrements the live-allocation count at `gp+0x488` that
-`FUN_80017888` raises). The per-scene control-block reset zeroes
+`0x801EFE88`; it decrements the live-allocation count at `gp+0x488` that `FUN_80017888` increments). The per-scene control-block reset zeroes
 `_DAT_8007B450`, not this pointer.
 
 ## Cell value semantics
@@ -180,7 +177,7 @@ terrain types turn the controls. The cluster is six instructions at
 801ef8cc  sw    v0, -0x4a10(a0)
 ```
 
-- The `sw zero` at `0x801EF8B0` sits in a branch **delay slot**, so every
+- The `sw zero` at `0x801EF8B0` is in a branch **delay slot**, so every
   walkable cell clears the octant first; a cell outside both bands leaves it
   at 0.
 - The second band's shift (delay slot at `0x801EF8C8`) reuses `v1`, still
@@ -225,7 +222,7 @@ states, bounded by `sltiu 0xF` and dispatched through the jump table at
 | `8` | `0x801EFC38` | event cell: the flag writes below, then -> `0xB` |
 | `9`, `0xB` | `0x801EFCD0` | `+0x54 += 1` |
 | `0xA`, `0xC` | `0x801EFCE4` | fade-out: `+0x9C -= DAT_1F800393 << 8`, copied into every tile actor's `+0x72` except the event tile the player stands on (cell `8..0xA` under the player skips the slot of that value); below zero -> `0xD` |
-| `0xD` | `0x801EFDA8` | park every tile actor at `(0x3FC0, 0x3FC0)` (`FUN_8003D344`), the same event tile excepted, -> `0xE` |
+| `0xD` | `0x801EFDA8` | move every tile actor off the map to `(0x3FC0, 0x3FC0)` (`FUN_8003D344`), the same event tile excepted, -> `0xE` |
 | `0xE` | `0x801EFE64` | teardown: free the cell buffer and the tile-actor table (`FUN_80017B94`), restore `_DAT_8007B5F0` from `DAT_801F35C4`, zero the scene control block's `+0x3E` |
 
 Zeroing `+0x3E` is how the board ends: the op-`0x49` subsystem actor
@@ -273,7 +270,7 @@ raise the base flag.
    | `0x8000` | `col - 1` |
    | none | no move |
 
-   Screen-up (`0x1000`) walks row `+1` - into the board from the row-`0` start
+   Up on the screen (`0x1000`) moves to row `+1` - into the board from the row-`0` start
    cell - as `0x1000` walks `Z+` on the field.
 4. Reject the move (bonk `FUN_80035bd0(0x23)`, stay put) when the candidate is
    out of bounds **or** `board[candidate] == 2`.
@@ -285,8 +282,7 @@ raise the base flag.
    pulled back by half the step,
    `centre - (((origin + new) << 7) - ((origin + old) << 7)) * 4 >> 3`, so the
    walker stops on the edge it shares with the cell it came from
-   (`0x801EFA1C..0x801EFA70`). The player cell is committed to the event cell
-   all the same (`0x801EFA74..0x801EFA80`).
+   (`0x801EFA1C..0x801EFA70`). The player cell is still set to the event cell (`0x801EFA74..0x801EFA80`).
 
 ### The walk legs: clip, cue and facing
 
@@ -296,9 +292,7 @@ turns it (PROT 0897 image at base `0x801CE818`):
 - **Accept** (`0x801EF990..0x801EF9D0`): the step cue through the ring's push
   producer (`FUN_80035B50(0x21)`), then the clip base `_DAT_8007BDD8 = 3` and
   the walker's clip id `+0x5C = leader * 7 + 3` (`sllv` by 3, minus the leader,
-  plus 3), bound at once through `FUN_800204F8`. The arm stores state `2` at
-  `0x801EFA84` and falls straight into it, so the first step moves on the
-  accepting tick.
+  plus 3), bound at once through `FUN_800204F8`. The code stores state `2` at `0x801EFA84` and continues directly with it, so the first movement happens in the same tick.
 - **Refuse** (`0x801EF980`): the bonk through the overwrite producer
   (`FUN_80035BD0(0x23)`). State 4 re-reads the held pad every game tick, so a
   direction held into a wall repeats it at that rate.
@@ -358,8 +352,7 @@ never runs.
 once more. Slots `8`, `9` and `0xA` - the three event tiles - take their
 `(col, row)` from the table at `DAT_801f35e0` and are positioned and drawn at
 board coordinates. Every other slot is moved to `(0x3FC0, 0x3FC0)` and **not**
-drawn, which stops the shared per-value actor from being left standing at the
-last cell the board pass moved it to.
+drawn, so the shared actor does not stay at the last cell where the board pass drew it.
 
 ## Open
 
@@ -367,9 +360,7 @@ last cell the board pass moved it to.
   MANs (scripted-table + v12-embedded forms, walked with the field-VM
   disassembler) plus a raw byte-pair sweep finds zero op-`0x49` sub-5 sites.
   The [field-op census](../tooling/field-op-census.md) agrees:
-  `asset field-op-census --only "49 05"` finds **0** clean occurrences, and its
-  single non-clean decode (in `deene`'s event carrier) sits past a decode
-  error.
+  `asset field-op-census --only "49 05"` finds **0** clean occurrences, and its only unclean match (in `deene`'s streaming event MAN) comes after a decode error.
 - Consequently the intended per-cell tile *art* (the header `+0xc` template
   base) and the board-plane Y have no retail reference: no `+0xc` value exists
   on the disc to read. Only a live capture of a debug-menu entry into the mode,
@@ -405,7 +396,7 @@ on the game frame after that, falling into state 4.
 ## Evidence
 
 - Install: field-VM op `0x49` in `ghidra/scripts/funcs/overlay_0897_801de840.txt`
-  (`_DAT_8007b450 = pbVar47` arms the header pointer).
+  (`_DAT_8007b450 = pbVar47` sets the header pointer).
 - Walk SM: `overlay_0897_801ef2b0.txt`, jump table read from the PROT 0897
   image; a denser duplicate of the state-4 logic appears inside
   `overlay_0897_801f7b88.txt`.
@@ -418,10 +409,7 @@ on the game frame after that, falling into state 4.
 
 Two addresses that appear in dump filenames are not functions:
 
-- **`0x801e0b1c`** (the procedural fill). The dump filed under that name was
-  produced with the field overlay loaded at base `0x801C0000` instead of its
-  correct base `0x801CE818`, so every address in it is short by exactly
-  `0xE818`: `0x801e0b1c + 0xE818 = 0x801EF334`. At VA `0x801e0b1c` the overlay
+- **`0x801e0b1c`** (the procedural fill). The dump filed under that name was produced with the field overlay loaded at base `0x801C0000` instead of its correct base `0x801CE818`, so every address in it is too low by `0xE818`: `0x801e0b1c + 0xE818 = 0x801EF334`. At VA `0x801e0b1c` the overlay
   actually holds `addiu v0,v0,-5`, part of an unrelated operand-nibble table
   lookup. `0x801EF334` is not a function entry either - it is an **interior
   label of `FUN_801ef2b0`** (the walk SM), promoted to a fake `FUN_` entry by

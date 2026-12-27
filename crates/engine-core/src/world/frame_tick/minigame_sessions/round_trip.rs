@@ -49,6 +49,7 @@ impl World {
     /// entry additionally closes its round trip through
     /// [`Self::minigame_return_warp`].
     pub(in crate::world::frame_tick) fn poll_minigame_escape(&mut self) {
+        self.carry_minigame_step();
         if !self.in_minigame() || !self.input.just_pressed(input::PadButton::Start) {
             return;
         }
@@ -81,6 +82,26 @@ impl World {
             _ => unreachable!("guarded by in_minigame"),
         }
         self.close_minigame_round_trip();
+    }
+
+    /// Hold the minigame's own frame step for the field frame behind it: the
+    /// field init stores the floor alone, so that frame credits the step the
+    /// minigame's last frame left, as a battle's return does
+    /// ([`Self::open_on_battle_step`]). The slot machine's step is
+    /// unmeasured, so its return keeps the field's.
+    fn carry_minigame_step(&mut self) {
+        let m = &self.minigames;
+        let step = match self.mode {
+            SceneMode::Fishing => m
+                .fishing
+                .as_ref()
+                .and_then(|p| u8::try_from(p.frame_step()).ok()),
+            SceneMode::BakaFighter => m.baka_fighter.as_ref().map(|f| f.frame_step()),
+            SceneMode::MuscleDome => Some(legaia_engine_minigames::muscle_ringside::HUB_FRAME_STEP),
+            SceneMode::Dance => u8::try_from(legaia_engine_minigames::dance::HALL_FRAME_STEP).ok(),
+            _ => return,
+        };
+        self.clock.carried_frame_step = step;
     }
 
     /// Close the mode-24 round trip after a minigame exit, when the entry

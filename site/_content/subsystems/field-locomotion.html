@@ -81,7 +81,7 @@
       <text class="dg-sub" x="807" y="297.5">triggers</text>
       <path class="dg-edge-dim" d="M807 262 V218" marker-end="url(#fl-ov)"/>
     </svg>
-    <figcaption>One frame of walking. Each step passes its result to the next, and the row at the bottom shows what it reads. Everything a scene decides about walking (walls, heights, doors) is data in one file.</figcaption>
+    <figcaption>One frame of walking. Each step passes its result to the next, and the row at the bottom shows what it reads. All of a scene's data about walking (walls, heights, doors) is in one file.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
     <ol class="steps"><li><b>Pad</b><span>Read the direction held.</span></li><li><b>Camera</b><span>Turn it by the camera index that a script sets.</span></li><li><b>Slide</b><span>Follow a wall that is in the way, using the map's wall bits.</span></li><li><b>Move</b><span>Go two units at a time, testing walls and other actors.</span></li><li><b>Height</b><span>Settle on the floor, or hop a ledge.</span></li><li><b>New tile</b><span>Look the tile up in the map's triggers: a door, an event or a battle.</span></li></ol>
@@ -99,7 +99,7 @@
     <li><b>Speed</b><span>Base step &times; the actor's multiplier &times; the frame scalar; halved on slow terrain.</span></li>
     <li><b>Step loop</b><span>Spend the speed 2 units at a time, Z then X; each axis moves only if its collision probe is clear.</span></li>
     <li><b>Settle</b><span>Re-sample the floor height under the new position; hop a ledge if the floor ahead rises a step.</span></li>
-    <li><b>Triggers</b><span>Entering a new tile checks the trigger block: teleports, door records, story beats, encounters.</span></li>
+    <li><b>Triggers</b><span>Entering a new tile checks the trigger block: teleports, door records, story events, encounters.</span></li>
   </ol>
   <ul class="bullets">
     <li>In the remapped mask, <code>0x1000</code> is Z+, <code>0x4000</code> Z&minus;, <code>0x2000</code> X+ and <code>0x8000</code> X&minus;. A diagonal is two axes resolved independently, so a diagonal into a wall still moves along the open axis.</li>
@@ -204,7 +204,7 @@
   <ul class="bullets">
     <li>The two nibbles are read with different coordinates. The collision probe maps world to sub-cell with a bias (Z floored then +2, X rounded up then &minus;1), which moves the half-tile-centred player onto the forward tile. The floor sampler uses plain indexing. Reading the whole byte as a wall mask would make every raised tile a wall.</li>
     <li>The grid wraps. The row and the column are masked to 7 bits, so a Z past the last row reads a real row.</li>
-    <li>Other actors block too. Before the wall probes, three wider probes test them: a static prop blocks within &plusmn;80 units of its footprint, and a moving NPC within &plusmn;40 of its live position. A hit links the pair, which is how a door's touch script starts on contact.</li>
+    <li>Other actors block too. Before the wall probes, three wider probes test them: a static prop blocks within &plusmn;80 units of its footprint, and a moving NPC within &plusmn;40 of its live position. A hit links the pair, and a door's touch script starts on that contact.</li>
     <li>Every placed actor counts unless its script sets the pass-through bit (<code>31 00</code>), or unless it is culled. The visibility cull is recomputed every tick, so an actor outside its region box or the camera&rsquo;s tile window does not block.</li>
     <li>A script can set the pass-through bit on another object with <code>B1 &lt;object&gt; 00</code>, for example to open a door from a switch.</li>
     <li>Story progress can be gated by walls alone. Scripts change the grid, and some passages stay closed only because their tiles are still marked as wall.</li>
@@ -226,7 +226,7 @@
     <thead><tr><th>Region</th><th>Content</th><th>Filled by</th></tr></thead>
     <tbody>
       <tr><td><code>+0x0000</code></td><td>Object records: the buildings, fences and props (anchor tile, mesh index, rotation)</td><td>the <code>.MAP</code> file</td></tr>
-      <tr><td><code>+0x4000</code></td><td>Collision + floor grid, <code>0x80</code>-byte rows</td><td><code>.MAP</code>; story deltas painted by op <code>4C 7s</code></td></tr>
+      <tr><td><code>+0x4000</code></td><td>Collision + floor grid, <code>0x80</code>-byte rows</td><td><code>.MAP</code>; changes for story progress written by op <code>4C 7s</code></td></tr>
       <tr><td><code>+0x8000</code></td><td>Per-tile word: low 9 bits object index, <code>0x400</code> object footprint, <code>0x800</code> elevation override</td><td><code>.MAP</code>; footprint bits stamped at scene init</td></tr>
       <tr><td><code>+0x10000</code></td><td>Trigger block: teleports, record triggers, ramp heights, region boxes</td><td><code>.MAP</code></td></tr>
       <tr><td><code>+0x12000</code></td><td>Field pack and <code>efect.dat</code>; also the trigger lookup's fallback window</td><td>separate files</td></tr>
@@ -246,14 +246,14 @@
       <tr><td>set</td><td><strong>Elevation override</strong>: flat mean of the four corner tiers plus the tile's kind-2 record (&minus;32 per whole-tile step, &minus;16 per sub-cell step). No interpolation</td><td>ramps and staircases</td></tr>
     </tbody>
   </table>
-  <p id="floor-two-models">The kind-2 record replaces the bilinear result rather than adding to it. Rim Elm's shore ramps, for example, have sea-level nibbles and hold their whole elevation in kind-2 records, so interpolating their nibbles would put the player under the drawn stairs.</p>
+  <p id="floor-two-models">The kind-2 record replaces the bilinear result rather than adding to it. Rim Elm's shore ramps, for example, have sea-level nibbles, and their whole elevation is in kind-2 records, so interpolating their nibbles would put the player under the drawn stairs.</p>
 </section>
 
 <section class="doc-section" id="hop-arc" data-doc="-">
   <h2>Ledge hop</h2>
   <p>When the floor ahead rises by a ledge, a setup routine spawns two helper actors, sets the movement lock and passes the player to an arc controller that has its own cursor, separate from the clip system.</p>
   <figure class="diagram dg-lg">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ledge hop in three stages over a side view of a step. Setup spawns the helpers, raises the movement lock, sets the take-off clip and plays the jump sound. Flight: the arc helper carries the player along a curve from the lower floor and seats it exactly on the landing; the clip changes when the cursor crosses 0x10. Recovery: six more frames on the landing clip, then at cursor 0x16 the walk clip returns, the landing sound plays and the lock is released.">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ledge hop in three stages over a side view of a step. Setup spawns the helpers, raises the movement lock, sets the take-off clip and plays the jump sound. Flight: the arc helper moves the player along a curve from the lower floor and ends on the landing point; the clip changes when the cursor crosses 0x10. Recovery: six more frames on the landing clip, then at cursor 0x16 the walk clip returns, the landing sound plays and the lock is released.">
       <defs><marker id="fl-ho" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <path class="dg-edge-dim" d="M14 250 H400 V160 H866"/>
       <text class="dg-sub dg-start" x="14" y="276">lower floor</text>
@@ -323,7 +323,7 @@
     <thead><tr><th>Kind</th><th>Record</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>0</code></td><td><code>[x][z][dest_half_x][dest_half_z]</code></td><td>Intra-scene teleport - most house exits</td></tr>
-      <tr><td><code>1</code>, gate 1</td><td><code>[x][z][p2_record][1]</code></td><td>Spawn a MAN partition-2 record if its story-flag gates pass: town exits (the record runs the named scene change), walk-on story beats</td></tr>
+      <tr><td><code>1</code>, gate 1</td><td><code>[x][z][p2_record][1]</code></td><td>Spawn a MAN partition-2 record if its story-flag gates pass: town exits (the record runs the named scene change), story events that start when the player walks onto a tile</td></tr>
       <tr><td><code>1</code>, gate 0</td><td><code>[x][z][record][0]</code></td><td>At scene init, bind a MAN record (a flat index: partition 0, then 1 and 2) to the object on that tile as its touch script and idle clip - house doors, cupboards</td></tr>
       <tr><td><code>2</code></td><td><code>[x][z][coarse:i8][quads:u8]</code></td><td>Ramp / staircase height (<a href="#floor-two-models">the two floor models</a>)</td></tr>
       <tr><td><code>3</code></td><td><code>[x0][z0][x1][z1][type]</code>, 8 bytes</td><td>Region boxes: camera zones, encounter regions</td></tr>
@@ -462,7 +462,7 @@
 </section>
 
 <section class="doc-section" id="post-load-hold" data-doc="-">
-  <h2>Pad holds after a load or a talk</h2>
+  <h2>When input is blocked after a load or a conversation</h2>
   <p>The player cannot move on the first frame of a scene. The word <code>_DAT_8007B6B4</code> counts down by the frame step in the player's tick. While it is non-zero the player stands idle, no encounter is rolled and the party HUD stays in its entry state. Several routines set it.</p>
   <p>The <a href="field-locomotion-internals.html#post-load-hold">post-load hold</a> blocks the pad for <code>0x28</code> vsyncs after every map install, whether from a door, a save load or a return from battle, and the fade in from black plays during it. The <a href="field-locomotion-internals.html#release-hold">conversation release hold</a> blocks the pad for <code>0x10</code> after a dialogue closes, so pressing Cross quickly through the last page does not start the conversation again.</p>
 </section>
@@ -472,7 +472,7 @@
   <h3 id="npc-initial-facing">Initial facing</h3>
   <p>The placement record has no facing byte. At spawn the loader runs the record's leading ops (a <code>0x24</code> / <code>0x25</code> marker up to the first <code>0x21</code>), and two of them write the heading from the 8-direction LUT at SCUS <code>0x80073F04</code>: the NPC move-to-tile op <code>4C 51</code> (operand +3, low nibble) and op <code>0x38</code>'s simple path.</p>
   <p>Town spawn sections choose between them with story-flag tests, so the fall-through branch is the new-game facing. Rim Elm's side-by-side villagers at tiles (29,22) / (30,22), for example, get indices 6 and 2 and face each other.</p>
-  <p>Heading space: retail <code>0</code> = Z&minus;, <code>0x400</code> = X&minus;, <code>0x800</code> = Z+, <code>0xC00</code> = X+. After spawn, walking snaps the heading and the rotate ops ramp it; the last writer in the frame draws (<a href="motion-vm.html#facing">motion VM</a>).</p>
+  <p>Heading space: retail <code>0</code> = Z&minus;, <code>0x400</code> = X&minus;, <code>0x800</code> = Z+, <code>0xC00</code> = X+. After spawn, walking snaps the heading and the rotate ops ramp it; the heading written last in a frame is the one drawn (<a href="motion-vm.html#facing">motion VM</a>).</p>
   <h3 id="npc-glide-speed">Glide speed</h3>
   <p>An NPC's speed is unrelated to the player's, and the walk kernel does not read the speed multiplier. Both NPC walk kernels take the base step from the walk op's own operands, as <code>numerator &gt;&gt; (2 + bits)</code> units per vsync.</p>
   <details class="disclosure">
@@ -498,7 +498,7 @@
   <p>The original moves scripted walkers, NPCs and walk animations once a game frame, and a frame lasts two to four vsyncs, so the movement is visibly stepped.</p>
   <p>By default the port draws these actors one game frame behind and moves them a little further on each vsync, as the smooth camera does for camera moves. The player, the NPCs and props, their turns and the player&rsquo;s pose use the same timing, and a follow camera centred on the player follows the drawn player. A warp, a half turn or a scene change is drawn at once. The player walking freely already moves every vsync and is drawn in place.</p>
   <figure class="diagram dg-lg">
-    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A walker&#x27;s position over nine vsyncs at three vsyncs a game frame. The stored position, what the game holds, jumps 12 units when each frame opens and holds for the two vsyncs between: 12, then 24, then 36. The drawn position starts where the last frame closed and moves 4 units every vsync, 0, 4, 8, 12 and so on, so it reaches each stored value one game frame later and never holds.">
+    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A walker&#x27;s position over nine vsyncs at three vsyncs a game frame. The position stored by the game jumps 12 units at the start of each frame and stays the same for the two vsyncs between: 12, then 24, then 36. The drawn position starts where the last frame ended and moves 4 units every vsync, 0, 4, 8, 12 and so on, so it reaches each stored value one game frame later and never stops.">
       <defs><marker id="fl-sm" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-sub" x="60" y="315" style="text-anchor:end">0</text>
       <path class="dg-edge-dim" d="M80 310.0 H820"/>
@@ -595,7 +595,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Controller</dt><dd><code>FUN_801D01B0</code> in the <strong>field overlay</strong> (PROT <code>0897</code>), shared by towns, dungeons and the overworld walk. The tile-board puzzle mode in the same <a href="../reference/glossary.html#t-overlay">overlay</a> has its own.</dd>
-    <dt>Collision grid</dt><dd>Per scene, one byte per 128-unit tile: high nibble = four sub-cell wall bits, low nibble = floor tier. Streamed from the scene's <code>.MAP</code> file at load; scripts paint story-conditional changes on top.</dd>
+    <dt>Collision grid</dt><dd>Per scene, one byte per 128-unit tile: high nibble = four sub-cell wall bits, low nibble = floor tier. Streamed from the scene's <code>.MAP</code> file at load; scripts then change parts of it according to story flags.</dd>
     <dt>Speed</dt><dd>480 units (3.75 tiles) per second walking, 720 running, counted in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>, so the speed does not depend on the frame rate.</dd>
     <dt>Height</dt><dd>A second controller after the walk: floor sampled from the grid's low nibble, or from per-tile ramp records; ledges trigger a scripted hop.</dd>
     <dt>In the port</dt><dd><code>World::step_field_locomotion</code> (engine-core); collision is retail by default, precise free-angle movement is an enhancement the <a href="../reference/glossary.html#t-host">play hosts</a> turn on by default (<a href="#engine-port">in the port</a>).</dd>
@@ -606,7 +606,7 @@
 
 <section class="doc-section" id="how-we-know" data-doc="provenance,parts-the-port-does-not-model-yet">
   <h2>Evidence</h2>
-  <p>The controller was found with a write-watchpoint on the player&rsquo;s X and Z, the collision edge is pinned by wall-press captures, and the rest is read from the disassembly of the field overlay and the executable.</p>
+  <p>The controller was found with a write-watchpoint on the player&rsquo;s X and Z, the collision edge was confirmed by wall-press captures, and the rest is read from the disassembly of the field overlay and the executable.</p>
   <p>The <a href="field-locomotion-internals.html#provenance-table">provenance table</a> lists each routine and capture with its address, what it shows and the dump it is read from. <a href="field-locomotion-internals.html#ref-open-what-the-port-does-not-model-yet">What the port does not model yet</a> is listed on the same page.</p>
   <p class="hint">Full write-up, including the hop-arc controller, the door-swing clip binding, the timed warp and the scripted-scene actor programs: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/field-locomotion.md" target="_blank" rel="noopener"><code>docs/subsystems/field-locomotion.md</code></a>.</p>
 </section>

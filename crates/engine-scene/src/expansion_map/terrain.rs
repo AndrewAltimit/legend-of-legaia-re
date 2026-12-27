@@ -160,7 +160,23 @@ pub fn tile_meshes(
     foam: Option<&FoamSheet>,
     stp: &std::collections::BTreeMap<u16, u16>,
     vram: Option<&psx_tim::Vram>,
-) -> Result<Vec<([u16; 2], Vec<u8>)>> {
+) -> Result<Vec<TileMesh>> {
+    tile_meshes_in(def, grid, s, foam, stp, vram, 0..grid.width * grid.height)
+}
+
+/// One map tile's terrain mesh.
+pub type TileMesh = ([u16; 2], Vec<u8>);
+
+/// [`tile_meshes`] of the tiles `tiles` counts, row-major.
+fn tile_meshes_in(
+    def: &MapDef,
+    grid: &TileGrid,
+    s: &TerrainSurface,
+    foam: Option<&FoamSheet>,
+    stp: &std::collections::BTreeMap<u16, u16>,
+    vram: Option<&psx_tim::Vram>,
+    tiles: std::ops::Range<usize>,
+) -> Result<Vec<TileMesh>> {
     let f = &s.field;
     let (res, skirt) = (f.res, f.skirt);
     let qc = f.cols - 1;
@@ -174,7 +190,7 @@ pub fn tile_meshes(
     }
     let mut out = Vec::new();
     for (k, quads) in buckets.iter().enumerate() {
-        if quads.is_empty() {
+        if quads.is_empty() || !tiles.contains(&k) {
             continue;
         }
         let (c, r) = ((k % grid.width) as u16, (k / grid.width) as u16);
@@ -184,6 +200,52 @@ pub fn tile_meshes(
         }
     }
     Ok(out)
+}
+
+/// Terrain tiles meshed a step of [`mesh_library_tiles`].
+const TILES_A_STEP: usize = 768;
+
+/// Mesh the next [`TILES_A_STEP`] tiles of the map's terrain into `lib`, for
+/// [`super::build_field_image`] to take. `true` while tiles are left; `false`
+/// at once for a map with no terrain. The preload of a host without worker
+/// threads spreads the build over frames this way.
+pub fn mesh_library_tiles(
+    def: &MapDef,
+    grid: &TileGrid,
+    lib: &mut super::detail::MeshLibrary,
+) -> Result<bool> {
+    let Some(s) = lib.terrain_surface.clone() else {
+        return Ok(false);
+    };
+    let count = grid.width * grid.height;
+    let mut made = lib.terrain_tiles.take().unwrap_or_default();
+    let end = (made.next + TILES_A_STEP).min(count);
+    made.meshes.extend(tile_meshes_in(
+        def,
+        grid,
+        &s,
+        lib.foam_sheet.as_ref(),
+        &lib.stp_cluts,
+        lib.terrain_vram.as_ref().map(|v| &*v.0),
+        made.next..end,
+    )?);
+    made.next = end;
+    lib.terrain_tiles = Some(made);
+    Ok(end < count)
+}
+
+/// The terrain tiles [`mesh_library_tiles`] has meshed so far.
+#[derive(Debug, Clone, Default)]
+pub struct LibraryTiles {
+    next: usize,
+    meshes: Vec<TileMesh>,
+}
+
+impl LibraryTiles {
+    /// The meshes, once every tile of a map of `count` tiles is done.
+    pub(super) fn finished(&self, count: usize) -> Option<&[TileMesh]> {
+        (self.next == count).then_some(&self.meshes)
+    }
 }
 
 /// The world-space position of vertex `(i, j)` in the cell frame of the

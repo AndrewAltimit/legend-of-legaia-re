@@ -208,10 +208,21 @@
         this._overlayActive = true;
         this._ensureMenuBlitters();
         /* As below for the shop and dialog layers: the answer is all this paint
-         * reads, and the canvas keeps what it last painted from it. */
+         * reads, and the canvas keeps what it last painted from it. A held stamp
+         * is the string this page already holds. */
         let drawsJson;
-        try { drawsJson = this.rt.play_menu_draws_json(ov.width, ov.height); }
-        catch (e) { return; }
+        try {
+          if (typeof this.rt.play_menu_draws_stamp === 'function') {
+            const stamp = this.rt.play_menu_draws_stamp(ov.width, ov.height);
+            if (stamp !== this._menuStamp || this._menuKept === undefined) {
+              this._menuKept = this.rt.play_menu_draws_kept();
+              this._menuStamp = stamp;
+            }
+            drawsJson = this._menuKept;
+          } else {
+            drawsJson = this.rt.play_menu_draws_json(ov.width, ov.height);
+          }
+        } catch (e) { this._menuKept = undefined; return; }
         const menuKey = [drawsJson, this._menuFont, this._menuChrome, ov.width, ov.height];
         if (paintedLast && menuKey.every((v, i) => v === paintedLast[i])) {
           this._overlayPainted = paintedLast;

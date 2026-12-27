@@ -697,6 +697,9 @@ export function gateBox(ctx, owner, key, path, title) {
   return h('div', { class: 'xw-box', 'data-path': gp }, h('div', { class: 'xw-box-head' }, title), grid(ctx, gate, GATE_FIELDS, gp));
 }
 
+/** Title of a dressing's `gone` gate. */
+export const GONE = 'Gone once this holds (a fire that dies with its keeper)';
+
 export function freshId(prefix, taken) {
   const base = prefix.replace(/[^a-z0-9_]/g, '_') || 'item';
   for (let n = 1; ; n++) {
@@ -991,6 +994,29 @@ function preview3dButton(ctx, label, title, run) {
   }, label));
 }
 
+// Where a lost boss fight leaves the party (`BossDef::loss`); off, a loss is
+// a game over.
+function lossEd(ctx, box, bo, p) {
+  const lp = `${p}.loss`;
+  const wrap = h('div', { class: 'xw-box', 'data-path': bo.loss != null ? null : lp });
+  const on = h('input', { type: 'checkbox' });
+  on.checked = bo.loss != null;
+  on.addEventListener('change', () => {
+    bo.loss = on.checked ? { map: ctx.ids('map')[0] || '', spawn: '', line: null } : null;
+    ctx.changed(true);
+  });
+  wrap.append(h('div', { class: 'xw-box-head' }, h('label', { class: 'xw-check xw-field' }, on, 'A loss is not the end'),
+    h('span', { class: 'xw-hint' }, ' the party wakes at full HP on a pack map; off: game over')));
+  if (bo.loss) {
+    wrap.append(grid(ctx, bo.loss, [
+      { k: 'map', t: 'ref', kind: 'map', label: 'Wakes on map' },
+      { k: 'spawn', label: 'At spawn', hint: 'empty: the first' },
+      { k: 'line', t: 'oref', kind: 'line', label: 'Line said there', none: '(none)' },
+    ], lp));
+  }
+  box.append(wrap);
+}
+
 // A fight's battle stage (`stage = { scene, index, keep_object_1, tint }` on a
 // formation or a boss; docs/formats/expansion-pack-battle.md#battle-stage):
 // absent until ticked, so an opened fight writes nothing. The scene picker
@@ -1119,6 +1145,7 @@ export function renderBattle(ctx, el) {
         { k: 'no_escape', t: 'bool', label: 'No escape' },
         { k: 'once', t: 'bool', label: 'Once only (recorded in the save)' },
       ], p));
+      lossEd(ctx, box, bo, p);
       stageEd(ctx, box, bo, p, 'boss', id);
       listEd(ctx, box, bo, 'reward_items', p, {
         title: 'Reward items',
@@ -1676,7 +1703,8 @@ export function renderModes(ctx, el) {
       { k: 'map', t: 'oref', kind: 'map', label: 'Played on map', none: '(none: the 2D screen)', structural: true },
     ]],
     ['golf', 'Golf courses', () => ({ name: 'New course', holes: [{ par: 2, rows: ['#####', '#T.O#', '#####'], heights: [], max_strokes: 10 }] }), [
-      { k: 'name', label: 'Name' }, loc,
+      { k: 'name', label: 'Name' }, loc, ai,
+      { k: 'rivals', t: 'csv', label: 'Rival names' },
       { k: 'map', t: 'oref', kind: 'map', label: 'Played on map', none: '(none: a hole grid each)', structural: true },
     ]],
     ['races', 'Race tracks', () => ({ name: 'New track', laps: 3, points: [[0, 0], [800, 0], [800, 800], [0, 800]], half_width: 90, boost_segments: [], racers: 4, ai_tier: 'regular' }), [

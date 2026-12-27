@@ -15,8 +15,8 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
 
 | Side | Piece | Writes |
 |---|---|---|
-| Retail | [`autorun_minigame_film.lua`](../../scripts/pcsx-redux/autorun_minigame_film.lua) under PCSX-Redux | `minigame_film.csv`, one row a vsync of the words `LEGAIA_FILM_WORDS` names (`name=ADDR:KIND`, or `name=*PTR+OFF:KIND` through a pointer) |
-| Engine | `LEGAIA_RC_MINIGAME_FILM_OUT` on `legaia-engine retail-compare` ([`minigame_film.rs`](../../crates/parity/src/retail_compare/minigame_film.rs)) | `engine.csv`, the same names off the session, one row a tick |
+| Retail | [`autorun_minigame_film.lua`](../../scripts/pcsx-redux/autorun_minigame_film.lua) under PCSX-Redux | `minigame_film.csv`, one row per vsync with the words named in `LEGAIA_FILM_WORDS` (`name=ADDR:KIND`, or `name=*PTR+OFF:KIND` through a pointer) |
+| Engine | `LEGAIA_RC_MINIGAME_FILM_OUT` on `legaia-engine retail-compare` ([`minigame_film.rs`](../../crates/parity/src/retail_compare/minigame_film.rs)) | `engine.csv`, the same names from the session, one row per tick |
 
 Output goes under `captures/`: it reads retail RAM and stays out of the repository.
 The driver writes `film-score.tsv` beside the two films: each column's agreement and
@@ -34,20 +34,20 @@ the minigame cue queue (`World::drain_minigame_sfx_cues`) and the duel's own
 the stores only one side made and the vsync offset of each matched pair, and writes
 `film-cues.tsv`.
 
-The ring holds one id a slot, so two stores of one id into one slot in one frame
-read as one cue on retail: the count the frame's drainer keys. A voice a minigame
+The ring has one id per slot. Two stores of one id into one slot in one frame therefore count
+as one cue on retail: the count the frame's drainer keys. A voice a minigame
 keys directly never enters the ring and is outside the column.
 
 ## The voices column
 
-`--voices` scores those: the overlay's own calls of the explicit voice key-on
+`--voices` compares those. It records the overlay's calls of the explicit voice key-on
 `FUN_80065034` and the release `FUN_800653C8` (the slot machine's reel motor, the
 dance's good-step sting, the fishing reel's whirr), written as
 `k<voice>:<vab>:<program>:<tone>:<note>` and `s<voice>`. Retail's side is two
 breakpoints that keep the calls returning into an overlay (the cue drainer in
 `SCUS_942.54` keys every ring cue through the same routine), so the recording
-runs on PCSX-Redux's slower core; the engine's is a tap on the direct key and
-release queues both play hosts drain. The driver aligns the two call sequences
+runs on PCSX-Redux's slower core; the engine's reads the direct key and release queues that
+both play hosts use. The driver aligns the two call sequences
 as it does the cues and writes `film-voices.tsv`.
 
 Over the slot machine's spin train the motor's keys and releases agree call for
@@ -57,8 +57,9 @@ each good step's sting keys the two voices on retail's variant, the `rand() % 3`
 pick included. The fishing reel's whirr keys on the first pull and releases on
 every frame the reel is let go, on both sides.
 
-The engine side takes the seeded state's warp ([minigame states](retail-compare.md#minigame-states))
-and starts writing on the tick the session stands where the capture does (the
+The engine side enters the minigame as set up for that state
+([minigame states](retail-compare.md#minigame-states)) and starts writing on the tick when the
+session reaches the state of the capture (the
 dance: the READY counter at the state's own value, with no display lag, since the
 film pairs RAM words). It runs the dance's venue step after every tick, as both
 play hosts do, so the camera track moves.
@@ -69,8 +70,8 @@ play hosts do, so the camera track moves.
 on the clip starter `FUN_8003D53C`, written as `<slot>:<channel>:<dur>`, and the engine's the
 requests the hosts' audio director received. For that the engine side runs behind the director
 (`LEGAIA_RC_MINIGAME_FILM_AUDIO`), with the steps both play hosts take each frame, and writes two
-columns of its own: `keyed`, the cue ids that started a voice, and `silent`, how many ring cues came
-due and started none. The pairing is written to `film-clips.tsv`, and the counts of every channel to
+columns of its own: `keyed`, the cue ids that started a voice, and `silent`, how many ring
+cues were due but started none. The pairing is written to `film-clips.tsv`, and the counts of every channel to
 `film-sound.json`.
 
 Both sides end on the music: `word` (the track word), `play` (whether the field source's sequence
@@ -86,17 +87,16 @@ are read against the cues' own, because a film with one such pair has nothing el
 
 ## Reading it
 
-Both sides are cut into game frames and paired on the minigame's own key: for the
+Both sides are divided into game frames and paired by a key that depends on the minigame: for the
 dance, the READY counter through state 3, the `GO!` accumulator through states 4 and
 5, the lead-in count through states 6 and 7, then the song's game frames by their
-ordinal from the first. A vsync of entry latency on either side therefore does not
-read as a divergence; the driver prints the vsync offset of every pair instead,
-and a constant offset is the save state's own vsync phase.
+ordinal from the first. A delay of a vsync at the start on either side therefore does not
+count as a difference; the driver prints the vsync offset of every pair instead,
+and a constant offset comes from the vsync at which the state was saved.
 
-A save state's RAM is the vsync before the film's first row, so the engine's row 1
-stands a few vsyncs ahead of retail's. A hands-off run prints that offset; pass it
-as `--shift` on a pressed run, so the engine holds each press on the vsync that
-matches retail's.
+A save state's RAM is the vsync before the film's first row, so the engine's row 1 is a few
+vsyncs ahead of retail's. A hands-off run prints that offset. Pass it as `--shift` on a run
+with presses, so that the engine gets each press on the matching vsync.
 
 <a id="what-the-dance-film-pins"></a>
 
@@ -104,11 +104,10 @@ matches retail's.
 
 Hands off, from `minigame_dance_retail_ready` to the results: the count-in states,
 the beat phase and song timer, both rivals' scores, gauges, triangle stock, chain
-cursors and banked combo slots, and the camera key, segment timer, angles and eye,
-on every game frame of the song. With a press schedule, the human's score, gauge,
-stock, chain, latch and miss counter too. The words the engine does not keep past
-their phase (the READY counter after state 3, the song timer past its limit) are
-the columns that stay apart.
+cursors and banked combo slots, and the camera key, segment timer, angles and eye, on every
+game frame of the song. With a press schedule, the human's score, gauge, stock, chain, latch
+and miss counter agree too. Some columns differ after their phase, because the engine does not
+keep those values (the READY counter after state 3, the song timer past its limit).
 
 With a press train through the song the cue column agrees store for store at one
 constant offset: the run-start `0x201`, each miss's `0x210`, the combo tier's `0x202`
@@ -139,7 +138,7 @@ every vsync, and every reel-stop and tally cue lands on retail's vsync. The film
 runs the retail-faithful machine: a press reads nothing in the payout state
 ([slot machine](../subsystems/minigame-slot-machine.md#engine-port)).
 
-### The picture channel
+### Comparing pictures
 
 `--shots 9-1593/16` (a list, or `A-B/N`) scores the film's picture on those vsyncs.
 The retail probe keeps the displayed frame (`shot_<vsync>.raw`); the engine's is a
@@ -157,43 +156,53 @@ A hundred frames across the train read a mean `.988`, every one between `.977` a
 [640-wide mode's edges](retail-compare.md#minigame-states), the at-rest frame's own
 `.997`.
 
-To compare every frame of a minigame, of any of the five, use the [picture
-films](walk-film.md#picture-films): one play window runs the whole film, and its passes pair on the
-words this page's films pair on.
+To compare every frame of any of the five minigames, use the
+[picture films](walk-film.md#picture-films). One play window runs the whole film, and its
+passes are paired by the same words as on this page.
 
-Fishing pairs on the frame counter instead. The port's pond runs on retail's own frames, pad word,
-`rand()` word and pad-repeat count (`LEGAIA_SEAT_POND_FRAMES`), so its game frames open where the
-recording's do. A retail pass drawn while `gframe` reads `n` shows the pond as frame `n - 1` left it.
-Baka Fighter's films do the same with the pad's held and edge words (`LEGAIA_SEAT_BAKA_FRAMES`).
+Fishing is paired by the frame counter. The port's pond uses retail's recorded frames, pad
+word, `rand()` word and pad-repeat count (`LEGAIA_SEAT_POND_FRAMES`), so its game frames start
+at the same time as the recording's. A retail pass drawn while `gframe` is `n` shows the pond
+after frame `n - 1`. Baka Fighter's films do the same with the pad's held and edge words
+(`LEGAIA_SEAT_BAKA_FRAMES`).
 The pacer still prices each of those frames, and the engine film's `dt` and `cost` columns hold the step and the cost its law gives, to set beside retail's `dt` and ring.
 
-When a contest hands back to its field scene, the film gives the field the recorder's own pad
-schedule (`LEGAIA_SEAT_MINIGAME_FIELD_PAD`), on the tick itself, as a walk film does. The field
-models retail's pad build, so on the minigame's row (the next tick's) a press that falls on a game
+When a contest returns to its field scene, the film gives the field the recorded pad schedule
+(`LEGAIA_SEAT_MINIGAME_FIELD_PAD`) on the same tick, as a walk film does. The field models how
+retail builds its pad words. With the minigame's row (the next tick's), a press on a game
 frame's first vsync would be read a frame early.
+
+While a contest runs, the actors of the hall are stored in VRAM, and afterwards their
+animation continues from where it was at the counter. A state of a settled contest holds that parked pool,
+and the film stands the hall's lamps, wanderers and clips on it. In the picture films the hall also runs
+on the recording's own frames (`LEGAIA_SEAT_MINIGAME_FIELD_STEPS=<passes.csv>@<vsyncs>`), so a picture is
+judged apart from the pacing. The recording's passes start with the hall's second frame. The number after
+the `@` is the length of the first in vsyncs, the `first` of `film-sets/motion.txt`, read from retail's
+frame-time ring.
 
 <a id="what-the-hub-film-pins"></a>
 
 ## The hub film
 
-`--set hub` from `minigame_muscle_dome_retail_welcome`, hands off: the contest
-hub's arm byte `0x801D1A78` and its counter family (`0x801D1A70`, `0x801D1A7C..0x801D1A8C`)
+`--set hub` from `minigame_muscle_dome_retail_welcome`, hands off: the contest hub's state
+byte `0x801D1A78` and its counter family (`0x801D1A70`, `0x801D1A7C..0x801D1A8C`)
 agree on every game frame from the Welcome hold through the ROUND card's fade-out,
 and the hub hands the leg over on the same vsync. The engine's own scene mode rides
-along as an engine-only `emode` column: retail spends the vsyncs after the hand-over
-in game mode `0x14` before the fight's `0x15`, while the engine's `emode` turns to the
-battle on the hand-over tick and holds the load there
+along as an engine-only `emode` column: retail spends some vsyncs in game mode `0x14` before
+the fight's `0x15`, and the engine's `emode` changes to the battle at once and waits for the
+load there
 ([the leg's load](../subsystems/minigame-muscle-dome.md#the-legs-load)).
 
 ## The Muscle Dome fight
 
-A leg of the contest is a battle, so its film is the [cast-sequence oracle](cast-sequence-oracle.md)'s:
+Each fight of the contest is a battle, so it is filmed with the
+[cast-sequence oracle](cast-sequence-oracle.md):
 `cast-sequence.py --physical --state minigame_muscle_dome_retail_red_piura_vahn_strike --hit-trace --strike-deal --sfx-callers`
 films Vahn's string from the mid-swing state through the Tornado Flame finisher and
 the downed Red Piura, frame by frame with the picture, the cue ring and the `rand()`
-word. The picture reads a mean `.998` over the film's pairs, the `rand()` word agrees
-on every pair and every ring cue lands inside the tolerance. The film's low pairs are
-its last: retail still draws the downed monster's name plate there.
+word. The pictures have a mean score of `.998`, the `rand()` word agrees on every pair, and
+every ring cue is within the tolerance. The lowest scores are at the end, where retail still
+draws the downed monster's name plate.
 
 The seed starts the leg's fight as a formation, not through the arena session, so
 it stamps the capture's special-battle word `0x8007BAC0` on the battle
@@ -208,14 +217,14 @@ the stream hold's draws lead to and the camera's walk to the close-up are retail
 
 `--set fishing --replay` records a catch from `minigame_fishing_retail_shore` with
 Cross driven closed-loop on the fishing globals (`LEGAIA_FILM_POLICY=fishing_catch`:
-tap on the shore, lock the meter at `0xF00`, pump the cadence, then hold under the
-tension band), and the engine side ticks the pond once per retail game frame on
+tap on the shore, stop the meter at `0xF00`, pump in rhythm, then hold the button while the
+tension stays below its limit), and the engine side ticks the pond once per retail game frame on
 that frame's step and pad words instead of running its own clock
 (`LEGAIA_RC_MINIGAME_FILM_REPLAY`), then runs the venue's actor frame on the same
 step (`tick_fishing_venue_on_host`), whose re-target roll and catch trail draw from
-the pond's `rand()` stream. A game frame is a move of the frame driver's
-counter `_DAT_8007B798`; the step it runs on is read a vsync after the move, its
-pad words on the move, and its results on the next move. Two harness seats stand
+the pond's `rand()` stream. A game frame starts when the frame driver's counter
+`_DAT_8007B798` changes. Its pad words are read at the change, its step a vsync later, and its
+results at the next change. Two harness seats stand
 the pond on the capture: its `rand()` stream on the state's BIOS seed and the pad
 pump's free-running auto-repeat clock `_DAT_8007B940` on the capture's phase. The
 replay compares rules, not pace: the pace question is the [venue's game
@@ -226,8 +235,8 @@ holds the showcase states `0x20..0x22` in the venue camera, not the session.
 
 `--policy` runs the same closed loop on both sides, each on its own words, with
 the engine on its own clock (`LEGAIA_RC_MINIGAME_FILM_POLICY`): the cue column's
-film of a cast and a catch. The two fights part once the cadence's phase does, so
-what it compares is which cues a catch stores and in what order, not the fight.
+film of a cast and a catch. The two fights differ once the rhythm of the presses does, so it
+compares which cues a catch plays and in what order, and not the fight.
 `--policy fishing_snap` holds Cross from the hook on instead: the line's break, its
 banner (state `0x28`, `203` vsyncs on retail and `202` on the port) and the shore's
 fade-in behind it (states `10` and `0xB`).
@@ -296,17 +305,17 @@ scripts/ci/minigame-sound-films.py --propose /tmp/ms.json
 
 The retail side is cached under `captures/film-retail/minigame-sound/`. The engine side takes about
 a second a film and opens no window. A row holds, for the cue ring, the direct voices and the
-clips, the calls retail made, how many the engine paired in order, how far the pairs' offsets
-spread about the film's own, and the calls only the engine makes; and the `silent` count. `--check`
+clips, the calls retail made, how many the engine matched in order, how much the offsets of
+the pairs vary, and the calls that only the engine makes; and the `silent` count. `--check`
 holds them to `minigame-sound-baseline.json`, and every film of the set is owed.
 
 | Film | What it holds |
 |---|---|
 | `baka` | the title, two rounds and the ladder: 44 cues, and all 9 announcer lines, within `6` vsyncs |
-| `slots`, `slots_picker` | the motor's keys and releases, the reel stops, the tally, the menu: every call on one offset |
-| `dance`, `dance_idle` | the count-in, a pressed song with its stings, a song with no press: every call on one offset |
+| `slots`, `slots_picker` | the motor's starts and releases, the reel stops, the tally, the menu: every call at the same offset |
+| `dance`, `dance_idle` | the count-in, a song with presses and its stings, a song with no press: every call at the same offset |
 | `hub` | the Muscle Dome's Welcome line |
-| `fishing_reel`, `fishing_break` | the pond on retail's own frames: each creak, key and release of the reel within a vsync |
+| `fishing_reel`, `fishing_break` | the pond with retail's recorded frames: each creak, start and release of the reel within a vsync |
 | `fishing_catch` | the hook, the lift and the plate, the engine on its own clock |
 | `fishing_menu` | the pond's menu and the prize list |
 | `fishing_leave` | the pond's menu left for `map02`: the load, and the overworld's track within `2` vsyncs |
@@ -315,12 +324,13 @@ holds them to `minigame-sound-baseline.json`, and every film of the set is owed.
 
 The two fishing replays stop ahead of the frame the pond's `rand()` stream parts on: from vsync
 `1249` of the recorded catch retail draws a fourth word on seven frames in a row where the port
-draws three. In `fishing_catch` the fight runs on the port's own pace, so its reel calls pair only
-in part and it holds two more creaks than retail's.
+draws three. In `fishing_catch` the fight runs on the port's own pace, so only some of its
+reel calls can be matched, and the port plays two more rod creaks
+(`0x201`) than retail.
 
 ## Adding a minigame
 
 Add the words to `SETS` in the driver (address, kind, a key per pre-play phase and
 the columns that mark a play frame) and the same names to `columns` / `values` in
-`minigame_film.rs`. A minigame whose play phase reads `rand()` needs the stream
-seated at the aligned tick before the film can pair past its first roll.
+`minigame_film.rs`. If the minigame uses `rand()` while it is played, the test must also copy
+the random state at the aligned tick. Otherwise the film cannot be paired after the first roll.

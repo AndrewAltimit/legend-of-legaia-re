@@ -27,7 +27,9 @@ mod redraw_present;
 mod redraw_render;
 #[path = "event_handler/redraw_stage.rs"]
 mod redraw_stage;
-pub(super) use redraw_stage::{CloneBody, ExactScratch, MaskedTmdMemo, NpcExactPlacement};
+pub(super) use redraw_stage::{
+    CloneBody, ExactScratch, MaskedTmdMemo, NpcExactPlacement, body_link_walks,
+};
 #[path = "event_handler/redraw_tick.rs"]
 mod redraw_tick;
 pub(in crate::window) use redraw_tick::FRAME_TIME_MAX_MS;
@@ -405,7 +407,10 @@ impl ApplicationHandler for PlayWindowApp {
             WindowEvent::RedrawRequested => {
                 self.name_prompt_buttons();
                 let began = std::time::Instant::now();
+                let trace = self.stall_trace_begin();
                 self.handle_redraw();
+                self.stall_trace_end(trace);
+                self.note_slow_frame(began);
                 self.sample_quality(began);
             }
             _ => {}

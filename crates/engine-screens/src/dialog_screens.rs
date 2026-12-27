@@ -82,19 +82,6 @@ pub struct DialogStageLayout {
     pub picker: Option<StageRect>,
 }
 
-fn to_ascii(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|&b| {
-            if (0x20..=0x7E).contains(&b) {
-                b as char
-            } else {
-                '?'
-            }
-        })
-        .collect()
-}
-
 /// Snapshot one panel. `require_text` drops a panel whose page is empty (the
 /// script-driven sources, between pages); the page mark's frame is the
 /// world's read (`World::page_mark_frame`), which carries the retail
@@ -112,7 +99,11 @@ pub fn dialog_snapshot_from_panel(
     }
     let (options, cursor) = match (panel.menu_active(), panel.picker()) {
         (true, Some(_)) => (
-            panel.picker_labels().iter().map(|l| to_ascii(l)).collect(),
+            panel
+                .picker_labels()
+                .iter()
+                .map(|l| legaia_engine_ui::dialog_page_string(l))
+                .collect(),
             panel.picker_cursor(),
         ),
         _ => (Vec::new(), 0),

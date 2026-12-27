@@ -397,6 +397,7 @@ fn the_commit_log_target_wears_its_badge() {
             command: "Attack".to_string(),
             command_record: log::RECORD_CHIP_ATTACK,
             target: log::CommitLogTarget::Single("Vera".to_string()),
+            side_label: None,
             target_badge: badge,
             slide_x: 0,
             slide_y: [0; 3],

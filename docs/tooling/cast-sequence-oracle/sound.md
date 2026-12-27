@@ -29,7 +29,7 @@ the report. A `--sfx-callers` recording's dispatcher rows at `id >= 0x100` and i
 rows (`clip`: `FUN_8003D53C` called from anywhere but the dispatcher) are compared with the
 engine's `xa.csv`. The starter's rows carry an art's shout, whose selector `FUN_8004C140` starts
 the clip itself (from `0x8004C464`) and bypasses the dispatcher. A recording older than the `clip`
-rows counts only the dispatcher's clips, and an engine shout reads as an extra against it.
+rows counts only the dispatcher's clips, and an engine shout is then counted as extra.
 
 ### Engine
 
@@ -62,8 +62,8 @@ produce engine extras. A `--physical` recording's window opens on the state's fi
 closes at the end of its first `0x51` band.
 
 The score is `2 * matched / (retail cues + engine cues)`, once each id's pairs are put back in
-time order, because repeats play in order and the nearest-free pick can cross them. `id score` is
-the same over the ids alone, whatever their time.
+time order, because repeats play in order and the nearest-free pick can cross them. `id
+score` is the same over the ids alone and ignores their times.
 
 <a id="a-cues-offset-on-the-plain-seat-is-the-frame-step"></a>
 
@@ -118,6 +118,9 @@ word ahead of the draw the selector is at fault, and with another word the film'
 ran on another step. The five films that still miss a take (Biron Rage, Guillotine, Rushing Crush,
 Swan Driver and Power Slash) are of the second kind: the words ahead of the shout are not retail's,
 because a battle frame draws a word and the port ran another number of frames up to there.
+On the default frame prices the port runs some passes a vsync shorter than retail's. All five
+pick retail's take with `LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`, which prices those passes as retail
+does, and their baseline rows hold that score.
 
 <a id="voices-of-items-and-seru"></a>
 
@@ -210,7 +213,7 @@ Both are retail only.
 ### Repeated cues with the same id
 
 The ring is sampled once a vsync. A cue pushed into a slot that held the same id one frame earlier
-reads as one cue, because the ager clears the slot and the frame body refills it between two
+is counted as one cue, because the ager clears the slot and the frame body refills it between two
 samples. Neither the frame counter nor the countdown separates the two, because samples fall both
 inside a frame's body and in its vsync wait. Check a lone extra whose id was in a slot the frame
 before against `sfxcall.csv` before treating it as an engine fault.
@@ -250,6 +253,15 @@ Rule these out first:
   `0x80047B54`): its monster-death arm writes the cue to ring slot `ctx[+0x09]` with its own
   cursor, once (behind `+0x1DC` bit 3, which the arm raises). The engine's death arm does the same
   (`World::finish_battle_reaction`).
+- **Cort's get-up.** The break of his Mystic Shield writes the reaction bytes `+0x1EF..+0x1F2`
+  (`0x8004D5E0..0x8004D658`), and a summon's hit stages his knockdown off them. The port plays the
+  knockdown on its reaction channel. Staged on the action channel as well, a second commit dropped
+  the get-up behind it, and with it the cue his get-up sounds `90` vsyncs in
+  (`World::fold_spell_outcome`).
+- **A second action.** A film that runs past its first action holds the row that begins the next one
+  (state `0x5A` on retail's side). The recorder writes that row for the port too. Without it the
+  scorer has no point to pair the second action's cues on, which was the whole of the misses on the
+  monster-death films.
 - **A reacting seat.** A slot-B module reads `+0x1D9` to skip a seat already reacting; a hit
   reaction never shows on the action channel, so a port that reads that channel strikes the same
   seat every pass (PROT 0904's sweep).

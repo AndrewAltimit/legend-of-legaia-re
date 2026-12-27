@@ -125,6 +125,15 @@ impl LegaiaRuntime {
             self.fx_depth_affine =
                 Some(legaia_engine_field::overworld_draw_order::depth_affine(&vp));
         }
+        // A pack game's pieces carry the depth of its own view. The fog step
+        // that records the field's does not run under a game, so a game
+        // entered before the first field frame had none and drew nothing.
+        if let Some(affine) = self
+            .host_view_at(self.field_pass_box())
+            .and_then(|v| v.pack_mode_depth_affine())
+        {
+            self.fx_depth_affine = Some(affine);
+        }
         self.screen_prims_base = host;
         self.rebuild_screen_geom();
     }
@@ -153,11 +162,11 @@ impl LegaiaRuntime {
         };
         let widen = self.page_toggles.view_widen;
         // A draw-mode packet part of the way down a battle frame's table
-        // (`World::battle_dither_cut`), as the native overlay staging marks it.
+        // (`World::dither_cut`), as the native overlay staging marks it.
         let cut = self
             .scene_host
             .host()
-            .and_then(|h| h.world.battle_dither_cut())
+            .and_then(|h| h.world.dither_cut())
             .map(|through| DitherCut { through });
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
             build_geometry_widened_cut(list, w, h, widen, cut)
@@ -361,6 +370,26 @@ impl LegaiaRuntime {
             .as_ref()
             .map(|i| i.needs_capture())
             .unwrap_or(false)
+    }
+
+    /// What the display shows of the field while an encounter opens
+    /// (`World::intro_picture`): `0` the frame as drawn, `1` drawn and kept
+    /// for the transition to sample, `2` the kept frame, held until the
+    /// style has drawn. The page draws nothing on a `2`.
+    pub fn play_intro_picture(&self) -> u8 {
+        use legaia_engine_core::world::IntroPicture;
+        let Some(host) = self.scene_host.host() else {
+            return 0;
+        };
+        match host.world.intro_picture() {
+            IntroPicture::Live => 0,
+            IntroPicture::Keep => 1,
+            IntroPicture::Held => 2,
+            IntroPicture::Style => match &self.battle_intro {
+                Some(i) if !i.field_held() => 0,
+                _ => 2,
+            },
+        }
     }
 
     /// Whether a field-VM `43 12` copy is waiting on the drawn frame

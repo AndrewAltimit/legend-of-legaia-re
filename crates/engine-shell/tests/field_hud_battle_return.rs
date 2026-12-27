@@ -87,9 +87,14 @@ fn the_readout_waits_out_the_load_hold_and_skips_its_idle_after_a_fight() {
         "no fight has raised the marker"
     );
     eprintln!("[hud] scene entry: readout {entry} ticks after the draining frame");
-    assert!(
-        (i64::from(entry) - i64::from(HUD_IDLE_FRAMES_NEAR)).abs() <= 1,
-        "scene entry: the readout came up {entry} ticks after the hold, not 0x28"
+    // The idle drains a whole frame step at a time and the draining frame counts
+    // its own, so the first frame to draw opens one step short of the idle.
+    let step = u32::from(w.session().host.world.clock.frame_step.max(1));
+    let idle = u32::try_from(HUD_IDLE_FRAMES_NEAR).expect("a positive idle");
+    assert_eq!(
+        entry,
+        (idle.div_ceil(step) - 1) * step,
+        "scene entry: the readout came up {entry} ticks after the hold at step {step}"
     );
 
     // Walk until a fight opens, holding the region counter at its last step.

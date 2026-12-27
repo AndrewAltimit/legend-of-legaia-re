@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="glide" data-doc="-">
   <h2>One menu change</h2>
-  <p>Confirming the round prompt runs step 1 of the script, which opens the command ring. All of it happens in the same sixteen vsyncs:</p>
+  <p>Confirming the round prompt runs step 1 of the script, which opens the command ring. All of these moves happen in the same sixteen vsyncs:</p>
   <figure class="diagram timing-strip" style="--ticks: 16">
     <div class="ts-axis"><span class="ts-name">vsync</span><span style="--at:0">0</span><span style="--at:4">4</span><span style="--at:8">8</span><span style="--at:12">12</span><span style="--at:16">16</span></div>
     <div class="ts-lane"><span class="ts-name">Ring chips</span>
@@ -42,13 +42,13 @@
   <h2>Kinds of motion</h2>
   <p>The sub-draw script table has fifty steps and describes all motion in the command HUD. Each pair of a step is one of four kinds:</p>
   <dl class="kv terms">
-    <dt>In</dt><dd>Spawns on an off-screen seat and lands on screen.</dd>
-    <dt>Out</dt><dd>Goes from where it stands to an off-screen seat.</dd>
-    <dt>Moves</dt><dd>Goes between two on-screen seats.</dd>
-    <dt>Snap</dt><dd>Raised with no glide  (mode bit 1): it stays where the last step left it.</dd>
+    <dt>In</dt><dd>Spawns on an off-screen seat and moves on screen.</dd>
+    <dt>Out</dt><dd>Moves from its current place to an off-screen seat.</dd>
+    <dt>Moves</dt><dd>Moves between two on-screen seats.</dd>
+    <dt>Snap</dt><dd>Raised with no glide (mode bit 1). It stays where the last step left it.</dd>
   </dl>
   <p>Step 1, drawn above, has all but the last: the four ring chips come <em>in</em> from 168 pixels right of their seats, the active-actor bar rises from <code>y = 236</code>, the plaque drops from <code>y = -24</code> and the AP plate slides from <code>x = 328</code>; <code>Run</code> goes <em>out</em> off the right edge and the roster panels sink; and <code>Begin</code> <em>moves</em> from its prompt seat <code>(104, 88)</code> to <code>(16, 14)</code>, where it becomes the first tab of the breadcrumb trail. The table of all fifty steps, each edge with its In, Out, Moves and Snap records, is <a href="battle-hud-phases.html#every-steps-glide">table of steps</a> on the chrome page.</p>
-    <p>The table does not show two things. A step's case code can re-seat a record before it is spawned (the breadcrumb chips, the arts chips, the commit log's rows and the target steps' name plates are seated at run time), and step <code>0x0B</code>, the arts entry's own presses, is empty and holds nothing.</p>
+    <p>The table does not show two things. A step's case code can re-seat a record before it is spawned (the breadcrumb chips, the arts chips, the commit log's rows and the target steps' name plates are seated at run time), and step <code>0x0B</code>, for button presses in the arts entry, is empty and starts no glide.</p>
 </section>
 
 <section class="doc-section" id="sub-draw-step" data-doc="-">
@@ -66,7 +66,7 @@
     </tbody>
   </table>
   </div>
-  <p>Which of a record's two seats is the on-screen one is per record, so &ldquo;mode 0&rdquo; means <em>appear</em> for the active-actor bar and <em>unfold</em> for a chip. The action SM uses the same raiser with the same modes for an action's own elements, so the plaques, the bar and the combo cluster glide too.</p>
+  <p>Which of a record's two seats is the on-screen one is per record, so &ldquo;mode 0&rdquo; means <em>appear</em> for the active-actor bar and <em>unfold</em> for a chip. The action SM uses the same raiser with the same modes for an action's elements, so the plaques, the bar and the combo cluster glide too.</p>
 </section>
 
 <section class="doc-section" id="glide-record" data-doc="-">
@@ -80,7 +80,7 @@
     <div class="bm-cell" style="--w:5"><span class="bm-off">+0x04</span><span class="bm-name">target x, y</span><span class="bm-size">2 &times; i16</span></div>
     <div class="bm-cell" style="--w:5"><span class="bm-off">+0x08</span><span class="bm-name">start x, y</span><span class="bm-size">2 &times; i16</span></div>
   </div>
-  <p class="dg-note">The target is the seat the raiser did not spawn at; the start is read off the spawned text actor, not the placement record. The flag is <code>ctx[+0x1B]</code> at spawn.</p>
+  <p class="dg-note">The target is the seat the raiser did not spawn at; the start is read from the spawned text actor and not from the placement record. The flag is <code>ctx[+0x1B]</code> at spawn.</p>
   <p>The stepper <code>FUN_801D9BBC</code> walks the slots once per battle pass and moves each live element along a straight line:</p>
 <pre class="formula">position = start + (target - start) * elapsed / total</pre>
   <ul class="bullets">
@@ -146,8 +146,8 @@
     <p>There are three further rules:</p>
   <ul class="bullets">
     <li><strong>Buffered press.</strong> A press made while the return is under <code>6</code> (the last passes of the glide) is saved in <code>ctx[+0x884]</code> only when the Battle Command option is on its directional-buttons value (<code>_DAT_800846C8 == 0</code>).</li>
-    <li><strong>Second flag.</strong> The menu SM returns early while <code>ctx[+0x26A]</code> is non-zero, whatever the stepper says.</li>
-    <li><strong>Stage modules.</strong> With a stage module paged in (<code>_DAT_8007B64A != 0</code>) the first pass after the glide clears a latch, <code>ctx[+0x6B2]</code>, before the next one dispatches.</li>
+    <li><strong>Second flag.</strong> The menu SM returns early while <code>ctx[+0x26A]</code> is non-zero, whether or not a glide is running.</li>
+    <li><strong>Stage modules.</strong> With a stage module loaded (<code>_DAT_8007B64A != 0</code>) the first pass after the glide only clears a latch, <code>ctx[+0x6B2]</code>, and the next one dispatches.</li>
   </ul>
     <p>The D-pad symbol in the middle of each menu is drawn by the state handler, so it disappears while the plates move and returns when they stop. The pre-dispatch block itself, the port's functions and the port's differences from retail are on the <a href="battle-hud-phases.html#the-steppers-return-holds-the-pad">chrome page</a>.</p>
 </section>
@@ -156,11 +156,11 @@
   <h2>In the port</h2>
   <ul class="bullets">
     <li>The port steps glides by the frame step on the vsync that opens a battle frame, as retail does. At step 3 an element therefore moves once every three vsyncs.</li>
-    <li>All fifty steps are implemented from the disc table. For example, opening the item window slides the other plates of the ring off the right edge, moves the <em>Item</em> plate to the breadcrumb trail, slides the bar and the AP plate away, raises the roster panels and brings the two windows in from either side. Choosing <em>Auto</em> sends off the prompt&rsquo;s plates, the bar and the AP plate, with the chosen plate in gold.</li>
+    <li>All fifty steps are implemented from the disc table. For example, opening the item window slides the other plates of the ring off the right edge, moves the <em>Item</em> plate to the breadcrumb trail, slides the bar and the AP plate away, raises the roster panels and brings the two windows in from either side. Choosing <em>Auto</em> moves the prompt&rsquo;s plates, the bar and the AP plate off the screen, with the chosen plate in gold.</li>
     <li>A commit, the cancel of a window and the cancel of an empty arts entry each store the next state and start its glide on the same pass. The arts cancel returns to the <em>Auto | Command</em> prompt under the default <em>Select</em> option.</li>
     <li>The wait for a glide is decided once per battle pass. The first press a surface accepts is on the pass after it has stopped moving.</li>
   </ul>
-  <p>How this was checked is under <a href="#glide-measurements">case notes</a>.</p>
+  <p>The checks are described under <a href="#glide-measurements">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="case-notes" data-doc="-">

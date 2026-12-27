@@ -751,8 +751,11 @@ impl FieldHostImpl<'_> {
                     | legaia_engine_scene::field_env::ANIM_REVERSE);
             }
             // The player arm then aims its move id at the player's clip
-            // (`0x801E1954..0x801E1A3C`: clip base + pick + bind).
-            self.world.field_player_script_clip(move_id);
+            // (`0x801E1954..0x801E1A3C`: clip base + pick + bind). It stores
+            // `-2` over the bound id `+0x5E` first (`0x801E1964`), as op
+            // `0x22` does, so the clip already playing starts again.
+            let pick = self.world.field_player_script_clip(move_id);
+            self.world.seat_player_poked_party_clip(&pick);
             // The floor sample sits ahead of the identity split and skips an
             // actor under the script-held height `0x20000000`
             // (`bne v0,zero,0x801E1948` at `0x801E190C`): the player keeps

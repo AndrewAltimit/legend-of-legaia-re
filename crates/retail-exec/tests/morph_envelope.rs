@@ -5,7 +5,7 @@
 //! the lane-0 snap.
 
 use crate::common::{Rng, scus_cpu};
-use legaia_engine_vm::move_buffer::{MoveBufferState, envelope_tick};
+use legaia_engine_vm::move_buffer::{MoveBufferState, envelope_tick_counted};
 use psx_retail_exec::{Cpu, Stop};
 
 const TICK: u32 = 0x8002_0740;
@@ -81,8 +81,9 @@ fn the_morph_envelope_ramps_as_retail_ramps() {
             cpu.mem.wr8(FRAME_STEP, dt);
             assert_eq!(cpu.call(TICK, &[ACTOR]), Stop::Returned);
             let before = s.clone();
-            envelope_tick(&mut s, dt);
+            let cycles = envelope_tick_counted(&mut s, dt);
             let label = format!("run {run} frame {frame} dt {dt} from {before:?}");
+            assert_eq!(cpu.cost_pcsx(), u64::from(cycles), "{label}: cycles");
             assert_eq!(cpu.mem.rd16(ACTOR + 0x62), s.env_flags, "{label}");
             assert_eq!(cpu.mem.rd32(ACTOR + 0x7C), s.done_mask, "{label}");
             for l in 0..LANES as u32 {

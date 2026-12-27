@@ -80,7 +80,7 @@ Save-state pipeline:
 3. Read the dialog CLUT at VRAM (96, 510) and the 4bpp font tile-page at VRAM (896, 0)..(960, 256).
 4. Decode 4bpp + CLUT to RGBA8 and write the artifacts.
 
-Any in-game save state works; the font tile-page is byte-identical across captures - and byte-identical to what `--disc` reads from the on-disc TIM, which is why the two modes are interchangeable.
+Any in-game save state works; the font tile-page is byte-identical across captures - and byte-identical to what `--disc` reads from the on-disc TIM, so the two modes are interchangeable.
 
 ## Game data
 

@@ -1234,6 +1234,14 @@ impl World {
             let Some(slot) = self.player_actor_slot.map(usize::from) else {
                 return false;
             };
+            if set
+                && self
+                    .actors
+                    .get(slot)
+                    .is_some_and(|a| a.move_state.flags & mask == 0)
+            {
+                self.latch_lead_near_buckets();
+            }
             let Some(actor) = self.actors.get_mut(slot) else {
                 return false;
             };

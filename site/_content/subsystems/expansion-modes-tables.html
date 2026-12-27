@@ -20,7 +20,7 @@
 
 <section class="doc-section" id="grid-duel">
   <h2>Grid Duel</h2>
-  <p>Two players, five cards each with both hands face up, a 3x3 grid; a seeded coin flip picks who starts. Players alternate placing a card on an empty cell (the starter places five, the other four).</p>
+  <p>Two players have five cards each, with both hands face up, and play on a 3x3 grid. A seeded coin flip decides who starts. Players alternate placing a card on an empty cell (the starter places five, the other four).</p>
   <p>A card has a number on each side. In the move below you place Lamp Wraith in the centre of the grid, next to three of the opponent&rsquo;s cards. Each pair of touching sides is compared, and a higher number takes the card. The two optional rules are off.</p>
   <figure class="diagram dg-lg dg-has-alt">
     <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Grid Duel board before and after one move. Before: the opponent owns Stone Imp at the top, Tide Crab on the left and Moss Golem on the right; you own Cinder Cat and Gale Finch in the bottom corners. You place Lamp Wraith, with sides 5, 3, 4 and 2, in the centre. Its 5 beats the Imp below side of 1 and its 3 beats the Golem left side of 1, so both change owner. Its left side of 2 does not beat the Crab right side of 3.">
@@ -247,28 +247,28 @@ sides = [5, 3, 4, 2]</code></pre>
   <p>The full rules:</p>
   <ul class="bullets">
     <li><strong>Capture.</strong> A placed card takes each orthogonally adjacent opponent card whose facing side is strictly lower than its own.</li>
-    <li><strong>Elemental cells</strong> (optional). One to three cells carry an element; a card of that element plays every side at +1 there, a card of another element at -1 (never below 1).</li>
-    <li><strong>Chain</strong> (optional). Each card a placement captured then captures its own weaker opponent neighbours, one step and no further.</li>
+    <li><strong>Elemental cells</strong> (optional). One to three cells have an element; a card of that element plays every side at +1 there, a card of another element at -1 (never below 1).</li>
+    <li><strong>Chain</strong> (optional). Each captured card then captures its own weaker opponent neighbours. Cards captured in this second step do not capture any more.</li>
     <li><strong>Score.</strong> Owned grid cards plus unplayed hand cards; more wins, equal draws.</li>
     <li><strong>Stakes</strong> (optional). The winner takes one card of the loser's deck: picked with the pad, or the strongest for an AI winner. In a pack the card moves between collections.</li>
   </ul>
   <h3>The computer player</h3>
-  <p>The novice AI plays a random legal move; the regular maximises immediate captures while not exposing weak sides; the expert also subtracts the opponent's best reply.</p>
+  <p>The novice AI plays a random legal move; the regular takes as many cards as it can without exposing weak sides; the expert also subtracts the opponent's best reply.</p>
   <h3>The 2D board</h3>
-  <p>A duel with no table in the world draws as its 2D board: the grid on a gold-rimmed felt, each hand fanned down its side with the selected card slid out, the score plates, the turn line and the selected card's panel - its full name, rarity, the four strengths, and what the cursor's elemental cell does to it.</p>
+  <p>A duel without a table in the world is drawn as a 2D board. It shows the grid on a gold-rimmed felt, each hand fanned down its side with the selected card slid out, the score plates and the turn line. A panel gives the selected card's full name, rarity, four strengths, and the effect of the elemental cell under the cursor.</p>
 </section>
 
 <section class="doc-section" id="poker">
   <h2>Poker</h2>
-  <p>No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's <code>chip_value</code> and <code>currency</code> (gold or casino coins) turn the final stack into the currency reward, <code>(chips - buy_in) * chip_value</code>.</p>
+  <p>No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's <code>chip_value</code> and <code>currency</code> (gold or casino coins) turn the final stack into the currency reward, <code>(chips - buy_in) * chip_value</code>. A player who sits down in the world (a map trigger, a dialogue choice) needs the buy-in in their purse; without it a notice names the price and the table does not open.</p>
   <details class="disclosure">
     <summary>The table rules: blinds, betting, pots, showdown</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>Blinds.</strong> The seat after the button posts the small blind and the next the big blind. Heads-up, the button posts the small blind, acts first preflop and last afterwards. <code>blind_double_every</code> doubles both every N hands.</li>
-        <li><strong>Betting.</strong> Preflop the current bet is the big blind even when the big blind is all-in for less, and the big blind keeps its option. A raise must add at least the last full raise (the big blind at a street's start). An all-in that raises by less is a short raise: every other seat acts again, but a seat that had already acted on the street may only call or fold.</li>
+        <li><strong>Betting.</strong> Preflop the current bet is the big blind even when the big blind is all-in for less, and the big blind may still raise. A raise must add at least the last full raise (the big blind at a street's start). An all-in that raises by less is a short raise: every other seat acts again, but a seat that had already acted on the street may only call or fold.</li>
         <li><strong>Run-out.</strong> When at most one seat can still bet, the rest of the board is dealt straight to showdown.</li>
-        <li><strong>Pots.</strong> Each distinct contribution level of a seat still in the hand closes a pot holding what every seat put in between the previous level and this one; seats that reached the level are eligible. Folded chips above the top live level join the last pot, and a bet nobody called returns as a one-seat pot.</li>
+        <li><strong>Pots.</strong> Each distinct contribution level of a seat still in the hand closes a pot with what every seat put in between the previous level and this one; seats that reached the level are eligible. Folded chips above the top live level join the last pot, and a bet nobody called returns as a one-seat pot.</li>
         <li><strong>Showdown.</strong> The evaluator scores every 5-card subset of the 7 cards and packs category plus five tie-break ranks into one comparable <code>u32</code>; the wheel (A-2-3-4-5) is a five-high straight. A split pot's odd chips go one at a time to the tied winners nearest the button's left. The evaluator test enumerates all 2,598,960 five-card hands against the textbook category counts.</li>
         <li><strong>End.</strong> One seat holds every chip, every human has busted, or <code>max_hands</code> is reached.</li>
       </ul>
@@ -277,9 +277,9 @@ sides = [5, 3, 4, 2]</code></pre>
   <h3>The pad menu</h3>
   <p>Left / Right choose Fold, Check-Call, Raise or All-in; Up / Down size the raise in big-blind steps; Cross commits.</p>
   <h3>The computer players</h3>
-  <p>AI seats reduce a spot to a win equity:</p>
+  <p>AI players estimate their chance of winning the hand:</p>
   <ul class="bullets">
-    <li>the novice guesses it from its hand category and calls loosely;</li>
+    <li>the novice guesses it from its hand category and calls often;</li>
     <li>the regular and the expert sample it by Monte Carlo against random holdings (60 and 200 deals), compare it with pot odds and their fair share of the pot;</li>
     <li>the expert also bluffs now and then.</li>
   </ul>
@@ -287,7 +287,7 @@ sides = [5, 3, 4, 2]</code></pre>
 
 <section class="doc-section" id="trading-cards">
   <h2>The collection</h2>
-  <p>A pack's <code>cards.toml</code> defines the cards. Each has an id, a name and flavour text of the pack's own, a rarity (common, uncommon, rare, legendary), an optional element, four side strengths for the duel, and a disc coordinate for its art (a retail monster by id, an item).</p>
+  <p>A pack's <code>cards.toml</code> defines the cards. Each has an id, a name and flavour text written by the pack, a rarity (common, uncommon, rare, legendary), an optional element, four side strengths for the duel, and a disc coordinate for its art (a retail monster by id, an item).</p>
   <p><code>cards::CardBook</code> wraps the section:</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -305,45 +305,45 @@ sides = [5, 3, 4, 2]</code></pre>
 
 <section class="doc-section" id="the-card-economy">
   <h2>The card economy</h2>
-  <p>The player's cards are pack progress. <code>cards::economy::CardProgress</code> holds the collection, unopened boosters by set, the chosen duel deck, the ids already shown, whether the starter cards were handed over, and the card stream's state.</p>
-  <p>It sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes.</p>
-  <p>Like quests, it follows the pack: parked in the dormant block when the pack is deactivated, adopted again when it returns.</p>
-  <p><code>legaia_engine_expansion::cards</code> is the plumbing around it, and <code>world::expansion_cards</code> the <code>World</code> side.</p>
+  <p>The player's cards are pack progress. <code>cards::economy::CardProgress</code> holds the collection, unopened boosters by set, the chosen duel deck, the ids already shown, whether the starter cards were given, and the state of the random stream for cards.</p>
+  <p>It sits in <code>ExpansionProgress::cards</code> and is saved in the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>. The record is written only when there is card data, so other saves, including every save made without a pack, do not change.</p>
+  <p>Like quests, it belongs to the pack: it is stored in the dormant block when the pack is deactivated and used again when the pack returns.</p>
+  <p>The code around it is in <code>legaia_engine_expansion::cards</code>, and the <code>World</code> part is in <code>world::expansion_cards</code>.</p>
   <ul class="bullets">
-    <li><strong>Grants.</strong> Quest rewards (<code>quests.card_inbox</code>) and mode wins (<code>pending_card_rewards</code>) are drained by <code>World::collect_card_grants</code>, which the quest settle and the mode settle both call; battle drops are credited where they roll. An id the book does not know is dropped.
+    <li><strong>Grants.</strong> Quest rewards (<code>quests.card_inbox</code>) and mode wins (<code>pending_card_rewards</code>) are collected by <code>World::collect_card_grants</code>, which runs when a quest or a mode pays its rewards. Battle drops are added as soon as they are rolled. An id that is not in the book is ignored.
       <ul class="bullets">
-        <li><strong>The toast.</strong> Each credited grant raises a <code>CardNotice</code>, shown as a toast ("Got card: Mist Wisp (new!)") one at a time for 150 frames each (the rest queue behind it), one row under the quest toast, and kept for a host to take (<code>World::take_card_notices</code>).</li>
+        <li><strong>The toast.</strong> Each card received creates a <code>CardNotice</code>, shown as a toast ("Got card: Mist Wisp (new!)") one at a time for 150 frames each (the rest wait in a queue), one row under the quest toast. Hosts can also read the notices (<code>World::take_card_notices</code>).</li>
       </ul>
     </li>
-    <li><strong>Starter.</strong> The section's <code>starter</code> cards are handed over once, the first time the card screen opens or a pack duel is dealt.</li>
-    <li><strong>Battle drops.</strong> <code>World::apply_battle_loot</code>, after the retail spoils and the pack boss reward, makes one call into <code>expansion_card_drops</code>: the sources are each defeated seat's retail monster id, the pack formation's local key and the pack boss whose formation was fought. A no-reward fight rolls nothing.</li>
-    <li><strong>The card stream.</strong> Every card roll draws from <code>CardProgress::rng</code>, a SplitMix stream saved with the collection, seeded once from the world's frame counter and RNG word mixed with the pack id. It never touches the game's RNG: a fight's spoils, its item drop and the world's RNG word come out identical with a pack active or not, and a reloaded save opens the same boosters.</li>
-    <li><strong>Shop.</strong> <code>buy_booster</code> charges a dealer's priced stock out of the party purse; <code>open_booster</code> consumes one and adds its cards; <code>sell_card</code> pays the dealer's <code>sell_percent</code> of the card's sell value, clamped at 9,999,999.</li>
+    <li><strong>Starter.</strong> The section's <code>starter</code> cards are given once, the first time the card screen opens or a pack duel is dealt.</li>
+    <li><strong>Battle drops.</strong> <code>World::apply_battle_loot</code>, after the retail spoils and the pack boss reward, calls <code>expansion_card_drops</code>. The sources are each defeated monster's retail id, the pack formation's local key and the pack boss whose formation was fought. A fight without rewards does not roll for cards.</li>
+    <li><strong>The card stream.</strong> Every card roll draws from <code>CardProgress::rng</code>, a SplitMix stream saved with the collection, seeded once from the world's frame counter and RNG word mixed with the pack id. It does not use the game's RNG, so a fight's spoils, its item drop and the world's RNG word are the same with or without a pack. A reloaded save opens the same boosters.</li>
+    <li><strong>Shop.</strong> <code>buy_booster</code> pays for a dealer's stock from the party's gold; <code>open_booster</code> uses one up and adds its cards; <code>sell_card</code> pays the dealer's <code>sell_percent</code> of the card's sell value, clamped at 9,999,999.</li>
     <li><strong>Decks and stakes.</strong> A pack Grid Duel deals the player <code>CardProgress::duel_deck</code>, which is the first of these that applies:
       <ol class="bullets">
         <li>the chosen deck while all five are still owned;</li>
         <li>else the strongest five owned cards;</li>
-        <li>else - with fewer than five owned - the duel's lent starter (the first five cards of the section).</li>
+        <li>else, with fewer than five owned, a starter deck lent for the duel (the first five cards of the section).</li>
       </ol>
-      Under <code>stakes</code> the winner's take is real: a won card arrives as a pending reward, and a card the opponent takes leaves the collection (<code>settle_card_stakes</code>; a lent card costs nothing). The built-in practice duel keeps the starter deck.</li>
+      With <code>stakes</code>, cards really change owner: a won card arrives as a pending reward, and a card the opponent takes leaves the collection (<code>settle_card_stakes</code>; a lent card costs nothing). The built-in practice duel keeps the starter deck.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="trading-between-players">
   <h2>Trading between players</h2>
-  <p><code>cards::trade::TradeTable</code> runs one trade on an authority - the netplay host, the player whose game owns the room. A trade goes through four steps:</p>
+  <p><code>cards::trade::TradeTable</code> runs one trade on the netplay host, which is the player whose game owns the room. A trade goes through four steps:</p>
   <ol class="steps steps-vertical">
-    <li><b>Offer</b><span>The proposer puts an offer on the table, which bumps its revision and clears both confirmations.</span></li>
+    <li><b>Offer</b><span>The proposer puts an offer on the table, which raises its revision number and clears both confirmations.</span></li>
     <li><b>Confirm</b><span>Each side confirms that revision.</span></li>
-    <li><b>Settle</b><span>Once both have, the host's <code>settle</code> validates the offer against its own collection and the partner's last reported holdings and swaps, every line or none. A failed validation reopens the table with the confirmations cleared.</span></li>
+    <li><b>Settle</b><span>Once both have, the host's <code>settle</code> validates the offer against its own collection and the partner's last reported holdings, and then swaps either every line or none. A failed validation reopens the table with the confirmations cleared.</span></li>
     <li><b>Apply</b><span>The partner then applies its half with <code>TradeOffer::apply_one_side</code>, validated against its own collection.</span></li>
   </ol>
-  <p>The wire form is <code>TradeMsg</code> (holdings, offer, confirm, cancel, settled, refused) with its own byte codec. It travels as the payload of the netplay protocol's existing host-authoritative messages - <code>Action</code> from a client, <code>Event</code> from the host - so trades need no message of their own.</p>
+  <p>The wire form is <code>TradeMsg</code> (holdings, offer, confirm, cancel, settled, refused) with its own byte codec. It is sent as the payload of existing netplay messages (<code>Action</code> from a client, <code>Event</code> from the host), so the protocol has no separate trade message.</p>
 </section>
 
 <section class="doc-section" id="card-screens">
   <h2>Card screens</h2>
-  <p><code>cards::screen::CardScreen</code> is one pad-driven state machine over a <code>CardProgress</code>, the party purse and the card book. <code>World</code> seats it as <code>ExpansionState::cards.seat</code> under <code>SceneMode::Expansion</code>, and <code>World::tick_pack_mode</code> hands it the frame before the mode seat. Its stages:</p>
+  <p><code>cards::screen::CardScreen</code> is a pad-driven state machine that works on a <code>CardProgress</code>, the party's gold and the card book. <code>World</code> stores it as <code>ExpansionState::cards.seat</code> under <code>SceneMode::Expansion</code>, and <code>World::tick_pack_mode</code> runs it before the mode seat. Its stages:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Stage</th><th>Shows and does</th></tr></thead>
@@ -359,42 +359,42 @@ sides = [5, 3, 4, 2]</code></pre>
     </tbody>
   </table>
   </div>
-  <p>Circle backs out a stage and Start leaves from any; the header shows the purse and the set completion.</p>
-  <p><code>legaia_engine_ui::expansion_modes::card_screen_prims</code> / <code>card_screen_texts</code> draw every stage, routed through the same <code>pack_mode_prims</code> / <code>pack_mode_stage_texts</code> calls as the mode screens, so both hosts draw them with no code of their own.</p>
-  <p>Toasts ride <code>pack_mode_stage_texts</code> in every mode: over play at the top of the stage, above the footer inside a mode screen; the card screen marks new cards with its own NEW tags and shows none.</p>
+  <p>Circle goes back one stage and Start leaves from any stage. The header shows the party's gold and how much of the set is complete.</p>
+  <p><code>legaia_engine_ui::expansion_modes::card_screen_prims</code> / <code>card_screen_texts</code> draw every stage. They are called through the same <code>pack_mode_prims</code> / <code>pack_mode_stage_texts</code> functions as the mode screens, so neither host needs its own code for them.</p>
+  <p>Toasts are drawn through <code>pack_mode_stage_texts</code>, only over the walked field or overworld. They wait, with their time stopped, during a game, a menu, a card or item screen, a fight or the way into one, a dialogue box or a cutscene (<code>World::expansion_notices_wait</code>). A line not yet seen gives way to newer news of the same thing: a quest's completion drops its waiting start and progress, and a fight drops the line that named the place.</p>
 </section>
 
 <section class="doc-section" id="grid-duel-at-a-table">
   <h2>Grid Duel at a table</h2>
-  <p>A duel that names a pack map and a table (<code>map</code> and <code>[card_duels.table]</code> in <code>modes.toml</code>) is played on a board laid on a table in the 3D field scene: the opponent seated across it, the party leader standing at the player's side, spectators around, and the camera taking its shots.</p>
-  <p>The session is unchanged and the only authority; the table reads its view each frame and feeds nothing back.</p>
+  <p>A duel that names a pack map and a table (<code>map</code> and <code>[card_duels.table]</code> in <code>modes.toml</code>) is played on a board laid on a table in the 3D field scene: with the opponent across it, the party leader at the player's side, spectators around it, and its own camera shots.</p>
+  <p>The session is unchanged and alone decides the game. The table reads the session's view each frame and does not affect it.</p>
   <ul class="bullets">
-    <li><strong>The layout.</strong> <code>DuelTableFrame</code> places the table in its own axes - across from the player's seat toward the opponent's, and the player's right hand.
+    <li><strong>The layout.</strong> <code>DuelTableFrame</code> gives the table its own axes: one from the player's seat toward the opponent's, and one toward the player's right hand.
       <ul class="bullets">
-        <li>Each hand is fanned on its seat's edge of the board, tilted toward its holder: the player reads their faces, the opponent's show their backs (whether a card shows its face is the projected quad's winding).</li>
+        <li>Each hand is fanned on its seat's edge of the board, tilted toward its holder: the player sees the faces of their own cards and the backs of the opponent's (the winding of the projected quad decides which side is drawn).</li>
         <li>The layout is made from the local seat, so each networked peer sits in the near seat and sees the table from their own chair.</li>
       </ul>
     </li>
-    <li><strong>The timeline</strong> (<code>duel_stage::DuelStage</code>, its own frame clock, deterministic) plays these beats:
+    <li><strong>The timeline</strong> (<code>duel_stage::DuelStage</code>, its own frame clock, deterministic) plays these steps:
       <ol class="bullets">
         <li>the deal flies the ten cards from the dealer's pile into the hands;</li>
         <li>a placed card slides from the hand in an arc and drops onto its cell with a dust ring;</li>
         <li>each captured card then turns over about its long axis, its owner's colour changing at the half turn with a burst of sparks;</li>
-        <li>a chain capture follows a beat later with a larger burst and "Chain!";</li>
-        <li>at the end the last flips play out and the result banner goes up.</li>
+        <li>a chain capture follows shortly after, with a larger burst and "Chain!";</li>
+        <li>at the end the last flips finish and the result banner appears.</li>
       </ol>
     </li>
-    <li><strong>The NPCs.</strong> The opponent stands on its seat facing the board and plays its <code>think</code> clip while choosing; spectators keep their tiles and turn to the board. A move taking two or more cards, and the result, set their moods: the spectators cheer for the player and slump against them, the opponent the reverse.</li>
+    <li><strong>The NPCs.</strong> The opponent stands on its seat facing the board and plays its <code>think</code> clip while choosing; spectators keep their tiles and turn to the board. A move taking two or more cards, and the result, set their moods: the spectators cheer when the player does well and slump when the opponent does; the opponent does the reverse.</li>
     <li><strong>The shots.</strong> The results card waits for the last shot and then draws over the table. In order:
       <ol class="bullets">
         <li>an establishing shot of the room while the cards are dealt;</li>
-        <li>easing into a close shot over the board from behind the player's seat that drifts slowly;</li>
+        <li>an ease into a slowly drifting close shot over the board from behind the player's seat;</li>
         <li>a push in over the cell being chosen, a pull back while captures flip;</li>
         <li>at the end a low reaction shot across the board on the opponent.</li>
       </ol>
     </li>
-    <li><strong>Sound.</strong> Retail cue ids for the deal, the place, the flip and the result, pushed on the field's SFX ring (the table's <code>sfx</code>, or menu cues).</li>
-    <li><strong>Drawing it.</strong> Depth-tested screen primitives in explicit ordering-table bands (the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> is the array of depth buckets every drawn packet is linked into). The HUD is only the score plates, the turn prompt and the selected card's panel. Drawn on the table:
+    <li><strong>Sound.</strong> Retail cue ids for the deal, the place, the flip and the result, sent to the field's SFX ring (the table's <code>sfx</code>, or menu cues).</li>
+    <li><strong>Drawing it.</strong> Depth-tested screen primitives in explicit ordering-table bands (the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> is the array of depth buckets every drawn packet is linked into). The HUD has only the score plates, the turn prompt and the selected card's panel. Drawn on the table:
       <ul class="bullets">
         <li>a wooden table on four legs (or a prop of the map);</li>
         <li>the gold-rimmed felt board (or a texture of the base scene);</li>
@@ -405,56 +405,56 @@ sides = [5, 3, 4, 2]</code></pre>
       </ul>
     </li>
   </ul>
-  <p>The sample pack plays the Warden's Duel at the card room's table on its 5F floor (<code>--expansion packs/sample --map genesis_5f --mode wardens-duel</code>); the <code>duel_table</code> test pack is the minimal case.</p>
+  <p>The sample pack plays the Warden's Duel at the card room's table on its 5F floor (<code>--expansion packs/sample --map genesis_5f --mode wardens-duel</code>); the <code>duel_table</code> test pack is a minimal example.</p>
 </section>
 
 <section class="doc-section" id="poker-at-a-table">
   <h2>Poker at a table</h2>
-  <p>A poker instance that names a pack map and a table (<code>map</code> and <code>[poker.table]</code>) is dealt on an oval felt table in the 3D field scene, the other seats' NPCs in chairs round it.</p>
-  <p>The session is unchanged and the only authority; <code>poker::table::PokerTableFrame</code> places the table and <code>poker_stage::PokerStage</code> turns each frame's view into cards, chips, NPC poses, sounds and a shot.</p>
+  <p>A poker instance that names a pack map and a table (<code>map</code> and <code>[poker.table]</code>) is played on an oval felt table in the 3D field scene, with NPCs for the other seats in chairs round it.</p>
+  <p>The session is unchanged and alone decides the game. <code>poker::table::PokerTableFrame</code> places the table and <code>poker_stage::PokerStage</code> turns each frame's view into cards, chips, NPC poses, sounds and a shot.</p>
   <ul class="bullets">
-    <li><strong>Chairs and hidden cards.</strong> Each peer sits in the near chair and the others keep their seat order round the oval, so a networked game shows every player the table from their own chair.
+    <li><strong>Chairs and hidden cards.</strong> Each peer sits in the near chair and the others keep their seat order round the oval, so in a networked game every player sees the table from their own chair.
       <ul class="bullets">
         <li>A hole card shows its face only to its own seat, and to everyone at a showdown while its seat is still in.</li>
-        <li>Every other card lies face down and the card page holds no face for it at all.</li>
+        <li>Every other card lies face down, and its face is not on the card page.</li>
       </ul>
     </li>
-    <li><strong>What plays.</strong> A hand runs through these beats:
+    <li><strong>What plays.</strong> A hand goes through these steps:
       <ol class="bullets">
         <li>each hand deals two rounds from the dealer's deck beside the button;</li>
         <li>the flop, turn and river fly to the board and turn up;</li>
         <li>bets slide out with the amount floating over them and into the pot when the street closes;</li>
         <li>folded cards slide in face down;</li>
-        <li>at a showdown the live hands turn over while the camera sweeps half round the table, then holds on the winner;</li>
+        <li>at a showdown the live hands turn over while the camera moves half round the table and then stays on the winner;</li>
         <li>the pot slides to its winner with a burst and a banner naming the hand.</li>
       </ol>
     </li>
     <li><strong>The NPCs.</strong> Each plays its <code>think</code> clip on its turn, <code>fold</code> as it folds, <code>all_in</code> while all in, <code>cheer</code> on a won pot and <code>slump</code> when it busts.</li>
-    <li><strong>Drawing it.</strong> An oval felt lit brightest in the middle, a gold betting line, a padded rail on four legs; chips as stacked discs coloured by the stack's size against the big blind; the dealer button and a pulsing ring at the chair to act. The HUD is a plate per other seat, the pot, the player's own plate with the hand it makes, and the action menu.</li>
+    <li><strong>Drawing it.</strong> The table is an oval felt, brightest in the middle, with a gold betting line and a padded rail on four legs. Chips are stacked discs, coloured by the stack's size relative to the big blind. The dealer button and a pulsing ring mark the dealer and the chair to act. The HUD is a plate per other seat, the pot, the player's own plate with the hand it makes, and the action menu.</li>
   </ul>
-  <p>The sample pack deals the Tower High Table in the Gambler's Rest hall (<code>--expansion packs/sample --map genesis_5f --mode tower-high-table</code>).</p>
+  <p>The sample pack's Tower High Table is in the Gambler's Rest hall (<code>--expansion packs/sample --map genesis_5f --mode tower-high-table</code>).</p>
 </section>
 
 <section class="doc-section" id="how-cards-are-drawn">
   <h2>How the cards are drawn</h2>
   <h3 id="portraits">Portraits</h3>
-  <p>A card whose art is a retail monster shows that monster. The first time the card screen opens with a pack whose portraits are not built, the scene host renders one <code>64 x 48</code> RGBA image per monster off the player's own disc (<code>legaia_actor_formats::monster_portrait</code>):</p>
+  <p>A card whose art is a retail monster shows that monster. The first time the card screen opens with a pack whose portraits are not built, the scene host renders one <code>64 x 48</code> RGBA image per monster from the player's own disc (<code>legaia_actor_formats::monster_portrait</code>):</p>
   <ul class="bullets">
     <li>the battle mesh and texture pool are staged as battle slot 0 (boss effect page included);</li>
     <li>the monster is posed in the idle action's first frame;</li>
     <li>the <code>mesh_raster</code> software rasteriser draws it from a three-quarter view.</li>
   </ul>
-  <p>The images stay in memory on the world (<code>ExpansionState::cards.portraits</code>); a pack carries only the monster id.</p>
-  <p>The card screens draw an image as flat stage-pixel runs of equal 15-bit colour, scaled nearest to its box, so it reaches both hosts through the ordinary screen-prim pass with no texture upload. Without a disc a card shows its element colour in the art box.</p>
+  <p>The images stay in memory on the world (<code>ExpansionState::cards.portraits</code>); a pack contains only the monster id.</p>
+  <p>The card screens draw an image as flat stage-pixel runs of equal 15-bit colour, scaled nearest to its box, so both hosts draw it in the ordinary screen-prim pass without a texture upload. Without a disc a card shows its element colour in the art box.</p>
   <p>A Grid Duel draws its cards from a texture page instead (<a href="#the-card-page">the card page</a>), and opening a duel builds the portraits as the card screen does.</p>
 
   <h3 id="the-card-page">The card page: one texture for every card a duel shows</h3>
-  <p>Every card a duel shows, on the 2D board and on the table alike, is a textured quad sampling one 15-bit texture page the world writes into VRAM (the PlayStation's video memory, which the port models) while a duel is seated. The page holds seat 0's five faces, seat 1's five, and the card back.</p>
-  <p>It is built by <code>cards::table_art</code> and written by <code>World::step_duel_card_page</code> inside the field VRAM step both hosts already run and re-upload after.</p>
+  <p>Every card in a duel, both on the 2D board and on the table, is a textured quad that samples one 15-bit texture page the world writes into VRAM (the PlayStation's video memory, which the port models) while a duel is running. The page contains seat 0's five faces, seat 1's five, and the card back.</p>
+  <p>It is built by <code>cards::table_art</code> and written by <code>World::step_duel_card_page</code> inside the field VRAM step, after which both hosts already upload VRAM again.</p>
   <ul class="bullets">
     <li><strong>A face</strong> is <code>52 x 72</code> texels: a bevelled frame in its rarity's metal (bronze, silver, blue steel, gold), the monster's portrait box-filtered into a window over a vignette in its element's colour, an element gem, the four strengths on a cross, and rarity pips.</li>
     <li><strong>The owner's colour</strong> shows through the face's transparent body from a quad drawn under it, so a captured card changes colour with no second texture.</li>
-    <li><strong>Where it lives.</strong> <code>(0, 256)</code>, <code>208 x 216</code> halfwords, in retail's display-buffer band; the pack-map VRAM allocator keeps the rectangle out of its free list, and the words it covers are put back when the duel closes. No disc bytes are written.</li>
+    <li><strong>Location.</strong> <code>(0, 256)</code>, <code>208 x 216</code> halfwords, in retail's display-buffer band; the pack-map VRAM allocator keeps the rectangle out of its free list, and the words it covers are put back when the duel closes. No disc bytes are written.</li>
   </ul>
 </section>
 

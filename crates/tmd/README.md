@@ -95,9 +95,9 @@ battle-stage backdrop's second copy is either `diag(-1, 1, -1)` or
 `vram_targeted::collect_prim_targets` collects the VRAM rectangles every
 textured prim in a TMD will sample, and `vram_targeted::build_vram_targeted`
 walks the candidate TIM directories and decides per-block whether to
-upload each TIM's image and / or CLUT block (suppressing blocks that
-would clobber another mesh's CLUT row, which is what causes rainbow
-noise). The asset viewer GUI and the `tmd prims` / `tmd vram-dump` CLI
+upload each TIM's image and / or CLUT block (suppressing blocks that would clobber
+another mesh's CLUT row and cause rainbow noise). The asset viewer GUI and the `tmd
+prims` / `tmd vram-dump` CLI
 share this logic so on-screen rendering and offline diagnostics agree.
 
 `psx_tim::vram::Vram::prim_texture_status` returns a structured

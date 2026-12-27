@@ -2,9 +2,9 @@
 
 This check compares the engine with a library of save states from the original game
 (*retail*). For each state, the engine is put in the same situation and left to
-settle. Then the frame and the values it holds are scored against retail's, per
+settle. Then its frame and its values are scored against retail's, per
 state and per *channel* (one compared aspect, such as the camera or the music). The
-scores are held to a baseline that may only rise.
+scores are compared with a baseline, and none of them may fall.
 
 Other checks test one mechanism exactly (`field_camera_zone_oracle`,
 `retail_frame_oracles`, `vram-oracle`, `audio-trace`). This one covers the whole port
@@ -79,9 +79,9 @@ the capture, so the seed copies some of that history from the capture (a
 *harness seat*): the phase of an animation, an effect or a palette cycle, the
 camera's place in a glide, the random-number seed. Each copied value is listed
 with its reason ([list of seats](retail-compare/seeding-timing.md#list-of-seats)).
-A high score therefore says that the engine draws and holds the same state from
-the same starting point. It does not say that the engine would have reached
-that point on its own. [Films](cast-sequence-oracle.md) cover stretches of
+A high score therefore means that the engine draws the same picture and has the
+same values from the same starting point. It does not mean that the engine would
+have reached that point on its own. [Films](cast-sequence-oracle.md) cover stretches of
 time, and the [full-game ladder](full-game-ladder.md) covers play from New Game.
 The spread of the picture scores, worst states first, is described on [score
 distribution](score-distribution.md).
@@ -96,7 +96,7 @@ scripts/ci/retail-compare.py --images --filter town01   # one scene, with the pi
 scripts/ci/retail-compare.py --all --images --check      # every state, against the baseline
 ```
 
-A run takes `--filter` or `--all`: the whole corpus is the end gate's run. A filtered run leaves out the states saved on a patched disc unless `--allow-patched` is given ([run guards](lane-guards.md)).
+A run needs `--filter` or `--all`. The full gate (`full-gate.py`) runs the whole corpus. A filtered run leaves out the states saved on a patched disc unless `--allow-patched` is given ([run guards](lane-guards.md)).
 
 It needs the disc, the extracted tree and the save library, and skips without
 them. Every option, the subcommand, the code map and the test that runs the
@@ -175,7 +175,7 @@ capture. Some of that history is copied from the capture, and each copied value 
 listed with its reason. The rest is a limit of the check.
 
 - [The seeding model](retail-compare/seeding.md) - how a field, overworld or menu state is put back into the engine before anything is scored.
-- [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) - the clocks and phases copied from a state's RAM, with the display lag taken off, so that both halves score the same moment.
+- [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) - the clocks and phases copied from a state's RAM, with the display lag taken off, so that the headless session and the image child score the same moment.
 
 ## Mid-script states
 
@@ -187,7 +187,7 @@ actor lists and runs the engine until its own copy is at the same position.
 
 ## Battle states
 
-A battle capture holds its whole encounter in RAM. The seed starts the same fight
+A battle capture has the whole encounter in RAM. The seed starts the same fight
 from a running field with the same random stream, places the combatants and the
 HUD where the capture has them, and presses buttons until the engine reaches the
 capture's action state. Without any one of these steps, a channel would score low

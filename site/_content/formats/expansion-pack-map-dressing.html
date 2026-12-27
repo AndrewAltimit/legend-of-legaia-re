@@ -1,13 +1,13 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; <a href="expansion-pack.html">expansion packs</a> &middot; <a href="expansion-pack-maps.html">maps</a> &middot; dressing</div>
   <h1>Expansion packs: map dressing</h1>
-  <p class="lede">A new <a href="expansion-pack-maps.html">pack map</a> is a bare floor between walls. Dressing fills it: a pot on a shelf, rubble in the corners, torches along the walls, moss on the stones, a wheel that turns. The meshes come from any scene of the retail game or from models the pack carries.</p>
+  <p class="lede">A new <a href="expansion-pack-maps.html">pack map</a> is a bare floor between walls. This page describes how to add detail to it: a pot on a shelf, rubble in the corners, torches along the walls, moss on the stones, a turning wheel. The meshes come from any scene of the retail game or from models in the pack.</p>
 </header>
 
 <span class="moved-ids" data-moved="expansion-pack-map-atmosphere.html"><span id="lights"></span><span id="animated-materials"></span><span id="living-ground"></span><span id="fog"></span><span id="particles"></span><span id="light-beams"></span><span id="materials-from-another-scene"></span></span>
 <section class="doc-section" id="example">
   <h2>Pots, rubble and torches</h2>
-  <p>This page dresses the <a href="expansion-pack-maps.html#example">practice room</a> of the maps page. Three tables added to the same map file put a pot in a corner, scatter rubble over the floor and hang torches on the walls:</p>
+  <p>This page dresses the <a href="expansion-pack-maps.html#example">practice room</a> of the maps page. Three tables in the same map file put a pot in a corner, spread rubble over the floor and hang torches on the walls:</p>
 <pre><code>[[decor]]                          # one flower pot, put down by hand
 mesh = { object = 80 }
 tile = [5, 1]
@@ -104,9 +104,9 @@ hangs = true</code></pre>
       <text class="dg-sub dg-start" x="530" y="326">leaves these tiles clear</text>
       <text class="dg-sub dg-start" x="20" y="384">the practice room from above; blue is the raised step</text>
     </svg>
-    <figcaption>Where the three tables put things: 1 pot, 11 stones and 5 torches, at the positions the engine computes from the file. The stones keep off the step because the brush paints only <code>.</code> tiles, and off the spawn because it leaves the tiles a player needs clear.</figcaption>
+    <figcaption>Where the three tables put things: 1 pot, 11 stones and 5 torches, at the positions the engine computes from the file. No stones are on the step, because the brush paints only <code>.</code> tiles, and none are on the spawn, because the brush leaves the tiles a player needs clear.</figcaption>
   </figure>
-  <div class="dg-alt-narrow"><ul class="bullets"><li><code>[[decor]]</code>: 1 flower pot in the top right corner, where the file puts it.</li><li><code>[[scatter]]</code>: 11 stones over the <code>.</code> tiles, each moved off its tile centre, turned and scaled. None land on the spawn.</li><li><code>[[edges]]</code>: 5 torches along the walls, each facing into the room.</li></ul></div>
+  <div class="dg-alt-narrow"><ul class="bullets"><li><code>[[decor]]</code>: 1 flower pot in the top right corner, where the file puts it.</li><li><code>[[scatter]]</code>: 11 stones over the <code>.</code> tiles, each moved off its tile centre, turned and scaled. None are on the spawn.</li><li><code>[[edges]]</code>: 5 torches along the walls, each facing into the room.</li></ul></div>
   <p>The same file always gives the same room: the brush's scatter is computed from its <code>seed</code>, on every computer and with or without a disc. Change the seed to get another arrangement, or the <code>density</code> to get more stones.</p>
 </section>
 
@@ -116,12 +116,12 @@ hangs = true</code></pre>
   <table class="data-table compact stack">
     <thead><tr><th>To do this</th><th>Write</th><th>Read</th></tr></thead>
     <tbody>
-      <tr><td>Find a mesh, and know what its number is</td><td><code>{ scene, object }</code></td><td><a href="#meshes-from-other-scenes">Meshes from other scenes</a></td></tr>
+      <tr><td>Find a mesh and its number</td><td><code>{ scene, object }</code></td><td><a href="#meshes-from-other-scenes">Meshes from other scenes</a></td></tr>
       <tr><td>Use a model you made</td><td><code>{ asset = "path" }</code></td><td><a href="#model-assets">Model assets</a></td></tr>
       <tr><td>Place one thing exactly</td><td><code>[[decor]]</code></td><td><a href="#decor-keys">decor</a></td></tr>
       <tr><td>Fill an area with grass, rocks or trees</td><td><code>[[scatter]]</code></td><td><a href="#scatter-keys">scatter</a></td></tr>
-      <tr><td>Keep trees from hiding the player</td><td>a brush&rsquo;s <code>clearance</code></td><td><a href="#clearance">Clearance</a></td></tr>
-      <tr><td>Run something along the walls</td><td><code>[[edges]]</code></td><td><a href="#edges-keys">edges</a></td></tr>
+      <tr><td>Stop trees from hiding the player</td><td>a brush&rsquo;s <code>clearance</code></td><td><a href="#clearance">Clearance</a></td></tr>
+      <tr><td>Place something along the walls</td><td><code>[[edges]]</code></td><td><a href="#edges-keys">edges</a></td></tr>
       <tr><td>Paint a crack, moss or a rune on the floor</td><td><code>[[decals]]</code></td><td><a href="#decals">Decals</a></td></tr>
       <tr><td>Make a prop spin, sway or float</td><td>a prop&rsquo;s <code>animate</code></td><td><a href="#animated-props">Animated props</a></td></tr>
       <tr><td>Add lamps, fog, particles, moving water</td><td></td><td><a href="expansion-pack-map-atmosphere.html">Light, motion and air</a></td></tr>
@@ -133,7 +133,7 @@ hangs = true</code></pre>
 
 <section class="doc-section" id="decorations">
   <h2>Decorations</h2>
-  <p>A tile holds one prop, but any number of decorations. They draw only, unless marked <code>solid</code> (on a <code>[[decor]]</code>, a <code>[[scatter]]</code> brush or an <code>[[edges]]</code> run): a solid decoration closes its mesh's footprint as a <a href="expansion-pack-map-objects.html#solid-props">solid prop</a> does - an orchard, a fence line, a market stall the player walks round.</p>
+  <p>A tile can have one prop but any number of decorations. Decorations do not block the player, unless they are marked <code>solid</code> (on a <code>[[decor]]</code>, a <code>[[scatter]]</code> brush or an <code>[[edges]]</code> run): a solid decoration blocks the area of its mesh, as a <a href="expansion-pack-map-objects.html#solid-props">solid prop</a> does. Use this for an orchard, a fence or a market stall.</p>
   <p>The three tables expand into one list (<code>MapDef::decorations</code>). This listing shows every key a mapper usually touches:</p>
 <pre><code>[[decor]]                                   # one at a time
 mesh = { scene = "town01", object = 34 }
@@ -172,15 +172,15 @@ hangs = true                                # mounted on the wall: not on anythi
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional id; what another item's <code>on</code> and a chain's <code>items</code> name.</td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional id, used by another item's <code>on</code> and a chain's <code>items</code>.</td></tr>
       <tr><td><code>mesh</code></td><td data-label="type">table</td><td data-label="default"><code>{ object = 0 }</code></td><td>The mesh, in any of a <a href="expansion-pack-map-objects.html#props">prop's four forms</a>.</td></tr>
       <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default"><code>[0, 0]</code></td><td>Map-local tile.</td></tr>
       <tr><td><code>offset</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>World units from the tile centre, <code>y</code> up.</td></tr>
       <tr><td><code>rotation</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>Degrees; <code>y</code> is the yaw.</td></tr>
       <tr><td><code>scale</code></td><td data-label="type">float</td><td data-label="default"><code>1</code></td><td>Uniform scale; must be positive.</td></tr>
-      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Close the ground under the mesh.</td></tr>
-      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Rest it on another item's top (<a href="expansion-pack-map-objects.html#resting-placement">resting placement</a>).</td></tr>
-      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Hung or wall-mounted: the resting check passes it over.</td></tr>
+      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Make the ground under the mesh impassable.</td></tr>
+      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Put it on top of another item (<a href="expansion-pack-map-objects.html#resting-placement">resting placement</a>).</td></tr>
+      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Hanging or on a wall: the resting check ignores it.</td></tr>
     </tbody>
   </table>
 
@@ -190,7 +190,7 @@ hangs = true                                # mounted on the wall: not on anythi
     <tbody>
       <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional name.</td></tr>
       <tr><td><code>rect</code></td><td data-label="type">[c0, r0, c1, r1]</td><td data-label="default"><code>[0, 0, 0, 0]</code></td><td>Inclusive map-local rectangle the brush paints.</td></tr>
-      <tr><td><code>meshes</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>The meshes the brush picks from; a brush needs at least one with a weight.</td></tr>
+      <tr><td><code>meshes</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>The meshes the brush chooses from; at least one must have a weight.</td></tr>
       <tr><td><code>density</code></td><td data-label="type">float</td><td data-label="default"><code>1.0</code></td><td>Expected meshes a tile. The integer part is placed on every tile; the fraction is the chance of one more.</td></tr>
       <tr><td><code>seed</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Seeds the brush's draw.</td></tr>
       <tr><td><code>jitter</code></td><td data-label="type">int</td><td data-label="default"><code>40</code></td><td>Largest distance from the tile centre on each axis, world units (<code>0..=64</code> keeps a mesh's origin on its tile).</td></tr>
@@ -201,8 +201,8 @@ hangs = true                                # mounted on the wall: not on anythi
       <tr><td><code>keep_clear</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Leave clear the tiles a player needs: spawns, exit tiles, NPC tiles and patrol stops, and placed props.</td></tr>
       <tr><td><code>cluster</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>Thin the brush away from a centre (<a href="#organic-placement">organic placement</a>).</td></tr>
       <tr><td><code>clearance</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>Thin the brush round the walkable floor (<a href="#clearance">clearance</a>).</td></tr>
-      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Every mesh the brush places closes the ground under it.</td></tr>
-      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>What it places hangs or is mounted.</td></tr>
+      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Every mesh the brush places makes the ground under it impassable.</td></tr>
+      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The placed meshes hang or are on a wall.</td></tr>
     </tbody>
   </table>
   <p>Each entry of <code>meshes</code>:</p>
@@ -215,7 +215,7 @@ hangs = true                                # mounted on the wall: not on anythi
       <tr><td><code>y</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Height above the floor, world units, up positive.</td></tr>
     </tbody>
   </table>
-  <p>A brush's draw for a tile is a pure function of its <code>seed</code>, its index and the tile, so editing one brush never reshuffles another. A brush paints floor tiles; it paints a walled tile only when its <code>on</code> names that tile's character, which is how a forest stands its trees on the thicket that walls a path in.</p>
+  <p>What a brush places on a tile depends only on its <code>seed</code>, its index and the tile, so editing one brush never changes the result of another. A brush paints floor tiles. It paints a walled tile only if that tile's character is in its <code>on</code>; a forest can use this to put trees on the thicket beside a path.</p>
 
   <h3 id="edges-keys"><code>[[edges]]</code></h3>
   <table class="keys">
@@ -224,20 +224,20 @@ hangs = true                                # mounted on the wall: not on anythi
       <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional name.</td></tr>
       <tr><td><code>mesh</code></td><td data-label="type">table</td><td data-label="default"><code>{ object = 0 }</code></td><td>The mesh.</td></tr>
       <tr><td><code>walls</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Legend characters that count as wall. Empty counts every fully walled or void tile, and the map's own border.</td></tr>
-      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Legend characters of the floor the copies stand on. Empty is every floor tile.</td></tr>
+      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Legend characters of the floor tiles for the copies. Empty means every floor tile.</td></tr>
       <tr><td><code>rect</code></td><td data-label="type">[c0, r0, c1, r1]</td><td data-label="default">the whole map</td><td>Only tiles inside this rectangle.</td></tr>
       <tr><td><code>every</code></td><td data-label="type">int</td><td data-label="default"><code>1</code></td><td>Place on every <code>every</code>th edge tile (at least 1)...</td></tr>
       <tr><td><code>phase</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>...where <code>(col + row + phase) % every == 0</code>.</td></tr>
       <tr><td><code>inset</code></td><td data-label="type">int</td><td data-label="default"><code>8</code></td><td>Distance from the wall face toward the room, world units.</td></tr>
       <tr><td><code>y</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Height above the floor, world units, up positive.</td></tr>
-      <tr><td><code>yaw</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>Extra yaw in degrees on top of facing into the room.</td></tr>
+      <tr><td><code>yaw</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>Extra yaw in degrees, added to the direction into the room.</td></tr>
       <tr><td><code>scale</code></td><td data-label="type">float</td><td data-label="default"><code>1</code></td><td>Uniform scale.</td></tr>
       <tr><td><code>jitter</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Each copy slides up to this many world units along its wall, and a quarter of that toward the room.</td></tr>
       <tr><td><code>yaw_jitter</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>Each copy turns up to this many degrees either way.</td></tr>
       <tr><td><code>scale_range</code></td><td data-label="type">[min, max]</td><td data-label="default">unset</td><td>Each copy scales inside the range, overriding <code>scale</code>.</td></tr>
       <tr><td><code>seed</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Seeds the jitter, with the tile.</td></tr>
-      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Each copy closes the ground under it.</td></tr>
-      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The copies are mounted on the wall they run along (a sconce, a banner).</td></tr>
+      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Each copy makes the ground under it impassable.</td></tr>
+      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The copies are fixed to the wall (a sconce, a banner).</td></tr>
     </tbody>
   </table>
   <p>An edge copy is pushed against the walled side and turned to face into the room (a mesh whose front faces <code>+Z</code> needs no <code>yaw</code>); a corner tile gets one copy per walled side.</p>
@@ -254,25 +254,25 @@ hangs = true                                # mounted on the wall: not on anythi
   <details class="disclosure">
     <summary>How decorations are baked into the map</summary>
     <div class="disclosure-body">
-  <p>When the map loads, every decoration of a tile is baked with the tile's own cell mesh (if any) into one mesh (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/tmd_ops.rs" target="_blank" rel="noopener"><code>tmd_ops::bake</code></a>), which the tile's cell draws through the ordinary decoration-cell path on both hosts.</p>
-  <p>The bake keeps each part's primitive section byte for byte - the light-source rows included - and only moves its vertices, so a baked cell draws exactly as its parts would side by side.</p>
+  <p>When the map loads, all decorations of a tile are combined ("baked") with the tile's own cell mesh (if any) into one mesh (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/tmd_ops.rs" target="_blank" rel="noopener"><code>tmd_ops::bake</code></a>). Both hosts draw it as the tile's ordinary decoration cell.</p>
+  <p>The bake keeps each part's primitive section byte for byte, including the light-source rows, and only moves its vertices. A baked cell therefore looks the same as its separate parts.</p>
   <p>A map decorated on more tiles than it has free records bakes <strong>cells of <code>c x c</code> tiles</strong>: each cell's decorations move onto one anchor tile (offset by the tile distance, lifted by the floor tiers' difference), the smallest <code>c</code> that fits. The draw is the same.</p>
     </div>
   </details>
   <aside class="callout callout-warn">
-    <p class="callout-title">Two side effects of baking</p>
-    <p>A baked cell is culled with its anchor tile, so on a very large map a decoration at a cell's far edge can drop out a frame early at the view's rim.</p>
+    <p class="callout-title">Side effects of baking</p>
+    <p>A baked cell is culled with its anchor tile, so on a very large map a decoration at a cell's far edge can disappear a frame early at the edge of the view.</p>
     <p>Decorations on the tile a placed prop's record anchors on are left out (that record is placed, the bake is a decoration cell); the validator warns of decorations on a prop's tile.</p>
   </aside>
 
   <h3 id="organic-placement">Organic placement</h3>
-  <p>Nothing has to sit on the grid. Each painting section has knobs that break up a regular pattern:</p>
+  <p>Objects do not have to be aligned to the grid. Each painting section has settings that break up a regular pattern:</p>
   <table>
     <thead><tr><th>Knob</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td><code>[[scatter]]</code> <code>jitter</code>, <code>yaw</code>, <code>scale</code>, <code>tilt</code></td><td>Each mesh off its tile centre, turned, scaled and tilted inside the ranges.</td></tr>
       <tr><td><code>[[scatter]]</code> <code>cluster = { centre, radius, falloff }</code></td><td>Density falls from the centre as <code>(1 - d / radius) ^ falloff</code>: a dense clump, a sparse rim.</td></tr>
-      <tr><td><code>[[scatter]]</code> <code>clearance = { radius, front, keep }</code></td><td>The brush thins round the walkable floor (<a href="#clearance">clearance</a>): the player and the path read through a forest from the follow camera.</td></tr>
+      <tr><td><code>[[scatter]]</code> <code>clearance = { radius, front, keep }</code></td><td>The brush thins round the walkable floor (<a href="#clearance">clearance</a>): the player and the path stay visible in a forest from the follow camera.</td></tr>
       <tr><td><code>[[edges]]</code> <code>jitter</code>, <code>yaw_jitter</code>, <code>scale_range</code>, <code>seed</code></td><td>Each copy slides along its wall (and a quarter of <code>jitter</code> toward the room), turns and scales, seeded per tile.</td></tr>
       <tr><td><code>[[decals]]</code> brushes</td><td>Jitter, yaw range and <code>size_jitter</code> per decal.</td></tr>
     </tbody>
@@ -281,13 +281,13 @@ hangs = true                                # mounted on the wall: not on anythi
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>cluster.centre</code></td><td data-label="type">[x, z]</td><td data-label="default">the rectangle's centre</td><td>Map-local tile coordinates; fractions allowed.</td></tr>
-      <tr><td><code>cluster.radius</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>Tiles; <code>0</code> reaches the rectangle's farthest corner.</td></tr>
+      <tr><td><code>cluster.radius</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>Tiles; <code>0</code> means as far as the rectangle's farthest corner.</td></tr>
       <tr><td><code>cluster.falloff</code></td><td data-label="type">float</td><td data-label="default"><code>2.0</code></td><td>The exponent of the falloff.</td></tr>
     </tbody>
   </table>
 
   <h3 id="clearance">Clearance</h3>
-  <p>The follow camera stands on a map's <code>-Z</code> side (rows shrinking, the top of the painter's grid) looking toward <code>+Z</code>. A forest scattered on the thicket that walls a path in stands its trees on the camera's side of the path as well, and from that camera those trunks and canopies cover the path and the player. A brush's <code>clearance</code> keeps them off:</p>
+  <p>The follow camera is on a map's <code>-Z</code> side (toward lower rows, the top of the painter's grid) and looks toward <code>+Z</code>. If trees are scattered on the thicket beside a path, some of them are between the camera and the path, and their trunks and canopies hide the path and the player. A brush's <code>clearance</code> prevents this:</p>
 <pre><code>[[scatter]]
 on = "Tt"
 clearance = { radius = 0.9, front = 3.5, keep = 0.0 }</code></pre>
@@ -295,23 +295,23 @@ clearance = { radius = 0.9, front = 3.5, keep = 0.0 }</code></pre>
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>clearance.radius</code></td><td data-label="type">float</td><td data-label="default"><code>1.0</code></td><td>Tiles to the sides of and behind the walkable floor.</td></tr>
-      <tr><td><code>clearance.front</code></td><td data-label="type">float</td><td data-label="default"><code>3.0</code></td><td>Tiles toward the camera (<code>-Z</code>, rows shrinking).</td></tr>
+      <tr><td><code>clearance.front</code></td><td data-label="type">float</td><td data-label="default"><code>3.0</code></td><td>Tiles toward the camera (<code>-Z</code>, lower rows).</td></tr>
       <tr><td><code>clearance.keep</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>The fraction of the density kept inside the band (<code>0</code> = none).</td></tr>
     </tbody>
   </table>
-  <p>The band thins out at its edge, and a brush without a <code>clearance</code> is not affected. The engine's camera-occlusion fade does not replace it: the fade starts only when the player is completely hidden, so a canopy that half covers them stays opaque.</p>
+  <p>The effect decreases at the edge of the band, and a brush without a <code>clearance</code> is not affected. The engine's camera-occlusion fade does not replace it: the fade starts only when the player is completely hidden, so a canopy that half covers them stays opaque.</p>
   <details class="disclosure">
-    <summary>The clearance formula, and why it exists</summary>
+    <summary>The clearance formula, and the reason for it</summary>
     <div class="disclosure-body">
   <p>A tile's reach <code>e</code> is its least distance to a walkable tile centre (one neither void nor fully walled), each axis over the band's half-width on that side: <code>front</code> tiles for a tile on the camera's side of the walkable one, <code>radius</code> tiles to the sides and behind.</p>
-  <p>Up to <code>e = 1</code> the brush keeps <code>keep</code> of its density; from there it ramps back to full by <code>e = 1.5</code>, so the clearing's edge is a thinning, not a line (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map_detail.rs" target="_blank" rel="noopener"><code>clearance_weight</code></a>).</p>
-  <p>The draw stays a pure function of the file: the clearance only scales the density each tile's own seeded stream reads. Retail forests are laid out the same way - the West Voz Forest (<code>vell</code>) flanks its path with trees and keeps the camera's side of it low.</p>
-  <p>The camera-occlusion fade (see-through walls) applies to a pack map's decorations like any field geometry: a decoration cell is a terrain-tile draw, so it is both an occluder the visibility gate ray-casts and a draw the fade dissolves. The gate arms only when the player is completely hidden, so a canopy that half covers them does not fade - which is what the clearance is for.</p>
+  <p>Up to <code>e = 1</code> the brush keeps <code>keep</code> of its density; from there it returns to full density at <code>e = 1.5</code>, so the clearing has a gradual edge (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map_detail.rs" target="_blank" rel="noopener"><code>clearance_weight</code></a>).</p>
+  <p>The result still depends only on the file: the clearance only scales the density used with each tile's own seed. Retail forests have the same layout: the West Voz Forest (<code>vell</code>) has trees on both sides of its path and only low plants on the camera's side.</p>
+  <p>The camera-occlusion fade (see-through walls) applies to a pack map's decorations like any field geometry: a decoration cell is a terrain-tile draw, so the visibility test includes it and the fade applies to it. The fade starts only when the player is completely hidden. A canopy that half covers the player does not fade, so the clearance is needed.</p>
     </div>
   </details>
 
   <h3 id="decals">Decals</h3>
-  <p>A decal is a flat textured polygon in the floor plane - a crack, a moss patch, a stain, a rune.</p>
+  <p>A decal is a flat textured polygon on the floor, such as a crack, a moss patch, a stain or a rune.</p>
 <pre><code>[[decals]]
 cell = { tpage = 28, clut = 32577, tile = 4 }      # a base-scene atlas cell
 cells = [{ tpage = 28, clut = 32577, tile = 5 }]   # more a brush picks from
@@ -331,41 +331,41 @@ semi = false                                       # blend with the floor</code>
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional name.</td></tr>
-      <tr><td><code>cell</code></td><td data-label="type">{ tpage, clut, tile }</td><td data-label="default">zeros</td><td>The texture: an atlas cell of the base scene's VRAM, the three words a ground texture carries.</td></tr>
-      <tr><td><code>cells</code></td><td data-label="type">list of cells</td><td data-label="default">empty</td><td>Further cells a brush picks from at random, beside <code>cell</code>.</td></tr>
+      <tr><td><code>cell</code></td><td data-label="type">{ tpage, clut, tile }</td><td data-label="default">zeros</td><td>The texture: an atlas cell of the base scene's VRAM, given by the same three words as a ground texture.</td></tr>
+      <tr><td><code>cells</code></td><td data-label="type">list of cells</td><td data-label="default">empty</td><td>More cells for a brush to choose from at random, in addition to <code>cell</code>.</td></tr>
       <tr><td><code>span</code></td><td data-label="type">int</td><td data-label="default"><code>1</code></td><td>Atlas cells a side the texture spans, from <code>cell</code> right and down (<code>2</code> maps a <code>64 x 64</code> texel square).</td></tr>
       <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default">unset</td><td>Place one decal on this tile.</td></tr>
       <tr><td><code>rect</code></td><td data-label="type">[c0, r0, c1, r1]</td><td data-label="default">unset</td><td>Or paint a brush over this rectangle.</td></tr>
       <tr><td><code>density</code></td><td data-label="type">float</td><td data-label="default"><code>0.3</code></td><td>A brush's expected decals a tile, <code>0..=8</code>.</td></tr>
       <tr><td><code>seed</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Seeds a brush's draw.</td></tr>
       <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Legend characters a brush paints on; empty is every floor tile.</td></tr>
-      <tr><td><code>offset</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 2, 0]</code></td><td>World units from the tile centre, <code>y</code> up: lifted off the floor.</td></tr>
+      <tr><td><code>offset</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 2, 0]</code></td><td>World units from the tile centre, <code>y</code> up, so it is slightly above the floor.</td></tr>
       <tr><td><code>jitter</code></td><td data-label="type">int</td><td data-label="default"><code>32</code></td><td>A brush moves <code>x</code> / <code>z</code> by up to this many world units.</td></tr>
       <tr><td><code>size</code></td><td data-label="type">[w, d]</td><td data-label="default"><code>[96, 96]</code></td><td>Width and depth, world units, <code>1..=1024</code>.</td></tr>
       <tr><td><code>size_jitter</code></td><td data-label="type">float</td><td data-label="default"><code>0.0</code></td><td>A brush scales each decal by <code>1 +- size_jitter</code>.</td></tr>
       <tr><td><code>yaw</code></td><td data-label="type">[min, max]</td><td data-label="default"><code>[0.0, 360.0]</code></td><td>Yaw range, degrees; a single decal takes <code>yaw[0]</code>.</td></tr>
       <tr><td><code>sides</code></td><td data-label="type">int</td><td data-label="default"><code>4</code></td><td><code>4</code> is a rectangle; <code>3..=16</code> a polygon (a round stain, an octagonal cap).</td></tr>
-      <tr><td><code>color</code></td><td data-label="type">[r, g, b]</td><td data-label="default"><code>[128, 128, 128]</code></td><td>Modulation colour; <code>128</code> draws the texel as it is.</td></tr>
+      <tr><td><code>color</code></td><td data-label="type">[r, g, b]</td><td data-label="default"><code>[128, 128, 128]</code></td><td>Modulation colour; <code>128</code> leaves the texel unchanged.</td></tr>
       <tr><td><code>semi</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Blend with the floor (the texture page's blend mode), for stains and glows.</td></tr>
     </tbody>
   </table>
-  <p>A decal is built when the map loads (<code>expansion_map::decal_tmd</code>) and baked into its tile's cell like any decoration, both windings so it reads from any side. A rectangle maps the whole span of cells; a polygon maps the span's inscribed circle. Its words name the base scene's VRAM.</p>
-  <p>A decal also caps a mesh: the sample pack's Atrium pillars carry octagonal stone decals at their tops.</p>
-  <p>The Sky Gardens Tower's pillars need one. Their top faces are authored as untextured <code>G4</code> primitives with colour <code>[0, 0, 0]</code> (the tower's pillars run up into a dark ceiling the retail camera never sees over), so from the far camera they read as black discs. That is the mesh, not a draw fault; a decal over the cap is the fix.</p>
+  <p>A decal is built when the map loads (<code>expansion_map::decal_tmd</code>) and baked into its tile's cell like any decoration, with both windings so that it is visible from both sides. A rectangle shows the whole span of cells; a polygon shows the span's inscribed circle. Its texture is in the base scene's VRAM.</p>
+  <p>A decal can also cover the top of a mesh: the sample pack's Atrium pillars have octagonal stone decals on top. A brush paints a walled tile only when its <code>on</code> names that tile's character. With <code>density = 1.0</code>, <code>jitter = 0</code> and <code>offset</code> at the wall's height, one brush covers the top of every wall built from a mesh that has no top face.</p>
+  <p>The Sky Gardens Tower's pillars need one. Their top faces are untextured <code>G4</code> primitives with colour <code>[0, 0, 0]</code>, because in the tower the pillars go up into a dark ceiling and the retail camera never shows their tops. From the far camera they look like black discs. This is in the mesh and is not a drawing error; a decal on top hides it.</p>
   <p>On a terrain map a decal drapes over the slope (<a href="expansion-pack-map-terrain.html#drawing-the-terrain">drawing the terrain</a>).</p>
 </section>
 
 <section class="doc-section" id="meshes-from-other-scenes">
   <h2>Meshes from other scenes</h2>
-  <p>A prop or decoration can name a mesh of any field scene, not only the base scene: <code>{ scene = "rugi", object = 15 }</code> is a lit torch from <code>rugi</code>. The engine carries the mesh's textures and palettes into the map along with it.</p>
-  <p>Video memory limits how much a map can borrow. A map whose foreign meshes do not fit the free VRAM is refused at entry. Meshes from one scene share their textures, so ten meshes from one scene cost less than ten from ten scenes.</p>
+  <p>A prop or decoration can use a mesh of any field scene: <code>{ scene = "rugi", object = 15 }</code> is a lit torch from <code>rugi</code>. The engine also copies the mesh's textures and palettes into the map.</p>
+  <p>Video memory limits the number of such meshes. If the textures do not fit into the free VRAM, the map is refused at entry. Meshes from one scene share their textures, so ten meshes from one scene need less memory than ten from ten scenes.</p>
   <details class="disclosure">
     <summary>How a mesh is moved from one scene to another</summary>
     <div class="disclosure-body">
   <p>A mesh from another scene's pack samples that scene's VRAM, which the map does not load. At entry the engine builds the source scene's field resources, takes the mesh and relocates what it samples (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/detail.rs" target="_blank" rel="noopener"><code>expansion_map::detail</code></a>):</p>
   <ol class="bullets">
     <li>For every texture page its primitives read, it takes the bounding rectangle of their UVs; for every palette, its 16 or 256 entries.</li>
-    <li>Each that the map's VRAM already holds word for word stays put - the boot-resident system UI, a page two scenes share.</li>
+    <li>Data that is already in the map's VRAM, word for word, is not copied (the system UI loaded at boot, a page that two scenes share).</li>
     <li>The rest are copied into rectangles of free VRAM (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/vram_alloc.rs" target="_blank" rel="noopener"><code>VramAlloc</code></a>), and the primitives' CLUT, page and UV words are rewritten to the copies.</li>
   </ol>
   <p>Free VRAM is what the base scene's build leaves unwritten, less two reserved areas:</p>
@@ -374,26 +374,26 @@ semi = false                                       # blend with the floor</code>
     <li>Reserved: the battle transition's capture pages (<code>320 &lt;= x &lt; 640</code>) and the dialog font's page (<code>(896, 0)</code>, <code>64 x 256</code>).</li>
     <li>Free: retail's display buffers (<code>x &lt; 320</code>), because the port presents from its own render target.</li>
   </ul>
-  <p>A texture rectangle stays inside one texture page and a palette starts on a 16-halfword boundary, which is all a primitive's words can address. All the meshes of one source scene relocate together, so a page they share is copied once.</p>
-  <p>The copies are written by the scene's resource build after its own uploads (<code>SceneResources::build_targeted_with_options</code>), so both hosts, and every rebuild of the map's VRAM - the return from a battle included - carry them. The base scene's own words are never written.</p>
+  <p>A texture rectangle stays inside one texture page and a palette starts on a 16-halfword boundary, because a primitive's words cannot address anything else. All the meshes of one source scene relocate together, so a page they share is copied once.</p>
+  <p>The copies are written by the scene's resource build after its own uploads (<code>SceneResources::build_targeted_with_options</code>), so both hosts, and every rebuild of the map's VRAM (for example after a battle), include them. The base scene's own words are never overwritten.</p>
     </div>
   </details>
 
   <h3 id="the-mesh-catalog">The mesh catalog</h3>
-  <p>A coordinate does not say what it names: <code>{ scene = "town01", object = 47 }</code> is a bed and <code>object = 48</code> is the stern of a boat cut open where it meets a wall, and both have been placed as boats.</p>
+  <p>A coordinate does not tell what the mesh is: <code>{ scene = "town01", object = 47 }</code> is a bed, and <code>object = 48</code> is the stern of a boat that is open on the side of the wall. Both have been used as boats by mistake.</p>
   <p>The mesh catalog (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/mesh_catalog.rs" target="_blank" rel="noopener"><code>legaia_expansion_format::mesh_catalog</code></a>, <code>crates/expansion-format/data/mesh_catalog.toml</code>) labels every mesh of the geometry packs the sample pack borrows from (<code>town01</code>, <code>vell</code>, <code>rugi</code>, <code>cave01</code>, <code>uru</code>), one entry per <code>(scene, object)</code>:</p>
   <table class="keys">
     <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>label</code></td><td>What the mesh is, in a few words.</td></tr>
       <tr><td><code>kind</code></td><td><code>building</code>, <code>plant</code>, <code>rock</code>, <code>furniture</code>, <code>structure</code>, <code>light</code>, <code>vehicle</code>, <code>terrain</code> or <code>other</code>.</td></tr>
-      <tr><td><code>size</code></td><td>The base footprint's width (<code>X</code>) and depth (<code>Z</code>) and the mesh's height, world units at scale 1, unrotated (<a href="expansion-pack-map-objects.html#solid-props">solid props</a> measures the same hull). A flat card - a sprite tree, a fern - has no floor-plane hull, so its size is its bounding box.</td></tr>
-      <tr><td><code>solid</code></td><td>At scale 1 it stands in the player's way (<code>Footprint::is_large_obstacle</code>): a placement wants <code>solid = true</code>.</td></tr>
+      <tr><td><code>size</code></td><td>The base footprint's width (<code>X</code>) and depth (<code>Z</code>) and the mesh's height, world units at scale 1, unrotated (<a href="expansion-pack-map-objects.html#solid-props">solid props</a> measures the same hull). A flat card (a sprite tree, a fern) has no area on the floor, so its size is its bounding box.</td></tr>
+      <tr><td><code>solid</code></td><td>At scale 1 it is large enough to block the player (<code>Footprint::is_large_obstacle</code>): use <code>solid = true</code>.</td></tr>
       <tr><td><code>tris</code></td><td>Triangles it draws.</td></tr>
-      <tr><td><code>note</code></td><td>How it reads and what it suits: an interior wall open behind, a black occluder block that is no prop, a card that draws from one side.</td></tr>
+      <tr><td><code>note</code></td><td>What it looks like and where it can be used: an interior wall open at the back, a black occluder block that is not a prop, a card visible from one side only.</td></tr>
     </tbody>
   </table>
-  <p>The numbers are measured off the disc and the labels are hand-written from a contact sheet. One command does both halves:</p>
+  <p>The numbers are measured from the disc and the labels are written by hand from a contact sheet. One command does all of this:</p>
   <div class="cli"><code>legaia-engine mesh-catalog --scene &lt;s&gt; --catalog &lt;file&gt; --sheet-dir &lt;dir&gt;</code></div>
   <ul class="bullets">
     <li>It measures each scene's pack (<code>legaia_engine_export::mesh_catalog</code>).</li>
@@ -401,12 +401,12 @@ semi = false                                       # blend with the floor</code>
     <li>It draws a numbered sheet of the meshes (a red corner marks a <code>solid</code> one) to read new labels from.</li>
   </ul>
   <p>The sheet draws disc meshes and stays local; the file holds labels and numbers only. A disc-gated test checks the committed sizes against the disc.</p>
-  <p>The catalog sits beside the <a href="expansion-pack-map-objects.html#npc-clip-postures">posture table</a>: that one says what a borrowed NPC's clips are, this one what a borrowed mesh is.</p>
+  <p>The <a href="expansion-pack-map-objects.html#npc-clip-postures">posture table</a> gives the same kind of information for the clips of a borrowed NPC.</p>
 </section>
 
 <section class="doc-section" id="model-assets">
   <h2>Model assets</h2>
-  <p>A pack can carry its own models. <code>{ asset = "path" }</code> names a glTF 2.0 file under the pack's <code>assets/</code>: a <code>.glb</code>, or a <code>.gltf</code> with its buffers and PNG textures beside it or in <code>data:</code> URIs. At entry it is converted into the renderer's form (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/gltf.rs" target="_blank" rel="noopener"><code>expansion_map::gltf</code></a>):</p>
+  <p>A pack can contain its own models. <code>{ asset = "path" }</code> refers to a glTF 2.0 file under the pack's <code>assets/</code>: a <code>.glb</code>, or a <code>.gltf</code> with its buffers and PNG textures beside it or in <code>data:</code> URIs. At entry it is converted into the renderer's form (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/gltf.rs" target="_blank" rel="noopener"><code>expansion_map::gltf</code></a>):</p>
   <table>
     <thead><tr><th>Input</th><th>Output</th></tr></thead>
     <tbody>
@@ -418,23 +418,23 @@ semi = false                                       # blend with the floor</code>
   </table>
   <p>The limits and conventions of the conversion:</p>
   <ul class="bullets">
-    <li>One glTF unit is <code>100</code> world units (a tile is <code>128</code>), <code>+Y</code> up; the conversion flips into the field frame's <code>Y</code> down and keeps each face's winding.</li>
-    <li>A model converts at most <code>16384</code> triangles.</li>
+    <li>One glTF unit is <code>100</code> world units (a tile is <code>128</code>), <code>+Y</code> up; the conversion changes this to the field's <code>Y</code> down and keeps each face's winding.</li>
+    <li>A model can have at most <code>16384</code> triangles.</li>
     <li><code>colors</code> is <code>16</code> (4bpp) or <code>256</code> (8bpp, the default).</li>
     <li>Skins, morph targets, animations, normals and other texture channels are not read; a model animates through <code>animate</code> like any prop.</li>
   </ul>
-  <p>A model is always palettised: there is no full-colour path. That keeps it inside the scene's one shading law - PSX mode snaps and dithers it like the disc's meshes, clean mode draws the same texels without the snap - and it is the honest look for a mesh standing beside retail art.</p>
+  <p>A model always uses a palette; full colour is not supported. It is therefore shaded like the rest of the scene (PSX mode snaps and dithers it like the disc's meshes, clean mode draws the same texels without the snap) and matches the retail textures next to it.</p>
   <p>The validator checks the file is in the pack, has the <code>glTF</code> version-2 header (or is JSON for <code>.gltf</code>), and that <code>colors</code> is 16 or 256; the conversion's own checks run at entry.</p>
   <p>Two scripts are worked examples of models a modder builds:</p>
   <ul class="bullets">
     <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/models/generate_ember_crystal.py" target="_blank" rel="noopener"><code>scripts/models/generate_ember_crystal.py</code></a> writes the sample pack's crystal.</li>
-    <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/models/generate_sample_pack_props.py" target="_blank" rel="noopener"><code>scripts/models/generate_sample_pack_props.py</code></a> builds its floors' set pieces from prisms, tori and gears over a banded texture strip.</li>
+    <li><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/models/generate_sample_pack_props.py" target="_blank" rel="noopener"><code>scripts/models/generate_sample_pack_props.py</code></a> builds the large objects on its floors from prisms, tori and gears with a banded texture strip.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="animated-props">
   <h2>Animated props</h2>
-  <p>A prop's <code>animate</code> list moves its drawing each frame; where the prop rests does not change.</p>
+  <p>A prop's <code>animate</code> list moves the drawn mesh each frame; the prop's rest position does not change.</p>
 <pre><code>animate = [
   { kind = "spin", axis = "y", period = 300 },          # a turn every 300 frames; negative turns back
   { kind = "bob", amplitude = 10, period = 150, phase = 0.25 },
@@ -448,28 +448,28 @@ semi = false                                       # blend with the floor</code>
       <tr><td><code>spin</code></td><td><code>axis</code> (default <code>"y"</code>), <code>period</code></td><td>A full turn about <code>axis</code> every <code>period</code> frames; a negative period turns the other way.</td></tr>
       <tr><td><code>sway</code></td><td><code>axis</code> (default <code>"z"</code>), <code>degrees</code>, <code>period</code></td><td>Rocks <code>degrees</code> either side of rest about <code>axis</code>.</td></tr>
       <tr><td><code>bob</code></td><td><code>amplitude</code>, <code>period</code></td><td>Rises and falls <code>amplitude</code> world units.</td></tr>
-      <tr><td><code>orbit</code></td><td><code>radius</code>, <code>period</code></td><td>Circles <code>radius</code> world units about the rest position, in the floor plane; a negative period circles the other way.</td></tr>
+      <tr><td><code>orbit</code></td><td><code>radius</code>, <code>period</code></td><td>Moves in a circle of <code>radius</code> world units around the rest position, in the floor plane; a negative period circles the other way.</td></tr>
       <tr><td><code>pulse</code></td><td><code>amount</code>, <code>period</code></td><td>Scales between <code>1 - amount</code> and <code>1 + amount</code>; <code>amount</code> is <code>0..1</code>.</td></tr>
     </tbody>
   </table>
-  <p>Every kind also takes <code>phase</code> (default <code>0</code>), a fraction of the period. Each animator is a pure function of <code>World::frame</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/map_detail.rs" target="_blank" rel="noopener"><code>legaia_engine_expansion::map_detail::pose</code></a>), and a prop's animators compose in list order.</p>
-  <p>Animation is draw only: a solid prop's tile and a standable top stay where the prop rests, and nothing animated is saved or replayed.</p>
+  <p>Every kind also takes <code>phase</code> (default <code>0</code>), a fraction of the period. Each animator is a pure function of <code>World::frame</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/map_detail.rs" target="_blank" rel="noopener"><code>legaia_engine_expansion::map_detail::pose</code></a>), and a prop's animators are applied in list order.</p>
+  <p>Animation affects only drawing: a solid prop's tile and a standable top stay at the rest position, and no animation state is saved or replayed.</p>
   <details class="disclosure">
     <summary>How the pose reaches the renderers</summary>
     <div class="disclosure-body">
-      <p>The pose reaches both hosts through the placed-draw tables they already fold in every frame: <code>World::object_draw_turn_matrices</code> (turn about the draw's origin) and <code>World::object_draw_displacements</code> (move).</p>
-      <p>It travels under a record key of the prop's own (<code>expansion_map::PROP_RECORD_BASE + n</code>, past every retail bind record), which the hosts give the prop's draw from <code>SceneOverride::prop_records</code>.</p>
+      <p>Both hosts read the pose from the placed-draw tables that they already apply in every frame: <code>World::object_draw_turn_matrices</code> (turn about the draw's origin) and <code>World::object_draw_displacements</code> (move).</p>
+      <p>It is stored under a record key of the prop's own (<code>expansion_map::PROP_RECORD_BASE + n</code>, past every retail bind record), which the hosts give the prop's draw from <code>SceneOverride::prop_records</code>.</p>
     </div>
   </details>
 
   <h3 id="disc-animation-clips">Disc animation clips</h3>
-  <p>A prop's mesh is a placed object and plays no clip. A disc-animated object - a flickering brazier, a turning wheel, a waving banner - is a scene <strong>actor</strong> in retail: a MAN placement whose clip the scene's ANM bundle holds.</p>
-  <p>A pack map gets one two ways, both through the field NPC draw both hosts run (the base scene's ANM bundle, the hosts' clip players):</p>
+  <p>A prop's mesh is a placed object and plays no clip. A disc-animated object - a flickering brazier, a turning wheel, a waving banner - is a scene <strong>actor</strong> in retail: a MAN placement whose clip is in the scene's ANM bundle.</p>
+  <p>A pack map can include one in two ways. Both use the field NPC drawing of both hosts (the base scene's ANM bundle, the hosts' clip players):</p>
   <ul class="bullets">
-    <li><code>[[npcs]]</code> with <code>scenery = true</code>. The placement draws and plays its clip (or <code>clip</code>) on its tile, takes no anchor in the NPC position table - so nothing collides with it and the talk probe never finds it - and needs no line (<code>World::install_expansion_npcs</code>). Its model is the base scene's, as any pack NPC's.</li>
-    <li><code>base = { ..., scenery = true }</code>. Every placement of the base scene's MAN that neither talks nor leads anywhere and carries a clip is seated as scenery where its MAN header places it (<code>expansion_map::base_scenery</code>), in placement slots after the map's own NPCs.</li>
+    <li><code>[[npcs]]</code> with <code>scenery = true</code>. The placement draws and plays its clip (or <code>clip</code>) on its tile, has no entry in the NPC position table, so nothing collides with it and the player cannot talk to it, and needs no line (<code>World::install_expansion_npcs</code>). Its model comes from the base scene, like that of any pack NPC.</li>
+    <li><code>base = { ..., scenery = true }</code>. Every placement of the base scene's MAN that has a clip but does not talk or lead anywhere is added as scenery at the position in its MAN header (<code>expansion_map::base_scenery</code>), in placement slots after the map's own NPCs.</li>
   </ul>
-  <p>A kept retail room otherwise stands still, since a pack map runs no MAN. Spawn scripts do not run, so a prop a retail script moves stands at its header position, facing sector 0.</p>
+  <p>Without this, a kept retail room has no movement, because a pack map does not run the MAN. Spawn scripts do not run either, so a prop that a retail script moves stays at its header position, facing sector 0.</p>
 </section>
 
 <section class="doc-section" id="see-also">

@@ -276,23 +276,28 @@ impl LegaiaRuntime {
                     // A title-opened menu has no root screen to return to:
                     // `resume(true)` finishes the session and the menu
                     // closes on this same tick.
-                    // A Door use's exit code closes the whole menu
-                    // (`FinishedSubsession::close_menu`), as it does natively,
-                    // and so does a menu that opened straight on its
-                    // sub-screen (a save point's Save): the picker answers
-                    // with its outcome, and a close left to the next tick
-                    // drew the root list for one frame in between.
+                    // A Door use closes the whole menu once its windows have
+                    // slid off (`FinishedSubsession::close_menu`, the check
+                    // at the end of this method), as it does natively. A menu
+                    // that opened straight on its sub-screen (a save point's
+                    // Save) closes on this tick: the picker answers with its
+                    // outcome, and a close left to the next tick drew the
+                    // root list for one frame in between.
                     let close = if let Some(m) = self.play_menu.as_mut() {
                         let from_title = m.from_title;
                         let parked = m.pending_load_scene.is_some();
-                        let mut close = (from_title && !parked) || close_menu;
+                        let mut close = from_title && !parked;
                         if let Some(root) = self
                             .scene_host
                             .session_mut()
                             .and_then(|s| s.field_menu.as_mut())
                         {
-                            let _ = root.resume(from_title || close_menu);
-                            close |= !parked && root.outcome().is_some();
+                            if close_menu {
+                                root.close_from_sub();
+                            } else {
+                                let _ = root.resume(from_title);
+                                close |= !parked && root.outcome().is_some();
+                            }
                         }
                         // A parked Load label must outlive this tick: the
                         // page collects it and closes the menu itself.

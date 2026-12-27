@@ -385,7 +385,8 @@ pub fn dance_lesson_draws_for(
 /// `legaia_engine_minigames::dance::DanceHudQuad`, which this crate cannot name.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DanceHudQuadView {
-    /// GP0 polygon code (`(semi << 1) | 0x3C`).
+    /// GP0 polygon code: a `POLY_GT4` (`(semi << 1) | 0x3C`), or a
+    /// `POLY_FT4` (`0x2C`), whose one colour is `rgb_top`.
     pub poly_code: u8,
     /// Corners, half-open: `x0 .. x1` by `y0 .. y1`, stage pixels.
     pub rect: (i16, i16, i16, i16),
@@ -404,7 +405,9 @@ pub struct DanceHudQuadView {
 /// beat tracks - `DanceGame::hud_draw_quads`) as screen-space PSX
 /// primitives on the staged HUD page: each one a `POLY_GT4` with its
 /// top / bottom colour pair, linked at the bucket the whole HUD shares
-/// ([`COUNTIN_OT`]). The caller draws them only while the page is resident
+/// ([`COUNTIN_OT`]). A quad whose code has the Gouraud bit (`0x10`) clear is
+/// the `POLY_FT4` it names: the GPU steps its texels over the whole quad and
+/// not over two halves. The caller draws them only while the page is resident
 /// (`World::minigames.dance_hud_art_staged`).
 ///
 /// REF: FUN_801d2f38 (the emitter whose packets these are)
@@ -425,7 +428,7 @@ pub fn dance_hud_prims(
                     clut: q.clut,
                     tpage: q.tpage,
                     color: top,
-                    gouraud: Some([top, top, bottom, bottom]),
+                    gouraud: (q.poly_code & 0x10 != 0).then_some([top, top, bottom, bottom]),
                     semi_transparent: q.poly_code & 0x02 != 0,
                     ot_index,
                     depth: None,

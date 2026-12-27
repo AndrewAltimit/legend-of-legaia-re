@@ -1,6 +1,7 @@
 //! The per-frame draw path: [`Renderer::render`], scene/text uniform
 //! staging, and the internal text-quad helpers.
 
+use super::view_cull::Seen;
 use super::*;
 
 mod capture;
@@ -29,19 +30,49 @@ impl Renderer {
     /// * `Mesh { mesh, mvp }` - depth-tested 3D mesh draw (Phase 1 TMD viewer).
     pub fn render(&self, target: RenderTarget<'_>) -> Result<()> {
         self.mesh_buffers.next_frame();
-        let Some(surface) = &self.surface else {
+        let Some(surface) = self
+            .surface
+            .current(&self.instance, &self.device, &self.config)
+        else {
             self.flush_mesh_rewrites();
             return Ok(());
         };
+        if self.unseen.get() {
+            let (width, height) = (self.config.width.max(1), self.config.height.max(1));
+            let target_view = match &self.native {
+                Some(native) => native.view.clone(),
+                None => self
+                    .device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some("legaia unseen frame"),
+                        size: wgpu::Extent3d {
+                            width,
+                            height,
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: self.view_format,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::TEXTURE_BINDING
+                            | wgpu::TextureUsages::COPY_SRC,
+                        view_formats: &[],
+                    })
+                    .create_view(&wgpu::TextureViewDescriptor::default()),
+            };
+            return self.encode_frame(target, &target_view);
+        }
         let frame = match self.waiting(|| {
             let _driver = super::pipes::frame_lock();
             surface.get_current_texture()
         }) {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            // A hidden or minimised window: nothing to present this frame,
-            // but the meshes re-placed for it land all the same.
-            wgpu::CurrentSurfaceTexture::Occluded => {
+            // A hidden or minimised window, or a display server that did not
+            // answer in time: nothing to present this frame, but the meshes
+            // re-placed for it land all the same.
+            wgpu::CurrentSurfaceTexture::Occluded | wgpu::CurrentSurfaceTexture::Timeout => {
                 self.flush_mesh_rewrites();
                 return Ok(());
             }
@@ -51,12 +82,18 @@ impl Renderer {
             // did not get, or a surface that stays outdated spins the loop.
             wgpu::CurrentSurfaceTexture::Outdated => {
                 self.flush_mesh_rewrites();
-                {
-                    let _driver = super::pipes::driver_lock();
-                    surface.configure(&self.device, &self.config);
-                }
+                drop(surface);
+                self.configure_surface();
                 #[cfg(not(target_arch = "wasm32"))]
                 std::thread::sleep(std::time::Duration::from_millis(16));
+                return Ok(());
+            }
+            // The driver took the surface away: the next frame makes another.
+            wgpu::CurrentSurfaceTexture::Lost => {
+                self.flush_mesh_rewrites();
+                drop(surface);
+                self.surface.lost();
+                log::warn!("window: the graphics driver lost its picture; making it again");
                 return Ok(());
             }
             other => {
@@ -588,10 +625,14 @@ impl Renderer {
                     // stays valid across the whole pass.
                     rp.set_bind_group(2, &self.scene_lights_bg, &[]);
                     let stride = self.uniform_offset_alignment;
+                    let view_cull = self.view_cull();
                     for (i, draw) in scene.draws.iter().enumerate() {
                         if stage_fx == Some(i) {
                             rp.set_pipeline(&self.stage_links.fx);
                             self.bind_stage_keys(&mut rp);
+                        }
+                        if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                            continue;
                         }
                         let off = (i as u32) * stride;
                         rp.set_bind_group(0, bg, &[off]);
@@ -619,6 +660,9 @@ impl Renderer {
                             scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
                         rp.set_pipeline(self.scene_color_mesh_pipeline.get(look));
                         for (i, draw) in scene.color_draws.iter().enumerate() {
+                            if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                                continue;
+                            }
                             let off = (color_base + i as u32) * stride;
                             rp.set_bind_group(0, bg, &[off]);
                             rp.set_vertex_buffer(0, draw.mesh.vertex_buf.slice(..));
@@ -737,6 +781,10 @@ impl Renderer {
                             (w * near[1] / (4u32 << near[2] as u32) as f32).floor()
                         };
                         for (i, draw) in scene.draws.iter().enumerate() {
+                            let seen = view_cull.draw(&draw.mvp, &draw.mesh.bounds);
+                            if seen == Seen::Out {
+                                continue;
+                            }
                             if let Some(mode) = forced(draw.cue) {
                                 psx_blend::push_forced_draw(
                                     &mut list,
@@ -765,12 +813,13 @@ impl Renderer {
                                 continue;
                             }
                             let from = list.len();
-                            psx_blend::push_draw_prims(
+                            psx_blend::push_seen_draw_prims(
                                 &mut list,
                                 false,
                                 i as u32,
                                 &draw.mvp,
                                 draw.mesh.semi_prims(),
+                                |p| view_cull.prim(seen, &draw.mvp, &p.corners),
                             );
                             if let Some(shift) = far_buckets
                                 && order_textured
@@ -783,6 +832,10 @@ impl Renderer {
                             }
                         }
                         for (i, draw) in scene.color_draws.iter().enumerate() {
+                            let seen = view_cull.draw(&draw.mvp, &draw.mesh.bounds);
+                            if seen == Seen::Out {
+                                continue;
+                            }
                             if let Some(mode) = forced(draw.cue) {
                                 psx_blend::push_forced_draw(
                                     &mut list,
@@ -810,12 +863,13 @@ impl Renderer {
                                 );
                                 continue;
                             }
-                            psx_blend::push_draw_prims(
+                            psx_blend::push_seen_draw_prims(
                                 &mut list,
                                 true,
                                 i as u32,
                                 &draw.mvp,
                                 draw.mesh.semi_prims(),
+                                |p| view_cull.prim(seen, &draw.mvp, &p.corners),
                             );
                         }
                         // Staged in draw order: a tie draws the earlier

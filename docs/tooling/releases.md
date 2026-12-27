@@ -72,7 +72,7 @@ the script fails if an expected binary is missing from the build output.
 
 ## Archive layout
 
-The top folder of an archive holds only what a user should open: the game and
+The top folder of an archive contains only what a user should open: the game and
 Legaia Explorer, `README-PLAY.txt`, the license files, the bundled `packs/`
 and `languages/`. Every command-line
 program is in `command-line-tools/` below it:
@@ -96,11 +96,11 @@ legaia-tools-<version>-<target>/
 
 `Legend of Legaia` on Linux and Windows is the `legaia-launch` stub
 (`crates/engine-shell/src/bin/legaia-launch.rs`): it starts
-`command-line-tools/legaia-engine` with the same arguments (a lone file
-argument, from "Open with" or a drop on the icon, becomes `--open <file>`
-for the launcher) - on Linux by
-`exec`, so a terminal sees the engine's own output and exit status; on
-Windows as a GUI-subsystem child ([below](#windows-the-console-window)). The
+`command-line-tools/legaia-engine` with the same arguments (a single file
+argument, from "Open with" or a file dropped on the icon, becomes `--open
+<file>` for the launcher). On Linux it uses `exec`, so a terminal sees the
+engine's own output and exit status. On Windows it starts the engine as a child
+of a GUI-subsystem program ([below](#windows-the-console-window)). The
 engine stays in the tools folder because it is also the archive's largest
 command-line program; one copy serves both uses. `Legaia Explorer` is the
 `legaia-explorer` binary under a readable name. On macOS both are `.app`
@@ -120,14 +120,15 @@ reaches the archive folder three levels up. The release smoke-runs the staged
 bundled by `asset expansion bundle` while the archive is staged. The bundler's
 output is deterministic, so every archive has the same bytes. It refuses a pack
 that fails validation, which includes the
-[no-disc-bytes rule](../formats/expansion-pack.md#the-no-disc-bytes-rule), so the
-pack holds only disc coordinates and its own art and audio. A cross target cannot run its own `asset`, so its row bundles with a
+[no-disc-bytes rule](../formats/expansion-pack.md#the-no-disc-bytes-rule), so
+the pack contains only disc coordinates and its own art and audio. A cross
+target cannot run its own `asset`, so its row bundles with a
 host build; the native and universal macOS rows use the staged binary.
 
 The game finds the folder through
 `legaia_app_theme::release_layout::find_bundled_packs`: the first `packs/`
-folder in the four folders above the running program, the same walk as
-`find_engine`, which reaches the archive's top level from
+folder in the four folders above the running program. This is the same search as
+`find_engine`, and it reaches the archive's top level from
 `command-line-tools/` and from inside a `.app`. A `cargo build` in
 `target/<profile>/` reaches the checkout's `packs/` the same way. The
 launcher's *Mods* page lists the packs it finds there
@@ -139,8 +140,8 @@ bundled one), `legaia-engine packs` lists both folders, and
 
 `languages/` holds the community language packs of `site/lang/`, copied
 unchanged. They contain translations and disc coordinates, no text of the
-game's own. `legaia_app_theme::release_layout::find_bundled_languages` finds
-the folder with the same walk, and the launcher's *Mods* page lists one row per
+game's own. `legaia_app_theme::release_layout::find_bundled_languages` finds the
+folder with the same search, and the launcher's *Mods* page lists one row per
 pack ([Playing in another
 language](../guides/installing-mods.md#playing-in-another-language)).
 
@@ -148,24 +149,25 @@ language](../guides/installing-mods.md#playing-in-another-language)).
 
 The launcher and Explorer look for a newer release when they start
 ([`crates/updater`](../../crates/updater/README.md)): the GitHub API's latest
-release, compared with the version the build was made for. When it is
-newer and carries this platform's archive and `SHA256SUMS`, the launcher shows
+release, compared with the version the build was made for. When it is newer and
+has this platform's archive and `SHA256SUMS`, the launcher shows
 an *Update to x.y.z* button beside *Play online* (with a controller, press Down
-from *Play online*). Explorer shows one in its
-top bar a button beside *Play*. One click downloads the archive, checks its SHA-256 against `SHA256SUMS`, unpacks
+from *Play online*). Explorer shows the button in its top bar, beside *Play*.
+One click downloads the archive, checks its SHA-256 against `SHA256SUMS`,
+unpacks
 it in `.legaia-update` inside the release folder and moves each file over its old copy; the
 program then starts again from the same path. A running program's file is
 renamed aside (`.update-old`) rather than overwritten, which Windows
 allows, and the next start removes it.
 
-The archive ships nothing named like a player's file: settings, saves and logs
+No file in the archive has the name of a player's file: settings, saves and logs
 are in the per-user folders, or in `portable-data` beside a `portable.txt`
 ([portable mode](../guides/playing-and-viewing.md#portable-mode)). An update
 replaces only what the archive ships and leaves anything added there. The folder keeps its name, with the
 old version in it. Only a release build in an unpacked archive offers
 updates; `LEGAIA_NO_UPDATE_CHECK=1` turns the check off, and
-`LEGAIA_UPDATE_AS_VERSION=<x.y.z>` checks as that release, which is how a
-local build pictures the button. The Android app runs the same check and button and
+`LEGAIA_UPDATE_AS_VERSION=<x.y.z>` checks as that release, so that a local build
+can show the button. The Android app runs the same check and button and
 installs the release's APK through the system's package installer instead
 ([android.md](android.md#updates)). The programs fetch and unpack through the
 system's `curl` and `tar` (Windows' own, in `System32`), so they link no TLS
@@ -184,7 +186,7 @@ so the disc card shows no real home folder or user name.
 
 ## Icons
 
-The game and Legaia Explorer carry their own icons, original artwork in
+The game and Legaia Explorer have their own icons, original artwork in
 [`crates/app-theme/icons/`](../../crates/app-theme/README.md#icons-and-program-locations)
 (no game asset is drawn from). `make_icons.py` there draws them and writes the
 SVG, PNG, `.ico` and `.icns`; the outputs are committed, so a release build
@@ -197,7 +199,7 @@ never runs it.
 | Window icons | The engine (`legaia_engine_render::window::set_app_icon`, from the PNG) and Explorer (`ViewportBuilder::with_icon`) set it at runtime: the title bar and task switcher on Windows and X11. macOS shows the bundle's icon and Wayland the desktop entry's, so neither takes a window icon. |
 
 `release-build.sh` reads the `.rsrc` section of the three Windows executables
-and fails unless each carries an icon group (`RT_GROUP_ICON`), because a build
+and fails unless each contains an icon group (`RT_GROUP_ICON`), because a build
 host without a resource compiler only warns at build time.
 
 ### macOS
@@ -211,7 +213,7 @@ triple; it is the release's name for "both macOS slices in one file".
 like any other target. The deployment target is macOS 11, the arm64 floor.
 cpal's macOS backend is CoreAudio, so ALSA is not needed.
 
-The archive's top folder carries `Legend of Legaia.app`, a minimal bundle
+The archive's top folder contains `Legend of Legaia.app`, a minimal bundle
 (an `Info.plist`, the icon and a copy of `legaia-engine`) so a Finder user
 double-clicks an app. Started without arguments the engine runs its launcher,
 which needs no terminal. `Legaia Explorer.app` wraps `legaia-explorer` the
@@ -235,8 +237,8 @@ normalising flags do not exist on BSD tar), and checksums fall back to
 
 `legaia-engine.exe` is a console program, and a console program started
 from Explorer gets a console window of its own. The Windows archive therefore
-carries `Legend of Legaia.exe` at its top level - the `legaia-launch` binary
-renamed at staging - a `windows`-subsystem stub that starts
+has `Legend of Legaia.exe` at its top level. This is the `legaia-launch` binary,
+renamed at staging. It is a `windows`-subsystem stub that starts
 `command-line-tools\legaia-engine.exe` with `CREATE_NO_WINDOW` and returns its
 exit status. Being a GUI program, the
 stub never gets a console, and the engine (and the game process its launcher
@@ -261,11 +263,11 @@ from a terminal, the console is shared and stays.
 
 `asset-viewer.exe` is a `windows`-subsystem program, so File Explorer never makes
 a console for it. Every one of its subcommands opens a window, its output is not
-used in pipes, and a double-click with no extraction beside it shows a dialog
-(`first_run` in `crates/asset-viewer`). At start it calls
+used in pipes, and a double-click opens its first screen (`home` in
+`crates/asset-viewer`). At start (`terminal`) it calls
 `AttachConsole(ATTACH_PARENT_PROCESS)` and opens `CONOUT$` / `CONIN$` for
 any standard handle that is not already a file or a pipe, so `--help`, the
-printed first-run guide, the log and errors still reach the terminal it was
+log and errors still reach the terminal it was
 typed into, and redirection (`> help.txt`, `| more`) keeps working. The
 drawback is the one described above: `cmd.exe` returns its prompt while the viewer
 runs and does not see its exit code. `start /wait asset-viewer ...` restores
@@ -273,15 +275,16 @@ both, and the tools folder's `README.txt` says so.
 
 `release-build.sh` reads the PE optional header of the staged files and fails
 unless the stub is subsystem 2 (Windows GUI) and the engine subsystem 3
-(console). The same check holds `Legaia Explorer.exe` and `asset-viewer.exe` at subsystem 2 (see
-below), and the [icon check](#icons) runs over the same three files.
+(console). The same check requires subsystem 2 for `Legaia Explorer.exe` and
+`asset-viewer.exe` (see below), and the [icon check](#icons) runs over the same
+three files.
 
 ### Legaia Explorer
 
 `legaia-explorer` ([`crates/explorer`](../../crates/explorer/README.md)) is the
 desktop asset browser and extractor, the archive's entry point for a user who
 does not want a terminal. It ships on every target and differs from the other
-GUI binaries in three ways the pipeline accounts for:
+GUI binaries in three ways:
 
 - It has no console on Windows. Its command line takes one optional path to
   open, `--version` and `--help`, so unlike the engine it is a
@@ -298,7 +301,7 @@ GUI binaries in three ways the pipeline accounts for:
   way. On Linux and Windows it ships as `Legaia Explorer` / `Legaia
   Explorer.exe`, at the top level rather than in `command-line-tools/`.
 
-`README-PLAY.txt` carries a "browse and extract" section that points at it,
+`README-PLAY.txt` has a "browse and extract" section that points at it,
 and the release smoke-runs `legaia-explorer --version` next to the engine's.
 
 <a id="why-windows-is--gnu-rather-than--msvc"></a>
@@ -325,8 +328,8 @@ for `legaia-engine` on every Windows link (`/STACK` for msvc,
 ### Checking a Windows build on a desktop
 
 An MSVC build on a Windows machine (`cargo build --release -p
-legaia-engine-shell --bin legaia-engine`) is the quickest check of a change
-to the desktop host there. Two things go wrong easily:
+legaia-engine-shell --bin legaia-engine`) is the quickest check of a change to
+the desktop program there. Two things go wrong easily:
 
 - A program started over SSH runs in session 0, which has no visible
   desktop. The window opens but never receives a redraw, so a
@@ -343,9 +346,9 @@ to the desktop host there. Two things go wrong easily:
 a key press binds there), but they inject keys past winit. Windows' own
 key path is reached by posting `WM_KEYDOWN` / `WM_KEYUP` to the game
 window with the key's scan code (and the extended bit for the arrows and
-keypad `Enter`) in `lParam`: winit maps the scan code to its physical key
-exactly as for a keyboard, and nothing reaches whatever window the person
-at the desk is using. That covers the bound keys, the option hotkeys and a
+keypad `Enter`) in `lParam`: winit maps the scan code to its physical key as it
+does for a keyboard, and no other window receives the key. That covers the bound
+keys, the option hotkeys and a
 whole Key Config rebind (keypad `Enter` onto Cross, written to
 `legaia-input.toml`, then pressed as Cross). It does not cover `Ctrl`
 chords: winit reads modifiers with `GetKeyState`, which a posted message
@@ -376,11 +379,11 @@ Windows script covers the window handling.
 `legaia-engine` and `asset-viewer` reach cpal, whose Linux backend binds
 `alsa-sys`. `alsa-sys` resolves `libasound` through `pkg-config` at build
 time, so cross-compiling it to x86_64 needs an **x86_64** `libasound`. An
-arm64 runner has only the arm64 one, and pkg-config correctly refuses to hand
-a foreign-architecture library to an x86_64 link. `legaia-engine`'s
+arm64 runner has only the arm64 one, and pkg-config refuses to use a library of
+another architecture in an x86_64 link. `legaia-engine`'s
 controller input (gilrs, behind its default `gamepad` feature) binds
 `libudev-sys` the same way and needs an x86_64 `libudev`, so the sysroot
-carries both. The rest of the workspace is ALSA- and udev-free and crosses
+contains both. The rest of the workspace is ALSA- and udev-free and crosses
 without any of this.
 
 apt cannot supply the x86_64 copy on an arm64 Ubuntu. Arm64 Ubuntu uses
@@ -398,8 +401,8 @@ apt install libasound2-dev:amd64
 
 The amd64 packages live on `archive.ubuntu.com` instead. Making multiarch work
 would mean pinning the existing `ports` entries to `arm64` and adding a second
-`archive.ubuntu.com` source restricted to `amd64` - a permanent, root-owned
-rewrite of the runner's apt configuration.
+`archive.ubuntu.com` source restricted to `amd64`. That is a permanent change to
+the runner's apt configuration and needs root.
 
 `setup-cross-toolchain.sh` avoids that: it fetches the four amd64
 `.deb`s (`libasound2-dev`, `libasound2t64`, `libudev-dev`, `libudev1`) straight from `archive.ubuntu.com` and unpacks them with `dpkg -x`
@@ -448,9 +451,9 @@ legend-of-legaia-<version>-android-arm64.apk
 SHA256SUMS
 ```
 
-The APK is the one artifact that is not an archive: it carries the program,
-`LICENSE`, `LICENSE-MIT` and `THIRD-PARTY-LICENSES.txt` (under `assets/`)
-itself, and is signed ([below](#the-android-signing-key)).
+The APK is the one artifact that is not an archive: it contains the program,
+`LICENSE`, `LICENSE-MIT` and `THIRD-PARTY-LICENSES.txt` (under `assets/`), and
+is signed ([below](#the-android-signing-key)).
 
 `<version>` is the tag with its leading `v` stripped, so `v0.2.0` yields
 `legaia-tools-0.2.0-x86_64-pc-windows-gnu.zip`. Linux and macOS ship
@@ -465,9 +468,9 @@ Explorer's About box, the version line of every copied bug report, and the
 netplay room's build check. A build without it (any local `cargo build`)
 names the workspace's crate version instead, which is not a release number.
 
-Both derivations go through `scripts/ci/release-version.sh`: `release.yml`
-hands it the tag, and `build-wasm.sh` asks it for the `v*` tag on the commit
-it builds, so the site's play bundle of a release names the same release as
+Both versions come from `scripts/ci/release-version.sh`. `release.yml` passes it
+the tag, and `build-wasm.sh` gets from it the `v*` tag on the commit it builds,
+so the site's play bundle of a release names the same release as
 its archives and their netplay rooms admit each other
 ([the engine build id](../subsystems/netplay.md#the-engine-build-id)). Once
 `publish` has attached the archives, it dispatches a pages-only `main-ci.yml`
@@ -517,8 +520,8 @@ writes the file at staging time from the crates themselves:
   ships none, the Apache-2.0 text (no copyright holder in its wording) or a
   canonical template (MIT, BSL-1.0, Zlib) is borrowed rather than another
   crate's copyright line. Public-domain dedications (CC0-1.0) need no text.
-- Layout: each distinct text once, with every crate that carries it listed
-  above it, after a crate / version / license / repository table.
+- Layout: each distinct text once, with every crate that uses it listed above
+  it, after a crate / version / license / repository table.
 
 The script exits non-zero when a linked crate declares no license or an id
 has no text anywhere, which fails the release. It needs only `cargo` and the
@@ -539,12 +542,12 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ## The Android signing key
 
-Android installs an update only over an app signed with the same key, so the
-APK is signed with one project key for its whole life. The key lives in two
-repository secrets, named once in
+Android installs an update only over an app signed with the same key, so every
+version of the APK is signed with one project key. The key is stored in two
+repository secrets, whose names are defined in
 [`scripts/ci/android-signing-names.sh`](../../scripts/ci/android-signing-names.sh):
 
-| Secret | Holds |
+| Secret | Contents |
 |---|---|
 | `LEGAIA_ANDROID_KEYSTORE_BASE64` | the PKCS#12 keystore, base64 |
 | `LEGAIA_ANDROID_KEYSTORE_PASSWORD` | its password |
@@ -597,10 +600,10 @@ the last secret is finished by running it again.
 ## Runner provisioning
 
 Most of what the pipeline needs installs without root and is handled
-automatically by `setup-cross-toolchain.sh`, which is idempotent - it is a
-no-op once the runner is warm.
+automatically by `setup-cross-toolchain.sh`, which does nothing on a runner that
+already has everything.
 
-| Requirement | How it arrives | Root? |
+| Requirement | How it is installed | Root? |
 |---|---|---|
 | `mingw-w64` | `sudo apt install mingw-w64` | Yes - one-time |
 | Rust target std | `rustup target add`, automatic | No |
@@ -617,8 +620,8 @@ Root-free tooling is cached under `$LEGAIA_RELEASE_CACHE`, defaulting to
 `~/.cache/legaia-release`. Deleting that directory forces a clean reinstall on
 the next run.
 
-zig arrives through the `ziglang` pip wheel rather than apt, installed into a
-venv inside the cache. The venv avoids PEP 668's
+zig is installed from the `ziglang` pip wheel and not from apt, into a venv
+inside the cache. The venv avoids PEP 668's
 "externally managed environment" refusal on Debian and Ubuntu without
 `--break-system-packages`. zig is used purely as a cross-linker
 with bundled glibc stubs; no Zig code is involved.
@@ -640,8 +643,8 @@ takes, with the same checks.
 The release is still tested: `release.yml`'s `verify` job
 reproduces the same `cargo fmt --check`, `cargo clippy -D warnings` and
 `cargo test --workspace --profile release-test` gates that `main-ci.yml` runs, and the
-`publish` job `needs` it. Disc-gated tests skip in `verify` exactly as they do in
-CI, because `LEGAIA_DISC_BIN` is not set there.
+`publish` job `needs` it. Disc-gated tests skip in `verify`, as they do in CI,
+because `LEGAIA_DISC_BIN` is not set there.
 
 ## Local rehearsal
 
@@ -660,7 +663,7 @@ scripts/ci/setup-cross-toolchain.sh universal-apple-darwin
 scripts/ci/release-build.sh 0.0.0-test universal-apple-darwin
 ```
 
-The archive and its `.sha256` land in `target/dist/`, which is inside the
+The archive and its `.sha256` are written to `target/dist/`, which is inside the
 already-gitignored `target/`, so a rehearsal leaves no untracked files behind.
 Pass a third argument to choose a different output directory. The workflow's
 only extra step is `publish` folding the per-archive `.sha256` files into the

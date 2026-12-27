@@ -26,33 +26,11 @@ pub(crate) fn load_stage_for_view(path: &Path) -> Result<LinesPayload> {
         .ok_or_else(|| anyhow::anyhow!("empty table list"))?;
 
     let vert_count = stage.vertex_count();
-    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(vert_count);
-    let mut colors: Vec<[u8; 4]> = Vec::with_capacity(vert_count);
-    // Walk vertex pool to compute AABB on Y for depth-shaded coloring.
-    let mut min_y: f32 = f32::MAX;
-    let mut max_y: f32 = f32::MIN;
-    for i in 0..vert_count {
-        let v = stage.vertex(&raw, i).expect("in range");
-        let py = -(v.y as f32); // PSX Y-down -> renderer Y-up
-        if py < min_y {
-            min_y = py;
-        }
-        if py > max_y {
-            max_y = py;
-        }
-        positions.push([v.x as f32, py, v.z as f32]);
-        colors.push([0xFF, 0xFF, 0xFF, 0xFF]); // overwritten below
-    }
-    let y_span = (max_y - min_y).max(1.0);
-    for (i, c) in colors.iter_mut().enumerate() {
-        let py = positions[i][1];
-        // Cool→warm gradient on Y so the eye reads height. Top = warm.
-        let t = ((py - min_y) / y_span).clamp(0.0, 1.0);
-        let r = (60.0 + 195.0 * t) as u8;
-        let g = (140.0 + 60.0 * (1.0 - (t - 0.5).abs() * 2.0)) as u8;
-        let b = (220.0 - 160.0 * t) as u8;
-        *c = [r, g, b, 0xFF];
-    }
+    // The pool runs on past the vertices this table draws, into values that
+    // are no part of the shape: only the drawn ones are kept, so the camera
+    // frames the shape.
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut slot_of: Vec<Option<u32>> = vec![None; vert_count];
 
     // Build line indices: for each in-range record, emit 4 segments
     // forming the quad outline. Degenerate quads (idx[3] == idx[0]) just
@@ -70,10 +48,14 @@ pub(crate) fn load_stage_for_view(path: &Path) -> Result<LinesPayload> {
             skipped += 1;
             continue;
         }
-        let a = idx[0] as u32;
-        let b = idx[1] as u32;
-        let c = idx[2] as u32;
-        let d = idx[3] as u32;
+        let [a, b, c, d] = idx.map(|i| {
+            *slot_of[i].get_or_insert_with(|| {
+                let v = stage.vertex(&raw, i).expect("in range");
+                // PSX Y-down -> renderer Y-up
+                positions.push([v.x as f32, -(v.y as f32), v.z as f32]);
+                positions.len() as u32 - 1
+            })
+        });
         // Quad outline: a-b, b-c, c-d, d-a.
         indices.extend_from_slice(&[a, b, b, c, c, d, d, a]);
         emitted += 1;
@@ -89,10 +71,23 @@ pub(crate) fn load_stage_for_view(path: &Path) -> Result<LinesPayload> {
     log::info!(
         "stage {}: {} verts, {} records -> {} line segments",
         path.display(),
-        vert_count,
+        positions.len(),
         emitted,
         indices.len() / 2,
     );
+    let ys = || positions.iter().map(|p| p[1]);
+    let min_y = ys().fold(f32::MAX, f32::min);
+    let y_span = (ys().fold(f32::MIN, f32::max) - min_y).max(1.0);
+    let colors = ys()
+        .map(|py| {
+            // Cool→warm gradient on Y so the eye reads height. Top = warm.
+            let t = ((py - min_y) / y_span).clamp(0.0, 1.0);
+            let r = (60.0 + 195.0 * t) as u8;
+            let g = (140.0 + 60.0 * (1.0 - (t - 0.5).abs() * 2.0)) as u8;
+            let b = (220.0 - 160.0 * t) as u8;
+            [r, g, b, 0xFF]
+        })
+        .collect();
     Ok(LinesPayload {
         positions,
         colors,

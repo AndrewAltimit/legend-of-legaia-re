@@ -179,10 +179,11 @@ fn every_sample_pack_quest_is_reachable_and_the_chain_completes() {
     assert!(p.done("warden_remedy"));
     p.world.items.clear();
 
+    // Each floor's quest starts with the one before it done, at any level.
+    assert!(p.started.contains("ember_stair"));
     // 2F at 50: the Cinder Warden.
     p.level(50);
     p.enter("genesis_2f");
-    p.talk("ember_brazier");
     p.boss("cinder_warden");
     assert!(p.done("ember_stair"));
 
@@ -198,7 +199,6 @@ fn every_sample_pack_quest_is_reachable_and_the_chain_completes() {
     // 4F at 60: the Colossus.
     p.level(60);
     p.enter("genesis_4f");
-    p.talk("vault_heart");
     p.boss("verdant_colossus");
     assert!(p.done("verdant_vault"));
 
@@ -224,7 +224,6 @@ fn every_sample_pack_quest_is_reachable_and_the_chain_completes() {
     // 6F at 70: the gauntlet and the Regent, then the sentinel bounty.
     p.level(70);
     p.enter("genesis_6f");
-    p.talk("regent_seat");
     p.win("engine_gauntlet");
     p.boss("iron_regent");
     assert!(p.done("engine_deep"));
@@ -238,7 +237,6 @@ fn every_sample_pack_quest_is_reachable_and_the_chain_completes() {
     // 7F at 80: the Seraph.
     p.level(80);
     p.enter("genesis_7f");
-    p.talk("sanctum_echo");
     p.boss("azure_seraph");
     assert!(p.done("sanctum_echoes"), "the Seraph at 80");
 
@@ -246,7 +244,6 @@ fn every_sample_pack_quest_is_reachable_and_the_chain_completes() {
     p.level(88);
     p.enter("genesis_8f");
     assert!(p.done("every_floor"));
-    p.talk("hollow_throne");
     p.boss("hollow_sovereign");
     assert!(p.done("tower_sovereign"));
     assert!(!p.started.contains("last_vigil"), "not under the cutscene");
@@ -333,4 +330,39 @@ fn quest_gates_match_the_tuned_levels() {
             "{boss}: offered at {at}, tuned for {tuned}"
         );
     }
+}
+
+/// A keeper's challenge on its floor opens at the level the Journal names for
+/// it, and only while the keeper stands.
+#[test]
+fn the_keepers_wake_at_the_level_the_journal_names() {
+    use legaia_expansion_format::quest::Goal;
+    let p = Play::new();
+    let mut seen = 0;
+    for q in &p.pack.quests.quests {
+        let boss = q.objectives.iter().find_map(|o| match &o.goal {
+            Goal::WinBoss { boss: Some(b), .. } => Some(b),
+            _ => None,
+        });
+        let level = q.objectives.iter().find_map(|o| match o.goal {
+            Goal::ReachLevel { level } => Some(level),
+            _ => None,
+        });
+        let (Some(boss), Some(level)) = (boss, level) else {
+            continue;
+        };
+        let gates: Vec<_> = p
+            .pack
+            .maps
+            .values()
+            .flat_map(|m| &m.triggers)
+            .filter(|t| t.requires.bosses_unbeaten.contains(boss))
+            .collect();
+        assert!(!gates.is_empty(), "{boss} is offered nowhere");
+        for t in gates {
+            assert_eq!(t.requires.min_level, Some(level), "{boss}: {}", t.id);
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 5, "the tower's five keepers");
 }

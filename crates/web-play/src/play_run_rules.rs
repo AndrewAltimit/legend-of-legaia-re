@@ -143,6 +143,28 @@ impl LegaiaRuntime {
         vec![origin.0 + x * s, origin.1 + y * s, w * s, h * s]
     }
 
+    /// What [`Self::play_run_rules_draws_json`] answers for the rules screen
+    /// as NEW GAME opens it, with the screen left closed: the page tints its
+    /// atlases for it behind the loading window, so the first picture after
+    /// the press costs what the next one does. Closed (`"open":false`) where
+    /// the screen would not open, or is up already.
+    pub fn play_run_rules_preview_json(&mut self, surface_w: u32, surface_h: u32) -> String {
+        let closed = r#"{"open":false,"rects":[],"texts":[]}"#;
+        let up = |s: &Self| {
+            s.scene_host
+                .host()
+                .is_some_and(|h| h.world.run_rules.setup.is_some())
+        };
+        if up(self) || !self.play_run_rules_open() {
+            return closed.to_string();
+        }
+        let draws = self.play_run_rules_draws_json(surface_w, surface_h);
+        if let Some(h) = self.scene_host.host_mut() {
+            h.world.run_rules.setup = None;
+        }
+        draws
+    }
+
     /// The rules screen's draws for the title's menu canvas, in surface
     /// pixels: `{"open", "rects": [{"x","y","w","h","rgba"}], "sprites",
     /// "texts"}` - the backdrop as rects, the windows as chrome-atlas

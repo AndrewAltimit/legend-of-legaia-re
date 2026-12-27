@@ -8,6 +8,7 @@ use super::*;
 /// (`legaia_engine_world_views::camera_view`) because the browser play page frames
 /// the same shot from the same numbers; re-declaring them here is how the two
 /// hosts' field cameras used to drift apart without a diff.
+use legaia_engine_camera::psx_camera::FieldCameraView;
 use legaia_engine_world_views::camera_view;
 
 /// The debug orbit vantage's **input vocabulary**, shared with the browser
@@ -71,15 +72,33 @@ impl PlayWindowApp {
         )
     }
 
+    /// The `F3` debug orbit where this frame is drawn through it: a walkable
+    /// frame no scripted shot owns (`compute_scene_camera`'s own test).
+    pub(super) fn debug_orbit_frame(&self) -> Option<FieldCameraView> {
+        (self.field_debug_camera
+            && self.frame_cutscene_view.is_none()
+            && !matches!(
+                self.session.host.world.mode,
+                SceneMode::Battle | SceneMode::WorldMap
+            ))
+        .then(|| self.debug_orbit_view())
+    }
+
+    /// This host's own orbit camera's matrix, Y-up render frame.
     pub(super) fn camera_mvp(&self, aspect: f32) -> Mat4 {
-        // Frame the player's vicinity, not the whole scene. Loading the full
-        // town environment-geometry pack makes `scene_aabb` (the union of every
-        // mesh's local extent) span thousands of units, so fitting it pulls the
-        // orbit camera far enough out that the actually-drawn terrain near the
-        // player shrinks to a speck. Until per-mesh world placement lands, build
-        // a fixed-size framing box around the player actor (the field draws
-        // actor-bound meshes at actor positions) so the view stays close.
+        Mat4::from_cols_array(&self.debug_orbit_view().vp(aspect))
+    }
+
+    /// This host's own orbit camera: a fixed diagonal over a box round the
+    /// player (the whole scene's with no player), a pose like any other field
+    /// camera's, so the effects projected on the CPU land on the meshes.
+    fn debug_orbit_view(&self) -> FieldCameraView {
+        // Half the framed box: retail towns span thousands of units, and one
+        // fitted whole shrinks the ground near the player to a speck.
         const FIELD_VIEW_HALF: f32 = 700.0;
+        /// The azimuth of the untouched vantage.
+        const FIELD_ORBIT_ANGLE: f32 = 0.75;
+        const FOV_Y: f32 = 60.0 * std::f32::consts::PI / 180.0;
         // The camera-distance preset (T cycles) widens the framing box, and
         // a mouse drag-orbit swings the vantage - same knobs as the follow
         // camera, so the debug view composes with both. The wheel then scales
@@ -88,7 +107,7 @@ impl PlayWindowApp {
         let view_half =
             (FIELD_VIEW_HALF * self.session.camera.distance.scale() * self.debug_orbit_zoom)
                 .clamp(debug_orbit::HALF_MIN, debug_orbit::HALF_MAX);
-        let (lo, hi) = self
+        let (focus, radius) = self
             .session
             .host
             .world
@@ -96,44 +115,28 @@ impl PlayWindowApp {
             .first()
             .filter(|p| p.active || p.tmd_binding.is_some())
             .map(|p| {
-                let (cx, cy, cz) = (
-                    p.move_state.world_x as f32,
-                    p.move_state.world_y as f32,
-                    p.move_state.world_z as f32,
-                );
+                let m = &p.move_state;
                 (
-                    [cx - view_half, cy - view_half, cz - view_half],
-                    [cx + view_half, cy + view_half, cz + view_half],
+                    [m.world_x as f32, m.world_y as f32, m.world_z as f32],
+                    view_half * 3f32.sqrt(),
                 )
             })
-            .unwrap_or((self.scene_aabb.0, self.scene_aabb.1));
-        // Retail's field camera is a *fixed* per-scene 3/4 vantage that follows
-        // the player, NOT a spinning orbit. Passing `elapsed_secs` here made the
-        // camera rotate continuously (after ~15 s it points up at the sky with
-        // the town splayed at the edges). Freeze the orbit angle to a fixed
-        // diagonal and steepen the eye height to a town-like overhead pitch. The
-        // AABB is still the player-centred box, so the view tracks the player.
-        //
-        // `orbit_camera_mvp` derives its azimuth from `elapsed_secs *
-        // orbit_speed`; feed a constant "time" so the azimuth is fixed at
-        // `FIELD_ORBIT_ANGLE`. Height ratio `FIELD_EYE_HEIGHT` sets the pitch
-        // (`atan(height) ≈ 40deg`), matching Rim Elm's overhead framing.
-        const FIELD_ORBIT_SPEED: f32 = 0.25;
-        const FIELD_ORBIT_ANGLE: f32 = 0.75;
+            .unwrap_or_else(|| {
+                let (lo, hi) = (Vec3::from(self.scene_aabb.0), Vec3::from(self.scene_aabb.1));
+                (
+                    ((lo + hi) * 0.5).to_array(),
+                    ((hi - lo).length() * 0.5).max(1.0),
+                )
+            });
+        let pitch = self.debug_orbit_pitch();
+        let ground = radius / (FOV_Y * 0.5).tan() * 1.6;
         let angle = FIELD_ORBIT_ANGLE + self.session.camera.manual_orbit;
-        let fixed_time = angle / FIELD_ORBIT_SPEED;
-        // `orbit_camera_mvp` takes the eye *height ratio*, not an angle, so
-        // the pitch the drag steers converts through `tan` - which is the
-        // same relation the default `0.85` encoded (`atan(0.85)` rad). The
-        // page steers an angle directly; keeping the angle as the stored
-        // knob is what lets both hosts clamp the same two numbers.
-        orbit_camera_mvp(
-            lo,
-            hi,
-            FIELD_ORBIT_SPEED,
-            self.debug_orbit_pitch().tan(),
-            fixed_time,
-            aspect,
+        FieldCameraView::orbit(
+            focus,
+            pitch,
+            std::f32::consts::FRAC_PI_2 - angle,
+            ground / pitch.cos(),
+            FOV_Y,
         )
     }
 
@@ -656,7 +659,7 @@ mod debug_orbit_tests {
         let pitch = 0.85f32.atan();
         assert!(
             (pitch.tan() - 0.85).abs() < 1e-5,
-            "the stored angle round-trips to the ratio orbit_camera_mvp takes"
+            "the stored angle is the 0.85 eye-height ratio"
         );
         assert!(pitch > d::PITCH_MIN && pitch < d::PITCH_MAX);
     }

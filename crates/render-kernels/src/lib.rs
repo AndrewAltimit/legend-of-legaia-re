@@ -53,6 +53,7 @@ pub mod sky_fill;
 pub mod sprite_arm;
 pub mod ssao;
 pub mod streak_pass;
+pub mod system_patch;
 pub mod temporal_aa;
 pub mod ui_tint;
 pub mod vram_capture;

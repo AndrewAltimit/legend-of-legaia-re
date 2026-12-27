@@ -37,7 +37,7 @@
 //! centred on `z = 0` with the symbol on the payline at `z = -512`, i.e. behind
 //! the glass. The depth-cue shade peaks at `z = -0x200`, which is exactly that
 //! payline face - the rest of the cylinder fades to black, and that fade is what
-//! hides the near half of each reel without a backface cull.
+//! hides the far half of each reel without a backface cull.
 //!
 //! ## Projection
 //!

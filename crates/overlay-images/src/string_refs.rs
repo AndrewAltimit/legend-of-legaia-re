@@ -41,6 +41,13 @@ impl StrRef {
             Self::Word(va) => word(va),
             Self::Pair { lui, lo } => {
                 let (l, c) = (word(lui)?, word(lo)?);
+                // A PAL build that keeps the string in a pointer table has
+                // no such pair; its map lays the table's word here instead
+                // (an `alias` line of `crates/prot/data/build-map`). No
+                // instruction reads as an address inside the image.
+                if (base_va..base_va + image.len() as u32).contains(&l) {
+                    return Some(l);
+                }
                 let rt = (l >> 16) & 0x1F;
                 if l >> 26 != 0x0F || rt == 0 || (c >> 21) & 0x1F != rt {
                     return None;
@@ -88,6 +95,20 @@ mod tests {
     fn put(img: &mut [u8], va: u32, w: u32) {
         let o = (va - BASE) as usize;
         img[o..o + 4].copy_from_slice(&w.to_le_bytes());
+    }
+
+    #[test]
+    fn a_table_word_laid_over_a_pair_is_the_address() {
+        let table = [(
+            0x8001_0800,
+            StrRef::Pair {
+                lui: 0x8001_0100,
+                lo: 0x8001_0104,
+            },
+        )];
+        let mut img = vec![0u8; 0x1000];
+        put(&mut img, 0x8001_0100, 0x8001_0A24);
+        assert_eq!(resolve(&table, &img, BASE, 0x8001_0800), 0x8001_0A24);
     }
 
     #[test]

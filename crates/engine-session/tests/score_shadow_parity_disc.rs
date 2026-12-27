@@ -122,10 +122,17 @@ fn the_calcs_ahead_are_the_calcs_the_world_reaches() {
     .expect("enter dohaty");
     s.host.world.toggles.field_cost_score_notes = true;
     let mut rows = Vec::new();
+    let mut owned = 0;
     for _ in 0..600u32 {
         s.tick().expect("tick");
+        // The records a score has keyed are its instruments' voices, and stay
+        // its own: a shadow with no bank keys none.
+        let voices = s.score_shadow.voices();
+        assert!(voices >= owned && voices <= 24, "{owned} -> {voices}");
+        owned = voices;
         rows.push((s.score_shadow.starts(), s.score_shadow.blank_cycles()));
     }
+    assert!(owned > 0, "the score owns voices");
     let (mut held, mut loud) = (0, 0);
     for w in rows.windows(5) {
         // One score playing across the ticks, started before the first of

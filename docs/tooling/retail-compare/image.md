@@ -14,7 +14,8 @@ display scans out from the same origin
 The compared frame is therefore the top `224` rows of the display crop; the rows below
 are never drawn. The port keeps a `320 x 240` logical screen whose row `y` is retail's
 draw row `y` (the `OFY = 114` bias puts the GTE origin on the same row in both). A state
-whose display is not `320` wide is not scored; every seeded corpus state's is.
+whose display is not `320` wide is not scored. Every seeded state in the corpus is `320`
+wide.
 
 ### Drawing for the comparison
 
@@ -35,7 +36,7 @@ PCSX-Redux](divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)):
 
 The child for such a state runs with `LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux`
 (`PsxTexelRule::PcsxRedux`), so the score measures the engine and not the rasteriser of
-the capture. A Mednafen capture matches the console's rule.
+the capture. A Mednafen capture follows the console's rules.
 
 Any other render mode is a capture at an integer scale `s` of the stage (engine row
 `s * y` is retail row `y`), whose top `224 * s` rows are box-filtered down by `s`. Those
@@ -65,8 +66,9 @@ engine frame would match it.
 The engine frame comes from `play-window`, run as a child in a scratch directory. Three
 settings keep its frame comparable:
 
-- The options file pins `camera_distance = "retail"`. The window's interactive default
-  frames the field further out than retail, and a comparison at that distance would
+- The options file pins `camera_distance = "retail"`. The window's default for
+  players shows the field from further away than retail, and a comparison at
+  that distance would
   measure the zoom.
 - Every presentation enhancement that the window defaults on is turned off: enhanced
   lighting, the volumetric ground fog, the camera-occlusion fade (it dissolves the walls
@@ -78,21 +80,22 @@ settings keep its frame comparable:
   the random stream in fogged scenes would change with the load on the machine.
 
 The report writes `retail | engine | |diff|` side by side for every scored state. Those
-PNGs are retail pixels; the report directory must stay gitignored (`captures/` is).
+PNGs contain retail pixels; the report directory must stay gitignored (`captures/` is).
 
 ## The pixel scores
 
-A frame can reach an `exact` of 1. A save state holds the ordering table and the frame,
+A frame can reach an `exact` of 1. A save state contains the ordering table and
+the frame,
 so retail's own packets can be drawn again under the rules of the GPU that drew them.
-Where the state still holds the displayed frame's table, that raster reproduces the frame
+Where the state still has the displayed frame's table, that raster reproduces the frame
 to the last pixel on both emulators (`karisto_overworld_resident` on Mednafen,
 `map03_field_door_hop` on PCSX-Redux). A difference in a pixel therefore comes from one of
 two sources:
 
 - from the engine: a vertex, a texel, a colour or a draw that retail did not have
 - from the timing: the state is drawn a pass early or late, so a walking NPC, a scrolling
-  fog sheet or a clip is on another frame. Most battle states hold a later table than the
-  frame on screen, and for those the state alone does not show which it is.
+  fog sheet or a clip is on another frame. Most battle states have a later table than the
+  frame on screen, and for those the state does not show which of the two sources it is.
 
 The two emulators follow different rules:
 
@@ -110,8 +113,9 @@ The report's table gives both scores per class and emulator. A high `step` with 
 `exact` points to colour arithmetic or a light level one unit off. A low `step` points to
 texels or geometry out of place.
 
-A third figure, `moved`, counts the pixels past one step whose retail colour is on a
-neighbouring engine pixel. The loss of a still, like that of a film, is therefore split
+A third figure, `moved`, counts the pixels more than one step off whose retail
+colour is found on a neighbouring engine pixel. The loss of a still, like that
+of a film, is therefore split
 into colour arithmetic (`step - exact`), placement (`moved`) and the rest
 (`ImageScore::loss_split`), and the report's table sums the three in pixels. [The register
 of pixel reasons](../pixel-reasons.md) records which of those pixels have a known cause.
@@ -133,7 +137,7 @@ see which part of the difference comes from the engine.
 The smoke tier checks the two render modes that players use: the clean rasteriser at
 the window's `3x` stage, and the same with the enhancements. They are not what retail
 draws, so they do not count for the score or the ratchet. A run in either mode finds a
-black frame, a pass that stopped drawing, or a misplaced stage:
+black frame, a render pass that stopped drawing, or a misplaced stage:
 
 ```bash
 scripts/ci/retail-compare.py --all --smoke clean      # --retail
@@ -174,22 +178,22 @@ Genesis Tree burst's long rays in `vozz_tree_burst`, is drawn by both the
 smoke frame and that state's accuracy frame.
 
 The smoke tier never writes or checks the ratchet: `--render` with `--bless` / `--check` is
-refused. Patched-disc states are left out, as they are of the ratchet.
+refused. Patched-disc states are left out, as they are from the ratchet.
 
 <a id="one-binary-one-frame"></a>
 
 ## Repeatability of a frame
 
 Two runs of one binary on one state produce the same PNG byte for byte, because a gated
-child is tick-locked and every seed is an environment variable. The pixel ratchet's margin
-is for another GPU, whose float rounding can move a vertex that lands on a pixel boundary
-and with it one polygon's edge.
+child is tick-locked and every seed is an environment variable. The pixel ratchet has a
+margin because another GPU can round floats differently. That can move a vertex on a pixel
+boundary, and one polygon's edge with it.
 
 If two runs differ, make these checks in order:
 
 1. The child's `capture at tick` line. If the tick is the same, the gate is not the cause.
-2. The draw census's CPU VRAM (`LEGAIA_DIAG_DRAWS`). If it is identical, no texel or CLUT
-   clock is the cause.
+2. The draw census's CPU VRAM (`LEGAIA_DIAG_DRAWS`). If it is identical, the cause is not a
+   texel or a CLUT animation.
 3. The census's per-triangle file for one family (`LEGAIA_DIAG_DRAW_TRIS`). It shows
    whether the mesh-space corners moved or only their screen positions.
 
@@ -201,9 +205,9 @@ key order.
 
 ## Comparing a frame draw by draw
 
-A block score shows where a frame differs. A per-draw comparison shows which draw makes
-it differ. The retail side of a per-draw comparison needs no emulator: a state's RAM
-holds the frame's packets on its ordering tables
+A block score shows where a frame differs. A per-draw comparison shows which draw makes it
+differ. The retail side of that comparison needs no emulator, because a state's RAM
+contains the frame's packets on its ordering tables
 (`mednafen-state display-list --json`, `scripts/mednafen/display-list.py`
 for a PCSX-Redux state), each with its CLUT, tpage, screen corners and
 colour. The engine side is the draw census (`legaia_engine_system::draw_census`):
@@ -228,8 +232,8 @@ winding test, so if the engine's count for a family is about twice retail's and 
 windings, retail's `NCLIP` removes half of it. Player, NPC and effect
 meshes are not in the census. With `LEGAIA_DIAG_DRAW_TRIS=<clut hex>` beside
 it, the child also writes that family's triangles one per line
-(`<path>.tris`: draw index, screen corners, clip `w`, mesh-space corners), the per-packet level
-to match against the display list's corners when a family's count differs.
+(`<path>.tris`: draw index, screen corners, clip `w`, mesh-space corners). Match these
+against the display list's corners when a family's count differs.
 
 ### A battle frame primitive by primitive
 
@@ -265,13 +269,14 @@ gives both counts, the pairs' offset and bucket difference, and the packets
 missing (retail only), extra (engine only) or moved past `--moved` pixels, each
 with its draw and primitive index.
 
-The state's two tables are the RAM's frame and the one before it, not the
-frame on screen: a drive's displayed frame is `2 * step` vsyncs older
-([the displayed frame](displayed-frame.md)), and neither table
-holds it any more. The census is therefore compared with the tables on the engine's
+The state's two tables are the RAM's frame and the one before it. Neither is the frame on
+screen, which is `2 * step` vsyncs older on a battle drive ([frame of a
+drive](displayed-frame.md)). The census is therefore compared with the tables on the
+engine's
 own copies of those frames: run the kept `cmd.sh` with `LEGAIA_DIAG_CAPTURE_TICK`
-moved `step` and `2 * step` ticks past the capture tick. On those frames the
-census's bucket is retail's to the entry. On `battle_rugi_rogue_element_change_mid_cast`
+moved `step` and `2 * step` ticks past the capture tick. On those frames the census gives
+the same ordering-table entry as retail for every primitive. On
+`battle_rugi_rogue_element_change_mid_cast`
 every cone of the two frames matches the two tables, which showed that the
 still's difference comes from the cones' yaw clock
 ([cast-module](../../subsystems/cast-module/notes-enemy-casts.md#prot-0964-element-change-rogue-wind--thunder--flame)).
@@ -284,8 +289,8 @@ member's equipment, each actor's seat, heading, mode word and tint, and every
 live effect sprite. `LEGAIA_DIAG_CAPTURE_VRAM=<path>` beside it writes the
 battle VRAM for a byte comparison against `mednafen-state vram-dump
 --out-bin`, and `LEGAIA_DIAG_FX_ALL=1` prints every effect sprite's projected
-screen centre and quad bounds each frame, the engine side of the display
-list's effect packets.
+screen centre and quad bounds each frame. Compare that output with the display list's
+effect packets.
 
 <a id="the-frames-either-side-of-a-gated-capture"></a>
 
@@ -295,9 +300,9 @@ A gated child captures one frame, and a draw the retail frame shows may be
 missing from it or only early or late. The child logs the tick it captured on
 (`capture at tick N`), and `LEGAIA_DIAG_CAPTURE_TICK=<tick>` beside a kept
 `cmd.sh` takes the frame at that world tick instead of on the gate, with
-every seed and drive still running. Such frames around `N` showed, for
-example, that Tail Fire's hit rays were drawn forty ticks ahead of the gate: the fold was
-on the wrong edge, and no effect was missing
+every seed and drive still running. Such frames around `N` showed, for example, that Tail
+Fire's hit rays were drawn forty ticks ahead of the gate. The effect was not missing. Its
+rays closed at the wrong end
 ([battle-action](../../subsystems/battle-action/inner-dispatch.md#a-monsters-cast-lands-from-its-homing-flight)).
 
 ## Case notes
@@ -307,7 +312,7 @@ on the wrong edge, and no effect was missing
 ### Text box during a running record
 
 `retock_innkeeper_talk_open` shows the innkeeper's question box with no
-picker, while the talk (`retock` `P1[26]`) is parked on `AD F8 08` at
+picker, while the talk (`retock` `P1[26]`) is waiting on `AD F8 08` at
 `+0xAC`, past the Yes branch's player ops, and the pager word
 `_DAT_801F2734` reads `4`. State `4` is the idle state that
 a `0x24` dispatch leaves. It keeps the rows and goes on drawing them, and
@@ -319,14 +324,14 @@ the frame scores `0.994`. Without this, the frame at the same PC would have no b
 
 ### Native size and the box filter
 
-At the native size a one-pixel feature counts at full strength in its block. A `3x`
-capture, box-filtered down, spreads it over a third of a block. A difference that the
-clean mode scores as a match can therefore fail a block at the native size. Two such
-cases come from timing and effect content:
+At the native size a one-pixel feature counts at full strength in its block. A `3x` capture
+that is box-filtered down spreads it over a third of a block. A difference that the clean
+mode scores as a match can therefore fail a block at the native size. There are two such
+cases, one caused by timing and one by effect content:
 
-- `cort_guilty_cross_mid_cast`: Guilty Cross's sphere draws three pixels narrow on its
-  right edge. That is the sphere and camera of three ticks after the frame retail shows.
-  Taken at `LEGAIA_DIAG_CAPTURE_TICK` three ticks before the drive's frame, the edge
+- `cort_guilty_cross_mid_cast`: the right edge of Guilty Cross's sphere is three pixels
+  short. The sphere and camera are those of three ticks after the frame that retail shows.
+  With `LEGAIA_DIAG_CAPTURE_TICK` set three ticks before the drive's frame, the edge
   matches retail's to the pixel and the frame scores `0.988` (`0.965` / `0.988` / `0.974`
   / `0.947` at twelve / nine / six / three ticks before the gate tick).
 
@@ -339,10 +344,10 @@ cases come from timing and effect content:
   - At the gate tick the engine's camera is two vsyncs of arm 1's TR z drift past the
     RAM's (glide target `3428` against `3420`).
   - Arm 1 drifts TR z `4 * step` and drains its word `scalar * step` on every pass
-    (`0x801F6CC4..0x801F6D0C`), so the two stay locked. The drift only stays in place
-    once arm 0's shot has landed, since the walker stores TR z back on its endpoint until
-    then.
-  - Retail's tween table holds the shot's TR z increment at `33` (endpoint `3276`), so
+    (`0x801F6CC4..0x801F6D0C`), so the two change together. The drift only has an effect
+    once arm 0's shot has reached its endpoint, because the walker stores TR z back on the
+    endpoint until then.
+  - Retail's tween table has the shot's TR z increment at `33` (endpoint `3276`), so
     retail's arm 0 started the shot under `4333`. The replay's `0x6F` pull-in gives arm 0
     TR z `4333`, so its increment is `34` and it lands one pass sooner against the drift:
     at word `760` where retail's lands at `744`.

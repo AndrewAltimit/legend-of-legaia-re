@@ -33,6 +33,7 @@ depends on it. Hosts, tools and tests name its modules directly
 | `ground_sheet` | The flat sheets a map ends its open ground with, repeated for a picture wider than 4:3. |
 | `sea_apron` | The overworld's open sea repeated past the map's edge, for a picture wider than 4:3. |
 | `ground_apron` | Open field ground run on past its piece of the floor grid, for a picture wider than 4:3. |
+| `pit_surround` | Whether the camera looks down into Rim Elm's Genesis Tree pit, where the frame clears to black. |
 | `clut_walk_anim` | The CLUT-walk shimmer: installs a scene's walker table and steps it over a VRAM. |
 | `expansion_map` | An expansion-pack map as a scene's field layer: the synthetic `.MAP` image built from the map's tiles, its detail and terrain meshes, and the `Scene::overrides` seat it rides ([`expansion-pack-maps.md`](../../docs/formats/expansion-pack-maps.md)). |
 | `cd_dma` / `overlay_loader` / `stream_file` | The CD streaming reader host traits, the `ProtIndex`-backed host, the overlay loaders and the dual-mode stream-file API. |

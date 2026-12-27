@@ -417,6 +417,8 @@ impl LegaiaRuntime {
     /// `play-window --expansion <pack> --map <id>`. Returns the state JSON
     /// [`Self::enter_field`] returns.
     pub fn enter_expansion_map(&mut self, map_id: &str, spawn: &str) -> Result<String, JsValue> {
+        // As `enter_field`: the map list is up beside an open pause menu.
+        self.play_menu_close();
         self.enter_expansion_map_core(map_id, spawn)
             .map_err(|e| JsValue::from_str(&e))
     }
@@ -563,6 +565,11 @@ impl LegaiaRuntime {
             .as_ref()
             .map(|s| s.name.clone())
             .unwrap_or_default();
+        // A picked map moves the picker party's Ra-Seru to its place in the
+        // story, as a picked scene does.
+        if seat.is_none() {
+            host.world.fit_picker_ra_seru(&base);
+        }
         let preset = host.world.expansion.map.as_ref().map(|m| m.def.camera);
         self.scene_host.camera_mut().reset_for_scene_entry();
         if let Some(distance) = preset.and_then(camera_distance) {

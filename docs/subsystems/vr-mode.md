@@ -29,17 +29,17 @@ page's `play-app.js` / `play-view-*.js`.
 
 ## Contents
 
-- [Where the render path forks](#where-the-render-path-forks)
+- [Differences in the render path](#differences-in-the-render-path)
 - [The world -> XR transform](#the-world---xr-transform) · [why the world is mirrored](#why-the-world-is-mirrored)
-- [World scale, and what it means to "be there"](#world-scale-and-what-it-means-to-be-there)
+- [World scale](#world-scale)
 - [Viewing modes: first-person](#viewing-modes-first-person)
 - [Spawn placement](#spawn-placement)
-- [Locomotion + controls](#locomotion--controls)
+- [Controls](#controls)
 - [Availability + diagnostics](#availability--diagnostics)
 - [Session lifecycle](#session-lifecycle)
 - [Verification](#verification)
 
-## Where the render path forks
+## Differences in the render path
 
 The flat renderer stays the single source of geometry. `TmdRenderer`
 (`webgl-tmd.js`) is untouched: VR uploads no mesh, compiles no shader and
@@ -129,9 +129,9 @@ This keeps the shading correct (the net world -> clip determinant sign
 matches the flat path, so `u_normal_sign = -1` still holds) and keeps the
 VR image oriented like the page the user just pressed the button on.
 Stereo is unaffected: both eyes view the same mirrored scene from their
-true XR positions, so depth and parallax are exactly as the device intends.
+true XR positions, so depth and parallax are correct.
 
-## World scale, and what it means to "be there"
+## World scale
 
 | Page | Units/metre | What that makes the scene |
 |---|---|---|
@@ -162,7 +162,7 @@ Pages with a single framing (the viewer / game-world full-map view) attach
 no modes and behave exactly as before modes existed.
 
 **Play page: `Spectator` / `First-person`.** Spectator is the free-flying
-camera in the running world, spawned where the follow camera sits.
+camera in the running world, starting at the position of the follow camera.
 First-person is *what Vahn sees*: the rig's floor origin is pinned to the
 player actor's feet every XR frame (read back *after* the engine tick, so
 the engine - not the headset - owns the walk), and the world scale is
@@ -187,8 +187,7 @@ Walkability and wall collision therefore apply exactly as on foot, and the
 rig follows whatever the engine actually let the player do. The player
 mesh is dropped from the eye draws (the viewer is inside it) and the
 third-person occluder cull is disabled (there is no lens-to-player segment
-to occlude). Trigger or A maps to Cross (talk / confirm), B to Circle, so
-NPC dialogue works from inside the world.
+to occlude). Trigger or A maps to Cross (talk / confirm), B to Circle, so you can talk to NPCs.
 
 **World overview: `Diorama` / `On the ground`.** Diorama is the 2000
 units/m tabletop continent. On the ground is human scale (76 units/m, the
@@ -221,7 +220,7 @@ Heading is the flat camera's heading: the orbit camera at yaw `psi` looks
 along `(-sin psi, cos psi)`, and VR yaw 0 faces world `-Z`, so the spawn
 yaw is `PI - psi`.
 
-## Locomotion + controls
+## Controls
 
 Smooth locomotion on the left stick, comfort-first turning on the right.
 There is no teleport arc: outside the play page's first-person mode the

@@ -22,17 +22,17 @@
     <figcaption>The driver <code>scripts/ci/cast-sequence.py</code> runs the three stages and caches each one until something it depends on changes. The scorer is <code>legaia-engine cast-sequence-score</code> (<code>crates/parity</code>); a disc-free test pins the pairing rule on synthetic recordings.</figcaption>
   </figure>
   <details class="disclosure" id="terms">
-    <summary>Terms: action state, band, cast module, arm, pass, seat and others</summary>
-  <p>The terms below come from the battle code. The <a href="../reference/glossary.html">glossary</a> has the full list; these are the ones used on this page.</p>
+    <summary>Terms used on this page</summary>
+  <p>Most of these terms come from the battle code. The <a href="../reference/glossary.html">glossary</a> has the full list.</p>
   <dl class="kv terms">
-    <dt>Action state</dt><dd>The value of the battle's <a href="../subsystems/battle-action.html">action state machine</a>, which plays a chosen action out: the walk-in, the swings or the cast, the damage, the walk back. States are written in hex, such as <code>0x28</code>, the cast begin.</dd>
-    <dt>Band</dt><dd>A contiguous range of action-state values. The state machine has one band per kind of action, and this page names five of them: the strike states (<code>0x14</code>&ndash;<code>0x20</code>, an attack chain), the cast states or magic band (<code>0x28</code>&ndash;<code>0x2E</code>, a spell or an item), the summon band (<code>0x32</code>&ndash;<code>0x38</code>), the capture band (<code>0x6E</code>&ndash;<code>0x71</code>, which drives the paged cast module) and the Done band (<code>0x50</code>&ndash;<code>0x52</code> and <code>0x5A</code>, the cleanup every action ends in). The full table is on <a href="../subsystems/battle-action.html">the action state machine</a> page.</dd>
-    <dt>Cast module</dt><dd>One of 64 small overlays, each the program for a summon or special attack, paged in for the length of the cast (<a href="../subsystems/cast-module.html">cast module</a>). A module steps through its own phases.</dd>
+    <dt>Action state</dt><dd>The value of the battle's <a href="../subsystems/battle-action.html">action state machine</a>, which plays a chosen action from start to finish: the walk-in, the swings or the cast, the damage, the walk back. States are written in hex, such as <code>0x28</code>, the cast begin.</dd>
+    <dt>Band</dt><dd>A contiguous range of action-state values. The state machine has one band per kind of action, and this page names five of them: the strike states (<code>0x14</code>&ndash;<code>0x20</code>, an attack chain), the cast states or magic band (<code>0x28</code>&ndash;<code>0x2E</code>, a spell or an item), the summon band (<code>0x32</code>&ndash;<code>0x38</code>), the capture band (<code>0x6E</code>–<code>0x71</code>, which runs the loaded cast module) and the Done band (<code>0x50</code>&ndash;<code>0x52</code> and <code>0x5A</code>, the cleanup every action ends in). The full table is on <a href="../subsystems/battle-action.html">the action state machine</a> page.</dd>
+    <dt>Cast module</dt><dd>One of 64 small overlays (<a href="../subsystems/cast-module.html">cast module</a>). Each is the program for a summon or special attack, and is loaded only while the cast runs. A module steps through its own phases.</dd>
     <dt>Arm</dt><dd>One case of a state machine: the code that runs for one action state, or for one phase of a cast module. (On the differential pages the same word means one direction of a conditional branch.)</dd>
-    <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A pass is one run of the game's per-frame logic. The frame step is how many vsyncs the game decided a pass should span, from one to four, according to how costly recent frames were.</dd>
-    <dt>Seat</dt><dd>A fighter's slot in the battle's actor table, in retail's numbering: seats <code>0</code>&ndash;<code>2</code> are the party, monster <code>k</code> sits at seat <code>3 + k</code>, and a summon's creature is staged at seat <code>7</code>. The engine numbers its own slots differently, and its recorder maps them back to retail's.</dd>
-    <dt>Harness seat</dt><dd>A value the test harness copies from the retail recording into the engine before comparing, so both sides start from the same place. The game code is not changed, and the page says so wherever one is used. ("To seat" is to place the engine on such a value.)</dd>
-    <dt><code>rand()</code> stream</dt><dd>The sequence of numbers the game's random generator hands out from one seed word.</dd>
+    <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A pass is one run of the game's per-frame logic. The frame step is how many vsyncs the game gives each pass, from one to four. The game chooses it from how long recent frames took.</dd>
+    <dt>Seat</dt><dd>A fighter's slot in the battle's actor table, in retail's numbering: seats <code>0</code>–<code>2</code> are the party, monster <code>k</code> has seat <code>3 + k</code>, and a summon&rsquo;s creature has seat <code>7</code>. The engine numbers its own slots differently, and its recorder maps them back to retail's.</dd>
+    <dt>Harness seat</dt><dd>A value the test harness copies from the retail recording into the engine before comparing, so that both sides start from the same place. The game code is not changed. This page says where one is used. "To seat" means to set such a value in the engine.</dd>
+    <dt><code>rand()</code> stream</dt><dd>The sequence of numbers that the game&rsquo;s random generator returns, starting from one seed word.</dd>
   </dl>
   </details>
 </section>
@@ -50,26 +50,26 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <p>To record several casts, use <code>cast-sequence-batch.py</code>. It makes the retail recordings in parallel, then runs the engine one cast at a time.</p>
   <p>The driver builds <code>legaia-engine</code> with the <code>oracles</code> feature, which the scorer and the recorder's frame shots need. Output lands under <code>captures/cast-sequence/&lt;state&gt;_&lt;spell&gt;/</code>, which is gitignored.</p>
   <details class="disclosure" id="flags">
-    <summary>Flags: what to film, what to copy from retail, what to log</summary>
+    <summary>Flags</summary>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
     <tbody>
-      <tr><td><code>--caster</code> / <code>--target</code></td><td>The seat whose queue is rewritten and the seat it aims at. A caster seat of 3 or more is a monster.</td></tr>
-      <tr><td><code>--monster-pick</code></td><td>Write a monster's cast where its AI pick returns, so any battle state that reaches the monster's turn records any spell it owns a clip for.</td></tr>
-      <tr><td><code>--item</code>, <code>--spirit</code></td><td>Film a battle item (the flutes included) or a Spirit turn instead of a spell. The target must be seated (and fallen, for a Phoenix); <code>--party-hp</code> gives a healing item a wound to heal.</td></tr>
-      <tr><td><code>--physical</code></td><td>Film the strike a harvested state already holds instead of injecting a cast; <code>--strike-deal</code> gives the engine the random values that retail's strike used.</td></tr>
-      <tr><td><code>--hit-trace</code></td><td>Log the <code>rand()</code> seed word every melee hit draws from on the retail side (breakpoint core), at the head of the strike kernel's hit body; <code>--strike-deal</code> then deals those words, blocked swings included. A cast whose hits are the melee kernel's (Astral Slash's four-beat clip) takes the words alone. The same run writes each landed hit's damage roll (its inputs and both rolled sides) to <code>damage.csv</code>, and traced words go out in hit order, not by vsync, since retail's vsyncs count slow frames the engine does not run.</td></tr>
+      <tr><td><code>--caster</code> / <code>--target</code></td><td>The seat whose action queue is rewritten, and the seat it targets. A caster seat of 3 or more is a monster.</td></tr>
+      <tr><td><code>--monster-pick</code></td><td>Replace a monster&rsquo;s action just after its AI has chosen one. Any battle state that reaches the monster&rsquo;s turn can then record any spell for which the monster has an animation clip.</td></tr>
+      <tr><td><code>--item</code>, <code>--spirit</code></td><td>Film a battle item (the flutes included) or a Spirit turn instead of a spell. The target must be in the battle, and must have fallen if the item is a Phoenix. <code>--party-hp</code> lowers HP so that a healing item has an effect.</td></tr>
+      <tr><td><code>--physical</code></td><td>Film the strike that is already in progress in a harvested state, instead of injecting a cast; <code>--strike-deal</code> gives the engine the random values that retail's strike used.</td></tr>
+      <tr><td><code>--hit-trace</code></td><td>Log the <code>rand()</code> seed word every melee hit draws from on the retail side (breakpoint core), at the head of the strike kernel's hit body; <code>--strike-deal</code> then gives those words to the engine, including the words for blocked swings. For a cast whose hits use the melee code (Astral Slash&rsquo;s clip with four hits), only the words are used. The same run writes each landed hit's damage roll (its inputs and both rolled sides) to <code>damage.csv</code>, and traced words go out in hit order, not by vsync, since retail's vsyncs count slow frames the engine does not run.</td></tr>
       <tr><td><code>--retail-steps</code></td><td>Run the engine on the recording's own frame steps, a harness seat. The differences that remain do not come from the frame's cost.</td></tr>
-      <tr><td><code>--rand-at &lt;state&gt;:&lt;phase&gt;</code></td><td>Hold the engine's <code>rand()</code> stream on retail's seed word under one cast key.</td></tr>
+      <tr><td><code>--rand-at &lt;state&gt;:&lt;phase&gt;</code></td><td>Set the engine&rsquo;s <code>rand()</code> stream to retail&rsquo;s seed word under one cast key.</td></tr>
       <tr><td><code>--popup-trace</code></td><td>Retail: every damage numeral&rsquo;s projected square, its depth and the GTE view.</td></tr>
       <tr><td><code>--ribbon-trace</code></td><td>Retail: every streak-ribbon call with its seed word, anchor, projected corners and GTE view.</td></tr>
-      <tr><td><code>--no-cast-rand</code></td><td>Let a spell film enter the cast on the replay&rsquo;s own <code>rand()</code> stream instead of the default seat on retail&rsquo;s word at the cast&rsquo;s begin.</td></tr>
+      <tr><td><code>--no-cast-rand</code></td><td>Let a spell film start the cast on the replay&rsquo;s own <code>rand()</code> stream. By default the stream is set to retail&rsquo;s word at the start of the cast.</td></tr>
       <tr><td><code>--gte-at &lt;va,..&gt;</code></td><td>Record the GTE control registers each time retail enters one of these routines.</td></tr>
       <tr><td><code>--rand-callers</code></td><td>Record each <code>rand()</code> draw's caller on both sides, retail's <code>ra</code> and the engine's call site, matched by seed word.</td></tr>
-      <tr><td><code>--rand-force</code></td><td>Open every pass of the film on the <code>rand()</code> word retail's pass opened on, in every state (<a href="cast-sequence-oracle-scores.html#strict-score">the strict film score</a>).</td></tr>
-      <tr><td><code>--rand-track</code></td><td>Seat every module-band pass on the <code>rand()</code> word retail's frame before it ended on, for an arm that draws on every pass.</td></tr>
-      <tr><td><code>--retail-parts</code></td><td>Log every live move-VM part per vsync on the retail side, to read beside the engine's <code>parts.csv</code>; it walks the lists the frame driver walks.</td></tr>
+      <tr><td><code>--rand-force</code></td><td>Start every pass of the film on the same <code>rand()</code> word as retail&rsquo;s pass, in every state (<a href="cast-sequence-oracle-scores.html#strict-score">the strict film score</a>).</td></tr>
+      <tr><td><code>--rand-track</code></td><td>Set the <code>rand()</code> word at the start of every module-band pass to the word at the end of retail&rsquo;s previous frame. Use this for an arm that draws on every pass.</td></tr>
+      <tr><td><code>--retail-parts</code></td><td>Log every live move-VM part per vsync on the retail side, to compare with the engine&rsquo;s <code>parts.csv</code>. It reads the same lists as the frame driver.</td></tr>
       <tr><td><code>--recapture</code> / <code>--reseed</code> / <code>--rerecord</code></td><td>Redo one cached stage.</td></tr>
     </tbody>
   </table>
@@ -78,12 +78,12 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
 
   <h3 id="cso-runs">Repeatability and caching</h3>
   <ul class="bullets">
-    <li>A retail recording is a <a href="pcsx-redux-automation.html#headless-runs">headless</a> emulator at 1x (<code>--window</code> opens one). It holds no display lock, and several run side by side through <code>cast-sequence-batch.py</code>; the engine runs follow one at a time.</li>
-    <li>Each stage is reused until something it depends on changes, so an <code>--engine-only</code> with nothing changed goes straight to the score.</li>
-    <li>The engine stage reads the recording state&rsquo;s RAM through <code>pcsxr-state</code> (the frame-cost ring, the guard stance) and refuses to run when that binary is not built; <code>--no-build</code> does not build it. Without those values the enemy films score <code>.03</code> to <code>.10</code> lower.</li>
-    <li>Two recordings of one cast are not byte-identical, in a window or not, because the emulator&rsquo;s SPU runs on wall-clock time and moves the game&rsquo;s adaptive frame step. A difference smaller than the one between two retail runs is noise.</li>
-    <li>Do not score against a traced recording. A breakpoint-core flag stops the emulator on every hit and moves retail's own frames: a Mule (<code>0x9B</code>) recording with <code>--retail-parts --fx-spawns</code> enters arm 15 five vsyncs late and draws none of its words, so one engine film scores <code>.896</code> against it and <code>.988</code> against a plain recording. Read a traced recording's CSVs; score against one made without breakpoints.</li>
-    <li>These are the same in every run: the action-state and module-phase path, the HP columns, the sound cues and the game-frame count to within one.</li>
+    <li>A retail recording is a <a href="pcsx-redux-automation.html#headless-runs">headless</a> emulator at 1x (<code>--window</code> opens one). It does not need the display lock, and several can run side by side through <code>cast-sequence-batch.py</code>; the engine runs follow one at a time.</li>
+    <li>Each stage is reused until something it depends on changes, so <code>--engine-only</code> with nothing changed only computes the score.</li>
+    <li>The engine stage reads the recording state&rsquo;s RAM through <code>pcsxr-state</code> (the frame-cost ring, the guard stance) and stops with an error if that binary is not built. <code>--no-build</code> does not build it. Without those values the enemy films score <code>.03</code> to <code>.10</code> lower.</li>
+    <li>Two recordings of one cast are not byte-identical, even headless, because the emulator&rsquo;s SPU runs on wall-clock time and this changes the game&rsquo;s adaptive frame step. A difference smaller than the one between two retail runs is noise.</li>
+    <li>Do not score against a traced recording. A flag that uses the breakpoint core stops the emulator on every hit, and this changes the timing of retail&rsquo;s frames: a Mule (<code>0x9B</code>) recording with <code>--retail-parts --fx-spawns</code> enters arm 15 five vsyncs late and draws none of its words, so one engine film scores <code>.896</code> against it and <code>.988</code> against a plain recording. Use a traced recording only for its CSV files, and score against a recording made without breakpoints.</li>
+    <li>These are the same in every run: the sequence of action states and module phases, the HP columns, the sound cues and the game-frame count to within one.</li>
   </ul>
 </section>
 
@@ -97,20 +97,20 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
     <li>the strip rows (<code>retail | engine | |diff|</code>);</li>
     <li>the sound score.</li>
   </ol>
-  <p>The segment table shows the timing. If the lengths differ, the port&rsquo;s timing is wrong there. A one-tick engine segment against a long retail one is an arm the engine runs through without its countdown.</p>
-  <h3 id="limits">Uncontrolled differences</h3>
+  <p>The segment table shows the timing. If the lengths differ, the port&rsquo;s timing is wrong there. If a segment is one tick long in the engine and much longer on retail, the engine is running that arm without its countdown.</p>
+  <h3 id="limits">Differences that the setup does not remove</h3>
   <aside class="callout callout-limit">
     <p class="callout-title">Limits</p>
     <ul class="bullets">
-      <li><strong>The fight is the state's.</strong> A state the corpus cannot image has no engine side.</li>
-      <li><strong>The cast starts from the first prompt.</strong> Ground pairs and facings carry over (an earlier actor leaves its seat turned, and the range law measures a target by its turned body point: unturned, Gala stood out of Xain&rsquo;s reach and Bloody Horns skipped its walk-in); status, HP already lost and the camera history an earlier action left do not, so the frames before the module takes the camera can differ on framing alone.</li>
-      <li><strong>Damage and <code>rand()</code> are not aligned</strong> unless <code>--rand-at</code> holds the stream on one key or <code>--rand-track</code> on every band pass, so popups and HP readouts can differ.</li>
-      <li><strong>The target has to suit the spell.</strong> A heal aimed at a monster parks the module; the probe quits on a park and the driver reports it.</li>
-      <li><strong>A cast longer than the grab cap is cut</strong> unless the cap is raised.</li>
-      <li><strong>A flute's sparks are random.</strong> The Spikefish's anger marks and rays land elsewhere on each side, so its last arms score low with camera, creature and cues all matching.</li>
-      <li><strong>A stage&rsquo;s cyclers and scrollers are set to retail&rsquo;s clock.</strong> The seat gives a mode-3 cycler the state&rsquo;s adds, rates, program position and capture and runs it on to the recording&rsquo;s cast begin, and rolls each seeded scroller rect on by the vsyncs between the state and the recording&rsquo;s first row, so the evolved Cort&rsquo;s flame-streak backdrop matches retail&rsquo;s through Doomsday (that cast&rsquo;s film, action id <code>0xB6</code>, reads <code>.990</code> on retail&rsquo;s steps).</li>
-      <li><strong>A physical film seats the state&rsquo;s body pairs on the gate.</strong> A capture module&rsquo;s arm frames its shot on the caster&rsquo;s stored body pair, which the replay&rsquo;s own pose decode stood elsewhere (Ogre&rsquo;s Power Charge).</li>
-      <li><strong>A spell film starts on the state&rsquo;s effects and body pairs.</strong> The effect pool is the state&rsquo;s own, moved on by the few passes between the state and the cast, so dust from an earlier turn settles where retail&rsquo;s does. Each body&rsquo;s stored pair is decoded again from the clip frame copied for it, because the pass that keeps bodies apart reads those pairs next.</li>
+      <li><strong>The fight comes from the save state.</strong> If the corpus cannot draw a state, there is no engine recording for it.</li>
+      <li><strong>The cast starts from the first prompt.</strong> Ground positions and facings are copied. The facing matters because an earlier actor may have turned, and range is measured to a point on the target&rsquo;s turned body. Without it, Gala was out of Xain&rsquo;s reach and Bloody Horns skipped its walk-in. Status effects, HP already lost and the camera history of earlier actions are not copied, so the frames before the module takes over the camera can differ in framing alone.</li>
+      <li><strong>Damage and <code>rand()</code> are not aligned</strong> unless <code>--rand-at</code> sets the stream at one key or <code>--rand-track</code> sets it on every band pass, so popups and HP readouts can differ.</li>
+      <li><strong>The target has to suit the spell.</strong> A heal aimed at a monster makes the module wait forever. The probe then quits, and the driver reports it.</li>
+      <li><strong>A cast longer than the limit on captured frames is cut short</strong> unless the limit is raised.</li>
+      <li><strong>A flute's sparks are random.</strong> The Spikefish&rsquo;s anger marks and rays appear in different places on each side, so its last arms score low although the camera, creature and cues all match.</li>
+      <li><strong>A stage&rsquo;s cyclers and scrollers are set to retail&rsquo;s clock.</strong> The harness gives a mode-3 cycler the state&rsquo;s adds, rates, program position and capture, and runs it forward to the start of the cast in the recording. It also moves each seeded scroller rect forward by the number of vsyncs between the state and the recording&rsquo;s first row. As a result, the evolved Cort&rsquo;s flame-streak backdrop matches retail&rsquo;s through Doomsday (that cast&rsquo;s film, action id <code>0xB6</code>, reads <code>.990</code> on retail&rsquo;s steps).</li>
+      <li><strong>A physical film copies the state&rsquo;s body pairs when it starts.</strong> A capture module&rsquo;s arm aims the camera at the caster&rsquo;s stored body pair, and the replay&rsquo;s own pose decode gave a different position (Ogre&rsquo;s Power Charge).</li>
+      <li><strong>A spell film starts on the state&rsquo;s effects and body pairs.</strong> The effect pool is copied from the state and run forward by the few passes between the state and the cast, so that dust from an earlier turn ends up in the same place as on retail. Each body&rsquo;s stored pair is decoded again from the clip frame copied for it, because the code that keeps bodies apart reads those pairs next.</li>
     </ul>
   </aside>
 </section>
@@ -121,16 +121,16 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <h3 id="records-retail">The retail side</h3>
   <ol class="steps steps-vertical">
     <li><b>Inject the cast.</b><span>The probe loads the state, taps Cross past any prompt, and on the caster's action state <code>0x0A</code> writes the cast into its queue: past the command-flow validator, before <code>0x0C</code> reads the category.</span></li>
-    <li><b>Let retail run it.</b><span>Retail then pages the module in and runs it on its own bytes.</span></li>
+    <li><b>Let retail run it.</b><span>Retail then loads the module and runs it as usual.</span></li>
     <li><b>Record from the cast begin.</b><span>From the cast begin (<code>0x28</code>) it grabs the displayed frame every few vsyncs and writes one metadata row per vsync: action state, module phase, acting seat, frame step, every seat's HP, the main loop's frame counter, the side-band token, the CD words and the <code>rand()</code> seed.</span></li>
     <li><b>Write the side files.</b><span>Side files hold the caster's clip and pose, the camera and its tween table, and the summon creature.</span></li>
   </ol>
   <h3 id="records-engine">The engine side</h3>
   <p>The driver asks the corpus for the state's image child (the card-load resume, the battle row, the stage, the HUD bars, the seed), then re-runs it with the state's own drive and gate removed, the cast seeded and the recorder on. The child is tick-locked and deterministic, writes its frame cropped to the compared <code>320 &times; 224</code>, and maps its seats back to retail's numbering.</p>
   <h3 id="records-seats">Engine state at the start of the cast</h3>
-  <p>The replay reaches the cast by another history than retail's, so some values are copied from the saved state. The <a href="cast-sequence-oracle-notes.html#case-seeds">case notes</a> show the effect of each.</p>
-  <p><strong>The camera.</strong> On the cast begin the child seats the camera the state's own RAM holds (as the retail-compare seed read it), a harness seat that changes no game state. The recording's first row is written after one vsync, which on a capture-band state can already hold a module pass, so it is only the fallback for a recording older than the report.</p>
-  <p><strong>The scroller rects.</strong> The scroller rects a state carries (the phase of a texture an effect scrolls) are held only until the cast's first action pass, then left to roll. A scroller that the fight has already retired, a stage's colour cycler and the backdrop's turning object are set in the same way.</p>
+  <p>The events before the cast are not the same in the replay as on retail, so some values are copied from the saved state. The <a href="cast-sequence-oracle-notes.html#case-seeds">case notes</a> show the effect of each.</p>
+  <p><strong>The camera.</strong> At the start of the cast, the child sets the camera to the values in the state&rsquo;s RAM (as read by the retail-compare seed). This is a harness seat and changes no game state. The recording&rsquo;s first row is written after one vsync, and on a capture-band state a module pass may already have run by then. That row is therefore used only for a recording older than the report.</p>
+  <p><strong>The scroller rects.</strong> The scroller rects a state carries (the phase of a texture an effect scrolls) are kept fixed only until the cast&rsquo;s first action pass, and then scroll normally. A scroller that the fight has already retired, a stage's colour cycler and the backdrop's turning object are set in the same way.</p>
 </section>
 
 <section class="doc-section" id="pairing" data-doc="-">
@@ -157,7 +157,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
       <text class="dg-sub dg-start" x="200" y="22">0x32 has no engine segment: a CD read the engine answers at once</text>
       <text class="dg-sub dg-start" x="90" y="190">a segment is a run of one key; keys align by longest common subsequence</text>
     </svg>
-    <figcaption>A retail frame <em>k</em> vsyncs into its segment, measured on the game clock, pairs with the engine frame <em>k</em> ticks into the aligned segment, clamped to that segment's last tick. If the engine's arm ends early, its last frame is compared with the rest of retail's arm, as a viewer would see it.</figcaption>
+    <figcaption>A retail frame <em>k</em> vsyncs into its segment, measured on the game clock, pairs with the engine frame <em>k</em> ticks into the aligned segment, clamped to that segment's last tick. If the engine&rsquo;s arm ends early, its last frame is compared with the rest of retail&rsquo;s arm.</figcaption>
   </figure>
   <ol class="steps dg-alt-narrow">
     <li><b>Segments</b><span>each recording is cut into runs of one key: <code>0x28</code>, <code>0x29</code>, phase 1, phase 2, phase 3, <code>0x51</code></span></li>
@@ -166,22 +166,22 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
     <li><b>Pair</b><span>frame <em>k</em> of a retail segment pairs with tick <em>k</em> of the engine's</span></li>
   </ol>
   <ul class="bullets">
-    <li><strong>Display lag.</strong> A retail grab shows the frame built two game frames earlier, so it is keyed on the row two frame-counter bumps back; on an on-time frame that is <code>2 &times; step</code> vsyncs. A frame that overran keeps its image up for every vsync it ran over, so counting in vsyncs would compare it with the wrong arm.</li>
-    <li><p><strong>The game clock.</strong> Retail's frame driver picks a step from the slowest of the last sixteen frames, capped at <code>4</code>, but a heavy effect frame can still cost <code>5</code> to <code>12</code> vsyncs. Its timers drain one step regardless, so on wall vsyncs a retail arm runs long while its game time does not.</p><p>The probe's frame counter turns each run of one counter value into one frame of its step, and that clock is what the engine's lengths match: Gilium's summon band is <code>2423</code> wall vsyncs, <code>2240</code> on the game clock, and <code>2244</code> engine ticks.</p><p>A film that opens on a state's own instant opens inside a pass on both sides: a guessed first wait end whose next row draws no <code>rand()</code> is not one (Aluru Cannon's phantom pass put every grab of <code>0x2B</code> on the engine's next pass), and the engine's overrun ticks ahead of its first pass count, as retail's lead rows do (Astral Wave).</p></li>
-    <li><strong>A recording that opens inside an arm.</strong> A harvested mid-cast state is saved inside the frame whose module tick leaves the arm before the one the recording opens on, so its first row is not where that arm began. A recording that opens inside a capture-band arm pairs that segment back from its end, which both sides reach on the same frame. The rule stops at the capture band: an opening in the magic band&rsquo;s state <code>0x2B</code> is still paired from its first row.</li>
+    <li><strong>Display lag.</strong> A retail grab shows the frame built two game frames earlier, so its key is taken from the row two frame-counter steps earlier. For a frame that was on time this is <code>2 × step</code> vsyncs. If a frame took too long, the previous image stays on screen for the extra vsyncs, so counting in vsyncs would compare it with the wrong arm.</li>
+    <li><p><strong>The game clock.</strong> Retail's frame driver picks a step from the slowest of the last sixteen frames, capped at <code>4</code>, but a heavy effect frame can still cost <code>5</code> to <code>12</code> vsyncs. Its timers still count down by one step, so a retail arm takes longer in vsyncs but not in game time.</p><p>The probe reads the frame counter and counts each run of one counter value as one frame of its step. The engine&rsquo;s lengths match this clock: Gilium's summon band is <code>2423</code> wall vsyncs, <code>2240</code> on the game clock, and <code>2244</code> engine ticks.</p><p>A film that starts at the moment of the save state starts in the middle of a pass on both sides, and two rules follow. A possible end of the first wait is rejected if the next row draws no <code>rand()</code>; without this rule, Aluru Cannon&rsquo;s film had an extra pass that paired every grab of <code>0x2B</code> with the engine&rsquo;s next pass. The engine&rsquo;s overrun ticks before its first pass are counted, as retail&rsquo;s first rows are (Astral Wave).</p></li>
+    <li><strong>A recording that opens inside an arm.</strong> A state harvested in the middle of a cast is saved during a frame in which the module leaves one arm, and the recording starts in the next arm. The first row is therefore not where that arm began. When a recording starts inside a capture-band arm, that segment is paired backwards from its end, which both sides reach on the same frame. This rule applies only to the capture band. A recording that starts in the magic band&rsquo;s state <code>0x2B</code> is still paired from its first row.</li>
     <li><strong>The score.</strong> Each pair is scored with the corpus metric (<code>within</code>, the share of 8&times;8 blocks within 24 per channel). Pairs whose retail frame is a white flash or a fade are counted apart, and the cast's number is the mean over the rest.</li>
-    <li><strong>The camera channel.</strong> The score writes <code>camera.csv</code>, every retail vsync paired with its engine tick, and <code>cast-camera-rank.py</code> ranks a directory of films by the camera error it holds for several rows, as pixels through the GTE projection: a <em>raw</em> column and a <em>law</em> column that allows one frame step of pacing.</li>
-    <li><p><strong>The camera against the step.</strong> The camera files on both sides, read at the score's own pairs, are the camera's error frame by frame. Record the cast with and without <code>--retail-steps</code> to find the cause of an error: one that disappears with it comes from the frame step, and one that remains comes from the framing or from a seeded value.</p><p>The track keys each retail frame on the state its pass opens on and hands its step to the pass that drains by it: keyed a frame late, Water Crystals' one step-3 frame of arm 3 fell outside the seated run, and its hit took another draw.</p><p>A film keeps its recording&rsquo;s first frame when that frame&rsquo;s pass ran after the state (its word is not the state&rsquo;s), keyed on the state&rsquo;s own key: left out, King Frog's walk ran every later pass on the step of the frame after retail's and its camera a pass ahead, <code>.958</code> where it reads <code>.982</code>.</p></li>
+    <li><strong>The camera channel.</strong> The score writes <code>camera.csv</code>, every retail vsync paired with its engine tick, and <code>cast-camera-rank.py</code> ranks a directory of films by the camera error that lasts for several rows, in pixels through the GTE projection: a <em>raw</em> column and a <em>law</em> column that allows one frame step of pacing.</li>
+    <li><p><strong>The camera against the step.</strong> Comparing the camera files of the two sides at the score&rsquo;s pairs gives the camera&rsquo;s error frame by frame. Record the cast with and without <code>--retail-steps</code> to find the cause of an error: one that disappears with it comes from the frame step, and one that remains comes from the framing or from a seeded value.</p><p>With <code>--retail-steps</code>, each retail frame&rsquo;s key is the state at the start of its pass, and its step goes to the pass whose timers count down by that step. When the key was one frame late, Water Crystals&rsquo; only step-3 frame of arm 3 was left out, and its hit used a different random draw.</p><p>If the pass of the recording&rsquo;s first frame ran after the state was saved (its <code>rand()</code> word differs from the state&rsquo;s), the film keeps that frame and uses the state&rsquo;s key for it. When the frame was left out, every later pass of King Frog&rsquo;s walk used the step of the next retail frame and the camera was one pass ahead. The film then scored <code>.958</code> instead of <code>.982</code>.</p></li>
   </ul>
 </section>
 
 <section class="doc-section" id="more-measurements" data-doc="-">
   <h2>What else the films measure</h2>
-  <p>An image score is only fair when both sides play the same fight, and it does not hear or explain anything. Three pages cover the rest:</p>
+  <p>An image score is meaningful only when both sides play the same fight. It also does not cover sound, and does not explain a difference. Three pages cover these topics:</p>
   <ul class="bullets">
     <li><a href="cast-sequence-oracle-alignment.html">Keeping both sides on one fight</a>: copying retail&rsquo;s random draws, filming strikes and monster casts, and the waits that depend on a CD drive.</li>
     <li><a href="cast-sequence-oracle-scores.html">Sound, strict score and ratchets</a>: the cue score, the pixel-exact score, the frame-step table, and the films that run past the end of a battle.</li>
-    <li><a href="cast-sequence-oracle-notes.html">Case notes</a>: the measurement behind each rule.</li>
+    <li><a href="cast-sequence-oracle-notes.html">Case notes</a>: the measurements behind the rules.</li>
   </ul>
 </section>
 
@@ -190,9 +190,9 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="measuring-parity.html">Measuring against retail</a>
-    <a href="../subsystems/cast-pipeline.html">A cast, end to end</a>
+    <a href="../subsystems/cast-pipeline.html">How a spell is cast</a>
     <a href="retail-compare.html">Retail comparison corpus</a>
-    <a href="retail-oracle-method.html">Retail oracle method</a>
+    <a href="retail-oracle-method.html">Checking a port against the original</a>
     <a href="pcsx-redux-automation.html">PCSX-Redux automation</a>
     <a href="../subsystems/cast-module.html">Cast modules</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/cast-sequence-oracle.md" target="_blank" rel="noopener">Full doc</a>

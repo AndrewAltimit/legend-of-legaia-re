@@ -123,7 +123,7 @@ id = "pearl_song"
 rect = [33, 48, 37, 51]
 press = true
 event = { kind = "dialog", line = "isles_pearl_idle" }
-requires = { quests = ["isles_pearl"] }
+idle = true
 
 # What the player can stop and look at (dialog.toml).
 [[triggers]]
@@ -991,6 +991,7 @@ tile = [54, 20]
 rotation = [0.0, 30.0, 0.0]
 scale = 2.6
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "grotto_cap_1"
@@ -999,6 +1000,7 @@ tile = [63, 21]
 rotation = [0.0, 120.0, 0.0]
 scale = 2.2
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "grotto_cap_2"
@@ -1007,6 +1009,7 @@ tile = [57, 27]
 rotation = [0.0, 250.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "grotto_cap_4"
@@ -1015,6 +1018,7 @@ tile = [52, 25]
 rotation = [0.0, 80.0, 0.0]
 scale = 2.0
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "stalagmite_0"
@@ -1023,6 +1027,7 @@ tile = [30, 8]
 rotation = [0.0, 0.0, 0.0]
 scale = 3.0
 solid = true
+line = "look_stalagmite"
 
 [[props]]
 id = "stalagmite_1"
@@ -1031,6 +1036,7 @@ tile = [41, 7]
 rotation = [0.0, 47.0, 0.0]
 scale = 2.6
 solid = true
+line = "look_stalagmite"
 
 [[props]]
 id = "stalagmite_2"
@@ -1039,6 +1045,7 @@ tile = [39, 12]
 rotation = [0.0, 94.0, 0.0]
 scale = 2.2
 solid = true
+line = "look_stalagmite"
 
 [[props]]
 id = "stalagmite_3"
@@ -1047,6 +1054,7 @@ tile = [31, 12]
 rotation = [0.0, 141.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_stalagmite"
 
 [[props]]
 id = "stalagmite_4"
@@ -1055,6 +1063,7 @@ tile = [38, 29]
 rotation = [0.0, 188.0, 0.0]
 scale = 1.6
 solid = true
+line = "look_stalagmite"
 
 [[props]]
 id = "lip_lantern_w"
@@ -1243,14 +1252,14 @@ lamps = [
   { id = "rootlight_7", tile = [50, 44], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 260 },
   { id = "rootlight_8", tile = [54, 45], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 280 },
   { id = "rootlight_9", tile = [49, 48], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 240 },
-  { id = "deep_root_0", tile = [46, 44], offset = [0, 120, 0], color = [110, 255, 170], radius = 1500, breathe = 0.35, breathe_period = 300 },
-  { id = "deep_root_1", tile = [38, 42], offset = [0, 120, 0], color = [110, 255, 170], radius = 1500, breathe = 0.35, breathe_period = 300 },
-  { id = "deep_root_2", tile = [26, 52], offset = [0, 120, 0], color = [110, 240, 190], radius = 1400, breathe = 0.35, breathe_period = 300 },
-  { id = "deep_bed_0", tile = [27, 41], offset = [0, 120, 0], color = [130, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300 },
-  { id = "deep_bed_1", tile = [43, 39], offset = [0, 120, 0], color = [130, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300 },
-  { id = "deep_bed_2", tile = [42, 55], offset = [0, 120, 0], color = [150, 190, 255], radius = 1100, breathe = 0.35, breathe_period = 300 },
-  { id = "deep_bed_3", tile = [29, 22], offset = [0, 120, 0], color = [140, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300 },
-  { id = "deep_bed_4", tile = [45, 20], offset = [0, 120, 0], color = [140, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300 },
+  { id = "deep_root_0", tile = [46, 44], offset = [0, 120, 0], color = [110, 255, 170], radius = 1500, breathe = 0.35, breathe_period = 300, halo = false },
+  { id = "deep_root_1", tile = [38, 42], offset = [0, 120, 0], color = [110, 255, 170], radius = 1500, breathe = 0.35, breathe_period = 300, halo = false },
+  { id = "deep_root_2", tile = [26, 52], offset = [0, 120, 0], color = [110, 240, 190], radius = 1400, breathe = 0.35, breathe_period = 300, halo = false },
+  { id = "deep_bed_0", tile = [27, 41], offset = [0, 120, 0], color = [130, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300, halo = false },
+  { id = "deep_bed_1", tile = [43, 39], offset = [0, 120, 0], color = [130, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300, halo = false },
+  { id = "deep_bed_2", tile = [42, 55], offset = [0, 120, 0], color = [150, 190, 255], radius = 1100, breathe = 0.35, breathe_period = 300, halo = false },
+  { id = "deep_bed_3", tile = [29, 22], offset = [0, 120, 0], color = [140, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300, halo = false },
+  { id = "deep_bed_4", tile = [45, 20], offset = [0, 120, 0], color = [140, 200, 255], radius = 1100, breathe = 0.35, breathe_period = 300, halo = false },
   { id = "sky_causeway", tile = [36, 21], offset = [0, 620, 0], color = [210, 230, 255], radius = 900, breathe = 0.12, breathe_period = 420 },
   { id = "sky_landing", tile = [35, 31], offset = [0, 660, 0], color = [210, 230, 255], radius = 900, breathe = 0.12, breathe_period = 420 },
   { id = "sky_islet", tile = [35, 49], offset = [0, 700, 0], color = [210, 230, 255], radius = 900, breathe = 0.12, breathe_period = 420 },
@@ -1259,6 +1268,8 @@ lamps = [
 
 # Mist round the spring in the mushroom grotto.
 [fog]
+strength = 0.3
+color = [200, 225, 255]
 regions = [
   { rect = [56, 23, 66, 30], angle = 90.0, spread = 50.0, speed = 5 },
 ]

@@ -1,8 +1,8 @@
 # Playthrough trace-driven coverage
 
-This tool finds undocumented functions that the game runs during its opening. A scripted segment of the start of the game is played under the PCSX-Redux emulator with a breakpoint on every function that has a disassembly dump but no explanation in `docs/`. The functions that stop at a breakpoint do run, so they are documented next.
+This tool finds undocumented functions that the game runs during its opening. A scripted segment of the start of the game is played under the PCSX-Redux emulator with a breakpoint on every function that has a disassembly dump but no explanation in `docs/`. A function whose breakpoint is hit does run, so it is documented next.
 
-It complements static analysis. The dump corpus holds functions that are dead, functions loaded only by content nobody has exercised, and hot paths nobody has written up; a trace separates the live ones from the rest. Early segments (boot, first field frame, dialogue) mostly hit code that is already documented. The unexplained hits concentrate in battle internals, story scripting and NPC interaction, so success is measured as gap burndown per segment, not as raw coverage.
+It complements static analysis. The dump corpus holds functions that are dead, functions loaded only by content nobody has exercised, and hot paths nobody has written up; a trace separates the live ones from the rest. Early segments (boot, first field frame, dialogue) mostly hit code that is already documented. The unexplained hits concentrate in battle internals, story scripting and NPC interaction, so progress is measured by how much each segment reduces the gap-set.
 
 ```mermaid
 flowchart LR
@@ -23,36 +23,37 @@ The probe harness this drives is described in [`pcsx-redux-automation.md`](pcsx-
 - [The harness](#the-harness)
 - [Attribution: SCUS vs overlay](#attribution-scus-vs-overlay)
 - [The capture + triage loop](#the-capture--triage-loop)
-- [Segment ledger](#segment-ledger)
-- [Guarding an oracle that reads the library](#guarding-an-oracle-that-reads-the-library)
+- [Segments so far](#segments-so-far)
+- [Skipping tests when the save library is missing](#skipping-tests-when-the-save-library-is-missing)
 - [Findings](#findings)
 
 ## The gap-set
 
-The set of function entries the tracer arms breakpoints on:
+The function entries where the tracer sets breakpoints:
 
 ```
 GAP-SET = dumped AND NOT documented AND NOT ignored
 ```
 
-- **dumped** - a `ghidra/scripts/funcs/<addr>.txt` exists, so the address is a function entry that can be broken on.
-- **NOT documented** - no file under `docs/` cites the address. Documented code is excluded so breakpoints (and the interpreter budget) go only to the unexplained residue.
-- **NOT ignored** - not in [`port-catalog-ignore.toml`](../../scripts/ci/port-catalog-ignore.toml). The ignore list is host-replaced PsyQ / BIOS / libgte / libspu code; it is out of scope for the port and hot every frame, so it would flood the trace.
+- **dumped** - a `ghidra/scripts/funcs/<addr>.txt` exists, so the address is a function entry
+  where a breakpoint can be set.
+- **NOT documented** - no file under `docs/` cites the address. Documented code is excluded so that breakpoints (and the interpreter's time) are used only for unexplained functions.
+- **NOT ignored** - not in [`port-catalog-ignore.toml`](../../scripts/ci/port-catalog-ignore.toml). The ignore list is host-replaced PsyQ / BIOS / libgte / libspu code; it is out of scope for the port and runs every frame, so it would fill the trace.
 
-Regenerate the committed worklist after any new dump or doc lands:
+Regenerate the committed worklist after adding a dump or a doc:
 
 ```bash
 scripts/pcsx-redux/build_gap_worklist.py            # -> gap_worklist.txt
 scripts/pcsx-redux/build_gap_worklist.py --bucket scus   # SCUS-only subset
 ```
 
-The worklist is `scripts/pcsx-redux/gap_worklist.txt`: one address per line with its dump-source stem and bucket. It shrinks as documentation lands.
+The worklist is `scripts/pcsx-redux/gap_worklist.txt`: one address per line with its dump-source stem and bucket. It gets shorter as documentation is added.
 
-> **The documented-classifier trap.** "Documented" means *the address hex is cited from any file under `docs/`*. Naming a still-open target in prose silently drops it from the gap-set. Refer to a *pending* target by cluster or mode, leave the bare address in the capture CSV and `gap_worklist.txt`, and cite the hex only once the function is characterized.
+> **Do not cite an address before it is documented.** "Documented" means *the address hex is cited from any file under `docs/`*. Mentioning the address of an open target therefore removes it from the gap-set without a message. Refer to a *pending* target by cluster or mode, leave the bare address in the capture CSV and `gap_worklist.txt`, and cite the hex only when the function is understood.
 
 ## The harness
 
-[`autorun_trace_segment.lua`](../../scripts/pcsx-redux/autorun_trace_segment.lua) arms one non-pausing exec breakpoint per gap-set address, plays a segment, and writes `trace_segment.csv` (`addr, hits, first_frame, first_mode, first_ra, stem`) plus a `.modes.txt` game-mode timeline. It is **passive** - it records whatever runs - so an input timeline is optional.
+[`autorun_trace_segment.lua`](../../scripts/pcsx-redux/autorun_trace_segment.lua) arms one non-pausing exec breakpoint per gap-set address, plays a segment, and writes `trace_segment.csv` (`addr, hits, first_frame, first_mode, first_ra, stem`) plus a `.modes.txt` game-mode timeline. It records whatever runs, so an input timeline is optional.
 
 | Env | Meaning |
 |---|---|
@@ -93,7 +94,7 @@ Environment traps (properties of the emulator and display, not of the harness):
 
 ### Driving from boot (segment S1)
 
-[`autorun_play_from_boot.lua`](../../scripts/pcsx-redux/autorun_play_from_boot.lua) is the boot-onward driver that builds the checkpoint corpus. It polls `game_mode` every frame, mashes START+CROSS to skip the logos and the intro FMV, confirms NEW GAME (row 0), advances the opening dialogue, logs the `game_mode` timeline, and writes a checkpoint at a target mode. It also **resumes** from a save (`LEGAIA_SSTATE`) to drive the next segment forward, which is how the corpus grows.
+[`autorun_play_from_boot.lua`](../../scripts/pcsx-redux/autorun_play_from_boot.lua) is the boot-onward driver that builds the checkpoint corpus. It polls `game_mode` every frame, mashes START+CROSS to skip the logos and the intro FMV, confirms NEW GAME (row 0), advances the opening dialogue, logs the `game_mode` timeline, and writes a checkpoint at a target mode. It also **resumes** from a save (`LEGAIA_SSTATE`) to drive the next segment forward, and each segment adds to the corpus.
 
 **Launch** with `-interpreter -debugger -fastboot`. `-fastboot` is required: the default boot path stalls on an early CD read (`loc 30 52 28`) in headless `-run`, under both the interpreter and `--fast`.
 
@@ -105,12 +106,12 @@ Environment traps (properties of the emulator and display, not of the harness):
 | `FUN_8001698C` (the default mode handler's vsync-sync, `FUN_80025EEC`) | Every frame at field run, and in 12-13 of 14 modes. | The in-game advance (CROSS only), target detection and the checkpoint. |
 
 - Pressing START+CROSS *together* navigates the title; single-button variants stall at the menu mode `0x17`.
-- **Checkpoint at field run, not field init.** S1 is captured in scene `opdeene` after the scene load and a 20-tick settle. A checkpoint taken during field init is fragile on resume.
+- **Save the checkpoint in the field run mode and not in field init.** S1 is captured in scene `opdeene` after the scene load and a 20-tick settle. A checkpoint taken during field init is fragile on resume.
 - **Segments chain by resume.** From S1, the field tick CROSS-mashes through the opening prologue scenes (`opdeene` -> `opstati` -> `opurud` -> `map01` -> `town01`, about 3500 frames), and `LEGAIA_CKPT_SCENE=town01` checkpoints at Rim Elm.
 
 **Checkpoint mechanism.** `PCSX.createSaveState()` returns a `{_type="Slice", _wrapper=cdata}` wrapper. This PCSX-Redux build does not export the ffi slice accessors (`getSliceSize` / `getSliceData`), so the slice is written through the Support.File API: `Support.File.open(path,"CREATE"):writeMoveSlice(slice)`, which emits the raw uncompressed protobuf (about 19 MB). The host gzips it to the GUI `.sstate` format (`gzip -c x.rawsstate > x.sstate`, about 1.8 MB) and catalogues it (`manage-states.py backup pcsx-redux x.sstate --label sN_...`). The gzipped checkpoint reloads to the exact captured mode.
 
-`gdb_probe.py` gives a host-side read of `game_mode` from outside the Lua VM, which is how "the game is running, the listener is blind" is told apart from a real hang. Its packet parser can mis-frame the `+` ack into the payload and raise a spurious checksum error; the read value is still in the error text.
+`gdb_probe.py` gives a host-side read of `game_mode` from outside the Lua VM. It shows whether the game is still running with a listener that no longer receives events, or has really hung. Its packet parser can mis-frame the `+` ack into the payload and raise a spurious checksum error; the read value is still in the error text.
 
 ## Attribution: SCUS vs overlay
 
@@ -129,7 +130,7 @@ Rules the segments below established:
 | Several hot addresses inside one range are interior PCs of one function, not several functions. | `0x801D7A5C` / `0x801D7B40` are interior to `FUN_801D79E8`. |
 | An interior label is not a function. | `0x800212C4` is `sh v0,0x14(t1)` mid-`FUN_80021248`. |
 | A co-resident overlay slot is identified by comparing live RAM against the static image, and **its occupant varies by context**. | Base `0x801F69D8` holds PROT 0967 in the tutorial fight and PROT 0900 in a normal one. |
-| Matching bytes in live RAM prove the bytes are resident, never that they *executed* there. The same VA can be a data table in one overlay and code in another. | The `0x801CFxxx` cluster: a table in `0898`, code in the 0897 battle-intro image. |
+| Matching bytes in live RAM prove that the bytes are loaded, but not that they *executed*. The same VA can be a data table in one overlay and code in another. | The `0x801CFxxx` cluster: a table in `0898`, code in the 0897 battle-intro image. |
 | A function shared across entry modes of the *same* overlay correctly reads as documented. | The battle overlay's sprite animator `FUN_801D9BBC`, reused by the Muscle Dome minigame that runs on `0898`. |
 
 ## The capture + triage loop
@@ -141,11 +142,11 @@ The emulator runs headless and the artifacts are mined from disk. The one input 
 3. **Triage** the CSV in hit-count order: read the dump (`ghidra/scripts/funcs/<addr>.txt`; extend a dumper's `TARGETS` if it is missing), understand the function, and document it in the right subsystem or format page plus a [`functions.md`](../reference/functions.md) row - and a `// PORT` / `// REF` tag if a crate consumes it.
 4. **Catalogue** the end state as the next segment's start: back it up, add a `scenarios.toml` row, and cite the `backup_fingerprint` in the ledger below.
 
-## Segment ledger
+## Segments so far
 
 The segments chain: each anchors on a start save state and produces an end state that becomes the next segment's start. Every anchor is catalogued in `scripts/scenarios.toml` + `saves/library` by `backup_fingerprint` and resolved with `run_probe.sh --scenario <label>`. Save states are gitignored Sony RAM - cite the fingerprint, never raw bytes.
 
-| Seg | Span | Anchor label | What it settled |
+| Seg | Span | Anchor label | Result |
 |---|---|---|---|
 | S1 | cold boot -> title -> NEW GAME -> opening prologue (`opdeene`) | `s1_newgame_field` (from cold boot, `-fastboot`) | [Driving from boot](#driving-from-boot-segment-s1) |
 | S2 | opening prologue -> Rim Elm (`town01`) | `s2_rimelm_town01` (from the S1 checkpoint) | The town scene-load callees |
@@ -154,7 +155,7 @@ The segments chain: each anchors on a start save state and produces an end state
 | S5 | first battle | `s5_tetsu_battle` (from the S4 end state) | [It is the scripted Tetsu spar, not a random encounter](#s5-the-first-battle-is-the-scripted-tetsu-spar-not-a-random-encounter) - reached by record-then-replay of a human playthrough. [Trace](#s5-battle-trace-the-on-screen-element-family--new-0898-draw-functions) |
 | S6 | first non-tutorial boss (Queen Bee ambush, `town01`) | `rim_elm_queen_bee_battle` (field mode `0x3`; the fight auto-starts into the trace) | [Command-menu persistence + the field->battle transition](#s6-first-non-tutorial-battle-command-menu-persistence--the-context-multiplexed-effect-overlay-slot) |
 
-**S1..S5 are retail captures.** Every anchor is shot on a staged, unpatched image, and the manifest labels point at those files. An anchor taken from a patched disc holds that build's SCUS (and overlay hook sites) in RAM, which is why this matters; the drivers and their traps are in [Re-shooting the S1..S5 anchors](pcsx-redux-automation/patched-disc.md#re-shooting-the-s1s5-anchors-on-an-unpatched-image). S2..S4 run on the recompiler (`autorun_chain_fast.lua`, `autorun_s3_fast.lua`); S1 and S5 keep the breakpoint drivers.
+**S1..S5 are retail captures.** Every anchor is shot on a staged, unpatched image, and the manifest labels point at those files. An anchor taken from a patched disc holds that build's SCUS (and overlay hook sites) in RAM, so it does not show retail's code; the drivers and their traps are in [Re-shooting the S1..S5 anchors](pcsx-redux-automation/patched-disc.md#re-shooting-the-s1s5-anchors-on-an-unpatched-image). S2..S4 run on the recompiler (`autorun_chain_fast.lua`, `autorun_s3_fast.lua`); S1 and S5 keep the breakpoint drivers.
 
 How each segment chains from the last:
 
@@ -225,9 +226,9 @@ The first battle in the opening is the **scripted Tetsu sparring tutorial** (`fo
 
 The **record/replay pair** (mask layout pinned by `autorun_btnmap.lua`) is the reusable primitive for any segment that needs a human-played step turned into a reproducible anchor. `0x8007B850` is the byte-swapped PSX controller word (UP=`0x1000`, DOWN=`0x4000`, CROSS=`0x0040`, ...). Encounter and battle timing is RNG-sensitive, so keep such a segment short and standalone.
 
-## Guarding an oracle that reads the library
+## Skipping tests when the save library is missing
 
-A test that consumes these anchors has **three** gitignored inputs, not one: `LEGAIA_DISC_BIN`, `extracted/`, and `saves/library`. The repo's rule is that a disc-gated test skips and passes when its data is missing, and that means every input it reads. A guard that covers only the first two turns a missing capture library into a *failure*.
+A test that uses these anchors has **three** gitignored inputs: `LEGAIA_DISC_BIN`, `extracted/`, and `saves/library`. The repo's rule is that a disc-gated test skips and passes when its data is missing, and this applies to every input it reads. A guard that covers only the first two turns a missing capture library into a *failure*.
 
 The defect only fires in one provisioning: disc set and `extracted/` populated, `saves/` absent - a machine that has run `legaia-extract` but never captured a save. With no data at all, the `LEGAIA_DISC_BIN` gate stops the test first; with everything present, it runs.
 
@@ -278,7 +279,7 @@ Anything that fails rather than skips has a guard narrower than its inputs.
 
 ## Findings
 
-A documented function leaves the gap-set on the next regenerate, so the burndown shows in the worklist. What follows is what the traces *settled* - the part a reader cannot regenerate.
+A documented function leaves the gap-set when the worklist is next regenerated. The traces showed the following.
 
 <a id="always-resident-scus-code-is-mostly-infrastructure"></a>
 
@@ -363,7 +364,7 @@ S6 is the first real fight - the Queen Bee ambush in Rim Elm. The `rim_elm_queen
 - **`FUN_801DA34C` / `FUN_801DA59C`** are the **Arts command-block persistence pair**. Each party actor carries a 16-byte command block at `+0x1DF` (the 16-arm Arts input buffer). `FUN_801DA34C` restores it from the saved character record (`record[char-1]+0x1B7`) at battle start, or zeroes it on a fresh enter (`DAT_8007BD04 == 0`). `FUN_801DA59C` writes it back to the record when the actor reaches phase `+0x1DE == 3`. Both gate on HP at `+0x154` / `+0x156`.
 - **`FUN_801D9D3C`** is the **enemy target-selection-menu builder**: it walks the formation-id table `DAT_8007BD0C`, dedups consecutive identical monsters, and copies each enemy's name and stats into the menu context `_DAT_8007BD24`. A single scripted opponent (S5) never needs it.
 
-**The `0x801F69D8` co-resident slot is context-multiplexed.** The hottest S6 hit, `0x801F76F4`, is not contained by any `0898` function. A byte fingerprint of the live RAM there matches `overlay_summon_render_0900.bin` at file offset `0xD1C` - base `0x801F69D8` = extraction **PROT 0900**, the summon / move-FX / screen-FX render overlay. The slot that holds the sparring-tutorial overlay (PROT 0967) in S5 holds the effect-render overlay in a normal fight. PROT 0900 is already resident in field mode (it drives field move-FX stagers too), which is why the per-frame GTE effect-render loop at `0x801F76F4` fires about once per frame across the whole trace. The address is interior GTE (COP2) code of that overlay, which the port covers as `engine-effects::summon` / `screen_fx`.
+**The `0x801F69D8` co-resident slot is context-multiplexed.** The hottest S6 hit, `0x801F76F4`, is not contained by any `0898` function. A byte fingerprint of the live RAM there matches `overlay_summon_render_0900.bin` at file offset `0xD1C` - base `0x801F69D8` = extraction **PROT 0900**, the summon / move-FX / screen-FX render overlay. The slot that holds the sparring-tutorial overlay (PROT 0967) in S5 holds the effect-render overlay in a normal fight. PROT 0900 is already resident in field mode (it drives field move-FX stagers too), so the per-frame GTE effect-render loop at `0x801F76F4` fires about once per frame across the whole trace. The address is interior GTE (COP2) code of that overlay, which the port covers as `engine-effects::summon` / `screen_fx`.
 
 **The `0x801CFxxx` cluster is the field->battle transition overlay, not `0898`.** Those VAs are present in the `0898` image as a **data table** (the region decodes to a `+0x10`-stride table), not code. Fingerprinting the live RAM at the cluster matches `overlay_field_0897.bin` at base `0x801CE818`: the field overlay is resident (the anchor is field mode), and the cluster is code in the partial-0897 **battle-intro** image (`overlay_field_battle_intro.bin`).
 

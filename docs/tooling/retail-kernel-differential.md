@@ -91,8 +91,8 @@ CPU does.
 
 ### The GTE
 
-`psx_retail_exec::gte` is the coprocessor 2: both register files with their
-read and write quirks (halfword sign and zero extension, the `SXYP` push,
+`psx_retail_exec::gte` implements coprocessor 2: both register files with their
+special read and write behaviour (halfword sign and zero extension, the `SXYP` push,
 `IRGB` / `ORGB`, `LZCS` / `LZCR`, `H` reading back sign-extended), every
 command, the 44-bit `MAC1..3` accumulator with its per-step overflow flags,
 the `FLAG` saturation bits with bit 31 over `30..23` and `18..13`, the UNR
@@ -104,10 +104,10 @@ do not share a defect that a differential would miss. A test seeds and reads it 
 The interpreter's GTE is itself tested in two ways. Unit tests check values worked out by
 hand from the specification (the divider's table and quotients, projection, saturation,
 the MVMVA bug).
-`gte_capture` replays the GTE register files in the PCSX-Redux state library:
-where a state's outputs are an `RTPS` / `RTPT` of the vertices still in
-`V0..V2`, or an `NCLIP` / `AVSZ` of its FIFOs, re-running the command from the
-state's own inputs lands on the captured outputs, projection and divide
+`gte_capture` replays the GTE register files in the PCSX-Redux state library.
+Some states still have both the inputs and the outputs of an `RTPS` / `RTPT` (the
+vertices in `V0..V2`) or of an `NCLIP` / `AVSZ` (its FIFOs). Running the command
+again from those inputs gives the captured outputs, projection and divide
 included. The state comes from the emulator's GTE and not from a
 console, so this compares two implementations of the same documentation.
 
@@ -124,17 +124,17 @@ that struct.
 
 A dispatcher's table-driven leaf (`FUN_80043390`'s handler banks, entered by
 `jr`) does not appear as a `Cpu::call` entry. `Cpu::watched` names such entries: the run
-notes each landing on one in the ledger, so a test that drives the dispatcher
+records each jump to one in the ledger, so a test that runs the dispatcher
 can declare the leaf it reaches and the declaration is checked like any other.
-`Cpu::probe` observes any instruction without replacing it: the probe sees the
-registers, memory and GTE as they stand before it runs, so a test can read
+`Cpu::probe` observes any instruction without replacing it. The probe sees the
+registers, memory and GTE as they are before it runs, so a test can read
 what a routine passes to the projector (`shatter_draw` reads the vertices at the
 shatter renderer's `RTPT`).
 
 ## How to add a routine
 
 1. Read the disassembly and find what it reads and writes. Seed those bytes with
-   the shapes a game reaches, including the caps and the empty cases.
+   values that occur in the game, including the limits and the empty cases.
 2. Compare whole regions of memory. A field-by-field comparison misses a write that
    the port does not have.
 3. Assert that the run reached the arms the test is for, so that the test cannot pass

@@ -498,7 +498,7 @@ impl PlayWindowApp {
                 let save_before = save_part.to_vec();
                 let under_all =
                     vec![Some(legaia_engine_ui::pause_menu::UNDER_EVERY_WINDOW); save_part.len()];
-                legaia_engine_ui::pause_menu::occlude_placed(
+                let parts = legaia_engine_ui::pause_menu::occlude_placed(
                     &mut [
                         legaia_engine_ui::pause_menu::PlacedList {
                             placed: &mut menu_chrome,
@@ -524,6 +524,7 @@ impl PlayWindowApp {
                     ],
                     frames,
                 );
+                hud.extend(parts);
             }
         }
         save_chrome_draw_vec.extend(spoils_chrome);
@@ -535,13 +536,14 @@ impl PlayWindowApp {
         // of.
         // The shop family by window, as the pause menu (its windows abut).
         let mut shop_sprites = screens.sprites;
-        self.apply_ui_layout_shop(
+        let parts = self.apply_ui_layout_shop(
             (w, h),
             &mut shop_sprites,
             &mut hud[hud_groups.shop.clone()],
             &screens.windows,
             &screens.stacking,
         );
+        hud.extend(parts);
         save_chrome_draw_vec.extend(shop_sprites);
         // The end-of-game records screen's icons, under its texts.
         save_chrome_draw_vec.extend(legaia_engine_screens::field_screens::field_window_sprites(
@@ -611,6 +613,17 @@ impl PlayWindowApp {
         // fallback navy, a colour neither retail nor the page draws.
         let stage_battle =
             self.session.host.world.mode == SceneMode::Battle && self.battle_stage_mesh.is_some();
+        // The dark round Rim Elm's tree pit, on a view that sees past its skirt.
+        if !self.retail_session()
+            && !(self.win.renderer.as_ref()).is_some_and(|r| r.psx_mode())
+            && let Some(dark) = legaia_engine_world_views::field_view_window::pit_clear(
+                &self.session.host.world,
+                &self.session.camera,
+                self.view_widen(),
+            )
+        {
+            return Some(dark);
+        }
         Some(legaia_engine_screens::field_frame::frame_clear_color(
             &self.session.host.world,
             self.boot_ui.is_active() && !game_over_hold,
@@ -850,9 +863,9 @@ impl PlayWindowApp {
         // The game-mode picker follows a light window chrome, as the
         // Multiplayer screen below does (`light_mode_picker`).
         if let Some(light) = self.light_mode_picker() {
-            use legaia_engine_ui::expansion_modes::light::light_prims;
-            light_prims(&mut under, &light);
-            light_prims(&mut over, &light);
+            use legaia_engine_ui::expansion_modes::chrome::recolour_prims;
+            recolour_prims(&mut under, &light);
+            recolour_prims(&mut over, &light);
         }
         // The Multiplayer screen, when it owns the frame, is opaque and covers
         // the stage: the scene's own layers have nothing to show under it,

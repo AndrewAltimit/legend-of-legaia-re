@@ -46,7 +46,7 @@ The enemy Steal walks the caster up to its victim, turns its back and takes an i
 
 The port therefore frames the seat as the pass's opening tick saw it (`CaptureCamArm::follow_ahead_of_writes`). Framed from a later tick, after the turn, the walk-in's yaw endpoint would be one unit over, its `ceil(gap / 12)` step `144` where retail steps `147`, and the frame would be three yaw units off for twenty vsyncs. The `0xFF` arm returns `0` and frames nothing (`0x801F7D00`), so the pass that leaves the module continues the tween arm 3 built. On retail's steps and random words `retona_hells_rat_steal` reads `.985` (`.933` without this order) and `jou_kemaro_v3_steal` `.986` (`.959`), each with the camera on retail's pose to the unit.
 
-**Framing style.** Arm 2 stores `ctx[+0xD] = 0` ahead of its case 6 on every pass (`0x801F7B44`) and puts the `1` back after it on its leaving pass (`0x801F7BF8`), so the arm frames closely from behind the thief, on style `0`. No arm clears the style at exit (the module's `0xB9` body does, `0x801F72CC`). The Done band's case 6 therefore frames on style `1`, half a turn round (`capture_exit_clears_style` is keyed on the action).
+**Framing style.** Arm 2 stores `ctx[+0xD] = 0` ahead of its case 6 on every pass (`0x801F7B44`) and puts the `1` back after it on its leaving pass (`0x801F7BF8`), so the arm frames closely from behind the thief, on style `0`. No arm clears the style at exit (the module's `0xB9` body does, `0x801F72CC`). The Done band's case 6 therefore frames on style `1`, from the opposite side (`capture_exit_clears_style` is keyed on the action).
 
 **Arrival.** On arrival arm 1 turns the caster to `FUN_80019B28(victim, caster)`, its back to the victim, and steps it along that heading until the range poll reads it out of reach. The distance of a step is the stride of the clip it is playing (`*(+0x22C)+0x4C` entry `+0xC`, the entry the root-motion term `FUN_80047430` reads) x the frame step x `+0x21D`, `>> 15` per axis. Each step is followed by the poll, and all of them happen in one pass (`0x801F7620..0x801F76E4`; `World::steal_back_off`). Both ends of the heading are the live pairs `+0x34` / `+0x38` (`0x801F75F4..0x801F7600`), not the victim's body pair. In `retona_hells_rat_steal` the rat backs off on heading `737`, to `(466, -836)`.
 
@@ -97,7 +97,7 @@ The fold applies the hit of every chain body, and the descriptor only records it
 ### Bodies that need more than a descriptor
 
 - **PROT 0964** branches three ways inside one body. Its three ids run the same code, and nothing in it reads `+0x1DF`. Arm 1 picks one of three six-arm variants (phases `2..`, `0x32..`, `0x64..`) from `0x801C8FE4`, which holds the roll the module's own `0xAF` Element Change body last accepted.
-- **PROT 0956 `0x75`** takes the victim's turn. After its hit it sets `+0x16E |= 0x400` on a live victim and runs the turn-steal sequence (`0x801F6FC4..0x801F70A8`). The record immunity bits (`+0x6BC & 0x18000000`) that spare a victim are not visible to the port.
+- **PROT 0956 `0x75`** takes the victim's turn. After its hit it sets `+0x16E |= 0x400` on a live victim and runs the turn-steal sequence (`0x801F6FC4..0x801F70A8`). The record immunity bits (`+0x6BC & 0x18000000`) spare a victim, and the port applies them (`numb_guard`).
 - **PROT 0919** heals. It writes `+0x14C` directly, with no wrapper.
 - **PROT 0961** has the rules below.
 

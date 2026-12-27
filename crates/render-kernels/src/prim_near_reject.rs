@@ -864,6 +864,20 @@ pub fn prim_ref_count_lane(n: f32, ordinal: u32) -> f32 {
     n + masked + (ordinal & !MASKED_QUAD).min(0x7_FFFF) as f32 / PRIM_ORDINAL_SCALE
 }
 
+/// The view depth `place` of the way through ordering-table entry `entry` of a
+/// battle frame drawn by entry, the shaders' `prim_entry_w` at `SZ` scale `1`
+/// (`primEntryW` on the page): `4 << ot_shift` `SZ` an entry, and room of `256`
+/// entries for each from the one `SZ 0xFFFF` links a triangle at.
+pub fn entry_view_depth(entry: i32, place: f32, ot_shift: u32) -> f32 {
+    let full = ((0x555 >> ot_shift) * 3 * 0xFFFF) >> 14;
+    let at = if entry < full {
+        entry as f32 + place
+    } else {
+        full as f32 + 256.0 * ((entry - full) as f32 + 0.5 * place)
+    };
+    at * (4 << ot_shift) as f32
+}
+
 /// The ordering-table entry a primitive links at, from its corners' view
 /// depths: `OTZ & 0xFFFC` as a word index, `OTZ` from [`otz`] (its farthest
 /// corner's `SZ >> shift` when `far_corner`).
@@ -1032,6 +1046,16 @@ mod tests {
 
     /// A battle entry is sixteen `SZ` of mean depth: a triangle and a quad of
     /// one depth share it.
+    /// The last entry of a battle's table stands behind every link of the
+    /// entry before it, `4096` `SZ` an entry out there.
+    #[test]
+    fn the_far_entries_of_a_battle_table_stand_apart() {
+        assert_eq!(entry_view_depth(0x400, 0.0, 2), 16384.0);
+        assert_eq!(entry_view_depth(4091, 0.0, 2), 65456.0);
+        let last = entry_view_depth(4095, 0.0, 2);
+        assert_eq!(last - entry_view_depth(4094, 1.0, 2), 2048.0);
+    }
+
     #[test]
     fn a_battle_entry_spans_sixteen_sz() {
         assert_eq!(ot_entry(&[11072.0; 4], false, 1.0, 2), 692);

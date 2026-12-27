@@ -66,12 +66,12 @@ Port: `battle_formulas::victory_exp_per_member` (`crates/engine-battle-vm/src/ba
 Nor does it write her next-level word `+0x4`: the record keeps whatever it held, which the Status screen draws as Next Level, and a level-99 member keeps it the same way (`sltiu v0,v0,0x63` / `beq` at `0x801E9568..0x801E956C`). Port: `LevelUpTracker::grant_xp` stops after the credit for `NO_LEVEL_SLOT`, and `World::credit_character_xp` writes `+0x4` only for a record the applier levels.
 
 **A win with only Terra standing divides by zero.** The divisor loop (`0x8004F130..0x8004F178`) counts the members standing, not Stoned, and whose seat byte `DAT_8007BD10[i]` is not `4` (`beq v0,a3` at `0x8004F164`); Terra is seat byte `4`, the AI companion [the party-table rebuild seats](battle.md) while system flag `0x13` is up.
-With every other member down the count is `0`, and the `divu` at `0x8004F198` has no guard: the R3000 leaves `lo = 0xFFFFFFFF`, so the share is all ones whatever the pool.
+With every other member down the count is `0`, and the `divu` at `0x8004F198` has no guard: the R3000 leaves `lo = 0xFFFFFFFF`, so the share is all ones for any pool.
 The credit loop has no seat test, so Terra's EXP word takes the all-ones share (`addu` at `0x8004F2B4`), which wraps to her EXP minus one (minus two with the EXP Boost bit, `0x8004F2E0..0x8004F300`).
 The cap (`0x8004F308..0x8004F33C`) then turns an EXP of `0`, hers until her first paying win, into `9,999,999`; the applier returns for her record index as above, so her level stays `1`.
 The share also lands in `gp+0xA04` (`0x8004F684`) for the report window, whose number record is a `u32` read live by `FUN_80031D00` and compared signed against the power table (`slt` at `0x80032068..0x800320A0`), so all ones reads as `-1` and the field draws a single `0`.
 
-The footprint is in bounds: run in the `crates/retail-exec` interpreter with the R3000's division, the pass writes Terra's EXP word, `gp+0xA04`, the purse, the floored members' HP (record `+0x106` and actor `+0x14C`), its own context bytes and the stack, and nothing else. The interpreter also runs `FUN_80031D00` over a `u32` record holding `0xFFFFFFFF` and emits one `0` glyph in the last cell (`crates/retail-exec/tests/spoils.rs`: `a_terra_only_win_pays_her_all_ones`, `the_window_draws_all_ones_as_zero`).
+The footprint is in bounds: run in the `crates/retail-exec` interpreter with the R3000's division, the pass writes only Terra's EXP word, `gp+0xA04`, the purse, the floored members' HP (record `+0x106` and actor `+0x14C`), its own context bytes and the stack. The interpreter also runs `FUN_80031D00` over a `u32` record holding `0xFFFFFFFF` and emits one `0` glyph in the last cell (`crates/retail-exec/tests/spoils.rs`: `a_terra_only_win_pays_her_all_ones`, `the_window_draws_all_ones_as_zero`).
 
 Reaching it takes a fight that ends while every other member is down, with no party action ending it, which is a monster's flee: state `0x68`'s takedown `FUN_801E7824` zeroes the fleer's HP (`0x801E78A0`), and the monster scan then counts every seat down.
 Terra cannot be the one to finish: with seat 0 at 0 HP her pick is always spell `0x16` (Revive, 0 MP) on seat 0 ([the companion pick](battle-action-helpers.md#the-ai-companion-pick-in-fun_801eed1c)).
@@ -230,7 +230,7 @@ The level-up event splits the character record write across frames. Noa's triple
 |---|---|---|
 | Record write | pre → mid₁ | `+0x11C..+0x12D` (record stat window), `+0x004..+0x005` (low half of the next threshold), `+0x130` (level byte +1) |
 | Live copy | mid₁ → mid₂ | `+0x104..+0x11B` (HP_max, MP_max, six u16 live stats) |
-| Settle | mid₂ → post | `+0x106 / +0x10A / +0x10E` (live HP_cur / MP_cur / AP_cur - the battle-end resync, not a refill) |
+| Settle | mid₂ → post | `+0x106 / +0x10A / +0x10E` (live HP_cur / MP_cur / AP_cur - the values are copied at the end of the battle; they are not refilled) |
 
 Gala's runs in two phases: record write, then live copy and settle collapsed into one frame.
 

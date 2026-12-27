@@ -280,8 +280,9 @@ The port steps the style on the multiples of three its clock passes (`BattleIntr
 `SCATTER_FRAME_STEP`), so the display model lands a frame's patches once every three units as
 retail's buffers do. Stepped once a unit, every patch smeared a continuous trail.
 
-A moved patch is a semi-transparent packet and adds wherever it lands, because the init ORs the
-mask bit over every pixel of its readback (`0x801CEBF8..0x801CEC30`), whatever the display held.
+A moved patch is a semi-transparent packet and adds wherever it lands, because the init
+ORs the mask bit over every pixel of its readback (`0x801CEBF8..0x801CEC30`), for any
+display contents.
 The films are in the [case notes](case-notes.md#scatter-films).
 
 #### Swirl
@@ -325,6 +326,14 @@ The port holds the encounter session for that window before its first transition
 (`World::tick_encounter`). It lasts six ticks, the span the encounter jolt's capture measures
 (`ENCOUNTER_JOLT_VSYNCS`), with the countdown and the entity both still and the field drawing its
 last frame. The CD-read hold is not modelled.
+
+The picture on screen through the window is the one of the pass *before* the store. The pacer
+`FUN_80016B6C` shows the page drawn last (`PutDispEnv` at `0x80017230`) and then draws the current
+pass into the other page (`DrawOTag` at `0x80017288`). The init `FUN_801CE8CC` runs before the next
+flip and copies the page on screen over the one just drawn (`MoveImage` at `0x801CEBC8`), so the
+picture stands still until the style has drawn, and it is the picture the style tears apart. Under
+retail's pacing both hosts keep that frame, show it through the window and hand it to the style
+(`World::intro_picture`). With smooth bodies on, the field is drawn until the style starts.
 
 A fight that starts from a walk stores mode `8` one frame after the roll, and a scripted fight has
 the same lead:
@@ -392,7 +401,10 @@ builder port `effect_default_arm` and the transition's projection, as gouraud qu
 resident patch's modulation (the builder's untextured packets sample page `0x1F`, CLUT `0x7F84`,
 grey `14`). The emitter holds them behind `render-kernels::battle_intro::IntroPartRuntime`,
 steps them in `BattleIntro::tick`, and lands them in the display model with the frame's
-particles. `engine-effects`'s `battle_intro_parts_disc` holds the seven scatter parts to the
+particles. In PSX mode the packets keep their texture: `BattleIntro::land_capture_rgba` stands the
+patch in the captured page (`system_patch::stand`), and each pixel multiplies the texel by the
+colour interpolated there. Interpolating the corners' products instead is a level off on some
+pixels of every ray. `engine-effects`'s `battle_intro_parts_disc` holds the seven scatter parts to the
 logged state after six, twelve and twenty-one ticks and their packets to the film's.
 
 <a id="the-fades-second-argument-is-a-blend-mode-not-a-depth"></a>
@@ -421,6 +433,6 @@ black or white.
 The armed wash `FUN_8004695C(rgb)` goes through the same emitter. The call itself only sets
 `gp+0x9D4 = 1` / `gp+0x9D0 = rgb` (and clears `_DAT_8007B6CC`). The drain `FUN_80046978` scales
 each channel by the scratchpad brightness byte at `0x1F800393`, clamps, clears the armed flag and
-calls `func_0x80024EE4(otlen - 1, 2, rgb)`: the farthest bucket, subtractive. The wash is
-therefore one-shot per arm, which is why style `0` arms it again every frame, and it darkens what
-the framebuffer already holds.
+calls `func_0x80024EE4(otlen - 1, 2, rgb)`: the farthest bucket, subtractive. The wash
+is therefore one-shot per arm, so style `0` arms it again every frame. It darkens what
+is already in the framebuffer.

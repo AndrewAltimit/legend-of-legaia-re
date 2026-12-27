@@ -20,7 +20,7 @@
 
 use crate::{BarAxis, HudDraw, number_digit_cells};
 use legaia_minigame_formats::fishing_sprites::FishingSprite;
-use legaia_render_kernels::screen_prim::{FlatQuad, ScreenPrim, ScreenQuad};
+use legaia_render_kernels::screen_prim::{ScreenPrim, ScreenQuad};
 
 /// The ordering-table bucket every HUD sprite links at: `_DAT_801D9158`,
 /// which the driver's setup state stores as `3` (`0x801CF114`) and the digit
@@ -235,22 +235,16 @@ pub fn fishing_hud_sprite_prims(items: &[HudDraw], table: &[FishingSprite]) -> V
                     continue;
                 };
                 // The fill quad first: the bar helpers `AddPrim` it ahead of
-                // the frame glyphs, so it draws over them. It is flat in the
-                // colour retail's textured fill comes out at
-                // (`BarFrame::fill_drawn_rgb`).
+                // the frame glyphs, so it draws over them. It samples the
+                // resident grey patch.
                 if let (Some((r, g, b)), Some((x0, y0, x1, y1))) =
-                    (frame.fill_drawn_rgb(), frame.fill_rect())
+                    (frame.fill_rgb, frame.fill_rect())
                 {
-                    let p = |a: i32, b: i32| (a as i16, b as i16);
-                    out.push(ScreenPrim::Flat(FlatQuad {
-                        xy: [p(x0, y0), p(x1, y0), p(x0, y1), p(x1, y1)],
-                        color: [r, g, b, 0xFF],
-                        gouraud: None,
-                        semi_transparent: false,
-                        abr_mode: 0,
-                        ot_index: FISHING_SPRITE_OT,
-                        depth: None,
-                    }));
+                    out.push(legaia_render_kernels::system_patch::fill_prim(
+                        (x0 as i16, y0 as i16, x1 as i16, y1 as i16),
+                        [[r, g, b]; 4],
+                        FISHING_SPRITE_OT,
+                    ));
                 }
                 for (i, (&id, &(gx, gy))) in
                     frame.glyphs.iter().zip(frame.positions.iter()).enumerate()
@@ -459,8 +453,8 @@ mod tests {
         }];
         let prims = fishing_hud_sprite_prims(&items, &table);
         assert_eq!(prims.len(), 4, "fill + cap/body/cap");
-        let ScreenPrim::Flat(fill) = prims[0] else {
-            panic!("the fill is submitted first, as an untextured quad");
+        let ScreenPrim::Textured(fill) = prims[0] else {
+            panic!("the fill is submitted first, over the grey patch");
         };
         let end = 0x40 + 12 * 8 + 8;
         assert_eq!(
@@ -480,7 +474,7 @@ mod tests {
             value: 0x1000,
             step: 10,
         };
-        let ScreenPrim::Flat(hf) = fishing_hud_sprite_prims(&[h], &table)[0] else {
+        let ScreenPrim::Textured(hf) = fishing_hud_sprite_prims(&[h], &table)[0] else {
             panic!("fill first");
         };
         assert_eq!((hf.xy[0], hf.xy[3]), ((0x18, 0x95), (0x18 + 80, 0x9B)));

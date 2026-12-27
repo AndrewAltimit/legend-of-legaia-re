@@ -326,6 +326,14 @@ pub struct ScreenshotConfig {
     /// in the running duel (`BakaFight::seat_secret_challenger`). The browser
     /// twin is `LegaiaRuntime::debug_seat_baka_secret`.
     pub baka_secret_at: Option<u64>,
+    /// `LEGAIA_SEAT_DOME_LEG=<turns>,<outcome>`: decide the contest's first
+    /// leg so once its hub is up, for a still of the hub behind a fight the
+    /// child does not play. Set by the retail-compare child.
+    pub dome_leg: Option<(u32, u32)>,
+    /// `LEGAIA_SEAT_CAST_MONSTER_HP=<hp>`: the HP a cast film's monsters are
+    /// lowered to on the pass its recording opens, spent there. Set by
+    /// `cast-sequence.py --monster-hp`.
+    pub cast_monster_hp: std::cell::Cell<Option<u16>>,
     /// `LEGAIA_SEAT_SHOP=<tick>:<hex>`: arm a gold shop from the op `49 00`
     /// instruction bytes a retail state's entry context holds, which no root
     /// row reaches. Set by the retail-compare child.
@@ -823,6 +831,9 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_SEAT_VIEW_WINDOW=<x0:z0:x1:z1>`: a retail state's visible-tile
     /// window (`Camera::seat_unset_view_window`).
     pub seat_view_window: Option<[i8; 4]>,
+    /// `LEGAIA_SEAT_REGION_BOX=<x0:z0:x1:z1>`: a retail state's latched
+    /// walk-region box (`World::seat_region_box`).
+    pub seat_region_box: Option<[u8; 4]>,
     /// `LEGAIA_SEAT_WINDOW_ACTORS=<fields>`: a retail state's windowed static
     /// objects, whose heights name the ladder they were spawned on, written on
     /// the frame the capture is taken (`World::seed_window_spawn_ladder`).
@@ -1444,6 +1455,7 @@ pub struct PlayCheats {
     pub level: Option<u8>,
     pub gold: Option<u32>,
     pub coins: Option<u32>,
+    pub fishing: Option<u32>,
     /// `ITEM[:QTY]` specs, resolved against the disc's item names.
     pub items: Vec<String>,
     /// `--cheat-restore`: HP / MP refilled and the fallen revived at scene
@@ -1488,6 +1500,10 @@ impl PlayCheats {
         }
         out.extend(self.gold.map(|g| PlayerCheat::Gold(i64::from(g))));
         out.extend(self.coins.map(|c| PlayerCheat::Coins(u64::from(c))));
+        out.extend(
+            self.fishing
+                .map(|p| PlayerCheat::FishingPoints(u64::from(p))),
+        );
         out.extend(self.items.iter().map(|s| PlayerCheat::give_item_spec(s)));
         out
     }
@@ -1882,6 +1898,15 @@ impl ScreenshotConfig {
             baka_secret_at: std::env::var("LEGAIA_SEAT_BAKA_SECRET")
                 .ok()
                 .and_then(|v| v.parse().ok()),
+            cast_monster_hp: std::cell::Cell::new(
+                std::env::var("LEGAIA_SEAT_CAST_MONSTER_HP")
+                    .ok()
+                    .and_then(|v| v.parse().ok()),
+            ),
+            dome_leg: std::env::var("LEGAIA_SEAT_DOME_LEG").ok().and_then(|v| {
+                let (turns, outcome) = v.split_once(',')?;
+                Some((turns.parse().ok()?, outcome.parse().ok()?))
+            }),
             shop_instr_at: std::env::var("LEGAIA_SEAT_SHOP").ok().and_then(|v| {
                 let (t, hex) = v.split_once(':')?;
                 let bytes = (0..hex.len() / 2)
@@ -2420,6 +2445,9 @@ impl ScreenshotConfig {
             seat_view_window: std::env::var("LEGAIA_SEAT_VIEW_WINDOW")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::view_window_from_env(&v)),
+            seat_region_box: std::env::var("LEGAIA_SEAT_REGION_BOX")
+                .ok()
+                .and_then(|v| legaia_engine_capture::field_seeds::region_box_from_env(&v)),
             seat_window_actors: std::env::var("LEGAIA_SEAT_WINDOW_ACTORS")
                 .map(|v| legaia_engine_capture::field_seeds::window_actors_from_env(&v))
                 .unwrap_or_default(),

@@ -59,15 +59,15 @@
     </svg>
     <figcaption>A cold boot from left to right. Each stage has its own mode numbers and its own code in the shared memory window.</figcaption>
   </figure>
-  <p>Legaia keeps nearly all of its data and code in one archive, <code>PROT.DAT</code>, whose table of contents (TOC) gives the start sector of each numbered entry. Boot reads that table into memory, because every later load is a lookup in it. It then enters the <em>mode loop</em>: one variable, the <em>mode word</em>, names the current screen or activity, and <a href="#main-loop">the main loop</a> runs the handler registered for it.</p>
-  <p>Loaded assets are routed by type. Each asset&rsquo;s size word carries a type byte, and a routine called the <em>asset-type dispatcher</em> passes the data to the matching handler (<a href="../formats/asset-type.html">asset-type</a>).</p>
+  <p>Legaia keeps nearly all of its data and code in one archive, <code>PROT.DAT</code>, whose table of contents (TOC) gives the start sector of each numbered entry. Boot reads that table into memory, because every later load looks up its file there. It then enters the <em>mode loop</em>: one variable, the <em>mode word</em>, names the current screen or activity, and <a href="#main-loop">the main loop</a> runs the handler registered for it.</p>
+  <p>Loaded assets are routed by type. Each asset&rsquo;s size word contains a type byte, and a routine called the <em>asset-type dispatcher</em> passes the data to the matching handler (<a href="../formats/asset-type.html">asset-type</a>).</p>
   <p>A cold boot passes through the following stages. Each stage ends by writing the next mode number into the mode word.</p>
   <ol class="steps">
     <li><b>Hardware init</b><span>GPU, CD, sound, heap; the PROT.DAT directory and the CDNAME name map into RAM</span></li>
     <li><b>Mode 16 &middot; READ INIT</b><span>one frame: upload the four <code>init.pak</code> logo textures</span></li>
     <li><b>Mode 17 &middot; READ</b><span>the publisher logos fade in, hold and fade out</span></li>
     <li><b>Mode 22 &middot; CARD INIT</b><span>stream PROT 0899 into slot A</span></li>
-    <li><b>Mode 23 &middot; CARD</b><span>the title screen, ticking as a spawned actor</span></li>
+    <li><b>Mode 23 &middot; CARD</b><span>the title screen, run as a spawned actor</span></li>
     <li><b>Mode 2 &middot; MAIN INIT</b><span>NEW GAME: stream the field <a href="../reference/glossary.html#t-overlay">overlay</a> 0897, load <code>opdeene</code></span></li>
     <li><b>Mode 3 &middot; MAIN</b><span>the field loop, where normal play takes place</span></li>
   </ol>
@@ -181,7 +181,7 @@
   <p>The boot screens draw from three sources in <code>PROT.DAT</code>.</p>
   <h3>Publisher logos</h3>
   <p>PROT 0895, <code>init.pak</code>, holds four uncompressed TIM textures (PROKION, Contrail, &ldquo;SCEA Presents&rdquo; and an epilepsy warning) and its own sequencer, which shows SCEA, Contrail and PROKION in that order. The warning is uploaded to video memory but no draw call uses its sprite descriptor.</p>
-  <p>The logos fade by vertex colour rather than by transparency. The quads are opaque, and the sequencer lowers their vertex colour so that the PSX texture blend <code>texel &times; colour / 128</code> darkens them to black. PROKION is the exception: it stays at full brightness while an additive grey quad over the whole screen brightens one step a frame to white, and the white background remains through the loading frames.</p>
+  <p>The logos fade by vertex colour and not by transparency. The quads are opaque, and the sequencer lowers their vertex colour so that the PSX texture blend <code>texel &times; colour / 128</code> darkens them to black. PROKION is different: it stays at full brightness while an additive grey quad over the whole screen brightens one step a frame to white, and the white background remains through the loading frames.</p>
   <p>The port draws the logo stage ahead of the title card on the <a href="../play.html">play page</a> and in the native window. Both <a href="../reference/glossary.html#t-host">hosts</a> are checked against the retail sequencer frame by frame for the logo shown, its level, the grey of the wash and the white at the end.</p>
   <h3>Title wordmark</h3>
   <p>PROT 0890 is one 256&times;256 sheet with the orb, the wordmark, the Press Start prompt, the copyright lines and the NEW GAME / CONTINUE footer. The game samples it in bands. The sheet also has a demo-build label that is never drawn.</p>
@@ -197,12 +197,12 @@
   <p>A countdown starting at <code>0x8000</code> runs while the title waits for input. When it underflows, the game switches to movie mode, plays <code>MV1.STR</code> (<a href="cutscene.html">cutscene</a>) and returns to the title. Input restarts the countdown only while more than <code>0x10</code> frames are left. The input block is skipped in the last few frames, so holding a button does not delay the movie further, and the title and its music fade out together over them.</p>
   <h3>New Game and Continue</h3>
   <p>New Game fades out, then writes mode 2 and the scene name <code>opdeene</code>. Continue goes through the memory-card load first and then writes the same mode.</p>
-  <p>The menu has no arrow cursor. Its two rows are part of the title sheet, and the selected row is drawn brighter than the other. The sheet&rsquo;s PRESS START BUTTON label is never drawn: the menu itself comes up out of white.</p>
+  <p>The menu has no arrow cursor. Its two rows are part of the title sheet, and the selected row is drawn brighter than the other. The sheet&rsquo;s PRESS START BUTTON label is never drawn: the menu fades in from white.</p>
   <p>On the US build the menu opens on New Game even when the card holds a save. Startup moves the selection to Continue only if its card scan finds a save, and the scan compares filenames with the prefix <code>BISCUS-94254PRO-</code>, whereas US saves begin <code>BASCUS-</code>. The selection is not reset later, so a title screen reached after a party wipe or a cancelled Continue opens on the row last used. The port behaves the same way in the native window and on the browser play page.</p>
   <p>The state struct, the countdown instruction and the packed pad mask are on <a href="boot-internals.html#title-tick">internals</a>.</p>
   <h3 id="title-overlay-source">Location on disc</h3>
   <p>The title code is the tail of PROT entry 0899; the head of the same entry is the options-menu bundle. It is stored uncompressed and streamed straight into the overlay window: 74 sectors from LBA 47227 (an LBA is a sector&rsquo;s address on the disc), in five DMA bursts that all fall inside the entry.</p>
-  <p>The same tail carries two embedded TIMs (TIM is the PlayStation's texture file format), the save-menu UI atlas and the memory-card icon strip. Sector ranges and burst offsets: <a href="boot-internals.html#title-source-detail">internals</a>.</p>
+  <p>The same tail contains two embedded TIMs (TIM is the PlayStation's texture file format), the save-menu UI atlas and the memory-card icon strip. Sector ranges and burst offsets: <a href="boot-internals.html#title-source-detail">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="new-game-chain">
@@ -289,7 +289,7 @@
     <dt>Entry point</dt><dd><code>main()</code> = <code>FUN_80015E90</code>; it never returns in normal play</dd>
     <dt>Archive directory</dt><dd>The first three sectors of <code>PROT.DAT</code> (6 KB) land at <code>0x801C70F0</code>; every later load is a table lookup</dd>
     <dt>Mode machine</dt><dd>14 modes, each an INIT / per-frame pair, in a table at <code>0x8007078C</code>; the current mode is the word <code>_DAT_8007B83C</code></dd>
-    <dt>Overlay window</dt><dd>Slot A at <code>0x801CE818</code> holds one of field / battle / menu / cutscene / minigame code at a time</dd>
+    <dt>Overlay window</dt><dd>Slot A at <code>0x801CE818</code> contains one of field / battle / menu / cutscene / minigame code at a time</dd>
     <dt>Title screen</dt><dd>Runs under <code>CARD</code> (modes 22/23), the same pair as the pause menu, from code at the tail of PROT 0899; it has no mode of its own</dd>
     <dt>NEW GAME</dt><dd>Writes mode 2 (field) and opens the prologue scene <code>opdeene</code>; name entry comes later, in <code>town01</code></dd>
     <dt>In the port</dt><dd>The port is this project&rsquo;s engine. <code>engine-session::BootSession</code> runs the per-frame order; <code>engine-mode::mode::ModeSeat</code> holds the mode word; <code>engine-title::title_overlay</code> is the title tick</dd>

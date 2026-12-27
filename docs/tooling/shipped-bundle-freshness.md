@@ -39,8 +39,8 @@ target is involved. The closure is derived per run from `cargo metadata`'s
 resolve graph and the checker prints how many source files it hashed, so no
 list written down here could stay true against it.
 
-`engine-render` is deliberately **outside** the closure: it hard-links wgpu, which
-is why `engine-ui` exists as the wgpu-free leaf both hosts share. An edit there is
+`engine-render` is deliberately **outside** the closure: it links wgpu directly.
+`engine-ui` is the wgpu-free leaf that both hosts share. An edit there is
 correctly not a staleness signal.
 
 This has real consequences. A fix can be correct in the sources, correct on the
@@ -97,7 +97,7 @@ one page.
 
 ### "Tracked files only" was a third way of guessing wrong
 
-The enumeration was a plain `git ls-files`, which is the index and nothing else.
+The enumeration was a plain `git ls-files`, which lists only the index.
 A branch that added three modules to `web-viewer` and built the bundle from them
 therefore produced a stamp identical to the one from before those modules
 existed - two different bundles, one hash, and the gate answering *in sync*.

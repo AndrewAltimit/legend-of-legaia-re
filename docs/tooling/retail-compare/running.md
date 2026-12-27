@@ -19,15 +19,15 @@ children. The disc-gated ratchet test reads `LEGAIA_RC_JOBS`.
 - states that share a label run one after the other
 - the resident-disc extraction takes a lock
 
-`timings.json` beside the report holds each state's wall clock, and `--progress`
+`timings.json` beside the report has the time each state took, and `--progress`
 prints it as states finish.
 
 The child windows overlap on the display. This has no effect on the result, because
 the capture is an offscreen draw and the tick lock sets the pace. A child runs with
 `LEGAIA_CAPTURE_NO_PRESENT=1`, so its window stays blank: the frames before the
 capture build the same scene description but skip the window draw, since the capture
-and the recorder each draw their own frame from that description and
-`Renderer::render` leaves nothing that a later frame samples. Those frames still draw
+and the recorder each draw their own frame from that description and no later
+frame samples what `Renderer::render` drew. Those frames still draw
 for a cast module on the battle band, because its wash frames build on the frames
 before them. To watch a kept child by hand, drop the variable from its `.cmd.sh`.
 
@@ -40,13 +40,15 @@ the binary's bytes, the disc, the state file, its memory card, its manifest row,
 frame mode and every `LEGAIA_*` / `WGPU_*` variable.
 
 - The GPU driver is not part of the key.
-- A rebuild is a new binary and misses every entry. The cache helps when re-running a
+- A rebuild produces a new binary, so no old entry matches. The cache helps when re-running
+  a
   wider `--filter`, resuming an interrupted run, or looking at a report again.
 - A state whose image child or seed failed is not stored.
 - The newest three generations are kept.
 
 `--bless`, `--check` and a `--smoke` run's own frames always measure. The driver does
-not pass them the cache, and the subcommand refuses `--cache` beside a baseline flag.
+not pass them the cache, and the subcommand rejects `--cache` together with a
+baseline flag.
 The accuracy run that a smoke run compares against may reuse the cache. Use `--fresh`
 to measure again, for instance to see whether a score is repeatable.
 
@@ -60,20 +62,23 @@ Three variables show what a battle state passes to its `play-window` child:
 | `LEGAIA_RC_CHILD_CMD=1` | Prints the whole command line, enough to run the child by hand from its work directory |
 | `LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"` | Replaces seat variables after the seat is computed. An empty value removes one |
 
-Override entries split on newlines, and on a `;` only where an assignment (`NAME=`)
-follows it, so a value that is itself a `;`-joined list (`LEGAIA_SEAT_DANCE_PROPS`)
-passes whole. The override does not affect normal runs, because the cache keys on every
+Override entries are split on newlines, and on a `;` only where an assignment
+(`NAME=`) follows it, so a value that contains a `;`-joined list
+(`LEGAIA_SEAT_DANCE_PROPS`) is not split. The override does not affect normal
+runs, because the cache keys on every
 `LEGAIA_*` variable.
 
 Run one value at several settings under `--fresh --filter =<label>` to see which seat
-changes the frame, before changing any code. The Done-arm camera walk back ([ease-out
-cameras](battle-camera-ease.md)) was found by sweeping the displayed yaw this way.
+changes the frame, before changing any code. The rule that walks the camera back in the
+Done state ([ease-out cameras](battle-camera-ease.md)) was found by sweeping the displayed
+yaw this way.
 
 ### Frame timing and missing draws
 
-`LEGAIA_CAPTURE_GATE_LATE=<ticks>`, passed through the override, takes a gated frame
-that many world ticks after its gate first opens, with every seed and drive still
-running. A display-lag retake counts back from the later tick. If the score rises at a
+`LEGAIA_CAPTURE_GATE_LATE=<ticks>`, set through the override, captures a gated
+frame that many world ticks after its gate first opens. Every seed and drive
+keeps running. A display-lag retake counts back from the later tick. If the
+score rises at a
 later tick, the remaining difference is the frame's timing. If it does not, the engine
 may lack a draw. The Flying Knee stills show both:
 
@@ -83,10 +88,11 @@ may lack a draw. The Flying Knee stills show both:
 | `battle_ropeway_party_gala_flying_knee_mid` | `.990` | falls to `.942` from three ticks |
 | `_late` | `.874` | falls to `.818` from two |
 
-The frames hold no weapon-trail band, move-FX streak, ribbon or near-camera ghost:
-dropping each pass leaves all three scores unchanged. The remaining difference on the
+The frames contain no weapon-trail band, move-FX streak, ribbon or near-camera ghost.
+Leaving out each of those draws changes none of the three scores. The remaining difference
+on the
 garmel still was its hit-spark rays. The melee ray burst was drawn on the replay's
 strike point, three pixels right of retail's, until the image child took the burst's
 position from RAM ([battle states](../retail-compare.md#battle-states)). The burst is
-record `0x801F5484`; its `+0x52` is clear, so the dispatcher folds it into the full
-camera and no camera-relative prefix applies.
+record `0x801F5484`; its `+0x52` is clear, so the dispatcher transforms it by the full
+camera and applies no camera-relative prefix.

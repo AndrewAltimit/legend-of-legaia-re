@@ -23,8 +23,7 @@ tri pair and a quad pair - and the legal span is `flags 0x10..=0x27`
 
 - The low 2 bits of byte3 select the packet shape: `0` flat untextured, `1`
   flat textured, `2` gouraud untextured, `3` gouraud textured.
-- The quad bit `(flags >> 1) & 1` picks tri or quad, which is why each row's
-  second `flags` pair is its quad form.
+- The quad bit `(flags >> 1) & 1` picks tri or quad, so each row's second `flags` pair is its quad form.
 - Byte1 says whether the prim carries a leading **colour** block: rows 4/5
   (`flags 0x20..=0x27`, `byte1 = 3`) do, rows 0-3 (`byte1 = 0`) do not.
 - Rows 0/1 are the **light-source** textured rows: the texture block starts at
@@ -109,7 +108,9 @@ Two consequences are visible on screen:
 
 Who calls it depends on the leaf. Bank 0's never do. In the depth-cued banks kinds 14 to 18 call it on every colour word (kind 16 at `0x80044D80`), kind 19 only when the word's top byte has bit `0x40` (`lbu -0x2D1(t2)` / `andi 0x40`; bank 1 at `0x800456EC..0x80045704`), and kinds 12 and 13 never do. A triangle passes its last corner twice (`mfc2 s3, SXY2` at `0x80044D78`).
 
-The left edge is the one a player could see: a packet with a corner on column `0` and none to its right is dropped, where the bottom, right and top tests only drop packets that cover no pixel.
+Only the left-edge test can remove something a player would see: a packet with a corner
+on column `0` and none to its right is dropped, where the bottom, right and top tests
+only drop packets that cover no pixel.
 
 ### Port
 
@@ -140,17 +141,17 @@ first half has no area on screen ([the winding test](#winding-test)). The area i
 on the packet's whole-pixel corners, so the set of dropped quads changes with the camera
 and cannot be cut when the mesh is built.
 
-The port marks such a quad in the corner-count word that both hosts' vertex stages
-read (`prim_c0.w`): it holds `0`, `3` or `4` over the primitive's ordinal fraction,
-and `5` on a quad drawn both sides. `5` leaves every `> 3.5` test and the
-fraction's precision as they are.
+The port marks such a quad in the corner-count word that both hosts' vertex stages read
+(`prim_c0.w`). The word is `0`, `3` or `4` over the primitive's ordinal fraction, and
+`5` on a quad drawn both sides. The value `5` still passes every `> 3.5` test and leaves
+the fraction's precision as it is.
 `legaia_render_kernels::prim_near_reject::mark_masked_quads` recognises the mirrored
 copy's quads from the indices and positions, by the reversed twin beside each. The
-vertex stage then rejects a marked `POLY_FT4`
-(`TSB_FLAT_QUAD_BIT` without `TSB_GOURAUD_BIT`) whose first half has no area on the
-snapped corners (`masked_flat_quad_dropped` in `prim_reject.rs`,
-`maskedFlatQuadDropped` in `webgl-shaders.js`). The parity test
-`a_masked_flat_quad_edge_on_drops_on_both_hosts` runs both.
+vertex stage then rejects a marked `POLY_FT4` (`TSB_FLAT_QUAD_BIT` without
+`TSB_GOURAUD_BIT`) whose first half has no area on the snapped corners
+(`masked_flat_quad_dropped` in `prim_reject.rs`, `maskedFlatQuadDropped` in
+`webgl-shaders.js`). The parity test `a_masked_flat_quad_edge_on_drops_on_both_hosts`
+runs both.
 
 The rule applies in PSX mode only. A clean frame draws at a resolution where the
 quad still has height, and dropping it would open a gap in the picture. The
@@ -163,27 +164,28 @@ there under a double-sided colour word (`leaf_links` in `effect_draws.rs`, both 
 
 ## Per-primitive TMD render helpers (`FUN_8002735C` family)
 
-Three helpers hang off the table-driven renderer `FUN_8002735C`. None is
-ported as a routine: the port projects and rasterises through wgpu, and the
-one visible effect of the clip - the object-effect slab - is reproduced on the
-CPU for a raised battle body in PSX mode and as a fragment discard elsewhere ([effect of `+0x42`](mesh-leaf.md#what-a-raised-0x42-draws)).
+Three helpers belong to the table-driven renderer `FUN_8002735C`. None is ported as a
+routine, because the port projects and rasterises through wgpu. The one visible effect
+of the clip, the object-effect slab, is reproduced on the CPU for a raised battle body
+in PSX mode and as a fragment discard elsewhere
+([effect of `+0x42`](mesh-leaf.md#what-a-raised-0x42-draws)).
 
 - **`FUN_80027C6C`** - the per-primitive GTE emitter. Loads a group's
   vertices (`lwc2`), runs `RTPT` (`cop2 0x280030`), and dispatches on the low
   2 bits of the group mode byte (`F` / `FT` / `G` / `GT`) to pack the matching
   `POLY_*` packet into the primitive cursor `_DAT_1F8003A0`. See
   `ghidra/scripts/funcs/80027c6c.txt`.
-- **`FUN_80027F00`** - the vertex clip loop. For each edge with an endpoint
-  outside the bound at `[0x1F800314]+0x6C`, it computes the crossing fraction
-  `((bound - a) << 12) / (b - a)` and calls the interpolator to synthesise a
-  clipped vertex before handing the group to `FUN_80027C6C`. It is one pass in
-  ring order, not a clip per bound: a corner past a bound gives way to the
-  crossing on the edge from the corner before it, then on the edge to the
-  corner after it, each made only when that neighbour lies strictly inside, so
-  a corner on the bound makes no duplicate. Port:
-  `engine-effects::object_effect::far_arm_mesh`, in that order, in `f32` (its
-  corners arrive scaled); the `far_arm_clip` differential holds it to retail
-  within the integer rounding. See `ghidra/scripts/funcs/80027f00.txt`.
+- **`FUN_80027F00`** - the vertex clip loop. For each edge with an endpoint outside the
+  bound at `[0x1F800314]+0x6C`, it computes the crossing fraction
+  `((bound - a) << 12) / (b - a)` and calls the interpolator to synthesise a clipped
+  vertex before handing the group to `FUN_80027C6C`. It makes one pass in ring order,
+  not a clip per bound. A corner past a bound is replaced by the crossing on the edge
+  from the corner before it, then by the crossing on the edge to the corner after it.
+  Each crossing is made only when that neighbour lies strictly inside, so a corner on
+  the bound makes no duplicate. Port: `engine-effects::object_effect::far_arm_mesh`, in
+  that order, in `f32` (its corners arrive scaled). The `far_arm_clip` differential
+  checks that it matches retail within the integer rounding. See
+  `ghidra/scripts/funcs/80027f00.txt`.
 - **`FUN_80029724`** - the interpolation kernel the clip loop calls. Given an
   output slot, two vertices and a q12 fraction `a3`, it lerps X/Y/Z
   (`out = b + ((a-b)*frac >> 12)`) and, by flag word `a2`, the packed

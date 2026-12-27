@@ -58,7 +58,6 @@ impl FogSurfaces {
         use std::collections::HashMap;
         use std::sync::Arc;
         SPLIT_MEMO.begin_build();
-        let vram_key = ContentKey::of_vram(&res.vram);
         let mut cache: HashMap<usize, Arc<Split>> = HashMap::new();
         let mut out = Self::default();
         let draws = terrain.iter().map(|d| (d, 1.0)).chain(
@@ -77,7 +76,7 @@ impl FogSurfaces {
                     let Some(rt) = res.tmds.get(d.res_tmd) else {
                         continue;
                     };
-                    let key = ContentKey::pair(ContentKey::of_bytes(&rt.raw), vram_key);
+                    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
                     e.insert(SPLIT_MEMO.get_or(key, || {
                         let s = split_mesh(&rt.tmd, &rt.raw, res);
                         let bytes = s.0.len() * 12 + (s.1.len() + s.2.len()) * 4;

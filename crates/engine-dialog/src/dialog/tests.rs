@@ -110,6 +110,24 @@ fn a_number_escape_prints_the_resolved_script_counter() {
     );
 }
 
+/// The French disc draws `oe` as one glyph, whatever the word; a colour
+/// pair's operand is not a letter.
+#[test]
+fn the_oe_pair_draws_as_one_glyph_when_the_box_asks() {
+    let bytes = [&[0x1F][..], b"coeur \xCFoe OE", &[0x00]].concat();
+    let page = |subs: Option<PanelSubstitutions>| {
+        let mut panel = OwnedDialogPanel::from_inline_dialog(&bytes).expect("a panel");
+        panel.substitutions = subs;
+        for _ in 0..400 {
+            panel.tick();
+        }
+        panel.page_bytes()
+    };
+    let map = std::collections::HashMap::from([(OE_LIGATURE_KEY, Vec::new())]);
+    assert_eq!(page(Some(Arc::new(map))), b"c\x9Cur \xCFoe \x9D".to_vec());
+    assert_eq!(page(None), b"coeur \xCFoe OE".to_vec());
+}
+
 /// `FUN_80034B78` with min-digits `0`: leading zeros suppressed, the units
 /// digit always drawn, so a value at or below zero prints one `0`.
 #[test]
@@ -575,12 +593,12 @@ fn the_page_mark_shows_in_the_wait_and_hides_under_an_automatic_press() {
     let mut auto = 0i16;
     while !panel.is_waiting_for_input() {
         assert_eq!(panel.advance_icon(), None, "no mark while typing");
-        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors);
+        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors, false, false);
     }
     assert_eq!(panel.advance_icon(), Some(0));
     let mut frames = Vec::new();
     for _ in 0..64 {
-        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors);
+        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors, false, false);
         frames.push(panel.advance_icon().expect("the mark stays up"));
     }
     assert!(frames[..14].iter().all(|f| *f == 0), "{frames:?}");
@@ -593,7 +611,7 @@ fn the_page_mark_shows_in_the_wait_and_hides_under_an_automatic_press() {
     let mut auto = 21i16;
     let mut vsyncs = 0;
     loop {
-        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors);
+        panel.tick_at_auto_drawn(2, &mut auto, &mut cursors, false, false);
         assert_eq!(panel.advance_icon(), None, "vsync {vsyncs}");
         if panel.take_auto_press() {
             break;

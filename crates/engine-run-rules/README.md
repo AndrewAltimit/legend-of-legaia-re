@@ -11,6 +11,9 @@ game. See [`docs/subsystems/run-rules.md`](../../docs/subsystems/run-rules.md).
 - `boss_rush` - the retail stages (scene, scripted row, boss, level), the run
   state machine, its clock, the intermission rows and the leaderboard.
 - `setup` - `RulesSetup`, the New Game rules screen's pad-driven session.
+- `values` - the settings a run shares with the options (EXP, gold, enemy
+  strength and the rest): the starting values, a run's own values, and the
+  one-time folding of an older save's two rates into one.
 - `save` - `RunSave`, the versioned body of the `LGXF` save block; nothing is
   written under the retail rules.
 

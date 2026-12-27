@@ -143,8 +143,8 @@ pub fn pack_mode_prims(world: &World) -> Vec<ScreenPrim> {
 }
 
 /// The seat's labels in **stage** pixels (the host scales them with its
-/// stage group), then the card toasts ("Got card: X") - those in any mode
-/// but the card screen's own, so a battle drop shows over the results. Empty while neither is up.
+/// stage group), or over the walked field the card toasts ("Got card: X").
+/// Empty while neither is up.
 pub fn pack_mode_stage_texts(world: &World, font: &legaia_font::Font) -> Vec<TextDraw> {
     let mut out = item_screen_view(world)
         .map(|v| item_screen_texts(font, &v))
@@ -152,14 +152,9 @@ pub fn pack_mode_stage_texts(world: &World, font: &legaia_font::Font) -> Vec<Tex
         .or_else(|| local_party_card(world).map(|c| party_texts(font, &c)))
         .or_else(|| pack_mode_screen(world).map(|s| mode_screen_texts(font, &s)))
         .unwrap_or_default();
-    // The card screen marks new cards itself; its toasts wait out unseen.
     let toasts = world.expansion.cards.toast_lines();
-    if !toasts.is_empty() && !world.card_screen_open() && !world.pack_mode_holds_toasts() {
-        out.extend(card_toast_texts(
-            font,
-            &toasts,
-            world.mode != SceneMode::Expansion,
-        ));
+    if !toasts.is_empty() && !world.expansion_notices_wait() {
+        out.extend(card_toast_texts(font, &toasts));
     }
     out
 }

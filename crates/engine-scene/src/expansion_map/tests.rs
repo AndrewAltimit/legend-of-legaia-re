@@ -456,9 +456,11 @@ fn decorations_bake_into_one_cell_mesh_a_tile() {
     let baked = &out.added_tmds[mesh - pack.len()];
     let tmd = legaia_tmd::parse(baked).unwrap();
     assert_eq!(tmd.objects.len(), 2, "both decorations");
-    // The second: scaled, turned and lifted 16 up (Y down).
+    // The second: scaled, turned and 16 over the floor under it (Y down).
+    // The tile right of this one is a tier of 128 up, so the floor slopes:
+    // 17 at the item's -30, where the cell itself draws at the mean, 32.
     let ys: Vec<i16> = tmd.objects[1].vertices.iter().map(|v| v.y).collect();
-    assert!(ys.iter().all(|&y| y == -16), "{ys:?}");
+    assert!(ys.iter().all(|&y| y == 32 - 17 - 16), "{ys:?}");
     let xs: Vec<i16> = tmd.objects[1].vertices.iter().map(|v| v.x).collect();
     assert_eq!(xs.iter().min(), Some(&-50));
 }

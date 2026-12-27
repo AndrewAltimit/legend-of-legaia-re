@@ -53,12 +53,12 @@ active_scene = "town01"
 Pad bits match
 [`legaia_engine_system::input::PadButton::mask`](../../crates/engine-system/src/input.rs):
 Cross = `0x4000`, Circle = `0x2000`, Up = `0x0010`, Down = `0x0040`,
-Left = `0x0080`, Right = `0x0020`, etc. Stored as a plain `u16` so the
-on-disk wire form stays byte-readable.
+Left = `0x0080`, Right = `0x0020`, etc. The mask is stored as a plain `u16` so that the file is easy to
+read.
 
 ### Compact pad runs
 
-A replay with many transitions carries them as a `[pad_runs]` table instead
+A replay with many transitions stores them as a `[pad_runs]` table instead
 of `[[event]]` rows. A soak run changes the pad almost every frame, so one
 row per transition costs four lines a frame. Each token is `delta:mask`:
 `delta` is the decimal frame count since the previous transition (the first
@@ -159,7 +159,7 @@ defaults to `-` (stdout), so the trace pipes without a temporary file.
 `--pack <dir or .lxpack>` (repeatable) supplies the packs the replay's `pack`
 switches may activate.
 
-The synthetic driver mirrors the determinism-gate harness: `World::new`
+The driver works in the same way as the determinism test: `World::new`
 + an 8-slot actor pool, RNG seeded from `meta.rng_seed`, ticked once
 per replay frame. Each frame applies its switches, then its pad, then
 ticks. No disc required; a `map` switch needs a scene host and fails here.
@@ -184,8 +184,8 @@ defaults. `--no-audio`, `--world-map` and `--save-dir` behave as they do on
 
 Every keyboard transition that changes the pad mask is appended to a
 `RecordLog` hanging off `PlayWindowApp`. Escape, window-close, and
-event-loop drop all flush a `j-replay-v1` file to the configured
-output - a mid-session close still produces a usable replay. Auto-repeat
+event-loop drop all write a `j-replay-v1` file to the configured output, so you can stop at
+any point and still have a usable replay. Auto-repeat
 deduplication collapses a stream of identical-mask press events to a
 single `PadEvent`.
 
@@ -217,7 +217,7 @@ stream is keyed on ticks.
 ## Determinism gate
 
 [`crates/engine-shell/tests/determinism_j2.rs`](../../crates/engine-shell/tests/determinism_j2.rs)
-is the load-bearing regression check. It drives a synthetic `World`
+is the main regression check. It drives a synthetic `World`
 twice through the same `ReplayFile` and asserts the per-frame state
 trace bytes are bit-identical between runs.
 
@@ -226,8 +226,8 @@ The state digest covers:
 - `frame` - wall-clock counter from `World::frame`
 - `scene_mode` - matches `ModeTraceFrame::scene_mode`
 - `pad` - the mask in effect on this frame (from the dense replay stream)
-- `rng_state` - PsyQ PRNG running state, the single most important
-  drift signal
+- `rng_state` - the running state of the PsyQ random number generator, the most sensitive sign
+  of a difference
 - `money`, `party_hp_total`, `dialog_active` - structural gameplay state
 
 Three companion tests double-lock the gate's coverage: a different pad
@@ -271,8 +271,8 @@ The replay format is a peer to the existing parity gates:
 - [`mode_trace_e3`](../../crates/parity/tests/mode_trace_e3.rs)
   compares engine `(scene_mode, active_scene)` per frame against retail
   snapshots.
-- `determinism_j2` compares engine traces against *themselves*, no
-  retail capture required - the disc-free side of the parity stack.
+- `determinism_j2` compares two engine traces with *each other* and needs no retail capture
+  and no disc.
 
 Recorded replays bind a scenario label in their `meta.scenario` field,
 so a captured session can be paired back to its retail starting state
@@ -309,9 +309,8 @@ It exists because every other progression oracle is denominated in the disc.
 `seat_player_at_tile` - its `walk_onto_tile` helper is a teleport pair that
 synthesises the tile crossing, and `chapter1_spine.toml` says as much: the
 pad rows "document the traversal" while the diff "drives the transitions by
-seating the player on the trigger tiles". That is correct for asking *does
-the scene graph connect*, and structurally blind to locomotion speed and
-heading, the collision probe, the walkability grid, and the camera-relative
+seating the player on the trigger tiles". That shows whether the scenes connect, but it does
+not test movement speed and heading, the collision probe, the walkability grid, and the camera-relative
 pad remap. Nothing is seated here.
 
 Waypoints come from a BFS over the walkability grid whose edges are certified
@@ -326,8 +325,8 @@ at 32.
 
 The goal is best-effort by design: a scene exit is a door, and a door tile
 reads as a wall (`seat_player_at_tile` documents this), so the planner routes
-to the closest reachable node and the follower presses from there. A leg
-succeeds on the transition firing, not on arrival.
+to the closest reachable node and the follower presses from there. A leg succeeds when the
+scene change happens.
 
 A stall reports the tile, the world position, the next waypoint, and both
 wall arms (`field_dir_blocked` and `field_actor_dir_blocked`) separately -
@@ -348,10 +347,9 @@ the dispatch frame (`world >> 7`), which is the frame the walk-on dispatch
 compares in.
 
 A hazard is unsafe to **enter**, never unsafe to *occupy*, and conflating the
-two seals scenes that are wide open. Retail's dispatcher fires on a tile
-*change*, so a step that stays inside one tile fires nothing - while a planner
-that tests only the destination tile refuses every step out of a tile it starts
-inside. A dungeon arrival is seated on the door it came in through, i.e. inside
+two seals scenes that are wide open. Retail runs the trigger when the player's tile *changes*.
+A planner that rejected every step ending on a hazard tile could not leave one that it starts
+on. A dungeon arrival is seated on the door it came in through, i.e. inside
 a hazard, so that planner reports the whole interior unreachable. The fix is to
 compare source and destination tiles, not to shrink the hazard set.
 
@@ -365,8 +363,8 @@ this per mouth and needs no ladder), from the `(58, 24)` arrival:
 | 1,114 | the same, seat tile dropped (89 tiles: one chamber) |
 | 25,939 | the arrival record's band, and only that |
 
-The four mouths behave identically, which is what rules the arrival seat and
-the mouth choice out as causes. Both middle rows are seals in their own right:
+The four mouths behave identically, so neither the arrival seat nor the mouth choice is
+the cause. Both middle rows are seals in their own right:
 the self-block, and a radius that cannot tell a door from the corridor onward.
 
 <a id="scoring-a-dungeon-leg-the-door-not-the-event"></a>
@@ -400,22 +398,21 @@ flag `0x2BB` - never advances, and the leg reports an engine hang at the band's
 first tile. The drain pulses Cross (press 2, release 14) rather than holding
 it, because the advance is edge-triggered and a held button pages once.
 
-The pad-inversion arithmetic, the door-identity clause and the baseline parser
-are covered by disc-free unit tests, so the file stays non-vacuous in CI where
-the ladder skips.
+CI has no disc, so it skips the ladder. Disc-free unit tests still cover the pad-inversion
+arithmetic, the door check and the baseline parser.
 
 <a id="scene-frontier-ladder-the-breadth-denominated-sibling"></a>
 
-## Scene-frontier ladder
+## Chapter 1 scene ladder
 
 [`crates/parity/tests/chapter1_frontier_ladder.rs`](../../crates/parity/tests/chapter1_frontier_ladder.rs)
 asks the other question. The critical-path ladder walks one route well and
 reports one number; this one enumerates the whole chapter-1 reachable scene
 set and gives every member a verdict, against a ratcheted baseline in
 [`scripts/replays/chapter1_frontier_baseline.toml`](../../scripts/replays/chapter1_frontier_baseline.toml).
-A route visits five scenes and is silent about the other twenty-two, so
-"the engine cannot get past the Ravine" and "no fixture drives past the
-Ravine" read identically until something scores the scenes one at a time.
+A route visits five scenes and is silent about the other twenty-two, so it does not show
+whether the engine cannot get past a point, such as the Ravine, or whether no test has tried.
+Scoring each scene separately does.
 
 The scene set is the BFS closure of `town01` over each scene's own decoded
 `0x3F` destinations, stopped at the **kingdom boundary** - a destination that
@@ -426,11 +423,9 @@ closure is a reachability partition rather than a narrative one, and it is a
 closure over `0x3F` only, so scenes reached by the sibling `0x3E` door warp
 (which carries a scene-*type* selector rather than a name) are outside it.
 
-Six rungs per scene, ordered and cumulative: the assets resolve, the MAN
-parses, `SceneHost` enters it, the entry script settles and hands control
-back, pad-only input displaces the player, an exit record fires and lands in
-the scene it names. A scene whose script leaves on its own is marked
-not-applicable on the last two rather than failed. Failures are
+Each scene is scored on six steps. A scene passes a step only if it passed all the earlier
+ones: the assets resolve, the MAN
+parses, `SceneHost` enters it, the entry script finishes and returns control to the player, pad-only input displaces the player, an exit record runs and loads the scene it names. If a scene's script leaves the scene without the player, the last two steps are marked not applicable. Failures are
 self-describing in the same spirit as the critical-path stalls: a script park
 reports `(pc, opcode)` off the live field VM, a locomotion stall reports the
 tile.
@@ -456,8 +451,8 @@ fresh host; if it walks normally alone, the ladder is measuring its own
 residue. Fix the leak - do not add a per-rung reset that hides it, because the
 same residue is what a real regression would look like.
 
-**A locomotion rung needs a released-pad control.** Without one, "the player
-walked" and "a script moved the player" are the same measurement. Each scene's
+The movement step needs the control run with no button pressed, because otherwise a script
+that moves the player would count as the player walking. Each scene's
 driven probe is scored against a released-pad run of the same length from the
 same state, and when the driven run fails to beat its control the scene is
 probed once more as a *revisit* (flag banks left latched), which separates
@@ -494,16 +489,15 @@ through `cutscene::fmv_post_play_handoff`). Three of the ladder's own caps had
 to go first, none of them a property of the disc: the tile sweep stopped at 48
 deduplicated tiles while `uru`'s exit band is at positions 63..66 of its own
 118; the post-step budget was 24 ticks while `urudre1`'s record alone waits
-240 + 60 + 60 frames before its `0x3F`; and watching only for a scene change
-could never see an FMV tail.
+240 + 60 + 60 frames before its `0x3F`; and watching only for a scene change could not detect an FMV tail.
 
 `urudre2` was the last to fall, and what held it was a **field-VM** defect
 rather than a cap. Its only gate-1 record is the 4703-byte King Nebular dream
 whose `0x3F` → `map01` is its tail, and about `0x670` bytes before that tail
 the record carries `45 C0 00 00` - a camera APPLY. The port read op `0x45`
-sub-`0xC0` as an absolute jump to its operand `s16`; retail's arm is a
-four-byte fall-through and the `s16` is the apply trigger, so a trigger of zero
-restarted the record from byte 0 and the conversation replayed forever. With
+sub-`0xC0` as an absolute jump to its operand `s16`; retail's arm is four bytes long,
+execution continues after it, and the `s16` is the apply trigger. In the port, a trigger of
+zero restarted the record from byte 0, so the conversation repeated forever. With
 the arm corrected the room leaves like the other four. See
 [`script-vm/opcodes-actor-ctrl.md`](../subsystems/script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths); layout and
 the live `uru` pin:

@@ -16,7 +16,7 @@ The port computes the same anchors, corners and seeds as retail call for call (`
 - Each scatter height is `0x80 - rand() % 257`; a `% 255` reading of the divide gives other heights.
 - On a pass whose countdown opens on its first tick, the scatter draws ahead of the hit.
 
-On `--retail-steps --rand-track` both recordings of `battle_jouind_gilium_lv3_thunder_storm_mid_cast` give retail's three damage numbers, `134` / `128` / `160` and `148` / `148` / `156` (`159` / `160` / `147` without those three). The GTE view at the call is the pose the previous pass left, which is what the port reads.
+On `--retail-steps --rand-track` both recordings of `battle_jouind_gilium_lv3_thunder_storm_mid_cast` give retail's three damage numbers, `134` / `128` / `160` and `148` / `148` / `156` (`159` / `160` / `147` without those three). The GTE view at the call is the pose the previous pass left, and the port reads the same pose.
 
 ### Scatter sparks
 
@@ -72,7 +72,7 @@ Che jumps at rate `4`, not the `2` that arm `0x0A` stores. The arm stores the ca
 
 The port commits a tick body's bump at once (`World::write_cast_actor_state`), ahead of the director's seat writes, so it applies the decay to a rate the director stores on a seat whose bump the same tick committed (`CastFxState::module_bump_commits`). Without that rule the jump would play at half pace (cursor `184`), with Che low and near the camera through the arc and the landing.
 
-With it, `nivora_duel_pre_megaton_press` (`--retail-steps --rand-track`) reads arm `0x0B` `.95` against `.78`, `0x0C` / `0x0D` `.90` / `.92` against `.92` / `.93`, and `0x0E..0x11` `.83..93` against `.70..87`. Of the other enemy films only Koru's Thunder Needle meets the case, and its film does not change. Arms 9 and `0x0A`, the rock rings, read `.98` / `.99` under `--rand-track` and `.71` without it, so the difference left on the other seats is the `rand()` stream.
+With it, `nivora_duel_pre_megaton_press` (`--retail-steps --rand-track`) reads arm `0x0B` `.95` against `.78`, `0x0C` / `0x0D` `.90` / `.92` against `.92` / `.93`, and `0x0E..0x11` `0.83..0.93` against `0.70..0.87`. Of the other enemy films only Koru's Thunder Needle meets the case, and its film does not change. Arms 9 and `0x0A`, the rock rings, read `.98` / `.99` under `--rand-track` and `.71` without it, so the difference left on the other seats is the `rand()` stream.
 
 <a id="prot-0958-blazing-slash"></a>
 
@@ -116,7 +116,7 @@ The flames under the caster come from the module's stager (`FUN_801F8D30`, `blaz
 - `0x801F8EB8` calls arm 0 thirty-one times, eleven vsyncs apart. Each call creates the cone pair `0x801F8ED4` / `0x801F8F30`, which rises and dies inside `38` vsyncs, so four pairs are present at staggered levels through arms 1..4.
 - `0x801F9164` calls arm 2 once (five flame rows and the ring `0x801F9188`) and then arm 1 thirty-one times (the ring alone).
 
-A retail `--retail-parts` film holds the staggered pairs. On `--retail-steps --rand-track` arms 1..4 read `.976..990` against `.765..857` with everything created at once, arm 6 `.965` against `.836` and arm 22 `.862` against `.623`. The stager differential creates what retail creates on every arm.
+A retail `--retail-parts` film holds the staggered pairs. On `--retail-steps --rand-track` arms 1..4 read `0.976..0.990` against `0.765..0.857` with everything created at once, arm 6 `.965` against `.836` and arm 22 `.862` against `.623`. The stager differential creates what retail creates on every arm.
 
 ### Hits
 
@@ -149,7 +149,7 @@ These arms read `.967` / `.948` on `--retail-steps --rand-track` (the film `.972
 
 The square starts small, its anchor rises `3/2` of the timer a frame, and the near arm decides where the second and third draws go. With that arm ported ([the numeral renderer](../battle-action-helpers.md#fun_801df6b8---damage-number-popup-renderer)) the engine's numeral for that hit is on the near square too (view Z `1137`), and with that change alone the film's arms 13 and 14 read `.43` / `.41`, so most of the difference is the scene and not the number.
 
-The recording also gives the numeral's clock. Every hit's first draw is at timer `0x10 * step` (`64` on step `4`, `48` on step `3`) and the next one a battle frame later, so the timer steps once a frame, in the draw. Aged a vsync at a time from `1`, the numeral would draw `0x50` on the push and run up to a battle frame ahead; on the frame clock arms `0x0A..0x10` gain `.003..005`.
+The recording also gives the numeral's clock. Every hit's first draw is at timer `0x10 * step` (`64` on step `4`, `48` on step `3`) and the next one a battle frame later, so the timer steps once a frame, in the draw. Aged a vsync at a time from `1`, the numeral would draw `0x50` on the push and run up to a battle frame ahead; on the frame clock arms `0x0A..0x10` gain `0.003..0.005`.
 
 <a id="prot-0960-plasma-strike"></a>
 
@@ -183,7 +183,7 @@ Whether the flurry's hits land depends on the random stream. A `--hit-trace` rec
 
 Several bodies begin with the caster walking up to its victim. PROT 0950 `0x5A`, 0951 `0x36` and `0x5B`, 0952 `0x5C` and `0xB8`, 0955 `0x6F` and 0962's charge bodies share this walk-in. Arm 0 turns both seats (`+ 0x800` onto the caster, the victim back onto it) and stores phase `1`, and arms 0 and 1 frame the caster through case 6 every pass. The bodies in 0951 and 0952 also store the yaw counter `ctx[+0x6DA] = 0x200` on arm 0. The port's approach leg holds the module while the caster walks, so it makes these calls on the body's behalf (`capture_approach_follows`, `capture_approach_yaw_base`) and runs the walk on phase `1`.
 
-**Framing style.** The camera side changes after the first pass. Arm 0 rolls the style, `ctx[+0xD] = rand() % 4` (`0x801F71D0..0x801F71F8` in PROT 0952 `0x5C`; the same at `0x801F6AC4`, and in PROT 0951 at `0x801F6AE0` and `0x801F78A0`), next to the counter's `0x200`, and its case 6 frames on the roll. Every later pass of `0x70` stores `1` in the delay slot of its module call (`0x801E50CC`), so arm 1's case 6 frames half a turn round. `battle_tunnelc_xain_bloody_horns_mid_cast`, taken on the arm-0 pass, holds endpoint yaw `3658` (`0x202 - 3000 + 0x800`, roll `1`). A PCSX-Redux film of the same cast from `battle_tunnelc_xain_strike` holds `1917` on its arm-0 pass (roll `0`, heading about `2690`).
+**Framing style.** The camera side changes after the first pass. Arm 0 rolls the style, `ctx[+0xD] = rand() % 4` (`0x801F71D0..0x801F71F8` in PROT 0952 `0x5C`; the same at `0x801F6AC4`, and in PROT 0951 at `0x801F6AE0` and `0x801F78A0`), next to the counter's `0x200`, and its case 6 frames on the roll. Every later pass of `0x70` stores `1` in the delay slot of its module call (`0x801E50CC`), so arm 1's case 6 frames from the opposite side. `battle_tunnelc_xain_bloody_horns_mid_cast`, taken on the arm-0 pass, holds endpoint yaw `3658` (`0x202 - 3000 + 0x800`, roll `1`). A PCSX-Redux film of the same cast from `battle_tunnelc_xain_strike` holds `1917` on its arm-0 pass (roll `0`, heading about `2690`).
 
 **Caster already in reach.** Arm 0 makes its stores and its case 6 on both sides of its range poll. It turns both seats (`0x801F7250..0x801F7270`), polls (`0x801F7278`), and reaches the case 6 at `0x801F72E4` from the in-reach side (the thirty-two pushes below, phase `2` at once) or from the walking side. The port's approach leg makes the arm's turn, stores and case 6 ahead of its own poll, so a caster already in reach takes them too (`World::open_capture_walk_pass`). The film's counter then reads `516` on arm 2 as retail's does, instead of the seed's `2092`.
 
@@ -221,7 +221,7 @@ Arm 3 (`0x801F6D54`) drifts TR z `+2s` and lifts the caster on `-sin(16 w) / 8` 
 
 **Pillar height.** The strike comes late in the jump, where the height is below the floor, so the pillar and its disc are placed below the floor too. Placed on the floor, the disc would be edge-on under arm 4's low camera (`CaptureCamArm::spawn_caster_y`; Koru's Gigaton Press film, arm 4 `.887` against `.875` on the floor). The height is the passing pass's: the word steps by the whole frame step ahead of the cursor gate, so on a step-`4` pass the records use `w = 128 + 4` (`50` deep, a `--retail-parts` recording's pillar at `y = 50`). Read on the pass's first tick, `w = 129` (`12`) would put the pillar's base `38` units high, with the floor covering it.
 
-**Shake.** Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping a pass and the word falling `s d / 2`, until the victim settles: its playing clip `+0x1D9` on idle `0` or the down clip `8`, whatever its HP (`0x801F7440..0x801F7454`, and Blade Breath's arm 4 the same). The host feeds that rule (`capture_victim_settle`, `World::capture_victim_settled`), where the other capture bodies take a standing victim on `0` and a fallen one on `8`.
+**Shake.** Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping a pass and the word falling `s d / 2`, until the victim settles: its playing clip `+0x1D9` on idle `0` or the down clip `8`, regardless of HP (`0x801F7440..0x801F7454`, and Blade Breath's arm 4 the same). The host feeds that rule (`capture_victim_settle`, `World::capture_victim_settled`), where the other capture bodies take a standing victim on `0` and a fallen one on `8`.
 
 **Falling rocks.** Arm 3's pass also creates sixteen rocks after the five caster records and before the hit (`0x801F717C..0x801F7294`, `gigaton_press_debris`). Point `i` is on a ring of radius `0x400` round the victim's ground pair at angle `i << 8`, on the floor, unturned, and each rock is one of four records (`0x801F8588..0x801F866C`) by its own `rand() % 4`. The four differ only in their start height (`-0x500` to `-0xB00`) and in how long they fall, so the random stream decides which rock falls where and when. A retail RAM read on the arm's pass holds the BIOS seed (`0x80009010`) one draw ahead of the picks. The cast-sequence oracle's `--rand-at 0x70:3` holds the engine's stream on that word; without it the engine's frames have another fall pattern.
 

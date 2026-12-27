@@ -1,11 +1,12 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="porting-by-reimplementation.html">porting by reimplementation</a> &middot; one routine</div>
-  <h1>Porting by reimplementation: one routine, end to end</h1>
-  <p class="lede">One small routine followed through the method: the instructions, the Rust written from them, the test that runs the original beside the port, and the two defects that came out of it.</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="porting-by-reimplementation.html">the porting method</a> &middot; worked examples</div>
+  <h1>The porting method: worked examples</h1>
+  <p class="lede">Four examples from this project. The first follows one small routine through the whole method: the instructions, the Rust written from them, the test that runs the original beside the port, and the two defects that it led to. The other three are defects that left the game playable, each found in a different way: by a film, by a player and by an audit.</p>
 </header>
 
-<section class="doc-section" id="the-routine">
-  <h2>The routine</h2>
+<section class="doc-section" id="one-routine" data-doc="porting-one-routine">
+  <h2>Porting one routine</h2>
+  <span id="the-routine"></span>
   <p><code>FUN_80019B28</code> in <code>SCUS_942.54</code> computes a 12-bit bearing: given two points on the ground plane it returns a heading, <code>0x000</code> towards <code>+Z</code> and <code>0x400</code> towards <code>+X</code>. Battle code calls it whenever an actor turns to face another (a strike's approach, a cast's caster turn), and so do the move VM and the field facings. It is a leaf of 138 instructions with no stack frame (<a href="../subsystems/battle-action-helpers.html">battle action helpers</a>).</p>
   <figure class="diagram">
     <table class="fig-table">
@@ -18,12 +19,9 @@
         <tr><th scope="row">Result</th><td data-label="Retail, from the disassembly">The quadrant's constant added or subtracted, then <code>andi 0xfff</code></td><td data-label="Rust, bearing12">The same constants, then <code>(raw &amp; 0xFFF) as u16</code></td></tr>
       </tbody>
     </table>
-    <figcaption>What the instructions do, and the Rust that does it. The test runs the retail routine itself on 20,000 pairs of points and compares all <code>0x801</code> table entries, so it does not depend on anyone's reading of the instructions.</figcaption>
+    <figcaption>What the instructions do, and the Rust that does the same.</figcaption>
   </figure>
-</section>
-
-<section class="doc-section" id="one-routine-instructions">
-  <h2>The instructions</h2>
+  <h3 id="one-routine-instructions">The instructions</h3>
   <p>Grade <code>disassembly</code>, from the dump <code>ghidra/scripts/funcs/80019b28.txt</code>, which is not committed.</p>
   <ol>
     <li><strong>Displacement.</strong> The four arguments are halfwords in <code>a0..a3</code>: <code>p1z</code>, <code>p1x</code>, <code>p2z</code>, <code>p2x</code>. <code>subu a2,a2,a0</code> at <code>0x80019B2C</code>, and <code>subu a3,a3,a1</code> in the delay slot at <code>0x80019B34</code>, take the displacement in 32 bits, so a delta between two extreme halfwords runs past <code>i16</code> and does not wrap.</li>
@@ -31,10 +29,7 @@
     <li><strong>Ratio.</strong> Each quadrant compares the legs with <code>slt</code> and branches round the divide when the shorter leg is zero, so no <code>div</code> has a zero divisor. Otherwise it shifts the shorter leg left by 11 and divides by the longer (<code>sll v0,a3,0xb; div v0,a2</code>), which gives an index in <code>0..=0x800</code>.</li>
     <li><strong>Table and mask.</strong> The index reads a signed halfword (<code>lh</code>) from a table at <code>0x8006F4C8</code> (<code>lui v1,0x8007; addiu v1,v1,-0xb38</code>), and the quadrant's constant (<code>0x400</code>, <code>0x800</code>, <code>0xC00</code> or <code>0x1000</code>) is added or subtracted. Every path ends at one <code>andi v0,v1,0xfff</code> (<code>0x80019D44</code>).</li>
   </ol>
-</section>
-
-<section class="doc-section" id="one-routine-rust">
-  <h2>The Rust</h2>
+  <h3 id="one-routine-rust">The Rust</h3>
   <p><code>legaia_engine_system::trig::bearing12</code> in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-system/src/trig.rs" target="_blank" rel="noopener"><code>crates/engine-system/src/trig.rs</code></a> has the tag and the same arithmetic. It takes the displacement as <code>i32</code> for the reason in item 1. Abridged and reformatted:</p>
 <pre><code>// PORT: FUN_80019B28
 pub fn bearing12(dz: i32, dx: i32) -&gt; u16 {
@@ -52,10 +47,7 @@ pub fn bearing12(dz: i32, dx: i32) -&gt; u16 {
     (raw &amp; 0xFFF) as u16
 }</code></pre>
   <p>The table is computed and not copied from the game. <code>atan_lut()</code> computes entry <code>i</code> as <code>trunc(atan(i / 2048) * 4096 / 2pi)</code>, the arctangent of the ratio in 4096ths of a turn, truncated toward zero.</p>
-</section>
-
-<section class="doc-section" id="one-routine-check">
-  <h2>The check</h2>
+  <h3 id="one-routine-check">The test</h3>
   <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/retail-exec/tests/bearing.rs" target="_blank" rel="noopener"><code>crates/retail-exec/tests/bearing.rs</code></a> has two tests, and both skip without a disc:</p>
   <ul class="bullets">
     <li><code>the_bearing_is_the_retail_bearing</code> starts with <code>differential!(scus(BEARING))</code>, so it fails unless the interpreter entered <code>0x80019B28</code> with the bytes of the disc's <code>SCUS_942.54</code> there. It calls the retail routine on twenty thousand random point pairs, drawn at four spans from the whole <code>i16</code> plane down to sixteen units, and on a grid of short distances round the origin. It compares <code>v0 &amp; 0xFFF</code> with the port on each.</li>
@@ -63,12 +55,43 @@ pub fn bearing12(dz: i32, dx: i32) -&gt; u16 {
   </ul>
 <pre><code>LEGAIA_DISC_BIN=/path/to/disc.bin \
   cargo test -p psx-retail-exec --test integration bearing</code></pre>
-</section>
-
-<section class="doc-section" id="one-routine-caught">
-  <h2>What it found</h2>
+  <h3 id="one-routine-caught">What it found</h3>
   <p><strong>A rounded table.</strong> The first port of the table rounded where retail truncates. Rounding moves 1037 of the 2049 entries up by one unit, and the port disagreed with the retail routine on about half of the inputs. A heading that is off by one 4096th of a turn cannot be seen in a still and is below the noise of a film, so no other check would have shown it.</p>
   <p><strong>A mirrored caller.</strong> Making every caller use the one exact port led to a second defect, found by reading the callers' instructions. Move VM sub-op <code>0x3A</code> calls this routine with the player as <code>p2</code> (<code>0x801D484C..0x801D486C</code>). The port had used a floating-point <code>atan2</code> measured from <code>+X</code>, so every angle it wrote was <code>0x400</code> minus retail's. Its unit test expected the mirrored convention, so the test passed.</p>
-  <p><strong>What it does not show.</strong> The test does not show that the battle code calls the bearing with the right points at the right moment. The films and stills measure that. <a href="decomp-recomp-reimplementation.html#quiet-defects">Three defects in the engine</a> include one where the bearing was right and its caller passed the wrong point.</p>
+  <p><strong>Limits.</strong> The test does not show that the battle code calls the bearing with the right points at the right moment. The films and stills measure that. In <a href="#a-caster-facing-the-wrong-way">the next example</a> the bearing was right and its caller passed the wrong point.</p>
 </section>
 
+<section class="doc-section" id="quiet-defects" data-doc="three-defects-in-the-engine">
+  <h2>Three defects in the engine</h2>
+  <p>Addresses are from the disassembly. The visible effects are from captures and play.</p>
+  <h3 id="a-caster-facing-the-wrong-way">A caster facing the wrong way</h3>
+  <p>Water Hazard is a monster spell whose presentation is the cast module in PROT 0956. Arm 0, the first branch of the module's state machine, turns the caster onto its target before the first cut. For a group target it measures the group's centroid (<code>jal 0x801DCEAC</code> at <code>0x801F73A0</code>) and takes the bearing to it plus a half turn (<code>0x801F73D4..0x801F73E4</code>). Every later shot is framed from that facing.</p>
+  <p>The port passed the centroid to four other modules but not to this one, so the caster turned towards the victim's seat. It faced <code>2533</code> against retail's <code>2364</code>, which is 169 units of a 4096-unit turn (about fifteen degrees), and every shot of the cast was framed off by that much.</p>
+  <p>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> showed the offset on every paired frame, but these docs at first attributed it to the instrument. Reading arm 0 gave the cause. Two other differences that had been written up separately, a brighter water column and a ring two frames early, came from the same camera error. Five more casts whose modules call <code>FUN_801DCEAC</code> had the same missing turn. A disc-gated test now derives that list from the module bytes (<a href="../subsystems/cast-module.html">cast modules</a>).</p>
+  <h3 id="a-villager-drawn-as-a-prop">A villager drawn as a prop</h3>
+  <p>A field script can swap the model that a placement draws (<code>CC &lt;id&gt; 50</code>). Retail allocates every placement's actor again on each map install, from the placement header (<code>FUN_8003A1E4</code>: the header's model byte plus the bank base, stored at <code>0x8003A324</code>, then <code>jal 0x80024C88</code> at <code>0x8003A398</code>). A swap therefore ends with its scene.</p>
+  <p>The port keeps one table of live models by placement slot and never cleared it. A story scene in <code>uru</code> swaps the models of slots 7 to 14. Afterwards, the next scene's villagers in those slots looked up the old id in the new scene's bank, and in <code>bubu1</code> one of them walked its loop drawn as a one-object prop.</p>
+  <p>The project owner found this while playing. It appears only after that route. The stills seed each scene from a retail state, and no captured state stands in <code>bubu1</code> after that scene, so no check could have shown it. Scene entry now clears the table, and a disc-gated test plays the route (<a href="../subsystems/script-vm-menuctrl.html">menu-control ops</a>).</p>
+  <h3 id="battle-state-kept-between-fights">Battle state kept between fights</h3>
+  <p>Retail's battle init allocates the battle block for each fight and zeroes all of it (<code>FUN_80055B6C</code>: a <code>sw zero</code> loop at <code>0x80055F14..0x80055F24</code> bounded by <code>sltiu a1,0x1E8D</code>; the context, block base plus <code>0x37B4</code>, is stored to <code>0x8007BD24</code> at <code>0x80055EC8</code>). The engine keeps its copies of that context on a structure that outlives a fight, so a second fight started with values from the first:</p>
+  <ul class="bullets">
+    <li>its first hit was priced with the last strike's guard ramp</li>
+    <li>its first prompt waited one pass on the last fight's camera glide</li>
+    <li>its frame-cost history began where the last fight had ended</li>
+  </ul>
+  <p>A still seeds one fight from a state, so it cannot show this. The full-game ladder plays many fights but compares nothing with retail. The defect was found by listing what retail allocates or zeroes at each scene and mode entry, and checking the engine field by field (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/live-audit-triage/unset-state.md#state-a-scene-change-carries" target="_blank" rel="noopener">state a scene change carries</a>). A test now ends one fight by fleeing and one by winning, enters another, and compares every field of the battle state with a fresh first entry. Each allowed difference is named.</p>
+  <h3 id="what-the-three-show">What the defects have in common</h3>
+  <p>The last two have the same cause, which is specific to reimplementation. A decompilation or a recompilation runs retail's own allocations and zeroing loops, so its state is reset where retail's is. An engine with one long-lived game state has to reset each field itself, and nothing fails when it does not. The audit against retail's allocation and clear sites checks for that.</p>
+  <p>The first defect shows that a score can point at a difference without giving its cause. Only reading the instructions settled it.</p>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="porting-by-reimplementation.html">The porting method</a>
+    <a href="retail-oracle-method.html">Checking a port against the original</a>
+    <a href="retail-kernel-differential.html">Retail kernel differential</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/porting-by-reimplementation-example.md" target="_blank" rel="noopener">This page's source</a>
+  </div>
+</section>

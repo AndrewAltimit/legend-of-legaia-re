@@ -28,6 +28,9 @@ use legaia_render_kernels::battle_intro::*;
 /// the capture frame for every style, and every frame for the curtain and
 /// the two particle styles, whose display models move every frame.
 ///
+/// `held` is the frame the display has held since before the styles' own
+/// first pass (`World::intro_picture`), landed in place of a readback.
+///
 /// `on_capture` sees the readback on the one frame it is taken (the
 /// `LEGAIA_DIAG_INTRO_CAPTURE` dump hangs off it).
 pub fn update_field_capture<'a>(
@@ -35,13 +38,17 @@ pub fn update_field_capture<'a>(
     renderer: &crate::Renderer,
     target: crate::RenderTarget<'_>,
     base: &psx_tim::Vram,
+    held: Option<(crate::CaptureImage, f32)>,
     on_capture: impl FnOnce(&crate::CaptureImage),
 ) -> anyhow::Result<Option<&'a psx_tim::Vram>> {
     if intro.needs_capture() {
         // The whole widened view (widescreen): its 4:3 column lands where
         // retail's capture does, the margins where the shatter's margin
         // columns sample them.
-        let (img, widen) = renderer.capture_view_rgba(target)?;
+        let (img, widen) = match held {
+            Some(h) => h,
+            None => renderer.capture_view_rgba(target)?,
+        };
         on_capture(&img);
         intro.land_capture_rgba_widened(&img.rgba, img.width, img.height, base, widen);
     }

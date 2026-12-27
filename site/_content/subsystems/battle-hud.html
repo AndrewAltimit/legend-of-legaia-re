@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle HUD</div>
   <h1>Battle HUD</h1>
-  <p class="lede">The battle HUD is the flat layer drawn over the 3D fight: the command buttons, the names, HP and MP, the damage numbers and the message boxes. This page shows what each element is and when it is on screen, and then how the game decides what to draw. Most of it is data: two tables in the game&rsquo;s executable hold the places and the art, and a small script on the disc says which elements appear when the battle moves on.</p>
+  <p class="lede">The battle HUD is the flat layer drawn over the 3D fight: the command buttons, the names, HP and MP, the damage numbers and the message boxes. This page shows what each element is and when it is on screen, and then how the game decides what to draw. Most of this is stored as data. Two tables in the game&rsquo;s executable give the positions and the art, and a small script on the disc lists which elements appear at each stage of the battle.</p>
 </header>
 
 <section class="doc-section" id="layout" data-doc="-" data-doc-sub="screen-layout">
@@ -107,7 +107,7 @@
         <a href="#numbers" aria-label="13: jump to the element"><circle class="sm-dot" cx="270" cy="221.25" r="10"/><text class="sm-num" x="270" y="225.55">13</text></a>
         <a href="#chrome-plaques" aria-label="14: jump to the element"><circle class="sm-dot" cx="389" cy="235" r="10"/><text class="sm-num" x="389" y="239.3">14</text></a>
       </svg>
-      <p><b>Action.</b> One combatant acts; the ring and the panels are away.</p>
+      <p><b>Action.</b> One combatant acts; the ring and the panels are hidden.</p>
     </div>
     <div>
       <svg viewBox="0 0 400 285" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Messages: a banner across the top, the Arts banner across the middle and a message bar along the bottom">
@@ -130,20 +130,20 @@
   <table class="compact">
     <thead><tr><th>Element</th><th>What it tells the player</th></tr></thead>
     <tbody>
-      <tr><td>1. <a href="#banners">Enemy names</a></td><td>Which monsters stand where, as the fight opens</td></tr>
+      <tr><td>1. <a href="#banners">Enemy names</a></td><td>Which monsters stand where, at the start of the fight</td></tr>
       <tr><td>2. <a href="#banners">Message banner</a></td><td>Battle messages, and lines such as <em>Ambushed!</em></td></tr>
       <tr><td>3. <a href="#chrome-chips">Round prompt</a></td><td>Fight this round or try to run</td></tr>
       <tr><td>4. <a href="#chrome-plaques">Roster panels</a></td><td>HP, MP, level and status of the whole party</td></tr>
       <tr><td>5. <a href="#chrome-plaques">Trail</a></td><td>The choices made so far for this member</td></tr>
       <tr><td>6. <a href="#chrome-chips">Command ring</a></td><td>Item, Attack, magic or Spirit</td></tr>
       <tr><td>7. <a href="arts-command-gauge.html">AP plate</a></td><td>Action Points left for Tactical Arts</td></tr>
-      <tr><td>8. <a href="#chrome-plaques">Member bar</a></td><td>HP and MP of the one member in question</td></tr>
+      <tr><td>8. <a href="#chrome-plaques">Member bar</a></td><td>HP and MP of the member who is choosing or acting</td></tr>
       <tr><td>9. <a href="#windows">Item or magic window</a></td><td>What can be used, with a description</td></tr>
       <tr><td>10. <a href="#chrome-plaques">Name plaque</a></td><td>Who is acting</td></tr>
       <tr><td>11. <a href="#chrome-plaques">Move name</a></td><td>The Art or spell being used</td></tr>
       <tr><td>12. <a href="#numbers">Damage number</a></td><td>What this hit did</td></tr>
       <tr><td>13. <a href="#numbers">Combo display</a></td><td>How many hits, and their sum</td></tr>
-      <tr><td>14. <a href="#chrome-plaques">Target plaque</a></td><td>Whom the action is aimed at</td></tr>
+      <tr><td>14. <a href="#chrome-plaques">Target plaque</a></td><td>The target of the action</td></tr>
       <tr><td>15. <a href="#arts-banner">Arts banner</a></td><td>A special Art is starting</td></tr>
       <tr><td>16. <a href="#banners">Message bar</a></td><td>What was stolen, and the result of some spells</td></tr>
     </tbody>
@@ -160,7 +160,7 @@
     <li><strong>As an action starts,</strong> the name plaque slides in from above and the target plaque from below, over sixteen vsyncs. The name of a monster&rsquo;s spell appears one battle frame later.</li>
     <li><strong>For an action on the whole party,</strong> the roster panels slide up in the same way.</li>
     <li><strong>On an item turn,</strong> the bar shows the target and not the user. A Fury Boost shows the target&rsquo;s AP bar and plate instead.</li>
-    <li><strong>As the action ends,</strong> its elements slide out again: the name plaque up, the bar or the panels down, the AP bar of a Spirit turn down and its plate to the right. The next turn starts while they are still moving and removes whatever is left.</li>
+    <li><strong>As the action ends,</strong> its elements slide out again: the name plaque up, the bar or the panels down, the AP bar of a Spirit turn down and its plate to the right. The next turn starts while they are still moving and removes any that are left.</li>
     <li><strong>The trail</strong> starts at the command ring. The <em>Begin</em> plate moves to the top left as a gold tab, the name plaque sits beside it, and the chosen command follows as a third tab: <em>Attack</em>, <em>Item</em>, or the name of the member&rsquo;s Ra-Seru for magic. Other pages call it the breadcrumb trail.</li>
   </ul>
   <p>A status such as Venom replaces the level on the member&rsquo;s panel with a word badge and changes the colour of the figures. A monster&rsquo;s element is a small icon in front of its name. Terra is an exception to all of this: her HP and MP are shown as question marks (<a href="battle-hud-chrome.html#terras-readout-is--cells">why</a>).</p>
@@ -179,7 +179,7 @@
 
 <section class="doc-section" id="banners" data-doc="message-and-intro-banners">
   <h2>Messages</h2>
-  <p>Three elements show a line of text in a gold-bordered window with a blue marbled fill: the banner at the top, the bar at the bottom, and the labels with the enemies&rsquo; names at the start of a battle. The banner has a fixed size, whatever the length of the message, and uses the place of the name plaque. Seats, frames and records: <a href="battle-hud-windows.html#banners">messages in the tables page</a>.</p>
+  <p>Three elements show a line of text in a gold-bordered window with a blue marbled fill: the banner at the top, the bar at the bottom, and the labels with the enemies&rsquo; names at the start of a battle. The banner has a fixed size for messages of any length and is drawn in the same place as the name plaque. Seats, frames and records: <a href="battle-hud-windows.html#banners">messages in the tables page</a>.</p>
 </section>
 
 <section class="doc-section" id="windows" data-doc="the-battle-item-window-0x3c,the-battle-magic-window-0x46" data-doc-sub="the-battle-item-window-0x3c---packet-pinned">
@@ -207,7 +207,7 @@
       <tr><td>attack-mode prompt (<em>Auto</em> / <em>Command</em>)</td><td>-</td><td>snaps</td><td>snaps</td><td>snaps</td></tr>
       <tr><td>target cursor cancelled back to the prompt</td><td>-</td><td>up</td><td>snaps</td><td>slides in</td></tr>
       <tr><td>attack target cursor</td><td>-</td><td>parks</td><td>snaps</td><td>leaves</td></tr>
-      <tr><td>arts entry</td><td>-</td><td>parks (the AP bar takes the seat)</td><td>snaps</td><td>snaps</td></tr>
+      <tr><td>arts entry</td><td>-</td><td>parks (the AP bar takes its place)</td><td>snaps</td><td>snaps</td></tr>
       <tr><td>all members committed</td><td>-</td><td>-</td><td>tab only</td><td>leaves</td></tr>
     </tbody>
   </table>
@@ -217,8 +217,8 @@
 
 <section class="doc-section" id="pipeline" data-doc="draw-pipeline">
   <h2>How an element gets on the screen</h2>
-  <p>The original keeps a list of up to forty <strong>text actors</strong>. A text actor is a string, a box and an optional frame. It is added to the list once, stays there, and is drawn every frame until something removes it. The plates, panels, chips and messages are all entries of this list. The damage numbers, the D-pad symbol and the Arts banner are drawn by routines of their own.</p>
-  <p>Two state machines change the list. The <em>menu SM</em> runs the command menu, and the <em>action SM</em> plays the chosen actions out.</p>
+  <p>The original keeps a list of up to forty <strong>text actors</strong>. A text actor is a string, a box and an optional frame. It is added to the list once, stays there, and is drawn every frame until something removes it. The plates, panels, chips and messages are all entries of this list. Separate routines draw the damage numbers, the D-pad symbol and the Arts banner.</p>
+  <p>Two state machines change the list. The <em>menu SM</em> (state machine) runs the command menu, and the <em>action SM</em> plays the chosen actions.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle HUD draw pipeline. A state edge of the menu state machine runs one step of the sub-draw script, which lists placement-record and mode pairs. The action state machine opens per-action records in its seed arms and closes them in the 0x51 band. Both call the one raiser FUN_801D8DE8, which reads the placement record, spawns a text actor at one seat and arms a glide to the other. Every frame the draw dispatcher frames each actor through the frame emitter, which reads the widget-class record its frame-style byte names: sprites, palette and seat bias.">
       <defs><marker id="bh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -248,7 +248,7 @@
       <path class="dg-edge" d="M725 226 L725 298" marker-end="url(#bh-arrow)"/>
       <text class="dg-edge-label" x="733" y="266">frame style</text>
     </svg>
-    <figcaption>A step flagged to reset first clears the handle list, so after it the live elements are exactly the pairs it lists. The placement record supplies the seats, content box, frame style and string; the frame style indexes the widget-class table.</figcaption>
+    <figcaption>A step flagged to reset first clears the handle list, so after it only the elements it lists are on screen. The placement record supplies the seats, content box, frame style and string; the frame style indexes the widget-class table.</figcaption>
   </figure>
   <p>Everything about an element&rsquo;s place and look comes from three pieces of data on the disc:</p>
   <ul class="bullets">
@@ -330,12 +330,12 @@
 
 <section class="doc-section" id="glide" data-doc="-">
   <h2>Movement</h2>
-  <p><span id="sub-draw-step"></span><span id="glide-record"></span><span id="a-retired-record-keeps-its-last-elapsed"></span><span id="the-steppers-return-holds-the-pad"></span><span id="every-steps-glide"></span><span id="glide-entries"></span><span id="g-the-round-prompt-opens-on-a-glide"></span><span id="g-the-ring-opens-on-a-glide"></span><span id="g-the-rounds-confirm-leaves-on-a-glide"></span><span id="g-a-spirit-turn-raises-its-gauge-on-a-glide"></span><span id="g-the-leaving-arm-stores-the-flow-byte-on-its-own-pass"></span><span id="g-a-film-against-retail"></span><span id="g-the-closing-glides-and-the-round-boundary"></span><span id="glide-port"></span><span id="case-notes"></span><span id="glide-measurements"></span><span id="plaque-measurements"></span>An element that changes place slides there in a straight line over sixteen vsyncs. Placing an element on one of its two positions and naming the other is enough to start the slide. The command menu does not read the pad until every slide has finished, which is why a button pressed too early is lost. <a href="battle-hud-glides.html">Glides</a> covers the record, the timing and the buffered press.</p>
+  <p><span id="sub-draw-step"></span><span id="glide-record"></span><span id="a-retired-record-keeps-its-last-elapsed"></span><span id="the-steppers-return-holds-the-pad"></span><span id="every-steps-glide"></span><span id="glide-entries"></span><span id="g-the-round-prompt-opens-on-a-glide"></span><span id="g-the-ring-opens-on-a-glide"></span><span id="g-the-rounds-confirm-leaves-on-a-glide"></span><span id="g-a-spirit-turn-raises-its-gauge-on-a-glide"></span><span id="g-the-leaving-arm-stores-the-flow-byte-on-its-own-pass"></span><span id="g-a-film-against-retail"></span><span id="g-the-closing-glides-and-the-round-boundary"></span><span id="glide-port"></span><span id="case-notes"></span><span id="glide-measurements"></span><span id="plaque-measurements"></span>An element that changes place slides there in a straight line over sixteen vsyncs. To start a slide, the game places the element at one of its two positions and gives the other as the destination. The command menu does not read the pad until every slide has finished, so a button pressed too early is lost. <a href="battle-hud-glides.html">Glides</a> covers the record, the timing and the buffered press.</p>
 </section>
 
 <section class="doc-section" id="port" data-doc="engine-port-the-battle-hud-model" data-doc-sub="battle-hud-model">
   <h2>In the port</h2>
-  <p><span id="port-events"></span><span id="port-slots"></span><span id="the-drawn-surface"></span><span id="diagnostic-surface"></span>The port runs the same script from the player&rsquo;s disc and draws the same art. The state lives in <code>engine-battle-hud</code>; <code>engine-ui::battle_hud::battle_hud_draws_for</code> turns it into draw lists for the native window and the browser page alike (<a href="battle-hud-port.html">modules, events and the drawn surface</a>). A player can notice these points:</p>
+  <p><span id="port-events"></span><span id="port-slots"></span><span id="the-drawn-surface"></span><span id="diagnostic-surface"></span>The port runs the same script from the player&rsquo;s disc and draws the same art. The state lives in <code>engine-battle-hud</code>; <code>engine-ui::battle_hud::battle_hud_draws_for</code> turns it into draw lists for both the native window and the browser page (<a href="battle-hud-port.html">modules, events and the drawn surface</a>). A player can notice these points:</p>
   <ul class="bullets">
     <li><strong>Heal numbers.</strong> The optional <em>Heal numbers</em> enhancement (<code>--heal-numerals</code>) shows a green number for healing. It is off by default, and <em>No enhancements</em> and <code>--retail</code> keep it off.</li>
     <li><strong>Panels during an action.</strong> When the bar is shown, retail moves the panels to <code>y = 230</code>, just below its 228-line display window. The port&rsquo;s stage is 240 lines tall, so it does not draw the panels in that case.</li>
@@ -429,9 +429,9 @@
     <dt>Retail, port, host</dt><dd>Retail is the game as shipped. The port is this project's Rust engine, and its two hosts are the native window and the browser play page.</dd>
     <dt>SCUS, overlay</dt><dd><code>SCUS_942.54</code> is the game's main <a href="../reference/glossary.html#t-scus-942-54">executable</a>, always in RAM. The battle <a href="../reference/glossary.html#t-overlay">overlay</a> is code loaded for the fight from <code>PROT.DAT</code> entry 0898 at base <code>0x801CE818</code>. A routine is named by its address, as <code>FUN_801D8DE8</code>.</dd>
     <dt><code>ctx</code></dt><dd>The battle context, one struct that holds the fight's state; <code>ctx[+0x06]</code> is the byte at offset 6 of it.</dd>
-    <dt>Menu SM, action SM</dt><dd>The two battle state machines. The menu SM <code>FUN_801D0748</code> runs the command surfaces off the flow byte <code>ctx[+0x06]</code>; the action SM <code>FUN_801E295C</code> plays one chosen action out off the action-state byte <code>ctx[+0x07]</code>. States are written in hex (<code>0x1E</code> is the round prompt, <code>0x28</code> the command ring). An <a href="../reference/glossary.html#t-arm">arm</a> is one case of such a machine.</dd>
+    <dt>Menu SM, action SM</dt><dd>The two battle state machines. The menu SM <code>FUN_801D0748</code> runs the command menus, using the flow byte <code>ctx[+0x06]</code>; the action SM <code>FUN_801E295C</code> plays one chosen action, using the action-state byte <code>ctx[+0x07]</code>. States are written in hex (<code>0x1E</code> is the round prompt, <code>0x28</code> the command ring). An <a href="../reference/glossary.html#t-arm">arm</a> is one case of such a machine.</dd>
     <dt>Text actor</dt><dd>A retained UI node: a string, a box and an optional frame, kept in a list and drawn every frame until it is destroyed.</dd>
-    <dt>Seat</dt><dd>The screen position of an element. A placement record carries two, seat A and seat B, and the one off screen is the element's <em>parked</em> seat.</dd>
+    <dt>Seat</dt><dd>The screen position of an element. A placement record has two, seat A and seat B, and the one off screen is the element's <em>parked</em> seat.</dd>
     <dt>Content box, pen, plate</dt><dd>The content box is the rectangle an element's text occupies. The pen is where its glyphs start, two rows above the box. The plate is the framed strip drawn around the box.</dd>
     <dt>Sheet, CLUT, sub-palette</dt><dd>A sheet is a texture of UI art in video memory (VRAM), addressed by the page it was uploaded to. A CLUT is a colour look-up table, also in VRAM; a sub-palette is one 16-entry palette of a CLUT row.</dd>
     <dt>Pass, vsync, frame step</dt><dd>A pass is one run of the battle's main loop. It spans one or more vsyncs (display refreshes), and the frame step <code>*(0x1F800393)</code> is that number.</dd>
@@ -440,7 +440,7 @@
   </dl>
 
   <h3 id="chrome-entries">Entry lists</h3>
-  <p>The two reference pages hold one entry per element. These lists lead to each.</p>
+  <p>The two reference pages have one entry per element, linked here.</p>
   <details class="disclosure">
     <summary>Plates and chips page</summary>
     <div class="disclosure-body">
@@ -499,7 +499,7 @@
   </ul>
     </div>
   </details>
-  <p id="chrome-art">Three rules about the art hold everywhere. The plaque, the bar and every chip are the same three tiles (left cap, body, right cap) at two sheet rows: blue for the bar and chips, carved gold for the plaque, the same art as the pause menu&rsquo;s title tab. Numbers are drawn from fixed 8&times;12 cells, names use the proportional <a href="../formats/dialog-font.html">dialog font</a>, and both halves of a current / maximum pair are right-aligned. Four badge ids refer to the <a href="../formats/save-icon.html">save-slot portraits</a>, which are on another sheet.</p>
+  <p id="chrome-art">Three rules about the art apply to every element. The plaque, the bar and every chip are the same three tiles (left cap, body, right cap) at two sheet rows: blue for the bar and chips, carved gold for the plaque, the same art as the pause menu&rsquo;s title tab. Numbers are drawn from fixed 8&times;12 cells, names use the proportional <a href="../formats/dialog-font.html">dialog font</a>, and both halves of a current / maximum pair are right-aligned. Four badge ids refer to the <a href="../formats/save-icon.html">save-slot portraits</a>, which are on another sheet.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

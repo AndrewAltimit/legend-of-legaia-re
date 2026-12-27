@@ -18,7 +18,7 @@
 //! byte scan of all PROT entries + `--system-flag-census` +
 //! `--motion-flag-census`, all negative for `0x142`/`0x482`). The residual
 //! hypothesis it closes: an op-0x49 window whose `base + offset` arithmetic
-//! covers `0x142` (dolk clear) or `0x482` (Drake mist walls) - plus the
+//! covers `0x142` (after the Caruban fight) or `0x482` (Drake mist walls) - plus the
 //! same-orphan-family `0x1BE` and `0x225` (549, the town01 opening one-shot).
 //!
 //! Pinned corpus shape: only ONE genuine flag-window family exists on the
@@ -39,7 +39,7 @@ use legaia_engine_scene::man_census::op49_window_census;
 use legaia_engine_scene::scene::ProtIndex;
 use std::path::PathBuf;
 
-/// The still-orphaned spine / gate flags: dolk-clear, Drake mist walls, and
+/// The still-orphaned spine / gate flags: after Caruban, Drake mist walls, and
 /// the two same-family orphans swept alongside them in every census.
 const SPINE_TARGETS: [u16; 4] = [0x142, 0x482, 0x1BE, 0x225];
 

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-hud.html">battle HUD</a> &middot; plates and chips</div>
   <h1>Battle HUD: plates and chips</h1>
-  <p class="lede">Everything framed that the battle screen draws around the fight is built from a few small tiles: the plate with the name of the fighter whose turn it is, the HP and MP bar, the command chips and the plaque that names a target. This page takes each piece at rest: where its art comes from, how its place is worked out, and what it prints. When a piece is on screen is on <a href="battle-hud-phases.html">Battle HUD: what is on screen when</a>; the <a href="battle-hud.html">battle HUD</a> page is the place to start.</p>
+  <p class="lede">The framed pieces of the battle screen are all built from a few small tiles: the plate with the name of the fighter whose turn it is, the HP and MP bar, the command chips and the plaque that names a target. This page describes each piece while it is not moving: where its art comes from, how its position is calculated, and what it prints. <a href="battle-hud-phases.html">Battle HUD: what is on screen when</a> covers when each piece is shown. Start with the <a href="battle-hud.html">battle HUD</a> page.</p>
 </header>
 
 <section class="doc-section" id="terms">
@@ -12,16 +12,16 @@
     <dt>Placement record</dt><dd>One <code>0x18</code>-byte record of the screen-element placement table at <code>0x80076C10</code> in <code>SCUS_942.54</code>. It supplies an element&rsquo;s two seats, its content box, its frame style, its node kind and its string. The page names records by id, in decimal or hex (<em>record 68</em> is <em>record <code>0x44</code></em>). The tour has <a href="battle-hud.html#placement">the layout</a>.</dd>
     <dt>Seat A, seat B</dt><dd>The two positions a placement record stores, at <code>+0x02/+0x04</code> and <code>+0x0A/+0x0C</code>. Which of the two is on screen differs per record. An element at its off-screen seat is <em>parked</em>.</dd>
     <dt>Plate</dt><dd>The framed strip behind a label: a left cap, a run of body tiles and a right cap, 20 pixels tall. A plate is not stored; it is derived from a record&rsquo;s content box.</dd>
-    <dt>Plaque, bar, chip, tab, panel</dt><dd>Things drawn on a plate. A <em>plaque</em> carries a name (the acting combatant's, or a target's). The <em>active-actor bar</em> is the full-width plate with one member's HP and MP. A <em>chip</em> carries a command label. A <em>tab</em> is a chip that has moved to the trail at the top left. A <em>roster panel</em> is a fixed 102x48 sprite per party member and does not use a plate.</dd>
+    <dt>Plaque, bar, chip, tab, panel</dt><dd>Things drawn on a plate. A <em>plaque</em> shows a name (the acting combatant's, or a target's). The <em>active-actor bar</em> is the full-width plate with one member's HP and MP. A <em>chip</em> shows a command label. A <em>tab</em> is a chip that has moved to the trail at the top left. A <em>roster panel</em> is a fixed 102x48 sprite per party member and does not use a plate.</dd>
     <dt>Round prompt, ring</dt><dd>The two command clusters. The round prompt is the <code>Begin</code> / <code>Run</code> pair that opens every round. The ring is the four-way diamond of one member&rsquo;s commands (<code>Item</code>, <code>Attack</code>, the magic arm, <code>Spirit</code>).</dd>
     <dt>Menu SM, flow byte</dt><dd>The battle&rsquo;s menu state machine <code>FUN_801D0748</code>, which runs the <a href="../reference/glossary.html#t-command-flow">command flow</a>. Its state is the flow byte <code>ctx[+0x06]</code>; the values this page quotes are listed below.</dd>
     <dt>Action SM</dt><dd>The <a href="../reference/glossary.html#t-action-state-machine">action state machine</a> <code>FUN_801E295C</code>, which plays one combatant&rsquo;s action out. It runs while the flow byte reads <code>0xFF</code>, and its own state byte is <code>ctx[+0x07]</code>. A <a href="../reference/glossary.html#t-band">band</a> is a run of its states handled together; the <em>Done band</em> (<code>0x50..0x52</code>) ends every action, and its fade-down state <code>0x51</code> closes the action&rsquo;s HUD elements.</dd>
     <dt>Sub-draw script, step</dt><dd>A table of fifty steps in the battle overlay (<code>PTR_DAT_801F4D34</code>, PROT 0898). One step lists the placement records that are up after one menu transition, each paired with a mode. The page writes a pair as <code>record/mode</code> in hex, so <code>1A/3</code> is record <code>0x1A</code> with mode <code>3</code>.</dd>
     <dt>Mode</dt><dd>The second argument of the element raiser <code>FUN_801D8DE8(record, mode)</code>. Bit 0 picks the seat the element spawns on; bit 1 suppresses the glide.</dd>
     <dt>Glide</dt><dd>A linear slide of a text actor from the seat it spawned on to its other seat. Every glide on this page lasts <code>ctx[+0x1C] = 0x10</code>, sixteen, vsyncs.</dd>
-    <dt>Stepper</dt><dd><code>FUN_801D9BBC</code>, the routine that advances every glide once a battle pass. Its return value tells the menu SM whether a glide is still up.</dd>
+    <dt>Stepper</dt><dd><code>FUN_801D9BBC</code>, the routine that advances every glide once a battle pass. Its return value tells the menu SM whether a glide is still running.</dd>
     <dt>Pass, vsync, frame step</dt><dd>A <a href="../reference/glossary.html#t-pass">pass</a> is one run of the battle&rsquo;s main loop; a vsync is one display refresh. The <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> <code>*(0x1F800393)</code> is the number of vsyncs the current pass spans (<code>1</code>, <code>2</code> or <code>3</code> in the captures quoted here).</dd>
-    <dt>Capture, film</dt><dd>A capture is a named emulator <a href="../reference/glossary.html#t-save-state">save state</a> from the project&rsquo;s library (<code>party_battle_gobu_gobu</code>); the page quotes what its RAM or its queued draw packets hold. A <a href="../reference/glossary.html#t-still-film">film</a> is a run of frames recorded from one.</dd>
+    <dt>Capture, film</dt><dd>A capture is a named emulator <a href="../reference/glossary.html#t-save-state">save state</a> from the project&rsquo;s library (<code>party_battle_gobu_gobu</code>); the page quotes values from its RAM or its queued draw packets. A <a href="../reference/glossary.html#t-still-film">film</a> is a run of frames recorded from one.</dd>
   </dl>
   <h3 id="flow-values">Flow-byte values</h3>
   <div class="table-wrap">
@@ -41,7 +41,7 @@
       <tr><td><code>0x5C</code>, <code>0x5E</code>, <code>0x65</code>, <code>0x67</code></td><td>target steps reached from the magic window</td></tr>
       <tr><td><code>0x6E</code></td><td>the commit confirm, once every member has chosen</td></tr>
       <tr><td><code>0x78</code></td><td>the attack-mode prompt, <code>Auto</code> / <code>Command</code></td></tr>
-      <tr><td><code>0xFE</code></td><td>round armed: the confirm is leaving</td></tr>
+      <tr><td><code>0xFE</code></td><td>round committed: the confirm slides off</td></tr>
       <tr><td><code>0xFF</code></td><td>the action SM is running the round</td></tr>
     </tbody>
   </table>
@@ -49,7 +49,7 @@
   <aside class="callout callout-trap">
     <p class="callout-title">Values used by both state machines</p>
     <p>The action SM's state byte <code>ctx[+0x07]</code> reuses values of the flow byte for unrelated states. <code>0x28</code> is the ring in the flow byte and the cast-begin pass in the action SM; <code>0x3C</code> is the item window and the item pre-arm; <code>0x50</code> is the arts entry and the head of the Done band; <code>0x6E</code> is the commit confirm and the start of the capture band <code>0x6E..=0x71</code>.</p>
-    <p>Each entry says which machine a number belongs to. The command-phase sections speak of the flow byte and the action-phase sections of the action SM.</p>
+    <p>Each entry says which machine a number belongs to. The command-phase sections use the flow byte and the action-phase sections use the action SM.</p>
   </aside>
 </section>
 
@@ -63,7 +63,7 @@
 <section class="doc-section" id="one-sheet-one-3-slice-two-palettes">
   <h2>Sprite sheet and palettes</h2>
 <p>All of the chrome samples the <strong>resident system-UI TIM</strong> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/ui-formats/src/title_pak.rs"><code>title_pak::OVERLAY_SYSTEM_UI_TIM_OFFSET</code></a>, <code>PROT.DAT</code> <code>0x18E0</code>). Its pixels upload to VRAM page <code>(896, 256)</code> and its CLUT block packs into VRAM row <strong>511</strong> as side-by-side 16-entry sub-palettes. The chrome plates use the first sixteen; the <a href="battle-hud.html#widgets">status badges</a> reach sub-palette 18.</p>
-<p>Text comes off the neighbouring menu-glyph atlas at page <code>(896, 0)</code> through row <strong>510</strong> sub-palette 13, as 14x15 blits of 16x16 cells (<code>cell = ascii - 0x20</code>, sixteen cells per row, <code>u = (i%16)*16</code>, <code>v = (i/16)*16</code>) advanced by each glyph&rsquo;s own width.</p>
+<p>Text comes from the neighbouring menu-glyph atlas at page <code>(896, 0)</code> through row <strong>510</strong> sub-palette 13, as 14x15 blits of 16x16 cells (<code>cell = ascii - 0x20</code>, sixteen cells per row, <code>u = (i%16)*16</code>, <code>v = (i/16)*16</code>) advanced by each glyph&rsquo;s own width.</p>
 <p>The name plaque, the party bar and every command chip use the same three tiles, at two sheet rows:</p>
 <div class="table-wrap">
 <table class="compact">
@@ -144,7 +144,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <section class="doc-section" id="the-actor-name-plaque">
   <h2>Actor-name plaque</h2>
 <p>The plaque names the actor that is currently acting: the party member on their turn, or the monster through its attack. It sits at the fixed seat <code>(8, 8)</code>, 20 px tall, in every battle. Retail draws no monster gauge, so the name in the plaque is all the HUD shows for a monster.</p>
-<p>The plaque is record <strong>68</strong> (<code>0x80077270</code>, element id pair <code>0x2323</code>, style pair <code>0x0202</code>). Its <code>w</code> tracks the measured name exactly, its live seat is <code>(16, 14)</code> and its parked seat <code>(16, -24)</code>, so it slides in from above the screen. Its <code>+0x14</code> points at the name scratch buffer the string was measured out of (a party-name buffer for a member, a monster-name buffer for an enemy).</p>
+<p>The plaque is record <strong>68</strong> (<code>0x80077270</code>, element id pair <code>0x2323</code>, style pair <code>0x0202</code>). Its <code>w</code> tracks the measured name exactly, its live seat is <code>(16, 14)</code> and its parked seat <code>(16, -24)</code>, so it slides in from above the screen. Its <code>+0x14</code> points at the name scratch buffer that contains the measured string (a party-name buffer for a member, a monster-name buffer for an enemy).</p>
 <p>The interior width equals the content width:</p>
 <ul class="bullets">
 <li>no badge: <code>interior = name width</code>, first glyph at <code>(16, 12)</code>;</li>
@@ -154,14 +154,14 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <h3 id="the-plaque-and-the-target-plaque-open-on-a-glide">Opening glide</h3>
 <p>The action seed opens an action's plaque and its target plaque (record 81). Every category arm of state <code>0x0C</code> ends at <code>jal 0x801E6D84</code> (<code>0x801E3028</code>), which measures the acting actor's name and raises <code>FUN_801D8DE8(0x44, 0)</code>, plus <code>(0x51, 0)</code> for a single monster target.</p>
 <p>Mode <code>0</code> spawns each at seat A and <code>FUN_801D9BBC</code> glides it to seat B over <code>ctx[+0x1C] = 0x10</code> frames.</p>
-<p>A frame taken on the step the seed ran therefore shows neither plate: the <code>super_queue_replace_*</code> captures, saved with <code>ctx[+0x07]</code> already <code>0x14</code>, hold record 68 at <code>(16, -24)</code> and record 81 at <code>y = 236</code>.</p>
+<p>A frame taken on the step the seed ran therefore shows neither plate: the <code>super_queue_replace_*</code> captures, saved with <code>ctx[+0x07]</code> already <code>0x14</code>, have record 68 at <code>(16, -24)</code> and record 81 at <code>y = 236</code>.</p>
 <p>Both hosts draw the two plates on that glide (<code>battle_hud::battle_action_plaque_dy</code> / <code>battle_target_plaque_dy</code>).</p>
 <h3 id="one-seat-two-surfaces">Message banner position</h3>
-<p>The plaque and the <a href="battle-hud.html#banners">message banner</a> share content pen <code>(16, 12)</code>, and only one of them is drawn at a time. In the port <code>BattleHudFrame::banner</code> takes precedence when a message is up, and <code>plaque_seat_taken</code> lets a host reserve the seat for a box it draws itself (the sparring-tutorial prompt).</p>
+<p>The plaque and the <a href="battle-hud.html#banners">message banner</a> share content pen <code>(16, 12)</code>, and only one of them is drawn at a time. In the port <code>BattleHudFrame::banner</code> takes precedence when a message is up, and <code>plaque_seat_taken</code> lets the native or browser build reserve the seat for a box of its own (the sparring-tutorial prompt).</p>
 <h3 id="the-breadcrumb-trail">Breadcrumb trail</h3>
 <p>From the command ring on, the plaque sits behind the round prompt&rsquo;s <code>Begin</code> chip, which has glided to <code>(16, 14)</code> as a gold tab (record 1); the plaque (record <code>0x1A</code>) rests at <code>(68, 14)</code>.</p>
 <p>The commit-confirm screen <code>0x6E</code> keeps the tab and sends the plaque back up (<code>party_basic_attack_vs_gobu_gobu</code>: record <code>0x1A</code> at <code>(68, -24)</code>, the <code>Begin</code> tab alone at the top left; port <code>battle_begin_tab_alone</code>).</p>
-<p>Choosing a ring arm glides that arm's chip onto the trail as a third tab next to the plaque, at <code>x = width(name) + 0x54</code>:</p>
+<p>Choosing a command in the ring moves its chip onto the trail as a third tab next to the plaque, at <code>x = width(name) + 0x54</code>:</p>
 <div class="table-wrap">
 <table class="stack">
 <thead><tr><th>Third tab</th><th>Record</th><th>Shown through</th><th>Seat stores</th></tr></thead>
@@ -173,7 +173,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 </tbody>
 </table>
 </div>
-<p><code>0x0C</code>, <code>0x0D</code> and <code>0x0E</code> carry interior <code>w = 0x30</code> and a seat-B <code>x</code> of <code>0</code> that the step overwrites; the <code>arts_bar_*</code> captures read <code>Begin | Vahn | Attack</code> over the direction chips, and <code>battle_item_window_gaza2_retail</code> reads <code>Begin | Vahn | Item</code> on plates <code>8..60</code>, <code>60..103</code> and <code>103..167</code>.</p>
+<p><code>0x0C</code>, <code>0x0D</code> and <code>0x0E</code> have interior <code>w = 0x30</code> and a seat-B <code>x</code> of <code>0</code> that the step overwrites; the <code>arts_bar_*</code> captures read <code>Begin | Vahn | Attack</code> over the direction chips, and <code>battle_item_window_gaza2_retail</code> reads <code>Begin | Vahn | Item</code> on plates <code>8..60</code>, <code>60..103</code> and <code>103..167</code>.</p>
 <p class="provenance">Port: <code>engine-battle-hud::battle_breadcrumb_third_tab</code>, drawn by <code>engine-ui::battle_hud</code> on both hosts.</p>
 </section>
 
@@ -198,7 +198,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 </div>
 <p>The panel seats are the layout <code>FUN_801D84C0</code> publishes: its per-party-size anchors (solo <code>0x72</code>; pair <code>0x3F</code> / <code>0xA5</code>; trio <code>0x0C</code> / <code>0x72</code>, port <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-battle-vm/src/battle_party_panel.rs"><code>battle_party_panel::panel_anchors</code></a>) are the <strong>name pen</strong>, five pixels inside the panel plate.</p>
 <h3 id="the-active-actor-bar-shows-one-actor">Active-actor bar</h3>
-<p>The bar is one full-width blue run at <code>(8, 188)</code>, interior 288, spanning <code>8..=312</code>. It appears while one actor is entering a command or playing an action out, and shows that actor only:</p>
+<p>The bar is one full-width blue run at <code>(8, 188)</code>, interior 288, spanning <code>8..=312</code>. It appears while one actor is entering a command or playing an action out, and shows only that actor:</p>
 <div class="table-wrap">
 <table class="compact">
 <thead><tr><th>Piece</th><th>Seat</th></tr></thead>
@@ -221,19 +221,19 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <p>A wrapped MP value shows this. The cast's debit is a halfword <code>subu</code> (<code>0x801E458C</code>) with no floor, so a Seru cast that costs more than the caster's MP reads <code>65518</code>, five cells from the MP field's left edge and over the <code>/</code>.</p>
 <p>The <code>/</code> is a sprite of the panel's chain and the figures are number records drawn after it. An overrunning figure therefore covers the slash, which shows only through the digits' transparent texels. Horn's film reads <code>65363 27</code> with no slash on top.</p>
 <p class="provenance">Port: the HUD&rsquo;s <code>numerals</code> takes the field&rsquo;s <code>(right edge, cells)</code> pair (<code>HP_FIELD_CELLS</code>, <code>MP_FIELD_CELLS</code>), and each row lays its separator down ahead of its figures.</p>
-<p>The numbers shown are the displayed words, not the live ones: HP <code>+0x172</code> and MP <code>+0x174</code>. On each frame the bar step <code>FUN_80047430</code> moves a quarter of a signed accumulator onto each: <code>+0x10</code> for HP, <code>+0x178</code> for MP (the MP block at <code>0x800475A4..0x80047620</code>, on a party seat). A cast's MP therefore counts down over a few frames, and the gauge colour (<code>0x80046B78</code>) reads the same <code>+0x174</code>.</p>
-<p>The step runs once a main-loop <strong>pass</strong>, so the drain is a quarter a pass and not a quarter a vsync. It is at the head of the actor node tick (<code>0x800474E8..0x80047638</code>, ahead of the cursor advance), and nothing in it reads the frame step <code>DAT_1F800393</code>.</p>
-<p>At step <code>3</code> a hit&rsquo;s readout therefore takes three times as many vsyncs to count down as at step <code>1</code>, and the action SM&rsquo;s <code>0x51</code> settle check, which the frame driver runs earlier in the pass, reads the bar the previous pass left.</p>
+<p>The numbers shown are the displayed values, not the live ones: HP <code>+0x172</code> and MP <code>+0x174</code>. On each frame the bar step <code>FUN_80047430</code> moves a quarter of a signed accumulator onto each: <code>+0x10</code> for HP, <code>+0x178</code> for MP (the MP block at <code>0x800475A4..0x80047620</code>, on a party seat). A cast's MP therefore counts down over a few frames, and the gauge colour (<code>0x80046B78</code>) reads the same <code>+0x174</code>.</p>
+<p>The step runs once a main-loop <strong>pass</strong>, so the figure moves a quarter per pass and not a quarter per vsync. It is at the head of the actor node tick (<code>0x800474E8..0x80047638</code>, ahead of the cursor advance), and nothing in it reads the frame step <code>DAT_1F800393</code>.</p>
+<p>At step <code>3</code> a hit&rsquo;s readout therefore takes three times as many vsyncs to count down as at step <code>1</code>, and the action SM&rsquo;s <code>0x51</code> settle check, which the frame driver runs earlier in the pass, reads the bar as the previous pass left it.</p>
 <p>A Blade Breath film reads <code>9582</code> on Vahn&rsquo;s bar 42 vsyncs into the damage (<code>17</code> of <code>434</code> to go); on the per-pass ramp and the recording&rsquo;s own frame steps the engine reads <code>15</code> of <code>404</code> to go at the same pair.</p>
 <p class="provenance">Port: <code>World::tick_battle_anim_pass</code> runs <code>tick_battle_hp_bars</code> once a pass on retail&rsquo;s cadence; the per-vsync cadence keeps it ahead of the SM.</p>
-<p class="provenance">Port: <code>BattleActor::mp_display</code> carries <code>+0x174</code>, <code>tick_mp_bar</code> runs <code>party_mp_step</code> beside the HP ramp, and the HUD rows draw it.</p>
+<p class="provenance">Port: <code>BattleActor::mp_display</code> stores <code>+0x174</code>, <code>tick_mp_bar</code> runs <code>party_mp_step</code> beside the HP ramp, and the HUD rows draw it.</p>
 <h3 id="terras-readout-is--cells">Terra&rsquo;s readout</h3>
-<p>Terra's HP and MP are drawn as question marks. The readout spawner <code>FUN_801D8DE8</code> tests the member's present-party id on both arms, the roster panel's (<code>lbu v1,0(DAT_8007BD10 + member)</code> / <code>li v0,4</code> / <code>beq</code> at <code>0x801D949C..0x801D94A4</code>) and the bar's (<code>0x801D9734..0x801D973C</code>). For id <code>4</code>, Terra, it registers the four number records through <code>FUN_8003563C</code> with type <code>5</code>, where every other member gets type <code>2</code>.</p>
-<p>The per-frame draw <code>FUN_80031D00</code> (<code>0x80031FAC..0x80032008</code>) draws a type-<code>5</code> record as <code>FUN_8003C1F8(0xC, x + 8i, y)</code> once per cell, never reading the value: glyph <code>0xC</code> is the 8x12 <code>?</code> at <code>uv = (0xB0, 0xD0)</code> on the menu-glyph page.</p>
-<p>Her HP fields take three cells and her MP fields two, seated to keep the usual right edges (bar <code>x = 0x5E</code> / <code>0x8A</code> / <code>0xCE</code> / <code>0xF2</code> off the pen, panel <code>0x1C</code> / <code>0x44</code> / <code>0x24</code> / <code>0x4C</code>), so she reads <code>??? / ???</code> and <code>?? / ??</code>.</p>
-<p>Her panel also carries no level or status element: its frame style is her id plus <code>0x32</code> (<code>FUN_801D84C0</code>), <code>0x36</code>, and the frame emitter <code>FUN_8002C69C</code> calls the element <code>FUN_8002C2E4</code> only for styles <code>0x33..=0x35</code> (<code>0x8002C70C..0x8002C764</code>).</p>
+<p>Terra's HP and MP are drawn as question marks. The readout spawner <code>FUN_801D8DE8</code> tests the member's present-party id on both arms, the roster panel's (<code>lbu v1,0(DAT_8007BD10 + member)</code> / <code>li v0,4</code> / <code>beq</code> at <code>0x801D949C..0x801D94A4</code>) and the bar's (<code>0x801D9734..0x801D973C</code>). For id <code>4</code>, Terra, it registers the four number records through <code>FUN_8003563C</code> with type <code>5</code>. Every other member gets type <code>2</code>.</p>
+<p>The per-frame draw <code>FUN_80031D00</code> (<code>0x80031FAC..0x80032008</code>) draws a type-<code>5</code> record as <code>FUN_8003C1F8(0xC, x + 8i, y)</code> once per cell, without reading the value: glyph <code>0xC</code> is the 8x12 <code>?</code> at <code>uv = (0xB0, 0xD0)</code> on the menu-glyph page.</p>
+<p>Her HP fields take three cells and her MP fields two, seated to keep the usual right edges (bar <code>x = 0x5E</code> / <code>0x8A</code> / <code>0xCE</code> / <code>0xF2</code> from the pen, panel <code>0x1C</code> / <code>0x44</code> / <code>0x24</code> / <code>0x4C</code>), so she reads <code>??? / ???</code> and <code>?? / ??</code>.</p>
+<p>Her panel also has no level or status element: its frame style is her id plus <code>0x32</code> (<code>FUN_801D84C0</code>), <code>0x36</code>, and the frame emitter <code>FUN_8002C69C</code> calls the element <code>FUN_8002C2E4</code> only for styles <code>0x33..=0x35</code> (<code>0x8002C70C..0x8002C764</code>).</p>
 <p>The retail frame of <code>terra_party_battle</code> shows both. The test is on her character id, so any scripted fight that includes her draws her this way.</p>
-<p>Retail never levels her either: the level-up applier returns at once for her record, so she stays at the template&rsquo;s 400 HP and 200 MP.</p>
+<p>In retail she also gains no levels: the level-up applier returns at once for her record, so she stays at the template&rsquo;s 400 HP and 200 MP.</p>
 <p class="provenance">Port: <code>BattleSlotHud::hidden_readout</code>, drawn by <code>engine-ui::battle_hud</code> on both hosts.</p>
 <p>When the bar takes over, retail keeps drawing the panels but moves the whole cluster to <code>y = 230</code>, below the 228-line display window. This is the same row the arts input screen uses to park them (<a href="minigame-muscle-dome.html#commands"><code>minigame-muscle-dome.md</code></a>). The port emits no panel draws while retail parks the cluster, because its stage is 240 lines and the parked row would still be visible on it.</p>
 <p><a href="battle-hud-phases.html#the-per-phase-rule---what-the-sub-draw-script-builds">The per-phase rule</a> gives which frames show which surface.</p>
@@ -242,7 +242,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <li>the seed's plate routine <code>FUN_801E6D84</code>, only for a monster caster (<code>sltiu v0,v0,3</code> on the caster seat at <code>0x801E7038..0x801E7080</code>) and only past its Run / Arts / Spirit returns;</li>
 <li>the item band&rsquo;s <code>0x3E</code> arm (<code>0x801E404C</code>), reached from a single branch at <code>0x801E3E88</code> off its non-gauge-extend path, for any caster.</li>
 </ul>
-<p>The seed reads the code before the cast begin <code>0x28</code> can rewrite it to a lone survivor&rsquo;s slot, so a party-wide cast on a solo Vahn keeps the panels up through the whole action, as <code>battle_rikuroa_caruban_fire_breath_mid_cast</code> shows (<code>+0x1DD = 0</code>, panel up). Its recording raises no <code>DAMAGE</code> readout either.</p>
+<p>The seed reads the code before the cast begin <code>0x28</code> can rewrite it to a lone survivor&rsquo;s slot, so a party-wide cast on Vahn alone keeps the panels up for the whole action, as <code>battle_rikuroa_caruban_fire_breath_mid_cast</code> shows (<code>+0x1DD = 0</code>, panel up). Its recording raises no <code>DAMAGE</code> readout either.</p>
 <p>Each opener calls <code>FUN_801D8DE8</code> with mode <code>0</code> (<code>a1 = 0</code> in the delay slot of each <code>jal</code>), so the panels rise from seat A on the tracked glide's sixteen vsyncs.</p>
 <p>A monster&rsquo;s party-wide special shows them still rising through the capture band&rsquo;s reads: the Dead End Crisis recording draws the panel&rsquo;s top edge at row <code>173</code>, nine rows short of its seat, on the vsync the action reaches <code>0x6F</code>, and the seed-to-<code>0x6F</code> span (two vsyncs to <code>0x28</code>, fourteen in <code>0x6E</code>) is shorter than the glide.</p>
 <p class="provenance">Port: the seed&rsquo;s and the item band&rsquo;s raise start <code>BattleState::action_panels_glide</code> (<code>World::note_action_plate_raise</code>).</p>
@@ -252,14 +252,14 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <p>A party member's magic cast on the whole party keeps them parked at the seed: <code>orb_summon_mid_cast</code> holds <code>ctx[+0x18] = 0</code> with Orb's <code>+0x1DD</code> at <code>8</code>.</p>
 <p>A cast module can raise them itself. PROT 0911 (Orb) arm 9's pass calls <code>FUN_801D8DE8(6, 0)</code>, then <code>(0x4E + i, 0)</code> for each further member, and stores <code>ctx[+0x18] = 6</code> (<code>0x801F7E64..0x801F7ED4</code>). The panels glide up during the heal, in place of the readout bar, and the HP readout counts up in them. The Done hold closes them as it does the openers' (<a href="cast-module-port-rules.html#stagers">cast-module.md</a>).</p>
 <p>PROT 0919 (Spoon) and PROT 0930 (Horn) make the same calls on their heal arms (<code>0x801F83E4..0x801F8450</code>, Horn&rsquo;s arm <code>0xA</code> at <code>0x801F7BF0..0x801F7C5C</code>): Horn&rsquo;s film holds the panel through arm <code>0xB</code>, its HP tally counting up.</p>
-<p>The seed&rsquo;s plate routine <code>FUN_801E6D84</code> also opens the target plaque (record 81) for a monster target, except for Theeder, Zenoir and Mushura (<code>0x82</code> / <code>0x86</code> / <code>0x8D</code>), which it sends down its row arm whatever their target byte (<code>0x801E6E4C..0x801E6E68</code>).</p>
-<p>An every-enemy code <code>9</code> opens it on the census&rsquo;s lone survivor <code>ctx[+0x24B]</code>, the record&rsquo;s name pointer that seat&rsquo;s <code>+0x1BC</code> (<code>0x801E6FC8..0x801E7008</code>), and the record keeps that name whatever the target byte reads later: Viguro&rsquo;s arm 10 writes the code back, and retail&rsquo;s film holds <code>Gobu Gobu</code> to the Done band.</p>
+<p>The seed&rsquo;s plate routine <code>FUN_801E6D84</code> also opens the target plaque (record 81) for a monster target, except for Theeder, Zenoir and Mushura (<code>0x82</code> / <code>0x86</code> / <code>0x8D</code>), which it always sends to its row arm, whichever target byte they have (<code>0x801E6E4C..0x801E6E68</code>).</p>
+<p>An every-enemy code <code>9</code> opens it on the census&rsquo;s lone survivor <code>ctx[+0x24B]</code>, with that seat&rsquo;s <code>+0x1BC</code> as the record&rsquo;s name pointer (<code>0x801E6FC8..0x801E7008</code>), and the record keeps that name even if the target byte changes later: Viguro&rsquo;s arm 10 writes the code back, and retail&rsquo;s film holds <code>Gobu Gobu</code> to the Done band.</p>
 <p class="provenance">Port: <code>battle_hud::battle_panels_visible</code> / <code>battle_target_plaque</code>; the module raise is <code>BattleState::action_panels_glide</code>.</p>
 </section>
 
 <section class="doc-section" id="party-hp--mp-seed">
   <h2>Initial HP and MP</h2>
-<p><code>FUN_80053CB8</code> seats every member's HP and MP from its <strong>character record</strong>, not from a field actor. Per present-party id <code>n = DAT_8007BD10[slot]</code> it reads record <code>0x80084140 + (n - 1) * 0x414</code> (<code>0x80053D8C..0x80053E58</code>):</p>
+<p><code>FUN_80053CB8</code> sets every member's HP and MP from the <strong>character record</strong>, not from a field actor. Per present-party id <code>n = DAT_8007BD10[slot]</code> it reads record <code>0x80084140 + (n - 1) * 0x414</code> (<code>0x80053D8C..0x80053E58</code>):</p>
 <div class="table-wrap">
 <table class="compact">
 <thead><tr><th>Record field</th><th>Actor field</th></tr></thead>
@@ -271,7 +271,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 </tbody>
 </table>
 </div>
-<p>The port&rsquo;s party band is the field actor table, which a scene script can blank (<code>opurud</code> resets slots 1 / 2), so its battle entry re-seats the three values off the roster (<code>World::seed_party_battle_hp_from_records</code>).</p>
+<p>The port&rsquo;s party band is the field actor table, which a scene script can blank (<code>opurud</code> resets slots 1 / 2), so its battle entry sets the three values again from the roster (<code>World::seed_party_battle_hp_from_records</code>).</p>
 </section>
 
 <section class="doc-section" id="numbers-are-cells-names-are-glyphs">
@@ -291,7 +291,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 </table>
 </div>
 <h3 id="a-fields-width-budget-is-a-cell-count">Cell count of a field</h3>
-<p>The budget is four cells per HP field and per panel field, three per bar MP field. The panel&rsquo;s numerals close five pixels short of its right edge, mirroring the five-pixel inset of its name pen. A proportional-font <code>9999</code> is wider than four cells and would overrun the 102-px plate into the neighbouring panel.</p>
+<p>The width is four cells per HP field and per panel field, and three per bar MP field. The panel&rsquo;s numerals end five pixels short of its right edge, the same inset as its name pen on the left. A proportional-font <code>9999</code> is wider than four cells and would overrun the 102-px plate into the neighbouring panel.</p>
 <p>The <code>LV</code>, <code>HP</code> and <code>MP</code> label cells are three texels in <strong>one</strong> sub-palette (CLUT row 511 sub-palette 1). The gold-versus-green difference is baked into the texels, so they draw untinted.</p>
 </section>
 
@@ -316,7 +316,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <thead><tr><th>Condition</th><th>Draw</th></tr></thead>
 <tbody>
 <tr><td>word <code>== 0</code>, HP <code>!= 0</code></td><td>base marker sprite <code>0x0A</code> at <code>(pen + 0x3B, pen + 2)</code>, then the <strong>level</strong> from <code>+0x6F8</code> as two digits at <code>(pen + 0x4B, pen)</code></td></tr>
-<tr><td>HP <code>== 0</code></td><td>sprite <code>0x20</code>, tested before any bit - the KO marker wins outright</td></tr>
+<tr><td>HP <code>== 0</code></td><td>sprite <code>0x20</code>, tested before any bit, so the KO marker has the highest priority</td></tr>
 <tr><td>HP <code>!= 0</code>, bits set</td><td>the ladder&rsquo;s first match, at <code>(pen + 0x33, pen - 4)</code></td></tr>
 </tbody>
 </table>
@@ -339,7 +339,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 </div>
 <p>The band <code>0x18..=0x20</code> is nine sprites for the nine conditions the status model tracks, KO being a zero-HP test rather than a bit.</p>
 <p>Per-bit provenance is in <a href="../formats/accessory-passive-table.html#status-guards"><code>accessory-passive-table.md</code></a>, where each of the seven accessory guards clears one ailment's mask. The badge art agrees independently (<a href="battle-hud.html#widgets">the badge sheet</a>).</p>
-<p>Three bits have no writer anywhere in the dumped corpus and stay unassigned: <code>0x0040</code> inside the Rot group, and <code>0x2000</code> / <code>0x4000</code> / <code>0x8000</code>, which survive even Master Guard's clear.</p>
+<p>Three bits have no writer anywhere in the dumped corpus and stay unassigned: <code>0x0040</code> inside the Rot group, and <code>0x2000</code> / <code>0x4000</code> / <code>0x8000</code>, which even Master Guard's clear leaves set.</p>
 <p class="provenance">Port: <code>BattleSlotHud::status_display_flags</code> packs the engine&rsquo;s typed status set into the retail word (mirrored at <code>engine-battle-vm::status_effects::display_flags</code>) and <code>status_element</code> runs the ladder.</p>
 <p>With no ailment the element is the level, drawn as a panel row: the <code>LV</code> label cell at the panel's <code>(64, 6)</code> and its digits at <code>(88, 4)</code>.</p>
 <p>The ladder is exclusive, so any set bit (or zero HP) replaces that level with the selected badge at <code>panel + (56, 0)</code>, which is the caller&rsquo;s <code>pen + (0x33, -4)</code> off the panel&rsquo;s <code>(+5, +4)</code> name pen.</p>
@@ -350,8 +350,8 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
   <h2>Command chips</h2>
 <p>The command chips are blue plate runs set around a D-pad glyph. The glyph is texels <code>(0, 112)</code> 16x16, sub-palette 7, drawn 15x15 as a textured quad centred on the cluster.</p>
 <p>The quad is <code>FUN_801DB8F4</code>&rsquo;s (<code>battle_party_panel::dpad_glyph</code>), whose UVs run <code>0..16</code> over those fifteen pixels, and the two emulators sample it differently.</p>
-<p>The mednafen command-menu frames (<code>v0_1_battle_command_menu</code>, <code>_submenu</code>) hold the whole cell squeezed into the seat. PCSX-Redux holds the cell&rsquo;s top-left 15x15 texels one to one, on the ring, the attack-mode prompt and the arts entry alike.</p>
-<p>A mismatch between emulators does not settle what the console draws. The draw is one leaf at one anchor in every state, so the port draws one glyph everywhere: the arts entry uses the same squeezed cell at the same seat as the clusters (<code>arts_input::DPAD_SEAT</code>). Drawing it there as a crop would make the glyph change size on the frame the arts entry opens.</p>
+<p>The mednafen command-menu frames (<code>v0_1_battle_command_menu</code>, <code>_submenu</code>) show the whole cell squeezed into the seat. PCSX-Redux shows the cell&rsquo;s top-left 15x15 texels one to one, on the ring, the attack-mode prompt and the arts entry alike.</p>
+<p>Since the emulators differ, they do not show what the console draws. The glyph is drawn by one routine at one position in every state, so the port draws one glyph everywhere: the arts entry uses the same squeezed cell at the same seat as the clusters (<code>arts_input::DPAD_SEAT</code>). Drawing it there as a crop would make the glyph change size on the frame the arts entry opens.</p>
 <p>Every chip in one cluster has the same interior width. The label is left-aligned at the interior's left edge, four rows down.</p>
 <div class="table-wrap">
 <table class="compact">
@@ -371,7 +371,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <p>A fourth character (Terra is <code>char_id</code> 4) lands on the <code>-</code> entry.</p>
 <p>Two marks show that a command cannot be picked. The <code>-</code> glyph is an unavailable command, which still gets its chip. A <em>forbidden</em> command has the red cross-out X over it (<code>FUN_801DBC30</code>, port <code>battle_party_panel::cross_out_mark</code>).</p>
 <h3 id="the-selection-cue-is-the-plate-not-a-tint">Selected chip</h3>
-<p>With the default option, the selected chip looks the same as the others. Every chip packet carries the neutral colour <code>0x808080</code> and every label the same glyph palette, including the <code>-</code> of an unavailable command. The <code>koru_strip_forced</code> and <code>v0_1_battle_command_submenu</code> display lists hold both round-prompt chips and all four ring arms on CLUT <code>0x7FC4</code> at <code>0x808080</code>.</p>
+<p>With the default option, the selected chip looks the same as the others. Every chip packet has the neutral colour <code>0x808080</code> and every label the same glyph palette, including the <code>-</code> of an unavailable command. The <code>koru_strip_forced</code> and <code>v0_1_battle_command_submenu</code> display lists have both round-prompt chips and all four ring arms on CLUT <code>0x7FC4</code> at <code>0x808080</code>.</p>
 <p>A highlight exists only under the Battle Command option&rsquo;s cross-button value (<code>_DAT_800846C8 != 0</code>): the menu SM&rsquo;s pre-dispatch block stamps the highlighted arm&rsquo;s text actor <code>+0x1D = 2</code> and every other arm <code>1</code> (<code>0x801D0850..0x801D089C</code> for the Left arm, one such block per direction).</p>
 <p>That byte is the frame style, so the highlighted chip draws widget record <code>2</code>, the carved-gold plate run of the actor plaque (tile-set 4, sub-palette 12), and the rest record <code>1</code>, the blue run.</p>
 <p>On the option&rsquo;s default, the directional buttons, the block is skipped and all chips are blue.</p>
@@ -391,10 +391,10 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <p>The commit arms of <code>FUN_801D388C</code> later copy this record into the commit log&rsquo;s target column (<code>jal 0x801D5718</code> with <code>a1 = 0x29</code>, <code>0x801D3E64..0x801D3E70</code>).</p>
 <p>The record's string is the target's name payload <code>+0x1BC</code> (<code>addiu a0,a0,0x1bc</code> / <code>sw a0,0x3ec(s1)</code> at <code>0x801D5B40..0x801D5B48</code>), the buffer the bottom-right target plaque prints, so a name carrying the caret escape has its <a href="battle-hud.html#widgets">element badge</a> on the picker too, and the measured width grows by <code>20 + 5</code>. "Gobu Gobu" is one of the names with no escape; <code>Vera</code> (<code>^F</code>) shows the light badge.</p>
 <h4 id="each-cursor-step-slides-the-old-name-out-and-the-new-one-in">Moving the cursor</h4>
-<p>Each cursor step re-seats the pair (records <code>0x29</code> / <code>0x2A</code>, <a href="battle-hud.html#placement">the shift</a>) and opens both on mode <code>0</code>: the <code>0x5A</code> arm&rsquo;s left / right presses run <code>FUN_801D388C(0xD)</code> (<code>0x801D2218</code> / <code>0x801D2264</code>), whose step is <code>01/3 0D/3 1A/3 29/0 2A/0</code>, and the item and spell target steps carry the same pair (<code>0x14</code>, <code>0x18</code>).</p>
+<p>Each cursor step re-seats the pair (records <code>0x29</code> / <code>0x2A</code>, <a href="battle-hud.html#placement">the shift</a>) and opens both on mode <code>0</code>: the <code>0x5A</code> arm&rsquo;s left / right presses run <code>FUN_801D388C(0xD)</code> (<code>0x801D2218</code> / <code>0x801D2264</code>), whose step is <code>01/3 0D/3 1A/3 29/0 2A/0</code>, and the item and spell target steps have the same pair (<code>0x14</code>, <code>0x18</code>).</p>
 <p>The new name moves from <code>max(rest + 0x80, 0x148)</code> to its rest seat. The name the cursor left moves from its rest seat out to record <code>0x2A</code>'s disc seat B, <code>x = 328</code>, on the same sixteen-vsync linear glide (<code>FUN_801D9BBC</code>).</p>
 <p>The steps that open the cursor (<code>0x2D</code>, <code>0x30</code>) carry <code>29/0</code> alone, so the first name slides in with nothing going out.</p>
-<p>Both hosts draw it from the shared builder (<code>BattleHudFrame::target_select</code>, model <code>battle_hud::battle_target_select_plate</code>, seat rule <code>battle_chrome::target_select_plaque_x</code>). The glide is <code>BattleHud::target_select</code> (<code>TargetSelectSlide</code>), seated by the per-tick HUD fold and keyed on the pointed actor slot, so two monsters with one name still slide.</p>
+<p>Both hosts draw it from the shared builder (<code>BattleHudFrame::target_select</code>, model <code>battle_hud::battle_target_select_plate</code>, seat rule <code>battle_chrome::target_select_plaque_x</code>). The glide is <code>BattleHud::target_select</code> (<code>TargetSelectSlide</code>), seated by the per-tick HUD fold and keyed on the pointed actor slot, so the plaque also slides between two monsters with the same name.</p>
 <h3 id="enemy-target-strip">Enemy target strip</h3>
 <p>While a target picker&rsquo;s cursor is on the enemy row, both hosts can list the deduplicated monster names: <code>battle_hud::battle_enemy_target_rows</code> builds the rows off the live monster slots (identical adjacent monsters collapse into one run whose label takes the dedup suffix, <code>FUN_801D9D3C</code>), and each host runs the centre / relax / clamp layout (<code>target_picker::layout_enemy_menu_rows</code>) with its font as the measurer.</p>
 <p>The X the layout averages is each monster actor's <code>+0x34</code>, its battle world X (<code>0x801D9E00</code>), so each row is placed over its group.</p>

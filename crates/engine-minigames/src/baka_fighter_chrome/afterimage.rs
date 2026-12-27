@@ -95,8 +95,9 @@ impl AfterimageFrame {
 ///
 /// The body reads `s5` without ever writing it - the transform call
 /// `FUN_8003D344(s5 + 0x14, s5 + 0x2C)` runs against whatever the caller left
-/// in the register. That is in the disassembly, not a decompiler artifact, so
-/// the port takes no such argument rather than reproducing the read.
+/// in the register, `0` in a live round. The ghost stands by its own stored
+/// translation instead ([`crate::baka_fighter::BakaFight::ghost_stand`]), so
+/// the port takes no such argument.
 pub fn afterimage_pass(
     live_mask: u16,
     cursor: i16,

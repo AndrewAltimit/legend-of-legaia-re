@@ -28,9 +28,8 @@
 //! map01 - the return triple cave01's long-layout region record stored at
 //! `0x80084628` / `24` / `2C`, refreshed by the menu's installer.
 //!
-//! The effect gate is the one span this test does not pin to a count: the
-//! engine's opener is the scene's program, not retail's, and the gate is
-//! modelled by that program's own clear.
+//! The effect gate is the opener program's own length plus the pass the art
+//! reads its clear on, the opener standing behind the art on the actor list.
 
 use legaia_engine_battle::region_encounter::{RegionBattleSetup, WorldMapReturn};
 use legaia_engine_core::world::World;
@@ -139,14 +138,14 @@ fn a_door_of_light_follows_the_captured_session_and_riremito_timeline() {
     // ... whose next tick queues the opener and enters phase 1.
     field_tick(&mut w);
     assert_eq!(row(&w), Row::Art { phase: 1, dwell: 0 });
-    // The effect gate: however long the engine's opener runs, the dwell
-    // does not move until it clears.
+    // The effect gate: the dwell does not move until the opener clears it.
     let mut gated = 0;
     while row(&w) == (Row::Art { phase: 1, dwell: 0 }) {
         field_tick(&mut w);
         gated += 1;
         assert!(gated < 600, "the opener effect never cleared");
     }
+    assert_eq!(gated, 47, "the opener's own length");
     // The first ungated tick is already a dwell tick.
     let mut dwell_ticks = 1;
     while let Row::Art { phase: 1, dwell } = row(&w) {
@@ -160,6 +159,12 @@ fn a_door_of_light_follows_the_captured_session_and_riremito_timeline() {
     assert_eq!(fade.kind, 2);
     assert_eq!(fade.duration, 0x20);
     assert_eq!(fade.mode[1], -1);
+    assert_eq!(
+        fade.age_vsyncs(),
+        1,
+        "the fade's node is walked on the pass that spawned it (one vsync a \
+         tick under the smooth actors)"
+    );
     for k in 1..=20 {
         field_tick(&mut w);
         let expect = if k < 20 {
@@ -226,4 +231,63 @@ fn a_region_triple_that_names_no_scene_drops_the_use() {
         !w.pause_session_active(),
         "UNFIND MAP NUMBER 0: nothing runs"
     );
+}
+
+/// Rula's lift subtracts its velocity from the height the player's own settle
+/// left on the same pass, and the pass ends on that height: a Door of Wind
+/// filmed on `map03` at step `3` and `4` reads `-51`, `-54`, `-58`, `-61` off
+/// a ground of `-48` on its first passes. With the settle behind the lift the
+/// player stood on the ground until the velocity passed a pass's glide.
+#[test]
+fn the_door_of_wind_lifts_the_player_from_its_first_pass() {
+    let mut w = cave_world();
+    w.locomotion.vertical_settle = true;
+    let ground = w.sample_field_floor_height(0, 0) as i16;
+    w.actors[0].move_state.world_y = ground;
+    w.begin_pause_session_exit(
+        5,
+        legaia_engine_core::world::pause_session::PauseTravelTarget {
+            scene: "map01".to_string(),
+            tile_x: 37,
+            tile_z: 109,
+        },
+    );
+    for _ in 0..400 {
+        field_tick(&mut w);
+        if matches!(row(&w), Row::Art { phase: 2, .. }) {
+            break;
+        }
+    }
+    for k in 1..=5 {
+        field_tick(&mut w);
+        assert_eq!(
+            w.actors[0].move_state.world_y,
+            ground - 2 * k,
+            "lift pass {k}"
+        );
+    }
+}
+
+/// The engaged bit the menu raised stays up to the scene change: a Cross
+/// pressed under the art talked to whoever stood by.
+#[test]
+fn the_player_stays_engaged_until_the_door_item_leaves_the_scene() {
+    let mut w = cave_world();
+    assert!(!w.script_context_engages_player());
+    w.menu.pending_escape = true;
+    let mut ticks = 0;
+    loop {
+        field_tick(&mut w);
+        if row(&w) == Row::Arriving || row(&w) == Row::None {
+            break;
+        }
+        assert!(w.script_context_engages_player(), "{:?}", row(&w));
+        ticks += 1;
+        assert!(ticks < 600, "the art never left");
+    }
+    // The scene change taken, the player walks again.
+    w.pending_named_scene_transition = None;
+    field_tick(&mut w);
+    assert_eq!(row(&w), Row::None);
+    assert!(!w.script_context_engages_player());
 }

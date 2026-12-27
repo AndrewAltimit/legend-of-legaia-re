@@ -26,6 +26,34 @@ pub const HUD_Y_BOTTOM: i16 = 0xAA;
 /// Projected screen `y` below which the panel moves out of the way.
 pub const HUD_DODGE_THRESHOLD: i16 = 0x30;
 
+/// The stage row the readout's band test reads for a player at clip `y` / `w`
+/// (NDC `y` up, 240 lines) under a field camera of projection `h`, `sz_per_w`
+/// eye units to a unit of `w` (`camera_frame::gte_saturation`).
+///
+/// `FUN_800195A8` takes the player's eye-space point off `FUN_8003D344` as
+/// three words and keeps the low halfword of each (`lhu` / `sh` at
+/// `0x800195D0..0x80019614`) before it projects them, so a player out of a
+/// halfword's reach wraps to the other side. `kor5_post_43a_checkpoint` has
+/// its player so far below the shot that the row comes out above the stage
+/// and the panel drops to the low row.
+///
+/// A player behind the lens still has a row. `RTPS` clamps `SZ3` to zero and
+/// its quotient to `0x1FFFF`, so the row runs to the edge of `SY`'s range on
+/// the side the eye-space `y` is on: below the lens it reads `1023` and the
+/// panel stays on top. `garmel_zeto_threshold` stands its camera two rooms
+/// off the player (eye `z` `-23780`, `y` `23258`) and draws the panel there.
+///
+/// REF: FUN_800195A8, FUN_8003D344
+pub fn hud_stage_row(clip_y: f32, clip_w: f32, sz_per_w: f32, h: f32) -> i16 {
+    use legaia_engine_camera::projection::GTE_OFY_NDC_BIAS as BIAS;
+    let ofy = 120.0 * (1.0 - BIAS);
+    let halfword = |v: f32| f32::from(v.floor() as i32 as i16);
+    let y = halfword((clip_w * BIAS - clip_y) * 120.0 * sz_per_w / h);
+    let z = halfword(clip_w * sz_per_w).max(0.0);
+    let quotient = (h / z).min(2.0);
+    (ofy + y * quotient).floor().clamp(-1024.0, 1023.0) as i16
+}
+
 /// Horizontal stride between party members' panels.
 pub const HUD_MEMBER_PITCH: i16 = 0x64;
 
@@ -148,4 +176,26 @@ pub fn field_hud_tick(input: HudInput) -> (i16, HudDecision) {
         None => HUD_Y_BOTTOM,
     };
     (0, HudDecision::Draw { y })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hud_stage_row;
+
+    #[test]
+    fn a_player_behind_the_lens_saturates_the_row() {
+        // The clip point of an eye-space one, `6` units to a unit of `w`.
+        let row = |y: f32, z: f32| {
+            hud_stage_row((z * 0.05 - y * 768.0 / 120.0) / 6.0, z / 6.0, 6.0, 768.0)
+        };
+        assert_eq!(row(0.0, 9000.0), 114);
+        assert!((row(-1000.0, 7680.0) - 14).abs() <= 1);
+        // Below the lens and behind it: the panel stays on top.
+        assert_eq!(row(23258.0, -23780.0), 1023);
+        assert!(row(-400.0, -23780.0) < super::HUD_DODGE_THRESHOLD);
+        // In front, far off the stage: `SY` saturates.
+        assert_eq!(row(20000.0, 5000.0), 1023);
+        // Past a halfword's reach: the other side.
+        assert!((row(37000.0, 30000.0) + 616).abs() <= 1);
+    }
 }

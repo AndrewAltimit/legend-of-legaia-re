@@ -6,7 +6,7 @@
 //       [--reenter] [--entry-profile] [--reload] [--idle ms]
 //       [--vsync] [--paths] [--card file.mcr] [--card-block n] [--cpu-throttle n] [--trace]
 //       [--screens [scene]] [--trees n]
-//       [--uncheck id,id] [--check id,id] [--no-msaa] [--canvas-scale s] [--auto-quality]
+//       [--uncheck id,id] [--check id,id] [--no-msaa] [--canvas-scale s] [--auto-quality] [--size WxH]
 //       [--title-wait ms] [--title-prewarm]
 //
 // Serves `site/` itself, loads the disc named by LEGAIA_DISC_BIN through the page's
@@ -15,6 +15,9 @@
 // Needs a built bundle (scripts/ci/build-wasm.sh) and playwright-core; PLAYWRIGHT_CORE
 // names its directory when `~/.npm/_npx` does not hold one. A bundle built with
 // `web-play-bundle`'s `bench-alloc` feature also reports wasm allocations per frame.
+//
+// `--scene` takes the names of the rows in SCENES below (a fight, a cast, the dance hall) and
+// any scene in the page's own list (`map01`, `jou`). Another name stops the run with both lists.
 //
 // `--reenter` enters each scene a second time, right after the first entry, and reports
 // that too: what a door back into a scene costs. `--entry-profile` samples each scene
@@ -29,7 +32,7 @@
 // `--title-wait ms` holds the New Game path (`--paths`) on the title that long before
 // its first press and reports the title's animation-frame gaps over the wait (the
 // longest, the 99th percentile, and how many ran past twice the median): the title's
-// stutter. `--title-prewarm` turns on the page's *Prepare graphics on the title* box
+// stutter. `--title-prewarm` turns on the page's *Prepare graphics before the title* box
 // first (stored in the page's localStorage), so the pair of runs prices the box: the
 // stutter it adds and the New Game entry it saves.
 //
@@ -48,6 +51,10 @@
 // one rung of the quality ladder costs. Each is a page state a player can reach or the
 // page can step to; none is a claim about a device.
 //
+// `--size 3840x2160` opens a browser window of that size and draws the picture at it, in the
+// window's shape with the default UI layout, as a player in fullscreen sees it. Without it an
+// automated browser draws 960x720.
+//
 // `--auto-quality` leaves the page's automatic step-down armed. Off by default, or a slow
 // run would measure whatever rung the page had stepped to by then.
 //
@@ -56,6 +63,7 @@
 // docs/tooling/frame-bench.md. It prints numbers and asserts nothing.
 
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
@@ -76,6 +84,10 @@ const SCENES = {
   bio_castle: { scene: 'jouina' },
   world_map: { scene: 'map01' },
   battle: { scene: 'map01', battle: true },
+  /* The pause menu's root list over the field, opened by its key. */
+  pause: { scene: 'town01', pause: true },
+  /* The sample expansion pack's village, enabled through the pack list's own button. */
+  village: { packMap: 'isles_village' },
   summon_cast: { scene: 'map01', battle: true, cast: [0, 138, 3] },
   /* The dance hall, warped to from Rim Elm as host-pair's `dance` is (`play_mg_debug_warp`). */
   dance: { scene: 'town01', warp: 6 },
@@ -91,13 +103,33 @@ const UNCHECK = arg('uncheck') ? arg('uncheck').split(',') : [];
 const CHECK = arg('check') ? arg('check').split(',') : [];
 const NO_MSAA = !!arg('no-msaa');
 const CANVAS_SCALE = +arg('canvas-scale', 1);
-const PLAY_URL = arg('auto-quality') ? 'play.html' : 'play.html?autoquality=0';
+const SIZE = arg('size') ? String(arg('size')).split('x').map(Number) : null;
+const VIEWPORT = SIZE ? { width: SIZE[0], height: SIZE[1] } : { width: 1280, height: 900 };
+const PLAY_URL = 'play.html?' + [arg('auto-quality') ? '' : 'autoquality=0', SIZE ? 'aspect=window&ui-layout=wide-large' : '']
+  .filter(Boolean).join('&');
 
 const disc = process.env.LEGAIA_DISC_BIN;
 const bundle = playBundle(site);
 if (!disc || !fs.existsSync(disc) || !bundle) {
   console.log('[skip] frame-bench-web needs LEGAIA_DISC_BIN and a built site/wasm bundle');
   process.exit(0);
+}
+
+// Runs in the page: the canvases' authored size, which *Window* resolution draws at.
+function authorCanvases([w, h]) {
+  document.addEventListener('DOMContentLoaded', () => {
+    for (const id of ['play-canvas', 'play-menu-canvas']) {
+      const c = document.getElementById(id);
+      if (c) { c.width = w; c.height = h; }
+    }
+  }, { capture: true });
+  const seen = new MutationObserver(() => {
+    const c = document.getElementById('play-menu-canvas');
+    if (!c) return;
+    seen.disconnect();
+    for (const k of [document.getElementById('play-canvas'), c]) { k.width = w; k.height = h; }
+  });
+  seen.observe(document, { childList: true, subtree: true });
 }
 
 // Runs in the page, before any of its scripts.
@@ -691,10 +723,11 @@ async function playerPath(browser, port, kind, errors) {
     console.log(`${kind}: no reading, no card at ${CARD} (--card names one)`);
     return { reading: false, why: 'no card image' };
   }
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ viewport: VIEWPORT });
   const page = await context.newPage();
   page.on('pageerror', (e) => { errors.push(e.message); console.error('PAGEERR', e.message); });
   await page.addInitScript(instrument, NO_MSAA);
+  if (SIZE) await page.addInitScript(authorCanvases, SIZE);
   if (arg('title-prewarm')) {
     await page.addInitScript(() => { try { localStorage.setItem('legaia-play-prewarm-title', '1'); } catch (e) { /* blocked */ } });
   }
@@ -744,7 +777,7 @@ async function playerPath(browser, port, kind, errors) {
           over_2x_median: gaps.filter((g) => g > 2 * median).length,
           prewarmed: !!document.getElementById('play-prewarm-title') && document.getElementById('play-prewarm-title').checked };
       }, +arg('title-wait'));
-      console.log(`${kind}: title over ${arg('title-wait')} ms${title.prewarmed ? ' (Prepare graphics on the title: on)' : ''}: `
+      console.log(`${kind}: title over ${arg('title-wait')} ms${title.prewarmed ? ' (Prepare graphics before the title: on)' : ''}: `
         + `${title.frames} frames, median ${title.median_ms.toFixed(1)} ms, p99 ${title.p99_ms.toFixed(1)}, `
         + `longest ${title.max_ms.toFixed(1)}, ${title.over_2x_median} past twice the median`);
     }
@@ -813,10 +846,11 @@ async function main() {
   const glue = fs.readFileSync(bundle.glue);
   out.wasm.glue_bytes = glue.length;
 
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
   const errors = [];
   page.on('pageerror', (e) => { errors.push(e.message); console.error('PAGEERR', e.message); });
   await page.addInitScript(instrument, NO_MSAA);
+  if (SIZE) await page.addInitScript(authorCanvases, SIZE);
   if (THROTTLE) {
     console.log(`[proxy] main thread throttled ${THROTTLE}x (Emulation.setCPUThrottlingRate): a proxy, not a device measure`);
     await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
@@ -963,8 +997,19 @@ async function main() {
     await stop();
     process.exit(0);
   }
+  /* A name is a row of SCENES or a scene the page lists; the rest are named before anything runs. */
+  const listed = await page.evaluate(() => [...document.querySelectorAll('[data-scene]')].map((b) => b.dataset.scene));
+  const unknown = names.filter((n) => !SCENES[n] && !listed.includes(n));
+  if (unknown.length) {
+    console.error(`frame-bench-web: no scene named ${unknown.join(', ')}.\n`
+      + `  rows of this script: ${Object.keys(SCENES).join(', ')}\n`
+      + `  scenes on the page: ${[...new Set(listed)].sort().join(', ')}`);
+    await browser.close();
+    await stop();
+    process.exit(2);
+  }
   for (const name of names) {
-    const sc = SCENES[name];
+    const sc = SCENES[name] || { scene: name };
     if (profiling()) {
       await cdp.send('Profiler.enable');
       await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
@@ -973,7 +1018,14 @@ async function main() {
     const r = await page.evaluate(async ({ sc, FRAMES, SKIP, reenter, canvasScale }) => {
       const B = window.__bench;
       B.on = false; B.frames = []; B.exports = {}; B.gl = {}; B.firstFrame = undefined; B.entryWorst = 0;
-      const btn = document.querySelector(`[data-scene="${sc.scene}"]`);
+      if (sc.packMap && !document.querySelector('[data-pack-map]')) {
+        const enable = [...document.querySelectorAll('button')].find((b) => /^enable/i.test(b.textContent.trim()));
+        if (!enable) throw new Error('no Enable button in the pack list');
+        enable.click();
+        const t = performance.now();
+        while (!document.querySelector('[data-pack-map]') && performance.now() - t < 120000) await new Promise((res) => setTimeout(res, 20));
+      }
+      const btn = document.querySelector(sc.packMap ? `[data-pack-map="${sc.packMap}"]` : `[data-scene="${sc.scene}"]`);
       if (!btn) throw new Error('no scene button ' + sc.scene);
       const t = performance.now();
       B.on = true;
@@ -1051,6 +1103,19 @@ async function main() {
       if (sc.warp) {
         await after(20);
         window.__playRuntime.play_mg_debug_warp(sc.warp);
+      }
+      /* A menu a row before left up would be timed in place of this scene. */
+      window.__playRuntime.play_menu_close();
+      if (sc.pause) {
+        /* Past the map's post-load pad hold, then the menu's slide-in. */
+        await new Promise((res) => setTimeout(res, 2500));
+        const tap = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Enter', key: 'Enter', bubbles: true }));
+        tap('keydown');
+        await after(6);
+        await new Promise((res) => setTimeout(res, 60));
+        tap('keyup');
+        await new Promise((res) => setTimeout(res, 2500));
+        if (!window.__playRuntime.play_menu_is_open()) throw new Error('the pause menu did not open');
       }
       if (sc.cast) window.__playRuntime.debug_seed_inflight_cast(...sc.cast);
       B.firstFrame = undefined; B.entryWorst = 0;
@@ -1158,10 +1223,11 @@ async function main() {
     s.longtask_max = r.longtasks.reduce((a, x) => Math.max(a, x), 0);
     if (r.alloc) { s.allocs_per_frame = r.alloc[0] / FRAMES; s.alloc_kb_per_frame = r.alloc[1] / FRAMES / 1024; }
     s.heap_mb = r.heap / 1048576;
+    s.load_avg = os.loadavg()[0];
     out.scenes[name] = s;
     console.log(`${name}: frame avg ${s.avg_ms.toFixed(2)} p50 ${s.p50_ms.toFixed(2)} p99 ${s.p99_ms.toFixed(2)} max ${s.max_ms.toFixed(1)} ms; `
       + `entry ${s.entry_ms.toFixed(0)} ms${s.reentry_ms === null ? '' : `, re-entry ${s.reentry_ms.toFixed(0)}`}, first ${(s.first_ms || 0).toFixed(0)}, worst-entry ${s.entry_worst_ms.toFixed(0)}; ${s.fps.toFixed(0)} fps; `
-      + `allocs/frame ${s.allocs_per_frame === undefined ? '-' : s.allocs_per_frame.toFixed(0)}; heap ${s.heap_mb.toFixed(0)} MB; long tasks ${s.longtasks}, worst ${s.longtask_max.toFixed(0)} ms`);
+      + `allocs/frame ${s.allocs_per_frame === undefined ? '-' : s.allocs_per_frame.toFixed(0)}; heap ${s.heap_mb.toFixed(0)} MB; long tasks ${s.longtasks}, worst ${s.longtask_max.toFixed(0)} ms; machine load ${s.load_avg.toFixed(0)} of ${os.cpus().length}`);
     console.log('  exports: ' + s.exports.slice(0, 14).map((e) => `${e.k} ${e.ms.toFixed(2)}ms/${e.calls.toFixed(1)}x${e.kb >= 1 ? '/' + e.kb.toFixed(0) + 'KB' : ''}`).join(', '));
     console.log('  entry: ' + r.entryExports.map(([k, ms, c]) => `${k} ${ms}ms/${c}x`).join(', '));
     console.log('  gl: ' + s.gl.slice(0, 12).map(([k, c]) => `${k} ${c.toFixed(0)}`).join(', '));

@@ -223,6 +223,7 @@ pub const DIALOG_DEFAULT_INK: u8 = 7;
 /// out with the same `DAT_800740E8 = 1` the rows take (`0x801D9B78`). The
 /// pointing hand in the chrome layer marks the selection; without the chrome
 /// atlas a text `>` marker stands in for it and the unselected labels dim.
+/// `options` are [`dialog_page_string`]s.
 pub fn dialog_picker_label_draws_for(
     font: &legaia_font::Font,
     options: &[String],
@@ -239,17 +240,20 @@ pub fn dialog_picker_label_draws_for(
         } else {
             format!("{}{}", if selected { "> " } else { "  " }, opt)
         };
-        let laid = font.layout_padded(label.as_bytes(), legaia_font::measure::DIALOG_GLYPH_PAD);
-        let color = if selected || has_chrome {
-            MENU_TEXT_WHITE
-        } else {
-            [0.8, 0.85, 1.0, 1.0]
-        };
-        out.extend(text_draws_for(
-            &laid,
+        let from = out.len();
+        let mut ink = DIALOG_DEFAULT_INK;
+        dialog_row_draws_into(
+            font,
+            &dialog_page_bytes(&label),
             (px + 0x10, py + i as i32 * DIALOG_ROW_PITCH),
-            color,
-        ));
+            &mut ink,
+            &mut out,
+        );
+        if !selected && !has_chrome {
+            for d in &mut out[from..] {
+                d.color = [0.8, 0.85, 1.0, 1.0];
+            }
+        }
     }
     out
 }

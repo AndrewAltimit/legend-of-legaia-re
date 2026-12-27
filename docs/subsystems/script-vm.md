@@ -4,7 +4,7 @@ The field VM is the bytecode interpreter for everything scripted outside battle:
 
 In retail it is one function, `FUN_801DE840`, in the town/field code overlay (PROT entry **`0897_xxx_dat`**; an *overlay* is code the game loads into RAM at `0x801C0000+` rather than keeping in the main executable `SCUS_942.54`). It decodes **43 opcodes** (`0x21..0x4F`, with a gap at `0x27..0x2A`) plus a `0x5x` / `0x6x` / `0x7x` route for the story-flag bank. The function is 19 992 bytes / 4998 instructions / 334 `jal` sites over 93 distinct targets - one of the largest in the corpus (the dance overlay's `FUN_801F90DC` is larger, at 22 288 bytes).
 
-The Rust port is [`legaia_engine_vm::field`](../../crates/engine-vm/src/field.rs): `step` executes one instruction per call and returns a `StepResult`, with every side effect routed through the `FieldHost` trait that `engine-core` implements. Every opcode has an executing arm, and both play hosts (native and browser) run scenes, cutscenes and conversations through it. The side-effect-free static decoder is `legaia_scene_formats::field_disasm` ([tool](#disassembler-tool-asset-field-disasm)).
+The Rust port is [`legaia_engine_vm::field`](../../crates/engine-vm/src/field.rs): `step` executes one instruction per call and returns a `StepResult`, with every side effect routed through the `FieldHost` trait that `engine-core` implements. Every opcode is implemented, and both play hosts (native and browser) run scenes, cutscenes and conversations through it. The side-effect-free static decoder is `legaia_scene_formats::field_disasm` ([tool](#disassembler-tool-asset-field-disasm)).
 
 Scripts are stored in the **scene MAN** (the per-scene script / actor-placement asset). The `scene_event_scripts` entries hold move-VM records despite their name ([on-disc form](#on-disc-form)). Dialogue has no opcode of its own: text is stored between instructions and a separate state machine shows it ([field dialogue](#field-dialogue)). The dispatcher is documented from its disassembly, because the decompiled C shows jump labels inside the function as calls ([label catalogue](script-vm/quirks-tooling.md#intra-function-label-catalogue)).
 
@@ -100,10 +100,10 @@ One row per opcode byte. "Enc" is the non-extended encoding (the cross-context f
 | `0x4A` | `WAIT_FRAMES` | `4A lo hi` | Wait that many display frames. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
 | `0x4B` | `ANIMATE` | `4B count base ..` | Arm vertex-morph lanes. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
 | `0x4C` | `MENU_CTRL` | `4C op0 ..` | 16 sub-dispatchers selected by the high nibble of `op0`. | [`script-vm-menuctrl.md`](script-vm-menuctrl.md) |
-| `0x4D` | `BBOX_TEST` | `4D x0 z0 x1 z1 lo hi` | Skip ahead unless the context stands inside a tile box. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
+| `0x4D` | `BBOX_TEST` | `4D x0 z0 x1 z1 lo hi` | Skip ahead unless the context is inside a tile box. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
 | `0x4E` | `INVENTORY_CMP` | `4E sub ..` | Compare-and-skip on HP / MP / level / gold / coins / random / slot table. | [0x4E](script-vm/opcodes-spawn-state.md#0x4e-inventory_cmp) |
 | `0x4F` | `SCENE_REGISTER_WRITE` | `4F b0 b1 b2` | Write three scene-struct halfwords. | [0x44-0x4F](script-vm/opcodes-spawn-state.md#0x44-0x4f-record-spawn--camera--render--state--move-block) |
-| `0x5x` / `0x6x` / `0x7x` | `SysFlag` SET / CLEAR / TEST | `op idx` (+ `lo hi` on TEST) | Story-flag bank at `0x80085758`; TEST carries a jump. | [fourth flag bank](#default-case-extension-opcodes---the-fourth-flag-bank) |
+| `0x5x` / `0x6x` / `0x7x` | `SysFlag` SET / CLEAR / TEST | `op idx` (+ `lo hi` on TEST) | Story-flag bank at `0x80085758`; TEST includes a jump. | [fourth flag bank](#default-case-extension-opcodes---the-fourth-flag-bank) |
 
 Two stream elements are not opcodes but sit between them: a `0x1F` text segment and a `0x27..0x2A` picker - see [text segments and pickers](script-vm/man-format.md#text-segments-and-pickers-are-strides-of-the-stream).
 
@@ -223,7 +223,7 @@ Per-opcode semantics, by range:
 
 ## Branch encodings
 
-Every conditional arm of `FUN_801DE840` that moves the PC anywhere but past its own bytes leaves through one of four places: the `0x26` arm itself, the shared add at `0x801E35F8` / `0x801E35FC` (base already in `v0`, delta built from two operand bytes), the flag-bank tail `0x801E35EC`, and the skip exit `0x801E3608` / `0x801E360C` / `0x801E3614`, which adds a signed halfword **less two** to a PC already past the instruction ([relative skip exit](script-vm-menuctrl.md#the-relative-skip-exit)). None of them takes an absolute target. In the table `pc` is the opcode's offset; the cross-context form adds one to every target, because the prelude steps `s8` past the id byte.
+Every conditional arm of `FUN_801DE840` that moves the PC anywhere but past its own bytes leaves through one of four places: the `0x26` arm itself, the shared add at `0x801E35F8` / `0x801E35FC` (base already in `v0`, delta built from two operand bytes), the flag-bank tail `0x801E35EC`, and the skip exit `0x801E3608` / `0x801E360C` / `0x801E3614`, which adds a signed halfword **less two** to a PC already past the instruction ([relative skip exit](script-vm-menuctrl.md#the-relative-skip-exit)). In the table `pc` is the opcode's offset; the cross-context form adds one to every target, because the prelude steps `s8` past the id byte.
 
 | Arm | Bytes | Taken when | Target |
 |---|---|---|---|
@@ -239,9 +239,9 @@ Every conditional arm of `FUN_801DE840` that moves the PC anywhere but past its 
 | `4C D1` | `4C D1 s:i16` | a cutscene camera glide is live | `pc + 4 + s - 2` |
 | `4C DC` / `4C DE` | `4C DC\|DE item s:i16` | the party holds / wears `item` | `pc + 5 + s - 2` |
 | `4C E4` | `4C E4 x0 z0 x1 z1 s:i16` | the actor is outside the world-unit box | `pc + 8 + s - 2` |
-| `4C EB` | `4C EB actor s:i16` | no context answers `actor` | `pc + 5 + s - 2` |
+| `4C EB` | `4C EB actor s:i16` | there is no context for `actor` | `pc + 5 + s - 2` |
 
-`0x4E`'s 9-byte forms (loaders `0xA` / `0xB`) carry the skip in the same slot as the 7-byte ones, between the two value halves, so their target is `pc + 5 + s` too - four bytes short of the end, where the 7-byte form is two short.
+`0x4E`'s 9-byte forms (loaders `0xA` / `0xB`) have the skip in the same place as the 7-byte ones, between the two value halves, so their target is `pc + 5 + s` too - four bytes short of the end, where the 7-byte form is two short.
 
 A second group never jumps but **waits** on a condition, restoring the entry PC until it holds: `0x2D` (local bit set), `0x30` and `0x33` (scratchpad / context bit clear), `4C C5` / `4C C6` (system flag set / clear, through `FUN_8003CE64`; the flag is flipped by a move-VM part the record spawned, [see](script-vm-menuctrl.md#the-system-flag-waits)), `4C CD` (no live camera glide), `4C D0` (a confirm or cancel press, drawing the cursor `FUN_8002B994` at its operand meanwhile) and `4C C9` (two globals equal).
 
@@ -274,8 +274,8 @@ The game has no table that maps BGM ids to files. A global BGM id is an offset i
 
 So:
 - `bgm_id ≥ 2000`: global - lives at PROT `_DAT_8007BC64 + bgm_id - 2000`, extraction `988 + (bgm_id - 2000)`, one linear run over the **`music_01` bank**. `2000 + i` is sound-test track `i` (`town01` starts `2016` = "Rim Elm theme"); the field overlay's debug sound test pairs each id with its row's `M` code, `2068..=2071` included.
-  `2068` loads the VAB-only `1056` and `jouine`'s `2071` loads `1059`, which a retail state shows loaded (raw `1061`); the curated row-to-entry map, which steps two entries past `1055`, disagrees from row `68` on ([music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order)). The resolver `legaia_engine_system::music_labels::prot_entry_for_bgm_id` is held to the poller by the retail kernel differential (`bgm_resolver`). See [music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order).
-- `bgm_id < 2000`: **not** a scene-block entry. The block index `current_scene + 6 + id` is only the change-test index; the load arm replaces it with `*(0x8007BC64) + 2` - extraction `990`, global slot `2`, the track id `2002` plays - and parks the id in `gp+0x728`, whose only reader is the `WARNING BGM NO %d` debug print. Retail stages no scene bank. Engine: `SCENE_LOCAL_BGM_FALLBACK_ID`. Detail and captures: [`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank).
+  `2068` loads the VAB-only `1056` and `jouine`'s `2071` loads `1059`, which a retail state shows loaded (raw `1061`); the curated row-to-entry map, which steps two entries past `1055`, disagrees from row `68` on ([music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order)). The resolver `legaia_engine_system::music_labels::prot_entry_for_bgm_id` is checked against the poller by the retail kernel differential (`bgm_resolver`). See [music-tracks](../reference/music-tracks.md#the-disc-side-join-the-music_01-bank-in-sound-test-order).
+- `bgm_id < 2000`: **not** a scene-block entry. The block index `current_scene + 6 + id` is only the change-test index; the load arm replaces it with `*(0x8007BC64) + 2` - extraction `990`, global slot `2`, which is the track that id `2002` plays - and parks the id in `gp+0x728`, whose only reader is the `WARNING BGM NO %d` debug print. Retail stages no scene bank. Engine: `SCENE_LOCAL_BGM_FALLBACK_ID`. Detail and captures: [`audio/bgm-dispatch.md`](audio/bgm-dispatch.md#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank).
 
 The stored index is not the loaded one: a scene-local id does **not** load PROT `current_scene + 6 + id` from the scene's own block. There is no separate BGM index in `SCUS_942.54`.
 
@@ -301,7 +301,7 @@ Behaviour beyond the signatures:
 - **`load_u16_le` / `load_u24_le` / `load_u32_le`** assemble little-endian values from sequential bytes and return 0 for missing bytes. The 24-bit form pairs with `sign_extend_24(value)` for the opcodes that take a signed 24-bit immediate (`0x4C nE sub-5`).
 - **`tile_center(b)`** is the grid-byte to world-coordinate conversion: `b == 0` returns 0; otherwise `(b & 0x7F) << 7 | 0x40`, plus `0x40` if the high bit is set. Retail inlines it in nine dispatcher arms (`0x4C nE sub-3/4`, `MOVE_TO` at op `0x23`, the scene-change entry tile at op `0x3F`, the position-broadcast `0x4C nC sub-F`, ...).
 
-Unit tests sit beside the ports in `field/dispatch_leaves.rs`.
+The unit tests are next to the ports in `field/dispatch_leaves.rs`.
 
 ## Overlay-0897 command / submenu support functions
 

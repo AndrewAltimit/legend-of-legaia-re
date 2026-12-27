@@ -60,7 +60,7 @@ These start the game with a setting that a
 | `--no-dynamic-lighting` | `I` | Enhanced lighting off |
 | `--no-dyn-shadows` | `Y` | Shadows from the enhanced lights off |
 | `--no-occlusion-fade` | `F4` | See-through walls off |
-| `--no-volumetric-fog` | `F9` | Holds ground fog off |
+| `--no-volumetric-fog` | `F9` | Ground fog off |
 | `--no-ssao` | `Home` | Ambient occlusion off |
 | `--temporal-aa` | `Insert` | Temporal anti-aliasing |
 | `--no-audio` | `F2` | Sound off |
@@ -171,6 +171,7 @@ describes what each one does.
 | `--cheat-travel` | Unlock all Travel maps |
 | `--cheat-gold N` | Gold, up to 9,999,999 |
 | `--cheat-coins N` | Casino coins, up to 9,999,999 |
+| `--cheat-fishing N` | Fishing points, up to 999,999 |
 | `--cheat-item ITEM[:QTY]` | Item. `ITEM` is an id or a name (`healing-leaf:5`). Repeatable |
 | `--cheat-file PATH` | Codes: GameShark lines or a Mednafen `.cht` file |
 
@@ -184,7 +185,7 @@ Raising a level leaves the current HP and MP as they are. Add
 
 ### Debug options
 
-These options set up a state that a save would otherwise have to contain. They
+These options set up a situation that you would otherwise need a save for. They
 are for testing, not for normal play.
 
 #### `--learn-spell <ID>`
@@ -308,15 +309,17 @@ section separates the ones for players from the development diagnostics.
 
 ## Browsing assets with `asset-viewer`
 
-`asset-viewer` shows one texture, mesh or sound bank at a time. It reads the
-`extracted/` folder, so run `legaia-extract` first. It has no `--disc` option.
+`asset-viewer` shows one texture, mesh or sound bank at a time. The archive
+browser reads your disc image directly. The other views read the `extracted/`
+folder, so run `legaia-extract` first for those.
 
 ### Views
 
 | Command | Shows |
 |---|---|
-| `./asset-viewer` | The archive browser on `./extracted` |
-| `./asset-viewer prot extracted/PROT.DAT` | The same, named explicitly |
+| `./asset-viewer "Legend of Legaia (USA).bin"` | The archive browser on a disc image (`.bin` or `.cue`) |
+| `./asset-viewer` | The archive browser on `./extracted`, or a screen to choose a disc |
+| `./asset-viewer prot extracted/PROT.DAT` | The archive browser on an extracted archive |
 | `./asset-viewer tim extracted/tim_scan/<entry>/<tim-file>` | One texture |
 | `./asset-viewer tmd extracted/tmd_scan` | Every 3D mesh in a directory, one at a time |
 | `./asset-viewer vab extracted/PROT/<entry>.BIN --sample 0` | One sample from a sound bank, played |
@@ -349,11 +352,17 @@ extraction writes it, and `font-extract --disc` makes it again.
 | `PgDn` / `PgUp` | Jump 10 |
 | `Home` / `End` | First / last |
 | A number, then `Enter` | Jump to that PROT index. The window title shows what is typed; `Esc` cancels it. |
+| `O` | Open another disc or folder |
+| `H` | Show the keys |
 | `Esc` | Quit |
 
+With a controller, the D-pad steps through the entries and the shoulder
+buttons jump 10. The top button shows the keys, Start opens another disc, and
+the right button quits.
+
 Each entry's format is detected and its first viewable part is shown. The step
-keys pass over the entries with nothing to show, which are about two in three;
-a typed number opens any of them. Entry names come from the `CDNAME.TXT` beside
+keys skip the entries with nothing to show, which are about two in three. A
+typed number opens any entry. Entry names come from the `CDNAME.TXT` beside
 `PROT.DAT`, or from `--cdname`. `tmd`
 and `stage` use the same keys when you give them a folder, and a typed number
 is the position shown in the title.
@@ -366,11 +375,11 @@ game skips most of the wait.
 ### Starting it with a double-click
 
 Without arguments, `asset-viewer` opens `extracted/PROT.DAT` in the current
-folder or beside the program. If there is none, it explains how to make one
-and suggests `legaia-explorer`. After a double-click this is a dialog, where
-*Choose folder...* selects the extracted folder and *Legaia Explorer* starts
-Explorer. The window opens where it last closed, on the entry it showed;
-`--start 0` on the `prot` command begins at the first.
+folder or beside the program, or the disc it showed last. If there is none, a
+screen offers the disc the game or Legaia Explorer already uses, a disc image
+or an unpacked folder of your choice, and Legaia Explorer. You can also drop a
+disc image on the window. The window opens where it last closed, on the entry
+it showed; `--start 0` on the `prot` command begins at the first.
 
 In `cmd.exe` on Windows the prompt returns while the viewer is open. Use
 `start /wait asset-viewer ...` to wait for it.
@@ -395,8 +404,8 @@ operation in every scene, or with `--only` shows one operation in place.
 ./asset field-disasm file <extracted-script-body>                        # walk one raw script linearly
 ```
 
-The scripts are LZS-compressed inside the scene's MAN sub-asset, which is why
-a raw script has to be extracted first.
+The scripts are LZS-compressed inside the scene's MAN sub-asset, so you have to extract a
+raw script first.
 
 ## Running the browser version locally
 
@@ -441,8 +450,8 @@ has the background.
   controller reader, ends the process, so that the launcher can report it.
 - Settings files are written to a temporary file that then replaces the old
   one, so a crash during a write does not damage them.
-- The port's own keys are read before the controller keys. That is why they
-  cannot be assigned to a button.
-- Sound effects use the cue ids of the original, at the point where the
-  original writes them to its sound ring, from the executable's descriptor
-  table and the resident program bank.
+- The port's own keys are read before the controller keys, so they cannot be assigned to a
+  button.
+- Sound effects use the cue ids of the original and start at the point where the original
+  writes them to its sound ring. They come from the executable's descriptor table and the
+  resident program bank.

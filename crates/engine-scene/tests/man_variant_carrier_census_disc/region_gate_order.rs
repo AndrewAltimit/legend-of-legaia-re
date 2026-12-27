@@ -17,9 +17,10 @@ use super::*;
 ///   `0x608`) is dead once `0x608` is set, which the bracket before this one
 ///   already guarantees, and `P2[3]` (C1 `0x609`) is retired by `P2[0]`.
 /// - **retock's `0x502` precedes `0x33B`.** `0x502`'s only story writer is
-///   `retock P2[33]`, which only Eliza's talk dispatch (`P1[31]`) spawns, and
-///   the dispatch tests `0x33B` first and diverts to her other dialogue when it
-///   is set. Once jagaroom's `P2[8]` latches `0x33B`, `0x502` can no longer be
+///   `retock P2[33]`. Eliza's stand-in `P1[32]` spawns it on touch, and is
+///   placed only while `0x33B` is clear. Eliza's own talk (`P1[31]`) carries
+///   the same spawn, but tests `0x33B` first and diverts to her other dialogue
+///   when it is set. Once jagaroom's `P2[8]` latches `0x33B`, `0x502` can no longer be
 ///   written; both are set in the Dohati save, so it was written first.
 /// - **deroa's `0x46D` follows `0x3E1`** (`P2[4]`, C2 `0x3E1`); `0x46E` /
 ///   `0x46F` (`P2[5]` / `P2[6]`) carry only their own C1 latch, so their order

@@ -92,8 +92,8 @@ says it is text.
 Inside a MAN - a scene bundle's, or the uncompressed one leading a streaming
 dungeon scene - export keeps every `0x1F` lead that an instruction on its
 record's clean script walk carries as text (`man_edit::text_site` =
-`Segment`, the same structural gate import applies), whatever the text reads
-like: `Anyway...`, `Oh!`, `(Silence)`, a growl, a speaker line built only from
+`Segment`, the same structural gate import applies), regardless of the text:
+`Anyway...`, `Oh!`, `(Silence)`, a growl, a speaker line built only from
 name substitutions. A lead the walk spans as operand bytes is never exported,
 even when it reads as a word.
 

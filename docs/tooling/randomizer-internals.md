@@ -192,7 +192,7 @@ may occupy is listed once, with its owner, in `legaia_disc_patch::space_ledger`.
 | `--jewel-fix` | thirteen `jal` words in PROT 944 / 952 / 953 / 958 / 959 / 960 | in place | [Jewel fix](#jewel-fix) |
 | `--approach-softlock-fix` | nine words at PROT 0898 `0x801E3568` | in place | [Approach-softlock fix](#approach-softlock-fix) |
 | `--fortress-encounter-fix` | 14 decoded bytes in each of the `deroa` (PROT 606) and `chitei2` (PROT 706) scene MANs | in place (data edit, no code) | [Fortress encounter fix](#fortress-encounter-fix) |
-| `--conkram-freeze-fix` | SCUS: 9 words of move-VM op `0x3C`, the render-node call and failure block in `FUN_80020F88` | the unreferenced thunk `0x80025B10`; a stand-in node in free RAM at `0x801FAA00` | [Conkram freeze fix](#conkram-freeze-fix) |
+| `--conkram-freeze-fix` | SCUS: 9 words of move-VM op `0x3C`, the render-node call and failure block in `FUN_80020F88` | the unreferenced thunk `0x80025B10`; a replacement node in free RAM at `0x801FAA00` | [Conkram freeze fix](#conkram-freeze-fix) |
 | `--show-super-arts` | SCUS `0x800343C4`, `0x80034450`; PROT 0898 `0x801EFBCC`, `0x801D3748`; four PROT 0899 detours | all four arena regions + PROT 0899 dead band | [Show Super Arts](#show-super-arts-on-the-in-battle-move-list) |
 | `--super-arts-pack` | fourteen words over ten sites + the banner fix at `0x8004BC3C` | `DMY.DAT` annex, streamed to `0x801FD000`; loader stub in `ARENA1` | [Super Arts Pack](#super-arts-pack-by-zetaphoenix) |
 | `--arts-ap-grant` / `--arts-ap-cost` | three detours in PROT 0898 `FUN_801EED1C` | arena regions | [Arts AP override](#arts-ap-override) |
@@ -267,8 +267,7 @@ flowchart LR
 
 ### The injected-code arena budget
 
-Every hand-assembled *arena* feature lands in the same four verified-dead SCUS
-regions, which add up to 652 bytes:
+Every *arena* feature uses the same four unused SCUS regions, 652 bytes in total:
 
 | Region | Span | Size | Used by `--shiny-seru` |
 |---|---|---|---|
@@ -335,14 +334,12 @@ room. Shiny Seru occupies 618 of the 652 bytes and leaves 34 bytes in fragments
 of 4, 5, 8 and 12. `--show-super-arts` needs 613 (~450 B of code, the rest
 tables). The features that use the arena are `--shiny-seru`, `--show-super-arts`,
 `--arts-ap-grant` / `--arts-ap-cost`, `--oscillating-ap`, `--super-arts-pack`
-and `--delilas-challenge`. The CLI and the web patcher refuse a conflicting pair
-up front, with one soft case: `--shiny-seru` yields to `--delilas-challenge`
-with a note. The all-zero check on every region would also refuse whichever runs
+and `--delilas-challenge`. The CLI and the web patcher refuse a conflicting pair, with one
+exception: with `--delilas-challenge`, `--shiny-seru` is skipped with a note. The all-zero check on every region would also refuse whichever runs
 second.
 
-The executable has no other region of useful size: a sweep of every zero run in
-`SCUS_942.54` outside the known live tables finds 53 further candidate bytes in
-total. Larger pools exist, each with a cost:
+The executable has no other region of useful size: a search of every zero run in `SCUS_942.54`
+outside the known tables finds only 53 more bytes. Larger pools exist, each with a cost:
 
 | Pool | Size | Cost |
 |---|---|---|
@@ -540,9 +537,9 @@ The bar shows the displayed-HP mirror `actor[+0x172]`, not live HP
 `+0x14C`. A player art commits live HP once at the end of the action out of its
 per-action total `actor[+0x00]` (`FUN_801EC3E4`), but every hit credits the
 pending delta `+0x10`, and on a monster slot the drain `FUN_80047430` applies
-that delta to the mirror in the same frame. Reading the mirror makes the bar
-step down hit by hit inside a combo. Live HP stays the liveness test: a dead
-monster draws nothing.
+that delta to the mirror in the same frame. With the mirror, the bar goes down with every hit
+of a combo. Whether a monster is alive is still tested with the live HP, so a dead monster has
+no bar.
 
 Slot 3 is drawn on the first row, at `y = 28`, under the acting-actor
 plaque and above the Begin / Reselect prompt. The X comes from the billboard
@@ -586,11 +583,11 @@ A, B and C are one program spliced with branches; the far transfers (the loop
 back-edge, the `jal` into SCUS, the return to the popup) are `j` / `jal`. Every
 body is fingerprinted at plan time - its prologue words and its own `jr ra` -
 and a fragment that would overrun its body refuses, so a differing build, a
-body some later mod has claimed, or a second application all fail closed. The
-hosts are code and not zero padding, so the [checks for zero
+body some later mod has claimed, or a second application all fail closed. The replaced bytes
+are code and not zero padding, so the [checks for zero
 regions](patcher-modules.md#region-placement---zero-is-not-dead-three-times) do
-not apply; the evidence that they are unused is the reference scan. No
-arena byte is claimed, so `--enemy-hp-bar` composes with every other code hook.
+not apply; the evidence that they are unused is the reference scan. It uses no arena bytes, so
+`--enemy-hp-bar` can be combined with every other code hook.
 
 The code follows these constraints:
 
@@ -600,8 +597,8 @@ The code follows these constraints:
   undefined, so the percentage math keeps four instructions between them.
 - Branch reach is checked against the 16-bit word offset at assembly.
 - The routine opens its own `0x50`-byte frame under the popup's caller. This
-  render pass runs with the stack in the scratchpad, which is why the plate
-  geometry probe reads the routine's frame through the scratchpad reader.
+  render pass runs with the stack in the scratchpad, so the plate geometry probe reads
+  the routine's frame through the scratchpad reader.
 
 **Verified by** the module's interpreter tests
 ([`legaia_code_hooks::enemy_hp_bar`](../../crates/code-hooks/src/enemy_hp_bar.rs));
@@ -614,7 +611,7 @@ the frame plus every gauge / icon emission.
 ### Enemy ally (charm)
 
 `--enemy-ally` gives a per-battle chance (`--enemy-ally-pct`%, default 20)
-that a random enemy fights on the player's side as an uncontrolled ally
+that the frontmost enemy (the first monster slot) fights on the player's side as an uncontrolled ally
 (`enemy_ally` module). On by default in the web Balanced / Full Chaos presets.
 
 The feature uses the AI-delegated flag, because a fourth combatant on the
@@ -782,7 +779,7 @@ The retail patch is built by `seru_overlay` and `apply::inject_trade_full`:
   bucket table via `patch_prot_entry(899, …)`, each guarded as all-zero.
 - The swap rewrites the chosen owner's spell list in place (id at `+0x13D`,
   level at `+0x161`), mirroring `engine_battle::seru_trade::apply_trade`.
-- Nothing lands in the SCUS rodata gap, so it composes with every gap feature
+- It uses nothing in the SCUS rodata gap, so it can be combined with every feature there
   ([equipment drops](#equipment-drops), [flee-EXP](#run-away-exp), the Seru-Bell
   [name](randomizer/content-art.md#unused-content)).
 
@@ -1110,7 +1107,7 @@ no Super Arts and no writer sets her byte, so her list stays retail's.
   [art-data.md](../formats/art-data.md#super-arts)). Every retail Super derives
   to a unique 7..=9-arrow string; fourteen of the fifteen agree with the
   independent walkthrough table, whose Dragon Fangs input is one arrow short.
-- **Encoding.** The strings ride two bits per arrow and are expanded per row
+- **Encoding.** The strings are stored with two bits per arrow and are expanded for each row
   into the `[count][0x81 0xA8+dir]*` glyph layout retail's own strings use.
 - **Colour.** Style markers (`0xFF style`, zero width; the style is the arrow
   sprite's CLUT, `gp+0x13c` -> CLUT id `0x7F86 + style` on VRAM row 510) colour
@@ -1163,9 +1160,8 @@ arrows and the row's layout are drawn by retail's own code.
   the field and menu overlays' windows).
 - (D) replaces the whole 81-instruction pager in place - it has one caller and
   no external reference to its interior - so the page offset steps while
-  `scroll + 5 < learned + performed`. Its spare tail hosts (W): battle-only code
-  in battle-only space, reached only from the applier, which is 0898 code
-  itself.
+  `scroll + 5 < learned + performed`. Its free space at the end contains (W). This is safe
+  because (W) is called only from the applier, which is also 0898 code.
 - Size. The shared unlock leaf is folded into (A); (B)
   reads the byte itself and enters the hit arm directly with `s5` set, so no
   record-cursor hook is needed; arrows pack two bits each; and a `u16` name
@@ -1177,8 +1173,8 @@ arrows and the row's layout are drawn by retail's own code.
   every hook word, all four regions, the pager body and the applier back
   byte-identical.
 
-A Super Art's damage row carries no AP override and never claims the arena,
-so `--super-art-power` composes with everything.
+Setting a Super Art's damage does not use the arena, so `--super-art-power` can be combined
+with everything.
 
 #### The status screen's Moves page
 
@@ -1199,8 +1195,8 @@ Routines, names, the scratch record and the glyph buffer sit in the dead run
 `--seru-trade` shares (`0x801EAF10..`, past its highest blob); the descriptions
 (`Super Arts. Somersault,|Cyclone, Somersault.`) in a second run
 (`0x801EB400..`). Both satisfy
-[where menu-overlay hooks may live](#where-menu-overlay-hooks-may-live). No SCUS
-bytes, so this half composes with everything. Module
+[where menu-overlay hooks may live](#where-menu-overlay-hooks-may-live). This half uses no
+SCUS bytes, so it can be combined with everything. Module
 [`legaia_arts_patch::super_art_menu`](../../crates/arts-patch/src/super_art_menu.rs).
 
 <a id="placement--exclusivity"></a>
@@ -1244,8 +1240,8 @@ and by PCSX-Redux probes:
 
 `--super-arts-pack` installs the Super Arts Pack, a community mod by
 ZetaPhoenix. Each character gains five Super Arts on top of the retail
-five, each with its own name banner, hit count and animation, triggered by its
-own arts chain exactly the way a retail Super Art is:
+five, each with its own name banner, hit count and animation, triggered by its own arts chain
+like a retail Super Art:
 
 | | Added Super Arts |
 |---|---|
@@ -1255,8 +1251,8 @@ own arts chain exactly the way a retail Super Art is:
 
 Seedless toggle, off by default, in no preset.
 
-The five retail Super Arts keep their triggers and queue results: the pack
-carries them verbatim as the first five rows of its own trigger table, and the
+The five retail Super Arts keep their triggers and queue results: they are the first five rows
+of the pack's trigger table, without changes, and the
 patcher checks those rows against the disc's table before it writes anything.
 Their animations do pass through the pack: the animation hook fires for any
 action in the pack's seventeen listed constants, and three of Noa's and Gala's
@@ -1359,26 +1355,25 @@ Fourteen edited words across ten sites, every one same-size and PPF-safe.
 #### Authorship
 
 The block and every hook in the table above except the battle-load detour are
-his, supplied by him and installed verbatim. The loader stub and its
+his, supplied by him and installed without changes. The loader stub and its
 `0x80055DBC` hook are this project's, because the original RAM cheat had nothing
 to load from the disc.
 
-His hook set is also independently confirmed by the block. Each of his routines
-replays the exact retail instruction it displaces and returns to the
-instruction after it, which pins its own hook site, and the doubled `t5` is
-forced by his tables' strides and his index arithmetic. A reconstruction from
-the block alone reproduces every jump and is byte-different only where the block
-is silent: the two loop-control immediates (bound and exit seed), which retarget
-register carries the table `lui`, and whether the displaced `move t9,a0` rides a
-trampoline or the jump's own delay slot.
+The block also confirms his hooks independently. Each of his routines executes the retail
+instruction that it replaces and returns to the instruction after it, which shows its hook
+site, and the doubled `t5` follows from the strides of his tables and his index calculation. A
+reconstruction from the block alone gives every jump. It differs only in bytes that cannot be
+known from the block: the two loop-control immediates (bound and exit seed), which register is
+used for the table `lui`, and whether the replaced `move t9,a0` is in a trampoline or in the
+jump's delay slot.
 
 #### The author's name-length fix
 
-The pack ships with a second piece of ZetaPhoenix's work, installed verbatim: a
+The pack also contains a second piece of ZetaPhoenix's work, installed without changes: a
 fix for a retail bug that the pack's longer names ("Blazing Typhoon",
 "Grand Maelstrom") make more visible.
 
-- Retail bug. An art's display name lives in two places: the SCUS
+- Retail bug. An art's display name is stored in two places: the SCUS
   arts-name table (the real names of regular and Hyper Arts) and the arts
   animation data (placeholder names for regular / Hyper Arts, the *real* names
   of Super Arts and the Miracle finisher). The banner routine `FUN_8004AD80`
@@ -1396,13 +1391,12 @@ fix for a retail bug that the pack's longer names ("Blazing Typhoon",
   the four banner X halfwords (`+0x742` / `+0x73A` / `+0x72A` / `+0x722`),
   replays the three displaced words and returns. It corrects every banner,
   vanilla's five Super Arts and the Miracle finishers included.
-- Relocation. The author's patch parks the routine at `0x80079100`, a
+- Relocation. The author's patch has the routine at `0x80079100`, a
   128-byte all-zero run the [address-reference scan](address-reference-scan.md)
   finds unreferenced in every image - but inside the SsAPI sound-table window
   (see [where injected code may live](#where-injected-code-may-live)). The
-  routine is position-independent (every jump in it is absolute), so this
-  carrier installs his instruction stream unchanged directly behind the pack's
-  battle-load stub in verified-dead arena 1. Only the hook's `j` word
+  routine is position-independent (every jump in it is absolute), so the patcher installs his
+  instructions without changes directly after the pack's battle-load stub in the unused arena 1. Only the hook's `j` word
   differs from the author's patch.
 
 Module
@@ -1502,7 +1496,7 @@ In the browser patcher it is the Spirit AP slider in the Gameplay group.
   back with `lbu` and adds it under a ceiling clamp only, so a two's-complement
   byte alone would read as +200-odd and pin the gauge at 100. A negative setting
   therefore also rewrites the add / clamp tail into a signed add with a floor at
-  zero; see [the signed accrual tail](#the-signed-accrual-tail).
+  zero; see [negative AP values](#negative-ap-values).
 - **Re-application.** Re-applying a different value re-targets cleanly
   (including across the sign) and `32` restores the stock bytes. The build is
   fingerprint-verified (the adjacent category-test / store / boost-branch
@@ -1583,22 +1577,21 @@ oracle `crates/patcher/tests/damage_ap_real.rs` (stock-word baseline over all 31
 sites across both copies, surgical diff, the `0` floor removal, the negative
 tail, determinism, idempotence, retarget across the sign + restore round trip).
 
-### The signed accrual tail
+### Negative AP values
 
-Both AP sliders share one constraint at negative settings: the gauge is a `u16`
-at `actor[+0x170]` and every retail site that grows it clamps only against the
-100 ceiling, never against zero. A drain needs a floor inserted where retail has
-none.
+Negative settings of both AP options have the same problem: the gauge is a `u16` at
+`actor[+0x170]`, and every retail site that adds to it checks only the maximum of 100 and not
+zero. A negative value therefore needs an added lower limit.
 
-- On the [enemy-damage](#enemy-damage-ap) site, retail's ceiling words are not
-  needed once the site only subtracts, so the floor fits in them.
-- The [Spirit](#spirit-ap) site has less room. Its add / clamp tail is shared
-  with the `+8` every non-Spirit action grants, so the ceiling must survive
-  alongside the new floor, and the two do not fit in the tail's own words.
-- They fit because a negative setting makes the AP-Boost-1 arm dead: both
-  boost arms read `+0x224` with `lbu` and would misread a negative byte as a
-  large positive, so a drain makes their guard branches unconditional. The head
-  of the dead arm then hosts the relocated over-100 clamp:
+- On the [enemy-damage](#enemy-damage-ap) site, the check for the maximum is not needed if the
+  site only subtracts, so the lower limit replaces it.
+- The [Spirit](#spirit-ap) site has less room. Its code is also used for the `+8` of every
+  other action, so it needs both the maximum and the new lower limit, and there is not enough
+  space for both.
+- A negative setting makes the AP-Boost-1 branch unused: both boost branches read `+0x224`
+  with `lbu` and would read a negative byte as a large positive one, so with a negative setting
+  the branches that skip them become unconditional. The check for the maximum of 100 is then
+  moved to the start of the unused branch:
 
 ```text
 801e5e78  bgez v1,0x801e5e84
@@ -1613,16 +1606,14 @@ none.
 ```
 
 As a consequence, while either slider is negative, its AP-Boost ("spirit gain
-up") accessory arm is inert - the accessory neither deepens nor softens the
-drain. The state-`0x46` gauge-widget ramp targets follow the same rule (all
-three collapse to `-N`) and their ceiling clamp is swapped for a floor, so the
-on-screen animation still agrees with the real value. No injected code and no
-arena is involved: every word is a same-size rewrite inside PROT 0898, and
-restoring the retail value restores the stock bytes exactly.
+up") accessory has no effect: the loss of AP is neither larger nor smaller with it. The state-`0x46` gauge-widget ramp targets follow the same rule (all
+three collapse to `-N`) and their check for the maximum is replaced by one for zero, so the
+animation on the screen still matches the real value. No injected code and no
+arena is involved: every change is the same size, inside PROT 0898, and the retail value gives
+back the original bytes.
 
-Both negative modes are statically verified only: the
-disc oracles prove which words land where and that the hand-assembled branches
-resolve to the instructions above. A live battle playtest (gauge drains by the
+Negative values have been checked only in the code: the disc tests show that the right words
+are written and that the branches decode to the instructions above. A live battle playtest (gauge drains by the
 configured amount, stops at empty, non-Spirit actions still grant their `+8` and
 still cap at 100) has not been run.
 
@@ -1665,8 +1656,8 @@ Three pieces are new:
   dead there and every caller-saved register free. The routine calls retail's
   `rand` veneer `FUN_80056798` sixteen times and stores the low byte of each
   draw into the side table, the loop counter kept in a scratch word because the
-  BIOS clobbers the temporaries. Sixteen extra draws per battle shift the RNG
-  stream and nothing else.
+  BIOS clobbers the temporaries. The only side effect is that sixteen extra draws per
+  battle shift the RNG stream.
 - Damage scale. At the hook, `s0 - s1` is the strike's final damage. The
   kernel does not know which art it is executing; it is handed one action
   entry (`a1`, spilled at `[sp+0x54]` by its own `sw a1,0x54(sp)`) and walks
@@ -1744,7 +1735,7 @@ them per battle.
 | `crates/patcher` `steal_patch_real` | disc-gated | whole-disc steal shuffle: re-read the patched `SCUS_942.54` steal table, assert the steal-item multiset preserved + every steal chance byte untouched + the table sector EDC/ECC-valid + deterministic |
 | `crates/patcher` `arts_patch_real` | disc-gated | arts-combo shuffle + random: re-decode the patched combos, assert every art keeps its input count + each character's combos stay unique + the Miracle Arts untouched + (shuffle) the global per-length set of distinct combos preserved + sector EDC/ECC-valid + deterministic; plus the MATCHER GUARD - decompress each character's player-file `record0` and assert every art's display combo is present as a matcher record and the records actually changed (the desync the feature tripped over) |
 | `crates/asset` `man_edit` unit tests | CI | the MAN relocation engine: grow / shrink a destination name relocates the section + later-record offsets, a spanning relative jump's delta is fixed (a non-spanning one isn't), the rebuilt MAN re-parses |
-| `crates/patcher` `door_enumerate_real` | disc-gated | whole-disc door census: 160 doors across 48 scenes, every destination a clean CDNAME label, the pinned town01 → map01 exit present, the overworld hubs fan out |
+| `crates/patcher` `door_enumerate_real` | disc-gated | whole-disc door census: 445 doors across 86 scenes, every destination a clean CDNAME label, the pinned town01 → map01 exit present, the overworld hubs fan out |
 | `crates/patcher` `door_patch_real` | disc-gated | whole-disc door shuffle (one-way + coupled): re-decode every patched scene MAN, assert the destination multiset preserved (clean shuffle) / names valid (with skips), sectors EDC/ECC-valid, image size unchanged, deterministic |
 | `crates/patcher` `house_door_classifier_real` | disc-gated | house-door warp census: every classified site carries the `0xA3 0xF8` cross-context player-MOVE_TO signature, the per-scene ＩＮ/ＯＵＴ class counts match the audited population (12 scenes, 27 + 29 sites), targets non-sentinel, and the runtime-captured Mei's-house interior `(97, 54)` is among town01's ＩＮ targets |
 | `crates/patcher` `house_door_patch_real` | disc-gated | whole-disc intra-town (house) door shuffle: re-decode every patched scene MAN, assert the per-scene ＩＮ-class and ＯＵＴ-class door-warp target multisets each preserved, sectors EDC/ECC-valid, image size unchanged, deterministic |

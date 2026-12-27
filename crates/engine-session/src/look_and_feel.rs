@@ -121,8 +121,8 @@ pub fn look_and_feel(opts: &OptionsState, switches: &PersistedSwitches) -> LookA
     if switches.retail {
         return LookAndFeel::Custom;
     }
-    let rows_default = look_options(opts) == look_options(&OptionsState::default())
-        && *switches == PersistedSwitches::default();
+    let rows_default =
+        look_options(opts) == look_options(&OptionsState::default()) && switches.is_shipped();
     if rows_default {
         LookAndFeel::Enhanced
     } else {
@@ -149,7 +149,7 @@ pub fn reset_to_enhanced(opts: &mut OptionsState, switches: &mut PersistedSwitch
     opts.precise_movement = d.precise_movement;
     opts.reduce_flashing = d.reduce_flashing;
     opts.cast_speed_controls = d.cast_speed_controls;
-    *switches = PersistedSwitches::default();
+    *switches = PersistedSwitches::default().keeping_carried(switches);
 }
 
 #[cfg(test)]

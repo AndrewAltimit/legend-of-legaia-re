@@ -109,7 +109,9 @@ pub(crate) const FIELD_BASE_STEP_DEBUG_TURBO: i32 = 0x18;
 /// The frame step `DAT_1F800393` retail runs the kingdom world maps at: three
 /// vsyncs per game frame, measured off the state-poll `dt` rows of every
 /// retail overworld capture (a town runs at `1` or `2`, where every walk step
-/// is already a whole number of 2-unit sub-steps per vsync).
+/// is already a whole number of 2-unit sub-steps per vsync). An open stretch
+/// whose frame fits two vsyncs runs at two; the retail-faithful walk reads the
+/// frame's own step, the smooth walk spreads this one.
 ///
 /// The port ticks once per vsync, so the overworld walk spreads one retail
 /// frame's displacement - `((5 * 0xC00) >> 12) * 3 = 9`, rounded up to `10`

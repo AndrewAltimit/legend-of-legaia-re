@@ -186,6 +186,13 @@ fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<Seate
     out
 }
 
+/// Whether a recording's frame step (one a vsync, the first row vsync `1`)
+/// first shows a longer value on vsync `t`. A shorter one can be the frame
+/// that opened there, done inside the vsync.
+fn longer_step_on(steps: &[u32], t: usize) -> bool {
+    t >= 2 && steps.get(t - 1).is_some_and(|s| *s > steps[t - 2])
+}
+
 /// The vsyncs on which a recording leaves the movie mode (`0x1A`), each with
 /// the vsync the field runs again on (mode `3`), by its `mode` column.
 fn movie_ends(mode: &[u32]) -> Vec<(usize, usize)> {
@@ -493,7 +500,7 @@ impl WalkFilm {
             // standing move, `town01`'s villagers on `11` where the entry
             // bound the walk `12`) is bound to the state's clip first, so
             // the cursor seat below lands on it.
-            seat_npc_clip_ids(session, retail);
+            seat_npc_clip_ids(session, &retail.object_clips_ram);
             for c in &retail.object_clips_ram {
                 session.host.world.seed_object_prop_clip(
                     usize::from(c.record),
@@ -723,11 +730,9 @@ impl WalkFilm {
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
                 let notes = world.toggles.field_cost_score_notes;
-                anchor_cost = Some(
-                    film_opening_costs()
-                        .and_then(|v| film_anchor_level(&v, notes))
-                        .unwrap_or_else(|| anchor_level(&history, cursor, cost, notes)),
-                );
+                anchor_cost = film_opening_costs()
+                    .and_then(|v| film_anchor_level(&v, notes))
+                    .or_else(|| anchor_level(&history, cursor, cost, notes));
             }
         }
         // A state saved in the frame's prologue still owes that frame's
@@ -949,11 +954,21 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors,emitter_cycles,player_moving,player_locked,hud_members,hud_digits,box_drawn,box_rows,box_glyphs,box_typing,box_hidden_glyphs,box_mark,box_unframed,part_image_moves,static_vm_ops,scroll_parts,scroll_fired_parts,cycler_parts,lights_drawn,crawl_live,morph_weight_actors,player_walk,cycler_vm_ops"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors,emitter_cycles,player_moving,player_locked,hud_members,hud_digits,box_drawn,box_rows,box_glyphs,box_typing,box_hidden_glyphs,box_mark,box_unframed,part_image_moves,static_vm_ops,scroll_parts,scroll_fired_parts,cycler_parts,lights_drawn,crawl_live,morph_weight_actors,player_walk,cycler_vm_ops,p_dec,p_ground,p_actor,p_fog,p_tick,p_saved,p_event,gpu_table,console_work"
                 )?;
                 Some(w)
             }
             None => None,
+        };
+        // `LEGAIA_RC_WALK_COST=features`: every count of each priced frame, one
+        // line a tick (`engine.features.txt`).
+        let mut features = match std::env::var("LEGAIA_RC_WALK_COST") {
+            Ok(v) if v == "features" => {
+                let mut p = self.out.clone();
+                p.set_extension("features.txt");
+                Some(std::io::BufWriter::new(std::fs::File::create(&p)?))
+            }
+            _ => None,
         };
         session.host.world.open_sfx_ring_tap();
         // The field party HUD a play host ticks, seated on the state's own
@@ -1296,7 +1311,7 @@ impl WalkFilm {
                 )?;
                 // What else the tick pass's price is made of, so its classes
                 // can be set against `retail-exec actor-ticks`' one by one.
-                writeln!(
+                write!(
                     w,
                     ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     world
@@ -1326,6 +1341,32 @@ impl WalkFilm {
                     f.player_walk_cycles.unwrap_or_default(),
                     f.cycler_vm_ops,
                 )?;
+                // The newest price's own passes in cycles: the counts above
+                // are read after the tick, which has spent the frame's
+                // one-off work.
+                let p = world.field_cost_last_priced.unwrap_or_default();
+                let [dec, ground, actor, fog, tick, saved] =
+                    legaia_engine_core::world::field_frame_units::derived_field_frame_cycles(&p);
+                writeln!(
+                    w,
+                    ",{dec},{ground},{actor},{fog},{tick},{saved},{},{},{}",
+                    p.event_cycles,
+                    // On a console's timing: the GPU's wait over the newest
+                    // table and the frame's own work with no interrupt, in
+                    // hblanks.
+                    world.field_table_built,
+                    legaia_engine_core::world::field_frame_units::console_frame_work_x100(&p) / 100,
+                )?;
+                if let Some(d) = features.as_mut()
+                    && !world.clock.game_tick_fired
+                {
+                    writeln!(
+                        d,
+                        "{t} {p:?} actors: {:?} ticks: {:x?}",
+                        legaia_engine_core::world::field_frame_units::derived_actor_pass_cycles(&p),
+                        world.field_tick_path_rows()
+                    )?;
+                }
             }
             if session.host.world.active_scene_label != n0_scene {
                 n0 = partition0(session);
@@ -1638,10 +1679,17 @@ pub struct FilmDrive {
     score_shift: i64,
     score_handover: Option<()>,
     score_seat_starts: Option<(u32, u32)>,
+    /// The state's main RAM, until the first tick has seated the score
+    /// shadow on it (`score_seat`).
+    score_ram: Option<Vec<u8>>,
     boxes_only: bool,
     hand: Option<Pager>,
     /// The first tick's accumulators must be held ([`seat_frame_phase`]).
     hold_first: bool,
+    /// The film has opened a game frame of its own.
+    frame_opened: bool,
+    /// The clock's wait while a step's own vsync holds the next frame off.
+    wait_kept: Option<Option<u8>>,
     /// The scene stood under its field init on the last tick.
     in_load: bool,
     /// What a tick lies behind the recording's vsync since the last load.
@@ -1726,7 +1774,8 @@ impl FilmDrive {
         // sequencer hands them over. A harness seat of the score's position
         // (`score_seat`); `LEGAIA_RC_NO_SCORE_SEAT=1` plays none.
         let score = (std::env::var_os("LEGAIA_RC_NO_SCORE_SEAT").is_none()
-            && session.host.world.toggles.field_cost_score_notes)
+            && session.host.world.toggles.field_cost_score_notes
+            && !session.host.world.toggles.field_cost_counted_paths)
             .then(|| {
                 let ram = retail.score_ram.as_deref()?;
                 super::score_seat::score_timeline(&session.host, ram, film.ticks as usize + 8)
@@ -1742,6 +1791,13 @@ impl FilmDrive {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(-1);
+        // With the slot followed by its own record the shadow itself is stood
+        // where the state's score stands, and counts the whole film.
+        let score_ram = (std::env::var_os("LEGAIA_RC_NO_SCORE_SEAT").is_none()
+            && session.host.world.toggles.field_cost_score_notes
+            && session.host.world.toggles.field_cost_counted_paths)
+            .then(|| retail.score_ram.clone())
+            .flatten();
         // The probe's hand reads the state of the vsync it presses on; this
         // one reads the tick before, so it waits one less.
         // The talk recorder pages boxes only: a panel a record opens (a coin
@@ -1766,9 +1822,12 @@ impl FilmDrive {
             score_shift,
             score_handover,
             score_seat_starts: None,
+            score_ram,
             boxes_only,
             hand,
             hold_first,
+            frame_opened: false,
+            wait_kept: None,
             in_load: false,
             load_shift: 0,
             yield_owed: retail.script_yield_latch,
@@ -1845,6 +1904,9 @@ impl FilmDrive {
                 .world
                 .note_score_vsync_events(Default::default());
         }
+        if let Some(ram) = self.score_ram.take() {
+            super::score_seat::seat_shadow(&mut session.score_shadow, &session.host, &ram);
+        }
         if t < 8
             && let Some(cd) = self.depart_seat
             && let Some(hold) = session.host.world.scene_transition_hold.as_mut()
@@ -1903,7 +1965,24 @@ impl FilmDrive {
             .and_then(|i| self.film.steps.get(i))
         {
             let clock = &mut session.host.world.clock;
-            clock.pass_wait = Some(clock.frame_step);
+            // The frame the state was saved in waits out the state's own wait
+            // byte: its step is the one it closes on, not the one it ran at
+            // (`conc3_mist_night_free_displayed`: wait `3`, a stand-in sample
+            // that resolves to `2`, and retail's next pass on vsync `3`).
+            if let Some(wait) = self.wait_kept.take() {
+                clock.pass_wait = wait;
+            }
+            if self.frame_opened {
+                clock.pass_wait = Some(clock.frame_step);
+            }
+            // The pacer stores the step as the frame's work ends and then
+            // waits for one vblank at least (`0x80017120..0x800171C0`), so
+            // no frame opens on the vsync a longer step first shows on: the
+            // work ran past the wait.
+            if longer_step_on(&self.film.steps, t as usize) {
+                self.wait_kept = Some(clock.pass_wait);
+                clock.pass_wait = Some(u8::MAX);
+            }
             clock.next_frame_step = Some(step.clamp(1, 4) as u8);
         }
         self.seat_open(session, t);
@@ -2006,10 +2085,13 @@ impl FilmDrive {
         // recording's, a whole pass lost where its price stands a few hblanks
         // over a vsync, so the opening is seated too.
         if world.seated_frame.is_none()
-            && let Some(&step) = (t as usize)
-                .checked_sub(1)
+            && let Some(&step) = (from as usize)
+                .checked_sub(2)
+                .or(Some(0))
                 .and_then(|i| self.film.steps.get(i))
         {
+            // The step on the row before the frame opened: the pacer stores
+            // the next frame's on the row this one's work ends.
             world.seated_frame = Some(SeatedFrame {
                 opens: run + 1 >= wait,
                 step: step.clamp(1, 4) as u8,
@@ -2034,8 +2116,10 @@ impl FilmDrive {
         if self.depart_seat.is_some() && session.host.world.clock.game_tick_fired {
             self.depart_spent += i32::from(session.host.world.clock.frame_step);
         }
+        self.frame_opened |= session.host.world.clock.game_tick_fired;
         if self.hold_first && t == 0 {
             seat_frame_accums(&mut session.host.world, 0);
+            self.frame_opened = false;
         }
     }
 }
@@ -2244,12 +2328,48 @@ fn seat_player_clip(session: &mut NativeSession, c: ObjectClipSeed) {
     }
 }
 
-fn seat_npc_clip_ids(session: &mut NativeSession, retail: &RetailObs) {
+/// Stand the hall a settled contest hands back to where the parked actor pool
+/// holds it: its lamps' programs, its wanderers' streams and every clip run
+/// on from the player's walk to the counter, which a seed's entry does not
+/// replay.
+pub(super) fn seat_parked_hall(session: &mut NativeSession, retail: &RetailObs) {
+    let world = &mut session.host.world;
+    let rows = &retail.return_streams;
+    world.seed_ambient_order(&rows.iter().map(|s| s.seat.flat).collect::<Vec<_>>());
+    for s in rows {
+        world.seed_ambient_walker(s.seat.flat, s.x, s.z, s.heading);
+        world.seed_ambient_stream(&s.seat);
+    }
+    let mut parts = retail.return_part_vm.clone();
+    if world.rebase_part_vm_seeds(&mut parts).is_some() {
+        world.seat_ambient_part_vm(&parts);
+    }
+    let field = &retail.return_field;
+    seat_npc_clip_ids(session, &field.object_clips);
+    seat_parked_clips(session, retail);
+    let world = &mut session.host.world;
+    for m in &field.morphs {
+        world.seed_field_morph(m.flat, &m.weights, &m.lanes, m.done_mask, m.env);
+    }
+    if let Some(c) = field.player_clip {
+        seat_player_clip(session, c);
+    }
+}
+
+/// The clip cursors of [`seat_parked_hall`].
+pub(super) fn seat_parked_clips(session: &mut NativeSession, retail: &RetailObs) {
+    let world = &mut session.host.world;
+    for c in &retail.return_field.object_clips {
+        world.seed_object_prop_clip(usize::from(c.record), c.clip, c.cursor, c.flags, c.rate);
+    }
+}
+
+fn seat_npc_clip_ids(session: &mut NativeSession, clips: &[ObjectClipSeed]) {
     let Some(banks) = session.host.headless_clip_banks.clone() else {
         return;
     };
     let world = &mut session.host.world;
-    for c in &retail.object_clips_ram {
+    for c in clips {
         let Some(slot) = world
             .field_vm
             .channels
@@ -2308,21 +2428,24 @@ fn seat_npc_clip_ids(session: &mut NativeSession, retail: &RetailObs) {
 ///
 /// A harness seat; `LEGAIA_RC_ANCHOR_SAMPLES=1` takes the newest sample, and
 /// `LEGAIA_RC_ANCHOR_RANK=<n>` another rank under the note term (a probe).
-fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bool) -> i32 {
+///
+/// `None` where every sample reads the clamp `0x2BC`: the pacer stores no
+/// frame's time past it, so the ring holds no level and the model keeps its own.
+fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bool) -> Option<i32> {
     let n: usize = std::env::var("LEGAIA_RC_ANCHOR_SAMPLES")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(ANCHOR_SAMPLES)
         .clamp(1, 16);
     if n == 1 {
-        return newest;
+        return Some(newest);
     }
     let mut v: Vec<i32> = (1..=n)
         .map(|k| i32::from(history[(cursor + 16 - k) & 0xF]))
         .filter(|&c| c > 0 && c < 0x2BC)
         .collect();
     if v.is_empty() {
-        return newest;
+        return None;
     }
     v.sort_unstable();
     let rank = if score_notes {
@@ -2333,7 +2456,7 @@ fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bo
     } else {
         v.len() / 2
     };
-    v[rank.min(v.len() - 1)]
+    Some(v[rank.min(v.len() - 1)])
 }
 
 /// The film's own opening frames, as its recording measured them
@@ -2489,6 +2612,15 @@ mod tests {
     /// accumulators, a held first vsync on `0`, and a state saved on the
     /// return itself (`phase == step`) fires on the film's first vsync.
     #[test]
+    fn a_longer_step_names_the_vsync_the_pacer_stored_it_on() {
+        let steps = [2, 2, 3, 3, 2, 4];
+        let on: Vec<usize> = (0..9)
+            .filter(|&t| super::longer_step_on(&steps, t))
+            .collect();
+        assert_eq!(on, vec![3, 6]);
+    }
+
+    #[test]
     fn the_film_seats_the_frame_phase_of_the_state() {
         let mut w = legaia_engine_core::world::World::new();
         w.set_frame_step_floor(2);
@@ -2512,10 +2644,11 @@ mod tests {
         let history = [
             473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
         ];
-        assert_eq!(super::anchor_level(&history, 13, 485, false), 483);
+        assert_eq!(super::anchor_level(&history, 13, 485, false), Some(483));
         let mut clamped = history;
         clamped[12] = 0x2BC;
-        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC, false), 480);
+        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC, false), Some(480));
+        assert_eq!(super::anchor_level(&[0x2BC; 16], 13, 721, true), None);
     }
 
     /// With the score's note-ons priced, the anchor is the ring's second
@@ -2526,7 +2659,7 @@ mod tests {
         let history = [
             473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
         ];
-        assert_eq!(super::anchor_level(&history, 13, 485, true), 474);
+        assert_eq!(super::anchor_level(&history, 13, 485, true), Some(474));
     }
 
     /// The film's opening frames rank as the ring's newest do: the first

@@ -176,7 +176,7 @@
       const prog = LoadProgress.create(this.els.status);
       try {
         const buf = await prog.read(file, `Reading ${file.name}`);
-        prog.indeterminate('Initialising the arts decoder…');
+        prog.indeterminate('Starting the arts decoder…');
         const mod = await LegaiaWasm.load();
         if (typeof mod.LegaiaArts !== 'function') {
           prog.fail('This build of the viewer has no arts support.');
@@ -186,12 +186,12 @@
         prog.indeterminate('Parsing PROT.DAT…');
         await prog.paint();
         const st = JSON.parse(this.api.load_disc(buf));
-        prog.indeterminate('Assembling the battle mesh…');
+        prog.indeterminate('Building the battle model…');
         await prog.paint();
         const name = this.charName || 'Vahn';
         const ok = this.setCharacter(name);
         if (!ok) {
-          prog.fail(`Character assembly failed: ${(this.charState || {}).why || 'unknown'}`);
+          prog.fail(`The character model could not be built: ${(this.charState || {}).why || 'unknown'}`);
           return;
         }
         this.els.stage.hidden = false;
@@ -223,7 +223,7 @@
       if (slot === undefined) return false;
       this.charState = JSON.parse(this.api.set_character(slot));
       if (!this.charState.ok) {
-        this.els.now.textContent = `${name}: ${this.charState.why || 'did not assemble'}`;
+        this.els.now.textContent = `${name}: ${this.charState.why || 'the model could not be built'}`;
         return false;
       }
       /* Arts VOICE: the character's per-art shout bank - the RE'd retail cue
@@ -262,7 +262,7 @@
           });
         } catch (err) {
           this.els.now.textContent = err && err.noWebgl2
-            ? 'This browser has no WebGL2 - the model cannot draw.'
+            ? 'This browser has no WebGL2 - the model cannot be drawn.'
             : `Renderer failed: ${(err && err.message) || err}`;
           console.error(err);
           return false;
@@ -308,7 +308,7 @@
     _launchArt(art) {
       const dirs = art.directions || [];
       this.els.now.textContent = `${this.charName} - ${art.name}, in battle`;
-      this.els.note.textContent = 'played by the engine, on its own battle clock';
+      this.els.note.textContent = 'played by the port, at battle speed';
       if (!dirs.length) {
         this.stage.clear(`"${art.name}" has no input string to play.`);
         return;
@@ -430,7 +430,7 @@
         this.els.now.textContent = `${this.charName} - battle idle`;
       } else {
         this.view.setAnimation(null);
-        this.els.now.textContent = `${this.charName} - rest pose (no idle stream)`;
+        this.els.now.textContent = `${this.charName} - rest pose (no idle animation)`;
       }
       this.els.note.textContent = note || '';
     }
@@ -446,12 +446,12 @@
       const bank = this.charState.arts;
       const first = resolveArt(bank, art);
       if (first < 0) {
-        this.playIdle(`"${art.name}" has no dedicated animation record on this disc - showing the battle idle.`);
+        this.playIdle(`"${art.name}" has no animation of its own on this disc. Showing the battle idle.`);
         return;
       }
       const chain = chainOf(bank, first).filter((i) => bank[i].ok && bank[i].frames > 0);
       if (!chain.length) {
-        this.playIdle(`"${art.name}"'s keyframe stream did not decode (${bank[first].why || 'unknown'}) - showing the battle idle.`);
+        this.playIdle(`"${art.name}"'s animation could not be read (${bank[first].why || 'unknown'}). Showing the battle idle.`);
         return;
       }
       /* Concatenate the chain's segments into one clip. Segments share the
@@ -582,7 +582,7 @@
     if (ids.battle && window.BattleStage) {
       els.battleStage = new window.BattleStage({
         frame: $(ids.battle), root: $(ids.stageRoot), toggle: $(ids.stageToggle),
-        boot: $(ids.battleBoot), poster: $(ids.battlePoster),
+        poster: $(ids.battlePoster),
         storageKey: 'legaia-stage-view:arts',
       });
     }

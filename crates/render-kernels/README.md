@@ -34,6 +34,8 @@ or cpal, so it builds for native and `wasm32` alike.
 - `gpu_line` - the GPU's line walk (GP0 `0x40..=0x5F`) as the pixels it
   lights, under the console's rule or PCSX-Redux's, and those pixels as
   one-row flat quads (the slot machine's paylines in PSX mode).
+- `system_patch` - the grey patch of the resident system textures that gauges
+  are filled with, for a minigame's own VRAM.
 - `screen_prim_raster` - a CPU rasteriser for a `ScreenPrim` list, running
   the screen-prim shaders' per-pixel rules for a surface with no GPU pass
   (a 2D canvas). A presentation path, not a parity oracle.

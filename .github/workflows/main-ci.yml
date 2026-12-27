@@ -103,6 +103,13 @@ jobs:
       - name: Doc legibility density
         run: python3 scripts/ci/check-doc-density.py
 
+      # Phrases that readers found off-putting; the list and the usual
+      # rewrites are in docs/tooling/doc-density.md.
+      - name: Plain wording
+        run: |
+          python3 scripts/ci/test_check_plain_phrases.py
+          python3 scripts/ci/check-plain-phrases.py
+
       - name: Doc links + heading anchors
         run: python3 scripts/ci/check-md-links.py
 
@@ -304,6 +311,15 @@ jobs:
       # adds the corpus tracks. See docs/tooling/ratchet-integrity.md.
       - name: Landing-page metrics freshness
         run: python3 scripts/ci/update-progress-metrics.py --check --skip-catalog
+
+      # The film timelines the site draws (film-timelines.json) against the
+      # film baselines, and the home page's comparison section over them.
+      # Both read committed files only. See docs/tooling/score-distribution.md.
+      - name: Film timelines and comparison section
+        run: |
+          python3 scripts/ci/film-timelines.py --self-test
+          python3 scripts/ci/film-timelines.py --check
+          python3 scripts/ci/test_site_measures.py
 
       # The retail-compare baseline files the manifest's `resident_patch`
       # (mod, patched-disc) states under `patched_states`, apart from the

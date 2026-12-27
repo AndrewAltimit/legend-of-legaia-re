@@ -37,6 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _registers  # noqa: E402
+import _measures  # noqa: E402
 import _scores  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
@@ -61,7 +62,7 @@ THEME_COLOR = "#0d1117"
 
 # Site-wide fallback description (also the home page's og:description).
 DEFAULT_DESCRIPTION = (
-    "Legend of Legaia (PSX, 1998) reverse engineered end to end: play the "
+    "Legend of Legaia (PSX, 1998) reverse engineered: play the "
     "from-scratch engine port in your browser via WebAssembly, browse every "
     "asset, patch your disc with the randomizer, and read byte-level format "
     "docs. Bring your own disc image - no Sony data is distributed."
@@ -126,7 +127,7 @@ DESCRIPTIONS: dict[str, str] = {
     "characters": (
         "Legend of Legaia's party in 3D: Vahn, Noa, Gala and their Ra-Seru "
         "forms, with field and battle meshes assembled the way the game "
-        "itself builds them."
+        "builds them."
     ),
     "npcs": (
         "Every Legend of Legaia NPC rendered in 3D from the scene files: "
@@ -174,7 +175,7 @@ DESCRIPTIONS: dict[str, str] = {
     "tooling/rom-patcher": (
         "Randomize Legend of Legaia in your browser: drops, encounters, "
         "chests, shops, doors, and more, patched client-side onto your own "
-        "disc image - which never leaves your machine."
+        "disc image. The disc never leaves your machine."
     ),
     "tooling/save-editor": (
         "Edit a Legend of Legaia memory card or save in your browser: coins, "
@@ -200,7 +201,7 @@ DESCRIPTIONS: dict[str, str] = {
         "in minutes."
     ),
     "architecture": (
-        "How the Legend of Legaia RE project stacks from raw PSX disc "
+        "The layers of the Legend of Legaia RE project, from raw PSX disc "
         "sectors to a running from-scratch engine: formats, parsers, "
         "subsystems, and the WASM port."
     ),
@@ -236,9 +237,9 @@ DESCRIPTIONS: dict[str, str] = {
         "languages, and what to try when something goes wrong."
     ),
     "writeups/index": (
-        "Technical deep-dives from reverse engineering Legend of Legaia: a "
-        "retail softlock's anatomy, fishing's rarest catch, the community's "
-        "glitch list traced to its causes, and the tiers of patching a sealed disc."
+        "Technical articles from reverse engineering Legend of Legaia: the cause of "
+        "a retail softlock, fishing's rarest catch, the causes of the glitches on the "
+        "community's list, and the methods used to patch a finished disc."
     ),
     "writeups/glitches/index": (
         "Legend of Legaia's known glitches and oversights, listed by what you see: "
@@ -1072,7 +1073,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/cast-module-port-creature.html", "Cast modules: the creature in the port", "subsystems/cast-module-port-creature", "subsystems/cast-module-port-creature.html"),
     ("subsystems/cast-module-port-screen.html", "Cast modules: fades and washes in the port", "subsystems/cast-module-port-screen", "subsystems/cast-module-port-screen.html"),
     ("subsystems/cast-module-port-timing.html", "Cast modules: measured arm timing", "subsystems/cast-module-port-timing", "subsystems/cast-module-port-timing.html"),
-    ("subsystems/cast-pipeline.html", "A cast, end to end", "subsystems/cast-pipeline", "subsystems/cast-pipeline.html"),
+    ("subsystems/cast-pipeline.html", "How a spell is cast", "subsystems/cast-pipeline", "subsystems/cast-pipeline.html"),
     ("subsystems/battle-frame.html", "Battle frame overview", "subsystems/battle-frame", "subsystems/battle-frame.html"),
     ("subsystems/battle-action-helpers.html", "Battle action helpers", "subsystems/battle-action-helpers", "subsystems/battle-action-helpers.html"),
     ("subsystems/battle-actor-rendering.html", "Battle actor rendering", "subsystems/battle-actor-rendering", "subsystems/battle-actor-rendering.html"),
@@ -1251,7 +1252,6 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/retail-kernel-differential-frame-steps.html", "Kernel differential: tick bodies and frame steps", "tooling/retail-kernel-differential-frame-steps", "tooling/retail-kernel-differential-frame-steps.html"),
     ("tooling/spine-flag-writers-capture.html","Spine flag-writers capture","tooling/spine-flag-writers-capture","tooling/spine-flag-writers-capture.html"),
     ("tooling/determinism-replay.html","Determinism + replay",      "tooling/determinism-replay", "tooling/determinism-replay.html"),
-    ("tooling/method-overview.html", "The method from end to end", "tooling/method-overview", "tooling/method-overview.html"),
     ("tooling/measuring-parity.html", "Measuring against retail", "tooling/measuring-parity", "tooling/measuring-parity.html"),
     ("tooling/verification-ladder.html", "The verification ladder", "tooling/verification-ladder", "tooling/verification-ladder.html"),
     ("tooling/score-distribution.html", "Score distribution", "tooling/score-distribution", "tooling/score-distribution.html"),
@@ -1289,13 +1289,12 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/frame-bench.html", "Frame benchmark", "tooling/frame-bench", "tooling/frame-bench.html"),
     ("tooling/frame-hash.html", "Browser frame hash", "tooling/frame-hash", "tooling/frame-hash.html"),
     ("tooling/build-and-test-speed.html", "Build and test speed", "tooling/build-and-test-speed", "tooling/build-and-test-speed.html"),
-    ("tooling/decomp-recomp-reimplementation.html", "Decomp, recomp, reimplementation", "tooling/decomp-recomp-reimplementation", "tooling/decomp-recomp-reimplementation.html"),
-    ("tooling/porting-by-reimplementation.html", "Porting by reimplementation", "tooling/porting-by-reimplementation", "tooling/porting-by-reimplementation.html"),
-    ("tooling/porting-by-reimplementation-example.html", "Porting by reimplementation: one routine", "tooling/porting-by-reimplementation-example", "tooling/porting-by-reimplementation-example.html"),
-    ("tooling/porting-by-reimplementation-checks.html", "Porting by reimplementation: the checks", "tooling/porting-by-reimplementation-checks", "tooling/porting-by-reimplementation-checks.html"),
-    ("tooling/porting-by-reimplementation-mistakes.html", "Porting by reimplementation: common mistakes", "tooling/porting-by-reimplementation-mistakes", "tooling/porting-by-reimplementation-mistakes.html"),
-    ("tooling/reusing-for-other-ps1-games.html", "Reusing for other PS1 games", "tooling/reusing-for-other-ps1-games", "tooling/reusing-for-other-ps1-games.html"),
-    ("tooling/retail-oracle-method.html", "The retail-oracle method", "tooling/retail-oracle-method", "tooling/retail-oracle-method.html"),
+    ("tooling/decomp-recomp-reimplementation.html", "Three ways to port a game", "tooling/decomp-recomp-reimplementation", "tooling/decomp-recomp-reimplementation.html"),
+    ("tooling/porting-by-reimplementation.html", "The porting method", "tooling/porting-by-reimplementation", "tooling/porting-by-reimplementation.html"),
+    ("tooling/porting-by-reimplementation-example.html", "The porting method: worked examples", "tooling/porting-by-reimplementation-example", "tooling/porting-by-reimplementation-example.html"),
+    ("tooling/porting-by-reimplementation-checks.html", "The verification ladder: table of checks", "tooling/porting-by-reimplementation-checks", "tooling/porting-by-reimplementation-checks.html"),
+    ("tooling/reusing-for-other-ps1-games.html", "Reusing the code for another PS1 game", "tooling/reusing-for-other-ps1-games", "tooling/reusing-for-other-ps1-games.html"),
+    ("tooling/retail-oracle-method.html", "Checking a port against the original", "tooling/retail-oracle-method", "tooling/retail-oracle-method.html"),
     ("tooling/randomizer.html",    "Randomizer / disc patcher",     "tooling/randomizer",         "tooling/randomizer.html"),
     ("tooling/randomizer-internals.html","Randomizer: internals",   "tooling/randomizer-internals","tooling/randomizer-internals.html"),
     ("tooling/randomizer-code-hooks.html", "Randomizer: code hooks and free space", "tooling/randomizer-code-hooks", "tooling/randomizer-code-hooks.html"),
@@ -1820,137 +1819,12 @@ def _esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def build_progress_meter() -> str:
-    """Render the landing page's per-track progress meter from
-    `scripts/ci/progress-metrics.json`.
-
-    The metrics are a COMMITTED build input, not something computed here: they
-    are derived from the Ghidra dump corpus and the extracted disc tree, both of
-    which are gitignored and absent wherever the site is deployed. A machine
-    with the disc refreshes them via `scripts/ci/update-progress-metrics.py`.
-
-    Each bar carries its own denominator, because the tracks are not comparable
-    with one another - two are measured against the game's own bytes and two
-    against the set of functions this project has identified. Presenting them as
-    one number would be the obvious way to mislead, so the markup keeps the
-    denominator attached to the bar rather than in a footnote.
-
-    Returns "" when the metrics file is missing, so the page degrades to its
-    static status pills rather than failing the build.
-    """
-    src = ROOT.parent / "scripts" / "ci" / "progress-metrics.json"
-    tracks: list = []
-    verification: list = []
-    if src.exists():
-        try:
-            doc = json.loads(src.read_text(encoding="utf-8"))
-            tracks = doc.get("tracks", [])
-            verification = doc.get("verification", [])
-        except (ValueError, OSError):
-            tracks = []
-    play = _playability_tiles()
-    checked = _verification_tiles(verification)
-    if not tracks and not play and not checked:
-        return ""
-
-    # Compact stat strip: big number + one-line label + thin meter. The full
-    # methodology paragraph moves off the landing page - each tile links out
-    # via the strip's single "How these are measured" link, and the per-track
-    # detail survives as the tile's title (hover) text.
-    compact = {
-        "decompilation": ("{pct:.1f}<small>%</small>", "of the executable's code traced in Ghidra"),
-        "formats": ("{pct:.1f}<small>%</small>", "of disc bytes resolve to a documented format"),
-        "port": ("{count}", "retail functions reimplemented in Rust"),
-        "wiring": ("{pct:.1f}<small>%</small>", "of ported code a host is owed for, wired"),
-    }
-    rows = []
-    for t in tracks:
-        pct = max(0.0, min(100.0, float(t.get("pct", 0.0))))
-        key = str(t.get("key", ""))
-        label = html.escape(str(t.get("label", "")))
-        headline = str(t.get("headline", ""))
-        detail = html.escape(str(t.get("detail", "")))
-        denom = html.escape(str(t.get("denominator", "")))
-        count = headline.split(" ", 1)[0] if headline else ""
-        num_tpl, lbl = compact.get(key, ("{pct:.1f}<small>%</small>", ""))
-        num = num_tpl.format(pct=pct, count=html.escape(count))
-        if not lbl:
-            lbl = f"{t.get('label', '')} — {t.get('denominator', '')}"
-        rows.append(
-            f'  <div class="stat" title="{detail}" role="img" '
-            f'aria-label="{label}: {pct:.1f} percent of {denom}">\n'
-            f'    <div class="num">{num}</div>\n'
-            f'    <div class="lbl">{html.escape(lbl)}</div>\n'
-            f'    <div class="meter"><i style="width: {pct:.1f}%"></i></div>\n'
-            f'  </div>'
-        )
-    # Once every track is complete the meters carry no information - four full
-    # bars - so they collapse into one checklist line each. Any track below
-    # 100% brings the meters back, for all four, so a regression is visible.
-    all_done = bool(tracks) and all(float(t.get("pct", 0.0)) >= 100.0 for t in tracks)
-    if all_done:
-        done_txt = {
-            "decompilation": "of the executable's code traced in Ghidra",
-            "formats": "of disc bytes resolve to a documented format",
-            "port": "retail functions reimplemented in Rust",
-            "wiring": "of the ported code a host is owed for is wired",
-        }
-        rows = []
-        for t in tracks:
-            key = str(t.get("key", ""))
-            headline = str(t.get("headline", ""))
-            num = (headline.split(" ", 1)[0] if key == "port" and headline else "100%")
-            lbl = done_txt.get(key, str(t.get("label", "")))
-            href = html.escape(str(t.get("href", "tooling/disc-coverage.html")))
-            rows.append(
-                f'  <li><a href="{href}" title="{html.escape(str(t.get("detail", "")))}">'
-                f'<b>{html.escape(num)}</b> {html.escape(lbl)}</a></li>'
-            )
-    out = ['<div class="stats-block">']
-    if play:
-        out += [
-            '<div class="stats-group">How far it plays</div>',
-            f'<div class="stats stats-{len(play)}">',
-            *play,
-            "</div>",
-        ]
-    if rows and all_done:
-        out += [
-            '<div class="stats-group">How much is traced and ported</div>',
-            '<ul class="done-strip">',
-            *rows,
-            "</ul>",
-            '<div class="stats-foot"><a href="tooling/disc-coverage.html">'
-            "How these are measured →</a></div>",
-        ]
-    elif rows:
-        out += [
-            '<div class="stats-group">How much is traced and ported</div>',
-            '<div class="stats">',
-            *rows,
-            "</div>",
-            '<div class="stats-foot"><a href="tooling/disc-coverage.html">'
-            "How these are measured →</a></div>",
-        ]
-    if checked:
-        out += [
-            '<div class="stats-group">How much is checked against retail\'s own code</div>',
-            f'<div class="stats stats-{len(checked)}">',
-            *checked,
-            "</div>",
-            '<div class="stats-foot"><a href="tooling/verification-ladder.html">'
-            "The verification ladder →</a></div>",
-        ]
-    out.append("</div>")
-    return "\n".join(out)
-
-
 def build_differential_coverage() -> str:
     """One generated line stating the retail kernel differential's coverage,
     for the pages that explain it (`<!--DIFFERENTIAL_COVERAGE-->`).
 
     Read from the `verification` block of `scripts/ci/progress-metrics.json`,
-    the same source as the landing tile, so no page carries a hand-typed
+    the same source as the home page's research line, so no page carries a hand-typed
     figure. Returns "" when the block is missing.
     """
     src = ROOT.parent / "scripts" / "ci" / "progress-metrics.json"
@@ -1978,222 +1852,11 @@ def build_differential_coverage() -> str:
     return ""
 
 
-def _verification_tiles(blocks: list) -> list[str]:
-    """The landing page's "checked against retail" tiles, from the
-    `verification` block of `scripts/ci/progress-metrics.json`.
-
-    The block is written by `update-progress-metrics.py` from the retail kernel
-    differential's `differential!` declarations and the `// PORT:` tags (no
-    disc needed), and `check-progress-metrics-freshness.py` recomputes it
-    exactly. It sits in its own group rather than among the four tracks: those
-    say how much is traced and ported and have reached their ceiling, this says
-    how much of the port has been run against retail's own bytes, and it is far
-    from complete. Each tile names its denominator.
-    """
-    tiles: list[str] = []
-    for t in blocks:
-        if t.get("key") != "differential":
-            continue
-        try:
-            covered, ported = int(t["covered"]), int(t["ported"])
-            routines, tests = int(t["routines"]), int(t["tests"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        pct = max(0.0, min(100.0, float(t.get("pct", 0.0))))
-        href = html.escape(str(t.get("href", "tooling/retail-kernel-differential.html")))
-        detail = html.escape(str(t.get("detail", "")))
-        tiles.append(
-            f'  <a class="stat stat-link" href="{href}" title="{detail}" '
-            f'aria-label="Retail kernel differential: {covered} of {ported} ported '
-            f'routines, {pct:.1f} percent, run off the disc against their port">\n'
-            f'    <div class="num">{pct:.1f}<small>%</small></div>\n'
-            f'    <div class="lbl">of ported routines run off the disc beside their Rust kernel '
-            f'({covered} of {ported})</div>\n'
-            f'    <div class="meter" aria-hidden="true"><i style="width: {pct:.1f}%"></i></div>\n'
-            f'  </a>'
-        )
-        tiles.append(
-            f'  <a class="stat stat-link" href="{href}#what-it-has-found" title="{detail}" '
-            f'aria-label="Retail kernel differential: {tests} tests run {routines} retail '
-            f'routines in an R3000 interpreter">\n'
-            f'    <div class="num">{routines}</div>\n'
-            f'    <div class="lbl">retail routines executed in an R3000 interpreter, '
-            f'by {tests} tests that prove which bytes they ran</div>\n'
-            f'  </a>'
-        )
-    return tiles
-
-
-DOCS_BLOB = "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/"
-
-
-def _playability_tiles() -> list[str]:
-    """The landing page's "how far it plays" tiles, read at build time from
-    two committed instrument baselines (no disc needed, so they cannot go
-    stale against the tree the way the corpus-derived tiles can).
-
-    Same convention as the structural tiles: every tile names its own
-    denominator, in its label and its aria-label, and links to the page that
-    defines the measurement.
-
-    * Full-game ladder (`scripts/replays/full_game_baseline.toml`): of the
-      story segments the spine defines, how many reach their next milestone
-      at tier `progresses` (scripted traversal) and at tier `pad` (pad input
-      alone). Every segment starts from a retail save at its milestone, and
-      both tiles say so. The denominator is the baseline's own segment count.
-    * The continuous run (`[continuous] reached` in the same baseline): how
-      many of those milestones one New Game reaches in order when it is never
-      re-seeded, drawn beside the segmented tiles: the distance between them
-      is how much of each stretch rests on a retail player's party.
-    * Retail compare (`scripts/ci/retail-compare-baseline.json`): the mean
-      share of pixels identical to retail's frame (the baseline's `pixels`
-      map, the `exact` score in PSX mode at 320x240), over the baselined
-      retail-disc states that carry one, beside how many frames are identical
-      outright. Only 100% identical counts as a match; the block-tolerance
-      `image` score is an alarm in the ratchet, never a headline. The mean
-      rather than the median, so a few badly drawn states move the number.
-    """
-    tiles: list[str] = []
-
-    def tile(num: str, lbl: str, pct: float, aria: str, detail: str, href: str) -> str:
-        pct = max(0.0, min(100.0, pct))
-        return (
-            f'  <a class="stat stat-link" href="{href}" title="{html.escape(detail)}" '
-            f'aria-label="{html.escape(aria)}">\n'
-            f'    <div class="num">{num}</div>\n'
-            f'    <div class="lbl">{html.escape(lbl)}</div>\n'
-            f'    <div class="meter" aria-hidden="true"><i style="width: {pct:.1f}%"></i></div>\n'
-            f'  </a>'
-        )
-
-    ladder = ROOT.parent / "scripts" / "replays" / "full_game_baseline.toml"
-    try:
-        with ladder.open("rb") as fh:
-            lb = tomllib.load(fh)
-    except (OSError, tomllib.TOMLDecodeError):
-        lb = {}
-    n = len(lb.get("segments", {}))
-    head = lb.get("headline", {})
-    href = DOCS_BLOB + "tooling/full-game-ladder.md"
-    reached = lb.get("continuous", {}).get("reached")
-    # One unbroken New Game reaching every milestone is the stronger claim; the
-    # segmented tiles (each segment seeded from a retail save) only add
-    # information while the continuous run falls short of them.
-    whole = bool(n) and reached == n
-    lad = _scores.ladder()
-    shortcuts = lad["shortcuts"]
-    if lad["pad_only"]:
-        how = "on pad input alone by an automated player, with no shortcuts"
-        rule = ("The automated player never places or turns the player directly: the "
-                "baseline allows no shortcut use on this run or any seeded run.")
-    else:
-        how = (f"on pad input by an automated player ({shortcuts} shortcut uses where it "
-               f"found no pad route)")
-        rule = (f"Where the automated player finds no pad route to a prop it places or "
-                f"turns the player directly; the default run's baseline allows {shortcuts} "
-                f"such uses.")
-    if whole:
-        tiles.append(tile(
-            f"{n}<small>/{n}</small>",
-            f"story milestones, New Game to the credits in one unbroken run {how}",
-            100.0,
-            f"Continuous run: one New Game reaches all {n} story milestones in order "
-            f"on pad input, without a retail save",
-            f"Continuous run: one New Game plays toward each milestone in turn on pad "
-            f"input, never re-seeded from a retail save and reloading only the engine's "
-            f"own saves; it reaches all {n}, through the credits. {rule}",
-            href + "#the-continuous-run"))
-    if n and not whole and "contiguous_progresses" in head:
-        k = int(head["contiguous_progresses"])
-        tiles.append(tile(
-            f"{k}<small>/{n}</small>",
-            "story segments that reach their next milestone, each started from a retail save",
-            100.0 * k / n,
-            f"Full-game ladder: {k} of {n} story segments reach their next milestone, "
-            f"each started from a retail save",
-            f"Full-game ladder: the story is played segment by segment, each "
-            f"segment seeded from the retail save taken at its milestone; {k} of the "
-            f"{n} segments reach their next milestone (tier 'progresses': scripted "
-            f"traversal plus the story beats).",
-            href))
-    if n and not whole and "contiguous_pad" in head:
-        k = int(head["contiguous_pad"])
-        tiles.append(tile(
-            f"{k}<small>/{n}</small>",
-            "of them on pad input alone, still from a retail save each",
-            100.0 * k / n,
-            f"Full-game ladder: {k} of {n} story segments reach their next milestone "
-            f"on pad input only, each started from a retail save",
-            f"Full-game ladder, tier 'pad': {k} of {n} segments reach their next "
-            f"milestone with nothing but pad input. Each still starts from the retail "
-            f"save at its milestone, with a retail player's party and bag.",
-            href))
-    if n and not whole and isinstance(reached, int):
-        tiles.append(tile(
-            f"{reached}<small>/{n}</small>",
-            "milestones one unbroken New Game reaches on its own saves",
-            100.0 * reached / n,
-            f"Continuous run: one New Game reaches {reached} of {n} story milestones "
-            f"in order without a retail save",
-            f"Continuous run: one New Game plays toward each milestone in turn on pad "
-            f"input, never re-seeded from a retail save and reloading only the engine's "
-            f"own saves; it reaches {reached} of {n}. The gap to the segmented tiles "
-            f"is how much of each stretch rests on arriving with a retail player's "
-            f"party.",
-            href + "#the-continuous-run"))
-
-    rc = ROOT.parent / "scripts" / "ci" / "retail-compare-baseline.json"
-    try:
-        states = json.loads(rc.read_text(encoding="utf-8")).get("states", {})
-    except (OSError, ValueError):
-        states = {}
-    try:
-        pixels = json.loads(rc.read_text(encoding="utf-8")).get("pixels", {})
-    except (OSError, ValueError):
-        pixels = {}
-    # `pixels` also holds the patched-disc states' rows; read only the
-    # retail-disc ones `states` names.
-    scores = [float(v) for k, v in pixels.items()
-              if k in states and isinstance(v, (int, float))]
-    if scores:
-        mean = 100.0 * sum(scores) / len(scores)
-        identical = sum(1 for s in scores if s >= 1.0)
-        # The caption names only what the mean is taken over (the scored
-        # frames); the catalogue of retail saves is larger, since not every
-        # state is scored, so it stays out of the figure's line and
-        # is named, with that reason, in the long title only.
-        try:
-            manifest = ROOT.parent / "scripts" / "scenarios.toml"
-            total = sum(1 for sc in tomllib.loads(manifest.read_text(encoding="utf-8"))
-                        .get("scenarios", []) if "resident_patch" not in sc)
-        except (OSError, ValueError):
-            total = 0
-        total = max(total, len(states))
-        tiles.append(tile(
-            f"{mean:.1f}<small>%</small>",
-            f"of pixels identical to retail's, averaged over {len(scores)} still frames "
-            f"set up from retail save states ({identical} identical outright)",
-            mean,
-            f"Retail compare: {mean:.1f} percent of pixels identical to retail on average "
-            f"over {len(scores)} scored frames; {identical} frames identical outright",
-            f"Retail compare: the engine is seeded from a retail save state and its "
-            f"PSX-mode frame at the native 320x240 is compared with retail's own, pixel "
-            f"for pixel. {len(scores)} states carry a scored frame (of {total} catalogued "
-            f"retail saves; the rest are not scored). The figure is the share "
-            f"of pixels identical to retail's, averaged over the scored frames; only a "
-            f"frame at 100% counts as a match, and {identical} are. Values the save cannot "
-            f"replay (camera, animation, effect and palette phases) are copied from the "
-            f"capture, so this measures the renderer at that instant, not free play.",
-            "tooling/score-distribution.html"))
-    return tiles
-
-
 def build_image_port_status() -> str:
-    """Render the landing page's per-image port table from
+    """Render the per-image port table of `tooling/disc-coverage.html` from
     `scripts/ci/image-port-status.json`.
 
-    The whole-project tiles above it sit at 100% and no longer move; this is
-    the figure that still does. One card per runtime code image (the main
+    One card per runtime code image (the main
     executable and each overlay, the 64 slot-B cast modules folded into one
     band), named by what the image does in the game.
 
@@ -2204,7 +1867,7 @@ def build_image_port_status() -> str:
     image's code BYTES inside a placed dump - the companion that keeps a 100%
     honest. "Fully ported" needs both (see `update-progress-metrics.py`).
 
-    Like the tiles, the JSON is a committed build input (the corpus and the
+    Like the progress metrics, the JSON is a committed build input (the corpus and the
     disc are absent at deploy time), so a missing file renders nothing.
     """
     src = ROOT.parent / "scripts" / "ci" / "image-port-status.json"
@@ -2297,7 +1960,7 @@ def build_image_port_status() -> str:
         everything = game + other
         return "\n".join([
             '<div class="ip-block">',
-            '<div class="ip-head"><h2>Port status by code image</h2>'
+            '<div class="ip-head"><h3>Port status by code image</h3>'
             f'<span class="ip-count">{n_done} of {len(game)} game images complete</span></div>',
             '<p class="ip-lede">The game\'s logic ships as one executable plus overlays the '
             'disc swaps in per mode. In every one of them, each function is ported to Rust, '
@@ -2309,13 +1972,11 @@ def build_image_port_status() -> str:
             '<div class="ip-grid">',
             *(card(r) for r in everything),
             "</div></details>",
-            '<div class="stats-foot"><a href="tooling/disc-coverage.html'
-            '#per-image-port-status">How this is measured →</a></div>',
             "</div>",
         ])
     out = [
         '<div class="ip-block">',
-        '<div class="ip-head"><h2>Port status by code image</h2>'
+        '<div class="ip-head"><h3>Port status by code image</h3>'
         f'<span class="ip-count">{n_done} of {len(game)} game images complete</span></div>',
         '<p class="ip-lede">The game\'s logic ships as one executable plus overlays the disc '
         'swaps in per mode. Each card counts the functions the disc places in that image: '
@@ -2338,8 +1999,6 @@ def build_image_port_status() -> str:
             *(card(r) for r in other),
             "</div></details>",
         ]
-    out.append('<div class="stats-foot"><a href="tooling/disc-coverage.html'
-               '#per-image-port-status">How this is measured →</a></div>')
     out.append("</div>")
     return "\n".join(out)
 
@@ -2444,7 +2103,7 @@ def build_sample_pack_contents() -> str:
                      f"{len(waves)} more, {extra} monsters" if waves else "-",
                      "boss" if any(b.get("formation") == key for b in bosses.values()) else ""])
     out.append('<h3 id="sample-formations">Formations</h3>')
-    out.append(_table(["Formation", "Opening seats", "Waves", ""], rows))
+    out.append(_table(["Formation", "First enemies", "Waves", ""], rows))
     enc = battle.get("encounters", [])
     if enc:
         rows = [[_scene_display(e.get("scene", "")) if any(r["label"] == e.get("scene") for r in CDNAME_SCENES)
@@ -2544,7 +2203,7 @@ def build_sample_pack_contents() -> str:
                                 ("encounters", "encounter zone"))),
                      "; ".join(ways) or "Travel page"])
     out.append('<h3 id="sample-maps">Maps</h3>')
-    out.append(_table(["Map", "Tiles", "Scenery from", "Holds", "Way in"], rows))
+    out.append(_table(["Map", "Tiles", "Scenery from", "Contents", "Entrances"], rows))
     return "\n".join(out)
 
 
@@ -2771,6 +2430,79 @@ def _slugify(s: str) -> str:
     return out or "section"
 
 
+# Pages that were merged into another one: old address -> (the page that took the
+# content, {old section id: "page#section" where that differs}). Each gets a small
+# generated page that leads to the new place, so old links keep working. The page is
+# not in the sidebar, the search index or the sitemap, and no page of the site links
+# to it (`scripts/ci/check-site-links.py`).
+REDIRECTS: dict[str, tuple[str, dict[str, str]]] = {
+    "tooling/method-overview.html": ("tooling/porting-by-reimplementation.html", {
+        "loop": "tooling/porting-by-reimplementation.html#at-a-glance",
+        "disc": "tooling/porting-by-reimplementation.html#step-1",
+        "disassembly": "tooling/porting-by-reimplementation.html#disassembly",
+        "rule": "tooling/porting-by-reimplementation.html#rule",
+        "port": "tooling/porting-by-reimplementation.html#port",
+        "next": "tooling/porting-by-reimplementation.html#returns",
+        "read-next": "tooling/porting-by-reimplementation.html#see-also",
+        "recordings": "tooling/retail-oracle-method.html#capture",
+        "difference": "tooling/retail-oracle-method.html#channels",
+        "two-scores": "tooling/retail-oracle-method.html#two-scores",
+        "baselines": "tooling/retail-oracle-method.html#ratchet",
+        "device": "tooling/retail-oracle-method.html#device",
+        "device-safety": "tooling/retail-oracle-method.html#device-safety",
+        "device-limits": "tooling/retail-oracle-method.html#device-limits",
+    }),
+    "tooling/porting-by-reimplementation-mistakes.html": ("tooling/retail-oracle-method.html#traps", {
+        "mistakes-tests": "tooling/retail-oracle-method.html#traps",
+        "green-tests": "tooling/retail-oracle-method.html#green-tests",
+        "could-have-failed": "tooling/retail-oracle-method.html#could-have-failed",
+        "a-test-player-can-do-what-a-person-cannot": "tooling/retail-oracle-method.html#a-test-player-can-do-what-a-person-cannot",
+        "mistakes-scores": "tooling/retail-oracle-method.html#identical",
+        "still-cast": "tooling/retail-oracle-method.html#films",
+        "tolerance": "tooling/retail-oracle-method.html#identical",
+        "score-fall": "tooling/retail-oracle-method.html#score-fall",
+        "mistakes-data": "tooling/retail-oracle-method.html#old-ram",
+        "old-ram": "tooling/retail-oracle-method.html#old-ram",
+        "no-static-caller": "tooling/retail-oracle-method.html#no-static-caller",
+        "speedup": "tooling/retail-oracle-method.html#speedup",
+    }),
+}
+
+
+def redirect_page(out_path: str, target: str, sections: dict[str, str]) -> str:
+    """The page left at `out_path`. The script keeps the section of an old link; without
+    scripts the refresh and the visible link lead to the default place."""
+    here = posixpath.dirname(out_path)
+
+    def rel(ref: str) -> str:
+        path, _, frag = ref.partition("#")
+        return posixpath.relpath(path, here or ".") + (f"#{frag}" if frag else "")
+
+    default = rel(target)
+    places = json.dumps({old: rel(new) for old, new in sections.items()}, indent=1)
+    title = next(t for path, t, _key, _body in PAGES if path == target.partition("#")[0])
+    spans = "".join(f'<li id="{old}"><a href="{rel(new)}">#{old}</a></li>' for old, new in sections.items())
+    return f"""<!DOCTYPE html>
+<html lang="en" data-redirect="{default}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="{canonical_url(target.partition('#')[0])}">
+  <title>Moved: {html.escape(title)} - {SITE_NAME}</title>
+  <script>
+    location.replace(({places})[decodeURIComponent(location.hash.slice(1))] || "{default}");
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url={default}"></noscript>
+</head>
+<body>
+<p>This page is now part of <a href="{default}">{html.escape(title)}</a>.</p>
+<ul>{spans}</ul>
+</body>
+</html>
+"""
+
+
 def nav_rows() -> dict[str, dict[str, str]]:
     """The sidebar's page rows out of layout.js's NAV, by page key: the row's text,
     its section's reader-facing title and label, and its `kind`. The search index
@@ -2928,7 +2660,6 @@ def main() -> int:
     # The disc-patching master table is rendered once from mods.toml and spliced
     # into whichever page carries the placeholder.
     disc_patching_table = build_disc_patching_table()
-    progress_meter = build_progress_meter()
     differential_coverage = build_differential_coverage()
     image_port_status = build_image_port_status()
     site_pages = {p[0] for p in PAGES}
@@ -2954,8 +2685,8 @@ def main() -> int:
         body = autolink_md_refs(body, md_paths, md_by_basename)
         if "<!--DISC_PATCHING_TABLE-->" in body:
             body = body.replace("<!--DISC_PATCHING_TABLE-->", disc_patching_table)
-        if "<!--PROGRESS_METER-->" in body:
-            body = body.replace("<!--PROGRESS_METER-->", progress_meter)
+        if "<!--COMPARISON-->" in body:
+            body = body.replace("<!--COMPARISON-->", _measures.home_section("../" * depth))
         if "<!--DIFFERENTIAL_COVERAGE-->" in body:
             body = body.replace("<!--DIFFERENTIAL_COVERAGE-->", differential_coverage)
         if "<!--IMAGE_PORT_STATUS-->" in body:
@@ -2963,7 +2694,8 @@ def main() -> int:
         if "<!--CLAIM_LIMITS-->" in body:
             body = body.replace("<!--CLAIM_LIMITS-->", _scores.claim_limits("../" * depth))
         if "<!--SCORE_DISTRIBUTION-->" in body:
-            body = body.replace("<!--SCORE_DISTRIBUTION-->", _scores.score_distribution())
+            body = body.replace("<!--SCORE_DISTRIBUTION-->", _scores.score_distribution(
+                _measures.score_section("../" * depth)))
         if "<!--SAMPLE_PACK_CONTENTS-->" in body:
             body = body.replace("<!--SAMPLE_PACK_CONTENTS-->", build_sample_pack_contents())
 
@@ -2989,6 +2721,11 @@ def main() -> int:
         generated.append(out_path)
         print(f"  wrote {out_path}")
 
+    for old_path, (target, sections) in REDIRECTS.items():
+        (ROOT / old_path).write_text(redirect_page(old_path, target, sections), encoding="utf-8")
+        generated.append(old_path)
+        print(f"  wrote {old_path} (redirect)")
+
     # The expansion workbench's example pack: packs/<id>/ as one JSON
     # document the page loads like a picked folder. The packs are the
     # project's own content, not disc data.
@@ -3013,7 +2750,7 @@ def main() -> int:
     # Search Console (a project-site robots.txt is not at the domain root,
     # so crawlers only find the sitemap when it is submitted or the site
     # gains a custom domain).
-    urls = [canonical_url(p) for p in generated if p.endswith(".html")]
+    urls = [canonical_url(p) for p in generated if p.endswith(".html") and p not in REDIRECTS]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in urls:

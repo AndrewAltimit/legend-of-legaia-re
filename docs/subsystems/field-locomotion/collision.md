@@ -30,7 +30,7 @@ byte = (xc/2 & 0x7f) + ((zc >> 1) * 0x80) + 0x4000
 quad = 1 << ((zc & 1) << 1 | (xc & 1))   ; tested against byte >> 4
 ```
 
-The `+2` (Z) and round-up / `-1` (X) push the half-tile-centred player (positions are `tile*128 + 64`) onto the **forward** tile, which is how the ~47-unit lookahead lands a full tile ahead.
+The `+2` (Z) and round-up / `-1` (X) push the half-tile-centred player (positions are `tile*128 + 64`) onto the **forward** tile, so the ~47-unit lookahead lands a full tile ahead.
 
 <a id="the-2-z-bias-is-authored-into-the-wall-bits"></a>
 

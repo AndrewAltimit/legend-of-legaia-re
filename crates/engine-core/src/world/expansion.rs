@@ -197,6 +197,21 @@ impl World {
             return false;
         }
         self.expansion.battle.active_boss = Some(key.to_string());
+        // A boss with a place for the beaten raises the scripted-loss latch,
+        // as a retail scene does before a fight the party may lose.
+        let loss = self
+            .expansion
+            .pack
+            .as_ref()
+            .and_then(|p| p.battle.bosses.get(key))
+            .and_then(|d| d.loss.clone())
+            .filter(|_| self.run_rules.rules.ironman.is_none());
+        if loss.is_some() {
+            self.system_flag_set(
+                legaia_engine_battle::battle_return_flags::SCRIPTED_LOSS_LATCH_FLAG,
+            );
+        }
+        self.expansion.battle.boss_loss = loss;
         self.expansion.battle.battle_bgm = self.expansion_boss_track(b.music.as_ref()).or(b.bgm);
         true
     }
@@ -342,6 +357,12 @@ impl World {
         self.expansion.battle.waves = None;
         self.expansion.battle.reseated.clear();
         self.expansion_boss_end();
+        let loss = self.expansion.battle.boss_loss.take();
+        if self.battle.end
+            == Some(legaia_engine_battle_vm::battle_action::BattleEndCause::PartyWipe)
+        {
+            self.expansion.battle.fallen = loss;
+        }
         self.expansion.arts.playing.clear();
         self.expansion_end_pack_cast();
         self.expansion.battle.active_boss = None;

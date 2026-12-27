@@ -1,24 +1,24 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; address-reference scan</div>
   <h1>Address-reference scan</h1>
-  <p class="lede">"Who calls this?" is the question that stalls a reverse-engineering thread most often, and the usual answer &mdash; "nothing does" &mdash; is usually wrong. This sweep looks for every way the game can reach an address, across every code image on the disc at once, so that answer becomes a measurement instead of a shrug. A <a href="../reference/glossary.html#t-code-image"><em>code image</em></a> is one block of machine code: the executable <code>SCUS_942.54</code>, or one of the <a href="../reference/glossary.html#t-overlay">overlays</a> the game loads on demand.</p>
+  <p class="lede">This tool finds every place that refers to a given address, in all the code images on the disc in one run. It answers the question "who calls this function?", which a call graph often answers wrongly with "nothing does". A <a href="../reference/glossary.html#t-code-image"><em>code image</em></a> is one block of machine code: the executable <code>SCUS_942.54</code>, or one of the <a href="../reference/glossary.html#t-overlay">overlays</a> the game loads on demand.</p>
 </header>
 
 <section class="doc-section" id="why">
   <h2>Purpose</h2>
-  <p>A call-graph tool looks for <code>jal</code>, the MIPS call instruction. Legaia reaches much of its code some other way, and each is invisible to that search:</p>
+  <p>A call-graph tool looks for <code>jal</code>, the MIPS call instruction. Legaia reaches much of its code in other ways, which that search does not find:</p>
   <ul class="bullets">
-    <li><strong>Through a table.</strong> A menu renderer, a sub-screen dispatcher, an actor template's per-frame tick - the address sits in memory as a plain 32-bit word and something loads and jumps through it. No instruction on the disc ever names it.</li>
-    <li><strong>Through an address built in two halves.</strong> A 32-bit address does not fit in one instruction, so the assembler emits a <code>lui</code> + <code>addiu</code>/<code>ori</code> pair - and Ghidra's cross-reference index does not join the pairs back together (see <a href="ghidra.html">Ghidra in Docker</a>).</li>
-    <li><strong>The mirror trap:</strong> an address with no caller of any kind might not be a function at all - a label <em>inside</em> somebody else's function, reached by a PC-relative branch. Ghidra invents a fake <code>FUN_</code> entry at each of those.</li>
+    <li><strong>Through a table.</strong> The address of a menu renderer, a sub-screen dispatcher or an actor template&rsquo;s per-frame tick is stored in memory as a plain 32-bit word, and other code loads the word and jumps to it. No instruction on the disc contains the address.</li>
+    <li><strong>Through an address built in two halves.</strong> A 32-bit address does not fit in one instruction, so the assembler emits a <code>lui</code> + <code>addiu</code>/<code>ori</code> pair. Ghidra&rsquo;s cross-reference index does not join the two halves (see <a href="ghidra.html">Ghidra in Docker</a>).</li>
+    <li><strong>Through a branch inside a function.</strong> An address with no caller of any kind may be a label <em>inside</em> another function, reached by a PC-relative branch. Ghidra creates a false <code>FUN_</code> entry at each of those.</li>
   </ul>
-  <p>Reach for this scan whenever a <a href="port-catalog.html">port-catalog</a> row says "no caller", before you either port the routine or declare it dead. It is the instrument behind the rule that <strong>zero static callers in <code>SCUS_942.54</code> does not mean dead in retail</strong>.</p>
-  <p>One run takes an address through four stages:</p>
+  <p>Run this scan whenever a <a href="port-catalog.html">port-catalog</a> row says "no caller", before you port the routine or record it as unused. A function with <strong>no static callers in <code>SCUS_942.54</code> may still be used in retail</strong>.</p>
+  <p>A run has four stages:</p>
   <ol class="steps steps-vertical">
-    <li><b>One address</b><span>a stalled worklist row, or a whole table via <code>--range</code></span></li>
+    <li><b>One address</b><span>one row of a worklist, or a whole table with <code>--range</code></span></li>
     <li><b>Sweep five forms</b><span>word / <code>lui</code> pair / <code>jal</code> / <code>j</code> / branch, over SCUS + every mapped overlay (+ raw PROT) <code>find-address-word-refs.py</code></span></li>
-    <li><b>Attribute + classify</b><span>each hit named by image; word hits triaged as table / template / incidental <code>static-overlays.toml</code></span></li>
-    <li><b>Outcome</b><span>a consumer to chase, a label (never work), or "no reference exists" (documented negative)</span></li>
+    <li><b>Attribute + classify</b><span>each hit is listed with its image, and word hits are sorted into table / template / incidental <code>static-overlays.toml</code></span></li>
+    <li><b>Outcome</b><span>code that uses the address, a label (nothing to port), or "no reference exists" (recorded as unreferenced)</span></li>
   </ol>
 </section>
 
@@ -26,11 +26,11 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Tool</dt><dd><code>scripts/ghidra-analysis/find-address-word-refs.py</code> - host-side, runs against <code>extracted/</code>, no Ghidra project needed</dd>
-    <dt>Corpus</dt><dd><code>SCUS_942.54</code> + every overlay image in <code>static-overlays.toml</code> + (with <code>--prot</code>) the raw bytes of all 1233 archive entries. The map grows as overlays are recovered, so a sweep figure quoted on another page (SCUS and 83 mapped overlay images, say) names the corpus that sweep covered, not the map&rsquo;s current size.</dd>
+    <dt>Corpus</dt><dd><code>SCUS_942.54</code> + every overlay image in <code>static-overlays.toml</code> + (with <code>--prot</code>) the raw bytes of all 1233 archive entries. The map grows as overlays are recovered, so a figure quoted on another page (for example SCUS and 83 mapped overlay images) is the size of the map when that sweep ran.</dd>
     <dt>Forms</dt><dd>Literal word, <code>lui</code> pair (completed by an <code>addiu</code>/<code>ori</code> or by a load / store's offset), <code>jal</code>, <code>j</code>, PC-relative branch - all in one pass</dd>
-    <dt>Sibling</dt><dd><code>scripts/ghidra-analysis/find-gp-relative-refs.py</code> covers the two forms it cannot see; a negative counts once both agree</dd>
+    <dt>Sibling</dt><dd><code>scripts/ghidra-analysis/find-gp-relative-refs.py</code> covers the two forms this tool cannot see. Accept a "no reference" result only when both tools give it</dd>
     <dt>Per hit</dt><dd>Image + file offset + a triage classification (<code>dispatch-table</code> / <code>template-field</code> / <code>incidental-code</code>)</dd>
-    <dt>Outcomes</dt><dd>A table/template consumer (real work), an intra-function label (never work), or no reference anywhere (a documented negative)</dd>
+    <dt>Outcomes</dt><dd>A table or template that uses the address (work to do), a label inside a function (nothing to port), or no reference anywhere (recorded as unreferenced)</dd>
     <dt>Feeds</dt><dd>The <a href="port-catalog.html">port catalog</a>'s <code>unreferenced</code> ignore-list category</dd>
   </dl>
 </section>
@@ -39,97 +39,97 @@
   <h2>Quick start</h2>
   <p>Give it an address in hex. It prints every reference to that address in the executable and every mapped overlay image:</p>
   <div class="cli"><code>scripts/ghidra-analysis/find-address-word-refs.py 8005126c</code></div>
-  <p>Options widen or sharpen the sweep:</p>
+  <p>Options change what is searched and what is printed:</p>
 <div class="table-wrap">
   <table>
     <thead><tr><th>Command</th><th>Does</th></tr></thead>
     <tbody>
-      <tr><td><code>find-address-word-refs.py 8005126c --prot</code></td><td>Widen to every extracted PROT entry</td></tr>
-      <tr><td><code>find-address-word-refs.py 801e58a8 --home field</code></td><td>Mark branch hits from slot siblings as aliases</td></tr>
+      <tr><td><code>find-address-word-refs.py 8005126c --prot</code></td><td>Also search every extracted PROT entry</td></tr>
+      <tr><td><code>find-address-word-refs.py 801e58a8 --home field</code></td><td>Mark branch hits from other overlays at the same load address as aliases</td></tr>
       <tr><td><code>find-address-word-refs.py --range 800705fc:80070760</code></td><td>Who references this table?</td></tr>
-      <tr><td><code>find-address-word-refs.py --file addrs.txt --context</code></td><td>Batch a worklist, print neighbours</td></tr>
-      <tr><td><code>find-address-word-refs.py 8004da00 --expect-scus 800767fc</code></td><td>Self-check with exit status</td></tr>
+      <tr><td><code>find-address-word-refs.py --file addrs.txt --context</code></td><td>Check a list of addresses and print the neighbouring words</td></tr>
+      <tr><td><code>find-address-word-refs.py 8004da00 --expect-scus 800767fc</code></td><td>Check a known answer and return an exit status</td></tr>
     </tbody>
   </table>
   </div>
   <h3>The five forms it looks for</h3>
   <table>
-    <thead><tr><th>Form</th><th>What it is</th><th>Carries its target?</th></tr></thead>
+    <thead><tr><th>Form</th><th>What it is</th><th>Contains its target?</th></tr></thead>
     <tbody>
       <tr><td>Literal word</td><td>The address stored as a 32-bit data word - a pointer-table entry or template field.</td><td>Yes</td></tr>
-      <tr><td><code>lui</code> pair</td><td>A <code>lui</code> plus a partner carrying the low half: an <code>addiu</code>/<code>ori</code> that materialises the address, or a load / store off the <code>lui</code> register - the commonest way retail reads a named global.</td><td>Yes (in two halves)</td></tr>
+      <tr><td><code>lui</code> pair</td><td>A <code>lui</code> plus a second instruction with the low half: an <code>addiu</code>/<code>ori</code> that completes the address, or a load / store that uses the <code>lui</code> register. Retail reads most named globals this way.</td><td>Yes (in two halves)</td></tr>
       <tr><td><code>jal</code></td><td>Ordinary call.</td><td>Yes</td></tr>
       <tr><td><code>j</code></td><td>Absolute jump (tail calls, dispatcher exits).</td><td>Yes</td></tr>
-      <tr><td>PC-relative branch</td><td><code>beq</code>/<code>bne</code>/... - a distance, not a destination.</td><td><strong>No</strong> - only meaningful inside its own image</td></tr>
+      <tr><td>PC-relative branch</td><td><code>beq</code>/<code>bne</code>/... It stores a distance to the target.</td><td><strong>No</strong>. It is only meaningful inside its own image</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="reading">
   <h2>Reading a hit</h2>
-  <p>A hit is found at an offset in a file. Reporting it as a memory address requires knowing where its containing file loads. There are three cases, kept apart because conflating them has put an impossible address into this project's own notes:</p>
+  <p>A hit is found at an offset in a file. To report it as a memory address, the tool has to know where that file is loaded. There are three cases. Confusing them once put an impossible address into this project&rsquo;s notes:</p>
   <table>
     <thead><tr><th>Image</th><th>Load address comes from</th><th>A hit is reported as</th></tr></thead>
     <tbody>
-      <tr><td><code>SCUS_942.54</code></td><td>the PS-X EXE header <code>t_addr</code></td><td>file offset and the one address it can be</td></tr>
+      <tr><td><code>SCUS_942.54</code></td><td>the PS-X EXE header <code>t_addr</code></td><td>file offset and address</td></tr>
       <tr><td>Overlay images</td><td><code>crates/asset/data/static-overlays.toml</code> (see <a href="static-overlay-pipeline.html">static overlay pipeline</a>)</td><td>offset and address, <strong>named by image</strong></td></tr>
-      <tr><td>Other archive entries (<code>--prot</code>)</td><td>none - streamed data</td><td>file offset only</td></tr>
+      <tr><td>Other archive entries (<code>--prot</code>)</td><td>none (streamed data)</td><td>file offset only</td></tr>
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>The middle row is the one that bites.</strong> Many overlays load at the same address, so the same address is a different word in each of them. The <em>image</em> is as much of the answer as the offset.</li>
-    <li><strong>The bottom row is why streamed entries carry no address.</strong> Inventing one would be exactly the phantom-address defect the first row exists to avoid.</li>
+    <li><strong>Overlay hits need the image name.</strong> Many overlays load at the same address, so one address is a different word in each of them. Always quote the <em>image</em> with the offset.</li>
+    <li><strong>Hits in other archive entries have no address.</strong> Those entries are streamed data with no fixed load address, so the tool reports only the file offset.</li>
   </ul>
   <h3>Classification of a word hit</h3>
-  <p>Only a word-aligned hit can be a table entry, so unaligned ones are reported as incidental. For the aligned ones, three counts over the surrounding bytes are printed alongside the verdict so it can be second-guessed:</p>
+  <p>Only a word-aligned hit can be a table entry, so unaligned ones are reported as incidental. For the aligned ones, the tool prints three counts over the surrounding bytes beside its verdict, so that you can check it:</p>
   <table>
     <thead><tr><th>Count</th><th>Measures</th></tr></thead>
     <tbody>
-      <tr><td><code>code</code></td><td><code>jr ra</code> and <code>addiu sp, sp, &plusmn;N</code> words within &plusmn;<code>0x200</code> - real code carries several, a pointer table none</td></tr>
-      <tr><td><code>entry</code></td><td>Neighbouring words (&plusmn;4) that are addresses landing on a function prologue <strong>in this same image</strong></td></tr>
+      <tr><td><code>code</code></td><td><code>jr ra</code> and <code>addiu sp, sp, &plusmn;N</code> words within &plusmn;<code>0x200</code> - real code has several, a pointer table has none</td></tr>
+      <tr><td><code>entry</code></td><td>Neighbouring words (±4) that are the address of a function prologue <strong>in this same image</strong></td></tr>
       <tr><td><code>ptr</code> / <code>const</code></td><td>Neighbouring words that are RAM-band addresses, or small constants</td></tr>
     </tbody>
   </table>
-  <p>The counts decide the verdict:</p>
+  <p>The verdict depends on the counts:</p>
   <dl class="kv terms">
     <dt><code>dispatch-table</code></dt><dd>Two or more <code>entry</code> neighbours: a table of function pointers.</dd>
     <dt><code>template-field</code></dt><dd>A lone pointer among constants.</dd>
-    <dt><code>incidental-code</code></dt><dd>A word inside an instruction stream.</dd>
+    <dt><code>incidental-code</code></dt><dd>A word among instructions.</dd>
   </dl>
-  <p>The verdict is triage, not a substitute for reading the disassembly at the hit.</p>
+  <p>The verdict is a first guess. Read the disassembly at the hit to confirm it.</p>
   <details class="disclosure">
-    <summary>The template-in-code false negative, and its tell</summary>
+    <summary>Templates that are wrongly reported as <code>incidental-code</code></summary>
     <div class="disclosure-body">
-      <p>A template inside a code region reads as <code>incidental-code</code>: <code>code</code> outranks the other counts, and a static actor template is a small constant record linked <em>among the routines it seats</em>, not in a data region - so its <code>+0x8</code> tick word scores <code>code &gt; 0</code> with <code>entry = 0</code> even though a lone pointer among constants is exactly the template shape.</p>
-      <p>The tell is one word back: <code>FUN_80020DE0</code> reads a template's <code>+0x4</code> model selector, which is <code>0xFFFF</code> for the transform-node helpers, so a routine's VA immediately after an <code>ffff0000</code> word is a template's tick slot.</p>
-      <p><code>801D2298</code> (0897 <code>field</code>, template <code>0x801F2294</code>) and <code>801D4098</code> (0980 <code>dance</code>, template <code>0x801D42FC</code>) are both real, ported entries with exactly that shape. A template-seated routine collects one aligned word hit; an interior label collects <em>no</em> word hit at all.</p>
+      <p>A template inside a code region reads as <code>incidental-code</code>: <code>code</code> takes priority over the other counts, and a static actor template is a small constant record linked <em>among the routines it uses</em> and not in a data region. Its <code>+0x8</code> tick word therefore scores <code>code &gt; 0</code> with <code>entry = 0</code>, although it is a lone pointer among constants, as in any template.</p>
+      <p>To recognise one, look at the word before it. <code>FUN_80020DE0</code> reads a template's <code>+0x4</code> model selector, which is <code>0xFFFF</code> for the transform-node helpers, so a routine's VA immediately after an <code>ffff0000</code> word is a template's tick slot.</p>
+      <p><code>801D2298</code> (0897 <code>field</code>, template <code>0x801F2294</code>) and <code>801D4098</code> (0980 <code>dance</code>, template <code>0x801D42FC</code>) are both real, ported entries of this kind. A routine used by a template has one aligned word hit. A label inside a function has <em>no</em> word hit.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="branches">
-  <h2>A branch cannot cross images</h2>
-  <p>Four of the five forms carry a copy of the address they reach, so a hit is evidence wherever it turns up. A <strong>branch encodes a distance, not a destination</strong>, so it can only reach code in its own image - a branch hit is evidence about <em>that image's</em> copy of the address and nothing else.</p>
-  <p>Since overlays share load addresses, every one of them has a byte at every address. Two routines on this project's inert-code list read as referenced for exactly this reason and are not:</p>
+  <h2>Branch hits from other images</h2>
+  <p>Four of the five forms contain the address they reach, so a hit counts in any image. A <strong>branch stores only a distance</strong>, so it can only reach code in its own image. A branch hit is therefore evidence only about <em>that image&rsquo;s</em> copy of the address.</p>
+  <p>Overlays share load addresses, so many of them have code at any given address. For this reason, two routines on this project&rsquo;s list of unused code look referenced but are not:</p>
   <ul class="bullets">
-    <li><code>0x801CFE20</code> collects a branch from the <em>field</em> overlay, whose bytes there are an unrelated epilogue;</li>
-    <li><code>0x801E58A8</code> collects one from <em>battle_action</em>.</li>
+    <li><code>0x801CFE20</code> has a branch hit in the <em>field</em> overlay, whose bytes there are an unrelated epilogue;</li>
+    <li><code>0x801E58A8</code> has one in <em>battle_action</em>.</li>
   </ul>
-  <p><code>--home &lt;image&gt;</code> makes the check mechanical. Name the image that holds the routine (<code>locate-entry-image.py</code> answers that from the prologue), and branch hits from any other overlay print as <code>br~</code> and tally under <code>branch_alias</code>.</p>
-  <p>When a target's only hits are aliased branches, the tool says so outright. A typo'd name exits non-zero rather than quietly marking every hit an alias.</p>
+  <p><code>--home &lt;image&gt;</code> does this check for you. Name the image that contains the routine (<code>locate-entry-image.py</code> finds it from the prologue), and branch hits from any other overlay are printed as <code>br~</code> and counted under <code>branch_alias</code>.</p>
+  <p>When a target&rsquo;s only hits are aliased branches, the tool says so. A misspelled image name makes it exit non-zero.</p>
 </section>
 
 <section class="doc-section" id="outcomes">
-  <h2>The three outcomes</h2>
+  <h2>Possible outcomes</h2>
   <ul class="bullets">
-    <li><strong>A table or template word.</strong> The consumer is whatever dispatches through that record - the stalled thread has a next step.</li>
-    <li><strong>Branch sites but no call sites.</strong> A label inside a larger function, not an entry point. The worklist row was never work.</li>
-    <li><strong>Nothing, anywhere.</strong> The routine is real but the game never reaches it - linked in because the linker keeps whole object files. This outcome is worth naming because it looks identical to unfinished work and is the opposite of it: reimplementing a routine the original never runs cannot make anything work. Such addresses go into the <a href="port-catalog.html#ignore-list">port catalog</a>'s <code>unreferenced</code> ignore-list category as a documented negative.</li>
+    <li><strong>A table or template word.</strong> The code that reads that record is what uses the routine, and is the next thing to look at.</li>
+    <li><strong>Branch sites but no call sites.</strong> The address is a label inside a larger function and not an entry point, so there is nothing to port.</li>
+    <li><strong>No reference anywhere.</strong> The routine is real but the game never reaches it. It is on the disc because the linker keeps whole object files. It can look like unfinished work, but porting a routine that the original never runs would change nothing. Such addresses go into the <a href="port-catalog.html#ignore-list">port catalog</a>&rsquo;s <code>unreferenced</code> ignore-list category.</li>
   </ul>
   <details class="disclosure">
-    <summary>The retail-unreachable set (closed under the sweep)</summary>
+    <summary>Routines that retail never reaches</summary>
     <div class="disclosure-body">
-      <p>Sweeping every anchor the port catalog's audit lists as <em>disclosed inert</em> answers whether a row is waiting on wiring or on nothing. Almost all are waiting on wiring; these are the ones that are not:</p>
+      <p>The port catalog&rsquo;s audit lists some ports as <em>disclosed inert</em>: ported, but not called by the engine. Scanning each of their addresses shows whether retail calls the routine. Retail calls almost all of them, so they still have to be connected. It never reaches these:</p>
       <table>
         <thead><tr><th>Address</th><th>Image</th><th>Routine</th></tr></thead>
         <tbody>
@@ -146,19 +146,19 @@
           <tr><td><code>801E5834</code> / <code>801E58A8</code></td><td>0897 <code>field</code></td><td>pooled actor spawn + actor anim-clip pick</td></tr>
         </tbody>
       </table>
-      <p>Every row was checked with <code>locate-entry-image.py</code> first, so each begins where it is said to begin. The scan settles reachability, not identity: a row here still says nothing about whether the decoded behaviour is right. Per-routine write-ups live in the <a href="../reference/functions.html">function directory</a>.</p>
+      <p>Every row was checked with <code>locate-entry-image.py</code> first, so each routine starts at the address given. The scan shows only that nothing reaches the routine. It does not show whether its behaviour was read correctly. Per-routine write-ups live in the <a href="../reference/functions.html">function directory</a>.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="controls">
   <h2>Controls</h2>
-  <p>A tool is only worth its negatives if its positives are checked, so it is run against known answers before a "nothing found" is believed:</p>
+  <p>Before a "nothing found" result is accepted, the tool is run on addresses whose answers are known:</p>
   <ul class="bullets">
-    <li>a known template word (<code>8004da00</code> &rarr; exactly one hit at SCUS <code>0x800767FC</code>, classified <code>template-field</code>; <code>--expect-scus</code> turns that into a pass/fail exit status);</li>
+    <li>a known template word (<code>8004da00</code> &rarr; exactly one hit at SCUS <code>0x800767FC</code>, classified <code>template-field</code>; <code>--expect-scus</code> reports this as a pass/fail exit status);</li>
     <li>a known call target (<code>800195a8</code> &rarr; <code>jal</code> sites across SCUS and five overlays, no word hits);</li>
-    <li>a known branch target (<code>80051308</code> &rarr; one <code>BR</code> site and nothing else);</li>
-    <li>a known dispatch table (<code>--range</code> over the menu overlay's sub-screen pointer array at <code>0x801E4F40</code> recovers its single materialisation site).</li>
+    <li>a known branch target (<code>80051308</code> &rarr; only one <code>BR</code> site);</li>
+    <li>a known dispatch table (<code>--range</code> over the menu overlay's sub-screen pointer array at <code>0x801E4F40</code> finds the one place that builds its address).</li>
   </ul>
 </section>
 
@@ -167,38 +167,38 @@
   <aside class="callout callout-limit">
   <p class="callout-title">What it cannot see</p>
   <ul>
-    <li><strong>Compressed entries.</strong> <code>--prot</code> scans raw bytes, so a reference inside an LZS-compressed entry is invisible. Overlay <em>code</em> is stored raw, so this gap does not cover the images callers actually live in.</li>
-    <li><strong>Split materialisation.</strong> The pair scan wants one <code>lui</code> and one <code>addiu</code>/<code>ori</code> or load / store carrying the exact low half within a few instructions; the sibling gp-relative sweep's register walk covers an address assembled in more steps. <code>table_base + index</code> is covered to the extent the bytes allow: both scans carry the <code>lui</code> register through the indexing <code>addu</code> and report the array's <em>base</em> - never the element a runtime index picks - so a per-record negative over a table still needs the table base scanned before it means anything.</li>
-    <li id="how-both-scans-follow-a-register"><strong>How a register is followed.</strong> Both scans share one walk (<code>scripts/ghidra-analysis/mips_walk.py</code>, mirrored by the byte account's <code>lui_forms</code>): any other write drops the register, a copy or one runtime index carries it, a branch forks it, a call keeps only callee-saved registers past its delay slot, and <code>jr ra</code> ends the path. The earlier walk stopped only at another <code>lui</code>, and about a quarter of the pairs it formed were a high half paired with a register already rewritten; no recorded "unreferenced" verdict depended on one.</li>
-    <li><strong>A loader parameter is not an address.</strong> A <code>PROT.DAT</code> entry is reached by its index, not its address, and an index the code builds with arithmetic occurs nowhere as a constant. Two entries read as "loaded by nothing" for exactly that reason - their index is formed as <code>addiu a0,s0,0x4c7</code> with a runtime register. Sweep the base of the arithmetic, not the value it produces.</li>
-    <li><strong><code>$gp</code> and a split low half.</strong> Two forms this tool does not decode: a <code>disp(gp)</code> access, and an access whose low half is split between the base register and the operand's displacement. Both are in the <a href="#gp-relative">sibling sweep</a>; run it before reading a negative as "nothing references this".</li>
-    <li><strong>The verdict is triage.</strong> A <code>dispatch-table</code> classification says the neighbours look like function entries, not that the runtime indexes them.</li>
-    <li><strong>Aliased branches.</strong> A <code>BR</code> hit in an image that does not hold the routine is not a reference to it; pass <code>--home</code> and read <code>branch_alias</code>.</li>
+    <li><strong>Compressed entries.</strong> <code>--prot</code> scans raw bytes, so a reference inside an LZS-compressed entry is invisible. Overlay <em>code</em> is stored uncompressed, so this does not affect the images that contain the callers.</li>
+    <li><strong>Addresses built in more than two steps.</strong> The pair scan looks for one <code>lui</code> and one <code>addiu</code>/<code>ori</code> or load / store with the exact low half within a few instructions. The sibling gp-relative sweep follows registers further and covers an address built in more steps. For <code>table_base + index</code>, both scans follow the <code>lui</code> register through the indexing <code>addu</code> and report the array&rsquo;s <em>base</em>, never the element that a runtime index selects. Before reporting that nothing refers to a record in a table, scan for the table&rsquo;s base as well.</li>
+    <li id="how-both-scans-follow-a-register"><strong>How a register is followed.</strong> Both scans use the same code (<code>scripts/ghidra-analysis/mips_walk.py</code>, mirrored by the byte account's <code>lui_forms</code>): they follow the register through a copy, one runtime index and both sides of a branch, and stop at any other write to it. After a call&rsquo;s delay slot they follow only callee-saved registers, and <code>jr ra</code> ends the path. An earlier version stopped only at another <code>lui</code>, and about a quarter of the pairs it found used a register that had already been rewritten. No recorded "unreferenced" verdict depended on one.</li>
+    <li><strong>A loader parameter is not an address.</strong> A <code>PROT.DAT</code> entry is loaded by its index, and an index that the code computes does not appear anywhere as a constant. Two entries looked as if nothing loaded them because their index is computed as <code>addiu a0,s0,0x4c7</code> with a runtime register. In such a case, search for the constant in the arithmetic instead of the resulting index.</li>
+    <li><strong><code>$gp</code> and a split low half.</strong> Two forms this tool does not decode: a <code>disp(gp)</code> access, and an access whose low half is split between the base register and the operand's displacement. Both are in the <a href="#gp-relative">sibling sweep</a>; run it before concluding that nothing references the address.</li>
+    <li><strong>The classification is a guess.</strong> <code>dispatch-table</code> means that the neighbours look like function entries. It does not show that the game indexes them.</li>
+    <li><strong>Aliased branches.</strong> A <code>BR</code> hit in an image that does not contain the routine is not a reference to it. Pass <code>--home</code> and check <code>branch_alias</code>.</li>
   </ul>
   </aside>
   <h3 id="ghidra-side">When to use the Ghidra scripts</h3>
-  <p>Three Ghidra-side scripts cover pieces of this from inside a loaded program: <code>find_lui_writers.py</code>, <code>find_addr_data.py</code> / <code>find_data_word.py</code>, and <code>find_terrain_emitter_caller.py</code> (catalogued on <a href="ghidra.html#script-catalogue">Ghidra in Docker</a>).</p>
+  <p>Three Ghidra scripts do parts of this inside a loaded program: <code>find_lui_writers.py</code>, <code>find_addr_data.py</code> / <code>find_data_word.py</code>, and <code>find_terrain_emitter_caller.py</code> (catalogued on <a href="ghidra.html#script-catalogue">Ghidra in Docker</a>).</p>
   <ul class="bullets">
-    <li>They stay the right tool when you want the containing <em>function</em> of a hit, which they can name and this cannot.</li>
-    <li>The host-side scan adds corpus and closure: every image at once, the raw PROT entries no Ghidra project holds, all five forms in one pass.</li>
+    <li>Use them when you want to know which <em>function</em> contains a hit, which this tool cannot tell you.</li>
+    <li>Use the host-side scan to search every image at once for all five forms, including the raw PROT entries that are in no Ghidra project.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="gp-relative" data-doc-sub="the-gp-relative-and-luiload-forms">
   <h2 id="auditing-the-code-caves">Auditing the code caves</h2>
-  <p>A code cave is a routine nothing reaches that a patcher feature then overwrites, so "nothing reaches it" has to hold for the whole body and every form, jump-table words included. The applier's class-14 arm is the case that shows why: no effect descriptor names class 14, but its address sits in the selector jump table and the battle reaches that slot by the Point Card's item id. A custom-items cave once overwrote it, and every Point Card then dealt no damage.</p>
-  <p><code>audit-code-caves.py</code> sweeps every region the patcher writes over retail bytes for anything landing inside it from outside. Its control is the strike arm, which must show its jump-table word. Every cave sweeps clean except four leads, each ruled out by name: an actor template nothing spawns, two effect-prototype ids no carrier selects, and two libspu reverb paths retail never takes.</p>
+  <p>A code cave is a routine that nothing reaches and that a patcher feature overwrites with its own code. The patcher therefore has to be sure that nothing refers to any part of the routine in any form, including jump-table words. For example, no effect descriptor names class 14 of the item-effect code, but the address of that class&rsquo;s code is in the selector jump table, and the battle reaches it by the Point Card&rsquo;s item id. A custom-items cave once overwrote it, and every Point Card then dealt no damage.</p>
+  <p><code>audit-code-caves.py</code> checks every region where the patcher overwrites retail bytes, and reports anything outside the region that refers to an address inside it. As a control, it must find the jump-table word of the Point Card&rsquo;s strike code. It finds no references to any cave except four leads, each of which has been checked and ruled out: an actor template nothing spawns, two effect-prototype ids that nothing selects, and two libspu reverb paths retail never takes.</p>
   <h2>The gp-relative and split forms</h2>
-  <p><code>gp</code> is the MIPS <a href="../reference/glossary.html#t-gp">global-pointer register</a>: the game sets it once and then reaches most of its globals as a small offset from it. <code>find-gp-relative-refs.py</code> covers that form and the others the five-form sweep is structurally blind to:</p>
+  <p><code>gp</code> is the MIPS <a href="../reference/glossary.html#t-gp">global-pointer register</a>: the game sets it once and then reaches most of its globals as a small offset from it. <code>find-gp-relative-refs.py</code> covers that form and the others that the five-form sweep cannot see:</p>
   <ul class="bullets">
-    <li><strong><code>disp(gp)</code>.</strong> A small-data access such as <code>sw a0,0x678(gp)</code> carries a 16-bit displacement and nothing else, so no scan for the absolute address can see it, writer or reader.</li>
-    <li><strong>A low half split across base and displacement.</strong> <code>lui a0,0x1f80; ori a0,a0,0x314; sb v0,0xd4(a0)</code> writes <code>0x1F8003E8</code> without any instruction holding the address or its low half. This is how retail reaches every scratchpad byte and every field of a struct held in a register; the sweep walks the register forward from each <code>lui</code> to recover it.</li>
-    <li><strong>The <code>lui</code>/load pair</strong> is found by both tools; this one reports it alongside the gp-relative accesses to the same slot, so one run answers "every access" for a small-data global.</li>
+    <li><strong><code>disp(gp)</code>.</strong> A small-data access such as <code>sw a0,0x678(gp)</code> contains only a 16-bit displacement, so a scan for the absolute address finds neither writers nor readers of this kind.</li>
+    <li><strong>A low half split across base and displacement.</strong> <code>lui a0,0x1f80; ori a0,a0,0x314; sb v0,0xd4(a0)</code> writes <code>0x1F8003E8</code> although no instruction contains the address or its low half. Retail reaches every scratchpad byte this way, and every field of a struct whose address is in a register. The sweep follows the register forward from each <code>lui</code> to find these.</li>
+    <li><strong>The <code>lui</code>/load pair</strong> is found by both tools; this one lists it beside the gp-relative accesses to the same address, so one run finds every access to a small-data global.</li>
   </ul>
-  <p>The gp form is a silent half-answer. The battle sound bank's record table at <code>gp+0x678</code> has one gp-relative writer and seven <code>lui</code>+<code>lw</code> readers. A five-form sweep of <code>0x8007B990</code> finds the readers and not the writer, because the one instruction that fills the table carries only <code>0x678</code>.</p>
+  <p>For example, the battle sound bank&rsquo;s record table at <code>gp+0x678</code> has one gp-relative writer and seven <code>lui</code>+<code>lw</code> readers. A five-form sweep of <code>0x8007B990</code> finds the readers but gives no sign that it missed the writer, because the one instruction that fills the table contains only <code>0x678</code>.</p>
   <ul class="bullets">
-    <li><code>$gp</code> is written once by the runtime, and <code>--find-gp</code> decodes that pair rather than trusting a remembered value.</li>
-    <li>A displacement scan needs no <code>$gp</code> at all, which makes it meaningful over raw archive entries. The cost is coincidental hits in scene data, so read the disassembly before calling a hit a reference.</li>
+    <li><code>$gp</code> is written once by the runtime, and <code>--find-gp</code> reads its value from that instruction pair.</li>
+    <li>A scan for a displacement does not need the value of <code>$gp</code>, so it also works on raw archive entries. It finds chance matches in scene data, so read the disassembly before calling a hit a reference.</li>
   </ul>
   <p>To list every access to one small-data global:</p>
   <div class="cli"><code>scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b990</code></div>

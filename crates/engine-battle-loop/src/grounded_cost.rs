@@ -373,6 +373,10 @@ pub const fn state_fixed_cycles(state: u8) -> (u32, u32) {
         0x28 => (750, 14_550),
         0x29 => (800, 8190),
         0x2B => (740, 8440),
+        // A summon module's arms: the frame driver does little but enter the
+        // module (`5_900` to `6_300` cycles on most of `364` frames of `29`
+        // Seru films); what an arm's own work adds is counted where it lands.
+        0x35 | 0x36 => (1870, 5000),
         0x3C => (840, 12_510),
         0x3D => (820, 7990),
         0x3E => (840, 8220),
@@ -676,20 +680,21 @@ pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
 }
 
 /// The share of the CPU a CD-XA clip's stop watch takes while it polls, in
-/// thousandths: the sequencer `FUN_8003D764` answers every `CdlGetlocL` /
-/// `CdlGetStat` with the next from the interrupt path, so the polls take a
-/// fixed share of the time and not of the frame. Over the `397` fully polled
-/// frames of the arts' `--cd-trace` recordings (`VSync` return to the CPU's
-/// end) the share left over the table's work and the blanks' handlers reads
-/// `.655` at the median, `.653` to `.657` at the quartiles, with the handlers
-/// at their mean rate. A frame's first blank lands `252` hblanks in, so a
-/// frame holds half a handler less than that rate, which puts the share at
-/// `.658` with each blank where it lands ([`polled_hblanks`]). Retail's vsync
-/// counts agree: `1562` polled passes of `66` arts films and `454` of `12`
-/// others each match best at `.658` (`.89` and `.91`).
+/// thousandths of the time no other interrupt's handler runs in: the sequencer
+/// `FUN_8003D764` answers every `CdlGetlocL` / `CdlGetStat` with the next from
+/// the interrupt path, so the polls take a fixed share of the time and not of
+/// the frame. A blank's handler and the frame's own interrupts run with the
+/// CD's masked, so none of their time goes to a poll ([`polled_hblanks`]).
+///
+/// Read off `483` states of the Seru casts seated in the interpreter, whose
+/// work is retail's own to the cycle: it puts the `114` entries under the
+/// clamp within `4` hblanks at the median and `306` of the `369` longer
+/// frames on retail's vsync count. With the handlers stretched as the work is,
+/// no share does better than `7` and `296`. The enemy casts' films, which had
+/// no part in it, agree.
 ///
 /// REF: FUN_8003D764, FUN_8005DAB0
-pub const CLIP_POLL_SHARE_MILLI: u64 = 658;
+pub const CLIP_POLL_SHARE_MILLI: u64 = 684;
 
 /// Hblanks into its pass that a party seat's anim commit sends a shout's
 /// `CdlSetloc`, the commit's `"ME"` decode left out: the seats tick in turn.
@@ -740,21 +745,32 @@ pub fn shout_read_hblanks(slot: usize, decode: u64, parked: bool) -> u32 {
         + if parked { here } else { seek }
 }
 
+/// A frame's cycles under a clip's polls, no vertical blank in
+/// ([`open_cycles`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OpenCycles {
+    /// The frame's own work: what the polls stretch.
+    pub work: u64,
+    /// Its pass level and DMA interrupts, whose handlers run with the CD's
+    /// interrupt masked as a blank's does.
+    pub irq: u64,
+}
+
 /// What a frame under a clip's polls costs, in hblanks of wall clock: `open`
-/// cycles of its own work and interrupts with no vertical blank in
 /// ([`open_cycles`]), the polls opening `wait` hblanks in and ending `left`
 /// in, and the handler of each blank the frame reaches where it lands
 /// ([`VBLANK_HBLANKS`]). `score` is each blank's calc over a quiet one,
 /// where known, and `open_score` the calc of the blank the frame opened on
 /// ([`with_scored_interrupts`]).
 ///
-/// The polls take [`CLIP_POLL_SHARE_MILLI`] of the wall clock, which is the
-/// share left over the work and the handlers together, so a blank inside them
-/// is stretched as the work is. A short frame ends ahead of its first blank
-/// and pays for none: a summon's `81` hblanks of work under a voice line fill `235` of wall
-/// clock, one vsync, where retail's entries read `207..216`.
+/// The polls take [`CLIP_POLL_SHARE_MILLI`] of the time the frame's own code
+/// runs in. An interrupt's handler runs with the others masked (the kernel's
+/// exception path returns ahead of the next), so no poll is answered inside
+/// one and it lasts what it lasts without a clip. A short frame ends ahead of
+/// its first blank and pays for none: a summon's `63` hblanks of work under a
+/// voice line fill `207` of wall clock, one vsync.
 pub fn polled_hblanks(
-    open: u64,
+    open: OpenCycles,
     wait: u32,
     left: u32,
     open_score: u32,
@@ -783,39 +799,38 @@ pub fn polled_hblanks(
         let polled = to.min(left).saturating_sub(from.max(wait));
         (to - from) - polled + polled * share / 1000
     };
-    let (mut wall, mut work) = (0u64, open);
+    let (mut wall, mut work) = (0u64, open.work);
     for n in 0.. {
         let at = cycles_of(match n {
             0 => VBLANK_HBLANKS.0,
             _ => VBLANK_HBLANKS.1 + VBLANK_PERIOD_HBLANKS * (n - 1),
         })
         .saturating_sub(u64::from(open_score));
-        let end = done(wall, work);
+        let end = done(wall, work) + open.irq;
         if end < at {
             wall = end;
             break;
         }
-        work = work.saturating_sub(room(wall, at));
-        wall = at;
+        work = work.saturating_sub(room(wall, at.max(wall)));
         let handler = if n == 0 {
             VBLANK_IRQ_CYCLES.0
         } else {
             VBLANK_IRQ_CYCLES.1
         } - VBLANK_SCORE_MEAN_CYCLES;
         let calc = score.get(n as usize).copied().flatten().unwrap_or(0);
-        work += handler + u64::from(calc);
+        wall = at.max(wall) + handler + u64::from(calc);
     }
     dc::hblanks(wall).min(u64::from(u16::MAX)) as u16
 }
 
-/// A frame's own work, its pass level, its DMA interrupts and the CD commands
-/// it waits out, no vertical blank in: what [`polled_hblanks`] stretches.
-pub fn open_cycles(t: &GroundedTerms, w: &GroundedWorld) -> u64 {
+/// A frame's own work and the CD commands it waits out, and its pass level
+/// and DMA interrupts, no vertical blank in: what [`polled_hblanks`] takes.
+pub fn open_cycles(t: &GroundedTerms, w: &GroundedWorld) -> OpenCycles {
     let driver = driver_cycles_of(w).1;
-    t.work()
-        + FRAME_IRQ_CYCLES
-        + dma_irq_cycles(w.table_words, w.party, driver)
-        + w.cd_command_cycles
+    OpenCycles {
+        work: t.work() + w.cd_command_cycles,
+        irq: FRAME_IRQ_CYCLES + dma_irq_cycles(w.table_words, w.party, driver),
+    }
 }
 
 /// `hblanks` of PCSX-Redux's clock in cycles.
@@ -982,6 +997,10 @@ pub struct GroundedWorld {
     /// Cycles the caller holds of its own: an art commit's `"ME"` decode,
     /// the scanline wash.
     pub extra_cycles: u64,
+    /// The routines a frame runs that link nothing the census reads (a
+    /// recolour, the rain, the scanline wash), on a console's clock
+    /// ([`crate::console_cost`]).
+    pub own_console_cycles: u64,
     /// Cycles the frame's own CD commands block it for
     /// ([`SELECTOR_SEEK_CYCLES`]).
     pub cd_command_cycles: u64,
@@ -1332,26 +1351,37 @@ mod tests {
     /// it takes the share throughout, and one that ends inside falls between.
     #[test]
     fn the_polls_stretch_the_work_they_cover() {
-        let open = cycles_of(600);
+        let of = |hblanks| OpenCycles {
+            work: cycles_of(hblanks),
+            irq: 0,
+        };
+        let open = of(600);
         let at = |wait, left| polled_hblanks(open, wait, left, 0, &[None; 4]);
         let bare = at(0, 0);
         assert!((622..625).contains(&bare), "{bare}");
         let full = at(0, 10_000);
-        assert!((1980..1992).contains(&full), "{full}");
+        assert!((1974..1982).contains(&full), "{full}");
         let half = at(0, 1000);
         assert!(bare < half && half < full, "{half}");
-        // `1000` hblanks of polls run `342` of work and three handlers and
-        // leave some `290`, which the blanks at `1040` and `1303` stretch.
+        // `1000` hblanks of polls hold three handlers and run `305` of work
+        // in the rest, and leave some `295`, which a fourth stretches.
         assert!((1303..1320).contains(&half), "{half}");
         // Work that ends ahead of the first blank pays for none.
-        let short = polled_hblanks(cycles_of(81), 0, 10_000, 0, &[None; 4]);
-        assert!((235..239).contains(&short), "{short}");
+        let short = polled_hblanks(of(63), 0, 10_000, 0, &[None; 4]);
+        assert!((198..201).contains(&short), "{short}");
+        // A frame's own interrupts are not stretched either.
+        let kept = OpenCycles {
+            irq: cycles_of(8),
+            ..of(63)
+        };
+        assert_eq!(polled_hblanks(kept, 0, 10_000, 0, &[None; 4]), short + 8);
         assert_eq!(at(700, 10_000), bare, "done ahead of the polls");
         let mut loud = [Some(0); 4];
         loud[0] = Some(21_463);
         assert_eq!(polled_hblanks(open, 0, 0, 0, &loud), bare + 10);
-        // Under the polls the same calc stretches with the work.
-        assert!(polled_hblanks(open, 0, 10_000, 0, &loud) >= full + 28);
+        // Under the polls the same calc lasts what it lasts without them: no
+        // poll is answered inside the handler.
+        assert_eq!(polled_hblanks(open, 0, 10_000, 0, &loud), full + 10);
     }
 
     /// Each leaf's shortest paths, as `--mode primhist` reads them.
@@ -1533,8 +1563,8 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            open_cycles(&quiet, &cue),
-            open_cycles(&quiet, &GroundedWorld::default()) + CLIP_SEEK_ISSUE_CYCLES
+            open_cycles(&quiet, &cue).work,
+            open_cycles(&quiet, &GroundedWorld::default()).work + CLIP_SEEK_ISSUE_CYCLES
         );
     }
 
@@ -1575,7 +1605,10 @@ mod tests {
             at(5),
             at(0) + VBLANK_IRQ_CYCLES.1 - VBLANK_SCORE_MEAN_CYCLES
         );
-        let open = cycles_of(VBLANK_HBLANKS.0 - 4);
+        let open = OpenCycles {
+            work: cycles_of(VBLANK_HBLANKS.0 - 4),
+            irq: 0,
+        };
         assert!(
             polled_hblanks(open, 0, 0, cycles_of(5) as u32, &quiet)
                 > polled_hblanks(open, 0, 0, 0, &quiet)

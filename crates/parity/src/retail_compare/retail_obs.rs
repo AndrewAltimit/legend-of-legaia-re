@@ -105,6 +105,9 @@ pub struct RetailObs {
     /// channel lands the engine's countdown on it at the capture tick, so
     /// the readout is up in the engine frame exactly when it is in retail's.
     pub hud_countdown: Option<i16>,
+    /// The countdown the displayed frame held, where [`Self::hud_countdown`]
+    /// was still running down at the RAM's pass ([`displayed_countdown`]).
+    pub hud_countdown_shown: Option<i16>,
     /// The position pair the HUD's countdown compares the player's against
     /// (`_DAT_801F3488` / `_DAT_801F348A`), beside [`Self::hud_countdown`].
     pub hud_cached: Option<(i16, i16)>,
@@ -536,10 +539,16 @@ pub struct RetailObs {
     /// ([`retail_ambient_streams`]): what a run resuming from the state, so
     /// its `rand()` stream can match retail's, seats after the settle.
     pub ambient_streams: Vec<RetailAmbientStream>,
+    /// The placements' actor list ([`retail_actor_list`]), for the same
+    /// states.
+    pub actor_list: Vec<u16>,
     /// Every placement turning under a budgeted op-`0x38` at the save
     /// ([`retail_held_turns`]): its flat index, the op's two operands and the
     /// kernel's spent frames.
     pub held_turns: Vec<(u16, u8, u8, u16)>,
+    /// Every placement mid-way through a compass walk at the save
+    /// ([`retail_held_walks`]).
+    pub held_walks: Vec<RetailHeldWalk>,
     /// The placement a talk holds engaged and the pre-talk heading the touch
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
@@ -611,6 +620,9 @@ pub struct RetailObs {
     /// handed to a menu or battle state's image child as
     /// `LEGAIA_SEAT_CURSOR_TIMERS`.
     pub cursor_timers: Option<[i32; 4]>,
+    /// The cursor primitive's state as the RAM holds it
+    /// ([`retail_cursor_words`]).
+    pub cursor_words: [legaia_engine_dialog::cursor_sprite::CursorWords; 4],
     /// The play counter on the displayed frame ([`retail_play_counter`]),
     /// handed to a menu or battle state's image child as
     /// `LEGAIA_SEAT_PLAY_CLOCK`.
@@ -692,6 +704,22 @@ pub struct ActorFacing {
     /// The stream's first heading op, for the `LEGAIA_RC_FACING_DUMP`
     /// diagnostic (a wander `0x18` is `rand()` history, a ramp `0x04` time).
     pub ambient_op: Option<u8>,
+}
+
+/// The Field HP Display option (`_DAT_800845C4`), which picks the readout's
+/// idle.
+const FIELD_HP_DISPLAY: u32 = 0x8008_45C4;
+
+/// The readout's idle countdown two passes of `step` before `n`, the lag of
+/// the frame on screen, no higher than the idle it starts from. `None` for a
+/// finished countdown, which says nothing of when it ended.
+///
+/// `FUN_801D0D38` takes `DAT_1F800393` off `_DAT_801F348C` a pass and draws
+/// on the pass that reaches zero, so a state read one step short of its end
+/// shows a frame still two more short of it.
+pub(crate) fn displayed_countdown(n: i16, step: i16, option: i32) -> Option<i16> {
+    let idle = legaia_engine_field::world_map_panel_actors::hud_idle_frames(option, false);
+    (n > 0).then(|| n.saturating_add(2 * step).min(idle.max(n)))
 }
 
 impl RetailObs {
@@ -777,6 +805,7 @@ impl RetailObs {
             save,
             hud_countdown: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| rd16(ram, HUD_COUNTDOWN)),
+            hud_countdown_shown: None,
             hud_cached: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| (rd16(ram, HUD_COUNTDOWN - 4), rd16(ram, HUD_COUNTDOWN - 2))),
             camera_block: matches!(class, StateClass::Field | StateClass::WorldMap)
@@ -1045,8 +1074,18 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            actor_list: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_actor_list(ram)
+            } else {
+                Vec::new()
+            },
             held_turns: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_held_turns(ram)
+            } else {
+                Vec::new()
+            },
+            held_walks: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_held_walks(ram)
             } else {
                 Vec::new()
             },
@@ -1209,6 +1248,7 @@ impl RetailObs {
                 StateClass::Menu | StateClass::Battle | StateClass::Field
             )
             .then(|| retail_cursor_timers(ram)),
+            cursor_words: retail_cursor_words(ram),
             play_counter: matches!(class, StateClass::Menu | StateClass::Battle)
                 .then(|| retail_play_counter(ram)),
             play_word: game_anchors::u32_at(ram, 0x8008_4570),
@@ -1536,6 +1576,9 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     let world = &mut session.host.world;
     let order: Vec<u16> = retail.ambient_streams.iter().map(|s| s.seat.flat).collect();
     world.seed_ambient_order(&order);
+    if !retail.actor_list.is_empty() {
+        world.seed_actor_list(&retail.actor_list);
+    }
     for s in &retail.ambient_streams {
         world.seed_ambient_walker(s.seat.flat, s.x, s.z, s.heading);
         world.seed_ambient_stream(&s.seat);
@@ -1547,6 +1590,13 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     if std::env::var_os("LEGAIA_RC_NO_TURN_SEAT").is_none() {
         for &(flat, op0, op1, spent) in &retail.held_turns {
             world.seed_npc_turn(flat, op0, op1, spent);
+        }
+    }
+    // A walk in flight on both sides stands where retail's does. A harness
+    // seat; `LEGAIA_RC_NO_WALK_LEG_SEAT=1` keeps the seed's.
+    if std::env::var_os("LEGAIA_RC_NO_WALK_LEG_SEAT").is_none() {
+        for w in &retail.held_walks {
+            world.seat_npc_walk_leg(w.flat, w.body, w.spent, w.pos);
         }
     }
     if let Some((flat, heading)) = retail.talk_facing_save {
@@ -1623,9 +1673,11 @@ impl RetailObs {
             self.entry_vram = v.to_vec();
         }
         // The field the battle returns to keeps its ambient parts parked in
-        // VRAM ([`retail_stashed_part_vm`]).
+        // VRAM ([`retail_stashed_part_vm`]), and so does the hall a settled
+        // contest hands back to.
         if let Some(v) = vram
-            && self.class == StateClass::Battle
+            && (self.class == StateClass::Battle
+                || self.minigame.is_some_and(|m| m.dome_end.is_some()))
         {
             self.return_part_vm = retail_stashed_part_vm(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);
@@ -1890,6 +1942,12 @@ impl RetailObs {
             env.push((
                 "LEGAIA_SEAT_VIEW_WINDOW",
                 legaia_engine_capture::field_seeds::view_window_env(w),
+            ));
+        }
+        if let Some(b) = &self.region_box {
+            env.push((
+                "LEGAIA_SEAT_REGION_BOX",
+                legaia_engine_capture::field_seeds::region_box_env(b),
             ));
         }
         if let Some(ladder) = &self.floor_ladder {
@@ -2235,6 +2293,7 @@ impl RetailObs {
         self.class = StateClass::classify(self.game_mode, &self.scene, self.player.is_some());
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
             self.hud_countdown = None;
+            self.hud_countdown_shown = None;
             self.hud_cached = None;
             self.camera_block = None;
             self.camera_block_after_snap = None;
@@ -2579,6 +2638,16 @@ impl RetailObs {
             let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
             self.hud_countdown = Some(2 * step);
         }
+        let step = i16::from(crate::retail_compare_battle::frame_step(ram).max(1));
+        self.hud_countdown_shown = self
+            .hud_countdown
+            .and_then(|n| displayed_countdown(n, step, rd32(ram, FIELD_HP_DISPLAY)));
+    }
+
+    /// The idle countdown a still's child is aligned on: the displayed
+    /// frame's, else the RAM's own.
+    pub(crate) fn still_countdown(&self) -> Option<i16> {
+        self.hud_countdown_shown.or(self.hud_countdown)
     }
 
     /// Read the field menu lock off a state's scratchpad story word
@@ -3008,5 +3077,20 @@ mod overlap_tests {
         assert!(rects_overlap((512, 0, 128, 256), (512, 0, 64, 255)));
         assert!(!rects_overlap((512, 0, 64, 256), (576, 0, 64, 256)));
         assert!(!rects_overlap((504, 112, 8, 128), (512, 0, 128, 256)));
+    }
+}
+
+#[cfg(test)]
+mod countdown_tests {
+    use super::displayed_countdown;
+
+    /// `koin1_coin_counter_open_retail`: a step of 3 with one tick left shows
+    /// a frame six ticks earlier, which has no readout up yet.
+    #[test]
+    fn a_running_countdown_shows_two_passes_back() {
+        assert_eq!(displayed_countdown(1, 3, 0), Some(7));
+        assert_eq!(displayed_countdown(0, 3, 0), None);
+        let idle = legaia_engine_field::world_map_panel_actors::hud_idle_frames(0, false);
+        assert_eq!(displayed_countdown(idle - 1, 3, 0), Some(idle));
     }
 }

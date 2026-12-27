@@ -20,7 +20,7 @@
     </tbody>
   </table>
   </div>
-  <p>The reel faces are depth-cued off their distance: the shade peaks (a 1.41&times; brighten) on the payline face and falls to black within about 48 degrees either side, which caps each reel window top and bottom. The camera faces the machine head-on with a 2:1 horizontal scale, the pixel aspect of the 640-wide video mode the machine runs in.</p>
+  <p>The shade of each reel face depends on its distance. It is brightest (1.41×) on the payline face and falls to black within about 48 degrees either side, so each reel window is dark at the top and bottom and the far half of the reel is black. The camera faces the machine head-on with a 2:1 horizontal scale, the pixel aspect of the 640-wide video mode the machine runs in.</p>
   <details class="disclosure">
     <summary>Projection, reel geometry and the marquee</summary>
     <div class="disclosure-body">
@@ -30,7 +30,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
       <p><code>-z</code> is toward the viewer: the glass (paylines, medallions, lamps, pedestals, marquee) sits at <code>z = -768</code> / <code>-800</code>, the reel cylinders are centred on <code>z = 0</code> with the payline symbol at <code>z = -512</code>, behind the glass.</p>
       <p>The payline face is the fifth of a reel&rsquo;s eight faces. A renderer that takes the strip row directly from the face index shows the wrong three symbols on the payline. A strip value of <code>0x10</code> or more selects the numeral page for that row, so one strip can hold both kinds while it turns.</p>
       <p>The marquee is rebuilt each frame from a 21-record message bank. It shows one item at a time, in priority order: the payout caption (sliding down into place over 13 frames, leading zeros suppressed against the whole figure), then the bonus tally or round pips, then the attract legend. The composer runs before the machine&rsquo;s state step, so the payout caption and the reach legend each appear one frame after the event that raises them.</p>
-      <p class="provenance">Reel renderer <code>FUN_801D0FA8</code>, paylines <code>FUN_801D3380</code>, billboards <code>FUN_801D08E4</code>, marquee <code>FUN_801D0E1C</code>, HUD widgets <code>FUN_801D2CC0</code>; camera matrix and offsets read from the <code>minigame_slot_machine</code> capture&rsquo;s coprocessor registers. That the cabinet&rsquo;s per-frame draw is the shared mesh renderer is inferred, not traced to a GPU word.</p>
+      <p class="provenance">Reel renderer <code>FUN_801D0FA8</code>, paylines <code>FUN_801D3380</code>, billboards <code>FUN_801D08E4</code>, marquee <code>FUN_801D0E1C</code>, HUD widgets <code>FUN_801D2CC0</code>; camera matrix and offsets read from the <code>minigame_slot_machine</code> capture&rsquo;s coprocessor registers. That the shared mesh renderer draws the cabinet each frame is inferred; it has not been traced to a GPU word.</p>
     </div>
   </details>
   <h3 id="the-display-is-640-wide">Display mode</h3>
@@ -72,7 +72,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
   </table>
   </div>
   <p>The reel motor sound does not use a cue. The bet starts a voice directly, the reach scanner restarts it with a second tone for the reach loop, and the evaluation releases it. The machine&rsquo;s cues resolve through its own effect bank (PROT 1199) against its VAB (PROT 1198).</p>
-  <p>The machine starts no music of its own, so the scene&rsquo;s track keeps playing: in Sol, the casino floor&rsquo;s <em>Sub-game</em> theme (sound-test slot 18; the Baka Fighter cabinet and the Muscle Dome load tracks of their own); in Vidna, the town theme, or the mist theme during the mist story state. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
+  <p>The machine does not start any music, so the scene’s track keeps playing. In Sol this is the casino floor’s <em>Sub-game</em> theme (sound-test slot 18; the Baka Fighter cabinet and the Muscle Dome load tracks of their own). In Vidna it is the town theme, or the mist theme during the mist story state. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
 </section>
 
 <section class="doc-section" id="port">
@@ -106,7 +106,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
           <tr><td class="hex">DAT_801d3c80</td><td>slot generator state, seeded <code>0x6C0A2AF0</code></td></tr>
           <tr><td class="hex">DAT_801d3c84</td><td>state word</td></tr>
           <tr><td class="hex">DAT_801d3c8c</td><td>winning payline index</td></tr>
-          <tr><td class="hex">DAT_801d3c90</td><td>spin timer / guaranteed-hit countdown</td></tr>
+          <tr><td class="hex">DAT_801d3c90</td><td>spin timer</td></tr>
           <tr><td class="hex">DAT_801d3cac</td><td>feature mode (0 normal .. 6 bonus round)</td></tr>
           <tr><td class="hex">DAT_801d3cb0</td><td>bonus rounds owed</td></tr>
           <tr><td class="hex">DAT_801d3cc0</td><td>live reel positions (fixed point, three reels)</td></tr>
@@ -143,7 +143,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
       </div>
     </div>
   </details>
-  <p>Open questions: the cabinet&rsquo;s per-frame draw path, which is inferred and has not been traced; the meaning of a cheat-database pointer into this state block; and retail&rsquo;s spin-up timer and velocity values.</p>
+  <p>Open questions: the cabinet&rsquo;s per-frame draw path, which is inferred and has not been traced, and the meaning of a cheat-database pointer into this state block.</p>
 </section>
 
 <section class="doc-section" id="case-notes">
@@ -156,7 +156,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
   <p>The three machine stills match the PCSX-Redux captures to the pixel. That emulator draws each of the cabinet&rsquo;s two side-strip Gouraud quads one half at a time, and stops a sloped line one column short of the drawing area, which is 640 wide on this screen. The marquee&rsquo;s dot palette follows the low bit of the overlay&rsquo;s frame counter, which the comparison still takes from the capture.</p>
   <p>Retail captures of the picker and both rules pages score the port&rsquo;s frames at 0.997 to 1.000.</p>
   <h3>Comparison with a recorded spin</h3>
-  <p>The engine was started from a retail state at rest with that state&rsquo;s two generator words and given the recorded presses. It decides the spin on the same frame, with the same three reels, claims, net take and balance, and both generators hold retail&rsquo;s next words.</p>
+  <p>The engine was started from a retail state at rest with that state&rsquo;s two generator words and given the recorded presses. It decides the spin on the same frame, with the same three reels, claims, net take and balance, and both generators end with the same state words as retail’s.</p>
 </section>
 
 <section class="doc-section" id="see-also">

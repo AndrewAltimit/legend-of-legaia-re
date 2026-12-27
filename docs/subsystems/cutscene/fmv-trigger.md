@@ -45,8 +45,8 @@ Two instructions on the disc store the FMV id: the trigger op and the title's at
 instruction-level sweep finds every access to `0x8007BA78` across `SCUS_942.54`, all 1233
 extracted PROT entries and the extracted overlay images, in every reference form: `lui`-based
 loads and stores, the address materialised by `lui` + `addiu`/`ori`, the literal 32-bit word, and
-the `gp`-relative displacement (`0x760(gp)` with `gp = 0x8007B318`). The `gp` form yields zero
-hits, which is what closes the enumeration.
+the `gp`-relative displacement (`0x760(gp)` with `gp = 0x8007B318`). The `gp` form
+yields zero hits, so the enumeration is complete.
 
 | Site | Kind | Where |
 |---|---|---|

@@ -300,9 +300,15 @@ impl World {
         // headless `World::tick` consumers (the replay / determinism / mode
         // trace drivers, and any future owner of `ModeDriver`).
         // REF: FUN_80025f74, FUN_80017978, FUN_80016444
-        let runs_master_driver = legaia_engine_mode::mode::GameMode::for_scene_mode(self.mode)
-            .map(legaia_engine_mode::mode::runs_master_frame_driver)
-            .unwrap_or(true);
+        // A minigame's exit latches MAIN INIT, so the tick it left on is no
+        // field frame: the first one follows the load, on the step the
+        // minigame left ([`Self::open_on_battle_step`]).
+        // REF: FUN_80026018
+        let returning = self.minigames.entry_rerun_pending;
+        let runs_master_driver = !returning
+            && legaia_engine_mode::mode::GameMode::for_scene_mode(self.mode)
+                .map(legaia_engine_mode::mode::runs_master_frame_driver)
+                .unwrap_or(true);
         // Bridge the vsync-rate pad to the game-tick-rate actor pool for the
         // op-0x49 submode screens: the hosts publish a pad word every tick and
         // the dispatcher runs every `frame_step` ticks, so without this the
@@ -608,7 +614,7 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
-        if field {
+        if field && !returning {
             self.step_screen_fades(self.field_fade_vsyncs());
             self.step_menu_return_lift();
         }
@@ -756,16 +762,30 @@ impl World {
         // engaged bit (`_DAT_8007C364 +0x10 & 0x80000`, `0x801DA848..0x801DA860`),
         // which a talk raises and so does every script record that holds the
         // player: the place-name plate of a scene whose arrival record runs
-        // (`kor`) ends on its first frame, before it is ever drawn. The cadence
-        // is the 60 fps sub-clock step, matching the narration roller above.
+        // (`kor`) ends on its first frame, before it is ever drawn. On the
+        // game-frame clock the handler runs once a pass and adds the frame
+        // step (`0x801DA8D4..0x801DA8E4`), so the plate stands a whole number
+        // of passes; off it, once a vsync.
         //
         // A pack's cutscene raises its banners while it holds the player, and
         // they run their length.
+        // A record spawned this pass and over in its first slice held the bit
+        // up while the balloon's handler ran
+        // ([`crate::world::FieldVmState::spawn_held_player`]).
+        let balloon_pass = !live || opened;
+        let spawn_held = balloon_pass && std::mem::take(&mut self.field_vm.spawn_held_player);
         let balloon_engaged = self.dialogue_owns_input()
-            || !self.expansion.cutscene.locks_player() && self.player_engaged_bit();
-        if walks_lists && let Some(balloon) = self.cutscene.text_balloon.as_mut() {
+            || !self.expansion.cutscene.locks_player() && (spawn_held || self.player_engaged_bit());
+        if walks_lists
+            && balloon_pass
+            && let Some(balloon) = self.cutscene.text_balloon.as_mut()
+        {
             let engaged = balloon_engaged;
-            let cadence = self.clock.display_frame_step as i16;
+            let cadence = if live {
+                i16::from(self.clock.frame_step)
+            } else {
+                self.clock.display_frame_step as i16
+            };
             if balloon.tick(engaged, cadence)
                 == legaia_engine_dialog::text_balloon::BalloonTick::Killed
             {
@@ -872,8 +892,12 @@ impl World {
         // already drains.
         self.drain_staged_menu_warp();
         // The pause-menu session's post-menu half: the ramp-down to the
-        // travel-art hand-off, then the art itself, on every host.
-        self.tick_pause_session();
+        // travel-art hand-off, then the art itself, on every host. In the
+        // field and on the overworld its node stands behind the player's, so
+        // those arms run it after the settle.
+        if !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap) {
+            self.tick_pause_session();
+        }
         // A minigame the player can enter must be one the player can leave.
         self.poll_minigame_escape();
         match self.mode {
@@ -1037,6 +1061,7 @@ impl World {
                 if let Some(pslot) = self.player_actor_slot {
                     self.step_field_vertical(pslot as usize);
                 }
+                self.tick_pause_session();
                 // The tick's camera leg (`0x801D17DC..0x801D1830`): with
                 // scratchpad bit 22 raised, the zone re-query at the tile the
                 // walk and the settle left, ahead of every record slice.
@@ -1134,6 +1159,7 @@ impl World {
                 // here for that one pass.
                 // REF: FUN_801D6058, FUN_8003AEB0
                 if actor_tick_fired && !particle_gate_was_up && self.fog.gate {
+                    self.cutscene.element_focus_step = self.snapped_focus_step();
                     let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
                     let mut rng = crate::world::WorldRng::new(self.rng_state);
                     self.tick_cutscene_elements(delta, || rng.step());
@@ -1388,6 +1414,13 @@ impl World {
                 if self.clock.display_frame_step == 1 {
                     self.tick_field_npc_motions();
                 }
+                // The generic ramps a script starts on a placement (`4C 40` ..
+                // `4C 48`, `FUN_80036D80`) are actors of the one list walk, on
+                // the overworld as in a town: `map03` P2[13] grows the Soren
+                // from nothing (`CC 2A 40 D8 09 78 00`) and lifts it for
+                // `0x2D0` vsyncs (`CC 2A 42 2E 04 D0 02`).
+                // REF: FUN_80036D80, FUN_8002519C
+                self.tick_npc_heading_ramps();
                 // The same driver's scripted-motion half (`FUN_80038158`,
                 // `jal` at `0x8003BD98`): each placed actor's tail-section-1
                 // stream, its variant re-selected every tick on a story

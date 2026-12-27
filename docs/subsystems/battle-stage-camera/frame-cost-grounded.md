@@ -41,6 +41,7 @@ its mean:
 | A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
 | The seek-ahead selector's seek | the pass that sends it, behind a read or behind a seek | the selector's arm |
 | A clip cue's own commands | the pass that cues a clip the drive has to seek to | the shout's or the summon line's cue |
+| A cast's read commands | the pass that leaves for `0x32`, `0x6E` or `0x6F` | the action machine's transition |
 
 A class mean loses a fight on the first two rows. A primitive off the top of the screen leaves the
 test after `25` instructions and one off the right edge after `45` to `63`, so two stages that
@@ -201,6 +202,32 @@ three run `13_932` cycles from the first command to the last acknowledge's retur
 clip stand `6.5` hblanks over their film's level at the median, and `18` that open a polled stretch
 without one stand level with it. Grade `capture`.
 
+### Commands of a cast's read
+
+A cast queues its module's read on the pass that leaves for `0x32` (a summon) or `0x6E` (an enemy's
+cast): `CdlSetloc`, `CdlSetmode` and `CdlReadN`, the three commands of a side-band slot
+(`grounded_cost::SIDE_BAND_ISSUE_CYCLES`). The last pass of `0x6E` seeks the voice file with the
+read landed (`FUN_8003EAE4`), the selector's three behind a read. `--cd-trace` recordings of
+Rogue's Flame and of Gimard's summon send them on those passes, and
+`World::arm_capture_read_wait` charges them there, with the grounded table on alone. Grade `capture`.
+
+### Audio level changes
+
+Several arms move the live audio level `_DAT_8007B910` a step at a time: the ducks at a cast's
+start, the ramp back in state `0x51`, and Juggernaut's fade. The frame-begin pass `FUN_8001698C`
+compares it with the level it last applied (`0x80016A1C..0x80016A34`) and hands a change to
+`FUN_8002614C`, which sets the volume of every loaded sequence and marks each voice the score owns.
+On the interpreter a frame behind a change costs `1867 + 568 * n` cycles over a quiet one, with `n`
+voices owned; `45` states with `14`, `20` and `21` voices agree within `24` cycles. The first
+vertical blank behind it writes the marked voices, `829` cycles each.
+
+The table does not charge them. With both charged, the two films of spell `0x9A` come a vsync
+closer, but over the film sets the mean drift rises: Seru from `.641` to `.654` vsyncs, summons
+from `1.540` to `1.619`, and the ten level-3 recordings, from which no term was read, from `.673` to
+`.691`. Most films that fall first part from retail in `0x35`, where a duck starts. Which other cost
+of that state is out by as much is open. Grade `disassembly` for the compare, `capture` for the
+cycles.
+
 <a id="a-shouts-window-counts-sectors"></a>
 ### End of a shout's window
 
@@ -224,18 +251,23 @@ path, so its polls take a fixed share of the time and not of the frame. The tabl
 frame's own cycles by that share (`grounded_cost::polled_hblanks`, `CLIP_POLL_SHARE_MILLI`), from
 where the clip's read opens to where its `Pause` lands. It needs no ratio over a frame's work.
 
-Each vertical blank the frame reaches adds its handler where it lands, `252` hblanks in, `514`, then
-every `263`, and the polls stretch the handler as they stretch the work. A frame that ends ahead of
-its first blank pays for none. With the handlers at a mean rate instead, the share reads `.655`; a
-frame holds half a handler less than that rate, so the share is `.658` with each blank in its place.
+Interrupt handlers are not stretched. The kernel runs a handler with the other interrupts masked, so
+the CD's answer waits until it returns and no poll takes time from it. Each vertical blank the frame
+reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`. The frame's own
+interrupts add their time once. A frame that ends ahead of its first blank pays for none.
 
-| Measure | Value |
-|---|---|
-| Share of the time, `397` fully polled frames of sixteen arts recordings, handlers at a mean rate | `.655`, quartiles `.653` to `.657` |
-| The sixteen recordings' own medians | `.653` to `.657` |
-| Those frames on retail's vsync count | `.86` (a ratio over the fitted leaves: `.81` at its best) |
-| Share that puts the most polled passes on retail's vsync count, blanks in their places | `.658` on `1562` passes of `66` arts films (`.89`), `.658` on `454` passes of `12` other films (`.91`) |
-| The same share on `8529` polled frames of the enemy casts' own lines | `.72` (the line's ratio: `.50` at `3.0`) |
+The share is `.684` of the time that is left. It is read off `483` polled states of the Seru casts
+seated in the interpreter, whose work is retail's own:
+
+| Law | Entries under the clamp, median error | Longer frames on retail's vsync count |
+|---|---:|---:|
+| Handlers kept whole, share `.684` | `4.1` hblanks of `114` | `306` of `369` |
+| Handlers stretched, the best share for each column | `6.8` | `296` |
+| Handlers stretched, share `.658` | `11.7` | `252` |
+
+The enemy casts had no part in the reading and agree with it. Over their `193` films the casts whose
+game clock matches the recording throughout go from `90` to `106`, and the mean drift from `.42` to
+`.36` vsyncs. Grade `capture` (runner and films).
 
 A shout's read opens behind its commit's `"ME"` decode: the `CdlSetloc` goes out `17`, `20` or `27`
 hblanks into the pass by the party seat, plus the decode, and the clip's load opens `7` hblanks

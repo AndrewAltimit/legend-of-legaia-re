@@ -51,8 +51,8 @@ bytes of the image, never a dump's filename ([why a filename is not evidence:
 3. **Another image's bytes.** Every image in the band ends in a byte-identical,
    **same-file-offset** run of another extracted image, ending exactly at the
    shorter image's own length - build residue, not shared library code. Nine
-   images end in PROT 0899's (the menu overlay, slot A, a different base),
-   which is what settles the direction. Full argument:
+   images end in PROT 0899's (the menu overlay, slot A, a different base), and that
+   settles the direction of the copy. Full argument:
    [`cast-module.md`](../../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes).
 
 <a id="worklist-runs-that-own-no-dump"></a>
@@ -169,7 +169,7 @@ bytes past the last one.
 `0x801F8504` in the same image is the opposite case and belongs in the table
 above: PROT 0949's own content ends at file `+0x1828` (VA `0x801F8200`), and the
 body at `0x801F8504` is PROT 0948's move-VM stager in 0949's inherited tail. It
-frame-matches there, which is why a dump row once named it under 0949.
+frame-matches there, so a dump row once named it under 0949.
 
 <a id="the-bands-entry-rows-live-on-battlemd"></a>
 

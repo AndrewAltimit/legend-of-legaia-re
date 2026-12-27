@@ -84,7 +84,7 @@
     <li>Game number 11 is the last entry of <code>town01</code>. Its file is number <code>0009</code>, labelled <code>town01</code>.</li>
     <li>Game number 12 is the first entry of <code>town0b</code>. Its file is number <code>0010</code>, and the file's label says <code>town01</code>.</li>
   </ul></div>
-  <p>This is where the name list fits among the steps from the disc to an asset:</p>
+  <p>The name list is used between the disc and an asset as follows:</p>
 <!--SHARED:disc-path:cdname-->
 </section>
 
@@ -92,9 +92,9 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd><code>CDNAME.TXT</code> at the disc root; ASCII, one <code>#define name N</code> per line. Retail loads it into a 16-byte-record table at RAM <code>0x80088758</code></dd>
-    <dt>Numbering</dt><dd><code>N</code> is a raw TOC index; the content lives at extraction entry <code>N &minus; 2</code></dd>
+    <dt>Numbering</dt><dd><code>N</code> is a raw TOC index; the content is at extraction entry <code>N &minus; 2</code></dd>
     <dt>Parser</dt><dd><code>crates/prot/src/cdname.rs</code>: <code>parse_str</code> (tolerant), <code>parse_retail_str</code> / <code>retail_name_table</code> (byte-exact), <code>block_for_extraction_index</code> (applies the &minus;2 rule)</dd>
-    <dt>Confidence</dt><dd>Confirmed - loader traced; the shift is pinned by four retail loader constants and the v12-sidecar placement (<a href="#how-we-know">evidence</a>)</dd>
+    <dt>Confidence</dt><dd>Confirmed - loader traced; the shift is confirmed by four retail loader constants and the v12-sidecar placement (<a href="#how-we-know">evidence</a>)</dd>
     <dt>Used by</dt><dd><a href="../subsystems/asset-loader.html">Asset loader</a>, <code>prot-extract</code> filenames, every scene window in the engine, <a href="../subsystems/boot.html">boot</a></dd>
   </dl>
 </section>
@@ -121,8 +121,8 @@
 
 <section class="doc-section" id="numbering-space">
   <h2>Numbering space</h2>
-  <p>The <code>#define</code> numbers are raw in-RAM PROT-TOC indices, the index space the resolver <code>FUN_8003E8A8</code> consumes. They are not extraction-entry indices.</p>
-  <p>The boot loader copies <code>PROT.DAT</code> verbatim - 8-byte header included - into RAM at <code>0x801C70F0</code> (<a href="prot.html#in-ram-toc">PROT TOC</a>), and the resolver skips the header itself. Raw indices 0 and 1 are the two boot-UI regions, which the extraction does not number, so <strong>raw index = extraction index + 2</strong>. The extractor's <code>NNNN_&lt;name&gt;.BIN</code> filenames use define numbers as extraction indices and are kept that way for stability. A filename label is therefore always shifted by two.</p>
+  <p>The <code>#define</code> numbers are raw in-RAM PROT-TOC indices, the index space the resolver <code>FUN_8003E8A8</code> uses. They are not extraction-entry indices.</p>
+  <p>The boot loader copies <code>PROT.DAT</code> verbatim - 8-byte header included - into RAM at <code>0x801C70F0</code> (<a href="prot.html#in-ram-toc">PROT TOC</a>), and the resolver skips that header. Raw indices 0 and 1 are the two boot-UI regions, which the extraction does not number, so <strong>raw index = extraction index + 2</strong>. The extractor's <code>NNNN_&lt;name&gt;.BIN</code> filenames use define numbers as extraction indices and are kept that way for stability. A filename label is therefore always shifted by two.</p>
   <p><code>legaia_prot::cdname::block_for_extraction_index</code> resolves the retail-space name for an extraction index, and <code>scripts/asset-investigation/cdname_shift_analysis.py</code> reproduces the full quantitative analysis against a local extraction.</p>
   <table>
     <thead><tr><th><code>#define</code></th><th>Raw TOC index</th><th>Extraction entry</th><th>Content</th></tr></thead>
@@ -134,7 +134,7 @@
     </tbody>
   </table>
   <h3 id="block-names-can-be-misleading">Reliability of labels</h3>
-  <p>A block name describes the developers' organisation, not the runtime meaning of every entry inside the block. Any name read off an extraction <em>filename</em> must first be corrected by the +2 shift. The shift explains several apparent mismatches: <code>vab_01</code> "without VAB headers", the <code>move_program_no</code> layout mismatch, and <code>0895_bat_back_dat</code> being <code>init.pak</code>.</p>
+  <p>A block name shows how the developers grouped the files. It does not describe the runtime meaning of every entry in the block. Any name read off an extraction <em>filename</em> must first be corrected by the +2 shift. The shift explains several apparent mismatches: <code>vab_01</code> "without VAB headers", the <code>move_program_no</code> layout mismatch, and <code>0895_bat_back_dat</code> being <code>init.pak</code>.</p>
   <p>If a corrected block name still conflicts with the data, identify the entry from its leading magic number and from the loader-call constant in the executable.</p>
   <p>A comparison with an in-RAM name has to account for the loader's <a href="#the-loader-mangles-long-names">record mangling</a>; five shipped names are affected.</p>
 
@@ -146,7 +146,7 @@
   <ul class="bullets">
     <li><strong>Loader-constant identities.</strong> Retail hard-codes raw-TOC indices for developer-named files, and each constant equals the same-named define (table below).</li>
     <li>Structure of the scene region (defines 3..864). The per-scene <a href="scene-v12-table.html">v12 fixup table</a> recurs once per scene block, and scene block lengths vary (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (the modal slot holds only 41); at &minus;2 all 96 sit at slot 1.</li>
-    <li><strong>Semantic scoring.</strong> Over the name blocks with checkable expectations, shift &minus;2 matches 217/225 decidable entries against 209/225 at shift 0. For example <code>vab_01</code> &rarr; extraction 1070..1192 carries a VAB bank in 121 of its 123 entries (the last two are 2048-byte stubs).</li>
+    <li><strong>Semantic scoring.</strong> Over the name blocks with checkable expectations, shift &minus;2 matches 217/225 decidable entries against 209/225 at shift 0. For example <code>vab_01</code> &rarr; extraction 1070..1192 has a VAB bank in 121 of its 123 entries (the last two are 2048-byte stubs).</li>
   </ul>
   <div class="table-wrap"><table>
     <thead><tr><th>Block (defines)</th><th>Retail raw-TOC constant</th><th>Dev path</th><th>Provenance</th></tr></thead>
@@ -157,7 +157,7 @@
       <tr><td><code>xxx_dat 897..</code></td><td><code>0x381+</code></td><td>overlay slots</td><td><code>FUN_8003EBE4</code> / <code>FUN_8003EC70</code> call <code>FUN_8003E8A8(param + 0x381)</code>; param 2 = field overlay = extraction 0897</td></tr>
     </tbody>
   </table></div>
-  <p>Slot constancy alone admits any shift &le; &minus;1; the identity anchors pin &minus;2 exactly, because the same resolver serves every block.</p>
+  <p>The constant slot alone would allow any shift ≤ −1. The loader constants require −2, because the same resolver is used for every block.</p>
   <p>The rule that a scene's field <code>.MAP</code> is at <code>define &minus; 2</code> follows from the shift. Each scene's <code>.MAP</code> is retail slot 0 of its block, the v12 table slot 1, the event prescript slot 2, and the 7-asset table slot 3.</p>
   <p>The name blocks the semantic score checks are <code>sound_data</code> / <code>sound_data2</code> / <code>level_up</code> / <code>monster_se</code> / <code>music_01</code> / <code>vab_01</code> (expect VAB / SEQ shapes), <code>move_program_no</code> (expect the <code>\DATA\MOV*.STR</code> program table) and <code>other_game</code> (expect <code>OTHER&lt;n&gt;</code> overlay banners).</p>
     </div>
@@ -213,7 +213,7 @@
   <h2>Names in RAM</h2>
   <p>The boot loader <code>FUN_8001D8FC</code> reads <code>CDNAME.TXT</code> into a 4 KB stack buffer and fills a table of 16-byte records at <code>0x80088758</code>. The table is BSS (uninitialised data), so it starts zeroed. For each <code>#define</code> line the loader writes the record twice, in this order:</p>
   <ol class="bullets">
-    <li>Copy the name, unbounded and unterminated. The loop at <code>0x8001D980</code> stores <code>sb v1,0x0(v0)</code> with <code>v0 = 0x80088758 + count*0x10 + i</code>, advancing while the source byte is not a space. There is no length check and no NUL is written. A name is terminated only by table bytes the copy did not reach.</li>
+    <li>Copy the name, unbounded and unterminated. The loop at <code>0x8001D980</code> stores <code>sb v1,0x0(v0)</code> with <code>v0 = 0x80088758 + count*0x10 + i</code>, advancing while the source byte is not a space. There is no length check and no NUL is written. A name ends only where the copy left the table's zero bytes.</li>
     <li>Store the index over <code>+0xC</code> / <code>+0xD</code>. <code>sb a0,0xc(v0)</code> and <code>sb v1,0xd(v0)</code> at <code>0x8001DA78</code> / <code>0x8001DA90</code> run after the copy, so they overwrite name bytes 12 and 13 of a longer name.</li>
   </ol>
   <div class="byte-map" role="img" aria-label="One 16-byte name record: name bytes 0 to 11, the u16 index stored over bytes 12 and 13, then name bytes 14 and 15">
@@ -221,17 +221,17 @@
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x0C</span><span class="bm-name">index</span><span class="bm-size">u16, stored last</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0x0E</span><span class="bm-name">name 14..15</span><span class="bm-size">survives</span></div>
   </div>
-  <p>Read back as a C string, a record holds:</p>
+  <p>Read back as a C string, a record contains:</p>
   <table>
     <thead><tr><th>Name length</th><th>What the record holds</th></tr></thead>
     <tbody>
       <tr><td>&le; 11</td><td>The complete name, terminated by a table zero.</td></tr>
-      <tr><td>12-13</td><td>The name with the index's two bytes overlaid at 12..13 and no terminator of its own, so the read runs into them.</td></tr>
-      <tr><td>14-15</td><td>As above, plus every byte from <code>+0xE</code> on, which is past the index store and survives it.</td></tr>
+      <tr><td>12-13</td><td>The name with the index's two bytes written over 12..13 and no terminator of its own, so the read continues into them.</td></tr>
+      <tr><td>14-15</td><td>As above, plus every byte from <code>+0xE</code> on, which is past the index store and is kept.</td></tr>
       <tr><td>&ge; 16</td><td>Spills into the next record. No shipped name is this long; a modded <code>CDNAME.TXT</code> can be.</td></tr>
     </tbody>
   </table>
-  <p>A record can therefore hold a name of at most 11 bytes. A 12-byte name loses its terminator to the index's low byte, unless that byte happens to be zero. Five shipped names are longer than 11 bytes, and none of them reads back correctly:</p>
+  <p>A record can therefore hold a name of at most 11 bytes. In a 12-byte name the index's low byte overwrites the terminator, unless that byte happens to be zero. Five shipped names are longer than 11 bytes, and none of them reads back correctly:</p>
   <table>
     <thead><tr><th><code>#define</code> name</th><th>Index</th><th>In-RAM C string</th></tr></thead>
     <tbody>
@@ -243,22 +243,22 @@
     </tbody>
   </table>
   <p>In <code>move_program_no</code>, byte 14 (<code>o</code>) is past the index store and is still present, which shows that names are overwritten and not truncated.</p>
-  <p>Names of 16 bytes or more spill into the following record, because indexing is flat from the table base with no bounds check. The next record's own name overwrites the spill from byte 0, and its index store overwrites bytes 12..13, so whatever the spill left between those two ranges survives.</p>
+  <p>Names of 16 bytes or more spill into the following record, because indexing is flat from the table base with no bounds check. The next record's own name overwrites the spill from byte 0, and its index store overwrites bytes 12..13, so any spilled bytes between those two ranges remain.</p>
   <p>The loader also differs from a tolerant reader in two ways:</p>
   <ul class="bullets">
     <li>The loop ends at the first line that does not start with <code>#</code>.</li>
-    <li>A line whose name is empty still emits a record, since only the copy loop is skipped while the index store and the record counter run.</li>
+    <li>A line whose name is empty still emits a record, since only the copy loop is skipped; the index store and the record counter still run.</li>
   </ul>
 
   <h3 id="reading-names-in-the-port">Readers in the port</h3>
-  <p>Tooling in this repo uses the tolerant <code>parse_str</code>, which keeps the full <code>#define</code> spelling. Anything comparing a CDNAME name against what retail holds in RAM must use <code>retail_name_table</code> / <code>parse_retail_str</code>. These return names as bytes, since the index bytes left inside a name are often not valid UTF-8.</p>
-  <p>The disc-gated <code>cdname_retail_parse_disc</code> test pins each shipped name against an independent byte-level record model, and <code>prot-extract retail-names</code> prints the two readings side by side.</p>
+  <p>Tooling in this repo uses the tolerant <code>parse_str</code>, which keeps the full <code>#define</code> spelling. Code that compares a CDNAME name with the name in retail's RAM must use <code>retail_name_table</code> / <code>parse_retail_str</code>. These return names as bytes, since the index bytes left inside a name are often not valid UTF-8.</p>
+  <p>The disc-gated <code>cdname_retail_parse_disc</code> test checks each shipped name against an independent byte-level record model, and <code>prot-extract retail-names</code> prints the two readings side by side.</p>
   <aside class="callout callout-trap"><p class="callout-title">Lossy UTF-8 display</p><p>Rendering a mangled record through a lossy UTF-8 conversion folds every non-ASCII index byte to <code>U+FFFD</code>, and masking that back to 8 bits prints <code>fd</code> for all of them. A <code>0x03CC</code> index then reads as <code>fd 03</code>, which looks like a valid little-endian pair but is wrong.</p></aside>
 
   <h3 id="an-index-can-be-declared-twice">Duplicate indices</h3>
   <p>The retail table is indexed by record number and the tolerant map is keyed by index, so they can have different lengths. <code>CDNAME.TXT</code> declares index <code>990</code> twice (<code>music_test</code>, then <code>music_01</code>), so the retail loader emits two records while <code>parse_str</code>'s <code>BTreeMap&lt;u32, String&gt;</code> keeps only the later name. As a result:</p>
   <ul class="bullets">
-    <li>Comparing the readers by index mis-pairs the earlier record and reports a sixth divergence that does not exist. Compare by declaration order.</li>
+    <li>Comparing the readers by index pairs the earlier record wrongly and reports a sixth difference that does not exist. Compare by declaration order.</li>
     <li>A lookup of "the name at index 990" gives <code>music_01</code>, while retail's own record 117 holds <code>music_test</code>.</li>
   </ul>
 
@@ -271,7 +271,7 @@
       <tr><td>zero (dev station)</td><td><code>h:\prot\cdname.txt</code></td><td><code>FUN_8003E6BC</code>, a host-PC read over the SN / PsyQ debug-station link (<a href="../subsystems/boot.html#debug-flags">boot &sect; debug flags</a>)</td></tr>
     </tbody>
   </table></div>
-  <p><code>main()</code> writes the flag to <code>1</code> at cold boot: <code>jal 0x8003F084</code>, a two-instruction leaf whose whole body is <code>jr ra; li v0,0x1</code>, immediately followed by <code>sh v0,0x5aa(gp)</code> at <code>0x80015F08</code>. There is no other writer (<a href="#flag-sweep">search</a>), so the flag is always <code>1</code> and the loader reads from the disc.</p>
+  <p><code>main()</code> writes the flag to <code>1</code> at cold boot: <code>jal 0x8003F084</code>, a function of two instructions, <code>jr ra; li v0,0x1</code>, immediately followed by <code>sh v0,0x5aa(gp)</code> at <code>0x80015F08</code>. There is no other writer (<a href="#flag-sweep">search</a>), so the flag is always <code>1</code> and the loader reads from the disc.</p>
   
 </section>
 
@@ -279,12 +279,12 @@
   <h2>Case notes</h2>
   <h3 id="exceptions-and-caveats">Entries the name check cannot decide</h3>
 
-      <p>The following entries cannot be scored by name, or look like exceptions. None of them contradicts the uniform &minus;2 shift.</p>
+      <p>The following entries cannot be scored by name, or look like exceptions. None of them contradicts the −2 shift.</p>
       <ul class="bullets">
-        <li><code>level_up</code> entry 0890 is a <a href="data-field.html">DATA_FIELD</a> streaming carrier with its VABs wrapped inside, so a bare-magic check misses it at every shift.</li>
-        <li>Entries 0888 (<code>sound_data2</code>) and 1062 (<code>music_01</code>) carry no VAB header at any shift, and both are identified. 0888 is <a href="bse-dat.html"><code>bse.dat</code></a>, the battle SFX descriptor bank. 1062 is a <strong>SEQ-only</strong> <code>music_01</code> entry: sound-test track 72 (<code>ALNDRA</code>, one of the borrowed placeholder cues on <a href="../reference/music-tracks.html#notable">music tracks</a>), which borrows another entry's bank and ships none.</li>
-        <li>Each of those two entries also ends in a foreign <code>VagAtr</code> tone-table tail copied from a neighbour, which is what a bare-magic sweep sees (<a href="bse-dat.html#residue">bse.dat &sect; the bytes past the table</a>).</li>
-        <li>Only 2 of the 6 <code>other_game</code> entries carry an <code>OTHER&lt;n&gt;</code> banner; the rest are banner-less minigame data, undecidable by name.</li>
+        <li><code>level_up</code> entry 0890 is a <a href="data-field.html">DATA_FIELD</a> stream with its VABs inside, so a check for the magic alone misses it at every shift.</li>
+        <li>Entries 0888 (<code>sound_data2</code>) and 1062 (<code>music_01</code>) have no VAB header at any shift, and both are identified. 0888 is <a href="bse-dat.html"><code>bse.dat</code></a>, the battle SFX descriptor bank. 1062 is a <strong>SEQ-only</strong> <code>music_01</code> entry: sound-test track 72 (<code>ALNDRA</code>, one of the borrowed placeholder cues on <a href="../reference/music-tracks.html#notable">music tracks</a>), which uses another entry's bank and has none of its own.</li>
+        <li>Each of those two entries also ends in a foreign <code>VagAtr</code> tone-table tail copied from a neighbour, which a search for the magic alone finds (<a href="bse-dat.html#residue">bse.dat &sect; the bytes past the table</a>).</li>
+        <li>Only 2 of the 6 <code>other_game</code> entries carry an <code>OTHER&lt;n&gt;</code> banner; the rest are minigame data without a banner, which cannot be checked by name.</li>
         <li>Entry 0893 (<code>summon.dat</code>) opens with a <code>[u32 2][u16 table&hellip;]</code> shape that mimics a sound-address bank, so at shift 0 it falsely appears to match <code>monster_se</code>. Byte comparison shows that it holds texture streaming slots.</li>
         <li>Of the 97 <code>.PCH</code> tables on the disc (<a href="scene-v12-table.html">walk-on triggers</a>), 96 belong to blocks in the scene region. The last is extraction 1227, in the <code>other7</code> block.</li>
         <li>Opaque names (<code>other1</code> / <code>other4</code> / <code>other5</code> / <code>other6</code> / <code>other7</code>, <code>card_data</code>) cannot be scored; nothing about them conflicts with &minus;2.</li>
@@ -307,7 +307,7 @@
     </ul>
     <p>No image outside <code>SCUS_942.54</code> stores to it.</p>
   
-<p>A <code>disp(gp)</code> store carries no address, so a search for the absolute forms alone finds no writer for the flag (<a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra &sect; decompiler artifacts</a>).</p>
+<p>A <code>disp(gp)</code> store does not contain an address, so a search for the absolute forms alone finds no writer for the flag (<a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra &sect; decompiler artifacts</a>).</p>
 </section>
 
 <section class="doc-section" id="how-we-know">

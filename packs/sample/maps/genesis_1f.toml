@@ -56,8 +56,8 @@ chain = { tpage = 28, clut = 32576, tile = 2, width = 6, shade = 72, items = ["g
 [tiles]
 origin = [16, 16]
 rows = [
-  "#######<#######   ___________",
-  "#....bj.jb....#   #:k:NBN:k:%",
+  "_______<_______   ___________",
+  "#.....j.j.....#   #:k:NBN:k:%",
   "#.o.,.,.,.,.o.#   #:O:NNN:O:%",
   "#.............#   #:::::::::%",
   "#,...^^^^^...,#    :::::::::%",
@@ -67,19 +67,19 @@ rows = [
   "#,...^^^^^...,#    :::::::::%",
   "#.............#   #:::::::::%",
   "#.,.,.,.,.,.,.#   #:O:::::O:%",
-  "#.o...j=j...o.#   #c::cxc::c%",
-  "_______>_______   %%%%%%%%%%%",
+  "#.o..bj=jb..o.#   #c::cxc::c%",
+  "#######>#######   %%%%%%%%%%%",
 ]
 
 [tiles.legend]
 # The walls stand: the Sky Gardens Tower's own tile-sized stone block
-# (mesh 10, three storeys) on the north, east and west, and a low generated
-# parapet along the south so the follow camera sees over it. The Hall of
-# Trials turns that round: the follow camera looks south from its north
-# side, so the hall and the gallery keep the low parapet on the camera's
-# side and the tall stone on the far side, where it closes the room in.
-# The hall's east and south walls stand on its raised floor (`%`), so the
-# floor stays level up to them rather than sloping down at the rim.
+# (mesh 10, three storeys) round the far side and the ends, where they
+# close the rooms in, and a low generated parapet along row 0. The follow
+# camera stands past row 0 looking along the rising rows, so a tall wall
+# there would hide the floor behind it. The mesh has no face on its top;
+# the wall caps (`wall_cap_*`, below) put the parapet's stone there.
+# The hall's walls stand on its raised floor (`%`), so the floor stays
+# level up to them rather than sloping down at the rim.
 "#" = { label = "wall", walls = "all", wall = { kind = "mesh", index = 10 } }
 "%" = { label = "wall (hall)", height = 1, walls = "all", wall = { kind = "mesh", index = 10 } }
 "_" = { label = "parapet", walls = "all", wall = { kind = "box", height = 96, tpage = 28, clut = 32576, tile = 2 } }
@@ -120,8 +120,6 @@ facing = 4
 [[spawns]]
 id = "from_above"
 tile = [7, 2]
-# Facing the room, so the follow camera frames it over the low south
-# parapet rather than from behind the tall north wall.
 facing = 4
 
 # Inside the sea gate, back up from the Lantern Isles.
@@ -196,14 +194,45 @@ rect = [23, 10, 23, 10]
 event = { kind = "card_dealer", dealer = "tower" }
 press = true
 
-# The foot of the dais, square in front of the Warden's Stone: stepping up
-# to it is talking to the guide, every time. One tile, so crossing the
-# dais's front edge does not open a conversation.
+# All round the Warden's Stone: the action button there is talking to the
+# guide, from any side.
 [[triggers]]
 id = "warden_stone"
-rect = [7, 8, 7, 8]
+rect = [6, 6, 8, 8]
 event = { kind = "talk", npc = "tower_guide" }
 press = true
+
+# What the stone says when no quest has a line for it, the first open one.
+[[triggers]]
+id = "stone_silent"
+rect = [6, 6, 8, 8]
+event = { kind = "dialog", line = "stone_silent" }
+press = true
+idle = true
+requires = { flags = ["breath_released"] }
+
+[[triggers]]
+id = "stone_vigil"
+rect = [6, 6, 8, 8]
+event = { kind = "dialog", line = "guide_vigil_active" }
+press = true
+idle = true
+requires = { flags = ["throne_broken"] }
+
+[[triggers]]
+id = "stone_climb"
+rect = [6, 6, 8, 8]
+event = { kind = "dialog", line = "guide_climb" }
+press = true
+idle = true
+requires = { flags = ["tower_open"] }
+
+[[triggers]]
+id = "stone_faint"
+rect = [6, 6, 8, 8]
+event = { kind = "dialog", line = "guide_faint" }
+press = true
+idle = true
 
 # The bell in the Hall of Trials' niche offers the training gauntlet, as
 # often as wanted: the tile under it, at the top of the niche, is a dead
@@ -219,10 +248,17 @@ press = true
 # face.
 [[triggers]]
 id = "trial_stone"
-rect = [23, 7, 23, 7]
+rect = [23, 6, 23, 7]
 event = { kind = "dialog", line = "challenge_board" }
 press = true
 requires = { quests = ["tower_trial"] }
+
+[[triggers]]
+id = "trial_stone_dark"
+rect = [23, 6, 23, 7]
+event = { kind = "dialog", line = "trial_stone_dark" }
+press = true
+idle = true
 
 # The landing by the stair down is a rest point: the party recovers, and
 # may write a save.
@@ -250,10 +286,12 @@ id = "east_wing"
 rect = [11, 4, 13, 8]
 table = "tower_1f_wings"
 
-# The Warden's Stone: the base pack's altar block (mesh 37).
+# The Warden's Stone: the pack's own model (`assets/models/warden_stone.glb`),
+# a leaning monolith on a stepped plinth with living roots round its foot
+# and a seam of light down each broad face.
 [[props]]
 id = "warden_stone"
-mesh = { object = 37 }
+mesh = { asset = "models/warden_stone.glb" }
 tile = [7, 6]
 solid = true
 
@@ -405,28 +443,32 @@ id = "brazier_stair_up_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [6, 1]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 10 }
+line = "look_brazier"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
 id = "brazier_stair_up_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [8, 1]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 12 }
+line = "look_brazier"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
 id = "brazier_stair_down_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [6, 11]
 solid = true
-light = { color = [255, 140, 60], radius = 460, height = 140, flicker = 0.35, period = 11 }
+line = "look_brazier"
+light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 11 }
 
 [[props]]
 id = "brazier_stair_down_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [8, 11]
 solid = true
-light = { color = [255, 140, 60], radius = 460, height = 140, flicker = 0.35, period = 13 }
+line = "look_brazier"
+light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 13 }
 
 [[props]]
 id = "brazier_niche_w"
@@ -434,7 +476,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [20, 1]
 offset = [0, 0, -16]
 solid = true
-light = { color = [255, 150, 70], radius = 560, height = 140, flicker = 0.35, period = 9 }
+line = "look_brazier"
+light = { color = [255, 150, 70], radius = 640, height = 250, flicker = 0.35, period = 9 }
 
 [[props]]
 id = "brazier_niche_e"
@@ -442,7 +485,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [26, 1]
 offset = [0, 0, -16]
 solid = true
-light = { color = [255, 150, 70], radius = 560, height = 140, flicker = 0.35, period = 14 }
+line = "look_brazier"
+light = { color = [255, 150, 70], radius = 640, height = 250, flicker = 0.35, period = 14 }
 
 # The gauntlet bell: a bronze lantern-bell (`assets/models/lantern.glb`)
 # hung high over the niche, swinging a little as if just struck.
@@ -465,23 +509,25 @@ tile = [23, 6]
 solid = true
 light = { color = [255, 120, 80], radius = 600, height = 180, flicker = 0.1, period = 50 }
 
-# Red banners (`assets/models/banner_red.glb`) hang against the north wall
-# either side of the stair up, behind its braziers.
+# Red banners (`assets/models/banner_red.glb`) hang on the far wall either
+# side of the stair down, behind its braziers.
 [[props]]
 id = "banner_stair_w"
 mesh = { asset = "models/banner_red.glb" }
-tile = [5, 1]
+tile = [5, 11]
 hangs = true
-offset = [0, 40, -48]
+rotation = [0.0, 180.0, 0.0]
+offset = [0, 120, 44]
 scale = 1.2
 animate = [{ kind = "sway", axis = "x", degrees = 2.5, period = 150 }]
 
 [[props]]
 id = "banner_stair_e"
 mesh = { asset = "models/banner_red.glb" }
-tile = [9, 1]
+tile = [9, 11]
 hangs = true
-offset = [0, 40, -48]
+rotation = [0.0, 180.0, 0.0]
+offset = [0, 120, 44]
 scale = 1.2
 animate = [{ kind = "sway", axis = "x", degrees = 2.5, period = 160, phase = 0.5 }]
 
@@ -566,7 +612,7 @@ yaw = [0.0, 0.0]
 mood = "cave"
 lamps = [
   # The Warden's Stone glows a cold blue.
-  { id = "stone", tile = [7, 6], offset = [0, 140, 0], color = [110, 160, 255], radius = 760, flicker = 0.1, period = 40 },
+  { id = "stone", tile = [7, 5], offset = [0, 90, 0], color = [64, 96, 160], radius = 700, flicker = 0.1, period = 40 },
   # Daylight from the high windows, falling on the dais (the beams below).
   { id = "window_light", tile = [7, 6], offset = [0, 760, 0], color = [255, 238, 200], radius = 1100, breathe = 0.12, breathe_period = 480 },
   # The root glowing far down the shaft, and its light on the bridge.
@@ -581,18 +627,14 @@ lamps = [
   { id = "hall", tile = [23, 4], offset = [0, 260, 0], color = [255, 190, 130], radius = 900 },
   { id = "stall", tile = [23, 10], offset = [0, 200, 0], color = [255, 210, 150], radius = 480, flicker = 0.08, period = 45 },
   # Rootlight: a breathing green over each shrub on the Genesis root.
-  { id = "rootlight_0", tile = [1, 5], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 240 },
-  { id = "rootlight_1", tile = [1, 7], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 260 },
-  { id = "rootlight_2", tile = [4, 5], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 280 },
-  { id = "rootlight_3", tile = [4, 7], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 240 },
-  { id = "rootlight_4", tile = [5, 5], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 260 },
-  { id = "rootlight_5", tile = [9, 5], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 280 },
-  { id = "rootlight_6", tile = [5, 7], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 240 },
-  { id = "rootlight_7", tile = [9, 7], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 260 },
-  { id = "rootlight_8", tile = [6, 8], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 280 },
-  { id = "rootlight_9", tile = [8, 8], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 240 },
-  { id = "rootlight_10", tile = [6, 4], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 260 },
-  { id = "rootlight_11", tile = [8, 4], offset = [0, 40, 0], color = [120, 255, 160], radius = 520, breathe = 0.6, breathe_period = 280 },
+  { id = "rootlight_0", tile = [1, 5], offset = [10, 40, -20], color = [120, 255, 160], radius = 342, breathe = 0.5, breathe_period = 240 },
+  { id = "rootlight_1", tile = [1, 7], offset = [-10, 40, 20], color = [120, 255, 160], radius = 380, breathe = 0.5, breathe_period = 260 },
+  { id = "rootlight_2", tile = [5, 4], offset = [-30, 40, -20], color = [120, 255, 160], radius = 418, breathe = 0.5, breathe_period = 280 },
+  { id = "rootlight_3", tile = [9, 4], offset = [30, 40, -20], color = [120, 255, 160], radius = 380, breathe = 0.5, breathe_period = 240 },
+  { id = "rootlight_4", tile = [5, 8], offset = [-30, 40, 20], color = [120, 255, 160], radius = 380, breathe = 0.5, breathe_period = 260 },
+  { id = "rootlight_5", tile = [9, 8], offset = [30, 40, 20], color = [120, 255, 160], radius = 418, breathe = 0.5, breathe_period = 280 },
+  { id = "rootlight_6", tile = [4, 5], offset = [20, 40, 10], color = [120, 255, 160], radius = 266, breathe = 0.5, breathe_period = 240 },
+  { id = "rootlight_7", tile = [10, 7], offset = [-20, 40, -10], color = [120, 255, 160], radius = 266, breathe = 0.5, breathe_period = 260 },
 ]
 
 # The dais breathes: a slow pulse rolls out from the Warden's Stone across
@@ -622,7 +664,7 @@ tilt = 14.0
 angle = 270.0
 width = [90, 190]
 color = [255, 240, 205]
-intensity = 105
+intensity = 60
 profile = "fall"
 pool = true
 breathe = 0.12
@@ -639,7 +681,7 @@ tilt = 14.0
 angle = 270.0
 width = [60, 120]
 color = [255, 240, 205]
-intensity = 80
+intensity = 60
 profile = "fall"
 pool = true
 breathe = 0.15
@@ -655,7 +697,7 @@ tilt = 14.0
 angle = 270.0
 width = [60, 120]
 color = [255, 240, 205]
-intensity = 80
+intensity = 60
 profile = "fall"
 pool = true
 breathe = 0.15
@@ -666,9 +708,9 @@ seed = 103
 [[beams]]
 id = "root_glow"
 tile = [16, 10]
-offset = [0, -250, 0]
-height = 900
-width = [150, 100]
+offset = [0, -900, 0]
+height = 1500
+width = [190, 170]
 color = [120, 255, 160]
 intensity = 95
 profile = "rise"
@@ -715,6 +757,8 @@ seed = 192
 
 # Mist curls over the outer ring and the entrance hall.
 [fog]
+strength = 0.35
+color = [225, 235, 255]
 regions = [
   { rect = [1, 1, 13, 3], angle = 90.0, spread = 40.0, speed = 18 },
   { rect = [1, 9, 13, 11], angle = 270.0, spread = 40.0, speed = 18 },
@@ -734,9 +778,8 @@ present = { flags = ["cutscene.tower_intro"] }
 line_after = "familiar_rest"
 after = { flags = ["breath_released"] }
 
-# The octagonal pillars and the carved face pillars flanking the dais, as
-# decorations on their solid bases. The Sky Gardens Tower authors their
-# tops as untextured black caps - its pillars run up into a dark ceiling the
+# The octagonal pillars, as decorations on their solid bases. The Sky
+# Gardens Tower authors their tops as untextured black caps - its pillars run up into a dark ceiling the
 # retail camera never sees over - so each wears a stone octagon decal at
 # its top here, the angle the Atrium's far camera looks from.
 [[decor]]
@@ -763,16 +806,16 @@ scale = 0.6
 rotation = [0.0, 33.0, 0.0]
 
 [[decor]]
-mesh = { object = 19 }
+mesh = { object = 20 }
 tile = [3, 6]
-rotation = [0.0, 90.0, 0.0]
-scale = 0.8
+rotation = [0.0, 11.0, 0.0]
+scale = 0.6
 
 [[decor]]
-mesh = { object = 19 }
+mesh = { object = 20 }
 tile = [11, 6]
-rotation = [0.0, 270.0, 0.0]
-scale = 0.8
+rotation = [0.0, 11.0, 0.0]
+scale = 0.6
 
 [[decals]]
 id = "pillar_caps"
@@ -808,47 +851,45 @@ sides = 8
 yaw = [55.5, 55.5]
 
 [[decals]]
-cell = { tpage = 28, clut = 32576, tile = 3 }
+cell = { tpage = 28, clut = 32576, tile = 0 }
 tile = [3, 6]
-offset = [0, 308, 0]
-size = [224, 224]
+offset = [0, 270, 0]
+size = [172, 172]
 sides = 8
-yaw = [22.5, 22.5]
+yaw = [33.5, 33.5]
 
 [[decals]]
-cell = { tpage = 28, clut = 32576, tile = 3 }
+cell = { tpage = 28, clut = 32576, tile = 0 }
 tile = [11, 6]
-offset = [0, 308, 0]
-size = [224, 224]
+offset = [0, 270, 0]
+size = [172, 172]
 sides = 8
-yaw = [22.5, 22.5]
+yaw = [33.5, 33.5]
 
-# Moss creeping out from the walls and round the dais: the Sky Gardens'
-# mossy flagstones (page 28 through its green palette), round patches in a
-# cluster brush - thick at the corners, gone by the middle of the floor.
+# Caps for the tall walls: the stone block's mesh stops at its sides.
 [[decals]]
-id = "moss_nw"
-cell = { tpage = 28, clut = 32577, tile = 4 }
-cells = [{ tpage = 28, clut = 32577, tile = 5 }, { tpage = 28, clut = 32577, tile = 12 }]
-rect = [1, 1, 6, 5]
-density = 0.9
-seed = 3101
-size = [90, 90]
-size_jitter = 0.35
-sides = 9
-jitter = 40
+id = "wall_cap_atrium"
+cell = { tpage = 28, clut = 32576, tile = 2 }
+rect = [0, 1, 18, 12]
+on = "#%"
+density = 1.0
+jitter = 0
+offset = [0, 385, 0]
+size = [128, 128]
+sides = 4
+yaw = [0.0, 0.0]
 
 [[decals]]
-id = "moss_se"
-cell = { tpage = 28, clut = 32577, tile = 4 }
-cells = [{ tpage = 28, clut = 32577, tile = 5 }, { tpage = 28, clut = 32577, tile = 12 }]
-rect = [9, 8, 13, 11]
-density = 0.8
-seed = 3102
-size = [90, 90]
-size_jitter = 0.35
-sides = 9
-jitter = 40
+id = "wall_cap_hall"
+cell = { tpage = 28, clut = 32576, tile = 2 }
+rect = [18, 1, 28, 12]
+on = "#%"
+density = 1.0
+jitter = 0
+offset = [0, 385, 0]
+size = [128, 128]
+sides = 4
+yaw = [0.0, 0.0]
 
 # Cracked and worn flagstones breaking up the floor's grid.
 [[decals]]
@@ -991,35 +1032,25 @@ count = 20
 velocity = [0.0, 1.4, 0.0]
 seed = 183
 
-# Moss gathers in the Hall of Trials' far corners, either side of the stall.
-[[decals]]
-id = "moss_hall"
-cell = { tpage = 28, clut = 32577, tile = 4 }
-cells = [{ tpage = 28, clut = 32577, tile = 5 }, { tpage = 28, clut = 32577, tile = 12 }]
-rect = [19, 9, 21, 11]
-density = 0.6
-seed = 3104
-size = [90, 90]
-size_jitter = 0.35
-sides = 9
-jitter = 40
+# The Genesis root itself (`assets/models/root_column.glb`), climbing the
+# shaft on either side of the bridge.
+[[decor]]
+mesh = { asset = "models/root_column.glb" }
+tile = [16, 3]
+hangs = true
 
-[[decals]]
-cell = { tpage = 28, clut = 32577, tile = 4 }
-cells = [{ tpage = 28, clut = 32577, tile = 5 }, { tpage = 28, clut = 32577, tile = 12 }]
-rect = [25, 9, 27, 11]
-density = 0.6
-seed = 3105
-size = [90, 90]
-size_jitter = 0.35
-sides = 9
-jitter = 40
+[[decor]]
+mesh = { asset = "models/root_column.glb" }
+tile = [17, 9]
+rotation = [0.0, 200.0, 0.0]
+offset = [0, -90, 0]
+hangs = true
 
 # ---------------------------------------------------------------------------
 # Rootlight. The tower stands on a root of the first Genesis Tree, and
 # the Warden's Stone was cut from it. The root comes up the sea stair:
-# shrubs grown in the cracks inside the sea gate, then a ring of them on
-# the dais round the stone, where the glow is strongest.
+# shrubs grown in the cracks inside the sea gate, then a pair at each
+# corner of the dais round the stone, where the glow is strongest.
 # Each is a leafy sapling (`vell` mesh 41) with a breathing lamp of its
 # own (`[lighting]`, `rootlight_*`); its motes draw only under enhanced
 # lighting (`with_lighting`), so the retail-faithful look keeps the plain shrub.
@@ -1028,82 +1059,60 @@ jitter = 40
 [[decor]]
 mesh = { scene = "vell", object = 41 }
 tile = [1, 5]
+offset = [10, 0, -20]
 rotation = [0.0, 0.0, 0.0]
-scale = 1.60
+scale = 0.90
 
 [[decor]]
 mesh = { scene = "vell", object = 41 }
 tile = [1, 7]
+offset = [-10, 0, 20]
 rotation = [0.0, 137.0, 0.0]
-scale = 1.70
+scale = 1.00
+
+[[decor]]
+mesh = { scene = "vell", object = 41 }
+tile = [5, 4]
+offset = [-30, 0, -20]
+rotation = [0.0, 274.0, 0.0]
+scale = 1.10
+
+[[decor]]
+mesh = { scene = "vell", object = 41 }
+tile = [9, 4]
+offset = [30, 0, -20]
+rotation = [0.0, 51.0, 0.0]
+scale = 1.00
+
+[[decor]]
+mesh = { scene = "vell", object = 41 }
+tile = [5, 8]
+offset = [-30, 0, 20]
+rotation = [0.0, 188.0, 0.0]
+scale = 1.00
+
+[[decor]]
+mesh = { scene = "vell", object = 41 }
+tile = [9, 8]
+offset = [30, 0, 20]
+rotation = [0.0, 325.0, 0.0]
+scale = 1.10
 
 [[decor]]
 mesh = { scene = "vell", object = 41 }
 tile = [4, 5]
-rotation = [0.0, 274.0, 0.0]
-scale = 1.80
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [4, 7]
-rotation = [0.0, 51.0, 0.0]
-scale = 1.60
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [5, 5]
-rotation = [0.0, 188.0, 0.0]
-scale = 1.70
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [9, 5]
-rotation = [0.0, 325.0, 0.0]
-scale = 1.80
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [5, 7]
+offset = [20, 0, 10]
 rotation = [0.0, 102.0, 0.0]
-scale = 1.60
+scale = 0.70
 
 [[decor]]
 mesh = { scene = "vell", object = 41 }
-tile = [9, 7]
+tile = [10, 7]
+offset = [-20, 0, -10]
 rotation = [0.0, 239.0, 0.0]
-scale = 1.70
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [6, 8]
-rotation = [0.0, 16.0, 0.0]
-scale = 1.80
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [8, 8]
-rotation = [0.0, 153.0, 0.0]
-scale = 1.60
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [6, 4]
-rotation = [0.0, 290.0, 0.0]
-scale = 1.70
-
-[[decor]]
-mesh = { scene = "vell", object = 41 }
-tile = [8, 4]
-rotation = [0.0, 67.0, 0.0]
-scale = 1.80
+scale = 0.70
 
 # What the player can stop and look at (dialog.toml).
-[[triggers]]
-id = "rootlight_stone"
-rect = [6, 8, 6, 8]
-event = { kind = "dialog", line = "rootlight_stone" }
-press = true
-
 [[triggers]]
 id = "mural_roots"
 rect = [2, 1, 2, 1]

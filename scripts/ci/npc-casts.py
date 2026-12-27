@@ -19,8 +19,9 @@ Every placement is compared word for word, not on a falloff: parked or drawn,
 position, heading, clip and its step, model, scale, tint, and the flag bits
 that hide it, hold its height or change its draw order. A placement that its own motion stream
 walks is scored on what the stream does not decide. The finished beats' seats
-the still corpus copies are off, so a difference here can be a placement that
-an earlier cutscene moved: `scripts/ci/npc-casts-baseline.json` holds those.
+the still corpus copies are off. For a placement that differs the port plays
+the finished events that name it, and it is the same where one of them leaves
+it as retail has it.
 See `docs/tooling/npc-casts.md`.
 Recordings are retail-derived: never commit them.
 """
@@ -29,6 +30,7 @@ import csv
 import gzip
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -50,12 +52,19 @@ DOOR_STATE = "drake_castle_to_worldmap"
 WINDOW, WINDOW_LEN = 0x84140, 0x1A18
 FLAG_BANK, FLAG_LEN = 0x85758 - WINDOW, 0x200
 PARK = 16256
+# How far a motion stream carries a placement that starts on the park tile
+# (`town0e` 31 walks a closed course of four tiles each way).
+PARK_REACH = 1024
+# The most units a stream walks a placement in one game frame.
+WALK_FRAME = 16
 # `+0x10`: hidden, the held animation, the talk / sort / bank classes, the
 # shadow drop and the held height. Bit 23, the draw-order bit the floor sampler
 # writes, is read on a drawn placement only: retail leaves a culled one's.
 FLAGS = {0: "hidden", 17: "talk", 20: "bit20", 21: "shadow", 22: "bit22", 24: "bank", 29: "height", 31: "near"}
 SORT = 0x0080_0000
 CULLED = 2
+# The longest field frame, in vsyncs.
+GAME_FRAME = 4
 
 
 def casts(path):
@@ -203,7 +212,8 @@ def run(exe, dst, library, manifest, names, jobs, out, banks=None):
         shutil.copy(banks / f"{n}.flags", dst)
     r = engine(exe, "--library", library, "--manifest", manifest, "--out", out / "rc", "--jobs", jobs,
                "--filter", ",".join("=" + n for n in names),
-               env={"LEGAIA_DIAG_NPC_CENSUS": str(dst), "LEGAIA_DIAG_NO_PLACEMENT_SEATS": "1"})
+               env={"LEGAIA_DIAG_NPC_CENSUS": str(dst), "LEGAIA_DIAG_NO_PLACEMENT_SEATS": "1",
+                    "LEGAIA_DIAG_NPC_EVENTS": "1"})
     if r.returncode:
         print(r.stderr[-600:])
 
@@ -211,19 +221,43 @@ def run(exe, dst, library, manifest, names, jobs, out, banks=None):
 # ---- the comparison --------------------------------------------------------
 
 def parked(r):
-    return r["x"] >= PARK and r["z"] >= PARK
+    """Whether it stands on the park tile, or on a course around it."""
+    edge = PARK - PARK_REACH if r["ambient"] else PARK
+    return r["x"] >= edge and r["z"] >= edge
+
+
+def on_bearing(rows, r, flat):
+    """Whether `r` is turned to `flat`, where that walker stands or stood up to
+    a game frame ago: the turn runs ahead of the walk."""
+    at = rows[flat]
+    way = at["heading"] * math.pi / 2048
+    for back in range(WALK_FRAME + 1):
+        x, z = r["x"] - at["x"] - back * math.sin(way), r["z"] - at["z"] - back * math.cos(way)
+        if (x or z) and abs((r["heading"] - math.atan2(x, z) * 2048 / math.pi + 2048) % 4096 - 2048) <= 2:
+            return True
+    return False
+
+
+def same_watch(retail, port, f):
+    """A script keeps it turned to somebody a motion stream walks: each side
+    faces its own."""
+    r, e = retail[f], port[f]
+    to = r["watch"]
+    return (to in retail and to in port and retail[to]["ambient"] and port[to]["ambient"]
+            and on_bearing(retail, r, to) and on_bearing(port, e, to))
 
 
 def read(path):
-    """`(script phase, {flat: row}, {flat: row})`, retail then the engine."""
+    """`(script phase, {flat: row}, {flat: row}, {event: {flat: row}})`:
+    retail, the engine, and what each finished event leaves in the engine."""
     sides, script = {"r": {}, "e": {}}, "none"
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
             script = r["script"]
             row = {k: int(v, 16) if k in ("flags", "tint", "local") else int(v)
                    for k, v in r.items() if k not in ("side", "scene", "script")}
-            sides[r["side"]][row["flat"]] = row
-    return script, sides["r"], sides["e"]
+            sides.setdefault(r["side"], {})[row["flat"]] = row
+    return script, sides.pop("r"), sides.pop("e"), sides
 
 
 def differences(r, e):
@@ -234,7 +268,10 @@ def differences(r, e):
         # Nothing of a parked placement is on the map but its park seat.
         if parked(r) != parked(e):
             return {"parked": [parked(r), parked(e)]}
-        return {} if (r["x"], r["z"]) == (e["x"], e["z"]) else {"seat": [[r["x"], r["z"]], [e["x"], e["z"]]]}
+        # One a motion stream carries drifts along its park tile's row
+        # (`town0e` 31), a walk of its own as on the map.
+        same = r["ambient"] or (r["x"], r["z"]) == (e["x"], e["z"])
+        return {} if same else {"seat": [[r["x"], r["z"]], [e["x"], e["z"]]]}
     out = {}
     own = r["ambient"]
     if not own:
@@ -262,13 +299,70 @@ def differences(r, e):
     return out
 
 
-def score(path):
-    script, retail, port = read(path)
+def compared(retail, port):
+    """`{flat: differences}`."""
     # A placement carries `0x20000`; so does an object its record made
-    # touchable (`31 11`), which the port keeps with the objects.
-    rows = {f: differences(r, port.get(f)) for f, r in retail.items() if f in port}
+    # touchable (`31 11`), which the port keeps with the objects: those are
+    # the flats below the first placement.
+    first = min(port, default=0)
+    rows = {f: differences(r, port.get(f)) for f, r in retail.items()
+            if f in port or first < f <= r["last"] and r["flags"] & 0x20000}
+    for f, d in rows.items():
+        if "heading" in d and same_watch(retail, port, f):
+            del d["heading"]
+    return rows
+
+
+def between(r, a, b):
+    """Whether retail's placement is on the step the port takes from `a` to
+    `b`: its class, model, scale and clip are those of one of them, and its
+    seat, height, heading and tint lie from the one to the other."""
+    if r["ambient"] or parked(r) or parked(a) or parked(b):
+        return False
+    moving = {"seat", "y", "heading", "tint"}
+    if not any(set(differences(r, x)) <= moving for x in (a, b)):
+        return False
+
+    def on_way(v, lo, hi):
+        return min(lo, hi) <= v <= max(lo, hi)
+
+    turn = (b["heading"] - a["heading"] + 2048) % 4096 - 2048
+    at = (r["heading"] - a["heading"] + 2048) % 4096 - 2048
+    # The tint of a placement with no blend draws nothing.
+    tints = [[x["tint"] >> k & 0xFF if x["blend"] else 0 for k in (0, 8, 16)] + [x["blend"]] for x in (r, a, b)]
+    return (all(on_way(r[k], a[k], b[k]) for k in ("x", "y", "z")) and on_way(at, 0, turn)
+            and all(map(on_way, *tints)))
+
+
+def in_frame(retail, port, around, f):
+    """Whether placement `f` is retail's within `GAME_FRAME` vsyncs of the
+    moment a running script was met: the script and the walk beside it land on
+    different vsyncs of one game frame."""
+    near = {t: c for t, c in around.items() if abs(t) <= GAME_FRAME} | {0: port}
+    line = [near[t][f] for t in sorted(near) if f in near[t]]
+    return (any(not compared({f: retail[f]}, {f: x})[f] for x in line)
+            or any(between(retail[f], a, b) for a, b in zip(line, line[1:])))
+
+
+def score(path):
+    script, retail, port, sides = read(path)
+    events = {k: cast for k, cast in sides.items() if k[0] == "p"}
+    around = {int(k[1:]): cast for k, cast in sides.items() if k[0] == "t"}
+    rows = compared(retail, port)
+    # A finished event moved it: the port's own run of the event leaves it
+    # where retail's did.
+    moved = {}
+    for f, d in rows.items():
+        by = [k for k, cast in events.items() if d and f in cast and not differences(retail[f], cast[f])]
+        if by:
+            moved[f] = by[0]
+            rows[f] = {}
+    phase = [f for f, d in rows.items() if d and "absent" not in d and in_frame(retail, port, around, f)]
+    for f in phase:
+        rows[f] = {}
     extra = [f for f, e in port.items() if f not in retail and not parked(e)]
     return {"script": script, "placements": len(rows), "own": sum(retail[f]["ambient"] for f in rows),
+            "events": moved, "phase": phase,
             "off": {f"{f} {k}": v for f, d in rows.items() for k, v in d.items()} | {f"{f} extra": [None, 1] for f in extra}}
 
 
@@ -313,6 +407,18 @@ def self_test():
     assert differences(park, dict(park, z=16256)) == {"seat": [[16320, 16320], [16320, 16256]]}
     assert differences(r, dict(r, y=40)) == {"y": [0, 40]}
     assert differences(dict(r, flags=0x20002), dict(r, y=40)) == {}
+    # A watcher of a walker: each side is turned to its own.
+    walker = dict(r, flat=2, z=640, ambient=1)
+    mine, theirs = dict(r, heading=2048, watch=2, last=2), dict(r, heading=3072, watch=2, last=2)
+    far = dict(walker, x=640, z=64)
+    assert compared({1: mine, 2: walker}, {1: theirs, 2: far})[1] == {}
+    assert compared({1: mine, 2: walker}, {1: dict(theirs, heading=900), 2: far})[1]
+    # On the step the port takes, and past it.
+    a, b = dict(r, last=1), dict(r, x=72, last=1)
+    assert in_frame({1: dict(a, x=70)}, {1: b}, {-1: {1: a}}, 1)
+    assert not in_frame({1: dict(a, x=60)}, {1: b}, {-1: {1: a}}, 1)
+    assert not in_frame({1: dict(a, x=70)}, {1: b}, {-GAME_FRAME - 1: {1: a}}, 1)
+    assert not in_frame({1: dict(a, x=70, clip=5)}, {1: b}, {-1: {1: a}}, 1)
     print("npc-casts self-test ok")
 
 
@@ -363,7 +469,8 @@ def main():
     for kind in ("state", "cast"):
         some = [r for n, r in rows.items() if n.startswith(kind)]
         print(f"{len(some)} {kind}s, {sum(not r['off'] for r in some)} the same; "
-              f"{sum(r['placements'] for r in some)} placements, {sum(r['own'] for r in some)} on a motion stream")
+              f"{sum(r['placements'] for r in some)} placements, {sum(r['own'] for r in some)} on a motion stream, "
+              f"{sum(len(r['events']) for r in some)} where a finished event left them")
     print("off: " + (", ".join(f"{k} {n}" for k, n in sorted(parts.items())) or "none"))
     missing = [c[0] for c in todo if not recording(cache, c[0]).is_file()]
     if missing:

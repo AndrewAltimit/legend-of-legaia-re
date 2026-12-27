@@ -91,7 +91,11 @@ The system channel's store is `World::tick_field_system_channel_clip_reset`, run
 
 ### Script writers
 
-Op `0x22` `EXEC_MOVE` (`0x801DE998..0x801DEAB8`) and the player arm of op `4C 51` (`0x801E1954..0x801E1A3C`) each test the context against `_DAT_8007C364`, store their clip operand into `_DAT_8007BDD8`, and run the pick and bind at once. The port routes both through `World::field_player_script_clip`. `4C 51` first writes the party-bank bit from its depth byte's bit 7 on the resolved actor, the player included (`0x801E1828..0x801E1858`), so a player seat with a depth below `0x80` picks scene record `move_id - 1` ([sub-1](../script-vm-menuctrl.md#sub-1-the-seat-binds-its-move-clip)). Disc-gated coverage: `engine-session/tests/rugi_arrival_player_clip_disc.rs` (Vahn's flight into Rogue's Tower, and every shipped player seat of that shape binding its scene record).
+Op `0x22` `EXEC_MOVE` (`0x801DE998..0x801DEAB8`) and the player arm of op `4C 51` (`0x801E1954..0x801E1A3C`) each test the context against `_DAT_8007C364`, store their clip operand into `_DAT_8007BDD8`, and run the pick and bind at once. The port routes both through `World::field_player_script_clip`.
+
+Both ops also store `-2` over the bound clip id `+0x5E` before the bind (`0x801DE9A8..0x801DE9B4`, `0x801E1964`), so an op that names the clip already playing starts it from its first frame (`World::seat_player_poked_party_clip`).
+
+`4C 51` first writes the party-bank bit from its depth byte's bit 7 on the resolved actor, the player included (`0x801E1828..0x801E1858`), so a player seat with a depth below `0x80` picks scene record `move_id - 1` ([sub-1](../script-vm-menuctrl.md#sub-1-the-seat-binds-its-move-clip)). Disc-gated coverage: `engine-session/tests/rugi_arrival_player_clip_disc.rs` (Vahn's flight into Rogue's Tower, and every shipped player seat of that shape binding its scene record).
 
 A script ExecMove on the player (`A2 F8 <id>`) with the party-bank bit up strides into the leader's bank; only a pick that binds the **scene** bank also queues the scene-record one-shot the hosts draw over idle / walk (`World::player_move_cue`), and the drain refuses a one-shot whose bone count differs from the player's clips.
 

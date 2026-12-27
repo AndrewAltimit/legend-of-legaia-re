@@ -56,6 +56,7 @@ struct PageAttractLane<'a> {
     fmv: &'a mut crate::play_fmv::FmvState,
     /// `Some(played)` once the lane reported the end this step.
     ended: Option<bool>,
+    load_holds: bool,
 }
 
 impl AttractLane for PageAttractLane<'_> {
@@ -70,6 +71,9 @@ impl AttractLane for PageAttractLane<'_> {
                 false
             }
         }
+    }
+    fn load_holds(&self) -> bool {
+        self.load_holds
     }
 }
 
@@ -197,6 +201,14 @@ impl LegaiaRuntime {
         String::new()
     }
 
+    /// Whether the disc reads around the attract movie hold the screen as
+    /// long as retail's.
+    pub(crate) fn title_load_holds(&self) -> bool {
+        self.scene_host
+            .host()
+            .is_some_and(|h| !h.world.toggles.skip_load_holds)
+    }
+
     /// The attract movie ended (`ended` = `Some(played)` off the lane):
     /// give the score back and count an unplayed movie as a skip.
     fn attract_ended(&mut self, ended: Option<bool>) {
@@ -218,6 +230,7 @@ impl LegaiaRuntime {
     fn open_front_end_title(&mut self, entry: bool) {
         if let Some(host) = self.scene_host.host_mut() {
             host.world.hold_title_rand();
+            host.world.leave_run();
         }
         let seat = self.scene_host.seat();
         self.boot_front_end = Some(if entry {
@@ -312,6 +325,7 @@ impl LegaiaRuntime {
         // too. This page supplies the movie lane - retail's `AttractIdle`
         // arm gives the screen to `fmv_id 0`, which the play page's FMV lane
         // plays - and acts on the step.
+        let load_holds = self.title_load_holds();
         let Some(front_end) = self.boot_front_end.as_mut() else {
             return String::new();
         };
@@ -322,6 +336,7 @@ impl LegaiaRuntime {
         let mut lane = PageAttractLane {
             fmv: &mut self.fmv,
             ended: None,
+            load_holds,
         };
         let step = front_end.step(self.scene_host.seat_mut(), edge, held, &mut lane);
         let ended = lane.ended;
@@ -339,6 +354,7 @@ impl LegaiaRuntime {
                 let mut lane = PageAttractLane {
                     fmv: &mut self.fmv,
                     ended: None,
+                    load_holds,
                 };
                 let settled = self
                     .boot_front_end
@@ -352,6 +368,11 @@ impl LegaiaRuntime {
             }
             FrontEndStep::AttractEnded => {
                 self.attract_ended(ended);
+                String::new()
+            }
+            FrontEndStep::TitleTheme => {
+                #[cfg(target_arch = "wasm32")]
+                let _ = self.play_title_bgm();
                 String::new()
             }
             // The title session is dropped at the hand-off. Retail keeps

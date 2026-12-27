@@ -55,9 +55,9 @@ Pixel widths in real pixels:
 - `vram::Vram` - software model of PSX VRAM (1024×512 R16 framebuffer).
   Used by `legaia-engine-render` for per-primitive texture-page +
   CLUT-row decode in the fragment shader. `upload_tim` lands a CLUT block
-  as a **linear run** of `w * h` halfwords along row `fb_y` (palette `i` at
-  `fb_x + 16*i`), which is what Legaia's loader does, pinned against retail
-  VRAM - not the `w x h` rectangle a stock `LoadImage` writes. For another
+  as a **linear run** of `w * h` halfwords along row `fb_y` (palette `i` at `fb_x +
+  16*i`). Legaia's loader does the same, pinned against retail VRAM; a stock
+  `LoadImage` would write a `w x h` rectangle. For another
   game's TIMs, upload CLUTs with `write_block` until a capture says otherwise.
 - `encode` - the write side: `encode_replacement(original, rgba, w, h, opts)`
   builds a TIM that keeps the original's pixel mode, dimensions, CLUT layout

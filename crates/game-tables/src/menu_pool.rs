@@ -268,6 +268,20 @@ impl MenuLabel {
         }
     }
 
+    /// The stat cell the port's word for a stat stands for (`ATK`, `UDF`,
+    /// ...), for a panel that carries the word.
+    pub fn for_stat(word: &str) -> Option<MenuLabel> {
+        Some(match word {
+            "ATK" => Self::Atk,
+            "UDF" => Self::Udf,
+            "LDF" => Self::Ldf,
+            "SPD" => Self::Spd,
+            "INT" => Self::Int,
+            "AGL" => Self::Agl,
+            _ => return None,
+        })
+    }
+
     /// The root list's seven rows, top to bottom.
     pub const ROOT_ROWS: [MenuLabel; 7] = [
         Self::Items,

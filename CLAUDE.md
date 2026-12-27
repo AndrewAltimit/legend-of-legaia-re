@@ -40,8 +40,8 @@ The committed docs are organised topic-first under `docs/` - public-facing techn
 
 - [`README.md`](README.md) - public project overview, build instructions, license.
 - [`docs/overview.md`](docs/overview.md) - elevator pitch + how the layers stack from disc to sub-asset.
-- [`docs/decomp-recomp-reimplementation.md`](docs/decomp-recomp-reimplementation.md) - the three routes as a case study: this engine and a static recomp of the same game, built over the same months.
-- [`docs/porting-by-reimplementation.md`](docs/porting-by-reimplementation.md) - the general method: reimplementation beside decompilation and static recompilation, the seven steps with their gates, the feedback loops, the traps.
+- [`docs/decomp-recomp-reimplementation.md`](docs/decomp-recomp-reimplementation.md) - decompilation, static recompilation and reimplementation compared, how to choose, and two ports of Legaia (this engine and a static recomp).
+- [`docs/porting-by-reimplementation.md`](docs/porting-by-reimplementation.md) - the porting method in seven steps, with its [worked examples](docs/porting-by-reimplementation-example.md); how to check the result is [`retail-oracle-method.md`](docs/tooling/retail-oracle-method.md).
 - `docs/guides/` - task-oriented user guides: [getting-started](docs/guides/getting-started.md), [extracting-assets](docs/guides/extracting-assets.md), [launcher](docs/guides/launcher.md), [playing-and-viewing](docs/guides/playing-and-viewing.md), [playing-from-a-terminal](docs/guides/playing-from-a-terminal.md), [playing-online](docs/guides/playing-online.md), [android](docs/guides/android.md), [troubleshooting](docs/guides/troubleshooting.md),
   [modding-and-translation](docs/guides/modding-and-translation.md), [translating](docs/guides/translating.md), [making-expansion-packs](docs/guides/making-expansion-packs.md), [modding-sdk](docs/guides/modding-sdk.md), [installing-mods](docs/guides/installing-mods.md), [contributing-mods](docs/guides/contributing-mods.md). The site's guides section carries these plus site-only guides (FAQ, desktop apps, expansion packs, VRChat world).
 

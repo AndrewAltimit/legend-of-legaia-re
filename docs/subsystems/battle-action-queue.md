@@ -10,7 +10,7 @@ The port builds byte-identical queues (`legaia_art::tokenize` plus the byte appl
 |---|---|
 | Queue | `actor[+0x1DF..+0x1F2]`, 16-byte build window (`ACTION_QUEUE_CAP`) inside a 19-byte stream |
 | Strike cursor | `ctx[+0x15]` (`0xFF` = parked) |
-| Category | `actor[+0x1DE]` (`3` = Attack, which is also every Tactical Art) |
+| Category | `actor[+0x1DE]` (`3` = Attack, which includes every Tactical Art) |
 | Queue builder | `FUN_801EED1C` (PROT 0898 file `+0x20504`), called at action-seed state `0x0C` (`0x801E2C7C`) |
 | Learn-on-use check | `FUN_801EFBFC` |
 | Super applier | `FUN_801EF9E4` (file `+0x211CC`) |
@@ -28,7 +28,7 @@ The port builds byte-identical queues (`legaia_art::tokenize` plus the byte appl
 | `0x00` | Terminator (the magic band uses `0xFF`) |
 | `0x0C` / `0x0D` / `0x0E` / `0x0F` | Direction swing: Left / Right / Down (low) / Up (high). Written as `0x0B + dir_code` |
 | `0x19` | Art starter - the art is already known |
-| `0x1A` | `SpecialStarter` - art learned on this use; also the starter the Super applier stamps |
+| `0x1A` | `SpecialStarter` - art learned on this use; the Super applier also writes this starter |
 | `0x1B..0x1E` | Art constants of the Miracle Art and the three Hyper Arts (art ordinals `0..=3`) |
 | `0x1F..` | Art constants of the ordinary arts. Art ordinal `n` is constant `0x1B + n`; art-animation bank record `k` is constant `0x10 + k` |
 | `0x8C..0x8F` | On-disc Miracle rows only: direction bytes with bit 7 set, cleared by the builder's MSB sweep |
@@ -207,7 +207,7 @@ The queue starts as a copy of one of the character's two saved 16-byte arts-inpu
 
 The u16 pair `actor[+0x154]`/`[+0x156]` selects the slot (`sltu` at `0x801DA3A4`), and the two legs are asymmetric. The `[+0x156] < [+0x154]` leg prefers the first string and falls back to the second when its head byte is zero. The other leg reads only the second string and zero-fills on an empty head with no fallback (`beq` at `0x801DA4CC` lands on the `0x801DA51C` zero-fill, never on a `+0x76F` copy). Port: `legaia_engine_battle_vm::battle_action::preseed_action_queue`.
 
-`FUN_801DA59C` writes the queue back after an arts action (category `+0x1DE == 3`, live actor), which is what the next preseed replays. It copies `actor[+0x1DF..+0x1EF]` into the char record's chain slot. The same `[+0x156] < [+0x154]` predicate picks `+0x76F` vs `+0x77F` (`sb` loops at `0x801DA638`/`0x801DA69C`), with no head-byte fallback, so one slot is overwritten. Port: `legaia_engine_battle_vm::battle_action::save_action_queue`.
+`FUN_801DA59C` writes the queue back after an arts action (category `+0x1DE == 3`, live actor), and the next preseed replays it. It copies `actor[+0x1DF..+0x1EF]` into the char record's chain slot. The same `[+0x156] < [+0x154]` predicate picks `+0x76F` vs `+0x77F` (`sb` loops at `0x801DA638`/`0x801DA69C`), with no head-byte fallback, so one slot is overwritten. Port: `legaia_engine_battle_vm::battle_action::save_action_queue`.
 
 Both slots are record-relative `+0x1A7` / `+0x1B7`: the character record base `0x80084708 + slot*0x414` sits `0x5C8` bytes into the live-state window these two address off, so `+0x76F - 0x5C8 = +0x1A7`. `legaia_save` exposes them as `CharacterRecord::auto_command_string` over an `AutoCommandBand` the gauge pair selects. `engine-core` drives both leaves: the write-back on the arts commit and the read at the Attack dispatch, where a replayed string is used in place of the no-input swing roll and an empty one falls back to that roll. See [save-record.md](../formats/save-record.md).
 

@@ -44,8 +44,8 @@ use. With `--monster-pick` the probe sets a breakpoint on `0x801DAF50`, where th
 stores are the ones the AI's own cast arms make (`0x801EB7C0..0x801EB81C`). The rest of the turn
 is retail's.
 
-`--save-inject` then saves the state one vsync later, with the cast queued and nothing else
-changed, for the save library. These states are labelled `<fight>_pre_<spell>` in
+`--save-inject` then saves the state one vsync later, with the cast queued as the only
+change, for the save library. These states are labelled `<fight>_pre_<spell>` in
 `scripts/scenarios.toml` and replay on the fast core with a plain `--caster`:
 
 | State | Cast |

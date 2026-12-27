@@ -198,8 +198,8 @@ pub fn dance_hud_widget_quad(
 /// scores included) from that list.
 /// PORT: FUN_801d231c (`0x801D2320`..`0x801D23AC`) - the HUD driver's slot
 /// permutation. The screen's three boxes are fixed; which dancer's score each
-/// carries is chosen per mode so the **human** dancer always lands in the
-/// centre one. Returns `(centre, left, right)` as indices into
+/// shows is chosen per mode. The human (slot `0`) has the centre box, except
+/// in the finals (mode `1`), where it is the right one. Returns `(centre, left, right)` as indices into
 /// `DAT_801D53CC`.
 ///
 /// Retail's default arm (any mode outside `0..=3`) reads its third index out

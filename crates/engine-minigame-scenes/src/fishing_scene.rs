@@ -236,6 +236,8 @@ impl FishingSceneAssets {
         {
             t.upload_to_vram(&mut vram, false);
         }
+        // The power, life and tension bars' fills sample the resident patch.
+        legaia_render_kernels::system_patch::stand(&mut vram);
         let locomotion = pack_raw
             .as_deref()
             .and_then(|b| character_pack::field_locomotion_anm(b).ok());

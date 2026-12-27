@@ -793,6 +793,8 @@ impl World {
                     self.clock.frame_step,
                     &mut self.dialog.auto_press,
                     &mut self.dialog.cursor_sprites,
+                    confirm && live && !typed,
+                    !frame_pad,
                 );
             }
             // The pager's automatic press (`_DAT_80073F00`, op `4C 89`) is a
@@ -1869,16 +1871,20 @@ pub(in crate::world) fn step_npc_word_op(
     );
     host.world.field_vm.executing_channel = None;
     // A seat (`A3 <id> x z`, `CC <id> 51 x z ..`, `CC <id> C3`) lands on the
-    // NPC's `+0x14` / `+0x18` at once, ending any leg it had in flight.
+    // NPC's `+0x14` / `+0x18` at once, ending any leg it had in flight. A
+    // re-seat has ended it already, and its spawn section may have armed one
+    // of its own (`41 00 01` behind the seat op).
     let reseat = b & 0x7F == 0x4C && id.bytecode.get(id.pc + 2) == Some(&0xC3);
     let effect_op = b & 0x7F == 0x34;
     if reseat || (!effect_op && before != Some((target_ctx.world_x, target_ctx.world_z))) {
         let pos = (target_ctx.world_x as i16, target_ctx.world_z as i16);
         host.world.npcs.positions.insert(slot, pos);
-        host.world.npcs.motions.remove(&slot);
-        host.world.npcs.glide_legs.remove(&slot);
+        if !reseat {
+            host.world.npcs.motions.remove(&slot);
+            host.world.npcs.glide_legs.remove(&slot);
+        }
     }
-    target_ctx.flags |= held;
+    target_ctx.flags |= if reseat { 0 } else { held };
     if let Some(c) = host.world.field_vm.channels.get_mut(ci) {
         c.ctx = target_ctx;
     }
@@ -2176,6 +2182,9 @@ impl World {
         record: &[u8],
     ) -> Option<legaia_engine_dialog::dialog::PanelSubstitutions> {
         let mut map: std::collections::HashMap<(u8, u8), Vec<u8>> = Default::default();
+        if self.toggles.oe_ligature {
+            map.insert(legaia_engine_dialog::dialog::OE_LIGATURE_KEY, Vec::new());
+        }
         for w in record.windows(2) {
             let (esc, arg) = (w[0], w[1]);
             match esc {

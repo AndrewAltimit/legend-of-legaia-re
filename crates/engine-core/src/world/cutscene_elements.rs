@@ -238,6 +238,42 @@ impl World {
         })
     }
 
+    /// How far a camera snap of this pass (op `0x45` with a zero trigger,
+    /// which `FUN_801DE084` writes straight into the globals) moves the stored
+    /// focus off the last published view's. The emitter's node stands behind
+    /// the scripts', so it centres on the focus the snap left:
+    /// `urudre2_jette` raises the particle gate and cuts from `(-14144,
+    /// -9792)` to `(-3904, -4032)` in one pass, and retail's emitter seats its
+    /// eleven sheets about the second.
+    ///
+    /// REF: FUN_801DE084, FUN_801D6058
+    pub(crate) fn snapped_focus_step(&self) -> [i32; 2] {
+        let Some(view) = self.npcs.cull_view.as_ref() else {
+            return [0; 2];
+        };
+        let mut focus = view.focus_stored;
+        for ev in &self.pending_field_events {
+            if let legaia_engine_field::field_events::FieldEvent::CameraConfigure {
+                params,
+                apply_trigger: 0,
+                ..
+            } = ev
+            {
+                for p in params {
+                    match p.slot {
+                        6 => focus[0] = i32::from(p.value as i16),
+                        8 => focus[1] = i32::from(p.value as i16),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        [
+            focus[0] - view.focus_stored[0],
+            focus[1] - view.focus_stored[1],
+        ]
+    }
+
     /// The overworld's element pass, where the tick owes one: behind the walk
     /// that started at `before`, as the field's
     /// ([`Self::follow_focus_step`]).
@@ -426,6 +462,33 @@ mod tests {
         // A second cold entry replaces rather than stacks.
         w.install_field_scene_elements(FieldEntryMode::Cold, span);
         assert_eq!(w.cutscene.elements.len(), 1);
+    }
+
+    /// The focus a snap of this pass leaves is the emitter's; a glide's and
+    /// an absent slot's stay where the view has them.
+    #[test]
+    fn a_camera_snap_moves_the_emitters_focus_on_its_own_pass() {
+        use legaia_engine_field::field_events::FieldEvent;
+        use legaia_engine_vm::field::CameraParam;
+        let mut w = world();
+        assert_eq!(w.snapped_focus_step(), [0, 0], "no view, no step");
+        w.npcs.cull_view = Some(legaia_engine_field::camera::FieldCullView {
+            focus_stored: [-14144, -9792],
+            attr_box: [0, 0, 127, 127],
+            window: [-8, -6, 8, 12],
+        });
+        let beat = |slot, value: i16, apply_trigger| FieldEvent::CameraConfigure {
+            params: vec![CameraParam {
+                slot,
+                value: value as u16,
+            }],
+            apply_trigger,
+            mode: 0,
+        };
+        w.pending_field_events = vec![beat(8, -100, 30)];
+        assert_eq!(w.snapped_focus_step(), [0, 0], "a glide has not moved it");
+        w.pending_field_events = vec![beat(6, -3904, 0)];
+        assert_eq!(w.snapped_focus_step(), [10240, 0]);
     }
 
     #[test]

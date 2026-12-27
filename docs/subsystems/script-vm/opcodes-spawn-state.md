@@ -30,7 +30,7 @@ Live-probe-pinned: the opening chain's `opdeene` / `opstati` / `opurud` entry
 scripts launch their prologue timelines this way (`44 23` / `44 21` / `44 32`). See
 [`cutscene/opening.md`](../cutscene/opening.md#record-spawn-mechanisms-live-probe-pinned).
 
-The opcode is not a counter.
+This opcode was once described as a counter, which is wrong.
 
 The new record takes its first slice in the game frame that spawned it.
 `FUN_80020DE0` appends its context to the actor list, and the list walk
@@ -75,11 +75,7 @@ The town-shop form of the sub-0 payload - `49 00 00 [count][ids..][ASCII name\0]
 - is that layout: `length` is the id count (padding ids included) and the walk
 is the shop name, so the Done arm itself resumes the talk on the line after
 the record ("Thank you!"). `ropeway` P1[24] (`49 00 00 11`, seventeen ids,
-"Items Shop") resumes 32 bytes on. Reading the length from `s6[1]` (`00` in
-every shop) resumed five bytes in, inside the id list, where the second id
-onward decodes as an extended `SysFlag.Set` (`DE DF E0`, index `0x8EE0`). The
-disassembler recognises the record by shape (the same validation the shop
-scanner uses) and sizes it the same way.
+"Items Shop") resumes 32 bytes on. If the length is read from `s6[1]` (`00` in every shop), the script continues five bytes in, inside the id list, and the bytes from the second id on decode as an extended `SysFlag.Set` (`DE DF E0`, index `0x8EE0`). The disassembler recognises the record with the same validation as the shop scanner and calculates its size in the same way.
 
 The Armed park is the town01 name-entry hand-off (P2[3] `+0x02C6`); see
 [`playthrough-coverage.md`](../../tooling/playthrough-coverage.md#s3-captured-the-town01-opening-is-the-name-entry-screen).
@@ -91,8 +87,7 @@ with no test of how the record was reached, and the port opens the screen
 wherever the sub executes - the opening install and a replay of the record
 (a card load, the comparison corpus's resume) alike, and in whichever context
 runs it: `cave01`'s Noa prompt (`49 03 01`) sits in a record that plays as a
-concurrent helper context, not as the modal timeline, and the screen opens and
-parks only that context. The operand names the party slot (`_DAT_8007B450 + 1`
+concurrent helper context, not as the modal timeline, and while the screen is open only that context waits. The operand is the party slot (`_DAT_8007B450 + 1`
 after the `03` sub: `00` = Vahn at the town01 hand-off, `01` = Noa); the
 field overlay's SM runs the screen and writes
 the typed name **live** into the character record's name field at `+0x2A7`
@@ -111,7 +106,7 @@ base `(32, 99)` from the context's `+0xA/+0xC`):
   15 px column pitch, 14 px row pitch, ink 7 white; `|` separators at
   columns 5/11 skipped; blank cells are selectable space glyphs.
 - Working name at `(208, 79)` ink 7; a teal (`ink 5`) `_` caret 6 px after
-  the name, blinking at 75% duty (`frame & 0x18`), gated to the 57 px field.
+  the name, blinking at 75% duty (`frame & 0x18`), limited to the 57 px field.
 - Control bar at `y = 191`, ink 6 gold, three buttons resolved through a
   **`grid[cell + 2]`** sentinel read (`0x66`/`0x64`/`0x65`): "BS" at
   `x = 36` (backspace), the quoted default name at `x = 148` (**restores
@@ -160,7 +155,7 @@ shared compare:
 Sub-ops 5..8 are not absolute jumps and sub-op 4 is not "rand = next PC";
 both readings come from the collapsed decomp switch
 ([threads doc](../../reference/open-rev-eng-threads.md), op-0x4E details).
-Ported: `field_disasm::decode_subops` + `engine-vm` `flow::op_4e`; the world host answers every loader - HP / MP and level off the roster records, `rand()` off the world's one stream, the slot table, gold and coins. The shipped forms lean on the slot table (loader 7 compare 1 is the commonest), gold (loader 3) and the random-chance branch (loader 4).
+Ported: `field_disasm::decode_subops` + `engine-vm` `flow::op_4e`; the world host answers every loader - HP / MP and level from the roster records, `rand()` from the world's one stream, the slot table, gold and coins. The shipped forms lean on the slot table (loader 7 compare 1 is the commonest), gold (loader 3) and the random-chance branch (loader 4).
 
 ## 0x4C MENU_CTRL - outer-nibble dispatch
 

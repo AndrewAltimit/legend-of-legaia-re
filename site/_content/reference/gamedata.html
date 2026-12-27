@@ -17,7 +17,7 @@
 
 <section class="doc-section" id="why">
   <h2>Purpose</h2>
-  <p>The disc yields raw records, such as an art's direction bytes, a spell's MP cost or a monster's stat block, without names and without a second source to check the numbers against. The curated tables supply both.</p>
+  <p>The disc has raw records, such as an art's direction bytes, a spell's MP cost or a monster's stat block, without names and without a second source to check the numbers against. The curated tables provide both.</p>
   <ol class="steps">
     <li><b>Walkthroughs</b><span>Factual columns only - costs, stats, stock, drops.</span></li>
     <li><b><code>data/gamedata/*.toml</code></b><span>Typed tables with stable snake_case keys.</span></li>
@@ -29,7 +29,7 @@
     <li>Art records parsed from the disc get a name and a retail AP cost to check against.</li>
     <li>Item ids seen in cheat codes and inventory bytes resolve to display names.</li>
     <li>Spell records link to MP / element / target; monster records to location and drop tables.</li>
-    <li>Boss stat blocks bracket the <a href="../subsystems/battle-formulas.html">damage-formula</a> work: predicted hits-to-kill must land inside the guide's numbers.</li>
+    <li>Boss stat blocks check the <a href="../subsystems/battle-formulas.html">damage formulas</a>: the predicted number of hits to defeat a boss must agree with the guide's numbers.</li>
   </ul>
 </section>
 
@@ -40,7 +40,7 @@
     <tbody>
       <tr><td>Tan Yong Hua, <em>Legend of Legaia Walkthrough</em> v6.6 (1999)</td><td>Gap-filling; boss-HP estimates from its Master Course commentary</td></tr>
       <tr><td>Psycho Penguin (mcfaddendaman), <em>Legend of Legaia Walkthrough</em> (2001)</td><td>Primary item / art / shop columns; the drop / steal table (PSM Magazine attribution)</td></tr>
-      <tr><td>Meth962, <em>Legend of Legaia 100% Walkthrough</em> v1.11 (FAQ 53721)</td><td>Per-enemy stat columns (from RAM dumps, so they outrank the others), boss movesets and rewards, Seru absorb rates, magic-levelling tables</td></tr>
+      <tr><td>Meth962, <em>Legend of Legaia 100% Walkthrough</em> v1.11 (FAQ 53721)</td><td>Per-enemy stat columns (from RAM dumps, so they are preferred over the others), boss movesets and rewards, Seru absorb rates, magic-levelling tables</td></tr>
       <tr><td>Stann0x</td><td>The music table, contributed directly - see <a href="music-tracks.html">music tracks</a></td></tr>
     </tbody>
   </table>
@@ -74,7 +74,7 @@
 
 <section class="doc-section" id="arts-schema">
   <h2>Schema &middot; Arts</h2>
-  <p>Each art carries a player-facing <code>command</code> (tokens <code>Arms</code> / <code>Ra-Seru</code> / <code>High</code> / <code>Low</code>) <em>and</em> a <code>directions</code> array of raw direction bytes - the prefix that appears in the on-disc art record. The mapping is per character because Noa is left-handed.</p>
+  <p>Each art has a player-facing <code>command</code> (tokens <code>Arms</code> / <code>Ra-Seru</code> / <code>High</code> / <code>Low</code>) <em>and</em> a <code>directions</code> array of raw direction bytes - the prefix that appears in the on-disc art record. The mapping is per character because Noa is left-handed.</p>
   <table>
     <thead><tr><th>Token</th><th>Vahn / Gala</th><th>Noa</th></tr></thead>
     <tbody>
@@ -95,7 +95,7 @@
 
 <section class="doc-section" id="magic-schema">
   <h2>Schema &middot; Magic</h2>
-  <p>21 Seru spells and 8 Ra-Seru summons. <code>element</code> is one of eight lowercase values (<code>fire</code> &hellip; <code>evil</code>); <code>target</code> is <code>single_enemy</code>, <code>all_enemies</code>, <code>single_ally</code>, <code>all_allies</code> or <code>self</code>. Seru spells also carry <code>absorb_lv1..3</code> - the percent chance a kill captures the Lv1 / Lv2 / Lv3 mist variant (Gimard 55/60/80, Gilium 1/1/1). Summons are egg-derived and have no absorb rate.</p>
+  <p>21 Seru spells and 8 Ra-Seru summons. <code>element</code> is one of eight lowercase values (<code>fire</code> &hellip; <code>evil</code>); <code>target</code> is <code>single_enemy</code>, <code>all_enemies</code>, <code>single_ally</code>, <code>all_allies</code> or <code>self</code>. Seru spells also have <code>absorb_lv1..3</code>, the percent chance a kill captures the Lv1 / Lv2 / Lv3 mist variant (Gimard 55/60/80, Gilium 1/1/1). Summons are egg-derived and have no absorb rate.</p>
   <h3>Magic levelling</h3>
   <table>
     <thead><tr><th><code>legaia_gamedata::magic_leveling</code></th><th>Meaning</th></tr></thead>
@@ -116,7 +116,7 @@
 
 <section class="doc-section" id="items-schema">
   <h2>Schema &middot; Items, weapons, armor, accessories</h2>
-  <p>Every row carries a stable snake_case <code>key</code> that the shop, casino, fishing and enemy tables reference. <code>accessories.toml</code> adds an <code>effect_class</code> (<code>hp_max_pct</code>, <code>ap_accrual_pct</code>, <code>revive_once</code>, <code>elemental_def</code>, &hellip;) - a structured re-encoding of the guide's effect text for the engine to dispatch on, and the field the disc's <a href="../formats/accessory-passive-table.html">accessory passive index</a> is checked against.</p>
+  <p>Every row has a stable snake_case <code>key</code> that the shop, casino, fishing and enemy tables reference. <code>accessories.toml</code> adds an <code>effect_class</code> (<code>hp_max_pct</code>, <code>ap_accrual_pct</code>, <code>revive_once</code>, <code>elemental_def</code>, &hellip;) - a structured re-encoding of the guide's effect text for the engine to dispatch on, and the field the disc's <a href="../formats/accessory-passive-table.html">accessory passive index</a> is checked against.</p>
 </section>
 
 <section class="doc-section" id="enemies-schema">
@@ -196,7 +196,7 @@
     </tbody>
   </table>
   <p>HP, SPD and AGL are unchanged in both, and rewards scale separately (EXP &times;3/4, gold &times;1/4 for one enemy without the Golden Book). The curated table uses the scripted-fight profile for every enemy, so for an enemy met only in random encounters it overstates defence by 8/7 and ATK by 5/4.</p>
-  <p>The JP and PAL executables install the raw record unboosted - a regional difference first surfaced by Zetopheonix; the loader is on the <a href="../subsystems/battle-internals.html#monster-record-source-layout">battle</a> page.</p>
+  <p>The JP and PAL executables install the raw record unboosted - a regional difference first reported by Zetopheonix; the loader is described on the <a href="../subsystems/battle-internals.html#monster-record-source-layout">battle</a> page.</p>
   <details class="disclosure">
     <summary>Where the disc overrides the walkthroughs</summary>
     <div class="disclosure-body">
@@ -258,7 +258,7 @@ for entry in db.shop_inventory("Rim Elm", "Variety Shop").unwrap() {
     <tbody>
       <tr><td>Arts</td><td>Names for the command-byte sequences <code>crates/art</code> parses from the art records</td></tr>
       <tr><td>Magic</td><td>MP costs, elements and names for the spell-table offsets the damage / MP-cost formulas read</td></tr>
-      <tr><td>Item keys</td><td>Stable identifiers, so a disc byte-id is one extra column rather than churn across consumers</td></tr>
+      <tr><td>Item keys</td><td>Stable identifiers, so adding a disc byte-id needs one extra column and no changes in the code that uses the table</td></tr>
       <tr><td>Enemy + boss stats</td><td>Hits-to-kill predictions from the formulas must match Meth's blocks (Jette: HP 34,567 / ATK 277 / UDF 412 / SPD 274)</td></tr>
       <tr><td>Seru absorb rates</td><td>The per-level absorb chances (<code>Spell::absorb_lv1..3</code>) the Seru capture roll is checked against</td></tr>
       <tr><td>Magic XP curve</td><td>Per-cast levelling: <code>xp_*_target</code> award, <code>XP_TO_LEVEL</code> bump, <code>SCALING_BP</code> on the next cast</td></tr>

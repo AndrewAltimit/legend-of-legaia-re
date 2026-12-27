@@ -58,8 +58,8 @@ The French, German, Italian and Spanish discs also play, experimentally
 
 ## Controls
 
-The game is played with the buttons of a PlayStation controller. A keyboard
-key or a button on your own controller stands for each one.
+The game is played with the buttons of a PlayStation controller. Each one has a
+keyboard key and a button on your own controller.
 
 ### Keyboard
 
@@ -90,7 +90,7 @@ your controller if you used that last.
 
 Plug in a controller at any time. The desktop game shows *Controller
 connected*. A browser notices the controller only after you press a button on
-it. The buttons work by position, whatever is printed on them:
+it. The buttons work by position and not by their label:
 
 | On your controller | PlayStation button |
 |---|---|
@@ -101,11 +101,11 @@ it. The buttons work by position, whatever is printed on them:
 
 - The *Stick dead zone* option sets how far you push the stick before it
   counts, 50% by default.
-- The game has one player, so every connected controller moves the same
-  character. Online, each player uses their own computer.
+- The game is for one player, so every connected controller moves the same character.
+  Online, each player uses their own computer.
 - On the desktop, a controller also works in the launcher, the settings panel
   and Legaia Explorer. On the play page it works in the game, but not for the
-  page's own boxes and file buttons.
+  page's file buttons. Select + Start opens the settings there too.
 - The *Controls* card on the play page and the last line of the launcher's
   *Controls* page name the connected controller (*No controller yet: plug one
   in.* if there is none).
@@ -164,7 +164,7 @@ one.
 
 | Key | Does |
 |---|---|
-| `F12`, `?` | Open the [settings panel](playing-and-viewing-options.md#the-f12-panel) |
+| `F12`, `?` | Open the [settings panel](playing-and-viewing-options.md#the-f12-panel). On the play page, `?` only |
 | `Page Up` / `Page Down` | [Quick save / quick load](#quick-save-and-quick-load) |
 | `F11`, `Alt`+`Enter` | Fullscreen. On the play page, `F11` only |
 | `Print Screen` | [Save a screenshot](#take-a-screenshot) |
@@ -248,7 +248,7 @@ contains the scene and the time, such as `legaia-town01-1762750000.png`.
 
 On the field, in a battle or on the title, press `Esc` twice within three
 seconds. The first press shows *Press Esc again to quit*, and whether the game
-is [kept for the next time](launcher.md#going-on-where-you-quit). The window's
+is [kept for the next time](launcher.md#continuing-where-you-quit). The window's
 close button and `Alt`+`F4` also ask first.
 
 To return to the launcher instead, press `Esc` and then `Backspace`, or use
@@ -350,8 +350,10 @@ is for making backups and for changing where the files go.
 
 The game also keeps its compiled shaders in `legaia-engine/pipeline-cache`
 under your cache folder (`~/.cache` on Linux, `%LOCALAPPDATA%` on Windows,
-`~/Library/Caches` on macOS), so a start after the first loads faster. It is
-safe to delete; the next start builds it again.
+`~/Library/Caches` on macOS), so a start after the first loads faster. It takes
+about 7 MB for each version of the game on an NVIDIA card; the files of versions
+you no longer play are removed. You can delete this folder. The next start builds it
+again.
 
 #### Portable mode
 
@@ -360,7 +362,7 @@ To keep everything in the game's own folder, put an empty text file named
 launcher, the game and Legaia Explorer then write only to a `portable-data`
 folder there.
 
-| In `portable-data` | What it holds |
+| In `portable-data` | Contents |
 |---|---|
 | `legaia-engine` | Settings, saves, keys, options, installed packs, patched discs, the game's log |
 | `legaia-explorer` | Explorer's settings |
@@ -368,7 +370,7 @@ folder there.
 | `cache` | Compiled shaders; safe to delete |
 
 - Saves you already have stay where they are, and the launcher says where. To
-  go on with them, copy the old `saves` folder into the folder that *Saves
+  keep using them, copy the old `saves` folder into the folder that *Saves
   folder* opens.
 - The folder can move to another drive or computer. A disc image or pack
   inside it is found again.
@@ -395,7 +397,8 @@ the two environment variables that change the folders.
 
 Change the settings in the launcher before you play, or in the panel that
 `F12` (Select + Start on a controller) opens during the game. The play page
-has the same settings below the picture.
+has the same settings below the picture, and shows them over it with `?` or
+Select + Start.
 
 - [Look and feel, and
   Picture](playing-and-viewing-options.md#look-and-feel-and-picture): one
@@ -417,10 +420,11 @@ has the same settings below the picture.
 ## New Game rules
 
 NEW GAME first opens a rules screen, where you can make the run easier, harder
-or random. Every rule starts at the original game's value and the cursor
-starts on *Begin*, so press confirm to play the original rules.
+or random. Every rule starts at the original game's value, unless you set
+another in the launcher, and the cursor starts on *Begin*, so press confirm to
+play the original rules.
 
-![The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP when hit 100, Arts power x1; under them the help line Multiplies each Seru's own catch chance. Original: x1, and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
+![The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch rate Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP from damage 100, Arts power x1; under them the help Multiplies each Seru's own chance. No effect when a catch rate is set. Original: x1, and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
 
 - L1 / R1 switch tabs.
 - Up / Down choose a rule and Left / Right change it. Hold to go faster.
@@ -433,11 +437,12 @@ starts on *Begin*, so press confirm to play the original rules.
 The screen shows these on your own keys or controller, and describes the
 selected rule. On the play page you can also tap or click.
 
-The rules apply to the whole run and are stored in its saves, so you cannot
-change them later. EXP, gold, enemy strength and attacks, Spirit AP, AP from
-damage and the Seru catch rate also have settings under [*Battle
-tuning*](playing-and-viewing-options.md#every-option-by-group) that you can
-change at any time. With *No enhancements* on, NEW GAME skips this screen.
+The rules apply to the whole run and are stored in its saves. EXP, gold, enemy
+strength and attacks, smarter monsters, Spirit AP, AP from damage and the Seru
+catch rate can be changed while you play, in the rows of the same names on the
+`F12` panel's Settings page or under the play page's [*Battle
+tuning*](playing-and-viewing-options.md#every-option-by-group). The others stay
+as they are for the run. With *No enhancements* on, NEW GAME skips this screen.
 
 ### Run and Difficulty
 
@@ -454,15 +459,15 @@ change at any time. With *No enhancements* on, NEW GAME skips this screen.
 
 | Row | What it changes | Range | Original |
 |---|---|---|---|
-| Seru catch | One flat chance that a killing blow absorbs a Seru | 0 to 100% | each Seru's own, 1 to 80% |
+| Seru catch rate | One flat chance that a killing blow absorbs a Seru | 0 to 100% | each Seru's own, 1 to 80% |
 | Catch scale | Multiplies each Seru's own chance; unused with a flat one | x0 to x5 | x1 |
 | Magic growth | How fast Seru magic levels up from casting it | x0.1 to x10 | x1 |
 | Accessories | How many accessories each character can wear | 0 to 5 | 3 |
 | Spirit AP | AP a Spirit turn gives; below 0 it drains | -100 to 100 | 32 |
-| AP when hit | AP gained for losing a full HP bar; below 0 it drains | -200 to 200 | 100 |
+| AP from damage | AP gained for losing a full HP bar; below 0 it drains | -200 to 200 | 100 |
 | Arts power | The damage of the party's Tactical Arts | x0.1 to x5 | x1 |
 
-- A spell still gains at most one level per cast, whatever *Magic growth* is.
+- A spell still gains at most one level per cast at any *Magic growth* setting.
 - Two of the same accessory have the effect of one, as in the original.
 - The original game has no fourth or fifth accessory slot. The save stores
   those accessories in the bag, so the original game and the save editor show
@@ -546,13 +551,14 @@ it from a terminal](playing-from-a-terminal.md#starting-a-battle).
 | Level | Sets each present member's level, with the stats that level brings |
 | Restore | Refills HP and MP and revives, also during a battle |
 | Max AP (`F6`) | Fills the AP (Spirit) gauge to 100; in battle the Spirit / Super Art command opens at once |
-| Grant Seru | Teaches the 21 Seru and the member's own Ra-Seru, at the spell level you choose (1-9). Vahn also gets the Sim-Seru and Evil Seru summons, as the original carries them |
+| Grant Seru | Teaches the 21 Seru and the member's own Ra-Seru, at the spell level you choose (1-9). Vahn also gets the Sim-Seru and Evil Seru summons, as in the original |
 | Learn all arts | Teaches every art in the member's list, Hyper and Miracle Arts included |
 | Max items | Sets every item you hold and every usable consumable to 99. Key items and equipment do not change, so the story is not affected |
 | No encounters (`F7`) | Turns random battles off; story and boss fights still happen |
 | Walk through walls | Walls, people and props no longer stop you; a door you walk into still opens |
 | Unlock all Travel maps | With an expansion pack, the Journal's *Travel* page lists every map of the pack |
 | Gold, Coins | Sets the party's gold or casino coins, up to 9,999,999 |
+| Fishing points | Sets the points you spend at the fishing prize counters. It starts on 999,999, the most the game holds |
 | Item | Adds an item, up to 99 of each. Does nothing if the bag is full |
 | Codes | Takes GameShark lines or a Mednafen `.cht` file. On the play page, paste them into **Codes** |
 

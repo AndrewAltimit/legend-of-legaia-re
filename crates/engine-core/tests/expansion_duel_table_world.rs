@@ -14,7 +14,7 @@ use legaia_engine_core::world::World;
 use legaia_engine_expansion::map::ActiveMap;
 use legaia_engine_expansion::modes::ModeStage;
 use legaia_engine_mode::mode::SceneMode;
-use legaia_engine_modes::active::ModeView;
+use legaia_engine_modes::active::{ModeKind, ModeView};
 use legaia_engine_modes::cards::duel::DuelPhase;
 use legaia_engine_scene::expansion_map::{BaseInputs, build_field_map_image, floor_lut};
 use legaia_engine_system::pad::PadButton;
@@ -38,6 +38,8 @@ fn world(on_map: bool) -> World {
 
 fn world_with(pack: Arc<ExpansionPack>, on_map: bool) -> World {
     let mut w = World::new();
+    // The rules card is `the_rules_stand_before_the_first_game_of_a_kind`'s.
+    w.expansion.briefed = ModeKind::ALL.to_vec();
     w.mode = SceneMode::Field;
     w.spawn_actor(0).active = true;
     w.install_field_player(0);
@@ -188,7 +190,9 @@ fn a_duel_at_the_table_plays_to_completion_in_the_world() {
     assert!(seated && flipped && held && cued);
     // Then Cross leaves, the opponent goes back to its tile and the player
     // to where the seat found it.
-    frame(&mut w, 0);
+    for _ in 0..=legaia_engine_expansion::modes::RESULTS_HOLD {
+        frame(&mut w, 0);
+    }
     frame(&mut w, CROSS);
     assert_eq!(w.mode, SceneMode::Field);
     let entry = w.npcs.entry_positions.get(&opp_slot).copied();

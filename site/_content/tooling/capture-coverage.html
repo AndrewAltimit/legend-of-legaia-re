@@ -1,17 +1,17 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; capture coverage</div>
   <h1>Capture coverage</h1>
-  <p class="lede">The <a href="retail-compare.html">retail comparison corpus</a> scores the engine at every captured moment, and its headline is only as broad as the moments it holds: a median score over states that all stand in a handful of scenes, fighting a handful of monsters, says nothing about the rest of the game. This report takes its denominator from the <strong>disc</strong>, the way <a href="disc-coverage.html">disc coverage</a> does for code, asks of every scene, monster, attack, cast and screen whether some retail state shows it, and ranks what to capture next.</p>
+  <p class="lede">The <a href="retail-compare.html">retail comparison corpus</a> scores the engine at every captured moment. If all the captured states come from a few scenes and a few monsters, their median score says nothing about the rest of the game. This report starts from a list of everything on the <strong>disc</strong>, as <a href="disc-coverage.html">disc coverage</a> does for code. For every scene, monster, attack, cast and screen, it checks whether some retail state shows it, and it ranks what to capture next.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
-  <p>The question is: of everything the disc contains that a player can see, how much does the comparison corpus actually look at? Four words carry the page.</p>
+  <p>The report measures how much of what a player can see in the game is included in the comparison corpus. The page uses these terms:</p>
   <dl class="kv terms">
     <dt>Corpus</dt><dd>The library of retail save states the port is scored against (<a href="retail-compare.html#corpus">retail comparison corpus</a>). Each state is one captured moment of the real game.</dd>
-    <dt>Census</dt><dd>A pass over every state in the corpus that records what each one shows: its scene, the monsters in its fight, the attack or spell in progress, the screen it stands on.</dd>
-    <dt>Dimension, item</dt><dd>A dimension is one kind of thing to cover (scenes, monsters, enemy attacks and so on); an item is one member of it. The list of items comes from the disc.</dd>
-    <dt>Held, scored, filmed</dt><dd>An item is <em>held</em> when some state shows it, <em>scored</em> when that state also has an image score in the corpus baseline, and <em>filmed</em> when a film set plays it from start to end.</dd>
+    <dt>Census</dt><dd>A pass over every state in the corpus that records what each one shows: its scene, the monsters in its fight, the attack or spell in progress, and the open screen.</dd>
+    <dt>Dimension, item</dt><dd>A dimension is one kind of thing to cover (scenes, monsters, enemy attacks and so on), and an item is one member of it. The list of items comes from the disc.</dd>
+    <dt>Held, scored, filmed</dt><dd>An item is <em>held</em> when some state shows it, <em>scored</em> when that state also has an image score in the corpus baseline, and <em>filmed</em> when a film set records it from start to end.</dd>
   </dl>
   <figure class="diagram">
     <ol class="fig-flow" style="--cols: 1.5fr 1.2fr 1fr 1fr">
@@ -36,33 +36,33 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
 
 <section class="doc-section" id="covered" data-doc="covered-items,the-dimensions">
   <h2>Covered items</h2>
-  <p>Three tiers per item. <strong>Held</strong>: some corpus state made on a retail disc shows it (a state that replays a patched executable never covers anything). <strong>Scored</strong>: that state also carries an image score in the corpus baseline. <strong>Filmed</strong> (attacks, casts, arts, items and modules): a film of the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>'s sets plays it, so its motion, pacing and sound are measured and not one instant of it. A held item that is not scored is a capture the corpus cannot yet seed, or one whose frame is a fade.</p>
+  <p>Three tiers per item. <strong>Held</strong>: some corpus state made on a retail disc shows it (a state that replays a patched executable never covers anything). <strong>Scored</strong>: that state also carries an image score in the corpus baseline. <strong>Filmed</strong> (attacks, casts, arts, items and modules): a film in the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>&rsquo;s sets records it, so its motion, pacing and sound are measured and not only one moment. An item that is held but not scored comes from a capture that the corpus cannot start from yet, or one whose frame is a fade.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Dimension</th><th>Denominator</th><th>A state covers an item when</th></tr></thead>
     <tbody>
-      <tr><td>Scenes</td><td>every town, field and world-map block of the <a href="../reference/scene-names.html">scene table</a></td><td>its loaded scene is the block (walked: a field or world-map state stands in it)</td></tr>
-      <tr><td>Monsters</td><td>every populated record of the monster archive</td><td>the formation holds the id</td></tr>
-      <tr><td>Enemy attacks</td><td>each monster's physical attack and every magic id its record carries</td><td>that monster is acting with that attack, on screen</td></tr>
-      <tr><td>Player casts</td><td>the named summon-band spells of the <a href="../formats/spell-table.html">spell table</a></td><td>a party seat acts with that spell queued</td></tr>
-      <tr><td>Party strikes</td><td>each character's direction chain and Hyper Art</td><td>a party seat is in the attack band with a swing or the Hyper Art starter queued first</td></tr>
-      <tr><td>Party arts</td><td>every Regular, Hyper, Super and Miracle Art of the three characters</td><td>a party seat in the attack band holds the art in its action queue</td></tr>
-      <tr><td>Battle items</td><td>every item the battle item window can use</td><td>a party seat is using that item</td></tr>
-      <tr><td>Cast modules</td><td>the 64 slot-B images</td><td>an acting cast pages the module</td></tr>
-      <tr><td>Cutscenes</td><td>every partition-2 script record that stages the camera over a text or two or more other actors</td><td>a field state has that record running; a <a href="walk-film.html#cutscene-films">cutscene film</a> opens it</td></tr>
-      <tr><td>Menu screens</td><td>every reachable sub-screen, the title family and the map display</td><td>a menu state stands on it</td></tr>
-      <tr><td>Battle screens</td><td>the command flow's surfaces and the results window</td><td>a battle state stands on it</td></tr>
+      <tr><td>Scenes</td><td>every town, field and world-map block of the <a href="../reference/scene-names.html">scene table</a></td><td>its loaded scene is the block (walked: it is a field or world-map state in that scene)</td></tr>
+      <tr><td>Monsters</td><td>every populated record of the monster archive</td><td>the formation contains the id</td></tr>
+      <tr><td>Enemy attacks</td><td>each monster&rsquo;s physical attack and every magic id in its record</td><td>that monster is acting with that attack, on screen</td></tr>
+      <tr><td>Player casts</td><td>the named summon-band spells of the <a href="../formats/spell-table.html">spell table</a></td><td>a party member acts with that spell queued</td></tr>
+      <tr><td>Party strikes</td><td>each character's direction chain and Hyper Art</td><td>a party member is in an attack state with a swing or the Hyper Art starter queued first</td></tr>
+      <tr><td>Party arts</td><td>every Regular, Hyper, Super and Miracle Art of the three characters</td><td>a party member in an attack state has the art in its action queue</td></tr>
+      <tr><td>Battle items</td><td>every item the battle item window can use</td><td>a party member is using that item</td></tr>
+      <tr><td>Cast modules</td><td>the 64 slot-B images</td><td>a cast in progress loads the module</td></tr>
+      <tr><td>Cutscenes</td><td>every partition-2 script record that controls the camera and shows text or uses two or more other actors</td><td>a field state has that record running; a <a href="walk-film.html#cutscene-films">cutscene film</a> opens it</td></tr>
+      <tr><td>Menu screens</td><td>every reachable sub-screen, the title family and the map display</td><td>a menu state shows it</td></tr>
+      <tr><td>Battle screens</td><td>the command flow's surfaces and the results window</td><td>a battle state shows it</td></tr>
     </tbody>
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>An action counts only while it is on screen</strong>: the action state sits in the attack chain, the magic or item flow, the summon flow or the module sequence. A prompt or the clean-up after the hit covers the monsters but no attack.</li>
-    <li><strong>A monster's scripted cast</strong> names an id its record does not carry. The report takes the AI switch's casts from the engine's table of them and marks them <code>(scripted)</code>; a duel's own script joins the denominator when a capture shows one of its casts.</li>
-    <li><strong>Which module a cast pages</strong> follows the two loader paths of the <a href="../subsystems/cast-module.html">cast module</a> page: the summon band by id, a capture-class record by its own index.</li>
+    <li><strong>An action counts only while it is on screen</strong>, which means that the action state is in the attack chain, the magic or item flow, the summon flow or the module sequence. A state taken at a prompt, or during the clean-up after the hit, covers the monsters but no attack.</li>
+    <li><strong>A monster&rsquo;s scripted cast</strong> uses an id that is not in its record. The report takes the AI switch&rsquo;s casts from the engine&rsquo;s table and marks them <code>(scripted)</code>. Casts from a duel&rsquo;s own script are added to the list when a capture shows one.</li>
+    <li><strong>Which module a cast loads</strong> follows the two loader paths of the <a href="../subsystems/cast-module.html">cast module</a> page: the summon band by id, a capture-class record by its own index.</li>
   </ul>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
-    <p>Whether a covered moment matches. <em>Held</em> says some state shows the item and <em>scored</em> says that state has an image score in the baseline; neither says how close the port is on it. That figure is the <a href="retail-compare.html">corpus</a>'s own.</p>
+    <p>Whether the port matches the original at a covered moment. <em>Held</em> means that some state shows the item, and <em>scored</em> means that the state has an image score in the baseline. For how close the port is, see the <a href="retail-compare.html">corpus</a>.</p>
   </aside>
 </section>
 
@@ -70,44 +70,44 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
   <h2>Ranking the worklist</h2>
   <p>A cutscene ranks by its length on screen, and its row names what opens it: a state of the scene whose story flags pass the record&rsquo;s gates, and the world position of its walk-on tile. The report ends on a scene table: placements with a motion stream, tracks, palette fades, morphs, lights and tints, and how many settings of its story flags the corpus holds.</p>
   <ul class="bullets">
-    <li><strong>Monsters and enemy attacks</strong> by how many formation rows across all scenes hold the monster, with the scenes it is met in - the places to walk to capture it. A monster no row holds is a scripted fight.</li>
-    <li><strong>Enemy magic attacks</strong> by how many monster records carry the id.</li>
+    <li><strong>Monsters and enemy attacks</strong> by how many formation rows across all scenes contain the monster. The row also lists the scenes where it can be met. A monster that is in no formation row appears only in a scripted fight.</li>
+    <li><strong>Enemy magic attacks</strong> by how many monster records contain the id.</li>
     <li><strong>Cast modules</strong> by how many spells share the module.</li>
-    <li><strong>Scenes</strong> towns first, then fields, then the overworlds.</li>
+    <li><strong>Scenes</strong> in the order towns, fields, overworlds.</li>
   </ul>
-  <p>The report closes with every held item and the states that hold it.</p>
+  <p>The report ends with every held item and the states that show it.</p>
 </section>
 
 <section class="doc-section" id="filling" data-doc="filling-the-worklist">
   <h2>Filling the worklist</h2>
-  <p>Every new state is made by playing the retail game under PCSX-Redux, pad only where possible, and every poke a probe does make is recorded with the state.</p>
+  <p>Every new state is made by playing the retail game under PCSX-Redux, with button presses only where possible. Every direct memory write (poke) that a probe makes is recorded with the state.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Probe</th><th>What it captures</th></tr></thead>
     <tbody>
-      <tr><td><code>autorun_battle_harvest.lua</code></td><td>Walks from a field state until an encounter, plays rounds with Spirit so the monsters act, and saves a state whenever a monster's action is mid-way. <code>LEGAIA_WANT</code> names a formation by its monster ids and lets retail's own encounter roll pick it; knobs keep a low-level party alive, wound the monsters so a heal has a patient, keep the pre-pick state for the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>, or resume a fight from one of its own states and save the passes ahead of a held capture.</td></tr>
-      <tr><td><code>plan_walk_route.py</code> + <code>autorun_walk_route.lua</code></td><td>A planned walk for scenes a random walk never reaches: the planner searches each scene's collision grid with the teleports as edges and writes a route; the probe walks it on the pad, fights what it meets, and saves a state in every scene it enters. <code>ACT</code> and <code>TALK</code> lines work cabinets, counters and the conversations a route must have.</td></tr>
-      <tr><td><code>autorun_door_hop.lua</code></td><td>Crosses a chain of doors by holding the player on each door's walk-on tile; the door's own record runs with its story gates, so a closed door ends the run.</td></tr>
+      <tr><td><code>autorun_battle_harvest.lua</code></td><td>Walks from a field state until an encounter, plays rounds with Spirit so the monsters act, and saves a state whenever a monster's action is mid-way. <code>LEGAIA_WANT</code> names a formation by its monster ids and lets retail&rsquo;s own encounter roll pick it. Other options keep a low-level party alive, wound the monsters so that they cast healing spells, keep the state from before the monster picks its action for the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>, or resume a fight from one of its own states and save the frames before an existing capture.</td></tr>
+      <tr><td><code>plan_walk_route.py</code> + <code>autorun_walk_route.lua</code></td><td>A planned walk for scenes a random walk never reaches: the planner searches each scene's collision grid with the teleports as edges and writes a route; the probe walks it on the pad, fights what it meets, and saves a state in every scene it enters. <code>ACT</code> and <code>TALK</code> lines operate cabinets and shop counters and hold the conversations that a route needs.</td></tr>
+      <tr><td><code>autorun_door_hop.lua</code></td><td>Crosses a chain of doors by holding the player on each door's walk-on tile; the door&rsquo;s own script runs with its story conditions, so a door that is still closed ends the run.</td></tr>
       <tr><td><code>autorun_screen_walk.lua</code></td><td>A list of waits, presses and saves gated on the game mode or the sub-screen word, for screens behind a conversation or a menu path, such as a shop's lists.</td></tr>
     </tbody>
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>A one-swing monster</strong> sits in the strike loop for a single pass: the loop stages its last byte and leaves together (<a href="../subsystems/battle-action.html#attack-walkthrough">battle action</a>), so the default hold of 8 vsyncs never sees it and the attack stays uncovered however often it swings. <code>LEGAIA_HOLD=1</code> saves it on the pass after the band opens. The sparring tutorial refuses Spirit, so its fight wants <code>LEGAIA_SPIRIT_ROUNDS=0</code>.</li>
-    <li><strong><code>LEGAIA_WANT</code> keeps each region's tile box</strong>, so a scene whose live <a href="../formats/encounter.html#condition-groups">condition group</a> covers only tiles the walk never reaches rolls nothing. <code>LEGAIA_WANT_WIDE=1</code> widens every box to the whole map, and the state's description says so. A source state whose player carries the movement-disabled bit (an event holds it) takes no step, so no roll fires either way.</li>
-    <li><strong>Party strikes</strong> are the thinnest dimension and where a harvest finds the most new reading. <code>LEGAIA_PARTY_ARTS</code> lists per seat the arts to enter as direction tokens, cycled over the rounds; the probe takes Attack, enters the art, commits, and captures each seat's strike loop at <code>LEGAIA_PARTY_HOLDS</code> vsyncs in. <code>LEGAIA_PARTY_ONLY=1</code> saves no monster action. <code>LEGAIA_MONSTER_TOUGH=1</code> restores the monsters at each prompt so a fight outlasts the list, and <code>LEGAIA_PARTY_TRACE=1</code> writes a per-vsync trace of the attack chain (state, cursor, committed and staged clip, close-up accumulator, yaw). The states register as <code>battle_&lt;scene&gt;_party_&lt;char&gt;_&lt;art&gt;_{open,mid,late}</code>.</li>
-    <li><strong>A planned walk only attacks</strong>, so a story fight runs one battle-flow cycle a round for as long as it lasts; a long two-foe fight that cycles every couple of thousand vsyncs reads like a battle that restarts, but it is one fight. An <code>ACT</code> line's shot window does not fight at all.</li>
-    <li><strong>A scene change need not be a door.</strong> The inn-night variant of a town is loaded by the innkeeper from the Yes of the stay picker, so <code>asset scene-nav</code> lists it under the NPC's record with no door slot, and a route reaches it with a <code>TALK</code> line.</li>
+    <li><strong>A monster with a single swing</strong> is in the strike loop for only one frame, because the loop stages its last byte and exits in the same frame (<a href="../subsystems/battle-action.html#attack-walkthrough">battle action</a>). The default hold of 8 vsyncs is too long to catch it, so the attack stays uncovered. <code>LEGAIA_HOLD=1</code> saves it one frame after the attack states begin. The sparring tutorial does not allow Spirit, so its fight needs <code>LEGAIA_SPIRIT_ROUNDS=0</code>.</li>
+    <li><strong><code>LEGAIA_WANT</code> keeps each region's tile box</strong>, so if a scene&rsquo;s active <a href="../formats/encounter.html#condition-groups">condition group</a> covers only tiles that the walk never reaches, there is no encounter roll. <code>LEGAIA_WANT_WIDE=1</code> widens every box to the whole map, and the state's description says so. If an event has disabled the player&rsquo;s movement in the source state, the player takes no steps, so there is no roll in either case.</li>
+    <li><strong>Party strikes</strong> are the least covered dimension, so a harvest adds the most there. <code>LEGAIA_PARTY_ARTS</code> lists, for each party member, the arts to enter as direction tokens, repeated over the rounds; the probe takes Attack, enters the art, commits, and captures each member&rsquo;s strike loop after <code>LEGAIA_PARTY_HOLDS</code> vsyncs. <code>LEGAIA_PARTY_ONLY=1</code> saves no monster action. <code>LEGAIA_MONSTER_TOUGH=1</code> restores the monsters&rsquo; HP at each prompt so that the fight lasts until the list is finished, and <code>LEGAIA_PARTY_TRACE=1</code> writes a per-vsync trace of the attack chain (state, cursor, committed and staged clip, close-up accumulator, yaw). The states register as <code>battle_&lt;scene&gt;_party_&lt;char&gt;_&lt;art&gt;_{open,mid,late}</code>.</li>
+    <li><strong>A planned walk only attacks</strong>, so a story fight goes through the battle flow once per round. A long fight against two enemies repeats this every couple of thousand vsyncs, which can look like a battle that restarts, but it is one fight. The probe does not fight during an <code>ACT</code> line.</li>
+    <li><strong>Some scene changes have no door.</strong> The night variant of a town is loaded when the player answers Yes to the innkeeper, so <code>asset scene-nav</code> lists it under the NPC's record with no door slot, and a route reaches it with a <code>TALK</code> line.</li>
   </ul>
-  <p>A state is a valid run of the game whichever way it was reached, so state-making runs take <code>run_probe.sh --fast --turbo</code>: no display, several at once, well above 1x (<a href="pcsx-redux-automation.html#headless-runs">headless runs</a>).</p>
-  <p>A harvested state is a candidate until its census row shows the seat, category and id its label claims, its retail frame shows that attacker (and the spell's name banner, for a cast), and it is backed up with its scenario block naming the source state, the probe, the vsync and any poke it inherits. The scores of that scratch run are what it adds to the corpus at the next reviewed baseline update.</p>
+  <p>Runs that make states can be faster than real time, because the way a state was reached does not affect it. Use <code>run_probe.sh --fast --turbo</code>: no display, several at once, well above 1x (<a href="pcsx-redux-automation.html#headless-runs">headless runs</a>).</p>
+  <p>A harvested state is only a candidate until its census row shows the party member or monster, category and id that its label says, its retail frame shows that attacker (and the spell's name banner, for a cast), and it is backed up with its scenario block naming the source state, the probe, the vsync and any poke it inherits. Its scores from that trial run are added to the corpus baseline at the next reviewed update.</p>
 
-  <h3 id="corpus-probes">The three probes behind the retail comparison corpus</h3>
-  <p>Three probes fill the corpus&rsquo;s own worklist. Each is a valid run of the game, and state-making runs can take <code>run_probe.sh --fast --turbo</code>, since any valid run is as good as another.</p>
+  <h3 id="corpus-probes">The probes used for the retail comparison corpus</h3>
+  <p>Three probes fill the corpus&rsquo;s own worklist. They can also run with <code>run_probe.sh --fast --turbo</code>.</p>
   <dl class="kv terms">
-    <dt>The battle harvest</dt><dd><p>Walks until an encounter, plays each round with Spirit and saves a state when a monster&rsquo;s action sits mid-action.</p><p><code>LEGAIA_WANT</code> names formations by monster id: the probe points the live region table at the scene&rsquo;s row holding them and lets retail&rsquo;s own roll pick it. A heal-class spell runs its own flow, so it counts as well.</p></dd>
-    <dt>The door hop</dt><dd>Crosses a chain of doors by holding the player on each door&rsquo;s walk-on tile. The door&rsquo;s own record runs with its gates and flag writes, so a door the story has not opened refuses and ends the run, unless the scenario names the flags it pokes.</dd>
-    <dt>The movie probe</dt><dd>Makes the op <code>4C E2</code> stores from a field state and saves states inside the movie.</dd>
+    <dt>The battle harvest</dt><dd><p>Walks until an encounter, plays each round with Spirit and saves a state in the middle of a monster&rsquo;s action.</p><p><code>LEGAIA_WANT</code> names formations by monster id: the probe points the live region table at the scene&rsquo;s row that contains them, and lets retail&rsquo;s own roll pick it. Healing spells have their own battle flow, and the probe captures those too.</p></dd>
+    <dt>The door hop</dt><dd>Crosses a chain of doors by holding the player on each door&rsquo;s walk-on tile. The door&rsquo;s own script runs with its conditions and flag writes. A door that the story has not opened ends the run, unless the scenario lists the flags that the probe should set.</dd>
+    <dt>The movie probe</dt><dd>Writes the values that op <code>4C E2</code> stores, from a field state, and saves states during the movie.</dd>
   </dl>
 </section>
 

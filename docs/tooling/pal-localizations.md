@@ -37,7 +37,7 @@ legaia-patcher translate diff-disc --input <USA.bin> --other <PAL.bin>
 
 | Region | Boot exe (`SYSTEM.CNF`) | exe `t_addr` | Name-table bases |
 |---|---|---|---|
-| USA (NTSC, reference) | `SCUS_942.54` | `0x80010000` | the coordinate space itself |
+| USA (NTSC, reference) | `SCUS_942.54` | `0x80010000` | the reference |
 | France (PAL) | `SCES_019.44` | `0x80010000` | measured, pinned |
 | Germany (PAL) | `SCES_019.45` | `0x80010000` | measured, pinned |
 | Italy (PAL) | `SCES_019.46` | `0x80010000` | measured, pinned |
@@ -65,7 +65,7 @@ disc-identity panel, `site/js/disc-info.js`, reads both fields):
   `Sony Computer Entertainment Euro pe`, and it is what the console
   validates. Region identification must not trust the exe header string.
 - **France's PVD creation date has a zeroed year** (`0000-04-04`); USA's is
-  well-formed. Parsers should treat a `0000` year as absent, not as data.
+  well-formed. Parsers should treat a `0000` year as missing.
 
 ## Structural parity with USA
 
@@ -93,19 +93,19 @@ shifts every later absolute LBA even though the TOC index space is identical.
 The PAL discs are ~34 MB larger than USA. The growth is almost entirely
 **XA streamed audio** (`XA/*.XA`, ~+30 MB - PAL 50 Hz re-timing); `MOV/*.STR`
 and `DMY.DAT` are byte-identical, `PROT.DAT` grows ~150 KB, the exe ~4 KB, and
-the remainder is ISO sector overhead / padding. The localization did not
-restructure or re-author assets.
+the remainder is ISO sector overhead / padding. The localization did not change the structure
+of the assets.
 
 <a id="what-the-executables-do-not-share"></a>
 
 ## Differences between the executables
 
-The 1:1 parity above is a statement about the **containers**. The boot
-executable is not code-identical, and two of the differences change play:
+The 1:1 parity above is a statement about the **containers**. The code of the boot executable
+differs, and two of the differences change the gameplay:
 
 - **No battle-load stat boost.** `SCUS_942.54`'s `FUN_80054CB0` multiplies
   ATK / UDF / LDF / INT as it installs each enemy (two profiles keyed on the
-  boss switch). Every PAL executable copies the record in untouched - see
+  boss switch). Every PAL executable copies the record unchanged - see
   [battle.md](../subsystems/battle.md#no-boost-on-the-pal-executables).
 - **Larger victory spoils.** The PAL spoils routine has neither the NTSC-U
   second gold halving nor the 3/4 EXP cut: half the record gold and the whole
@@ -114,9 +114,9 @@ executable is not code-identical, and two of the differences change play:
 
 Both are code-only: the monster archive (`PROT 0867`) reads the same stats and
 rewards on all four discs. The JP original (`SCPS_100.59`) behaves like PAL on
-both counts, so both are NTSC-U additions rather than PAL removals. Anything that fingerprints a disc by its executable
-bytes (`scus-pokes`, the static-overlay map, the port-catalog denominators) is
-USA-only by construction; a PAL image needs its own bases. The engine reads the French, German, Italian and Spanish discs through per-build relocation maps instead - see [`pal-builds.md`](../reference/pal-builds.md#relocation-maps).
+both counts, so both are NTSC-U additions rather than PAL removals. Every tool that identifies
+a disc by its executable bytes works only with the USA disc (`scus-pokes`, the static-overlay
+map, the port-catalog totals); a PAL image needs its own bases. The engine reads the French, German, Italian and Spanish discs through per-build relocation maps instead - see [`pal-builds.md`](../reference/pal-builds.md#relocation-maps).
 
 ## Name-table alignment (SCES data segment)
 
@@ -154,9 +154,9 @@ PAL disc.
 Measured with `diff-disc` (PAL-tolerant scan on both discs): the corpus totals
 match within ~1% and **~99% of lines are order-pairable per entry**, with ~1.5%
 needing reconciliation (scanner-marginal short runs, coincidental hits, the
-occasional localizer line split/merge). The strict "whole-entry segment count
-must match exactly" metric reads far lower (one marginal disagreement fails an
-entire 300-line scene) and is only a conservative lower bound.
+occasional localizer line split/merge). If the segment count of a whole entry has to match
+exactly, the figure is much lower, because one doubtful line fails an entire 300-line scene;
+this is only a lower bound.
 
 ## Accented-text encoding
 
@@ -198,20 +198,19 @@ needs 7 cells (ä ö ü ß Ä Ö Ü), French ~14, Italian ~10; the union is ~40 
 
 The dialog font is one 4bpp TIM at `PROT.DAT` offset `0x7F40` (member 3 of
 the boot system-UI pack, uploaded to VRAM `(896, 0)`) plus the 256-byte width
-table at `SCUS` `0x80073F1C`; the PAL discs carry theirs at the same offset.
+table at `SCUS` `0x80073F1C`; the PAL discs have theirs at the same offset.
 The retail USA page already has some accented glyphs in the high cells, but
 with a zero width-table entry, so they overprint the next letter
 ([`dialog-font.md`](../formats/dialog-font.md#accented-latin-cells)).
-Rendering official PAL text on NTSC therefore needs no structural change -
-only glyphs in the layout's cells and a width for each. The **accent font**
-does exactly that at patch time, from the user's own disc
+To show official PAL text on NTSC, only the glyphs in these cells and a width for each are
+needed. The **accent font** adds them when patching, from the user's own disc
 ([`dialog-font.md`](../formats/dialog-font.md#the-accent-font)); a pack asks
 for it with `accents: font`
 ([`pack-format.md`](translation/pack-format.md#accents)).
 
 The font to patch is the dialog font: the `0x7F40` TIM, with its widths at
-`0x80073F1C`. It is not the table at `0x80074050` (the `0xCE` escape table) and
-not the small-caps menu atlas at `PROT.DAT` `0x11218`.
+`0x80073F1C`. Do not confuse this font with the `0xCE` escape table at `0x80074050` or the
+menu atlas at `PROT.DAT` `0x11218`.
 
 ## Lifting an official translation
 
@@ -220,8 +219,7 @@ not the small-caps menu atlas at `PROT.DAT` `0x11218`.
 the importer patches (`legaia_translate::lift`):
 
 1. Detect the source build from `SYSTEM.CNF`'s `BOOT` line (the table under
-   [Region ids](#region-ids)); a measured build brings pinned bases, an
-   unmeasured one none.
+   [Region ids](#region-ids)); for a measured build the bases are already known.
 2. *Locate* each of the five name-table bases in the source exe. A pinned base
    is accepted when it validates against the **USA-populated id set** (the same
    ids the USA table names also resolve to name-shaped strings on the source
@@ -234,8 +232,7 @@ the importer patches (`legaia_translate::lift`):
    id but the first. A search therefore ranks the validating candidates by how
    many of their **meta bytes** (every record byte outside the pointer words:
    stats, ids, scope) equal the USA table's - the same on every build - and the
-   measured PAL discs vouch for it: the unpinned search lands on every pinned
-   base (`translate_lift_official_real.rs`). The party template is found by
+   measured PAL discs vouch for it: the search finds every pinned base (`translate_lift_official_real.rs`). The party template is found by
    the same fingerprint (its eight stats per record).
 3. Re-key: name tables id-for-id (`usa_string_va -> source_string`), party
    names by fixed field, and dialog **structurally** - each MAN (a scene
@@ -303,9 +300,8 @@ its executable, not stored in the text.
 `translate lift-official --fold-accents` (and the in-browser transfer, where it
 is the default) instead folds the accent cells onto plain ASCII: `é` -> `e`,
 `ß` -> `ss`, `Ü` -> `U`. The fold table is `legaia_font::latin`, the same one
-`accents: fold` applies to a pack. Folding is one byte for one byte except
-`ß`, `æ`/`Æ` and `œ`/`Œ`, which grow a line by one byte and can push a tight
-line over budget.
+`accents: fold` applies to a pack. The length stays the same except for `ß`, `æ` / `Æ` and `œ`
+/ `Œ`, which can make a line too long.
 
 The fold deliberately leaves the **non-accent** high cells alone: a few
 symbol cells above `0x7E` occur in the disc's own spell-table entries, and
@@ -350,9 +346,9 @@ the item descriptions a wrong window lands on). An unpaired label stays
 vanilla. The place-name table is found by its first cell, the home town's
 name.
 
-Two more rules keep the alignment from sliding at a pool's tail:
+Two more rules prevent such shifts at the end of a pool:
 
-- **A token-cut fragment is not a string.** A NUL scan cuts a line at a
+- **Fragments are not strings.** A NUL scan cuts a line at a
   name token's `0x00` argument, so `@{c1:00} will equip` scans as a
   two-byte head `@{c1}` and a tail ` will equip`. The builds put the name in
   different places (the French `@Equiper {c1:00}` is one head), and the bare
@@ -449,7 +445,7 @@ sentence. On the Brazilian Portuguese patch that is 633 lines. Everything else i
 official-lift path: a patched USA disc keeps the USA bases (drift `0`, found
 by the same search), a patched PAL disc keeps its build's. The baseline
 comparison runs on the raw bytes and the fold after it, so a line the patch
-only re-accented is the translator's work and survives. A patched font atlas
+only re-accented is the translator's work and is kept. A patched font atlas
 draws its own cells: the fold covers the CP437 accent block and the CP850
 cells a Portuguese patch redraws over CP437's box-drawing rows (the ordinal
 indicators, the inverted punctuation, the accented capitals), and any cell
@@ -539,8 +535,7 @@ sector is EDC/ECC-valid + MSF-correct, and every applied line is present at full
 length. See [disc.md](../formats/disc.md#full-iso-relayout) for the reference
 graph.
 
-What the rewriter still refuses is not a scene but a handful of keyed lines
-whose `0x1F <text> 0x00` framing is a coincidence inside an instruction's
+The rewriter refuses only a few keyed lines whose `0x1F <text> 0x00` framing is a coincidence inside an instruction's
 operands (an actor index `0x1F` followed by printable bytes and a zero -
 `man_edit::text_site` reports them `Operand`); the exporter emits them like any
 segment, the lift pairs them with whatever the other disc has at the same

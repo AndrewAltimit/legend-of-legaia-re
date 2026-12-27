@@ -79,11 +79,11 @@ at `0x8007BD0C` is the input to the battle-scene loader `FUN_800520F0`. The adja
 The port is `legaia_engine_field::world_map_entity::step` (host trait `WorldMapEntityHost`).
 `legaia_engine_core::World` runs it on the overworld and in the field:
 
-- **`SceneMode::WorldMap`** (`tick_world_map`): one `WorldMapEntityCtx` per
-  installed overworld entity. The Idle state's encounter latches the
-  configured formation, which the world resolves into a battle through the
-  same `formation_table` machinery as a field encounter, tagged through
-  `World::battle.return_mode` to return to the overworld.
+- **`SceneMode::WorldMap`** (`tick_world_map`) has one `WorldMapEntityCtx` per installed
+  overworld entity. When the Idle state starts an encounter it stores the configured
+  formation. The world resolves it into a battle through the same `formation_table`
+  machinery as a field encounter, and sets `World::battle.return_mode` so that the
+  battle returns to the overworld.
 - **`SceneMode::Field`** (`tick_field_carriers`): the scene's MAN-placed carriers, derived from
   the MAN (`man_field_scripts::derive_field_carriers`, `World::install_field_carriers_from_man`).
   A `FieldCarrierConfig::ScriptedEncounter { formation_id }` stays Idle, because towns run a 0%
@@ -97,30 +97,31 @@ The port is `legaia_engine_field::world_map_entity::step` (host trait `WorldMapE
 
 ### Entity roles
 
-Each overworld entity carries an optional role
-(`engine-core::world::WorldMapEntityConfig`, paired by index with the SM list,
-installed via `install_world_map_entities_with_configs`). Entities without a
-config fall back to the shared formation and a generic interaction.
+Each overworld entity can have a role (`engine-core::world::WorldMapEntityConfig`,
+paired by index with the SM list, installed via
+`install_world_map_entities_with_configs`). Entities without a config fall back to the
+shared formation and a generic interaction.
 
 - **`EncounterZone { formation_id }`** fires its own formation and not the map-wide shared one.
-- **`MinigameDoor { sub_id, slot }`** is a placement whose record carries a genuine `0x3E`
-  (`op0 - 100`, a *code-overlay* selector, never a map id). On the three overworld scenes the only
-  such placements are the `map02` / `map03` fishing signboards (`sub_id 0`); `slot` is the
-  placement index its interaction record is installed under. A door with a record is **talk-to**:
-  the action button runs the record ([below](#talk-to-the-action-button)) and the record's own
-  `0x3E` arms the mode-24 warp. Engaging the entity directly (`World::engage_world_map_entity`)
-  drives the SM to its transition state, which arms the same warp (`World::arm_minigame_warp` +
-  `World::minigames.pending_warp`). That path is used only for a door with no record and for the
-  simplified-dialogue mode, which has no runner. It raises no transition event.
-- **`OverworldPortal { scene_name, index, entry_x, entry_z, dir }`** is a town or dungeon
-  entrance, taken from the `.MAP` walk-on tile trigger -> MAN `P2` record -> `0x3F` chain
-  (`man_field_scripts::overworld_portal_sites`). The kingdom hubs have **no** partition-1 door
-  placements: each gate-1 kind-1 tile trigger references a `P2` record whose `0x3F` carries the
-  destination scene name and arrival tile. Engaging it produces
-  `FieldEvent::WorldMapTransition { dest_index, slot }` (its only producer), where `slot` points
-  back at the config and `dest_index` echoes the `0x3F` index. No `MapIdResolver` is involved on
-  any overworld path. `SceneHost::enter_world_map_scene` installs one portal per trigger site at
-  its tile's centre.
+- **`MinigameDoor { sub_id, slot }`** is a placement whose record contains a genuine
+  `0x3E` (`op0 - 100`, a *code-overlay* selector, never a map id). On the three
+  overworld scenes the only such placements are the `map02` / `map03` fishing signboards
+  (`sub_id 0`); `slot` is the placement index its interaction record is installed under.
+  The player uses a door with a record by **talking to** it: the action button runs the
+  record ([below](#talk-to-the-action-button)) and the record's own `0x3E` arms the
+  mode-24 warp. Engaging the entity directly (`World::engage_world_map_entity`) drives
+  the SM to its transition state, which arms the same warp (`World::arm_minigame_warp` +
+  `World::minigames.pending_warp`). That path is used only for a door with no record and
+  for the simplified-dialogue mode, which has no runner. It raises no transition event.
+- **`OverworldPortal { scene_name, index, entry_x, entry_z, dir }`** is a town or
+  dungeon entrance, taken from the `.MAP` walk-on tile trigger -> MAN `P2` record ->
+  `0x3F` chain (`man_field_scripts::overworld_portal_sites`). The kingdom hubs have
+  **no** partition-1 door placements: each gate-1 kind-1 tile trigger references a `P2`
+  record whose `0x3F` names the destination scene and arrival tile. Engaging it produces
+  `FieldEvent::WorldMapTransition { dest_index, slot }` (its only producer), where
+  `slot` is the index of the config and `dest_index` is the index from the `0x3F` op. No
+  `MapIdResolver` is involved on any overworld path. `SceneHost::enter_world_map_scene`
+  installs one portal per trigger site at its tile's centre.
 - **`Npc { interact_id, text_id, inline }`** produces `FieldEvent::FieldInteract`. `inline` is the
   record's inline dialog-text block ([NPC dialogue text
   source](entrance-gating.md#npc-dialogue-text-source)). With the field-VM dialogue runner on, an
@@ -162,14 +163,14 @@ its `0x3F` in that same pass. A per-vsync film of a `map01` -> `town0c` crossing
 
 | Vsync after the crossing | Retail |
 |---|---|
-| `0` | Player at `z = 3198`, the first seat inside tile `24`; engaged bit `+0x10 & 0x80000` up; the colour tween's actor at `_DAT_8007B62C`; scene label already `town0c` |
-| `3` | The streaming actor seeds its countdown (`gp+0x710 = 0x46`), down `3` a pass |
+| `0` | Player at `z = 3198`, the first position inside tile `24`; engaged bit `+0x10 & 0x80000` set; the colour tween's actor at `_DAT_8007B62C`; scene label already `town0c` |
+| `3` | The streaming actor seeds its countdown (`gp+0x710 = 0x46`), which drops by `3` each game frame |
 | `12` | The subtractive white wash starts to darken the frame |
 | `33` | The frame is black |
 | `~76` | The countdown goes negative and MAIN INIT runs (game mode `2`) |
 
-The player does not move again after the crossing, because the parked record keeps the engaged bit
-up and `FUN_801D01B0` refuses every frame of the held d-pad.
+The player does not move again after the crossing. The parked record keeps the engaged
+bit set, and `FUN_801D01B0` ignores the held d-pad on every frame while it is.
 
 The port follows the same timeline. The crossing tick's SM step raises the transition. On that
 tick `SceneHost::tick` parks it behind the streaming actor and runs the record's exit fade (the
@@ -180,6 +181,32 @@ crossing tick to the commit, the wash reaches full `57` ticks later, and the sce
 ticks after the crossing (the hold's countdown, without the disc stream). Pin:
 `overworld_entrance_stops_the_player_and_fades_on_the_crossing`
 (`crates/engine-scene-host/tests/scene_round_trip_disc.rs`).
+
+The record is the node the crossing has just appended to the actor list, so the
+colour tween it starts takes its first tick on the next pass. A breakpoint
+recording of the `town0c` door has the spawn (`0x8003BDF0`) and the op
+(`0x801DFCD4`) on vsync `59` and the first wash (`0x801DDE24`) on `62`
+*(capture)*.
+
+<a id="an-entrance-that-plays-a-scene"></a>
+
+### An entrance that plays a scene
+
+Some entrance records do more than fade before their `0x3F`. `map03` `P2[13]`,
+the door to the Soren camp (`son`), flies the party there: camera moves, the
+Soren growing from nothing (`4C 40`) and rising for `0x2D0` vsyncs (`4C 42`),
+then the scene change. Retail runs it as it runs every entrance record, from the
+crossing (`FUN_801D1EC4`, `FUN_8003BDE0`).
+
+The port's entity SM keeps only the `0x3F`, so `SceneHost::tick` first checks the
+record's path (`RecordPathTrace::staged`: any instruction besides flag
+operations, jumps, music and colour tweens). A staged record is installed as the
+scene timeline and its own `0x3F` leaves the overworld. Three things follow the
+script there as they do in a town: the placements' generic ramps tick
+(`World::tick_npc_heading_ramps`), the scene is drawn through the scripted shot,
+and the ground mist takes that shot's depth scale (`World::field_fx_view`).
+Pin: `the_entrance_to_the_soren_camp_plays_its_flight_first`
+(`crates/engine-scene-host/tests/overworld_portal_branches_disc.rs`).
 
 <a id="talk-to-the-action-button"></a>
 

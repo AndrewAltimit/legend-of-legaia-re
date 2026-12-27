@@ -102,7 +102,7 @@ rows = [
 ":" = { label = "sanctum floor", height = 1, ground = { kind = "texture", tpage = 8, clut = 30976, tile = 2 } }
 "A" = { label = "the heart", height = 2, ground = { kind = "texture", tpage = 8, clut = 30849, tile = 18 } }
 "," = { label = "boardwalk", ground = { kind = "texture", tpage = 8, clut = 30915, tile = 54 } }
-"r" = { label = "rest alcove", ground = { kind = "texture", tpage = 8, clut = 30850, tile = 4 } }
+"r" = { label = "rest alcove", ground = { kind = "texture", tpage = 10, clut = 31235, tile = 34 } }
 # Echo shrines and the sanctum's obelisk bases: solid.
 "s" = { label = "echo shrine", walls = "all", wall = { kind = "box", height = 40, tpage = 8, clut = 30849, tile = 42 } }
 "o" = { label = "obelisk base", height = 1, walls = "all", ground = { kind = "texture", tpage = 8, clut = 30976, tile = 2 } }
@@ -139,8 +139,9 @@ once = true
 [[triggers]]
 id = "inner_hall"
 rect = [15, 16, 17, 16]
-event = { kind = "talk", npc = "sanctum_echo" }
+event = { kind = "dialog", line = "seraph_offer" }
 press = true
+requires = { quests = ["engine_deep"], min_level = 80, bosses_unbeaten = ["azure_seraph"] }
 
 [[triggers]]
 id = "inner_hall_silent"
@@ -148,9 +149,39 @@ rect = [15, 16, 17, 16]
 event = { kind = "dialog", line = "seraph_after" }
 press = true
 requires = { bosses = ["azure_seraph"] }
-once = true
+
+[[triggers]]
+id = "inner_hall_far"
+rect = [15, 16, 17, 16]
+event = { kind = "dialog", line = "seraph_far" }
+press = true
+idle = true
 
 # The rest alcove off the landing: the last rest point under the throne.
+[[triggers]]
+id = "echo_shrine_nw"
+rect = [5, 10, 5, 10]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
+[[triggers]]
+id = "echo_shrine_ne"
+rect = [27, 10, 27, 10]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
+[[triggers]]
+id = "echo_shrine_sw"
+rect = [5, 28, 5, 28]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
+[[triggers]]
+id = "echo_shrine_se"
+rect = [27, 28, 27, 28]
+event = { kind = "dialog", line = "look_echo_shrine" }
+press = true
+
 [[triggers]]
 id = "rest_alcove"
 rect = [24, 2, 26, 3]
@@ -191,6 +222,7 @@ offset = [0, 150, 0]
 scale = 2.0
 animate = [{ kind = "orbit", radius = 150, period = 360 }, { kind = "spin", period = 120 }, { kind = "bob", amplitude = 16, period = 90 }]
 light = { color = [120, 170, 255], radius = 640, flicker = 0.15, period = 30 }
+gone = { bosses = ["azure_seraph"] }
 
 [[props]]
 id = "echo_2"
@@ -201,6 +233,7 @@ offset = [0, 150, 128]
 scale = 2.0
 animate = [{ kind = "orbit", radius = 150, period = 360, phase = 0.333 }, { kind = "spin", period = 120 }, { kind = "bob", amplitude = 16, period = 90, phase = 0.33 }]
 light = { color = [120, 170, 255], radius = 640, flicker = 0.15, period = 30 }
+gone = { bosses = ["azure_seraph"] }
 
 [[props]]
 id = "echo_3"
@@ -211,6 +244,7 @@ offset = [0, 150, -128]
 scale = 2.0
 animate = [{ kind = "orbit", radius = 150, period = 360, phase = 0.667 }, { kind = "spin", period = 120 }, { kind = "bob", amplitude = 16, period = 90, phase = 0.67 }]
 light = { color = [120, 170, 255], radius = 640, flicker = 0.15, period = 30 }
+gone = { bosses = ["azure_seraph"] }
 
 [[props]]
 id = "heart_ring"
@@ -306,28 +340,32 @@ id = "brazier_stair_down_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [14, 1]
 solid = true
-light = { color = [255, 150, 70], radius = 460, height = 140, flicker = 0.35, period = 11 }
+line = "look_brazier"
+light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 11 }
 
 [[props]]
 id = "brazier_stair_down_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 1]
 solid = true
-light = { color = [255, 150, 70], radius = 460, height = 140, flicker = 0.35, period = 13 }
+line = "look_brazier"
+light = { color = [255, 150, 70], radius = 540, height = 250, flicker = 0.35, period = 13 }
 
 [[props]]
 id = "brazier_stair_up_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [14, 31]
 solid = true
-light = { color = [255, 150, 70], radius = 520, height = 140, flicker = 0.35, period = 9 }
+line = "look_brazier"
+light = { color = [255, 150, 70], radius = 600, height = 250, flicker = 0.35, period = 9 }
 
 [[props]]
 id = "brazier_stair_up_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 31]
 solid = true
-light = { color = [255, 150, 70], radius = 520, height = 140, flicker = 0.35, period = 12 }
+line = "look_brazier"
+light = { color = [255, 150, 70], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 # ---------------------------------------------------------------------------
 # On the water: paper lanterns set afloat for the drowned, drifting slowly
@@ -509,6 +547,7 @@ count = 24
 velocity = [0.0, -0.25, 0.0]
 color = [220, 235, 255]
 seed = 707
+gone = { bosses = ["azure_seraph"] }
 
 [[emitters]]
 kind = "sparkles"
@@ -570,7 +609,7 @@ jitter = 40
 [lighting]
 mood = "night"
 lamps = [
-  { id = "heart", tile = [16, 19], offset = [0, 140, 0], color = [100, 150, 255], radius = 800, flicker = 0.1, period = 45 },
+  { id = "heart", tile = [16, 19], offset = [0, 140, 0], color = [100, 150, 255], radius = 800, flicker = 0.1, period = 45, gone = { bosses = ["azure_seraph"] } },
   # The rest alcove keeps a warm candle: the one safe light on the floor.
   { id = "rest_candle", tile = [25, 3], offset = [0, 90, 0], color = [255, 190, 120], radius = 420, flicker = 0.2, period = 17 },
   # A cold wash round the ring's south arc and over the landing.
@@ -654,6 +693,8 @@ dy = 1
 period = 20
 
 [fog]
+strength = 0.3
+color = [215, 225, 255]
 regions = [{ rect = [8, 13, 24, 25], angle = 0.0, spread = 180.0, speed = 6 }]
 
 # Sound: inside the sanctum the floor's music gives way to the tower's echo,
@@ -675,6 +716,7 @@ tile = [5, 10]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "shrine_ne"
@@ -683,6 +725,7 @@ tile = [27, 10]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "shrine_sw"
@@ -691,6 +734,7 @@ tile = [5, 28]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "shrine_se"
@@ -699,6 +743,7 @@ tile = [27, 28]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "stair_braziers"
@@ -717,4 +762,3 @@ id = "journal_7f"
 rect = [27, 3, 27, 3]
 event = { kind = "dialog", line = "journal_7f" }
 press = true
-once = true

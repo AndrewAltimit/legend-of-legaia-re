@@ -5,9 +5,8 @@ The evidence grades (`disassembly` / `capture` / `decompiled-C` / `inference`) a
 [the index page](../re-settled-threads.md#the-evidence-column).
 
 This area covers how characters, monsters and effects move: the field clip tick and its two-frame
-blender, the player ANM record layout, the battle animation id space, and the move-VM arms that
-drive effect ribbons. These answers decide whether a pose in the port matches retail frame for
-frame, and they give tool authors the exact byte layout of an animation record.
+blender, the player ANM record layout, the battle animation id space, and the move-VM code that
+draws effect ribbons. A port needs these answers to match retail's poses frame for frame, and a tool author needs them for the exact byte layout of an animation record.
 
 ## Detailed write-ups
 
@@ -45,7 +44,7 @@ nibble-packed translation plus three byte angles, decoded as the retail sampler 
 (`ghidra/scripts/funcs/8001be80.txt`) does.
 
 - **Size:** `record_size = 16 + 8 * (a & 0xFF) * b`, with `a & 0xFF` the bone count and `b` the
-  frame count. It holds byte-exact on all 296 records of the 5 pinned scenes, and on every other
+  frame count. It is byte-exact on all 296 records of the 5 tested scenes, and on every other
   scene bundle the corpus sweep finds.
 - **Head:** 8-byte `(a, b, marker_1 = 0x080C, flag)` header + 8-byte per-anim prologue. Offsets in
   the bundle's offset table are **absolute** byte offsets, not relative to `+4`.
@@ -63,7 +62,7 @@ nibble-packed translation plus three byte angles, decoded as the retail sampler 
 - **Not this layout:** `FUN_80021DF4`'s `+0x5A == 6` block uses a separate 24-byte-per-bone
   keyframe layout.
 
-Port: `legaia_actor_formats::player_anm` - `BoneTransform::decode` (one entry, pinned by
+Port: `legaia_actor_formats::player_anm` - `BoneTransform::decode` (one entry, checked by
 `bone_transform_decode_signed_12bit` on town01 record 17) and `PlayerAnmBundle::sample_bone` (the
 two-frame blend); the size invariant is the disc-gated `crates/actor-formats/tests/player_anm_real.rs`.
 The site characters page runs the same `(t, r)` pipeline.

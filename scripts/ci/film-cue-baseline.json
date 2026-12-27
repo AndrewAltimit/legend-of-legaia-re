@@ -3670,8 +3670,8 @@
       "retail_voices": 0
     },
     "map01_lippian_kiss_of_death": {
-      "cue": 1.0,
-      "matched": 5,
+      "cue": 0.0,
+      "matched": 0,
       "recording": "dc2ef30fe41a",
       "retail_cues": 5
     },

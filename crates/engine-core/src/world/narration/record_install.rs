@@ -332,10 +332,17 @@ impl World {
             self.npcs.clip_held.clear();
             self.npcs.clip_rate_live.clear();
             self.npcs.clip_bones.clear();
+            self.npcs.node_objects.clear();
+            self.npcs.anim_cues.clear();
+            self.npcs.clip_current.clear();
+            self.npcs.clip_tick_undo.clear();
         }
-        self.npcs.anim_cues.clear();
-        self.npcs.clip_current.clear();
-        self.npcs.clip_tick_undo.clear();
+        // A record installed over live placements leaves their clips alone,
+        // the moves written this frame that no host has bound yet included.
+        // `town01` `P2[6]` (the hunters' return) re-seats its whole cast
+        // (`CC <id> C3`) and starts `P2[20]` in the same frame; dropping those
+        // cues left the hunter in the elder's house drawn in the walk he
+        // carried Juno in with, under a cursor already on his standing clip.
         true
     }
 }

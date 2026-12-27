@@ -67,3 +67,27 @@ fn sample_pack_shares_byte_identically() {
     let d = legaia_expansion_format::diff::diff_packs(&imported.pack, &imported.pack);
     assert!(d.is_empty());
 }
+
+/// A `gone` condition is checked like any other: one naming a boss the pack
+/// does not have is an issue, for each kind of thing that takes one.
+#[test]
+fn a_gone_condition_naming_nothing_is_reported() {
+    let clean = ExpansionPack::from_dir(&sample_pack_dir()).unwrap();
+    let mut pack = clean.clone();
+    let hall = pack.maps.get_mut("genesis_4f").unwrap();
+    let nobody = |g: &mut legaia_expansion_format::quest::Prerequisites| {
+        g.bosses = vec!["nobody".into()];
+    };
+    nobody(&mut hall.props[0].gone);
+    nobody(&mut hall.lighting.lamps[0].gone);
+    nobody(&mut hall.emitters[0].gone);
+    let issues = validate(&pack);
+    let named = |what: &str| {
+        issues
+            .iter()
+            .any(|i| format!("{i:?}").contains(what) && format!("{i:?}").contains("nobody"))
+    };
+    for what in ["props", "lamps", "emitters"] {
+        assert!(named(what), "{what}: {issues:#?}");
+    }
+}

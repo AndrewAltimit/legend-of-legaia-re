@@ -173,7 +173,7 @@ pub(in crate::byte_account) fn claim_fishing_species_names(buf: &[u8], sink: &mu
         let off = (sp.name_ptr_va - fish::FISHING_OVERLAY_BASE_VA) as usize;
         sink.claim(
             off,
-            off + name.len() + 1,
+            off + name.chars().count() + 1,
             OWNER_STRING,
             "fishing species name (fishing_species)",
         );

@@ -279,7 +279,7 @@ from them since it started. Past 0.03 s the sequencer's clock slows or quickens 
 until the distance closes. Only the score's tempo moves; pitch, voices and CD clips run at the
 device's rate. On a steady 60 Hz display every sample ticks the sequencer once, so the mix is
 sample for sample the one of a host that reports nothing. At 59 and 61 Hz the score stays within
-0.07 s of the game over ten minutes, where an uncorrected one ends 8 to 9 s away.
+0.07 s of the game over ten minutes, while an uncorrected score ends 8 to 9 s away.
 
 When the window's frames stop for half a second, its whole mix fades out and waits for the next
 frame, movie sound included. The page mixes on the thread that stalls, so its sound stops there by

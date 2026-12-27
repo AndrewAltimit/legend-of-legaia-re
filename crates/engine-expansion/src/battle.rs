@@ -424,6 +424,11 @@ pub fn derive_monster(base: &MonsterDef, ov: &fmt::MonsterDef) -> MonsterDef {
     }
     if let Some(spells) = &ov.spells {
         d.magic_attacks = spells.clone();
+        // The retail picker reads its magic slots from the record window
+        // (`+0x21..=+0x23`), not from the filtered list.
+        for (slot, b) in d.ai_bytes[1..=3].iter_mut().enumerate() {
+            *b = spells.get(slot).copied().unwrap_or(0);
+        }
     }
     d
 }
@@ -579,6 +584,13 @@ pub struct BattleRuntime {
     pub boss_intro: Option<(String, String)>,
     /// The boss whose intro just played: its next start fights at once.
     pub intro_played: Option<String>,
+    /// Where the boss fight under way leaves a party that loses it
+    /// (`BossDef::loss`), armed with the fight.
+    pub boss_loss: Option<legaia_expansion_format::battle::BossLoss>,
+    /// A loss of such a fight, waiting for the field to take the party there.
+    pub fallen: Option<legaia_expansion_format::battle::BossLoss>,
+    /// The line said once the party has come to there.
+    pub fallen_line: Option<String>,
     /// Battle track for the next fight's swap (a global BGM id).
     pub battle_bgm: Option<u16>,
     /// Bosses marked [`CompiledBoss::once`] the party has beaten.
@@ -662,6 +674,21 @@ reward_items = [{ item = { kind = "item", id = 0x7A }, count = 2 }]
 "#,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_monsters_spells_replace_the_slots_the_picker_reads() {
+        let mut base = MonsterDef::new(149, "Spoon", 2450, 0);
+        base.magic_attacks = vec![0x2F];
+        base.ai_bytes = [9, 0x2F, 1, 0, 7, 0, 0, 0];
+        let mut o = ov(149);
+        assert_eq!(derive_monster(&base, &o).ai_bytes, base.ai_bytes);
+        o.spells = Some(vec![]);
+        let d = derive_monster(&base, &o);
+        assert_eq!(d.ai_bytes, [9, 0, 0, 0, 7, 0, 0, 0]);
+        assert!(d.magic_attacks.is_empty());
+        o.spells = Some(vec![0x25, 0x46]);
+        assert_eq!(derive_monster(&base, &o).ai_bytes[..4], [9, 0x25, 0x46, 0]);
     }
 
     #[test]

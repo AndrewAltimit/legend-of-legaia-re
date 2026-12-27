@@ -73,6 +73,32 @@ where
     system_flag_census_of(scene_carriers(index, scenes))
 }
 
+/// The system flags `scene`'s own landing writes: those its object and
+/// placement records (partitions `0` and `1`, which the scene init runs)
+/// raise or lower. A card load restores the saved bank ahead of that init, so
+/// these stand over the block's, and a check that a save survives a load
+/// leaves them out.
+///
+/// REF: FUN_8001DCF8, FUN_8003A1E4
+pub fn landing_flag_writes(index: &ProtIndex, scene: &str) -> Vec<u16> {
+    let mut own: Vec<u16> = system_flag_census(index, [scene])
+        .into_iter()
+        .filter(|(_, sites)| {
+            sites.iter().any(|s| {
+                s.partition < 2
+                    && s.clean
+                    && s.kind != legaia_scene_formats::field_disasm::FlagKind::Test
+            })
+        })
+        .map(|(flag, _)| flag)
+        .collect();
+    // `rugi`'s lava lowers its rock hold in its part program's first op.
+    if scene == "rugi" {
+        own.push(0x462);
+    }
+    own
+}
+
 /// Disc-wide op-`0x49` window census over the named scenes: loads each one
 /// and walks its MAN carriers through [`op49_window_census_of`].
 // REF: FUN_801EF014

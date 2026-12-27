@@ -57,7 +57,7 @@ impl World {
     // REF: FUN_8003A55C (bind-time prologue pre-run seats/parks the actor)
     ///
     /// On a pack map it also holds the props an open mode seat's table hides
-    /// ([`Self::pack_mode_hidden_prop_records`]): the draws both hosts skip
+    /// ([`Self::expansion_hidden_prop_records`]): the draws both hosts skip
     /// per frame through this one set.
     pub fn hidden_object_records(&self) -> std::collections::HashSet<usize> {
         let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ as u16;
@@ -73,7 +73,7 @@ impl World {
             .map(|c| c.placement_index)
             .chain(self.field_vm.retired_objects.iter().copied())
             .flat_map(|k| self.object_draw_keys(k))
-            .chain(self.pack_mode_hidden_prop_records())
+            .chain(self.expansion_hidden_prop_records())
             .collect()
     }
 
@@ -228,6 +228,43 @@ impl World {
         let i = tile(z) * 128 + tile(x);
         let cell = self.terrain.object_cells.get(i).copied().unwrap_or(0);
         cell & 0x1000 == 0
+    }
+
+    /// Whether the lead, drawn at `(x, z)`, links ten buckets nearer.
+    ///
+    /// The bit is the sampler's, and no caller samples the floor under an
+    /// actor whose height a script holds (`+0x10 & 0x20000000`, `0x801E1904..
+    /// 0x801E1940`; the walk's step does not run either). A lead who is
+    /// carried therefore keeps the bit of the last floor he stood on,
+    /// whatever he is carried over ([`Self::latch_lead_near_buckets`]):
+    /// `rugi` `P2[72]` flies Vahn through a wind ring over cells without
+    /// `0x1000`, and retail's word reads `0x282A0C80` all the way.
+    ///
+    /// REF: FUN_80019278, FUN_801D1878
+    pub fn lead_near_buckets(&self, x: i32, z: i32) -> bool {
+        let flags = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map_or(0, |a| a.move_state.flags);
+        if flags & crate::world::field_loop::PLAYER_Y_FROM_8E != 0 {
+            draws_near_buckets(flags)
+        } else {
+            self.player_near_buckets(x, z)
+        }
+    }
+
+    /// Store the near-bucket bit of the lead's own cell on his `+0x10`, as
+    /// the last sample before a script takes his height left it.
+    pub(crate) fn latch_lead_near_buckets(&mut self) {
+        let Some(slot) = self.player_actor_slot.map(usize::from) else {
+            return;
+        };
+        let Some(m) = self.actors.get(slot).map(|a| &a.move_state) else {
+            return;
+        };
+        let flags =
+            self.floor_sampler_sort_flags(m.flags, i32::from(m.world_x), i32::from(m.world_z));
+        self.actors[slot].move_state.flags = flags;
     }
 
     /// Flat partition-0 record index -> render scale for every **object-bind
@@ -851,6 +888,7 @@ impl World {
     fn drop_respawned_actor_state(&mut self, slot: u8) {
         self.npcs.models.remove(&slot);
         self.npcs.clip_bones.remove(&slot);
+        self.npcs.node_objects.remove(&slot);
         self.npcs.tilts.remove(&slot);
         self.npcs.faces.remove(&slot);
         self.npcs.clip_current.remove(&slot);
@@ -1286,6 +1324,7 @@ impl World {
         self.npcs.face_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();
         self.npcs.clip_rate_live.clear();
         self.npcs.clip_bones.clear();
+        self.npcs.node_objects.clear();
         // Every placement's actor is a fresh allocation whose model is its
         // header byte: `FUN_8003A1E4` stores the byte (plus the scene-bank
         // base, or the player-bank base at `>= 0xF0`) into the spawn

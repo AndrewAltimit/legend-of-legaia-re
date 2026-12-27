@@ -76,12 +76,15 @@ pub fn shot_yaw_rad(shot_yaw: f32) -> f32 {
 /// The frame a stage shot resolves to: the field camera's `H` and eye
 /// depth (scaled by the camera's distance preset and the shot's own pull),
 /// looking down at the shot's pitch on the shot's focus on the floor, along
-/// the shot's yaw.
+/// the shot's yaw. A pack map's outer wall and ceiling limit the distance
+/// ([`RoomShell`]).
 pub fn stage_view(world: &World, cam: &Camera, shot: &StageShot) -> FieldCameraView {
     let [fx, fz] = shot.focus;
     let floor = world.sample_field_floor_height(fx as i32, fz as i32) as f32;
+    let focus = [fx, floor - shot.lift, fz];
+    let room = room_reach(world, focus, shot_yaw_rad(shot.yaw), to_rad(shot.pitch));
     FieldCameraView {
-        focus: [fx, floor - shot.lift, fz],
+        focus,
         pitch: to_rad(shot.pitch),
         yaw: shot_yaw_rad(shot.yaw),
         roll: 0.0,
@@ -91,14 +94,110 @@ pub fn stage_view(world: &World, cam: &Camera, shot: &StageShot) -> FieldCameraV
         tr_eye: [
             0.0,
             0.0,
-            FIELD_CAM_DEPTH
+            (FIELD_CAM_DEPTH
                 * if shot.lift > 0.0 {
                     1.0
                 } else {
                     cam.distance.scale()
                 }
-                * shot.distance,
+                * shot.distance)
+                .min(room),
         ],
+    }
+}
+
+/// How far from `focus` a camera at render yaw `yaw` and `pitch` (radians) may
+/// stand inside the pack map's walls and ceiling; without limit off a pack
+/// map.
+pub fn room_reach(world: &World, focus: [f32; 3], yaw: f32, pitch: f32) -> f32 {
+    (world.expansion.map.as_ref()).map_or(f32::INFINITY, |m| {
+        RoomShell::of(&m.def, &m.grid).reach(focus, yaw, pitch)
+    })
+}
+
+/// How far a stage shot's eye stays from the outer wall and the ceiling,
+/// world units.
+const ROOM_MARGIN: f32 = 64.0;
+/// The nearest the room may push a shot's eye to its focus, world units.
+const ROOM_NEAREST: f32 = 420.0;
+
+/// What closes a pack map in: the backdrop round its rectangle and the
+/// ceiling over it. The follow camera stays inside both by its fixed yaw and
+/// pitch; a stage shot turns and climbs, and from behind either one the
+/// whole room is hidden.
+#[derive(Debug, Clone, Copy)]
+struct RoomShell {
+    /// The backdrop's planes, `-X`, `-Z`, `+X`, `+Z`; infinite on an open
+    /// side.
+    sides: [f32; 4],
+    /// The heights of the backdrop's top and the ceiling, up positive.
+    wall_top: f32,
+    ceiling: f32,
+}
+
+impl RoomShell {
+    fn of(
+        def: &legaia_expansion_format::map::MapDef,
+        grid: &legaia_expansion_format::map::TileGrid,
+    ) -> Self {
+        let mut shell = Self {
+            sides: [
+                f32::NEG_INFINITY,
+                f32::NEG_INFINITY,
+                f32::INFINITY,
+                f32::INFINITY,
+            ],
+            wall_top: 0.0,
+            ceiling: f32::INFINITY,
+        };
+        if let Some(b) = def.surround.as_ref().and_then(|s| s.backdrop.as_ref()) {
+            let d = f32::from(b.distance) - 1.0;
+            let [ox, oz] = def.tiles.origin.map(f32::from);
+            let (w, h) = (grid.width as f32, grid.height as f32);
+            // The sides in the backdrop's own order: n, e, s, w.
+            for (side, at, tile) in [
+                (3, 0, ox - d),
+                (0, 1, oz - d),
+                (1, 2, ox + w + d),
+                (2, 3, oz + h + d),
+            ] {
+                if b.has_side(side) {
+                    shell.sides[at] = tile * 128.0;
+                }
+            }
+            shell.wall_top = f32::from(b.height);
+        }
+        if let Some(c) = def.ceiling.as_ref().filter(|c| c.cell.is_some()) {
+            shell.ceiling = f32::from(c.height);
+        }
+        shell
+    }
+
+    /// How far from `focus` (Y down) an eye at render yaw `yaw`, looking down
+    /// at `pitch` (radians), may stand and still be in the room.
+    fn reach(&self, focus: [f32; 3], yaw: f32, pitch: f32) -> f32 {
+        let up = pitch.sin();
+        let back = [yaw.sin() * pitch.cos(), -yaw.cos() * pitch.cos()];
+        let height = -focus[1];
+        let mut reach = f32::INFINITY;
+        if up > 1e-3 {
+            reach = (self.ceiling - ROOM_MARGIN - height) / up;
+        }
+        for (axis, step) in back.into_iter().enumerate() {
+            let from = focus[axis * 2];
+            let to = if step < -1e-3 {
+                (self.sides[axis] + ROOM_MARGIN - from) / step
+            } else if step > 1e-3 {
+                (self.sides[axis + 2] - ROOM_MARGIN - from) / step
+            } else {
+                continue;
+            };
+            // Over the top of the wall the room is in view again.
+            if to.is_finite() && height + to * up < self.wall_top {
+                reach = reach.min(to);
+            }
+        }
+        reach.max(ROOM_NEAREST)
     }
 }
 
@@ -777,5 +876,36 @@ mod tests {
             assert!(dot > 0.999, "angle {m}: dot {dot}");
             assert!(eye[1] < 0.0, "the eye is above the focus (Y down)");
         }
+    }
+
+    #[test]
+    fn a_shot_stays_inside_the_outer_wall_and_under_the_ceiling() {
+        let room = RoomShell {
+            sides: [0.0, f32::NEG_INFINITY, 4000.0, 4000.0],
+            wall_top: 1000.0,
+            ceiling: 2000.0,
+        };
+        // Beside the west wall, looking east: the eye stops short of it.
+        let r = room.reach([1000.0, -100.0, 2000.0], shot_yaw_rad(0.0), to_rad(300.0));
+        let back = r * to_rad(300.0).cos();
+        assert!((back - (1000.0 - ROOM_MARGIN)).abs() < 1.0, "{back}");
+        // Looking west the eye stands over the room's middle: only the
+        // ceiling is in reach, 1836 units up.
+        let r = room.reach(
+            [1000.0, -100.0, 2000.0],
+            shot_yaw_rad(2048.0),
+            to_rad(700.0),
+        );
+        let up = r * to_rad(700.0).sin();
+        assert!((up - (2000.0 - ROOM_MARGIN - 100.0)).abs() < 1.0, "{up}");
+        // No wall on that side, and no ceiling: nothing limits it.
+        let open = RoomShell {
+            ceiling: f32::INFINITY,
+            ..room
+        };
+        assert_eq!(
+            open.reach([1000.0, 0.0, 2000.0], shot_yaw_rad(1024.0), to_rad(300.0)),
+            f32::INFINITY
+        );
     }
 }

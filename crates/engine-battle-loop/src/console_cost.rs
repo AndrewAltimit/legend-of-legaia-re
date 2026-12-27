@@ -47,6 +47,10 @@ pub mod milli {
     pub const DECODES: u64 = 981;
     /// `FUN_80028158`.
     pub const BUILDS: u64 = 706;
+    /// The effect nodes' mesh builders over the summons and Seru in the
+    /// interpreter, `1_462` calls of `FUN_80028158` (`756`) and `86` of the
+    /// ribbon emitter `FUN_801CFA48` (`775`).
+    pub const EFFECT_BUILDS: u64 = 760;
     /// `FUN_801D02C0`.
     pub const GRID: u64 = 641;
     /// `FUN_8002735C`, off the two RAM films (no library state draws a trail).
@@ -56,9 +60,18 @@ pub mod milli {
     /// sink that ends `party_battle_vahn_string_pre`, seated off its Mednafen
     /// RAM film.
     pub const FLOOR: u64 = 686;
-    /// The shatter renderer `FUN_80029888`: no film read holds one, so a
-    /// whole pass's ratio.
-    pub const SHATTER: u64 = 926;
+    /// The same renderer walked path by path, its clip matrix in: `307`
+    /// objects of eleven summons and Seru (`621`, the matrix `1036`).
+    pub const TABLE: u64 = 640;
+    /// The shatter renderer `FUN_80029888`, over six frames of Gola Gola
+    /// breaking up at the end of its summon (a Mednafen RAM film of
+    /// `gola_gola_summon_mid_cast`, arm 14, `27` renderer calls a frame with
+    /// the two ghosts' in): `642` to `663`.
+    pub const SHATTER: u64 = 648;
+    /// The same renderer under a sweep, whose shards each build a matrix of
+    /// their own: `740` to `798` over four states of three casts, where the
+    /// default word reads `633` to `651` over twelve.
+    pub const SHATTER_SWEEP: u64 = 785;
     /// `FUN_8002519C` (`1196`) and `FUN_80046A20` (`1289`).
     pub const TICKS: u64 = 1230;
     /// `FUN_8001ADA4` (`1135`), `FUN_800480D8` (`1232`), `FUN_80049348`
@@ -76,6 +89,30 @@ pub mod milli {
     /// over its PCSX-Redux rate).
     pub const EXTRA: u64 = 512;
 }
+
+/// What a quad the tessellating leaf `0x80045BB4` splits saves on this clock:
+/// `4891` cycles on PCSX-Redux's and `2551` here, over `7_813` quads of `22`
+/// summons and Seru. A quad it drops costs the same on both.
+///
+/// REF: FUN_80045BB4
+pub const SPLIT_QUAD_CONSOLE_SAVED: u64 = 2340;
+
+/// The scanline wash `FUN_801F2410` on this clock, a call and a strip
+/// ([`crate::frame_clock::scanline_wash_cycles`]): `80_200` cycles at `448`
+/// strips and `97_700` at `672`.
+pub const fn scanline_wash_cycles(strips: u32) -> u64 {
+    if strips == 0 {
+        return 0;
+    }
+    45_190 + 78 * strips as u64
+}
+
+/// The CLUT-cell HSV writer `FUN_80019D50` with its upload, and PROT 0920's
+/// rain `FUN_801F7B88`, in thousandths of their PCSX-Redux cycles (`19`
+/// calls over five casts, `650` to `790`; two calls).
+pub const CLUT_CELL_MILLI: u64 = 674;
+/// See [`CLUT_CELL_MILLI`].
+pub const RAIN_MILLI: u64 = 1046;
 
 /// What a primitive's loop pass saves on this clock beside its leaf's delta:
 /// the back edge, a `bgtz` and its delay slot out of the cache, at a cycle
@@ -269,24 +306,36 @@ pub fn work_terms(u: &DerivedUnits, w: &GroundedWorld) -> [u64; 14] {
     };
     let steps = t.walker.saturating_sub(draws + sweeps);
     let shatter = crate::derived_cost::shatter_walk_cycles(u);
+    let swept = u64::from(u.shatter_sweep_cycles).min(shatter);
+    let effect_builds = u64::from(u.effect_build_cycles).min(t.builds);
+    // The walk by its paths, or on the sink's means.
+    let table = if u.table_walk_cycles > 0 {
+        milli::TABLE
+    } else {
+        milli::FLOOR
+    };
     [
         t.prims
             .saturating_add_signed(delta)
-            .saturating_sub(passes * BACK_EDGE_CONSOLE_SAVED),
+            .saturating_sub(passes * BACK_EDGE_CONSOLE_SAVED)
+            .saturating_sub(u64::from(u.prims.split_quads) * SPLIT_QUAD_CONSOLE_SAVED),
         u64::from(u.objects) * DISPATCH_CONSOLE_CYCLES.0
             + u64::from(u.prims.evicting_groups) * DISPATCH_CONSOLE_CYCLES.1,
         t.draws * milli::DRAWS / 1000,
         t.decodes * milli::DECODES / 1000,
-        t.builds * milli::BUILDS / 1000,
+        ((t.builds - effect_builds) * milli::BUILDS + effect_builds * milli::EFFECT_BUILDS) / 1000,
         t.grid * milli::GRID / 1000,
         t.trails * milli::TRAILS / 1000,
-        (t.floor.saturating_sub(shatter) * milli::FLOOR + shatter * milli::SHATTER) / 1000,
+        (t.floor.saturating_sub(shatter) * table
+            + (shatter - swept) * milli::SHATTER
+            + swept * milli::SHATTER_SWEEP)
+            / 1000,
         t.ticks * milli::TICKS / 1000,
         t.lists * milli::LISTS / 1000,
         (sweeps * milli::WALKER + steps * milli::CHILD_STEP + draws * milli::CHILD_DRAW) / 1000,
         t.hud * milli::HUD / 1000,
         FRAME_BASE_CONSOLE_CYCLES,
-        t.extra * milli::EXTRA / 1000,
+        t.extra * milli::EXTRA / 1000 + w.own_console_cycles,
     ]
 }
 
@@ -312,6 +361,7 @@ pub fn frame_hblanks(u: &DerivedUnits, w: &GroundedWorld) -> u16 {
 pub fn rescale(price: u16, u: &DerivedUnits, w: &GroundedWorld) -> u16 {
     let w = GroundedWorld {
         extra_cycles: 0,
+        own_console_cycles: 0,
         ..*w
     };
     // A fitted price holds the handler's mean calc and not the blank's own,
@@ -349,6 +399,42 @@ pub fn polled(price: u16) -> u16 {
 mod tests {
     use super::*;
     use crate::derived_cost::PrimTally;
+
+    /// The routines whose ratio is not their term's own: a quad the
+    /// tessellating leaf splits, an effect node's build, a swept shatter, and
+    /// the cycles a caller counted on this clock.
+    #[test]
+    fn a_casts_own_routines_take_their_own_ratios() {
+        let w = GroundedWorld::default();
+        let base = work_cycles(&DerivedUnits::default(), &w);
+        let over = |u: DerivedUnits| work_cycles(&u, &w) - base;
+        let split = DerivedUnits {
+            prims: PrimTally {
+                path_cycles: 10 * gc::split_quad_pass_cycles(false),
+                split_quads: 10,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(over(split), 10 * (4894 - 2340));
+        let build = DerivedUnits {
+            effect_build_cycles: 10_000,
+            ..Default::default()
+        };
+        assert_eq!(over(build), 7_600);
+        let shatter = |swept| DerivedUnits {
+            shatter_path_cycles: 100_000,
+            shatter_sweep_cycles: swept,
+            ..Default::default()
+        };
+        assert_eq!(over(shatter(0)), 64_800);
+        assert_eq!(over(shatter(100_000)), 78_500);
+        let own = GroundedWorld {
+            own_console_cycles: 5_000,
+            ..w
+        };
+        assert_eq!(work_cycles(&DerivedUnits::default(), &own), base + 5_000);
+    }
 
     fn strike(grid: bool) -> (DerivedUnits, GroundedWorld) {
         // About an arts strike's frame with two ghosts in view.

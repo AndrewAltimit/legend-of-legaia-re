@@ -56,9 +56,21 @@ use legaia_engine_field::clut_cell_fx::{self, ClutCellFx};
 use legaia_engine_field::vram_scroll::{self, VramScrollFx};
 use legaia_engine_vm::move_vm::{self, ActorState, ActorTickOutcome};
 
+/// The bundle words a part's run keeps readable ahead of its PC: more than any
+/// op but the keyframe lists reads.
+const PART_WORDS_AHEAD: usize = 64;
+
 /// Per-tick opcode budget for one ambient part (the records are small; the
 /// budget only guards a malformed stream).
 const AMBIENT_PART_BUDGET: usize = 512;
+
+/// What one entry of the move VM ran: its passes and their price
+/// ([`move_vm::op_pass_cycles`]).
+#[derive(Debug, Clone, Copy, Default)]
+struct VmRun {
+    ops: u16,
+    cycles: u32,
+}
 
 /// [`move_vm::actor_tick`] for an ambient part, with retail's **in-place**
 /// bytecode writes: retail's ops write `_DAT_8007B8D0` memory directly, so an
@@ -79,29 +91,52 @@ const AMBIENT_PART_BUDGET: usize = 512;
 /// run after the parent's whole pass, the picks drew the splash's values and
 /// the second spawn went the other way.
 ///
-/// `buf` is left as the run left it.
+/// `buf` is left as the run left it. It starts as the part's own record and
+/// takes the words behind it as the PC reaches them: retail's PC runs over
+/// the bundle in memory, and a program that falls off its end runs the next
+/// record's words. `map01`'s record `0x3AE` ends on op `0x19` with no halt;
+/// when its loop is spent the PC skips the next record's `0xFFFF` and reads
+/// its header and body as `00 18 0A 09` (a velocity), `05 09 50 25` (a
+/// rotation) and `0E 08` (a scale), which send the part and the beams it
+/// spawns out along a line.
 ///
 /// PORT: FUN_80021DF4 (the move-VM gate + call, `0x80022B94..0x80022BBC`)
 /// REF: FUN_80021B04, FUN_80023070 (op `0x25`, `0x800238D8..0x80023908`)
 fn ambient_actor_tick(
     host: &mut MoveVmHostImpl<'_>,
     state: &mut ActorState,
-    buf: &mut [u16],
+    buf: &mut Vec<u16>,
     record_words: usize,
-    ops: &mut u16,
+    run: &mut VmRun,
     depth: usize,
 ) -> ActorTickOutcome {
     use legaia_engine_vm::move_vm::StepResult;
-    *ops = 0;
+    *run = VmRun::default();
     if state.wait_timer >= 0 {
         return ActorTickOutcome::Waiting;
     }
     let mut result = StepResult::Pending { opcode: 0xFFFF };
     let mut frame = move_vm::FrameStep::default();
     for _ in 0..AMBIENT_PART_BUDGET {
+        let want = usize::try_from(state.pc).map_or(0, |pc| pc + PART_WORDS_AHEAD);
+        if buf.len() < want {
+            let from = (record_words + buf.len()) * 2;
+            let to = (record_words + want) * 2;
+            let bundle = &host.world.props.stager_bytes;
+            let tail = bundle.get(from..to.min(bundle.len())).unwrap_or(&[]);
+            buf.extend(
+                tail.as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_le_bytes(*c)),
+            );
+        }
         // Every pass of the dispatch loop counts, a skipped word included:
         // each runs the fetch at `0x800230B0`.
-        *ops = ops.saturating_add(1);
+        run.ops = run.ops.saturating_add(1);
+        run.cycles += buf
+            .get(state.pc as usize)
+            .map_or(0, |&w| move_vm::op_pass_cycles(w));
         let Some(r) = frame.step(host, state, buf) else {
             continue;
         };
@@ -169,7 +204,7 @@ pub const MAX_AMBIENT_PARTS: usize = 143;
 /// The bit the actor-list walk `FUN_8002519C` raises on a halted node the
 /// first time it reaches it (`lui s3,0x200`, `or` at `0x800252A0`); the walk
 /// after that tears the node down and frees its slot.
-const HALT_SEEN_FLAG: u32 = 0x0200_0000;
+pub(super) const HALT_SEEN_FLAG: u32 = 0x0200_0000;
 
 /// Cap on a mode-4 part's undrained strip rotations. Retail applies each
 /// one inside the tick that fired it; this only bounds a host that banks
@@ -376,6 +411,9 @@ pub struct AmbientPart {
     /// entered the VM ran (`0` before it first ran): what the frame-cost
     /// model prices a tick that enters it by.
     pub last_vm_ops: u16,
+    /// What those passes cost, by their opcodes
+    /// ([`move_vm::op_pass_cycles`]).
+    pub last_vm_cycles: u32,
     /// Whether the part's last tick entered the move VM. A frame priced after
     /// its own tick reads it: the wait has moved on to the next one's.
     pub vm_entered: bool,
@@ -1212,6 +1250,7 @@ impl World {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            last_vm_cycles: 0,
             vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
@@ -1247,13 +1286,13 @@ impl World {
             field_record_words: Some(record_words),
             child_spawns: Vec::new(),
         };
-        let mut vm_ops = 0u16;
+        let mut vm = VmRun::default();
         let outcome = ambient_actor_tick(
             &mut host,
             &mut state,
             &mut buf,
             record_words,
-            &mut vm_ops,
+            &mut vm,
             depth,
         );
         drop(host);
@@ -1317,9 +1356,10 @@ impl World {
             let part = &mut self.ambient.fx[idx];
             part.state = state;
             part.finished = finished;
-            part.vm_entered = vm_ops > 0;
-            if vm_ops > 0 {
-                part.last_vm_ops = vm_ops;
+            part.vm_entered = vm.ops > 0;
+            if vm.ops > 0 {
+                part.last_vm_ops = vm.ops;
+                part.last_vm_cycles = vm.cycles;
                 part.last_image_moves = image_moves;
             }
             if captured {
@@ -1371,8 +1411,8 @@ impl World {
                 continue;
             }
             if let Some(child) = self.push_ambient_part(slot as usize, origin, rot) {
-                self.note_field_part_child_spawned();
                 self.tick_ambient_part(child, depth + 1);
+                self.note_field_part_child_spawned(child);
             }
         }
     }
@@ -1473,6 +1513,7 @@ impl World {
         // of it in the list tick, and the pool guards those run read it.
         // This tick's framebuffer grabs replace the last tick's: a host that
         // did not take them (no frame was drawn) has nothing to copy from.
+        self.ambient.torn_down = 0;
         self.ambient.vram_grabs.clear();
         // The wait-timer drain per game tick: retail decrements `+0x54` by
         // `DAT_1F800393 * DAT_1F80037D` (frame step x the rate byte `8`,
@@ -1505,6 +1546,7 @@ impl World {
                     continue;
                 }
                 self.retire_ambient_part_at(idx);
+                self.ambient.torn_down += 1;
                 continue;
             }
             let this = idx;
@@ -1724,6 +1766,9 @@ impl World {
                     shatter_sweep: None,
                     object_effect_kind: s.field_42,
                     near_buckets: legaia_engine_effects::effect_ribbon::links_near_buckets(s.flags),
+                    near_reject_depth: legaia_engine_effects::effect_ribbon::node_near_reject_depth(
+                        s,
+                    ),
                 })
             })
             .collect()
@@ -2402,6 +2447,7 @@ mod part_vm_seat_tests {
             scroll_fx: Vec::new(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            last_vm_cycles: 0,
             vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
@@ -2460,6 +2506,26 @@ mod part_vm_seat_tests {
             "each part stands where the state holds it"
         );
         assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
+    }
+
+    /// A program whose last op is a spent loop runs on into the record behind
+    /// it: the `0xFFFF` selector is skipped by the loop op's width, and the
+    /// zero after it is op `0x00` over the next three words.
+    #[test]
+    fn a_program_off_its_records_end_runs_the_next_records_words() {
+        let mut w = World::new();
+        let words: [u16; 11] = [0xFFFF, 0, 0x18, 0, 0x19, 0xFFFF, 0, 3, 4, 5, 8];
+        w.props.stager_bytes = words.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let mut p = part(0);
+        p.buf = words[..5].to_vec();
+        p.state.pc = 2;
+        p.state.wait_timer = -1;
+        w.ambient.fx = vec![p];
+        w.tick_ambient_part(0, 0);
+        let p = &w.ambient.fx[0];
+        let s = &p.state;
+        assert_eq!([s.anim_3c, s.anim_3e, s.anim_40], [24, 32, 40]);
+        assert!(p.finished, "the halt behind them ends the part");
     }
 
     /// A record the seed grew more parts of than the state holds sheds the

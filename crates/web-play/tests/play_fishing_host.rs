@@ -156,24 +156,39 @@ fn pad_word_and_tick_frame_drive_the_cast() {
         serde_json::from_str(&rt.play_fishing_state_json()).expect("state json")
     };
     let phase = |rt: &LegaiaRuntime| state(rt)["phase"].as_str().unwrap_or_default().to_string();
+    // The page hands the pad over before every tick, which is what makes a
+    // press one edge.
     let tick = |rt: &mut LegaiaRuntime, pad: u16, n: usize| {
-        rt.set_pad(pad);
         for _ in 0..n {
+            rt.set_pad(pad);
             rt.tick_frame().expect("tick");
         }
     };
     assert_eq!(phase(&rt), "idle", "a session opens at the shore");
     let casts = state(&rt)["casts"].as_i64().expect("casts");
 
-    // Cross edge -> wind-up; the meter opens after the wind-up frames. The
-    // shore's game frames span three vsyncs, so a press is held across two.
+    // Cross edge -> wind-up; the meter opens after the wind-up frames, and an
+    // unanswered meter closes again. A shore frame spans two or three vsyncs,
+    // so a press is held for three and the meter is waited for.
     tick(&mut rt, 0, 1);
     tick(&mut rt, CROSS, 3);
     assert_eq!(phase(&rt), "windup", "Cross starts the cast");
-    tick(&mut rt, 0, 110);
-    assert_eq!(phase(&rt), "power");
+    let mut waited = 0;
+    while phase(&rt) == "windup" && waited < 110 {
+        tick(&mut rt, 0, 1);
+        waited += 1;
+    }
+    assert_eq!(phase(&rt), "power", "the meter opens after {waited} ticks");
+    // A throw locked near the bottom of the meter falls on the shore, so the
+    // press waits for the upper half.
+    let power = |rt: &LegaiaRuntime, key: &str| state(rt)[key].as_i64().unwrap_or(0);
+    let mut swept = 0;
+    while power(&rt, "cast_power") * 2 < power(&rt, "cast_max") && swept < 200 {
+        tick(&mut rt, 0, 1);
+        swept += 1;
+    }
     assert!(
-        state(&rt)["cast_power"].as_i64().unwrap_or(-1) > 0,
+        power(&rt, "cast_power") > 0 && swept < 200,
         "the cast meter sweeps"
     );
     // A second Cross edge locks the power; the lure flies and lands.

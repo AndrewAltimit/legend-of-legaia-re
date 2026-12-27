@@ -1,541 +1,720 @@
-# The retail-oracle method
+# Checking a port against the original
 
-A reimplementation of a console game can only be checked against the original,
-running on its own hardware or in an accurate emulator. This page describes how this
-project does that automatically, on every change. The method does not depend on the
-game, the console or the engine. Each step links to the page where this repository
-applies it, as an example.
+A new engine for an old game contains none of the original's code, so nothing
+guarantees that it behaves like the original. It has to be compared with the
+original game, running on its own hardware or in an accurate emulator. This page
+describes how to do that automatically, on every change. The method does not
+depend on the game, the console or the engine, and it also works as a regression
+check for a decompilation or a static recompilation.
 
-In outline: capture moments of the original as emulator save
-states. For each one, read what the original was doing out of the state's own
-memory, put the reimplementation into the same situation, and score what it
-does against what the original did, channel by channel. Commit the scores as a
-baseline that may only rise. Four practices support this: an evidence grade on every claim, a register of disproved
-readings, coverage counted against the original's data instead of the work done so
-far, and runs that replay bit for bit.
+*Retail* means the original game as it was sold. An
+[*oracle*](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#t-oracle)
+is a check that compares the port with something retail produced. The links lead
+to the pages where this project applies each part. [Measuring against
+retail](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/measuring-parity.html)
+shows one such comparison from start to finish.
 
-A save state covers one instant and one set of inputs. Four other kinds of check cover
-the rest: the original's routines run beside their ports, films of what happens over
-time, sound compared with what was played, and checks of the port against itself. Each
-has a section below.
+The [site
+page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/retail-oracle-method.html)
+covers the same material with diagrams.
 
-A static recompilation inherits retail behaviour by running the original's
-translated code, as far as its hardware model is faithful; a reimplementation
-runs none of it at play time, so its fidelity exists only as far as it is
-measured, and this loop is that measurement. The same
-loop also serves a decompilation or a recomp as a regression oracle, since it
-asks nothing about how the engine under test was built
-([three ways to port a game](../porting-by-reimplementation.md#three-ways-to-port-a-game)).
+## How the checks work
 
-The parts that read emulator states and disc images are reusable code;
-[reusing for other PS1 games](reusing-for-other-ps1-games.md) says which crates
-carry and runs them on a made-up game in its worked example.
+The main check is a loop of five steps. A [*save
+state*](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#t-save-state)
+is an emulator's snapshot of the whole console at one instant, and a *channel*
+is one quantity that is compared on both sides, such as the camera position.
 
-## Capture retail states
+1. **Capture**: Save moments of the original as emulator save states.
+2. **Read**: Read what the original was doing from the state's memory.
+3. **Set up**: Put the port into the same situation.
+4. **Score**: Compare the two, channel by channel.
+5. **Keep the score**: Commit it as a baseline that may only rise.
 
-A save state is the unit of evidence. It holds the whole machine at one
-instant: main RAM, the GPU's video memory and display registers, the sound
-chip's RAM and voice state, the scratchpad. Everything a channel later scores
-is read out of it offline, so the emulator does not run during a measurement,
-and a state taken once serves every later change.
+One save state gives both the values to compare, from its memory, and the
+picture that was on the screen, from its video memory. The scores go into a
+report, sorted worst first, and into the baseline.
 
-Four rules make a state corpus trustworthy.
+A save state covers one instant and one set of inputs. Other kinds of comparison
+cover the rest:
 
-**Name each state by its bytes.** A state file that an emulator slot can
-overwrite is not evidence; a copy named by the hash of its contents is. This
-project keeps immutable copies under a fingerprint name and a manifest that
-maps a human label to the fingerprint, the scene it shows, how it was made and
-anything done to it
-([save-state library](pcsx-redux-automation/setup.md#save-state-library-immutable-backups),
-the manifest schema in `psx_ram_image::scenarios`).
+| Compared | What it can see | Does not cover |
+|---|---|---|
+| [One routine](#run-the-originals-routines-beside-their-ports) (one call, on generated inputs) | Inputs that no recording contains | When the engine calls it, and with what |
+| [A whole module](#shadow-walks) (from the start of a spell to its end) | The order of calls, and the state kept from one frame to the next | Anything the test leaves out |
+| [One moment](#score-each-channel) (a save state's memory and picture) | The whole engine at one instant, as a player sees it | Order and timing |
+| [A stretch of time](#compare-a-stretch-of-time) (a recording, compared frame by frame) | How a spell or a walk unfolds, with its sound | Anything outside the recording |
 
-**Record what was done to the machine.** A state made after a debugger poke,
-or on a patched disc, is not the original's behaviour. The manifest names the
-poke and the patch, and the scoring leaves such states out of the headline.
-Two things can go wrong here: a state replays the memory of the disc that booted
-it, so loading it onto a different image keeps the old executable resident;
-and an emulator may apply a patch file sitting beside the image without saying
-so ([patched-disc taint](pcsx-redux-automation.md#patched-disc-taint)). Read
-the resident executable out of the state and compare it with the clean one
-rather than trusting the file name.
+[Sound](#compare-the-sound) has its own comparisons, and [some checks compare
+the port with itself](#check-the-port-against-itself). None of these proves that
+the port is right, as a matching decompilation's byte match does. Each measures
+only what it samples. [The table of
+checks](porting-by-reimplementation-checks.md) lists every check in this
+project, with what it covers and what it does not.
 
-**Capture by script, not by hand, where you can.** A closed-loop probe that
-loads a state, drives the pad, waits for a condition and saves a new state
-produces captures that can be re-shot when an emulator or a build changes
-([the probe pattern](pcsx-redux-automation.md#the-probe-pattern)). A state a
-probe derives from another inherits everything the source carried, pokes
-included.
+## Record the original
 
-**Choose what to capture from a worklist.** A corpus grows where capturing is
-easy, which is not where the reimplementation is weakest. The worklist comes
-from [taking the denominator from the disc](#take-the-denominator-from-the-disc):
-list everything the game's data defines (scenes, enemies, spells), mark what
-the corpus already shows, and capture the rest in order of how much depends on
-it ([capture coverage](capture-coverage.md)).
+An emulator runs the retail disc and records what happens. There are three kinds
+of recording:
 
-## Seed the engine from retail RAM
+- **Save state**: The whole machine at one instant: main memory, video memory
+  and display registers, the sound chip's memory and voices, and the scratchpad.
+  It is used for [stills](retail-compare.md).
+- **Film**: One row of values for each refresh of the screen, and pictures. It
+  is used for [casts](cast-sequence-oracle.md), [walks and
+  cutscenes](walk-film.md), and [minigames](minigame-film.md).
+- **Audio**: The sound the emulator played. It is used for [sound
+  output](../subsystems/audio/pcm.md).
 
-A captured state is only an oracle if the reimplementation can be put into the
-same situation. Seeding is a reading of the original's memory: the scene it is
-in, the player's position, the party, the story flags, the camera, the state
-of the fight. The reimplementation then enters that situation through its own
-code paths and ticks until it settles.
+Everything is read from the files afterwards, so no emulator runs during a
+comparison, and one capture serves every later change. Recordings contain the
+game's pictures, sound and memory. They stay on the developer's machine, and
+only the scores are committed.
 
-Three choices decide whether the comparison measures the engine or the
-seeding.
+### Keeping save states trustworthy
 
-**Enter through the engine's own load path.** Writing the original's memory
-into the engine's structures field by field tests the copy, not the engine.
-This project lifts the state's save block, loads it the way a memory-card load
-would, enters the scene and only then places the player where the original
-stood ([the seeding model](retail-compare.md#the-seeding-model)). The order is
-the original's: the game copies the save over its live state before the scene
-initialises, so an entry script sees the saved story.
+- **Name each state by its contents.** Keep a copy under the hash of its bytes
+  that is never overwritten. A manifest maps a readable name to the hash, the
+  scene, how the state was made and anything done to it ([capture tiers and the
+  state
+  library](pcsx-redux-automation/setup.md#save-state-library-immutable-backups);
+  the manifest format is in `psx_ram_image::scenarios`).
+- **Record any changes to the machine.** A state made after a debugger changed a
+  value, or on a patched disc, does not show the original's behaviour. Note it
+  in the manifest, and leave the state out of the main score. A state made from
+  another state inherits everything that was done to the first one.
+- **Check which disc the state was made with.** A save state contains the memory
+  of the disc that started it. Loaded with a freshly patched disc, it keeps the
+  old executable, overlays and models in memory, so a fix can look absent and a
+  fixed defect can look present. PCSX-Redux also applies a `.ppf` patch file
+  that lies beside the image, without saying so. Check disc edits from a cold
+  boot or a memory-card load, and read the executable out of the state instead
+  of relying on a file name ([patched-disc
+  taint](pcsx-redux-automation.md#patched-disc-taint)).
+- **Capture by script where possible.** A script that loads a state, presses
+  buttons, waits for a condition and saves can repeat the capture when an
+  emulator or a build changes ([the probe
+  pattern](pcsx-redux-automation.md#the-probe-pattern)).
 
-**Seed what is history, and let the engine compute what is not.** Some values
-are the result of everything that happened before the capture, which no fresh
-entry can reproduce: the camera region the player last walked through, a
-random-number stream several hundred draws in, a script paused mid-way. Those
-are read from the state and installed. Everything else is left for the engine
-to compute, because that is what the channel is there to test. Each installed
-value is an admission that the engine is not being measured there, so it gets
-named in the report.
+### Choosing what to capture
 
-**Keep an unseeded state in the report.** A state the seeding cannot reach is
-a finding about the instrument. It stays in the output with its reason, so the
-corpus never silently shrinks to the states that happen to work.
+States are first captured where it is easy to capture them, and a match there
+says nothing about the rest of the game. Choose from a list built from the
+game's own data instead: every scene, enemy, spell and menu screen, with a mark
+for what a recording already shows. [Capture coverage](capture-coverage.md) does
+this here and ranks what is missing by how much depends on it. As the engine
+comes to match the existing states, new ones are added.
 
-## Define scored channels
+## Put the port into the same situation
 
-A channel is one observable, read from both sides and scored in `0..1`. Scores
-with an explicit tolerance and falloff (exact within a few units, linear to
-zero at a stated distance) let a near miss count for something and make the
-number stable under small, irrelevant noise
-([channels](retail-compare.md#channels)).
+A comparison means something only when both sides start alike. Read the scene,
+position, party, story flags, camera and fight from the original's memory, enter
+that situation in the port, and let the engine run until it settles.
 
-Two families of channel do different work.
+The scene, position, party and flags are entered through the engine's load path.
+The camera region, the random number stream and a paused script are copied in
+and named in the report. A score says less when more is copied, because a copied
+value matches whatever the engine does.
 
-**State channels** compare values read from memory: scene, mode, position,
-camera, music track, flags, the combatants of a fight. They are cheap,
-headless and precise, and a channel that fails names the subsystem to look at.
-Each needs the address it is read from in the original documented with its
-evidence ([retail observables](retail-compare.md#retail-observables)).
+- **Use the engine's own loading code.** Copying memory into the engine field by
+  field tests the copy. This project loads the save data in the state the way a
+  memory-card load does, and then places the player. The order is retail's: the
+  game copies the save into its live state before the scene starts, so the
+  scene's entry script sees the saved story ([the seeding
+  model](retail-compare.md#the-seeding-model)).
+- **Copy only what depends on earlier play.** Examples are the camera region
+  that the player last crossed, a random number stream that is hundreds of draws
+  in, and a script that is paused halfway. Everything else is left to the
+  engine, because that is what the comparison tests. The report names each value
+  that was copied.
+- **Keep the states that cannot be set up in the report**, with the reason.
+  Otherwise the set shrinks to the states that work, and nobody notices.
 
-**The image channel** compares the frame the original was displaying, cropped
-from video memory by its own display registers, against the engine's frame.
-It is the channel a player sees, and it catches what no state channel names: a
-missing effect, a wrong palette, a mesh drawn that the original culled. Two
-rules make it a measurement rather than an impression. Render the engine's
-side the way the console did, at its native resolution with its rasterisation
-rules, so the comparison is not scored against an upscale
-([the native target](../subsystems/renderer-port/native-target.md),
-[the image channel](retail-compare.md#the-image-channel)). And keep two
-scores: a forgiving one that says something is badly wrong, and a strict one
-that says whether the frames are the same
-([below](#make-a-match-mean-identical)). A mean pixel error is neither, since
-one bright object dominates it.
+## Score each channel
 
-A single frame cannot judge something that unfolds over hundreds of frames. A
-time-axis oracle records both sides from the same starting state, pairs frames
-on the game's own state machine clock instead of wall time, and scores each
-pair ([cast-sequence oracle](cast-sequence-oracle.md#the-pairing-rule)). The
-pairing rule is the design problem: the original shows a frame some frames
-after it built it, and runs slow frames that the engine does not.
+A channel is read from both sides and scored from 0 to 1. It has a stated
+tolerance, so that a near miss counts for something and noise does not move the
+number ([channels](retail-compare.md#channels)). Four kinds of difference are
+measured separately, because a run can be right in one and wrong in another:
 
-Three things make a film worth more than its picture score.
+| Kind | Compared | Can miss |
+|---|---|---|
+| Picture | The frame the engine draws, pixel by pixel, with the frame retail had on the screen | Anything between two compared frames |
+| Camera | The position and angles in retail's memory with the engine's | A model or texture that is wrong in a correct view |
+| Sound | Which sounds start and when; the notes; the recorded output | Cues outside the recorded stretches |
+| Timing | How many screen refreshes each step takes, and the order of random numbers | A wrong picture shown at the right time |
 
-- **Film movement as well as set pieces.** The same recording under a fixed
-  pad schedule, with the player, the camera and the actors logged per pass,
-  measures how a walk and a camera ease unfold, which no pair of stills
-  brackets ([walk film](walk-film.md)).
-- **Log the original's random seed on every frame.** An arm whose look is its
-  random draws plays another pattern when the engine reaches it after another
-  number of draws. Seating the engine's stream on the original's at a named
-  phase separates a wrong routine from a different deal
-  ([the rand stream](cast-sequence-oracle.md#the-rand-stream)).
-- **Commit numbers, never recordings.** A recording is the original's pixels
-  and stays on the machine that made it. What a baseline can hold is a score
-  that repeats to the last digit: a sound cue that plays on the same clock or
-  does not ([the cue ratchet](cast-sequence-oracle.md#the-cue-ratchet)), and a
-  pixel count under one pinned configuration
-  ([the strict film score](cast-sequence-oracle.md#the-strict-film-score)).
+The four kinds, and what each cannot show by itself.
 
-A recorded input stream cannot simply be played on the original for long: the two
-sides reach a door a few frames apart and every later press lands somewhere
-else. Replay it beat by beat instead, cutting the run at state gates (a scene
-change, a dialogue page, a battle command) and waiting for the original at
-each one, so a disagreement stays in the beat that caused it
-([gate replay](gate-replay.md)).
+Values read from memory, such as the scene, the position, the music track or the
+story flags, are quick to compare and precise, and need no graphics. When one of
+them is wrong, it names the part of the engine to look at. The address each
+value is read from has to be documented with evidence ([retail
+observables](retail-compare.md#retail-observables)).
 
-Read the worst states first. A report sorted worst first, with both sides'
-values and the side-by-side image, is the product; the mean is the headline.
-For each bad state, decide first whether the divergence is the instrument's
-(a seeding gap) or the engine's, and keep a catalogue of the divergence shapes
-that recur ([divergence shapes](retail-compare.md#divergence-shapes)).
+The picture catches what no value names: a missing effect, a wrong palette, or a
+mesh that the original does not draw. Crop retail's frame from video memory by
+the display registers, and draw the engine's frame the way the console did, at
+native resolution ([PSX-mode
+rasterisation](../subsystems/renderer-port.md#psx-style-rendering)).
 
-## Make a match mean identical
+### Two scores for one picture
 
-Early on, a forgiving image score is the useful one. It counts the small
-blocks whose average colour is near the original's, so it ranks a missing
-wall above a rounding difference. As the port closes in, that score saturates
-and stops ranking anything: here a summon's spear was missing for two drawn
-frames, those frames scored `.977` and `.988`, and the film averaged `.9997`. Keep the
-forgiving score as an alarm and call only identical pixels a match.
+A picture has two scores. `image` counts the `8 x 8` blocks whose mean colour is
+close to retail's, and `exact` counts the pixels that are identical ([comparing
+the picture](retail-compare/image.md)). When an object is one pixel out of
+place, the mean colour of each block hardly changes, and the wrong pixels along
+the object's edges show only in `exact`. An average error over all pixels would
+do neither job, because one bright object dominates it.
 
-Counting identical pixels is fair only against a predictable oracle. Five
-things make it one.
+For example, when one object in a picture is one pixel out of place, `image` can
+read `1.000` while `exact` reads `0.961`. The site page has a slider that shows
+how the two change.
 
-1. **Show that the floor is zero.** Take the draw commands the original left
-   in a state's memory, redraw them under the rules of the GPU that drew them,
-   and compare with the frame on screen. If that reproduces it to the last
-   pixel, there is no rasteriser noise to forgive and every difference has a
-   cause ([the pixel scores](retail-compare/image.md#the-pixel-scores)).
-2. **Pin one configuration, and read it back.** Native resolution, the
-   console's raster rules, every enhancement off, and the rules of the emulator that
-   made the recording: two faithful emulators round and dither differently.
-   Record what the run really used instead of what it was asked for, and
-   refuse to call any other score strict
-   ([the one configuration](cast-sequence-oracle/strict-score.md#the-one-configuration)).
-3. **Hold the random numbers, and also let them go.** A forced run opens every
-   pass on the original's random word, so what differs is drawing and timing.
-   A free run draws its own. Both are needed, because forcing hides a routine
-   that takes the wrong number of draws; on the free run, the first pass that
-   closes on another word names that fault
-   ([the rand ledger](cast-sequence-oracle/strict-score.md#the-rand-ledger)).
-4. **Prove the pair before judging it.** Two frames one pass apart look like a
-   drawing fault. A matching random word, or a neighbouring frame that fits
-   better, tells a clock offset from a wrong picture.
-5. **Report the worst moments beside the mean.** Group neighbouring weak frames into one entry
-   and rank by depth and length, so a short hole in the picture is not averaged away.
+### Reading the scores
 
-Split what is left by kind, because each kind has another owner. One colour
-step off is arithmetic. The right colour a pixel away is placement. A colour
-the engine does not draw there is an effect, a camera or a missing draw.
+Read the worst states first. For each one, decide whether the difference comes
+from the measurement, usually a value that was not set up, or from the engine.
+Keep a catalogue of the patterns that recur and what each usually means
+([divergence shapes](retail-compare.md#divergence-shapes)).
 
-Identical is the definition and the direction, not a pass mark. A camera a
-pixel off fails most of a frame a player would call the same, so gate on the
-count not falling, and on a frame that reaches identical staying there. A
-state can also lack what a frame depended on, such as random numbers spent before
-it was saved. Such a frame gets a recorded reason, not a looser score. And
-this judges the faithful mode alone: a picture meant to look better than the
-original has nothing to be identical to.
+## Compare a stretch of time
 
-## Score sound against what was played
+A still scores one frame, and a spell runs for hundreds of screen refreshes. A
+high score in the middle of a cast says that this frame is close, and nothing
+about the order, timing or length around it. On most summons the captured
+instant is the white flash, which hides everything under it.
 
-Sound needs its own channels, because a picture can be right while the wrong
-track plays. Measure it at increasing strictness, and know what each level
-cannot disagree about.
+A *film* records both sides frame by frame from one starting state, under the
+same button presses:
 
-- **The sound driver's state.** Read the driver's own records out of each
-  captured state (the track, its play flag, volume, tempo, the cue voices) and
-  ask whether the seeded engine is playing the same thing
-  ([the audio state sweep](../subsystems/audio/state-sweep.md)). It
-  runs over the whole corpus and sees no waveform.
-- **Registers and notes.** Compare what the sound chip's voices are
-  programmed with, and count the notes a score keys
-  ([audio-trace oracle](../subsystems/audio/trace-oracle.md)).
-  The original's sequencer can also be run in the routine interpreter beside
-  the port's, voice by voice
-  ([the sequencer differential](../subsystems/audio/differentials.md#the-keying-differential)).
-- **The recorded output.** Record the emulator's audio while it plays on from
-  a state, and compare waveforms with the engine's mix of the same bars
-  ([real retail PCM](../subsystems/audio/pcm.md)).
+The start is a save state and a list of button presses. The emulator plays on
+from the state with the disc, and the engine enters the same situation through
+its own loading code. The frames are matched on the game's own clock.
 
-The last level is needed because the others have a limit: a "retail" waveform
-rendered by the engine's own mixer from a snapshot has no way to disagree with
-that mixer. An oracle is only as independent as its retail side.
+Pairing the frames is the difficult part. Retail shows a frame some refreshes
+after it built it, and some of its frames take longer than others, so the two
+sides cannot be paired by time. They are paired on the state of the game's own
+script or state machine ([the pairing
+rule](cast-sequence-oracle.md#the-pairing-rule)). Film movement as well as
+spells: a walk or a camera movement can look right at both ends and still be
+wrong in between ([walk film](walk-film.md)).
 
-## Ratchet the baseline with a loosening ledger
+### Random numbers
 
-Commit the per-state, per-channel scores as a baseline. A check run fails when
-any score falls below its baselined value, when a channel that was measured is
-no longer measured, or when a state that seeded stops seeding. A rise is
-folded in by an explicit, reviewed bless
-([the ratchet](retail-compare.md#the-ratchet)). The baseline holds scores and
-classes only, never pixels or memory, so it carries none of the original's
-data.
+Many effects take their look from the game's random number generator. If the
+engine reaches an effect after a different number of draws, the effect looks
+different even when every routine is right.
 
-Two things defeat a ratchet without tripping it.
+To tell this from a wrong routine, log the original's random number state on
+every screen refresh, and allow the engine to be set to it at a named point
+([the rand stream](cast-sequence-oracle.md#the-rand-stream)). Two runs are then
+compared ([the rand
+ledger](cast-sequence-oracle/strict-score.md#the-rand-ledger)):
 
-**The baseline is edited.** A ratchet compares the measurement with a text
-file, and the text file can be changed in the same commit. A second gate reads
-every baseline at the base revision and in the working tree, and fails on any
-value that moved the wrong way unless a ledger records that exact step with a
-reason. Ledger entries match one transition and are never removed, so the
-ledger is the history of what the ratchets gave back
-([edited baselines](ratchet-integrity.md#a-baseline-may-not-loosen-silently)).
+- A *forced* run takes the original's random state at the start of every
+  [pass](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#t-pass)
+  (one run of the game's per-frame logic). What still differs is drawing and
+  timing.
+- A *free* run draws its own numbers. It shows a routine that takes the wrong
+  number of draws, which the forced run hides. The first pass that ends on a
+  different random state is where the fault is.
 
-**The measurement never runs.** Oracles need data a continuous-integration
-runner does not have, so they skip when it is missing, and a skip reports as
-a pass. Count skips by reason on the machine that has the data, and fail a run
-in which a test skipped for want of an input that machine is supposed to hold
-([skipped tests](ratchet-integrity.md#a-skipped-test-is-not-a-passed-test)).
+### Which film scores can have a baseline
 
-A third thing defeats a test rather than a ratchet: **the test cannot fail, or
-fails for the wrong side.** Show that a passing test catches the defect it
-guards by reverting the fix and watching it fail
-([checked both ways](soak-harness.md#reproducing-and-triaging-a-finding)). An
-invariant (an unchanged total, a sorted list, the same result twice) passes
-vacuously when its subject never ran, so give it a precondition that fails when
-the subject is skipped, or a positive effect to assert
-([a canonical rung that did not reach its code](reach-triage.md#rows-a-refresh-added-and-nobody-has-bucketed-yet)). And
-when a fix turns a test red, read the test against the original's instructions
-before changing the code back: a test written beside a port encodes the port's
-reading, and it may be asserting the defect rather than the original
-([one routine, end to end](../porting-by-reimplementation.md#one-routine-end-to-end)).
+A film's block score changes a little with every change to the engine, so it is
+only reported. Values that repeat exactly are held to a baseline:
 
-Two smaller rules follow from the same idea. **No tool updates its own baseline**: a driver's `--propose` writes a candidate baseline to another path,
-and the committed file changes only in a reviewed edit. And **a merge can undo
-a fix with every test green**, since nothing pins a fix to the commit that
-made it; a scan that blames each removed line against the branch's own earlier
-commits lists what to read
-([the full gate](build-and-test-speed.md#the-full-gate)).
+- whether a cast plays the sound cue that retail plays, at the same point on the
+  game's clock ([`film-cues.py`](cast-sequence-oracle.md#the-cue-ratchet))
+- the number of identical pixels and frames under one fixed configuration, with
+  the worst moments ranked
+  ([`film-strict.py`](cast-sequence-oracle.md#the-strict-film-score))
+- a walk film's random numbers, and sets of recordings for the ends of battles,
+  field sound and cutscenes ([level 5 of the verification
+  ladder](verification-ladder.md#values-with-a-baseline))
+
+### Longer runs
+
+A long recording of button presses cannot simply be played on the original. The
+two sides reach a door a few frames apart, and every later press lands in the
+wrong place. Cut the run at changes of game state instead, such as a new scene,
+a dialogue page or a battle command, and wait for the original at each one. A
+disagreement then stays in the stretch that caused it ([gate
+replay](gate-replay.md)).
+
+<a id="make-a-match-mean-identical"></a>
+
+## Call only identical pictures a match
+
+The forgiving score is the useful one at first, because it ranks a missing wall
+above a rounding difference. Later it gives `1.000` to frames where many pixels
+differ, and an average over a film hides a short fault. In one film here, a
+summon's spear was missing for two drawn frames. Those frames scored `.977` and
+`.988`, and the film averaged `.9997`. At that point, keep the forgiving score
+to warn of large errors, and count identical pixels.
+
+### Making the count fair
+
+Counting identical pixels is fair only when nothing but the port can cause a
+difference.
+
+1. **Show that a perfect score is possible.** Take the draw commands that the
+   original left in a state's memory, redraw them under the rules of the GPU
+   that drew them, and compare with the frame on the screen. If the result is
+   identical to the last pixel, every difference in the port has a cause ([the
+   pixel scores](retail-compare/image.md#the-pixel-scores)).
+2. **Fix one configuration.** Use native resolution and the console's drawing
+   rules, turn every enhancement off, and follow the emulator that made the
+   recording, because two accurate emulators round and dither differently.
+   Record the settings that the run really used, not only the ones that were
+   asked for, and do not call any other score strict ([the one
+   configuration](cast-sequence-oracle/strict-score.md#the-one-configuration)).
+3. **Control the random numbers**, with a forced run and a free run [as
+   above](#random-numbers).
+4. **Check that the two frames belong together.** Two frames that are one pass
+   apart look like a drawing fault. If the random state differs, or a
+   neighbouring frame fits better, the timing is off and not the picture.
+5. **Report the worst moments beside the average.** Group neighbouring weak
+   frames into one entry and rank the entries by depth and length.
+
+### Sorting the remaining differences
+
+| The pixel is | Look at |
+|---|---|
+| One colour step off | Arithmetic: rounding, dither, blending, light |
+| The right colour, a pixel away | Placement: vertices, edges, texture coordinates |
+| A colour the engine does not draw there | Game logic: an effect, a camera, a missing draw |
+
+### Limits
+
+- Do not require identical pictures everywhere. A camera that is one pixel off
+  changes most of a frame that a player would call the same. Require instead
+  that the count does not fall, and that a frame which has become identical
+  stays identical.
+- A state can lack something that a frame depended on, such as random numbers
+  drawn before it was saved. Record that reason for the frame, and do not loosen
+  the score.
+- This applies only to the mode that is meant to look like the original. A
+  picture that is meant to look better has nothing to be identical to.
+
+## Compare the sound
+
+A picture can be right while the wrong track plays, so sound needs its own
+channels. There are three levels, each stricter than the one before:
+
+1. **The sound driver's state**: Read the driver's own records out of each save
+   state (track, play flag, volume, tempo, cue voices), and check that the port
+   is playing the same thing ([the audio state
+   sweep](../subsystems/audio/state-sweep.md)). This runs over every state, and
+   does not look at the waveform.
+2. **Registers and notes**: Compare what the sound chip's voices are set to, and
+   count the notes that a piece of music plays ([audio-trace
+   oracle](../subsystems/audio/trace-oracle.md)). The original's sequencer can
+   also run in the routine interpreter beside the port's, voice by voice ([the
+   sequencer
+   differential](../subsystems/audio/differentials.md#the-keying-differential)).
+3. **The recorded output**: Record the emulator's audio while it plays on from a
+   state, and compare the waveform with the port's output for the same bars
+   ([real retail PCM](../subsystems/audio/pcm.md)).
+
+The last level needs a real recording. If the "retail" waveform is made by the
+port's own mixer from a snapshot, the comparison can never disagree with that
+mixer. This project's `pcm_oracle` is such a case.
+
+## Keep the scores as baselines
+
+Commit the score of each state and channel. The committed file is the
+*baseline*, and a check that compares with it and lets scores move only one way
+is a
+[*ratchet*](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#t-ratchet-baseline)
+([the ratchet](retail-compare.md#the-ratchet)). It fails when a score falls,
+when a channel that was measured is no longer measured, or when a state can no
+longer be set up. The baseline contains only scores, never pixels or memory.
+
+- **A rise** becomes the new baseline after a review.
+- **A fall with no ledger entry** fails the check and is not accepted.
+- **A fall with a ledger entry** is accepted, and the reason is kept.
+
+A score can fall because a fix is right, when the old score depended on an
+error.
+
+A ratchet can pass while a score gets worse, in three ways:
+
+- **The baseline is edited** in the same commit. A second check compares every
+  baseline with the previous revision. It fails on any value that moved the
+  wrong way, unless a ledger has an entry with the reason for that change.
+  Ledger entries are never removed ([the loosening
+  ledger](ratchet-integrity.md#edited-baselines)).
+- **The measurement never runs.** A test that is skipped because its data is
+  missing is reported as a pass. Count the skipped tests by reason on a machine
+  that has the data, and fail if one was skipped there ([skipped
+  tests](ratchet-integrity.md#skipped-tests)).
+- **A tool updates its own baseline.** Here, `--propose` writes a candidate
+  beside the committed file, and a person reviews it.
+
+A merge can also undo a fix while every test passes, because nothing ties a fix
+to the commit that made it. A script that checks whether a branch removes lines
+added by its own earlier commits lists what to look at ([the full
+gate](build-and-test-speed.md#the-full-gate)).
+
+### Scores that fall after a correct fix
+
+The `0x2A` chain-exit fix lowers the score of two Tail Fire frames and looks
+like a regression. The old scores depended on the error, as the state's own RAM
+shows ([measurement
+readings](../reference/re-do-not-re-walk.md#measurement-readings)). Find out why
+a score moved before reverting the change or accepting the new score, and record
+the reason in the ledger.
 
 ## Run the original's routines beside their ports
 
-A save state answers for the inputs it happened to hold. A rule the original
-computes - a damage roll, a status tick, a sort, a camera matrix - also has
-inputs no capture reached, and a reimplementation can be wrong only there.
-Close that gap by running the original's routine itself.
+A rule that the original computes, such as a damage roll, a sort or a camera
+matrix, has inputs that no recording reached, and a port can be wrong only
+there. To test those, run the original's routine beside the port:
 
-Load the executable and the overlay the routine lives in off the user's disc
-into a user-mode interpreter of the console's CPU (and its coprocessors, where
-the routine uses them), seed memory with generated inputs in the shapes the
-game reaches, call the routine, and compare every byte of the regions it wrote
-with what the reimplementation's kernel produces from the same inputs. Hook the
-random-number call so both sides draw one stream. Assert that the run reached
-the arms it claims to test, so a seed change cannot leave a test passing on
-nothing ([retail kernel differential](retail-kernel-differential.md)).
+1. **Load**: Load the executable and the routine's overlay from the user's disc
+   into an interpreter for the console's processor and coprocessors.
+2. **Fill memory**: Generate inputs in the shapes that occur in the game, and
+   give both sides the same stream of random numbers.
+3. **Call**: Call the routine, and call its port.
+4. **Compare**: Compare every byte of the memory regions that the routine wrote.
 
-Three rules make it a gate rather than a test suite:
+In this project it is called the [retail kernel
+differential](retail-kernel-differential.md), and the interpreter is
+`crates/retail-exec`. The original's code executes there, but only inside a
+test. This check comes closest to the proof that a matching decompilation gives.
+A byte match proves that a function computes what the original computes, and the
+differential tests it on sampled inputs.
 
-- **Each test declares the routines it runs, and the run proves it.** The
-  interpreter logs every entry it executes with the bytes found there; a test
-  fails unless each routine it names was entered and its bytes are the named
-  image's. A declaration that names the wrong address, or the right address in
-  the wrong overlay, fails the test that carries it
-  ([declaring what a test runs](retail-kernel-differential.md#declaring-what-a-test-runs)).
-- **Coverage is counted from the declarations, so it needs no disc.** The
-  share of the reimplementation's tagged routines that some differential runs
-  is computed from the test sources, and ratcheted like any other score.
-- **Write the interpreter's coprocessors from the hardware documentation, not
-  from the reimplementation.** A model copied from the code under test shares
-  its defects, and a defect on both sides cancels in the comparison.
+### Rules for a reliable differential
 
-The differential is also the strongest provenance evidence this method has: a
-tag claiming a routine is checked by running that routine
-([evidence from a differential](port-provenance.md#a-differential-is-evidence)).
-[One routine, end to end](../porting-by-reimplementation.md#one-routine-end-to-end)
-walks a small one, the bearing `FUN_80019B28`, from its instructions to its
-Rust and its test, with the defect the test found.
-What it cannot see is when and with what the engine calls the kernel, which is
-what the shadow walks below, the state corpus and the films measure. Where it
-sits among the other checks is [the verification ladder](verification-ladder.md).
+- **Each test declares the routines it runs.** The interpreter logs every
+  routine it enters with the bytes found there. The test fails unless each
+  declared routine was entered and its bytes come from the declared program
+  file, so a wrong address, or the right address in the wrong overlay, is
+  noticed ([declaring what a test
+  runs](retail-kernel-differential.md#declaring-what-a-test-runs)). The tests
+  also check that the run reached the branches they claim to test.
+- **Coverage is counted from the declarations**, so the count needs no disc.
+  `differential-coverage.py --check` fails when the number of ported routines
+  with a differential falls. A test that runs no retail routine is marked
+  `not_a_differential!` with a reason, and is not counted.
+- **The coprocessors are written from the hardware documentation** and not from
+  the port. A model copied from the port has the same defects, and a defect on
+  both sides does not show in the comparison. The interpreter runs every GTE
+  command that the hardware defines, and COP0's register moves and `rfe`. In a
+  test, a `syscall`, an undefined GTE command or any other COP0 operation stops
+  the run ([what it can run](retail-kernel-differential.md#what-it-can-run)).
 
-**Count the arms, not only the routines.** Once nearly every ported routine has
-a differential, the share of routines entered stops moving, and it never said
-how much of each routine ran. Enumerate each entered routine's conditional
-branches from its entry, note which way each one goes while the tests run, and
-report direction coverage. Then send every direction that is one-way or never
-reached to one of two places: a test that drives the original down it and
-compares the arm's output with the port, or a scope entry that takes it out of
-the count with a verdict (no port implements it by decision, no game state
-reaches it, or the interpreter cannot run it) and a reason read from the
-instructions. A scope entry is a claim about the game and must never hide an
-arm that could be tested; when a driver for its arm appears, the entry goes
-([branch coverage](retail-kernel-differential.md#branch-coverage)).
+A differential is also the best evidence that a port is tagged with the right
+address, because the test runs the code at that address ([evidence from a
+differential](port-provenance.md#a-differential-is-evidence)). It does not show
+when the engine calls the port, or with what values. [Worked
+examples](../porting-by-reimplementation-example.md) shows one differential test
+in full.
 
-The figure has blind spots worth stating. An arm counts once the original takes
-it, whether or not the test compares what the arm wrote. The enumeration stops
-at calls, so a routine's figure says nothing of its callees. And an arm whose
-effect the reimplementation carries outside the ported kernel, in host code,
-reads as covered on the original's side whatever the host does with it.
+### Branch coverage
 
-**Run a whole module beside the engine across a walk.** Between a routine on
-generated inputs and a save state at one instant sits a third shape. Load a
-whole module of the original into the interpreter and run it from the start of
-a sequence (a spell, a summon) to its end, while the reimplementation's own
-state, seated off the same records, runs the engine's code for it on the
-original's phase. After every pass, compare what both sides wrote: each seat's
-colour, status and health, animation rates, the row it hid or showed, what a
-poll answered
-([the summon band shadow](retail-kernel-differential/cast-walks.md#the-summon-band-shadow),
-[the tick-body walk](retail-kernel-differential/frame-steps.md#the-tick-body-walk)).
+A test that takes one path through a routine counts as running the routine. Once
+nearly every ported routine has a differential, that count stops being useful,
+and [branch coverage](retail-kernel-differential.md#branch-coverage) measures
+the rest. The interpreter lists each routine's conditional branches and records
+which way each one went during the tests. `branch-coverage.py` reports how many
+directions were taken. An
+[*arm*](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#t-arm)
+is one of the paths at a branch: one side of a conditional, or one case of a
+dispatcher.
 
-A shadow finds what per-routine coverage cannot, because its defects are in
-composition: the order in which the engine calls its kernels, and the state it
-carries from one pass to the next. An arm that misses one step leaves every
-later arm a pass late; a tint on a later pass relights a seat an earlier pass
-hid; a held poll runs a second countdown. Every kernel involved can match its
-own differential. Name in the test whatever the walk stubs or does not stage,
-so the comparison claims no more than it runs.
+A direction that was not taken is handled in one of two ways:
 
-**Expect the yield to move.** Arm tests find defects quickly while most ported
-directions are undriven. Once most of them are driven, new
-arm tests mostly end as scope entries, while shadows and captures keep finding
-defects, since what is left lies in composition and timing rather than in any
-one routine. A falling defect rate on one instrument is a signal to move to the
-next, not evidence that the port is right.
+- A test makes retail take it and compares the result with the port.
+- A *scope row*, an entry in `scripts/ci/branch-coverage-scope/`, leaves it out
+  of the count. It has a verdict and a reason read from the disassembly. The
+  verdict is `unported` (left out of the port on purpose), `unreachable` (no
+  state of the game reaches it) or `cannot-drive` (the interpreter cannot run
+  it). The reason names, for example, the callers, the value range that never
+  occurs, or what the interpreter would need.
 
-## Grade every claim by its evidence
+A scope row is a claim about the game and needs the same evidence as any other
+claim. It must not leave out an arm that could be tested. `--check-scope` checks
+only its form: a verdict, a reason, a range that contains a recorded branch, and
+no range claimed twice. Whether the reason is true is checked in review, and the
+row is deleted when a test later reaches its arm.
 
-Every answered question about the original carries a grade naming what its
-evidence rests on, and the grade is the weakest load-bearing piece:
+Branch coverage is a report without a baseline, and it has limits:
 
-- **disassembly**: instructions at stated addresses, branch and store
-  sequences;
-- **capture**: a save state, a probe log, a measured oracle;
-- **decompiled-C**: a decompiler's rendering, a function signature it
-  inferred, a label someone typed into the database;
-- **inference**: reasoning from surrounding facts or from absence.
+- A branch counts once retail takes it, whether or not the test compares that
+  arm's output with the port.
+- The count does not follow calls, so a routine's figure says nothing about the
+  routines it calls.
+- A routine that no differential enters has no branches to count.
+- In some cases the port does an arm's work in the engine code around the ported
+  function. The arm then counts as covered whatever that code does ([host-owned
+  arms](retail-kernel-differential/cast-walks-host.md#host-owned-summon-arms)).
+  Shadow walks check that part.
 
-The third grade is not a verdict of wrong; it marks a claim nobody has checked
-against the instructions, which makes it a re-audit worklist. It deserves its
-own bucket because decompilers fail in specific, repeatable ways: arguments
-left in registers vanish from a call, stores are reordered or dropped, labels
-inside a large function print as calls, and a module imported at the wrong
-base prints every address shifted by a constant while reading plausibly. This
-project's catalogue of the ways it has been misled is
-[decompiler artifacts](ghidra.md#decompiler-artifacts-that-have-produced-false-claims);
-the grades and their definitions are
-[the evidence column](../reference/re-settled-threads.md#the-evidence-column).
+### Shadow walks
 
-Port from the instructions, and treat the decompiler's output as a pointer to
-where to read. A "no writers found" claim deserves the same bar as a positive
-one: a search for one encoding of an address misses the others, and a search
-over decompiled files misses every function that was never decompiled
-([address reference scan](address-reference-scan.md)).
+A *shadow walk* covers the range between one routine and the whole engine. A
+whole retail module runs in the interpreter, for example a [cast
+module](https://andrewaltimit.github.io/legend-of-legaia-re/reference/glossary.html#t-cast-module)
+from the first pass of a spell to the last. Beside it, an engine `World` set up
+from the same records runs the engine's own code for the same phase. After every
+pass, the test compares what each side wrote, such as each fighter's colour,
+status and health, the animation rates, which rows are shown and what each poll
+returned ([the summon band
+shadow](retail-kernel-differential/cast-walks.md#the-summon-band-shadow), [the
+tick-body walk](retail-kernel-differential/frame-steps.md#the-tick-body-walk)).
 
-## Keep a falsified-hypotheses register
+This finds defects in the order in which the engine calls its routines, and in
+what it keeps from one pass to the next. In each of these examples, every
+routine can match its own differential. A
+[*poll*](../subsystems/cast-module/notes-summon-holds.md#the-side-band-poll-arm)
+is a check that an arm repeats once per pass until something has finished:
 
-Every format without documentation invites the same wrong readings, and each
-newcomer finds them plausible for the same reasons. Keep the disproved ones,
-with three parts each: the tempting reading and why it tempts, the decisive
-instruction, capture or count that disproves it, and what is true instead.
-Entries are terminal; new evidence that reopens one moves it back to the open
-questions rather than editing the verdict, so the trail stays
-([do not re-walk](../reference/re-do-not-re-walk.md)).
+- An arm that does not advance after its poll makes every later arm one pass
+  late.
+- A tint on a hit makes an actor visible again that an earlier pass had hidden
+  or defeated.
+- A poll that was held runs a second countdown when it is released.
+- A trail that retracts after a fixed count of ticks moves at a different rate
+  from retail's, which retracts once per pass.
 
-The register pays off most on the readings that cost the most to disprove: a
-data block that looks like geometry, an opcode whose name came from its least
-typical caller, a global named after the most interesting of its readers
-rather than the primary one.
+Name in the test whatever the walk leaves out, such as a wrapper whose finisher
+never runs, or a camera that the test does not have.
 
-## Take the denominator from the disc
+<a id="where-the-yield-moves"></a>
 
-Progress counted over the work already done always looks good: the share of
-the functions someone documented that are also ported says nothing about the
-functions nobody has opened. Count instead against what the original contains.
+### Diminishing returns
 
-- **Code**: for each executable image (the main executable and every overlay),
-  the bytes covered by analysed functions, with the uncovered runs listed
-  largest first and classified by shape (data, padding, code nobody has cut
-  into functions) ([disc coverage](disc-coverage.md)).
-- **Data**: for each archive entry, the bytes some parser actually consumes,
-  and the shape of the rest, so a format nobody has walked shows up as a large
-  residue ([byte accounting](byte-accounting.md)).
-- **Captures**: for each scene, enemy, spell and formation the data defines,
-  whether some corpus state shows it ([capture coverage](capture-coverage.md)).
+A new kind of check finds the most defects at first. Tests of single arms find
+defects quickly while most of them are untested. Later, a new arm test mostly
+ends as a scope row, because the arm is unreachable or deliberately unported.
+Shadow walks and recordings keep finding defects after that, because what is
+left is mostly in how the engine combines its routines, and in timing.
 
-The same discipline applies to negative results. "Nothing calls this" from a
-search over decompiled functions only covers the functions that were
-decompiled; a search over the raw bytes of every image, in every encoding an
-address can take, is what turns "no caller found" into "no reference exists".
-
-## Make runs replayable
-
-An oracle failure is only actionable if it can be reproduced. Make the engine
-deterministic under a recorded input stream: a small text file of pad
-transitions per frame, plus the seed, replays to a bit-identical trace of
-engine state. A test that runs a stream twice and compares the traces, and
-two companions showing that a different stream and a different seed each
-change the trace, keep determinism from regressing without any data from the
-original ([determinism replay](determinism-replay.md#determinism-gate)).
-
-With that in place, every bug report becomes a replay file, every soak-test
-finding reduces to the inputs that matter, and a fixed finding stays as a
-regression ([soak harness](soak-harness.md)). A replay that starts from a
-captured state ties the engine's trace back to the original's, which is what
-the time-axis oracles stand on.
+When one check finds fewer defects, move to the next one. It does not mean that
+the port is right in the places which that check cannot test.
 
 ## Check the port against itself
 
-Some gaps have no retail side at all, and the port is its own reference. These
-checks say nothing about fidelity, and they catch what the retail oracles
-cannot.
+Some questions have no retail side, and the port is compared with itself. These
+checks say nothing about whether the port matches retail. They find faults that
+a comparison with retail does not. A *host* is a program the engine runs inside,
+such as the native window or the browser page.
 
-- **Two hosts, one engine.** When the same engine runs in a native window and
-  in a browser page, run one input script on both, pair them by world frame,
-  and compare the picture and a digest of the state. Static gates on the
-  source catch a feature wired into one host; only the paired run sees what
-  the page actually drew ([host drift](host-drift.md#the-host-pair-run)).
-- **One build against the last.** A change meant to move speed alone is
-  proved by stepping the same run on both builds and comparing every frame's
-  hash ([frame hash](frame-hash.md)). Hashes differ between graphics drivers,
-  so both sides come from one machine and none is committed.
-- **Count costs, do not time them.** A frame-time gate on a shared machine
-  flakes. Draws, allocations and bundle bytes on a tick-locked run do not, so
-  those are what a baseline holds
-  ([cost ratchet](frame-bench.md#cost-ratchet)); times stay a before-and-after
-  report ([frame bench](frame-bench.md)).
-- **Random play.** Seeded random input over every scene, with detectors for a
-  panic, a softlock, a stalled script and an endless battle, finds the states
-  no scripted run reaches ([soak harness](soak-harness.md)).
-- **The harness against the hosts.** A scripted playthrough proves the game
-  can be finished only on the input path a player has. A harness that writes
-  world state directly, or hands the engine a pad the hosts would have gated,
-  reaches states no player reaches, and a softlock that shows only on a host
-  hides from it: here, a card left up over a scripted beat made the hosts feed
-  the field an empty pad while the harness, writing its pad into the world,
-  walked on. Send the harness's input through the hosts' own gate, name and
-  count every write it still makes past the pad, and keep a mode that refuses
-  them all ([shortcuts](full-game-ladder.md#shortcuts)). The policy is that
-  the harness plays what players play, options and device timing included.
+### Repeatable runs
+
+Make the engine deterministic: a text file of button presses for each frame (the
+`j-replay-v1` format here), plus the random seed, always gives a bit-identical
+trace of the game's state. One test runs the same file twice. Two more show that
+a different file and a different seed each change the trace. They need no data
+from the original ([determinism check](determinism-replay.md#determinism-gate)).
+
+Every bug report can then be a replay file, and a fixed fault stays as a test. A
+replay that starts from a save state also connects the engine's trace to the
+original's, which the films rely on.
+
+### Playing the game
+
+- **The whole game.** A scripted player goes from New Game to the credits on
+  button presses alone. This shows that the game can be finished ([step 5 of the
+  method](../porting-by-reimplementation.md#step-5-play-the-whole-game-on-pad-input)).
+- **Random play.** Seeded random input over every scene finds states that no
+  scripted run reaches. Detectors look for a panic, a softlock, a stalled script
+  and an endless battle, and each finding is reduced to the inputs that matter
+  ([soak harness](soak-harness.md)).
+
+### Two programs, two builds
+
+- **Two hosts.** When the same engine runs in a native window and in a browser
+  page, run one input script on both and compare the picture and the state for
+  each frame of the game. Checks on the source find a feature that is connected
+  in only one of them. Only running both shows what the page drew ([host
+  drift](host-drift.md#the-host-pair-run)).
+- <a id="speedup"></a>**Two builds.** A change that is meant to affect only
+  speed must not change the result. Step the same run on both builds and compare
+  a hash of every frame ([frame hash](frame-hash.md)). Hashes differ between
+  graphics drivers, so both sides come from one machine and none is committed.
+  Look at caches in particular: a cache that leaves out one of its inputs
+  returns an old answer to a new question.
+- **Cost.** A limit on frame time fails at random on a shared machine. The
+  number of draws and memory allocations on a fixed run, and the size of the
+  browser bundle, do not vary, so those can have a baseline ([cost
+  ratchet](frame-bench.md#cost-ratchet)). Times are compared before and after a
+  change ([frame benchmark](frame-bench.md)).
+
+### A real device
+
+The comparisons above run on a desktop. A phone has a different graphics
+processor and driver, its own screen shape, and less time for each frame. The
+Android test build can be driven from the development machine, over the home
+network, by one script,
+[`phone.py`](android.md#driving-a-phone-from-the-development-machine).
+
+One script drives both the phone, through `adb forward` over home Wi-Fi, and a
+desktop game built with the same control. It opens a fight, stops the clock,
+steps and takes the picture, and the two pictures of the same moment are
+compared pixel by pixel. A pair counts only if both pictures were taken in the
+same scene with the same state of the random number generator.
+
+The script can open a scene or a fight, stop the clock, run a chosen number of
+game steps, press buttons, change a setting, and fetch the exact picture that
+the phone drew. While the clock is stopped, two pictures of the same moment are
+identical.
+
+A real phone shows things that a desktop cannot:
+
+- a picture that this phone's graphics driver draws wrongly;
+- frame, processor and graphics times on the phone, which is slower and heats up
+  in a different way;
+- the picture with the touch controls on it, at this screen's shape.
+
+<a id="device-safety"></a>
+
+The remote control exists only in a test build, and it is closed to everyone but
+the developer.
+
+- **Test build only**: The code is behind a build option that is off by default.
+  The test app has its own package name, `org.legaiaengine.app.test`, so it is
+  installed beside the released app and keeps its own saves.
+- **No network port**: The app listens on a socket inside the phone, which other
+  machines cannot reach. It answers only itself, root and Android's debugging
+  shell. `adb forward` forwards the connection to the development machine, and
+  only after the phone's owner has paired the two.
+- **Checked in every release**: The control server contains a marker text. The
+  release build fails if a download contains it, and also if the app asks for a
+  permission that its manifest does not list. The same check runs the other way
+  on the test build, where the marker has to be present.
+
+<a id="device-limits"></a>
+
+The comparison has limits:
+
+- It compares the port with the port. A phone and a desktop that agree can both
+  differ from retail.
+- Two graphics processors never draw quite the same picture. A pair passes while
+  at most 2% of its pixels differ visibly, and the difference picture has to be
+  looked at before a pair is called wrong.
+- Audio delay, vibration, controllers and how the touch controls feel still need
+  [a person holding the device](android.md#what-needs-a-real-device).
+
+## Mistakes with tests and searches
+
+Each of these led to a wrong conclusion in this project. Mistakes that belong to
+one kind of check are described with it: [save states and patched
+discs](#keeping-save-states-trustworthy), [judging a spell by a
+still](#compare-a-stretch-of-time), [scores with a
+tolerance](#call-only-identical-pictures-a-match), [scores that fall after a
+correct fix](#scores-that-fall-after-a-correct-fix), and [speedups that change a
+result](#speedup).
+
+### Tests that pass without showing a match
+
+A test can only fail on what its author thought to check. Besides the skipped
+tests and the mixer comparison described above, a channel may measure less than
+its name suggests. `party` and `inventory` are copied from the retail state, so
+on their own they only check the copy ([channels](retail-compare.md#channels)).
+
+### Tests that could not have failed
+
+Check that a passing test finds the defect it guards. Revert the fix, watch the
+test fail, and restore the fix. The soak harness does this with its replays: the
+replay of a fixed fault must pass on the fixed engine and still fail without the
+fix, because the detector may have changed in the meantime ([checked both
+ways](soak-harness.md#reproducing-and-triaging-a-finding)).
+
+A test of a general property (the same result twice, an unchanged total, a
+sorted list) passes when there was nothing to test. One ladder check was meant
+to show that applying an inventory Arrange twice leaves the bag unchanged, but
+it compared two empty bags, because an earlier step had emptied them
+([measurement and
+corpus](../reference/re-settled-threads/measurement-corpus.md#threads)). Give
+such a test a condition that fails when there was nothing to test, or an effect
+that it has to see ([an
+example](reach-triage.md#rows-a-refresh-added-and-nobody-has-bucketed-yet)).
+
+### Tests that expect the defect
+
+A test written together with a port contains the port's reading of the original.
+When a fix makes it fail, compare the test with the disassembly before undoing
+the fix. Two cases here are a direction test that expected a mirrored angle
+([what the worked example
+found](../porting-by-reimplementation-example.md#what-it-found)), and a
+byte-accounting test that required a label which was true of the tool and false
+of the disc ([byte accounting](byte-accounting.md#tests)).
+
+### Test players that can do what a person cannot
+
+A playthrough test can reach a state that no player can, by writing the game's
+state directly or by sending button presses past a check that the hosts apply.
+It then misses a softlock that a person would hit. This happened when a help
+message stayed up during a scripted scene. The hosts gave the field an empty
+controller while the message was up, so a person could not continue, but the
+test wrote its presses straight into the game and passed.
+
+The test's presses therefore go through the hosts' own check
+(`BootSession::world_holds_field_pad`, in the order in which
+`BootSession::claim_tick` decides who handles a tick). With the engine fix
+reverted, the test stops at that scene ([input
+conventions](full-game-ladder.md#input-conventions-in-both-passes)). The other
+writes of this kind that it still makes are a position beside a prop, a facing
+set by hand, a teleport back, and an option set without its screen. They are
+named and counted in `full_game_ladder/shortcuts.rs`, and a run can refuse them
+all and play on the controller alone
+([shortcuts](full-game-ladder.md#shortcuts)).
+
+The test is meant to play what players play, including the hosts' options and CD
+timing. Some differences remain and are listed on the ladder's page: it uses the
+engine's default way of reading movement where the hosts use precise movement,
+and PCSX-Redux's CD timing where the hosts use a console's.
+
+### Functions with no visible caller
+
+A function that nothing seems to call is not necessarily unused. Most of the
+game's logic is in overlays loaded at runtime, and much of it is reached through
+pointer tables and actor templates. A search of decompiled files also misses
+every function that was never decompiled. The function is unreferenced only if a
+search of every program file's bytes, in every encoding an address can take,
+finds nothing ([address reference scan](address-reference-scan.md)). The search
+command can fail as well: `grep` through `| head` looks empty when the pipe
+closes before the first hit ([shell observer traps](shell-observer-traps.md)).
 
 ## Where to start
 
-The pieces have an order, because each makes the next one cheaper:
+This order works because each part makes the next one easier.
 
-1. A state reader for your emulator, and a manifest that names states by
-   their bytes. Nothing else works without it.
-2. One state channel (scene and position) over a handful of states, with the
-   report sorted worst first. Its first findings are usually seeding gaps.
-3. The ratchet, its loosening ledger and the skip tally, before the corpus is
-   large enough for a silent regression to hide in.
-4. The image channel at native resolution, with the forgiving score first.
-   Add the identical-pixel count when that score stops ranking states, and
-   the pinned configuration with it.
-5. The routine differential, once the reimplementation has rules worth
-   holding to the original's bytes, with its declarations and coverage
-   ratchet from the first test. Branch coverage and its scope entries once
-   most routines have a differential; module shadows once the engine composes
-   kernels into sequences that run over many passes.
-6. The evidence grades and the falsified register, which cost nothing to
-   start and only grow in value.
-7. The disc-derived denominators, once there is enough work for a count over
-   done work to start flattering.
-8. Determinism replay, as soon as the engine has input.
-9. The sound driver's state as a channel, then recorded output, once music
-   plays.
-10. Films, once stills agree and the play-through still looks wrong: the
-    pairing rule first, then the random-stream seat, the cue ratchet and the
-    strict score with its worst moments.
-11. The self-checks (paired hosts, frame hashes, counted costs) as each
-    becomes possible: a second host, a performance round.
+1. A reader for your emulator's save states, and a manifest that names states by
+   their bytes. Everything else needs it.
+2. One channel (scene and position) over a handful of states, reported worst
+   first. Its first findings are usually values that were not set up.
+3. The baseline, its ledger and the count of skipped tests, before there are
+   enough states for a regression to go unnoticed.
+4. The picture at native resolution, with the forgiving score. Add the count of
+   [identical pixels](#call-only-identical-pictures-a-match), and the fixed
+   configuration, when that score no longer ranks the states.
+5. The routine differential, once the port has rules to test, with its
+   declarations and coverage count from the first test. Add branch coverage once
+   most routines have a differential, and shadow walks once the engine runs
+   sequences that last many passes.
+6. [Evidence grades](../porting-by-reimplementation.md#evidence-for-each-claim)
+   and the register of disproved readings. They cost nothing to start.
+7. [Coverage counted against the disc](../porting-by-reimplementation.md#check),
+   once a count over finished work starts to look too good.
+8. Repeatable runs, as soon as the engine takes input.
+9. The sound driver's state, and then the recorded output, once music plays.
+10. Films, once stills agree and the game still looks wrong in play: the pairing
+    rule first, then the random numbers, the sound cues, and the count of
+    identical pixels with its worst moments.
+11. The checks of the port against itself, when there is a second host or a
+    round of performance work.
 
 ## See also
 
-- [Retail comparison corpus](retail-compare.md) - this project's corpus
-  oracle, end to end.
-- [Cast-sequence oracle](cast-sequence-oracle.md) - the time-axis sibling.
-- [Retail kernel differential](retail-kernel-differential.md) - the
-  original's routines run beside their ports.
-- [The verification ladder](verification-ladder.md) - every check in one
-  stack, with what each cannot see.
-- [Ratchet integrity](ratchet-integrity.md) - the loosening ledger and the
-  skip tally.
-- [The coverage map](../porting-by-reimplementation.md#what-is-tested-and-the-gap-each-test-closes) -
-  every instrument this project runs, by the gap it closes.
-- [Reusing for other PS1 games](reusing-for-other-ps1-games.md) - the crates
-  that read emulator states and disc images, and a worked example on a game
-  built in code.
+- [Table of checks](porting-by-reimplementation-checks.md)
+- [The verification ladder](verification-ladder.md)
+- [Measuring against
+  retail](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/measuring-parity.html)
+- [The porting method](../porting-by-reimplementation.md)
+- [Reusing the code for another PS1 game](reusing-for-other-ps1-games.md)

@@ -66,7 +66,7 @@
 
 <section class="doc-section" id="built-with" data-doc="-">
   <h2>How it is built</h2>
-  <p>The sample pack uses the same files and tools as any other pack: TOML files, checked by the same validator. The engine does not treat it specially, so your own pack can do anything it does. To see how a part is made, open the pack on the <a href="../tooling/expansion-workbench.html">workbench</a>.</p>
+  <p>The sample pack uses the same files and tools as any other pack: TOML files, checked by the same validator. The engine has no special rules for it, so your own pack can do anything it does. To see how a part is made, open the pack on the <a href="../tooling/expansion-workbench.html">workbench</a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How the sample pack is built. The pack's TOML files in packs/sample are edited by hand or on the workbench with the disc's pickers. The validator checks them, in CI without a disc and on the workbench with one. The bundle step makes sample.lxpack, which both play hosts load. The site build reads the same files to generate this page's tables and the workbench's example.">
       <defs><marker id="rb-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -92,11 +92,11 @@
     <tbody>
       <tr><td>Endgame monsters</td><td>Monsters from the original with new names and changed stats. The engine reads their models and moves from the disc.</td><td><a href="../formats/expansion-pack-battle.html#monsters">monsters</a></td></tr>
       <tr><td>Boss AI</td><td>A script for each boss, with phases at HP thresholds, announced special attacks, summoned guards, an enrage timer and a final phase. Every move is an attack of the base monster or a spell from the disc.</td><td><a href="../formats/expansion-pack-boss-scripts.html">boss scripts</a></td></tr>
-      <tr><td>A gauntlet fight</td><td>A formation whose later monsters arrive in waves as seats free up.</td><td><a href="../formats/expansion-pack-battle.html#waves">waves</a></td></tr>
-      <tr><td>Levels 60 to 99</td><td>A banded XP curve over retail's steps, multiplied EXP and gold, pack enemies that scale with the party.</td><td><a href="../formats/expansion-pack-battle.html#progression">progression</a></td></tr>
+      <tr><td>A gauntlet fight</td><td>A formation whose later monsters arrive in waves as earlier ones are defeated.</td><td><a href="../formats/expansion-pack-battle.html#waves">waves</a></td></tr>
+      <tr><td>Levels 60 to 99</td><td>An XP curve set per range of levels, based on the original's, with multiplied EXP and gold and enemies that grow with the party.</td><td><a href="../formats/expansion-pack-battle.html#progression">progression</a></td></tr>
       <tr><td>The quest chain</td><td>Quests gated on party level and on each other, with dialogue lines and a once-only superboss.</td><td><a href="../formats/expansion-pack-quests.html">quests</a></td></tr>
-      <tr><td>The tower</td><td>A map painted on the workbench's tile painter over a retail scene's scenery, with props, zones and an entrance in a retail town.</td><td><a href="../formats/expansion-pack-maps.html">maps</a></td></tr>
-      <tr><td>The card set</td><td>Cards whose portraits are retail monsters, boosters, a dealer and drop rules on retail and pack fights.</td><td><a href="../formats/expansion-pack-modes.html#cards-toml">cards</a></td></tr>
+      <tr><td>The tower</td><td>A map painted with the workbench's tile painter, using the scenery of an original scene, with props, zones and an entrance in one of the original towns.</td><td><a href="../formats/expansion-pack-maps.html">maps</a></td></tr>
+      <tr><td>The card set</td><td>Cards that show monsters from the original, with boosters, a dealer, and drop rules for the original's fights and the pack's.</td><td><a href="../formats/expansion-pack-modes.html#cards-toml">cards</a></td></tr>
       <tr><td>Modes</td><td>A poker table, a duel, a golf course, a race track and a prop-hunt arena, each a few lines of numbers and layout.</td><td><a href="../formats/expansion-pack-modes.html#modes-toml">modes</a></td></tr>
     </tbody>
   </table>

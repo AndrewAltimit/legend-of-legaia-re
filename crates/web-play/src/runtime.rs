@@ -132,6 +132,8 @@ pub struct LegaiaRuntime {
     pub(crate) table_clip: crate::play_battle_table_clip::ClipStreams,
     /// The overlay answer `play_overlay_draws_stamp` built this frame.
     pub(crate) overlay_draws_kept: String,
+    /// The menu lists `play_menu_draws_stamp` built this frame.
+    pub(crate) menu_draws_kept: Option<crate::play_menu::MenuDrawLists>,
     /// The battle HUD's last two passes (`legaia_engine_ui::hud_present`).
     pub(crate) hud_present: legaia_engine_ui::hud_present::HudPresent,
     /// [`Self::field_morph_positions`]'s answers, per morph state.
@@ -196,6 +198,10 @@ pub struct LegaiaRuntime {
     /// (`FogView::depth_affine`) - what the page inverts to put those
     /// depths back into `w` ([`Self::play_fx_depth_affine`]).
     pub(crate) fx_depth_affine: Option<(f32, f32)>,
+    /// The page's debug orbit while it draws the scene through it
+    /// ([`Self::play_debug_orbit_vp`]): what the field effects project
+    /// through then.
+    pub(crate) page_vantage: Option<legaia_engine_camera::psx_camera::FieldCameraView>,
     /// FMV (STR / MDEC) playback state ([`crate::play_fmv`]).
     pub(crate) fmv: crate::play_fmv::FmvState,
     /// In-world minigame presentation state ([`crate::play_minigames`]):
@@ -580,6 +586,7 @@ impl LegaiaRuntime {
             exact_stamps: Default::default(),
             table_clip: Default::default(),
             overlay_draws_kept: String::new(),
+            menu_draws_kept: None,
             hud_present: Default::default(),
             field_morph_memo: Default::default(),
             field_morph_last: Default::default(),
@@ -597,6 +604,7 @@ impl LegaiaRuntime {
             camera_azimuth_override: None,
             scene_aabb: None,
             fx_depth_affine: None,
+            page_vantage: None,
             fmv: Default::default(),
             minigame_ui: Default::default(),
             battle_vram: Default::default(),

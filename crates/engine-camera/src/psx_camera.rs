@@ -532,6 +532,22 @@ pub struct FieldCameraView {
 }
 
 impl FieldCameraView {
+    /// A host's own orbit camera as a retail pose: looking at `focus` (raw
+    /// retail Y-down) from `distance` away, `pitch` radians above the
+    /// horizontal and `yaw` round it, with a vertical field of view of
+    /// `fov_y` radians. The effects a host projects itself then share the
+    /// matrix its meshes draw through.
+    pub fn orbit(focus: [f32; 3], pitch: f32, yaw: f32, distance: f32, fov_y: f32) -> Self {
+        Self {
+            focus,
+            pitch,
+            yaw,
+            roll: 0.0,
+            h: 120.0 / (fov_y * 0.5).tan(),
+            tr_eye: [0.0, 0.0, distance],
+        }
+    }
+
     /// This pose's view-projection, column-major, Y-up render frame.
     pub fn vp(&self, aspect: f32) -> [f32; 16] {
         psx_camera_vp(
@@ -888,6 +904,29 @@ mod tests {
             }
             assert!(s.abs() < 1e-2, "row {row} = {s}");
         }
+    }
+
+    /// The orbit pose stands where its angles say - `yaw = 0` on the `-Z`
+    /// side, above the focus - and looks at the focus with the vertical
+    /// field of view asked for.
+    #[test]
+    fn an_orbit_pose_looks_at_its_focus_from_above() {
+        let focus = [100.0, -40.0, 900.0];
+        let (pitch, fov) = (0.7f32, 0.9f32);
+        let v = FieldCameraView::orbit(focus, pitch, 0.0, 1000.0, fov);
+        let eye = v.eye();
+        let want = [
+            100.0,
+            -40.0 - 1000.0 * pitch.sin(),
+            900.0 - 1000.0 * pitch.cos(),
+        ];
+        for (a, b) in eye.iter().zip(want) {
+            assert!((a - b).abs() < 1.5, "{eye:?} {want:?}");
+        }
+        let e = v.eye_space(focus);
+        assert!(e[0].abs() < 1.0 && e[1].abs() < 1.0 && (e[2] - 1000.0).abs() < 1.0);
+        // The frame's top edge is half the field of view off the axis.
+        assert!((120.0 / v.h - (fov * 0.5).tan()).abs() < 1e-6);
     }
 
     /// `WORLD_FLIP` is its own inverse, which is what lets one kernel serve a

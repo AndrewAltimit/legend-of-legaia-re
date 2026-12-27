@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; slot-4 records</div>
   <h1>World-map animation bank (slot 4) <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Each of the three overworld continents (Drake, Sebucus, Karisto) is stored as a &ldquo;kingdom bundle&rdquo;, an asset bundle whose numbered slots hold the map's textures, meshes and data. Slot 4 is the overworld scene's animation bank, in the same container that every field scene uses. Each body is one clip, and each 8-byte entry of a clip is the position and rotation of one piece of a moving object in one frame.</p>
+  <p class="lede">Each of the three overworld continents (Drake, Sebucus, Karisto) is stored as a &ldquo;kingdom bundle&rdquo;, an asset bundle whose numbered slots hold the map's textures, meshes and data. Slot 4 is the overworld scene's animation bank, in the same format that every field scene uses. Each body is one clip, and each 8-byte entry of a clip is the position and rotation of one piece of a moving object in one frame.</p>
 </header>
 
 <section class="doc-section" id="walking-on-the-map">
@@ -17,7 +17,7 @@
     <li>The clip has 20 frames and ten parts.</li>
     <li>Each frame stores a position and a rotation for every part, eight bytes each.</li>
   </ul>
-  <p>The clip starts with eight bytes, <code>0a 00 14 00 0c 08 01 00</code>: 10 parts, no blending, 20 frames, the fixed marker <code>0x080C</code>, and rate 1. The first pose follows, <code>00 bb f0 ef 0f 00 00 00</code>: part 0 is at (0, -69, -17) and is not turned. Heights are negative above the ground, and an odd byte split keeps each of the three numbers to 12 bits (<a href="#per-record-semantic">pose entries</a>).</p>
+  <p>The clip starts with eight bytes, <code>0a 00 14 00 0c 08 01 00</code>: 10 parts, no blending, 20 frames, the fixed marker <code>0x080C</code>, and rate 1. The first pose follows, <code>00 bb f0 ef 0f 00 00 00</code>: part 0 is at (0, -69, -17) and is not turned. Heights are negative above the ground. Each of the three position numbers is 12 bits long, packed into five bytes (<a href="#per-record-semantic">pose entries</a>).</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
@@ -25,24 +25,24 @@
   <dl class="kv">
     <dt>Where</dt><dd>Slot 4 of the kingdom bundles: PROT <code>0086</code> (Drake, <code>map01</code>), <code>0245</code> (Sebucus, <code>map02</code>), <code>0392</code> (Karisto, <code>map03</code>). Type byte <code>0x05</code>.</dd>
     <dt>Reached by</dt><dd>slot 4 of the 7-slot <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene_asset_table</a>; LZS-compressed on disc</dd>
-    <dt>Magic</dt><dd>None. Every sub-body carries the constant marker <code>0x080C</code> at <code>+4</code>.</dd>
+    <dt>Magic</dt><dd>None. Every clip has the constant marker <code>0x080C</code> at <code>+4</code>.</dd>
     <dt>Size</dt><dd>15-16 clips per kingdom; 24-32 KB decoded; 8 bytes per (frame, part) entry.</dd>
-    <dt>In RAM</dt><dd>Loaded verbatim (LZS-decoded, no fixup) at the type-<code>0x05</code> buffer pointer <code>_DAT_8007B888</code>, so the base differs per kingdom - see <a href="world-map-overlay-draw.html#ram-layout">RAM layout</a>.</dd>
+    <dt>In RAM</dt><dd>LZS-decoded and otherwise unchanged, at the type-<code>0x05</code> buffer pointer <code>_DAT_8007B888</code>. The address differs per kingdom; see <a href="world-map-overlay-draw.html#ram-layout">RAM layout</a>.</dd>
     <dt>Retail reader</dt><dd><code>FUN_800204F8</code> (clip selector + clock), <code>FUN_8001B964</code> (animated draw, render mode <code>actor[+0x56] == 1</code>), <code>FUN_8001BE80</code> (entry decoder)</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::world_map_overlay</code>.</dd>
-    <dt>Confidence</dt><dd>Confirmed - container and RAM placement byte-verified, every header and entry field pinned to the instruction that reads it, clip lookup checked against a live <code>map01</code> state.</dd>
+    <dt>Confidence</dt><dd>Confirmed - container and RAM position compared byte for byte, every header and entry field matched to the instruction that reads it, clip lookup checked against RAM from a running <code>map01</code>.</dd>
     <dt>Used by</dt><dd><a href="../subsystems/world-map.html">World map</a>, <a href="../subsystems/world-overview-viewer.html">World-overview viewer</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="overview">
   <h2 id="carriers">Overview</h2>
-  <p>A kingdom's slot 4 is an <strong>animation bank</strong>: 15-16 self-contained clips, each an 8-byte header plus a table of 8-byte poses laid out frame by frame. An actor on the overworld picks a clip by number, the engine advances a cursor through it, and for each frame it applies one pose to each piece of the actor's model before drawing that piece. The model itself lives elsewhere - slot 4 carries only the motion.</p>
-  <p>Three readings of slot 4 are wrong, and each one sends a reader looking for data that is not there:</p>
+  <p>A kingdom's slot 4 is an <strong>animation bank</strong>: 15-16 self-contained clips, each an 8-byte header plus a table of 8-byte poses laid out frame by frame. An actor on the overworld picks a clip by number, the engine advances a cursor through it, and for each frame it applies one pose to each piece of the actor's model before drawing that piece. The model is stored elsewhere; slot 4 has only the motion.</p>
+  <p>Slot 4 is easy to mistake for something else:</p>
   <ul class="bullets">
-    <li>It contains no geometry: no vertices, triangles or coastlines. An older reading took it for a vertex pool that needed a separate "command stream"; that reading is disproved (see <a href="#falsified">superseded readings</a>).</li>
+    <li>It contains no geometry: no vertices, triangles or coastlines. It is not a vertex pool with a separate "command stream" either (see <a href="#falsified">superseded readings</a>).</li>
     <li>It is not the continent itself. The bulk terrain (~4300 textured quads in the top view) comes from the kingdom's slot-1 TMD pack, drawn through the overlay-mode dispatch table - see <a href="../subsystems/world-map.html#bulk-continent-terrain-emit-mechanism-pinned">world map - bulk terrain</a>.</li>
-    <li>The format is not specific to the world map. The type byte <code>0x05</code> is what <a href="asset-type.html">asset-type</a> labels &ldquo;MOVE&rdquo;, and every field scene's type-<code>0x05</code> section has the same shape: the same <code>0x080C</code> marker, the same header fields, the same size law. A town's bank has the same format and more clips. See <a href="anm.html">ANM</a>.</li>
+    <li>The format is not specific to the world map. The type byte <code>0x05</code> is what <a href="asset-type.html">asset-type</a> labels &ldquo;MOVE&rdquo;, and every field scene's type-<code>0x05</code> section has the same format: the same <code>0x080C</code> marker, the same header fields, the same size formula. A town's bank has the same format and more clips. See <a href="anm.html">ANM</a>.</li>
   </ul>
   <p>The three banks, one per kingdom bundle:</p>
   <table>
@@ -53,15 +53,15 @@
       <tr><td>Karisto</td><td>0392</td><td><code>map03</code></td><td>24444</td><td>16</td></tr>
     </tbody>
   </table>
-  <p>Each kingdom block runs <code>[.MAP 36 sectors] [v12 header 1] [prescript 1..3] [bundle N]</code>, so the bundle is one entry past the prescript.</p>
+  <p>Each kingdom block runs <code>[.MAP 36 sectors] [v12 header 1] [prescript 1..3] [bundle N]</code>, so the bundle is the entry after the prescript.</p>
   <aside class="callout callout-trap"><p class="callout-title">Entries 0085 / 0244 / 0391</p>
-    <p>These numbers are the prescript entries, which are easily mistaken for the bundles. The bundle table sits at offset 0 of the <em>next</em> entry. Constants: <code>legaia_scene_formats::kingdom_bundle::BUNDLE_ENTRIES</code> and <code>PRESCRIPT_ENTRIES</code>.</p></aside>
-  <p>The bundle is the standard <code>scene_asset_table</code> with type sequence <code>(1, 2, 3, 4, 5, 6, 7)</code>. Slot 4's type byte <code>0x05</code> is "MOVE" per <a href="asset-type.html">asset-type</a>, read exactly as every other scene's type-<code>0x05</code> section. <code>asset player-anm extracted/PROT/0086_map01.BIN --desc-count 7</code> reports the Drake bundle as one player-ANM bundle (<code>count=15</code>, <code>record0 marker_1=0x080C</code>); <code>town01</code>'s type-<code>0x05</code> section has the same record shape, marker and size law.</p>
+    <p>These are the prescript entries, which are easily mistaken for the bundles. The bundle table is at offset 0 of the <em>next</em> entry. Constants: <code>legaia_scene_formats::kingdom_bundle::BUNDLE_ENTRIES</code> and <code>PRESCRIPT_ENTRIES</code>.</p></aside>
+  <p>The bundle is the standard <code>scene_asset_table</code> with type sequence <code>(1, 2, 3, 4, 5, 6, 7)</code>. Slot 4's type byte <code>0x05</code> is "MOVE" per <a href="asset-type.html">asset-type</a>, and it is read like every other scene's type-<code>0x05</code> section. <code>asset player-anm extracted/PROT/0086_map01.BIN --desc-count 7</code> reports the Drake bundle as one player-ANM bundle (<code>count=15</code>, <code>record0 marker_1=0x080C</code>); <code>town01</code>'s type-<code>0x05</code> section has the same record format, marker and size formula.</p>
 </section>
 
 <section class="doc-section" id="container">
   <h2>Layout: a pack of clips, each a table of poses</h2>
-  <p>Three nested levels: an outer pack of clips, each clip a header plus a frame-ordered table of poses, each pose eight bytes. Every field is pinned to the instruction that reads it.</p>
+  <p>There are three levels. The bank is a pack of clips, each clip is a header and a table of poses ordered by frame, and each pose is eight bytes.</p>
 
   <h3 id="outer-pack">Outer pack</h3>
   <div class="byte-map" role="img" aria-label="Outer pack: a u32 clip count, then one u32 absolute byte offset per clip, then the clips back to back">
@@ -69,7 +69,7 @@
     <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+0x04</span><span class="bm-name">byte_offsets[count]</span><span class="bm-size">count &times; u32</span></div>
     <div class="bm-cell bm-dim bm-var" style="--w:12"><span class="bm-off">+offset</span><span class="bm-name">clips[]</span><span class="bm-size">contiguous, to end of payload</span></div>
   </div>
-  <p>The offsets are absolute <em>byte</em> offsets into the decoded payload - unlike the slot-1 TMD pack next door, whose offsets count words. Drake has <code>count = 15</code>; its first offset is <code>0x40 = 4 + 4*15</code>.</p>
+  <p>The offsets are absolute <em>byte</em> offsets into the decoded payload - unlike those of the slot-1 TMD pack, which count words. Drake has <code>count = 15</code>; its first offset is <code>0x40 = 4 + 4*15</code>.</p>
 
   <h3 id="sub-body-header">Clip header (8 bytes)</h3>
   <div class="byte-map" role="img" aria-label="Clip header: part count u8, flags u8, frame count u16, marker u16 0x080C, rate u16">
@@ -82,14 +82,14 @@
   <table class="layout">
     <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>part_count</code></td><td>Pieces posed per frame. Must equal the model&#39;s object count or the whole draw is skipped</td></tr>
+      <tr><td><code>part_count</code></td><td>Pieces posed per frame. Must equal the model's object count, or the model is not drawn</td></tr>
       <tr><td><code>flags</code></td><td>Bit 0 enables blending between consecutive frames; no other bit is ever set</td></tr>
       <tr><td><code>frame_count</code></td><td>Clip length in frames (the high byte is 0 in every clip on the disc)</td></tr>
       <tr><td><code>marker</code></td><td>Constant <code>0x080C</code> - the animation-record marker, never read by the game</td></tr>
       <tr><td><code>rate</code></td><td>Sub-frame divisor 1 / 2 / 4; only its low byte is read, and only when blending is on (<a href="#kind-tag">below</a>)</td></tr>
     </tbody>
   </table>
-  <p>Readers: <code>part_count</code> at <code>0x8001BACC</code> (<code>lbu a0,0(fp)</code>) and <code>0x8001BEF4</code>; <code>flags</code> bit 0 at <code>0x800205B4</code> and <code>0x8001BF70</code>; <code>frame_count</code> at <code>0x8001BEB0</code> (<code>lhu v1,2(a2)</code>) and <code>0x800206E4</code>; <code>rate</code>'s low byte at <code>0x800205CC</code> (<code>lbu v1,6(a1)</code>). <code>marker</code> is a format tag the offline detectors key on; the runtime never reads it.</p>
+  <p>Readers: <code>part_count</code> at <code>0x8001BACC</code> (<code>lbu a0,0(fp)</code>) and <code>0x8001BEF4</code>; <code>flags</code> bit 0 at <code>0x800205B4</code> and <code>0x8001BF70</code>; <code>frame_count</code> at <code>0x8001BEB0</code> (<code>lhu v1,2(a2)</code>) and <code>0x800206E4</code>; <code>rate</code>'s low byte at <code>0x800205CC</code> (<code>lbu v1,6(a1)</code>). <code>marker</code> is used only by the project's detectors; the game never reads it.</p>
   <p>The Rust struct <code>Slot4Body</code> keeps older field names for these bytes: <code>count_a</code> = <code>part_count</code>, <code>flag_a</code> = <code>flags</code>, <code>count_b</code> + <code>flag_b</code> = the low and high bytes of <code>frame_count</code>, <code>kind</code> = <code>rate</code>. Its accessors (<code>part_count()</code>, <code>frame_count()</code>, <code>interpolates()</code>, <code>subframe_divisor()</code>) use the names on this page.</p>
 
   <h3 id="body-payload">Clip payload</h3>
@@ -101,7 +101,7 @@
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">end</span><span class="bm-name">trailer</span><span class="bm-size">8 zero bytes</span></div>
   </div>
   <p>Entries are <strong>frame-major</strong>: entry <code>(frame f, part p)</code> sits at <code>+8 + (f &times; part_count + p) &times; 8</code>.</p>
-  <p>Body size is always <code>8 + part_count * frame_count * 8 + 8</code>. This size holds for every body in all three kingdoms, and every trailer is eight zero bytes (47 of 47 bodies). The pose reader computes the frame-major index at <code>0x8001BAC0..0x8001BAEC</code>: <code>frame = (i16)actor[+0x68] &gt;&gt; 4</code>, <code>entry0 = rec + 8 + frame*part_count*8</code>, then <code>+8</code> per part.</p>
+  <p>Body size is always <code>8 + part_count * frame_count * 8 + 8</code>. This is true for all 47 bodies in the three kingdoms, and every trailer is eight zero bytes. The pose reader computes the frame-major index at <code>0x8001BAC0..0x8001BAEC</code>: <code>frame = (i16)actor[+0x68] &gt;&gt; 4</code>, <code>entry0 = rec + 8 + frame*part_count*8</code>, then <code>+8</code> per part.</p>
 
   <h3 id="per-record-semantic">Pose entries</h3>
   <p>Each entry is the pose of <strong>one mesh object in one frame</strong>, decoded by <code>FUN_8001BE80</code> (<code>0x8001BE80..0x8001C200</code>), which the animated-actor renderer <code>FUN_8001B964</code> calls at <code>0x8001BB20</code>.</p>
@@ -136,15 +136,15 @@
 8001BF40  or   v1,v1,v0         ; Z = byte3 | (byte4 &amp; 0x0F) &lt;&lt; 8</code></pre>
     </div>
   </details>
-  <p>The decoded <code>(X, Y, Z)</code> is written to the scratchpad vector at <code>0x1F8002C0</code> and pushed through the GTE (the PSX geometry coprocessor) as <code>MVMVA</code> (<code>0x4A480012</code> at <code>0x8001C0E0</code>) against the rotation matrix at <code>0x1F8002D4</code>: an object-local translation. The three angles are written to <code>0x1F8002C8/CA/CC</code> as <code>byte &lt;&lt; 4</code> (<code>0x8001C1D4..0x8001C1DC</code> on the non-interpolated path; the Y / Z bytes are loaded at <code>0x8001C0E4</code> / <code>0x8001C0E8</code>).</p>
-  <p>The other ANM family writes the same packing: the <code>actor[+0x5A] == 6</code> keyframe interpolator inside the actor tick <code>FUN_80021DF4</code> emits these 8-byte entries at <code>0x80022FC4..0x80023030</code>. Both use the same layout.</p>
+  <p>The decoded <code>(X, Y, Z)</code> is written to the scratchpad vector at <code>0x1F8002C0</code> and multiplied in the GTE (the PSX geometry coprocessor) with <code>MVMVA</code> (<code>0x4A480012</code> at <code>0x8001C0E0</code>) by the rotation matrix at <code>0x1F8002D4</code>, so it is a translation local to the object. The three angles are written to <code>0x1F8002C8/CA/CC</code> as <code>byte &lt;&lt; 4</code> (<code>0x8001C1D4..0x8001C1DC</code> on the non-interpolated path; the Y / Z bytes are loaded at <code>0x8001C0E4</code> / <code>0x8001C0E8</code>).</p>
+  <p>The game also writes this format itself: the <code>actor[+0x5A] == 6</code> keyframe interpolator inside the actor tick <code>FUN_80021DF4</code> emits these 8-byte entries at <code>0x80022FC4..0x80023030</code>. Both use the same layout.</p>
   <p>Across all three kingdoms the real translation range is <code>-541..384</code> units. Translations are small because they are offsets of one piece within a model, not world positions.</p>
 
   <h3 id="attr-value">Unread field</h3>
-  <p>The one unread field is the high nibble of byte 4. It is zero in every entry of all three kingdom payloads and of <code>town01</code>'s type-<code>0x05</code> bundle (22 228 entries checked), so it is structural padding. <code>Slot4Transform</code> exposes it as <code>reserved</code> so a non-zero value is visible.</p>
+  <p>The high nibble of byte 4 is never read. It is zero in every entry of all three kingdom payloads and of <code>town01</code>'s type-<code>0x05</code> bundle (22 228 entries checked), so it is padding. <code>Slot4Transform</code> exposes it as <code>reserved</code> so a non-zero value is visible.</p>
 
   <h3 id="layout-summary">Layout summary</h3>
-  <p>All three levels in one table.</p>
+  <p>This table combines the three levels.</p>
   <details class="disclosure">
     <summary>Every field of the bank, the clip and the entry</summary>
     <div class="disclosure-body">
@@ -174,7 +174,7 @@
 
 <section class="doc-section" id="playback">
   <h2>Playback</h2>
-  <p>A clip is played by advancing a fixed-point cursor through its frames, optionally blending between consecutive frames, and drawing nothing when the clip does not fit the model.</p>
+  <p>A clip is played by advancing a fixed-point cursor through its frames, optionally blending between consecutive frames, and nothing is drawn if the clip does not fit the model.</p>
   <h3 id="clip-cursor">The clip cursor</h3>
   <p><code>FUN_800204F8</code> advances <code>actor[+0x68]</code>, a 1/16-frame fixed-point cursor, by <code>_DAT_1F800393</code> (the per-tick frame delta) times a step. The step is <code>actor[+0x6A]</code> normally, or <code>ceil(actor[+0x6A] * 2 / rate)</code> when <code>flags &amp; 1</code> (<code>0x800205C8..0x800205E0</code>). The cursor wraps at <code>frame_count &lt;&lt; 4</code> (<code>0x800206E4..0x8002072C</code>), or clamps when <code>actor[+0x62] &amp; 8</code>, and each wrap sets <code>actor[+0x62] |= 0x100</code>.</p>
   <div class="table-wrap"><table>
@@ -188,12 +188,12 @@
     </tbody>
   </table></div>
   <h3 id="sub-frame-interpolation">Sub-frame interpolation</h3>
-  <p>When <code>flags &amp; 1</code> is set the decoder also decodes the next frame's entry for the same part and lerps. The next-entry pointer is <code>entry + part_count*8</code> for any frame but the last (<code>0x8001BEF4</code>); on the last frame it wraps to frame 0's entry (<code>0x8001BEE0</code>), or repeats the current entry under hold-last. The weight is the cursor's low nibble: <code>out = cur + ((next - cur) * frac) &gt;&gt; 4</code> (<code>0x8001BFF0..0x8001C06C</code>).</p>
-  <p>Angles go through <code>FUN_8001D088(next&lt;&lt;4, cur&lt;&lt;4, frac, axis)</code>, which handles wrap-around and accumulates a total-delta guard in <code>_DAT_8007BD28</code>.</p>
+  <p>When <code>flags &amp; 1</code> is set the decoder also reads the next frame's entry for the same part and interpolates between the two. The next-entry pointer is <code>entry + part_count*8</code> for any frame but the last (<code>0x8001BEF4</code>); on the last frame it wraps to frame 0's entry (<code>0x8001BEE0</code>), or repeats the current entry under hold-last. The weight is the cursor's low nibble: <code>out = cur + ((next - cur) * frac) &gt;&gt; 4</code> (<code>0x8001BFF0..0x8001C06C</code>).</p>
+  <p>Angles go through <code>FUN_8001D088(next&lt;&lt;4, cur&lt;&lt;4, frac, axis)</code>, which handles wrap-around and adds up the total change in <code>_DAT_8007BD28</code>.</p>
   <h3 id="kind-tag">Frame divisor <code>rate</code></h3>
-  <p>The header's <code>+0x06</code> low byte is the divisor in the step formula above and is only consulted when <code>flags &amp; 1</code> is set. On the disc <code>rate</code> is <code>1</code>, <code>2</code> or <code>4</code>; every <code>rate = 4</code> body carries <code>flags = 1</code>. <code>rate</code> has no link to the prim dispatcher's bank selector.</p>
+  <p>The header's <code>+0x06</code> low byte is the divisor in the step formula above and is only consulted when <code>flags &amp; 1</code> is set. On the disc <code>rate</code> is <code>1</code>, <code>2</code> or <code>4</code>; every <code>rate = 4</code> body has <code>flags = 1</code>. <code>rate</code> has nothing to do with the bank selection in the primitive dispatcher.</p>
   <h3 id="structural-invariant">The part-count check</h3>
-  <p>The renderer refuses to draw when the clip's <code>part_count</code> differs from the mesh's object count: <code>0x8001BAF0</code> (<code>bne v1,a0,0x8001BDCC</code>) compares <code>chain[0]</code> - the <code>nobj</code> of the actor's <code>DAT_8007C018</code> pool TMD - against <code>part_count</code> and skips the whole draw.</p>
+  <p>The renderer does not draw the model when the clip's <code>part_count</code> differs from the mesh's object count: <code>0x8001BAF0</code> (<code>bne v1,a0,0x8001BDCC</code>) compares <code>chain[0]</code> - the <code>nobj</code> of the actor's <code>DAT_8007C018</code> pool TMD - against <code>part_count</code> and skips the drawing code.</p>
 </section>
 
 <section class="doc-section" id="per-kingdom-clip-inventory">
@@ -201,11 +201,11 @@
   <p>The clip id an actor plays is 1-based: <code>actor[+0x5C] = k + 1</code> selects body <code>k</code> (see <a href="world-map-overlay-draw.html#consumer">Consumer call sites</a>).</p>
   <h3 id="shared-clips">Shared clips</h3>
   <ul class="bullets">
-    <li>Bodies 0, 1, 2 (<code>rate = 1</code>, <code>part_count = 10</code>) are <strong>byte-identical across all three kingdoms</strong>. They are the overworld walk clips of Vahn, Noa and Gala; their 10-part skeleton is the party figures'.</li>
-    <li>A trailing cluster (Drake bodies 9-11, Sebucus / Karisto 12-14) is also byte-identical across all three, and other bodies are shared between adjacent kingdom pairs.</li>
-    <li>Degenerate bodies (<code>part_count = 1</code>, all-zero entries) are empty placeholder clips.</li>
+    <li>Bodies 0, 1, 2 (<code>rate = 1</code>, <code>part_count = 10</code>) are <strong>byte-identical across all three kingdoms</strong>. They are the overworld walk clips of Vahn, Noa and Gala, whose figures have 10 parts.</li>
+    <li>Three later clips (Drake bodies 9-11, Sebucus / Karisto 12-14) are also byte-identical across all three, and other bodies are shared between adjacent kingdom pairs.</li>
+    <li>Bodies with <code>part_count = 1</code> and all-zero entries are empty placeholder clips.</li>
   </ul>
-  <p>The kingdom maps set <code>_DAT_8007B6A8</code>, so the field pad step stores the scene-sentinel clip base <code>99</code> while a direction is held, and the settle binds clip <code>leader + 1</code> from this bank - body <code>leader</code> - in place of the party walk. Standing binds the party-bank idle as in a town (<a href="../subsystems/field-locomotion.html#the-clip-base-and-the-settle-tail">field-locomotion</a>). In the port, <code>World::field_settle_clip_tail</code> makes the pick and <code>FieldPlayerAnim::resolve_scene_clip</code> binds it against the bundle each play host passes to <code>World::drain_field_anim_cues</code>.</p>
+  <p>The kingdom maps set <code>_DAT_8007B6A8</code>, so while a direction is held the field movement code stores the special clip number <code>99</code>. This selects clip <code>leader + 1</code> of this bank (body <code>leader</code>) instead of the party's walk clip. When the figure stands still, the idle clip from the party bank is used, as in a town (<a href="../subsystems/field-locomotion.html#the-clip-base-and-the-settle-tail">field-locomotion</a>). In the port, <code>World::field_settle_clip_tail</code> chooses the clip, and <code>FieldPlayerAnim::resolve_scene_clip</code> finds it in the bundle that the desktop game and the play page pass to <code>World::drain_field_anim_cues</code>.</p>
   <div id="per-kingdom-inventory">
   <h3 id="drake-inventory">Drake (<code>map01</code>, PROT 0086)</h3>
       <table>
@@ -215,17 +215,17 @@
       <tr><td>1</td><td>10</td><td>20</td><td>1</td><td>no</td><td>200</td><td>shared template</td></tr>
       <tr><td>2</td><td>10</td><td>30</td><td>1</td><td>no</td><td>300</td><td>shared template</td></tr>
       <tr><td>3</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>half the entries are zero</td></tr>
-      <tr><td>4</td><td>2</td><td>20</td><td>2</td><td>no</td><td>40</td><td>drives a live 2-part actor</td></tr>
+      <tr><td>4</td><td>2</td><td>20</td><td>2</td><td>no</td><td>40</td><td>used by a 2-part actor</td></tr>
       <tr><td>5</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
       <tr><td>6</td><td>10</td><td>26</td><td>2</td><td>no</td><td>260</td><td></td></tr>
       <tr><td>7</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
       <tr><td>8</td><td>10</td><td>3</td><td>2</td><td>no</td><td>30</td><td>3 identical frames (placeholder)</td></tr>
       <tr><td>9</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 12</td></tr>
-      <tr><td>10</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 13; drives a live 12-part actor</td></tr>
+      <tr><td>10</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 13; used by a 12-part actor</td></tr>
       <tr><td>11</td><td>12</td><td>10</td><td>2</td><td>no</td><td>120</td><td>shared with Sebucus / Karisto 14</td></tr>
       <tr><td>12</td><td>10</td><td>120</td><td>2</td><td>no</td><td>1200</td><td>the longest clip on any map</td></tr>
-      <tr><td>13</td><td>14</td><td>15</td><td>4</td><td>yes</td><td>210</td><td>drives a live 14-part actor</td></tr>
-      <tr><td>14</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>drives a live 2-part actor</td></tr>
+      <tr><td>13</td><td>14</td><td>15</td><td>4</td><td>yes</td><td>210</td><td>used by a 14-part actor</td></tr>
+      <tr><td>14</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>used by a 2-part actor</td></tr>
     </tbody>
   </table>
   <h3 id="sebucus-inventory">Sebucus (<code>map02</code>, PROT 0245)</h3>
@@ -240,7 +240,7 @@
     </tbody>
   </table></div>
   <h3 id="karisto-inventory">Karisto (<code>map03</code>, PROT 0392)</h3>
-  <p>16 clips, four per row. Clips 4-9 and 11 are blended at <code>rate = 4</code>; clip 10 is the corpus's one blended <code>rate = 2</code> clip.</p>
+  <p>16 clips, four per row. Clips 4-9 and 11 are blended at <code>rate = 4</code>; clip 10 is the only blended clip with <code>rate = 2</code> in the three banks.</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Body</th><th>parts</th><th>frames</th><th>rate</th><th>flags</th></tr></thead>
     <tbody>
@@ -256,57 +256,57 @@
 
 <section class="doc-section" id="from-the-bank-to-the-screen">
   <h2>From the bank to the screen</h2>
-  <p>The clips are loaded unchanged, and one chain of four routines turns them into moving figures. Where the bank is in memory, how a figure picks its clip, and the shared drawing routine and model table at the end of the chain are on <a href="world-map-overlay-draw.html">World-map animation: from the bank to the screen</a>.</p>
+  <p>The clips are loaded unchanged, and four routines turn them into moving figures. For where the bank is in memory, how a figure's clip is chosen, and the shared drawing routine and model table, see <a href="world-map-overlay-draw.html">World-map animation: from the bank to the screen</a>.</p>
 <span class="moved-ids" data-moved="world-map-overlay-draw.html"><span id="ram-layout"></span><span id="consumer"></span><span id="clip-selection"></span><span id="six-references"></span><span id="live-map01-actor-list"></span><span id="read-in-place"></span><span id="the-prim-dispatcher"></span><span id="jump-tables"></span><span id="banks-exercised"></span><span id="per-kind"></span><span id="sweep-range"></span><span id="cluster-a-caller"></span><span id="cross-kingdom-hits"></span><span id="reproducing-the-capture"></span><span id="dat-8007c018"></span><span id="dat_8007c018---global-tmd-pointer-table-the-actual-cluster-a-source"></span><span id="the-store-site"></span><span id="readers"></span><span id="live-snapshot"></span><span id="disc-side-source-of-04"></span><span id="10-group-cap"></span><span id="loader-chain"></span></span>
 </section>
 
 <section class="doc-section" id="tooling">
   <h2>Tooling, and the port</h2>
-  <p><code>legaia_scene_formats::world_map_overlay</code> parses a kingdom's slot 4. The bank is the same container every scene's type-<code>0x05</code> section uses, so the generic <a href="anm.html">ANM</a> reader handles it too.</p>
+  <p><code>legaia_scene_formats::world_map_overlay</code> parses a kingdom's slot 4. Every scene's type-<code>0x05</code> section has the same format, so the general <a href="anm.html">ANM</a> reader can read it too.</p>
   <div class="cli"><code>asset kingdom-slot &lt;PROT&gt;.BIN --slot 4</code></div>
   <div class="cli"><code>asset player-anm &lt;PROT&gt;.BIN --desc-count 7</code></div>
-  <p>The first dumps each clip's parts / frames / rate / blend flag; the second is the generic animation-bank detector, which reports a kingdom bundle exactly as it reports a town.</p>
+  <p>The first dumps each clip's parts / frames / rate / blend flag; the second is the generic animation-bank detector, which gives the same kind of report for a kingdom bundle as for a town.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Tool</th><th>Role</th></tr></thead>
+    <thead><tr><th>Tool</th><th>Use</th></tr></thead>
     <tbody>
       <tr><td><code>asset kingdom-slot &lt;PROT&gt;.BIN --slot 4</code></td><td>Per-body inventory (parts / frames / rate / flags). <code>--out</code> writes the decoded payload.</td></tr>
       <tr><td><code>asset player-anm &lt;PROT&gt;.BIN --desc-count 7</code></td><td>The generic ANM detector; reports a kingdom bundle like any scene's type-<code>0x05</code> section.</td></tr>
       <tr><td><code>legaia_scene_formats::world_map_overlay::{parse, Slot4Body, Slot4Transform, translation_path_segments}</code></td><td>Rust API. <code>Slot4Record::transform()</code> decodes one entry; <code>translation_path_segments</code> emits each part's translation path across the clip.</td></tr>
-      <tr><td><code>legaia_scene_formats::world_map_overlay::{top_down_lines, wireframe_segments_3d, record_points, body_axis_range}</code></td><td>Raw <code>i16</code>-pair byte views. Byte-inspection aids only, never geometry.</td></tr>
+      <tr><td><code>legaia_scene_formats::world_map_overlay::{top_down_lines, wireframe_segments_3d, record_points, body_axis_range}</code></td><td>Views of the raw bytes as <code>i16</code> pairs, for inspection only; they do not show geometry.</td></tr>
       <tr><td><code>asset slot4-png --input &lt;PROT&gt;.BIN --out &lt;png&gt;</code></td><td>PNG renderer over those byte views. <code>--style row|col|pairs|grid|points</code>, <code>--axes xz|xy|zy</code>, <code>--only-body N</code>, <code>--from-raw &lt;bin&gt;</code>.</td></tr>
-      <tr><td><code>scripts/pcsx-redux/autorun_dump_slot4.lua</code> (via <code>run_probe.sh</code>)</td><td>Loads a save state, dumps the live slot-4 RAM region, quits.</td></tr>
-      <tr><td><code>scripts/pcsx-redux/autorun_dump_full_ram.lua</code> / <code>autorun_dump_full_ram_hold.lua</code></td><td>Full 2 MiB main-RAM dump; the <code>_hold</code> variant drives the warp first.</td></tr>
-      <tr><td><code>scripts/pcsx-redux/locate_slot4_base.py</code>, <code>diff_slot4_ram_vs_disc.py</code></td><td>Find the resident base by body vote; byte-compare a RAM dump against the disc payload.</td></tr>
+      <tr><td><code>scripts/pcsx-redux/autorun_dump_slot4.lua</code> (via <code>run_probe.sh</code>)</td><td>Loads a save state, dumps the slot-4 RAM region, quits.</td></tr>
+      <tr><td><code>scripts/pcsx-redux/autorun_dump_full_ram.lua</code> / <code>autorun_dump_full_ram_hold.lua</code></td><td>Full 2 MiB main-RAM dump; the <code>_hold</code> variant performs the warp first.</td></tr>
+      <tr><td><code>scripts/pcsx-redux/locate_slot4_base.py</code>, <code>diff_slot4_ram_vs_disc.py</code></td><td>Find the base address in RAM by matching the bodies; compare a RAM dump with the disc payload byte for byte.</td></tr>
     </tbody>
   </table></div>
   <aside class="callout callout-trap">
     <p class="callout-title">Wireframe projections</p>
-    <p>The older <code>slot4-png</code> / wireframe projections plot raw 16-bit slices that straddle the entries' nibble boundaries . They are useful for inspecting bytes and do not show geometry.</p>
+    <p><code>slot4-png</code> and the wireframe projections plot raw 16-bit values that do not match the fields of an entry. They are useful for inspecting bytes and do not show geometry.</p>
   </aside>
   <h3 id="in-the-port">In the port</h3>
-  <p>The engine decodes slot 4 for every world-map scene onto <code>SceneResources::world_map_slot4</code> (<code>SceneLoadKind::WorldMap</code> only) and plays the three walk clips through the field clip path described under <a href="#per-kingdom-clip-inventory">Per-kingdom clip inventory</a>. Setting <code>LEGAIA_WORLDMAP_SLOT4=1</code> makes <code>legaia-engine play-window</code> draw an inspection overlay of each part's decoded translation path (<code>translation_path_segments</code>); it is off by default.</p>
-  <p>The web viewer's WASM exports <code>slot4_wireframe_lines</code> / <code>slot4_wireframe_points</code> / <code>slot4_wireframe_bounds</code> emit the same decoded translations; no site page draws them.</p>
+  <p>The engine decodes slot 4 for every world-map scene onto <code>SceneResources::world_map_slot4</code> (<code>SceneLoadKind::WorldMap</code> only) and plays the three walk clips as described under <a href="#per-kingdom-clip-inventory">Per-kingdom clip inventory</a>. Setting <code>LEGAIA_WORLDMAP_SLOT4=1</code> makes <code>legaia-engine play-window</code> draw the decoded translation path of each part over the picture (<code>translation_path_segments</code>); it is off by default.</p>
+  <p>The web viewer's WASM exports <code>slot4_wireframe_lines</code> / <code>slot4_wireframe_points</code> / <code>slot4_wireframe_bounds</code> return the same decoded translations; no site page draws them.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>Every header and entry field is pinned to the instruction that reads it, the resident bank is byte-identical to the disc payload in all three kingdoms, and the clip lookup matches every animated actor on a live <code>map01</code> state.</p>
+  <p>Every header and entry field is matched to the instruction that reads it, the bank in RAM is byte-identical to the disc payload in all three kingdoms, and the clip lookup gives the right clip for every animated actor in RAM from a running <code>map01</code>.</p>
   <details class="disclosure">
-    <summary>Provenance: routines, sites and captures</summary>
+    <summary>Routines, addresses and captures</summary>
     <div class="disclosure-body">
   <table class="stack">
-    <thead><tr><th>Function / site</th><th>Address</th><th>What it establishes</th><th>Evidence</th></tr></thead>
+    <thead><tr><th>Function / address</th><th>Address</th><th>What it shows</th><th>Evidence</th></tr></thead>
     <tbody>
-      <tr><td>Asset dispatcher case 5</td><td><code>0x8001F38C</code>, store at <code>0x8001F3A8</code></td><td>Slot 4 lands at <code>_DAT_8007B888</code>, the generic type-<code>0x05</code> buffer</td><td>Disassembly</td></tr>
+      <tr><td>Asset dispatcher case 5</td><td><code>0x8001F38C</code>, store at <code>0x8001F3A8</code></td><td>Slot 4 is loaded at <code>_DAT_8007B888</code>, the general type-<code>0x05</code> buffer</td><td>Disassembly</td></tr>
       <tr><td>Clip selector <code>FUN_800204F8</code></td><td>bank pick <code>0x80020534</code>, lookup <code>0x80020584</code></td><td>One-based clip lookup out of that buffer; cursor advance and wrap</td><td>Disassembly; live <code>map01</code> state matches all four animated actors</td></tr>
-      <tr><td>Animated renderer <code>FUN_8001B964</code></td><td>frame math <code>0x8001BAC0</code>, part check <code>0x8001BAF0</code>, draw call <code>0x8001BC84</code></td><td>Frame-major entry indexing; the part-count / model-object-count invariant</td><td>Disassembly; live actor list</td></tr>
+      <tr><td>Animated renderer <code>FUN_8001B964</code></td><td>frame math <code>0x8001BAC0</code>, part check <code>0x8001BAF0</code>, draw call <code>0x8001BC84</code></td><td>Frame-major entry indexing; the part count must equal the model's object count</td><td>Disassembly; live actor list</td></tr>
       <tr><td>Pose decoder <code>FUN_8001BE80</code></td><td>translation unpack <code>0x8001BF04</code>, angles <code>0x8001C0CC</code></td><td>Three packed 12-bit translations plus three byte-scaled angles; the blend path</td><td>Disassembly</td></tr>
-      <tr><td>Reference sweep of the buffer pointer</td><td><code>0x8007B888</code></td><td>Six references image-wide, none in a render path</td><td><code>find-gp-relative-refs.py</code> over SCUS + every overlay</td></tr>
+      <tr><td>Search for references to the buffer pointer</td><td><code>0x8007B888</code></td><td>Six references, none in drawing code</td><td><code>find-gp-relative-refs.py</code> over SCUS + every overlay</td></tr>
       <tr><td>Resident bases</td><td>Drake <code>0x8011A624</code>, Sebucus <code>0x80119CE4</code>, Karisto <code>0x80108D84</code></td><td>Byte-identical to the disc payload for every clip; each equals that kingdom&#39;s buffer pointer</td><td><code>diff_slot4_ram_vs_disc.py</code>, <code>locate_slot4_base.py</code>, live state read</td></tr>
-      <tr><td>LZS decoder <code>FUN_8001A55C</code></td><td>writes at <code>0x8001A604</code> etc.</td><td>Sole writer of the window: decoded verbatim, no transcoder</td><td><code>autorun_slot4_loader_hunt.lua</code></td></tr>
-      <tr><td>Primitive dispatcher <code>FUN_80043390</code></td><td><code>0x80043390</code>; SCUS jump table <code>0x8007657C</code>, overlay table <code>0x801F8968</code></td><td>Command-word decode and four-bank handler selection - the renderer the posed pieces go through</td><td>Disassembly; <code>captures/slot4_dispatcher/</code></td></tr>
+      <tr><td>LZS decoder <code>FUN_8001A55C</code></td><td>writes at <code>0x8001A604</code> etc.</td><td>The only writer of this region: the data is decoded and not converted</td><td><code>autorun_slot4_loader_hunt.lua</code></td></tr>
+      <tr><td>Primitive dispatcher <code>FUN_80043390</code></td><td><code>0x80043390</code>; SCUS jump table <code>0x8007657C</code>, overlay table <code>0x801F8968</code></td><td>Command-word decode and four-bank handler selection - this routine draws the posed pieces</td><td>Disassembly; <code>captures/slot4_dispatcher/</code></td></tr>
       <tr><td>TMD installer <code>FUN_80026B4C</code></td><td>store at <code>0x80026BA8</code></td><td>How the global model table is filled</td><td><code>find_addr_materializer_dat_8007c018.py</code></td></tr>
-      <tr><td>Party-mesh source</td><td>PROT 0874 section 0</td><td>The table&#39;s first five entries byte-match the disc pack</td><td>Drake post-warp RAM dump vs LZS-decoded section</td></tr>
+      <tr><td>Party-mesh source</td><td>PROT 0874 section 0</td><td>The table's first five entries are byte-identical to the disc pack</td><td>Drake post-warp RAM dump vs LZS-decoded section</td></tr>
     </tbody>
   </table>
     </div>
@@ -316,41 +316,41 @@
 
 <section class="doc-section" id="falsified">
   <h2 id="falsified-hypotheses">Superseded readings</h2>
-  <p>Two earlier readings took slot 4 for geometry: a vertex pool with a missing command stream, and a coastline wireframe. Both are disproved, along with several smaller ones. The 8 bytes of an entry are a transform, so no projection of them matches anything. Full reasoning: <a href="../reference/re-do-not-re-walk.html">re-do-not-re-walk</a>.</p>
+  <p>Slot 4 has been described as geometry in two ways: as a vertex pool with a missing command stream, and as a coastline wireframe. Both are wrong, as are the other claims listed here. The 8 bytes of an entry are a transform, not a point. The full reasoning is on <a href="../reference/re-do-not-re-walk.html">re-do-not-re-walk</a>.</p>
   <ul class="bullets">
     <li>Not a coastline / top-view wireframe (nor a <code>part x frame</code> heightfield): projecting the bodies onto any axis pair gives no map silhouette in any kingdom.</li>
-    <li>Not a GTE vertex pool <code>(i16 x, y, z, attr)</code> indexed by a cluster-A command stream: <code>_DAT_8007B888</code> reaches no renderer, the real field boundaries fall on nibbles, and <code>attr</code> is the Y / Z rotation pair, read every frame.</li>
+    <li>Not a GTE vertex pool <code>(i16 x, y, z, attr)</code> indexed by a cluster-A command stream: no renderer receives <code>_DAT_8007B888</code>, some fields are split at nibbles, and <code>attr</code> is the Y / Z rotation pair, read every frame.</li>
   </ul>
-  <p>Any <code>i16</code>-pair view of an entry (the old "span" columns, the <code>attr</code> statistics, the "vertical pillars" in an <code>xy</code> plot) straddles the packed fields and measures nothing.</p>
+  <p>Any <code>i16</code>-pair view of an entry (the old "span" columns, the <code>attr</code> statistics, the "vertical pillars" in an <code>xy</code> plot) mixes parts of different fields and has no meaning.</p>
   <details class="disclosure">
-    <summary>Superseded hypotheses</summary>
+    <summary>Details of the wrong descriptions</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li>A vertex pool with a missing command stream. In this reading each 8-byte entry was a 3D vertex <code>(x, y, z, attr)</code> loaded into the geometry coprocessor, and the triangle topology and object placement were in a separate stream.
-          <p>No such stream exists: the buffer pointer reaches no renderer, the entry&#39;s field boundaries fall on nibbles rather than 16-bit words, and the pair of bytes called <code>attr</code> is the Y and Z rotation. The reading came from a primitive handler that does work that way, and from the assumption that slot 4 was its pool.</p></li>
-        <li>Coastline wireframe / dev-menu outline. Rendering every body on every projection plane and topology mode produces no map silhouette in any kingdom, because the plotted values are packed transform fields. A <code>parts &times; frames</code> heightfield grid fails the same test.</li>
+          <p>No such stream exists: no renderer receives the buffer pointer, the fields of an entry are not 16-bit words, and the pair of bytes called <code>attr</code> is the Y and Z rotation. The idea came from a primitive handler that does work that way, and from the assumption that slot 4 was its vertex pool.</p></li>
+        <li>Coastline wireframe / dev-menu outline. No body shows the outline of a map in any kingdom, on any projection plane and with any topology, because the plotted values are packed transform fields. The same is true for a <code>parts × frames</code> heightfield grid.</li>
         <li>&ldquo;Slot 4 is transcoded into the working buffer.&rdquo; The <code>0x801BA000</code> writes belong to the per-actor procedural stream, and the &ldquo;window full of models&rdquo; snapshot was a <code>dolk</code> field scene, not a world map.</li>
-        <li>&ldquo;Sebucus shows no render reads.&rdquo; A wrong-base assumption; against the verified base, 171 of 177 reads land in the window - and their return address sits in the pose decoder&#39;s caller, which is what identified the reader.</li>
-        <li>&ldquo;The world-map overlay renderer reads it.&rdquo; A capture recorded a return address of <code>0x801F78D4</code>. A MIPS return address is the call site plus eight, so the call is two instructions back - and decoding that word in all 68 images that share the slot-B load address, three hold a call there and the world-map renderer is not one of them.
-          <p>The one that a warp can reach is PROT 0900, whose field decoration pass calls the per-primitive draw wrapper there; the field drew those frames on its side of the warp. The value is therefore explained, and it is not evidence of a world-map terrain pass: a read watchpoint reports any access to an address, whatever structure the heap has placed there.</p></li>
-        <li>Table entries past the walk counter are stale pointers, not content.</li>
-        <li>PROT 0085 / 0244 / 0391 named the entry an over-read window started in; the bundle is the next entry. See <a href="prot.html">PROT</a>.</li>
+        <li>&ldquo;Sebucus shows no render reads.&rdquo; This came from a wrong base address. With the correct base, 171 of 177 reads are in the slot-4 region, and their return address is in the routine that calls the pose decoder.</li>
+        <li>&ldquo;The world-map overlay renderer reads it.&rdquo; A capture recorded a return address of <code>0x801F78D4</code>. A MIPS return address is the call site plus eight, so the call is two instructions before it. Of the 68 images that share the slot-B load address, three have a call there, and the world-map renderer is not one of them.
+          <p>The only one of the three that is loaded around a warp is PROT 0900. Its code for field decorations calls the primitive draw function there, so the reads come from frames of the field scene before or after the warp and not from world-map terrain. A read watchpoint reports any access to an address, whatever data is there at the time.</p></li>
+        <li>Table entries after the last installed index are old pointers, not content.</li>
+        <li>PROT 0085 / 0244 / 0391 are not the bundles. They were named because the bytes read from them continued into the next entry, which is the bundle. See <a href="prot.html">PROT</a>.</li>
       </ul>
-      <p>Catalogued on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
+      <p>These are also listed on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="open">
   <h2>Open questions</h2>
-  <p>Three questions remain about how the bank is used. The byte layout itself is settled.</p>
+  <p>The byte layout is known. Three questions remain about how the bank is used.</p>
   <ol class="bullets">
-    <li>Which actor plays which clip. The format is fully decoded; clip ids come from the scene's MAN script (<code>actor[+0x5C]</code>), so naming a clip ("the windmill's spin" rather than "the clip actor <code>+0x64 = 39</code> plays") needs a scene-script pass. Only bodies 0-2 (the party walk) are named.</li>
-    <li>Dispatcher banks 2 (<code>0xA0</code>) and 3 (<code>0xF0</code>). Real handlers that the world-map capture never selects. A <code>cmd_flags</code> capture across other game modes would pin which caller, if any, passes <code>0x04000000</code> / <code>0x20000000</code>. Candidates are debug render modes, battle reuse of the dispatcher, or cutscenes.</li>
-    <li><code>_DAT_8007B824</code> freeze path: <code>FUN_8001F05C</code> case 2 with <code>param_3 == 1</code> sets <code>_DAT_8007B704 = size; _DAT_8007B824 = pack_count</code> (the sole SCUS store of <code>_DAT_8007B824</code>, at <code>0x8001F2F8</code>), and <code>FUN_8001E1B4</code> later resets the install cursor from it (<code>DAT_8007B774 = _DAT_8007B824</code>).
-      <p>No dumped caller passes <code>1</code>: the direct callers <code>FUN_80020224</code>, <code>FUN_8002541C</code> and <code>overlay_baka_fighter_801d4c50</code> pass <code>s6</code>, <code>0</code> and <code>0</code>, and no dumped caller of <code>FUN_80020224</code> passes <code>1</code>. Whether the persistent-slot mechanism is live is unsettled; a write breakpoint on <code>_DAT_8007B824</code> answers it (<a href="../tooling/pcsx-redux-automation.html">PCSX-Redux automation</a>).</p></li>
+    <li>Which actor plays which clip. The format is fully decoded; clip ids come from the scene's MAN script (<code>actor[+0x5C]</code>), so to name a clip ("the windmill's spin" rather than "the clip actor <code>+0x64 = 39</code> plays") the scene scripts have to be read. Only bodies 0-2 (the party walk) are named.</li>
+    <li>Dispatcher banks 2 (<code>0xA0</code>) and 3 (<code>0xF0</code>). These banks have real handlers, but the world-map capture never selects them. Recording <code>cmd_flags</code> in other game modes would show which caller, if any, passes <code>0x04000000</code> / <code>0x20000000</code>. Candidates are debug render modes, battle reuse of the dispatcher, or cutscenes.</li>
+    <li>Use of <code>_DAT_8007B824</code>: <code>FUN_8001F05C</code> case 2 with <code>param_3 == 1</code> sets <code>_DAT_8007B704 = size; _DAT_8007B824 = pack_count</code> (the sole SCUS store of <code>_DAT_8007B824</code>, at <code>0x8001F2F8</code>), and <code>FUN_8001E1B4</code> later resets the install cursor from it (<code>DAT_8007B774 = _DAT_8007B824</code>).
+      <p>No dumped caller passes <code>1</code>: the direct callers <code>FUN_80020224</code>, <code>FUN_8002541C</code> and <code>overlay_baka_fighter_801d4c50</code> pass <code>s6</code>, <code>0</code> and <code>0</code>, and no dumped caller of <code>FUN_80020224</code> passes <code>1</code>. Whether the game uses this mechanism for persistent slots is not known; a write breakpoint on <code>_DAT_8007B824</code> would show it (<a href="../tooling/pcsx-redux-automation.html">PCSX-Redux automation</a>).</p></li>
   </ol>
-  <p><code>scripts/ghidra-analysis/scan_funcs_for_addr_range.py</code> finds no function that materialises an address in <code>0x8007C190..0x8007C1E0</code> (<code>DAT_8007C018[94..113]</code>); those entries are reached only by the generic walkers.</p>
+  <p><code>scripts/ghidra-analysis/scan_funcs_for_addr_range.py</code> finds no function that loads an address in <code>0x8007C190..0x8007C1E0</code> (<code>DAT_8007C018[94..113]</code>); only the loops over the whole table reach those entries.</p>
 </section>
 
 <section class="doc-section" id="see-also">

@@ -43,6 +43,14 @@ pub enum ModeKind {
 }
 
 impl ModeKind {
+    pub const ALL: [Self; 5] = [
+        Self::Poker,
+        Self::CardDuel,
+        Self::Golf,
+        Self::Race,
+        Self::PropHunt,
+    ];
+
     /// The kind as a player reads it.
     pub fn label(self) -> &'static str {
         match self {
@@ -176,22 +184,14 @@ impl std::fmt::Display for BuildError {
 }
 
 /// Host choices an instance does not carry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct BuildOptions {
     /// The player's duel deck. `None` takes the first five cards of the
     /// card section (the starter deck until a collection supplies one).
     pub player_deck: Option<Vec<String>>,
-    /// AI opponents on a golf round (a course names none).
+    /// AI opponents on a golf round; empty for one rival at the course's own
+    /// `ai_tier`.
     pub golf_ai: Vec<AiTier>,
-}
-
-impl Default for BuildOptions {
-    fn default() -> Self {
-        Self {
-            player_deck: None,
-            golf_ai: vec![AiTier::Regular],
-        }
-    }
 }
 
 /// The session behind an [`ActiveMode`].
@@ -236,7 +236,7 @@ pub struct ActiveMode {
     duel_table: Option<DuelTableFrame>,
     /// A poker table on its pack map.
     poker_table: Option<PokerTableFrame>,
-    /// The names the instance gives its AI seats (a race's rivals), by
+    /// The names the instance gives its AI seats (`rivals`), by
     /// seat; read under [`Self::seat_names`].
     rival_names: Vec<String>,
 }
@@ -258,8 +258,11 @@ pub enum ModeView {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Settlement {
     pub results: ModeResults,
-    /// The local seat's place (1 = won).
+    /// The local seat's place.
     pub place: u8,
+    /// Whether that place wins the game: first, and for a duel alone there,
+    /// since a draw takes no prize.
+    pub won: bool,
 }
 
 impl ActiveMode {
@@ -311,11 +314,17 @@ impl ActiveMode {
             }
             (&d.name, ModeRunner::Duel(Box::new(DuelSession::new(cfg))))
         } else if let Some(c) = modes.golf.iter().find(|c| c.id == id) {
+            let own = [c.ai_tier.into()];
+            let ai = match opts.golf_ai.as_slice() {
+                [] => &own[..],
+                seated => seated,
+            };
             let cfg = match &c.map {
-                Some(_) => GolfConfig::from_map_course(c, maps, &opts.golf_ai, seed),
-                None => GolfConfig::from_course(c, &opts.golf_ai, seed),
+                Some(_) => GolfConfig::from_map_course(c, maps, ai, seed),
+                None => GolfConfig::from_course(c, ai, seed),
             }
             .map_err(|e| invalid(&e))?;
+            rival_names = seat_rivals(&c.rivals);
             (&c.name, ModeRunner::Golf(Box::new(GolfSession::new(cfg))))
         } else if let Some(r) = modes.races.iter().find(|r| r.id == id) {
             let cfg = match (&r.map, &r.scene) {
@@ -348,6 +357,7 @@ impl ActiveMode {
             (&r.name, ModeRunner::Race(Box::new(RaceSession::new(cfg))))
         } else if let Some(a) = modes.prop_hunt.iter().find(|a| a.id == id) {
             let cfg = PropHuntConfig::from_arena(a, seed).map_err(|e| invalid(&e))?;
+            rival_names = seat_rivals(&a.rivals);
             (
                 &a.name,
                 ModeRunner::PropHunt(Box::new(PropHuntSession::new(cfg))),
@@ -431,7 +441,7 @@ impl ActiveMode {
             ev: &[E],
             viewers: &[usize],
             names: &[String],
-            f: fn(&E, &Namer<'_>) -> Option<String>,
+            f: impl Fn(&E, &Namer<'_>) -> Option<String>,
         ) -> Vec<Vec<String>> {
             viewers
                 .iter()
@@ -444,7 +454,9 @@ impl ActiveMode {
         let names = &self.log_names();
         match &mut self.runner {
             ModeRunner::Poker(s) => lines(&s.tick(pads), viewers, names, poker_line),
-            ModeRunner::Duel(s) => lines(&s.tick(pads), viewers, names, duel_line),
+            ModeRunner::Duel(s) => lines(&s.tick(pads), viewers, names, |e, n| {
+                duel_line(e, &self.card_names, n)
+            }),
             ModeRunner::Golf(s) => lines(&s.tick(pads), viewers, names, golf_line),
             ModeRunner::Race(s) => lines(&s.tick(pads), viewers, names, race_line),
             ModeRunner::PropHunt(s) => lines(&s.tick(pads), viewers, names, hunt_line),
@@ -545,8 +557,8 @@ impl ActiveMode {
     }
 
     /// Seat `seat` as this machine's player reads it: "You" for
-    /// [`Self::local_seat`] (unless [`Self::watching`]), else the name a
-    /// table gives its NPC, else the seat's player name, else the name the
+    /// [`Self::local_seat`] (unless [`Self::watching`]), else the seat's
+    /// player name, else the name a table gives its NPC, else the name the
     /// instance gives the seat (a race's rivals), else "Seat N".
     pub fn seat_name(&self, seat: usize) -> String {
         self.seat_label(seat, &format!("Seat {}", seat + 1))
@@ -598,7 +610,8 @@ impl ActiveMode {
         if self.is_you(seat) {
             return "You".to_string();
         }
-        if seat != self.local_seat {
+        let player = self.seat_names.get(seat).filter(|n| !n.is_empty());
+        if seat != self.local_seat && player.is_none() {
             if let Some(t) = &self.poker_table {
                 return t.seat_name(seat, self.local_seat);
             }
@@ -611,9 +624,9 @@ impl ActiveMode {
                 return n.name.clone();
             }
         }
-        match self.seat_names.get(seat) {
-            Some(n) if !n.is_empty() => n.clone(),
-            _ => match self.rival_names.get(seat) {
+        match player {
+            Some(n) => n.clone(),
+            None => match self.rival_names.get(seat) {
                 Some(n) if !n.is_empty() && seat != self.local_seat => n.clone(),
                 _ => fallback.to_string(),
             },
@@ -699,7 +712,9 @@ impl ActiveMode {
             .iter()
             .find(|p| p.seat == me)
             .map_or(u8::MAX, |p| p.place);
-        if place == 1 {
+        let firsts = results.placements.iter().filter(|p| p.place == 1);
+        let won = place == 1 && (self.kind() != ModeKind::CardDuel || firsts.count() == 1);
+        if won {
             let source = RewardSource::Mode {
                 id: self.id.clone(),
             };
@@ -712,7 +727,11 @@ impl ActiveMode {
                 });
             }
         }
-        Some(Settlement { results, place })
+        Some(Settlement {
+            results,
+            place,
+            won,
+        })
     }
 
     /// The golf hole in play.
@@ -752,6 +771,67 @@ impl ActiveMode {
         self.card_names.get(id).map_or(id, String::as_str)
     }
 
+    /// How this instance is played, for a player who has not met it: what
+    /// wins and what the buttons do, one screen line each (at most
+    /// [`RULE_CHARS`] characters, buttons by their PlayStation names).
+    pub fn rules(&self) -> Vec<String> {
+        let hands: String;
+        let mut out: Vec<&str> = Vec::new();
+        match &self.runner {
+            ModeRunner::Poker(s) => {
+                out.extend([
+                    "Best five cards of your two and the table's",
+                    "five take the pot. Fold a hand you doubt.",
+                    "Left/Right: pick fold, call, raise, all-in.",
+                    "Up/Down: size the raise. Cross: do it.",
+                ]);
+                if let Some(n) = s.max_hands() {
+                    hands = format!("Most chips after {n} hands wins.");
+                    out.push(&hands);
+                }
+            }
+            ModeRunner::Duel(s) => {
+                out.extend([
+                    "Take turns laying cards on a 3x3 board.",
+                    "Where two cards touch, the higher side wins",
+                    "and turns the other card to its colour.",
+                ]);
+                let cfg = s.config();
+                if cfg.elemental_cells {
+                    out.push("A marked cell: +1 to its element, -1 to others.");
+                }
+                if cfg.chain {
+                    out.push("A card you turn can turn its neighbours too.");
+                }
+                out.push("Most cards at the end wins, hand included.");
+                if cfg.stakes {
+                    out.push("Stakes: the winner takes one of the loser's.");
+                }
+            }
+            ModeRunner::Golf(_) => out.extend([
+                "Sink the ball in the fewest strokes.",
+                "Left/Right: aim. Hold Square for fine aim.",
+                "Cross: start the meter, Cross again: strike.",
+                "Water or off the course: +1 and play again.",
+                "Sand and long grass slow the ball.",
+            ]),
+            ModeRunner::Race(_) => out.extend([
+                "Pass every gate in order. First home wins.",
+                "Cross: gas. Square: brake. Left/Right: steer.",
+                "R1: boost, once the gauge is full.",
+                "Run over a gem to take it, Triangle to use it.",
+            ]),
+            ModeRunner::PropHunt(_) => out.extend([
+                "Hiders stand as props, hunters look for them.",
+                "Hider: pick a prop, walk off, then keep still.",
+                "Triangle taunts: a few points, but it is heard.",
+                "Hunter: Cross checks the nearest prop. A wrong",
+                "one costs health. Sides change every round.",
+            ]),
+        }
+        out.into_iter().map(str::to_string).collect()
+    }
+
     /// The poker table directly, for a host that collects actions without
     /// the pad menu.
     pub fn poker_mut(&mut self) -> Option<&mut PokerSession> {
@@ -761,6 +841,16 @@ impl ActiveMode {
         }
     }
 }
+
+/// An instance's rival names by seat: the player's own seat has none.
+fn seat_rivals(rivals: &[String]) -> Vec<String> {
+    std::iter::once(String::new())
+        .chain(rivals.iter().cloned())
+        .collect()
+}
+
+/// The longest line [`ActiveMode::rules`] gives.
+pub const RULE_CHARS: usize = 47;
 
 /// A poker hand category as a player reads it.
 pub fn category_label(c: crate::poker::hand::Category) -> &'static str {
@@ -822,6 +912,25 @@ impl Namer<'_> {
             _ => seat_name_for(seat, usize::MAX),
         }
     }
+
+    /// The seats named together with their verb: "You win", "Ivo wins",
+    /// "You and Ivo win".
+    pub fn list(&self, seats: &[usize], verb: &str) -> String {
+        let plain = seats.len() > 1 || seats == [self.me];
+        let verb = match (plain, verb) {
+            (true, "be") => "are".to_string(),
+            (false, "be") => "is".to_string(),
+            (true, _) => verb.to_string(),
+            (false, _) => format!("{verb}s"),
+        };
+        let names: Vec<String> = seats.iter().map(|&s| self.name(s)).collect();
+        match names.split_last() {
+            Some((last, rest)) if !rest.is_empty() => {
+                format!("{} and {last} {verb}", rest.join(", "))
+            }
+            _ => format!("{} {verb}", names.concat()),
+        }
+    }
 }
 
 fn poker_line(e: &PokerEvent, n: &Namer<'_>) -> Option<String> {
@@ -843,14 +952,10 @@ fn poker_line(e: &PokerEvent, n: &Namer<'_>) -> Option<String> {
             hand,
             ..
         } => {
-            let who: Vec<String> = winners.iter().map(|&s| n.name(s)).collect();
+            let win = n.list(winners, "win");
             match hand {
-                Some(h) => format!(
-                    "{} win {amount} ({})",
-                    who.join(", "),
-                    category_label(h.category())
-                ),
-                None => format!("{} win {amount}", who.join(", ")),
+                Some(h) => format!("{win} {amount} ({})", category_label(h.category())),
+                None => format!("{win} {amount}"),
             }
         }
         PokerEvent::SeatBusted { seat } => format!("{} busted", n.name(*seat)),
@@ -859,7 +964,7 @@ fn poker_line(e: &PokerEvent, n: &Namer<'_>) -> Option<String> {
     })
 }
 
-fn duel_line(e: &DuelEvent, n: &Namer<'_>) -> Option<String> {
+fn duel_line(e: &DuelEvent, names: &BTreeMap<String, String>, n: &Namer<'_>) -> Option<String> {
     Some(match e {
         DuelEvent::Captured { by, chained, .. } => {
             let what = if *chained { "chain capture" } else { "capture" };
@@ -867,7 +972,8 @@ fn duel_line(e: &DuelEvent, n: &Namer<'_>) -> Option<String> {
         }
         DuelEvent::GameOver { scores } => format!("Final {} - {}", scores[0], scores[1]),
         DuelEvent::SpoilTaken { seat, card } => {
-            format!("{} takes {card}", n.name(*seat))
+            let card = names.get(card).map_or(card.as_str(), String::as_str);
+            format!("{} {card}", n.list(&[*seat], "take"))
         }
         DuelEvent::Placed { .. } => return None,
     })
@@ -907,14 +1013,18 @@ fn race_line(e: &RaceEvent, n: &Namer<'_>) -> Option<String> {
 
 fn hunt_line(e: &HuntEvent, n: &Namer<'_>) -> Option<String> {
     Some(match e {
-        HuntEvent::RoundStarted { round, .. } => format!("Round {}", round + 1),
+        HuntEvent::RoundStarted { round, hunters } => {
+            format!("Round {}: {}", round + 1, n.list(hunters, "hunt"))
+        }
         HuntEvent::HuntersReleased => "Hunters released".to_string(),
         HuntEvent::Found { hunter, hider } => {
             format!("{} found {}", n.name(*hunter), n.name(*hider))
         }
-        HuntEvent::Missed { hunter, .. } => format!("{}: decoy!", n.name(*hunter)),
-        HuntEvent::HunterOut { seat } => format!("{} is out", n.name(*seat)),
-        HuntEvent::Taunt { seat, .. } => format!("{} taunts", n.name(*seat)),
+        HuntEvent::Missed { hunter, health, .. } => {
+            format!("{}: just a prop, {health} health left", n.name(*hunter))
+        }
+        HuntEvent::HunterOut { seat } => format!("{} out", n.list(&[*seat], "be")),
+        HuntEvent::Taunt { seat, .. } => n.list(&[*seat], "taunt"),
         HuntEvent::RoundOver { hunters_won } => if *hunters_won {
             "Hunters win the round"
         } else {
@@ -929,6 +1039,20 @@ fn hunt_line(e: &HuntEvent, n: &Namer<'_>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn event_lines_take_the_verb_their_seats_ask_for() {
+        let names = ["", "Ivo", "Sable"].map(String::from);
+        let n = Namer {
+            me: 0,
+            names: &names,
+        };
+        assert_eq!(n.list(&[0], "win"), "You win");
+        assert_eq!(n.list(&[1], "win"), "Ivo wins");
+        assert_eq!(n.list(&[0, 1, 2], "hunt"), "You, Ivo and Sable hunt");
+        assert_eq!(n.list(&[0], "be"), "You are");
+        assert_eq!(n.list(&[2], "be"), "Sable is");
+    }
 
     #[test]
     fn builtin_offers_every_kind_and_builds() {
@@ -981,6 +1105,6 @@ mod tests {
             seat: 0,
             booster: "builtin-booster".into(),
         };
-        assert_eq!(s.place == 1, s.results.rewards.contains(&booster));
+        assert_eq!(s.won, s.results.rewards.contains(&booster));
     }
 }

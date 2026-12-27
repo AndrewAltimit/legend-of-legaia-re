@@ -11,6 +11,7 @@
 //! here too while `retail` holds.
 
 use legaia_engine_core::world::WorldToggles;
+use legaia_engine_run_rules::values::RunValues;
 
 /// The engine's gameplay tweaks: the patcher features it offers as its own
 /// switches - each the engine twin of one `legaia-patcher` flag, so a user
@@ -95,6 +96,10 @@ pub struct GameplayTweaks {
     /// jump, double jump, dash, momentum. A port feature with no patcher
     /// counterpart. Off by default.
     pub action_movement: bool,
+    /// The options an earlier version applied on top of every run, for the
+    /// saves of that time (`WorldToggles::carried_values`,
+    /// `--carry-tweaks`). Not a setting: nothing shows or steps it.
+    pub carried: Option<RunValues>,
 }
 
 impl Default for GameplayTweaks {
@@ -136,6 +141,7 @@ impl GameplayTweaks {
             bonus_drop: t.bonus_drop,
             save_anywhere: t.save_anywhere,
             action_movement: t.action_movement,
+            carried: t.carried_values,
         }
     }
 
@@ -176,6 +182,7 @@ impl GameplayTweaks {
         toggles.bonus_drop = self.bonus_drop;
         toggles.save_anywhere = self.save_anywhere;
         toggles.action_movement = self.action_movement;
+        toggles.carried_values = self.carried;
     }
 
     /// The Spirit AP settings a host cycles, retail first.
@@ -190,15 +197,57 @@ impl GameplayTweaks {
     /// The enemy stat multipliers a host cycles, retail first.
     pub const ENEMY_STAT_RATES: [u16; 8] = [1000, 1250, 1500, 2000, 3000, 5000, 750, 500];
 
-    /// The next (or, `dir < 0`, previous) entry of `steps` after `cur`; an
-    /// off-list value steps to the first (retail) entry.
-    pub fn step_in<T: PartialEq + Copy>(steps: &[T], cur: T, dir: i8) -> T {
+    /// The next (or, `dir < 0`, previous) entry of `steps` after `cur`. A
+    /// value off the list (a preset's, or one set on the rules screen) steps
+    /// to the nearest entry that way, and past the last one around.
+    pub fn step_in<T: PartialEq + PartialOrd + Copy>(steps: &[T], cur: T, dir: i8) -> T {
         let n = steps.len();
-        match steps.iter().position(|&r| r == cur) {
-            Some(i) if dir < 0 => steps[(i + n - 1) % n],
-            Some(i) => steps[(i + 1) % n],
-            None => steps[0],
+        if let Some(i) = steps.iter().position(|&r| r == cur) {
+            return steps[if dir < 0 { i + n - 1 } else { i + 1 } % n];
         }
+        let least = |a: T, b: T| if b < a { b } else { a };
+        let most = |a: T, b: T| if b > a { b } else { a };
+        let all = || steps.iter().copied();
+        let found = if dir < 0 {
+            all()
+                .filter(|&v| v < cur)
+                .reduce(most)
+                .or(all().reduce(most))
+        } else {
+            all()
+                .filter(|&v| v > cur)
+                .reduce(least)
+                .or(all().reduce(least))
+        };
+        found.unwrap_or(cur)
+    }
+
+    /// The settings a run shares, from this set and the smarter-monsters
+    /// switch beside it.
+    pub fn run_values(&self, smart_monsters: bool) -> RunValues {
+        RunValues {
+            enemy_stat_permille: self.enemy_stat_permille,
+            enemy_attack_permille: self.enemy_attack_permille,
+            exp_permille: self.exp_rate_permille,
+            gold_permille: self.gold_rate_permille,
+            smart_monsters,
+            spirit_ap: self.spirit_ap,
+            damage_ap: self.damage_ap,
+            seru_catch_pct: self.seru_catch_pct,
+        }
+    }
+
+    /// Show a run's values in place of this set's own
+    /// ([`Self::run_values`]'s inverse; the smarter-monsters switch is the
+    /// caller's).
+    pub fn set_run_values(&mut self, v: &RunValues) {
+        self.enemy_stat_permille = v.enemy_stat_permille;
+        self.enemy_attack_permille = v.enemy_attack_permille;
+        self.exp_rate_permille = v.exp_permille;
+        self.gold_rate_permille = v.gold_permille;
+        self.spirit_ap = v.spirit_ap;
+        self.damage_ap = v.damage_ap;
+        self.seru_catch_pct = v.seru_catch_pct;
     }
 
     /// A catch-rate setting as a player reads it: `Original` or `50%`.
@@ -235,13 +284,13 @@ impl GameplayTweaks {
     }
 
     /// The next (or, `dir < 0`, previous) rate in [`Self::EXP_RATES`]
-    /// after `permille`; an off-list value steps to retail.
+    /// after `permille` ([`Self::step_in`]).
     pub fn step_exp_rate(permille: u16, dir: i8) -> u16 {
         Self::step_in(&Self::EXP_RATES, permille, dir)
     }
 
     /// The next (or, `dir < 0`, previous) rate in [`Self::GOLD_RATES`]
-    /// after `permille`; an off-list value steps to retail.
+    /// after `permille` ([`Self::step_in`]).
     pub fn step_gold_rate(permille: u16, dir: i8) -> u16 {
         Self::step_in(&Self::GOLD_RATES, permille, dir)
     }
@@ -339,6 +388,7 @@ fn is_false(b: &bool) -> bool {
 /// so [`PersistedSwitches::default`] is the engine's own default set
 /// ([`Self::tweaks`] of it is [`GameplayTweaks::default`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(remote = "Self")]
 pub struct PersistedSwitches {
     /// PSX-faithful rasterisation (`play-window --psx-render`, the page's
     /// "PSX rasterisation" box).
@@ -431,9 +481,62 @@ pub struct PersistedSwitches {
     /// Without instant controls (`--no-instant-controls`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub no_instant_controls: bool,
+    /// The settings a run shares with these rows ([`Self::shared`]) as they
+    /// stood while the rows still multiplied a run's rules, for the saves of
+    /// that time (`WorldToggles::carried_values`). Loading fills it from a
+    /// file that has such settings and no `carried` key, which only an
+    /// earlier version writes; storing writes the key, empty if need be,
+    /// beside any of them, so a file is taken over once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<RunValues>,
+}
+
+impl serde::Serialize for PersistedSwitches {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut out = *self;
+        if self.shared() != RunValues::RETAIL {
+            out.carried.get_or_insert(RunValues::RETAIL);
+        }
+        // The derived layout (`remote = "Self"`), not this method.
+        Self::serialize(&out, s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for PersistedSwitches {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let mut p = Self::deserialize(d)?;
+        let carried = p.carried.unwrap_or_else(|| p.shared());
+        p.carried = (carried != RunValues::RETAIL).then_some(carried);
+        Ok(p)
+    }
 }
 
 impl PersistedSwitches {
+    /// The stored starting value of each setting a run shares.
+    pub fn shared(&self) -> RunValues {
+        self.tweaks().run_values(self.smart_monsters)
+    }
+
+    /// Replace [`Self::shared`] by `v`.
+    pub fn set_shared(&mut self, v: &RunValues) {
+        let mut t = self.tweaks();
+        t.set_run_values(v);
+        self.set_tweaks(&t);
+        self.smart_monsters = v.smart_monsters;
+    }
+
+    /// Whether the player's choices are all at the shipped defaults.
+    pub fn is_shipped(&self) -> bool {
+        *self == Self::default().keeping_carried(self)
+    }
+
+    /// This set with what `from` carries for older saves, which no reset or
+    /// preset touches.
+    pub fn keeping_carried(mut self, from: &Self) -> Self {
+        self.carried = from.carried;
+        self
+    }
+
     /// The gameplay tweaks the stored set stands for.
     pub fn tweaks(&self) -> GameplayTweaks {
         use legaia_engine_core::world::{
@@ -460,6 +563,7 @@ impl PersistedSwitches {
             bonus_drop: self.equipment_drops,
             save_anywhere: self.save_anywhere,
             action_movement: self.action_movement,
+            carried: self.carried,
         }
     }
 
@@ -489,6 +593,7 @@ impl PersistedSwitches {
         self.equipment_drops = t.bonus_drop;
         self.save_anywhere = t.save_anywhere;
         self.action_movement = t.action_movement;
+        self.carried = t.carried;
     }
 
     /// Whether the scene-entry pulse is on.
@@ -536,6 +641,8 @@ impl SessionSwitches {
         if port {
             self.tweaks.write(toggles);
         }
+        toggles.carried_values = self.tweaks.carried;
+        toggles.carried_held = self.retail;
         if self.retail {
             toggles.pin_retail();
         } else {
@@ -587,6 +694,7 @@ mod tests {
                 bonus_drop: true,
                 save_anywhere: true,
                 action_movement: true,
+                carried: None,
             },
             pacing: Pacing::default(),
             retail,
@@ -673,7 +781,14 @@ mod tests {
         }
         assert_eq!(r, 1000);
         assert_eq!(GameplayTweaks::step_exp_rate(1000, -1), 500);
-        assert_eq!(GameplayTweaks::step_exp_rate(1234, 1), 1000);
+        // A value between two entries steps to the one that way.
+        assert_eq!(GameplayTweaks::step_exp_rate(1234, 1), 1500);
+        assert_eq!(GameplayTweaks::step_exp_rate(1234, -1), 1000);
+        assert_eq!(GameplayTweaks::step_exp_rate(300, -1), 5000);
+        assert_eq!(
+            GameplayTweaks::step_in(&GameplayTweaks::ENEMY_STAT_RATES, 1350, 1),
+            1500
+        );
         assert_eq!(GameplayTweaks::parse_rate("2"), Ok(2000));
         assert_eq!(GameplayTweaks::parse_rate("1.5x"), Ok(1500));
         assert!(GameplayTweaks::parse_rate("9").is_err());
@@ -866,5 +981,61 @@ mod tests {
         p.set_pacing(&Pacing::retail());
         assert!(p.no_smooth_motion && p.load_pauses && p.no_instant_controls);
         assert_eq!(p.pacing(), Pacing::retail());
+    }
+
+    /// A file from before the shared settings became starting values hands
+    /// them over for its saves, once: what is written back says so, whatever
+    /// the rows show afterwards.
+    #[test]
+    fn an_older_files_shared_settings_are_carried_for_its_saves() {
+        let old: PersistedSwitches =
+            serde_json::from_str(r#"{"exp_rate_permille":2000,"smart_monsters":true}"#).unwrap();
+        let carried = old.carried.expect("carried");
+        assert_eq!((carried.exp_permille, carried.smart_monsters), (2000, true));
+        assert_eq!(old.shared(), carried, "the rows still show them");
+        let trip = |p: &PersistedSwitches| -> PersistedSwitches {
+            serde_json::from_str(&serde_json::to_string(p).unwrap()).unwrap()
+        };
+        assert_eq!(trip(&old), old);
+        // The rows move on; what is carried does not.
+        let mut p = old;
+        p.set_shared(&RunValues {
+            gold_permille: 3000,
+            ..RunValues::RETAIL
+        });
+        assert_eq!(trip(&p).carried, Some(carried));
+        p.set_shared(&RunValues::RETAIL);
+        assert_eq!(trip(&p).carried, Some(carried));
+        assert!(p.is_shipped(), "nothing the player chose is left");
+        // Settings made by this version carry nothing.
+        let mut new = PersistedSwitches::default();
+        assert_eq!(serde_json::to_string(&new).unwrap(), "{}");
+        new.set_shared(&carried);
+        assert_eq!(new.carried, None);
+        assert_eq!(trip(&new), new);
+        // A file without any shared setting has nothing to hand over.
+        let plain: PersistedSwitches = serde_json::from_str(r#"{"flee_exp":true}"#).unwrap();
+        assert_eq!(plain.carried, None);
+    }
+
+    /// The carried set reaches the world on both sides of the retail mode,
+    /// which holds it off.
+    #[test]
+    fn the_carried_set_reaches_the_world() {
+        let mut t = WorldToggles::new();
+        let mut set = all_on(false);
+        let v = RunValues {
+            exp_permille: 2000,
+            ..RunValues::RETAIL
+        };
+        set.tweaks.carried = Some(v);
+        set.apply(&mut t);
+        assert_eq!((t.carried_values, t.carried_held), (Some(v), false));
+        set.retail = true;
+        set.apply(&mut t);
+        assert_eq!((t.carried_values, t.carried_held), (Some(v), true));
+        set.retail = false;
+        set.apply(&mut t);
+        assert!(!t.carried_held);
     }
 }

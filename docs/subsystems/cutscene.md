@@ -258,7 +258,7 @@ legaia-engine play --scene opdeene --cutscene-map legaia-cutscene-map.toml
 legaia-engine play-window --scene opdeene --cutscene-map legaia-cutscene-map.toml
 ```
 
-Explicit entries win; missing keys fall through to `cutscene_str_for`. API:
+Scenes that the file does not list use `cutscene_str_for`. API:
 [`CutsceneMap::from_toml_path`](../../crates/engine-scene/src/scene/cutscene.rs) /
 `from_toml_str` / `to_toml_string`.
 
@@ -281,7 +281,7 @@ The residency check and pinned addresses are in
 
 The 24-byte records at `0x801CAE08` are PsyQ `CdlFILE` structs -
 `[u32 CdlLOC][u32 size][char name[16]]` - libcd's `CdSearchFile` cache for the last directory
-searched, not an FMV structure. Not a "compact MV table at `0x801CAE40`": that name-first parse
+searched, not an FMV structure. The older reading as a "compact MV table at `0x801CAE40`" is wrong: that name-first parse
 is phase-shifted 8 bytes and pairs each name with the *next* record's location. Details and the
 title-capture cross-check (the same cache holding `XA1.XA..XA34.XA`) are in
 [`str-fmv-table.md`](../formats/str-fmv-table.md#directory-record-cache-0x801cae08-24-b-cdlfile-records).
@@ -297,7 +297,7 @@ town0b  map01  chitei2  map02  jou  uru2  town0e
 ```
 
 These are the **destinations the master dispatch hands control to after playback**, one per
-mid-game `fmv_id` (1..4, 6..8). They are *not* the trigger-scene set - the `4C E2` ops live in a
+mid-game `fmv_id` (1..4, 6..8). The scenes that trigger movies are a different set: the `4C E2` ops are in a
 different scene set, with only `chitei2` in both (a scene that returns to itself).
 [`cutscene_str_for`](../../crates/engine-scene/src/scene/cutscene.rs) covers the `op*` / `ed*`
 scenes in CDNAME order; its sibling constant `FMV_TRIGGER_FIELD_SCENES` records this label list.

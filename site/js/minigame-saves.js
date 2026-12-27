@@ -113,7 +113,7 @@
       ? (card ? { bytes: card, meta: meta } : null)
       : LegaiaSaves.getSession(meta.id);
     if (!stored) {
-      if (bar) bar.setStatus('The bytes for that save are gone from this browser.', 'bad');
+      if (bar) bar.setStatus('That save is no longer stored in this browser.', 'bad');
       return;
     }
     var coins = Math.min(COIN_CAP, Math.max(0, cs.coins || 0));
@@ -206,19 +206,19 @@
     if (meta.id === ctx.loadedId) {
       return {
         text: 'Export', cls: 'lgrb-primary',
-        title: 'Write the session coin balance back into this save slot',
+        title: 'Write your current coins into this save',
         onClick: exportSave,
       };
     }
     if (meta.kind !== 'card' || meta.coins == null) {
       return {
         text: 'Load', cls: 'lgrb-primary', disabled: true,
-        title: 'Engine .lgsf saves carry no casino coin bank - open this one on the play page',
+        title: 'Engine .lgsf saves have no casino coins that this page can read. Open this one on the play page',
       };
     }
     return {
       text: 'Load', cls: 'lgrb-primary',
-      title: 'Import this save’s coin bank into the minigame session',
+      title: 'Use this save’s casino coins in the minigames',
       onClick: loadSave,
     };
   }
@@ -255,8 +255,8 @@
       },
       emptyText:
         'No saves in this browser yet. Add a memory-card save (<b>.mcr / .gme / .mcs</b> from '
-        + 'your emulator) or an engine <b>.lgsf</b> - it persists here, loads its casino coin '
-        + 'bank into the games below, and exports back with your winnings. Nothing is uploaded.',
+        + 'your emulator) or an engine <b>.lgsf</b>. It stays in this browser, brings its casino coins '
+        + 'into the games below, and you can export it with your winnings. Nothing is uploaded.',
     });
     render();
     window.addEventListener('legaia-saves-change', render);

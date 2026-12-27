@@ -6,6 +6,10 @@ Terms: a *hblank* is the unit of cost, `263` to a vsync. A *pass* is one run of 
 
 ## A full party's cost on a summon arm
 
+A summon's band is priced on its frames' counted work, which holds the hidden members' ticks
+([summons on their own cost](arm-step-table.md#a-summon-on-its-own-cost)). What follows measures what
+the party adds and why no separate term is added to a recorded step.
+
 Each hidden party member adds work to every frame of a summon: together `8` to `9` hblanks, which a voiced arm stretches about threefold. A summon that runs at the lone caster's cost can play some of its arms a step too fast in a full party. An *arm* is one state of the cast module's script.
 
 ### Work of the hidden members
@@ -44,7 +48,12 @@ The port does not add the hidden members' work on PCSX-Redux's timing. Tables wi
 
 The recordings are of other fights than the lone ones, so the stage's share outweighs the party's. Barra's share of passes on retail's step falls from `.908` to `.870` with the unvoiced term, and to `.734` with the voiced one. Added only where the stage is hidden, the term corrects `3` of `2311` passes. Pricing each arm on the port's own census, with the lone recording's remainder added, lifts the spikefish flute (`.908` to `.980`) and lowers the other four (Zenoir most, `.924` to `.838`). A summon with its own price ([Gimard's](frame-cost-cd.md)) counts the bodies as every other frame does. Grade `capture`.
 
-What would settle it is one stage recorded twice, with a lone caster and with a full party.
+The arms that draw nothing of the module's need no added term. Their frames are the stage, the
+enemies and the ticks, which the census prices whole, and with a full party up they run on that price
+([the floor](arm-step-table.md#floor-under-an-arms-step)).
+
+The arms that do draw the module's own effects are priced the same way, on the effects' counted
+cycles.
 
 ## A summon's opening on Mednafen
 

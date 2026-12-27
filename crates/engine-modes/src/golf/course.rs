@@ -239,7 +239,8 @@ impl Course {
     ///
     /// The hole is the map's tile grid inside [`GolfHole::area`] (the whole
     /// map without one), one golf tile per map tile at [`GOLF_UNIT`] world
-    /// units a mode unit: a tile with any wall quarter is a wall, a void
+    /// units a mode unit: a tile with any wall quarter is a wall, so is one
+    /// a solid prop stands on (the ball bounces off a statue), a void
     /// tile is out of bounds, and everything outside the area is out of
     /// bounds too. An open tile plays as its legend character's surface
     /// ([`map_surface`]). Heights are the rank of each tier's floor height
@@ -271,11 +272,17 @@ impl Course {
         if c1 < c0 || r1 < r0 || c1 >= grid.width || r1 >= grid.height {
             return Err(CourseError::OffArea);
         }
+        let prop_stands = |c: usize, r: usize| {
+            def.props
+                .iter()
+                .any(|p| p.solid && p.top.is_none() && p.tile.map(usize::from) == [c, r])
+        };
         let inside = |t: [u16; 2]| {
             let (c, r) = (usize::from(t[0]), usize::from(t[1]));
             (c0..=c1).contains(&c)
                 && (r0..=r1).contains(&r)
                 && grid.get(c, r).is_some_and(|t| !t.void && t.walls == 0)
+                && !prop_stands(c, r)
         };
         if !inside(tee) || !inside(cup) {
             return Err(CourseError::OffArea);
@@ -317,7 +324,7 @@ impl Course {
                     });
                 let surface = if t.void {
                     Surface::OutOfBounds
-                } else if t.walls != 0 {
+                } else if t.walls != 0 || prop_stands(c, r) {
                     Surface::Wall
                 } else {
                     let ch = grid.char_at(c, r).unwrap_or(' ');
@@ -497,6 +504,106 @@ impl Course {
     /// Straight-line distance to the cup in world units.
     pub fn distance_to_cup(&self, p: Vec2) -> i64 {
         isqrt((p - self.cup).len_sq() as u64) as i64 / FX_ONE as i64
+    }
+}
+
+/// The way round walls and hazards to the cup, tile by tile.
+#[derive(Debug, Clone)]
+pub struct WayToCup {
+    /// Each tile's walk to the cup's tile, world units; `None` for a tile a
+    /// ball cannot lie on or that is cut off.
+    walk: Vec<Option<i64>>,
+}
+
+impl Course {
+    /// Work out [`WayToCup`] for this hole.
+    pub fn way_to_cup(&self) -> WayToCup {
+        let (w, h) = (self.width as i32, self.height as i32);
+        let open = |x: i32, y: i32| {
+            (0..w).contains(&x) && (0..h).contains(&y) && {
+                let s = self.tiles[(y * w + x) as usize].surface;
+                s != Surface::Wall && !s.is_hazard()
+            }
+        };
+        let unit = i64::from(TILE);
+        let mut walk = vec![None; self.tiles.len()];
+        let start = (
+            self.cup.x.div_euclid(TILE * FX_ONE),
+            self.cup.y.div_euclid(TILE * FX_ONE),
+        );
+        let mut open_set = std::collections::BTreeSet::from([(0i64, start.1, start.0)]);
+        while let Some((d, y, x)) = open_set.pop_first() {
+            let at = &mut walk[(y * w + x) as usize];
+            if at.is_some() {
+                continue;
+            }
+            *at = Some(d);
+            for (dx, dy) in [
+                (1, 0),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (1, -1),
+                (-1, 1),
+                (-1, -1),
+            ] {
+                let (nx, ny) = (x + dx, y + dy);
+                // A diagonal step needs both tiles beside it open.
+                if open(nx, ny) && open(x + dx, y) && open(x, y + dy) {
+                    let step = if dx != 0 && dy != 0 {
+                        unit * 181 / 128
+                    } else {
+                        unit
+                    };
+                    if walk[(ny * w + nx) as usize].is_none() {
+                        open_set.insert((d + step, ny, nx));
+                    }
+                }
+            }
+        }
+        WayToCup { walk }
+    }
+
+    /// Whether a ball rolls from `a` to `b` in a straight line without
+    /// meeting a wall or a hazard.
+    pub fn clear_line(&self, a: Vec2, b: Vec2) -> bool {
+        let d = b - a;
+        let n = (isqrt(d.len_sq() as u64) as i64 / i64::from(4 * FX_ONE)).max(1);
+        (0..=n).all(|i| {
+            let at = |p: Fx, d: Fx| p + (i64::from(d) * i / n) as Fx;
+            let s = self.tile_at(Vec2::new(at(a.x, d.x), at(a.y, d.y))).surface;
+            s != Surface::Wall && !s.is_hazard()
+        })
+    }
+
+    /// How far the way from `p` to the cup is, world units: the straight
+    /// line when it is clear, else the walk round.
+    pub fn way_distance(&self, way: &WayToCup, p: Vec2) -> i64 {
+        if self.clear_line(p, self.cup) {
+            return self.distance_to_cup(p);
+        }
+        let i = p.y.div_euclid(TILE * FX_ONE) * self.width as i32 + p.x.div_euclid(TILE * FX_ONE);
+        usize::try_from(i)
+            .ok()
+            .and_then(|i| way.walk.get(i).copied().flatten())
+            // Cut off: worse than any walk, still nearer first.
+            .unwrap_or_else(|| self.distance_to_cup(p) + 1_000_000)
+    }
+
+    /// What to play toward from `p`: the cup when the line to it is clear,
+    /// else the tile nearest the cup by the way round that is.
+    pub fn next_target(&self, way: &WayToCup, p: Vec2) -> Vec2 {
+        if self.clear_line(p, self.cup) {
+            return self.cup;
+        }
+        way.walk
+            .iter()
+            .enumerate()
+            .filter_map(|(i, d)| Some(((*d)?, tile_centre(i % self.width, i / self.width))))
+            .filter(|&(_, c)| self.clear_line(p, c))
+            .min_by_key(|&(d, _)| d)
+            .map_or(self.cup, |(_, c)| c)
     }
 }
 

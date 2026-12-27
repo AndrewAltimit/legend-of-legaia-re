@@ -407,8 +407,8 @@
           '-byte sectors (' + (reader.size % rawLen) + ' trailing bytes) - possibly a bad dump.');
       }
       if (mode === 'iso2048') {
-        info.warnings.push('2048-byte ISO: identifiable, but the site\'s loaders ' +
-          'need the raw Mode2/2352 .bin (XA audio and the raw-sector layer are missing here).');
+        info.warnings.push('2048-byte ISO: it can be identified, but this site ' +
+          'needs the raw Mode2/2352 .bin. The .iso has no XA audio and no raw sectors.');
       }
 
       var readSectors = makeSectorReader(reader, mode);
@@ -523,7 +523,7 @@
           if (!sysCnf) throw new Error('no SYSTEM.CNF: not a PlayStation disc');
           return readSectors(sysCnf.lba, 1).then(function (b) {
             var m = /BOOT\s*=\s*cdrom:\\?([^\s;]+)/i.exec(ascii(b, 0, sysCnf.size || DATA));
-            if (!m) throw new Error('SYSTEM.CNF names no boot executable');
+            if (!m) throw new Error('SYSTEM.CNF does not name a boot executable');
             var exeName = m[1].replace(/^.*\\/, '');
             var exe = findFile(files, exeName);
             if (!exe) throw new Error(exeName + ' is not on this disc');

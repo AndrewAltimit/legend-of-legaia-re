@@ -211,6 +211,7 @@ fn log_rows(slide_x: i32) -> &'static [legaia_engine_battle_vm::battle_commit_lo
         command: "Attack".into(),
         command_record: log::RECORD_CHIP_ATTACK,
         target: log::CommitLogTarget::Single(target.into()),
+        side_label: None,
         target_badge: None,
         slide_x: slide_x as i16,
         slide_y: [0; 3],

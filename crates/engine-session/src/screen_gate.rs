@@ -108,6 +108,12 @@ impl ScreenGate {
         self.closed.is_none()
     }
 
+    /// Whether presses keep coming on a screen that does not take them: it
+    /// waits for a pause ([`MASHING_QUIET_TICKS`]).
+    pub fn is_mashed(&self) -> bool {
+        self.closed.as_ref().is_some_and(|c| c.dropped > 1)
+    }
+
     /// One frame: `word` is every button down or tapped since the last, and
     /// `ticks` the ticks the frame runs. Returns the part of `word` the
     /// screen may read.
@@ -189,6 +195,22 @@ mod tests {
         let mut g = ScreenGate::default();
         assert_eq!(g.step(START | DOWN, 1), START | DOWN);
         assert!(g.tap());
+    }
+
+    /// One early press waits unremarked; pressing on is told what it waits for.
+    #[test]
+    fn pressing_on_a_closed_gate_shows_as_mashing_until_it_opens() {
+        let mut g = closed(GateRule::Decision);
+        // What is down as the screen comes up is held, not pressed.
+        g.step(0, 1);
+        g.step(START, 1);
+        g.step(0, 4);
+        assert!(!g.is_mashed(), "one press");
+        g.step(START, 1);
+        g.step(0, 4);
+        assert!(g.is_mashed(), "a second");
+        g.step(0, MASHING_QUIET_TICKS);
+        assert!(g.is_open() && !g.is_mashed());
     }
 
     #[test]

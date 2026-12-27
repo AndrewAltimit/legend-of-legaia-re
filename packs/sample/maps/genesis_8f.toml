@@ -154,6 +154,28 @@ rect = [13, 32, 17, 33]
 event = { kind = "talk", npc = "hollow_throne" }
 press = true
 
+[[triggers]]
+id = "throne_challenge"
+rect = [13, 32, 17, 33]
+event = { kind = "dialog", line = "guide_sovereign" }
+press = true
+requires = { quests = ["sanctum_echoes"], min_level = 88, bosses_unbeaten = ["hollow_sovereign"] }
+
+[[triggers]]
+id = "throne_still"
+rect = [13, 32, 17, 33]
+event = { kind = "dialog", line = "throne_still" }
+press = true
+idle = true
+requires = { flags = ["throne_broken"] }
+
+[[triggers]]
+id = "throne_far"
+rect = [13, 32, 17, 33]
+event = { kind = "dialog", line = "throne_far" }
+press = true
+idle = true
+
 # The nave rolls the throne's honour guard (`battle.toml`, `scene =
 # "tower_8f"`): the top table for the last levels. The chapels are quiet.
 [[encounters]]
@@ -181,6 +203,7 @@ id = "throne_lamp_west"
 mesh = { object = 70 }
 tile = [13, 34]
 solid = true
+line = "look_pale_fire"
 light = { color = [255, 200, 120], radius = 560, height = 200, flicker = 0.1, period = 40 }
 
 [[props]]
@@ -188,6 +211,7 @@ id = "throne_lamp_east"
 mesh = { object = 70 }
 tile = [17, 34]
 solid = true
+line = "look_pale_fire"
 light = { color = [255, 200, 120], radius = 560, height = 200, flicker = 0.1, period = 44 }
 
 [[props]]
@@ -196,7 +220,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [10, 28]
 scale = 1.2
 solid = true
-light = { color = [255, 130, 50], radius = 640, height = 140, flicker = 0.4, period = 9 }
+line = "look_pale_fire"
+light = { color = [255, 130, 50], radius = 720, height = 300, flicker = 0.4, period = 9 }
 
 [[props]]
 id = "brazier_dais_e"
@@ -204,35 +229,40 @@ mesh = { asset = "models/brazier.glb" }
 tile = [20, 28]
 scale = 1.2
 solid = true
-light = { color = [255, 130, 50], radius = 640, height = 140, flicker = 0.4, period = 11 }
+line = "look_pale_fire"
+light = { color = [255, 130, 50], radius = 720, height = 300, flicker = 0.4, period = 11 }
 
 [[props]]
 id = "brazier_door_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [12, 9]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 10 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
 id = "brazier_door_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [18, 9]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 12 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
 id = "brazier_stair_w"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 1]
 solid = true
-light = { color = [255, 140, 60], radius = 460, height = 140, flicker = 0.35, period = 13 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 13 }
 
 [[props]]
 id = "brazier_stair_e"
 mesh = { asset = "models/brazier.glb" }
 tile = [17, 1]
 solid = true
-light = { color = [255, 140, 60], radius = 460, height = 140, flicker = 0.35, period = 8 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 540, height = 250, flicker = 0.35, period = 8 }
 
 # Two pairs of braziers stand at the carpet's edges on the bridge, the
 # only light between the door and the throne.
@@ -241,28 +271,32 @@ id = "brazier_bridge_nw"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 15]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 10 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 10 }
 
 [[props]]
 id = "brazier_bridge_ne"
 mesh = { asset = "models/brazier.glb" }
 tile = [17, 15]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 12 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 12 }
 
 [[props]]
 id = "brazier_bridge_sw"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 23]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 11 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 11 }
 
 [[props]]
 id = "brazier_bridge_se"
 mesh = { asset = "models/brazier.glb" }
 tile = [17, 23]
 solid = true
-light = { color = [255, 140, 60], radius = 520, height = 140, flicker = 0.35, period = 13 }
+line = "look_pale_fire"
+light = { color = [255, 140, 60], radius = 600, height = 250, flicker = 0.35, period = 13 }
 
 # The tower's great bell (`assets/models/tower_bell.glb`) in its timber
 # yoke on the pier behind the throne, silent since the sealing. A cold
@@ -298,6 +332,7 @@ mesh = { asset = "models/obelisk.glb" }
 scale = 1.4
 tile = [2, 15]
 solid = true
+line = "look_crown_obelisk"
 light = { color = [170, 110, 255], radius = 420, height = 180, flicker = 0.1, period = 60 }
 
 [[props]]
@@ -306,6 +341,7 @@ mesh = { asset = "models/obelisk.glb" }
 scale = 1.4
 tile = [4, 15]
 solid = true
+line = "look_crown_obelisk"
 
 [[props]]
 id = "crown_obelisk_sw"
@@ -313,6 +349,7 @@ mesh = { asset = "models/obelisk.glb" }
 scale = 1.4
 tile = [2, 22]
 solid = true
+line = "look_crown_obelisk"
 light = { color = [170, 110, 255], radius = 420, height = 180, flicker = 0.1, period = 64 }
 
 [[props]]
@@ -321,6 +358,7 @@ mesh = { asset = "models/obelisk.glb" }
 scale = 1.4
 tile = [4, 22]
 solid = true
+line = "look_crown_obelisk"
 
 [[props]]
 id = "crown_relic"
@@ -352,14 +390,16 @@ id = "gallery_brazier_n"
 mesh = { asset = "models/brazier.glb" }
 tile = [28, 15]
 solid = true
-light = { color = [255, 130, 50], radius = 520, height = 140, flicker = 0.5, period = 7 }
+line = "look_pale_fire"
+light = { color = [255, 130, 50], radius = 600, height = 250, flicker = 0.5, period = 7 }
 
 [[props]]
 id = "gallery_brazier_s"
 mesh = { asset = "models/brazier.glb" }
 tile = [28, 22]
 solid = true
-light = { color = [255, 130, 50], radius = 520, height = 140, flicker = 0.5, period = 9 }
+line = "look_pale_fire"
+light = { color = [255, 130, 50], radius = 600, height = 250, flicker = 0.5, period = 9 }
 
 # Lanterns hang down the narthex, two to a side of the nave's door.
 [[props]]
@@ -447,6 +487,7 @@ size = [60, 110]
 color = [70, 50, 90]
 color_end = [30, 20, 40]
 seed = 805
+gone = { bosses = ["hollow_sovereign"] }
 
 [[emitters]]
 kind = "embers"
@@ -518,6 +559,8 @@ sides = 6
 jitter = 40
 
 [fog]
+strength = 0.3
+color = [215, 215, 255]
 regions = [
   { rect = [25, 14, 29, 23], angle = 270.0, spread = 50.0, speed = 22 },
 ]
@@ -590,8 +633,22 @@ id = "journal_8f"
 rect = [11, 31, 11, 31]
 event = { kind = "dialog", line = "journal_8f" }
 press = true
-once = true
-requires = { flags = ["throne_broken"] }
+requires = { flags = ["throne_broken"], flags_clear = ["breath_released"] }
+
+# What the last page asks for, once the watch is over.
+[[triggers]]
+id = "journal_8f_bell"
+rect = [11, 31, 11, 31]
+event = { kind = "dialog", line = "tower_bell_rope" }
+press = true
+requires = { flags = ["breath_released"] }
+
+[[triggers]]
+id = "journal_8f_shut"
+rect = [11, 31, 11, 31]
+event = { kind = "dialog", line = "journal_8f_shut" }
+press = true
+idle = true
 
 # Moonlight falling on the throne and the bell from the open sky
 # (enhanced lighting only).

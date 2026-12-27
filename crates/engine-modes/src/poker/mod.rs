@@ -270,6 +270,11 @@ pub struct PokerSession {
 }
 
 impl PokerSession {
+    /// The hand the game ends after, if it has one.
+    pub fn max_hands(&self) -> Option<u32> {
+        self.cfg.max_hands
+    }
+
     /// Hand `seat` to `kind` from the next tick on: a networked table
     /// seats its players as humans and gives a dropped player's seat to the
     /// AI. Out-of-range seats are ignored.

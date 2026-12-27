@@ -1746,8 +1746,7 @@ impl World {
         }
         self.field_vm.system_install_pass = false;
         self.field_vm.ambient_emitter_linked = true;
-        self.audio.bgm_entry_latch = false;
-        self.audio.bgm_field_init_open = false;
+        self.audio.end_field_init_bgm_window();
         last
     }
 
@@ -1922,7 +1921,9 @@ impl World {
             return false;
         }
         let before = self.queued_sfx_ring_ops();
+        self.field_vm.in_install_slice = true;
         self.step_field_frame_slice();
+        self.field_vm.in_install_slice = false;
         self.settle_load_cues(before);
         true
     }
@@ -2063,7 +2064,11 @@ impl World {
     ///
     /// REF: FUN_8003AB2C (system-script install slice), FUN_801DA51C (system
     /// SM pass gate)
-    pub fn pre_run_entry_script(&mut self) {
+    ///
+    /// Returns whether the script spawned its record. `opdeene`'s tests flag
+    /// `0x566` ahead of the spawn (`+0x90`) and raises it with it (`+0x94`),
+    /// so an entry with the flag up plays no opening.
+    pub fn pre_run_entry_script(&mut self) -> bool {
         const ENTRY_SCRIPT_STEP_BUDGET: usize = 2048;
         // Passes retail runs at most before the spawn (opdeene's three), with
         // headroom; a script that never spawns stops here.
@@ -2086,8 +2091,7 @@ impl World {
                 // The executed `0x21` ends the pass - and the first pass is
                 // the install's slice, which ends the entry latch.
                 self.field_vm.system_pass_open = false;
-                self.audio.bgm_entry_latch = false;
-                self.audio.bgm_field_init_open = false;
+                self.audio.end_field_init_bgm_window();
                 passes += 1;
                 self.field_vm.ambient_emitter_linked = true;
                 if spawned || passes >= ENTRY_SCRIPT_PASS_LIMIT {
@@ -2120,8 +2124,8 @@ impl World {
         self.cutscene.record_deferred = self.cutscene.record_frames_owed > 0;
         // The load-frame run is the install's slice: the entry latch ends.
         self.field_vm.system_install_pass = false;
-        self.audio.bgm_entry_latch = false;
-        self.audio.bgm_field_init_open = false;
+        self.audio.end_field_init_bgm_window();
+        spawned
     }
 }
 

@@ -41,6 +41,8 @@ impl<S: AudioSink> BootSession<S> {
         // its monsters unboosted.
         host.world.toggles.region_rules =
             legaia_engine_core::world::RegionRules::for_disc(host.index.disc_version());
+        host.world.toggles.oe_ligature =
+            host.index.disc_version() == Some(legaia_prot::DiscVersion::France);
 
         // Retail proportional dialog font off the disc (no save state). See
         // `BootSession::dialog_font`.

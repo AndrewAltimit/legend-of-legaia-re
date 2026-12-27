@@ -83,12 +83,19 @@ pub fn bind_scene_actors(host: &mut SceneHost) -> SceneActorBinding {
         }
         cat
     });
+    // A pack map's people borrow clips for models of their own shape.
+    let retail_models = host.scene.as_ref().is_some_and(|s| s.overrides.is_none());
     let mut clip_players = BTreeMap::new();
     let mut clip_targets = BTreeMap::new();
     if let Ok(cat) = &catalog {
         for e in &cat.entries {
             let slot = e.placement.index as u8;
             clip_targets.insert(slot, e.special);
+            // A scene model's node has the model's own object count; a party
+            // model's is resized to its clips' ten.
+            if retail_models && !e.special {
+                host.world.seat_npc_node_objects(slot, e.nobj as usize);
+            }
             let Some(rec) = (e.placement.anim_id as usize).checked_sub(1) else {
                 continue;
             };

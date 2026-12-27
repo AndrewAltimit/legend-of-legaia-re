@@ -721,7 +721,11 @@ pub fn apply_switch<S: ReplaySeat + ?Sized>(
             }
         }
         SwitchChange::Map { map, spawn } => seat.replay_enter_map(map, spawn)?,
-        SwitchChange::RunRules { rules } => seat.replay_world().run_rules.rules = rules.clone(),
+        SwitchChange::RunRules { rules } => {
+            let run = &mut seat.replay_world().run_rules;
+            run.rules = rules.clone();
+            run.in_play = true;
+        }
     }
     Ok(())
 }

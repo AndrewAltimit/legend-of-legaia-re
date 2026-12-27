@@ -31,13 +31,13 @@ when the debug flag `_DAT_8007B8C2` is clear. Retail boots with that flag set to
 | `+6`  | u16 | `atk` |
 | `+8`  | u16 | `udf` (upper-body defence) |
 | `+10` | u16 | `ldf` (lower-body defence) |
-| `+12` | u16 | `spd` (turn-order initiative seed) |
+| `+12` | u16 | `spd` (used for the turn order) |
 | `+14` | u16 | `intel` |
 | `+16` | u8[10] | display name, NUL-padded |
 
 At a true New Game only Vahn has joined; the other rows are the templates the
 game uses as each character is introduced. Tetsu's tutorial-fight dialogue
-string (`"I will show you how to fight…"`) sits immediately after the table.
+string (`"I will show you how to fight…"`) follows directly after the table.
 
 The seed loop fills all four live records, so a member who joins later (field
 op `0x3C`, party add) already has a level-1 record. The engine's New Game
@@ -60,13 +60,10 @@ The `+4` stat lands in the live agility cells of both stat blocks (`+0x110`
 current, `+0x122` max). The per-character archetypes (`Vahn = 100`,
 `Noa = 120`, `Gala = 80`) are what make it read as agility.
 
-The neighbouring cap cells (`+0x10C` current, `+0x120` max) are not fed
-from `+4`. The seed routine writes the literal `100` into both, for every
+The neighbouring cap fields (`+0x10C` current, `+0x120` max) do not come from `+4`. The setup routine writes the constant `100` into both, for every
 roster slot: `800561b8 li v0,0x64` / `800561bc sh v0,0x6d4(s0)` /
 `800561c0 sh v0,0x6e8(s0)`, inside the four-iteration loop. Vahn's `+4` is
-also `100`, so a Vahn-only save-state cross-validation cannot separate the
-literal from the template field - Noa and Gala can, and they seed `100` while
-their agility differs.
+also `100`, so a save state with only Vahn cannot show whether the value is the constant or the template field. Noa and Gala show it: their caps are `100` while their agility differs.
 
 <a id="starting-inventory-code-built-not-a-table"></a>
 
@@ -85,14 +82,13 @@ id-`0` terminator):
 0x80034b18  sb    $v0, 0x1819($s0)    ; inventory[0].count
 ```
 
-So a vanilla New Game starts with **Healing Leaf ×5** and nothing else. A
+So the only item in a vanilla New Game is **Healing Leaf ×5**. A
 6-instruction loop right after (`0x80034b04..`, `0x80034b1c..0x80034b2b`) zeroes
 the 512 bytes *below* the inventory - but both callers of `FUN_80034A6C`
 (`FUN_8001DCF8`'s new-game branch, guarded by the new-game flag at
 `0x8007b7ac`, and `FUN_8001FFA4`) `memset` the whole `SC[0..0x1a18)` region -
 which contains the entire 72-slot inventory - immediately before the call, so
-that inline zero-loop is redundant. The reclaimable seed region is therefore
-the **10 instructions at [`STARTING_INV_SEED_VA`] (`0x80034b04`, 40 bytes)**.
+that inline zero-loop is redundant. A patch can therefore reuse the **10 instructions at [`STARTING_INV_SEED_VA`] (`0x80034b04`, 40 bytes)**.
 
 The array at `0x1818` is a **single ordered `(id, count)` owned-item list shared
 by every item category** - the inventory menu only *filters* it into Items /
@@ -147,8 +143,8 @@ from one register, in that order. `0x800561C8` is the only instruction on the
 disc that touches `+0x131`: an opcode-decoding sweep for a `lb`/`lbu`/`sb` whose
 displacement is `0x131` (record-relative) or `0x6f9`/`0xb0d`/`0xf21`/`0x1335`
 (the four slots' displacements off the `0x80084140` game-state block the menu
-overlay addresses records through) finds that one store and nothing else across
-`SCUS_942.54` plus 80 based overlay images, and no wider access covers the
+overlay addresses records through) finds only that one store across `SCUS_942.54` plus
+80 based overlay images, and no wider access covers the
 byte either - every level read in the corpus is a `lbu` at the `+0x130` /
 `0x6f8` form, never a halfword or word spanning `+0x130..+0x131`. Widening the
 sweep to the whole `+0x131..+0x13B` span leaves only false positives inside
@@ -156,7 +152,7 @@ asset entries. So the record's displayed level is `+0x130` alone and `+0x131`
 carries no runtime meaning.
 
 That also retires the "magic-rank candidate" reading: the record keeps a
-spell's rank in its spell-level array, and `+0x9C`, once read as a rank counter,
+spell's rank in its spell-level array, and `+0x9C`, which was once taken for a rank counter,
 is the Monsters Defeated word ([save-record.md](save-record.md#the-battle-records-words)).
 
 The starting-level randomizer seeds the whole growth-capable party
@@ -176,15 +172,11 @@ experience stores:
    `0x80056100` (old Noa `0x66` literal), `0x80056108` (old Gala `0x8c` literal), and
    `0x80056118` (a redundant second `lui $at, 0x8008`; the first `lui` at `0x80056110`
    still serves both `sb $zero` global clears).
-3. Next threshold - each growth slot's `+0x4` gets `reach(N+1)`. The literal at
-   `0x800560F0` loads it into `$v0`; dropping the two per-character reloads (now
-   experience stores) leaves `$v0` intact through the existing
-   `sw $v0, 0x5cc/0x9e0/0xdf4($s0)` stores, so all three take the same threshold. The
-   small per-slot `FUN_801E9504` correction (Noa −, Gala +; ≤2 % near these levels) is
-   re-applied by the level-up applier on each character's first post-seed level-up.
-   (Vanilla `+0x4`: Vahn `121`, Noa `102`, Gala `140` - these differ *because* of that
-   correction, not because the XP curve is per-character.)
-4. Stats - each growth slot's template stats are recomputed to level `N`.
+3. Next threshold - `+0x4` of each of the three slots gets `reach(N+1)`. The instruction at `0x800560F0` loads it into `$v0`. The two reloads are now experience stores, so `$v0` keeps its value through the existing
+   `sw $v0, 0x5cc/0x9e0/0xdf4($s0)` stores, and all three get the same threshold. The
+   small per-slot `FUN_801E9504` correction (Noa −, Gala +; ≤2 % near these levels) is applied again by the level-up code at each character's first level-up.
+   (Vanilla `+0x4`: Vahn `121`, Noa `102`, Gala `140` - these differ *because* of that correction; the XP curve is the same for all characters.)
+4. Stats - the template stats of the three slots are recomputed for level `N`.
 
 Seeding only slot 0 would leave Noa with an experience readout of `0` and Gala with a
 stale level-1 `+0x4` of `140` (which triggers a spurious early level-up); seeding all
@@ -196,7 +188,7 @@ feature.
 
 <a id="world-state-seed-code-literals-not-a-table"></a>
 
-## World-state seed
+## World state
 
 Before `FUN_80034A6C` calls the template expander it writes a fixed set of `SC`
 cells from immediates in its own instruction stream. It holds the save-context
@@ -218,38 +210,25 @@ off a `lui $at, 0x8007`.
 
 ### The entry seat
 
-Those three words are the field initialiser's **destination-entry operand**,
-the pair a door's `0x3F` or the world-map arrival kernel writes before a scene
-change. The first scene a New Game enters is the prologue `opdeene`, so the
+Those three words are the **entry position** for the field initialiser, which a door's `0x3F` or the world-map arrival code also writes before a scene change. The first scene a New Game enters is the prologue `opdeene`, so the
 seed seats the player there, at world `(0xE40, 0x2DC0)` - tile `(28, 91)`.
-`opdeene`'s entry script reads the seat once: the per-frame body's region
+`opdeene`'s entry script reads this position once: the per-frame body's region
 selector (system flags `0x19B..0x1AA`, op `0x42` mode 0 over the region-type
 mask) runs in the pass before the one that spawns the opening record (`44 23`),
 so it lands on region type 7 and sets `0x1A2` - the bit the cold-boot
 `s1_newgame_field` capture holds - and re-applies that region's view window
 (op `0x46`). The opening record then moves the player on.
 
-The port arms the seat in `World::begin_new_game`
-(`legaia_game_tables::new_game::NEW_GAME_ENTRY_SEAT`); the next field entry takes it
-and seats the player on it when that entry is `opdeene`. A host-armed operand
-(a resume or a capture seed) is the later write and wins. The disc-gated
-`new_game_seed_disc::new_game_entry_seat_matches_the_routines_absolute_stores`
-re-decodes the three stores.
+The port sets the position in `World::begin_new_game` (`legaia_game_tables::new_game::NEW_GAME_ENTRY_SEAT`), and the next field entry places the player there if the scene is `opdeene`. A position set later (when resuming or starting from a capture) replaces it. The disc-gated `new_game_seed_disc::new_game_entry_seat_matches_the_routines_absolute_stores` decodes the three stores and compares them.
 
 After the expander returns, the routine writes the starting-item pair at
 `SC + 0x1818` (above) and then clears `SC + 0x1618..0x1817` - `0x200` bytes of
 story flags, walked downward by `sb $zero, 0x1618($v1)` with `$v1` starting at
-`$s0 + 0x1FF`. The Door-of-Wind warp bitmask at `SC + 0x161C` is inside that
-range, which is why any warp preset has to be applied *after* the clear.
+`$s0 + 0x1FF`. The Door-of-Wind warp bitmask at `SC + 0x161C` is inside that range, so
+any warp preset has to be applied *after* the clear.
 
-Widths come from the opcodes, not from Ghidra's naming. The decompiled body
-renders these as `DAT_` / `_DAT_` globals, and that prefix is a Ghidra heuristic
-with no width meaning - it also hides that the two starting-item stores are
-`$s0`-relative rather than absolute. `legaia_game_tables::new_game::new_game_seed_words`
-mirrors the table above, and the disc-gated
-`new_game_seed_disc::world_state_seed_matches_the_routines_stores` re-decodes the
-routine out of the user's own `SCUS_942.54` and fails on any offset, value or
-width the port gets wrong.
+Widths come from the opcodes, not from Ghidra's naming. The decompiled code shows these as `DAT_` / `_DAT_` globals. The prefix says nothing about the width. The decompiled code also does not show that the two starting-item stores are relative to `$s0` and not absolute. `legaia_game_tables::new_game::new_game_seed_words`
+has the same values as the table above. The disc-gated `new_game_seed_disc::world_state_seed_matches_the_routines_stores` decodes the routine from the user's `SCUS_942.54` and fails if an offset, value or width in the port is different.
 
 ## Provenance + parser
 

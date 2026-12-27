@@ -56,9 +56,9 @@ or its frame is a fade.
 | monsters | every populated monster record in PROT 0867 | the formation cell `0x8007BD0C` holds the id |
 | enemy attacks | per monster: its physical attack, plus each magic attack id its record carries (`+0x21..=+0x23`) | the acting seat `ctx[+0x13]` is that monster's, with category `3` in the attack band, or category `2` with that spell id queued at `+0x1DF` |
 | enemy magic attacks | the distinct ids of the row above | as above, any monster |
-| player casts | the named summon-band spells `0x81..=0xA0` of the [spell table](../formats/spell-table.md) | a party seat acts with that id queued, category `1` or `2` |
+| player casts | the named summon-band spells `0x81..=0xA0` of the [spell table](../formats/spell-table.md) | a party member acts with that id queued, category `1` or `2` |
 | party strikes | each character's direction chain and Hyper Art | a party seat in the attack band, category `3`: the first queued byte a swing (`0x0C..=0x0F`, a chain) or the Hyper Art starter (`0x1A`) |
-| party arts | every Regular, Hyper, Super and Miracle Art of the three characters | a party seat in the attack band holds the art in its action queue; a Super or Miracle Art is named by its replaced queue |
+| party arts | every Regular, Hyper, Super and Miracle Art of the three characters | a party member in an attack state has the art in its action queue; a Super or Miracle Art is named by its replaced queue |
 | enemy swings | every distinct swing entry of the monster records that the AI's physical pick can roll and pay for | a drawn monster seat has the entry committed; a film covers every entry its recording's `seats.csv` shows |
 | enemy clips | the same for the walk, cast, taunt, flinch, knockdown, get-up and block entries | as above |
 | party swings | every distinct direction swing of the three player battle files, by the item in its equipment section | a party seat wearing the item plays the direction |
@@ -66,7 +66,7 @@ or its frame is a fade.
 | side effects | the nineteen Seru casts of `0x81..=0x95` less `0x85` and `0x8E`, each at the magic levels `3`, `5`, `7` and `9` its side effect steps at | films only: the film's `--learned` level reaches the step |
 | monster deaths | every monster a formation of the disc seats | films only: the monster's HP reaches `0` in the recording's `meta.csv` |
 | status effects | the ailment bits a retail writer sets in a battle actor's `+0x16E` | films only: a living seat holds the bit in the recording's state or cast-begin RAM |
-| cast modules | the slot-B images PROT `0903..=0966` | an acting cast pages the module ([below](#which-module-a-cast-pages)) |
+| cast modules | the slot-B images PROT `0903..=0966` | a cast in progress loads the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
 | cutscenes | every partition-2 record that stages the camera (op `0x45`) over a text or two or more other actors, less those system flag `7` blocks, which every played state holds raised | a field state has the record's context running (`+0x10 & 0x100`) with that flat index at `+0x50` |
 | menu screens | every player-reachable id of the [sub-screen table](../subsystems/save-screen.md#sub-screen-function-pointer-table), the title family (word clear) and the map display (game mode `0x0D`) | a menu state's sub-screen word `DAT_801E46A4` |
@@ -121,8 +121,8 @@ test, and how many settings of those flags the corpus holds.
 [cast-module](../subsystems/cast-module.md) page:
 
 - the summon band `0x81..=0xA0` pages `FUN_8003EC70(id - 0x79)`, extraction
-  entry `id - 0x79 + 0x37F` (`0903..=0934`) - by id, whatever the record's
-  class byte, so the ally-side Vera (`0x83`) and Orb (`0x89`), whose class is
+  entry `id - 0x79 + 0x37F` (`0903..=0934`) - by id and not by the record's class byte,
+  so the ally-side Vera (`0x83`) and Orb (`0x89`), whose class is
   not the summon class, still land on their own module;
 - a capture-class record (`+0 == 0x63`) pages `record[+1] + 0x28 + 0x37F`
   (`0935..=0966`).
@@ -139,11 +139,11 @@ Each dimension's uncovered items are listed most valuable first:
   scenes hold the monster (`encounter_man::formation_defs_from_man` over every
   CDNAME scene), with the scenes it is met in - the scenes to walk to capture
   it. A monster no row holds is a scripted or battle-id fight.
-- **enemy magic attacks** by how many monster records carry the id.
+- **enemy magic attacks** by how many monster records contain the id.
 - **cast modules** by how many spells share the module.
-- **scenes** towns first, then fields, then the overworlds, in CDNAME order.
+- **scenes** in the order towns, fields, overworlds, each in CDNAME order.
 
-The report closes with every held item and the states that hold it.
+The report ends with every held item and the states that show it.
 
 ## Filling the worklist
 
@@ -154,6 +154,14 @@ monsters that share a clip needs one film; the power bytes and the gauge cost ar
 these rows. Its states come from the harvester's `LEGAIA_PARTY_ARTS`, each member's
 direction swings against one monster family, and from `LEGAIA_APPROACH`, an attack saved two
 vsyncs into its walk-in.
+
+Fifteen attack clips have no film and no formation row either: Cort's `180` and `183` to `186`,
+Rogue's `168`, Comm's `78` and Evil Bat's `140` and `176` to `178`. No random encounter seats those
+monsters, so a film needs a forced formation.
+
+A Seru cast changes its side effect with its level.
+[`film-sets/seru-level.txt`](../../scripts/ci/film-sets/seru-level.txt) films the tiers, the Seru
+named by the most formation rows first.
 
 The enemy-attack rows are filled by
 [`autorun_battle_harvest.lua`](../../scripts/pcsx-redux/autorun_battle_harvest.lua)
@@ -203,22 +211,21 @@ and it cannot stand in as that still's `displayed_source`.
 A one-swing monster sits in the strike loop `0x1E` for a single pass: the loop stages
 its last byte and leaves for `0x1F` together
 ([battle-action](../subsystems/battle-action/state-table.md#attack-chain---strike-loop-0x1e)), so the
-default `LEGAIA_HOLD` of 8 vsyncs never sees it held and the attack stays uncovered however
-often the monster swings. `LEGAIA_HOLD=1` saves it on the pass after the band opens
+default `LEGAIA_HOLD` of 8 vsyncs is too long to catch it, and the attack stays uncovered. `LEGAIA_HOLD=1` saves it on the pass after the band opens
 (`battle_map01_hornet_strike`). The sparring tutorial's prompts take Attack and refuse
 Spirit, so its fight wants `LEGAIA_SPIRIT_ROUNDS=0` (`battle_town01_tetsu_strike`, from
 `s5_tetsu_battle`).
 
-`LEGAIA_WANT` points every region at the row but keeps each region's tile box, so a
-scene whose live [condition group](../formats/encounter.md#the-condition-array-story-flag-gated-region-groups)
-covers only tiles the walk never reaches rolls nothing. `LEGAIA_WANT_WIDE=1` also widens
+`LEGAIA_WANT` points every region at the row but keeps each region's tile box, so if a scene's
+active
+[condition group](../formats/encounter.md#the-condition-array-story-flag-gated-region-groups)
+covers only tiles that the walk never reaches, there is no encounter roll. `LEGAIA_WANT_WIDE=1` also widens
 every box to the whole map; the state's description says so. A source state whose player
-carries the movement-disabled bit `0x80000` at `+0x10` (an event holds it) takes no step at
-all, so no roll fires there either way (`concnow_field_door_hop_settled`,
+carries the movement-disabled bit `0x80000` at `+0x10` (an event holds it) takes no steps, so
+there is no roll in either case (`concnow_field_door_hop_settled`,
 `chapter2_garmel_pre_zeto`).
 
-Party strikes are the census's thinnest dimension and where a harvest finds
-the most new reading: a command ring with `LEGAIA_PARTY_ARTS` set (per seat, a
+Party strikes are the least covered dimension, so a harvest adds the most there: a command ring with `LEGAIA_PARTY_ARTS` set (per seat, a
 `,` list of arts as art-data tokens, `1` Left, `2` Right, `3` Down, `4` Up, cycled
 over the rounds) takes Attack, enters the art and commits, and each seat's strike
 loop `0x1E` is captured at `LEGAIA_PARTY_HOLDS` vsyncs in. `LEGAIA_PARTY_ONLY=1` saves
@@ -228,8 +235,8 @@ restores the monsters at each round prompt so a fight outlasts the list, and
 clip, close-up accumulator, yaw) per vsync of a party's attack chain. The states
 register as `battle_<scene>_party_<char>_<art>_{open,mid,late}`.
 
-A state is a valid run of the game whichever way it was reached, so state-making runs
-take `run_probe.sh --fast --turbo`: no display, several at once, well above 1x
+Runs that make states can be faster than real time, because the way a state was reached does
+not affect it. Use `run_probe.sh --fast --turbo`: no display, several at once, well above 1x
 ([headless runs](pcsx-redux-automation.md#headless-runs)).
 
 The scene rows are filled the same way: with `LEGAIA_SCENES=1` the probe also
@@ -278,8 +285,8 @@ and a route reaches it with a `TALK` line (`conc3_field_inn_night`).
 When the walk is not the point, [`autorun_door_hop.lua`](../../scripts/pcsx-redux/autorun_door_hop.lua)
 crosses a chain of doors by holding the player on each door's walk-on tile
 (the `.MAP` kind-1 gate-1 records `plan_walk_route.py` reads). The door's own
-record runs with its gates and its flag writes, so a door the story has not
-opened refuses and ends the run; nothing is poked but the position, and the
+record runs with its gates and its flag writes, so a door that the story has not opened ends
+the run; nothing is poked but the position, and the
 scenario says so. It saves one state per scene it arrives in, once the pad
 moves the player there.
 `LEGAIA_REFUSE` sets how long a door gets before it counts as refused: a bed

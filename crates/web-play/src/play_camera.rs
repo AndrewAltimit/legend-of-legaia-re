@@ -220,7 +220,7 @@ impl LegaiaRuntime {
             .is_none_or(|h| h.world.frame_dither())
     }
 
-    /// This frame's dither cut (`World::battle_dither_cut`) as the link `w`
+    /// This frame's dither cut (`World::dither_cut`) as the link `w`
     /// past its farthest undithered entry, which the page's mesh pass compares
     /// a primitive's link with (`setDitherCut`): a battle leaf links at its
     /// corners' mean `SZ` over sixteen, and `SZ` is clip `w` in battle units
@@ -228,7 +228,7 @@ impl LegaiaRuntime {
     pub fn play_dither_cut_w(&self) -> f32 {
         self.scene_host
             .host()
-            .and_then(|h| h.world.battle_dither_cut())
+            .and_then(|h| h.world.dither_cut())
             .map_or(0.0, |through| ((through + 1) * 16) as f32)
     }
 
@@ -672,17 +672,21 @@ impl LegaiaRuntime {
             });
         let frame = view.follow_frame();
         let vp = camera_frame::frame_vp(&frame, aabb, aspect).map(y_down_vp);
-        let out = match (pos, vp) {
-            (Some(p), Some(m)) => {
+        let gte = camera_frame::gte_saturation(
+            world.mode,
+            true,
+            self.scene_host.camera().globals.0[9] as f32,
+            1.0,
+            None,
+        );
+        let out = match (pos, vp, gte) {
+            (Some(p), Some(m), Some((sz_per_w, h))) => {
                 // Column-major 4x4: row 1 is the Y row, row 3 the W row.
                 let cy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];
                 let cw = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
-                if cw > 0.0 {
-                    // NDC has +Y up; the stage is 240 lines with +Y down.
-                    ((1.0 - cy / cw) * 120.0).clamp(-4096.0, 4096.0) as i32
-                } else {
-                    crate::runtime::NO_FIELD_PROJECTION
-                }
+                i32::from(legaia_engine_field::world_map_panel_actors::hud_stage_row(
+                    cy, cw, sz_per_w, h,
+                ))
             }
             _ => crate::runtime::NO_FIELD_PROJECTION,
         };
@@ -754,6 +758,41 @@ impl LegaiaRuntime {
             Some((h, camera)) => camera.debug_orbit_by(&h.world, radians),
             None => false,
         }
+    }
+
+    /// The page's **debug orbit** (`F3`) as a view-projection, column-major
+    /// in the page's Y-up draw frame, and the camera the field effects the
+    /// engine projects (light beams, particles, fog sheets, drop shadows) go
+    /// through until [`Self::play_clear_debug_orbit`]. `focus` is in the draw
+    /// frame; `pitch` is the page's, from straight down; `distance` is the
+    /// eye's from the focus and `fov_y` the vertical field of view, radians.
+    /// Empty when the focus is not three numbers.
+    pub fn play_debug_orbit_vp(
+        &mut self,
+        focus: &[f32],
+        yaw: f32,
+        pitch: f32,
+        distance: f32,
+        fov_y: f32,
+        aspect: f32,
+    ) -> Vec<f32> {
+        let &[x, y, z] = focus else {
+            return Vec::new();
+        };
+        let view = legaia_engine_camera::psx_camera::FieldCameraView::orbit(
+            [x, -y, z],
+            std::f32::consts::FRAC_PI_2 - pitch,
+            yaw,
+            distance,
+            fov_y,
+        );
+        self.page_vantage = Some(view);
+        view.vp(aspect).to_vec()
+    }
+
+    /// The page draws through the engine's camera again.
+    pub fn play_clear_debug_orbit(&mut self) {
+        self.page_vantage = None;
     }
 
     /// Whether the user's follow-camera knobs steer this frame

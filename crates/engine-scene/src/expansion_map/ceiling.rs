@@ -15,8 +15,7 @@ use anyhow::Result;
 use legaia_expansion_format::map::{FLOOR_TIERS, MapDef, PropMesh, TileGrid};
 use legaia_expansion_format::map_detail::{AtlasCell, ChainDef};
 use legaia_scene_formats::field_objects::{
-    COLLISION_GRID_OFFSET, FLAG_PLACED, GRID_DIM, OBJECT_GRID_OFFSET, OBJECT_INDEX_MASK,
-    OBJECT_RECORD_STRIDE,
+    FLAG_PLACED, GRID_DIM, OBJECT_GRID_OFFSET, OBJECT_INDEX_MASK, OBJECT_RECORD_STRIDE,
 };
 use legaia_tmd::descriptor::PacketShape;
 use legaia_tmd::encode::{LEGAIA_OBJECT_SCALE, ModelGroup, ModelObject, ModelPrim, encode};
@@ -177,28 +176,6 @@ pub(super) fn ceiling_items(
             })
     };
     let ladder = def.floor_ladder().unwrap_or([0; FLOOR_TIERS]);
-    // The bake stands a cell's items on its tile's tier, but the cell draws
-    // at the mean of its four corner tiles' heights; at a tier's edge the
-    // two differ. `lift` that lands an item `at` world units up on `anchor`
-    // corrects for it, so a chain meets its lantern wherever it anchors.
-    let lift_to = |at: f32, anchor: [u16; 2]| -> f32 {
-        if surface.is_some() {
-            return at;
-        }
-        let (gc, gr) = grid_tile(def, anchor[0], anchor[1]);
-        let tier_at = |c: usize, r: usize| -> i32 {
-            let b =
-                img[COLLISION_GRID_OFFSET + r.min(GRID_DIM - 1) * GRID_DIM + c.min(GRID_DIM - 1)];
-            i32::from(ladder[usize::from(b & 0x0F)])
-        };
-        let drawn =
-            (tier_at(gc, gr) + tier_at(gc + 1, gr) + tier_at(gc, gr + 1) + tier_at(gc + 1, gr + 1))
-                / 4;
-        let tier = grid
-            .get(usize::from(anchor[0]), usize::from(anchor[1]))
-            .map_or(0, |t| i32::from(ladder[usize::from(t.tier)]));
-        at + (tier - drawn) as f32
-    };
     let height = f32::from(c.height);
     let mut items = Vec::new();
     if let Some(cell) = &c.cell {
@@ -227,7 +204,7 @@ pub(super) fn ceiling_items(
                     offset: [0.0; 3],
                     rotation: [0.0; 3],
                     scale: 1.0,
-                    lift: Some(lift_to(height, anchor)),
+                    lift: Some(height),
                 });
             }
         }
@@ -259,8 +236,8 @@ pub(super) fn ceiling_items(
                         .unwrap_or(0) as f32
                 }
                 None => grid
-                    .get(usize::from(tile[0]), usize::from(tile[1]))
-                    .map_or(0.0, |t| f32::from(ladder[usize::from(t.tier)])),
+                    .corners(&ladder, tile[0].into(), tile[1].into())
+                    .floor_at(f32::from(offset[0]), f32::from(offset[2])),
             };
             let top = if rotation[0] == 0.0 && rotation[2] == 0.0 {
                 mesh_top(lib, mesh) * scale.unwrap_or(1.0)
@@ -289,7 +266,7 @@ pub(super) fn ceiling_items(
                 offset: [f32::from(offset[0]) + dx, 0.0, f32::from(offset[2]) + dz],
                 rotation: [0.0; 3],
                 scale: 1.0,
-                lift: Some(lift_to(base, anchor)),
+                lift: Some(base),
             });
         }
     }

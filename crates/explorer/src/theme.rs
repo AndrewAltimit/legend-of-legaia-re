@@ -24,7 +24,7 @@ pub fn install(ctx: &egui::Context) {
     // The light theme keeps egui's own code greys; the surfaces, the text
     // inks, the buttons' states, the accent, the selection and the control
     // edges take the palette, so a button reads as the launcher's in either
-    // theme (a pressed one goes gold, not egui's mid grey).
+    // theme (a pressed one goes blue, not egui's mid grey).
     ctx.style_mut_of(egui::Theme::Light, |s| surfaces(&mut s.visuals, &LIGHT));
     for theme in [egui::Theme::Dark, egui::Theme::Light] {
         ctx.style_mut_of(theme, |s| {
@@ -53,8 +53,8 @@ fn surfaces(v: &mut egui::Visuals, p: &Palette) {
     v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, c(p.outline));
     // egui draws the control with keyboard focus (a controller's too: its
     // buttons arrive as keys) in the `active` style, the one a held button
-    // takes. Its fill is the pressed gold, which beside a selected tab or
-    // row (gold as well) made the focus read as a second selection, and on
+    // takes. Its fill is the pressed blue, which beside a selected tab or
+    // row (blue as well) made the focus read as a second selection, and on
     // the selected row itself showed nothing at all: a ring in a hue no
     // fill uses tells the two apart.
     v.widgets.active.bg_stroke = Stroke::new(FOCUS_RING_WIDTH, c(p.focus));
@@ -131,7 +131,7 @@ pub fn accent(ui: &egui::Ui) -> Color32 {
     c(palette(ui).accent)
 }
 
-/// A primary (gold) button, for the one action a screen is about.
+/// A primary (filled blue) button, for the one action a screen is about.
 pub fn primary_button(text: impl Into<String>) -> egui::Button<'static> {
     egui::Button::new(
         egui::RichText::new(text.into())
@@ -212,7 +212,7 @@ mod tests {
     }
 
     /// The focused control carries the palette's focus ring, which is not
-    /// the selection's gold: a focused tab beside the selected one, or the
+    /// the selection's blue: a focused tab beside the selected one, or the
     /// focused row that is also the selected one, shows where focus is.
     #[test]
     fn keyboard_focus_rings_in_a_hue_apart_from_the_selection() {

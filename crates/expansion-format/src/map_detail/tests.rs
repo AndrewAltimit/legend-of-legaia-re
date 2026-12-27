@@ -134,6 +134,27 @@ fn every_detail_section_parses() {
 }
 
 #[test]
+fn a_maps_fog_shades_its_wisps() {
+    let plain = MapFog::default();
+    assert_eq!(
+        plain.shade([96, 97, 98]),
+        [96, 97, 98],
+        "defaults change nothing"
+    );
+    let text = toml::to_string(&plain).unwrap();
+    assert!(
+        !text.contains("strength") && !text.contains("color"),
+        "{text}"
+    );
+    let thin = MapFog {
+        strength: 0.5,
+        color: [255, 128, 0],
+        ..MapFog::default()
+    };
+    assert_eq!(thin.shade([100, 100, 100]), [50, 25, 0]);
+}
+
+#[test]
 fn decorations_are_deterministic() {
     let m = parse(HALL);
     let a = m.decorations().unwrap();
@@ -343,6 +364,18 @@ fn decals_place_once_or_by_brush() {
     // 15 floor tiles less the spawn and the prop's.
     assert_eq!(d.len(), 1 + 13);
     assert_eq!(m.decals().unwrap(), d);
+    // A wall's top takes a decal only from a brush that names the wall.
+    m.decals.remove(0);
+    m.decals[0].rect = Some([0, 0, 6, 4]);
+    assert_eq!(m.decals().unwrap().len(), 13, "walls stay bare");
+    m.decals[0].on = "#".into();
+    let caps = m.decals().unwrap();
+    let grid = m.tile_grid().unwrap();
+    assert!(!caps.is_empty());
+    assert!(
+        caps.iter()
+            .all(|d| { grid.char_at(d.tile[0].into(), d.tile[1].into()) == Some('#') })
+    );
 }
 
 #[test]
@@ -395,7 +428,9 @@ fn an_emitter_draws_always_unless_it_rides_the_lighting() {
 /// so the browser's 32-bit `wasm32` build lays a map out as the window does.
 /// The sample village's first `[[edges]]` decoration pins the edge runs'
 /// stream: its key was `usize::MAX - e`, a different word on a 32-bit
-/// target, and the page drew every edge run elsewhere.
+/// target, and the page drew every edge run elsewhere. It is found by its
+/// tile and turn, so dressing added or removed before it does not move the
+/// pin.
 #[test]
 fn an_edge_run_lays_out_alike_on_every_pointer_width() {
     let src = std::fs::read_to_string(concat!(
@@ -404,13 +439,32 @@ fn an_edge_run_lays_out_alike_on_every_pointer_width() {
     ))
     .unwrap();
     let d = parse(&src).decorations().unwrap();
-    let x = &d[589];
-    assert_eq!(x.tile, [2, 2]);
+    let x = d
+        .iter()
+        .find(|x| x.tile == [2, 2] && x.rotation[1] == 86.87106)
+        .expect("the first edge decoration");
     assert_eq!(x.offset, [36.698784, 0.0, -15.432151]);
-    assert_eq!(x.rotation[1], 86.87106);
     assert_eq!(x.scale, 0.13229378);
     assert_eq!(
         TileRng::new(7, 3, 1, 2).unit(),
         TileRng::new_keyed(7, 3, 1, 2).unit()
     );
+}
+
+/// A map's deepest drop is its surround's, its regions' or its water's,
+/// whichever lies furthest down.
+#[test]
+fn the_deepest_drop_is_the_lowest_thing_drawn() {
+    let mut def = MapDef::default();
+    assert_eq!(def.deepest_drop(), 0);
+    let mut s = SurroundDef {
+        depth: 300,
+        ..Default::default()
+    };
+    s.regions.push(SurroundRegion {
+        depth: 900,
+        ..Default::default()
+    });
+    def.surround = Some(s);
+    assert_eq!(def.deepest_drop(), 900);
 }

@@ -141,14 +141,14 @@ pub fn expand_notify_lines(
             if b == 0xCF {
                 line.extend([b, arg]);
             } else if let Some(text) = spliced {
-                line.extend(text.bytes());
+                line.extend(legaia_font::text_bytes(&text));
             }
             i += 2;
             continue;
         }
         if b == 0x7C {
             lines.push(Vec::new());
-        } else if (0x20..0x7F).contains(&b) {
+        } else if legaia_game_tables::menu_pool::is_glyph(b) {
             lines.last_mut().expect("never empty").push(b);
         }
         i += 1;

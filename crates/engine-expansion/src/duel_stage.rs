@@ -65,8 +65,8 @@ pub const BANNER_FRAMES: u32 = 90;
 
 /// The close shot over the board: its pitch (12-bit units) and its
 /// distance over the field follow camera's eye depth.
-pub const CLOSE_PITCH: f32 = 360.0;
-pub const CLOSE_DISTANCE: f32 = 0.175;
+pub const CLOSE_PITCH: f32 = 560.0;
+pub const CLOSE_DISTANCE: f32 = 0.24;
 
 /// A card's size on the table, as a fraction of a cell's width.
 pub const CARD_FILL: f32 = 0.86;
@@ -384,11 +384,11 @@ impl DuelStage {
         let near = self.phys(seat) == 0;
         let mid = (n.max(1) - 1) as f32 / 2.0;
         let off = k as f32 - mid;
-        let edge = t.board_depth() * 0.5 + 26.0;
-        let tilt: f32 = if lit { 0.78 } else { 0.95 };
+        let edge = t.board_depth() * 0.5 + 50.0;
+        let tilt: f32 = if lit { 0.68 } else { 0.8 };
         let lift = if lit { 10.0 } else { 0.0 };
-        let reach = if lit { 12.0 } else { 0.0 };
-        let r = off * 27.0;
+        let reach = if lit { 5.0 } else { 0.0 };
+        let r = off * 29.0;
         let a = edge + off.abs() * 3.0 - reach;
         let up = hh * tilt.sin() + 1.5 + lift;
         if near {
@@ -938,7 +938,7 @@ impl DuelStage {
         let top = t.top();
         // The close shot over the board, from behind the local seat.
         let mut target = StageShot {
-            focus: toward(-34.0),
+            focus: toward(-32.0),
             yaw: look + drift * 30.0,
             pitch: CLOSE_PITCH,
             distance: CLOSE_DISTANCE + 0.006 * drift,
@@ -946,22 +946,19 @@ impl DuelStage {
         };
         if let DuelPhase::PickCell { seat, .. } = view.phase {
             if seat == self.local {
-                // Push in over the cell being chosen.
-                let (r, a) = t.cell_local(view.cell_cursor[seat]);
-                let (ac, rr) = t.axes(self.local);
-                target.focus = [
-                    c[0] + rr[0] * r * 0.5 + ac[0] * a * 0.5,
-                    c[1] + rr[1] * r * 0.5 + ac[1] * a * 0.5,
-                ];
-                target.distance = CLOSE_DISTANCE * 0.88;
-                target.pitch = CLOSE_PITCH + 50.0;
+                // Lean toward the column being chosen, and only sideways:
+                // the near hand lies between the board and the HUD's
+                // panels, so a shot that moves along the board loses it.
+                let (r, _) = t.cell_local(view.cell_cursor[seat]);
+                let (_, rr) = t.axes(self.local);
+                target.focus[0] += rr[0] * r * 0.12;
+                target.focus[1] += rr[1] * r * 0.12;
             } else {
-                target.focus = toward(24.0);
+                target.focus = toward(-16.0);
             }
         }
         if now < self.pull_until {
-            target.distance = CLOSE_DISTANCE * 1.25;
-            target.pitch = CLOSE_PITCH + 60.0;
+            target.distance = CLOSE_DISTANCE * 1.12;
         }
         let ending = self.ended.map(|e| e + self.settle_frames());
         let mut k = 0.08;

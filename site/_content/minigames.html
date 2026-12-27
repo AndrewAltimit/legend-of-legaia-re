@@ -290,10 +290,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   <p class="lede">
     Legend of Legaia has five minigames: the slot machine in the Vidna casino, Noa's dance in Sol Tower,
     Baka Fighter, fishing at the Buma and Vidna ponds, and the Muscle Dome arena. All
-    five are <a href="#play">playable on this page</a>, with a keyboard or a
-    <a href="guides/faq.html#controller">controller</a>. The rules are rewritten from scratch and
-    use the tables read from your own disc image. Below the player is a guide to Sol Tower, its
-    prize counters and its side-quests. The additional game modes of this project (Hold'em, Grid
+    five are <a href="#play">playable on this page</a>, with a keyboard or a <a href="guides/faq.html#controller">controller</a>. The code for the rules
+    is rewritten from scratch and uses the tables read from your own disc image. Below the games
+    is a guide to Sol Tower, its prize counters and its side-quests. The additional game modes of this project (Hold'em, Grid
     Duel, golf, racing and prop hunt, all part of the experimental Sample Expansion Pack) are on
     the <a href="modes.html">game modes page</a>.
   </p>
@@ -315,9 +314,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   </p>
   <div class="hint">
     Each game has a short description, the game itself and a list of keys. The
-    <em>&ldquo;What comes from the game&rdquo;</em> note at the bottom of most panels says which
-    parts follow the original game's code and data and which were matched by eye. The rules and
-    tables always come from the disc. Some camera positions and layouts do not.
+    <em>&ldquo;What comes from the game&rdquo;</em> note at the bottom of most panels says which parts follow the original game's code and data and which were matched by eye. The
+    rules and tables always come from the disc. Some camera positions and layouts were
+    matched by eye.
   </div>
 
   <!-- The save bar (js/minigame-saves.js): the ALWAYS-VISIBLE rich strip of
@@ -348,7 +347,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       <div class="mg-engine-row" id="mg-engine-row">
         <label for="mg-host">Run this game in</label>
         <select id="mg-host" class="mg-select" style="min-width: 10rem;"
-                title="This page runs each game's rules on its own. The game's engine opens the same game inside the play page's world, as walking through its door does: the venue's scene, its actors, its sound and the engine's frame loop.">
+                title=""This page" runs only the minigame's rules, with its own display. "The game's engine" opens the minigame on the play page's engine, in its real location with its characters and sound, as if you had walked through the door.">
           <option value="page" selected>this page</option>
           <option value="engine">the game's engine</option>
         </select>
@@ -369,12 +368,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       <section class="mg-panel" data-game="dance">
         <h3>Dance: Sol Fever Disco</h3>
         <p class="mg-blurb">
-          In Sol Tower's disco, Noa dances against two rivals to a step chart that the Disco King
-          calls out. Press each step's button on the beat. Every completed chain of steps fills the
-          groove gauge, and a full gauge moves you to a denser lane that scores more. The gauge
-          never falls. You have three <b>Triangle</b> moves per song. One scores the large
-          multiplier only on a 4-beat combo slot, and it spins Noa for up to a second, during which
-          no press is judged. The two rivals dance the same chart and are scored too, and you win
+          In Sol Tower's disco, Noa dances against two rivals, following the steps that the Disco King calls out. Press each step's button on the beat. Every completed chain of steps fills the
+          groove gauge, and a full gauge moves you to a lane with more steps and higher scores. The gauge never
+          goes down. You have three <b>Triangle</b> moves per song. A Triangle move scores the large multiplier only on
+          a 4-beat combo slot. It spins Noa for up to a second, and your button presses do not
+          count during the spin. The two rivals dance the same chart and are scored too, and you win
           by beating them.
         </p>
         <div class="dance-duel" id="dance-duel">
@@ -410,8 +408,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <span>Song <b id="dance-song">0%</b></span>
         </div>
         <p class="mg-controls">
-          <b>Keys:</b> <kbd>Z</kbd> Square, <kbd>C</kbd> Circle, <kbd>X</kbd> Triangle. Score
-          caps at 999; the song ends the round.
+          <b>Keys:</b> <kbd>Z</kbd> Square, <kbd>C</kbd> Circle, <kbd>X</kbd> Triangle. The highest score is 999. The round ends with the song.
         </p>
         <details class="disclosure">
           <summary>What comes from the game</summary>
@@ -419,9 +416,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
             <div class="mg-note" id="dance-art-note">
               <p>
                 The step chart, beat clock, timing windows, groove gauge and score tiers are read from
-                the dance overlay on your disc. A press is judged against the raw chart cell. On every
-                fourth beat the display shows a held-sequence symbol instead, which does not affect
-                judging. Chart symbols use the same numbers as the buttons
+                the dance overlay on your disc. The game compares a press with the raw chart cell. On every fourth beat the display shows a
+                held-sequence symbol instead, which does not change what the game expects. Chart symbols use the same numbers as the buttons
                 (1&nbsp;=&nbsp;Square, 2&nbsp;=&nbsp;Circle, 3&nbsp;=&nbsp;Triangle).
               </p>
               <p>
@@ -462,8 +458,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           Start a run and pick a fighter on the <b>PLAYER SELECT</b> screen
           (arrows or a click, Cross confirms). After every stage win the tally sheet
           asks <b>NEXT GAME or PAY OUT</b> (arrows choose, Cross confirms). PAY OUT keeps the
-          prize money won so far. NEXT GAME continues with it at stake, and a loss forfeits it. The
-          stages come in the same order as in the game, starting from the first.
+          prize money won so far. NEXT GAME continues with it at stake, and you lose it if you lose the next fight. The stages come in the same order as in the
+          game, starting from the first.
         </p>
         <div class="baka-duel" id="baka-duel" hidden>
           <canvas id="baka-gl" width="640" height="480"></canvas>
@@ -501,7 +497,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <kbd>Z</kbd> are throws 1 / 2 / 3 (Square, Circle and Cross in the game).
           Select (or <kbd>V</kbd>, Triangle) opens the pause menu: the arrow keys choose a
           row, <kbd>Z</kbd> confirms and <kbd>X</kbd> goes back. <em>Pot at risk</em> is the prize
-          money a loss would forfeit, and <em>Banked</em> is what PAY OUT has kept.
+          money a loss would forfeit, and <em>Banked</em> is the money you have kept with PAY OUT.
         </p>
         <details class="disclosure">
           <summary>What comes from the game</summary>
@@ -513,8 +509,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
                 prizes increase at every stage and add up to
                 <b id="baka-total">&mdash;</b> coins. Records 3 and 4 are two secret opponents, which
                 appear after stages 5 and 13 if your high score for the run is large enough, and again
-                on the second lap after a full clear. The prizes in the raw roster therefore look out of
-                order, because the two secret opponents are stored before the first lap.
+                on the second lap after a full clear. The prizes in the raw roster look out of order because the two secret opponents are stored
+                before the first lap.
               </p>
               <p>
                 The graphics are decoded from your disc: your fighter from the battle-form party pack
@@ -536,8 +532,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
               </p>
               <p>
                 The PLAYER SELECT camera and line-up, the NEXT GAME / PAY OUT menu and the
-                order of the animation slots also follow the original code. If the graphics cannot be
-                decoded, the duel uses the stat panel above and says so. No substitute art is drawn.
+                order of the animation slots also follow the original code. If the graphics cannot be decoded, the page shows a message and runs the duel with the stat panel
+                above, without pictures.
               </p>
             </div>
           </div>
@@ -564,7 +560,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         <p class="mg-controls">
           <kbd>Space</kbd> is enough to play. Press it to spin, then once for each
           reel to stop them from left to right. A win is counted into the balance, and another press
-          completes the count. The original buttons also work:
+          completes the count. You can also use the original buttons:
           <kbd data-pad-key="Cross">Z</kbd> (Cross) spins and finishes the count,
           and <kbd data-pad-key="Square">V</kbd> (Square), <kbd data-pad-key="Cross">Z</kbd> (Cross)
           and <kbd data-pad-key="Circle">X</kbd> (Circle) stop the left, middle and right reel
@@ -578,7 +574,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <span>Net take <b id="slot-nettake">0</b></span>
         </div>
         <p class="hint">
-          Each row of the paytable is a symbol and what three of it on a payline pays. The reel
+          Each row of the paytable shows a symbol and what three of that symbol on a payline pay. The reel
           strips, the payout table, the two random number generators and the net-take brackets are
           read from the slot overlay on your disc, and the symbols come from the casino's art pack.
         </p>
@@ -591,14 +587,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       <section class="mg-panel" data-game="fishing">
         <h3>Fishing: Buma and Vidna ponds</h3>
         <p class="mg-blurb">
-          There are two ponds, one in Buma and one in Vidna, each with its own species and prize
-          counter. Cast, then keep working the lure. When a fish strikes, its species is picked from a
-          hidden <b>band</b>. Reeling in one of four rhythms the game recognises shows
-          &ldquo;Good!&rdquo; and selects the band that belongs to that rhythm. The rarest catch at
+          There are two ponds, one in Buma and one in Vidna, each with its own species and prize counter. Cast, then keep moving the lure. The species that bites
+          depends on a hidden value called the <b>band</b>. The game recognises four reeling rhythms.
+          When you reel in one of them, it shows &ldquo;Good!&rdquo; and selects that rhythm's band. The rarest catch at
           each pond also needs six conditions to be met. Once a fish is hooked, hold <b>reel</b> to bring
-          it in and release before the line snaps. A landed fish adds its score to the points you
-          spend at the prize counter. Your record, lures, rod and lifetime cast count can come from
-          a loaded save.
+          it in and release before the line snaps. Each fish you land adds its score to the points you spend at the
+          prize counter. If you load a save, the page uses its fishing record, lures, rod and
+          lifetime cast count.
         </p>
         <div class="fishing-stage" id="fishing-stage">
           <canvas id="fishing-gl" width="640" height="480"></canvas>
@@ -639,8 +634,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <a href="writeups/spirit-fish.html">Spirit fish write-up</a>. If the line snaps you
           return to the shore. After a catch, <kbd data-pad-key="Circle">X</kbd>
           (Circle) puts the fish away once its plate is shown. Circle also gives up a cast while the
-          lure is out. The camera follows the cast by itself, as in the game: it moves in over the
-          water as you wind up, stays with the line during the fight and turns to the catch.
+          lure is out. The camera follows the cast automatically, as in the game. It moves in over the water as you
+          wind up, stays with the line during the fight and turns to the catch.
         </p>
         <div class="mg-hud">
           <span>Phase <b id="fishing-phase">&mdash;</b></span>
@@ -656,10 +651,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         <h4 style="margin: 1rem 0 0.3rem;">Point exchange</h4>
         <p class="mg-blurb" style="margin-bottom: 0.5rem;">
           Each pond's prize counter has six rows. The prices and the one-time limits are read from your
-          disc, and prizes are paid for with the points from your catches. As in the game, a pond's
-          top prize is hidden until you can afford it, so printed walkthroughs miss Vidna's
-          50,000-point War God Icon. You trade for one item at a time here. A save export includes
-          which one-time prizes you have taken.
+          disc, and prizes are paid for with the points from your catches. As in the game, a pond's top prize is hidden until you can afford it, and for this reason printed
+          walkthroughs do not list Vidna's 50,000-point War God Icon. You trade for one item at a
+          time here. An exported save records which one-time prizes you have taken.
         </p>
         <div class="fish-exchange" id="fishing-exchange"></div>
         <div class="mg-status" id="fishing-prizes" style="margin-top: 0.4rem;"></div>
@@ -721,8 +715,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           system on the play page's engine, with the normal command ring, the monsters' own attacks,
           camera and HUD, and the arena's announcer, INTERVAL and ROUND screens in between.
           Click the picture to use the controls. Z confirms, and Run on the round prompt gives up
-          the contest. The <b>dome panel</b> option is this page's own version of a round, kept so
-          that you can fight any opponent you choose.
+          the contest. The <b>dome panel</b> option is this page's own version of a round, where you can fight
+          any opponent you choose.
         </p>
         <p class="mg-blurb" data-muscle-panel>
           The panel looks like a standard battle, as the arena does in the game: the
@@ -730,13 +724,12 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           cluster (Item / Attack / Ra-Seru / Spirit), the plate with name, HP and MP, and the AP
           gauge. Commands the arena forbids are crossed out. You choose one character and one
           monster, both drawn and animated from your disc. Choose <b>Attack</b> and enter directions
-          until your AP runs out. Your AP is your fighter's AGL. A sequence that spells a Tactical Art
-          shows the <b>&ldquo;HYPER ARTS!!&rdquo;</b> banner. Damage is calculated by the game's
+          until your AP runs out. Your AP equals your fighter's AGL. A sequence that matches a Tactical Art shows the <b>&ldquo;HYPER ARTS!!&rdquo;</b> banner. Damage is calculated by the game's
           battle rules: the power table for each move, the arts damage roll, the element table and the
           final damage step.
         </p>
         <div class="mg-row">
-          <label for="muscle-char" title="Retail's arena always fields Vahn - its hub pins the party to him. Noa and Gala are this port's option."><strong>Fight as:</strong></label>
+          <label for="muscle-char" title="In the original game Vahn always fights alone in the arena. This port also lets you choose Noa or Gala."><strong>Fight as:</strong></label>
           <select id="muscle-char" class="mg-select" style="min-width: 7rem;">
             <option value="0" selected>Vahn (retail)</option>
             <option value="1">Noa</option>
@@ -755,7 +748,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <select id="muscle-foe" class="mg-select"></select>
           <label for="muscle-host"><strong>in</strong></label>
           <select id="muscle-host" class="mg-select" style="min-width: 9rem;"
-                  title="The game's battle runs the contest on the play page's engine: each round is the ordinary battle retail fights it as. The dome panel is this page's own presentation of a leg, which also takes one foe of your choosing.">
+                  title=""The game's battle" runs the contest on the play page's engine, with each round as an ordinary battle, as in the original. "The dome panel" is this page's own version of a round, where you can also choose a single opponent.">
             <option value="battle" selected>the game's battle</option>
             <option value="panel">the dome panel</option>
           </select>
@@ -790,8 +783,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
             replaces the entered directions.</li>
           <li>Attack opens the <b>Auto&nbsp;/&nbsp;Command</b> pick (<kbd>&larr;</kbd>/<kbd>&rarr;</kbd>).
             Command opens the input screen, where the <b>arrow keys</b> (or <kbd>1</kbd>&ndash;<kbd>4</kbd>)
-            enter directions while you have the AP for them. Entry
-            ends by itself when you cannot afford another, as in the game.</li>
+            enter directions while you have the AP for them. Entry ends when you do not have the AP for another direction, as in the game.</li>
           <li><kbd data-pad-key="Triangle">C</kbd> is the <b>Triangle</b> button. It opens the
             list of learned arts, and each further press shows the next page.</li>
           <li>The command menu returns as soon as a turn is over, as in the game.</li>
@@ -831,8 +823,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
                 using the backdrop's dirt tile. The file also holds a ring of dust decals as a second
                 object. It is not drawn here or in the original: the battle scene loader skips
                 object&nbsp;1 of the backdrop unless an option bit in the encounter record asks for it.
-                A capture of a dome contest reads that option byte as clear and never sees it written,
-                and shows no dust. The sound is the dome's own set of effects (PROT&nbsp;0868 for the
+                In a capture of a dome contest that option byte is clear, nothing writes it, and no dust
+                appears. The sound is the dome's own set of effects (PROT&nbsp;0868 for the
                 interface, the shared PROT&nbsp;0869 for impacts) with the battle theme. The music
                 starts with the fight and is silent during the announcer cards and the INTERVAL tally.
               </p>
@@ -877,11 +869,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
               </p>
               <p>
                 In the native window, and in a contest entered through the arena door, the
-                fighter's art records are loaded, so a recognised art uses its own power instead of the
-                swings that spell it. A Hyper Art entered by a fighter with a Ra-Seru is merged into its
-                art as in a regular battle. The dome panel on this page reads its arts from the name
-                table, which does not hold that data. It recognises arts and shows the banner, but the
-                damage is that of the plain swings.
+                fighter's art records are loaded, so a recognised art uses its own power instead of the power of the separate swings. When a fighter with
+                a Ra-Seru enters a Hyper Art, the swings are merged into the art as in a regular battle.
+                The dome panel on this page reads its arts from the name table, which does not contain
+                that data. It recognises arts and shows the banner, but the damage is that of the plain
+                swings.
               </p>
               <p>
                 The arena's screens use the original fade and hold timing. Without a disc, the
@@ -918,7 +910,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       <tbody>
         <tr><td><a href="#play">Slot machine</a></td><td>Vidna casino</td><td>Reel strips, payout table, two RNGs, net-take odds brackets</td><td>Casino coins</td></tr>
         <tr><td><a href="#play">Noa's dance</a></td><td>Sol Tower, Sol Fever Disco</td><td>Step chart, beat clock, timing windows, rival choreography</td><td>Story reward</td></tr>
-        <tr><td><a href="#play">Baka Fighter</a></td><td>Sol Tower cabinet</td><td>Roster of 17 fighters with prizes and throw patterns; 12-rung first lap + 2 secret rungs</td><td>Casino coins</td></tr>
+        <tr><td><a href="#play">Baka Fighter</a></td><td>Sol Tower cabinet</td><td>Roster of 17 fighters with prizes and throw patterns; first lap of 12 opponents + 2 secret opponents</td><td>Casino coins</td></tr>
         <tr><td><a href="#play">Fishing</a></td><td>Buma pond, Vidna pond</td><td>Ten species, per-pond spawn tables, four reel rhythms, two prize counters</td><td>Fishing points</td></tr>
         <tr><td><a href="#play">Muscle Dome</a></td><td>Sol Tower arena</td><td>Three courses of 8 / 8 / 13 monsters, score table, battle data</td><td>Casino coins</td></tr>
       </tbody>
@@ -931,7 +923,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     </a>
     <a class="card" href="#slot-machines">
       <div class="card-title">Prize counters</div>
-      <div class="card-body">The Vidna casino counter and the Muscle Dome counter in Sol Tower. They accept the same coins and offer different prizes, up to the 100,000-coin Earth Egg at both.</div>
+      <div class="card-body">The counters in the Vidna casino and at the Muscle Dome in Sol Tower. Both accept the same coins, but their prizes differ. The top prize at both is the 100,000-coin Earth Egg.</div>
     </a>
     <a class="card" href="#muscle-dome">
       <div class="card-title">Muscle Dome courses</div>
@@ -991,7 +983,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     every course, and Master also forbids magic. Accessories are always allowed. The
     line-ups come from the arena's roster table on the disc, and each opponent's numbers are its
     monster record with the boss-fight boost, which applies because a dome fight is a scripted
-    fight. Element, drop, steal and catch rate are the record's own. The gold shown is the
+    fight. Element, drop, steal and catch rate are the same as in the record. The gold shown is the
     amount one win pays without the Golden Book.
   </p>
   <div id="muscle-dome-courses"></div>
@@ -1009,8 +1001,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       </p>
       <p>
         The walkthrough's list of restrictions matches the disc. On entry the arena sets the
-        special-battle word from the three course flags. Every course's value carries
-        the item-forbidden bit, and the Master value also carries the magic-forbidden bit. The
+        special-battle word from the three course flags. Every course's value has the item-forbidden bit set, and the Master value also has the
+        magic-forbidden bit set. The
         executable's battle set-up can set the magic bit too, but only for certain first-enemy monster
         ids, which do not appear in the dome.
       </p>
@@ -1027,7 +1019,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   <p class="hint">
     The table below is the <a href="reference/gamedata.html">curated walkthrough data</a>, which
     describes each round as a button sequence to enter. The <a href="#play">playable duel</a> uses
-    the roster read from your disc instead. If the two differ, the disc data is correct.
+    the roster read from your disc instead. If the two differ, trust the disc data.
   </p>
   <div id="baka-fighter-meta" class="notice"></div>
   <div id="baka-fighter-rounds"></div>
@@ -1063,7 +1055,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     <li><strong>Fishing:</strong> bring a fish in while keeping the line tension below its limit. Species parameters and the two prize counters are decoded from the disc, including the hidden 50,000-point War God Icon at Vidna.</li>
     <li><strong>Slot machine:</strong> a reel state machine with two random number generators and a payout table per symbol. The feature odds depend on the hidden net-take counter. The balance is written to the shared coin bank only at the cash-out counter. The cabinet is a 3D scene, with textured cylinders for the reels and projected 3D lines for the paylines.</li>
     <li><strong>Baka Fighter:</strong> rock-paper-scissors, best of three, against a roster of 17 scripted opponents with their own prizes and throw patterns. Two of them appear only with a high enough score.</li>
-    <li><strong>Dance:</strong> a beat clock, a judge that weights each press by its accuracy, a step chart selected by lane, and score multipliers per tier. The rivals are scored as well.</li>
+    <li><strong>Dance:</strong> a beat clock, scoring that weights each press by its accuracy, a step chart for each lane, and a score multiplier for each tier. The rivals are scored as well.</li>
     <li><strong>Muscle Dome:</strong> three courses of 8 / 8 / 13 ordinary battles against one monster each, with no turn limit. You enter a string of directions within an AP budget, the battle engine plays it, and the round ends when one side is knocked out.</li>
   </ul>
   <div class="see-also">
@@ -1342,42 +1334,42 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const stock = note.dataset.base || (note.dataset.base = note.innerHTML);
     if (!danceR) {
       note.innerHTML =
-        'This disc’s <b>dance art pack (PROT&nbsp;1230) did not decode</b>, so the ' +
-        'stage below falls back to the site’s own glyphs - no stand-in sprites are drawn.' +
+        'This disc’s <b>dance art pack (PROT&nbsp;1230)</b> could not be read, so the ' +
+        'stage below uses plain shapes and letters from this site.' +
         '<br><br>' + stock;
       return;
     }
     const sfxN = JSON.parse(api.dance_sfx_json()).length;
     note.innerHTML = stock +
-      '<br><br><b>Everything on the stage is the game’s own art</b>, decoded from your disc at ' +
-      'runtime: the HUD boxes, notes, count-in and banners are cells of the 31-TIM pack ' +
-      '(PROT&nbsp;1230) drawn at the overlay’s own traced widget positions. ' +
+      '<br><br><b>All the art on the stage is from your disc</b>: the HUD boxes, notes, count-in and ' +
+      'banners come from the 31-TIM pack (PROT&nbsp;1230) and are drawn at the positions ' +
+      'the game uses. ' +
       (sfxN
-        ? 'The <b>sound</b> is the overlay’s own cue bank (PROT&nbsp;1228/1231). '
-        : 'The <b>sound did not decode</b> from this image, so the stage is silent rather ' +
-          'than beeping at you. ') +
+        ? 'The <b>sound effects</b> are the minigame’s own (PROT&nbsp;1228/1231). '
+        : 'The <b>sound effects</b> could not be read from this disc image, so the stage ' +
+          'has none. ') +
       (danceR.bgmOk()
-        ? 'The <b>music</b> is the overlay’s own SEQ+VAB entry, rendered through the ' +
-          'from-scratch SPU and looped; the <b>Track</b> selector is a jukebox over the same ' +
+        ? 'The <b>music</b> is the minigame’s own SEQ and VAB, played through the port’s ' +
+          'sound chip emulation and looped. The <b>Track</b> menu lists the other songs of the ' +
           '<code>music_01</code> bank. '
-        : 'The BGM entry did not decode from this image, so the run plays without music. ') +
+        : 'The music could not be read from this disc image, so there is none. ') +
       (danceR.bodyOk()
-        ? '<br><br><b>The dancers are the retail cast, and they dance</b>: Noa’s own field ' +
-          'model beside the dance hall’s dedicated dancer NPCs, playing clips from the ' +
-          'scene’s 60-record choreography bundle (PROT&nbsp;1229). ' +
+        ? '<br><br><b>The dancers are the original cast</b>: Noa’s field ' +
+          'model and the dance hall’s dancer NPCs, playing clips from the ' +
+          'scene’s bundle of 60 dance animations (PROT&nbsp;1229). ' +
           (danceR.hallOk()
-            ? 'The <b>hall around them is the real one</b> - the host field scene’s own ' +
-              'environment mesh pack and textures. '
-            : 'The hall geometry itself did not resolve from this image, so the cast ' +
-              'dances on a neutral ground. ') +
-          'Drag to orbit, double-click to re-frame. '
-        : '<br><br>The dancer <b>cast</b> did not decode from this image, so the HUD sits ' +
-          'on a neutral ground rather than a faked floor; the three faces under the score ' +
-          'boxes are the real face-stamp windows off the dancers’ head textures. ') +
-      '<br><br><b>The two competitors are running for real</b> - retail judges every dancer ' +
-      'through the same award routine, feeding the CPU dancers a pad word synthesised from ' +
-      'the same chart - so hands off the pad and they will beat you. Approximated here: the ' +
-      'rating banner and star fade (the READY count-in runs retail\u2019s envelope). Full trace: ' +
+            ? 'The <b>hall around them</b> is the original scene, ' +
+              'with its own models and textures. '
+            : 'The hall could not be read from this disc image, so the cast ' +
+              'dances on a plain floor. ') +
+          'Drag to turn the view, double-click to reset it. '
+        : '<br><br>The <b>dancers</b> could not be read from this disc image, so the stage ' +
+          'has a plain background. The three faces under the score ' +
+          'boxes come from the dancers’ head textures. ') +
+      '<br><br><b>The two competitors play by the same rules as you</b>. As in the original, one ' +
+      'routine judges every dancer, and the computer’s dancers get button presses made from ' +
+      'the same chart. If you press nothing, they will beat you. The fades of the ' +
+      'rating banner and the stars are approximate (the READY count-in uses the original\u2019s timing). Details: ' +
       '<code>docs/subsystems/minigame-dance.md</code>.';
     danceLoadJukebox();
   }
@@ -1421,7 +1413,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       ? api.dance_start_mode(mode, false)
       : api.dance_start(false));
     if (!ok) {
-      verdict($('dance-verdict'), 'The step chart did not decode from this disc.', 'bad');
+      verdict($('dance-verdict'), 'The step chart could not be read from this disc.', 'bad');
       return;
     }
     danceChart = JSON.parse(api.dance_chart_json());
@@ -1493,7 +1485,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     else if (r === 'hit')        verdict($('dance-verdict'), 'HIT', 'good');
     else if (r === 'miss')       verdict($('dance-verdict'), 'MISS', 'bad');
     else if (r === 'groovy')     verdict($('dance-verdict'), 'GROOVY MOVE!', 'good');
-    else if (r === 'groovy_off') verdict($('dance-verdict'), 'Groovy move - off the combo slot', '');
+    else if (r === 'groovy_off') verdict($('dance-verdict'), 'Groovy move - not on a combo slot', '');
     else if (r === 'no_charge')  verdict($('dance-verdict'), 'No groovy moves left', 'bad');
     /* 'ignored' = mid-groovy-move: retail judges nothing, so neither do we. */
   }
@@ -1512,8 +1504,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         const rvs = (st.rivals || []).map(r => r.score).join(' and ');
         verdict($('dance-verdict'),
           st.winning
-            ? `Song over - ${st.score} points against ${rvs}. You won the floor!`
-            : `Song over - ${st.score} points against ${rvs}. They out-danced you.`,
+            ? `Song over - ${st.score} points against ${rvs}. You won!`
+            : `Song over - ${st.score} points against ${rvs}. You lost.`,
           st.winning ? 'good' : 'bad');
         /* Persist the run (the "Your games" strips read this). */
         if (window.LegaiaSaves) {
@@ -1731,7 +1723,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
   function bakaOpenCabinet() {
     if (typeof api.baka_start_cabinet !== 'function' || !api.baka_start_cabinet()) {
-      verdict($('baka-verdict'), 'The roster tables did not decode from this disc.', 'bad');
+      verdict($('baka-verdict'), 'The fighter tables could not be read from this disc.', 'bad');
       return false;
     }
     let ok = false;
@@ -1809,7 +1801,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (bakaView) bakaView.frame(cab.pause);
 
     if (out.forfeit) {
-      verdict($('baka-verdict'), 'GAME OVER - the pot is forfeit.', 'bad');
+      verdict($('baka-verdict'), 'GAME OVER. You lose the prize money.', 'bad');
     }
     if (out.exit) {
       /* The cabinet's exit state: the winnings bank, as the play hosts' exit
@@ -1845,7 +1837,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       bakaLive = false;
       verdict($('baka-verdict'),
         st.winner === 0
-          ? 'Stage cleared! NEXT GAME risks the pot on the next rung; PAY OUT banks it.'
+          ? 'Stage cleared! NEXT GAME risks the prize money on the next opponent. PAY OUT keeps it.'
           : 'You lose the stage.', st.winner === 0 ? 'good' : 'bad');
     }
     if (bakaLive && st.last) {
@@ -1948,9 +1940,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (legend) legend.innerHTML = '';
     if (!api || !api.slot_art_ready()) {
       $('slot-art-note').innerHTML =
-        'The payouts are the disc’s own per-symbol table, but this disc’s <b>art pack ' +
-        '(PROT&nbsp;1200) did not decode</b>, so the reels below name the raw symbol ids. ' +
-        'No stand-in sprites are drawn.';
+        'The payouts come from the table on your disc, but the <b>art pack ' +
+        '(PROT&nbsp;1200)</b> could not be read, so the reels below show symbol numbers ' +
+        'and no pictures.';
       return;
     }
 
@@ -1967,25 +1959,25 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
     const sfxN = JSON.parse(api.slot_sfx_json()).length;
     $('slot-art-note').innerHTML =
-      'This is the retail machine’s <b>3D scene</b>, rebuilt from your own disc at runtime — ' +
-      'nothing is shipped with the page. The reels are textured <b>cylinders</b>, the paylines ' +
-      'are projected 3D segments, and the marquee is a <b>78×13 dot-matrix display</b> of 1014 ' +
-      'projected sprites; every position, cell and palette is read out of the overlay’s own ' +
-      'rodata and its art pack (PROT&nbsp;1200). In a bonus round the reels rotate onto the ' +
-      'machine’s other strip, and the marquee tally reads the same latch the payout ' +
-      'multiplies — it cannot show a line the spin did not pay. ' +
+      'This is the original machine’s <b>3D scene</b>, built from your disc. ' +
+      'The page contains no game data. The reels are textured <b>cylinders</b>, the paylines ' +
+      'are 3D lines, and the marquee is a <b>78×13 dot-matrix display</b> of 1014 ' +
+      'sprites. Every position, picture and palette is read from the minigame’s code ' +
+      'and its art pack (PROT&nbsp;1200). In a bonus round the reels turn to the ' +
+      'machine’s other strip. The marquee count and the payout use the same value, so the ' +
+      'marquee always matches what the spin pays. ' +
       (sfxN
-        ? `The <b>sound</b> is the machine’s own: ${sfxN} cues out of the overlay’s ` +
-          '<code>efect.dat</code> descriptor block (PROT&nbsp;1199) and the VAB beside it ' +
+        ? `The <b>sound effects</b> are the machine’s own: ${sfxN} cues from the minigame’s ` +
+          '<code>efect.dat</code> descriptor block (PROT&nbsp;1199) and the VAB next to it ' +
           '(PROT&nbsp;1198). '
-        : 'The machine’s <b>sound did not decode</b> from this image, so the page is silent ' +
-          'rather than beeping at you. ') +
-      'The <b>music</b> is the casino floor’s own track, mixed through the from-scratch SPU off ' +
-      'your disc and looped from the first spin. ' +
+        : 'The machine’s <b>sound effects</b> could not be read from this disc image, so ' +
+          'there are none. ') +
+      'The <b>music</b> is the casino’s track from your disc, played through the port’s sound ' +
+      'chip emulation and looped from the first spin. ' +
       'The <b>cabinet</b> is the untextured mesh on your disc (PROT&nbsp;1200 descriptor&nbsp;1) ' +
-      'and the <b>projection</b> is the GTE register file read out of a retail save state; ' +
-      'the frame is the same primitive list the play page draws. <b>Triangle</b> (or Select) ' +
-      'opens the machine’s own cash-out menu. Full trace: ' +
+      'and the <b>camera</b> uses GTE register values from a save state of the original. ' +
+      'The play page draws the machine the same way. <b>Triangle</b> (or Select) ' +
+      'opens the machine’s cash-out menu. Details: ' +
       '<code>docs/subsystems/minigame-slot-machine.md</code>.';
   }
 
@@ -2068,13 +2060,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
      * SLOT_RNG_SEED), the one the play hosts use - not a page random. */
     const start = slotStartBalance();
     if (!api || !api.slot_start(start)) {
-      verdict($('slot-verdict'), 'The payout table did not decode from this disc.', 'bad');
+      verdict($('slot-verdict'), 'The payout table could not be read from this disc.', 'bad');
       return;
     }
     const cs = window.LegaiaSaves && LegaiaSaves.coinSession();
     verdict($('slot-verdict'),
       cs && start !== SLOT_START_COINS
-        ? `${start} coins racked from your loaded save. Press space.`
+        ? `${start} coins from your loaded save. Press space.`
         : (cs
             ? `Session under 3 coins - ${SLOT_START_COINS} courtesy coins racked (they bank into your session). Press space.`
             : `${start} coins in the machine, 3 a spin. Press space.`),
@@ -2108,7 +2100,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     g.fillRect(0, 0, cv.width, cv.height);
     g.fillStyle = '#8a8a99';
     g.font = '12px monospace';
-    g.fillText('the art pack (PROT 1200) or the scene graph (PROT 0975) did not decode', 14, 20);
+    g.fillText('the art pack (PROT 1200) or the scene graph (PROT 0975) could not be read', 14, 20);
     g.fillText('from this disc - the machine is not drawn', 14, 36);
   }
 
@@ -2213,7 +2205,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       }
       const left = st.balance;
       slotReset();
-      verdict($('slot-verdict'), `Cashed out ${left} coins. A fresh machine is racked.`, '');
+      verdict($('slot-verdict'), `Cashed out ${left} coins. A new machine is ready.`, '');
       return;
     }
     /* The session bank moved outside the machine: re-rack it, at idle only. */
@@ -2293,7 +2285,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       }
     }
     if (st.phase === 'no_coins') {
-      verdict($('slot-verdict'), 'Out of coins - press space to cash out and rack a fresh machine.', 'bad');
+      verdict($('slot-verdict'), 'Out of coins - press space to cash out and start a new machine.', 'bad');
     }
   }
 
@@ -2559,7 +2551,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (fishR && !fishR.sceneOk() && note && !note.dataset.flagged) {
       note.dataset.flagged = '1';
       const p = document.createElement('p');
-      p.innerHTML = 'This disc’s <b>venue scene did not assemble</b> in this browser, ' +
+      p.innerHTML = 'This disc’s <b>fishing spot could not be built</b> in 3D, ' +
         'so the pond below is a flat backdrop rather than the 3D map.';
       note.prepend(p);
     }
@@ -2650,7 +2642,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   function fishingStart() {
     if (!api || !api.fishing_pond_ready || !api.fishing_pond_ready()) {
       verdict($('fishing-verdict'),
-        'The venue tables did not decode from this disc.', 'bad');
+        'The fishing tables could not be read from this disc.', 'bad');
       return;
     }
     const venue = +$('fishing-venue').value;
@@ -2679,10 +2671,10 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   function fishingAnnounce(events, st) {
     for (const e of events) {
       if (e.e === 'splash') {
-        verdict($('fishing-verdict'), 'Good! The rhythm took - keep the reel held.', 'good');
+        verdict($('fishing-verdict'), 'Good! That rhythm worked. Keep holding the reel button.', 'good');
       } else if (e.e === 'hooked') {
         verdict($('fishing-verdict'),
-          `Hooked ${e.name || 'a fish'}! Reel it in - ease off before the line snaps.`, 'good');
+          `Hooked ${e.name || 'a fish'}! Reel it in, and let go before the line snaps.`, 'good');
       } else if (e.e === 'landed') {
         verdict($('fishing-verdict'),
           `Landed ${(st.fish && st.fish.name) || 'the fish'} for ` +
@@ -2861,7 +2853,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       catch (e) { ladder = []; }
       if (!ladder.length) return false;
       const COURSE = ['Beginner', 'Expert', 'Master'];
-      let html = '<option value="0" selected>&mdash; run the course ladder &mdash;</option>';
+      let html = '<option value="0" selected>&mdash; fight the whole course &mdash;</option>';
       for (const c of ladder) {
         const rows = c.rounds.map((rd) => {
           const rec = byId.get(rd.id);
@@ -2879,7 +2871,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       return true;
     };
     const fill = (courses) => {
-      let html = '<option value="0" selected>&mdash; run the course ladder &mdash;</option>';
+      let html = '<option value="0" selected>&mdash; fight the whole course &mdash;</option>';
       const seen = new Set();
       for (const c of (courses || [])) {
         const rows = [];
@@ -2971,7 +2963,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     verdict($('muscle-verdict'), '', '');
     if (!muscleR.start(muscleOpts())) {
       verdict($('muscle-verdict'),
-        'This opponent did not decode from the image — pick another.', 'bad');
+        'This opponent could not be read from your disc. Pick another.', 'bad');
       return;
     }
     muscleSync();
@@ -3050,7 +3042,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
      * phase. Only a settled LEG raises a screen (the INTERVAL + tally hub). */
     if (st.turn !== muscleLastTurn && st.turn > 0 && st.phase === 'select') {
       verdict($('muscle-verdict'),
-        `Turn ${st.turn} settled — you took ${st.last_damage[0]}, ` +
+        `Turn ${st.turn} is over. You took ${st.last_damage[0]}, ` +
         `${st.names ? st.names[1] : 'the opponent'} took ${st.last_damage[1]}. ` +
         `${st.hp_left}% of the opponent is left. Enter the next turn's commands.`, '');
       muscleLastTurn = st.turn;
@@ -3058,14 +3050,14 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     } else if (st.phase !== muscleLastPhase) {
       if (st.phase === 'select') verdict($('muscle-verdict'),
         `Left = Attack (arrows enter directions), Down = Spirit, Space begins the turn. ` +
-        `Fight until one side drops — there is no turn limit.`, '');
+        `Fight until one side is knocked out. There is no turn limit.`, '');
       else if (st.phase === 'won') verdict($('muscle-verdict'),
         run
-          ? `Round cleared — ${run.tally} coins banked so far. ` +
+          ? `Round cleared — ${run.tally} coins won so far. ` +
             `Space for round ${run.round + 1} of ${run.length}.`
           : 'You win! Space for a rematch.', 'good');
       else if (st.phase === 'lost') verdict($('muscle-verdict'),
-        'You lost — the run banks half of what it had. Space to start again.',
+        'You lost, and keep half of the coins you had won. Space to start again.',
         'bad');
       muscleLastPhase = st.phase;
     }
@@ -3090,7 +3082,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const prog = LoadProgress.create(statusEl);
     try {
       const buf = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising the minigame engines…');
+      prog.indeterminate('Starting the minigames…');
       const mod = await LegaiaWasm.load();
       if (typeof mod.LegaiaMinigames !== 'function') {
         prog.fail('This build of the viewer has no minigame support.');
@@ -3116,11 +3108,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
                    fishing: status.fishing.ok, muscle: status.muscle.ok };
       tabsEl.querySelectorAll('.mg-tab').forEach(b => {
         b.disabled = !ok[b.dataset.game];
-        if (b.disabled) b.title = (status[b.dataset.game] || {}).why || 'table did not decode';
+        if (b.disabled) b.title = (status[b.dataset.game] || {}).why || 'its tables could not be read';
       });
       const firstOk = ['slot', 'dance', 'baka', 'fishing', 'muscle'].find(g => ok[g]);
       if (!firstOk) {
-        prog.fail('None of the minigame overlays decoded from this image.');
+        prog.fail('None of the minigames could be read from this disc image.');
         return;
       }
 

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle stage and camera</div>
   <h1>Battle stage and camera</h1>
-  <p class="lede">A battle has no arena of its own. The game makes one from three parts: a flat floor generated on every frame, a piece of scenery shaped like half a bowl and drawn twice, and the combatants on fixed seats. A scripted camera films it. On each battle frame the game selects one of ten framings, such as &ldquo;close-up of the member choosing a command&rdquo;, and the camera eases towards it. This page covers the stage, the framings and who selects them.</p>
+  <p class="lede">A battle has no stored arena. The game builds one from three parts: a flat floor generated on every frame, a piece of scenery shaped like half a bowl and drawn twice, and the combatants at fixed positions, called seats. The camera is scripted. On each battle frame the game selects one of ten framings, such as &ldquo;close-up of the member choosing a command&rdquo;, and the camera eases towards it. This page covers the stage, the framings and who selects them.</p>
 </header>
 
 <section class="doc-section" id="stage" data-doc-sub="battle-background">
@@ -69,7 +69,7 @@
     <li><strong>Camera at the round prompt:</strong> circles the centre at 1980 units.</li>
   </ul></div>
   <h3 id="ground-grid">Floor</h3>
-  <p>The floor is not stored in a file. A routine generates a flat grid of 28 &times; 28 cells, each <code>0x200</code> (512) units wide, on every frame and stretches one 64&times;64 texture over each cell. It is large enough to cover the ground at every camera angle, and it moves with the camera in whole cells, so the pattern never appears to slide.</p>
+  <p>The floor is not stored in a file. A routine generates a flat grid of 28 &times; 28 cells, each <code>0x200</code> (512) units wide, on every frame and stretches one 64&times;64 texture over each cell. It is large enough to cover the ground at every camera angle, and it moves with the camera in whole cells, so the pattern does not appear to slide.</p>
   <p>The floor is drawn before everything else and hides nothing, not even geometry that extends below it. The port tests the floor against depth like any other mesh. As a result Zeto&rsquo;s Call Wave rays only fan upward in the port, whereas in retail they fan all the way round him over the floor.</p>
   <details class="disclosure">
     <summary>Grid routine: passes, position and culls</summary>
@@ -77,7 +77,7 @@
   <p>A routine built on the <a href="../reference/glossary.html#t-gte">GTE</a> (the PlayStation's geometry coprocessor) generates a flat tiled grid every frame in two steps. It first transforms each grid point and writes a visibility byte per cell, and then emits four gouraud-textured quads for each visible cell.</p>
   <p>One 64&times;64 texel window is stretched over each cell. The tiling is deterministic: the routine uses no random numbers and mirrors no corners. The grid has one extra cell on the depth axis, so it is slightly off centre.</p>
   <p id="the-grid-follows-the-focus">The grid moves with the camera in whole cells. Before the grid is drawn, the frame's render pass builds a matrix for it from the camera's rotation and eye offset and the low nine bits of the stored camera focus. The focus height is left out of that offset. Every other battle draw uses the full focus. The grid therefore sits at its cells plus the focus rounded up to a whole cell, at the focus height, and a camera that raises its focus moves the bodies on screen while the floor stays where it was (<a href="battle-stage-camera-case-notes.html#seru-close-up">example</a>).</p>
-  <p>The plane is not completely flat. The emitter packs each corner's X into the coprocessor word that also carries Y, so the half of the grid with negative X sits one unit higher than the rest, and the dividing line moves with the cells. The texture looks the same at any focus.</p>
+  <p>The plane is not completely flat. The emitter packs each corner's X into the coprocessor word that also contains Y, so the half of the grid with negative X sits one unit higher than the rest, and the dividing line moves with the cells. The texture looks the same at any focus.</p>
   <p>The desktop window and the browser draw this plane with the same shift, using one engine function for the shift and one for the cells that survive the culls. The grid routine loads no matrix of its own, so its culls use the shifted matrix, and the port's frame-cost model counts the same shifted cells.</p>
   <p id="where-the-grid-sorts">Every grid quad is linked into one entry at the far end of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the depth-sorted list the GPU draws from, far to near). The floor is therefore drawn first and never hides anything drawn after it, including geometry that extends below the floor plane. The port depth-tests the grid like any other mesh. As a result Zeto's Call Wave rays only fan upward in the port, whereas in retail they fan all the way round him over the floor.</p>
     </div>
@@ -86,7 +86,7 @@
   <h3 id="backdrop">Backdrop</h3>
   <p>The scenery comes from the field scene the encounter happened in. Its mesh is authored as half a bowl. It is registered once and drawn by two actors, and two per-stage tables (mirror and outdoor) decide how the second copy is placed (<a href="battle-stage-camera-case-notes.html#two-copies">evidence for the two copies</a>).</p>
   <span id="stage-stream-selection"></span>
-  <p>A scene bundle carries one backdrop mesh stream per sub-area, and the battle uses the one the chunk walker last recorded. The choice comes from scene data and is not always the first stream in the block. Rim Elm, for example, carries four sub-area backdrops, and the sparring match uses the second.</p>
+  <p>A scene bundle contains one backdrop mesh stream per sub-area, and the battle uses the one the chunk walker last recorded. The choice comes from scene data and is not always the first stream in the block. Rim Elm, for example, has four sub-area backdrops, and the sparring match uses the second.</p>
   <p>The block is the one named by the map id word, which the start of a fight can change. A Muscle Dome leg uses the arena data file&rsquo;s backdrop (extraction 1225) while the field under it stays <code>koin1</code>.</p>
 
   <details class="disclosure">
@@ -109,7 +109,7 @@
     <summary>Scale in the port</summary>
     <div class="disclosure-body">
   <p>The scale is the battle mode&rsquo;s base matrix, <code>DAT_8007BF10</code>, a uniform 4.0 in every catalogued battle state.</p>
-  <p>The scale belongs to the battle mode, so a fight whose stage stream does not resolve still draws its actors and effects at 4&times;. Both play hosts take it from one function (<code>legaia_engine_session::battle_fx::battle_world_scale</code>). Anything drawn at 1&times; by mistake would orbit at four times the intended radius, and on a centred formation at the far framing the error is not visible. A test therefore projects every retail seat position through both the ground and the actors at every framing and requires the same pixel. The floor&rsquo;s depth-cue window is not scaled, because it is keyed on view depth under a camera already in view units.</p>
+  <p>The scale belongs to the battle mode, so a fight whose stage data cannot be loaded still draws its actors and effects at 4&times;. Both play hosts take it from one function (<code>legaia_engine_session::battle_fx::battle_world_scale</code>). Anything drawn at 1&times; by mistake would orbit at four times the intended radius, and on a centred formation at the far framing the error is not visible. A test therefore projects every retail seat position through both the ground and the actors at every framing and requires the same pixel. The floor&rsquo;s depth-cue window is not scaled, because it depends on view depth and the camera is already in view units.</p>
     </div>
   </details>
 </section>
@@ -346,7 +346,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <p>Framing calls made by a cast module use the pass&rsquo;s yaw counter after it has drifted, and a value the module stores there is not drifted again on that pass (<a href="battle-stage-camera-case-notes.html#a-modules-call-into-case-8">example</a>).</p>
 
   <h3 id="per-art-attack-camera">Close-ups during an art</h3>
-  <p><code>FUN_801D71B8</code> can replace the framing with a closer shot during an art. The dispatcher calls it at the end, after the selected case has set its tween, so it overrides cases 6, 7 and 8. Case 7 is the one that films most art swings, in the strike loop. The routine:</p>
+  <p><code>FUN_801D71B8</code> can replace the framing with a closer shot during an art. The dispatcher calls it at the end, after the selected case has set its tween, so it overrides cases 6, 7 and 8. Case 7 frames most art swings, in the strike loop. The routine:</p>
   <ol class="seq">
     <li>tests the target's live HP first, so it never overrides the framing of a death;</li>
     <li>sets a new, closer pose from the actor;</li>

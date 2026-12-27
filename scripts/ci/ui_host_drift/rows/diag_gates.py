@@ -35,6 +35,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "bench-alloc builds: the allocation-site sampler keeps only allocations of N bytes or more; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_STALL_TRACE",
+        "additive": False,
+        "note": "scripts/ci/start-stall.py: the window writes one JSON line per redraw (when, how long, which screen); draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_FIELD_RIPPLE",
         "additive": False,
         "note": "field ripple: logs each scene write of its three words; draws nothing",
@@ -151,6 +156,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "timestamps every render pass and prints the mean GPU time of each at the end of a profiled run; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FRAME_SIZE",
+        "additive": False,
+        "note": "draws the frame at a named size and magnifies it to the window, so a 4K frame can be timed on a smaller display; adds nothing to it",
+    },
+    {
+        "env": "LEGAIA_DIAG_PIPELINE_CACHE_DIR",
+        "additive": False,
+        "note": "read only by a test: names a shader cache folder whose removable files it lists, removing nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_SLOW_CARD",
         "additive": False,
         "note": "every present waits N ms longer, as on a slow graphics card, so Automatic quality acts on a scripted run; what it turns down is the player-facing feature itself",
@@ -249,7 +264,9 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_FX_SPAWNS", "additive": False, "note": "cast-film diagnostic: log each effect the pool is asked to seat to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAST_ARRIVAL", "additive": False, "note": "retail-compare child: seat the player as one the scene has just taken in, so the walk-on trigger under the seat fires (npc-talks.py films from npc-casts states); draws nothing"},
     {"env": "LEGAIA_DIAG_NPC_CENSUS", "additive": False, "note": "retail-compare child: write both sides' placement rows of each field state to a CSV in the named directory (npc-casts.py); draws nothing"},
+    {"env": "LEGAIA_DIAG_NPC_EVENTS", "additive": False, "note": "retail-compare child: for placements that differ, also write the rows left by each finished event that names them, run in the port (npc-casts.py); draws nothing"},
     {"env": "LEGAIA_DIAG_NO_PLACEMENT_SEATS", "additive": False, "note": "retail-compare child: leave the placement seats a finished cutscene wrote off the seed, so the scene entry's own seats are compared; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_FRAME_STEP_PHASE_ENTRY", "additive": False, "note": "retail-compare child: a capture-band 0x70 step seed opens on the pass entering its arm; harness seat, draws nothing"},
     {"env": "LEGAIA_DIAG_LEADIN_BAND", "additive": False, "note": "retail-compare child: the lead-in's table pricing ends where the drive's acting seat enters the capture band (0x6E..=0x70), so the census prices the band's opening; harness seat, draws nothing"},
@@ -266,7 +283,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_BEGIN", "additive": False, "note": "start the LEGAIA_DIAG_CAST_SEQ recording on the capture's own gate instead of on cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_POSE", "additive": False, "note": "the LEGAIA_DIAG_CAST_SEQ child stands on retail's pose at cast begin; capture seating, draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_VOICES", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ: logs every voice key-on and the score's volume and tempo; pulls the device-less mix; draws nothing"},
-    {"env": "LEGAIA_DIAG_CAST_SEQ_EVERY", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cadence; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAST_SEQ_EVERY", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cadence, 0 for the rows alone; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_AMBIENT", "additive": False, "note": "the LEGAIA_* names a film's child inherited from the shell, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_OVERRIDES", "additive": False, "note": "the --engine-env settings a film's child ran with, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_FILM_WINDOW", "additive": False, "note": "run a walk or minigame film's replay as the window's session, one tick a frame, for its displayed frames (motion-films.py); draws nothing of its own"},

@@ -19,7 +19,7 @@
   </table>
   </div>
   <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 660 206" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three pictures of the 320 by 240 screen. Just after the call both windows exist but stand outside the screen: window 1 above the top edge, window 2 past the left edge. After 6 frames each is halfway: window 1 shows its lower half at the top, window 2 shows part of its right side. After 12 frames window 1 stands at x 24, y 20 and window 2 at x 64, y 150.">
+    <svg viewBox="0 0 660 206" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three pictures of the 320 by 240 screen. Just after the call both windows exist but are outside the screen: window 1 above the top edge, window 2 past the left edge. After 6 frames each is halfway: window 1 shows its lower half at the top, window 2 shows part of its right side. After 12 frames window 1 is at x 24, y 20 and window 2 at x 64, y 150.">
       <defs><marker id="av-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <clipPath id="avc12"><rect x="4" y="8" width="214.4" height="178.8"/></clipPath><rect class="dg-group" x="12" y="26" width="198.4" height="148.8"/>
       <g clip-path="url(#avc12)"><rect class="dg-node-accent" x="26.9" y="-1.3" width="59.5" height="14.9" rx="2"/><rect class="dg-node-ok" x="-79.8" y="119.0" width="79.4" height="34.7" rx="2"/></g>
@@ -31,19 +31,19 @@
       <g clip-path="url(#avc450)"><rect class="dg-node-accent" x="464.9" y="38.4" width="59.5" height="14.9" rx="2"/><text class="dg-label" x="494.6" y="49.8">1</text><rect class="dg-node-ok" x="489.7" y="119.0" width="79.4" height="34.7" rx="2"/><text class="dg-label" x="529.4" y="140.4">2</text></g>
       <text class="dg-edge-label" x="450" y="194.8">after 12 frames</text>
     </svg>
-    <figcaption>The result of the example. The call returns before anything moves; the windows then slide for 12 display frames, at constant speed, from their parking places outside the screen. Window 1 parks above the top edge and window 2 past the left edge. The sizes, home positions and parking edges are invented.</figcaption>
+    <figcaption>The result of the example. The call returns before anything moves; the windows then slide for 12 display frames, at constant speed, from their parking places outside the screen. Window 1 parks above the top edge and window 2 past the left edge. The sizes, home positions and parking edges are made up for the example.</figcaption>
   </figure>
   <ol class="dg-alt-narrow">
-    <li><strong>Just after the call</strong>, both windows exist but stand outside the screen: window 1 above the top edge, window 2 past the left edge.</li>
+    <li><strong>Just after the call</strong>, both windows exist but are outside the screen: window 1 above the top edge, window 2 past the left edge.</li>
     <li><strong>After 6 frames</strong> each is halfway to its target.</li>
-    <li><strong>After 12 frames</strong> window 1 stands at (24, 20) and window 2 at (64, 150), and the slides end.</li>
+    <li><strong>After 12 frames</strong> window 1 is at (24, 20) and window 2 at (64, 150), and the slides end.</li>
   </ol>
-  <p>The home position is not in the program. Every window has a record in the menu overlay's 52-entry descriptor table, and that record holds its home position, its size and the edge it parks behind.</p>
+  <p>The home position is not in the program. Every window has a record in the menu overlay's 52-entry descriptor table, and that record gives its home position, its size and the edge it parks behind.</p>
   <p>The operand packs a position into 16 bits: <code>x = (w &gt;&gt; 7) &amp; 0x1FE</code> and <code>y = w &amp; 0xFF</code>. For <code>0x2096</code> that is x = 64 and y = 150. The lowest bit of x is lost, so x is always even.</p>
-  <p class="hint">The trace is from the port's interpreter, <code>legaia_engine_vm::run</code>, over a test host with these two invented windows.</p>
+  <p class="hint">The trace was made with the port's interpreter, <code>legaia_engine_vm::run</code>, and a test host with these two made-up windows.</p>
   <h3 id="scope">What it does not do</h3>
-  <p>A program is a flat list. It cannot branch, call, wait or read anything about the game, so all decisions are made by the menu code that chooses which program to run. That is the main difference from the <a href="script-vm.html">field VM</a>, whose 43 variable-length opcodes can test, jump and halt.</p>
-  <p>It also never moves characters. Older notes call it the &ldquo;actor / sprite VM&rdquo;, which suggests otherwise. Characters are walked by the <a href="motion-vm.html">motion VMs</a>, effects are animated by the <a href="move-vm.html">move VM</a>, and the per-frame body tick has <a href="actor-tick.html">its own page</a>. The <a href="vm-inventory.html#which-one">inventory of interpreters</a> shows which one runs when.<span class="moved-ids" data-moved="actor-tick.html"><span id="anm-connection"></span><span id="per-arm-physics-tick"></span><span id="spawn-record-overload"></span><span id="vdf-body"></span><span id="field-actor-families"></span><span id="scripted-arc"></span><span id="attached-light"></span><span id="rehydration"></span></span></p>
+  <p>A program is a flat list. It cannot branch, call, wait or read anything about the game, so all decisions are made by the menu code that chooses which program to run. The <a href="script-vm.html">field VM</a>, in contrast, has 43 variable-length opcodes that can test, jump and halt.</p>
+  <p>It also never moves characters. Older notes call it the &ldquo;actor / sprite VM&rdquo;, which suggests otherwise. Characters are walked by the <a href="motion-vm.html">motion VMs</a>, effects are animated by the <a href="move-vm.html">move VM</a>, and the per-frame body tick has <a href="actor-tick.html">its own page</a>. The <a href="vm-inventory.html#which-one">inventory of interpreters</a> shows when each one runs.<span class="moved-ids" data-moved="actor-tick.html"><span id="anm-connection"></span><span id="per-arm-physics-tick"></span><span id="spawn-record-overload"></span><span id="vdf-body"></span><span id="field-actor-families"></span><span id="scripted-arc"></span><span id="attached-light"></span><span id="rehydration"></span></span></p>
 </section>
 
 <section class="doc-section" id="opcodes">
@@ -116,13 +116,13 @@
     </tbody>
   </table>
   </div>
-  <p>A slide starts at the parking place, ends at the target and always lasts 12 frames. Because a new window really stands at its parking place, opcode <code>01</code>'s &ldquo;already home&rdquo; test is false for it unless its class is <code>8</code> or more.</p>
+  <p>A slide starts at the parking place, ends at the target and always lasts 12 frames. Because a new window is placed at its parking position, opcode <code>01</code>'s &ldquo;already home&rdquo; test is false for it unless its class is <code>8</code> or more.</p>
   <h3 id="close-reverses">Closing a window</h3>
-  <p>Begin-close treats a window by what it is doing:</p>
+  <p>What begin-close does depends on the state of the window:</p>
   <ul class="bullets">
     <li>a window already closing is left alone;</li>
     <li>a still window starts its close from the beginning;</li>
-    <li>a window still sliding in turns round from where it is, its progress mirrored (<code>12 &minus; progress</code>), so it backs out along the way it came.</li>
+    <li>a window still sliding in reverses from its current position with its progress mirrored (<code>12 &minus; progress</code>), so it slides back out along the same path.</li>
   </ul>
   <h3 id="menus-wait">Menus wait for the slides</h3>
   <p>The routine that moves the windows each frame counts how many it moved. Every menu sub-screen waits for that count to fall to zero before it reads the controller (<a href="field-menu.html#the-window-slide-input-lock">field menu</a>).</p>
@@ -147,7 +147,7 @@
   <details class="disclosure">
     <summary>Older opcode names in the Rust source</summary>
     <div class="disclosure-body">
-      <p><code>legaia_engine_vm::Opcode</code> is written under the sprite-engine reading and keeps its variant names:</p>
+      <p><code>legaia_engine_vm::Opcode</code> was named when this was thought to be a sprite engine, and it keeps those variant names:</p>
       <div class="table-wrap">
       <table class="compact">
         <thead><tr><th>Opcode</th><th>Variant name</th><th>What the opcode does</th></tr></thead>
@@ -164,17 +164,17 @@
         </tbody>
       </table>
       </div>
-      <p>The <code>Host</code> methods each arm calls carry the corrected meaning - <code>slide_to</code> on <code>01</code> / <code>02</code>, <code>snap_to</code> on <code>09</code> / <code>0A</code>, <code>begin_close</code>, <code>close_all</code> and <code>destroy</code> - and the menu window list keeps each window&rsquo;s live position, slide source and target.</p>
+      <p>The <code>Host</code> methods that each arm calls have the corrected names - <code>slide_to</code> on <code>01</code> / <code>02</code>, <code>snap_to</code> on <code>09</code> / <code>0A</code>, <code>begin_close</code>, <code>close_all</code> and <code>destroy</code> - and the menu window list keeps each window&rsquo;s live position, slide source and target.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
-  <p>Each claim above rests on a traced routine or a capture.</p>
+  <p>Each claim above comes from a traced routine or a capture.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it shows</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Window-script driver</td><td><code>FUN_801D6628</code></td><td>13-entry jump table at <code>0x801CED70</code>; 4-byte stride; descriptor-table base <code>0x801E4738</code></td><td><code>overlay_menu_801d6628.txt</code></td></tr>
       <tr><td>Window helpers</td><td><code>FUN_80035334 / 800326AC / 800357FC / 800358C0 / 80035978 / 80035A4C / 800319A8</code></td><td>Lookup, create off the park edge, start-slide, snap, begin-close (with the slide reversal), close-all, destroy</td><td><code>funcs/800357fc.txt</code> and siblings</td></tr>
@@ -184,8 +184,8 @@
   <details class="disclosure">
     <summary>Superseded readings of the overlay and the helper names</summary>
     <div class="disclosure-body">
-      <p>One reading places the driver in an unindexed PROT.DAT gap after entry 0899. Recovering the menu overlay's base resolves the same image as PROT 0899 itself, which is why the shop, pause menu and save UI can all reach it.</p>
-      <p>Two helper names in older notes are wrong as well. The slide and snap helpers are swapped: read off their tails, <code>FUN_800357FC</code> starts a slide and <code>FUN_800358C0</code> snaps. And the helper called a "global tick" is close-all.</p>
+      <p>An earlier reading placed the driver in an unindexed PROT.DAT gap after entry 0899. With the menu overlay's base address known, the same image turns out to be PROT 0899, so the shop, pause menu and save UI can all reach it.</p>
+      <p>Two helper names in older notes are wrong as well. The slide and snap helpers are swapped. Their final instructions show that <code>FUN_800357FC</code> starts a slide and <code>FUN_800358C0</code> snaps. And the helper called a "global tick" is close-all.</p>
     </div>
   </details>
   <p class="hint">Full write-up: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/actor-vm.md" target="_blank" rel="noopener"><code>docs/subsystems/actor-vm.md</code></a>.</p>

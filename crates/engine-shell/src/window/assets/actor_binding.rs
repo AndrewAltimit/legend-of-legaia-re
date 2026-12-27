@@ -403,6 +403,9 @@ impl PlayWindowApp {
                 legaia_engine_field::field_anim::record_frame_pose(b, (id - 1) as usize, 0)
             }
         };
+        // The clip source keeps every object: a later clip can pose more than
+        // the spawn one, and the redraw cuts to the clip it shows.
+        let whole = tmd.clone();
         if let Some(p) = &pose {
             tmd.objects.truncate(p.len());
         }
@@ -472,7 +475,7 @@ impl PlayWindowApp {
         // poking out of the ground. The redraw cuts the mesh to the
         // clip's bone count, as the spawn binding does.
         self.npc_anim_srcs
-            .insert(p.index as u8, (tmd.clone(), raw.clone()));
+            .insert(p.index as u8, (whole, raw.clone()));
         self.npc_exact_place.remove(&(p.index as u8));
         // A clip-less slot also keeps its rest source: an op-`0x4B`
         // morph change rebuilds its static mesh from it

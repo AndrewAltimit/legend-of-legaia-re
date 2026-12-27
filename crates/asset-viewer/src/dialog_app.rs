@@ -24,10 +24,10 @@ pub(crate) fn run_dialog(
     glyphs_per_frame: u8,
 ) -> Result<()> {
     let buf = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
-    let leads = legaia_mes::line_leads(&buf);
+    let leads = text_lines(&buf);
     if message_index >= leads.len() {
         anyhow::bail!(
-            "line {message_index} out of range ({} has {} 0x1F line leads)",
+            "line {message_index} out of range ({} has {} lines)",
             path.display(),
             leads.len(),
         );
@@ -51,6 +51,8 @@ pub(crate) fn run_dialog(
         buf,
         font,
         glyphs_per_frame: glyphs_per_frame.max(1),
+        pc: 0,
+        wait: 0,
         page_glyphs: Vec::new(),
         log: Vec::new(),
         page_break: false,
@@ -66,8 +68,29 @@ pub(crate) fn run_dialog(
     Ok(())
 }
 
-/// Dialog viewer state. Owns the MES buffer, the font, and a running
-/// [`legaia_mes::DialogPlayer`] that emits one event per render frame.
+/// The `0x1F` leads of `buf` that start a line of text: at least two letters
+/// or signs and nothing but glyphs, spacing and names up to the end byte. A
+/// scene file holds more than dialog, and `0x1F` in the rest is a plain value.
+/// Every lead when no line reads as text.
+fn text_lines(buf: &[u8]) -> Vec<usize> {
+    use legaia_mes::MesEvent;
+    let leads = legaia_mes::line_leads(buf);
+    let reads = |&lead: &usize| {
+        let events = legaia_mes::Interpreter::new_at(buf, lead + 1).collect_events();
+        let glyphs = events
+            .iter()
+            .filter(|e| matches!(e, MesEvent::Glyph(0x20..=0x7E)))
+            .count();
+        matches!(events.last(), Some(MesEvent::EndOfMessage(0)))
+            && glyphs >= 2
+            && glyphs * 10 >= (events.len() - 1) * 8
+    };
+    let text: Vec<usize> = leads.iter().copied().filter(|l| reads(l)).collect();
+    if text.is_empty() { leads } else { text }
+}
+
+/// Dialog viewer state: the MES buffer, the font, and how far the shown line
+/// has been read.
 struct DialogApp {
     title: String,
     path_label: String,
@@ -77,6 +100,10 @@ struct DialogApp {
     buf: Vec<u8>,
     font: Font,
     glyphs_per_frame: u8,
+    /// Offset in `buf` of the next byte to read.
+    pc: usize,
+    /// Frames since the last event.
+    wait: u8,
     /// Glyph bytes that have been "typed out" so far on the current page.
     /// Reset on page break dismissal.
     page_glyphs: Vec<u8>,
@@ -91,78 +118,51 @@ struct DialogApp {
 }
 
 impl DialogApp {
-    /// Pull events from a freshly-built [`legaia_mes::DialogPlayer`] until
-    /// the stream blocks (page break, done, idle, or the buffer ends), then
-    /// return how many glyphs were appended this frame.
-    ///
-    /// Each `tick` of `DialogPlayer` advances at most one event when
-    /// pacing allows, so we run it once per frame and stash the result in
-    /// `page_glyphs` / `log`.
+    /// Read at most one event of the line, on the frames the pace names, and
+    /// stash the result in `page_glyphs` / `log`. Stops at a page break and at
+    /// the end.
     fn step_player(&mut self) {
         if self.done || self.page_break {
             return;
         }
-        // Build the player on each frame: cheap, and avoids a self-referential
-        // borrow of `self.buf`.
-        let mut player = match self.build_player() {
-            Ok(p) => p,
-            Err(e) => {
-                log::error!("rebuild dialog player: {e:#}");
-                self.done = true;
-                return;
-            }
-        };
-        // Replay glyphs already emitted this page so the player is in sync -
-        // but only the count, not the events: the interpreter resumes from
-        // the beginning of the message, so we discard `self.page_glyphs.len()`
-        // events to fast-forward.
-        for _ in 0..self.page_glyphs.len() {
-            let _ = player.tick();
+        self.wait += 1;
+        if self.wait < self.glyphs_per_frame {
+            return;
         }
-        // Do one pacing tick: emit at most one new event.
-        match player.tick() {
-            legaia_mes::PlayerState::Idle => {}
-            legaia_mes::PlayerState::Glyph(g) => self.page_glyphs.push(g),
-            legaia_mes::PlayerState::WideGlyph(op, arg) => {
+        self.wait = 0;
+        let mut line = legaia_mes::Interpreter::new_at(&self.buf, self.pc);
+        let event = line.next_event();
+        self.pc = line.pc();
+        match event {
+            Some(legaia_mes::MesEvent::Glyph(g)) => self.page_glyphs.push(g),
+            Some(legaia_mes::MesEvent::WideGlyph(op, arg)) => {
                 // Wide glyphs are rendered as one tile; until the
                 // wide-tile font lookup is wired we push the arg byte
                 // so the visible page advances and log the pair.
                 self.page_glyphs.push(arg);
-                self.push_log(format!("[WIDE {:02X} {:02X}]", op, arg));
+                self.push_log(format!("[WIDE {op:02X} {arg:02X}]"));
             }
-            legaia_mes::PlayerState::PageBreak => {
+            Some(legaia_mes::MesEvent::Control(_)) => {
                 self.page_break = true;
                 self.push_log("[PAGE]".to_string());
             }
-            legaia_mes::PlayerState::WaitingForInput => {
-                self.page_break = true;
-            }
-            legaia_mes::PlayerState::Control(ev) => {
-                self.push_log(format!("{ev:?}"));
-            }
-            legaia_mes::PlayerState::Done => {
+            Some(legaia_mes::MesEvent::EndOfMessage(_)) | None => {
                 self.done = true;
                 self.push_log("[END]".to_string());
             }
+            Some(ev) => self.push_log(format!("{ev:?}")),
         }
-    }
-
-    fn build_player(&self) -> Result<legaia_mes::DialogPlayer<'_>> {
-        let lead = self
-            .leads
-            .get(self.message_index)
-            .ok_or_else(|| anyhow::anyhow!("line {} out of range", self.message_index))?;
-        let interp = legaia_mes::Interpreter::new_at(&self.buf, lead + 1);
-        let mut player = legaia_mes::DialogPlayer::new(interp);
-        player.set_glyphs_per_frame(self.glyphs_per_frame);
-        Ok(player)
     }
 
     /// Reset the per-page state for `self.message_index`. Called at startup
     /// and whenever the user picks a different message.
     fn reset_player(&mut self) -> Result<()> {
-        // Validate the message index is reachable now.
-        let _ = self.build_player()?;
+        let lead = self
+            .leads
+            .get(self.message_index)
+            .ok_or_else(|| anyhow::anyhow!("line {} out of range", self.message_index))?;
+        self.pc = lead + 1;
+        self.wait = 0;
         self.page_glyphs.clear();
         self.log.clear();
         self.page_break = false;
@@ -189,7 +189,7 @@ impl DialogApp {
         let k = crate::text::scale(surface);
         let (w, h) = (surface.0 / k as u32, surface.1 / k as u32);
         let white = [1.0, 1.0, 1.0, 1.0];
-        let dim = [0.7, 0.85, 1.0, 1.0];
+        let dim = crate::text::DIM;
         let yellow = [1.0, 0.95, 0.55, 1.0];
 
         // Top-left header.
@@ -351,5 +351,17 @@ impl ApplicationHandler for DialogApp {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_leads_of_text_are_lines() {
+        let buf = b"\x1f\x03\x02\x1fHello there.\0\x1f\x90\x91\0\x1fYes\0";
+        assert_eq!(text_lines(buf), [3, 21]);
+        assert_eq!(text_lines(b"\x1f\x03\x1f\x04"), [0, 2]);
     }
 }

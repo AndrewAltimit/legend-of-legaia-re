@@ -32,18 +32,63 @@ use super::{RetailMinigame, RetailObs, RunOptions, SeedOrder, resolve_dirs};
 
 /// What is left to do on the seated session: the film's opening seats, which
 /// wait until the window has bound the scene's actors.
-/// A minigame film: its schedule, the state's words, its `rand()` seed and
-/// its scrolled VRAM rects.
-type MinigameSeat = (
-    MinigameFilm,
-    RetailMinigame,
-    Option<u32>,
-    Vec<SeededVramRect>,
-);
+/// A minigame film: its schedule, the state's minigame words and the rest of
+/// what the state holds.
+type MinigameSeat = (MinigameFilm, RetailMinigame, RetailObs);
 
 enum Film {
     Walk(Box<(WalkFilm, RetailObs)>),
     Minigame(Box<MinigameSeat>),
+    Title(Box<TitleFilm>),
+}
+
+/// Vsyncs from a pad script's press to the title pass that reads it. The front
+/// end reads the pad on the tick; the film holds retail's latency.
+const PAD_LATENCY: u64 = 2;
+
+/// The title screen of a state saved on it (`_DAT_8007B83C` = `0x17`), on the
+/// window's own front end.
+struct TitleFilm {
+    film: WalkFilm,
+    row: u8,
+    /// `_DAT_801EF16C`.
+    countdown: i32,
+}
+
+impl TitleFilm {
+    /// The menu arm `AttractIdle` of the title tick's sub-mode word.
+    const IDLE: u32 = 0x10;
+
+    /// Read the title's words out of the state `label` names; `None` when the
+    /// film is another kind.
+    fn read(
+        label: &str,
+        manifest: &psx_ram_image::ScenarioManifest,
+        library: &Path,
+    ) -> Result<Option<Self>> {
+        if std::env::var_os("LEGAIA_RC_TITLE_FILM").is_none() {
+            return Ok(None);
+        }
+        let entry = super::enumerate_corpus(manifest, library)
+            .into_iter()
+            .find(|e| e.label == label)
+            .with_context(|| format!("{label}: no state in the library"))?;
+        let ram = psx_pcsx_redux::SaveState::from_path(&entry.path)?
+            .main_ram()
+            .to_vec();
+        let word = |at: usize| {
+            u32::from_le_bytes(ram[at & 0x1F_FFFF..][..4].try_into().expect("four bytes"))
+        };
+        let (mode, sub) = (word(0x8007_B83C) as u16, word(0x801F_0204));
+        if (mode, sub) != (0x17, Self::IDLE) {
+            bail!("{label}: not on the title menu (mode {mode:#x}, sub-mode {sub:#x})");
+        }
+        Ok(Some(Self {
+            film: WalkFilm::from_env().context("no film schedule")?,
+            row: word(0x8007_B820) as u8,
+            countdown: word(0x801E_F16C) as i32,
+        }))
+    }
 }
 
 thread_local! {
@@ -95,13 +140,9 @@ pub(super) fn hand_over_minigame(
     // The hall's light show recolours the palettes its cyclers captured on
     // the way in, which the walk to the door painted.
     session.host.world.ambient.cell_source_seed = retail.cell_sources.clone();
+    session.host.world.seat_cursor_words(&retail.cursor_words);
     hand_over(session, || {
-        Film::Minigame(Box::new((
-            film.clone(),
-            *mg,
-            retail.rand_seed,
-            retail.scroll_rects_now.clone(),
-        )))
+        Film::Minigame(Box::new((film.clone(), *mg, retail.clone())))
     })
 }
 
@@ -138,8 +179,11 @@ pub struct FilmWindow {
     stepped: bool,
     /// The scene stood under its field init on the last tick.
     held: bool,
+    /// The tick the field behind a minigame ran its first frame on.
+    field_from: Option<u64>,
     passes: std::io::BufWriter<std::fs::File>,
-    /// `cues.csv`: the sound cues the window's own screens ask for.
+    /// `cues.csv`: the sound cues the window's own screens and the world
+    /// ask for.
     cues: std::io::BufWriter<std::fs::File>,
     /// A minigame's own words after each tick, in `minigame-film.py`'s
     /// columns, and its closed-loop pad.
@@ -175,11 +219,17 @@ impl FilmWindow {
         let manifest = psx_ram_image::ScenarioManifest::from_path(&manifest)?;
         let library = library.context("no save library")?;
         let extracted = extracted.context("no extracted disc")?;
-        let reports = Self::seat_state(&label, &manifest, &library, &extracted, spare)?;
-        let Some((seated, film)) = SEATED.with(|s| s.borrow_mut().take()) else {
-            bail!("{label}: the seed reached no film ({reports})");
+        let film = if let Some(title) = TitleFilm::read(&label, &manifest, &library)? {
+            // The title runs no scene: the launch's session stands behind it.
+            Film::Title(Box::new(title))
+        } else {
+            let reports = Self::seat_state(&label, &manifest, &library, &extracted, spare)?;
+            let Some((seated, film)) = SEATED.with(|s| s.borrow_mut().take()) else {
+                bail!("{label}: the seed reached no film ({reports})");
+            };
+            *session = seated;
+            film
         };
-        *session = seated;
         // What the window raised on the launch's session.
         session.set_host_drains_queues(true);
         session.set_host_owns_pause_menu(true);
@@ -214,6 +264,7 @@ impl FilmWindow {
             fired: false,
             stepped: false,
             held: false,
+            field_from: None,
             passes,
             frames,
             cues,
@@ -278,17 +329,46 @@ impl FilmWindow {
         *menu = open;
     }
 
+    /// The title a title film opens on.
+    pub fn front_end(
+        &self,
+        seat: &mut legaia_engine_mode::mode::ModeSeat,
+    ) -> Option<legaia_engine_session::FrontEnd> {
+        let Film::Title(f) = &self.film else {
+            return None;
+        };
+        seat.set_title_row(f.row);
+        let mut fe = legaia_engine_session::FrontEnd::title(seat);
+        // A state is saved in the wait behind the pacer, which has run the
+        // frame, and the window steps the title on tick `0` too.
+        fe.title_session_mut()?.seat_countdown(f.countdown + 1);
+        Some(fe)
+    }
+
+    /// A display refresh under a movie, which holds the ticks: the film's
+    /// clock goes on. Returns the pad held under it.
+    pub fn movie_refresh(&mut self) -> u16 {
+        let pad = match &self.film {
+            Film::Title(f) => f.film.pad_at(self.t.saturating_sub(PAD_LATENCY)),
+            _ => 0,
+        };
+        self.t += 1;
+        pad
+    }
+
     /// The seats ahead of the next step and the pad word it is held under.
     pub fn before_tick(&mut self, session: &mut NativeSession, menu: &mut MenuRuntime) -> u16 {
         if let Some(pad) = self.lead_pad() {
             return pad;
         }
         match &self.film {
+            Film::Title(f) => f.film.pad_at(self.t.saturating_sub(PAD_LATENCY)),
             Film::Walk(f) => {
                 let drive = self.drive.get_or_insert_with(|| {
                     let d = FilmDrive::open(&f.0, session, &f.1);
                     // The window drains its own clip cues.
                     session.host.headless_clip_banks = None;
+                    session.host.world.open_sfx_ring_tap();
                     // The blinks read the play counter, which a save's play
                     // time keeps to the second only. A state is saved in the
                     // wait behind the pacer, which has counted the frame.
@@ -296,6 +376,7 @@ impl FilmWindow {
                     let step = u32::from(world.clock.frame_step.max(1));
                     world.seat_play_clock(f.1.play_word.wrapping_sub(step));
                     world.clock.records_play_seconds = f.1.records_play_word / 60;
+                    world.seat_cursor_words(&f.1.cursor_words);
                     // The credit lines' clocks are their spawns' history.
                     world.presentation.fx.seat_sprites(&f.1.sprite_seats);
                     // An ending vignette's photo was grabbed by a record
@@ -316,10 +397,14 @@ impl FilmWindow {
                 drive.before_tick(session, menu, self.t, self.pager)
             }
             Film::Minigame(f) => {
-                let (film, mg, rand_seed, rects) = &**f;
+                let (film, mg, retail) = &**f;
                 if self.t == 0 {
-                    film.stand(session, mg, *rand_seed);
-                    seat_scrolled_rects(session, rects);
+                    // The window has bound the parked hall's clips by now.
+                    if mg.dome_end.is_some() {
+                        super::walk_film::seat_parked_hall(session, retail);
+                    }
+                    film.stand(session, mg, retail.rand_seed);
+                    seat_scrolled_rects(session, &retail.scroll_rects_now);
                     self.t = 1;
                     if let (Some(sub), Ok(mut w)) =
                         (mg.minigame_id(), std::fs::File::create(&film.out))
@@ -329,8 +414,15 @@ impl FilmWindow {
                         write_words(self.words.as_mut(), 1, mg, session);
                     }
                 }
+                // A clip the seat re-bound is on the host's banks a tick later.
+                if self.t == 2 && mg.dome_end.is_some() {
+                    super::walk_film::seat_parked_clips(session, retail);
+                }
+                if let Some(from) = self.field_from {
+                    session.host.world.seated_frame = film.field_frame(self.t - from);
+                }
                 film.seat_pond(session, mg, self.t)
-                    .or_else(|| film.seat_baka(session, self.t))
+                    .or_else(|| film.seat_baka(session, mg, self.t))
                     .unwrap_or_else(|| {
                         film.pad_for(&session.host.world, self.t)
                             | self.policy.answer(&session.host.world)
@@ -387,6 +479,32 @@ impl FilmWindow {
         self.stepped = true;
         if let Some(d) = self.drive.as_mut() {
             d.after_tick(session, self.t);
+            self.ring_cues(session);
+        }
+    }
+
+    /// The cues the world pushed into the ring on this tick (a script's, a
+    /// door's, a travel art's), which the session's director drained. The
+    /// state's own ring, seated on the first tick, is not a push.
+    fn ring_cues(&mut self, session: &mut NativeSession) {
+        use legaia_engine_system::sound_state::SfxRingOp as O;
+        let mut ids: Vec<u16> = Vec::new();
+        for op in session.host.world.take_sfx_ring_tap() {
+            match op {
+                O::Push(id) | O::WriteSlot(_, id) if id >= 0 => ids.push(id as u16),
+                // It writes over the slot the last push took, which retail's
+                // ring shows once.
+                O::ReplaceLast(id) if id >= 0 => {
+                    ids.pop();
+                    ids.push(id as u16);
+                }
+                O::PushUnlessSustained { id, .. } if id >= 0 => ids.push(id as u16),
+                O::ArmSlot(_, id, _) if id >= 0 && self.t > 0 => ids.push(id as u16),
+                _ => {}
+            }
+        }
+        for id in ids {
+            self.cue(id);
         }
     }
 
@@ -439,6 +557,14 @@ impl FilmWindow {
                 let _ = w.flush();
             }
         }
+        if matches!(self.film, Film::Minigame(_))
+            && self.field_from.is_none()
+            && !self.held
+            && world.mode == legaia_engine_mode::mode::SceneMode::Field
+            && world.clock.game_tick_fired
+        {
+            self.field_from = Some(self.t);
+        }
         self.t += 1;
         if let Film::Minigame(f) = &self.film {
             write_words(self.words.as_mut(), self.t, &f.1, session);
@@ -452,6 +578,11 @@ impl FilmWindow {
 
     /// Keep the drawn frame as 15-bit words.
     pub fn frame(&mut self, rgba: &[u8], width: u32, height: u32) {
+        self.keep(rgba);
+        self.frame_row(width, height, 16);
+    }
+
+    fn keep(&mut self, rgba: &[u8]) {
         let words: Vec<u8> = rgba
             .as_chunks::<4>()
             .0
@@ -467,9 +598,25 @@ impl FilmWindow {
             self.offset += self.last.len();
             self.last = words;
         }
+    }
+
+    /// Keep a movie's picture, which is no pass's: the row says `24`, as the
+    /// recorder's does for the movie's display, the words behind it are 15-bit
+    /// like the rest.
+    pub fn movie_frame(&mut self, rgba: &[u8], width: u32, height: u32) {
+        self.keep(rgba);
+        self.frame_row(width, height, 24);
+    }
+
+    /// The display holds the last frame kept.
+    pub fn hold(&mut self, width: u32, height: u32) {
+        self.frame_row(width, height, 16);
+    }
+
+    fn frame_row(&mut self, width: u32, height: u32, bpp: u32) {
         let _ = writeln!(
             self.frames,
-            "{},{},{},{width},{height},16",
+            "{},{},{},{width},{height},{bpp}",
             self.t.saturating_sub(1),
             self.drawn,
             self.offset
@@ -488,6 +635,7 @@ impl FilmWindow {
             >= match &self.film {
                 Film::Walk(f) => f.0.ticks,
                 Film::Minigame(f) => f.0.ticks,
+                Film::Title(f) => f.film.ticks,
             }
     }
 }

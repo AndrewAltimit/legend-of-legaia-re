@@ -94,3 +94,30 @@ fn a_seat_on_move_zero_stands_on_the_spawn_frame() {
     w.tick_npc_clips();
     assert_ne!(w.npcs.clip_cursors[&1].cursor, at, "a move releases it");
 }
+
+/// A record installed over live placements leaves the moves they were given
+/// this frame waiting for their bind. Retail's dispatch (`FUN_8003BDE0`)
+/// allocates one context and touches no other actor, so `town01` `P2[20]`,
+/// which starts on the frame `P2[6]` re-seats its cast, does not freeze them
+/// in the clips they walked in with.
+#[test]
+fn a_record_installed_over_live_placements_keeps_their_waiting_moves() {
+    use legaia_engine_field::field_anim::{FieldClipPlayer, synth_anm_bundle};
+    use legaia_engine_mode::mode::SceneMode;
+    let (man_file, man) = man_with_placements(&[9, 3]);
+    let bundle = synth_anm_bundle(&[(10, 2), (10, 5), (10, 7)]);
+    let drawn = |w: &World| w.npcs.clip_players[&1].frame_count();
+    let mut w = World::new();
+    w.mode = SceneMode::Field;
+    w.seed_field_channels(&man_file, &man);
+    let walk = FieldClipPlayer::from_record(&bundle, 2).unwrap();
+    w.bind_npc_clip_cursor(1, 3, &walk);
+    w.set_npc_clip_players([(1, walk)].into());
+    assert_eq!(drawn(&w), 7);
+
+    w.seat_npc_run_anim(1, 2);
+    assert!(w.install_cutscene_timeline_record(&man_file, &man, 1, 0, false));
+    w.run_field_npc_clips(Some(&bundle), None, |_| Some(false));
+    assert_eq!(w.npcs.clip_cursors[&1].anim_id, 2);
+    assert_eq!(drawn(&w), 5, "the drawn clip follows the script's move");
+}

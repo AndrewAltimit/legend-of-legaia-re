@@ -1,6 +1,7 @@
 //! The window surface and its device: instance, adapter, device + queue,
 //! swapchain format and the configured surface.
 
+use super::super::window_surface::{MakeSurface, WindowSurface, configure, make_surface};
 use super::*;
 
 /// The configured surface and the device it presents from.
@@ -11,8 +12,8 @@ pub(crate) struct SurfaceParts {
     pub(crate) adapter_line: String,
     /// The adapter's identity, which keys its pipeline cache.
     pub(crate) adapter_info: wgpu::AdapterInfo,
-    /// `None` for [`open_offscreen`], which presents nothing.
-    pub(crate) surface: Option<wgpu::Surface<'static>>,
+    /// Empty for [`open_offscreen`], which presents nothing.
+    pub(crate) surface: WindowSurface,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
     pub(crate) config: wgpu::SurfaceConfiguration,
@@ -59,9 +60,8 @@ where
         backends: wgpu::Backends::PRIMARY,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
     });
-    let surface = instance
-        .create_surface(window)
-        .context("create wgpu surface")?;
+    let make = make_surface(window);
+    let surface = make(&instance)?;
     crate::profile::startup("instance + surface");
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
@@ -78,7 +78,9 @@ where
         .await
         .context("request device")?;
     crate::profile::startup("device");
-    let mut parts = configure_surface(instance, surface, &adapter, device, queue, width, height);
+    let size = (width, height);
+    let mut parts =
+        configure_surface(instance, (surface, make), &adapter, device, queue, size).await?;
     parts.upscaler_reason = upscaler_reason;
     Ok(parts)
 }
@@ -113,23 +115,87 @@ pub(crate) fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescript
     }
 }
 
-/// Log the adapter and configure `surface` on `device` at `width` x
-/// `height`; no upscaler.
-pub(crate) fn configure_surface(
+/// How often a start asks the driver for the window's swapchain before it
+/// gives up. A refusal can take the driver five seconds to give, so the last
+/// one comes after half a minute at most.
+const TRIES: u32 = 6;
+
+/// Log the adapter and configure the surface on `device` at `size`; no
+/// upscaler.
+///
+/// The driver can refuse the swapchain of a window that is perfectly good:
+/// NVIDIA's waits about five seconds for the display server and then fails,
+/// which on a machine with every core busy happens now and then. So a refusal
+/// is not the end of the start: the surface is made again from the window and
+/// asked for again, [`TRIES`] times.
+pub(crate) async fn configure_surface(
     instance: wgpu::Instance,
-    surface: wgpu::Surface<'static>,
+    (surface, make): (wgpu::Surface<'static>, MakeSurface),
     adapter: &wgpu::Adapter,
     device: wgpu::Device,
     queue: wgpu::Queue,
-    width: u32,
-    height: u32,
-) -> SurfaceParts {
+    size: (u32, u32),
+) -> Result<SurfaceParts> {
     let info = adapter.get_info();
     let adapter_line = adapter_line(&info);
     legaia_app_theme::crash_report::set_gpu(&adapter_line);
     log::info!("wgpu adapter: {adapter_line}");
 
+    let mut surface = Some(surface);
+    let mut tried = 0;
+    let (surface, config, view_format) = loop {
+        tried += 1;
+        // The refused one is gone before the next is made: a window has one
+        // swapchain at a time.
+        let made = match surface.take() {
+            Some(s) => Ok(s),
+            None => make(&instance),
+        };
+        let why = match made {
+            Ok(s) => match first_configure(&s, adapter, &device, size).await {
+                Ok((config, view_format)) => break (s, config, view_format),
+                Err(e) => e,
+            },
+            Err(e) => format!("{e:#}"),
+        };
+        log::warn!("window: the graphics driver refused its picture (try {tried}): {why}");
+        if tried == TRIES {
+            anyhow::bail!(super::super::window_surface::WINDOW_REFUSED);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        std::thread::sleep(std::time::Duration::from_millis(150 << tried));
+    };
+    super::super::gpu_time::init(&device, &queue);
+    Ok(SurfaceParts {
+        instance,
+        adapter_line,
+        adapter_info: info,
+        surface: WindowSurface::new(surface, make),
+        device,
+        queue,
+        config,
+        view_format,
+        upscaler: None,
+        upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
+    })
+}
+
+/// Pick the swapchain's settings and configure `surface` with them: the
+/// settings and the format the frame is viewed as, or why the driver refused.
+async fn first_configure(
+    surface: &wgpu::Surface<'static>,
+    adapter: &wgpu::Adapter,
+    device: &wgpu::Device,
+    (width, height): (u32, u32),
+) -> Result<(wgpu::SurfaceConfiguration, wgpu::TextureFormat), String> {
     let caps = surface.get_capabilities(adapter);
+    let Some(&alpha_mode) = caps
+        .alpha_modes
+        .first()
+        .filter(|_| !caps.formats.is_empty())
+    else {
+        return Err("no surface format offered".into());
+    };
     #[cfg(feature = "test-control")]
     super::super::test_control::note_surface_usages(caps.usages);
     let (format, view_format) = choose_surface_format(&caps.formats);
@@ -152,31 +218,15 @@ pub(crate) fn configure_surface(
         height: height.max(1),
         present_mode,
         desired_maximum_frame_latency: 2,
-        alpha_mode: caps.alpha_modes[0],
+        alpha_mode,
         view_formats: if view_format == format {
             vec![]
         } else {
             vec![view_format]
         },
     };
-    {
-        // Another renderer of this process can be warming up already.
-        let _driver = super::super::pipes::driver_lock();
-        surface.configure(&device, &config);
-    }
-    super::super::gpu_time::init(&device, &queue);
-    SurfaceParts {
-        instance,
-        adapter_line,
-        adapter_info: info,
-        surface: Some(surface),
-        device,
-        queue,
-        config,
-        view_format,
-        upscaler: None,
-        upscaler_reason: super::super::temporal_aa::dlss_build_reason(),
-    }
+    configure(surface, device, &config).await?;
+    Ok((config, view_format))
 }
 
 /// An adapter in one line: its name, type, backend and driver.
@@ -217,7 +267,7 @@ pub(super) async fn open_offscreen(format: wgpu::TextureFormat) -> Result<Surfac
         instance,
         adapter_line: adapter_line(&info),
         adapter_info: info,
-        surface: None,
+        surface: WindowSurface::none(),
         device,
         queue,
         config: wgpu::SurfaceConfiguration {

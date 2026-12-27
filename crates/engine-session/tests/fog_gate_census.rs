@@ -391,7 +391,11 @@ fn the_fog_step_follows_the_hosts_scripted_shot() {
     };
     session.field_fog_shot = Some(shot);
     // No record: the shot is stale and the follow frame stands.
+    session.host.world.fog.pending_dt = 90;
     let _ = session.step_field_fog([0.0, 0.0]);
+    // A closed gate still spends the passes' steps: the first walk after a
+    // script raises it ages the sheets by that pass alone.
+    assert_eq!(session.host.world.fog.pending_dt, 0);
     session.host.world.fog.gate = true;
     let _ = session.step_field_fog([0.0, 0.0]);
     assert_ne!(session.host.world.fog.depth_view, Some(shot));

@@ -16,9 +16,8 @@
 //! pages run Settings, Cheats (`window::cheats_panel`), Scenes
 //! (`window::scenes_panel`), Tools (`window::tools_panel`), then the key list.
 //!
-//! The browser play page has no twin of this page and needs none: its
-//! *Visual enhancements* panel and sound sliders sit beside the canvas, in
-//! reach of the mouse without leaving the game.
+//! The browser play page's twin is its own option panels, shown in a sheet
+//! over the picture on `?` or the same chord (`site/js/play-settings-panel.js`).
 
 use super::*;
 use crate::launcher::{LauncherSettings, OptionRow};
@@ -990,11 +989,18 @@ impl PlayWindowApp {
         };
     }
 
+    /// Whether `row` shows the value of the run in play. *All options back
+    /// to default* passes such a row by: it is the run's rule, not an option.
+    fn run_owns(&self, row: OptionRow) -> bool {
+        row.run_setting().is_some() && self.session.host.world.run_in_play()
+    }
+
     /// The rows of the page off their first-start value.
     fn settings_off_default(&self) -> usize {
-        let switches = self.live_switches();
+        let switches = self.start_switches();
         settings_rows()
             .iter()
+            .filter(|r| !self.run_owns(**r))
             .filter(|r| !r.is_default(&self.options_state, &switches))
             .count()
     }
@@ -1011,7 +1017,10 @@ impl PlayWindowApp {
             if self.settings_off_default() == 0 {
                 break;
             }
-            for i in 0..settings_rows().len() {
+            for (i, &row) in settings_rows().iter().enumerate() {
+                if self.run_owns(row) {
+                    continue;
+                }
                 self.settings_cursor = i;
                 self.reset_setting();
             }
@@ -1039,11 +1048,12 @@ impl PlayWindowApp {
         // Out of the session switch first: its option pins would otherwise
         // put the player's own values back over the reset ones.
         self.set_retail(false);
-        let mut switches = self.live_switches();
+        // The starting values, not a run's own: the run keeps its rules.
+        let mut switches = self.start_switches();
         let before = switches.switches;
         OptionRow::Preset.reset(&mut self.options_state, &mut switches);
         self.set_psx_render(switches.switches.psx_render);
-        self.set_world_switches(&switches.switches);
+        self.set_start_switches(&switches.switches);
         self.remember_switch(|stored| copy_changed(&before, &switches.switches, stored));
         self.dynamic_lighting = self.options_state.enhanced_lighting;
         if let Some(r) = self.win.renderer.as_ref() {
@@ -1062,7 +1072,7 @@ impl PlayWindowApp {
         ),
     ) {
         let row = settings_rows()[self.settings_cursor];
-        if self.retail_session() && row.overridden_by_retail() {
+        if self.held_by_retail(row) {
             return;
         }
         if row == OptionRow::EnhancedLighting {
@@ -1115,8 +1125,7 @@ impl PlayWindowApp {
                 self.show_notice(note);
             }
             _ if !row.is_game_option() => {
-                self.set_world_switches(&switches.switches);
-                self.remember_switch(|stored| copy_changed(&before, &switches.switches, stored));
+                self.take_switch_edit(before, switches.switches);
                 return;
             }
             _ => {}
@@ -1173,9 +1182,61 @@ impl PlayWindowApp {
         }
     }
 
-    /// The launch switches the page shows and changes, as they stand: the
-    /// window's PSX look and the shared world switch set the launch applied.
+    /// The launch switches the page shows and changes: [`Self::start_switches`]
+    /// with the run's own values, while one is in play, in the rows it
+    /// shares ([`OptionRow::run_setting`]).
     pub(super) fn live_switches(&self) -> LauncherSettings {
+        let mut s = self.start_switches();
+        let world = &self.session.host.world;
+        if world.run_in_play() {
+            s.switches.set_shared(&world.run_values());
+        }
+        s
+    }
+
+    /// The value row `row` shows. The preset row speaks for the starting
+    /// values, which a run's own do not move.
+    pub(super) fn row_value(&self, row: OptionRow, live: &LauncherSettings) -> String {
+        if row == OptionRow::Preset {
+            return row.value(&self.options_state, &self.start_switches());
+        }
+        row.value(&self.options_state, live)
+    }
+
+    /// Whether *No enhancements* holds `row`: a run's own values are its
+    /// rules, which it leaves in force.
+    pub(super) fn held_by_retail(&self, row: OptionRow) -> bool {
+        self.retail_session()
+            && row.overridden_by_retail()
+            && !(row.run_setting().is_some() && self.session.host.world.run_in_play())
+    }
+
+    /// Take a row's edit from `before` to `after` (both as
+    /// [`Self::live_switches`] shows them): a run's own values go to the run
+    /// and its saves, the rest to the session and the launcher's file.
+    fn take_switch_edit(
+        &mut self,
+        mut before: legaia_engine_session::session_switches::PersistedSwitches,
+        mut after: legaia_engine_session::session_switches::PersistedSwitches,
+    ) {
+        let world = &mut self.session.host.world;
+        if world.run_in_play() {
+            let (was, now) = (before.shared(), after.shared());
+            if was != now {
+                world.set_run_values(now);
+            }
+            let start = self.start_switches().switches.shared();
+            before.set_shared(&start);
+            after.set_shared(&start);
+        }
+        self.set_start_switches(&after);
+        self.remember_switch(|stored| copy_changed(&before, &after, stored));
+    }
+
+    /// The launch switches as they stand: the window's PSX look and the
+    /// shared world switch set the launch applied. The settings a run shares
+    /// are the next New Game's starting values here.
+    fn start_switches(&self) -> LauncherSettings {
         let mut s = LauncherSettings::default();
         s.switches.psx_render = self.psx_render;
         if let Some(sw) = &self.launch_switches {
@@ -1188,7 +1249,7 @@ impl PlayWindowApp {
     /// saved-chain Arts list, the gameplay tweaks and battle tuning) into
     /// the session's shared set and re-apply it - what the play page's boxes
     /// do through `apply_page_toggles`. Retail still masks every one.
-    fn set_world_switches(
+    fn set_start_switches(
         &mut self,
         p: &legaia_engine_session::session_switches::PersistedSwitches,
     ) {
@@ -1351,7 +1412,6 @@ impl PlayWindowApp {
         let flip = self.flip_hint(FLIP_TO);
         put(&mut out, &flip, (right - width(&flip), Y0 + 1), text);
         let switches = self.live_switches();
-        let retail = switches.switches.retail;
         let mut y = Y0 + HEAD_H;
         let scroll = scroll_to_cursor(self.settings_scroll, self.settings_cursor);
         if settings_len() > SETTINGS_SHOWN
@@ -1387,7 +1447,7 @@ impl PlayWindowApp {
             }
             // Under *No enhancements* a row it holds reads "Original",
             // faint, as on the launcher, and does not step.
-            let muted = retail && row.overridden_by_retail();
+            let muted = self.held_by_retail(*row);
             // A row another row switches off reads faint, as on the
             // launcher; its value still steps.
             let idle = !muted
@@ -1412,7 +1472,7 @@ impl PlayWindowApp {
             } else if *row == OptionRow::EnhancedLighting {
                 if self.dynamic_lighting { "On" } else { "Off" }.to_string()
             } else {
-                row.value(&self.options_state, &switches)
+                self.row_value(*row, &switches)
             };
             // The launcher's value inks (`chrome::option_value`), so a row
             // reads alike in both lists.
@@ -1480,9 +1540,12 @@ impl PlayWindowApp {
             return out;
         };
         // A faint row says why, in the launcher's words after its help.
-        let reason = row
-            .faint_reason(&self.options_state, &switches)
-            .or_else(|| self.quality_reason(row));
+        let reason = if self.held_by_retail(row) {
+            Some(crate::launcher::RETAIL_HOLDS_ROW)
+        } else {
+            row.inactive_reason(&self.options_state, &switches)
+        };
+        let reason = reason.or_else(|| self.quality_reason(row));
         // The UI layout row shows its presets as pictures beside a shorter
         // help: the picker's schematic previews (`ui_layout::preset_thumbnail`),
         // and its reason on the line under them.
@@ -1498,7 +1561,13 @@ impl PlayWindowApp {
             let help = if row == OptionRow::AutoQuality {
                 self.quality_help()
             } else {
-                panel_help(row.help(), reason)
+                let note = row.run_setting().and_then(|s| {
+                    legaia_engine_session::run_rules::run_setting_note(&self.session.host.world, s)
+                });
+                match note {
+                    Some(note) => run_row_help(row.help(), &note),
+                    None => panel_help(row.help(), reason),
+                }
             };
             (
                 wrap_lines(&self.panel_words(&help), WIDTH - 12, &width),
@@ -1592,6 +1661,15 @@ pub(super) fn panel_help(help: &str, reason: Option<&str>) -> String {
     }
 }
 
+/// A run's own row's help: the launcher's, with what the value is to the run
+/// (`note`) in place of what it is to a new game.
+fn run_row_help(help: &str, note: &str) -> String {
+    let help = help
+        .strip_suffix(crate::launcher::NEW_GAMES)
+        .map_or(help, str::trim_end);
+    format!("{help} {note}")
+}
+
 /// The *UI layout* row's help beside its previews: the launcher's sentence
 /// does not fit the narrower band, and the pictures say the rest.
 const UI_LAYOUT_PANEL_HELP: &str = "Where the HUD sits in a wide frame.";
@@ -1641,7 +1719,8 @@ pub(super) fn copy_changed(
     let (b, a) = (table(before), table(after));
     let mut out = table(stored);
     for key in b.keys().chain(a.keys()) {
-        if b.get(key) == a.get(key) {
+        // What the file carries for older saves is no row's.
+        if key == "carried" || b.get(key) == a.get(key) {
             continue;
         }
         match a.get(key) {
@@ -1653,8 +1732,10 @@ pub(super) fn copy_changed(
             }
         }
     }
-    if let Ok(p) = toml::Value::Table(out).try_into() {
-        *stored = p;
+    if let Ok(p) = toml::Value::Table(out)
+        .try_into::<legaia_engine_session::session_switches::PersistedSwitches>()
+    {
+        *stored = p.keeping_carried(stored);
     }
 }
 
@@ -1782,6 +1863,51 @@ mod tests {
         assert!(!stored.flee_exp && stored.jewel_fix);
     }
 
+    /// What the file carries for older saves survives every edit, and an
+    /// edit of a shared row does not start a hand-over of its own.
+    #[test]
+    fn a_switch_change_leaves_what_the_file_carries() {
+        use legaia_engine_run_rules::values::RunValues;
+        use legaia_engine_session::session_switches::PersistedSwitches;
+        let before = PersistedSwitches::default();
+        let mut after = before;
+        after.exp_rate_permille = Some(2000);
+        for carried in [
+            None,
+            Some(RunValues {
+                gold_permille: 3000,
+                ..RunValues::RETAIL
+            }),
+        ] {
+            let mut stored = PersistedSwitches {
+                carried,
+                ..Default::default()
+            };
+            copy_changed(&before, &after, &mut stored);
+            assert_eq!(stored.exp_rate_permille, Some(2000));
+            assert_eq!(stored.carried, carried);
+            copy_changed(&after, &before, &mut stored);
+            assert_eq!((stored.exp_rate_permille, stored.carried), (None, carried));
+        }
+    }
+
+    /// In a run a shared row's help says what the value is to the run, not
+    /// to a new game.
+    #[test]
+    fn a_runs_row_names_the_run() {
+        for row in SETTINGS_ROWS {
+            assert_eq!(
+                row.run_setting().is_some(),
+                row.help().ends_with(crate::launcher::NEW_GAMES),
+                "{row:?}"
+            );
+        }
+        assert_eq!(
+            run_row_help(OptionRow::ExpRate.help(), "This run."),
+            "Multiplies the experience from every monster. This run."
+        );
+    }
+
     #[test]
     fn the_row_list_scrolls_to_keep_the_cursor_shown() {
         let n = SETTINGS_ROWS.len();
@@ -1881,6 +2007,28 @@ mod tests {
                     let lines = wrap_lines(&help, WIDTH - 12, &width);
                     assert!(lines.len() <= HELP_LINES, "{row:?}: {lines:?}");
                 }
+            }
+            // A run's row, with the longest note it can carry.
+            for row in SETTINGS_ROWS
+                .into_iter()
+                .filter(|r| r.run_setting().is_some())
+            {
+                let extra = match row {
+                    OptionRow::SpiritAp | OptionRow::DamageAp => {
+                        "This run's own value. The AP gain rule, x0.75, applies to it."
+                    }
+                    OptionRow::EnemyStats => {
+                        "This run is on Nightmare; a change makes it Custom. New Game+ adds to it."
+                    }
+                    OptionRow::ExpRate | OptionRow::GoldRate => {
+                        "This run is on Nightmare; a change makes it Custom. The expansion pays \
+                         x1.25 on top."
+                    }
+                    _ => "This run is on Nightmare; a change makes it Custom.",
+                };
+                let help = run_row_help(row.help(), extra);
+                let lines = wrap_lines(&help, WIDTH - 12, &width);
+                assert!(lines.len() <= HELP_LINES, "{row:?}: {lines:?}");
             }
             // A faint row's help with its reason after it.
             let mut over = Vec::new();

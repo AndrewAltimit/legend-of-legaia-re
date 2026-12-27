@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; <a href="cast-module-camera.html">the camera</a> &middot; cast by cast</div>
   <h1>Cast modules: the camera of each enemy cast</h1>
-  <p class="lede">One entry per capture-class cast (a monster special) whose camera or spawn calls the port carries: its shots and drifts, the countdown word that times its arms, and the effect records its arms create. Longer accounts of single casts are in the notes each entry links to. The words used are the <a href="cast-module-camera.html#terms">terms</a> of the camera page.</p>
+  <p class="lede">One entry per capture-class cast (a monster special) whose camera or spawn calls the port implements: its shots and drifts, the countdown word that times its arms, and the effect records its arms create. Longer accounts of single casts are in the notes each entry links to. The terms used are defined under <a href="cast-module-camera.html#terms">terms</a> on the camera page.</p>
 </header>
 
 <section class="doc-section" id="framings-by-body">
   <h2>Casts</h2>
-  <p>Each entry is one <em>body</em>: a module image can hold several, one per action id. <strong>Shots and drifts</strong> gives the camera arm by arm; <strong>Countdown</strong> names the word in the module's image that gates the arms and how it is seeded; <strong>Arms that seat</strong> and <strong>Stager</strong> list the spawn calls. An entry without spawn rows creates its records as described in its notes, or has them placed as one set (<a href="#capture-band-spawns">below</a>).</p>
+  <p>Each entry is one <em>body</em>: a module image can hold several, one per action id. <strong>Shots and drifts</strong> gives the camera arm by arm; <strong>Countdown</strong> names the word in the module's image that times the arms, and its starting value; <strong>Arms that seat</strong> and <strong>Stager</strong> list the spawn calls. An entry without spawn rows creates its records as described in its notes, or has them placed as one set (<a href="#capture-band-spawns">below</a>).</p>
   <div class="knob-find" data-noun="casts" hidden>
     <input type="search" placeholder="Filter: a cast, a PROT entry, an action id, an address" aria-label="Filter the casts" autocomplete="off">
     <button type="button">Open all</button>
@@ -18,7 +18,7 @@
   <span id="0936-0x4b-hyper-crush-0x801f69d8-single_body"></span>
   <dl class="kv">
     <dt>Shots and drifts</dt><dd><ul><li>Arm 0's <code>0x40</code>-frame shot (pitch <code>-0x40</code>, TR <code>(-0x100, 0x500, 0x400)</code>)</li><li>Arm 1 re-issues a <code>0x40</code>-frame shot every pass off the module word</li><li>Arm 2's cut (pitch <code>0xC0</code>, yaw <code>0xF00 - facing</code>, TR <code>(0x800, 0x500, 0x800)</code>)</li><li>Arm 4's TR y shake (<code>0x580</code> odd passes, <code>0x500</code> even)</li><li>Arm 5's cut on the point ahead of the caster</li><li>TR z drifts <code>4s</code> / <code>2s</code> / <code>s</code> on arms 6..8</li><li>Arms 5 and 6 draw sixteen streak ribbons (trail <code>4</code>) round the arm-3 point off the ring word <code>0x801F8178</code></li></ul></dd>
-    <dt>Countdown</dt><dd><ul><li><code>0x801F8174</code></li><li>The chain carries the phase. Arm 4 leaves on its sixth pass (<code>0x801F817C</code>), which the director holds</li><li>Arms 1 and 3 seat three and eight records on points <code>(104, 88)</code> and <code>(449, 134)</code> off the caster's facing</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8174</code></li><li>The chain keeps the phase. Arm 4 ends on its sixth pass (<code>0x801F817C</code>), which the director waits for</li><li>Arms 1 and 3 seat three and eight records on points <code>(104, 88)</code> and <code>(449, 134)</code> off the caster's facing</li></ul></dd>
   </dl>
   <p>In detail: <a href="cast-module-camera-notes.html#0936-hyper-crush-and-0937-hyper-lightning">Hyper Crush and Hyper Lightning</a>.</p>
     </div>
@@ -29,7 +29,7 @@
   <span id="0937-0x4c-hyper-lightning-0x801f69d8-single_body"></span>
   <dl class="kv">
     <dt>Shots and drifts</dt><dd><ul><li>Arms 0 and 1 are Hyper Crush's on their own three records</li><li>Arm 2's cut (pitch <code>-0x20</code>, yaw <code>0x900 - facing</code>, TR <code>(0x1C0, 0x480, 0x800)</code>, <code>0x20</code> frames) with the party hidden and six records <code>600</code> ahead of the caster at height <code>-0x166</code></li><li>Arm 4's five more</li><li>Arm 5 turns the victim to the caster and cuts on it (yaw <code>0xA80 - facing</code>, TR <code>(0, 0x480, 0x500)</code>), shows it, hides the caster and seats two records on it</li><li>TR z <code>+4s</code> on arms 4 / 5, <code>+s</code> on arm 6</li><li>Arm 7 pushes TR z <code>+s</code> until its first hit, then re-cuts every pass to the victim (TR <code>(0, 0x480, 0x800)</code>), each hit flashing it</li><li><code>0xFF</code> shows the caster again</li></ul></dd>
-    <dt>Countdown</dt><dd><ul><li><code>0x801F8090</code></li><li>The chain (<code>HYPER_LIGHTNING_CHAIN</code>) carries the phase</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F8090</code></li><li>The chain (<code>HYPER_LIGHTNING_CHAIN</code>) keeps the phase</li></ul></dd>
   </dl>
   <p>In detail: <a href="cast-module-camera-notes.html#0936-hyper-crush-and-0937-hyper-lightning">Hyper Crush and Hyper Lightning</a>.</p>
     </div>
@@ -199,7 +199,7 @@
   <span id="0956-0x75-paralyzing-wave-0x801f69d8"></span>
   <dl class="kv">
     <dt>Shots and drifts</dt><dd><ul><li>Arm 0's cut on the caster's display pair (TR <code>(0, 0x280, ctx[+0x6D0] / 2)</code>), every seat hidden but the caster, four records on the shot</li><li>Arm 1's cut on the victim (TR <code>(0, 0x380, 0x600)</code>), the victim shown and the caster hidden, three records after the pool flush</li><li>TR z <code>+s / 2</code> on arms 1..3</li><li>Arm 3 raises the pooled parts' level to <code>0x1000</code>, which ends the cast, and its leaving pass still drains the countdown by its whole step (<code>0x801F7148..0x801F71B0</code>)</li></ul></dd>
-    <dt>Countdown</dt><dd><ul><li><code>0x801F86A0</code>, seeded <code>scalar &lt;&lt; 8</code></li><li>The chain (<code>WATER_HAZARD_75_CHAIN</code>) carries the phase</li></ul></dd>
+    <dt>Countdown</dt><dd><ul><li><code>0x801F86A0</code>, seeded <code>scalar &lt;&lt; 8</code></li><li>The chain (<code>WATER_HAZARD_75_CHAIN</code>) keeps the phase</li></ul></dd>
   </dl>
     </div>
   </details>
@@ -322,9 +322,9 @@
 
 <section class="doc-section" id="capture-band-spawns">
   <h2>When the effect records appear</h2>
-  <p>A capture module's effect records appear from state <code>0x70</code> on. The capture band's pager (<code>0x6E</code>) only streams the module image in, and nothing of the module is on screen through <code>0x6E</code> / <code>0x6F</code> (<code>che_delilas_megaton_press_mid_cast</code> holds <code>0x6F</code> with no part alive).</p>
-  <p>A module whose arms are not ported seats its whole record set at the caster on the band's first <code>0x70</code> tick, where its first arm runs (<code>CastFxState::capture_fx_pending</code>). Seated at the pager, the records would draw through the fade and run out before the arms that seat them.</p>
-  <p>The casts above that list <em>Arms that seat</em> instead make their spawn calls on the passes their arms make them inside <code>0x70</code> (<code>cast_module_camera::capture_arm_spawns</code>, keyed on the module and the body the trampoline picks, <code>capture_spawns_per_arm</code>), which also keeps the records of a cell's other bodies off the screen.</p>
+  <p>A capture module's effect records appear from state <code>0x70</code> on. State <code>0x6E</code> of the capture band only loads the module image, and no part of the module is on screen during <code>0x6E</code> / <code>0x6F</code> (<code>che_delilas_megaton_press_mid_cast</code> holds <code>0x6F</code> with no part alive).</p>
+  <p>A module whose arms are not ported seats its whole record set at the caster on the band's first <code>0x70</code> tick, where its first arm runs (<code>CastFxState::capture_fx_pending</code>). If they were created in state <code>0x6E</code>, the records would draw during the fade and end before the arms that create them.</p>
+  <p>The casts above that list <em>Arms that seat</em> instead make their spawn calls inside <code>0x70</code>, on the same passes as their arms in retail (<code>cast_module_camera::capture_arm_spawns</code>, keyed on the module and the body the trampoline picks, <code>capture_spawns_per_arm</code>), which also keeps the records of a cell's other bodies off the screen.</p>
 
 <p>The ported stagers run off the parts' own calls (<code>chaos_breath_cell_stager_spawns</code>, <code>guilty_cross_cell_stager_spawns</code>, <code>call_wave_stager_spawns</code>, <code>blade_breath_cell_stager_spawns</code>, <code>dead_end_crisis_stager_spawns</code>, via <code>World::run_part_stager_calls</code>) and only for the bodies above; the cells' other bodies (Chaos Breath, Glare, Curse All and the rest of their cells) keep the whole-set placement.</p>
 <p>Big Wave's arm 6 also ORs <code>0x20</code> into <code>+0x52</code> of the first two records it seats (<code>0x801F7204..0x801F723C</code>), which lifts the model draw's origin near reject (<code>0x8001B1A8..0x8001B1DC</code>); a recording holds those two at view depths from <code>328</code>, so the reject never fires on them and the engine does not model it. The sheet whose table holds fewer packets than its mesh is drawn with a <a href="renderer-internals.html#mesh-leaf">raised <code>+0x42</code></a>.</p>
@@ -334,7 +334,7 @@
 <section class="doc-section" id="pool-flushes-by-body">
   <h2>Pool flushes by body</h2>
   <span id="curse-all-keeps-its-rings"></span>
-  <p>A pool flush (<code>jal 0x80050E74</code>) ends every pooled effect part, and it belongs to one body of a cell, not to the whole cell. The port keys each on the action (<code>capture_arm_flushes_pool_for</code>).</p>
+  <p>A pool flush (<code>jal 0x80050E74</code>) ends every pooled effect part, and it is made by one body of a cell, not by the whole cell. The port keys each on the action (<code>capture_arm_flushes_pool_for</code>).</p>
   <div class="table-wrap">
   <table class="compact stack">
     <thead><tr><th>Cell</th><th>Bodies that flush</th><th>Bodies that do not</th></tr></thead>
@@ -354,13 +354,13 @@
   <h2>Struck seats' facing</h2>
   <span id="what-a-row-sweep-turns"></span>
   <p>Nine capture modules turn each party seat their hit loop damages away from the source of the blast. The store sits behind the same HP and Stone tests: <code>FUN_80019B28</code> from the source to the seat, <code>+ 0x800</code>, into <code>+0x46</code>. The source is the caster's live pair, except in Stone Circle (PROT 0941, <code>0x801F7034</code>) and Genocidal Cannon (PROT 0963, <code>0x801F7CDC</code>), which blast outward from the battle's origin.</p>
-  <p>The knockdown's root motion runs along the heading, so the store decides where the seat lands and which way it faces when it gets up. The store sites are the table on <code>capture_sweep_turn</code>; the port is <code>World::turn_swept_seats</code>. Grade <code>disassembly</code>, with <code>capture</code> on the Stone Circle, Shadow Break and Neo Star Slash films.</p>
+  <p>The knockdown's root motion runs along the heading, so the store determines where the member lands and which way they face when they get up. The store sites are the table on <code>capture_sweep_turn</code>; the port is <code>World::turn_swept_seats</code>. Grade <code>disassembly</code>, with <code>capture</code> on the Stone Circle, Shadow Break and Neo Star Slash films.</p>
 </section>
 
 <section class="doc-section" id="names-after-a-split">
   <h2>Names after a split</h2>
   <span id="split-names-and-records"></span>
-  <p>PROT 0940's <code>0x50</code> / <code>0xAE</code> body (Divide and Clone) splits a monster in two. It seats no effect records. Divide runs the seat installer <code>FUN_80054CB0</code> with <code>ctx[+7]</code> raised, which leaves the earlier seat's name alone (<code>bne v0,zero</code> at <code>0x800550BC</code>): a lone slime keeps its plain name and the newcomer takes <code> B</code>. Clone then cuts the newcomer's name at the caster's length (<code>0x801F80FC..0x801F8120</code>), so both halves read the same. Nothing writes the new seat's tint weight <code>+0x0C</code>, so its white colour word tints nothing. Port: <code>SplitName</code>, <code>actor_names::seat_letters</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>PROT 0940's <code>0x50</code> / <code>0xAE</code> body (Divide and Clone) splits a monster in two. It seats no effect records. Divide runs the seat installer <code>FUN_80054CB0</code> with <code>ctx[+7]</code> raised, which leaves the earlier seat's name alone (<code>bne v0,zero</code> at <code>0x800550BC</code>): a lone slime keeps its plain name and the newcomer takes <code> B</code>. Clone then cuts the newcomer's name at the caster's length (<code>0x801F80FC..0x801F8120</code>), so both halves have the same name. Nothing writes the new seat's tint weight <code>+0x0C</code>, so its white colour word has no effect. Port: <code>SplitName</code>, <code>actor_names::seat_letters</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
 </section>
 <script src="../js/moved-ids.js"></script>
 <script src="../js/knob-filter.js"></script>

@@ -88,7 +88,7 @@ impl LegaiaRuntime {
     /// draws it through the overlay it already draws.
     pub fn play_net_join(&mut self, url: &str, room: &str, name: &str) -> String {
         let Some(code) = RoomCode::parse(room) else {
-            return "A room code is six letters and digits.".to_string();
+            return "Type the host's six-character code in Room code.".to_string();
         };
         let Some(host) = self.scene_host.host() else {
             return "Load a scene first.".to_string();

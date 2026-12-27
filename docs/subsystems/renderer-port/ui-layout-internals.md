@@ -2,9 +2,12 @@
 
 Part of [the port's wgpu renderer](../renderer-port.md): how the [layout presets](ui-layout-presets.md) find a screen's windows and follow them while they move.
 
-A preset only has to place a screen that stands still. Most of this page is about the frames in between: windows slide, cross each other and are cut at the stage's edge, and the stage's edge is no longer the picture's. Three ideas carry the design:
+A preset only has to place a screen that is not moving. Most of this page is about the
+frames in between: windows slide, cross each other and are cut at the stage's edge, and
+the stage's edge is no longer the picture's. The design rests on three rules:
 
-- a draw is known by the window or piece its builder made it for, and not by where it stands;
+- a draw is identified by the window or piece its builder made it for, and not by its
+  position;
 - a screen is measured at rest, so its size and place are the same on every frame of a slide;
 - clipping and overlap are worked out after the placement, where the windows really are.
 
@@ -12,7 +15,11 @@ A preset only has to place a screen that stands still. Most of this page is abou
 
 The draws of one family are its texts and chrome sprites in one call. They join into one element where their rects overlap over half of the smaller quad. The readout and the message windows also join where rects share an edge, because their empty windows have no glyph over their pieces. A quad that covers most of the stage joins nothing and stays.
 
-A window's 9-slice and its glyphs therefore move as one, and the abutting roster panels (`7`, `109`, `211`, each 102 wide) stay three. In the battle HUD, window borders that cross by a row stay apart, and so do the panels that sink under the bar rising through them. A looser rule chained those panels into one element for the crossing, through a label that overlapped the bar's plate by a quarter.
+A window's 9-slice and its glyphs therefore move as one, and the abutting roster panels
+(`7`, `109`, `211`, each 102 wide) stay three. In the battle HUD, window borders that
+cross by a row stay apart, and so do the panels that sink under the bar rising through
+them. A looser rule joined those panels into one element for the crossing, through a
+label that overlapped the bar's plate by a quarter.
 
 ## Windows as elements
 
@@ -27,10 +34,18 @@ The windows of the pause menu and the shops abut exactly (the visible gap is the
 
 - A draw belongs to the smallest window holding all of it, else to the smallest holding its centre.
 - Windows that overlap at home move as one, such as the Equip page's list under its main window.
-- Draws in no listed window join among themselves, and a cursor-sized one rides with the nearest window.
+- Draws in no listed window join among themselves, and a cursor-sized one moves with the
+  nearest window.
 - Rules claim a window by its home rect, so a sliding window keeps its rule.
 
-**Modal windows.** A `WindowRole::Modal` window stands about the frame's centre and the columns under it hold still. It is never joined with the windows its rect overlaps. The pause menu's are the Door of Light and Incense confirms and the spell-level and art-learned notices (`pause_menu::is_modal_window`). In the shops it is the Point Card toast that a buy raises over both columns. No rect tells a modal window's draws from the fill tiles of the window under it, so the composition names them (`PauseMenuDraws::modal`, `Measure::modals`), and the text under it is cut where the layout puts the window (`occlude_placed`).
+**Modal windows.** A `WindowRole::Modal` window is placed about the frame's centre and
+the columns under it do not move. It is never joined with the windows its rect overlaps.
+The pause menu's are the Door of Light and Incense confirms and the spell-level and
+art-learned notices (`pause_menu::is_modal_window`). In the shops it is the Point Card
+toast that a buy raises over both columns. No rect tells a modal window's draws from the
+fill tiles of the window under it, so the composition names them
+(`PauseMenuDraws::modal`, `Measure::modals`), and the text under it is cut where the
+layout puts the window (`occlude_placed`).
 
 **Reserved windows.** The Door of Wind's list closes the Items tab. The layout still measures the screen with that tab (`WindowRole::Reserved`), so the screen keeps its scale.
 
@@ -38,10 +53,18 @@ The windows of the pause menu and the shops abut exactly (the visible gap is the
 
 ## Two screens at once
 
-A screen change runs two screens together. The windows the press closes slide out to their parks (the carry, `PauseScreenCarry`) while the new screen's windows slide in.
+A screen change runs two screens together. The windows the press closes slide out to
+their off-stage parking positions while the new screen's windows slide in. The code
+calls the leaving windows the carry (`PauseScreenCarry`).
 
-- **Placed apart.** Each window carries its role (`WindowRole`). The leaving screen is placed as the composition it was while it was up, and the open screen as its own, so neither moves the other where they overlap. The carry names its draws (`PauseScreenCarry::carried`, the head of each list).
-- **Parked windows.** On the frame a press requests a screen, the walker's list stands every window that any screen's program creates on its park. Those are `Parked`, and part of the screen only where something is drawn in them. Otherwise their homes, joined, would take the menu for one stage-sized composition.
+- **Placed apart.** Each window has a role (`WindowRole`). The leaving screen is placed
+  as the composition it was while it was up, and the open screen as its own, so neither
+  moves the other where they overlap. The carry names its draws
+  (`PauseScreenCarry::carried`, the head of each list).
+- **Parked windows.** On the frame a press requests a screen, the walker's list has
+  every window that any screen's program creates at its parking position. Those are
+  `Parked`, and part of the screen only where something is drawn in them. Otherwise
+  their homes, joined, would make the menu look like one stage-sized composition.
 - **Owners.** Both screens' draws reach the clip and the layout with their window named (`PauseScreenCarry::owners`, `Measure::owners`).
 - **Which window a leaving draw belongs to.** Where two closing windows' frames overlap at rest, a draw inside both belongs to the window of the draw before it. Each window's chrome and text are emitted as one run that starts at its top left, inside that window alone.
 
@@ -54,11 +77,15 @@ The hosts clip the pause menu to the stage before placing it, because a parked w
 **Rest boxes.** A rule with a rest box (`LayoutRule::keep`) keeps that box inside the frame instead of what it draws:
 
 - The battle HUD's rules carry theirs: the panels at row 164, the centre's windows between the plaque row and the panels' foot. The HUD's chips, panels and windows slide in and out in pieces, some already inside the stage while still moving.
-- The save rule keeps the whole slot-open screen from its first frame. A slot opened on a card stands about 210 stage rows high, which at an eighth larger overruns a 720- or 960-line surface, so there it keeps the stage's scale. The save group is placed by joining its draws and not by window, and that path honours `fit_height` too.
+- The save rule keeps the whole slot-open screen from its first frame. A slot opened on
+  a card is about 210 stage rows high, which at an eighth larger overruns a 720- or
+  960-line surface, so there it keeps the stage's scale. The save group is placed by
+  joining its draws and not by window, and that path honours `fit_height` too.
 
 **Other rules.** Without a rest box the nudge measures only the part of the rule's content inside the stage: its rows always, and its columns too for the joined families (battle, field readout, message windows), whose builders lay out inside the stage at rest. What lies past the stage's edge is in mid-slide, such as a roster panel dropping out at a round's turn or a command chip coming in from the side. It slides through the placement as it slides through the stage. The pause menu and the shops keep their columns, since a widened list window stands past the stage at rest.
 
-**Vertical moves.** The menu's rules move vertically as one, so a tab never parts from the window under it.
+**Vertical moves.** The menu's rules move vertically as one, so a tab never separates
+from the window under it.
 
 **Held edges.** An edge that a snap or a nudge holds to a frame line is that axis's reference line. Every draw of the rule maps by its offset from that edge, so the edge lands on the line's pixel exactly, and borders and glyphs keep their pixel distances from it while the content under the hold moves.
 
@@ -75,13 +102,25 @@ Each placed window's frame is read off the box its draws span before and after t
 
 **Shops.** The shops clip by window too where the layout places them (`ScreenInputs::clip_by_window`). Their windows cross in one column as a screen changes, one sliding out and one in, each stretched by its own distance. Every draw stays whole and names its window (`Measure::owners`), and `shop_screen::ShopStacking::place` puts the lower id on top where the windows were placed.
 
-**Save screen.** The Save screen coming in stands under the menu's windows sliding out. Its sprites draw before the menu's chrome. The hosts draw its texts after every sprite, so they are cut where those windows were placed (each given `pause_menu::UNDER_EVERY_WINDOW`). While the menu slides out, the new screen's own sprites and texts, which follow the carried ones, are placed by the save rule, so its tab, bar and pills stand where they settle.
+**Save screen.** The Save screen coming in is under the menu's windows sliding out. Its
+sprites draw before the menu's chrome. The hosts draw its texts after every sprite, so
+they are cut where those windows were placed (each given
+`pause_menu::UNDER_EVERY_WINDOW`). While the menu slides out, the new screen's own
+sprites and texts, which follow the carried ones, are placed by the save rule, so its
+tab, bar and pills are already at their final positions.
 
 ## Naming the pieces of the battle HUD
 
-The HUD builder names every piece to the layout by the draws it made for it: the trail's tabs, the plaques, the bar, the roster panels (`name_pieces`), the command chips (`battle_command_ui::chip_glides`) and the arts entry's direction chips. Named by where they stand, two pieces that crossed in a slide took each other's caps.
+The HUD builder names every piece to the layout by the draws it made for it: the trail's
+tabs, the plaques, the bar, the roster panels (`name_pieces`), the command chips
+(`battle_command_ui::chip_glides`) and the arts entry's direction chips. When they were
+identified by position, two pieces that crossed in a slide took each other's caps.
 
-- **Message banner.** Its fill columns, border runs and glyphs abut and do not overlap, so joined from the draws it fell into runs and two rules took its halves to the frame's two sides. The builder names it as one piece (`battle_hud_chrome::message_banner_glide`, a glide whose two seats are the banner's own, so its slide from above the stage rides along).
+- **Message banner.** Its fill columns, border runs and glyphs abut and do not overlap,
+  so joined from the draws it fell into runs and two rules took its halves to the
+  frame's two sides. The builder names it as one piece
+  (`battle_hud_chrome::message_banner_glide`, a glide whose start and end are both the
+  banner's own place, so its slide from above the stage is kept).
 - **Sparring prompts and Koru's strip** are sized to their text, so they go by the row they stand on and not by their width (`Glide::spanning`). A prompt on the top row takes the `prompt` rule, and one at the foot scales with the centre.
 
 ## Glides between rules
@@ -94,7 +133,8 @@ A glide may list its own draws (`Glide::members`), which are placed with it what
 
 ## Slides past the stage's sides
 
-Retail parks what it slides in from the side just past the 320-pixel stage, and in a widened picture those seats are inside the picture:
+Retail parks what it slides in from the side just past the 320-pixel stage, and in a
+widened picture those positions are inside the picture:
 
 | Piece | Parked at |
 |---|---|
@@ -102,7 +142,11 @@ Retail parks what it slides in from the side just past the 320-pixel stage, and 
 | Exit twins of `Begin` and `Reselect`, the commit log, the item, magic and arts lists, the Yes / No box | `x = 336` |
 | Menu and shop windows | their left and right parks |
 
-A piece on such a slide carries a `ui_layout::SideSlide`: its columns at rest, where it stands off them, and how far its other seat is. `place` stretches the slide evenly, from nothing at rest to as much as puts the piece past the picture's edge when it is at the stage's. The slide runs the same passes at one speed and lands where it did, and a piece wholly off the stage is off the picture on the same pass.
+A piece on such a slide has a `ui_layout::SideSlide`: its columns at rest, its current
+offset from them, and how far away its off-stage position is. `place` stretches the
+slide evenly, from nothing at rest to as much as puts the piece past the picture's edge
+when it is at the stage's. The slide takes the same number of passes at one speed and
+ends where it did, and a piece wholly off the stage is off the picture on the same pass.
 
 - The slide is measured through the rule that places the piece, so it holds under every preset and a modder's layout file.
 - Each chip has a slide of its own. A commit-log row's plates share one.
@@ -111,7 +155,16 @@ A piece on such a slide carries a `ui_layout::SideSlide`: its columns at rest, w
 - The save screen's pieces start further out by the same room (`SaveSelectOverlayView::side`).
 - The coin counter, the floor picker and the code lock each hand the layout their slide, so a window that parks past the stage's side comes in from past the picture's edge.
 
-**Minigame title banners.** Fishing's `HIT!`, `CATCH!` and line-break banners, the dance's `READY...` pair and the Baka Fighter's round banner also slide in from the sides. Retail starts them with their centre on the stage's edge or just past it, so part of the art is in view on the first pass. `ui_layout::banner_slide_x` keeps that: the same part shows at the picture's edge on the same pass, and the way to the landing seat is stretched evenly. It is a `SideSlide` over the banner's centre column, so past the edge the banner runs on at retail's rate. The minigames draw outside the layout's rules, so each builder takes the room past the stage's side (`side_room`), which is `0` at 4:3 and under *Original*. The Muscle Dome's `ROUND` banner fades in place and does not slide.
+**Minigame title banners.** Fishing's `HIT!`, `CATCH!` and line-break banners, the
+dance's `READY...` pair and the Baka Fighter's round banner also slide in from the
+sides. Retail starts them with their centre on the stage's edge or just past it, so part
+of the art is in view on the first pass. `ui_layout::banner_slide_x` keeps that: the
+same part shows at the picture's edge on the same pass, and the way to the final
+position is stretched evenly. It is a `SideSlide` over the banner's centre column, so
+past the edge the banner continues at retail's rate. The minigames draw outside the
+layout's rules, so each builder takes the room past the stage's side (`side_room`),
+which is `0` at 4:3 and under *Original*. The Muscle Dome's `ROUND` banner fades in
+place and does not slide.
 
 ## Case notes
 

@@ -128,6 +128,7 @@ fn the_deadly_rain_matches_the_module() {
                 Stop::Returned,
                 "scene {scene} frame {frame}"
             );
+            let spent = cpu.cost_pcsx();
 
             let recorded = std::mem::take(&mut draws.borrow_mut().1);
             let mut it = recorded.iter().copied();
@@ -140,6 +141,13 @@ fn the_deadly_rain_matches_the_module() {
                 "scene {scene} frame {frame}: retail drew more"
             );
             let at = format!("scene {scene} frame {frame}");
+            // The hooked `rand()` costs the run nothing, `55` cycles a call
+            // in the port's count.
+            assert_eq!(
+                spent,
+                u64::from(out.cycles) - 55 * recorded.len() as u64,
+                "{at}: cycles"
+            );
             let retail = cpu.mem.read(DROPS, RAIN_DROPS * 8);
             let want = drop_bytes(&port);
             assert!(

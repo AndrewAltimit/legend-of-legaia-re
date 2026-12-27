@@ -8,10 +8,10 @@
   <h2>Reading order</h2>
   <p>A newcomer needs these six pages. They follow one asset from the disc to the screen, and the other pages assume them.</p>
   <ol class="bullets">
-    <li><a href="disc.html">PSX disc geometry</a>: what a sector holds.</li>
-    <li><a href="prot.html">PROT.DAT archive</a>: the 1233 numbered entries that hold almost everything.</li>
+    <li><a href="disc.html">PSX disc geometry</a>: how a sector is laid out.</li>
+    <li><a href="prot.html">PROT.DAT archive</a>: the 1233 numbered entries that contain almost everything.</li>
     <li><a href="lzs.html">LZS compression</a>: how most entries are packed.</li>
-    <li><a href="scene-bundles.html">Scene bundles</a>: what a room loads at once.</li>
+    <li><a href="scene-bundles.html">Scene bundles</a>: what the game loads for one room.</li>
     <li><a href="tim.html">PSX TIM</a> and <a href="tmd.html">Legaia TMD</a>: a texture and a model.</li>
   </ol>
   <h3 id="look-up">Where to look something up</h3>
@@ -70,7 +70,7 @@
   <h3 id="page-shape">Page layout</h3>
   <p>The pages for formats on the disc share one order. Each page uses the parts it needs:</p>
   <ul class="bullets">
-    <li><strong>At a glance</strong> - where the format lives, its magic number if it has one, its size, the crate that parses it and how solid the decode is.</li>
+    <li><strong>At a glance</strong> - where the format is stored, its magic number if it has one, its size, the crate that parses it and how strong the evidence for the decode is.</li>
     <li><strong>Layout</strong> - the bytes as a strip of fields and a table of offsets, sizes and meanings.</li>
     <li><strong>The sections after it</strong> - how the fields are read, in reading order, then variants and edge cases.</li>
     <li><strong>Evidence</strong> - the routines in the game's code and the captures that support the page.</li>
@@ -90,13 +90,13 @@
   <h2>Disc and archive</h2>
   <p>The sector layout, the archive that holds nearly all data, the text file that names its entries, and the unused slots. The <a href="../disc-map.html">disc map</a> draws every file and every <code>PROT.DAT</code> entry as nested boxes sized by sector count, each linked to its page here.</p>
   <ul class="subject-list">
-    <li id="disc"><a href="disc.html">PSX disc geometry</a> <span class="tag tag-done">Confirmed</span><p>How a PlayStation CD is laid out: 2352-byte Mode2 sectors carrying 2048 bytes of file content, with an ISO9660 filesystem on top. The <code>iso</code> crate hides the sector layer and returns clean user data.</p>
+    <li id="disc"><a href="disc.html">PSX disc geometry</a> <span class="tag tag-done">Confirmed</span><p>How a PlayStation CD is laid out: 2352-byte Mode2 sectors, each with 2048 bytes of file content, with an ISO9660 filesystem on top. The <code>iso</code> crate hides the sector layer and returns clean user data.</p>
     </li>
-    <li id="prot"><a href="prot.html">PROT.DAT TOC</a> <span class="tag tag-done">Confirmed</span><p>The disc's single asset archive - 1233 numbered entries holding nearly every texture, model, script, sound bank and code overlay - and the table of contents that indexes it. An entry's size is the gap to the next entry.</p>
+    <li id="prot"><a href="prot.html">PROT.DAT TOC</a> <span class="tag tag-done">Confirmed</span><p>The disc's single asset archive - 1233 numbered entries with nearly every texture, model, script, sound bank and code overlay - and the table of contents that indexes it. An entry's size is the gap to the next entry.</p>
     </li>
-    <li id="cdname"><a href="cdname.html">CDNAME.TXT name map</a> <span class="tag tag-done">Confirmed</span><p>A developer-left text file naming archive entries with <code>#define name N</code> lines; each define marks a block start and names inherit forward. The numbers are raw TOC indices, two above the extraction numbering.</p>
+    <li id="cdname"><a href="cdname.html">CDNAME.TXT name map</a> <span class="tag tag-done">Confirmed</span><p>A developer-left text file naming archive entries with <code>#define name N</code> lines; each define marks the start of a block, and the entries after it share its name until the next define. The numbers are raw TOC indices, two above the extraction numbering.</p>
     </li>
-    <li><a href="dmy.html">DMY.DAT (dev fixtures)</a> <span class="tag tag-done">Confirmed</span><p>The archive's sibling file: a memory-bus test pattern plus paired random blobs, shipped on the retail disc but never loaded. The patcher uses it as an annex for oversized replacement assets.</p>
+    <li><a href="dmy.html">DMY.DAT (dev fixtures)</a> <span class="tag tag-done">Confirmed</span><p>The archive's sibling file: a memory-bus test pattern plus paired random blobs, present on the retail disc but never loaded. The patcher uses it as extra space for replacement assets that do not fit their original slot.</p>
     </li>
     <li><a href="pochi.html">Pochi-filler placeholder slots</a> <span class="tag tag-done">Confirmed</span><p>Unused placeholder entries padded with the ASCII word "pochi": each one 2048-byte sector of fill with no asset.</p>
     </li>
@@ -109,13 +109,13 @@
   <ul class="subject-list">
     <li id="lzs"><a href="lzs.html">Legaia LZS</a> <span class="tag tag-done">Confirmed</span><p>The dictionary compression around most bulk assets - a custom LZSS variant with a 4096-byte zero-initialised ring buffer. Random input decodes without error, so the output has to be checked for a known magic number.</p>
     </li>
-    <li><a href="data-field.html">DATA_FIELD streaming</a> <span class="tag tag-done">Confirmed</span><p>The typed-chunk multi-asset container: a chain of <code>(type &lt;&lt; 24) | size</code> headers each followed by raw, uncompressed data, ended by a zero-size header. Carries the battle-form character / effect run and a family of scene bundles.</p>
+    <li><a href="data-field.html">DATA_FIELD streaming</a> <span class="tag tag-done">Confirmed</span><p>The typed-chunk multi-asset container: a chain of <code>(type &lt;&lt; 24) | size</code> headers each followed by raw, uncompressed data, ended by a zero-size header. The battle-form character and effect entries and one family of scene bundles use it.</p>
     </li>
-    <li id="asset-type"><a href="asset-type.html">Asset type dispatcher</a> <span class="tag tag-done">Confirmed</span><p>How the game knows what a loaded blob is: an 8-bit type byte (0=TIM, 2=TMD, 4=MES, 5=MOVE, 6=ANM, 7=VDF, 8=SIN, 9=TMD2, B=MOVE2 - the clips ride MOVE, the "ANM" slot holds a CLUT-walk table) routes it to a handler and decides LZS-vs-raw. The type names come from the developers' own error strings.</p>
+    <li id="asset-type"><a href="asset-type.html">Asset type dispatcher</a> <span class="tag tag-done">Confirmed</span><p>How the game identifies a loaded block of data. An 8-bit type byte (0=TIM, 2=TMD, 4=MES, 5=MOVE, 6=ANM, 7=VDF, 8=SIN, 9=TMD2, B=MOVE2) selects the handler and whether the data is LZS-compressed or raw. Animation clips have type MOVE; the "ANM" type is a CLUT-walk table. The type names come from the developers' own error strings.</p>
     </li>
-    <li><a href="asset-descriptor.html">Asset descriptor format</a> <span class="tag tag-done">Confirmed</span><p>The table of contents of a compressed scene bundle: a count, then one <code>(type_size, data_offset)</code> pair per asset. The game walks it when it loads a town or a dungeon.</p>
+    <li><a href="asset-descriptor.html">Asset descriptor format</a> <span class="tag tag-done">Confirmed</span><p>The table of contents of a compressed scene bundle: a count, then one <code>(type_size, data_offset)</code> pair per asset. The game reads it when it loads a town or a dungeon.</p>
     </li>
-    <li id="pack"><a href="pack.html">Pack format</a> <span class="tag tag-done">Confirmed</span><p>The simplest multi-asset bundle: <code>u32 count</code> + <code>u32 word_offsets[count]</code>, then assets back-to-back. Used inside DATA_FIELD streaming chunks.</p>
+    <li id="pack"><a href="pack.html">Pack format</a> <span class="tag tag-done">Confirmed</span><p>The simplest multi-asset bundle: <code>u32 count</code> + <code>u32 word_offsets[count]</code>, then the assets one after another. Used inside DATA_FIELD streaming chunks.</p>
       <ul>
         <li id="tim-pack"><a href="tim-pack.html">TIM-pack reader</a> <span class="subject-kind">In depth</span> The same pack read together with its 4-byte chunk header: each scene's bundle of textures, and the boot UI sheets at the start of the archive.</li>
       </ul>
@@ -125,15 +125,15 @@
 
 <section class="doc-section" id="streaming-scene">
   <h2>Scene and battle bundles</h2>
-  <p>What a scene or a battle loads as a unit - room geometry, textures, scripts and audio together - plus the records that drive encounters, scene transitions and movies, and the battle side-band slots streamed beside them.</p>
+  <p>What a scene or a battle loads as a unit - room geometry, textures, scripts and audio together - plus the records that drive encounters, scene transitions and movies, and the extra data streamed during a battle.</p>
   <ul class="subject-list">
     <li><a href="scene-bundles.html">Scene bundles</a> <span class="tag tag-done">Confirmed</span><p>The entries of the archive that make up one place: the table of a town's assets, a battle backdrop, a music track, and the scripts that run at the entrance.</p>
     </li>
     <li><a href="field-map.html">Per-scene field map</a> <span class="tag tag-done">Confirmed</span><p>Slot 0 of every scene block, <code>0x12000</code> bytes: object descriptors, the collision and floor grid, the per-tile object map and the trigger block.</p>
     </li>
-    <li><a href="scene-v12-table.html">scene_v12_table</a> <span class="tag tag-done">Confirmed</span><p>Per-scene <code>.PCH</code> walk-on trigger sidecar: a four-kind sub-table directory plus inline 4-byte trigger records, one sector in each of the 97 scenes. The stager prescript is the next PROT entry.</p>
+    <li><a href="scene-v12-table.html">scene_v12_table</a> <span class="tag tag-done">Confirmed</span><p>The per-scene <code>.PCH</code> file of walk-on triggers: a directory of four sub-tables and 4-byte trigger records, one sector in each of 97 scenes. The stager prescript is the next PROT entry.</p>
     </li>
-    <li><a href="encounter.html">Encounter record</a> <span class="tag tag-done">Confirmed</span><p>Which monsters you can meet where: three header bytes, a count, and up to four monster ids, armed on a field actor and copied into the battle loader's formation cell.</p>
+    <li><a href="encounter.html">Encounter record</a> <span class="tag tag-done">Confirmed</span><p>Which monsters you can meet where: three header bytes, a count, and up to four monster ids, stored on a field actor and copied to where the battle loader reads the formation.</p>
       <ul>
         <li><a href="battle-id-expander.html">Battle-id expander</a> <span class="subject-kind">Case notes</span> A second way to choose the enemies of a fight, from one number, which no retail fight is known to use.</li>
       </ul>
@@ -142,7 +142,7 @@
     </li>
     <li><a href="man-relocation.html">MAN relocation</a> <span class="tag tag-done">Confirmed</span><p>How to safely resize a record inside a scene's script bundle: fix the partition tables, the section-0 offset, intra-record jump deltas and the external descriptor size. Powers the door randomizer and translation packs.</p>
     </li>
-    <li><a href="world-map-overlay.html">World-map slot-4 records</a> <span class="tag tag-done">Confirmed</span><p>Slot 4 of each kingdom bundle: the world-map scene's ANM animation bank, the same clip container every field scene carries. Not a mesh library and not the continent terrain.</p>
+    <li><a href="world-map-overlay.html">World-map slot-4 records</a> <span class="tag tag-done">Confirmed</span><p>Slot 4 of each kingdom bundle: the world-map scene's ANM animation bank, in the same clip container that every field scene uses. It contains no meshes and no continent terrain.</p>
       <ul>
         <li><a href="world-map-overlay-draw.html">From the bank to the screen</a> <span class="subject-kind">In depth</span> Where the slot-4 bank is loaded, how an actor picks a clip, and the primitive dispatcher and model table that draw it.</li>
       </ul>
@@ -154,7 +154,7 @@
         <li><a href="effect-textures.html">Textures, numerals and models</a> <span class="subject-kind">In depth</span> Where effect pixels come from, the damage numeral sheet, the effect model library, and the mesh pack 0x02018B0C.</li>
       </ul>
     </li>
-    <li><a href="summon-readef.html">summon.dat / readef.DAT</a> <span class="tag tag-done">Confirmed</span><p>Battle side-band streaming slots (extraction 893 / 894), <code>0x10800</code> bytes each: per-special-attack palettes, texture pages, summon-creature actor records and the player art-animation "ME" archives.</p>
+    <li><a href="summon-readef.html">summon.dat / readef.DAT</a> <span class="tag tag-done">Confirmed</span><p>Data streamed during a battle, in fixed-size slots (extraction 893 / 894), <code>0x10800</code> bytes each: per-special-attack palettes, texture pages, summon-creature actor records and the player art-animation "ME" archives.</p>
       <ul>
         <li><a href="summon-readef-playback.html">Streaming and playback</a> <span class="subject-kind">In depth</span> Who requests a slot during a battle, how a summoned creature is animated, the archives of the arts, and the groups of the enemies.</li>
       </ul>
@@ -164,17 +164,17 @@
 
 <section class="doc-section" id="graphics">
   <h2>Textures and models</h2>
-  <p>What a single texture or mesh looks like once unpacked, and the palette and picture formats that ride beside them.</p>
+  <p>What a single texture or mesh looks like once unpacked, and the related palette and picture formats.</p>
   <ul class="subject-list">
-    <li id="tim"><a href="tim.html">PSX TIM</a> <span class="tag tag-done">Confirmed</span><p>The PlayStation's standard texture format. 4 / 8 / 15 bpp; palettes (CLUTs) scatter across PROT entries. <code>crates/tim</code> exports to PNG and encodes PNG back to TIM.</p>
+    <li id="tim"><a href="tim.html">PSX TIM</a> <span class="tag tag-done">Confirmed</span><p>The PlayStation's standard texture format. 4 / 8 / 15 bpp; palettes (CLUTs) are spread over several PROT entries. <code>crates/tim</code> exports to PNG and encodes PNG back to TIM.</p>
     </li>
-    <li id="tmd"><a href="tmd.html">Legaia TMD</a> <span class="tag tag-done">Confirmed</span><p>The 3D mesh format - a custom variant of stock PSX TMD, magic <code>0x80000002</code>: primitives batched behind an 8-byte group header, with a 6-row shape table setting each record's layout. Most rows carry baked colour; the lit rows shade through the GTE light.</p>
+    <li id="tmd"><a href="tmd.html">Legaia TMD</a> <span class="tag tag-done">Confirmed</span><p>The 3D mesh format - a custom variant of stock PSX TMD, magic <code>0x80000002</code>: primitives batched behind an 8-byte group header, with a 6-row shape table that gives each record's layout. Most rows have baked colour; the lit rows are shaded by the GTE light.</p>
     </li>
-    <li><a href="npc-palette.html">Row-479 NPC CLUTs</a> <span class="tag tag-done">Confirmed</span><p>NPC colour palettes: plain PSX TIMs in scene PROT entries whose palette block targets framebuffer row 479. Uploaded with merge-zeros semantics so several scene TIMs share the row.</p>
+    <li><a href="npc-palette.html">Row-479 NPC CLUTs</a> <span class="tag tag-done">Confirmed</span><p>NPC colour palettes: plain PSX TIMs in scene PROT entries whose palette block targets framebuffer row 479. Zero entries are skipped on upload, so several scene TIMs can share the row.</p>
     </li>
     <li><a href="save-icon.html">Save-slot portrait sheet</a> <span class="tag tag-done">Confirmed</span><p>Sixteen 16x16 tiles in one 256x16 strip in the menu overlay, one 16-colour palette per tile. Tile N is the memory-card icon for save N+1.</p>
     </li>
-    <li><a href="ringside-still.html">Headerless 16bpp stills</a> <span class="tag tag-done">Confirmed</span><p>Two entries that hold a raw BGR555 picture with no header. The 320 &times; 256 rectangle is set by constants in the routine that uploads them, and the party leader's HP selects which of the two is loaded.</p>
+    <li><a href="ringside-still.html">Headerless 16bpp stills</a> <span class="tag tag-done">Confirmed</span><p>Two entries that are raw BGR555 pictures with no header. The 320 &times; 256 rectangle is set by constants in the routine that uploads them, and the party leader's HP selects which of the two is loaded.</p>
     </li>
   </ul>
 </section>
@@ -196,13 +196,13 @@
         <li><a href="battle-data-pack-items.html">Cutting out an item</a> <span class="subject-kind">In depth</span> Separating a weapon or a helmet from the body part that wears it, and giving a weapon to another character.</li>
       </ul>
     </li>
-    <li id="anm"><a href="anm.html">ANM animation</a> <span class="tag tag-done">Confirmed</span><p>The animation container for party, NPCs and props: a frame-by-bone grid of 8-byte entries, each a packed translation and rotation that poses one mesh object directly. Rides asset type 5 (MOVE) despite the name.</p>
+    <li id="anm"><a href="anm.html">ANM animation</a> <span class="tag tag-done">Confirmed</span><p>The animation container for party, NPCs and props: a frame-by-bone grid of 8-byte entries, each a packed translation and rotation that poses one mesh object directly. Despite the name, its asset type is 5 (MOVE).</p>
     </li>
-    <li id="mdt"><a href="mdt.html">MDT - move tables</a> <span class="tag tag-done">Confirmed</span><p>The per-scene <code>MOVE</code> buffer the script VM's <code>0x22 EXEC_MOVE</code> plays from - in content, the scene's ANM clip bank. It is loaded per scene from a CDNAME slot.</p>
+    <li id="mdt"><a href="mdt.html">MDT - move tables</a> <span class="tag tag-done">Confirmed</span><p>The per-scene <code>MOVE</code> buffer that the script VM's <code>0x22 EXEC_MOVE</code> plays from. Its content is the scene's ANM clip bank. It is loaded per scene from a CDNAME slot.</p>
     </li>
     <li id="monster-animation"><a href="monster-animation.html">Monster animation</a> <span class="tag tag-done">Confirmed</span><p>Enemy battle animation inside the monster archive (extraction 0867): per-action rigid-transform keyframes, one part per TMD object. Action 0 is the idle loop; the entry's first byte is an action tag, not an index.</p>
       <ul>
-        <li><a href="monster-animation-playback.html">Playback</a> <span class="subject-kind">In depth</span> Which clip an action takes, how the clock becomes a pose between two frames, how a clip ends, and how the port plays it.</li>
+        <li><a href="monster-animation-playback.html">Playback</a> <span class="subject-kind">In depth</span> Which clip an action plays, how the pose between two frames is computed, how a clip ends, and how the port plays it.</li>
       </ul>
     </li>
     <li id="art-data"><a href="art-data.html">Art data - Tactical Arts records</a> <span class="tag tag-done">Confirmed</span><p>Per-character Tactical Art records (in each player battle file): command sequence, power bytes, hit-cue timing, impact-effect class. The menu's arrows are a separate table in the executable.</p>
@@ -228,7 +228,7 @@
         <li><a href="sfx-table-playback.html">Open banks and playback</a> <span class="subject-kind">In depth</span> Which sound banks are open in each mode of the game, the queue of requests, and how a cue starts hardware voices.</li>
       </ul>
     </li>
-    <li><a href="bse-dat.html">bse.dat battle SFX bank</a> <span class="tag tag-done">Confirmed</span><p>The runtime half of the sound-effect descriptor table: the rows behind cue ids <code>0x200</code> and up while a battle is on screen, loaded per battle.</p>
+    <li><a href="bse-dat.html">bse.dat battle SFX bank</a> <span class="tag tag-done">Confirmed</span><p>The part of the sound-effect descriptor table that is loaded for each battle: the rows for cue ids <code>0x200</code> and up.</p>
     </li>
     <li><a href="sound-driver.html">Sound-driver path strings</a> <span class="tag tag-done">Confirmed</span><p>The file extensions the executable uses to build the paths of a scene's sound: <code>.dpk</code>, <code>.spk</code>, <code>.MAP</code>, <code>.PCH</code>. None is a sound format of its own; a <code>.dpk</code> holds a VAB + SEQ pair.</p>
     </li>
@@ -250,7 +250,7 @@
         <li><a href="dialog-font-accents.html">Accented letters</a> <span class="subject-kind">In depth</span> The accented cells of the USA and European font sheets, and the font the patcher installs for translations.</li>
       </ul>
     </li>
-    <li><a href="place-names.html">Place names</a> <span class="tag tag-done">Confirmed</span><p>The three places a place name is stored: the executable's quick-travel cells, the label table trailing every kingdom MAN, and each scene MAN's banner name. Parser <code>legaia_scene_formats::place_names</code>.</p>
+    <li><a href="place-names.html">Place names</a> <span class="tag tag-done">Confirmed</span><p>The three places where a place name is stored: the quick-travel cells in the executable, the label table at the end of every kingdom MAN, and the banner name in each scene MAN. Parser <code>legaia_scene_formats::place_names</code>.</p>
     </li>
   </ul>
 </section>
@@ -259,17 +259,17 @@
   <h2>Static tables</h2>
   <p>Item names, spell stats, equipment bonuses, steal chances and move power are static tables in the main executable <code>SCUS_942.54</code> or in the data segment of the battle and menu overlays. Each table is checked byte for byte against its image.</p>
   <ul class="subject-list">
-    <li><a href="item-table.html">Item-name table</a> <span class="tag tag-done">Confirmed</span><p>256 item ids, 12-byte stride - the id space monster drops, steals and equipment all index. Parser <code>legaia_game_tables::item_names</code>.</p>
+    <li><a href="item-table.html">Item-name table</a> <span class="tag tag-done">Confirmed</span><p>256 item ids, 12-byte stride - the ids that monster drops, steals and equipment all use. Parser <code>legaia_game_tables::item_names</code>.</p>
     </li>
-    <li><a href="item-effect-table.html">Item-effect table</a> <span class="tag tag-done">Confirmed</span><p>What each usable item does: 130 4-byte descriptors - effect class, tier, party / field / battle usability flags. Literal HP / MP restore amounts are a separate tier-indexed table beside it; stat-up magnitudes are handler immediates.</p>
+    <li><a href="item-effect-table.html">Item-effect table</a> <span class="tag tag-done">Confirmed</span><p>What each usable item does: 130 4-byte descriptors - effect class, tier, party / field / battle usability flags. The HP and MP amounts are in a separate table indexed by tier; the stat-up amounts are constants in the handler code.</p>
     </li>
     <li><a href="equipment-table.html">Equipment stat-bonus table</a> <span class="tag tag-done">Confirmed</span><p>8-byte records per equippable item: INT / ATK / UDF / LDF / SPD bonuses, equip-character mask, slot type, Ra-Seru flag. Parser <code>legaia_game_tables::equip_stats</code>.</p>
     </li>
-    <li><a href="accessory-passive-table.html">Accessory passive table</a> <span class="tag tag-done">Confirmed</span><p>64-slot passive-index space mapping accessories ("Goods") to per-character ability bits, with stat-percent magnitudes inline. Parser <code>legaia_game_tables::accessory_passive</code>.</p>
+    <li><a href="accessory-passive-table.html">Accessory passive table</a> <span class="tag tag-done">Confirmed</span><p>64 passive effects that link accessories ("Goods") to per-character ability bits, with the stat percentages in the same record. Parser <code>legaia_game_tables::accessory_passive</code>.</p>
     </li>
     <li><a href="spell-table.html">Spell table</a> <span class="tag tag-done">Confirmed</span><p>Static spell stats + name pointers, 12-byte stride. Player Seru-magic block <code>0x81..=0x8B</code>; named monster attacks from <code>0x25</code>. Parser <code>legaia_game_tables::spell_names</code>.</p>
     </li>
-    <li><a href="steal-table.html">Steal table</a> <span class="tag tag-done">Confirmed</span><p>Per-monster <code>[chance, item]</code> pairs - chance first, the reverse of the drop fields. What the Evil God Icon steals. Parser <code>legaia_game_tables::steal_table</code>.</p>
+    <li><a href="steal-table.html">Steal table</a> <span class="tag tag-done">Confirmed</span><p>Per-monster <code>[chance, item]</code> pairs - chance first, the reverse of the drop fields. They set what the Evil God Icon steals. Parser <code>legaia_game_tables::steal_table</code>.</p>
     </li>
     <li id="move-power"><a href="move-power.html">Move-power table</a> <span class="tag tag-done">Confirmed</span><p>Per-move power + behaviour records (26-byte stride, PROT 0898): damage roll, homing, hit reaction, sound cue and spawned-effect lists, in the same id space as the spell table.</p>
       <ul>
@@ -278,9 +278,9 @@
     </li>
     <li><a href="battle-attack-camera-table.html">Battle attack-camera table</a> <span class="tag tag-done">Confirmed</span><p>Twenty rows of two signed halfwords in the battle overlay: the per-art swing camera offsets. The game chooses between the two columns at random.</p>
     </li>
-    <li><a href="new-game-table.html">New-game starting party</a> <span class="tag tag-done">Confirmed</span><p>Four 26-byte records (Vahn / Noa / Gala / Terra) that seed the live character records; opening scene <code>town01</code>. Parser <code>legaia_game_tables::new_game</code>.</p>
+    <li><a href="new-game-table.html">New-game starting party</a> <span class="tag tag-done">Confirmed</span><p>Four 26-byte records (Vahn / Noa / Gala / Terra) that fill the live character records at the start of a new game; the opening scene is <code>town01</code>. Parser <code>legaia_game_tables::new_game</code>.</p>
     </li>
-    <li id="save-record"><a href="save-record.html">Per-character save record</a> <span class="tag tag-done">Confirmed</span><p>The in-RAM record holding one party member's whole state: <code>0x414</code> bytes per slot. Cheat-database-pinned offsets for stats, level, magic rank, spells, summons and equipment.</p>
+    <li id="save-record"><a href="save-record.html">Per-character save record</a> <span class="tag tag-done">Confirmed</span><p>The in-RAM record of one party member's whole state: <code>0x414</code> bytes per slot. The offsets of stats, level, magic rank, spells, summons and equipment are checked against cheat databases.</p>
     </li>
     <li><a href="window-script.html">Window widget scripts</a> <span class="tag tag-done">Confirmed</span><p>The bytecode that opens, moves and closes menu and shop windows. Fixed 4-byte instructions <code>[opcode][window id][operand]</code> in the menu overlay's data segment.</p>
     </li>
@@ -291,11 +291,11 @@
   <h2>Code overlays</h2>
   <p>Archive entries that hold code. An overlay is a block of MIPS machine code that the game loads into RAM on demand, and most of the game's logic is in overlays.</p>
   <ul class="subject-list">
-    <li><a href="mips-overlay.html">MIPS overlay code</a> <span class="tag tag-partial">Inferred</span><p>PROT entries carrying MIPS code that loads into the overlay window at <code>0x801C0000+</code>, detected by the function-prologue fingerprint at byte 0.</p>
+    <li><a href="mips-overlay.html">MIPS overlay code</a> <span class="tag tag-partial">Inferred</span><p>PROT entries of MIPS code that load into the overlay window at <code>0x801C0000+</code>, recognised by a function prologue at byte 0.</p>
     </li>
-    <li><a href="overlay-ptr-table.html">Overlay pointer-table code</a> <span class="tag tag-partial">Inferred</span><p>Sister format: the same overlay-code family, starting with a table of function pointers instead of a prologue. 42 PROT entries, including the ones named after battle special attacks.</p>
+    <li><a href="overlay-ptr-table.html">Overlay pointer-table code</a> <span class="tag tag-partial">Inferred</span><p>The same kind of overlay code, but starting with a table of function pointers instead of a prologue. 42 PROT entries, including the ones named after battle special attacks.</p>
     </li>
-    <li><a href="slot-b-module-layout.html">Slot-B module layout</a> <span class="tag tag-done">Confirmed</span><p>The file layout of the 64 cast / summon modules that share the second overlay window: head table, code, the spawn records for the module's effects, and a tail left over from another image.</p>
+    <li><a href="slot-b-module-layout.html">Slot-B module layout</a> <span class="tag tag-done">Confirmed</span><p>The file layout of the 64 cast / summon modules that share the second overlay window: head table, code, the spawn records for the module's effects, and leftover bytes of another image at the end.</p>
     </li>
   </ul>
 </section>
@@ -308,26 +308,26 @@
       <ul>
         <li><a href="expansion-pack-battle.html">Battles and progression</a> <span class="subject-kind">In depth</span> New monsters made from retail ones, formations and waves, random fights, bosses; the XP curve, multipliers and enemy scaling.
           <ul>
-            <li><a href="expansion-pack-boss-scripts.html">Boss scripts</a> A battle AI of the pack's own: moves, phases, announced attacks, enrage, immunities, summons and a last stand.</li>
+            <li><a href="expansion-pack-boss-scripts.html">Boss scripts</a> A battle AI written for the pack: moves, phases, announced attacks, enrage, immunities, summons and a last stand.</li>
           </ul>
         </li>
-        <li><a href="expansion-pack-quests.html">Quests and dialogue</a> <span class="subject-kind">In depth</span> Quests and challenges, pack dialogue on the retail runner, and challenges with rules and a score.</li>
-        <li><a href="expansion-pack-cutscenes.html">Cutscenes</a> <span class="subject-kind">In depth</span> Scripted scenes on the pack's own sequencer: walks, camera moves, fades, lines that branch, parallel tracks, their hooks and the skip.</li>
+        <li><a href="expansion-pack-quests.html">Quests and dialogue</a> <span class="subject-kind">In depth</span> Quests, pack dialogue shown by the retail dialogue code, and challenges with rules and a score.</li>
+        <li><a href="expansion-pack-cutscenes.html">Cutscenes</a> <span class="subject-kind">In depth</span> Scripted scenes: walks, camera moves, fades, branching lines, parallel tracks, the events that start a scene, and skipping one.</li>
         <li><a href="expansion-pack-maps.html">Maps</a> <span class="subject-kind">In depth</span> A map drawn as rows of characters over a retail base scene: floor heights, walls, exits, triggers, gates, encounter zones and entrances from the retail world.
           <ul>
-            <li><a href="expansion-pack-map-objects.html">NPCs and props</a> Whose model an NPC wears, how it walks and talks, and how a prop blocks the way, can be stood on, or rests on another.</li>
+            <li><a href="expansion-pack-map-objects.html">NPCs and props</a> Which model an NPC uses, how it walks and talks, and props that block the way, can be stood on, or are placed on another prop.</li>
             <li><a href="expansion-pack-map-running.html">Checking and running a map</a> The validator&rsquo;s rules, size limits, the cost of entering a map, saves made on one, known gaps, and the field image the engine builds.</li>
             <li><a href="expansion-pack-map-dressing.html">Map dressing</a> Decoration brushes, meshes from other scenes, pack models, floor decals and animated props.</li>
-            <li><a href="expansion-pack-map-atmosphere.html">Light, motion and air</a> Lamps, moods, fog, particles, light beams, animated textures and floors that move, and which of them need enhanced lighting.</li>
+            <li><a href="expansion-pack-map-atmosphere.html">Light, motion and air</a> Lamps, moods, fog, particles, light beams, animated textures and moving floors, and which of them need enhanced lighting.</li>
             <li><a href="expansion-pack-map-terrain.html">Map terrain</a> The drop past the floor's edge, pits and water, a ceiling, and a sculpted terrain in place of the tile floor.</li>
           </ul>
         </li>
-        <li><a href="expansion-pack-items.html">Items and shops</a> <span class="subject-kind">In depth</span> New consumables and equipment beside the retail id space, sets, pack shops, the equip compare and the save record.</li>
+        <li><a href="expansion-pack-items.html">Items and shops</a> <span class="subject-kind">In depth</span> New consumables and equipment with their own ids, sets, pack shops, the equip compare and the save record.</li>
         <li><a href="expansion-pack-arts.html">Arts and Seru</a> <span class="subject-kind">In depth</span> New Tactical Arts on the heroes' retail clips, chains into pack finishers, and Seru magic cast as a retail Seru, learned by capture.</li>
         <li><a href="expansion-pack-audio.html">Audio</a> <span class="subject-kind">In depth</span> Retail music and cues by coordinate, the pack's own WAV / Ogg tracks and sounds, music zones that cross-fade, boss-phase music and positional ambient loops.</li>
         <li><a href="expansion-pack-modes.html">Cards and game modes</a> <span class="subject-kind">In depth</span> Trading cards, boosters and dealers; poker, Grid Duels, golf, races, prop hunt and party nights, on boards of their own or on a pack map.</li>
         <li><a href="expansion-pack-bundle.html">Sharing and updating</a> <span class="subject-kind">In depth</span> The <code>.lxpack</code> file byte by byte, the checks a downloaded pack passes, saves across pack versions, and several packs at once.</li>
-        <li><a href="expansion-pack-saves.html">Saves</a> <span class="subject-kind">Reference</span> The <code>LXP1</code> block a save carries: one saved quest byte by byte, the tail records, and when progress is kept or dropped.</li>
+        <li><a href="expansion-pack-saves.html">Saves</a> <span class="subject-kind">Reference</span> The <code>LXP1</code> block in a save: one saved quest byte by byte, the records at the end, and when progress is kept or dropped.</li>
       </ul>
     </li>
   </ul>

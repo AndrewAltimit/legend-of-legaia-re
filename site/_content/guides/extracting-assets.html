@@ -111,7 +111,7 @@
 ./legaia-engine export-glb --items --out glb-export             # every equipment item
 ./legaia-engine export-glb --party --out glb-export             # Vahn, Noa and Gala in their field forms</code></div>
   <ul class="bullets">
-    <li>A scene export has the world (ground, terrain and buildings, with their textures, where the game places them), an animated <code>.glb</code> for each NPC, the animated props such as Rim Elm's windmills and doors, and a <code>manifest.json</code> with every position.</li>
+    <li>A scene export contains the world (ground, terrain and buildings, with their textures, where the game places them), an animated <code>.glb</code> for each NPC, the animated props such as Rim Elm's windmills and doors, and a <code>manifest.json</code> with every position.</li>
     <li><code>--items</code> writes the weapons, Ra-Seru, armour, headgear and footwear of all four characters. Each has two files, as on the <a href="../characters.html">characters page</a>: the item alone with a repaired grip, and the original cut with the arm or leg it is attached to.</li>
     <li><code>--party</code> writes the field models, textures and walking animations to <code>party/</code>, with a manifest like a scene's. It does not need <code>--scene</code>.</li>
   </ul>
@@ -141,7 +141,7 @@
   <p>VAB sound banks contain the instrument samples for the music, and the sound effects:</p>
   <div class="cli"><code>./vab list extracted/PROT/&lt;entry&gt;.BIN
 ./vab extract extracted/PROT/&lt;entry&gt;.BIN --out vab_out --wav</code></div>
-  <p><code>list</code> says whether an entry holds a bank and how many samples are in it. Nearly every entry of the <code>music_01</code> block (<code>0990_music_01.BIN</code> and the ones after it) holds the bank its song plays.</p>
+  <p><code>list</code> says whether an entry contains a bank and how many samples are in it. Nearly every entry of the <code>music_01</code> block (<code>0990_music_01.BIN</code> and the ones after it) contains the bank for its song.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/vab.html">VAB</a>
@@ -214,7 +214,7 @@
   <h3 id="shop-reading">Reading the output</h3>
   <ul>
     <li>"Decodes 10 ids, sells 7" means that the record lists ten items and the shop shows seven. The rest have a price of <code>0</code> and are usually the "Ra-Seru Meta $N" placeholders <code>0x01/0x02/0x03</code>. The shop screen stops before them, and the list marks them.</li>
-    <li>The tool searches the script for shops instead of reading it from start to end. Many shops come after a choice in the dialogue, whose jump table makes a linear reader lose its place and miss the shop without an error. The vendor at Biron Monastery is an example.</li>
+    <li>The tool searches the script for shops instead of reading it from start to end. Many shops come after a choice in the dialogue. The choice has a jump table, which makes a linear reader lose its place and miss the shop without an error. The vendor at Biron Monastery is an example.</li>
     <li>The entry number is an extraction index, and the scene name comes from <code>CDNAME.TXT</code>, where <code>#define &lt;name&gt; N</code> refers to extraction entry <code>N - 2</code>. Near the edge of a block, the scene name can therefore differ from the extracted file's name.</li>
   </ul>
   <div class="see-also">

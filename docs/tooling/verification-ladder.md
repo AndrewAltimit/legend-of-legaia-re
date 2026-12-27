@@ -2,7 +2,7 @@
 
 The port is a new engine and contains none of the original's code, so its
 behaviour has to be checked against the original game
-([why](../porting-by-reimplementation.md#fidelity-is-measured-not-inherited)).
+([why](retail-oracle-method.md#how-the-checks-work)).
 This page lists the checks. Six of them form a sequence, from reading the disc's
 data correctly (level 1) to finishing the whole game (level 6). Each level
 assumes that the ones below it are sound, and each has limits that another level
@@ -20,7 +20,7 @@ covers. *Retail* on this page means the original game as it was sold.
 A *ratchet* is a check that compares a measurement with a baseline committed in
 the repository and fails when the measurement gets worse.
 
-[The method from end to end](method-overview.md) shows where these checks sit in
+[The porting method](../porting-by-reimplementation.md) shows where these checks sit in
 the work as a whole.
 
 ## Contents
@@ -39,12 +39,15 @@ the work as a whole.
 
 ## What the headline numbers show
 
-The site's home page reports one figure for several of these levels. Each
-figure checks one property over a defined set. None of them, alone or together,
-establishes that the port behaves as retail does. The site's copy of this table
-carries the current figures, generated from the same baselines as the home page;
-[score distribution](score-distribution.md) describes the page that shows the
-spread behind the pixel average.
+The site's home page counts the recordings that match retail, in six
+groups: playing to the end, pictures, movement, sound, behaviour and speed. Each
+count states what was compared and what it leaves out, and
+[score distribution](score-distribution.md) lists the recordings that do not match.
+
+The table below covers the project's totals. Each checks one property over a
+defined set. None of them, alone or together, establishes that the port behaves
+as retail does. The site's copy of the table has the current figures, generated
+from the same baselines.
 
 | Figure | What it shows | What it does not show |
 |---|---|---|
@@ -121,8 +124,8 @@ a wrong address or a wrong overlay fails.
 `differential-coverage.py --check` reads the declarations without a disc. It
 fails a test that has none, and the counts of covered addresses, routines and
 declared tests may only rise. The share of `// PORT:` addresses that a
-differential runs is on the site's landing page (`update-progress-metrics.py`
-updates it).
+differential runs is in the research line of the site's home page
+(`update-progress-metrics.py` updates it).
 
 Two more measurements show how much of a routine the tests use. Both count
 *arms*; an arm is one direction of one conditional branch.
@@ -211,15 +214,15 @@ These values are exact, so each has a baseline:
 
 | What | Check | Compares |
 |---|---|---|
-| Identical pixels | `film-strict.py --gate` ([strict score](cast-sequence-oracle.md#the-strict-film-score)) | Films the Seru, enemy, arts, strike and item sets on retail's random values; holds identical pixels, identical frames and worst moments to `scripts/ci/film-strict-baseline.json` |
+| Identical pixels | `film-strict.py --gate` ([strict score](cast-sequence-oracle.md#the-strict-film-score)) | Films the Seru, enemy, arts, strike and item sets on retail's random values; compares identical pixels, identical frames and worst moments with `scripts/ci/film-strict-baseline.json` |
 | Sound cues | `film-cues.py --check` ([cue ratchet](cast-sequence-oracle.md#the-cue-ratchet)) | The cues of the committed film sets, on the same clock, with `scripts/ci/film-cue-baseline.json`. The full gate films a fixed set on every run |
 | Random draws | `walk-film-rand.py --check` ([rand ratchet](walk-film.md#the-rand-ratchet)) | How far each field state's idle film agrees with retail's `rand()` draws |
 | End of battle | `battle-end-films.py --gate` ([battle-end ratchet](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet)) | Cues; and for each battle-end state whether it is reached, its length and its `rand()` value, with `scripts/ci/battle-end-baseline.json`. The image mean has a small tolerance |
 | Field sound | `field-sound-films.py --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | Paired cue and music edges, their widest offset, and edges only the engine makes, with `scripts/ci/field-sound-baseline.json` |
 | Door sound | `field-sound-films.py --set film-sets/door-sound.txt --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over doors, kingdom maps and a fight run from, with `scripts/ci/door-sound-baseline.json` |
-| Cutscene sound | `field-sound-films.py --set film-sets/cutscene-sound.txt --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over the cutscene films' recordings, with `scripts/ci/cutscene-sound-baseline.json` |
-| Played sound | `played-sound-films.py --check` ([played sound](../subsystems/audio/pcm.md#played-sound)) | The level of the whole mix over doors, walks, fights and minigames against mednafen recordings, and windows only one side sounds in. `--check` skips until a baseline is accepted |
-| Pictures in motion | `motion-films.py --check` ([picture films](walk-film.md#picture-films)) | Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass, with `scripts/ci/motion-films-baseline.json` |
+| Cutscene sound | `field-sound-films.py --set film-sets/cutscene-sound.txt --play-cost --check` ([field sound ratchet](walk-film.md#the-field-sound-ratchet)) | The same groups over the cutscene films' recordings, at the frame lengths the port plays at, with `scripts/ci/cutscene-sound-baseline.json` |
+| Played sound | `played-sound-films.py --check` ([played sound](../subsystems/audio/pcm.md#played-sound)) | The level of the whole mix over doors, walks, fights, minigames and single battle actions against mednafen recordings, and stretches where only one side makes a sound, with `scripts/ci/played-sound-baseline.json`; the battle actions (`--set film-sets/played-battle.txt`) with `scripts/ci/played-battle-baseline.json` |
+| Pictures in motion | `motion-films.py --check` ([picture films](walk-film.md#picture-films)) | Every displayed frame of a walk, a menu or a minigame against the port's frame of the same pass, with `scripts/ci/motion-films-baseline.json`; doors, rides and warps (`--set film-sets/entrances.txt`) with `scripts/ci/entrance-films-baseline.json`; the title and its demo (`--set film-sets/title.txt`) with `scripts/ci/title-films-baseline.json` |
 | Minigame sound | `minigame-sound-films.py --check` ([the sound set](minigame-film.md#the-sound-set)) | Paired cue stores, direct voices and announcer clips of each minigame, their spread, and calls only the engine makes, with `scripts/ci/minigame-sound-baseline.json` |
 | NPC talks | `npc-talks.py --check` ([NPC talks](walk-film.md#npc-talks)) | The turns, animations and final pose of the talker, the player and the bystanders, and the vsyncs a talk opens and closes on. The baseline is `scripts/ci/npc-talks-baseline.json`; until one is accepted, `--check` skips |
 | NPC casts | `npc-casts.py --check` ([NPC casts](npc-casts.md)) | Where every placement of a scene stands, its heading, animation, tint and flags, over the library's field states and over scenes entered on another state's story. The baseline is `scripts/ci/npc-casts-baseline.json` |
@@ -302,8 +305,8 @@ These checks answer separate questions and do not depend on the six levels.
 | Did a frame get more expensive? | [Cost ratchet](frame-bench.md#cost-ratchet) | Committed counts of draws, allocations and bundle bytes | Time |
 | Did a baseline loosen, or a check not run? | [Ratchet integrity](ratchet-integrity.md) | Baselines at the base revision; skipped tests counted | A value that was wrong when it was accepted |
 
-The full list, sorted by what each check covers, is [the coverage
-map](../porting-by-reimplementation.md#what-is-tested-and-the-gap-each-test-closes).
+The full list, sorted by what each check covers, is [the table of
+checks](porting-by-reimplementation-checks.md).
 
 <a id="why-the-differential-is-the-hinge"></a>
 
@@ -338,7 +341,7 @@ measures. Two cases can look like a pass and are not:
 - A comparison whose retail side comes from the engine's own model cannot
   disagree with it.
 
-[The retail-oracle method](retail-oracle-method.md) describes the method for use
-in another project. [Porting by
-reimplementation](../porting-by-reimplementation.md) has the seven porting steps
+[Checking a port against the original](retail-oracle-method.md) describes the
+method for use in another project. [The porting
+method](../porting-by-reimplementation.md) has the seven porting steps
 that these checks belong to.

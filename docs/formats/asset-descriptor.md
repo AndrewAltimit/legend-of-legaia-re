@@ -22,18 +22,17 @@ Retail walks the table with `FUN_80020224`, which feeds every pair to the [asset
 | `+0x08 + i*8` | u32 | `type_size` | [Asset-type byte](asset-type.md) in the high 8 bits, **decompressed** size in the low 24 | Confirmed |
 | `+0x0C + i*8` | u32 | `data_offset` | Byte offset of the asset's data, relative to the buffer start | Confirmed |
 
-Nothing bounds the count, so a detector anchors on descriptor 0 instead: its `data_offset` equals `8 + count*8`.
+The count has no fixed limit, so a detector should check descriptor 0: its `data_offset` equals `8 + count*8`.
 
 <a id="the-second-header-word-is-the-bundles-total-decompressed-size"></a>
 
 ## Second header word
 
-`+0x04` is `sum(descriptor[i].size)` exactly - how many bytes the container unpacks
-to in total. A structural sweep of all 1233 extracted PROT entries for this shape
+`+0x04` is `sum(descriptor[i].size)`, the total number of bytes the container unpacks to. A structural sweep of all 1233 extracted PROT entries for this shape
 (`count` in `1..=64`, descriptor 0's `data_offset == 8 + count*8`, every type byte
-`<= 0x14`, every offset inside the entry) yields 105 carriers, and the identity
-holds in 105 of 105. In all 105 the word also exceeds the carrying entry's own
-byte length, which rules out a "file size" or "sector count" reading.
+`<= 0x14`, every offset inside the entry) finds 105 tables, and the sum matches in 105 of
+105. In all 105 the word is also larger than the entry containing the table, so it cannot
+be a file size or a sector count.
 The 105 split by count as `{7: 80, 4: 10, 6: 8, 5: 4, 3: 2, 1: 1}`.
 
 Retail never reads it. `FUN_80020224` takes the count from `+0x00` (`80020288`
@@ -47,8 +46,7 @@ publishing the buffer base) and four sites that dereference the loaded pointer,
 every one of them at displacement `0x0`. Every other site hands the pointer
 straight to a callee as a load destination.
 
-So the word is an authoring total: a confirmed format fact that is inert at
-runtime. An editor must keep it consistent rather than recompute it freely
+The word was a total for the authoring tools and has no effect at runtime. An editor must keep it consistent rather than recompute it freely
 (`SceneAssetTable::total_size_is_consistent`).
 
 The same word under its `scene_asset_table` name, with the per-descriptor
@@ -65,7 +63,7 @@ The port runs the same walk at scene load: `scene_asset_table::mesh_pool` walks 
 
 ## Location on the disc
 
-The 105 carriers above are top-level PROT entries, the same corpus
+The 105 tables above are top-level PROT entries, the same corpus
 [`scene-bundles.md`](scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle)
 classes as `scene_asset_table` plus the `lzs_container` shapes. A detector that
 requires a fixed descriptor count misses most of them.

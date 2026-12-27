@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; runtime architecture</div>
   <h1>Engine runtime architecture</h1>
-  <p class="lede">This page describes how the port runs one frame: which struct holds what, what a tick does, how the simulated world is laid out, and how a display of any refresh rate drives a simulation that runs at 60 ticks a second. It assumes the <a href="engine.html#frame-model">overview's section on frame timing</a>. The crates are on <a href="engine-internals.html">engine internals</a>.</p>
+  <p class="lede">This page describes how the port runs one frame: what each main struct contains, what a tick does, how the simulated world is laid out, and how a display of any refresh rate drives a simulation that runs at 60 ticks a second. It assumes the <a href="engine.html#frame-model">overview's section on frame timing</a>. The crates are on <a href="engine-internals.html">engine internals</a>.</p>
 </header>
 
 <span id="runtime-architecture"></span>
@@ -9,10 +9,10 @@
   <h2>Main structs</h2>
   <ol class="seq">
     <li><p>The <code>legaia-engine</code> binary (or a browser page) holds one <code>BootSession</code> (<code>engine-session</code>), which holds the scene host, the per-frame order around its tick and the BGM director <code>AudioDirector</code>.</p></li>
-    <li><p><code>BootSession</code> drives the <code>ModeSeat</code> (<code>engine-mode</code>), the port&rsquo;s copy of the game&rsquo;s mode word. The mode and its sub-id resolve to the <code>SceneMode</code> the world runs under.</p></li>
+    <li><p><code>BootSession</code> drives the <code>ModeSeat</code> (<code>engine-mode</code>), the port’s copy of the game’s mode word. The mode and its sub-id determine the <code>SceneMode</code> that the world runs in.</p></li>
     <li><p><code>BootSession</code> ticks the <code>SceneHost</code> (<code>engine-scene-host</code>), which holds the <code>World</code> and the scene's decoded assets, <code>SceneResources</code> (<code>engine-scene</code>).</p></li>
     <li><p><code>SceneHost</code> ticks <code>World</code> (<code>engine-core</code>). <code>World</code> drives each VM through the host trait <code>engine-core</code> implements over it for that VM.</p></li>
-    <li><p>Presentation is separate from that chain. <code>SceneResources</code> feeds the <code>Renderer</code> (<code>engine-render</code>: wgpu plus a software PSX VRAM) with a per-frame upload; the <code>AudioDirector</code> hands sequences to the SsAPI <code>Sequencer</code>, which hands samples to the SPU mixer (both <code>engine-audio</code>).</p></li>
+    <li><p>Presentation is separate from that chain. <code>SceneResources</code> feeds the <code>Renderer</code> (<code>engine-render</code>: wgpu plus a software PSX VRAM) with a per-frame upload; the <code>AudioDirector</code> passes sequences to the SsAPI <code>Sequencer</code>, which passes samples to the SPU mixer (both <code>engine-audio</code>).</p></li>
   </ol>
   <p>A <strong>VM</strong> here is an interpreter for one of the game's bytecode languages, or a state machine ported from one of its dispatch routines. Each reaches the game only through a trait, so the VM crates have no GPU, audio or <code>World</code> dependency:</p>
   <div class="table-wrap">
@@ -40,14 +40,14 @@
     <li><p><strong>The per-actor move-VM ticks,</strong> for active actors with bytecode loaded.</p></li>
     <li><p><strong>The mode-specific top-level VM:</strong> the battle-action state machine in <code>Battle</code>, a field-VM step in <code>Field</code> / <code>Cutscene</code>.</p></li>
   </ol>
-  <p>Under <code>SceneMode::Menu</code> the effect pool and the move-VM pass are skipped as well: retail's CARD mode runs no master frame driver, so nothing on the actor lists advances while the pause menu is up (<code>legaia_engine_mode::mode::runs_master_frame_driver</code>).</p>
+  <p>Under <code>SceneMode::Menu</code> the effect pool and the move-VM pass are skipped as well: retail's CARD mode does not run the master frame driver, so the actors do not advance while the pause menu is open (<code>legaia_engine_mode::mode::runs_master_frame_driver</code>).</p>
 </section>
 
 <section class="doc-section" id="the-frame-model">
   <h2>From display frame to tick</h2>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>One <code>World::tick</code> is one retail vsync. Retail runs one sim step per vsync and never catches up, so a slow frame slows the game down.</dd>
-    <dt class="rpe-port">Port</dt><dd>The hosts render at the display's refresh instead. The rules that turn display frames into ticks are in the engine, in <code>engine-field::frame_step</code> (over the <code>FrameStepWorld</code> seat <code>World</code> implements, so the rules name no <code>World</code>), and every host calls them.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>One <code>World::tick</code> is one retail vsync. Retail runs one sim step per vsync and does not catch up after a slow frame, so a slow frame slows the game down.</dd>
+    <dt class="rpe-port">Port</dt><dd>The hosts render at the display's refresh instead. The rules that turn display frames into ticks are in the engine, in <code>engine-field::frame_step</code> (through the <code>FrameStepWorld</code> trait that <code>World</code> implements, so the rules do not depend on <code>World</code>), and every host calls them.</dd>
   </dl>
   <p>The rules are in the engine because each host has a display loop of its own (winit's redraw natively, <code>requestAnimationFrame</code> on a page), and two copies of one rule could drift apart unnoticed. One display frame runs in this order:</p>
   <figure class="diagram dg-lg">
@@ -86,21 +86,21 @@
       <path class="dg-edge" d="M736 188 V88" marker-end="url(#rt-ah)"/>
       <text class="dg-edge-label" x="748" y="124">after the last</text>
     </svg>
-    <figcaption>The host runs the top row. The engine supplies the rules in it and everything in the band. A display frame on which the drain returns no tick redraws the previous tick's state.</figcaption>
+    <figcaption>The host runs the top row. The engine supplies the rules in it and everything in the band. When <code>SimStepper::drain</code> returns no tick, the display frame redraws the previous tick's state.</figcaption>
   </figure>
   <ol class="seq">
-    <li><p><strong>Drain wall time into ticks.</strong> The host hands <code>SimStepper::drain</code> the wall time since its previous display frame. The stepper returns the whole 1/60 s ticks that have elapsed and carries the remainder, so a 120 or 144 Hz display runs the world at retail speed and a 30 Hz one runs two ticks a frame. A display within 2 % of a whole multiple or divisor of 60 Hz runs a fixed count a frame, so motion stays even; the game then plays at the display's pace, and <a href="audio-internals.html#engine-score-clock">the score's tempo follows it</a>.</p>
-    <p>It returns at most four ticks a frame (<code>MAX_BACKLOG_TICKS</code>), and a backlog past four is dropped. A stall (a hidden tab, a shader compile, a debugger break) therefore costs wall time and does not come back as a burst of catch-up ticks. This is the closest a host can come to retail's slowdown.</p></li>
-    <li><p><strong>Before each tick, publish the camera.</strong> <code>camera_before_world_tick</code> publishes the compass azimuth that the d-pad remap reads, before the tick that reads it. A host whose heading the engine camera cannot know (VR first-person gaze, the page's debug orbit) passes its own.</p></li>
+    <li><p><strong>Drain wall time into ticks.</strong> The host passes <code>SimStepper::drain</code> the wall time since its previous display frame. The stepper returns the whole 1/60 s ticks that have elapsed and carries the remainder, so a 120 or 144 Hz display runs the world at retail speed and a 30 Hz one runs two ticks a frame. A display within 2 % of a whole multiple or divisor of 60 Hz runs a fixed count a frame, so motion stays even; the game then plays at the display's pace, and <a href="audio-internals.html#engine-score-clock">the score's tempo follows it</a>.</p>
+    <p>It returns at most four ticks a frame (<code>MAX_BACKLOG_TICKS</code>), and a backlog past four is dropped. A stall (a hidden tab, a shader compile, a debugger break) therefore loses that time and is not followed by a burst of catch-up ticks. Of what a host can do, this is closest to retail's slowdown.</p></li>
+    <li><p><strong>Before each tick, publish the camera.</strong> <code>camera_before_world_tick</code> publishes the compass azimuth that the d-pad remap reads, before the tick that reads it. A host with a heading of its own that the engine camera does not know (VR first-person gaze, the page's debug orbit) passes that instead.</p></li>
     <li><p><strong>Tick the world.</strong> <code>SceneHost::tick</code> calls <code>World::tick</code>, which runs <a href="#what-a-tick-does">the effect pool, the move-VM pass and the mode&rsquo;s top-level VM</a>.</p></li>
-    <li><p><strong>After each tick, settle the camera.</strong> <code>camera_after_world_tick</code> routes the tick's op-<code>0x45</code> camera events into the controller, advances the camera globals, and on a scene entry runs the reset (<code>FUN_80025C24</code>) so the departing scene's shot does not carry into the next.</p></li>
+    <li><p><strong><strong>After each tick, update the camera.</strong></strong> <code>camera_after_world_tick</code> routes the tick's op-<code>0x45</code> camera events into the controller, advances the camera globals, and on a scene entry runs the reset (<code>FUN_80025C24</code>) so that the old scene's shot is not kept in the next one.</p></li>
     <li><p><strong>Draw.</strong> The host renders the state the last tick left. The move-VM&rsquo;s <code>0x2C</code> strips it draws come from <code>MoveVmGlobals::strip_frame</code>: the latest tick&rsquo;s, held across idle redraws and replaced when the next tick starts.</p></li>
   </ol>
   <p>Everything that advances in retail-frame time must count ticks and not redraws.</p>
   <p>The three rules and the kernel of each:</p>
   <div class="table-wrap">
   <table class="stack">
-    <thead><tr><th>Rule</th><th>Kernel</th><th>What it pins</th></tr></thead>
+    <thead><tr><th>Rule</th><th>Kernel</th><th>What it fixes</th></tr></thead>
     <tbody>
       <tr><td>Ticks per display frame</td><td><code>SimStepper::drain</code></td><td>Whole 1/60 s ticks with the remainder carried, at most four a frame; a backlog past four is dropped, not carried. A display within 2 % of a whole divisor or multiple of 60 Hz runs a fixed count a frame.</td></tr>
       <tr><td>Camera around the world tick</td><td><code>camera_before_world_tick</code> / <code>camera_after_world_tick</code></td><td>The compass azimuth the d-pad remap reads is published before the tick that reads it; op-<code>0x45</code> routing, the globals advance and the scene-entry reset (<code>FUN_80025C24</code>) follow it.</td></tr>
@@ -119,16 +119,16 @@
   <p>Retail&rsquo;s adaptive frame step (<code>DAT_1F800393</code>) is a different quantity: the number of vsyncs per <em>game</em> tick.</p>
   <p>A tick in the sections above is one vsync. A <strong>game tick</strong> is longer: retail runs its per-actor passes once every few vsyncs, and how many is the <strong>frame step</strong>. A scene whose frames take longer runs at a larger step.</p>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd><p>Retail measures it. <code>FUN_80016B6C</code> steps by the longest of its last sixteen frame times over the floor <code>DAT_8007B9D8</code>, which the field init stores as <code>2</code> for a field scene and a world map alike.</p><p>A world map, whose walked frames cost more than two fields, runs at <code>3</code> on cost alone, and the engine prices its frames as it prices a field&rsquo;s (<a href="engine-frame-cost-terms.html#a-kingdom-overworlds-frame">overworld frames</a>).</p><p>A field scene costs what it draws, and about a quarter of the library&rsquo;s field states run at <code>3</code> on cost alone (<code>son</code>, <code>stone</code>, <code>kor3</code>, <code>uru2</code>, <code>concnow</code>, <code>jou</code>, <code>teien</code>, <code>bubu2</code>, <code>koin1</code>).</p></dd>
-    <dt class="rpe-port">Port</dt><dd><p>The engine has no frame time to measure, so it estimates the cost of each field frame from engine state (<a href="engine-field-frame-cost.html#the-field-frame-cost-model">the field frame-cost model</a>) and applies retail's step rule to that price.</p><p>A harness that starts the engine on a capture gives it the capture's step, or its whole frame-time ring (<a href="../tooling/walk-film.html#the-game-frames-phase">walk film</a>).</p></dd>
+    <dt class="rpe-retail">Retail</dt><dd><p>Retail measures it. <code>FUN_80016B6C</code> steps by the longest of its last sixteen frame times over the floor <code>DAT_8007B9D8</code>, which the field init stores as <code>2</code> for a field scene and a world map alike.</p><p>A world map, whose walked frames cost more than two fields, runs at <code>3</code> because of cost alone, and the engine estimates the cost of its frames in the same way as a field’s (<a href="engine-frame-cost-terms.html#a-kingdom-overworlds-frame">overworld frames</a>).</p><p>The cost of a field scene depends on what it draws, and about a quarter of the library’s field states run at <code>3</code> because of cost alone (<code>son</code>, <code>stone</code>, <code>kor3</code>, <code>uru2</code>, <code>concnow</code>, <code>jou</code>, <code>teien</code>, <code>bubu2</code>, <code>koin1</code>).</p></dd>
+    <dt class="rpe-port">Port</dt><dd><p>The engine has no frame time to measure, so it estimates the cost of each field frame from engine state (<a href="engine-field-frame-cost.html#the-field-frame-cost-model">the field frame-cost model</a>) and applies retail's step rule to that estimate.</p><p>A harness that starts the engine on a capture gives it the capture's step, or its whole frame-time ring (<a href="../tooling/walk-film.html#the-game-frames-phase">walk film</a>).</p></dd>
   </dl>
   <p>The step changes how often the per-actor passes run. It does not change how many vsyncs a second of play contains, so it does not enter the host frame loop.</p>
   <h3 id="minigame-floors">Minigame frame-step floors</h3>
-  <p>Three minigame screens install a floor of their own:</p>
+  <p>Four minigame screens set a minimum frame step of their own:</p>
   <ul class="bullets">
     <li>The Muscle Dome hub runs at its <code>2</code> (<a href="minigame-muscle-dome-presentation.html#screen-envelopes">Muscle Dome</a>) in the port.</li>
     <li>The dance hall runs at its <code>3</code> (<a href="minigame-dance.html">dance</a>) in the port.</li>
-    <li>The fishing pond applies the step rule over its <code>2</code> to a per-phase price of each frame, <code>3</code> on the shore and through a reeled wait and the fight, <code>2</code> with the line idle (<a href="minigame-fishing.html#the-venues-game-tick">fishing</a>). A roll made once a game tick comes as often as retail's.</li>
+    <li>The fishing pond applies the step rule over its <code>2</code> to a per-phase price of each frame, <code>3</code> on the shore and through a reeled wait and the fight, <code>2</code> with the line idle (<a href="minigame-fishing.html#the-venues-game-tick">fishing</a>). Rolls made once a game tick therefore happen as often as in retail.</li>
     <li>The Baka Fighter cabinet's floor is <code>1</code>, and its step follows each frame's price. A duel frame's work keeps it at <code>1</code>. The announcer's lines, whose CD polls take two thirds of PCSX-Redux's CPU, take the round's intro and the duel's opening to <code>3</code> and the KO to <code>4</code> (<a href="minigame-baka-fighter.html#frame-pacing">Baka Fighter</a>). The polls follow the battle's CD timing knob.</li>
   </ul>
 </section>
@@ -147,11 +147,11 @@
   <h2>Mode seat</h2>
   <p>The game is always in one <strong>mode</strong> (field, battle, the pause menu, a movie), and the mode decides which handler runs each frame. The port keeps that word where retail keeps it.</p>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>The outermost dispatch level is the 28-entry mode table at <code>0x8007078C</code>, indexed by <code>_DAT_8007B83C</code>.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>The outermost level of dispatch is the 28-entry mode table at <code>0x8007078C</code>, indexed by <code>_DAT_8007B83C</code>.</dd>
     <dt class="rpe-port">Port</dt><dd><code>ModeSeat</code> is the port of that level. <code>SceneMode</code> stays the scene sessions&rsquo; state and is reconciled with the word once per frame.</dd>
   </dl>
-  <p>The session writes this word at the points where retail's code stores it (field entry through <code>MAIN INIT</code>, the pause menu through <code>CARD INIT</code>). Each entry returns the INIT column's staging plan before the seat performs the mode's own hand-off store.</p>
-  <p>It also runs the mode transition, whose visible effect is that pad presses on that frame are dropped.</p>
+  <p>The session writes this word at the points where retail's code stores it (field entry through <code>MAIN INIT</code>, the pause menu through <code>CARD INIT</code>). Each entry returns the INIT column's staging plan, and then the seat stores the mode's own next value.</p>
+  <p>It also runs the mode transition. Its visible effect is that pad presses on that frame are ignored.</p>
   <p>One direction of the reconciliation loses information, because five minigames share <code>OTHER MODE</code>. The port therefore stores the warp sub-id beside the word.</p>
   <p>The <a href="boot.html">boot</a> page describes the mode table itself and the port&rsquo;s seat at it.</p>
 </section>

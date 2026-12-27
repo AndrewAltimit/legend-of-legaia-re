@@ -252,6 +252,20 @@ impl FrameClock {
         );
     }
 
+    /// The step a priced field leaves the next scene to open on, `None`
+    /// without a price. The load's mode-2 frames run no pacer, so it is the
+    /// one the departing field's last frame resolved. That frame, the one
+    /// that changes the mode, is short (`100` hblanks leaving `map01` for
+    /// `edteien`, `239` on `ropeway`'s), and only a frame of `0x2D0` hblanks
+    /// or more resolves a `4`: the ring itself holds such a frame as `700`
+    /// (`0x8001709C..0x800170A8`), so behind one it resolves `3`.
+    ///
+    /// REF: FUN_80016B6C
+    pub fn step_across_load(&self) -> Option<u8> {
+        self.frame_cost?;
+        Some(self.next_frame_step.unwrap_or(self.frame_step).min(3))
+    }
+
     /// Drop a seeded frame cost: the step stays where it is and the
     /// deterministic arm holds it.
     pub fn clear_frame_cost(&mut self) {
@@ -419,6 +433,8 @@ mod tests {
         c.open_costed_game_frame();
         assert_eq!(c.game_frame_wait(), 8);
         assert_eq!(c.next_frame_step, Some(4));
+        // The frame that leaves the scene is a short one: a `4` stays behind.
+        assert_eq!(c.step_across_load(), Some(3));
         c.frame_cost = Some(600);
         c.open_costed_game_frame();
         assert_eq!(c.frame_step, 4);

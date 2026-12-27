@@ -588,6 +588,19 @@ pub const LINKED_WORK_MILLI: u32 = 200;
 /// `3`, where every retail frame there runs step `4` five vsyncs long.
 pub const SCANLINE_WASH_WORK: u16 = 60;
 
+/// The same emitter in cycles, by the strips it links
+/// (`legaia_render_kernels::cast_colour_wash::scanline_strips`): `95_147` at
+/// `448`, `111_947` at `560` and `128_747` at `672` on the retail interpreter
+/// (spells `0x8F` and `0x95`). The wobble's third strip is what moves it.
+///
+/// REF: FUN_801F2410
+pub const fn scanline_wash_cycles(strips: u32) -> u64 {
+    if strips == 0 {
+        return 0;
+    }
+    27_947 + 150 * strips as u64
+}
+
 /// Packets the battle template's tick `FUN_8004DA00` links on a frame with
 /// no command surface up: the HUD's name plates, bars and readouts. The
 /// census line's base ([`LINKED_FRAME_BASE`]) was fitted on such frames, so

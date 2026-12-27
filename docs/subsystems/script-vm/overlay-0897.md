@@ -2,7 +2,7 @@
 
 Part of [the field script VM](../script-vm.md): the support functions beside the dispatcher and the op-`0x49` subsystem actor.
 
-A survey of the high-reference `0x801F` VA band the field overlay shares with the battle overlays. Most rows here are **not** portable function entries: they are interior addresses of larger functions, shared tails that enter with registers preset by a fall-through caller, corpus gaps, or VA-aliased duplicates (see [`worklist-classification.md`](../../tooling/worklist-classification.md) and [`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md)). Classification is by containing function and role, not by the raw address.
+A survey of the high-reference `0x801F` VA band the field overlay shares with the battle overlays. Most rows here are **not** portable function entries: they are interior addresses of larger functions, shared tails that enter with registers preset by a fall-through caller, corpus gaps, or VA-aliased duplicates (see [`worklist-classification.md`](../../tooling/worklist-classification.md) and [`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md)). Each address is classified by its role and the function that contains it.
 
 | Address | Class | What it is | Dump |
 |---|---|---|---|
@@ -12,10 +12,10 @@ A survey of the high-reference `0x801F` VA band the field overlay shares with th
 | `0x801E805C` | INTERIOR | Actor command commit: writes action id to actor `+0x1DF`, reads a per-command descriptor at `0x8007..52C0` (stride 4), branches on bits `0x40`/`0x20`. | `overlay_0897_801e805c.txt` |
 | `0x801E0080` | REAL (battle overlay) | The `overlay_0897` dump is an empty 0-instruction stub (corpus gap), but a full 606-instruction body is present in the battle-overlay dump — a real `battle_action(898)` function, not a field-VM entry. | `overlay_battle_action_801e0080.txt` |
 | `0x801F0450` | INTERIOR of `FUN_801F03B0` | Per-entry sprite-position lerp over 40×`0xC` records; non-ABI `t0`/`t2` register args. | `overlay_0897_801f0450.txt` |
-| `0x801F0ADC` | REAL (field 0897) | A function entry: the dump reports `entry=801f0adc`, 264 instructions, `extent=ghidra function body`. PROT 0897 at this VA opens a clean prologue (`addiu sp,sp,-0x20` / `sw s1,0x14(sp)` / `move s1,a0`) followed by the divide-by-100 magic and the character-record table base `0x80084140`, and `locate-entry-image.py` frames it at `frame+0` in 897. The INTERIOR reading at this address belongs to `requested=801f0e68`, not here. | `overlay_0897_801f0adc.txt` |
+| `0x801F0ADC` | REAL (field 0897) | A function entry: the dump reports `entry=801f0adc`, 264 instructions, `extent=ghidra function body`. PROT 0897 at this VA has a clean prologue (`addiu sp,sp,-0x20` / `sw s1,0x14(sp)` / `move s1,a0`) followed by the divide-by-100 magic and the character-record table base `0x80084140`, and `locate-entry-image.py` places it at `frame+0` in 897. The INTERIOR classification found for this address belongs to `requested=801f0e68`. | `overlay_0897_801f0adc.txt` |
 | `0x801DF6B8` | INTERIOR (epilogue) of `FUN_801DF570` | Two-decimal percent text builder (`v*100/max`, `v*10000/max`) drawn via `80034B78`/`8003C1F8`/`8003CC98`; register-arg. | `overlay_0897_801df6b8.txt` |
 | `0x801EC0DC` | INTERIOR | Delay-slot entry; sprite/text draw fragment (`8003CD00` + `8002B994`), register-arg `s1`/`s2`/`s3`. | `overlay_0896_801ec0dc.txt` |
-| `0x801F20B0` | DUPLICATE | Interior of `FUN_801F2098`, a twin of the living-slot scanner `FUN_801DB8B4` (below). | `overlay_overlay_0897_xxx_dat_801f20b0.txt` |
+| `0x801F20B0` | DUPLICATE | Interior of `FUN_801F2098`, a copy of the living-slot scanner `FUN_801DB8B4` (below). | `overlay_overlay_0897_xxx_dat_801f20b0.txt` |
 | `0x801F6B24` | out-of-scope | NOFUNC in the Legaia field/battle overlays (0897/0967/0898); the only analyzed body at this VA (82 instructions) lives in the unrelated `0978_other_game` overlay, so it is not a Legaia field-VM function. | `overlay_0978_other_game_801f6b24.txt` |
 | `0x801F1278` | REAL (C-only) | Subsystem actor installer - the op-`0x49` / menu-button enter half (below). | `overlay_overlay_0897_801f1278.txt` |
 | `0x801F159C` | REAL (C-only) | Subsystem actor dispatcher - resume / close (below). | `overlay_overlay_0897_801f159c.txt` |
@@ -26,7 +26,7 @@ A survey of the high-reference `0x801F` VA band the field overlay shares with th
 | `0x801DA0F0` / `0x801D9978` / `0x801D9804` | UNCERTAIN (truncated) | Decimal-string expansion tails - see [§](overlay-0897-loops-hud.md#the-decimal-string-expansion-tail-family). | dumps as named |
 | `0x801F1118` | INTERIOR / continuation | Tail-jump target of the decimal splitter `801E2650`; per-record (stride `0x414`) flag-word scan at `+0x6BC` (tests `0x40000`/`0x20000`/`0x8000`), sets `+0x16C = 1`. Register-arg (`s0..s3` preset). | `overlay_0897_801f1118.txt` |
 | `0x801DBDDC` | REAL (battle overlay) | **Not** a field-VM entry: every dumped body at this VA is `battle_action(898)` - a per-frame counter decrementing `DAT_801F2AA0`, clamped to `[0, 0xFFF]`. The 0897 slice (19 insn, `j 0x801EA7AC`) is the truncated alias. | `overlay_battle_action_801dbddc.txt` |
-| `0x801D2F38` | REAL (dance overlay) | **Not** a field-VM entry: the 0897 dump is an empty stub (corpus gap); the only real body (240 insn, `jr ra`) lives in the `dance(980)` overlay. VA-aliased dance-minigame function. | `overlay_dance_801d2f38.txt` |
+| `0x801D2F38` | REAL (dance overlay) | **Not** a field-VM entry: the 0897 dump is an empty stub (corpus gap); the only real body (240 insn, `jr ra`) is in the `dance(980)` overlay. VA-aliased dance-minigame function. | `overlay_dance_801d2f38.txt` |
 | `0x801D43EC` | INTERIOR | VA lies inside the dumped body of `FUN_801D362C` (the cutscene-dialogue SM) in 0897; register-arg (`s0`/`s1`/`s6`), not a standalone entry. | `overlay_0897_801d43ec.txt` |
 | `0x801D1EF0` | SHARED_TAIL | No `jr ra`; exits `j 0x801E00BC` inside `FUN_801DE840` - an entry into the field VM's multi-entry epilogue, not a standalone function. | `overlay_0897_801d1ef0.txt` |
 | `0x801D06E0` | SHARED_TAIL | No `jr ra`; exits `j 0x801DEE50` (the field VM's "halt-acquire failed / reset to loop start" label) - a multi-entry tail, not standalone. | `overlay_0897_801d06e0.txt` |
@@ -44,12 +44,12 @@ A survey of the high-reference `0x801F` VA band the field overlay shares with th
 
 ## `0x801D9D3C`
 
-The `0x801D9D3C` row above is the field-overlay (0897) occupant, and it is a fragment. The **battle**-overlay (0898) occupant of the same VA is a 388-instruction function with its own prologue and `jr ra` - the **enemy target-selection-menu builder**, documented in [`functions/battle.md`](../../reference/functions/battle.md#battle-command-block-persistence--target-menu-overlay-0898-trace-surfaced). Four dumps of it agree byte for byte (`overlay_battle_action_801d9d3c.txt`, `overlay_magic_capture_…`, `overlay_magic_level_up_…`, `overlay_muscle_dome_…`), which is what makes it a real entry rather than an alias artifact.
+The `0x801D9D3C` row above is about the field overlay (0897), where the address is a fragment. In the **battle** overlay (0898) the code at the same VA is a 388-instruction function with its own prologue and `jr ra` - the **enemy target-selection-menu builder**, documented in [`functions/battle.md`](../../reference/functions/battle.md#battle-command-block-persistence--target-menu-overlay-0898-trace-surfaced). Four dumps of it agree byte for byte (`overlay_battle_action_801d9d3c.txt`, `overlay_magic_capture_…`, `overlay_magic_level_up_…`, `overlay_muscle_dome_…`), so it is a real entry and not an alias artifact.
 
 Two structural facts about it are worth stating where the address is first met, because both invite a wrong reading:
 
-- The dedup is positional, not a set operation. It walks the four-byte formation-id table `_DAT_8007BD0C` and collapses *consecutive* identical ids into one row, resetting its run counter on any id change. So a formation `A A B A` produces **three** rows, not two.
-- The row suffix overwrites, it does not append. The second member of a run replaces the label's **final character** with a one-glyph dedup literal (the store at `0x801d9e54` zeroes that byte before the concat), and the third and later members increment that character in place. Labels therefore stay the same byte length as the plain name - there is no `" x2"`-style growth, and the row rect never has to widen.
+- Only neighbouring duplicates are merged. The function goes through the four-byte formation-id table `_DAT_8007BD0C` and collapses *consecutive* identical ids into one row, resetting its run counter on any id change. So a formation `A A B A` produces **three** rows, not two.
+- The suffix overwrites the last character. The second member of a run replaces the label's **final character** with a one-glyph dedup literal (the store at `0x801d9e54` zeroes that byte before the concat), and the third and later members increment that character in place. Labels therefore stay the same byte length as the plain name - there is no `" x2"`-style growth, and the row rect never has to widen.
 
 Its layout half - average the members' projected screen X, centre, then relax overlaps pairwise and clamp inside `[0x06, 0x13A - width]`, repeating until a pass clamps nothing - shares its inner loop with the `0x801F07AC` de-overlap fragment in the table above. Ported as `legaia_engine_battle::target_picker::enemy_menu_rows` + `layout_enemy_menu_rows`.
 
@@ -68,7 +68,7 @@ The STATE_RESUME "Done writer (field-overlay `FUN_801F159C`-class)" named above 
   pager's state ([`mes.md`](../../formats/mes.md)), not a submode word: `4` is the
   idle a `0x24` continuation leaves, which goes on drawing the box's rows, and
   `1` draws nothing, so a screen a script opens under a held box takes the box
-  down. Port: `World::run_submode_installer`, run on every op-`0x49` arm. The
+  down. Port: `World::run_submode_installer`, run every time op `0x49` starts a screen. The
   current-member byte `_DAT_8007B469` it re-resolves has one reader, the
   equipment sub-draw `FUN_801E5B4C`, whose only caller `FUN_801F16C0` stores the
   entry's code before every call, so the re-resolve is never observed.
@@ -114,29 +114,25 @@ Rows `3` and `5` cross-validate the read: they name the name-entry screen and
 the tile-board walk, the two sub-ops identified independently elsewhere on
 this page.
 
-Row `0xB` is not a sub-menu. `FUN_801F1E48` shows window record `16`, whose
-painter `FUN_801F1B64` draws exactly one string, `0x801CF1A4` - the `0xC2
+Row `0xB` is a notice and not a sub-menu. `FUN_801F1E48` shows window record `16`, whose painter `FUN_801F1B64` draws one string, `0x801CF1A4` - the `0xC2
 0x8A` item-name escape (item `0x8A`, the Incense) and the line saying its
 effect is gone - then waits for a confirm or cancel edge and hands back. Its
 real caller is not a script: the walk tick `FUN_801D0B90` stores the static
 record `0x801F2278`, whose first byte is `0x0B`, into `_DAT_8007B450` on the
 tick the Incense window reaches zero, so the enter half's table read lands on
 this row ([field-menu.md](../field-menu/items.md#command-sub-flows-use--throw-out--arrange)). The "sub-menu"
-name described the state machine's shape, not what it draws. Port: `legaia_engine_field::submode_hub_actors::OP49_SUBOP_SLOTS`, with
-the disc pin in `crates/engine-scene-host/tests/hub_tables_disc.rs`.
+name described the state machine's shape, not what it draws. Port: `legaia_engine_field::submode_hub_actors::OP49_SUBOP_SLOTS`, with the disc test in `crates/engine-scene-host/tests/hub_tables_disc.rs`.
 
 ### Sub-op `9`: the art-learned notice
 
 `49 09 00 <char> <art>` follows every scripted Hyper Art grant (`4C C7`, the
 masters and Drake Castle's book of Biron arts in `dolk2` P1[49]). The prompt
-`FUN_801F1FDC` installs descriptor `PANEL_PROMPT`, windows `0` and `9`, waits
-for a confirm and hands back. Window `9`'s painter `FUN_801E733C` draws two
+`FUN_801F1FDC` installs descriptor `PANEL_PROMPT`, windows `0` and `9`, waits for a confirm and returns. Window `9`'s painter `FUN_801E733C` draws two
 field-overlay strings, `0x801F2B5C` and `0x801F2B6C`, stacked `0x0F` apart at
 the record's origin `(0x20, 0x60)` (geometry `0x100 x 0x1A`). Before drawing it
 patches the operand of the first `0xC1` in the first string to the parked
 payload's `+2` byte (the character) and the operand of the first `0xC5` in the
-second to `+3 + (+2) * 0x40` (the art, split back the way the dialog kernel's
-`0xC5` arm splits it). The search is `FUN_8003CBF8`, which steps over each
+second to `+3 + (+2) * 0x40` (the art, encoded as the dialog kernel's `0xC5` case decodes it). The search is `FUN_8003CBF8`, which steps over each
 `0xCx` operand; both strings carry a zero operand on disc, so a reader that
 stops at the first `NUL` loses everything after the token.
 
@@ -151,8 +147,7 @@ through `legaia_engine_screens::field_messages`; the disc pin is
 heading, then a row for each Ra-Seru whose operand is non-zero, naming it and
 the level it reached. `FUN_801F1138` counts the rows, sizes window record `8`
 (x `0x22`, width `0xFC`) to `14` a line and centres it on `y = 0x2C`; the
-painter `FUN_801E71D0` draws the heading `0x801CF114` and the row template
-`0x801F2B3C` once a Ra-Seru, patching its ink from `0x801F2B38` and its name
+painter `FUN_801E71D0` draws the heading `0x801CF114`, and the row template `0x801F2B3C` once per Ra-Seru, setting its text colour from `0x801F2B38` and its name
 and level operands. A confirm closes it. Ten records carry it, in `vozz`,
 `rikuroa`, `teien`, `retona`, `bubu1`, `korb3` and `noaru`.
 
@@ -168,22 +163,18 @@ position to its rest over twelve display frames and back out when its screen
 closes it. The walk `FUN_80031AE4` places it at `from + (to - from) * t / 12`
 with the way gone truncated (`0x80031C6C..0x80031CDC`), so the two ways round
 apart by a pixel: `bubu1`'s Genesis Tree notice opens through `-55, -44, -33`
-and closes through `-10, -21, -32`. The latch
-`_DAT_8007BB80` holds the pad off every screen of the family while one moves. A
-film of `bubu1` `P2[1]` at frame step `2` reads the confirm's cue and the
-script's next op fourteen vsyncs apart: the pass that takes the press and six
-of the slide.
+and closes through `-10, -21, -32`. While a window moves, the latch `_DAT_8007BB80` blocks input to all of these screens. In a film of `bubu1` `P2[1]` at frame step `2`, the confirm sound and the script's next op are fourteen vsyncs apart: one game frame that reads the press and six for the slide.
 
 Port: `field_submode_screen::panel_slide`.
 
 ### Sub-op `2`: the code lock
 
-`49 02` carries its five-symbol code as the operand bytes after the sub-op,
+`49 02` has its five-symbol code in the operand bytes after the sub-op,
 and `FUN_801EED58` compares the player's entry against `_DAT_8007B450 +
 1..+5` (`0x801EEF0C..0x801EEF5C`). The disc has one such site, in `doman`'s
 streamed MAN (extraction `0401`, partition 1 record 18, `pc 0x0768`): a line
 of dialogue, then `49 02` and its code, then `70 09` - a system-flag test on
-flag `9`, which is exactly the flag the lock's verdict writes
+flag `9`, the flag in which the lock stores its result
 (`FUN_8003CE08(9)` on a match at `0x801EEF74`, `FUN_8003CE34(9)` otherwise
 at `0x801EEF8C`). The test jumps to the success path when the flag is set and
 falls through to a jump away otherwise.
@@ -227,8 +218,7 @@ geometry:
 
 So the table is **17 records of `0x1C` bytes based at `0x801F2B98`**, each
 `[u32 0][u32 kind][3 geometry words][u32 0x0C][u32 painter VA]` - the painter
-at `+0x18`. Records `0..=3` are a `0x2A` kind with no painter; `4..=16` carry
-one. A reading based at `0x801F2C0C` with the painter at `+0x14` sees the same
+at `+0x18`. Records `0..=3` are a `0x2A` kind with no painter; `4..=16` have one. A reading based at `0x801F2C0C` with the painter at `+0x14` sees the same
 thirteen painters (the layout is periodic, so a frame shifted one word still
 lands on a painter) but starts four records late, so every index it names is
 four low - and a cross-check taken inside that frame cannot detect it.
@@ -261,8 +251,7 @@ actor's `+0x50`; none of those stores is `0x20`. `asset field-op-census` reads
 no `49 0A` site, and the one parked record built in code
 (`0x801F2278`, the Incense notice) starts with `0x0B`.
 
-Which descriptor a state machine installs is therefore what selects its
-painter, not the caller: the coin counter's confirm installs the record whose
+The painter is therefore selected by the descriptor that a state machine installs, not by the caller: the coin counter's confirm installs the record whose
 painter is `FUN_801F1890` (the three-line panel), and the sub-menu's idle and
 confirm both install `FUN_801F1B64` (the single label). Port:
 `legaia_engine_field::submode_hub_actors::{PANEL_WINDOW_TABLE, window, panel_windows}`.

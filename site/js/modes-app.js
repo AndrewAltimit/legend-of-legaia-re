@@ -46,15 +46,15 @@
    * keys at render time. `{Cross}` is a button token. */
   const HOWTO = {
     'Poker': {
-      blurb: "No-limit Texas Hold'em against AI seats. Last stack standing wins.",
+      blurb: "No-limit Texas Hold'em against computer players. The last player with chips wins.",
       controls: [
         '{Left} / {Right}: Fold, Check-Call, Raise or All-in',
         '{Up} / {Down}: raise size, in big blinds',
-        '{Cross}: act, or skip the showdown',
+        '{Cross}: confirm, or skip the showdown',
       ],
     },
     'Grid Duel': {
-      blurb: 'A 3x3 card battle. Place a card next to a weaker side to flip it; most cards on the board wins.',
+      blurb: 'A 3x3 card battle. Place a card next to a weaker side to flip that card. The player with the most cards on the board wins.',
       controls: [
         '{Left} / {Right}: choose a hand card',
         '{Cross}: lift it, D-pad to a cell, {Cross} to place',
@@ -62,7 +62,7 @@
       ],
     },
     'Golf': {
-      blurb: 'Mini-golf against an AI golfer. Fewest strokes over the holes wins.',
+      blurb: 'Mini-golf against a computer player. The fewest strokes over all holes wins.',
       controls: [
         '{Left} / {Right}: aim (hold {Square} for fine steps)',
         '{Cross}: start the power meter, {Cross} again to strike',
@@ -70,15 +70,15 @@
       ],
     },
     'Race': {
-      blurb: 'Checkpoint racing: laps of a circuit, or a sprint through gates across the overworld. Run over power-ups to carry one.',
+      blurb: 'Checkpoint racing: laps of a circuit, or a sprint through gates across the overworld. Drive over a power-up to pick it up. You can have one at a time.',
       controls: [
         '{Cross}: accelerate, {Square}: brake',
         '{Left} / {Right}: steer, {R1}: boost',
-        '{Triangle}: use the power-up you carry (boost, hop, shield, slow)',
+        '{Triangle}: use your power-up (boost, hop, shield, slow)',
       ],
     },
     'Prop Hunt': {
-      blurb: 'Hiders pose as props; hunters search. Choose a side, then play the round out.',
+      blurb: 'Hiders disguise themselves as objects and hunters look for them. Choose a side, then play the round.',
       controls: [
         'Choose with {Left} / {Right} and {Cross}',
         'D-pad moves; a hunter inspects with {Cross}, a hider taunts with {Triangle}',
@@ -185,7 +185,7 @@
     modes = info.modes || [];
     list3d();
     const n = modes.filter((m) => m.map || m.scene).length;
-    status(`${n} games laid out in the world, from ${info.pack}.`);
+    status(`${n} games in the world, from ${info.pack}.`);
   }
 
   /* ---------------- play in 3D ---------------- */
@@ -206,7 +206,7 @@
     if (!rt) return; /* the engine is still loading */
     const world = modes.filter((m) => m.map || m.scene);
     if (!world.length) {
-      host.innerHTML = '<p class="gm-hint">These rules lay no game out in the world.</p>';
+      host.innerHTML = '<p class="gm-hint">These rules have no game in the world.</p>';
       return;
     }
     host.innerHTML = world.map((m) => {

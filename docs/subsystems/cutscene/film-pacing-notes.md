@@ -10,7 +10,7 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `1161` of `194607` vsyncs on the model's own price, which is what play runs on and what the baseline holds, and on `5367` with the anchor (`--state-anchor`). On retail's own frames (`--seat step`) it is off on `19`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). These films still differ:
+Over the set the camera is off on `1185` of `194607` vsyncs on the model's own price (used in play and in the baseline), and on `5367` with the anchor (`--state-anchor`). On retail's own frames (`--seat step`) and `rand()` words (`--seat step,rand`) it is off on `18`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). These films still differ:
 
 | Film | Camera off, anchored | Unanchored | Where it differs on the model's own price |
 |---|---|---|---|
@@ -21,8 +21,8 @@ Over the set the camera is off on `1161` of `194607` vsyncs on the model's own p
 | `nilboa` `P2[11]` | `150` | `0` | |
 | `ropeway` `P2[31]` | `971` | `1` | |
 | `town0b` `P2[19]` | `544` | `0` | |
-| `uru` `P2[30]` | `262` | `185` | [frames near a rung](#frames-that-decide-the-uru-films) |
-| `uru` `P2[32]` | `877` | `396` | vsyncs `756` and `758` |
+| `uru` `P2[30]` | `262` | `105` | [frames near a rung](#frames-that-decide-the-uru-films) |
+| `uru` `P2[32]` | `877` | `500` | vsyncs `466` (`511` against `509`) and `758` (`507` against `513`) |
 | `uru` `P2[34]` | `816` | `355` | frames at the `0x2D1` rung, `3` to `6` hblanks low (vsyncs `770` and `1577..1673`) |
 
 Every op of `uru` `P2[34]`'s emitter beat runs on retail's vsync; what the count holds is the film's tail (vsyncs `1922..2336`), one frame's phase off. Grade `capture`.
@@ -46,7 +46,7 @@ Starting from the film's own opening level instead (`cutscene-films.py --film-an
 
 ## `korb3` on its own anchor
 
-On the film's own anchor `korb3` `P2[2]` reaches vsync `495` on retail's frame: the `+4` there is the state's anchor and nothing else. The film ends on retail's vsync and parts in two places between, each on a rung of the frame step. Both sides are read off the ring samples, retail's from the recording and the port's from `LEGAIA_RC_WALK_COST=1` (`engine.cost.csv`, the re-priced sample of each frame). Grade `capture`.
+On the film's own anchor `korb3` `P2[2]` reaches vsync `495` on retail's frame: the `+4` there comes only from the state's anchor. The film ends on retail's vsync and parts in two places between, each on a rung of the frame step. Both sides are read off the ring samples, retail's from the recording and the port's from `LEGAIA_RC_WALK_COST=1` (`engine.cost.csv`, the re-priced sample of each frame). Grade `capture`.
 
 | Band | Retail's samples | The port's samples | Effect |
 |---|---|---|---|
@@ -83,11 +83,11 @@ The `7` hblanks are two placed objects, not the effect actors. On the film state
 
 Set pass by pass against `retail-exec frame-cost` on the hundred-odd states kept inside these films, the port's decoration, ground, fog and actor passes stand within `1` to `3` hblanks of the interpreter on frames that stand at the same place in the scene. `uru`'s tinted bodies read `4` to `6` over. What moves by more is the tick pass: a frame on which several scripts run their ops costs `5` to `20` hblanks over its neighbours, where the port charges every waiting or running script actor one mean (`350` or `551` cycles). Grade `capture`.
 
-A film's camera is not a good measure of a term this small. Pricing a placed object's own path by the branches it takes (`field_cost_placed_static_arm`, opt-in) moves a frame by about one hblank and brings each object to within `92` cycles of retail's. It moves the camera count the wrong way, because `bubu2` `P2[2]` and `conc2` `P2[12]` hold frames within a hblank of a threshold. Grade `capture`.
+A film's camera is not a good measure of a term this small. Pricing a placed object's own path by the branches it takes moves a frame by about one hblank and brings each object to within `92` cycles of retail's. Alone it moved the camera count the wrong way, because `bubu2` `P2[2]` and `conc2` `P2[12]` hold frames within a hblank of a threshold. With the other passes counted as well, neither film changes. Grade `capture`.
 
-Some objects are priced on the wrong arm. Eleven objects of `genesis_vozz_gala` that retail draws through the static arm at `260` cycles each carry a posed bone's price, about `1119`. The frame at vsync `454` then prices `511` where retail's ring reads `503..505`, and the film's camera runs `22` vsyncs off. The static arm's own price puts that film at `0`, but over the main set it takes the count from `1185` to `2290` (`koin1b` `P2[5]`, `uru` `P2[32]` and `P2[34]`, `town0b`, `ropeway`), so it stays opt-in. Limiting it to placed objects or to characters does not help: the character half alone reads `2444`. Grade `capture`.
+Some objects are priced on the wrong arm. Eleven objects of `genesis_vozz_gala` that retail draws through the static arm at `260` cycles each carry a posed bone's price, about `1119`. The frame at vsync `454` then prices `511` where retail's ring reads `503..505`, and the film's camera runs `22` vsyncs off. The static arm's own price puts that film at `0`, and [the counted paths](../engine/derived-frame-cost.md#counted-paths-and-the-recompilers-clock) include it. Grade `capture`.
 
-Two of the switches pull these films apart. With the recompiler's clock on, `P2[32]` runs `395` vsyncs off, not `500`, and `P2[34]` `547`, not `355`. With the static arm on, `P2[34]` runs `337` and `P2[32]` `604`. Neither row can be brought back without the terms that [the derived model](../engine/derived-frame-cost.md#what-holds-the-switches-off) lists as missing.
+With the counted paths, `P2[32]` runs `105` vsyncs off instead of `500`, `P2[34]` `145` instead of `355`, and `P2[30]` `293` instead of `105`. Each of them turns on a frame within a few hblanks of a threshold. Grade `capture`.
 
 ## The emitter beat in `uru`
 
@@ -133,7 +133,7 @@ States saved just ahead of each of the three frames, run on the interpreter with
 
 The two cores agree within `5` hblanks on `21` of these `24` frames and part by `14` to `16` on the other three. That gap is about one vblank interrupt, so one core probably takes a vblank there that the other does not. Several frames stand within `5` hblanks of the `0x1FE` threshold (`510`), so what decides them is smaller than the difference between the two cores. Grade `capture`.
 
-The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration and ground walks. Both causes are branches in the disassembly, and pricing them ([`field_cost_cell_branches`](../engine/derived-frame-cost.md), off) lands the two passes on the interpreter's figures. Over the set, on retail's own frames, it takes the share priced within one hblank from `33.4%` to `36.0%` and within three from `66.1%` to `67.4%`. The camera count goes the other way, `1161` to `1717`: `ropeway` `P2[31]` goes from `1` to `361` and `uru` `P2[34]` from `355` to `922`, while `uru` `P2[30]` and `P2[32]` fall to `105` each.
+The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration and ground walks. Both causes are branches in the disassembly, and pricing them ([the counted paths](../engine/derived-frame-cost.md#counted-paths-and-the-recompilers-clock)) lands the two passes on the interpreter's figures. Over the set, on retail's own frames, it takes the share priced within one hblank from `33.4%` to `36.0%` and within three from `66.1%` to `67.4%`.
 
 ## The cut frame in `tunnelc` `P2[14]`
 
@@ -148,17 +148,22 @@ The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration
 
 ## Story films
 
-The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `13933` of `144697` vsyncs, and `22` of its `29` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on a tenth of that, so most of it is frame length too. The largest:
+The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `8359` of `144697` vsyncs, and `24` of its `27` films end within four vsyncs of retail (`genesis_vozz_touch` ends `5` late, `juui1_vortex` and `rugi_flyin` `6` early). With retail's steps and `rand()` words seated the same films are off on `284`, so most of it is frame length too. The largest:
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
-| `attack_wall` | `2495` | `-7` |
-| `conc3_ceremony` | `2336` | `6` |
-| `credits_walkaway` | `1415` | `2` |
-| `genesis_vozz_touch` | `1363` | `-4` |
-| `credits_edbylon` | `1192` | `1` |
-| `zeto_defeat` | `1133` | `2` |
-| `urudre2_jette` | `1123` | `0` |
+| `attack_wall` | `1854` | `-1` |
+| `genesis_vozz_touch` | `1677` | `5` |
+| `zeto_defeat` | `1142` | `2` |
+| `conc3_ceremony` | `1122` | `3` |
+| `credits_walkaway` | `719` | `-1` |
+| `op_newgame` | `549` | `2` |
+| `juui1_vortex` | `472` | `-6` |
+| `rugi_flyin` | `422` | `-6` |
+
+Most of these films leave retail on a frame priced within a few hblanks of `0x1FE` or `0x2D0`, on the wrong side. The deciding frame of `uru` `P2[30]`, `conc3_ceremony`, `credits_edbylon` and `attack_wall` is `1` or `2` hblanks off retail, and `retail-exec` prices the same states within the same margin of the recording. The main set is off on `400` vsyncs. Grade `capture`.
+
+`urudre2_jette` left retail through its random stream. At vsync `2875` one pass raises the particle gate and cuts the camera. Retail's emitter runs behind the system script, so it seats its sheets round the new focus. The port's emitter used the old focus, and its first fog walk aged the new sheets by all the time the gate had been closed. Both orders now follow retail and the film matches it on every vsync. Grade `disassembly` + `capture`.
 
 `op_newgame`'s load of `map01` takes `229` vsyncs on both sides; the two vsyncs it ends late are carried in from the scene before. Grade `capture`.
 

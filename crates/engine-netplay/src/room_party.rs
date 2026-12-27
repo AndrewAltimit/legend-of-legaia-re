@@ -74,7 +74,7 @@ impl NetPlay {
             .iter()
             .all(|p| p.id == lobby.host || p.seat.is_none() || p.ready)
         {
-            return self.notice_and_note("Everyone seated must be ready first".into());
+            return self.notice_and_note("Every player must choose Ready first".into());
         }
         let mut seated: Vec<_> = lobby.players.iter().filter(|p| p.seat.is_some()).collect();
         seated.sort_by_key(|p| p.seat);

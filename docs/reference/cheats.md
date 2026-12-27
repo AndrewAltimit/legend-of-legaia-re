@@ -11,7 +11,7 @@ map against retail's.
 |---|---|
 | [Format 1](#format-1---gameshark-text-dump) / [Format 2](#format-2---mednafen-cht) | The two input encodings |
 | [Parser + classifier](#parser--classifier) | `crates/cheats` API and the `cheat-tool` CLI |
-| [Citation table](#citation-table-per-category) | What the codes pin, per RAM region |
+| [Citation table](#citation-table-per-category) | Which addresses the codes identify, per RAM region |
 | [Runtime applier](#runtime-applier) | `legaia-engine play-window --cheat-file` |
 
 The data files live under [`data/cheats/`](../../data/cheats/) and are
@@ -73,23 +73,21 @@ encoding as Format 1.
 |---|---|
 | [`parse_gs_text`] | Format 1 → [`Database`] |
 | [`parse_mednafen_cht`] | Format 2 → [`Database`] |
-| [`Database::dedupe_identical`] | Drop the "Have 99 Items × 70" duplicate sprawl |
+| [`Database::dedupe_identical`] | Remove exact duplicates, such as the 70 repeats of "Have 99 Items" |
 | [`classify_address`] | Map one address to a [`Category`] + detail label |
 | [`Category`] | Coarse buckets, in enum order: CharacterRecord / PartyMoney / Inventory / BattleActor / ScriptVmGlobal / PadInput / CameraGlobal / WorldStoryFlag / Minigame / FieldVmCollision / ScratchActiveActor / CodePatch / Unknown |
 | `classify_writes` | Roll a set of **changed** RAM addresses up into per-region buckets (the classification half of a gameplay-driven write tracer) |
 
 ### Write taxonomy
 
-`taxonomy::classify_writes(addrs)` buckets a set of changed RAM addresses by the
-[`Category`] region they fall in (via [`classify_address`]), de-duped and with
-per-bucket sample classifications. It flags writes that land **outside** every
-known data region (`Category::Unknown`) or in the `0x8007Bxxx` script-VM /
-build-flag scratch (`Category::ScriptVmGlobal` - the band holding the
-`0x8007B8C2` build-mode selector and the debug-menu enable), which are the
-writes a write tracer is used to find. Its input is a plain list of `u32`, so it
-is unit-tested with synthetic deltas. `mednafen-state write-taxonomy LEFT RIGHT`
-uses it: the command diffs two save states at byte granularity and prints the
-per-region roll-up + attack-surface candidates.
+`taxonomy::classify_writes(addrs)` buckets a set of changed RAM addresses by the [`Category`] region
+they fall in (via [`classify_address`]), de-duped and with per-bucket sample classifications. It
+flags writes that land **outside** every known data region (`Category::Unknown`) or in the
+`0x8007Bxxx` script-VM / build-flag scratch (`Category::ScriptVmGlobal` - the range with the
+`0x8007B8C2` build-mode selector and the debug-menu enable), which are the writes a write tracer is
+used to find. Its input is a plain list of `u32`, so it is unit-tested with synthetic deltas.
+`mednafen-state write-taxonomy LEFT RIGHT` uses it: the command diffs two save states at byte
+granularity and prints the per-region roll-up + attack-surface candidates.
 
 The companion `cheat-tool` CLI:
 
@@ -117,22 +115,21 @@ classifier emits.
 
 ### CharacterRecord
 
-Per-character `0x414`-byte record at `0x80084708 + slot * 0x414`.
-Every offset is named in [`docs/formats/save-record.md`](../formats/save-record.md);
-the `Detail` strings drop in via the field-name table there.
+Per-character `0x414`-byte record at `0x80084708 + slot * 0x414`. Every offset is named in
+[`docs/formats/save-record.md`](../formats/save-record.md); the `Detail` strings come from the
+field-name table there.
 
 ### Inventory
 
-Inventory array at `0x80085958`, 2-byte stride alternating `(id, count)`. The
-`Have 99 Items` cheat stamps `0x63` into every count byte across its **72-slot
-general-item page** - the 72 is the cheat's span, not an engine bound; the live
-inventory window is 128 or 256 slots (see
-[memory-map](memory-map/cells.md#0x80085958---item-inventory)). The `Have Max Items`
-cheat stamps `0xFF`; `Item Modifier` zeroes the ID byte.
+Inventory array at `0x80085958`, 2-byte stride alternating `(id, count)`. The `Have 99 Items` cheat
+writes `0x63` into every count byte across its **72-slot general-item page** - this is the range of
+the cheat, not a limit in the engine; the live inventory window is 128 or 256 slots (see
+[memory-map](memory-map/cells.md#0x80085958---item-inventory)). The `Have Max Items` cheat writes
+`0xFF`; `Item Modifier` zeroes the ID byte.
 
 ### BattleActor
 
-Per-actor battle record at `0x800EC9E8 + n * 0x2D4`. Pinned offsets:
+Per-actor battle record at `0x800EC9E8 + n * 0x2D4`. Known offsets:
 
 | Offset | Field | Cheat |
 |---:|---|---|
@@ -143,10 +140,9 @@ Per-actor battle record at `0x800EC9E8 + n * 0x2D4`. Pinned offsets:
 | `+0x172` | `hp_max_settled` | "Infinite HP" second site |
 | `+0x174` | `mp_max_settled` | "Infinite MP" second site |
 
-The "second site" pair at `+0x172 / +0x174` is the engine's record
-copy that survives `FUN_80042558`'s per-frame stat aggregation
-clamp. Cheats target both sites to keep the value pinned across
-clamping.
+The "second site" pair at `+0x172 / +0x174` is the copy that `FUN_80042558`'s per-frame stat
+aggregation clamp does not change. Cheats write both so that the value stays the same after the
+clamp.
 
 ### ScriptVmGlobal
 
@@ -155,7 +151,7 @@ clamping.
 | `0x8007B450` | "Status Modifier Menu", "Save Anywhere", "Shop Modifier", "End of Game Stat Page" | Menu-request register the menu overlay polls each frame |
 | `0x8007B5FC` | "No Random Battles" | Encounter step counter (cheat sets to `0x377` to force trigger or suppress) |
 | `0x8007B6A8` | "Save Anywhere (Press Select+X)" | Save-anywhere allow flag |
-| `0x8007B7C0` | (cond gate in many cheats) | Pad state register the `D0` / `E0` codes read |
+| `0x8007B7C0` | (condition in many cheats) | Pad state register the `D0` / `E0` codes read |
 | `0x8007B83C` | "Press R2 For Debug Menu" | Next game-mode register; FUN_801E30E4 sets `0x1A` for FMV |
 
 ### CameraGlobal
@@ -173,14 +169,12 @@ casino coins, `0x800845DC` scene-name mirror.
 
 ### WorldStoryFlag
 
-A region bucket for the story-flag block at `0x80085600..0x80085800` - outside
-the per-character records and outside the inventory window. No cheat in the two
-files targets it. The one candidate, "Access All Towns When You Use Door of
-Wind" at `0x8008575C` / `0x8008575E` (a 32-bit visited-towns bitmask), is
-claimed first by `classify_script_vm_global`, which names those two cells
-`story_flag_door_of_wind_lo` / `_hi`, so `cheat-tool list` reports it as
-`ScriptVmGlobal`. The result comes from the order of the cases inside
-`classify_address`.
+A region bucket for the story-flag block at `0x80085600..0x80085800` - outside the per-character
+records and outside the inventory window. No cheat in the two files targets it. The one candidate,
+"Access All Towns When You Use Door of Wind" at `0x8008575C` / `0x8008575E` (a 32-bit visited-towns
+bitmask), is matched first by `classify_script_vm_global`, which names those two cells
+`story_flag_door_of_wind_lo` / `_hi`, so `cheat-tool list` reports it as `ScriptVmGlobal`. The
+result comes from the order of the cases inside `classify_address`.
 
 ### Minigame
 
@@ -206,17 +200,15 @@ bypassed. It is a code patch, not a RAM cell - see
 
 ### ScratchActiveActor
 
-`0x8007A6BC` is shared scratch for the currently-acting character. Every
-"Infinite HP / MP" cheat hits this cell first - the runtime reads it during
-the per-actor frame tick before applying back to the per-record copy. Check
-this cell when investigating stats that carry over after a battle.
+`0x8007A6BC` is shared scratch for the currently-acting character. Every "Infinite HP / MP" cheat
+writes this cell first - the runtime reads it during the per-actor frame tick before applying back
+to the per-record copy. Check this cell when investigating stats that carry over after a battle.
 
 ### CodePatch
 
-A few cheats patch running code rather than a RAM cell, and the classifier puts
-them in their own category. Three write `0x2400` to an instruction's **upper**
-halfword (`addr % 4 == 2`), rendering it `addiu $zero, $zero, imm` - the
-GameShark `nop` idiom:
+A few cheats patch running code rather than a RAM cell, and the classifier puts them in their own
+category. Three write `0x2400` to an instruction's **upper** halfword (`addr % 4 == 2`), turning it
+into `addiu $zero, $zero, imm` - the GameShark `nop` idiom:
 
 - `0x8004309E` – "Infinite Items All Slots" nops the
   count-decrement instruction.
@@ -237,14 +229,11 @@ in Ghidra does not find.
 
 ## Runtime applier
 
-`legaia-engine play-window --cheat-file <PATH>` parses the file via
-`legaia_cheats`, applies every entry **once at boot** via
-`legaia_engine_cheats::cheat_applier::apply`, and dispatches each
-write through the `ram_map` registry to the appropriate `World` /
-`CharacterRecord` field. Conditional codes are treated as
-always-true by default (use `--cheat-strict` to honour them, which
-will skip every cheat that gates on a button press the engine
-doesn't emulate).
+`legaia-engine play-window --cheat-file <PATH>` parses the file via `legaia_cheats`, applies every
+entry **once at boot** via `legaia_engine_cheats::cheat_applier::apply`, and dispatches each write
+through the `ram_map` registry to the appropriate `World` / `CharacterRecord` field. Conditional
+codes are treated as always-true by default (use `--cheat-strict` to honour them, which skips every
+cheat that waits for a button press the engine does not emulate).
 
 The applier reports per-entry status:
 
@@ -256,9 +245,9 @@ Cheat report (49 entries, 96 writes; 71 applied, 25 unmapped, 0 unknown):
   ...
 ```
 
-A `skip` line means every write in the entry landed in a RAM region
-the `ram_map` registry does not map onto engine state (for Walk Thru
-Walls that region is `FieldVmCollision`); `part` marks a mixed entry.
+A `skip` line means every write in the entry was in a RAM region that the `ram_map` registry does
+not map onto engine state (for Walk Thru Walls that region is `FieldVmCollision`); `part` marks a
+mixed entry.
 
 The report can be used to check that a code change keeps the same set of
 cheats applying. If a cheat stops applying, then either:
@@ -270,9 +259,8 @@ cheats applying. If a cheat stops applying, then either:
 
 ## See also
 
-- [`docs/formats/save-record.md`](../formats/save-record.md) - full
-  record offset table that the cheat citations anchor.
-- [`docs/reference/memory-map.md`](memory-map.md) - the RAM map the
-  cheat-pinned globals sit in.
+- [`docs/formats/save-record.md`](../formats/save-record.md) - full record offset table that the
+  cheat citations refer to.
+- [`docs/reference/memory-map.md`](memory-map.md) - the RAM map with the globals that the cheats identify.
 - [`crates/cheats/README.md`](../../crates/cheats/README.md) -
   parser + CLI reference.

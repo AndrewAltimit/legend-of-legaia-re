@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use legaia_app_theme::portable;
+use legaia_engine_run_rules::values::RunSetting;
 use legaia_engine_session::session_switches::PersistedSwitches;
 use serde::{Deserialize, Serialize};
 
@@ -1194,6 +1195,11 @@ pub fn play_args_with(info: &DiscInfo, settings: &LauncherSettings) -> Vec<std::
     if settings.switches.psx_render {
         args.push("--psx-render".into());
     }
+    if let Some(v) = settings.switches.carried
+        && let Ok(v) = serde_json::to_string(&v)
+    {
+        args.push(format!("--carry-tweaks={v}").into());
+    }
     if settings.switches.retail {
         // `--retail` holds the two switches below off itself, and clap
         // refuses them beside it.
@@ -1433,7 +1439,8 @@ pub fn quick_save_summary(path: &Path) -> Option<(String, String)> {
     let place = if resume.location.is_empty() {
         resume.scene
     } else {
-        resume.location
+        // The launcher draws with a system font.
+        legaia_font::latin::plain_text(&resume.location)
     };
     let age = std::fs::metadata(path)
         .and_then(|m| m.modified())
@@ -1494,13 +1501,13 @@ pub fn list_saves(path: &Path) -> Vec<SaveRow> {
             let location = if resume.location.is_empty() {
                 resume.scene.clone()
             } else {
-                resume.location.clone()
+                legaia_font::latin::plain_text(&resume.location)
             };
             Some(SaveRow {
                 card: path.to_path_buf(),
                 cell,
                 number: card.save_number_of_block(cell + 1),
-                name: leader.name,
+                name: legaia_font::latin::plain_text(&leader.name),
                 level: leader.level,
                 location,
                 play_time_seconds: sf.ext_v2.play_time_seconds,
@@ -1918,6 +1925,11 @@ pub fn patched_dir() -> Option<PathBuf> {
     data_dir().map(|d| d.join(PATCHED_DIR))
 }
 
+/// Legaia Explorer as it ships with this program, when it does.
+pub fn explorer_program() -> Option<PathBuf> {
+    legaia_app_theme::release_layout::find_explorer(&std::env::current_exe().ok()?)
+}
+
 /// [`patched_dir`]'s name under the data directory.
 pub const PATCHED_DIR: &str = "patched";
 
@@ -1928,7 +1940,7 @@ type Tweaks = legaia_engine_session::session_switches::GameplayTweaks;
 
 /// Step an optional slider value through `steps` (retail first); landing on
 /// retail stores `None`, so the default writes nothing.
-fn step_opt<T: PartialEq + Copy>(v: &mut Option<T>, steps: &[T], dir: i8) {
+fn step_opt<T: PartialEq + PartialOrd + Copy>(v: &mut Option<T>, steps: &[T], dir: i8) {
     let next = Tweaks::step_in(steps, v.unwrap_or(steps[0]), dir);
     *v = (next != steps[0]).then_some(next);
 }
@@ -2722,6 +2734,13 @@ pub fn game_window_size(
         .or(screen_ratio)
         .unwrap_or(four_three)
         .clamp(four_three, WINDOW_MAX_RATIO.max(four_three));
+    // A 1366x768 panel is 16:9 but for its rounding; the row read 1281x720.
+    let wide = 16.0 / 9.0;
+    let ratio = if (ratio - wide).abs() < 0.005 {
+        wide
+    } else {
+        ratio
+    };
     let k = u32::from(scale.clamp(WINDOW_SCALES.0, WINDOW_SCALES.1));
     let h = 240 * k;
     // Exactly 320 per step at 4:3, whatever the float rounding.
@@ -2856,6 +2875,11 @@ fn render_scale_label(r: legaia_engine_camera::widescreen::RenderScale) -> &'sta
     }
 }
 
+/// The end of the help of a setting each run keeps its own value of
+/// ([`OptionRow::run_setting`]): the options hold what a new run starts with.
+/// The `F12` page puts the run's own note in its place.
+pub const NEW_GAMES: &str = "For new games; a saved game keeps its own.";
+
 impl OptionRow {
     /// Whether the preset speaks for the row: everything but the window and
     /// the sound levels, which are the player's machine and not a look.
@@ -2946,278 +2970,219 @@ impl OptionRow {
         }
     }
 
-    /// One or two sentences on what the row does, for the help line.
+    /// One or two sentences on what the row does, for the help line. A row a
+    /// run shares ([`Self::run_setting`]) ends on [`NEW_GAMES`].
     pub fn help(self) -> &'static str {
         match self {
             Self::Preset => {
-                "Enhanced: the port's choices. Original: No enhancements and PlayStation pixel \
-                 look, both on. Delete: back to Enhanced."
+                "Enhanced: this port's improvements. Original: No enhancements and PlayStation pixel look, both on. Delete goes back to Enhanced."
             }
             Self::Picture => {
-                "Every Graphics filter at once: Crisp (all off), Smooth (temporal AA, \
-                 xBR, sharpening), Scanlines, CRT or LCD."
+                "Sets all the picture filters at once. Crisp turns them off. Smooth, Scanlines, CRT and LCD turn some on."
             }
             Self::Fullscreen => {
-                "Fill the screen with a borderless window. In game: F11 or Alt+Enter."
+                "Fills the screen with a borderless window. In game: F11 or Alt+Enter."
             }
             Self::WindowSize => {
-                "The game window when not fullscreen: steps of 240 lines, as \
-                 wide as Aspect's picture. Dragging its edge still resizes it."
+                "The size of the game window when it is not fullscreen, in steps of 240 lines. The width follows Aspect. You can still drag its edges."
             }
             Self::WholeStepScale => {
-                "Hold the picture to a whole multiple of 320x240, black around it: 960 \
-                 lines on a 1080p screen. Off: the picture reaches the edges."
+                "Draws the picture at a whole multiple of 320x240 with black around it: 960 lines on a 1080p screen. Off: it fills the window."
             }
             Self::Aspect => {
-                "Widescreen: more of the world at the sides. Match window fills the \
-                 window; a fixed shape may leave side bars."
+                "The shape of the picture. Match window fills the window. A wide shape shows more at the sides."
             }
             Self::RenderScale => {
-                "Pixels the picture is drawn with: the window's size, or the \
-                 PlayStation's 240 lines (Native) and whole steps of it."
+                "How many pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) or a multiple of it."
             }
             Self::PillarboxCutscenes => {
-                "Play scripted scenes at 4:3 with black bars while the rest of the game \
-                 stays widened. The bars ease in as a scene starts and out after."
+                "Shows cutscenes at 4:3 with black bars at the sides. The rest of the game stays wide."
             }
             Self::DisplayFilter => {
-                "The picture's last pass: crisp pixels at any size, TV scanlines, \
-                 a CRT or an LCD grid."
+                "How the finished picture looks: sharp pixels, TV scanlines, a CRT or an LCD grid."
             }
             Self::UiLayout if offers_touch_layout() => {
-                "The HUD, menus and boxes in widescreen. Auto: kept 4:3 while the \
-                 touch controls show, clear of your thumbs; Wide Large with a controller."
+                "Where the HUD, menus and boxes sit in widescreen. Auto: 4:3 while the touch controls show, so your thumbs do not cover them; Wide Large with a controller."
             }
             Self::UiLayout => {
-                "The HUD, menus and boxes in widescreen: kept 4:3, moved out to \
-                 the edges, or moved and drawn larger."
+                "Where the HUD and menus sit in widescreen: in the 4:3 area, at the edges, or there and larger."
             }
             Self::UiLayoutFile => {
-                "Your own layout file in place of Wide and Wide Large. Enter: choose \
-                 a .toml file. Left: back to the built-in layouts."
+                "A layout file of your own in place of Wide and Wide Large. Enter chooses a .toml file. Left goes back to the built-in layouts."
             }
             Self::Theme => {
-                "The colours of the launcher, the game's settings and Legaia Explorer: \
-                 follow your desktop, or always light or dark."
+                "The colours of the launcher, the game's settings and Legaia Explorer: the same as your desktop, or always light or dark."
             }
             Self::EnhancedLighting => {
-                "A time-of-day mood, real light at lamps and glowing props. Off draws the \
-                 game's own baked shading. In game: I."
+                "Light for the time of day, lamps that light the area, and glowing props. In game: I."
             }
             Self::TimeOfDay => {
-                "The mood enhanced lighting uses: Auto follows the scene, or force day, \
-                 dusk or night. In game: F8."
+                "The time of day for enhanced lighting. Auto takes it from the scene. Day, Dusk and Night use one everywhere. In game: F8."
             }
-            Self::LampShadows => "Shadows cast by the enhanced lamp lights. In game: Y.",
+            Self::LampShadows => "Lamps cast shadows. In game: Y.",
             Self::SeeThroughWalls => {
-                "Walls between the camera and you fade, except in cutscenes. In \
-                 game: F4."
+                "Walls between the camera and you turn see-through, except in cutscenes. In game: F4."
             }
-            Self::GroundFog => "A low drifting mist in misty and night scenes. In game: F9.",
-            Self::Bloom => "Bright lights and lit windows glow softly. In game: F10.",
+            Self::GroundFog => "Low fog in misty and night scenes. In game: F9.",
+            Self::Bloom => "A soft glow around bright lights and lit windows. In game: F10.",
             Self::TemporalAa => {
-                "Smooths jagged edges and shimmering foliage over several frames. DLSS \
-                 needs an NVIDIA RTX card and a DLSS build. In game: Ins."
+                "Smooths edges and flickering leaves over several frames. DLSS needs an NVIDIA RTX card. In game: Ins."
             }
             Self::TemporalAaQuality => {
-                "Pixels temporal AA draws the 3D with before it upsamples: Native \
-                 keeps every pixel, the lower steps run faster."
+                "How many pixels the 3D is drawn with before temporal AA enlarges it. Native draws them all; the lower steps run faster."
             }
             Self::AmbientOcclusion => {
-                "Soft contact shadows where walls meet floors and under characters. \
-                 In game: Home."
+                "Soft shadows where walls meet floors and under characters. In game: Home."
             }
             Self::SpatialAa => {
-                "Smooths jagged edges of the 3D picture: FXAA is light, SMAA keeps \
-                 more detail. The HUD is never touched."
+                "Smooths jagged edges in the 3D picture. FXAA is faster, SMAA keeps more detail. Text and menus do not change."
             }
             Self::Sharpen => {
-                "Crisper 3D detail, strongest at 100%. Most useful at a lower \
-                 Resolution or with anti-aliasing on."
+                "Makes the 3D picture crisper; 100% is the strongest. Most useful with a low Resolution or with anti-aliasing on."
             }
             Self::ColorGrade => {
-                "A colour look for the 3D picture: Vivid, Warm, Cool, or CRT gamma \
-                 (the darker midtones of a TV of the day)."
+                "Changes the colours of the 3D picture: Vivid, Warm, Cool, or CRT gamma (darker midtones, as on an old TV)."
             }
             Self::TextureFilter => {
-                "Smooth 3D textures: Bilinear blends softly, xBR smooths only \
-                 jagged edges. Text stays sharp."
+                "Smooths 3D textures. Bilinear blends them softly, xBR smooths only jagged edges. Text stays sharp."
             }
             Self::PsxRender => {
-                "The PlayStation's own 320x240 picture, magnified, with its wobbling \
-                 vertices and dithering. Off draws clean edges."
+                "Draws the picture as the PlayStation did: 320x240, enlarged, with wobbling edges and dithering. Off: clean edges."
             }
             Self::CameraDistance => {
-                "How far the field camera sits behind your character. Retail is the \
-                 original framing. In game: T."
+                "How far the camera is behind your character. Retail is the original distance. In game: T."
             }
             Self::PreciseMovement => {
-                "Walk at any angle (on by default). Off keeps the original eight \
-                 directions. In game: R."
+                "Walk in any direction with a stick. Off: the original's eight directions. In game: R."
             }
             Self::ReduceFlashing => {
-                "Softens fast-flashing light effects (a photosensitivity guard). Off shows \
-                 them exactly as the original does."
+                "Softens fast flashes of light, for photosensitive players. Off: the flashes are as in the original."
             }
-            Self::MasterVolume => "Overall output level, 0 to 100%; 100% is the full mix.",
+            Self::MasterVolume => "The volume of everything. 100% is the full level.",
             Self::Mute => {
-                "Silence music, effects, voices and movies; the levels are kept for \
-                 when it is off. Remembered between games. In game: F2."
+                "Turns off music, effects, voices and movies. The volumes are kept, and Mute stays on until you turn it off. In game: F2."
             }
-            Self::MusicVolume => "Music level, 0 to 100%; 80% is the original mix.",
-            Self::SfxVolume => "Sound effect level, 0 to 100%; 80% is the original mix.",
+            Self::MusicVolume => "The volume of the music. 80% is the original level.",
+            Self::SfxVolume => "The volume of the sound effects. 80% is the original level.",
             Self::StickDeadZone => {
-                "How far a controller's stick moves before it walks or moves a cursor. \
-                 Higher ignores a worn stick's drift; lower answers a lighter push."
+                "How far a controller's stick must move before it counts. Raise it if your character walks without a push; lower it for a lighter touch."
             }
             Self::TouchControls => {
-                "Auto shows the buttons while no controller is in use. Always and Never keep \
-                 them on or off. Hold three fingers still on the screen for these settings."
+                "Auto shows the buttons while no controller is in use. Always and Never keep them on or off. Hold three fingers still on the screen for these settings."
             }
             Self::TouchReturn => {
-                "With Auto, touching the screen brings the buttons back after a controller \
-                 hid them. They also come back when the last controller disconnects."
+                "With Auto, touching the screen shows the buttons again after a controller hid them. They also return when the last controller disconnects."
             }
             Self::TouchHideOnPad => {
-                "With Auto, the buttons hide as soon as a controller or built-in button is \
-                 used, and while a controller is connected."
+                "With Auto, the buttons hide while a controller is connected, and as soon as you press a button on one or on the device."
             }
             Self::TouchOpacity => "How see-through the on-screen buttons are.",
             Self::TouchSize => "How big the on-screen buttons are. They shrink on a small screen.",
-            Self::TouchVibration => "A short tick under each on-screen button you press.",
+            Self::TouchVibration => "A short vibration when you press an on-screen button.",
             Self::CastSpeed => {
-                "During a magic cast, Cross doubles its speed and Triangle skips to the hit \
-                 and then to the next turn. Damage and results are the same."
+                "During magic, Cross plays it at double speed and Triangle skips it. Damage does not change."
             }
             Self::PauseOnFocusLoss if crate::platform::get().is_some() => {
-                "Hold the game and its music still while a notification or another app is \
-                 over it. The game always stops when you leave the app."
+                "Pauses the game and its music while a notification or another app is over it. The game always stops when you leave the app."
             }
             Self::AutoQuality => {
-                "Where the picture runs slow for a while, turn the heaviest effects off \
-                 until you close the game. Your settings stay as they are."
+                "If the game runs slow for a while, turns off the effects that cost the most until you close it. Your settings do not change."
             }
             Self::PauseOnFocusLoss => {
-                "Hold the game and its music still while you are in another window. Off (the \
-                 default) keeps it running, for streaming."
+                "Pauses the game and its music while you use another window. Off: it keeps running, which streaming needs."
             }
             Self::MonoDownmix => {
-                "Mix everything, voices and movies included, down to one channel for \
-                 a single speaker. In-game Monaural is the original's own mono mode."
+                "Plays all sound, voices and movies too, in mono, for a single speaker. Monaural in the game's own options does not cover everything."
             }
             Self::SmoothMotion => {
-                "Cameras, walking and the map screen move every frame. Off steps them \
-                 15 to 30 times a second, as the original does."
+                "Cameras, walking and the map screen move on every frame. Off: they move 15 to 30 times a second, as in the original."
             }
             Self::SkipLoadPauses => {
-                "Skips the black loading holds around menus, shops, doors and the end \
-                 of a battle, which the original waits through."
+                "Skips the black screens the original shows around menus, shops, doors and the end of a battle."
             }
             Self::InstantControls => {
-                "Your character answers a button on the frame you press it. Off acts \
-                 on it a frame late, as the original does."
+                "Your character reacts on the frame you press a button. Off: one frame later, as in the original."
             }
             Self::EntryPulse => {
-                "Keeps the living-flesh ground of a few scenes rolling, which the original \
-                 leaves still. Applies from the next scene you enter."
+                "The living-flesh ground in a few scenes keeps moving. In the original it stops. Takes effect in the next scene you enter."
             }
             Self::SmartMonsters => {
-                "Monsters aim single-target attacks at your weakest party member, not at \
-                 random. Harder than the original."
+                "Monsters attack your weakest party member. Off: anyone. For new games; a saved game keeps its own."
             }
             Self::ArtsSavedList => {
-                "In battle, Arts opens a list of your saved combos to pick from, \
-                 instead of entering each press."
+                "In battle, Arts opens a list of your saved combos to choose from, instead of asking for each press."
             }
             Self::ShinySeru => {
-                "Now and then a Seru appears shiny: stronger, and its magic hits harder \
-                 once caught."
+                "Sometimes a Seru is shiny: it is stronger, and its magic does more damage once you catch it."
             }
             Self::FleeExp => {
-                "Running away from a battle still earns a little experience. The \
-                 original gives nothing for fleeing."
+                "Running away from a battle still gives a little experience. In the original it gives none."
             }
-            Self::ExpRate => "Multiplies the experience every monster gives; 1x is the original.",
-            Self::GoldRate => "Multiplies the gold every monster gives; 1x is the original.",
+            Self::ExpRate => {
+                "Multiplies the experience from every monster. For new games; a saved game keeps its own."
+            }
+            Self::GoldRate => {
+                "Multiplies the gold from every monster. For new games; a saved game keeps its own."
+            }
             Self::FortressFix => {
-                "Fixes Jette's fortress having no battles and a dead Door of Light after \
-                 escaping the floating castle with under a minute left."
+                "Keeps battles and the Door of Light working after you escape the floating castle at the last minute."
             }
             Self::TetsuSparFix => {
-                "Sparring with Tetsu before Mei measures you still counts, so the hunters \
-                 come home. In the original the game cannot go on."
+                "If you spar with Tetsu before Mei measures you, the hunters still come home. In the original the story then cannot go on."
             }
             Self::EnemyItemCursorFix => {
-                "The Point Card and Lippian Flute aim only at monsters. In the original \
-                 one press can turn them on your party."
+                "The Point Card and Lippian Flute can only target monsters. In the original one button press can point them at your party."
             }
             Self::JewelFix => {
-                "Elemental jewels and guards protect against the bosses' signature \
-                 attacks too, which the original lets through."
+                "Elemental jewels and guards also protect against the bosses' signature attacks. In the original they do not."
             }
             Self::BonusDrop => {
-                "Now and then a won battle also gives a random piece of equipment, on \
-                 top of the normal drop."
+                "Some battles you win also give a random piece of equipment, on top of the normal drop."
             }
             Self::SaveAnywhere => {
-                "The pause menu's Save works everywhere, not only on the world map \
-                 and at save points as in the original."
+                "Save in the pause menu works everywhere. In the original it works only on the world map and at save points."
             }
             Self::ActionMovement => {
-                "A faster, platformer-style walk in towns and dungeons: Square jumps \
-                 (twice in the air), R2 dashes."
+                "Move faster in towns and dungeons, as in a platform game: Square jumps (again in the air), R2 dashes."
             }
             Self::SpiritAp => {
-                "How much AP the Spirit command charges; 32 is the original. Negative \
-                 values make Spirit drain the gauge."
+                "The AP the Spirit command adds. Below 0 it takes AP away. For new games; a saved game keeps its own."
             }
             Self::DamageAp => {
-                "AP gained when a monster hurts you, per whole health bar lost; 100 is \
-                 the original. Negative values make hits drain AP."
+                "The AP a character gains from losing a full health bar. Below 0 it takes AP away. For new games; a saved game keeps its own."
             }
             Self::SeruCatchRate => {
-                "One catch chance for every Seru you can capture. Original keeps each \
-                 Seru's own chance."
+                "One catch chance for every Seru. Original: each has its own. For new games; a saved game keeps its own."
             }
             Self::EnemyAttacks => {
-                "Multiplies how many hits monsters land with their normal attacks; a \
-                 monster always keeps at least one."
+                "Multiplies how many hits monsters land with normal attacks. For new games; a saved game keeps its own."
             }
             Self::EnemyStats => {
-                "Multiplies every monster's health and combat stats. Experience, gold \
-                 and drops stay as they are."
+                "Multiplies every monster's health and battle stats. For new games; a saved game keeps its own."
             }
             Self::HealNumerals => {
-                "Show the amount, in green, over a character healed in battle. The \
-                 original only counts the HP figure up."
+                "Shows the amount in green over a character healed in battle. The original only counts the HP up."
             }
             Self::StoneScaleFix => {
-                "After Iota's attack, a monster turned to stone stands back at full size. \
-                 The original leaves it shrunk to a sliver."
+                "After Iota's attack, a monster turned to stone goes back to full size. In the original it stays shrunk."
             }
             Self::BioCastleApproach => {
-                "Walking into the Bio Castle from any side takes you in. The \
-                 original opens its door from the west only."
+                "You can enter the Bio Castle from any side. In the original only from the west."
             }
             Self::HpReadoutGuard => {
-                "Stops a rare original bug where a battle freezes with the camera \
-                 circling forever after a party member's HP gauge stops counting."
+                "Fixes a rare freeze from the original, where the camera circles forever after a character's HP bar stops counting."
             }
             Self::RetailTileCrop => {
-                "Draw only the ground the PlayStation's camera would see, as the original \
-                 does. Off draws the whole map."
+                "Draws only the ground the PlayStation's camera would see, as in the original. Off: the whole map is drawn."
             }
             Self::RetailObjectWindow => {
-                "Hide props outside the camera's area, as the original does. Off draws \
-                 every prop in the map."
+                "Hides objects outside the camera's area, as in the original. Off: every object in the map is drawn."
             }
             Self::PalClock => {
-                "Play at the European PlayStation's 50 Hz pace: a sixth slower, music \
-                 in time. Off plays at the USA speed."
+                "Plays at the speed of a European PlayStation (50 Hz), a sixth slower, music included. Off: the USA speed."
             }
             Self::Retail => {
-                "Play as the original does: every enhancement off, your settings kept for \
-                 later. The picture stays sharp; PlayStation pixel look is its own row."
+                "Plays as the original does: every enhancement is off, and your settings are kept for later. PlayStation pixel look is a separate setting."
             }
         }
     }
@@ -3289,6 +3254,23 @@ impl OptionRow {
                 | Self::Theme
                 | Self::PalClock
         )
+    }
+
+    /// The setting of a run this row is the starting value of
+    /// (`legaia_engine_run_rules::values`): in the game's own page the row
+    /// shows and changes the run's.
+    pub const fn run_setting(self) -> Option<RunSetting> {
+        Some(match self {
+            Self::EnemyStats => RunSetting::EnemyStats,
+            Self::EnemyAttacks => RunSetting::EnemyAttacks,
+            Self::ExpRate => RunSetting::Exp,
+            Self::GoldRate => RunSetting::Gold,
+            Self::SmartMonsters => RunSetting::SmartMonsters,
+            Self::SpiritAp => RunSetting::SpiritAp,
+            Self::DamageAp => RunSetting::DamageAp,
+            Self::SeruCatchRate => RunSetting::SeruCatch,
+            _ => return None,
+        })
     }
 
     /// The row's value as shown.
@@ -3849,6 +3831,24 @@ impl OptionRow {
     }
 }
 
+/// Rows the capitals of `font` start below those of the USA page, whose first
+/// ink row is the cell's third. The PAL page's letters sit a row lower, and
+/// the launcher's rows are cut for the USA one's.
+pub fn capital_drop(font: &legaia_font::Font) -> i32 {
+    const USA_CAPITAL_ROW: u32 = 2;
+    let Some((ax, ay)) = legaia_font::Font::glyph_origin(b'H') else {
+        return 0;
+    };
+    let rgba = font.atlas_rgba_without_shadow();
+    let stride = font.atlas_dimensions().0;
+    let inked = |row: &u32| {
+        (0..legaia_font::GLYPH_W)
+            .any(|x| rgba[(((ay + row) * stride + ax + x) * 4 + 3) as usize] != 0)
+    };
+    let first = (0..legaia_font::GLYPH_H).find(inked);
+    first.map_or(0, |row| row as i32 - USA_CAPITAL_ROW as i32)
+}
+
 /// The retail dialog font of the disc at `bin`, so the launcher can letter
 /// its screen the way the game does: the font TIM inside `PROT.DAT` and the
 /// advance table in the boot executable (the same two reads a `--disc` boot
@@ -4060,14 +4060,16 @@ mod tests {
             // config_dir, per_user_data_dir, pipeline_cache_dir, the two in
             // card_finder_places and explorer_settings_path; Explorer's two
             // engine folders and its settings file; the asset viewer's crash
-            // report and pipeline cache (main.rs), and its remembered window
-            // (remember.rs).
+            // report and pipeline cache (main.rs), its remembered window
+            // (remember.rs), and the launcher's and Explorer's files it reads
+            // the known discs and the theme from (source.rs).
             [
                 "launch.rs 2",
                 "launcher.rs 6",
                 "main.rs 2",
                 "remember.rs 1",
-                "settings.rs 1"
+                "settings.rs 1",
+                "source.rs 2"
             ],
             "ask portable::dir first, then add the place here"
         );
@@ -4098,6 +4100,7 @@ mod tests {
         assert_eq!(size(3, A::Original, Some(16.0 / 9.0)), [960, 720]);
         assert_eq!(size(3, A::MatchWindow, None), [960, 720]);
         assert_eq!(size(3, A::MatchWindow, Some(16.0 / 9.0)), [1280, 720]);
+        assert_eq!(size(3, A::MatchWindow, Some(1366.0 / 768.0)), [1280, 720]);
         assert_eq!(size(2, A::MatchWindow, Some(16.0 / 10.0)), [768, 480]);
         assert_eq!(size(3, A::MatchWindow, Some(32.0 / 9.0)), [1680, 720]);
         // A portrait screen never narrows the window below 4:3.
@@ -5889,6 +5892,7 @@ mod tests {
             return;
         }
         let font = disc_font(&disc).expect("the retail dialog font builds from the disc");
+        assert_eq!(capital_drop(&font), 0);
         // Proportional: an 'i' is narrower than an 'M'.
         assert!(font.advance_of(b'i') < font.advance_of(b'M'));
         eprintln!("[ran] dialog font from {}", disc.display());
@@ -5957,6 +5961,7 @@ mod tests {
         assert!(info.version().is_pal());
         assert!(info.version().support_note().contains(&info.executable));
         let font = disc_font(&disc).expect("the PAL dialog font builds from the disc");
+        assert_eq!(capital_drop(&font), 1);
         assert!(font.advance_of(b'i') < font.advance_of(b'M'));
         // e-acute: a cell the USA width table leaves empty.
         assert!(font.advance_of(0x82) > 1);
@@ -5968,7 +5973,12 @@ mod tests {
         std::fs::write(&pack, patch::tests::PACK).unwrap();
         let refused = Patch::read(&pack)
             .unwrap()
-            .apply(std::slice::from_ref(&info), dir.path(), |_| {})
+            .apply(
+                std::slice::from_ref(&info),
+                dir.path(),
+                |_| {},
+                &std::sync::atomic::AtomicBool::new(false),
+            )
             .expect_err("no USA pack on a PAL base");
         assert!(refused.why.contains(info.version().name()), "{refused:?}");
     }

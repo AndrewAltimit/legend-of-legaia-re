@@ -29,6 +29,8 @@ def varint(b: bytes, i: int) -> tuple[int, int]:
         s += 7
         if c < 0x80:
             return r, i
+        if s > 63:  # no varint: a run of set bytes, dear to add up
+            raise IndexError
 
 
 def find(b: bytes, lo: int, hi: int, depth: int) -> int | None:
@@ -36,22 +38,25 @@ def find(b: bytes, lo: int, hi: int, depth: int) -> int | None:
     while i < hi:
         try:
             key, i = varint(b, i)
+            value, after = varint(b, i) if key & 7 in (0, 2) else (0, i)
         except IndexError:
+            return None
+        if key < 8:  # field 0 is no field: a blob, not a message
             return None
         wt = key & 7
         if wt == 0:
-            _, i = varint(b, i)
+            i = after
         elif wt == 1:
             i += 8
         elif wt == 5:
             i += 4
         elif wt == 2:
-            n, i = varint(b, i)
+            n, i = value, after
             if i + n > hi:
                 return None
             if n == VRAM_LEN:
                 return i
-            if n > 64 and depth < 6:
+            if n > VRAM_LEN and depth < 6:
                 hit = find(b, i, i + n, depth + 1)
                 if hit is not None:
                     return hit

@@ -20,6 +20,9 @@ pub const LAUNCHER_KEEP_WAYLAND: &str = "LEGAIA_LAUNCHER_WAYLAND";
 /// Keeps Legaia Explorer on native Wayland.
 pub const EXPLORER_KEEP_WAYLAND: &str = "LEGAIA_EXPLORER_WAYLAND";
 
+/// Keeps the asset viewer on native Wayland.
+pub const ASSET_VIEWER_KEEP_WAYLAND: &str = "LEGAIA_ASSET_VIEWER_WAYLAND";
+
 /// Whether to open through XWayland: a Wayland session (`wayland`) that
 /// also offers X11 (`x11`), with the program's opt-out unset.
 pub fn prefer_x11_for_drop(wayland: bool, x11: bool, keep_wayland: bool) -> bool {

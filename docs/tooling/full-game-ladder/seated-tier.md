@@ -6,8 +6,7 @@ beats it plays and which it skips.
 ## Seated traversal
 
 Seated traversal follows the route hop by hop. On a field scene it seats the player one tile off a
-walk-on door and then onto it, so that the engine's own tile-change dispatch fires the door
-record. On an overworld it seats the player on the installed portal. Scripted departures along the
+walk-on door and then onto it, so that the engine's tile-change dispatch runs the door record. On an overworld it seats the player on the installed portal. Scripted departures along the
 way are followed. The engine does the scene change; the ladder only places the player.
 
 A hop that still fails after the scene's beats have run marks its edge dead, and the route is

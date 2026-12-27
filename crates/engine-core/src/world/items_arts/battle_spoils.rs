@@ -275,19 +275,17 @@ impl World {
             {
                 continue;
             }
-            // `WorldToggles::exp_rate_permille` (the `--exp-scale` twin)
-            // scales each record's EXP before the sum, as the patch scales
+            // The run's EXP rate (the patcher's `--exp-scale` twin) scales each record's EXP before the sum, as the patch scales
             // the record field; `1000` is the identity.
             xp_total = xp_total.saturating_add(u32::from(crate::world::scale_exp_permille(
                 def.exp,
                 self.run_exp_permille(),
             )));
-            // `WorldToggles::gold_rate_permille` (the `--gold-scale` twin)
-            // scales each record's gold before the `>> 1`, as the patch
+            // The run's gold rate (the `--gold-scale` twin) scales each record's gold before the `>> 1`, as the patch
             // scales the record field; `1000` is the identity.
             gold_acc = gold_acc.saturating_add(
                 legaia_engine_battle_vm::battle_formulas::victory_gold_per_monster(
-                    crate::world::scale_gold_permille(def.gold, self.toggles.gold_rate_permille),
+                    crate::world::scale_gold_permille(def.gold, self.run_gold_permille()),
                 ),
             );
         }
@@ -328,8 +326,6 @@ impl World {
         }
         // An expansion pack's EXP / gold multipliers (identity without one).
         let (xp_total, gold_credited) = self.expansion_scale_spoils(xp_total, gold_credited);
-        // The run's difficulty scales the credited gold (identity at Normal).
-        let gold_credited = self.run_scale_gold(gold_credited);
 
         let alive = (0..usize::from(self.party.party_count))
             .filter(|&i| self.actors.get(i).is_some_and(|a| a.battle.hp > 0))

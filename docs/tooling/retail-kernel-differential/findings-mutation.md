@@ -5,27 +5,28 @@ finds arms that no test compares, which arms it led to, and what the added compa
 
 ## Method
 
-Branch coverage says that a test ran a direction. It does not say that a comparison would notice
-if the direction were wrong. The sample changes one checked arm at a time and runs the suite; a
-change that no test reports marks an arm that is run and not compared ([checked
+Branch coverage shows that a test ran one direction of a branch, but not that a comparison would
+notice an error there. To test this, one checked arm of a sample is changed at a time and the
+suite is run. If no test reports the change, the arm is run but not compared ([checked
 arms](coverage.md#checked-arms)). A test is then added or widened for that arm.
 
-Three kinds of widening recur:
+Tests are widened in three ways:
 
-| Widening | Where it applies |
+| Change to the test | Where it applies |
 |---|---|
-| A second context with a seeded actor table (`field_calls`) | Arms that branch on an actor lookup, a player target, or a flag that only gates a call into the executable |
-| Calls logged that the test had stubbed | The move projectile's afterimage and `MoveImage`, the tile board's model draws, the save screen's centring drawer |
-| Compared call by call, not only at the states where a routine rests | The dialog pager's frames between two boxes |
+| A second context with a seeded actor table (`field_calls`) | Arms that branch on an actor lookup, a player target, or a flag that only decides about a call into the executable |
+| Calls are logged that the test had stubbed | The move projectile's afterimage and `MoveImage`, the tile board's model draws, the save screen's centring drawer |
+| The comparison is made on every call, not only when a routine is at rest | The dialog pager's frames between two boxes |
 
-Some unreported changes are equivalent mutants, where the changed routine computes the same
-result. PROT 0925 has two: arm 1's party hide repeats arm 0's on the same seats (`0x801F6CC4`),
-and without the spacing push's self-pair skip (`0x801F77C4`) a seat would be pushed against itself
-and stored back unmoved.
+Some unreported changes make no difference to the result (*equivalent mutants*). PROT 0925 has
+two: arm 1's party hide repeats arm 0's on the same seats (`0x801F6CC4`), and without the spacing
+push's self-pair skip (`0x801F77C4`) a seat would be pushed against itself and stored back
+unmoved.
 
 ## Differences found
 
-The arms that the sample led to, with the page that describes each rule:
+The sample led to differences in these arms. The second column links to the description of each
+rule:
 
 | Arm | Page |
 |---|---|
@@ -48,6 +49,6 @@ These arms were not compared before the sample and agree with the port:
 - the shop buy list's cancel and waiting verdicts
 - the Baka round state machine's result banners and round clock
 - the launch tails' clone loops on an empty log
-- the logo sequencer's hand-off on both entry-word routes
-- the floor part's pad jolt, the bystander sweep's swing re-seed and track coin, the per-art
-  camera's gates, and the Mystic Shield arm with no shield up
+- the logo sequencer's change to the next mode for both values of the entry word
+- the floor part's pad jolt, the bystander sweep's new swing seed and track coin,
+  the per-art camera's gates, and the Mystic Shield arm without a shield

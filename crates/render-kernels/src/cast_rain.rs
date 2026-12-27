@@ -179,6 +179,40 @@ pub struct RainSplash {
 pub struct RainFrame {
     pub lines: Vec<RainLine>,
     pub splashes: Vec<RainSplash>,
+    /// The call's cycles on PCSX-Redux's clock, by the paths its records
+    /// took ([`cost`]), the splash parts' seating apart.
+    pub cycles: u32,
+}
+
+/// What each path of `FUN_801F7B88` costs on PCSX-Redux's clock: two cycles
+/// an instruction and one a data access, counted off the listing, the
+/// `rand()` (`55`), `RTPS` (`19`) and draw-mode (`97`) calls in.
+/// `retail-exec`'s `deadly_rain` test holds the sum to the routine's own
+/// count, call by call.
+pub mod cost {
+    /// The prologue, the two loops' set-up and the epilogue.
+    pub const CALL: u32 = 180;
+    /// A record's pass of the spawn loop and of the draw loop.
+    pub const RECORD: u32 = 24 + 26;
+    /// A free record's spawn roll (`0x801F7C78..0x801F7CC0`).
+    pub const ROLL: u32 = 31 + 55;
+    /// A spawn (`0x801F7CC4..0x801F7D98`).
+    pub const SPAWN: u32 = 112 + 4 * 55;
+    /// A live record's move (`0x801F7DE8..0x801F7E28`).
+    pub const LIVE: u32 = 43;
+    /// A record that lands, and one inside the splash cap.
+    pub const LAND: u32 = 5;
+    pub const LAND_TRY: u32 = 15 + 19;
+    /// A splash seated, its part's own seating (`FUN_80021B04`) apart.
+    pub const SPLASH: u32 = 41;
+    /// A falling record's head (`0x801F7EE8..0x801F7F1C`) and tail
+    /// (`0x801F7F20..0x801F7FB4`).
+    pub const HEAD: u32 = 32 + 19;
+    pub const TAIL: u32 = 88 + 19;
+    /// One of the four screen-band tests.
+    pub const BAND: u32 = 13;
+    /// A streak linked (`0x801F8018..0x801F81A4`).
+    pub const LINKED: u32 = 220 + 97;
 }
 
 /// The routine's records.
@@ -243,13 +277,16 @@ impl DeadlyRain {
             // Retail's `div` would trap; its caller never gets here.
             return out;
         }
+        let mut cycles = cost::CALL + self.drops.len() as u32 * cost::RECORD;
         for d in self.drops.iter_mut() {
             if d.len != 0 {
                 continue;
             }
+            cycles += cost::ROLL;
             if (rand() as i32) % budget != 0 {
                 continue;
             }
+            cycles += cost::SPAWN;
             d.x = (0x600 - (rand() as i32) % 0xC00) as i16;
             d.z = (0x600 - (rand() as i32) % 0xC00) as i16;
             d.y = (-0x400 - (rand() as i32) % 0x400) as i16;
@@ -260,28 +297,36 @@ impl DeadlyRain {
             if d.len == 0 {
                 continue;
             }
+            cycles += cost::LIVE;
             d.z = d.z.wrapping_sub(dz as i16);
             d.x = d.x.wrapping_sub(dx as i16);
             d.y = d.y.wrapping_add((i32::from(rate) << 6) as i16);
             if d.y > 0 {
                 d.len = 0;
+                cycles += cost::LAND;
                 if out.splashes.len() >= RAIN_SPLASH_CAP {
                     continue;
                 }
                 d.y = 0;
+                cycles += cost::LAND_TRY;
                 let ((sx, sy), ir3) = cam.rtps([d.x, d.y, d.z]);
                 if ir3 <= 0x100 {
                     continue;
                 }
                 if !(in_band(sx, 0x138) || in_band(sy, 0x138)) {
+                    cycles += 4 * cost::BAND;
                     continue;
                 }
+                let bands = if in_band(sx, 0x138) { 1 } else { 2 };
+                cycles += cost::SPLASH + (bands - 1) * cost::BAND;
+                cycles += if ir3 > 0x2000 { 2 } else { 0 };
                 out.splashes.push(RainSplash {
                     at: [d.x, d.y, d.z],
                     depth_half: (ir3.min(0x2000) >> 1) as i16,
                 });
                 continue;
             }
+            cycles += cost::HEAD;
             let (head, z0) = cam.rtps([d.x, d.y, d.z]);
             if z0 <= 0x80 {
                 continue;
@@ -292,18 +337,24 @@ impl DeadlyRain {
                 (i32::from(d.y) - (2 * len) / 3) as i16,
                 (i32::from(d.z) - ((cos * len) >> 13)) as i16,
             ];
+            cycles += cost::TAIL;
             let (tail, z1) = cam.rtps(tail_pt);
             let depth = z0 + z1;
             if depth <= 0x100 {
                 continue;
             }
-            if !(in_band(head.0, 0x138)
-                || in_band(tail.0, 0x138)
-                || in_band(head.1, 0xD8)
-                || in_band(tail.1, 0xD8))
-            {
+            let bands = [
+                in_band(head.0, 0x138),
+                in_band(tail.0, 0x138),
+                in_band(head.1, 0xD8),
+                in_band(tail.1, 0xD8),
+            ];
+            let kept = bands.iter().position(|&b| b);
+            cycles += (kept.map_or(4, |i| i as u32 + 1)) * cost::BAND;
+            if kept.is_none() {
                 continue;
             }
+            cycles += cost::LINKED + if depth > 0x8000 { 2 } else { 0 };
             let depth = depth.min(0x8000);
             let s = 0x100 - depth / 128;
             out.lines.push(RainLine {
@@ -313,6 +364,7 @@ impl DeadlyRain {
                 depth,
             });
         }
+        out.cycles = cycles;
         out
     }
 }

@@ -28,15 +28,15 @@ and the staging focus is the player. The composition is the field one:
 screen = H * (R * (S*(v - focus)) + TR) / Ze     R = Rx(pitch) * Ry(yaw)
 ```
 
-- `S`: the base matrix `DAT_8007BF10` holds `24576 * I`, a **6.0x uniform world scale** (the
-  battle sibling holds `16384 * I` = 4x).
-- `focus`: the player's world X/Z, whose negation `_DAT_80089118/20` hold; focus Y
+- `S`: the base matrix `DAT_8007BF10` is `24576 * I`, a **6.0x uniform world scale**
+  (the battle sibling is `16384 * I` = 4x).
+- `focus`: the player's world X/Z, stored negated in `_DAT_80089118/20`; focus Y
   (`_DAT_8008911C`) = 0.
-- `TR`: the eye trio, carrying the per-region pitch, depth and the
-  floor-height compensation of eye Y.
+- `TR`: the eye trio, which includes the per-region pitch, depth and the floor-height
+  compensation of eye Y.
 
-The camera has one pose per region, not a single pose on a zoom. The Sebucus and Karisto rows
-above are two region records' compositions.
+The camera has a separate pose for each region; it does not zoom a single pose. The
+Sebucus and Karisto rows above are the compositions of two region records.
 
 ### Port
 
@@ -67,7 +67,7 @@ retail never yaws or rolls the camera in steady walk.
 
 ### Steady walk
 
-With `H = 368` and yaw `0` the camera holds a pose per kingdom and region:
+With `H = 368` and yaw `0` the camera keeps one pose per kingdom and region:
 
 | Scene | pitch | ty | tz | rows sampled |
 |---|---|---|---|---|
@@ -76,9 +76,9 @@ With `H = 368` and yaw `0` the camera holds a pose per kingdom and region:
 | `map02` | 360 | 334..536 | 9097..9139 | 153 |
 | `map03` | 386 / 428 / 447 | 301..819 | 11009..11150 | 3 |
 
-At a held pitch, `ty` tracks the terrain under the focus and `tz` depends on the region and not on
-the pitch. The Karisto state in the table above (pitch 476, tz 11041) shares the `map03` tz band
-with a pitch above the walked samples.
+While pitch is constant, `ty` tracks the terrain under the focus and `tz` depends on the
+region and not on the pitch. The Karisto state in the table above (pitch 476, tz 11041)
+shares the `map03` tz band with a pitch above the walked samples.
 
 ### Changes between regions
 
@@ -91,14 +91,15 @@ TR slides across a walked leg (`map02` pitch 300: ty 2342->1762, tz 8033->11713;
 
 ### Entering a kingdom
 
-Entering a kingdom animates `H` itself (336..892 against the walk value 368), with yaw sweeping
-(-5467..3811, multi-turn) and pitch briefly negative (-287). First arrivals also run survey pans
-at `H = 368` outside the walk band (`map01` pitch up to 700 with ty down to -2470; the `map03`
-arrival sweeps yaw -540..180).
+Entering a kingdom animates `H` itself (336..892 against the walk value 368), with yaw
+sweeping (-5467..3811, multi-turn) and pitch briefly negative (-287). The first arrival
+in a kingdom also runs survey pans at `H = 368` outside the walk band (`map01` pitch up
+to 700 with ty down to -2470; the `map03` arrival sweeps yaw -540..180).
 
-On `map03`, between the Taiku and Son parts of the story, the camera looks straight down from far
-away: pitch 1024, `tx = ty = 0`, tz easing 32767->21854 with `H` animating 760->543, then a held
-`(H 768, yaw 1540, pitch 240, tz 27424)` pose. It is scripted; its mechanism is not attributed.
+On `map03`, between the Taiku and Son parts of the story, the camera looks straight down
+from far away: pitch 1024, `tx = ty = 0`, tz easing 32767->21854 with `H` animating
+760->543. It then stays at `(H 768, yaw 1540, pitch 240, tz 27424)`. The move is
+scripted; its mechanism is not attributed.
 
 <a id="the-scene-system-script-runs-on-the-overworld"></a>
 

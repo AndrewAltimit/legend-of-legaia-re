@@ -231,8 +231,10 @@ passes beside it. PCSX-Redux's timing charges the pass that arrives in `0x0C`, o
 
 ### Capture casts on their own frames
 
-`OWN_COST_CAPTURES` names the enemy casts whose band runs on its own frames' cost on this clock, and
-Glare (`0x3C`) is the only one. The console table prices the census's frame, since the fitted price
+Every enemy cast's band runs on its own frames' cost
+([enemy casts](arm-step-table.md#enemy-casts-priced-on-their-own-cost)). With
+`WorldToggles::battle_capture_band_cost` down, only the casts `OWN_COST_CAPTURES` names do, on this
+clock alone, and Glare (`0x3C`) is the only one named. The console table prices the census's frame, since the fitted price
 stands on strike frames, and the clip's polls stretch it. Arm 1 works about `428` hblanks under its
 line, on the interpreter over `zora_glare_petrify_pre`'s own frames. Mednafen's polls take that to
 `586` and step `3`; a step table read off PCSX-Redux recordings held the arm at `2` on every machine.
@@ -279,8 +281,8 @@ Grade `capture` for the passes, the emulator's source for the model.
 
 #### Passes of a battle's end
 
-The voice banks' install and the results frame work `31` and `33` hblanks over the passes beside them on this
-clock, the decode left out, which is what PCSX-Redux's traces read
+The voice banks' install and the results frame work `31` and `33` hblanks over the
+passes beside them on this clock, without the decode. PCSX-Redux's traces read the same
 (`frame_clock::VICTORY_BANK_PASS_WORK`). The interpreter runs them with `--cd-ack`, which answers
 the drive and the SPU. Mednafen's own frames hold about `110` hblanks more on each. Both passes
 install a sound bank, a `4864`-word SPU transfer the game waits out, and the first also sends a

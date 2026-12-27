@@ -756,6 +756,18 @@ pub fn ribbon_vram_mesh(ribbon: &Ribbon, core: u32, flare: u32) -> legaia_tmd::m
     mesh
 }
 
+/// What the ribbon emitter costs for a chain of `steps` drawn steps on
+/// PCSX-Redux's clock: `9_724` at ten steps over `272` calls (spell
+/// `0xA0`) and `11_454` at twelve (`0x95`), a call within
+/// `35` of its mean by how many of its wander draws re-roll. The two loops'
+/// listings count the same: `576` a laid step, one past the drawn count, and
+/// `284` a packed one.
+///
+/// REF: FUN_801CFA48
+pub const fn ribbon_build_cycles(steps: u32) -> u32 {
+    1_076 + 865 * steps
+}
+
 /// The whole per-frame ribbon a live move-VM node draws, or `None` when the
 /// node is not on the ribbon arm - [`ribbon_call_args`] +
 /// [`RibbonParams::from_actor`] + [`build_ribbon`] (retail RNG
@@ -975,9 +987,9 @@ pub struct RibbonDraw {
     pub mesh: legaia_tmd::mesh::VramMesh,
     /// The ring builder `FUN_80028158`'s own cycles for this node's mesh on
     /// PCSX-Redux's clock
-    /// ([`crate::effect_default_arm::ring_build_cycles`]); `0` for the
-    /// sprite arm and the ribbon emitter, which are not that builder, and for
-    /// a node the actor render's list walk skips (`+0x10 & 0xA`).
+    /// ([`crate::effect_default_arm::ring_build_cycles`]), or the ribbon
+    /// emitter's ([`ribbon_build_cycles`]); `0` for the sprite arm and for a
+    /// node the actor render's list walk skips (`+0x10 & 0xA`).
     pub build_cycles: u32,
     /// The node this draw comes from, as [`crate::summon::SummonPartDraw::node`];
     /// `None` for a draw no scene part made.
@@ -1009,6 +1021,11 @@ pub struct RibbonDraw {
     pub far_corner: bool,
     /// The primitives link ten buckets nearer ([`links_near_buckets`]).
     pub near_buckets: bool,
+    /// The colour word carries `0x40000000`: the quad leaves test each quad
+    /// against the screen's edges and drop one wholly past one
+    /// ([`legaia_render_kernels::sprite_arm::ColourWord::quads_off_screen`]).
+    /// Nothing drawn changes by it; the leaf's cost does.
+    pub off_screen_test: bool,
     /// The node's `+0x42`. Non-zero sends the draw down the model loop's far
     /// arm (`bne s7,zero` at `0x8001B454`, `FUN_8002735C`): row `+0x42 - 1`
     /// of the object-effect table clips it, and the arm's own winding test

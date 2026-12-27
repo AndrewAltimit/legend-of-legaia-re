@@ -126,7 +126,9 @@ impl World {
     /// The action button on a pack map with no NPC or prop under the probe:
     /// fire the map's `press` triggers on the tile the player faces (one
     /// tile ahead along the retail facing probe's compass point) or, failing
-    /// that, the tile they stand on. The fired events run on the map's next
+    /// that, the tile they stand on, then say the line of the prop they face
+    /// (`PropDef::line`), then try the tiles one compass point to either
+    /// side. The fired events run on the map's next
     /// step (`SceneHost::step_expansion_map`). Returns whether one fired;
     /// `false` with no pack map active.
     pub(in crate::world) fn expansion_press_triggers(&mut self) -> bool {
@@ -150,7 +152,21 @@ impl World {
             .into_iter()
             .flatten()
             .collect();
-        let fired = map.press_gated(&tiles, |p| self.expansion_prerequisites_hold(p));
+        let ahead = |n: i32| (x + n * i32::from(dx) / 2, z - n * i32::from(dz) / 2);
+        // A hero walked into a one-tile thing slides along it and turns with
+        // the slide, so what he stands against is one compass point to the
+        // side. Those two tiles are asked last: whatever lies straight ahead
+        // answers first.
+        let beside: Vec<(u16, u16)> = [1, 7]
+            .into_iter()
+            .filter_map(|turn| {
+                let (dx, dz) = super::config::FIELD_FACING_PROBES[(sector + turn) % 8];
+                map.tile_at_world(x + 2 * i32::from(dx), z - 2 * i32::from(dz))
+            })
+            .collect();
+        let fired = map.press_gated(&tiles, |p| self.expansion_prerequisites_hold(p))
+            || map.examine(&[1, 2, 3, 4].map(ahead))
+            || map.press_gated(&beside, |p| self.expansion_prerequisites_hold(p));
         self.expansion.map = Some(map);
         fired
     }
@@ -167,7 +183,10 @@ impl World {
         else {
             return false;
         };
-        self.expansion.toasts.push(text);
+        self.expansion.toasts.push_about(
+            text,
+            Some(legaia_engine_expansion::toast::ToastSubject::Place),
+        );
         true
     }
 

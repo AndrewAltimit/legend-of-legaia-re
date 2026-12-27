@@ -43,7 +43,7 @@ pub(crate) fn play_str_in(
             .with_context(|| format!("decode STR {} from disc", str_file.display()))?;
         (av.frames, av.timing, av.audio)
     } else {
-        let (f, t) = decode_str_video_only(str_file)?;
+        let (f, t) = decode_str_video_only(str_file, |sectors| (0, sectors))?;
         (f, t, None)
     };
     if frames.is_empty() {

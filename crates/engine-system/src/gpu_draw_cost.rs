@@ -361,6 +361,16 @@ impl TableCost {
         self.draw += kind.setup_cycles() + tri_cycles(v, kind);
     }
 
+    /// One Gouraud line packet: four words, and two units a pixel of its
+    /// longer axis on Mednafen's walk, one on DuckStation's.
+    pub fn add_line(&mut self, a: [i32; 2], b: [i32; 2]) {
+        let k = a[0].abs_diff(b[0]).max(a[1].abs_diff(b[1])) as u64 + 1;
+        self.dma += LL_HEADER + LL_BLOCK + 4;
+        self.polys += 1;
+        self.draw += (16 + k).div_ceil(2);
+        self.med.open_packet(4, 16 + 2 * k);
+    }
+
     /// One four-corner packet, `v` in the GPU's corner order: drawn as
     /// `(v0, v1, v2)` and `(v1, v2, v3)` under one setup.
     pub fn add_quad(&mut self, v: [[i32; 2]; 4], kind: PolyKind) {
@@ -692,6 +702,19 @@ pub fn add_tested_mesh_draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A line is one packet of its longer axis' pixels, however steep.
+    #[test]
+    fn a_line_costs_its_longer_axis() {
+        let cost = |b| {
+            let mut c = TableCost::new(0);
+            c.add_line([10, 10], b);
+            assert_eq!(c.polys, 1);
+            c.draw
+        };
+        assert_eq!(cost([13, 49]), (16 + 40) / 2);
+        assert_eq!(cost([13, 49]), cost([49, 13]));
+    }
 
     const GT: PolyKind = PolyKind {
         quad: false,

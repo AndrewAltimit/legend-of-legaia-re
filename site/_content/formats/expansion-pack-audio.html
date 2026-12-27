@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; expansion packs: audio</div>
   <h1>Expansion packs: audio</h1>
-  <p class="lede"><code>audio.toml</code> and each map's <code>[audio]</code> table give an <a href="expansion-pack.html">expansion pack</a> its soundscape: the music of a map, a zone, a boss phase, a victory or a game mode, the sounds triggers and telegraphs raise, and loops that sound from points on a map. Retail sound is named by coordinate; the modder's own WAV and Ogg Vorbis files play beside it. With no pack active the game sounds exactly as it did.</p>
+  <p class="lede"><code>audio.toml</code> and each map's <code>[audio]</code> table define the sound of an <a href="expansion-pack.html">expansion pack</a>: the music of a map, a zone, a boss phase, a victory or a game mode, the sounds that triggers and boss warnings play, and loops that play from points on a map. A pack refers to retail sound by coordinate, and can add the modder's own WAV and Ogg Vorbis files. With no pack active, the game's sound does not change.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
@@ -13,18 +13,18 @@
     <dt>Referenced from</dt><dd>Map <code>[audio]</code>, map <code>sound</code> triggers, boss <code>music</code>, boss-script phase <code>music</code> / <code>sound</code> and move <code>charge_sound</code>.</dd>
     <dt>Parser</dt><dd><code>legaia_expansion_format::{audio, audio_clip}</code>.</dd>
     <dt>Runtime</dt><dd><code>legaia_engine_expansion::audio</code>, wired to the <code>World</code> by <code>engine-core</code>'s <code>world::expansion_audio</code> and mixed by the PCM bus <code>engine-audio::pcm_bus</code>.</dd>
-    <dt>Hosts</dt><dd>The native window (cpal) and the browser page (WebAudio) through one director, <code>AudioDirector</code>.</dd>
+    <dt>Hosts</dt><dd>The native window (cpal) and the browser page (WebAudio), both through <code>AudioDirector</code>.</dd>
     <dt>Sample</dt><dd><code>packs/sample/audio.toml</code> (<a href="../guides/sample-pack.html">the sample pack</a>).</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="music-and-sound-references" data-doc="music-and-sound-references">
   <h2>Music and sound references</h2>
-  <p>Wherever a pack names music or a sound it writes a reference: an inline table tagged by <code>kind</code>. A <strong>music</strong> field takes a <code>MusicRef</code>:</p>
+  <p>A pack refers to music or a sound with a reference: an inline table tagged by <code>kind</code>. A <strong>music</strong> field takes a <code>MusicRef</code>:</p>
   <table>
     <thead><tr><th>Form</th><th>Plays</th></tr></thead>
     <tbody>
-      <tr><td><code>{ kind = "bgm", id = 30 }</code></td><td>A retail cue by sound-test id (<code>0..81</code>, <a href="../reference/music-tracks.html">music tracks</a>), the same shape a map's <code>bgm</code> and a <code>DiscRef::Bgm</code> take.</td></tr>
+      <tr><td><code>{ kind = "bgm", id = 30 }</code></td><td>A retail cue by sound-test id (<code>0..81</code>, <a href="../reference/music-tracks.html">music tracks</a>), the same form as a map's <code>bgm</code> and a <code>DiscRef::Bgm</code>.</td></tr>
       <tr><td><code>{ kind = "track", id = "tower_hum" }</code></td><td>A pack track (<code>[tracks.&lt;id&gt;]</code>).</td></tr>
       <tr><td><code>{ kind = "silence" }</code></td><td>Nothing.</td></tr>
     </tbody>
@@ -33,7 +33,7 @@
   <table>
     <thead><tr><th>Form</th><th>Plays</th></tr></thead>
     <tbody>
-      <tr><td><code>{ kind = "sfx", id = 0x21 }</code></td><td>A retail cue, through the field's cue ring (the path field op <code>0x36</code> takes).</td></tr>
+      <tr><td><code>{ kind = "sfx", id = 0x21 }</code></td><td>A retail cue, through the field's cue ring, as for field op <code>0x36</code>.</td></tr>
       <tr><td><code>{ kind = "sound", id = "chime" }</code></td><td>A pack sound (<code>[sounds.&lt;id&gt;]</code>) on the PCM bus.</td></tr>
     </tbody>
   </table>
@@ -69,18 +69,18 @@ poker = { kind = "bgm", id = 18 }           # by mode kind
 tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre>
 
   <h3 id="clips"><code>[tracks.&lt;id&gt;]</code> and <code>[sounds.&lt;id&gt;]</code></h3>
-  <p>A track is music; a sound is a stinger, an effect or an ambient loop. Both take the same keys:</p>
+  <p>A track is music; a sound is a short musical cue, an effect or an ambient loop. Both take the same keys:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>file</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The asset, <code>.wav</code> or <code>.ogg</code>, relative to <code>assets/</code>.</td></tr>
       <tr><td><code>gain</code></td><td data-label="type">float</td><td data-label="default"><code>1</code></td><td>A level multiplier <code>0..=4</code>, on top of normalisation (<a href="#levels">levels</a>).</td></tr>
       <tr><td><code>normalize</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Bring the clip to the reference level (<a href="#levels">levels</a>).</td></tr>
-      <tr><td><code>loop</code></td><td data-label="type">bool</td><td data-label="default">by kind</td><td>A track loops unless <code>loop = false</code>. A sound plays once unless <code>loop = true</code>; an ambient source loops it whatever this says.</td></tr>
+      <tr><td><code>loop</code></td><td data-label="type">bool</td><td data-label="default">by kind</td><td>A track loops unless <code>loop = false</code>. A sound plays once unless <code>loop = true</code>; an ambient source always loops it.</td></tr>
       <tr><td><code>loop_start</code>, <code>loop_end</code></td><td data-label="type">integer</td><td data-label="default">the file's loop</td><td>The loop <code>[start, end)</code> in sample frames.</td></tr>
     </tbody>
   </table>
-  <p>Unset loop points take the file's own loop, and else the whole clip. A file states a loop in one of two ways:</p>
+  <p>If the loop points are not set, the file's own loop is used, or else the whole clip. A file can define a loop in two ways:</p>
   <ul class="bullets">
     <li>WAV: a <code>smpl</code> chunk's first loop (<code>dwEnd</code> is inclusive, so the region ends one past it).</li>
     <li>Ogg: a <code>LOOPSTART</code> comment with <code>LOOPLENGTH</code> or <code>LOOPEND</code>.</li>
@@ -90,9 +90,9 @@ tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>music.battle</code></td><td data-label="type">music ref</td><td data-label="default">retail's pick</td><td>The battle theme of a fight on one of the pack's maps that no boss scores. Unset keeps retail's battle-sound-set pick.</td></tr>
+      <tr><td><code>music.battle</code></td><td data-label="type">music ref</td><td data-label="default">retail's pick</td><td>The battle theme of a fight on one of the pack's maps when no boss sets its own music. If unset, retail's battle-sound-set choice is kept.</td></tr>
       <tr><td><code>music.boss</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>The track of a pack boss with no <code>music</code> of its own.</td></tr>
-      <tr><td><code>music.victory</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>What starts as a won fight's results open (the spoils step), for any fight on a pack map.</td></tr>
+      <tr><td><code>music.victory</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>The music that starts when the results of a won fight open (the spoils step), for any fight on a pack map.</td></tr>
       <tr><td><code>music.boss_victory</code></td><td data-label="type">music ref</td><td data-label="default"><code>victory</code></td><td>The same for a pack boss, falling back to <code>victory</code>.</td></tr>
       <tr><td><code>music.modes.&lt;key&gt;</code></td><td data-label="type">music ref</td><td data-label="default">none</td><td>Music while a mode instance runs, keyed by instance id or mode kind (<code>poker</code>, <code>card_duel</code>, <code>golf</code>, <code>race</code>, <code>prop_hunt</code>, <code>party_night</code>). An instance key takes precedence.</td></tr>
     </tbody>
@@ -106,7 +106,7 @@ tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre
 
 <section class="doc-section" id="a-maps-audio" data-doc="a-maps-audio">
   <h2>A map's <code>[audio]</code></h2>
-  <p>A map's own <code>[audio]</code> table sets its music, the zones that change it, and the ambient loops that sound from points on it.</p>
+  <p>A map's own <code>[audio]</code> table sets its music, the zones that change it, and the ambient loops that play from points on it.</p>
 <pre><code>[audio]
 music = { kind = "track", id = "echo_drone" }  # wins over the map's `bgm`
 fade_frames = 40                               # zone cross-fade, default 45
@@ -127,10 +127,10 @@ volume = 0.5                    # 0..=1</code></pre>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>music</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>The map's music; wins over the map's <code>bgm</code>.</td></tr>
+      <tr><td><code>music</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>The map's music; used instead of the map's <code>bgm</code>.</td></tr>
       <tr><td><code>fade_frames</code></td><td data-label="type">integer</td><td data-label="default"><code>45</code></td><td>The zone cross-fade, in frames; at most 600.</td></tr>
       <tr><td><code>[[audio.zones]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>Rectangles that change the music.</td></tr>
-      <tr><td><code>[[audio.ambient]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>Loops that sound from points on the map.</td></tr>
+      <tr><td><code>[[audio.ambient]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>Loops that play from points on the map.</td></tr>
     </tbody>
   </table>
   <p>A zone:</p>
@@ -148,102 +148,102 @@ volume = 0.5                    # 0..=1</code></pre>
     <tbody>
       <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>A name for the source.</td></tr>
       <tr><td><code>sound</code></td><td data-label="type">sound ref</td><td data-label="default">required</td><td>The loop: a pack sound or a retail cue.</td></tr>
-      <tr><td><code>tile</code></td><td data-label="type"><code>[column, row]</code></td><td data-label="default">required</td><td>The tile the source sits on.</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type"><code>[column, row]</code></td><td data-label="default">required</td><td>The tile the source is on.</td></tr>
       <tr><td><code>offset</code></td><td data-label="type"><code>[x, z]</code></td><td data-label="default"><code>[0, 0]</code></td><td>World units from the tile centre.</td></tr>
-      <tr><td><code>radius</code></td><td data-label="type">integer</td><td data-label="default"><code>768</code></td><td>The distance it is silent from, world units (a tile is 128).</td></tr>
-      <tr><td><code>inner</code></td><td data-label="type">integer</td><td data-label="default"><code>128</code></td><td>The distance it is at full volume within.</td></tr>
+      <tr><td><code>radius</code></td><td data-label="type">integer</td><td data-label="default"><code>768</code></td><td>The distance from which it is silent, in world units (a tile is 128).</td></tr>
+      <tr><td><code>inner</code></td><td data-label="type">integer</td><td data-label="default"><code>128</code></td><td>The distance within which it is at full volume.</td></tr>
       <tr><td><code>volume</code></td><td data-label="type">float</td><td data-label="default"><code>1</code></td><td>The source's volume at full level, <code>0..=1</code>.</td></tr>
     </tbody>
   </table>
   <h3 id="which-music-plays">Which music plays</h3>
   <p>What plays on the map is the first of these that exists:</p>
   <ol class="bullets">
-    <li>the first zone holding the player's tile;</li>
+    <li>the first zone that contains the player's tile;</li>
     <li><code>[audio] music</code>;</li>
     <li>the map's <code>bgm</code>;</li>
-    <li>nothing - a map that names no music never touches the slot.</li>
+    <li>nothing new: a map that sets no music leaves the current music playing.</li>
   </ol>
   <ul class="bullets">
     <li>Changes: a change cross-fades over <code>fade_frames</code>; the first pick after the map is entered starts with a cut, as a retail scene's music does.</li>
-    <li>A script's pick: a script's pick (<code>World::expansion_set_music</code>, <a href="#the-world-api">below</a>) holds over the zones until it is cleared.</li>
+    <li>A script's pick: a script's pick (<code>World::expansion_set_music</code>, <a href="#the-world-api">below</a>) takes priority over the zones until it is cleared.</li>
     <li>Leaving: Leaving the pack's maps stops a pack track that is still playing. A retail scene's own music replaces it as usual.</li>
     <li>Ambient limit: a map places at most 16 ambient sources, at most 4 of them retail cues.</li>
   </ul>
   <h3 id="map-sound-triggers">Map sound triggers</h3>
-  <p>A trigger zone may raise a sound:</p>
+  <p>A trigger zone can play a sound:</p>
 <pre><code>[[triggers]]
 rect = [3, 3, 4, 3]
 event = { kind = "sound", sound = { kind = "sfx", id = 0x2E } }</code></pre>
 </section>
 
-<section class="doc-section" id="boss-music-phases-and-telegraphs" data-doc="boss-music-phases-and-telegraphs">
-  <h2>Boss music, phases and telegraphs</h2>
+<section class="doc-section" id="boss-music-phases-and-telegraphs" data-doc="boss-music-phases-and-warnings">
+  <h2>Boss music, phases and warnings</h2>
   <p>Fights take pack audio through keys of <a href="expansion-pack-battle.html"><code>battle.toml</code></a>:</p>
   <ul class="bullets">
     <li>A boss's <code>music</code> is a <code>MusicRef</code>, so it may be a pack track.</li>
     <li>A boss-script phase (and the enrage) takes <code>music</code>, which cross-fades in as the phase begins, and <code>sound</code>, played then.</li>
-    <li>A telegraphed move takes <code>charge_sound</code>, played on its charge turn.</li>
+    <li>A move with a warning (a telegraphed move) takes <code>charge_sound</code>, played on its charge turn.</li>
   </ul>
 <pre><code>[[monsters.hollow_sovereign.script.phases]]
 when = { hp_below_pct = 66 }
 music = { kind = "bgm", id = 61 }
 sound = { kind = "sound", id = "chime" }
 moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "chime" } }]</code></pre>
-  <p>The phase's music becomes <code>AudioState::current_bgm</code> for the rest of the fight; the battle's end restores the stashed field track as for any fight.</p>
+  <p>The phase's music becomes <code>AudioState::current_bgm</code> for the rest of the fight; the battle's end restores the saved field track as for any fight.</p>
 </section>
 
 <section class="doc-section" id="how-music-reaches-the-director" data-doc="music-changes-in-the-engine">
   <h2>Music changes in the engine</h2>
-  <p>Every music change is an ordinary <code>FieldEvent::Bgm</code> start, with <code>AudioState::current_bgm</code> kept in step. So the battle swap stashes and restores a zone's track exactly as it does a retail scene's, and both hosts route it through <code>SceneHost::route_bgm_events</code>. Two things are new:</p>
+  <p>Every music change is an ordinary <code>FieldEvent::Bgm</code> start, with <code>AudioState::current_bgm</code> updated to match. The battle music change therefore saves and restores a zone's track as it does a retail scene's, and both hosts route it through <code>SceneHost::route_bgm_events</code>. Two things are new:</p>
   <table>
     <thead><tr><th>Piece</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td>Pack track ids</td><td>A pack track rides music id <code>0xE000 + n</code> (<code>audio::PACK_TRACK_BASE</code>), <code>n</code> its index in <code>tracks</code> key order. The scene host resolves the id against the active pack and calls <code>BgmDirector::start_pack_track</code>. Retail ids stay <code>2000 + sound-test id</code>.</td></tr>
-      <tr><td>Sub-op <code>0xFC</code></td><td><code>BGM_SUB_OP_ENGINE_FADE</code>: a start that cross-fades over <code>World::expansion.audio.fade_frames</code>. Like the engine's other sub-ops (<code>0xFD..0xFF</code>) it is no retail op-<code>0x35</code> word; only a pack raises it. The scene host calls <code>BgmDirector::start_owned_vab_faded</code>.</td></tr>
+      <tr><td>Pack track ids</td><td>A pack track uses music id <code>0xE000 + n</code> (<code>audio::PACK_TRACK_BASE</code>), <code>n</code> its index in <code>tracks</code> key order. The scene host resolves the id against the active pack and calls <code>BgmDirector::start_pack_track</code>. Retail ids stay <code>2000 + sound-test id</code>.</td></tr>
+      <tr><td>Sub-op <code>0xFC</code></td><td><code>BGM_SUB_OP_ENGINE_FADE</code>: a start that cross-fades over <code>World::expansion.audio.fade_frames</code>. Like the engine's other sub-ops (<code>0xFD..0xFF</code>) it is not a retail op-<code>0x35</code> value; only a pack uses it. The scene host calls <code>BgmDirector::start_owned_vab_faded</code>.</td></tr>
     </tbody>
   </table>
-  <p>What a change sounds like depends on which side is retail and which is the pack's:</p>
+  <p>How a change sounds depends on which track is retail and which is the pack's:</p>
   <table>
     <thead><tr><th>From -&gt; to</th><th>What happens</th></tr></thead>
     <tbody>
       <tr><td>Pack track -&gt; pack track</td><td>A true cross-fade on the PCM bus: the old track fades out as the new one fades in.</td></tr>
-      <tr><td>Retail score -&gt; pack track</td><td>The SPU master fades the score out and the sequencer leaves at silence (<code>AudioSink::fade_out_sequencer</code>); the pack track fades in over the same span.</td></tr>
+      <tr><td>Retail score -&gt; pack track</td><td>The SPU master volume fades the score out and the sequencer stops at silence (<code>AudioSink::fade_out_sequencer</code>); the pack track fades in over the same span.</td></tr>
       <tr><td>Pack track -&gt; retail score</td><td>The pack track fades out on the bus; the score starts with the retail start's click guard.</td></tr>
       <tr><td>Retail score -&gt; retail score</td><td>The old score fades out first and the new one starts once it is silent (<code>pack_start_deferred</code>): the incoming bank is uploaded over the outgoing one's samples, so the two cannot overlap.</td></tr>
     </tbody>
   </table>
   <ul class="bullets">
-    <li>Retail takes the slot: a retail start, stop or pause (a battle swap, a cutscene's op <code>0x35</code>) takes the slot from a pack track.</li>
-    <li>Pause: the BGM pause gate holds a pack track; the re-attach replays it from its start, as retail's does a score.</li>
-    <li>Duck: the battle duck applies to it.</li>
+    <li>Retail has priority: a retail start, stop or pause (a battle music change, a cutscene's op <code>0x35</code>) replaces a pack track.</li>
+    <li>Pause: the BGM pause also pauses a pack track; when the music resumes, the track starts again from the beginning, as a retail score does.</li>
+    <li>Ducking: the battle lowers the volume of a pack track as it does that of a retail score.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="sounds-and-ambient-sources" data-doc="sounds-and-ambient-sources">
   <h2>Sounds and ambient sources</h2>
   <p><code>World::expansion_play_sound</code> plays a <code>SoundRef</code>: a retail cue onto the cue ring, a pack sound onto the queue the session drains each audio frame (<code>World::take_expansion_sounds</code>) into a one-shot bus voice.</p>
-  <p>An ambient source is a loop with a place. Each tick on a pack map the world recomputes every ambient source's level from the player and the camera (<code>audio::ambient_level</code>):</p>
+  <p>An ambient source is a loop with a position on the map. On each tick on a pack map, the world recomputes every ambient source's level from the positions of the player and the camera (<code>audio::ambient_level</code>):</p>
   <ul class="bullets">
     <li>Level: Full volume within <code>inner</code>, <code>(1 - (d - inner) / (radius - inner))^2</code> out to <code>radius</code>, silent beyond, times <code>volume</code>.</li>
-    <li>Pan: Equal-power, by where the source sits across the view (screen-right is the camera azimuth's rotation of <code>+X</code>), narrowing to the centre as the player reaches it.</li>
+    <li>Pan: Equal-power, by where the source is across the view (screen-right is the camera azimuth's rotation of <code>+X</code>), narrowing to the centre as the player reaches it.</li>
     <li>Presentation only: the simulation never reads a level back.</li>
   </ul>
   <p>How a source is driven depends on what it loops:</p>
   <table>
     <thead><tr><th>Source</th><th>Driven by</th></tr></thead>
     <tbody>
-      <tr><td>A pack sound</td><td><code>World::expansion_ambient_levels</code>, a looping bus voice per source keyed by map and index; the session keeps each at its level (eased over ~10 ms) and fades out (100 ms) the ones that left range.</td></tr>
+      <tr><td>A pack sound</td><td><code>World::expansion_ambient_levels</code>, a looping bus voice per source keyed by map and index; the session keeps each at its level (eased over ~10 ms) and fades out (100 ms) those that are out of range.</td></tr>
       <tr><td>A retail cue</td><td>The positional-emitter path (<a href="../subsystems/audio.html#positional-sound-emitters">audio</a>): an <code>EmitterOp::Key</code> on entering range, <code>Volume</code> (the raw <code>0..=0x3F80</code> voice level) each tick in range, <code>Release</code> on leaving it, a battle or the map.</td></tr>
     </tbody>
   </table>
-  <p>Each retail-cue source holds one of the voices <code>23, 22, 21, 20</code>, by its rank among the map's cue sources; the cue loops if its sample does.</p>
+  <p>Each retail-cue source uses one of the voices <code>23, 22, 21, 20</code>, in the order of the map's cue sources; the cue loops if its sample does.</p>
 </section>
 
 <section class="doc-section" id="levels" data-doc="levels">
   <h2>Levels</h2>
   <p>A clip is decoded once per pack (<code>audio_clip::decode</code>, the one decoder the validator and both hosts run) and cached.</p>
-  <p>With <code>normalize</code> on, its gain is <code>REFERENCE_RMS / rms</code>, clamped to <code>0.25..=4</code>, so every clip lands at an RMS of <code>0.07</code> of full scale (about -23 dBFS) before <code>gain</code> multiplies in.</p>
-  <p>The reference sits at the level of the retail field scores through the port's mixer: <code>engine-session/tests/pack_audio_disc.rs</code> measures the 7F sanctum's drone against the floor's retail score at the mixer's output.</p>
+  <p>With <code>normalize</code> on, its gain is <code>REFERENCE_RMS / rms</code>, clamped to <code>0.25..=4</code>, so every clip has an RMS of <code>0.07</code> of full scale (about -23 dBFS) before <code>gain</code> multiplies in.</p>
+  <p>The reference matches the level of the retail field scores in the port's mixer: <code>engine-session/tests/pack_audio_disc.rs</code> measures the 7F sanctum's drone against the floor's retail score at the mixer's output.</p>
   <ul class="bullets">
     <li>Tracks follow the BGM volume option and the battle duck.</li>
     <li>Sounds and ambient sources follow the SFX volume option (<code>AudioSink::set_bus_volumes</code>).</li>
@@ -253,8 +253,8 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
 
 <section class="doc-section" id="decoders" data-doc="decoders">
   <h2>Decoders</h2>
-  <p>WAV is read in <code>audio_clip</code>. Ogg Vorbis goes through <code>lewton</code> (pure Rust, with its <code>ogg</code> page reader): the smallest established pure-Rust Vorbis decoder, past the publish cooldown (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dependency-policy.md" target="_blank" rel="noopener">dependency policy</a>), with no C library and no unsafe code of its own.</p>
-  <p>One Rust decoder on both hosts, instead of the browser's <code>decodeAudioData</code>, keeps the two hosts' bus input identical sample for sample and lets the validator check a file the way the engine will play it. The workbench previews a file with the browser's own decoder.</p>
+  <p>WAV is read in <code>audio_clip</code>. Ogg Vorbis goes through <code>lewton</code> (pure Rust, with its <code>ogg</code> page reader): the smallest established pure-Rust Vorbis decoder that has passed the publish cooldown (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dependency-policy.md" target="_blank" rel="noopener">dependency policy</a>). It uses no C library and has no unsafe code of its own.</p>
+  <p>Both hosts use this decoder, and not the browser's <code>decodeAudioData</code>, so that their bus input is identical sample for sample and the validator checks a file in the same way that the engine plays it. The workbench previews a file with the browser's own decoder.</p>
 </section>
 
 <section class="doc-section" id="validation" data-doc="validation">
@@ -283,7 +283,7 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
     <thead><tr><th>Call</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td><code>World::expansion_play_sound(&amp;SoundRef)</code></td><td>Plays a sound (<code>expansion_play_sound_panned</code> at a level pair).</td></tr>
-      <tr><td><code>World::expansion_set_music(Some(&amp;MusicRef), fade_frames)</code></td><td>Plays music and holds it over the map's zones; <code>None</code> hands the music back to them.</td></tr>
+      <tr><td><code>World::expansion_set_music(Some(&amp;MusicRef), fade_frames)</code></td><td>Plays music with priority over the map's zones; <code>None</code> returns control to the zones.</td></tr>
       <tr><td><code>World::expansion_music_id(&amp;MusicRef)</code></td><td>The music id a reference plays against the active pack.</td></tr>
     </tbody>
   </table>
@@ -291,7 +291,7 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
 
 <section class="doc-section" id="the-sample-pack" data-doc="the-sample-pack">
   <h2>The sample pack</h2>
-  <p><code>packs/sample</code> keeps each floor's retail music and lays its own soundscape over it:</p>
+  <p><code>packs/sample</code> keeps each floor's retail music and adds its own sounds:</p>
   <table>
     <thead><tr><th>Floor</th><th>Sound</th></tr></thead>
     <tbody>
@@ -308,10 +308,10 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
       <tr><td>Isles Thornwood</td><td>Birdsong in the glades, the brook at the ford, wind on the lookout, the hermit's fire, the hive's drone</td></tr>
     </tbody>
   </table>
-  <p>Its bosses carry sound through their cutscenes and scripts:</p>
+  <p>Its bosses play sounds in their cutscenes and scripts:</p>
   <ul class="bullets">
-    <li>Each tower boss opens on its intro cutscene's entrance sting, rings the phase-change shimmer as its script changes phase, and closes on the falling knell in its outro.</li>
-    <li>The Hollow Sovereign's phases also turn the music (Apostles of the Mist, then Apocalypse, then the Wild Arms battle theme for its unbound form), with a chime on its ultimate's telegraph.</li>
+    <li>Each tower boss starts with the entrance sound of its intro cutscene, plays the phase-change shimmer when its script changes phase, and ends with the falling knell in its outro.</li>
+    <li>The Hollow Sovereign's phases also change the music (Apostles of the Mist, then Apocalypse, then the Wild Arms battle theme for its unbound form), with a chime as the warning for its ultimate.</li>
     <li>Every tower boss's results play the title theme.</li>
   </ul>
   <p>Its WAV files are synthesised by <code>scripts/models/generate_sample_pack_audio.py</code> - sine partials and seeded noise, no disc audio.</p>

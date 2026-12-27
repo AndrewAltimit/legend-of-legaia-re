@@ -82,7 +82,9 @@ impl MixPump {
     /// since the last report. Dry frames say how far past empty a stall ran,
     /// which the low point, stopped at zero, cannot.
     pub fn report(&mut self, played: u64, dry_frames: u64, low: u64) {
-        self.played = played.min(self.sent);
+        // Never back: a report on its way behind [`Self::dropped`] counts from
+        // before it.
+        self.played = played.min(self.sent).max(self.played);
         let dry = dry_frames.saturating_sub(self.dry_frames);
         self.dry_frames = self.dry_frames.max(dry_frames);
         let low_water = u64::from(frames(self.rate, LOW_WATER_MS));
@@ -149,6 +151,16 @@ impl MixPump {
         self.floor = 0;
     }
 
+    /// The output has dropped everything it was handed: the queue is empty and
+    /// fills to the target, and no brace is left.
+    pub fn dropped(&mut self) {
+        self.played = self.sent;
+        self.braced = false;
+        self.release();
+        self.window_from = self.played;
+        self.low_point = u64::MAX;
+    }
+
     /// Frames handed over and not yet played, as of the last report.
     pub fn depth(&self) -> u64 {
         self.sent - self.played
@@ -208,6 +220,21 @@ mod tests {
         p.report(384, 0, 2000);
         assert_eq!(p.take(), 384);
         assert_eq!(p.depth(), u64::from(START));
+    }
+
+    #[test]
+    fn a_dropped_queue_fills_again_whatever_late_reports_say() {
+        let mut p = MixPump::new(RATE);
+        p.brace_to(3000);
+        let deep = p.take();
+        assert!(deep >= RATE * 3);
+        p.report(1000, 0, u64::MAX);
+        p.dropped();
+        assert_eq!(p.depth(), 0);
+        // Sent before the drop, read after it.
+        p.report(2000, 0, u64::MAX);
+        assert_eq!(p.depth(), 0);
+        assert_eq!(p.take(), START, "back to the usual depth");
     }
 
     #[test]

@@ -15,13 +15,21 @@ impl SceneHost {
     /// actor and copied the destination, and the departing scene is held.
     ///
     /// REF: FUN_8001FD44 (the packet that spawns the actor), FUN_80021934
-    fn advance_scene_transition_hold(&mut self) -> bool {
+    ///
+    /// `first_slice` says the request came out of a record's first slice, on
+    /// the frame its tile spawned it
+    /// (`SceneTransitionHold::behind_the_walk`); an overworld entrance's always
+    /// does.
+    fn advance_scene_transition_hold(&mut self, first_slice: bool) -> bool {
         use legaia_engine_field::scene_transition_actor::{HeldTransition, SceneTransitionHold};
         if self.world.scene_transition_hold.is_none() {
             let request =
                 if let Some((n, x, z, d)) = self.world.pending_named_scene_transition.take() {
                     HeldTransition::Named(n, x, z, d)
                 } else if let Some((dest_index, slot)) = self.world.take_world_map_transition() {
+                    if self.play_staged_entrance_record(slot) {
+                        return false;
+                    }
                     self.run_portal_exit_fade(slot);
                     HeldTransition::Portal(dest_index, slot)
                 } else {
@@ -30,6 +38,9 @@ impl SceneHost {
             log::info!("scene transition parked behind the streaming actor: {request:?}");
             let mut hold = SceneTransitionHold::new(request);
             if !self.world.toggles.skip_load_holds {
+                if first_slice || matches!(hold.request, HeldTransition::Portal(..)) {
+                    hold = hold.behind_the_walk();
+                }
                 hold.stream_vsyncs = self.departure_chunk_vsyncs(&hold.request);
             }
             self.world.scene_transition_hold = Some(hold);
@@ -62,7 +73,12 @@ impl SceneHost {
         // departure until it is done. `map02` -> `stone` stood in state 1 for
         // six vsyncs behind a 4-sector `PLAYER` section read.
         let prestage_left = self.world.battle_prestage_read_left();
-        if self.world.scene_transition_hold.is_some() && self.world.toggles.field_battle_prestage {
+        let ticks_this_walk = self
+            .world
+            .scene_transition_hold
+            .as_ref()
+            .is_some_and(|h| !h.waits_next_walk);
+        if ticks_this_walk && self.world.toggles.field_battle_prestage {
             self.world.park_battle_prestage();
         }
         let Some(hold) = self.world.scene_transition_hold.as_mut() else {
@@ -171,6 +187,7 @@ impl SceneHost {
             source_open: departure.source_open,
             departure_step: departure.step,
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+            pack_walk_cycles: self.entered_scene_pack_walk_cycles(),
             decode_steps: self.entered_scene_decode_steps(),
             // Loader B holds the field-menu overlay the outgoing scene's
             // world-map byte picked; the init reads the other one where the
@@ -304,6 +321,13 @@ impl SceneHost {
         })
     }
 
+    /// [`super::streamed_pack_walk_cycles`] of the scene just entered.
+    fn entered_scene_pack_walk_cycles(&self) -> u64 {
+        self.scene.as_ref().map_or(0, |scene| {
+            super::streamed_pack_walk_cycles(&self.index, scene)
+        })
+    }
+
     /// Reload the scene-entry system script `P1[0]` over the resident field,
     /// as retail's MAIN INIT re-entry after a battle or a minigame does, with
     /// the field init's BGM window open for the starts it issues.
@@ -336,12 +360,35 @@ impl SceneHost {
             pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
             track_latched: self.world.audio.sound_set_before_reset < 0,
             decode_steps: main.map_or(0, |idx| self.main_entry_decode_steps(idx)),
-            pack_walk_cycles: self.scene.as_ref().map_or(0, |scene| {
-                super::streamed_pack_walk_cycles(&self.index, scene)
-            }),
+            pack_walk_cycles: self.entered_scene_pack_walk_cycles(),
             player_pack_read: false,
+            departing_step: self.world.battle.departing_step,
+            pcsx: self.battle_return_pcsx_reads(),
             seeking: self.battle_return_seeks(),
         }
+    }
+
+    /// The entry's and the pack's reads on PCSX-Redux; `None` where the index
+    /// places no scene.
+    fn battle_return_pcsx_reads(
+        &self,
+    ) -> Option<legaia_engine_system::mode_entry_init::PcsxReturnReads> {
+        use legaia_engine_battle_vm::battle_cd_drive::pcsx_read_vsyncs_milli;
+        let (start, _) = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)?;
+        let read = |at: u32| {
+            let entry = self.index.entries().get(at as usize)?;
+            Some(pcsx_read_vsyncs_milli(entry.size_sectors))
+        };
+        Some(legaia_engine_system::mode_entry_init::PcsxReturnReads {
+            block: read(start + 3)?,
+            pack: if self.entered_scene_pack_vsyncs() > 0 {
+                read(start + 4)?
+            } else {
+                0
+            },
+        })
     }
 
     /// The same reads as a drive that takes time to seek runs them, one from
@@ -630,6 +677,62 @@ impl SceneHost {
         }
     }
 
+    /// Run the record of the overworld entrance at entity `slot` as a script
+    /// when it plays a scene before its `0x3F`
+    /// ([`legaia_engine_field::man_field_scripts::RecordPathTrace::staged`]).
+    /// Returns `true` when the record has the crossing in hand: its own scene
+    /// change leaves the overworld.
+    ///
+    /// Retail runs every entrance record from the tile's crossing
+    /// (`FUN_801D1EC4` -> `FUN_8003BDE0`). The entity SM keeps the plain ones,
+    /// which run to their `0x3F` inside the crossing pass; `map03`'s P2[13]
+    /// first plays the Soren's take-off, filmed at its door.
+    // REF: FUN_801D1EC4, FUN_8003BDE0
+    fn play_staged_entrance_record(&mut self, slot: u8) -> bool {
+        let Some(
+            legaia_engine_field::world_map_entity_config::WorldMapEntityConfig::OverworldPortal {
+                record,
+                object: false,
+                ..
+            },
+        ) = self.world.world_map.entity_configs.get(usize::from(slot))
+        else {
+            return false;
+        };
+        let record = usize::from(*record);
+        let Some(man) = self.field_man_cache.clone() else {
+            return false;
+        };
+        let Ok(mf) = legaia_scene_formats::man_section::parse(&man) else {
+            return false;
+        };
+        let staged = legaia_engine_field::man_field_scripts::partition2_record_path_trace(
+            &mf,
+            &man,
+            record,
+            &|idx| self.world.system_flag_test(idx),
+        )
+        .is_some_and(|t| t.staged);
+        if !staged {
+            return false;
+        }
+        // The record itself, still playing over the tile that started it.
+        if self.world.cutscene_timeline_active() {
+            return true;
+        }
+        if !self.world.install_gated_p2_record(&mf, &man, record) {
+            return false;
+        }
+        if let Some(tl) = self.world.cutscene.timeline.as_mut() {
+            tl.tile_dispatch_spawn = true;
+        }
+        if self.world.clock.game_tick_fired {
+            self.world.step_walk_on_first_slice();
+        }
+        log::info!("world-map: entrance record P2[{record}] plays ahead of its scene change");
+        true
+    }
+
     /// The exit fade of the overworld entrance at entity `slot`, on the
     /// crossing frame.
     ///
@@ -638,8 +741,8 @@ impl SceneHost {
     /// writes, its op-`0x34` sub-0 fade (`34 05 FF FF FF 41 00` on `map01`
     /// `P2[0]` / `P2[5]`) and the scene-change packet. A per-vsync film of a
     /// retail `map01` -> `town0c` crossing has the tween's actor installed at
-    /// `_DAT_8007B62C` on the vsync the player lands on the trigger tile, the
-    /// screen black 33 vsyncs later and MAIN INIT 77 vsyncs after the
+    /// `_DAT_8007B62C` on the vsync the player lands on the trigger tile (its
+    /// first wash is the next pass's), the screen black 33 vsyncs later and MAIN INIT 77 vsyncs after the
     /// crossing (`scripts/pcsx-redux/autorun_entrance_film.lua`). The entity
     /// SM keeps only the `0x3F`, so the fade is read off the record's path
     /// here and run as the field VM's arm would run it.
@@ -684,7 +787,16 @@ impl SceneHost {
         // exit fade is replayed rather than its waits' worth collapsed into
         // one frame.
         if let Some(&(op0, rgb, intensity)) = trace.fades.last() {
+            // The record is the node the crossing just appended, so nothing
+            // stands behind it on the walk and the tween it links takes its
+            // first tick on the next pass: a breakpoint film of a walk from
+            // `map01` into `town0c` spawns the record at vsync `59`
+            // (`0x8003BDF0`), runs the op there (`0x801DFCD4`) and pushes the
+            // first wash at `62` (`0x801DDE24`).
+            // REF: FUN_8002519C, FUN_801DE2B0
+            let nested = std::mem::replace(&mut self.world.field_vm.in_spawned_record_slice, true);
             self.world.run_screen_effect_colour(op0, rgb, intensity);
+            self.world.field_vm.in_spawned_record_slice = nested;
         }
     }
 
@@ -1026,7 +1138,7 @@ impl SceneHost {
         if let Some(event) = self.sync_pack_mode_map() {
             return Ok(event);
         }
-        if self.advance_scene_transition_hold() {
+        if self.advance_scene_transition_hold(false) {
             return Ok(SceneTickEvent::Stepped);
         }
         // A request still pending here is the one the hold just released.
@@ -1045,7 +1157,7 @@ impl SceneHost {
         // REF: FUN_8001FD44, FUN_80021934
         if !released
             && self.world.pending_named_scene_transition.is_some()
-            && self.advance_scene_transition_hold()
+            && self.advance_scene_transition_hold(true)
         {
             return Ok(SceneTickEvent::Stepped);
         }

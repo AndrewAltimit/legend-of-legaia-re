@@ -244,29 +244,32 @@ The play page reads a disc in three stages (`site/js/play-disc.js`):
    a consumer reads the window it names when it names it. `DMY.DAT`, which no
    consumer asks for, stays there too.
 
-A consumer that polls every frame asks `span(lba, sectors)`, which answers from what
-is resident or null, and `prefetch` on null; it installs on the first frame after the
-read lands. A window asked through `prefetch` is held until its consumer calls
-`release`, so eviction cannot take it between the read and the install. `read` is the
-form for a consumer that uses the bytes once and right away (the voice banks): it
-answers with the bytes themselves and keeps nothing.
+A consumer that polls every frame asks `span(lba, sectors)`, which returns the
+bytes if they are in memory and null otherwise. On null the consumer calls `prefetch`,
+and it installs the data on the first frame after the read finishes. A window
+requested through `prefetch` is kept until its consumer calls `release`, so it
+cannot be evicted between the read and the install. A consumer that uses the
+bytes once and immediately (the voice banks) calls `read`, which returns the
+bytes and keeps no copy.
 
-`span` answers only from one block that covers the whole window. Neighbours are not
-stitched: a window across two blocks is read again, and the wider block replaces any
-it covers. What is left once released stays under `RESIDENT_CAP`, oldest use out first.
-The cap (32 MiB) holds the largest XA file beside the largest set of clips one scene
-reads ahead. A read landing with nobody waiting is dropped.
+`span` only returns data from one block that covers the whole window. Adjacent
+blocks are not joined: a window across two blocks is read again, and the wider block replaces any
+it covers. Released blocks stay in memory up to `RESIDENT_CAP`, and the least
+recently used are removed first. The cap (32 MiB) is large enough for the
+largest XA file plus the largest set of clips one scene reads ahead. A read
+that finishes when no consumer is waiting is dropped.
 
-**Movies.** The window is read when the beat asks and dropped at the install, which
-copies it and demuxes once. The engine holds the world until then, bounded by
+**Movies.** A movie’s data is read when the movie is due and dropped at the
+install, which copies it and demuxes once. The engine pauses the world until
+then, for at most
 `INSTALL_TIMEOUT_FRAMES` (600 ticks, wall time unless the page runs below about 15 fps),
-which is about 3 MB/s for `MV1.STR`. A read past it finishes the beat unplayed and the
-hand-off runs, as a page with no disc does.
+which is about 3 MB/s for `MV1.STR`. If the read takes longer, the movie is
+skipped and the game continues, as on a page with no disc.
 
 **Voice clips.** A scene's and a round's likely lines are on
 `play_xa_stage_requests_json` before they are raised (`prestage_xa_clip`), so
 `_serveXaStage` reads every listed file ahead, widest span per file, and installs one
-row per frame, oldest first. A line whose row was served plays on the call that raises it.
+row per frame, oldest first. A line whose row has been installed plays on the call that starts it.
 A line nothing listed is deferred: it plays when its row is served, a read and at least
 a frame after the request. Neither path reaches the simulation, which never reads the XA
 lane back. The listed lines are a scene's op-`0x36` clips and its minigame door's
@@ -283,13 +286,20 @@ unplayed, the clip's row is installed empty and dropped. The next ask reads agai
 the bytes are not in memory, a file moved or changed on disk during a session costs
 every movie and clip not yet read.
 
-**A trapped engine** is rebuilt by reading the head again (`recoverRuntime`), which goes
-to the `Blob` and not through the cap, and the voice banks are read again the same way.
+**After an engine crash** the engine is rebuilt by reading the start of the
+disc again (`recoverRuntime`). This reads from the `Blob` directly and does not
+count towards the cap. The voice banks are read again the same way.
 
-While a movie is up its overlay covers the GL view, and the frame skips its GL draws:
-the world is held, and every pass that reads the frame (bloom, fog, ambient occlusion,
-the transition capture) reads one drawn earlier in the same frame. The sync with the
+While a movie is up its overlay covers the GL view, and the frame skips its GL
+draws. This is safe because the world is paused, and every pass that reads the
+frame (bloom, fog, ambient occlusion, the transition capture) reads one drawn
+earlier in the same frame. The sync with the
 engine still runs each frame, and the 2D overlay is still drawn.
+
+The pause menu and the shop screens black out the whole picture, so under them the frame
+also skips its GL draws (`play_screen_covers_scene`), as the native window skips its 3D
+pass. A frame with screen primitives over the text layer (a wipe, a fade) composes in the
+GL canvas and is drawn whole.
 
 ## The report button (`play-report.js`)
 
@@ -299,7 +309,7 @@ the bundle's version, the browser, the GL renderer, the window, the input device
 name and size, the status line, `state_json` and `mode_state_json`, the stored
 options and switches, and the page's last warnings and errors (the module wraps
 `console.warn` / `console.error` and listens for uncaught errors from before any
-other script runs; an engine trap is noted too). It holds no disc bytes. A call into
+other script runs; an engine trap is noted too). It contains no disc bytes. A call into
 a trapped engine answers `(unavailable: ...)`, since a report is most wanted then.
 With no clipboard (a plain-http page, a refused permission) the text goes in a
 selected box under the bar. The desktop twin is
@@ -317,8 +327,8 @@ tick, the menus, the title card - with no call site of its own and no binding
 table: the control names pad buttons, and the engine's button bits answer them.
 The D-pad is one surface read by angle from its centre (a dead zone in the middle,
 about a 45-degree wedge per diagonal), so a thumb rolls between directions without
-lifting. A button let go and pressed again between two display frames is a press of its
-own, so quick taps on a slow frame each count. A first touch focuses the canvas and unlocks audio, as a canvas click does.
+lifting. A button released and pressed again between two display frames counts
+as a separate press, so quick taps on a slow frame are not lost. A first touch focuses the canvas and unlocks audio, as a canvas click does.
 It shows by default where the only pointer is coarse (`(pointer: coarse)` without
 `(any-pointer: fine)`), and on the first touch of the picture anywhere else, so a
 phone that also reports a stylus gets one; the *Touch pad* button toggles it and the
@@ -388,6 +398,19 @@ A hidden tab gets no display frames, so the game stands still; the page holds th
 audio output with it (`play_set_focus_held` on `visibilitychange`) and the music
 picks up on the same sample.
 
+## The settings over the picture (`play-settings-panel.js`)
+
+The option panels sit beside the canvas, where full screen does not show them and a
+controller cannot reach them. `?`, Select + Start (L1 and R1 up, the window's
+`settings_chord`) or the *Settings* button full screen shows moves them into a sheet
+inside `#play-screen`, and closing it puts them back. They are the same elements, so a
+setting has one control, one handler and one stored value.
+
+The sheet reads the controller by wrapping `legaiaPollGamepad`, which every pad reader on
+the page goes through. While it is open the game is given no button, and a button held as
+it closes reaches the game only after a release. The view's ticks and the music hold
+(`settingsPaused`), except in a room, whose peers wait on them.
+
 ## Controllers (`pad_bindings` + `pad-bindings.js`)
 
 `pad-bindings.js` is the one reader of `navigator.getGamepads()`. Once a frame it
@@ -433,7 +456,7 @@ the frames over the GL view paced by `play_fmv_due_frame` (the shared
 `play_fmv_finish` applies the same post-movie scene hand-off.
 The retail skip rule is engine-side (`fmv_id 0` only, on the packed
 face-button mask). A page that never declares support still auto-finishes the
-beat with the hand-off applied, which is what a cached bundle does. Disc-gated
+beat with the hand-off applied; a cached bundle does this. Disc-gated
 oracle: `crates/web-play/tests/play_fmv_real.rs`.
 
 Two things the browser host has to do that the native one gets for free:
@@ -465,8 +488,8 @@ the frame through the shared `engine-world-views::camera_view::resolve_field_cam
 the retail field follow view, an op-`0x45` cutscene shot with its between-beat
 glide, the overworld walk view, or the world map's top-view debug camera - and
 returns the column-major view-projection the play page's script uploads.
-`play_camera_eye` is the same frame's world-space lens, which is what the
-occlusion fade ray-casts from; `play_camera_orbit_by` / `play_camera_tilt_by`
+`play_camera_eye` is the same frame's world-space lens, and the occlusion fade casts
+its rays from it; `play_camera_orbit_by` / `play_camera_tilt_by`
 / `play_camera_zoom_by` steer the user's three follow-camera knobs
 (`Camera::manual_orbit` / `manual_tilt` / `manual_zoom`) through the engine's
 cutscene-gated setters - the same fields the native window's left-mouse drag
@@ -494,7 +517,8 @@ Start (Enter) opens the real retail field menu, drawn from the same wgpu-free
 stand-in**. The site is just a different framebuffer over the same menu.
 
 `LegaiaRuntime::play_menu_*` owns the state + navigation and serves two draw
-lists (`play_menu_draws_json`):
+lists (`play_menu_draws_json`; each frame the page asks `play_menu_draws_stamp`, and
+fetches the lists only when the stamp has moved):
 
 - **Window chrome** - the gold 9-slice + navy filigree as sprite quads off the
   disc's menu-UI atlas (`save_menu_atlas::build_atlas` over PROT 0899 + the
@@ -546,8 +570,8 @@ oracle, which walks the whole card flow.
 
 ## Settling a frame's draws
 
-A frame's cost on a weak CPU is mostly work whose answer nothing reads: at a
-town's camera most bodies are off screen. Each saving below keeps the picture
+On a weak CPU most of a frame's cost is work whose result is never used: at a town's
+camera most bodies are off screen. Each saving below keeps the picture
 the unconditional work gives, and the [frame-hash oracle](../tooling/frame-hash.md)
 pins that in both modes.
 
@@ -580,8 +604,8 @@ new per-vertex input has to ride an existing one. Should the full program still
 fail to link, `TmdRenderer` relinks it under `LEGAIA_NO_INSTANCING`, without
 the instance columns, and every placement draws on its own.
 `LEGAIA_DIAG_CHROMIUM=<chrome>` puts another Chromium build under the browser
-drivers ([`browser-session.mjs`](../../scripts/ci/browser-session.mjs)), which
-is how an ANGLE that counts the built-ins is tested.
+drivers ([`browser-session.mjs`](../../scripts/ci/browser-session.mjs)), so an ANGLE
+that counts the built-ins can be tested.
 
 The pose and morph decisions wait for `renderer.settleHook`, a one-shot that
 `renderAssembled` calls once `vp` and `lightFrame` are this frame's: the lights
@@ -913,8 +937,9 @@ and applies what it names.
   second (a hidden tab, a long load) restarts the count, and so does a paused view or a
   movie. A window whose frame function already takes half the gap is left alone, because
   the main thread is what is short and no rung relieves it.
-- **What, in order.** Ambient occlusion off, the 3D canvas at 75%, at 50%, lamp shadows off:
-  by what each pays under SwiftShader, where ambient occlusion and the 50% canvas are each
+- **What, in order.** Ambient occlusion off, the 3D canvas at 75%, at 50%, lamp
+  shadows off. The order follows how much each saves under SwiftShader (a
+  software renderer), where ambient occlusion and the 50% canvas are each
   worth about half the GPU's frame, 75% about a fifth, and lamp shadows a few percent.
   SwiftShader is a proxy: a tiled phone GPU may rank them otherwise. The overlay canvas
   keeps its size, so text stays sharp.
@@ -929,15 +954,14 @@ and applies what it names.
 - **It is a setting.** *Automatic quality* in the page's list is the window's row
   (`OptionsState::auto_quality`, on by default, remembered). Off puts back whatever is off
   and takes no more steps; on starts watching again.
-- **Retail is exempt.** While *No enhancements* or PSX rasterisation holds, no rung steps and
-  one already stepped stops counting.
+- **Retail is exempt.** While *No enhancements* or PSX rasterisation is on, no
+  step is taken and steps already taken have no effect.
 - **It says so.** A note under the picture names what is off for as long as it is off, so a
   screenshot can be explained.
 
 MSAA is not a rung: a context's MSAA is fixed at creation, so stepping it would mean rebuilding
 every GL resource. It is also the smallest of the measured costs, so the context keeps it.
-The workbench's embedded preview does not arm the ladder, and `?autoquality=0` leaves it
-unarmed, which is how `frame-bench-web.mjs` runs unless asked (`--auto-quality`).
+The workbench's embedded preview does not arm the ladder, and `?autoquality=0` leaves it unarmed; `frame-bench-web.mjs` runs that way unless given `--auto-quality`.
 `scripts/ci/quality-ladder-web.mjs` tests the decision on synthetic gaps and, with a disc, the
 page's wiring: the exemptions, the choices and `localStorage` byte for byte. The native window has the same rules in Rust ([Automatic quality](engine/knobs-picture.md#automatic-quality)).
 
@@ -954,7 +978,7 @@ one engine, and the failure mode that costs the most is quiet: a wave adds a
 screen, wires it natively, and the web host drifts a release behind with nothing
 in any diff to say so.
 
-`crates/engine-ui` is what makes that checkable. Every screen's geometry is a
+`crates/engine-ui` makes that checkable. Every screen's geometry is a
 `pub fn ..._draws_for(...) -> Vec<TextDraw>` there, and a host *has* that screen
 exactly when it calls the builder - so the set of engine-ui draw builders is a
 feature surface that can be derived from source rather than maintained by hand.
@@ -1082,13 +1106,37 @@ between them (`site/js/play-loading.js`):
 6. one frame drawn under the window with no tick.
 
 The page fills the audio queue to half a second before the first step, and to twice the
-longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). After the
-last one it lets the queue play down before the music fades, so the fade is heard when
-the window goes.
+longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). A
+visit's first load holds the page for seconds in one step on some drivers, so it queues
+three seconds and more, a few at a time. When the window goes, what is left of the queue
+fades out and is dropped (`play_load_cut_audio`), and the game is heard from its first
+frame.
 
-The first entry of a visit also builds the renderer, which is most of its time. The
-page starts that work while a title screen reads no input: the first second of the New
-Game rules, the card check and the card load. A later entry on a machine that runs it
+The renderer is built before the logos (`prepareRenderer`), from the moment a disc is
+picked. A panel over the picture says so (`play-preparing`), with a bar that counts the
+finished programs and a note that the first visit is the long one. A driver compiles the scene programs for
+several seconds on a first visit, and while it does the browser's graphics process
+does not respond. A title or a rules screen shown during that time freezes and ignores
+the pad, although the page's own thread is free. Nothing is built over a screen that
+takes presses.
+The *Prepare graphics before the title* box (**on**) moves the work behind the loading
+window instead. A second visit finds the programs in the browser's cache.
+
+Two rules keep that wait down:
+
+- **Loops in the scene program have a run-time bound.** A driver unrolls a loop whose
+  count it knows and inlines every call in it. With eight lights of nine shadow taps,
+  twelve filter taps and four corners through the GTE's arithmetic, the copies were most
+  of what it compiled.
+- **Every input is an array on every mesh** (`_sceneVao`, `_defaultAttrib`). A mesh with
+  no stream for an input reads a one-element default. NVIDIA's driver compiles the
+  program again for each combination of arrays and constants it first draws with, a
+  second or more each time, in play as well as at the start.
+
+`start-stall-web.mjs --sync-draws` waits for the graphics process after every draw and
+names the draws that took over 30 ms, which shows a recompile at the draw behind it.
+
+A later entry on a machine that runs it
 in under half a second is made in one call, with no window. So is every entry in an
 automated browser, unless the page is opened with `?load-window=1`.
 
@@ -1217,8 +1265,7 @@ prim by its primitive's mean corner `w` every frame (`semiPrimKey`: a split quad
 equal key later-submitted first (`orderSemiPrims`, the mirror of
 `psx_blend::sort_blend_list`), as the window's scene pass and retail's
 ordering table do; `renderAssembled` still blends a draw's prims by mode
-bucket. This is what makes fountain water (Hunter's Spring) and house
-window light read translucent instead of opaque grey. Disc-gated pin:
+bucket. Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
 `crates/web-viewer/tests/field_scene_blend.rs`.
 
 Two site pages drive it through the shared `site/js/field-scene-view.js`
@@ -1271,8 +1318,8 @@ room (from the entry room each time) and records what the scene's own script
 installed and the oscillators it spawned, which then step on
 `world::step_floor_ladder`, the world's own kernel. Terrain cells, the walk
 ground (`field_ground::live_render_positions_by_cell`, per cell) and
-window-owned placed objects take their room's ladder; the live player's room
-reads the live world, which is what the play page shows.
+window-owned placed objects take their room's ladder; the live player's room reads the
+live world, as the play page does.
 
 The actor layer is the play page's own: `FieldActors` is the type
 `LegaiaRuntime` holds for its `play_npc_*` exports, and `site/js/field-actors.js`
@@ -1307,7 +1354,7 @@ indices,object_ids,flat_rgba,bounds}`. The mesh is the field-hybrid build
 (`tmd_to_vram_mesh_field_hybrid`), so it carries per-vertex object ids *and*
 flat colours in one stream.
 
-**The pose is load-bearing.** A multi-object character TMD ships its
+**The mesh has to be posed.** A multi-object character TMD ships its
 vertices in object-local space, so drawn raw its parts collapse onto the
 origin; the figure only assembles as `v_world = R_bone . v_object_local +
 T_bone` from frame 0 of the placement's clip (the page composes this via the
@@ -1442,7 +1489,7 @@ The characters, arts, magic, NPC and shop pages pose one body at a time through
 **The rate.** The battle anim tick `FUN_80047430` advances a body's 12.4
 cursor by `(step * actor[+0x21D] * entry[+0x78]) >> 1` a battle frame of `step`
 vsyncs ([battle-actor-rendering.md](battle-actor-rendering.md#the-animation-rate-byte-actor0x21d)):
-`1.875 * scale * rate` keyframes a second, whatever the frame step. At the
+`1.875 * scale * rate` keyframes a second for every frame step. At the
 normal scale `8` that is `15 * rate`, which the idle, the walk and the weapon
 swings play at; a retail film holds it (Vahn's rate-`1` idle, 9 keyframes, steps
 its cursor `8` sixteenths every 2-vsync frame and loops in 36 vsyncs in
@@ -1838,6 +1885,9 @@ from another machine has no Web Locks: its title offers a running tab's copy
 too. Each copy names the tab that wrote it, and a tab that finds its own taken
 over stores its game under a new id, so both games stay.
 
+When the browser refuses to store a copy (its storage is full or blocked), the
+last stored one stays, and the page says so once, under the picture and over it.
+
 When an ironman run's party falls, the engine names the run
 (`play_fallen_run`) and the page deletes every stored copy and the set-aside
 copies of that run, as the card saves of the run are erased. The name goes on
@@ -1861,8 +1911,8 @@ A view's canvas listeners are removed with it.
 
 ## Memory-card rack (`cards`)
 
-The two card ports the in-canvas Load / Save screens read and write - the
-console has two, which is why retail's save screen has exactly two SLOT pills.
+The two card ports the in-canvas Load / Save screens read and write - the console has
+two, so retail's save screen has two SLOT pills.
 The page fills them from the card images the player already imported
 (`insert_card(slot, bytes, label)` / `eject_card` / `card_slots_json`), and
 `export_card(slot)` hands the image back for download.
@@ -1987,7 +2037,7 @@ RGBA, and how a row resolves to a write - and `scan_textures` /
 `preview_texture_replace` / `apply_texture_replacements` iterate the registry
 rather than branching on a family. Adding a family is adding a `Tier`.
 
-Families are not all the same shape, which is why the registry exists. Two are
+The registry exists because families differ in shape. Two are
 standard PSX TIMs (raw in a PROT entry, or inside an LZS section) and share one
 writer. Save-slot portraits are tiles of a shared sheet addressed by slot, with
 their own writer. The summon / readef pages (PROT 893/894) are not TIMs at all -
@@ -2007,11 +2057,11 @@ read-only cannot resolve a write.
 A row carries derived metadata only: coordinates, dimensions, palette count,
 byte length, VRAM placement, a label, and an FNV-1a-64 fingerprint of the
 stored bytes. A label is either curated - [`tim_labels`](../../crates/asset/README.md),
-keyed by fingerprint - or composed per row from disc data, which is why it is a
-`Cow`: the battle-art tier joins each block to the equipment it dresses, so
+keyed by fingerprint - or composed per row from disc data, so it is a `Cow`: the
+battle-art tier joins each block to the equipment it dresses, so
 `ScanCtx` carries the disc's `SCUS_942.54` item-name table alongside
-`PROT.DAT`. That join is what makes the family searchable by the word a person
-would actually type. The monster tier composes its label the same way and adds
+`PROT.DAT`. With that join, the family can be searched by the word a person would type.
+The monster tier composes its label the same way and adds
 the id - `"Songi #179"` - because retail reuses monster names freely, so the
 name alone would produce rows a person cannot tell apart. The scan is a streaming pass into a caller sink -
 full-size pixels for every texture on the disc would not fit in 32-bit WASM

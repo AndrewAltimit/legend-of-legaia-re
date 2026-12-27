@@ -4,8 +4,9 @@ Part of [the randomizer / disc patcher](../randomizer.md): scene doors, house do
 
 ## Doors (scene transitions)
 
-`--doors shuffle|random` changes where the exits between scenes lead. On the retail disc there are
-160 doors in 48 scenes; the overworld scenes (`map01`/`map02`/`map03`) are the hubs.
+`--doors shuffle|random` changes where the exits between scenes lead. The retail disc has
+445 such exits in 86 scenes, and 221 of them, in 55 scenes, are shuffled. The overworld scenes
+(`map01`/`map02`/`map03`) are the hubs.
 
 A scene leads to another through the field-VM `0x3F` named-scene-change op, which holds its
 destination inline: `[i16 index] [u8 name_len][name][entry_x][entry_z][dir]`. These ops are
@@ -59,8 +60,8 @@ rewrites the descriptor's decompressed-size word.
   return the player. Any door can take a destination of any name length.
 
 In `decoupled` mode, a scene whose rebuilt MAN does not fit its space on the disc is skipped,
-keeps its original doors and is reported. This affects the large overworld hubs, whose next asset
-follows the MAN directly. In `coupled` mode, if a recompressed MAN did not fit, every connection
+keeps its original doors and is reported. This affects `kor`, `kor3` and `kor4`, with forty shuffled
+doors each, and on some seeds a few small scenes. In `coupled` mode, if a recompressed MAN did not fit, every connection
 in the same cycle would be reverted together, in both the new and the original pairing.
 
 ## House doors (intra-town)
@@ -184,8 +185,9 @@ this is also where the door randomizer runs.
 The `location_name_real` and `place_names_real` disc oracles check that the SCUS names decode at
 their coordinates (idx 3/4 are the element caves at `0x64378`/`0x64398`), that the three kingdom
 MANs hold one identical 29-record table, and that `town01`'s section 2 is `"Rim Elm"` at
-`strlen + 1` bytes. A two-place rename changes 1 landmark cell, 6 world-map records and 20 banners
-in 23 bundles and nothing else, keeps every sector EDC/ECC-valid and changes nothing when
+`strlen + 1` bytes. A two-place rename changes only 1 landmark cell, 6 world-map
+records and 20 banners in 23 bundles, keeps every sector EDC/ECC-valid and changes
+nothing when
 re-applied. A name that is too long, not ASCII or out of range is refused without a write. The
 banner and world-map halves are also verified at runtime on a patched disc under PCSX-Redux
 (`autorun_location_banner_source.lua`): the entry banner draws the new name, and the live table

@@ -105,10 +105,12 @@ pub struct Renderer {
     pub(super) adapter_line: String,
     /// `None` while the platform holds the window back
     /// ([`Renderer::release_surface`]).
-    pub(super) surface: Option<wgpu::Surface<'static>>,
+    pub(super) surface: super::window_surface::WindowSurface,
     /// Time spent waiting on the display and the graphics card since
     /// [`Renderer::take_wait`].
     pub(super) wait: std::cell::Cell<std::time::Duration>,
+    /// [`Self::set_unseen`].
+    pub(super) unseen: std::cell::Cell<bool>,
     /// What [`Renderer::set_window_overlay`] draws over the finished frame.
     pub(super) window_overlay: std::cell::RefCell<Option<window_overlay::WindowOverlayPass>>,
     pub(super) device: wgpu::Device,
@@ -1507,7 +1509,7 @@ impl Renderer {
     /// be gone first. The device and every upload stay; [`Self::render`]
     /// presents nothing until [`Self::attach_surface`].
     pub fn release_surface(&mut self) {
-        self.surface = None;
+        self.surface = super::window_surface::WindowSurface::none();
     }
 
     /// Present to `window` again after [`Self::release_surface`], at its size
@@ -1521,12 +1523,9 @@ impl Renderer {
     where
         W: wgpu::WindowHandle + wgpu::rwh::HasDisplayHandle + 'static,
     {
-        use anyhow::Context as _;
-        self.surface = Some(
-            self.instance
-                .create_surface(window)
-                .context("create wgpu surface again")?,
-        );
+        let make = super::window_surface::make_surface(window);
+        let surface = make(&self.instance)?;
+        self.surface = super::window_surface::WindowSurface::new(surface, make);
         self.resize(width, height);
         Ok(())
     }
@@ -1559,6 +1558,14 @@ impl Renderer {
     /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {
         self.surface_size()
+    }
+
+    /// Draw the frames from here on into a target nobody sees, leaving the
+    /// window's picture as it is; `false` goes back to the window. A driver
+    /// that compiles at a pipeline's first draw does that work in one, behind
+    /// a host's loading picture.
+    pub fn set_unseen(&self, unseen: bool) {
+        self.unseen.set(unseen);
     }
 
     /// How long [`Self::render`] has waited on the display and the graphics
@@ -1598,15 +1605,17 @@ impl Renderer {
         self.surface.is_some()
     }
 
+    /// Configure the window's surface as [`Self::config`] says, if there is
+    /// one.
+    pub(super) fn configure_surface(&self) {
+        self.surface
+            .configure(&self.instance, &self.device, &self.config);
+    }
+
     pub fn resize(&mut self, width: u32, height: u32) {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
-        if let Some(surface) = &self.surface {
-            // Not beside a pipeline compile on a driver that faults on it
-            // (`pipes::driver_lock`).
-            let _driver = super::pipes::driver_lock();
-            surface.configure(&self.device, &self.config);
-        }
+        self.configure_surface();
         let (w, h) = self.target_size();
         self.depth_view = create_depth_view(&self.device, w, h);
     }

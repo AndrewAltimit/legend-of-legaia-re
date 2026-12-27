@@ -1,39 +1,39 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier F</div>
   <h1>Tier F - overlay dead-region injection</h1>
-  <p class="lede">On a <code>--seru-trade</code> seed every shop in the game has a fourth line: <strong>Buy / Sell / Trade / Quit</strong>. Pick Trade and a window slides in offering to swap one of your party's learned <a href="../../reference/glossary.html#t-seru">Seru</a> (the creatures the party absorbs to learn magic) for a different one at a stated level, rotating as play time passes. Retail has no such screen. It runs on a real PlayStation because its whole code lives in bytes the shop menu already loads and never reads.</p>
+  <p class="lede">On a <code>--seru-trade</code> seed every shop in the game has a fourth line: <strong>Buy / Sell / Trade / Quit</strong>. If you pick Trade, a window slides in and offers to swap one of your party's learned <a href="../../reference/glossary.html#t-seru">Seru</a> (the creatures the party absorbs to learn magic) for a different one at a stated level. The offer changes as play time passes. Retail has no such screen. It runs on a real PlayStation because all of its code is in bytes that the shop menu already loads and never reads.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  The game's menus are <a href="../../reference/glossary.html#t-overlay"><em>overlays</em></a> - code paged into RAM per mode. The shop menu's overlay contains a ~3.8&nbsp;KB run of bytes that no instruction or pointer references. A new screen parked there is present exactly when a shop is open, reloads with the overlay, costs nothing from the executable's contended gap, and composes with every tier-E feature. The rest is reversing the shop picker well enough to give it a fourth row.
+  The game's menus are <a href="../../reference/glossary.html#t-overlay"><em>overlays</em></a> , code that is loaded into RAM for each mode. The shop menu's overlay contains a ~3.8&nbsp;KB run of bytes that no instruction or pointer references. A new screen stored there is in memory whenever a shop is open and is reloaded with the overlay. It uses none of the executable's shared gap, so it can be combined with every tier-E feature. The remaining work is to understand the shop picker well enough to give it a fourth row.
 </div>
 
 <section class="doc-section" id="what-for">
   <h2>What it is for</h2>
   <p>This is tier F, number 6 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
-    <dt>Lets you change</dt><dd>A whole new interactive screen or system, present whenever its host overlay is loaded - here a fourth shop command with its own window, cursor, confirm prompt and effect on the party</dd>
-    <dt>Needs first</dt><dd>The host overlay's load base, recovered and checked against live RAM; a region proven free of every reference and of every runtime buffer; and enough of the host screen reversed to splice a new entry into it</dd>
-    <dt>Beyond tier E</dt><dd><a href="e-rodata-gap-code.html">Tier E</a>'s homes in the executable are small and shared by every code hook (<a href="e-rodata-gap-code.html#gap-map">the gap map</a>). A screen-sized handler does not fit there; the overlay's ~3.8&nbsp;KB dead region holds it without taking a byte from them</dd>
+    <dt>Lets you change</dt><dd>A whole new interactive screen or system, present whenever the overlay that contains it is loaded. Here it is a fourth shop command with its own window, cursor, confirm prompt and effect on the party</dd>
+    <dt>Needs first</dt><dd>The overlay's load base, recovered and checked against live RAM; a region proven free of every reference and of every runtime buffer; and enough reverse engineering of the existing screen to add a new entry to it</dd>
+    <dt>Beyond tier E</dt><dd>The regions that <a href="e-rodata-gap-code.html">Tier E</a> uses in the executable are small and shared by every code hook (<a href="e-rodata-gap-code.html#gap-map">the gap map</a>). A handler for a whole screen does not fit there. It fits in the overlay's ~3.8&nbsp;KB dead region and leaves the shared regions free</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="overlays">
-  <h2>Where the shop menu lives</h2>
-  <p>Almost no gameplay code sits in the executable. Menus, battle, field scripts and minigames are overlays paged into the <code>0x801C0000+</code> window, and several overlays share the same address range at different times: the field overlay (0897) and the menu overlay (0899) both load at <code>0x801CE818</code>, so one address is a string in one and a stat aggregator in the other.</p>
-  <p>The <a href="../../tooling/static-overlay-pipeline.html">static overlay pipeline</a> separates them structurally and verifies 0899's disc bytes against live RAM, so the on-disc entry can be reasoned about as the loaded code.</p>
+  <h2>Where the shop menu is loaded</h2>
+  <p>The executable contains almost no gameplay code. Menus, battle, field scripts and minigames are overlays loaded into the <code>0x801C0000+</code> window, and several overlays share the same address range at different times: the field overlay (0897) and the menu overlay (0899) both load at <code>0x801CE818</code>, so the same address can hold a string in one and the stat aggregator in the other.</p>
+  <p>The <a href="../../tooling/static-overlay-pipeline.html">static overlay pipeline</a> keeps them apart and verifies 0899's disc bytes against live RAM, so the entry on the disc can be read as the loaded code.</p>
 </section>
 
 <section class="doc-section" id="picker">
-  <h2>The picker</h2>
-  <p>The Buy / Sell / Quit chooser is extended, so it has to be reversed. A fourth row needs exactly three load-bearing facts, each read from the overlay's disassembly at its recovered base and checked against the live menu.</p>
+  <h2>The shop's command picker</h2>
+  <p>To extend the Buy / Sell / Quit picker, its code has to be understood first. A fourth row depends on three facts, each read from the overlay's disassembly at its recovered base and checked against the live menu.</p>
   <table class="layout">
     <thead><tr><th>Fact</th><th>Where</th><th>Edit</th></tr></thead>
     <tbody>
       <tr><td>The row count is a literal immediate</td><td><code>addiu a1, zero, 3</code> at <code>0x801DB098</code></td><td>3 &rarr; 4, so the cursor can reach a fourth line</td></tr>
-      <tr><td>The window is a sprite definition with a height byte</td><td><code>+0xA</code> of the def, at <code>0x801E49E2</code></td><td><code>0x26</code> &rarr; <code>0x34</code> (one row of 14 px), or the new row draws outside its box</td></tr>
-      <tr><td>Draw order is text first, box last</td><td>renderer <code>FUN_801D4868</code></td><td>the fourth label must be drawn before the box or it vanishes behind it</td></tr>
+      <tr><td>The window is a sprite definition with a height byte</td><td><code>+0xA</code> of the def, at <code>0x801E49E2</code></td><td><code>0x26</code> &rarr; <code>0x34</code> (one row of 14 px), otherwise the new row is drawn outside its box</td></tr>
+      <tr><td>Draw order is text first, box last</td><td>renderer <code>FUN_801D4868</code></td><td>the fourth label must be drawn before the box, otherwise the box hides it</td></tr>
     </tbody>
   </table>
 </section>
@@ -66,9 +66,9 @@
       <rect x="730" y="130" width="130" height="40" class="dr-seg"/><text x="795" y="150" class="dr-t">offer table</text>
       <text x="860" y="196" text-anchor="end" class="dr-lab">a compile-time assertion proves the pieces never overlap and end below the region ceiling</text>
     </svg>
-    <figcaption>Nothing lands in the executable's rodata gap, so the vendor composes with every gap-based feature.</figcaption>
+    <figcaption>The vendor uses none of the executable's rodata gap, so it can be combined with every feature that does.</figcaption>
   </figure>
-  <p>The region is the blank lower band of the save-menu picture the overlay carries (rows 162 and up of a 256&times;256 atlas nothing ever draws from). Zero bytes alone were not enough: the save screen reuses the start of that picture as two 8&nbsp;KB memory-card buffers, and a save from the pause menu fills them and goes back to the menu without reloading the overlay. An earlier layout sat inside those buffers; the patcher's space ledger now lists them and refuses any region that overlaps one.</p>
+  <p>The region is the blank lower band of the save-menu picture that the overlay contains (rows 162 and up of a 256&times;256 atlas; nothing is drawn from them). Finding zero bytes was not enough. The save screen reuses the start of that picture as two 8&nbsp;KB memory-card buffers, and a save from the pause menu fills them and goes back to the menu without reloading the overlay. An earlier layout was inside those buffers. The patcher's space ledger now lists them and refuses any region that overlaps one.</p>
   <table class="layout">
     <thead><tr><th>VA</th><th>Contents</th></tr></thead>
     <tbody>
@@ -77,44 +77,44 @@
       <tr><td><code>0x801EAC80</code></td><td>"Trade" / "SERU TRADE" / "Trade?" / "Yes" / "No"</td></tr>
       <tr><td><code>0x801EACC0</code></td><td>seed-derived offer schedule: 64 buckets &times; 3 bytes</td></tr>
       <tr><td><code>0x801EAD80</code></td><td>trade-active flag and the screen's runtime cells</td></tr>
-      <tr><td><code>0x801EADB0</code></td><td>entry-detour stub - per-frame gate on the active flag</td></tr>
-      <tr><td><code>0x801EAE10</code></td><td>dispatch-detour stub - routes the Trade row to its sub-mode</td></tr>
+      <tr><td><code>0x801EADB0</code></td><td>entry-detour stub: checks the active flag each frame</td></tr>
+      <tr><td><code>0x801EAE10</code></td><td>dispatch-detour stub: sends the Trade row to its sub-mode</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="injection">
-  <h2>Splicing it in</h2>
+  <h2>Connecting the new screen to the menu</h2>
   <div class="flow">
     <div class="num">1</div><div class="layer">Four rows</div><div class="desc">Clamp 3&rarr;4, box height <code>0x26</code>&rarr;<code>0x34</code>, one detour in the renderer body to the row-4 label stub.</div><div class="crate">picker</div>
     <div class="num">2</div><div class="layer">Route Trade</div><div class="desc">A detour at the confirm dispatch (<code>0x801DB0C8</code>) sends row 2 into the trade sub-mode and sets the active flag.</div><div class="crate">dispatch stub</div>
-    <div class="num">3</div><div class="layer">Enter each frame</div><div class="desc">The entry detour (<code>0x801DAFD4</code>) checks the flag and jumps to the handler - a sub-mode of the shop, no scene warp, no overlay reload.</div><div class="crate">entry stub</div>
+    <div class="num">3</div><div class="layer">Enter each frame</div><div class="desc">The entry detour (<code>0x801DAFD4</code>) checks the flag and jumps to the handler. The screen is a sub-mode of the shop, so there is no scene warp and no overlay reload.</div><div class="crate">entry stub</div>
     <div class="num">4</div><div class="layer">Run the screen</div><div class="desc">Re-poll the pad, slide the window in over 10 frames, move a line cursor over one row per owner of the wanted Seru, draw with the game's own text / number / box / cursor primitives. Cross confirms via a real "Trade?" Yes/No; Circle backs out.</div><div class="crate">handler</div>
     <div class="num">5</div><div class="layer">Swap</div><div class="desc">Rewrite the owner's spell list in place: id at <code>+0x13D</code>, level at <code>+0x161</code>. One for one, without duplicates.</div><div class="crate">handler</div>
   </div>
-  <p>Every piece is written into 0899 through <code>patch_prot_entry(899, &hellip;)</code>, each target guarded as all-zero dead space, so an already-patched or unexpected disc is rejected rather than corrupted.</p>
+  <p>Every piece is written into 0899 through <code>patch_prot_entry(899, &hellip;)</code>, after a check that each target is all-zero dead space. An already-patched or unexpected disc is therefore rejected and not corrupted.</p>
 </section>
 
 <section class="doc-section" id="offers">
   <h2>Deterministic offers</h2>
   <ul>
-    <li>Each of 64 buckets holds one <code>(want, give, give_level)</code> triple; the level is rolled on a curve - 1-3 common (70%), 4-6 rare (25%), 7-9 very rare (5%) - so a high-level Seru is a jackpot.</li>
-    <li>The bucket is <code>(play_time / period + vendor_offset) &amp; 63</code>. The play counter advances about once per frame, so the period is frame-denominated (~9 minutes) and the full cycle takes ~9.6 hours.</li>
-    <li><code>vendor_offset</code> is derived from the armed shop record (stock count + ids + name bytes, mod 64), so every merchant shows its own offer while sharing one on-disc schedule.</li>
+    <li>Each of 64 buckets holds one <code>(want, give, give_level)</code> triple; the level is rolled with fixed odds: 1-3 common (70%), 4-6 rare (25%), 7-9 very rare (5%).</li>
+    <li>The bucket is <code>(play_time / period + vendor_offset) &amp; 63</code>. The play counter advances about once per frame, so the period is counted in frames (~9 minutes) and the full cycle takes ~9.6 hours.</li>
+    <li><code>vendor_offset</code> is derived from the armed shop record (stock count + ids + name bytes, mod 64), so each merchant shows its own offer although all share one schedule on the disc.</li>
     <li>The bucket expands to one line per member who owns the wanted Seru, excluding anyone who already owns the give-back. Ids are the player Seru-magic block <code>0x81..=0x95</code>.</li>
   </ul>
-  <p>The same kernel feeds the from-scratch engine through a 24-byte <code>SeruTradeConfig</code> blob in the executable (the config variant) - the bridge from the disc patcher to the <a href="../../subsystems/engine.html">reimplementation</a>, and inert on real hardware.</p>
+  <p>The port's <a href="../../subsystems/engine.html">engine</a> uses the same kernel. The patcher passes it the settings in a 24-byte <code>SeruTradeConfig</code> blob in the executable (the config variant), which real hardware ignores.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>Facts and tests</h2>
   <dl class="kv">
-    <dt>Host</dt><dd>Menu overlay, entry 0899 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive, load base <code>0x801CE818</code>; dead region <code>0x801EA440</code>&ndash;<code>0x801EB340</code></dd>
+    <dt>Location</dt><dd>Menu overlay, entry 0899 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive, load base <code>0x801CE818</code>; dead region <code>0x801EA440</code>&ndash;<code>0x801EB340</code></dd>
     <dt>Picker edits</dt><dd>Row clamp 3&rarr;4, box height <code>0x26</code>&rarr;<code>0x34</code>, a label-draw detour, a confirm-dispatch detour, a per-frame entry detour</dd>
     <dt>The swap</dt><dd>Character record Seru id at <code>+0x13D</code>, level at <code>+0x161</code>; records at <code>0x80084708</code>, stride <code>0x414</code>; count never changes</dd>
-    <dt>Offers</dt><dd>64-bucket schedule, a pure function of the seed; kernel <code>legaia_game_tables::seru_trade</code> shared with the from-scratch engine</dd>
-    <dt>Edit class</dt><dd>In place, same size, entirely inside 0899 plus a 24-byte engine-facing config blob</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - hardware-confirmed render &rarr; slide &rarr; cursor &rarr; confirm &rarr; swap</dd>
+    <dt>Offers</dt><dd>64-bucket schedule, a pure function of the seed; kernel <code>legaia_game_tables::seru_trade</code> shared with the port's engine</dd>
+    <dt>Edit class</dt><dd>In place, same size, entirely inside 0899 plus a 24-byte config blob for the port's engine</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> The sequence render &rarr; slide &rarr; cursor &rarr; confirm &rarr; swap was confirmed on hardware</dd>
     <dt>Oracle</dt><dd><code>seru_trade_real.rs</code></dd>
   </dl>
 </section>
@@ -129,7 +129,7 @@
       <tr><td>The dead region is unreferenced</td><td>Address-reference scan over the based image (no literal, <code>lui</code>/<code>addiu</code>, <code>jal</code>, <code>j</code> or branch reaches it); above both save-screen card buffers; all-zero in every library capture with the overlay resident</td><td><a href="../../tooling/address-reference-scan.html">address-reference-scan</a></td></tr>
       <tr><td>Spell list layout <code>+0x13C</code> / <code>+0x13D</code> / <code>+0x161</code></td><td>Typed save-record accessors; the engine's <code>apply_trade</code> mirrors the same offsets</td><td><a href="../../formats/save-record.html">save-record</a></td></tr>
       <tr><td>Play counter at <code>0x80084570</code> ticks per frame</td><td>Runtime capture</td><td><a href="../../reference/memory-map.html">memory-map</a></td></tr>
-      <tr><td>The screen works end to end</td><td>Hardware playtest; disc oracle decodes the embedded schedule back to the kernel's offers and checks the rodata gap is untouched</td><td><code>seru_trade_real.rs</code></td></tr>
+      <tr><td>The whole screen works</td><td>Hardware playtest; disc oracle decodes the embedded schedule back to the kernel's offers and checks the rodata gap is untouched</td><td><code>seru_trade_real.rs</code></td></tr>
     </tbody>
   </table>
 </section>
@@ -137,7 +137,7 @@
 <details class="disclosure">
   <summary>Details: the handler's primitives</summary>
   <div class="disclosure-body">
-    <p>The handler uses only the game's own routines: pad poll <code>FUN_8001822C</code>, text <code>FUN_80036888</code>, number formatter <code>FUN_80034B78</code>, window box <code>FUN_8002C69C</code>, animated cursor <code>FUN_8002B994</code>. The slide is a signed offset stepping <code>0x18</code> px per frame from <code>-0xF0</code> to <code>0</code> - exactly ten frames. The screen names both sides of the offer in its header and shows a "No &lt;want&gt; available" line when nobody qualifies.</p>
+    <p>The handler uses only the game's own routines: pad poll <code>FUN_8001822C</code>, text <code>FUN_80036888</code>, number formatter <code>FUN_80034B78</code>, window box <code>FUN_8002C69C</code>, animated cursor <code>FUN_8002B994</code>. The slide is a signed offset stepping <code>0x18</code> px per frame from <code>-0xF0</code> to <code>0</code>, which takes ten frames. The screen names both sides of the offer in its header and shows a "No &lt;want&gt; available" line when nobody qualifies.</p>
   </div>
 </details>
 
@@ -145,10 +145,10 @@
   <summary>Details: planned features of this tier</summary>
   <div class="disclosure-body">
     <ul>
-      <li>Enemy battle assist - a defeated enemy joins as a non-controllable ally actor.</li>
-      <li>Seru racing - a race state machine, odds and betting hosted in a minigame overlay's dead space.</li>
-      <li>Muscle Dome spectate + betting - watch two NPCs fight and wager beforehand.</li>
-      <li>Blood Moon - a periodic overworld event (red tint, stronger enemies, better loot).</li>
+      <li>Enemy battle assist: a defeated enemy joins as a non-controllable ally actor.</li>
+      <li>Seru racing: a race state machine, odds and betting hosted in a minigame overlay's dead space.</li>
+      <li>Muscle Dome spectate + betting: watch two NPCs fight and wager beforehand.</li>
+      <li>Blood Moon: a periodic overworld event (red tint, stronger enemies, better loot).</li>
     </ul>
   </div>
 </details>
@@ -157,7 +157,7 @@
   <summary>Details: adding a tier-F mod</summary>
   <div class="disclosure-body">
     <ol>
-      <li>Find a reference-free dead region in the resident host overlay (all-zero in live RAM).</li>
+      <li>Find a reference-free dead region in the overlay that is loaded with the screen (all-zero in live RAM).</li>
       <li>Keep routine + data under the ceiling with a compile-time disjointness assertion.</li>
       <li>Guard every write as dead space.</li>
       <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it).</li>

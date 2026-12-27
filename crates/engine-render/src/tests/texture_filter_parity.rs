@@ -320,6 +320,8 @@ fn compare_hosts(page_glsl: &str) -> Result<(usize, [usize; 3]), String> {
                     );
                     for mode in ["bilinear_prim_texel", "xbr_prim_texel"] {
                         let xbr = mode == "xbr_prim_texel";
+                        // The page's tap loops are bounded by the filter's code.
+                        pm.set_uniform("u_tex_filter", Val::I(vec![1 + i32::from(xbr)]));
                         let mut nargs = vec![Val::f(&f.uv)];
                         let mut pargs = vec![Val::f(&f.uv)];
                         if xbr {

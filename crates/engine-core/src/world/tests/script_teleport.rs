@@ -267,3 +267,28 @@ fn a_reseat_turns_its_actor_by_its_section_and_restarts_the_ambient_wait() {
     );
     assert!(world.system_flag_test(5), "the section ran on past it");
 }
+
+/// A re-run section that walks its own actor (`41 00 01`, `town0b`
+/// `P1[41]`'s) lands the leg on the placement and runs on past it, as the
+/// load slice does: the op hands back the PC behind itself, and the ops after
+/// it apply on the same pass.
+#[test]
+fn a_reseat_arms_the_walk_its_section_ends_on() {
+    let man = man_bytes_with_scripted_records(&[(
+        [0x00, 0, 0x03, 0x04],
+        vec![0x25, 0x41, 0x00, 0x01, 0x50, 0x05, 0x21],
+    )]);
+    let mut world = World::new();
+    world.field_vm.channels_man = Some(std::sync::Arc::new(man));
+    let mut ctx = FieldCtx::default();
+    let code = [0x4C, 0xC3, 0x00];
+    let mut host = FieldHostImpl { world: &mut world };
+    let _ = vm::field::step(&mut host, &mut ctx, &code, 0);
+    let leg = world.npcs.glide_legs.get(&0).expect("the walk is armed");
+    assert_eq!((leg.body0, leg.body1, leg.rate), (0x00, 0x01, 0x40));
+    assert_ne!(ctx.flags & 0x400, 0, "the leg holds its actor");
+    assert!(
+        world.system_flag_test(5),
+        "the section ran on past the walk"
+    );
+}

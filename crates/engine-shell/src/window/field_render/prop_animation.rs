@@ -449,6 +449,9 @@ impl PlayWindowApp {
             };
             let hook: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]> =
                 if placed { Some(&hook) } else { None };
+            // The halves at their places in the one walk of the model, on
+            // neighbouring ranks (`field_object_link_rank`).
+            let (walk, color_walk) = super::super::event_handler::body_link_walks(tmd, raw);
             if p.baked.vram.is_some() {
                 let (mut vmesh, posed_lit) =
                     legaia_tmd::mesh::tmd_to_vram_mesh_posed_placed(tmd, raw, &offsets, hook);
@@ -478,13 +481,15 @@ impl PlayWindowApp {
                     );
                 }
                 if !vmesh.indices.is_empty()
-                    && let Ok(m) = r.upload_vram_mesh(
+                    && let Ok(m) = r.upload_vram_mesh_linked(
                         &vmesh.positions,
                         &vmesh.uvs,
                         &vmesh.cba_tsb,
                         &vmesh.normals,
                         &vmesh.colors,
                         &vmesh.indices,
+                        walk,
+                        &[],
                     )
                 {
                     live_v.push(PosedPropFrame {
@@ -506,11 +511,12 @@ impl PlayWindowApp {
                 };
                 legaia_render_kernels::scene_lighting::tag_emissive_color_mesh(raw, &mut cmesh);
                 if !cmesh.is_empty()
-                    && let Ok(m) = r.upload_color_mesh_blended(
+                    && let Ok(m) = r.upload_color_mesh_linked(
                         &cmesh.positions,
                         &cmesh.colors,
                         &cmesh.indices,
                         &cmesh.blend,
+                        color_walk,
                     )
                 {
                     live_c.push(PosedPropFrame {

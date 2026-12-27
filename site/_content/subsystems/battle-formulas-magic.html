@@ -59,7 +59,7 @@ Damage  = (Attack &minus; Defense) &times; caster power % / 100           (cap 9
       <text class="dg-edge-label" x="492" y="168" text-anchor="end">re-roll test</text>
       <path class="dg-edge" d="M775 125 L775 208" marker-end="url(#bf-arrow2)"/>
     </svg>
-    <figcaption>Three actors feed one spell. The summoned creature and the caster build the Attack roll, the target builds the Defense roll, and only the Attack is scaled. The Defense roll is read twice: once by the re-roll test in the scaling pass, once by the subtraction.</figcaption>
+    <figcaption>Three actors feed one spell. The summoned creature and the caster build the Attack roll, the target builds the Defense roll, and only the Attack is scaled. The Defense roll is used twice, in the re-roll test of the scaling step and in the subtraction.</figcaption>
   </figure>
   <p>Two modifiers apply inside the roll: Venom / Toxic scale either side by 9/10 / 7/10, and a defender in the Spirit stance doubles its Defense.</p>
 </section>
@@ -72,7 +72,7 @@ Damage  = (Attack &minus; Defense) &times; caster power % / 100           (cap 9
     <li><b>Defense roll</b><span>draw 10 + 3 + 7 + 6 + 2&times;40 = <strong>106</strong></span></li>
     <li><b>Element</b><span>neutral, &times;100/100 = 390</span></li>
     <li><b>Magic level 5</b><span>390 + 390&times;4/8 = <strong>585</strong></span></li>
-    <li><b>Re-roll check</b><span>106 + 200 = 306, not above 585 - kept</span></li>
+    <li><b>Re-roll check</b><span>106 + 200 = 306, not above 585, so the roll is kept</span></li>
     <li><b>Damage</b><span>585 &minus; 106 = <strong>479</strong> at 100% caster power</span></li>
   </ol>
   <p>The target's INT counts twice, so INT is the most effective defense against magic. Magic level has the largest effect on the attack: level 9 doubles the roll.</p>
@@ -140,7 +140,7 @@ Orb  heals  64 &times; level + 448      across the party row</code></pre>
   <p class="provenance">Table <code>0x801F6870</code> (PROT 0898 file <code>0x28058</code>), parsed by <code>legaia_game_tables::seru_side_effect</code>.</p>
 
   <h3 id="side-effect-bosses">Side effects on bosses</h3>
-  <p>Three checks can cancel a side effect, and most of them apply only in a <strong>scripted fight</strong>, one whose formation row has a non-zero header byte. Every boss except Lapis is in such a fight.</p>
+  <p>Three checks can cancel a side effect. Most of them apply only in a <strong>scripted fight</strong>, meaning one whose formation row has a non-zero header byte. Every boss except Lapis is in such a fight.</p>
   <ol class="seq">
     <li><strong>Magic level:</strong> below level 3 there is no side effect. This applies in every battle.</li>
     <li><strong>Random roll, scripted fights:</strong> four casts in five have no side effect, unless the spell is light or <code>affinity[summon][the formation&rsquo;s first monster] &ge; 101</code></li>
@@ -169,7 +169,7 @@ Orb  heals  64 &times; level + 448      across the party row</code></pre>
     <li>The scale uses <code>0 &minus; 1</code>, which makes the roll negative. A logical shift then turns it into a very large positive number.</li>
     <li>The finisher caps it at <strong>9999</strong>.</li>
   </ol>
-  <p>Spell XP uses the same index, so slot <code>0x20</code> has its own XP word and level byte. At level 0 the XP threshold is zero. The first XP from such a cast raises the slot to level 1 and shows the "magic level increased" banner. The port's <code>magic_xp::accrue_and_level</code> uses the same slot.</p>
+  <p>Spell XP uses the same index, so slot <code>0x20</code> has an XP word and a level byte. At level 0 the XP threshold is zero. The first XP from such a cast raises the slot to level 1 and shows the "magic level increased" banner. The port's <code>magic_xp::accrue_and_level</code> uses the same slot.</p>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -177,7 +177,7 @@ Orb  heals  64 &times; level + 448      across the party row</code></pre>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle-formulas.html">Battle formulas</a>
-    <a href="cast-pipeline.html">A cast, end to end</a>
+    <a href="cast-pipeline.html">How a spell is cast</a>
     <a href="cast-module-damage.html">Cast modules: damage</a>
     <a href="../formats/spell-table.html">Spell table</a>
     <a href="../monsters.html#side-effects">Side effects by enemy</a>

@@ -17,19 +17,19 @@ game loads from it into RAM at runtime.
 | Which discs exist, and how their executables differ | [Known builds](#known-builds) |
 | How to switch on the debug menu and what it offers | [Debug flags](#debug-flags), [Debug input bindings](#debug-input-bindings), [Developer menus](#developer-menus) |
 | What a `CDNAME.TXT` block label covers | [CDNAME subsystem semantics](#cdname-subsystem-semantics) |
-| Cheat-pinned RAM cells | [Dispatch RAM addresses](#dispatch-ram-addresses-gamehackingorg), [Mini-game state regions](#mini-game-state-regions), [Character struct](#character-struct) |
+| RAM addresses known from cheat codes | [Dispatch RAM addresses](#dispatch-ram-addresses-gamehackingorg), [Mini-game state regions](#mini-game-state-regions), [Character struct](#character-struct) |
 
 ## Region enum
 
-`legaia_prot::Region` captures the three retail regions. `ProtIndex` carries this as metadata - the TOC formula and CDNAME layout are region-agnostic.
+`legaia_prot::Region` captures the three retail regions. `ProtIndex` stores this as metadata only, because the TOC formula and the CDNAME layout are the same in every region.
 
 | `Region` variant | Product codes | Notes |
 |---|---|---|
 | `Region::Na` | `SCUS-94254` | NA retail; anchor build for this project. Default. |
 | `Region::Jp` | `SCPS-10059`, `SCPS-91246` | JP retail + "PlayStation The Best" reissue. A separate compile; the `+0x1B90` shift relative to NA holds only for the cells it was derived from. |
-| `Region::Eu` | `SCES-01752`, `SCES-01944–47` | EU EN + FR/DE/IT/ES localisations. Same `PROT.DAT` layout as NA with the text swapped; the executables differ in battle spoils and stat boost (see [Known builds](#known-builds)). No address shift is applied: the executables are re-linked, and `legaia_prot::build_map` carries the per-build runs. |
+| `Region::Eu` | `SCES-01752`, `SCES-01944–47` | EU EN + FR/DE/IT/ES localisations. Same `PROT.DAT` layout as NA with different text; the executables differ in battle rewards and stat boost (see [Known builds](#known-builds)). No address shift is applied: the executables are re-linked, and `legaia_prot::build_map` has the per-build runs. |
 
-`legaia_prot::DiscVersion` names the exact build from the boot executable (`SCUS_942.54`, `SCES_019.44`, ...) and is what the tools and hosts ask when a disc is opened; `Region` is its coarse grouping.
+`legaia_prot::DiscVersion` names the exact build from the boot executable (`SCUS_942.54`, `SCES_019.44`, ...) and is what the tools and the engine check when a disc is opened; `Region` groups these builds.
 
 `Region::from_product_code(code)` maps a disc ID prefix to the right variant.  
 `Region::translate_addr(na_addr)` applies the per-region shift to an NA-anchor address.
@@ -70,9 +70,9 @@ Three flags in the same RAM page control the developer features left in the reta
 
 | Flag | NA address | JP address | Effect |
 |---|---|---|---|
-| `_DAT_8007B8C2` | `0x8007B8C2` | (build-shifted by 0x1B90) | Dev/retail loader-path flag; read by `lh` throughout SCUS, three of those reads `$gp`-relative (`0x80015FD4` / `0x80016038` / `0x8001631C`). Retail boots it to `1` (`0x80015F08`), selecting the PROT-index arm; the `== 0` arm is the `h:\PROT\FIELD\<stage>\…` dev-path branch in `FUN_800255B8` and its sisters. |
-| `_DAT_8007B9B0` | `0x8007B9B0` | - | Overlay **print flag**. Separate from the menu enable: the slot-A minigame overlays gate their `printf`-style readouts on it, several of them additionally on held pad bit `0x2`. In the fishing overlay that pair also swaps the bite cadence for a debug value. |
-| `_DAT_8007B98F` | `0x8007B98F` | `0x8007D51F` | In-game debug menu enable. Accessed as the high byte of the word at `0x8007B98C` - the GameShark byte-write `8007B98F 0001` makes the LE word non-zero (`0x01000000`), enabling every debug branch with one check. |
+| `_DAT_8007B8C2` | `0x8007B8C2` | (build-shifted by 0x1B90) | Dev/retail loader-path flag; read by `lh` throughout SCUS, three of those reads `$gp`-relative (`0x80015FD4` / `0x80016038` / `0x8001631C`). Retail sets it to `1` at boot (`0x80015F08`), selecting the PROT-index path; the `== 0` path is the `h:\PROT\FIELD\<stage>\…` developer branch in `FUN_800255B8` and the related loaders. |
+| `_DAT_8007B9B0` | `0x8007B9B0` | - | Overlay **print flag**. Separate from the menu enable: the slot-A minigame overlays gate their `printf`-style readouts on it, several of them additionally on held pad bit `0x2`. In the fishing overlay the two together also replace the bite timing with a debug value. |
+| `_DAT_8007B98F` | `0x8007B98F` | `0x8007D51F` | In-game debug menu enable. Accessed as the high byte of the word at `0x8007B98C` - the GameShark byte-write `8007B98F 0001` makes the LE word non-zero (`0x01000000`), which enables every debug branch. |
 
 All three have static writers in `SCUS_942.54`. They are reached `$gp`-relative
 (`$gp = 0x8007B318`, from the `lui`/`addiu` pair at `0x80026CA8`), so a
@@ -80,25 +80,24 @@ cross-reference sweep that looks only for `lui` pairs reports none:
 
 | Cell | Writer(s) |
 |---|---|
-| `0x8007B8C2` | `sh` at `0x80015F08` (`gp+0x5AA`) - the retail boot-to-`1` store |
+| `0x8007B8C2` | `sh` at `0x80015F08` (`gp+0x5AA`) - the store that sets it to `1` at boot |
 | `0x8007B98C` | `sw` at `0x8001D444` (clear), `0x8001D490`, `0x8001D4B0` (`gp+0x674`) |
 | `0x8007B9B0` | `sw zero` at `0x8001D448` (`gp+0x698`) |
 
-Only the *byte* `0x8007B98F` has no accessor of its own: it is reached as the high
-byte of the word at `0x8007B98C`. Published GameShark codes additionally prove all
-three are runtime-writable by external POKE.
+No instruction accesses the *byte* `0x8007B98F` directly: it is reached as the high
+byte of the word at `0x8007B98C`. Published GameShark codes also prove that all three are writable at runtime.
 
 The `0x1B90`-byte shift between the JP and NA addresses of the debug-menu byte is what `Region::translate_addr` applies. It holds for the cells it was derived from (the published cheat pair), not for the build as a whole: `SCPS_100.59` is a separate compile, not the NA layout relocated, and no single shift maps NA addresses onto it.
 
-- **Save-window cells.** The inventory bag sits at `0x801CBFC8`, gold at `0x801CAC0C` and coins at `0x801CAC14` (NA `0x80085958` / `0x8008459C` / `0x800845A4`).
+- **Save-window cells.** The inventory bag is at `0x801CBFC8`, gold at `0x801CAC0C` and coins at `0x801CAC14` (NA `0x80085958` / `0x8008459C` / `0x800845A4`).
 - **Overlay load bases.** Slot A (PROT 0897 / 0898 / 0899) loads at `0x801D05C8` (NA `0x801CE818`) and the slot-B cast modules (PROT 0903..0966) at `0x801F9DB0` (NA `0x801F69D8`) - shifts of `0x1DB0` and `0x33D8`.
-- **Battle-context fields** sit `0xA0` lower: scripted-fight flag `ctx[+0x1E7]` against NA `ctx[+0x287]`, cast phase `ctx[+0x1D9]` against `ctx[+0x279]`, round counter `ctx[+0x1EA]` against `ctx[+0x28A]`.
+- **Battle-context fields** are `0xA0` lower: scripted-fight flag `ctx[+0x1E7]` against NA `ctx[+0x287]`, cast phase `ctx[+0x1D9]` against `ctx[+0x279]`, round counter `ctx[+0x1EA]` against `ctx[+0x28A]`.
 
 The French `SCES_019.44` is the NA code relocated, with slot A at `0x801CF0A8` and slot B at `0x801F7400`.
 
 ## Debug input bindings
 
-Once `_DAT_8007B98F` is set, these button combos are live. Dispatcher: `FUN_8001822C`.
+Once `_DAT_8007B98F` is set, these button combos work. Dispatcher: `FUN_8001822C`.
 
 | Combo | Effect |
 |---|---|
@@ -116,11 +115,11 @@ Once `_DAT_8007B98F` is set, these button combos are live. Dispatcher: `FUN_8001
 That mask has two consequences when driving the menu externally:
 
 - The combos are read from pad port 2. The debug block reads the upper 16 bits, so
-  the chord must arrive on the second controller port; the same chord on port 1 lands
+  the chord must arrive on the second controller port; the same chord on port 1 is
   in the low half and is ignored.
-- The gate can be cleared during a session. The word's only `sw` writer is the shared
+- The debug word can be cleared during a session. The word's only `sw` writer is the shared
   menu/title/save-init routine, which scene transitions run, so entering a scene can
-  clear `_DAT_8007B98C` and the gate has to be written again.
+  clear `_DAT_8007B98C`, and it has to be written again.
 
 GameShark D-code globals:
 - `DAT_8007B7C0` - previous-frame button mask (so `D007B7C0 XXXX` D-codes mean "wait for the user to press XXXX").
@@ -130,21 +129,18 @@ GameShark D-code globals:
 ## Developer menus
 
 `SELECT + Triangle` opens the in-game debug menu. The debug branches reach
-four separate tools, spread over two overlays:
+four separate tools in two overlays:
 
 | Tool | Retail entry | Image |
 |---|---|---|
-| Row list (`MAP CHANGE`, `CAMERA`, `ENCOUNT`, ... 24 rows) | `FUN_801EAD98` draws it, `FUN_801E9F64` feeds each row's pad edits | field overlay (PROT 0897) - the world map is a 0897-hosted mode, not an overlay of its own |
-| EVENT FLAG editor | value step at `0x801EA51C`, list cursor at `0x801EA10C` / `0x801EA0CC` (arms of the dev-menu dispatcher) | field overlay (0897) |
+| Row list (`MAP CHANGE`, `CAMERA`, `ENCOUNT`, ... 24 rows) | `FUN_801EAD98` draws it, `FUN_801E9F64` applies each row's pad edits | field overlay (PROT 0897) - the world map is a mode of 0897, not a separate overlay |
+| EVENT FLAG editor | value step at `0x801EA51C`, list cursor at `0x801EA10C` / `0x801EA0CC` (cases of the dev-menu dispatcher) | field overlay (0897) |
 | Character-parameter editor | `FUN_801D6E18` | menu overlay (0899) |
 | Equip commit | `FUN_801E5A08` | field overlay (0897) |
 
 The row list's cursor is at `ctx + 0x9E` and `FUN_801E9F64` dispatches on
-`cursor - 3`; each arm edits one row's backing value from the frame's
-newly-pressed pad word, Right (`0x2000`) stepping up and Left (`0x8000`) down.
-The two editors take the whole pad instead: both read the **packed** words
-`_DAT_8007BB84` (newly pressed) and `_DAT_8007B850` (held), Up/Down walking
-their own cursor and Left/Right editing the hovered value.
+`cursor - 3`; each case edits one row's value from the frame's newly-pressed pad word: Right (`0x2000`) raises it and Left (`0x8000`) lowers it. The two editors use the whole pad instead: both read the **packed** words
+`_DAT_8007BB84` (newly pressed) and `_DAT_8007B850` (held), Up/Down move their own cursor and Left/Right edit the selected value.
 
 At the end of every tick the character editor runs a two-stage clamp over all
 four party records, whichever row is selected. The clamp limits are the stat
@@ -154,19 +150,15 @@ records live, and the port in `legaia_engine_core`.
 
 ### Reaching the menus in the engine
 
-The Rust port carries all four tool families, and both play hosts enable them
-only when asked. `legaia-engine`'s `play-window` reads `LEGAIA_DEV_MENU=1`;
+The Rust port has all four tools. The native and the browser version enable them only on request. `legaia-engine`'s `play-window` reads `LEGAIA_DEV_MENU=1`;
 the browser play page reads its Dev-menu checkbox
 (`crates/web-play/src/play_dev_menu.rs`), which starts unchecked on every load
 and is neither persisted nor readable from the URL, so a shared link cannot
-switch it on. With the menu enabled, a row list is drawn and driven once a
-frame off the same packed pad words retail's dev code reads; without it
+switch it on. With the menu enabled, a row list is updated and drawn once a frame from the same packed pad words retail's dev code reads; without it
 nothing runs and no draw is produced, so a default build/page is unchanged.
-Square swaps the list for the battle-records page on both hosts.
+Square switches from the list to the battle-records page in both versions.
 
-The engine's list carries the subset of retail's rows whose backing state
-exists in the engine (`MAP_CHANGE`, `ENCOUNT`, `EVENT_FLAG`, `PLAYER_PARAM`,
-`EQUIP`) rather than all 24. The missing rows need overlay data the engine
+The engine's list has only those of retail's 24 rows whose state exists in the engine (`MAP_CHANGE`, `ENCOUNT`, `EVENT_FLAG`, `PLAYER_PARAM`, `EQUIP`). The missing rows need overlay data the engine
 does not load, for example the flag-list table (`DAT_801F2E94`, stride `0xA`
 with an `'X'` sentinel); without it the EVENT FLAG page edits a raw index
 only.
@@ -219,7 +211,7 @@ several blocks hold something other than what their name suggests.
 
 ## Dispatch RAM addresses (GameHacking.org)
 
-PSX RAM (KSEG0, `0x80000000` base). Useful as runtime-tracing anchors.
+PSX RAM (KSEG0, `0x80000000` base). These are useful starting points for runtime tracing.
 
 | Address | Purpose |
 |---|---|
@@ -243,7 +235,7 @@ When trigger == `0x0003`, writing to `0x80084540` warps to that map ID.
 
 ## Mini-game state regions
 
-Each mini-game is a slot-A overlay image: the mode-24 warp streams its PROT entry (fishing 0972, slot machine 0975, Baka Fighter 0976, Muscle Dome 0977, dance 0980) to `0x801CE818`, over whatever image was resident, so the addresses below name mini-game state only while that mini-game's image is loaded. Extents per image are in [`memory-map.md`](memory-map.md#overlay-slot-a-0x801ce818).
+Each mini-game is a slot-A overlay image: the mode-24 warp streams its PROT entry (fishing 0972, slot machine 0975, Baka Fighter 0976, Muscle Dome 0977, dance 0980) to `0x801CE818`, over whatever image was loaded there, so the addresses below name mini-game state only while that mini-game's image is loaded. Extents per image are in [`memory-map.md`](memory-map.md#overlay-slot-a-0x801ce818).
 
 | Address | Mini-game | Purpose |
 |---|---|---|
@@ -301,15 +293,14 @@ Armors:                                0x43-0x57
 Boots:                                 0x58+
 ```
 
-ID `0x12` is "empty wp. for Noa" and `0x52` is "empty wp. for Vahn" - the inventory has reserved-but-empty slots.
+ID `0x12` is "empty wp. for Noa" and `0x52` is "empty wp. for Vahn" - the inventory has reserved but empty slots.
 
 ## Move tables (Tactical Arts)
 
 Slot `0x00` is the Miracle Art starter on every character (action constant `0x1B` =
-Vahn's Craze / Noa's Ark / Biron Rage, gated by a story flag). Vahn and Gala carry
+Vahn's Craze / Noa's Ark / Biron Rage, gated by a story flag). Vahn and Gala have
 their 14 regular arts at slots `0x01..0x0E`. Noa's table runs to slot `0x10` with
-holes at `0x02` / `0x03` (her Hurricane Kick covers three on-disc levels through one
-slot), so her slot `0x0F` is the ordinary art Acrobatic Blitz, not a Miracle Art.
+holes at `0x02` / `0x03` (one slot covers the three on-disc levels of her Hurricane Kick), so her slot `0x0F` is the ordinary art Acrobatic Blitz, not a Miracle Art.
 Mirror: `legaia_art::tables`.
 
 **Vahn:**
@@ -341,10 +332,10 @@ They matter when comparing MES text across regions.
 
 Useful as fixtures for validating extractors:
 
-- **Unused enemies**: ids 78 ("Comm") and 176, 177 and 178 (three copies of "Evil Bat") in the monster table. No formation row on the disc and no Muscle Dome round seats the Evil Bat at id 140 either.
+- **Unused enemies**: ids 78 ("Comm") and 176, 177 and 178 (three copies of "Evil Bat") in the monster table. The Evil Bat at id 140 is not in any formation row on the disc or any Muscle Dome round either.
 - **Unused items**: "Something Good" (sells for 50,000G) and an unnamed accessory (forces Seru-only encounters).
 - **Placeholder battle background**: a graphic containing `ぷろきおん` in hiragana - loaded when a real battle background is missing.
-- **Placeholder music**: tracks copied from Alundra (Zazan battle theme) and Wild ARMs (battle theme) sit in the SEQ/VAB data.
+- **Placeholder music**: tracks copied from Alundra (Zazan battle theme) and Wild ARMs (battle theme) are in the SEQ/VAB data.
 
 ## See also
 

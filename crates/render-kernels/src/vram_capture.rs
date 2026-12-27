@@ -126,7 +126,8 @@ pub const FIELD_CAPTURE_LAND: VramRect = VramRect::new(
 ///
 /// Retail's bottom clear is `(320, 484, 320, 28)`, from drawn row `224` down;
 /// the port's starts below its own last landed row (row `240`, VRAM `500`),
-/// since the port draws those sixteen rows and retail does not.
+/// since the port draws those sixteen rows and retail does not. PSX mode runs
+/// retail's own ([`FIELD_CAPTURE_UNDRAWN`]) behind the capture.
 pub const FIELD_CAPTURE_CLEARS: [VramRect; 3] = [
     VramRect::new(320, 256, PSX_SCREEN_WIDTH, FIELD_CAPTURE_V_OFFSET),
     VramRect::new(
@@ -137,6 +138,10 @@ pub const FIELD_CAPTURE_CLEARS: [VramRect; 3] = [
     ),
     VramRect::new(640, 256, 16, 256),
 ];
+
+/// The rows retail's draw area never reaches, cleared by the init's bottom
+/// `ClearImage` (`0x801CECA0`): a tile or a patch cut from them is a hole.
+pub const FIELD_CAPTURE_UNDRAWN: VramRect = VramRect::new(320, 484, PSX_SCREEN_WIDTH, 28);
 
 /// How a frame is quantised on its way into VRAM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

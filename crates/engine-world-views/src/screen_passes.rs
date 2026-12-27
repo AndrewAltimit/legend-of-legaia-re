@@ -53,6 +53,9 @@ pub struct HostView<'a> {
     /// (`camera_view::camera_present_lead`); [`DrawLead::NONE`] unless the
     /// host asked for [`Self::presented`].
     pub lead: DrawLead,
+    /// The host's own camera, where it draws the scene through one instead
+    /// of the frame's (the `F3` debug orbit): [`Self::through`].
+    pub vantage: Option<FieldCameraView>,
 }
 
 impl<'a> HostView<'a> {
@@ -62,7 +65,16 @@ impl<'a> HostView<'a> {
             camera,
             scene_box,
             lead: DrawLead::NONE,
+            vantage: None,
         }
+    }
+
+    /// This view with the scene drawn through the host's own camera: every
+    /// pass that projects a world point itself goes through `vantage`
+    /// ([`Self::drawn_frame`]). `None` leaves the frame's camera.
+    pub fn through(mut self, vantage: Option<FieldCameraView>) -> Self {
+        self.vantage = vantage;
+        self
     }
 
     /// This view as the frame **draws** it: the follow and overworld arms
@@ -86,6 +98,15 @@ impl<'a> HostView<'a> {
     /// host's step, not a read), `None` otherwise.
     pub fn frame(&self, cutscene: Option<FieldCameraView>) -> FieldCameraFrame {
         resolve_field_camera_led(self.world, self.camera, cutscene, self.centre(), self.lead)
+    }
+
+    /// The camera the meshes are drawn through: the host's own when it has
+    /// one ([`Self::through`]), else [`Self::frame`].
+    pub fn drawn_frame(&self, cutscene: Option<FieldCameraView>) -> FieldCameraFrame {
+        match self.vantage {
+            Some(v) => FieldCameraFrame::Follow(v),
+            None => self.frame(cutscene),
+        }
     }
 
     /// The non-scripted frame: the camera this frame would have without a
@@ -133,7 +154,7 @@ impl<'a> HostView<'a> {
     /// `0x80026EA4..0x80026EC4`. A read, not a step.
     ///
     /// A pack map's particle emitters ride the same pass
-    /// (`World::expansion_particle_quads`, through the follow frame): they
+    /// (`World::expansion_particle_quads`, through the drawn frame): they
     /// are sheets of the same shape, and drawing them here puts them on both
     /// hosts at once. `enhanced_lighting` is the host's enhanced-lighting
     /// switch: an emitter that belongs to the lighting layer (a glow's
@@ -169,7 +190,7 @@ impl<'a> HostView<'a> {
             // The sheets follow the camera this frame draws through
             // (`World::fog_reprojection`): the smooth camera moves it on
             // the vsyncs between the pool's passes.
-            let drawn = self.frame(cutscene).field_view();
+            let drawn = self.drawn_frame(cutscene).field_view();
             let reproject = world.fog_reprojection(drawn.as_ref());
             let link_view = drawn
                 .as_ref()
@@ -191,6 +212,7 @@ impl<'a> HostView<'a> {
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
             out.reserve(pool + 2 * margin.len());
+            let map_fog = world.expansion_fog();
             for (i, q) in own.chain(margin).enumerate() {
                 let Some(q) = (match &reproject {
                     Some(v) => q.reproject(v, wide),
@@ -210,8 +232,8 @@ impl<'a> HostView<'a> {
                     Some(v) => q.linked_at_entry(v),
                     None => q,
                 };
-                let mut prim =
-                    fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth);
+                let rgb = map_fog.map_or(q.rgb, |f| f.shade(q.rgb));
+                let mut prim = fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, rgb, q.ot_index, q.depth);
                 // The field's sheets sort among the scene's blended
                 // primitives at their link (`FogQuad::scene_key`).
                 if let (ScreenPrim::Textured(t), Some(key)) = (&mut prim, q.scene_key) {
@@ -228,7 +250,7 @@ impl<'a> HostView<'a> {
             }
         }
         if world.expansion.map.is_some()
-            && let Some(view) = self.follow_frame().field_view()
+            && let Some(view) = self.drawn_frame(cutscene).field_view()
         {
             let fx = world.field_fx_view(&view);
             out.extend(
@@ -244,22 +266,31 @@ impl<'a> HostView<'a> {
     }
 
     /// A pack map's light beams (`[[beams]]`, `World::expansion_beam_prims`)
-    /// through the follow frame: additive shafts with dust in them, an
+    /// through the drawn frame: additive shafts with dust in them, an
     /// enhancement drawn only under `enhanced_lighting` - with it off this
     /// is empty and the frame stays retail-faithful. Both hosts append it to
     /// the field screen-effect pass beside [`Self::fog_prims`].
-    pub fn beam_prims(&self, enhanced_lighting: bool) -> Vec<ScreenPrim> {
-        self.beam_prims_spanning(enhanced_lighting, 0)
+    pub fn beam_prims(
+        &self,
+        cutscene: Option<FieldCameraView>,
+        enhanced_lighting: bool,
+    ) -> Vec<ScreenPrim> {
+        self.beam_prims_spanning(cutscene, enhanced_lighting, 0)
     }
 
     /// [`Self::beam_prims`] for a widescreen view `extra` stage pixels wider
     /// than the display each side.
-    pub fn beam_prims_spanning(&self, enhanced_lighting: bool, extra: i16) -> Vec<ScreenPrim> {
+    pub fn beam_prims_spanning(
+        &self,
+        cutscene: Option<FieldCameraView>,
+        enhanced_lighting: bool,
+        extra: i16,
+    ) -> Vec<ScreenPrim> {
         let world = self.world;
         if !enhanced_lighting || world.expansion.map.is_none() {
             return Vec::new();
         }
-        let Some(view) = self.follow_frame().field_view() else {
+        let Some(view) = self.drawn_frame(cutscene).field_view() else {
             return Vec::new();
         };
         world.expansion_beam_prims(&world.field_fx_view(&view), extra)
@@ -290,7 +321,7 @@ impl<'a> HostView<'a> {
         {
             return Vec::new();
         }
-        let Some(view) = self.frame(cutscene).field_view() else {
+        let Some(view) = self.drawn_frame(cutscene).field_view() else {
             return Vec::new();
         };
         self.world
@@ -313,7 +344,7 @@ impl<'a> HostView<'a> {
             return Vec::new();
         }
         let (FieldCameraFrame::Follow(view) | FieldCameraFrame::Cutscene(view)) =
-            self.frame(cutscene)
+            self.drawn_frame(cutscene)
         else {
             return Vec::new();
         };
@@ -332,7 +363,7 @@ impl<'a> HostView<'a> {
             return Vec::new();
         }
         let (FieldCameraFrame::Follow(view) | FieldCameraFrame::Cutscene(view)) =
-            self.frame(cutscene)
+            self.drawn_frame(cutscene)
         else {
             return Vec::new();
         };
@@ -368,7 +399,17 @@ impl<'a> HostView<'a> {
         if self.world.pack_mode_stage().is_none() {
             return Vec::new();
         }
-        crate::pack_mode_world::stage_prims(self.world, &self.follow_frame(), self.scene_box)
+        crate::pack_mode_world::stage_prims(self.world, &self.drawn_frame(None), self.scene_box)
+    }
+
+    /// The `(a, b)` depth pair of the view a pack game's pieces are placed
+    /// through ([`legaia_engine_field::overworld_draw_order::depth_affine`]),
+    /// for a host that turns a piece's stored depth back into `w`. `None`
+    /// with no game on stage.
+    pub fn pack_mode_depth_affine(&self) -> Option<(f32, f32)> {
+        self.world.pack_mode_stage()?;
+        let view = self.drawn_frame(None).field_view()?;
+        Some(self.world.field_fx_view(&view).depth_affine())
     }
 
     /// This frame's overworld sky band (`FUN_801F73E4`) through the gate

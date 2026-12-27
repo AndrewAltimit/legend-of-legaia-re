@@ -35,8 +35,8 @@ no I/O, which keeps them buildable for the browser host.
  relay (RelayCore state machine, driven by RelayServer or LocalRelay)
 ```
 
-Every layer polls. A host calls the session once per frame - push the local
-pad, `advance()`, `pump(&mut transport)` - and nothing blocks the frame. The
+Every layer polls. Once per frame a host pushes the local pad and calls
+`advance()` and `pump(&mut transport)`. None of these calls blocks the frame. The
 relay's [`RelayCore`](../../crates/netplay/src/relay/mod.rs) is the whole
 relay as a state machine with no sockets; `RelayServer` runs it on threads
 and `LocalRelay` runs it over any transports from the caller's loop (the
@@ -112,8 +112,8 @@ alphabet without the look-alikes `0`/`O` and `1`/`I`, makes the sender host
 and seats them at seat 0. To **join** it names a code; the relay admits the
 client only if the room is still in its lobby, has room, and the client's
 engine build id and pack identity (pack id plus SHA-256 of its bundle)
-equal the host's byte for byte - two different builds or packs would run
-different rules and diverge on the first frame that touches them. A joiner
+equal the host's byte for byte. Two different builds or packs could have
+different rules, and the games would then differ. A joiner
 takes the lowest free seat, or spectates when the seats are full; the host
 can move anyone with `AssignSeat`.
 
@@ -124,8 +124,8 @@ The build id is `legaia-engine/<release>`
 made for (`legaia_release_version::RELEASE`, baked in at compile time from
 `LEGAIA_RELEASE_VERSION`). The desktop archives and the site's play bundle
 of one release take that value from the same source, the release's `v*` tag
-(`scripts/ci/release-version.sh`), so a desktop player and a browser player
-of one release share a room and two releases never do:
+(`scripts/ci/release-version.sh`), so the build ids of one release are equal on
+both:
 
 - **Desktop archives:** `release.yml` derives the version from the tag it
   builds and `release-build.sh` exports it.
@@ -133,18 +133,18 @@ of one release share a room and two releases never do:
   builds. The deploy job asks `origin` for it, since its shallow checkout
   has no tags, and `release.yml` dispatches a pages-only `main-ci.yml` run
   once a release publishes, so a tag pushed after main's own deploy still
-  reaches the site. While main stands past the latest release, the site is
-  a development build.
+  reaches the site. While main is ahead of the latest release, the site is a
+  development build.
 - **Development builds:** a build made for no release (a local
   `cargo build`, a site bundle from an untagged commit) names the crate
-  version marked `-dev` (`legaia-engine/0.1.0-dev`). Development builds
-  join each other, whatever commit each was built from, and no release
-  build joins one.
+  version marked `-dev` (`legaia-engine/0.1.0-dev`). Development builds can
+  join each other even if they come from different commits, but a release build
+  cannot join a development build.
 
-A refused joiner gets `BuildMismatch` carrying the host's build id, and the
-notice names both: "The host runs release 1.29.0; this is release 1.30.0".
+A refused joiner gets `BuildMismatch` with the host's build id, and the notice
+names both: "The host runs release 1.29.0; this is release 1.30.0".
 
-`Start` is the host's alone, and only once every seated member other than
+Only the host can send `Start`, and only once every seated member other than
 the host is ready. The relay replaces the start order's seat map with the
 lobby's (seat index to player, empty seats to the AI) and sends it to the
 whole room, host included, so every peer starts from the same order. A
@@ -152,17 +152,16 @@ started room admits no one.
 
 `EndSession`, from any member of a started room, returns it to the lobby:
 the relay clears everyone's readiness, sends the notice (stamped with the
-sender) and the lobby, and admits joiners again. The lobby is not idle
-time: shared-world roaming runs there, so the relay carries guests'
+sender) and the lobby, and admits joiners again. Shared-world roaming takes
+place in the lobby, so the relay also carries guests'
 `Action`s to the host and the host's `Snapshot`s and `Event`s (card
-trades) to the room in the lobby
-as well as in a host-authoritative session.
+trades) to the room there, as in a host-authoritative session.
 
 When the host leaves the lobby, the earliest-joined remaining member becomes
 host (`HostChanged`). During a lockstep session the same migration happens;
 the host has no simulation privilege there. A host-authoritative session
-ends instead (`RoomClosed(HostLeft)`): the state lives on the host and
-nobody else holds it. An empty room is freed at once.
+ends instead (`RoomClosed(HostLeft)`): only the host has the state.
+An empty room is freed at once.
 
 Refusals that only concern the request (no such room, room full, wrong
 build or pack, not ready, not host) leave the connection open so the client
@@ -176,9 +175,9 @@ word, frame by frame. `LockstepSession<S: Simulation>` is the core:
 
 - **Input delay.** A peer samples its pad for frame `f + input_delay` while
   simulating frame `f`, and sends it. Frames `0..input_delay` run on zero
-  pads everywhere, so nobody waits at the start. The delay hides that much
-  one-way latency through the relay; beyond it the slowest link sets the
-  pace.
+  pads everywhere, so the start does not have to wait. The delay hides that
+  much one-way latency through the relay; with more latency, the game runs at
+  the speed of the slowest link.
 - **Stall.** Frame `f` is simulated only once every human seat's word for
   `f` is known; until then `advance()` returns `Stalled` with the seats
   being waited on. `wants_local_input()` stops the local pad from running
@@ -195,24 +194,26 @@ word, frame by frame. `LockstepSession<S: Simulation>` is the core:
   both hashes and the peer's seat; by default the session then halts.
   Spectators verify but send nothing.
 - **Pause.** `pause()` stops the local pad and tells the room; every peer
-  stops sampling, and the simulations stop within the input delay, all on
-  frames fixed by the inputs already sent. `resume()` clears it.
+  stops sampling, and the simulations stop within the input delay, on the same
+  frame everywhere, because the inputs already sent determine it. `resume()`
+  ends the pause.
 - **Dropped players.** When a seated player disconnects, the relay knows the
   end of the last input frame it forwarded for that seat. It re-sends that
   seat's last packet (so a peer that lost it is not left waiting on a
   sender that is gone) and then announces `SeatController { seat, Ai,
-  from_frame }` with that frame. No peer can have simulated `from_frame`
-  without an input that never comes, so every peer switches the seat to the
+  from_frame }` with that frame. No peer can have simulated `from_frame`,
+  because it needs an input that was never sent,
+  so every peer switches the seat to the
   AI at the same frame (`Simulation::set_seat_controller`). The
   `engine-modes` sessions support AI seats; an AI seat's pad word is zero
   and ignored.
 
-### What a simulation owes
+### Requirements for a simulation
 
 `state_hash()` must be equal for equal states on every platform: no
 pointer values, no `HashMap` iteration order, no floating point that a
-target can round differently. `tick()` must depend on nothing but the
-state and the pad words - no wall clock, no host RNG. Both are the same
+target can round differently. `tick()` must depend only on the state and the
+pad words, not on a wall clock or a host RNG. Both are the same
 contract the replay harness ([determinism-replay](../tooling/determinism-replay.md))
 already holds `World::tick` to: it is deterministic at 60 Hz from a `u16`
 pad word. A `World`-backed simulation additionally has to give each seat's
@@ -221,11 +222,12 @@ multi-avatar work of the hosts, not of this crate.
 
 ### Rollback
 
-Rollback - predict missing inputs, simulate ahead, restore a snapshot and
-re-simulate on a misprediction - needs a snapshot cheap enough to take
-every frame. The mode sessions could provide one; a whole `World` cannot
-(it is large and holds scene resources), which is why the core is
-delay-based. Input packets already carry frame numbers, so rollback would
+With rollback, a peer predicts missing inputs and simulates ahead. After a
+wrong prediction it restores a snapshot and simulates again. This needs a
+snapshot that is cheap enough to take every frame. The mode sessions could
+provide one, but a whole `World` cannot, because it is large and contains scene
+resources. The core therefore uses an input delay.
+Input packets already carry frame numbers, so rollback would
 add a `RollbackSimulation` trait beside `Simulation` (`snapshot` /
 `restore`) and leave the wire format unchanged.
 
@@ -249,9 +251,9 @@ what is turn-based or what only the host can resolve.
   draws each avatar two snapshot intervals in the past, between the two
   snapshots that bracket that moment: positions interpolate linearly,
   facing the short way round the 4096-unit circle, and a scene change
-  snaps. Past the newest snapshot it holds the last pose rather than
-  extrapolating, so a stalled link freezes an avatar instead of walking it
-  through a wall.
+  snaps. When there is no newer snapshot it keeps the last pose and does not
+  extrapolate, so on a stalled link an avatar stops and does not walk through a
+  wall.
 
 ## Host a world
 
@@ -271,16 +273,16 @@ The relay runs in two places:
 Native clients connect with `StreamTransport::connect_tcp` or `connect_ws`;
 the browser host connects with `WebSocketTransport::connect("ws://host:port/")`.
 A page served over `https://` may only open `wss://` sockets (loopback
-excepted), and the relay does not do TLS itself, so a relay reached from the
-published site sits behind a TLS-terminating reverse proxy that forwards the
+excepted), and the relay does not do TLS itself, so for the published site the
+relay needs a TLS-terminating reverse proxy in front of it that forwards the
 WebSocket upgrade.
 
 ## Security posture
 
 The relay is for LAN and friends. Its only access control is the room code,
-and it never touches the file system or the game: it speaks the netplay
-protocol and nothing else, refuses every HTTP request that is not a
-WebSocket upgrade, and holds no game data.
+and it does not use the file system or the game. It handles only the netplay
+protocol, refuses every HTTP request that is not a WebSocket upgrade, and has
+no game data.
 
 | Bound | Default | What it stops |
 |---|---|---|
@@ -300,8 +302,9 @@ memory is bounded by the caps above whatever a session's length.
 What it does not do: there is no authentication beyond the code, no
 encryption (use the TLS proxy), and no cheat prevention. The relay stamps
 every input, checkpoint, chat line and action with the sender's real seat
-and id, so a peer cannot speak for another, but a lockstep peer chooses its
-own seat's inputs freely and a host-authoritative host decides everything.
+and id, so a peer cannot pretend to be another. A lockstep peer can still send
+any inputs for its own seat, and the host of a host-authoritative game controls
+everything.
 Play with people you trust.
 
 ## In the hosts
@@ -325,16 +328,16 @@ The room screen lists the players (seat colour, ready, host), and rows for
 the host's game pick and Start, a guest's Ready, an emote, a quick-chat
 line, Leave and Close; chat and room notices run along its bottom. The
 title shows the room code and the address others join at - the host's LAN
-address for a hosting window. Closed, a small panel over the field names
-the room, its players and the newest chat lines.
+address for a hosting window. When the screen is closed, a small panel over the
+field shows the room, its players and the newest chat lines.
 
 ### Modes
 
 The host picks an instance from the world's mode list (the active pack's,
 or the built-in practice set) and starts it; every peer builds that
 instance from the start order's id and seed. The first room seats fill
-the mode's seats; a mode seat with no player is the AI, and a player whose
-room seat the mode lacks roams instead. Golf seats the whole room. The
+the mode's seats; a mode seat with no player is the AI, and a player for whom
+the mode has no seat roams instead. Golf has a seat for the whole room. The
 session runs in the world's own mode seat (`PackModeSeat::networked`), so
 it draws through the offline screens, with "You" on each player's own
 seat; it grants nothing.
@@ -344,9 +347,9 @@ seat; it grants nothing.
 | Golf, racing, prop hunt | Lockstep | Real-time; only pad words and checkpoint hashes travel. |
 | Poker, Grid Duel | Host-authoritative view stream | Turn-based; poker hides hole cards. |
 
-**Lockstep.** `ModeSim` is the `Simulation`: the real session lives in the
-world's seat and is swapped into the lockstep core around each advance, so
-the screens draw the simulated state. A desync ends the game for everyone
+**Lockstep.** `ModeSim` is the `Simulation`. The session is stored in the
+world's seat and is moved into the lockstep core for each advance, so the
+screens draw the simulated state. A desync ends the game for everyone
 with the frame and seat on the room screen; a dropped player's seat goes to
 the AI on the same frame everywhere.
 
@@ -354,21 +357,21 @@ the AI on the same frame everywhere.
 word when it changes; the host feeds one change per tick to that seat, so a
 press and its release arriving together still give the session a pressed
 frame. After a tick that changed what a guest sees, the host sends it a
-numbered `StateBlob`: the table as that seat may see it plus the tick's log
-lines worded for it. A guest's own copy of the instance is built from
+numbered `StateBlob`: the table as that seat may see it, plus the tick's log
+lines written for that player. A guest's own copy of the instance is built from
 another seed and only labels the screen. The hidden-information trade-off:
 under lockstep every peer holds the whole deal, so a modified client could
 read every hole card; under the view stream a poker guest never receives
 another seat's hole cards before the showdown, and then only the live
-hands. Grid Duel is played with open hands and passes through unredacted.
-The price is a round trip of input latency, which a turn-based table does
-not notice, and that the session ends if its host leaves.
+hands. Grid Duel is played with open hands, so nothing is removed.
+The disadvantages are a round trip of input latency, which does not matter in a
+turn-based game, and that the session ends if its host leaves.
 
 **Turn clock.** The host runs a clock over the seat a table waits on
 (`ActiveMode::waiting_on`: the poker seat to bet, the Grid Duel seat to pick
-or take its spoils). A player seat that sits 30 seconds with no new press
-(`view_stream::TURN_LIMIT_FRAMES`) is warned at 20 and then handed to the
-AI for that one turn; the seat is the player's again once the turn moves on.
+or take its spoils). A player who presses nothing for 30 seconds
+(`view_stream::TURN_LIMIT_FRAMES`) is warned at 20, and then the AI plays that
+one turn. After that turn the player has the seat again.
 Every viewer's log says so in its own words ("Noa ran out of time", "Out of
 time - the AI moves for you"). An away player therefore cannot stall a
 table; a dropped one is the AI's for the rest of the session as before.
@@ -380,14 +383,14 @@ holds no seat (a party night's players outside a Grid Duel match, a late
 joiner) watches with `ActiveMode::watching` set: no seat is "You", the duel
 prompt names whose turn it is, and the results highlight nobody.
 
-**A held-up lockstep game.** A lockstep game cannot move past a frame while a
+****Waiting in a lockstep game.**** A lockstep game cannot move past a frame while a
 connected player's pad is missing. After `STALL_NOTICE_FRAMES` (45) frames
-standing still, the screen says who it waits for ("Waiting for Noa",
-`NetPlay::waiting_line`); the line goes when the game moves again.
+without progress, the screen says who it is waiting for ("Waiting for Noa",
+`NetPlay::waiting_line`); the line disappears when the game continues.
 
 Leaving a mode (the quit prompt, or the results screen) sends
 `EndSession`; another player still mid-game is returned to the lobby with
-a notice, while one reading the results keeps them until they leave.
+a notice, while one who is looking at the results keeps them until they leave.
 
 ### Roaming
 
@@ -395,8 +398,8 @@ Players roam their own worlds. A guest reports its avatar (scene id - the
 scene's first PROT entry -, position, facing, idle or walk clip and frame)
 to the host at 15 Hz; the host broadcasts all of them, its own included, as
 one snapshot; every peer draws the others in its scene through the
-`AvatarInterpolator`. Outside the field (a menu, a battle, a mode) an
-avatar is reported with no scene and drawn nowhere.
+`AvatarInterpolator`. Outside the field (a menu, a battle, a mode) an avatar is
+reported without a scene and is not drawn.
 
 The limits, by design: nothing but avatars is shared. Each world runs its
 own scripts, encounters, doors, dialogue and battles, so two players see
@@ -422,7 +425,7 @@ Only the host runs the session (`legaia_engine_modes::prop_hunt` through
 `ActiveMode::tick_with_positions`), from every player's real field
 position: its own player's and each guest's avatar report, scaled four
 world units to a session unit. The session alone decides roles, timers
-and tags, and its view rides the view stream to the guests. Nothing else
+and tags, and its view is sent to the guests on the view stream. Nothing else
 changes in a world: it stays in the field, with its own collision, camera
 and movement model (action movement too, when that toggle is on). While a
 hunt runs the world sees only movement - Cross tags, so it must not also
@@ -473,29 +476,29 @@ host.
 
 ## Party night
 
-A party night chains short rounds of the modes - a few poker hands, a
-golf hole, a lap, a prop hunt round, a Grid Duel ladder - into one
-points-based evening with a scoreboard between rounds and prizes at the
-end. The night's rules are a `World`-free kernel,
+A party night is a series of short rounds of the modes (a few poker hands, a
+golf hole, a lap, a prop hunt round, a Grid Duel ladder), with points, a
+scoreboard between rounds and prizes at the end.
+The night's rules are a `World`-free kernel,
 `legaia_engine_modes::party` ([expansion-modes.md](expansion-modes.md#party-night));
-this section is how a room plays one
+this section describes how a room plays one
 ([`crates/engine-netplay/src/party.rs`](../../crates/engine-netplay/src/party.rs),
 driven from `room::NetPlay`).
 
 | Question | Answer |
 |---|---|
 | Who plays | Every seated room member when the host starts it, in seat order; anyone else watches. |
-| Where it runs | The room's lobby. Between rounds everyone is back in their own field under the party card; a round is an ordinary networked start. |
+| Where it runs | The room's lobby. Between rounds everyone is back in their own field, with the party card on screen. A round starts like any other networked game. |
 | Round models | The same as a picked game: lockstep for golf, racing and prop hunt, the view stream for poker and Grid Duel. |
-| Who directs | The room's host: its copy of the night moves on, the others run only the timers down and verify. |
+| Who directs | The room's host: its copy of the night decides what comes next. The others only count down the timers and check the results. |
 | Messages | `Event` (host to room) and `Action` (a guest's pick) with payload tag `0x04`; no new wire message. |
-| Prizes | Each machine grants its own player's prize from the shared scoreboard. Nothing about a prize travels. |
+| Prizes | Each machine grants its own player's prize from the shared scoreboard. No prize data is sent. |
 | The podium | A night whose pack names a `podium` ends on it in every player's world, each peer raising it from its own verified copy at the pack's anchor and standing its own leader on its block; the others are their roaming avatars ([expansion-modes.md](expansion-modes.md#the-podium-online)). Nothing about it travels either. |
 
 ### Starting and the rounds
 
-The room screen's Game row lists the active pack's nights by name
-ahead of the single games - the built-in **Practice Night** with no pack.
+The room screen's Game row lists the active pack's nights by name before the
+single games. Without a pack it lists the built-in **Practice Night**.
 Start needs every seated guest ready, as a game does. The host builds the
 night from the seated players and sends it to the room; from then on the
 party card holds every player's pad between rounds (the room screen still
@@ -518,15 +521,15 @@ session, scores the placements and sends the night on.
 
 ### One scoreboard
 
-Every change the host makes travels as a `PartyEvent`: the operation (a
+The host sends every change as a `PartyEvent`: the operation (a
 round's placements, a duel's winner, a void, a player leaving, a pick, the
 end) and the whole night after it, with the night's scoreboard hash in the
 event's `hash_after`. A guest applies the operation to its own copy and
 compares hashes, so the scoreboard each player sees is one their machine
 computed; a guest whose copy does not reach the host's hash, or that has no
 copy (a late joiner), adopts the host's night and counts a resync. Placements
-are re-ranked among the night's players, so an AI seat that beats a player
-takes no place of theirs.
+are re-ranked among the night's players, so an AI seat that beats a player does
+not lower that player's place.
 
 ### When something goes wrong
 
@@ -567,7 +570,7 @@ emote buttons.
   with one raw-TCP and one WebSocket client playing lockstep; every wait has
   a deadline and the port is checked closed after shutdown.
 
-`crates/engine-netplay/tests/` (disc-free) runs whole `World`s, each with
+`crates/engine-netplay/tests/` runs whole `World`s, each with
 its own `NetPlay`, through the relay core on loopback links:
 
 - `modes.rs` - two poker hands over the view stream, the guest never
@@ -595,4 +598,4 @@ its own `NetPlay`, through the relay core on loopback links:
   refused with both named, and development builds join each other but no
   release build.
 - `keys.rs` - a key press in a room goes through one table,
-  `NetPlay::room_key`, that both play hosts ask.
+  `NetPlay::room_key`, that both play hosts use.

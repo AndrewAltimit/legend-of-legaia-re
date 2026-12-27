@@ -314,11 +314,18 @@ fn enter_launch_scene(
             } else {
                 resume.scene.clone()
             };
+            let state = std::env::var_os("LEGAIA_SEAT_STATE_PHASE").map(|_| sf.clone());
             let landing = session.resume_save(sf, &target, field_live_opts);
             // The harness lands a save state this way
             // (`retail_compare::resume_state`): taken between two frames, its
-            // next one opens a whole step later, not on the first tick.
-            if std::env::var_os("LEGAIA_SEAT_STATE_PHASE").is_some() {
+            // next one opens a whole step later, not on the first tick, and
+            // its flag bank is the visit's own.
+            if let Some(sf) = state {
+                use legaia_engine_save_state::WorldSaveState;
+                let scratch = session.host.world.flags.story_flags;
+                session.host.world.load_story_flags(&sf);
+                session.host.world.flags.story_flags = scratch;
+                session.host.world.reapply_man_load_entry_flags();
                 session.host.world.clock.actor_vsync_accum = 0;
                 session.host.world.ambient.clut_vsync_accum = 0;
             }
@@ -509,6 +516,9 @@ pub(super) fn cmd_play_window_with_record(
     // rather than taking it for a game the player closed.
     if let Some(why) = app.win.open_error.take() {
         log::error!("window: {why}");
+        if why.contains(legaia_engine_render::WINDOW_REFUSED) {
+            anyhow::bail!("could not open the game window: computer too busy, please try again");
+        }
         anyhow::bail!("could not open the game window: update your graphics driver");
     }
     // After the event loop returns, flush any pending record log. The
@@ -795,6 +805,14 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
         publisher_logos_atlas_data.is_some(),
         &session.mode_seat,
     );
+    #[cfg(feature = "oracles")]
+    let initial_boot_ui = match film_window
+        .as_ref()
+        .and_then(|f| f.front_end(&mut session.mode_seat))
+    {
+        Some(title) => BootUiState::FrontEnd(title),
+        None => initial_boot_ui,
+    };
 
     // The window, then the loop.
     let mut app = PlayWindowApp::assemble(WindowParts {

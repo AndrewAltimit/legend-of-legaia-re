@@ -133,6 +133,17 @@ pub const LANDING_SPLASH_RINGS: usize = 2;
 /// runner prices its driver at `1241..1319` hblanks, the ring keeps `0x2BC`
 /// and the films span its frames `5..6` vsyncs.
 pub const CLOSE_UP_WORK: u32 = 1250;
+/// What a console's pond frame costs beside PCSX-Redux's, per thousand.
+/// Mednafen's ring over a Buma shore, cast and reeled line
+/// (`minigame_fishing`, `scripts/mednafen/play-words.py`) stores `390` on the
+/// shore, `312..318` on the meter, `321..331` in flight and `342..357` on the
+/// line with rings live, against [`BUMA_WORK`]'s `541`, `455`, `460` and
+/// `458..490`: `690` to `750`. The most of it stands for every phase, so the
+/// line's frames hold the floor of `2` through a reel press where
+/// PCSX-Redux's pass `0x1FF`. Vidna, a hooked fish, the plate and the
+/// close-up have no Mednafen film; their share is taken from these.
+pub const CONSOLE_WORK_PER_MILLE: u32 = 750;
+
 /// What one pond frame's own work costs, in PCSX-Redux hblanks with the
 /// vblank interrupt: what the ring stores for it.
 ///
@@ -389,5 +400,24 @@ mod tests {
         assert_eq!((step(venue_work(0), 0), step(venue_work(1), 0)), (2, 2));
         assert_eq!((step(venue_work(0), 3), step(venue_work(1), 3)), (2, 3));
         assert_eq!(step(venue_work(0), 6), 3);
+    }
+
+    /// A Buma cast on a console's prices: the shore, the meter, the flight
+    /// and a line with a reel press's rings live all hold the floor, as
+    /// Mednafen's `minigame_fishing` reads step `2` on every frame.
+    #[test]
+    fn a_consoles_buma_cast_holds_the_floor() {
+        let mut p = PondPacer::default();
+        for (phase, rings) in [
+            (PondPhase::Idle, 0),
+            (PondPhase::WindUp, 0),
+            (PondPhase::Power, 0),
+            (PondPhase::Flight, 1),
+            (PondPhase::Waiting, 6),
+        ] {
+            let work = frame_work(&BUMA_WORK, phase, false, false, 0, rings);
+            let steps = run(&mut p, work * CONSOLE_WORK_PER_MILLE / 1000, 20);
+            assert!(steps.iter().all(|&s| s == (2, 2)), "{phase:?}: {steps:?}");
+        }
     }
 }

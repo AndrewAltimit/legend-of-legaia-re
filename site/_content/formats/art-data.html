@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="somersault">
   <h2>Example: Vahn&rsquo;s Somersault</h2>
-  <p>Somersault is entered as up, down, up. It costs 18 AP and hits once. Its record in Vahn&rsquo;s battle file says so:</p>
+  <p>Somersault is entered as up, down, up. It costs 18 AP and hits once. Its record in Vahn’s battle file contains these fields:</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 860 232" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Selected fields of the record of Vahn's Somersault. Offset 0: 04 03 04 00, up down up. Offset 0x0A: 09, the movement. Offset 0x10: the name. Offset 0x24: 18, one hit of 20 against the upper defence. Offset 0x34: 05, the hit lands on frame 5. Offset 0x9C: 02, the playback rate.">
       <text class="dg-sub dg-start dg-code" x="14" y="28">+0x00</text><rect class="dg-node-accent" x="76" y="8" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="28">04 03 04 00</text><text class="dg-label dg-start" x="396" y="28">up, down, up, end: the buttons to press</text><text class="dg-sub dg-start dg-code" x="14" y="65">+0x0A</text><rect class="dg-node" x="76" y="45" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="65">09</text><text class="dg-label dg-start" x="396" y="65">movement number 9 of Vahn&rsquo;s archive in readef.DAT</text><text class="dg-sub dg-start dg-code" x="14" y="102">+0x10</text><rect class="dg-node" x="76" y="82" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="102">53 6f 6d 65 72 73 61 75 6c 74 00</text><text class="dg-label dg-start" x="396" y="102">&ldquo;Somersault&rdquo;</text><text class="dg-sub dg-start dg-code" x="14" y="139">+0x24</text><rect class="dg-node-accent" x="76" y="119" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="139">18 00 00 00</text><text class="dg-label dg-start" x="396" y="139">one hit: 20 against the upper defence</text><text class="dg-sub dg-start dg-code" x="14" y="176">+0x34</text><rect class="dg-node-accent" x="76" y="156" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="176">05 00 00 00</text><text class="dg-label dg-start" x="396" y="176">that hit lands on frame 5</text><text class="dg-sub dg-start dg-code" x="14" y="213">+0x9C</text><rect class="dg-node" x="76" y="193" width="300" height="30" rx="4"/><text class="dg-sub dg-start dg-code" x="90" y="213">02</text><text class="dg-label dg-start" x="396" y="213">playback rate 2</text>
@@ -51,12 +51,12 @@
       <path class="dg-edge" d="M170 375 L458 375" marker-end="url(#ad-arrow)"/>
       <text class="dg-edge-label" x="314" y="367" text-anchor="middle">+8 glyphs, +2 AP, +0xC name</text>
     </svg>
-    <figcaption>The two places an art lives. The matcher fires off the player-file record and the damage and cues come from the record it materializes; the menu's arrows, AP and name come from the separate SCUS table. If only one is edited, the menu shows the wrong information.</figcaption>
+    <figcaption>The two places an art is stored. The matcher reads the player-file record, and the damage and cues come from the same record once it is loaded. The menu's arrows, AP and name come from the separate SCUS table. If only one is edited, the menu shows the wrong information.</figcaption>
   </figure>
   <aside class="callout callout-trap" id="glance-the-combo-has-two-copies">
     <p class="callout-title">Where the button combo is stored</p>
-    <p>The <strong>matcher</strong> - what fires an art - reads the art record's <code>+0</code> run (<code>1=L, 2=R, 3=D, 4=U</code>, 0-terminated). The <strong>menu</strong> draws only its arrows, from the SCUS arts-name table's <code>+8</code> <a href="#name-table-glyphs">glyph string</a>.</p>
-    <p>Editing the SCUS glyph copy changes the menu arrows but the art still triggers on the old combo (emulator-verified), so a faithful edit changes both. The arts-combo <a href="../tooling/randomizer.html">randomizer</a> does.</p>
+    <p>The <strong>matcher</strong>, the code that recognises an input and starts the art, reads the art record's <code>+0</code> run (<code>1=L, 2=R, 3=D, 4=U</code>, 0-terminated). The <strong>menu</strong> only draws arrows, which it reads from the SCUS arts-name table's <code>+8</code> <a href="#name-table-glyphs">glyph string</a>.</p>
+    <p>Editing the SCUS glyph copy changes the menu arrows but the art still triggers on the old combo (emulator-verified), so an edit has to change both, as the arts-combo <a href="../tooling/randomizer.html">randomizer</a> does.</p>
   </aside>
 </section>
 
@@ -75,7 +75,7 @@
   </dl>
   <aside class="callout callout-trap">
     <p class="callout-title">The index <code>0x05C4</code></p>
-    <p>"PROT entry <code>0x05C4</code>" is a label external RE work uses for the record file. It is not an archive coordinate: <code>0x05C4</code> = 1476 is past the last PROT index. The <code>0x0CDC</code>-style Miracle offsets above are offsets inside that record file.</p>
+    <p>"PROT entry <code>0x05C4</code>" is a label that external RE work uses for the record file. It cannot be an archive index, because <code>0x05C4</code> = 1476 is past the last PROT index. The <code>0x0CDC</code>-style Miracle offsets above are offsets inside that record file.</p>
   </aside>
 </section>
 
@@ -105,14 +105,14 @@
       <tr><td>rest of <code>0xD0</code></td><td>-</td><td>action entry</td><td>See <a href="#record-variable-fields">entry fields</a>.</td><td>Confirmed</td></tr>
     </tbody>
   </table></div>
-  <p>Two of the head fields need more than a row:</p>
+  <p>Two of the head fields need more explanation:</p>
   <ul class="bullets">
     <li>Stream sources: a non-zero <code>+0x0B..+0x0D</code> chains the next records into one Hyper Art. Only Noa's Hurricane Kick does (<code>04 05</code>), and the queue builder writes one constant per byte (<a href="../subsystems/battle-action-queue.html#art">Hyper Art arm</a>).</li>
-    <li>Name: the slot is filled in every record except Gala&rsquo;s two starters and his Miracle Art. For many arts it holds a working name and not the one the player sees: Cyclone is <code>Typhoon Kick</code> here, Power Punch is <code>Vahn Arts 4</code>. The menus take the name from the SCUS <a href="#arts-name-table">name table</a>.</li>
+    <li>Name: the slot is filled in every record except Gala&rsquo;s two starters and his Miracle Art. For many arts it is a working name that the player never sees: Cyclone is <code>Typhoon Kick</code> here, Power Punch is <code>Vahn Arts 4</code>. The menus take the name from the SCUS <a href="#arts-name-table">name table</a>.</li>
   </ul>
 
   <h3 id="fixed-prefix">Status of the record prefix</h3>
-  <p>The action constant is not in the record: a record's constant is its index in the bank plus <code>0x10</code>. The external RE work's schema puts <code>action constant</code>, <code>anim_index</code> and five <code>anim_extra</code> bytes after the combo terminator; on the disc those are the zero fill up to <code>+0x0A</code> and the stream sources there. <code>legaia_art::parse_record</code> decodes that schema's order, so it fits the synthesised bytes of its tests and not a bank record; the bank is read by <code>legaia_art::BankRow</code> and the player-file parser.</p>
+  <p>The action constant is not in the record: a record's constant is its index in the bank plus <code>0x10</code>. The external RE work's schema puts <code>action constant</code>, <code>anim_index</code> and five <code>anim_extra</code> bytes after the combo terminator. On the disc those bytes are the zero fill up to <code>+0x0A</code> and the stream sources there. <code>legaia_art::parse_record</code> decodes that schema's order, so it reads the synthesised bytes of its tests but not a real bank record. <code>legaia_art::BankRow</code> and the player-file parser read the bank.</p>
 
   <h3 id="record-variable-fields">Entry fields</h3>
   <p>The embedded entry is the per-action entry of every battle animation (<a href="monster-animation.html">monster animation</a>), so its offsets are fixed and are the same for each art. The names in the first column are the external schema's.</p>
@@ -143,10 +143,10 @@
       <tr><td><code>7</code> and up</td><td>write nothing</td></tr>
     </tbody>
   </table></div>
-  <p>No party art carries a value above <code>2</code>. Tough Love and Love You carry <code>0</code> and get their status from the clip-key arm of <code>FUN_8004CE2C</code> instead.</p>
+  <p>No party art has a value above <code>2</code>. Tough Love and Love You have <code>0</code> and get their status from the clip-key branch of <code>FUN_8004CE2C</code> instead.</p>
 
   <h3 id="power-encoding">Power encoding</h3>
-  <p>Each power byte names a defence target and a multiplier. Retail authors the run ascending: weak single arts carry 1 byte, Hyper and Super Arts 4.</p>
+  <p>Each power byte names a defence target and a multiplier. In retail the bytes are in ascending order. Weak single arts have 1 byte, and Hyper and Super Arts have 4.</p>
   <div class="table-wrap"><table id="record-power-encoding">
     <thead><tr><th>Byte range</th><th>Defence target</th><th>Multiplier sequence</th><th>Note</th></tr></thead>
     <tbody>
@@ -158,30 +158,30 @@
     </tbody>
   </table></div>
   <p>So <code>0x1D</code> = LDF &times; 20, <code>0x19</code> = UDF &times; 22, <code>0x1F</code> = LDF &times; 28, <code>0x1A</code> = UDF &times; 28.</p>
-  <p>The kernel decodes the byte as <code>mult = MULT[(v - 0xC) % 5]</code> with <code>MULT = [12, 18, 20, 22, 28]</code>, and picks the defence facet by <code>(v - 0xC) % 10 &lt; 5</code> (UDF, else LDF). <code>MULT</code> is byte-verified at overlay-<code>0898</code> VA <code>0x801F64EC</code> (<code>[0c 12 14 16 1c]</code>); the sibling def-side table is at <code>0x801F64E4</code> (<code>[06 04 04 04 02]</code>).</p>
+  <p>The kernel decodes the byte as <code>mult = MULT[(v - 0xC) % 5]</code> with <code>MULT = [12, 18, 20, 22, 28]</code>, and picks the defence stat by <code>(v - 0xC) % 10 &lt; 5</code> (UDF, else LDF). <code>MULT</code> is byte-verified at overlay-<code>0898</code> VA <code>0x801F64EC</code> (<code>[0c 12 14 16 1c]</code>); the sibling def-side table is at <code>0x801F64E4</code> (<code>[06 04 04 04 02]</code>).</p>
 
   <h3 id="record-damage-power-byte-pinned-to-record0-0x24" data-doc-sub="damage-power-byte-record0-0x24">Reading the power run at <code>+0x24</code></h3>
   <p>The 1-4 per-strike power bytes are a contiguous run at the fixed offset <code>+0x24</code>, directly after the name slot. The read chain, from the disassembly:</p>
   <ol class="bullets">
-    <li><code>FUN_8004AD80</code> materializes a staged id <code>&gt;= 0x10</code> as <code>actor[+0x4C] = *(DAT_801C9360[char] + slot*4)</code>. <code>DAT_801C9360[char]</code> is the runtime copy of <code>record0</code>, whose <code>+0x58</code> is the art block.</li>
-    <li>The arts / melee damage kernel <strong><code>FUN_801EC3E4</code></strong> (overlay 0898) reads the current strike's power as <code>param_2[actor+0x1F4]</code>, where <code>param_2 = actor[+0x4C]</code> is the materialized art record's power run and <code>actor+0x1F4</code> is a strike cursor.</li>
+    <li><code>FUN_8004AD80</code> loads the record for a staged id <code>&gt;= 0x10</code> as <code>actor[+0x4C] = *(DAT_801C9360[char] + slot*4)</code>. <code>DAT_801C9360[char]</code> is the runtime copy of <code>record0</code>, whose <code>+0x58</code> is the art block.</li>
+    <li>The arts / melee damage kernel <strong><code>FUN_801EC3E4</code></strong> (overlay 0898) reads the current strike's power as <code>param_2[actor+0x1F4]</code>, where <code>param_2 = actor[+0x4C]</code> is the loaded art record's power run and <code>actor+0x1F4</code> is a strike cursor.</li>
     <li><code>FUN_8004AD80</code> / <code>FUN_80047430</code> zero the cursor; it increments per hit at <code>0x801EECE8</code>.</li>
   </ol>
   <p>The summon kernel <code>FUN_801DD0AC</code> is the separate path that handles specials, through the <a href="move-power.html">move-power table</a>.</p>
-  <p>Every art in the SCUS arts-name table resolves to one <code>record0</code> record whose <code>+0x24</code> holds power bytes matching the art's damage tier. The two Noa Hurricane-Kick holes and Gala's spirit-only Miracle (which carries no <code>+0x24</code> byte) reproduce.</p>
+  <p>Every art in the SCUS arts-name table resolves to one <code>record0</code> record whose <code>+0x24</code> holds power bytes matching the art's damage tier. The exceptions are the two empty Noa Hurricane Kick slots and Gala's spirit-only Miracle, which has no <code>+0x24</code> byte.</p>
   <p>There is no display copy of the power. Editor: <code>legaia_arts_patch::arts_power</code> (CLI <code>legaia-patcher arts</code>, <code>--arts-power COMBO=VALUE</code>; see <a href="../tooling/randomizer.html">randomizer</a>).</p>
 
   <h3 id="indexed-by-constant">Record index</h3>
-  <p id="record-art-records-are-indexed-by-action-constant">The <code>0xD0</code>-stride array is indexed by <a href="#action-constants">action constant</a>, not packed by inputtable art:</p>
+  <p id="record-art-records-are-indexed-by-action-constant">The <code>0xD0</code>-stride array is indexed by <a href="#action-constants">action constant</a>, so it also has records for actions the player cannot enter:</p>
 <pre><code>record_off = art_block_base + (c - 0x10) * 0xD0</code></pre>
   <p>That has four consequences:</p>
   <ul class="bullets">
-    <li>Constants <code>0x19</code> / <code>0x1A</code> (the two Art Starters) land on the two records named <code>"Starter"</code>, <code>0x1B</code> on the character's Miracle Art (the record with the Miracle command string at <code>+0</code>), and regular arts follow at <code>0x1B + display index</code>.</li>
-    <li>Super Art finishers have records here, at <code>0x2B..0x2F</code> (Vahn, Gala) and <code>0x2E..0x32</code> (Noa) - the constants <code>super_art.rs</code> carries as each Super's <code>finisher</code>. The <code>+0x10</code> name is the Super Art's English name (<em>Tri-Somersault</em>, <em>Neo Static Raising</em>, &hellip;) and <code>+0x24</code> holds real power tiers, so a Super Art's damage is ordinary art-record data.</li>
-    <li>A Super Art record has no combo. Its <code>+0</code> is a one-byte stub, shorter than any real three-direction input, so a combo-keyed lookup never lands on one.</li>
-    <li>Some records are reachable by neither route. Vahn's and Gala's <code>0x2A</code> and Noa's <code>0x2C</code> / <code>0x2D</code> carry named records with power bytes but have no arts-name-table row and no combo.</li>
+    <li>Constants <code>0x19</code> / <code>0x1A</code> (the two Art Starters) select the two records named <code>"Starter"</code>, <code>0x1B</code> on the character's Miracle Art (the record with the Miracle command string at <code>+0</code>), and regular arts follow at <code>0x1B + display index</code>.</li>
+    <li>Super Art finishers have records here, at <code>0x2B..0x2F</code> (Vahn, Gala) and <code>0x2E..0x32</code> (Noa) - the constants listed in <code>super_art.rs</code> as each Super's <code>finisher</code>. The <code>+0x10</code> name is the Super Art's English name (<em>Tri-Somersault</em>, <em>Neo Static Raising</em>, …) and <code>+0x24</code> contains its power bytes, so a Super Art's damage is ordinary art-record data.</li>
+    <li>A Super Art record has no combo. Its <code>+0</code> is a one-byte stub, shorter than any real three-direction input, so a lookup by combo never finds one.</li>
+    <li>Some records cannot be reached by constant range or by combo. Vahn's and Gala's <code>0x2A</code> and Noa's <code>0x2C</code> / <code>0x2D</code> have names and power bytes but no arts-name-table row and no combo.</li>
   </ul>
-  <p>The mapping comes off the queue-builder <code>FUN_801EED1C</code>, which emits a matched art's constant as its row <code>+ 0x18</code> (<code>addiu v1,t3,0x18</code> then <code>sb v1,0x1df(v0)</code> at <code>0x801EF6F0</code> / <code>0x801EF6F8</code>); the array's first parseable record sits eight records ahead of row 0.</p>
+  <p>The mapping comes from the queue builder <code>FUN_801EED1C</code>, which emits a matched art's constant as its row <code>+ 0x18</code> (<code>addiu v1,t3,0x18</code> then <code>sb v1,0x1df(v0)</code> at <code>0x801EF6F0</code> / <code>0x801EF6F8</code>); the array's first parseable record sits eight records ahead of row 0.</p>
   <p>Editors: <code>legaia_arts_patch::super_art_power</code> (locate + edit by constant, name-validated) and <code>legaia_arts_patch::arts_power</code> (combo-keyed).</p>
 </section>
 
@@ -197,10 +197,10 @@
       <tr><td><code>0x03</code></td><td>Attack</td></tr>
       <tr><td><code>0x04</code></td><td>Spirit</td></tr>
       <tr><td><code>0x05</code></td><td>Escape</td></tr>
-      <tr><td><code>0x06</code></td><td>No party path stages it: across the disc the only immediate <code>6</code> stored into <code>+0x1DA</code> is three cast modules' own caster (PROT 0961, 0962, 0966), and the reaction map takes tags <code>2..5</code> / <code>0xB</code></td></tr>
+      <tr><td><code>0x06</code></td><td>No party code uses it: across the disc the only immediate <code>6</code> stored into <code>+0x1DA</code> is for the caster in three cast modules (PROT 0961, 0962, 0966), and the reaction map takes tags <code>2..5</code> / <code>0xB</code></td></tr>
       <tr><td><code>0x07</code></td><td>Faint Animation 1</td></tr>
       <tr><td><code>0x08</code></td><td>Faint Animation 2</td></tr>
-      <tr><td><code>0x09</code></td><td>Summon invoke: state <code>0x32</code> stages it as it hands over to <code>0x33</code> (<code>0x801E4A0C..0x801E4A14</code>)</td></tr>
+      <tr><td><code>0x09</code></td><td>Summon invoke: state <code>0x32</code> stages it when it moves to state <code>0x33</code> (<code>0x801E4A0C..0x801E4A14</code>)</td></tr>
       <tr><td><code>0x0A</code></td><td>Item / Magic Animation</td></tr>
       <tr><td><code>0x0B</code></td><td>Block Animation</td></tr>
       <tr><td><code>0x0C</code></td><td>Left</td></tr>
@@ -216,10 +216,10 @@
   </table></div>
 
   <h3 id="anim-id-space">Use as battle animation ids</h3>
-  <p>These constants double as the <strong>battle anim-id space</strong>. The action state machine's strike loop stages each queue byte into <code>actor[+0x1DA]</code>, and the anim commit <code>FUN_8004AD80</code> resolves it (<a href="battle-data-pack-animations.html#battle-animations">battle data pack &sect; Battle animations</a>):</p>
+  <p>These constants are also the <strong>battle animation ids</strong>. The action state machine's strike loop stages each queue byte into <code>actor[+0x1DA]</code>, and the anim commit <code>FUN_8004AD80</code> resolves it (<a href="battle-data-pack-animations.html#battle-animations">battle data pack &sect; Battle animations</a>):</p>
   <ul class="bullets">
     <li>Directions <code>0x0C..0x0F</code> index the runtime action table directly. Those four slots are swing records spliced from the equipped-item sections at battle init.</li>
-    <li>Ids <code>&gt;= 0x10</code> (starters, arts) materialize a record from the per-character art block into dynamic table slot <code>0x10</code> / <code>0x11</code> - the on-disc "Empty Slots".</li>
+    <li>Ids <code>&gt;= 0x10</code> (starters, arts) load a record from the per-character art block into dynamic table slot <code>0x10</code> / <code>0x11</code> - the on-disc "Empty Slots".</li>
     <li>Art ids <code>0x1B+</code> also drive the HUD art-name display and <code>FUN_8004C650(char, id - 0x1B)</code>.</li>
     <li>Ids <code>0x11..0x18</code> reappear at runtime in <code>actor[+0x1DB]</code> (last staged id), where the battle camera driver <code>FUN_801D5854</code> dispatches per-art camera variants.</li>
   </ul>
@@ -257,7 +257,7 @@
 
   <h3 id="art-anim-data">Art Anim Data</h3>
   <p>The art record's <code>anim_index</code> byte selects the animation record played when the art fires, indexing a per-character animation table. Slot <code>0</code> is always Spirit and slot <code>3</code> always Art Starter; some slots are holes. Most records reference one anim slot; a few (Hurricane Kick on Noa) use the <code>anim_extra</code> bytes to chain into a continuation slot.</p>
-  <p>The schema places <code>anim_index</code> at record offset <code>+16</code>, which is where the confirmed layout has the name field - see the <a href="#fixed-prefix">prefix note</a>. API: <code>legaia_art::art_anim_name(character, anim_index)</code>.</p>
+  <p>The schema places <code>anim_index</code> at record offset <code>+16</code>, but the confirmed layout has the name field there - see the <a href="#fixed-prefix">prefix note</a>. API: <code>legaia_art::art_anim_name(character, anim_index)</code>.</p>
   <details class="disclosure">
     <summary>Table: animation slot &rarr; art, per character</summary>
     <div class="disclosure-body">
@@ -312,23 +312,23 @@
     <li><b>Tokenize</b><span>Tail-first: each matched art overwrites its last arrow with a Starter (<code>0x19</code>) and inserts its constant; leading arrows stay, so one arrow can belong to two arts. Restarts after every match.</span></li>
     <li><b>Queue</b><span><code>19 27 0F 19 1F 0E 19 27</code> in <code>actor[+0x1DF]</code>: Starter Somersault Up Starter Cyclone Down Starter Somersault.</span></li>
     <li><b>Find at tail</b><span>Table <code>0x801F6524</code>: the last art of the Find string must be the last action in the queue, and every art in it must be non-NEW (its AP cost is paid).</span></li>
-    <li><b>Replace</b><span>Table <code>0x801F65E8</code>: <code>19 27 0F 19 1F 0E 1A 2B 2B 2B</code> - &hellip; SpecialStarter, Tri-Somersault &times; 3 hits. The Super Art charges no AP of its own; its cost is the chain's sum.</span></li>
+    <li><b>Replace</b><span>Table <code>0x801F65E8</code>: <code>19 27 0F 19 1F 0E 1A 2B 2B 2B</code> - … SpecialStarter, Tri-Somersault × 3 hits. The Super Art has no AP cost of its own; the player pays the sum of the arts in the chain.</span></li>
   </ol>
   <p>The two tables are resident overlay data, 15 entries each and capture-validated; per-character copies (5 each) are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/art/src/super_art.rs"><code>crates/art/src/super_art.rs</code></a>.</p>
-  <p>Each Super Art has its own art record, addressed by its finisher constant (<a href="#indexed-by-constant">above</a>), with its name at <code>+0x10</code> and power bytes at <code>+0x24</code>. It has no input combo and no row in the <a href="#arts-name-table">arts-name table</a>, so it carries no AP number and no menu command string. Patcher knob: <code>--super-art-power</code> (<a href="../tooling/randomizer.html#super-art-damage-power">randomizer</a>).</p>
+  <p>Each Super Art has its own art record, found by its finisher constant (<a href="#indexed-by-constant">above</a>), with its name at <code>+0x10</code> and power bytes at <code>+0x24</code>. It has no input combo and no row in the <a href="#arts-name-table">arts-name table</a>, and therefore no AP number and no menu command string. Patcher knob: <code>--super-art-power</code> (<a href="../tooling/randomizer.html#super-art-damage-power">randomizer</a>).</p>
 
   <h3 id="super-the-connectors-come-from-the-tokenizer">Super Art connectors</h3>
-  <p>The direction bytes between arts in a Find pattern (<code>0F</code> / <code>0E</code> above) are not typed between the arts. They are what the retail tokenizer leaves behind:</p>
+  <p>The player does not type the direction bytes between arts in a Find pattern (<code>0F</code> / <code>0E</code> above). They are arrows that the retail tokenizer leaves in the queue:</p>
   <ul class="bullets">
     <li><code>FUN_801EED1C</code>'s normalisation loop (<code>0x801EF2EC..0x801EF858</code>) keeps the leading arrows of each matched art. It walks tail-first (<code>s8</code> counts down from 15) and restarts at <code>s8 + 1</code> after every match. <code>&uarr;&darr;&uarr;</code> alone becomes <code>0F 0E 19 27</code>. Port: <code>legaia_art::tokenize</code>.</li>
-    <li>A Super's Find pattern is what its <strong>physical input</strong> tokenizes to. Tri-Somersault's is <code>&uarr;&darr;&uarr;&uarr;&uarr;&darr;&uarr;</code>: seven arrows, with Somersault (0..2), Cyclone (1..4) and Somersault (4..6) overlapping.</li>
+    <li>A Super's Find pattern is the result of tokenizing its <strong>physical input</strong>. Tri-Somersault's is <code>&uarr;&darr;&uarr;&uarr;&uarr;&darr;&uarr;</code>: seven arrows, with Somersault (0..2), Cyclone (1..4) and Somersault (4..6) overlapping.</li>
     <li>A captured resident queue <code>0F 0E 19 27 0F 19 1F 0E 1A 2B 2B 2B</code> is that input tokenized then tail-replaced.</li>
   </ul>
   <aside class="callout callout-trap">
     <p class="callout-title">Triggering a Super Art</p>
-    <p>Laying the three arts end to end (<code>&uarr;&darr;&uarr; &darr;&uarr;&uarr;&uarr; &uarr;&darr;&uarr;</code>) tokenizes to four arts and does not trigger.</p>
+    <p>Entering the three arts one after another (<code>&uarr;&darr;&uarr; &darr;&uarr;&uarr;&uarr; &uarr;&darr;&uarr;</code>) tokenizes to four arts and does not trigger.</p>
   </aside>
-  <p>Every retail Super derives to a unique shortest input of 7..=9 arrows. Fourteen of fifteen agree with the independent walkthrough table; Dragon Fangs' printed six-arrow input drops one and never performs Swan Driver, where the derived <code>&uarr;&darr;&uarr;&uarr;&uarr;&darr;&darr;</code> does.</p>
+  <p>Every retail Super has a unique shortest input of 7..=9 arrows. Fourteen of the fifteen agree with the independent walkthrough table. The walkthrough's six-arrow input for Dragon Fangs is missing an arrow and does not perform Swan Driver; the derived input <code>&uarr;&darr;&uarr;&uarr;&uarr;&darr;&darr;</code> does.</p>
   <table class="stack">
     <thead><tr><th>Character</th><th>Super Art</th><th>Chain</th><th>Input</th><th>AP</th></tr></thead>
     <tbody>
@@ -357,7 +357,7 @@
 
 <section class="doc-section" id="arts-name-table" data-doc-sub="arts-name-table-dat_80075ec4">
   <h2>Arts-name table</h2>
-  <p>The display names and AP costs of every Tactical Art live in a static table in <code>SCUS_942.54</code> at <code>DAT_80075EC4</code>. Its records are 20 bytes (<code>0x14</code>), sorted by character.</p>
+  <p>The display names and AP costs of every Tactical Art are in a static table in <code>SCUS_942.54</code> at <code>DAT_80075EC4</code>. Its records are 20 bytes (<code>0x14</code>), sorted by character.</p>
   <div class="byte-map" role="img" aria-label="Arts-name table record, 20 bytes: character, art index, AP cost and padding bytes, tier halfword at 4, zero halfword at 6, glyph pointer at 8, name pointer at 0xC, aux pointer at 0x10">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">char</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">index</span><span class="bm-size">u8</span></div>
@@ -387,12 +387,12 @@
   <p>The MES interpreter's <code>0xC5</code> substitution code reads this table (<a href="mes.html#bytecode-encoding">mes</a>): operand <code>XX</code> keys it as <code>(character = XX&gt;&gt;6, art index = XX&amp;0x3F)</code>. The expander <code>FUN_80036514</code> scans the records matching <code>(record[+0], record[+1])</code> and returns the <code>+0xC</code> name pointer (<code>(&amp;PTR_DAT_80075ED0)[match_index * 5]</code>).</p>
 
   <h3 id="name-table-ap">AP byte (<code>+2</code>)</h3>
-  <p id="name-table-the-ap-byte-is-a-display-mirror">The <code>+2</code> byte is not what the battle engine spends. The battle path <em>computes</em> the cost as <code>multiplier x command_count</code>, the multiplier taken from three code immediates keyed on the art's position in its character's list. For all 45 arts the byte equals that product, Noa's index gap included; retail keeps the two consistent by authoring.</p>
-  <p>Its single reader in the whole image is <code>lbu a0,0x2(s2)</code> at <code>0x801D4524</code>, inside the menu overlay's status-panel renderer <code>FUN_801D33D8</code> (PROT 0899), which halves it under the actor's <code>0x800</code> flag and draws a 3-cell decimal.</p>
-  <p>The AP bytes agree with the curated <a href="../reference/gamedata.html"><code>gamedata</code></a> arts table for every matched art, making this table the on-disc provenance for that table's <code>ap</code> column and the canonical art display order. Derivation, both call sites and the patcher that moves both: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge &sect; What an art costs in AP</a>.</p>
+  <p id="name-table-the-ap-byte-is-a-display-mirror">The battle engine does not use the <code>+2</code> byte for the cost. The battle path <em>computes</em> the cost as <code>multiplier x command_count</code>, and takes the multiplier from three constants in the code, chosen by the art's position in its character's list. The byte equals that product for all 45 arts, including those after Noa's index gap, but no code keeps the two consistent.</p>
+  <p>Its single reader in the whole image is <code>lbu a0,0x2(s2)</code> at <code>0x801D4524</code>, inside the menu overlay's status-panel renderer <code>FUN_801D33D8</code> (PROT 0899), which halves it when the actor's <code>0x800</code> flag is set and draws a 3-cell decimal.</p>
+  <p>The AP bytes agree with the curated <a href="../reference/gamedata.html"><code>gamedata</code></a> arts table for every matched art. This table is therefore the on-disc source for that table's <code>ap</code> column and for the display order of the arts. Derivation, both call sites and the patcher that moves both: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge &sect; What an art costs in AP</a>.</p>
 
   <h3 id="name-table-tier">Tier halfword (<code>+4</code>)</h3>
-  <p id="name-table-4-is-authored-data-with-no-runtime-reader">The <code>+4</code> halfword is authored data the runtime never consults: it has zero readers across <code>SCUS_942.54</code> and 80 based overlay images. Two sweeps say so:</p>
+  <p id="name-table-4-is-authored-data-with-no-runtime-reader">The runtime never reads the <code>+4</code> halfword. It has zero readers across <code>SCUS_942.54</code> and 80 overlay images with known load addresses. Two sweeps show this:</p>
   <ul class="bullets">
     <li>Eight sites materialise the table base (<code>addiu rX, rY, 0x5ec4</code>). Following every load whose base register descends from one of them, with the displacement tracked through the <code>addiu</code>/<code>addu</code>/<code>sll</code> chain, reaches the record only at <code>+0</code>, <code>+1</code>, <code>+2</code> (at <code>0x801D4524</code>), <code>+8</code>, <code>+0xC</code> and <code>+0x10</code>. Nothing loads <code>+4</code> or <code>+6</code>.</li>
     <li>A five-form address sweep for <code>0x80075EC8</code> finds no word, jump, branch or materialisation pair in any image.</li>
@@ -418,8 +418,8 @@
   </table></div>
   <p>The value matches none of the art's other numbers:</p>
   <ul class="bullets">
-    <li>Not an AP mirror: Noa's 70-AP and Vahn's 50-AP index-1 arts both carry <code>50000</code>, and Gala's index-3 and index-4 arts share AP <code>30</code> across <code>30000</code> and <code>15000</code>.</li>
-    <li>Not the input count: Five-input arts appear at both <code>40000</code> (Fire Blow) and <code>10000</code> (Cyclone), and Tempest Break's seven inputs sit below the six-input band.</li>
+    <li>Not an AP mirror: Noa's 70-AP and Vahn's 50-AP index-1 arts both have <code>50000</code>, and Gala's index-3 and index-4 arts share AP <code>30</code> across <code>30000</code> and <code>15000</code>.</li>
+    <li>Not the input count: Five-input arts appear at both <code>40000</code> (Fire Blow) and <code>10000</code> (Cyclone), and Tempest Break, with seven inputs, has a lower value than the six-input arts.</li>
     <li>Not damage power: that is the art record's <code>+0x24</code> run.</li>
   </ul>
 
@@ -437,19 +437,19 @@
   <ul class="bullets">
     <li>A one-off <code>0xFF XX</code> marker (<code>0xFF06</code> for regular arts, <code>0xFF09</code> for Miracle arts) is not a direction, and its position varies (it can sit mid-combo).</li>
     <li>The string stores the <strong>physical</strong> direction, with the same <code>Left=1 / Right=2 / Down=3 / Up=4</code> codes as the art records. The logical action (Arms / Ra-Seru) depends on the character's handedness; Noa's are swapped.</li>
-    <li>The disc corrects a walkthrough error the curated <code>arts.toml</code> once carried: Vahn's <em>Hyper Elbow</em> is <code>L R L</code>, not <code>Arms / Ra-Seru / High</code>.</li>
+    <li>On the disc, Vahn's <em>Hyper Elbow</em> is <code>L R L</code>. The walkthrough's <code>Arms / Ra-Seru / High</code> is wrong.</li>
   </ul>
   <p>Parser: <code>legaia_art::arts_table::parse_from_scus</code>; CLI <code>art arts-table</code>.</p>
 
   <h3 id="name-table-validation-oracle">Check against the command sources</h3>
-  <p>The glyph string is byte-exact ground truth, so two disc-gated tests check the derived command sources against it.</p>
+  <p>The glyph string comes straight from the disc, so two disc-gated tests check the other command sources against it.</p>
   <p><code>legaia_art::parse_record</code>: <code>legaia_art::ArtsOracle::by_command(character, &amp;commands)</code> resolves a decoded command sequence to a named art. The test <code>crates/art/tests/arts_table_real.rs</code> synthesises each art's record-opening bytes from its ground-truth command sequence, runs them through <code>parse_record</code>, and asserts the decode round-trips through the oracle. This confirms the <code>1=L,2=R,3=D,4=U</code> command decode. The rest of the prefix is not covered.</p>
   <p>The curated <code>legaia-gamedata</code> <code>arts.toml</code> <code>ap</code> + <code>directions</code> columns. <code>crates/gamedata/tests/arts_scus_oracle.rs</code> checks them in two parts:</p>
   <ul class="bullets">
-    <li>Each regular, hyper and miracle art is joined to its SCUS row by action constant (<code>index = constant - 0x1B</code>) and checked for name, AP, directions and the miracle flag, with every SCUS row required to have a curated art.</li>
+    <li>Each regular, hyper and miracle art is joined to its SCUS row by action constant (<code>index = constant - 0x1B</code>) and checked for name, AP, directions and the miracle flag, and every SCUS row must have a curated art.</li>
     <li>Each Super Art's directions must be the input the retail tokenizer turns into its trigger pattern, and its AP the sum of its chain's.</li>
   </ul>
-  <p>There is no allowlist: each walkthrough error found is corrected in the curated table.</p>
+  <p>The test allows no exceptions: each walkthrough error found is corrected in the curated table.</p>
 </section>
 
 <section class="doc-section" id="runtime-cue-playout">
@@ -460,7 +460,7 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>The fixed fields are read off the overlay damage kernel, queue builder and cue player's disassembly; the Super tables are validated against a captured resident queue, and every record's command bytes agree with the SCUS name table's glyph strings.</p>
+  <p>The fixed fields are read from the disassembly of the overlay's damage kernel, queue builder and cue player; the Super tables are validated against a captured resident queue, and every record's command bytes agree with the SCUS name table's glyph strings.</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Part</th><th>Level</th><th>Basis</th></tr></thead>
     <tbody>

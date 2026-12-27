@@ -28,9 +28,30 @@ pub struct MenuTextTables {
     /// the equipment slot templates and stat labels, per-id kind and bonus
     /// record ([`crate::shop::ItemDetailTables`]).
     pub item_detail: Option<crate::shop::ItemDetailTables>,
+    /// The Equip candidate list's Remove row
+    /// ([`legaia_ui_formats::screen_elements::remove_row_label`]).
+    pub remove_row: Option<String>,
 }
 
 impl MenuTextTables {
+    /// Fold the item and spell text's `oe` pairs as the French executable
+    /// draws them ([`legaia_font::fold_oe`]).
+    pub fn fold_oe(&mut self) {
+        let f =
+            |s: &str| legaia_font::bytes_text(&legaia_font::fold_oe(&legaia_font::text_bytes(s)));
+        if let Some(t) = &mut self.item_names {
+            t.map_text(f);
+        }
+        if let Some(t) = &mut self.spell_names {
+            t.map_text(f);
+        }
+        if let Some(t) = &mut self.item_detail {
+            for d in &mut t.desc {
+                *d = legaia_font::fold_oe(d);
+            }
+        }
+    }
+
     /// Parse all three tables out of a `SCUS_942.54` image (each
     /// best-effort).
     pub fn from_scus(scus: &[u8]) -> Self {
@@ -50,6 +71,7 @@ impl MenuTextTables {
                 .collect(),
             drop_line: legaia_ui_formats::screen_elements::drop_line_template(scus),
             item_detail: crate::shop::ItemDetailTables::from_scus(scus),
+            remove_row: legaia_ui_formats::screen_elements::remove_row_label(scus),
         }
     }
 

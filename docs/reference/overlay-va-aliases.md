@@ -201,9 +201,8 @@ precisely at `0x801E5000`:
 | `0x801E5668` / `0x801E573C` (+ `801e57f0`) | 0898 own code | `- 0x167E8` |
 | `0x801E4000` / `0x801E4470` / `0x801E4A8C` / `0x801E5134` (`overlay_0897_` program) / `0x801E5338` / `0x801E5B4C` | 0897 own content **at the printed VA** - these prints are correct | printed |
 
-So the two addresses this section once left open are 0897 own-content after
-all - and they are *data*, which is why no stream match could decide them:
-the words themselves did, at full strength. `0x801E5134` is the aliasing
+Both addresses are 0897's own content, and they are *data*, so no stream match could
+decide them; the words themselves match at full strength. `0x801E5134` is the aliasing
 exemplar: two dumps print the same VA from different programs, one correct
 (a real field routine) and one a phantom of 0898's `0x801CE94C`.
 
@@ -229,8 +228,8 @@ while the body prints `0xE818` low - which puts the target `0xE818` past the
 printed body and makes it read as a call out to a shared placer. There is
 none: `0x801E5AE8` is this routine's own inline placer at `+0xE0`. The only
 dump answering for that VA is a four-instruction stub in the mis-based
-`overlay_0896_bat_back_dat` image, which is why the classifier flags it
-PHANTOM - a second mis-based image answering for a VA neither owns.
+`overlay_0896_bat_back_dat` image, so the classifier flags it PHANTOM: a second
+mis-based image has a dump for a VA that neither image owns.
 Decoded in [`field-menu/equip.md`](../subsystems/field-menu/equip.md#manual-equip-applier-fun_801e5a08).
 
 ### `0x8020D05C`
@@ -286,15 +285,15 @@ instance of the untagged battle band (`- 0x1F7E8`).
 **The image's link base is `0x801D4DF0`**, recovered from its own call graph
 (ten corroborating `jal` targets, all 218 internal `j` landing in-file, three
 in-image VA word runs), so a printed address in either program re-keys to a
-real VA by way of the file offset: `file + 0x801D4DF0`. That is what makes the
-two cross-checks below one function rather than two - file `+0xD1C` is
-`0x801D5B0C`. It is **not** a runtime address on this disc: nothing here loads
+real VA by way of the file offset: `file + 0x801D4DF0`. The two cross-checks below are
+therefore one function: file `+0xD1C` is `0x801D5B0C`. It is **not** a runtime address
+on this disc: nothing here loads
 the image, and zero of its 322 SCUS-range calls reach a `SCUS_942.54` function
 entry, so these VAs name places in a foreign build's address space and the
 corpus holds no dump taken at the base
 ([`static-overlay-pipeline.md`](../tooling/static-overlay-pipeline.md#a-resolution-ratio-is-not-a-base-test)).
-Its functions therefore have addresses and no write-ups, which is why
-[`functions.md`](functions.md) carries a note about the image instead of rows.
+Its functions therefore have addresses and no write-ups, and
+[`functions.md`](functions.md) has a note about the image instead of rows.
 
 The trap the split creates: five tagged dumps print in
 `0x801C9000..0x801CE818`, where the untagged rule reads "`+ 0x5818` = field" -

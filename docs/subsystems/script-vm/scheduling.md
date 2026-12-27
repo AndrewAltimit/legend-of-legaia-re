@@ -20,8 +20,7 @@ worst). A PCSX-Redux count of `FUN_801DE840` entries against vsyncs
 finds every dispatcher entry on a vsync the walk ran on, one walk every
 `DAT_1F800393` vsyncs, across `bubu2`, `dolk2`, `jiji`, `map01`, `nilboa`,
 `stone` (whose step moves between 3 and 4 inside the capture) and `town0b`. A
-field scene never runs at step 1: the scene loader `FUN_801D6704` floors the
-step at 2. A script context therefore runs one slice every `DAT_1F800393`
+field scene never runs at step 1: the scene loader `FUN_801D6704` sets a minimum of 2. A script context therefore runs one slice every `DAT_1F800393`
 vsyncs, and an op that times itself credits the step's worth at each visit
 (op `0x4A` adds `DAT_1F800393` to `ctx[+0x54]`).
 
@@ -41,8 +40,7 @@ slice is the actor walk `FUN_8002519C` reaching it; the field init
 `FUN_801D6704` runs the slice from the MAN loader (`FUN_8003AEB0` ->
 `FUN_8003AB2C`) and calls no actor walk, so the record first runs on the
 first mode-`3` frame. The films read it so: the credits record `map01`
-spawns behind `town0e` `P2[6]` leaves the player at `(16320, 16320)` through
-the black and teleports him to `(12352, 3264)` on the first field frame, and
+spawns behind `town0e` `P2[6]` leaves the player at `(16320, 16320)` while the screen is black and teleports him to `(12352, 3264)` on the first field frame, and
 `uru` -> `urudre1` holds him at `(8256, 8256)` until its first frame. The port
 installs such a record during the hold and steps it first on the field's
 first tick (`SceneHost::install_pending_record_spawns`). Its words then land
@@ -68,7 +66,7 @@ inline - so a scene's whole entry prologue executes inside the load frame, and
 its per-frame body (the tail that jumps back over a `0x21`) executes once per
 frame thereafter. The install slice carries one extra gate the per-frame runner
 does not: `0x8003AD18` enters the loop only when that first opcode is `0x24` or
-`0x25`, so a record opening on anything else runs no load-frame slice at all.
+`0x25`, so a record that starts with any other byte runs no slice in the load frame.
 `town01`'s is the readable example: the prologue starts BGM
 2016, clears the two story-flag banks, and 32 instructions later stops the BGM
 again on a first visit, all before anything is drawn; the body that follows is
@@ -77,7 +75,7 @@ parameters. Stepping the system script one instruction per frame is therefore
 wrong on both counts: the track would be audible and the camera zones would
 update at 3 Hz. Port: `World::step_field_frame_slice`.
 
-The same install slice runs over every **placement** record (`FUN_8003A1E4`,
+The same kind of install slice runs for every **placement** record (`FUN_8003A1E4`,
 same `0x24`/`0x25` first-opcode gate), and its consequence for actors is
 positional: a spawn prologue's `SysFlag.Test` chain picks an arm, and an arm
 ending in an own-context move (`0x4C 0x51` NPC run, or a bare `0x23`) teleports
@@ -88,32 +86,26 @@ them across town, and parks its dev flag-controller record the same way. A
 consumer that reads the header tile without the pre-run draws coincident actor
 pairs and dev records retail never shows. Static resolver (branch-following,
 cold or supplied flags): `man_field_scripts::placement_spawn_relocation`,
-applied by `npc_catalog`; roster pinned against a live fresh-game capture's
-actor list (`_DAT_8007C354`).
+applied by `npc_catalog`; the result is checked against the actor list of a live capture of a new game (`_DAT_8007C354`).
 
 A spawn section can also end in a **compass walk on its own actor**. The
 `0x37` / `0x41` arm halts the context and seats the op on `+0x94`, but it
 hands back the PC past the op, and the load slice stops only on an executed
 `0x21`, an unmoved PC or a sub-`0x20` byte (`0x8003A4C4..0x8003A4F4`), so it
 runs on into the ops after the walk. The walk itself is the kernel's:
-`FUN_8003BC08` runs `FUN_8003774C` on every tick the halt bit holds, and the
-landing clears it. Shop and counter staff use it to stand on a tile corner
+`FUN_8003BC08` runs `FUN_8003774C` on every tick the halt bit holds, and the end of the walk clears it. Shop and counter staff use it to stand on a tile corner
 the `0x23` grid cannot name: `dolk` `P1[21]` is `25`, `23 64 4D`, `41 06 01`,
 `38 80 00` - seated on tile `(100, 77)` at `(12864, 9920)`, then `0x40` units
 along `+X` to `(12928, 9920)`, then turned to compass index `0`. The
 ropeway's two shopkeepers (`41 05 01`, `+X +Z`) and `izumi` `P1[1]`
-(`41 01 01` from its header tile, `-X -Z`) do the same. Retail RAM holds
-each node on the walked position with `+0x8C` / `+0x8D` still on the seat
-tile. A parked placement's walk lands it one step short of the park seat:
+(`41 01 01` from its header tile, `-X -Z`) do the same. In retail RAM each node is at the walked position while `+0x8C` / `+0x8D` still contain the original tile. A parked placement's walk lands it one step short of the park seat:
 `town01` `P1[36]` parks on `4C 51 7F 7F` and then runs `41 00 01`, so
 retail holds it at `(16320, 16256)`. A talk record's own walk is the same
 leg on the talker, and there the record does wait: the dispatcher refuses an
 extended op whose resolved target carries `0x400` (`0x801DE90C..0x801DE944`;
 a plain op branches past the test at `0x801DE88C`), so the talk's next op on
 itself waits until the kernel lands it (`tunnelc`
-`P1[4]`, Xain's `41 07 C1`). Port: the pre-run and the talk runner arm the
-leg (`FieldNpcState::glide_legs`), `World::tick_field_npc_face_legs` steps
-it, and a talk holds on `InlineDialogue::own_turn` until it lands.
+`P1[4]`, Xain's `41 07 C1`). Port: the pre-run and the talk runner start the walk (`FieldNpcState::glide_legs`), `World::tick_field_npc_face_legs` steps it, and a talk waits on `InlineDialogue::own_turn` until it ends.
 
 The load slice itself does not wait on its own walk. The refusal reads the
 scene word `*(_DAT_801C6EA4) + 8` before the caller's id
@@ -122,19 +114,16 @@ scene word `*(_DAT_801C6EA4) + 8` before the caller's id
 binds (`0x8003B73C`, dropped at `0x8003B928`); op `4C D2`'s respawn and op
 `4C C3`'s re-seat raise it the same way. `suimon`'s Water Gate Controller
 (`P1[4]`) depends on it: `41 05 01`, then `CC 0E 40 00 00 00 00` (render
-scale `0`) and `B1 0E 15` (no drop shadow) on its own id, then the `0x21`
-that ends the slice in front of the talk text at `+0x28`. A retail capture
+scale `0`) and `B1 0E 15` (no drop shadow) on its own id, then the `0x21` that ends the slice before the talk text at `+0x28`. A retail capture
 of the scene shows no figure at the controller. Port:
-`FieldHaltHost::spawn_bracket`, up while `entry_prerun` or `object_prerun`
-is; disc-gated in `engine-scene-host/tests/suimon_controller_disc.rs`.
+`FieldHaltHost::spawn_bracket`, set while `entry_prerun` or `object_prerun` is set; disc-gated test in `engine-scene-host/tests/suimon_controller_disc.rs`.
 
 Two other spawn sections on the disc poke their own halted actor inside the
 bracket, and both reach the same state a later frame would have given them.
 `jagaroom`'s six statue triggers (`P1[2..=7]`) seat themselves with a
 run-to-tile, aim the halt-acquire at their own id (`CC <self> 85 00 00 26`,
 facing flat `0x26`) and raise their no-shadow bit (`B1 <self> 15`);
-`jagaroom_field_door_hop` holds all six with `+0x10` bits 21 and 22 up, the
-halt down, each heading the bearing to that figure
+`jagaroom_field_door_hop` shows all six with `+0x10` bits 21 and 22 set and the halt bit clear, each facing that figure
 (`engine-scene-host/tests/jagaroom_statue_spawn_disc.rs`). `geremi` `P1[58]`,
 with `0x1C3` up, steps a compass leg (`41 02 01`) and then clears its
 party-bank bit and binds scene clip `31` on its own id. A sweep of every
@@ -149,8 +138,7 @@ while the scene system script (`FUN_8003AB2C`, `0x8003BAD8`) and the object
 binds (`FUN_8003A55C`) run either way. So a spawn section's story-flag write
 lands on every MAN-loading entry and on no same-scene reload that keeps the
 MAN resident. `kor5`'s `P1[2]` `SET 0x619` shows both halves in captures: set
-at the card-boot entry, then cleared by `P2[4]` and never re-set across two
-post-battle reloads.
+at the card-boot entry, then cleared by `P2[4]` and not set again in two reloads after battles.
 
 Three consequences:
 
@@ -158,15 +146,12 @@ Three consequences:
   other; the list length is the only bound. A live capture of the opening
   chain shows ~30-40 nodes across the two populated lists, of which the ones
   carrying bit `0x100` each run their own slice every frame.
-- **Presenters are contexts too.** The narration crawl roller
-  (`FUN_80037174`) and the cutscene camera mover (`FUN_801DC0BC`) are ordinary
-  actors in `_DAT_8007C34C` with their own tick fns, so they advance in
-  parallel with the script that spawned them - the script never blocks on
+- **Text crawl and camera movers are separate actors.** The narration crawl roller
+  (`FUN_80037174`) and the cutscene camera mover (`FUN_801DC0BC`) are ordinary actors in `_DAT_8007C34C` with their own tick functions, so they run in parallel with the script that spawned them - the script never blocks on
   either. See [`cutscene.md`](../cutscene.md).
 - **Durations are display frames.** Op-`0x4A` `WAIT_FRAMES` adds
   `DAT_1F800393` - the adaptive frame-skip factor, i.e. the logic tick's `dt`
-  in display frames - to `ctx[+0x54]` per visit, the visit that reaches the op
-  included, and passes on the first visit whose sum reaches the operand
+  in display frames - to `ctx[+0x54]` per visit, including the first, and passes on the first visit where the sum reaches the operand
   (`0x801E09CC..0x801E0A00`). A wait of `N` at step `s` therefore holds its
   context for `s * (ceil(N / s) - 1)` display frames: `N` to within one game
   frame, and never more. An engine that steps a context every vsync credits
@@ -175,13 +160,13 @@ Three consequences:
 
 ## A touch's first slice
 
-The player's tick posts a touch and the touched record's context runs later in the same walk of the actor lists, so its first slice reads the pass's own held word `_DAT_8007B850`. `town01` P2[12] tests it first (`42 01 00 05 00`, Down, and hops off the ledge). The port runs that slice a tick after the touch, when the pad can have changed, so the record carries the touch tick's pad (`CutsceneTimeline::touch_pad`) into its first slice.
+The player's tick posts a touch and the touched record's context runs later in the same walk of the actor lists, so its first slice reads the held buttons of the same pass, `_DAT_8007B850`. `town01` P2[12] tests it first (`42 01 00 05 00`, Down) and makes the player hop off the ledge. The port runs that slice a tick after the touch, when the pad can have changed, so the record keeps the pad state of the touch tick (`CutsceneTimeline::touch_pad`) for its first slice.
 
 The same walk puts the placements and the placed objects behind that slice. A spawned record links into list `0x8007C34C`, ahead of the placements' list `_DAT_8007C354` and the objects the scene init links behind them, so every actor the first slice binds or starts still takes its own tick in that pass.
-The clip consumer `FUN_800204F8` re-points a new clip and steps it in the same call (`0x80020584..0x80020690`), and the `4C 51` seat calls it (`0x801E1A98`) before `FUN_801D81E0` relinks the actor to the list's tail, so a seated actor's first frame shows two steps of its new clip.
+The clip consumer `FUN_800204F8` re-points a new clip and steps it in the same call (`0x80020584..0x80020690`), and the `4C 51` op calls it (`0x801E1A98`) before `FUN_801D81E0` moves the actor to the end of the list, so the first frame of an actor placed this way shows two steps of its new clip.
 `town01` P2[4] opens on a walk-on: its `CC 46 51 ..` seat reads cursor `32` on retail's first frame (rate `8`, step `2`), and its release of Vahn's front door (`AC 00 01`) puts the door's first step in the same pass, which times the record's `AD 00 08` spin on the door's end latch.
 
-A touched record's poke of the player's clip (`A2 F8 <id>`) is the same consumer call (`sh v0,0x5e(s5)` then `jal 0x800204F8`, `0x801DEAAC..0x801DEAB4`), and the player's own tick has already run in that walk, so the bound clip takes exactly one step on the op's frame. `retock`'s innkeeper nods the player with `A2 F8 04` behind a picker confirm: retail's cursor reads `16` on that frame (rate `8`, step `2`) and the record's `AD F8 08` spin releases `14` vsyncs later. The talk runner steps the bound cursor and the drawn clip at the op (`World::step_inline_dialogue`); without the step the spin released a game frame late and the drawn clip trailed retail's through the nod.
+A touched record's poke of the player's clip (`A2 F8 <id>`) is the same consumer call (`sh v0,0x5e(s5)` then `jal 0x800204F8`, `0x801DEAAC..0x801DEAB4`), and the player's own tick has already run in that walk, so the bound clip takes exactly one step on the op's frame. `retock`'s innkeeper nods the player with `A2 F8 04` behind a picker confirm: retail's cursor reads `16` on that frame (rate `8`, step `2`) and the record's `AD F8 08` wait ends `14` vsyncs later. The talk runner steps the bound cursor and the drawn clip at the op (`World::step_inline_dialogue`); without the step the spin released a game frame late and the drawn clip trailed retail's through the nod.
 
 The port runs a walk-on record's first slice after the world's frame, past the frame's clip ticks (`World::step_walk_on_first_slice`). A placement whose clip the slice binds takes the bind's step at the op and owes the frame's tick, which runs when the slice ends under the control word the slice left; a placed object the slice releases or binds takes its tick there too (`World::tick_late_started_props`). On a spawning crossing (`World::walk_on_spawn_due`) the placements' streams wait for that slice and run behind it, so a slice that raises the system lock or engages the player stands them on the spawn frame as retail's does ([NPC facing](../field-locomotion/npcs.md#which-writer-wins)).
 
@@ -200,7 +185,7 @@ executing actor; `0xF8` names the player object.
 The port's runners route those ops case by case, and an op a runner does not
 route runs on the context the runner stands on:
 
-| Runner | Stands on | Routes onto the named actor |
+| Runner | Stands on | Ops redirected to the named actor |
 |---|---|---|
 | System script (`World::step_field`) | the `0xFB` context | seats, class bits, box tests, facings, and every actor-word op (`step_on_resolved_channel`) |
 | Placement pre-run | the placement's own channel | every extended op with a resolved channel |
@@ -212,7 +197,7 @@ route runs on the context the runner stands on:
 The actor-word ops are the clip `22`, the clip-control word `2B` / `2C` /
 `2D`, the morph arm `4B`, the ambient-tree install `34 3x` and the resolved-actor
 `4C` sub-ops ([menu-ctrl table](../script-vm-menuctrl.md#which-sub-ops-act-on-the-resolved-actor)).
-A player-aimed op that no runner models reaches the player through
+An op aimed at the player that no runner handles reaches the player through
 `field_step_routed` or the VM's `player_cflag` hook: the scale `CC F8 40`,
 the height and tilt words, the look turn, the clip rate `CC F8 41`, the
 party-bank and height-law bits, the shadow-drop bit `B1 F8 15` and the
@@ -220,13 +205,13 @@ ambient install `B4 F8 3x`.
 
 The disc-wide routing census
 (`crates/engine-scene-host/tests/field_route_census_disc.rs`) enters every
-field scene under a cold bank and a late milestone (or all thirty-six flag
+field scene with an empty flag bank and with that of a late milestone (or all thirty-six flag
 states), lets the system script and spawned records run, talks every talker
 to the end of its talk and touches every prop, and lists each op a runner
 stepped on its fall-through context. The routes it showed missing, each pinned
 in `crates/engine-scene-host/tests/field_context_routing_disc.rs`:
 
-- `koin1` `P1[0]` re-stages six objects with `CC 02..07 50 <model>`, the
+- `koin1` `P1[0]` changes the models of six objects with `CC 02..07 50 <model>`, the
   stage's light rig over the hall (models `98..103`, none of them the mesh
   its object's `.MAP` draw carries); on the system context the objects kept
   their `.MAP` meshes and the stage stood dark.
@@ -246,12 +231,11 @@ in `crates/engine-scene-host/tests/field_context_routing_disc.rs`:
   the talker's head; keyed off the stand-in's party-bank bit it turned the
   player's.
 - A talk's compass walk on the player (`C1 F8 02 82`, `bubu1` `P1[7]` and
-  `doman` `P1[15]`) glides the player and parks the talk until it lands.
+  `doman` `P1[15]`) glides the player and pauses the talk until the glide ends.
 - `suimon`'s Water Gate talk (`P1[4]`) plays the gate's clip with `A2 00 02`
   and moves the sluice objects with `CC 05..09 42 ..`.
 - `bylon` `P1[47]`'s talk sets the player's clip rate with `CC F8 41 ..`.
-- `town0b` `P1[36]`'s talk seats object 8 with `CC 08 51 1C ..`, as the
-  system script seats an object.
+- `town0b` `P1[36]`'s talk places object 8 with `CC 08 51 1C ..`, as the system script does.
 - A talk's `AB` / `AC <id> <bit>` on a placement writes that placement's
   clip-control word, which its clip tick reads every frame, and not only the
   cursor the talk times its waits on (`balden` `P1[4]`, `AB 1C 01`). Behind
@@ -260,8 +244,7 @@ in `crates/engine-scene-host/tests/field_context_routing_disc.rs`:
 
 - The player-aimed `B1 F8 0D` (the slow-fall class `0x2000`, which halves
   the floor glide; `town01` `P2[3]`) and `B1 F8 13` (the movement lock;
-  `conc` `P1[9]` and `suimon` `P1[4]`, ahead of a fade and a scene change)
-  land on the player's flag word.
+  `conc` `P1[9]` and `suimon` `P1[4]`, before a fade and a scene change) are written to the player's flag word.
 - A talk's own clip rate (`4C 41`, `CC <own id> 41`; `doman` `P1[15]`,
   `koin3` `P1[25]`, `ropeway2` `P1[33]`) reaches the talker's channel, whose
   `+0x6A` its clip tick reads.
@@ -274,8 +257,7 @@ runs `P1[0]` straight through the dispatcher (only when its first byte is
 `0x24` / `0x25`) and leaves after the op it ran was `0x21`
 (`0x8003AD58`), on a PC that did not move (`0x8003AD68`), or on a text byte
 (`0x8003AD84`). The loader `FUN_8003AEB0` calls it (`0x8003BAD8`) after the
-spawn loop, the object binds and the player's entry seat
-(`0x8003BAA4..0x8003BAC4`, from `_DAT_80073EF4` / `_DAT_80073EF8`), so the
+spawn loop, the object binds and the placing of the player (`0x8003BAA4..0x8003BAC4`, from `_DAT_80073EF4` / `_DAT_80073EF8`), so the
 slice's `CD F8` box tests read the arrival seat. Everything after that `0x21` -
 an entry's per-frame body, the region selector `0x19B..0x1AA`, an op-`0x44`
 spawn placed in the body - waits for the SM's passes, and the first frame runs
@@ -285,10 +267,8 @@ The engine's scene entry hands the world on to its host's staging (the live
 loop, a card load's hydration, a door's seat) before anything ticks, so the
 slice runs at the head of the first tick
 (`World::run_entry_script_install_slice`, from
-`World::step_install_slice_ahead_of_records`), ahead of the records and the
-player tick, and that tick's own system pass is the script's second, as
-retail's first frame is. Run as the tick's only pass, the engine stood one pass
-behind retail for the whole visit. `balden`'s slice seats `P1[62]` at tile
+`World::step_install_slice_ahead_of_records`), before the records and the player tick. That tick's own system pass is the script's second, as in the first frame of retail. Run as the tick's only pass, the engine stood one pass
+behind retail for the whole visit. `balden`'s slice places `P1[62]` at tile
 `(10, 105)` (`A3 55 0A 69`, `+0x1A8`) and sets `0x5B3` (`55 B3`, `+0x1F5`).
 The three opening legs install their cutscene records at scene entry, so
 `World::pre_run_entry_script` runs those legs' passes in the load frame up to
@@ -299,8 +279,7 @@ Port: `World::step_field_frame_slice` (the system-script gate,
 `FieldVmState::system_pass_open`), `World::field_scripts_held_for_battle`,
 `CutsceneTimeline::interaction_slot` (a boss-stager touch resumes the
 placement's own context and ends at its `0x21`; it is the same dialog-SM
-context, so it takes the state-1 face-the-player snap and holds that pose
-until the `0x21` teardown, `World::interaction_timeline_holds_talk_facing`),
+context, so the actor snaps to face the player in state 1 and keeps that pose until the `0x21` ends the interaction, `World::interaction_timeline_holds_talk_facing`),
 `World::drive_script_dialog`
 and `World::script_dialog_panel` (one box for the timeline and the helper
 contexts), and
@@ -312,8 +291,7 @@ normally cross-context as `B1 <id> 08`; it stores the bit and also makes the
 `+0x26 -> +0x5A` copy), the
 touch post `FUN_801D5B5C`, the record spawner `FUN_8003BDE0`
 (`0x8003C0A4`, a new partition-2 context) and the system SM `FUN_801DA51C`
-(`0x801DA7B8`); the placement install `FUN_8003A1E4` raises `0x01020000`
-(`0x8003A3A4..0x8003A3B4`) and leaves `0x100` down. Any other cross-context op
+(`0x801DA7B8`); the placement install `FUN_8003A1E4` sets `0x01020000` (`0x8003A3A4..0x8003A3B4`) and leaves `0x100` clear. Any other cross-context op
 runs on the caller's slice against the target's context. So a cutscene that pokes, walks
 or places a townsperson never runs that townsperson's talk body: `dolk2`'s
 Noa (`P1[2]`) would set `0x2FE`, and the `town01` opening's `P1[10]` /

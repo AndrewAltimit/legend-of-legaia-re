@@ -184,8 +184,8 @@ with stubbed retail helpers; the runtime check is the PCSX-Redux probe
 
 ## Enemy ally (charm)
 
-`enemy_ally` module. On a per-battle chance (`--enemy-ally`, `--enemy-ally-pct`%, default 20) a
-random enemy fights on the player's side ([internals](randomizer-internals.md#enemy-ally-charm)).
+`enemy_ally` module. On a per-battle chance (`--enemy-ally`, `--enemy-ally-pct`%, default 20) the
+frontmost enemy fights on the player's side ([internals](randomizer-internals.md#enemy-ally-charm)).
 Battles are fixed at 3 party and 4 monster slots, so the module uses the game's AI-delegated flag
 instead of adding a combatant: with `+0x16E |= 0x380` the action state machine retargets an actor
 to the opposite side. The routine does nothing when there is no second monster
@@ -576,8 +576,9 @@ finished queue, and its match branch at `0x801EFBCC` (the `sw 1 -> 0x801F696C` "
 flag) runs with `t5` = the character and `t2` = the matched trigger-table row `* 16`. (`a1` holds
 the finisher constant at that point, because the copy loop reuses it.) A two-word detour there
 sets bit `row` in the character record's `+0x75D` byte (save-record `+0x195`) and keeps a count in
-its top three bits. That byte is the sixteenth learned-id slot, which fifteen arts per character
-never reach and nothing else references. It is saved with the record, so the rows survive a save
+its top three bits. That byte is the sixteenth learned-id slot, which fifteen arts per
+character never reach and which has no other reference. It is saved with the record, so
+the rows survive a save
 and an old save starts with none. The routine is in the tail of the replaced pager.
 
 ### Arrows
@@ -700,7 +701,7 @@ raw battle-action overlay (PROT 0898) and uses no injected code, so it combines 
 
 A negative value also rewrites the shared add and clamp tail into a signed add with a floor at
 zero, and moves retail's over-100 branch into the AP-Boost-1 block, which a negative value makes
-unreachable ([the signed accrual tail](randomizer-internals.md#the-signed-accrual-tail)). The
+unreachable ([negative AP values](randomizer-internals.md#negative-ap-values)). The
 build is checked before writing, the setting can be changed again later, and `32` restores the
 original bytes. Disc oracle `crates/patcher/tests/spirit_ap_real.rs`.
 

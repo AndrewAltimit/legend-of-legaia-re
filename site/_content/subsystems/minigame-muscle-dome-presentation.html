@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="hub-screens">
   <h2>Hub screens and timing</h2>
-  <p id="screen-envelopes">Each hub screen is a fade-in at its own rate, a hold, and a fade-out. Every step is scaled by the adaptive frame-skip factor, so the figures are ticks: frames at the normal cadence. Brightness climbs to <code>0x80</code>, a PSX textured primitive&rsquo;s neutral level.</p>
+  <p id="screen-envelopes">Each hub screen is a fade-in at its own rate, a hold, and a fade-out. Every step is scaled by the adaptive frame-skip factor, so the figures are in ticks, which are frames at the normal rate. Brightness climbs to <code>0x80</code>, a PSX textured primitive&rsquo;s neutral level.</p>
   <p>The hub&rsquo;s screen routine also stores <code>2</code> to the game&rsquo;s frame-step floor on every call. The <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, so retail runs the hub at a game tick every two vsyncs or slower, and both parked hub captures read that step.</p>
   <p>The port&rsquo;s hub timers run on the same step on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page). The arms tick once every two vsyncs on a step of <code>2</code>, so every fade runs at 30 frames a second and the tally&rsquo;s rows are counted at the same speed as in retail. A press between two ticks takes effect on the next.</p>
   <p>The <a href="../minigames.html#play">minigames page</a>&rsquo;s dome panel steps its hub on the same cadence kernel, so its first visit holds each arm for the vsyncs retail&rsquo;s does.</p>
@@ -87,7 +87,7 @@
   </table>
 
   <h3 id="ringside-panel-stills">Backdrops</h3>
-  <p>The first visit has a black background. The hub runs in the mode-<code>0x19</code> overlay with the field swapped out and no 3D scene, and the arena loads only when the fight is kicked, so nothing but the hub&rsquo;s own wall and screens reaches the frame until then (port: <code>HubTimers::first_visit_up</code>, on both hosts).</p>
+  <p>The first visit has a black background. The hub runs in the mode-<code>0x19</code> overlay with the field swapped out and no 3D scene, and the arena loads only when the fight is started, so only the hub’s own wall and screens are drawn until then (port: <code>HubTimers::first_visit_up</code>, on both hosts).</p>
   <p>That load is a black screen between the round card and the fight's fade-in, <code>150</code> vsyncs in the recorded round. The init <code>FUN_80055B6C</code> asks for the battle overlay (<code>0x80055DAC</code>). A field fight's intro has already read it; here the arena's overlay is the resident one, so its <code>81</code> sectors are read first, then the opponent and the stage. The port skips the wait by default and keeps it in the retail-faithful mode.</p>
   <p>Between rounds the hub does not show the brick wall of the first visit. It shows a pre-rendered still of the party at the ring fence, streamed into VRAM at <code>(384, 0)</code> at the battle&rsquo;s teardown. Two stills exist, and the loader picks between them on the lead character&rsquo;s live HP: <code>int.tim</code> (extraction 1221) normally, <code>int2.tim</code> (1222), which shows a different reaction, when current HP is below half of max. A latch set on every return selects the still and not the wall. The format and the draw are on the <a href="../formats/ringside-still.html">ringside still</a> page.</p>
 </section>
@@ -97,7 +97,7 @@
   <h3>Battle theme</h3>
   <p>The arena loads its music itself and plays it only once a fight starts:</p>
   <ol class="steps">
-    <li><b>Release</b><span>arena init stops both BGM sound sources: whatever was playing stops</span></li>
+    <li><b>Release</b><span>arena init stops both BGM sound sources, so any music that was playing stops</span></li>
     <li><b>Load</b><span>the standard battle theme (extraction 1014, sound-test #26, global <code>2026</code>) is opened, not played</span></li>
     <li><b>Play</b><span>the fight start resumes it, past the ROUND card&rsquo;s fade-out</span></li>
   </ol>
@@ -115,8 +115,8 @@
     </tbody>
   </table>
   </div>
-  <p>The round driver carries 37 immediate cue sites over these three ids, all on the system bank. Hits use the shared battle path&rsquo;s melee impact sound.</p>
-  <p class="provenance">Release at <code>0x801CEFB4..0x801CEFDC</code>, load at <code>0x801CEF50..0x801CEF70</code> / <code>0x801CF000..0x801CF020</code>, play at <code>0x801D1544..0x801D154C</code> (<code>jal 0x80026478</code>, the installer&rsquo;s only audio call); announcer <code>XA31</code> channel <code>0x0B</code> and <code>XA32</code> channel = round. That the channel is the upcoming round&rsquo;s index on a re-entered hub is inference from the first-visit value.</p>
+  <p>The round driver plays these three ids, all from the system bank, at 37 places in its code. Hits use the shared battle path&rsquo;s melee impact sound.</p>
+  <p class="provenance">Release at <code>0x801CEFB4..0x801CEFDC</code>, load at <code>0x801CEF50..0x801CEF70</code> / <code>0x801CF000..0x801CF020</code>, play at <code>0x801D1544..0x801D154C</code> (<code>jal 0x80026478</code>, the installer&rsquo;s only audio call); announcer <code>XA31</code> channel <code>0x0B</code> and <code>XA32</code> channel = round. On a re-entered hub, the channel being the upcoming round’s index is inferred from the first-visit value.</p>
 </section>
 
 <section class="doc-section" id="koru-strip">
@@ -131,15 +131,15 @@
 
 <section class="doc-section" id="port">
   <h2>In the port</h2>
-  <p>The port models the same two layers, and the same rules run on the native <code>play-window</code>, the browser play page and the site&rsquo;s <a href="../minigames.html#play">minigames page</a>, where you can play it.</p>
+  <p>The port has the same two layers, and the same rules run on the native <code>play-window</code>, the browser play page and the site&rsquo;s <a href="../minigames.html#play">minigames page</a>, where you can play it.</p>
   <ul class="bullets">
     <li><strong>Rounds</strong> are ordinary battles on both play hosts (the native window and the browser play page). The fight start becomes a one-slot formation, a scripted-fight flag, the arena stage (extraction 1225) and a battle that returns to the dome; the command ring, Arts input, monster AI, hit sparks, victory pose and battle camera are the battle&rsquo;s.</li>
     <li><strong>Run</strong> raises the contest&rsquo;s &ldquo;ran&rdquo; outcome and settles it as given up.</li>
-    <li><strong>The theme</strong> is held through the hub screens and started on the tick the hub hands the round over.</li>
+    <li><strong>The theme</strong> does not play during the hub screens and starts on the tick the hub starts the round.</li>
     <li><strong>The minigames page</strong> runs the contest on the play page&rsquo;s runtime (&ldquo;in the game&rsquo;s battle&rdquo;): it opens <code>koin1</code>, makes the choice in the course menu and starts the same door warp. The party level defaults to 1, matching the one retail dome capture (Vahn alone, level 1). The dome panel stays for free play against any archive monster.</li>
     <li><strong>Contest, ladder and tally</strong> are one model (<code>engine-minigames::muscle_dome</code>: <code>DomeContest</code>, <code>settle_contest</code>, the hub envelopes), with no per-host ladder rule.</li>
   </ul>
-  <p>Where the leg session still runs a round on its own (a monster with no catalog entry, a world-only harness, the free-play panel), a few things differ from retail: the escape roll is not modelled (Run ends the leg on the press), the Item arm always refuses, Spirit commits an empty string, and the Ra-Seru list is a status row outside the game picture.</p>
+  <p>Where the leg session still runs a round on its own (a monster with no catalog entry, a world-only harness, the free-play panel), a few things differ from retail: Run ends the leg on the press, without playing the round, the Item arm always refuses, Spirit commits an empty string, and the Ra-Seru list is a status row outside the game picture.</p>
 </section>
 
 <section class="doc-section" id="internals">
@@ -165,13 +165,13 @@
     <li>two 4bpp texture pages at <code>(768, 0)</code> / <code>(832, 0)</code>, the second carrying the dirt tile the battle ground grid samples;</li>
     <li>additive lamp-glow quads.</li>
   </ul>
-  <p>Object 1, a dust decal, is removed from the draw list by the battle scene loader whenever the per-encounter byte <code>_DAT_8007B64B</code> is zero, which the arena leaves it (measured: zero writes over a driven contest), so the match interior is mist-free. That a live contest&rsquo;s backdrop pointer holds this stream is inferred, not byte-matched.</p>
+  <p>Object 1, a dust decal, is removed from the draw list by the battle scene loader whenever the per-encounter byte <code>_DAT_8007B64B</code> is zero, which the arena leaves it (measured: zero writes over a driven contest), so the match interior is mist-free.</p>
     </div>
   </details>
   <details class="disclosure">
     <summary>HUD chrome texture sources</summary>
     <div class="disclosure-body">
-      <p>The chrome resolves to five disc sources and one layout table, pinned from a live dome battle with every texture page byte-matched: the screen-element placement table at SCUS <code>0x80076C10</code> (24-byte records); the boot-gap widget TIM for chips, plates, the D-pad glyph and the AP plate; the boot-gap ASCII font; the menu-glyph atlas for small digits; the <code>etim</code> page for the red X, the art banner words and the damage numerals; and extraction 1220 for the hub strips. The dome&rsquo;s command cluster is exactly the battle&rsquo;s (centre <code>(228, 70)</code>). The AP meter has no source rect: retail draws it as two untextured gouraud strips.</p>
+      <p>The chrome resolves to five disc sources and one layout table, identified in a live dome battle with every texture page byte-matched: the screen-element placement table at SCUS <code>0x80076C10</code> (24-byte records); the boot-gap widget TIM for chips, plates, the D-pad glyph and the AP plate; the boot-gap ASCII font; the menu-glyph atlas for small digits; the <code>etim</code> page for the red X, the art banner words and the damage numerals; and extraction 1220 for the hub strips. The dome&rsquo;s command cluster is exactly the battle&rsquo;s (centre <code>(228, 70)</code>). The AP meter has no source rect: retail draws it as two untextured gouraud strips.</p>
     </div>
   </details>
   <details class="disclosure">
@@ -208,8 +208,9 @@
     <div class="disclosure-body">
       <ul class="bullets">
         <li>The round driver&rsquo;s deal / interval arms outside the capture-pinned input chain are not walked arm by arm.</li>
-        <li>A retail capture of the sound-bank residency inside a round, and of a round&rsquo;s battle end (win pose and fade back to the arena).</li>
-        <li>The pennant&rsquo;s 2-pixel offset above the bar and the off-class widths, by placement-table read; the review screen&rsquo;s and Ra-Seru list window&rsquo;s piece layout.</li>
+        <li>A retail capture of the sound-bank residency inside a round.</li>
+        <li>The first frames of the win pose after a round&rsquo;s kill, where the port and a retail film differ by one pass.</li>
+        <li>The piece layout of the review screen and of the Ra-Seru list window.</li>
         <li>Whether live <code>koin1</code> geometry is ordered over the ringside still in a re-entered hub.</li>
       </ul>
     </div>

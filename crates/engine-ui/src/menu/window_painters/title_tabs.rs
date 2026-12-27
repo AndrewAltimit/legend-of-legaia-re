@@ -52,6 +52,18 @@ pub fn pool_label<'a>(
     labels.and_then(|l| l.get(label)).unwrap_or(fallback)
 }
 
+/// A stat's disc cell for the port's word (`ATK`, `UDF`, ...), or the word
+/// itself without the menu overlay.
+pub fn stat_label<'a>(
+    labels: Option<&'a legaia_game_tables::menu_pool::MenuPoolLabels>,
+    word: &'a str,
+) -> &'a str {
+    match legaia_game_tables::menu_pool::MenuLabel::for_stat(word) {
+        Some(cell) => pool_label(labels, cell, word),
+        None => word,
+    }
+}
+
 /// The byte every menu-overlay literal opens with.
 ///
 /// The menu overlay's strings are stored behind a leading `@`

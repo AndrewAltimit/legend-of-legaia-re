@@ -202,7 +202,17 @@ impl PlayWindowApp {
             self.ground_crop = None;
             return;
         }
+        // Ground the walk region leaves out before a camera further back.
+        let near = cells.filter(|_| !r.link_entries_active()).and_then(|_| {
+            legaia_engine_world_views::field_view_window::near_ground(
+                &self.session.host.world,
+                &self.session.camera,
+                self.field_debug_camera,
+                &src.hf,
+            )
+        });
         let stamp = legaia_engine_scene::ground_apron::stamp(cells.map_or(0, |c| c.stamp()), apron);
+        let stamp = legaia_engine_scene::ground_apron::NearGround::stamp(near, stamp);
         if self.ground_crop.as_ref().is_some_and(|(s, _)| *s == stamp) {
             return;
         }
@@ -213,6 +223,9 @@ impl PlayWindowApp {
             indices.extend(legaia_engine_scene::ground_apron::indices(
                 &src.hf, a, cells,
             ));
+        }
+        if let (Some(n), Some(c)) = (near, cells) {
+            indices.extend(n.indices(&src.hf, c));
         }
         if let Some(d) = self.draw_census.as_mut() {
             d.ground_crop = Some(legaia_engine_system::draw_census::MeshCensus::from_mesh(

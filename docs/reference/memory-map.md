@@ -4,12 +4,12 @@ This page lists what each part of the PlayStation's memory holds while *Legend o
 
 Four terms recur:
 
-- **`gp`** is the MIPS global-pointer register, set once by the entry stub to `0x8007B318`. Most of the executable's globals are reached as `imm(gp)`, which an absolute-address search never sees; a row's `gp+0xNNN` is that form.
+- **`gp`** is the MIPS global-pointer register, set once by the entry stub to `0x8007B318`. Most of the executable's globals are reached as `imm(gp)`, which a search for the absolute address does not find; `gp+0xNNN` in a row is that form.
 - **PROT** is `PROT.DAT`, the disc archive that holds the game's assets and its runtime code images, addressed by entry number (`PROT 0897`).
-- **Overlay slot A / slot B** are two RAM windows, `0x801CE818+` and `0x801F69D8+`, that code images from PROT are loaded into at runtime. Every slot-A image links at the first base and every slot-B module at the second, and one of each is resident at a time, so an address in either window means different things in field, battle and menu mode. The overlay sections are split per image; see [Overlay slot A](#overlay-slot-a-0x801ce818).
+- **Overlay slot A / slot B** are two RAM windows, `0x801CE818+` and `0x801F69D8+`, that code images from PROT are loaded into at runtime. Every slot-A image links at the first base and every slot-B module at the second, and one of each is loaded at a time, so an address in either window means different things in field, battle and menu mode. The overlay sections are split per image; see [Overlay slot A](#overlay-slot-a-0x801ce818).
 - **The scratchpad** is 1 KB of separate on-chip RAM at `0x1F800000`, outside the 2 MB of main RAM. Legaia keeps the field-VM's transient flag word and several per-frame cells there, so a flag a script tests may be stored there rather than in main RAM. See [PSX scratchpad](#psx-scratchpad-0x1f800000-0x1f8003ff).
 
-Rows carry their provenance: a `FUN_` address, a `ghidra/scripts/funcs/` dump path, or the cheat code that pinned them. Where a global's semantics are only partly understood the row says so.
+Rows cite their source: a `FUN_` address, a `ghidra/scripts/funcs/` dump path, or the cheat code that identified them. Where a global's semantics are only partly understood the row says so.
 
 ## Region map
 
@@ -34,7 +34,7 @@ The PlayStation has 2 MB of main RAM, which the game addresses through the cache
 | `0x1F800000..0x1F8003FF` | 1 KB | [Scratchpad](#psx-scratchpad-0x1f800000-0x1f8003ff): separate on-chip RAM, not part of the 2 MB. |
 | `0x1F801000+` | - | [Hardware I/O registers](#hardware-io-registers-0x1f801000): DMA, MDEC, GPU, SPU. |
 
-Slot A and slot B overlap in the table because the images overlap in memory. Slot B begins `0x640` bytes below the top of PROT 0898's extent, so the battle image and a slot-B module share `0x801F69D8..0x801F7017`, and those bytes hold whichever was loaded last. The heap's top end and the resident buffers are adjacent, with nothing between them.
+Slot A and slot B overlap in the table because the images overlap in memory. Slot B begins `0x640` bytes below the top of PROT 0898's extent, so the battle image and a slot-B module share `0x801F69D8..0x801F7017`, and those bytes hold whichever was loaded last. The heap's top end and the resident buffers are directly next to each other.
 
 The two overlay windows are filled independently. The slot-B modules pair with the slot-A image whose mode pages them:
 
@@ -59,24 +59,24 @@ flowchart LR
 
 The first 64 KB belong to the BIOS: the exception vectors (`0x80000080` general exception), the kernel's process / event tables and its own work area. The game reaches the kernel only through the BIOS call vectors (`A0` / `B0` / `C0`), via the PsyQ wrappers linked into `SCUS_942.54`, and no game global is stored here.
 
-One kernel word is game-visible state: `0x80009010` is the BIOS `rand()` seed. `A(2Fh)` (`0xBFC02200` in the SCPH-5501 ROM) loads it, multiplies by `0x41C64E6D`, adds `0x3039`, stores it back and returns `(seed >> 16) & 0x7FFF`; `A(30h)` `srand` (`0xBFC02230`) only stores it. Every `jal 0x80056798` in the game draws through it, so a save state's word there is the position of the game's one random stream. Engine `legaia_engine_system::rand::BIOS_RAND_SEED_ADDR`.
+One kernel word is part of the game's state: `0x80009010` is the BIOS `rand()` seed. `A(2Fh)` (`0xBFC02200` in the SCPH-5501 ROM) loads it, multiplies by `0x41C64E6D`, adds `0x3039`, stores it back and returns `(seed >> 16) & 0x7FFF`; `A(30h)` `srand` (`0xBFC02230`) only stores it. Every `jal 0x80056798` in the game uses it, so its value in a save state is the position in the game's random sequence. Engine `legaia_engine_system::rand::BIOS_RAND_SEED_ADDR`.
 
 ## `SCUS_942.54` image head (`0x80010000-0x80015E8F`)
 
-The executable loads at `0x80010000`, and its first 24 KB carry no code - the first `jr ra` in the image is at `0x80016228`, inside `main()` (`FUN_80015E90`). What is here is data the code indexes: jump tables, constant matrices, PsyQ debug-name strings, and a few state words.
+The executable loads at `0x80010000`, and its first 24 KB contain no code - the first `jr ra` in the image is at `0x80016228`, inside `main()` (`FUN_80015E90`). This part holds data that the code uses: jump tables, constant matrices, PsyQ debug-name strings, and a few state words.
 
 | Address | Type | Purpose |
 |---|---|---|
-| `0x80010B84` | `MATRIX` (ROM) | The **constant** base matrix the non-field view build `FUN_80026F50` folds in place of the per-mode one (`0x8007BF10`): `16384 * I`, a 4x scale. The two view builders belong to different modes. |
-| `0x800111C4` | u32 | CD / XA **transport state word** - the 11 states `FUN_8003D764` walks. Engine mirror `xa_transport`. |
-| `0x80014FA0` | u32[132] | Battle-applier **selector jump table**. 132 slots over 15 distinct targets; 116 of them point at the shared epilogue `0x800421A8`, so the space above `0x0E` is almost entirely empty. The one body above `0x0E` is slot `0x82` at `0x800421A0`, the Incense window top-up `FUN_80046870` (see `0x8007B600`), not a brightness ramp. |
-| `0x800156EC` | text | The literal ASCII `MoveImage`, materialised by `FUN_80058490` for the PsyQ debug-name registration `FUN_80058170`. It identifies `FUN_80058490` as a `MoveImage` wrapper, not a sound-driver lane, so the table at `0x801F6418` holds VRAM **x** coordinates rather than cue ids. |
+| `0x80010B84` | `MATRIX` (ROM) | The **constant** base matrix the non-field view build `FUN_80026F50` uses in place of the per-mode one (`0x8007BF10`): `16384 * I`, a 4x scale. The two view builders belong to different modes. |
+| `0x800111C4` | u32 | CD / XA **transport state word** - the 11 states of `FUN_8003D764`. Engine mirror `xa_transport`. |
+| `0x80014FA0` | u32[132] | Battle-applier **selector jump table**. 132 slots over 15 distinct targets; 116 of them point at the shared epilogue `0x800421A8`, so almost all slots above `0x0E` are empty. The only one with code is slot `0x82` at `0x800421A0`, the Incense window top-up `FUN_80046870` (see `0x8007B600`), not a brightness ramp. |
+| `0x800156EC` | text | The literal ASCII `MoveImage`, materialised by `FUN_80058490` for the PsyQ debug-name registration `FUN_80058170`. It identifies `FUN_80058490` as a `MoveImage` wrapper, not a sound-driver routine, so the table at `0x801F6418` holds VRAM **x** coordinates rather than cue ids. |
 
 ## `SCUS_942.54` code (`0x80015E90-0x8006F17F`)
 
 Game code from `main()` up, the entry stub `FUN_80026C28` (the header's initial PC) in the middle, and the statically linked PsyQ libraries (libsnd, libspu, libcd, libgpu, libapi) towards the top; the last `jr ra` is at `0x8006F178`. Function entry points are catalogued in [`functions.md`](functions.md), not here. This section lists the instruction words that third-party cheat codes patch, which are useful starting points in Ghidra.
 
-A GameShark code that writes `0x2400` to an instruction's **upper** halfword (`addr % 4 == 2`) turns it into `addiu $zero, $zero, imm` - the device's `nop` idiom ([`cheats.md`](cheats.md#codepatch)).
+A GameShark code that writes `0x2400` to an instruction's **upper** halfword (`addr % 4 == 2`) turns it into `addiu $zero, $zero, imm` - the usual way to write a `nop` with this device ([`cheats.md`](cheats.md#codepatch)).
 
 | Address | Effect | Cheat |
 |---|---|---|
@@ -97,11 +97,11 @@ The fourth `CodePatch`-class code, `Maxed HP for All Characters`, writes `0x2400
 
 ## Heap (`0x80091800-0x801C5FFF`)
 
-`main()` hands everything from `DAT_8007B414 = 0x80091800` to `InitHeap` through `FUN_8002B3D4(2, 0x80091800, 0x134800)` - `0x200000` instead on the 8 MB development console ([`boot.md`](../subsystems/boot.md)) - and the allocator `FUN_80017888` serves the scene bundles, model packs, sound banks and the battle structures out of it. A heap address therefore depends on the allocation order. The rows below are the ones that are the same in every captured state.
+`main()` passes everything from `DAT_8007B414 = 0x80091800` to `InitHeap` through `FUN_8002B3D4(2, 0x80091800, 0x134800)` - `0x200000` instead on the 8 MB development console ([`boot.md`](../subsystems/boot.md)) - and the allocator `FUN_80017888` places the scene bundles, model packs, sound banks and the battle structures there. A heap address therefore depends on the allocation order. The rows below are the ones that are the same in every captured state.
 
 | Address | Type | Purpose |
 |---|---|---|
-| `0x800EB654` | struct | The **battle context** `0x8007BD24` points at while a battle is resident (`0` in the field) - a heap block, stable across the captured battles. Field map in the `0x8007BD24` row. |
+| `0x800EB654` | struct | The **battle context** `0x8007BD24` points at while a battle is loaded (`0` in the field) - a heap block, stable across the captured battles. Field map in the `0x8007BD24` row. |
 | `0x800EC9E8` | u8[0x2D4] × N | Battle actor pool, party-slot stride `0x2D4` (a heap block, stable across the captured battles; HP at `+0x14C`). The actors are reached through the pointer table `0x801C9370`. Cheat: `Infinite HP/MP (Vahn/Noa/Gala)` target slots 0..2. |
 
 ## Resident buffers (`0x801C6000-0x801CE817`)
@@ -110,14 +110,14 @@ The `0x8818` bytes between the heap's end and the overlay load base are fixed bu
 
 | Address | Type | Purpose |
 |---|---|---|
-| `0x801C6220` |  | Shop buy-list **staging array**, written by the SCUS row builder (`0x80030F1C..0x80030F90`) while the menu overlay runs. The builder splits the walked rows at `record_count - 3`: rows below the split stage here tagged `0x3000` and are appended after the rows at or above it (tagged `0xA000`, ink 5). The three hoisted rows are the **Platinum Card** stock, walked only while `FUN_80042F4C(0xFF)` finds item `0xFF` in the bag or an equipment block (capture: 13 rows with the card, 10 without, on Retock's Items Shop; [`shop.md`](../subsystems/shop.md#the-last-rows-come-first)). |
+| `0x801C6220` |  | Shop buy-list **staging array**, written by the SCUS row builder (`0x80030F1C..0x80030F90`) while the menu overlay runs. The builder splits the walked rows at `record_count - 3`: rows below the split are stored here with the tag `0x3000` and are appended after the rows at or above it (tagged `0xA000`, ink 5). The three rows moved to the top are the **Platinum Card** stock, read only while `FUN_80042F4C(0xFF)` finds item `0xFF` in the bag or an equipment block (capture: 13 rows with the card, 10 without, on Retock's Items Shop; [`shop.md`](../subsystems/shop.md#the-last-rows-come-first)). |
 | `0x801C6460` | u16[64] | 64-entry × u16 scratchpad slot table. Written by op 0x4C nibble-C sub-A; adjusted by sub-B / sub-C. A field return (`_DAT_8007B8B8 == 2`) puts the winnings tally in entry 3. |
 | `0x801C66A0` | record[64] | 64-slot ramp scheduler pool (stride 0x20). Installed by `FUN_8003C5F0`, walked by `FUN_80036D80`. |
-| `0x801C6EA4` | ptr | Current world / scene struct pointer. `scene[+0x2E]` is the submode stamp and `scene[+0x40]` the **parked return state** the op-`0x49` enter writes (`0x801F1400` / `0x801F148C`) - a write-only word: no image loads it at any width, and a live read watch across a submode enter records none ([settled](re-settled-threads/field.md)). |
+| `0x801C6EA4` | ptr | Current world / scene struct pointer. `scene[+0x2E]` is the submode stamp and `scene[+0x40]` the **stored return state** that the op-`0x49` enter writes (`0x801F1400` / `0x801F148C`) - a write-only word: no image loads it at any width, and a live read watch across a submode enter records none ([settled](re-settled-threads/field.md)). |
 | `0x801C6ED8` | [CdlLOC, u32] x 34 | CD-XA streaming-clip table: 34 slots of `[CdlLOC][u32 byte_len]` on an 8-byte stride, indexed by clip id. **Slot `i` = file `XA<i+1>.XA`**, lengths byte-exact against the disc. Filled at boot by `FUN_801CFA78` (PROT 0895 `init.pak`); read by the XA cue starter `FUN_8003D53C`. [Details ↓](memory-map/cells.md#0x801c6ed8---the-cd-xa-clip-table) |
 | `0x801C70F0` | TOC | In-RAM PROT TOC - populated at boot by `FUN_8003E4E8`. Different stride from on-disc. |
 | `0x801C8980` | table | **Resident `monster.snd` bank index** (PROT 0891), staged by `init.pak`'s `memcpy` of `0x400` bytes at `0x801CEF74`: `[u32 reserved][u32 count][u32 start_sector[count + 1]]`. The per-monster SE bank streamer `FUN_8003E104` checks its argument against the count at `0x801C8984` (a print only; the read goes ahead) and reads sectors `[table[i], table[i + 1])` relative to raw TOC entry `0x37D`'s start LBA, so the trailing word is the archive's own sector length rather than a bank. `see ghidra/scripts/funcs/8003e104.txt`. |
-| `0x801C8FE0` |  | Enemy **Steal** result band, resident scratch below slot A. PROT 0941's `0x51` writes the stolen item id at `0x801C8FE0 + (seat - 3) * 4` and a per-seat counter at `+ (seat + 5) * 4`; the message pointer it pairs with is `0x800774AC` (`ctx[+0x18] = 0x5B`). Seat 4's cell is `0x801C8FE4`, which PROT 0964 uses for something else, so this is scratch two slot-B modules address independently rather than a dedicated structure. |
+| `0x801C8FE0` |  | Enemy **Steal** result band, resident scratch below slot A. PROT 0941's `0x51` writes the stolen item id at `0x801C8FE0 + (seat - 3) * 4` and a per-seat counter at `+ (seat + 5) * 4`; the message pointer it pairs with is `0x800774AC` (`ctx[+0x18] = 0x5B`). Seat 4's cell is `0x801C8FE4`, which PROT 0964 uses for something else, so this is scratch memory that two slot-B modules use independently, not a dedicated structure. |
 | `0x801C8FE4` |  | **Element-cycling counter**, resident scratch: the last accepted `rand() % 3`. PROT 0964's element-change tick (`0x801F88EC`) redraws until the roll differs from it, then writes the enemy record's `+0x1D` element and its `+0x1C` ME group from the in-image table `0x801F9B70`. It is the only routine on the disc that mutates a live enemy record's element. |
 | `0x801C9060` | i16[6] | `FUN_8004998C`'s per-part unwrap journal (`next` / `cur` pairs at `+0/+2`, `+4/+6`, `+8/+A`), where the re-blend retry rewrites the next frame's triple. |
 | `0x801C9370` | ptr[8] | **Battle actor pointer table**: party in slots 0..2, monsters in 3..7; every battle helper reaches an actor through `DAT_801C9370[slot]` ([`level-up.md`](../subsystems/level-up.md), [`arts-command-gauge.md`](../subsystems/arts-command-gauge.md)). The pointers name the actor pool in the heap. |
@@ -157,5 +157,5 @@ See [RAM map: overlay slot B, the stack, the scratchpad and I/O](memory-map/slot
 
 - [`docs/reference/functions.md`](functions.md#see-also) - the functions that read and write these globals.
 - [`docs/subsystems/boot.md`](../subsystems/boot.md#see-also) - how the PROT TOC and key globals get installed at `0x801C70F0`.
-- [`docs/tooling/ghidra.md`](../tooling/ghidra.md#see-also) - the LUI+ADDIU writer hunt that pins these addresses.
+- [`docs/tooling/ghidra.md`](../tooling/ghidra.md#see-also) - the search for LUI+ADDIU writers that identifies these addresses.
 - [`docs/tooling/static-overlay-pipeline.md`](../tooling/static-overlay-pipeline.md#see-also) - how each overlay's load base is recovered from the disc.

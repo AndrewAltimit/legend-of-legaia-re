@@ -122,10 +122,11 @@ where the visible-tile window or the coast leaves the top of the frame open.
   it draws only where the scene drew nothing.
   `engine_screens::screen_layers::compose_screen_prims` puts the band first in the under-text
   list, so the party HUD draws over it.
-- A sprite on the second tile goes out as two quads: its rows but the last ending on texel row
-  `255`, and the last row on `255` alone. Such a sprite reads down to the page's last row, so its
-  `v + h` is `256`, one past a `u8` corner. One quad held at `255` would squeeze its rows into one
-  texel fewer, and every row but the first would read a texel short of retail's
+- A sprite on the second tile reads down to the page's last row, so its `v + h` is
+  `256`, one past what a `u8` corner can store. The port therefore sends such a sprite
+  as two quads: all rows but the last, ending on texel row `255`, and the last row on
+  `255` alone. A single quad clamped to `255` would squeeze its rows into one texel
+  fewer, and every row but the first would read a texel short of retail's
   (`map01_tree_revival_cutscene`'s middle sprite, `v = 167` over `89` rows).
 
 <a id="the-window-bounds-the-ground-and-the-landmarks"></a>
@@ -149,27 +150,28 @@ edge is where the continent stops. The terrain sweep's prologue (`FUN_801F69D8`,
   cell whose record lacks the placed flag, and inside the window widened by the record's `+0x1E`
   radius.
 
-On `sebucus_overworld_resident` the window is `(-18, -12, 18, 32)` around tile `(59, 24)`, and
-`map02`'s wall and causeway stamps at rows `58..84` are past it. Retail shows the sky band behind
-Jeremi's mountains there; drawn anyway, the stamps would rise over the horizon as a bright line.
+On `sebucus_overworld_resident` the window is `(-18, -12, 18, 32)` around tile
+`(59, 24)`, and `map02`'s wall and causeway stamps at rows `58..84` are past it. Retail
+shows the sky band behind Jeremi's mountains there. If the port drew those stamps, they
+would rise over the horizon as a bright line.
 
 ### Port of the window
 
 `engine-scene::field_view_window::overworld_view_cells` computes the rectangle
-(`GroundEmitter::Overworld` for the first row), and
-`engine-world-views::field_view_window::ground_view_cells_under` is what both play hosts crop the
-ground by and run the landmark cull against (`placed_actor_visible`). Both hosts gate decorations
-by `ViewCells::decoration_visible`. A wider or pulled-back view grows the window's sides and near
-edge but never its far edge. Pins: `crates/retail-exec/tests/view_window.rs` runs `FUN_801F89B8`,
-and the whole sweep `FUN_801F69D8` with its draws and emitter hooked, off the disc against the
-gates.
+(`GroundEmitter::Overworld` for the first row). Both play hosts crop the ground with
+`engine-world-views::field_view_window::ground_view_cells_under` and run the landmark
+cull against the same cells (`placed_actor_visible`). Both hosts test decorations with
+`ViewCells::decoration_visible`. A wider or pulled-back view grows the window's sides
+and near edge but never its far edge. The test `crates/retail-exec/tests/view_window.rs`
+runs `FUN_801F89B8`, and the whole sweep `FUN_801F69D8` with its draws and emitter
+hooked, off the disc and compares them with these tests.
 
-`map01`'s scene system script sets the window (`46 24 EE F4 12 20`). Retail's return from a fight
-reloads the scene and runs that script again. The port keeps the script's state across the fight,
-so the battle-return camera reset keeps the window it already holds
-(`Camera::reset_globals_for_battle_return`) and does not restore the field default, whose far edge
-is ten rows ahead. The map display (game mode `0x0D`) frames the continent from its own overhead
-camera, and nothing is cropped while it is up.
+`map01`'s scene system script sets the window (`46 24 EE F4 12 20`). Retail's return
+from a fight reloads the scene and runs that script again. The port keeps the script's
+state across the fight, so the battle-return camera reset keeps the current window
+(`Camera::reset_globals_for_battle_return`) and does not restore the field default,
+whose far edge is ten rows ahead. The map display (game mode `0x0D`) frames the
+continent from its own overhead camera, and nothing is cropped while it is open.
 
 <a id="what-the-port-draws"></a>
 

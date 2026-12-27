@@ -134,6 +134,10 @@
        * draws what it would have. The 2D overlay and the transition readback's
        * declaration follow what the page would otherwise show. */
       const presenting = !skipDraw;
+      /* An encounter's load window: the display keeps an earlier frame (held),
+       * or this frame is kept for the transition to sample. */
+      let introHeld = false, introKeep = false;
+      this._pictureHeld = false;
       if (this._movieCovers()) skipDraw = true;
       /* Ahead of the tick, not after the draw: the engine leaves the transition
        * layer off the arming frame only for a host that will read it back (a VR
@@ -151,8 +155,10 @@
       }
       this._dropHeldOffPad();
       const stepping = this.stepOnce;
-      /* `focusPaused`: the page's *Pause when not focused* (play.html). */
-      const advance = (!this.paused && !this.focusPaused) || stepping;
+      /* `focusPaused`: the page's *Pause when not focused* (play.html);
+       * `settingsPaused`: the option panels are over the picture
+       * (play-settings-panel.js). */
+      const advance = (!this.paused && !this.focusPaused && !this.settingsPaused) || stepping;
       this.stepOnce = false;
 
       /* Opening-chain / cutscene presentation state (narration crawl, title
@@ -279,6 +285,31 @@
        * mode draws, and let the field branch below re-stage it. Battle and
        * VR first-person never fade (battle frames its own subjects; in
        * first-person the eye IS the player, nothing can sit between). */
+      /* An encounter's load window under retail's pacing: the display holds the
+       * field's last frame until the transition's style has drawn. Nothing is
+       * drawn, so the canvas keeps what it last showed. A VR session draws
+       * every frame. */
+      const introPicture = (presenting && typeof rt.play_intro_picture === 'function')
+        ? rt.play_intro_picture() : 0;
+      introHeld = introPicture === 2 && !!this._introKept;
+      introKeep = introPicture === 1 || (introPicture === 2 && !this._introKept);
+      if (introPicture === 0 && !(typeof rt.play_intro_wants_capture === 'function'
+          && rt.play_intro_wants_capture())) {
+        this._introKept = null;
+      }
+      if (introHeld) { skipDraw = true; this._pictureHeld = true; }
+      /* The pause menu and the shop family paint the overlay canvas black
+       * from edge to edge: the scene under it is not drawn, as on the native
+       * window. A screenshot reads the scene's canvas too, so that frame
+       * draws. */
+      if (presenting && this.menuOverlay && !this._shotPending
+          && typeof rt.play_screen_covers_scene === 'function' && rt.play_screen_covers_scene()) {
+        /* A frame with screen primitives over its text layer composes in the
+         * scene's canvas (`_drawScreenPrimsOver`) and draws whole. */
+        this._screenStaged = false;
+        const sp = this._stageScreenPrims(rt);
+        skipDraw = !sp || sp.split === sp.total;
+      }
       this.renderer.clearOcclusionFocus();
       /* The renderer's sticky per-frame state, staged ahead of EVERY draw
        * branch (see `_stageFrameState`). */
@@ -945,9 +976,9 @@
       /* The retail pause menu / dialog reading box overlay: engine-driven,
        * blitted onto the 2D overlay canvas over the GL view. Skipped while VR
        * presents. */
-      if (presenting) this._drawOverlay();
+      if (presenting && !introHeld) this._drawOverlay();
       /* ... and the screen primitives that cover it. */
-      this._drawScreenPrimsOver(presenting);
+      if (!introHeld) this._drawScreenPrimsOver(presenting);
 
       /* Field-to-battle transition capture: every intro style textures its
        * geometry with the field frame the player was just looking at, so on
@@ -963,9 +994,18 @@
        * the next frame's strips sample the capture, not stale texels.
        * One-shot per transition; the curtain's per-frame intermediate
        * afterwards rides the ordinary field_vram_take_dirty re-upload.
-       * The page declares the readback at the top of every frame. */
-      if (!skipDraw && typeof rt.play_intro_wants_capture === 'function' &&
-          rt.play_intro_wants_capture()) {
+       * The page declares the readback at the top of every frame.
+       * Under retail's pacing the frame is an earlier one, kept as it was
+       * drawn (`introKeep`, `World::intro_picture`). */
+      const introWants = typeof rt.play_intro_wants_capture === 'function' &&
+          rt.play_intro_wants_capture();
+      if (introWants && presenting && this._introKept) {
+        const k = this._introKept;
+        try {
+          rt.play_intro_land_capture(k.buf, k.w, k.h);
+          this.renderer.uploadVram(rt.field_vram_bytes());
+        } catch (e) { /* presentation-only; keep playing without the capture */ }
+      } else if (!skipDraw && (introWants || introKeep)) {
         try {
           const gl = this.renderer.gl;
           /* The text layer is part of the frame the player sees - a
@@ -986,8 +1026,11 @@
           const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
           const buf = new Uint8Array(cw * ch * 4);
           gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-          rt.play_intro_land_capture(buf, cw, ch);
-          this.renderer.uploadVram(rt.field_vram_bytes());
+          if (introKeep) this._introKept = { buf, w: cw, h: ch };
+          if (introWants) {
+            rt.play_intro_land_capture(buf, cw, ch);
+            this.renderer.uploadVram(rt.field_vram_bytes());
+          }
         } catch (e) { /* presentation-only; keep playing without the capture */ }
       }
       /* A field-VM `43 12` copy that reads the display framebuffer (the
@@ -1189,8 +1232,8 @@
       }
       const ranks = rc.ranks;
       const terrainRanks = rc.terrain;
-      const EFFECT_RANK = 1 << 16;
-      const ACTOR_RANK = 2 << 16;
+      const EFFECT_RANK = 1 << 20;
+      const ACTOR_RANK = 2 << 20;
       const npcRanked = typeof rt.play_npc_link_rank === 'function';
       for (const d of draws) {
         if (d.linkRank !== undefined) d.linkClass = d.linkRank;
@@ -1692,7 +1735,16 @@
           ? buildWorldOrbitVp(c.width, c.height, this._ext, this.cam)
           : null;
         if (!vp) return;
-        if (!this._fogPass) this._fogPass = new window.LegaiaFogVolumePass(this.renderer.gl);
+        if (!this._fogPass) {
+          /* Built with the option on, or for a first bank: off is the default,
+           * and its program is a quarter second of a new game's load. */
+          const on = typeof rt.volumetric_fog !== 'function' || rt.volumetric_fog();
+          if (!on && !rt.play_fog_volume_header().length) {
+            this._fogDrew = false;
+            return;
+          }
+          this._fogPass = new window.LegaiaFogVolumePass(this.renderer.gl);
+        }
         /* A drawn fog lays a smooth term over the frame: PSX mode's 15-bit
          * readout stands down for it, as the window's does. */
         this._fogDrew = this._fogPass.draw(rt, vp, this._battle ? this._battle.scale : 4.0,

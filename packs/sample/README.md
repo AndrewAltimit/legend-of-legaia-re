@@ -65,7 +65,7 @@ The sample pack is built for the climb from there to 99.
 | `items.toml` | 20 pack items (consumables, the Warden and Vigil gear, accessories), the Vigil set and the 5F Tower Armory. |
 | `audio.toml` | The pack's own drone track, its ambient loops (fire, water, wind, crowd, engine, drips, surf, birdsong) and boss stings, the tower bosses' victory music, the mode music at the Rest's tables. |
 | `assets/audio/` | WAV files synthesised by `scripts/models/generate_sample_pack_audio.py`. |
-| `assets/models/` | glTF models: the ember crystal (`scripts/models/generate_ember_crystal.py`) and the floors' set pieces - sundial, fountain, armillary ring, lanterns, cogs, banners, obelisks, braziers, and the Isles' lamp posts, produce crates, rowboats, driftwood, shells, ferns and marram grass (`scripts/models/generate_sample_pack_props.py`). |
+| `assets/models/` | glTF models: the ember crystal (`scripts/models/generate_ember_crystal.py`) and the floors' set pieces - sundial, fountain, armillary ring, lanterns, cogs, banners, obelisks, braziers, the Warden's Stone, the Atrium's root columns, and the Isles' lamp posts, produce crates, rowboats, driftwood, shells, ferns and marram grass (`scripts/models/generate_sample_pack_props.py`). |
 | `arts.toml` | One Tactical Art per hero learned on the climb (level 55, after the Cinder Warden) and one Knell finisher each (level 80, after the Iron Regent), chained from that art into a retail one; all on the heroes' own retail clips. |
 | `spells.toml` | Four tower Seru - Hearthfire, Verdant Bloom, Grove Fang, Tempest Dive - each cast as the retail Seru it grew from and taught by capturing its pack monster once that floor's keeper falls. |
 
@@ -164,9 +164,9 @@ The region's monsters, formations, encounter tables and mini-boss are
 | Verdant Colossus | 4F | Berserker (Lv3) | 32 "Apostles of the Mist" | the Colossus and a Moss Grude |
 | Iron Regent | 6F | Jette | 31 "Cort's War" | the Regent and two Brass Sentinels |
 | Azure Seraph | 7F | Lapis | 29 "The Cold Koru" | the Seraph alone |
-| Hollow Sovereign | 8F | Dohati, then Songi | 61 "Apocalypse" | wave 1: the Sovereign and two Throne Heralds; wave 2: the Sovereign Unbound |
+| Hollow Sovereign | 8F | Dohati, then Songi | 61 "Apocalypse" | wave 1: the Sovereign and a Throne Herald; wave 2: the Sovereign Unbound |
 | Echo of the Throne | 8F | Songi | 73 (Wild Arms battle) | repeatable rematch: the Unbound and a herald, two more heralds refilling |
-| The First Breath | 1F, past 99 | Rogue | 61 "Apocalypse" | the Breath alone, calling two heralds at 70% and two more at 40% |
+| The First Breath | 1F, past 99 | Rogue | 61 "Apocalypse" | the Breath alone, calling a herald at 70% and another at 40% |
 | Thornwood Queen | the Isles | Queen Bee | 28 "Attack!" | the Queen and two Ruin Wasps |
 
 All but the Echo are `once = true`: their gold and item rewards pay out on
@@ -203,7 +203,7 @@ disc's:
 | Azure Seraph | Below half turns to thunder, calls two Fallen Lanterns (the drowned choir) and telegraphs Water Hazard; from round 14 the sky opens: Thunder Storm and triple swings. |
 | Hollow Sovereign | Three phases: at two thirds it calls a herald, at one third it is unmade and telegraphs Grand Beam. A last stand, and an enrage at round 20. |
 | Sovereign Unbound | Chaos Flare from the start; below half a telegraphed Thunder Burst. A last stand of its own. |
-| The First Breath | Fire, then wind (70%: double swings at the weakest, Chaos Flare, two heralds), then thunder (40%: heals 10%, two more heralds, a telegraphed Grand Beam with the chime). A last stand, and an enrage at round 22. |
+| The First Breath | Casts only. Fire (Rolling Flare, Fire Breath), then wind (70%: Windhash at the weakest, Chaos Flare, a herald), then thunder (40%: heals 10%, another herald, Thunder Break and a telegraphed Grand Beam with the chime). A last stand, and an enrage at round 26. |
 
 Their banner lines are the `warden_*`, `colossus_*`, `regent_*`, `seraph_*`,
 `sovereign_*`, `unbound_*` and `breath_*` lines in `dialog.toml`.
@@ -217,8 +217,10 @@ level 30) -> **The Warden's Trial** -> **The Ember Stair** -> **The Hanging
 Garden** -> **The Verdant Vault** -> **The Gambler's Rest** -> **The Engine
 Deep** -> **The Sanctum of Echoes** -> **The Hollow Throne** -> **The Last Vigil**
 (reach level 99 and return to the stone) -> **The First Breath** (what
-Ysolde's seal held under the stone all along). Each boss quest has a minimum
-level (50, 60, 70, 80, 88), so the chain paces the climb, and every keeper's
+Ysolde's seal held under the stone all along). Each floor's quest starts by
+itself when the one before it is done, so the Journal always names the next
+goal. The keepers answer from a minimum level (50, 60, 70, 80, 88), which the
+quest lists as an objective, so the chain paces the climb, and every keeper's
 payoff line - and each floor's arrival line - names the level the next one
 asks for, so the player always knows where to go and when.
 
@@ -265,7 +267,8 @@ leaders on 2nd / 1st / 3rd blocks, the rivals played by the Rest's
 regulars, confetti and a slow shot round them (`modes.toml` `podium`).
 
 - **Tower High Table** (`tower-high-table`): six-seat no-limit Hold'em for
-  gold, 5,000 buy-in, expert opponents, blinds doubling every eight hands.
+  gold, 5,000 buy-in, expert opponents, blinds doubling every six hands,
+  thirty hands in all.
 - **The Warden's Duel** (`wardens-duel`): a Grid Duel against the tower's
   own breed, with elemental cells, chain captures and stakes, played at the
   card room's table on the 5F floor: the Warden's second across the board,
@@ -362,19 +365,24 @@ tracker. At Normal, at the level each area is first met:
 | 6F | `storm_engine` | 70 | 4.9 | 7.4 | 286 | 2.5 |
 | 6F | Iron Regent | 75 | 11.8 | 4.3 | 1,314 | 1.3 |
 | 7F | `prism_storm` | 80 | 3.9 | 7.6 | 461 | 3.0 |
-| 7F | Azure Seraph | 85 | 11.1 | 6.0 | 1,874 | 1.9 |
-| 8F | `herald_watch` | 90 | 4.5 | 7.2 | 470 | 2.9 |
-| 8F | Hollow Sovereign | 90 | 14.7 | 3.5 | 1,514 | 1.0 |
-| 8F | Echo of the Throne | 95 | 10.2 | 6.5 | 734 | 1.6 |
-| 8F | Echo Storm (x1.5) | 99 | 14.4 | 3.5 | 1,411 | - |
-| 1F | The First Breath | 99 | 15.3 | 4.7 | 2,620 | - |
+| 7F | Azure Seraph | 85 | 10.3 | 7.0 | 1,602 | 1.9 |
+| 8F | `herald_watch` | 90 | 4.0 | 11.8 | 329 | 2.9 |
+| 8F | Hollow Sovereign | 90 | 10.3 | 6.8 | 1,215 | 1.1 |
+| 8F | Echo of the Throne | 95 | 8.2 | 6.3 | 1,456 | 1.6 |
+| 8F | Echo Storm (x1.5) | 99 | 11.5 | 3.1 | 2,927 | - |
+| 1F | The First Breath | 99 | 10.6 | 5.2 | 1,288 | - |
 
 Field fights last three to five rounds and move the bar every three to six
 of them; a keeper or gauntlet is worth a level or more. Hard (enemy stats
-x1.35, attacks x1.25) stretches the keepers to 12-20 rounds; Nightmare
-(x1.8, x1.5) to 16-23, with the party lasting about one round unhealed
+x1.35, attacks x1.25) stretches the keepers to 10-16 rounds; Nightmare
+(x1.8, x1.5) to 12-20, with the party lasting about one round unhealed
 against the superbosses - winnable with Spirit and healing, and no single
 blow at any preset lands for a full-HP member's whole HP.
+
+The disc test `a_geared_party_that_heals_beats_every_keeper`
+(`crates/engine-session/tests/expansion_sample_main_line_disc.rs`) fights the
+keepers in the engine itself: a party in full gear that only attacks, with one
+heal a round, beats each at the level its quest asks for.
 
 **Rewards on the way.** Level 55 brings the tower's arts and a Power and
 Guardian Water, 80 the Knell finishers, 99 the Warden's last request and

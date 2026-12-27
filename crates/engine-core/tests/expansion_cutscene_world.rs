@@ -393,6 +393,22 @@ fn saves_are_refused_mid_cutscene() {
 }
 
 #[test]
+fn a_quest_message_waits_for_the_cutscene_to_end() {
+    let mut w = hall_world();
+    w.expansion_play_cutscene("walk");
+    frame(&mut w, 0);
+    w.expansion.toasts.push("Quest started: Hall".into());
+    let mut n = 0;
+    while w.expansion_cutscene_active() && n < 1000 {
+        assert_eq!(w.expansion_toast(), None, "frame {n}");
+        frame(&mut w, 0);
+        n += 1;
+    }
+    assert!(n > 120, "it played out: {n}");
+    assert_eq!(w.expansion_toast(), Some("Quest started: Hall"));
+}
+
+#[test]
 fn nothing_plays_without_a_pack_or_on_the_wrong_map() {
     let mut w = World::new();
     w.mode = SceneMode::Field;

@@ -499,7 +499,7 @@ title = "The First Breath"
 map = "genesis_1f"
 letterbox = true
 steps = [
-    { do = "camera", focus = { tile = [7, 7] }, yaw = 180.0, pitch = -12.0, zoom = 0.8, frames = 60 },
+    { do = "camera", focus = { tile = [7, 7] }, yaw = 24.0, pitch = -10.0, zoom = 0.5, frames = 60 },
     { do = "sound", sound = { kind = "sound", id = "sting_boss" } },
     { do = "flash", color = [220, 220, 255], frames = 40 },
     { do = "banner", line = "banner_first_breath" },
@@ -511,7 +511,7 @@ title = "The Bell Rings Once"
 map = "genesis_1f"
 letterbox = true
 steps = [
-    { do = "camera", focus = { tile = [7, 7] }, yaw = 180.0, pitch = -6.0, zoom = 0.85, frames = 50 },
+    { do = "camera", focus = { tile = [7, 7] }, yaw = -20.0, pitch = -8.0, zoom = 0.6, frames = 50 },
     { do = "sound", sound = { kind = "sound", id = "sting_fall" } },
     { do = "flash", color = [255, 255, 255], frames = 50 },
     { do = "wait", frames = 40 },

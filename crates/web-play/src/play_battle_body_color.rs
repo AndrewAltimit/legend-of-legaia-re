@@ -26,10 +26,28 @@ impl LegaiaRuntime {
         Some((actor_idx, mesh, ids))
     }
 
-    /// [`Self::body_color_rest`]'s mesh under the after-image ghost word.
-    fn ghost_color_rest(&self, i: u32) -> Option<legaia_tmd::mesh::ColorMesh> {
-        let (_, mut mesh, _) = self.body_color_rest(i)?;
+    /// [`Self::body_color_rest`]'s mesh under the after-image ghost word, each
+    /// primitive of ghost `g` in the draw mode it finds in the GPU's register
+    /// this frame.
+    fn ghost_color_rest(&self, i: u32, g: Option<u8>) -> Option<legaia_tmd::mesh::ColorMesh> {
+        let (actor_idx, mut mesh, _) = self.body_color_rest(i)?;
         legaia_engine_world_views::battle_draws::ghost_color_words(&mut mesh);
+        if let (Some(g), Some((_, src)), Some(host)) = (
+            g,
+            self.battle_render
+                .as_ref()
+                .and_then(|r| r.actor_color_src(i as usize)),
+            self.scene_host.host(),
+        ) {
+            legaia_engine_world_views::battle_draws::carry_body_draw_modes(
+                &host.world,
+                actor_idx,
+                Some(g),
+                &src.0,
+                &src.1,
+                &mut mesh,
+            );
+        }
         Some(mesh)
     }
 
@@ -80,6 +98,7 @@ impl LegaiaRuntime {
                 legaia_engine_world_views::battle_draws::carry_body_draw_modes(
                     &host.world,
                     actor_idx,
+                    None,
                     &src.0,
                     &src.1,
                     &mut mesh,
@@ -122,6 +141,34 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// A key for the draw modes the untextured half of battle mesh `i`, or of
+    /// its after-image `g`, carries this frame
+    /// (`BattleState::body_draw_modes`): `0` for none, and otherwise one that
+    /// changes with them, so the page re-sends the blend words.
+    pub fn play_battle_actor_color_mode_key(&self, i: u32, g: Option<u32>) -> u32 {
+        let Some((actor_idx, _)) = self
+            .battle_render
+            .as_ref()
+            .and_then(|r| r.actor_color_src(i as usize))
+        else {
+            return 0;
+        };
+        self.scene_host
+            .host()
+            .and_then(|h| {
+                h.world
+                    .battle
+                    .body_draw_modes
+                    .iter()
+                    .find(|m| usize::from(m.slot) == actor_idx && m.ghost == g.map(|g| g as u8))
+            })
+            .map_or(0, |m| {
+                m.prims.iter().fold(0x811C_9DC5, |h, &(_, mode)| {
+                    (h ^ mode.map_or(4, u32::from)).wrapping_mul(0x0100_0193)
+                }) | 1
+            })
+    }
+
     /// The untextured half's `[r, g, b, 0]` fill stream (alpha `0`: every
     /// vertex is an untextured prim's), dimmed and flattened as the body's.
     /// A Rot-dimmed corner carries the cue-skip alpha
@@ -143,9 +190,10 @@ impl LegaiaRuntime {
     /// The untextured half's `[cba, tsb]` stream as the body's after-image
     /// ghosts draw it (`battle_draws::ghost_color_words`, the native window's
     /// `build_battle_ghost_uploads`): additive, whatever word the body itself
-    /// draws under.
-    pub fn play_battle_actor_ghost_color_cba_tsb(&self, i: u32) -> Vec<u16> {
-        self.ghost_color_rest(i)
+    /// draws under. With `g`, in the modes that ghost's primitives carry this
+    /// frame ([`Self::play_battle_actor_color_mode_key`]).
+    pub fn play_battle_actor_ghost_color_cba_tsb(&self, i: u32, g: Option<u32>) -> Vec<u16> {
+        self.ghost_color_rest(i, g.map(|g| g as u8))
             .map(|m| m.blend.iter().flat_map(|&b| [0, b]).collect())
             .unwrap_or_default()
     }
@@ -153,7 +201,7 @@ impl LegaiaRuntime {
     /// The fill stream beside [`Self::play_battle_actor_ghost_color_cba_tsb`],
     /// flat per primitive. The ghost's full-weight cue replaces the colour.
     pub fn play_battle_actor_ghost_color_rgba(&self, i: u32) -> Vec<u8> {
-        self.ghost_color_rest(i)
+        self.ghost_color_rest(i, None)
             .map(|m| {
                 m.colors
                     .iter()

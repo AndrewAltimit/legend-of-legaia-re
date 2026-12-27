@@ -2,11 +2,10 @@
 
 The native `wgpu` renderer behind `legaia-engine play-window` and the asset viewer: a software PSX VRAM sampled per primitive in the fragment shader, the retail shading path, and the opt-in enhancement passes.
 
-This crate is where the hard `wgpu` link lives, which is why the
-renderer-agnostic UI draw-list builders (`status_screen_draws_for`,
-`options_draws_for`, `battle_hud_draws_for` and friends) are **defined in
-[`legaia-engine-ui`](../engine-ui/README.md)**, not here - the browser
-play page needs them without pulling in wgpu. Native callers name them in
+This crate links `wgpu` directly. The renderer-agnostic UI draw-list builders (`status_screen_draws_for`,
+`options_draws_for`, `battle_hud_draws_for` and friends) are therefore **defined in
+[`legaia-engine-ui`](../engine-ui/README.md)**: the browser play page needs them
+without pulling in wgpu. Native callers name them in
 `legaia_engine_ui`, and the wgpu-free render kernels in
 `legaia_render_kernels`.
 

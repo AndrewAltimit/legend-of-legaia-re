@@ -208,6 +208,43 @@ impl World {
         }
     }
 
+    /// Time any other clip of the funnel (an item's and a Spirit's voice, a
+    /// Heal's line, a melee sting) on PCSX-Redux's drive, as
+    /// [`Self::time_arts_voice_seek`] times a shout: one player starts them
+    /// all (`FUN_8003D53C`), so the seek, the read behind it and the stop
+    /// watch's `Pause` are the shout's. The polls open one seek past the cue,
+    /// which is part way into the next pass or two: Amethyst's Heal on a lone
+    /// Vahn cues on a step-`2` pass and costs `507` on the next, an item on a
+    /// full party cues on a step-`3` pass and spans five vsyncs on the next
+    /// and six behind it.
+    ///
+    /// REF: FUN_8003D53C, FUN_8003D764
+    pub(in crate::world) fn time_funnel_clip(&mut self, clip: u32, duration: u32) {
+        use legaia_engine_battle_loop::{frame_clock as fc, grounded_cost as gc};
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if self.toggles.battle_cd_timing != fc::CdTiming::PcsxRedux
+            || !self.toggles.battle_frame_span_law
+            || !self.toggles.battle_funnel_clip_seek
+        {
+            return;
+        }
+        let parked = cd::clip_lba(clip) == Some(self.battle.voice_seek_drive.lba);
+        if !parked && self.battle_grounded_in_force() {
+            self.battle.clip_issue_cycles = gc::CLIP_SEEK_ISSUE_CYCLES;
+        }
+        // No `"ME"` decode runs ahead of these cues.
+        let wait = gc::shout_read_hblanks(0, 0, parked);
+        let span = duration.min(u32::from(u16::MAX)) as u16;
+        let read = wait + gc::SHOUT_READ_BEHIND_SEEK_HBLANKS;
+        let h = fc::arts_shout_sector_window_hblanks(read, span);
+        let vsyncs = h.div_ceil(fc::HBLANKS_PER_VSYNC);
+        self.audio.battle_xa_poll_wait = Some(wait);
+        self.audio.battle_xa_load_short = (vsyncs * fc::HBLANKS_PER_VSYNC - h) as u16;
+        let window = vsyncs.min(u32::from(u16::MAX)) as u16;
+        self.audio.battle_xa_load_frames = window;
+        self.audio.battle_xa_retail_left = window;
+    }
+
     /// Time a summon module's line on PCSX-Redux's drive: the player
     /// `FUN_8003D53C` sends `CdlSetloc`, `CdlSetmode` and the seek from the
     /// cue's pass and its `CdlReadS` once the seek answers

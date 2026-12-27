@@ -115,6 +115,7 @@ impl GteDrawCamera {
         // skip arm's own product, and stands in the eye rows whole. Its point
         // goes through the camera like any other's.
         let rt = match entries(&|c| inv * col(c)) {
+            Some(rot) if placement == GtePlacement::Cell => cell_rotation(&self.view.rot, &rot),
             Some(rot) => self.view.rot.mul(&rot),
             None => entries(&|c| col(c))?,
         };
@@ -180,6 +181,68 @@ impl GteDrawCamera {
     }
 }
 
+/// The `RT` of a decoration cell whose own rotation is `rot`.
+///
+/// The cell walk never builds the cell's Euler matrix: it turns the loaded
+/// camera matrix about `X`, then `Y`, then `Z` (`jal 0x800461A4`, `0x8004629C`,
+/// `0x8004638C` at `0x801F77AC..0x801F77DC`), each turn a product floored to
+/// q3.12. A cell on one axis reads the same either way. A tilted one can come
+/// out some units of an entry apart, which moves a corner by a pixel: the
+/// rock at `(224, 1728, 160)` in `tunnela_room_99_22` has every corner of its
+/// packets on this product and one off it on the single one.
+///
+/// REF: FUN_801F7088, FUN_801F69D8, FUN_800461A4, FUN_8004629C, FUN_8004638C
+fn cell_rotation(cam: &GteMat3, rot: &GteMat3) -> GteMat3 {
+    // About one axis the matrix keeps that axis' diagonal entry whole.
+    if (0..3).any(|k| rot.m[k][k] == 0x1000) {
+        return cam.mul(rot);
+    }
+    match euler_angles(rot) {
+        Some([x, y, z]) => cam
+            .mul(&GteMat3::rot_x_psx(x))
+            .mul(&GteMat3::rot_y_psx(y))
+            .mul(&GteMat3::rot_z_psx(z)),
+        None => cam.mul(rot),
+    }
+}
+
+/// The three 12-bit angles whose `FUN_80026988` matrix is `rot`, entry for
+/// entry: the closed form, then the angles about it, nearest first.
+///
+/// The matrix does not name one trio. `(x, y, z)` and
+/// `(x + 0x800, 0x800 - y, z + 0x800)` build the same entries, and the one
+/// that tilts less about `X` and `Z` is taken: a prop is turned about `Y` and
+/// leaned. At a quarter turn of `Y` the other two angles only show as their
+/// sum, and the answer is `None`, as for a matrix that routine does not build.
+fn euler_angles(rot: &GteMat3) -> Option<[u16; 3]> {
+    use legaia_engine_camera::psx_camera::euler_q12;
+    let m = rot.m.map(|r| r.map(f64::from));
+    let want = rot.m.map(|r| r.map(i32::from));
+    let unit = |a: f64| (a * 4096.0 / std::f64::consts::TAU).round() as i32;
+    let mut sides = [1.0, -1.0].map(|side: f64| {
+        [
+            unit((-side * m[1][2]).atan2(side * m[2][2])),
+            unit(m[0][2].atan2(side * m[0][0].hypot(m[0][1]))),
+            unit((-side * m[0][1]).atan2(side * m[0][0])),
+        ]
+    });
+    sides.sort_by_key(|a| a[0].abs() + a[2].abs());
+    let near = [0, 1, -1, 2, -2];
+    for [x, y, z] in sides {
+        for dy in near {
+            for dx in near {
+                for dz in near {
+                    let a = [x + dx, y + dy, z + dz];
+                    if euler_q12(a) == want {
+                        return Some(a.map(|v| (v & 0xFFF) as u16));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 /// The PSX vertex stage's float eye read (`gte_eye_point` off whole
 /// registers), in `f32` as the shader runs it: rows scaled by the stage's
 /// `160` / `120` over `H`, entries floored to q3.12 a sixteenth past them.
@@ -230,6 +293,54 @@ fn whole(v: f64) -> Option<i64> {
 mod tests {
     use super::*;
     use legaia_engine_camera::psx_camera::FieldCameraView;
+
+    /// A leaning prop's own angles come back out of its matrix at any yaw off
+    /// the quarter turns, `cos Y` of either sign.
+    #[test]
+    fn a_leaning_cells_angles_come_back_out_of_its_matrix() {
+        use legaia_engine_camera::psx_camera::euler_q12;
+        for x in (-900i32..=900).step_by(150) {
+            for y in (0i32..4096).step_by(96) {
+                if (y % 2048 - 1024).abs() < 128 {
+                    continue;
+                }
+                for z in (-870i32..=870).step_by(145) {
+                    let rot = GteMat3 {
+                        m: euler_q12([x, y, z]).map(|r| r.map(|e| e as i16)),
+                    };
+                    let want = [x, y, z].map(|v| (v & 0xFFF) as u16);
+                    assert_eq!(euler_angles(&rot), Some(want));
+                }
+            }
+        }
+    }
+
+    /// `tunnela_room_99_22`'s tilted rock, off retail's own packets: turned
+    /// one axis at a time its corner `(-81, -287, -89)` stands on row `157`,
+    /// as in the packet, and on `156` under the single product.
+    #[test]
+    fn a_tilted_cell_turns_the_camera_one_axis_at_a_time() {
+        use legaia_engine_camera::psx_camera::euler_q12;
+        let of = |a: [i32; 3]| GteMat3 {
+            m: euler_q12(a).map(|r| r.map(|e| e as i16)),
+        };
+        let cam = FieldGteView::field_base().mul(&of([540, 110, 0]));
+        let rock = of([224, 1728, 160]);
+        let tr = mvmva(&cam, [-138, -457, 17732], [280, 304, -256]);
+        let row = |rot: GteMat3| {
+            FieldGteView {
+                rot,
+                tr,
+                h: 768,
+                ofx: 160,
+                ofy: 114,
+            }
+            .rtps([-81, -287, -89])
+            .sxy
+        };
+        assert_eq!(row(cell_rotation(&cam, &rock)), (208, 157));
+        assert_eq!(row(cam.mul(&rock)), (208, 156));
+    }
 
     fn view() -> FieldCameraView {
         let a = |v: f32| v * std::f32::consts::TAU / 4096.0;

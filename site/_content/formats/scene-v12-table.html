@@ -8,8 +8,8 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd>One <a href="prot.html">PROT.DAT</a> entry per scene: raw TOC index <code>n + 1</code> for CDNAME <code>#define &lt;scene&gt; n</code> (= extraction entry <code>n - 1</code>). 97 entries: 96 in the scene region, plus the dance hall <code>other7</code> (extraction 1227).</dd>
-    <dt>Reached by</dt><dd>the field-asset loader <code>FUN_8001F7C0</code>: on retail it rides the scene's <code>.MAP</code> read, because it is the next entry on the disc</dd>
-    <dt>Magic</dt><dd>No magic - a header algebra (<a href="#header">below</a>)</dd>
+    <dt>Reached by</dt><dd>the field-asset loader <code>FUN_8001F7C0</code>: on retail the read of the scene's <code>.MAP</code> includes it, because it is the next entry on the disc</dd>
+    <dt>Magic</dt><dd>None; recognised by relations between the header words (<a href="#header">below</a>)</dd>
     <dt>Size / stride</dt><dd>Always <code>0x800</code> bytes (one sector); <code>param</code> records of 4 bytes at <code>+0x14</code></dd>
     <dt>In RAM</dt><dd>At <code>*(0x1F8003EC) + 0x12000</code>, right after the scene's <code>.MAP</code> - on retail because one 40-sector read covers both</dd>
     <dt>Retail reader</dt><dd><code>FUN_8003AEB0</code> (scene init), <code>FUN_801D5630</code> / <code>FUN_801D5AE0</code> (per step, overlay 0897)</dd>
@@ -21,11 +21,11 @@
 
 <section class="doc-section" id="overview">
   <h2>Purpose</h2>
-  <p>A trigger does not contain its event - it points at one. The scene's MAN (its script-and-data bundle) holds the named event records in <em>partition 2</em>; each trigger names a tile and the partition-2 record to spawn when the player steps there.</p>
-  <p>The <code>.PCH</code> is a <strong>patch layer over the <code>.MAP</code> file's trigger block</strong>: same directory shape, same record form, a second lookup window the per-step tile check falls back to.</p>
-  <p>Three scenes have no <code>.PCH</code> (<code>opurud</code>, <code>opkorout</code>, <code>edson</code> - cutscene scenes with no trigger tiles). The developer build zero-fills their slot; retail simply reads whatever the following sectors hold, because it does not open the file at all.</p>
-  <p>The suffix pool is in <code>SCUS_942.54</code>: <code>0x8007B3BC</code> <code>.MAP</code>, <code>0x8007B3C4</code> <code>.PCH</code>, <code>0x8007B3CC</code> <code>.LZS</code>. </p>
-  <p>The position law is asserted by the disc-gated <code>scene_v12_position_law_and_lzs_sibling</code> in <code>crates/scene-formats/tests/scene_v12_corpus.rs</code>; defines are raw indices (<a href="cdname.html#numbering-space">cdname &sect; numbering space</a>).</p>
+  <p>A trigger points at an event in the scene's MAN (its script-and-data bundle), where the event records are in <em>partition 2</em>. Each trigger gives a tile and the partition-2 record to start when the player steps there.</p>
+  <p>The <code>.PCH</code> is a <strong>patch layer over the <code>.MAP</code> file's trigger block</strong>: it has the same directory and record layout, and the game searches it when the <code>.MAP</code> has no trigger for a tile.</p>
+  <p>Three scenes have no <code>.PCH</code> (<code>opurud</code>, <code>opkorout</code>, <code>edson</code> - cutscene scenes with no trigger tiles). The developer build zero-fills their slot. Retail does not open the file by name, so it reads whatever is in the following sectors.</p>
+  <p>The file suffixes are in <code>SCUS_942.54</code>: <code>0x8007B3BC</code> <code>.MAP</code>, <code>0x8007B3C4</code> <code>.PCH</code>, <code>0x8007B3CC</code> <code>.LZS</code>. </p>
+  <p>The position rule is checked by the disc-gated <code>scene_v12_position_law_and_lzs_sibling</code> in <code>crates/scene-formats/tests/scene_v12_corpus.rs</code>; defines are raw indices (<a href="cdname.html#numbering-space">cdname &sect; numbering space</a>).</p>
   <p>Three scenes have no <code>.PCH</code> at slot 1: <code>opurud</code>, <code>opkorout</code>, <code>edson</code> - op-<code>0x44</code>-driven cutscene scenes with no trigger tiles.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 920 180" width="100%" style="max-width:920px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A scene's PROT block on disc and where each part is staged in RAM">
@@ -55,13 +55,13 @@
       <text x="335" y="160" class="v12-mono">+0x12000</text>
       <text x="480" y="160" class="v12-mono">+0x12800</text>
     </svg>
-    <figcaption>The <code>.PCH</code> sits at <code>+0x12000</code> and the prescript pointer <code>_DAT_8007B8D0</code> exactly <code>0x800</code> later. The developer build opens the prescript as <code>efect.dat</code>. It is the next PROT entry, not part of this file.</figcaption>
+    <figcaption>The <code>.PCH</code> is at <code>+0x12000</code> and the prescript pointer <code>_DAT_8007B8D0</code> is <code>0x800</code> later. The developer build opens the prescript as <code>efect.dat</code>. It is the next PROT entry, not part of this file.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="on-disc-layout">
   <h2>Layout</h2>
-  <p>The header is a directory of four sub-tables ("kinds"): for kind <code>k</code>, the body offset is the <code>s16</code> at <code>+4k+2</code> and the record count the <code>s16</code> at <code>+4k+4</code>. Every retail <code>.PCH</code> populates <strong>kind 1 only</strong>; the empty kinds' offsets pack consecutively past the records.</p>
+  <p>The header is a directory of four sub-tables ("kinds"): for kind <code>k</code>, the body offset is the <code>s16</code> at <code>+4k+2</code> and the record count the <code>s16</code> at <code>+4k+4</code>. Every retail <code>.PCH</code> uses <strong>kind 1 only</strong>; the offsets of the empty kinds follow each other after the records.</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">N+4 (dir end)</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x02</span><span class="bm-name">kind 0 teleports: 0x12, 0</span><span class="bm-size">4 B</span></div>
@@ -80,7 +80,7 @@
     <tbody>
       <tr><td><code>0x000</code></td><td>u16</td><td>directory end offset</td><td><code>N + 4</code></td><td>Confirmed</td></tr>
       <tr><td><code>0x002</code></td><td>u16</td><td>kind-0 sub-table offset</td><td><code>0x0012</code></td><td>Confirmed</td></tr>
-      <tr><td><code>0x004</code></td><td>u16</td><td>kind-0 count</td><td><code>0</code> (teleports live in the <code>.MAP</code> block)</td><td>Confirmed</td></tr>
+      <tr><td><code>0x004</code></td><td>u16</td><td>kind-0 count</td><td><code>0</code> (teleports are in the <code>.MAP</code> block)</td><td>Confirmed</td></tr>
       <tr><td><code>0x006</code></td><td>u16</td><td>kind-1 sub-table offset</td><td><code>0x0014</code></td><td>Confirmed</td></tr>
       <tr><td><code>0x008</code></td><td>u16</td><td>kind-1 count</td><td><code>param</code>, <code>0..=192</code> in retail</td><td>Confirmed</td></tr>
       <tr><td><code>0x00A</code></td><td>u16</td><td>kind-2 sub-table offset</td><td><code>N</code></td><td>Confirmed</td></tr>
@@ -91,9 +91,9 @@
       <tr><td><code>0x014 + 4*param</code></td><td>to <code>0x800</code></td><td>zero</td><td>the empty kind-2 / 3 bodies at <code>+N</code>, <code>+N+2</code>, <code>+N+4</code>, then padding</td><td>Confirmed</td></tr>
     </tbody>
   </table></div>
-  <p>The header is the same four-kind directory the per-tile lookup reads for the <code>.MAP</code> <code>+0x10000</code> trigger block (<a href="../subsystems/field-locomotion.html#trigger-block">field-locomotion &sect; trigger block</a>): for kind <code>k</code>, the sub-table body offset is the <code>s16</code> at <code>+4k+2</code> and its record count the <code>s16</code> at <code>+4k+4</code> (overlay 0897 <code>FUN_801D5AE0</code>, called by the two-window wrapper <code>FUN_801D5630</code>). The empty kinds' offsets pack consecutively past the records, which gives the relations for <code>N</code>.</p>
-  <h3 id="header">Header algebra</h3>
-  <p>With <code>N = 4 &times; param + 22</code> (the first byte past the records, plus 2), the header always satisfies <code>u16[0] = N + 4</code>, <code>u16[5] = N</code>, <code>u16[7] = N + 2</code>. The detector checks this tie plus the fixed words (<a href="#detection">detection</a>).</p>
+  <p>The header is the same four-kind directory the per-tile lookup reads for the <code>.MAP</code> <code>+0x10000</code> trigger block (<a href="../subsystems/field-locomotion.html#trigger-block">field-locomotion &sect; trigger block</a>): for kind <code>k</code>, the sub-table body offset is the <code>s16</code> at <code>+4k+2</code> and its record count the <code>s16</code> at <code>+4k+4</code> (overlay 0897 <code>FUN_801D5AE0</code>, called by the two-window wrapper <code>FUN_801D5630</code>). The offsets of the empty kinds follow each other after the records, which gives the relations for <code>N</code>.</p>
+  <h3 id="header">Relations between the header words</h3>
+  <p>With <code>N = 4 &times; param + 22</code> (the first byte past the records, plus 2), the header always satisfies <code>u16[0] = N + 4</code>, <code>u16[5] = N</code>, <code>u16[7] = N + 2</code>. The detector checks these relations and the fixed words (<a href="#detection">detection</a>).</p>
   <h3 id="inline-records">Kind-1 trigger records</h3>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">tile_x</span><span class="bm-size">u8</span></div>
@@ -106,11 +106,11 @@
     <tbody>
       <tr><td><code>+0</code></td><td><code>tile_x</code> (<code>b0</code>)</td><td>Trigger tile column (128-unit field tiles).</td></tr>
       <tr><td><code>+1</code></td><td><code>tile_z</code> (<code>b1</code>)</td><td>Trigger tile row.</td></tr>
-      <tr><td><code>+2</code></td><td><code>p2_record</code> (<code>b2</code>)</td><td>MAN <strong>partition-2 record index</strong> spawned on step-on.</td></tr>
+      <tr><td><code>+2</code></td><td><code>p2_record</code> (<code>b2</code>)</td><td>Index of the MAN <strong>partition-2 record</strong> that starts when the player steps on the tile.</td></tr>
       <tr><td><code>+3</code></td><td><code>gate</code> (<code>flag</code>)</td><td><code>0x01</code> in all 97 entries: "spawn on walk-on". The <code>.MAP</code> block's gate-0 object-bind class never appears in a <code>.PCH</code>.</td></tr>
     </tbody>
   </table></div>
-  <p><code>(b0, b1)</code> are tile coordinates on every scene class; <code>b0</code> is not a scene-local resource index. Records sharing a <code>b2</code> are <strong>multi-tile strips of one trigger</strong> - a gate several tiles wide gets one record per tile. The record's own C1 / C2 story-flag gates still apply at spawn time (<code>FUN_8003BDE0</code> vs <code>DAT_80085758</code>; see <a href="../subsystems/cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscene</a>).</p>
+  <p><code>(b0, b1)</code> are tile coordinates on every scene class; <code>b0</code> is not a scene-local resource index. Records with the same <code>b2</code> are <strong>several tiles of one trigger</strong>. A gate several tiles wide has one record per tile. The record's own C1 / C2 story-flag gates still apply at spawn time (<code>FUN_8003BDE0</code> vs <code>DAT_80085758</code>; see <a href="../subsystems/cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscene</a>).</p>
   <p>Example: garmel's table (<code>0093_map01.BIN</code>, <code>param = 12</code>) has 12 records, two of them 3-tile strips.</p>
   <details class="disclosure">
     <summary>garmel's twelve records</summary>
@@ -129,56 +129,56 @@
 [11] x=72 z=3E p2=00</code></pre>
     </div>
   </details>
-  <p>On kingdom overworlds the referenced P2 records are the town / dungeon-entrance and story-beat records, which is why the tiles correlate with actor placements there.</p>
+  <p>On kingdom overworlds the referenced P2 records are the town / dungeon-entrance and story-beat records, so the tiles match actor placements there.</p>
 </section>
 
 <section class="doc-section" id="detection">
   <h2>Detection</h2>
-  <p>The file has no magic, so the detector tests the header algebra. The strict gate combines six checks:</p>
+  <p>The file has no magic, so the detector tests the relations between header words. It makes six checks:</p>
   <ol class="bullets">
     <li><code>buf.len() &gt;= 16</code>.</li>
     <li><code>u16[1] == 0x0012</code>, <code>u16[2] == 0</code>, <code>u16[3] == 0x0014</code>, <code>u16[6] == 0</code>.</li>
     <li><code>u16[0] == u16[5] + 4</code> (= <code>N + 4</code>).</li>
     <li><code>u16[7] == u16[5] + 2</code> (= <code>N + 2</code>).</li>
-    <li><code>0 &lt;= param &lt;= 1024</code> (the corpus tops out at <code>param = 192</code>; <code>0724_noaru.BIN</code> is the <code>param = 0</code> edge case).</li>
+    <li><code>0 &lt;= param &lt;= 1024</code> (the largest on the disc is <code>param = 192</code>; <code>0724_noaru.BIN</code> has <code>param = 0</code>).</li>
     <li><code>N == 4 * param + 22</code>.</li>
   </ol>
-  <p>Across the 1233-entry PROT corpus this matches 97 entries with zero false positives. Steps 1-5 alone match the same set; step 6 is kept as a contract for consumers that rely on <code>end_records = N - 2</code>.</p>
+  <p>Over the 1233 PROT entries this matches 97 entries with zero false positives. Steps 1-5 alone match the same set; step 6 is kept because some code relies on <code>end_records = N - 2</code>.</p>
 </section>
 
 <section class="doc-section" id="runtime-staging">
   <h2>Use at run time</h2>
-  <p>The file is read once with the map and consulted on every step the player takes:</p>
+  <p>The file is read once with the map and searched at every step the player takes:</p>
   <ol class="steps">
-    <li><b>Scene load</b><span>On retail the field-asset loader issues one 40-sector read from the <code>.MAP</code> entry - <code>0x14000</code> bytes, four sectors more than the <code>.MAP</code> - so the <code>.PCH</code> and the prescript arrive with it.</span></li>
-    <li><b>Scene init</b><span>The map initialiser walks the kind-1 records and ORs footprint bit <code>0x400</code> into each trigger tile's event-cell word (<code>+0x8000</code> grid).</span></li>
-    <li><b>Every step</b><span>The tile lookup (field overlay 0897) scans the <code>.MAP</code> trigger block first, then falls back to the <code>.PCH</code> window; a hit spawns the partition-2 record.</span></li>
-    <li><b>Event runs</b><span>The spawned record is a field-VM script: cutscene, door, story beat (<a href="../subsystems/script-vm.html">script VM</a>).</span></li>
+    <li><b>Scene load</b><span>On retail the field-asset loader issues one 40-sector read from the <code>.MAP</code> entry - <code>0x14000</code> bytes, four sectors more than the <code>.MAP</code> - so it also loads the <code>.PCH</code> and the prescript.</span></li>
+    <li><b>Scene init</b><span>The map initialiser reads the kind-1 records and sets footprint bit <code>0x400</code> in each trigger tile's event-cell word (<code>+0x8000</code> grid).</span></li>
+    <li><b>Every step</b><span>The tile lookup (field overlay 0897) scans the <code>.MAP</code> trigger block first, then falls back to the <code>.PCH</code> window; a match starts the partition-2 record.</span></li>
+    <li><b>Event runs</b><span>The record is a field-VM script: cutscene, door, story beat (<a href="../subsystems/script-vm.html">script VM</a>).</span></li>
   </ol>
   <h3 id="loader-arms">Loader branches</h3>
-  <p>The field-asset loader <code>FUN_8001F7C0</code> (called per scene entry from the mode-2 initializer <code>FUN_801D6704</code>) stages the file (dump <code>ghidra/scripts/funcs/8001f7c0.txt</code>). It forks on the dev / retail selector <code>_DAT_8007B8C2</code> (<a href="cdname.html#the-table-is-populated-on-retail-hardware">cdname</a>), and the two arms reach the same window by different means.</p>
+  <p>The field-asset loader <code>FUN_8001F7C0</code> (called per scene entry from the mode-2 initializer <code>FUN_801D6704</code>) loads the file (dump <code>ghidra/scripts/funcs/8001f7c0.txt</code>). It has a development and a retail branch, selected by <code>_DAT_8007B8C2</code> (<a href="cdname.html#the-table-is-populated-on-retail-hardware">cdname</a>). Both fill the same memory in different ways.</p>
   <h4 id="retail-arm">Retail branch</h4>
-  <p>Taken when <code>_DAT_8007B868 == 0</code> and <code>_DAT_8007B8C2 != 0</code>; the <code>bne</code> at <code>0x8001F87C</code> jumps to <code>0x8001F9A4</code>. There are no per-file opens.</p>
+  <p>Taken when <code>_DAT_8007B868 == 0</code> and <code>_DAT_8007B8C2 != 0</code>; the <code>bne</code> at <code>0x8001F87C</code> jumps to <code>0x8001F9A4</code>. It opens no files by name.</p>
   <ol class="bullets">
     <li><code>FUN_8003E8A8(record, 1)</code> resolves the scene's <code>.MAP</code> PROT entry.</li>
     <li><code>FUN_8003E800(dest, 0x28, 1)</code> reads <strong>40 sectors = <code>0x14000</code> bytes</strong> into the per-scene buffer <code>*(0x1F8003EC)</code>, and the loader returns that <code>0x14000</code> (<code>lui s1,0x1; ori s1,s1,0x4000</code> at <code>0x8001F9BC</code>).</li>
   </ol>
-  <p>The <code>.MAP</code> is <code>0x12000</code> bytes (<a href="field-map.html">field-map</a>), 36 sectors, so the read runs <strong>four sectors past it</strong>. PROT entries are contiguous, so those four are the entries that follow: the <code>.PCH</code> lands at <code>+0x12000</code> because it is next on the disc, and <code>_DAT_8007B8D0</code> (<code>+0x12800</code>, set at <code>0x8001F864</code> before the fork) is the prescript. A scene whose block has no <code>.PCH</code> at slot 1 gets whatever those sectors hold, not zeros.</p>
+  <p>The <code>.MAP</code> is <code>0x12000</code> bytes (<a href="field-map.html">field-map</a>), 36 sectors, so the read runs <strong>four sectors past it</strong>. PROT entries are contiguous, so those four are the entries that follow: the <code>.PCH</code> is loaded at <code>+0x12000</code> because it is next on the disc, and <code>_DAT_8007B8D0</code> (<code>+0x12800</code>, set at <code>0x8001F864</code> before the branch) is the prescript. A scene whose block has no <code>.PCH</code> at slot 1 gets the contents of those sectors, not zeros.</p>
   <h4 id="dev-arm">Development branch</h4>
-  <p>Taken when <code>_DAT_8007B8C2 == 0</code>, or <code>_DAT_8007B868 != 0</code>. This is where the per-file names live.</p>
+  <p>Taken when <code>_DAT_8007B8C2 == 0</code>, or <code>_DAT_8007B868 != 0</code>. This branch uses the file names.</p>
   <ol class="bullets">
     <li><code>DATA\FIELD\&lt;scene&gt;.MAP</code> &rarr; <code>*(0x1F8003EC)</code> via <code>FUN_8003E6BC</code>.</li>
-    <li><code>DATA\FIELD\&lt;scene&gt;.PCH</code> &rarr; <code>*(0x1F8003EC) + 0x12000</code>. If the open (<code>FUN_800608F0</code>, the <code>break 0x103</code> host trap) misses, this arm <strong>zero-fills <code>0x800</code> bytes</strong> there (<code>FUN_8001A6A4</code>).</li>
+    <li><code>DATA\FIELD\&lt;scene&gt;.PCH</code> &rarr; <code>*(0x1F8003EC) + 0x12000</code>. If the open (<code>FUN_800608F0</code>, the <code>break 0x103</code> host trap) fails, this branch <strong>zero-fills <code>0x800</code> bytes</strong> there (<code>FUN_8001A6A4</code>).</li>
     <li><code>h:\PROT\FIELD\&lt;scene&gt;\efect.dat</code> &rarr; <code>*(0x1F8003EC) + 0x12800</code>.</li>
   </ol>
   <aside class="callout callout-trap"><p class="callout-title">The zero-fill is not retail behaviour</p>
-  <p>The zero-fill and the per-file opens belong to the dev arm only: <code>FUN_800608F0</code> is a debug-station trap retail hardware cannot service.</p></aside>
-  <h3 id="consumers">Consumers of the staged window</h3>
+  <p>The zero-fill and the per-file opens belong to the development branch only: <code>FUN_800608F0</code> is a trap to a debug station, which retail hardware does not have.</p></aside>
+  <h3 id="consumers">Code that reads the loaded file</h3>
   <ul class="bullets">
-    <li>Scene init - <code>FUN_8003AEB0</code> (the field / town map-init, body <code>0x8003AFA8..0x8003B018</code>) walks the kind-1 records (<code>count</code> at <code>+0x12008</code>, cursor from <code>+0x12006</code>) and ORs the footprint bit <code>0x400</code> into the u16 event-cell word at <code>*(0x1F8003EC) + 0x8000 + (tile_z &lt;&lt; 8) + (tile_x &lt;&lt; 1)</code>.</li>
-    <li>Per step - the tile lookup <code>FUN_801D5630</code> (overlay 0897) scans the <code>.MAP</code>'s <code>+0x10000</code> block first and <strong>falls back to the <code>+0x12000</code> <code>.PCH</code> window</strong> (helper <code>FUN_801D5AE0</code>, same directory shape). A kind-1 hit reaches <code>FUN_8003BDE0(x, z, rec[2], rec[3])</code> and spawns the partition-2 record. Full runtime contract: <a href="../subsystems/field-locomotion.html#trigger-block">field-locomotion &sect; trigger block</a>.</li>
+    <li>Scene init - <code>FUN_8003AEB0</code> (the field / town map-init, body <code>0x8003AFA8..0x8003B018</code>) reads the kind-1 records (<code>count</code> at <code>+0x12008</code>, cursor from <code>+0x12006</code>) and sets the footprint bit <code>0x400</code> in the u16 event-cell word at <code>*(0x1F8003EC) + 0x8000 + (tile_z &lt;&lt; 8) + (tile_x &lt;&lt; 1)</code>.</li>
+    <li>Per step - the tile lookup <code>FUN_801D5630</code> (overlay 0897) scans the <code>.MAP</code>'s <code>+0x10000</code> block first and <strong>falls back to the <code>+0x12000</code> <code>.PCH</code> window</strong> (helper <code>FUN_801D5AE0</code>, same directory shape). A kind-1 hit reaches <code>FUN_8003BDE0(x, z, rec[2], rec[3])</code> and starts the partition-2 record. Full runtime behaviour: <a href="../subsystems/field-locomotion.html#trigger-block">field-locomotion &sect; trigger block</a>.</li>
   </ul>
-  <p>In the port: parser <code>legaia_scene_formats::scene_v12_table</code>; the lookup is <code>field_regions</code>; the <a href="../subsystems/field-locomotion.html#grid-source">field locomotion page</a> has the runtime contract.</p>
+  <p>In the port: parser <code>legaia_scene_formats::scene_v12_table</code>; the lookup is <code>field_regions</code>; the <a href="../subsystems/field-locomotion.html#grid-source">field locomotion page</a> describes the runtime behaviour.</p>
 </section>
 
 <section class="doc-section" id="event-script-prescript">
@@ -193,7 +193,7 @@
   <aside class="callout callout-trap">
     <p class="callout-title">Prescript records</p>
   <p>The records are <strong>move-VM (<code>FUN_80023070</code>) records in the summon-stager format</strong> <code>[i16 model_sel][u16 reserved][move-VM bytecode]</code>, not field-VM (<code>FUN_801DE840</code>) bytecode (they disassemble as field-VM with a 65-88 % error rate). The common <code>0xFFFF 0x0000</code> lead is <code>model_sel = -1</code> (a transform / pivot node) plus the zero <code>reserved</code> halfword, and the <code>0x0008</code> terminator is move-VM opcode <code>0x08</code> (Halt).</p></aside>
-  <p>The field VM installs a record by id via <code>FUN_800252EC</code> (&rarr; part-stager <code>FUN_80021B04</code> &rarr; <a href="../subsystems/move-vm.html">move VM</a>). The per-scene field-VM <em>scripts</em> live in the scene MAN (<a href="../subsystems/script-vm.html">script-vm</a>); this prescript is the stager table they spawn from.</p>
+  <p>The field VM installs a record by id via <code>FUN_800252EC</code> (&rarr; part-stager <code>FUN_80021B04</code> &rarr; <a href="../subsystems/move-vm.html">move VM</a>). The per-scene field-VM <em>scripts</em> live in the scene MAN (<a href="../subsystems/script-vm.html">script-vm</a>); this prescript is the table of stagers that they start.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Metric</th><th>Value</th></tr></thead>
     <tbody>
@@ -203,45 +203,45 @@
       <tr><td>Max records per entry</td><td>71 (<code>0119_keikoku.BIN</code>, <code>0154_retock.BIN</code>)</td></tr>
     </tbody>
   </table></div>
-  <p>The 22 entries below a 50 % frame-opener rate open with "init"-style first records and then run the standard stream. Record 0 on the town scenes is a fixed 768-byte master ambient stager, the record the entry effect-actor installs (<a href="scene-bundles.html">scene-bundles</a>).</p>
+  <p>The 22 entries below a 50 % frame-opener rate open with "init"-style first records and then continue with the standard one. Record 0 on the town scenes is a fixed 768-byte master ambient stager, the record the entry effect-actor installs (<a href="scene-bundles.html">scene-bundles</a>).</p>
   <h3 id="sister-formats">Prescripts per scene</h3>
   <p><code>FUN_800252EC</code> takes its <code>[count][offsets]</code> table from <code>_DAT_8007B8D0</code> (<code>lw a3, -0x4730(a3)</code> at <code>0x800252F4</code>, then <code>lhu v0, 0x2(a0)</code> for <code>offsets[id]</code> and <code>addu a2, a3, v1</code> for the record pointer). The field asset loader sets that global to <code>*(0x1F8003EC) + 0x12800</code> with <code>sw v0, -0x4730(at)</code> at <code>0x8001F864</code> - one sector past the <code>.PCH</code>. Offsets are non-negative, so the <code>.PCH</code> window at <code>+0x12000</code> can never be the source.</p>
-  <p><code>_DAT_8007B8D0</code> has one other SCUS writer, <code>0x8001FAC8</code>, which points it at the <code>0x1800</code>-byte <code>bse.dat</code> bank buffer (<a href="bse-dat.html">bse-dat</a>): the battle occupant of the same slot.</p>
+  <p><code>_DAT_8007B8D0</code> has one other SCUS writer, <code>0x8001FAC8</code>, which points it at the <code>0x1800</code>-byte <code>bse.dat</code> bank buffer (<a href="bse-dat.html">bse-dat</a>) during a battle.</p>
   <p>For Drake <code>map01</code> (<code>n = 85</code>) the pair is extraction <code>0084</code> (<code>.PCH</code>) + <code>0085</code> (prescript); pairing <code>0085</code> with <code>0093</code> crosses a block boundary.</p>
-  <p>Not a field of this entry: the "prescript at <code>+0x800</code>" and the "embedded MAN at <code>0x1000</code>" readings both came from the superseded over-reading PROT entry size (<a href="prot.html">prot</a>); see <a href="#embedded-man-over-read">below</a>.</p>
+  <p>This entry has no prescript at <code>+0x800</code> and no embedded MAN at <code>0x1000</code>. Both readings came from the superseded over-reading PROT entry size (<a href="prot.html">prot</a>); see <a href="#embedded-man-over-read">below</a>.</p>
 </section>
 
 <section class="doc-section" id="who-writes-it">
-  <h2>Runtime writer</h2>
-  <p>The write surface is three routines wide. A byte-level sweep of <code>SCUS_942.54</code> plus 83 mapped overlay images bounds it:</p>
+  <h2>Runtime writes</h2>
+  <p>Three routines use the loaded file. A byte-level search of <code>SCUS_942.54</code> and 83 mapped overlay images shows this:</p>
   <ul class="bullets">
-    <li>The <code>+0x12000</code> offset is materialised six times in those 84 images (<code>lui r,0x1; ori r,r,0x2000</code>): twice in the loader's dev arm (<code>0x8001F8F4</code> host read, <code>0x8001F920</code> zero-fill), once in <code>FUN_8003AEB0</code> (<code>0x8003AFA8</code>), and three times in the two-window lookup - <code>FUN_801D5630</code> at <code>0x801D568C</code> plus that routine's private copies inside the fishing (<code>0x801D617C</code>) and dance (<code>0x801D3F1C</code>) overlays. <code>FUN_8003AEB0</code> only reads the directory; its stores all land in the <code>.MAP</code>'s <code>+0x8000</code> event-cell grid.</li>
-    <li><code>FUN_801D5AE0</code> is reached only from <code>FUN_801D5630</code>'s two arms (<code>0x801D567C</code>, <code>0x801D56A0</code>), so the returned record pointer is the only other handle on the window.</li>
+    <li>The <code>+0x12000</code> offset is formed six times in those 84 images (<code>lui r,0x1; ori r,r,0x2000</code>): twice in the loader's development branch (<code>0x8001F8F4</code> host read, <code>0x8001F920</code> zero-fill), once in <code>FUN_8003AEB0</code> (<code>0x8003AFA8</code>), and three times in the two-window lookup - <code>FUN_801D5630</code> at <code>0x801D568C</code> plus copies of that routine inside the fishing (<code>0x801D617C</code>) and dance (<code>0x801D3F1C</code>) overlays. <code>FUN_8003AEB0</code> only reads the directory; its stores all go to the <code>.MAP</code>'s <code>+0x8000</code> event-cell grid.</li>
+    <li><code>FUN_801D5AE0</code> is called only from two places in <code>FUN_801D5630</code> (<code>0x801D567C</code>, <code>0x801D56A0</code>), so the returned record pointer is the only other way to reach the file.</li>
     <li><code>FUN_801D5630</code> has seven callers, and one of them writes through the pointer it returns.</li>
   </ul>
   <h3 id="the-one-runtime-writer">Field-VM op <code>0x4C 0x83</code></h3>
-  <p>The one writer is a field-VM arm that walks a tile rectangle and, for every tile with an <strong>elevation-override</strong> record, sets that record's coarse step from its own operand and clears the fine quads. It is how a script re-floors a ramp or a bridge in the middle of a scene.</p>
-  <p><code>0x801E20A8</code> in the field overlay is a field-VM arm, reached as main opcode <code>0x4C</code> (<code>MENU_CTRL</code>; main JT <code>0x801CECC0</code> indexed <code>opcode - 0x21</code>, slot at <code>0x801CED6C</code>) &rarr; operand high nibble <code>8</code> (JT <code>0x801CEE60</code>) &rarr; low nibble <code>3</code> (JT <code>0x801CEF48</code>). It walks a tile rectangle, <code>x</code> from <code>op[1]</code> to <code>op[3]</code> and <code>z</code> from <code>op[2]</code> to <code>op[4]</code> inclusive, calls <code>FUN_801D5630(2, x, z)</code> for every tile, and on a hit writes</p>
+  <p>The one writer is a field-VM op that goes through a rectangle of tiles. For every tile with an <strong>elevation-override</strong> record, it sets that record's coarse step from its own operand and clears the fine quads. Scripts use it to change the floor height of a ramp or a bridge in the middle of a scene.</p>
+  <p><code>0x801E20A8</code> in the field overlay is the handler for main opcode <code>0x4C</code> (<code>MENU_CTRL</code>; main JT <code>0x801CECC0</code> indexed <code>opcode - 0x21</code>, slot at <code>0x801CED6C</code>) &rarr; operand high nibble <code>8</code> (JT <code>0x801CEE60</code>) &rarr; low nibble <code>3</code> (JT <code>0x801CEF48</code>). It goes through a rectangle of tiles, <code>x</code> from <code>op[1]</code> to <code>op[3]</code> and <code>z</code> from <code>op[2]</code> to <code>op[4]</code> inclusive, calls <code>FUN_801D5630(2, x, z)</code> for every tile, and on a match writes</p>
 <pre><code>801e20f4  sb zero,0x3(v1)     ; quads  = 0
 801e20f8  sb v0,0x2(v1)       ; coarse = op[5]</code></pre>
-  <p>The stores land in the matched <strong>kind-2 elevation-override</strong> record, then advances the VM PC by 7 (<code>0x801E2130</code>). A tile with no kind-2 record is skipped by the <code>beq v1,zero</code> guard. Sweeping all 84 images for that store pair (<code>sb zero,0x3(rX)</code> immediately followed by <code>sb ?,0x2(rX)</code>) returns four hits, and this is the only one on a lookup return.</p>
+  <p>The stores change the matched <strong>kind-2 elevation-override</strong> record. The handler then advances the VM PC by 7 (<code>0x801E2130</code>). A tile with no kind-2 record is skipped by the <code>beq v1,zero</code> test. Sweeping all 84 images for that store pair (<code>sb zero,0x3(rX)</code> immediately followed by <code>sb ?,0x2(rX)</code>) returns four hits, and this is the only one that uses a pointer returned by the lookup.</p>
   <p>Two consequences:</p>
   <ul class="bullets">
-    <li>The <code>+N</code> / <code>+N+2</code> / <code>+N+4</code> words are never filled at runtime. The writer rewrites the body of a record the directory already counts; it cannot append one. Nothing stores a count or an offset into the directory. The words stay zero, as on disc in all 97 entries.</li>
-    <li>The empty kinds split two ways. Kind 2 has an engine-side writer (the arm above, how a script re-floors a ramp or a bridge mid-scene), but on retail it can only land in the <code>.MAP</code> <code>+0x10000</code> block, because every retail <code>.PCH</code> ships <code>kind-2 count = 0</code>. Kinds 0 and 3 have no writer in any image.</li>
+    <li>The <code>+N</code> / <code>+N+2</code> / <code>+N+4</code> words are never filled at runtime. The writer changes a record that already exists and cannot add one. Nothing stores a count or an offset into the directory. The words stay zero, as on disc in all 97 entries.</li>
+    <li>Of the empty kinds, only kind 2 has a writer (the op above). On retail it can only change the <code>.MAP</code> <code>+0x10000</code> block, because every retail <code>.PCH</code> has <code>kind-2 count = 0</code>. Kinds 0 and 3 have no writer in any image.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>Header, record shape, one-sector size and the position law <code>n + 1</code> hold across all 97 entries; the loader and every consumer are traced from the disassembly.</p>
+  <p>Header, record shape, one-sector size and the position rule <code>n + 1</code> hold across all 97 entries; the loader and every routine that reads the file are traced from the disassembly.</p>
   <details class="disclosure"><summary>The routines and the capture</summary><div class="disclosure-body">
   <div class="table-wrap"><table>
     <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
-      <tr><td>Field-asset loader</td><td><code>FUN_8001F7C0</code></td><td>Retail arm at <code>0x8001F9A4</code>: resolve the <code>.MAP</code> entry, read <code>0x28</code> sectors, return <code>0x14000</code>. Dev arm: three host opens, zero-fill on a missing <code>.PCH</code></td><td><code>funcs/8001f7c0.txt</code></td></tr>
+      <tr><td>Field-asset loader</td><td><code>FUN_8001F7C0</code></td><td>Retail branch at <code>0x8001F9A4</code>: resolve the <code>.MAP</code> entry, read <code>0x28</code> sectors, return <code>0x14000</code>. Development branch: three host opens, zero-fill on a missing <code>.PCH</code></td><td><code>funcs/8001f7c0.txt</code></td></tr>
       <tr><td>Scene init</td><td><code>FUN_8003AEB0</code>, body <code>0x8003AFA8..0x8003B018</code></td><td>Kind-1 walk; footprint bit <code>0x400</code> at <code>+0x8000 + (z &lt;&lt; 8) + (x &lt;&lt; 1)</code></td><td><code>funcs/8003aeb0.txt</code></td></tr>
-      <tr><td>Per-step tile lookup</td><td><code>FUN_801D5630</code> &rarr; <code>FUN_801D5AE0</code> (overlay 0897)</td><td>Four-kind directory reader; <code>.MAP</code> block first, <code>.PCH</code> window fallback; hit &rarr; <code>FUN_8003BDE0(x, z, rec[2], rec[3])</code></td><td><code>funcs/overlay_0897_801d5630.txt</code></td></tr>
+      <tr><td>Per-step tile lookup</td><td><code>FUN_801D5630</code> &rarr; <code>FUN_801D5AE0</code> (overlay 0897)</td><td>Four-kind directory reader; <code>.MAP</code> block first, then the <code>.PCH</code>; match → <code>FUN_8003BDE0(x, z, rec[2], rec[3])</code></td><td><code>funcs/overlay_0897_801d5630.txt</code></td></tr>
       <tr><td>Record spawn + flag gates</td><td><code>FUN_8003BDE0</code> vs <code>DAT_80085758</code></td><td>Partition-2 record spawn with story-flag gating</td><td><a href="../subsystems/cutscene.html">cutscene</a></td></tr>
       <tr><td>Path suffix pool</td><td><code>0x8007B3BC</code> / <code>C4</code> / <code>CC</code></td><td>Literal <code>.MAP</code> / <code>.PCH</code> / <code>.LZS</code> strings in <code>SCUS_942.54</code></td><td>-</td></tr>
       <tr><td>Live capture</td><td>town01 heap <code>0x8014B530</code></td><td>= scene buffer <code>0x80139530 + 0x12000</code></td><td><a href="../tooling/mednafen-automation.html">scenario manifest</a></td></tr>
@@ -252,28 +252,28 @@
 
 <section class="doc-section" id="deep-dive">
   <h2>Reference detail</h2>
-  <p>Edge cases, naming hazards and the readings that do not hold.</p>
+  <p>Edge cases, misleading file names, and earlier readings that are wrong.</p>
   <details class="disclosure" id="lzs-streamer">
-    <summary>The scene-transition streamer <code>FUN_80021934</code> stages the <code>.LZS</code>, not the <code>.PCH</code></summary>
+    <summary>The scene-transition loader <code>FUN_80021934</code> loads the <code>.LZS</code>, not the <code>.PCH</code></summary>
     <div class="disclosure-body">
-  <p>The <code>_DAT_8007B85C</code> reader near <code>0x800219xx</code> is <strong><code>FUN_80021934</code></strong> (real entry 3 instructions before the <code>0x80021940</code> prologue; dump <code>ghidra/scripts/funcs/80021940.txt</code>): the <strong>scene-transition streaming actor</strong>, a 5-state SM (state at <code>actor+0x1A</code>, jump table <code>0x80010760</code>) that pre-streams the <em>next</em> scene's <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle"><code>scene_asset_table</code></a> bundle during the transition fade. <code>_DAT_8007B85C</code> never holds the <code>.PCH</code>.</p>
+  <p>The <code>_DAT_8007B85C</code> reader near <code>0x800219xx</code> is <strong><code>FUN_80021934</code></strong> (real entry 3 instructions before the <code>0x80021940</code> prologue; dump <code>ghidra/scripts/funcs/80021940.txt</code>): the <strong>scene-transition streaming actor</strong>, a 5-state SM (state at <code>actor+0x1A</code>, jump table <code>0x80010760</code>) that pre-streams the <em>next</em> scene's <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle"><code>scene_asset_table</code></a> bundle during the transition fade. <code>_DAT_8007B85C</code> never points at the <code>.PCH</code>.</p>
   <ul class="bullets">
-    <li>It is not a game-mode handler. Its only corpus reference is the handler word of the 24-byte spawn descriptor at <code>0x80070734</code> (the system-actor descriptor family at <code>0x800705FC..0x80070763</code>, just below the mode table at <code>0x8007078C</code>; layout <code>[+4 0xFFFF0000][+8 handler][+0xC flags]</code>).</li>
-    <li><code>FUN_8001FD44</code> (the named scene-change packet) spawns it via the pool spawner <code>FUN_80020DE0</code> (<code>actor+0x0C</code> = handler, <code>actor+0x1A</code> zeroed; dumps <code>ghidra/scripts/funcs/8001fd44.txt</code>, <code>80020de0.txt</code>). The five <code>FUN_8001FD44</code> call sites all live in the field overlay 0897 (field-VM op <code>0x3F</code> at <code>0x801DEB14</code> plus four controller sites).</li>
-    <li>Case 0 seeds a 70-frame countdown (<code>gp+0x710 = 0x46</code>); cases 1 / 3 poll stream progress (<code>FUN_8003DE7C(1)</code>).</li>
+    <li>It is not a game-mode handler. The only reference to it is the handler word of the 24-byte spawn descriptor at <code>0x80070734</code> (the system-actor descriptor family at <code>0x800705FC..0x80070763</code>, just below the mode table at <code>0x8007078C</code>; layout <code>[+4 0xFFFF0000][+8 handler][+0xC flags]</code>).</li>
+    <li><code>FUN_8001FD44</code> (the named scene-change packet) spawns it via the pool spawner <code>FUN_80020DE0</code> (<code>actor+0x0C</code> = handler, <code>actor+0x1A</code> zeroed; dumps <code>ghidra/scripts/funcs/8001fd44.txt</code>, <code>80020de0.txt</code>). The five <code>FUN_8001FD44</code> call sites are all in the field overlay 0897 (field-VM op <code>0x3F</code> at <code>0x801DEB14</code> plus four controller sites).</li>
+    <li>Case 0 starts a 70-frame countdown (<code>gp+0x710 = 0x46</code>); cases 1 / 3 poll stream progress (<code>FUN_8003DE7C(1)</code>).</li>
     <li>Case 2, with <code>_DAT_8007B8C2</code> set (the retail path - retail boots the flag at <code>1</code>): streams <strong>raw TOC entry <code>DAT_8007B768 + 3</code></strong>, the destination scene's block base + 3, into <code>_DAT_8007B85C</code> by index (<code>FUN_8001EEF0</code> &rarr; <code>FUN_8003EB98</code>; dumps <code>ghidra/scripts/funcs/8001eef0.txt</code>, <code>8003eb98.txt</code>).</li>
-    <li>Case 4, with <code>_DAT_8007B8C2 == 0</code> (the by-name arm): builds the literal path <code>DATA_FIELD\&lt;scene&gt;.LZS</code> (suffix <code>0x8007B3CC</code>) and streams it into <code>_DAT_8007B85C</code> by name. The case then hands off with <code>_DAT_8007B83C = 2</code> (mode 2 MAIN INIT, whose <code>FUN_801D6704</code> &rarr; <code>FUN_8001F7C0</code> chain stages <code>.MAP</code> / <code>.PCH</code> / prescript as above).</li>
+    <li>Case 4, with <code>_DAT_8007B8C2 == 0</code> (the by-name branch): builds the path <code>DATA_FIELD\&lt;scene&gt;.LZS</code> (suffix <code>0x8007B3CC</code>) and streams it into <code>_DAT_8007B85C</code> by name. The case then sets <code>_DAT_8007B83C = 2</code> (mode 2 MAIN INIT, whose <code>FUN_801D6704</code> &rarr; <code>FUN_8001F7C0</code> chain loads <code>.MAP</code> / <code>.PCH</code> / prescript as above).</li>
   </ul>
-  <p>So the raw scene block layout is <code>n+0</code> <code>.MAP</code> (<code>0x12000</code> footprint), <code>n+1</code> <code>.PCH</code> (this format), <code>n+2</code> event-script prescript, <code>n+3</code> <code>.LZS</code> bundle head, <code>n+6</code> BGM base - and the transition actor touches only <code>n+3</code>.</p>
+  <p>So the raw scene block layout is <code>n+0</code> <code>.MAP</code> (<code>0x12000</code> footprint), <code>n+1</code> <code>.PCH</code> (this format), <code>n+2</code> event-script prescript, <code>n+3</code> <code>.LZS</code> bundle head, <code>n+6</code> BGM base - and the transition actor loads only <code>n+3</code>.</p>
     </div>
   </details>
   <details class="disclosure" id="embedded-man-over-read">
-    <summary>The "embedded MAN at <code>0x1000</code>" is an over-read; dolk2 and rikuroa are the MAN-less scenes</summary>
+    <summary>The "embedded MAN at <code>0x1000</code>" is an over-read; dolk2 and rikuroa have no MAN in their bundle</summary>
     <div class="disclosure-body">
       <div id="the-embedded-man-at-0x1000-is-an-extended-footprint-over-read"></div>
-  <p>A <code>.PCH</code> embeds nothing. Read with the superseded entry size, extraction entries <code>0076</code> and <code>0164</code> show a canonical 7-asset <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle"><code>scene_asset_table</code></a> at file offset <code>0x1000</code>; <code>0076 + 0x1000</code> onward is <strong>byte-identical to extraction <code>0078</code></strong> (suimon's ordinary base+3 bundle) and <code>0164 + 0x1000</code> to extraction <code>0166</code> (geremi's). Under the position law those two <code>.PCH</code> files are suimon's and geremi's, not dolk2's / rikuroa's.</p>
-  <p>What is true of <code>dolk2</code> and <code>rikuroa</code>: they are the two scenes whose own base+3 bundle is the MAN-less <code>count = 4</code> form (types <code>[1, 2, 6, 0x14]</code>; the type-<code>0x14</code> slot is a small LZS filler, not a MAN carrier). Their partition scripts come from a standalone <code>data_field_streaming</code> entry in each block whose type-3 chunk is a plain MAN (<code>dolk2</code> extraction 70, partitions <code>[29, 73, 17]</code>; <code>rikuroa</code> extraction 157, <code>[13, 29, 64]</code>).</p>
-  <p>The live script heap at the Mt. Rikuroa Caruban beat byte-matches the <code>0157</code> chunk (<a href="../subsystems/script-vm.html#on-disc-form">script-vm</a>). The engine resolves it via the <code>field_man_payload</code> streaming fallback (<code>legaia_engine_scene::scene_bundle::streaming_man_payloads</code>, disc-gated <code>crates/engine-scene/tests/v12_bundle_man_disc.rs</code>).</p>
+  <p>A <code>.PCH</code> contains no other asset. Read with the superseded entry size, extraction entries <code>0076</code> and <code>0164</code> show a canonical 7-asset <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle"><code>scene_asset_table</code></a> at file offset <code>0x1000</code>; <code>0076 + 0x1000</code> onward is <strong>byte-identical to extraction <code>0078</code></strong> (suimon's ordinary base+3 bundle) and <code>0164 + 0x1000</code> to extraction <code>0166</code> (geremi's). By the position rule those two <code>.PCH</code> files are suimon's and geremi's, not dolk2's / rikuroa's.</p>
+  <p><code>dolk2</code> and <code>rikuroa</code> are two of the nine scenes whose own base+3 bundle is the <code>count = 4</code> form without a MAN (types <code>[1, 2, 6, 0x14]</code>; the type-<code>0x14</code> slot is a small LZS filler, not a MAN). <a href="scene-bundles.html#count-is-not-always-6-or-7">Scene bundles</a> covers the others. Their partition scripts come from a standalone <code>data_field_streaming</code> entry in each block whose type-3 chunk is a plain MAN (<code>dolk2</code> extraction 70, partitions <code>[29, 73, 17]</code>; <code>rikuroa</code> extraction 157, <code>[13, 29, 64]</code>).</p>
+  <p>The live script heap during the Caruban scene at Mt. Rikuroa matches the <code>0157</code> chunk byte for byte (<a href="../subsystems/script-vm.html#on-disc-form">script-vm</a>). The engine resolves it via the <code>field_man_payload</code> streaming fallback (<code>legaia_engine_scene::scene_bundle::streaming_man_payloads</code>, disc-gated <code>crates/engine-scene/tests/v12_bundle_man_disc.rs</code>).</p>
     </div>
   </details>
   <details class="disclosure" id="naming-caveat">
@@ -284,8 +284,8 @@
     <thead><tr><th>Extraction file</th><th>Really is</th><th>Evidence</th></tr></thead>
     <tbody>
       <tr><td><code>0093_map01.BIN</code></td><td><strong>garmel</strong>'s table</td><td>raw <code>95 = 94 + 1</code></td></tr>
-      <tr><td><code>0084_suimon.BIN</code></td><td>Drake <code>map01</code>'s table</td><td>raw <code>86 = 85 + 1</code>; it alone carries <code>b2 = 0x26</code>, the <code>P2[38]</code> fly-in record <a href="../subsystems/cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscene</a> pins to <code>map01</code></td></tr>
-      <tr><td><code>0002_gameover_data.BIN</code></td><td><code>town01</code>'s table</td><td>raw <code>4</code>; carries the opening trigger record <code>(0x1D, 0x5B, 0x03)</code> = P2[3] at the arrival tile</td></tr>
+      <tr><td><code>0084_suimon.BIN</code></td><td>Drake <code>map01</code>'s table</td><td>raw <code>86 = 85 + 1</code>; only this file has <code>b2 = 0x26</code>, the <code>P2[38]</code> fly-in record <a href="../subsystems/cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscene</a> shows to belong to <code>map01</code></td></tr>
+      <tr><td><code>0002_gameover_data.BIN</code></td><td><code>town01</code>'s table</td><td>raw <code>4</code>; has the opening trigger record <code>(0x1D, 0x5B, 0x03)</code> = P2[3] at the arrival tile</td></tr>
     </tbody>
   </table></div>
       <p>See <a href="cdname.html#numbering-space">CDNAME numbering</a>.</p>
@@ -310,21 +310,21 @@ println!("{} prescript records, {frame_openers} frame openers", scripts.len());<
     </div>
   </details>
   <details class="disclosure" id="open-questions">
-    <summary>Ruled out: readings that do not hold</summary>
+    <summary>Earlier readings that are wrong</summary>
     <div class="disclosure-body">
-  <p>No question on this format is open. Readings that do not hold, each with the instruction that rules it out:</p>
+  <p>This format has no open questions. The readings below are wrong, each for the reason given:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Reading</th><th>Why not</th></tr></thead>
     <tbody>
       <tr><td>The loader writes computed pointers into the <code>+N</code> "fixup slots"</td><td>Nothing writes them (<a href="#who-writes-it">above</a>).</td></tr>
-      <tr><td><code>_DAT_8007B8D0</code> / <code>FUN_800252EC</code> relocate the <code>.PCH</code></td><td>That pair is the prescript stager, one sector past the <code>.PCH</code>.</td></tr>
+      <tr><td><code>_DAT_8007B8D0</code> / <code>FUN_800252EC</code> relocate the <code>.PCH</code></td><td>Those two belong to the prescript, one sector past the <code>.PCH</code>.</td></tr>
       <tr><td>The <code>.PCH</code> is dispatched through <code>FUN_8001F05C</code></td><td>It is a standalone top-level PROT entry, never a <code>type &lt;&lt; 24</code> chunk. <code>FUN_8002541C</code> is a generic 3-mode streaming driver.</td></tr>
       <tr><td>Two prescript tables per scene</td><td>One; see <a href="#event-script-prescript">the prescript section</a>.</td></tr>
     </tbody>
   </table></div>
       <ul class="bullets">
-        <li>The empty sub-table bodies - nothing writes them. The window's whole write surface is the loader plus the one field-VM arm above, which patches a record's body, never the directory.</li>
-        <li>Empty kinds 0 / 2 / 3 - kind 2 has that one writer, kinds 0 and 3 have none in any image, and none can gain a record, so they stay empty by construction.</li>
+        <li>The empty sub-table bodies - nothing writes them. Only the loader and the field-VM op above write to the file in memory, and that op changes a record, never the directory.</li>
+        <li>Empty kinds 0 / 2 / 3 - kind 2 has that one writer, kinds 0 and 3 have none in any image, and nothing can add a record, so they stay empty.</li>
       </ul>
     </div>
   </details>

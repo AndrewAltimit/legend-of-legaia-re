@@ -106,6 +106,9 @@ impl World {
             // counts on in the next scene.
             self.disarm_sound_release();
             self.audio.bgm_parked_over_track = false;
+            self.audio.bgm_slot_closes = self.audio.bgm_slot_closes.wrapping_add(1);
+            self.audio.bgm_init_load_owed = true;
+            self.audio.bgm_word_latched = false;
             self.audio.sfx_voice_mutes.extend(0x10..=0x17);
             self.pending_field_events.push(FieldEvent::Bgm {
                 text_id: 0,

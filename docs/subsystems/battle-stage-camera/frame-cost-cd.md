@@ -109,8 +109,9 @@ When a shout's polls start depends on where the drive's head stands. The battle 
 selector `FUN_8004DA00` parks the idle drive on the acting member's long bank `(char - 1) * 2` for
 an Attack (`0x8004DAFC`), and re-parks it once each clip's read is done. The anim commit's voice
 sites (`FUN_8004AD80` into `FUN_8004C140`, then `FUN_8003D53C`) start a shout from that bank or
-from another file. PCSX-Redux answers a `CdlSeekL` to the parked sector in `21k` cycles and any
-other seek in `1827k`, whatever its distance: every clip seek of the arts and enemy `--cd-trace`
+from another file. PCSX-Redux answers a `CdlSeekL` to the parked sector in `21k` cycles
+and any other seek in `1827k`, at any distance: every clip seek of the arts and enemy
+`--cd-trace`
 recordings reads one or the other.
 
 - A parked shout loads its own pass from the start.
@@ -165,6 +166,20 @@ Port: `WorldToggles::battle_arts_shout_window`, on (`LEGAIA_BATTLE_ARTS_SHOUT_WI
 the cue's span plus the drive word's tail). The scores are in the [case
 notes](frame-cost-case-notes.md#shout-window-on-the-arts-films).
 
+## Clips the cue funnel starts
+
+An item's voice, a Spirit's shout, a Heal's line and a melee sting start through the same player as
+an arts shout (`FUN_8003D53C`), so the drive treats them alike: a seek, the read behind it, and the
+stop watch's `Pause` at the end. The polls open one seek after the cue, part way into the next pass
+or the one after, and stop at the clip's last sector. Before the seek answers the frame costs its own
+work.
+
+Port: `World::time_funnel_clip`, on PCSX-Redux's timing alone, under
+`WorldToggles::battle_funnel_clip_seek` (on; `LEGAIA_BATTLE_FUNNEL_CLIP_SEEK=0` gives the pass behind
+the cue a flat price and the load a fixed tail). A console's timing does not read it. Of the item
+films, `21` keep retail's pace throughout with it and one without. Grade `disassembly` for the shared
+player, `capture` (CD traces of the shouts) for the timing.
+
 <a id="the-polls-share-is-one-law"></a>
 ## Share of the polls
 
@@ -173,7 +188,9 @@ command, its answer and the response dispatcher's work, issued back to back from
 The `75` enemy `--cd-trace` recordings read it: over their `7784` fully polled frames (more than
 `50` polls) a frame costs `2.91` times its work less the CD interrupt spans (quartiles `2.89` and
 `2.95`, film medians `2.88` to `2.99`), one poll every `5440` cycles, and the drive raises almost
-no data interrupt during a line (one to four a recording).
+no data interrupt during a line (one to four a recording). That ratio spreads the vertical blanks'
+handlers over the frame. The polls do not run inside a handler, and the price keeps the two apart
+([the share](frame-cost-grounded.md#polls-share-of-the-time)).
 
 The lines differ only in how far the census's work is from retail's on those frames.
 
@@ -205,7 +222,7 @@ own cycles, unscaled like the walker's (`frame_clock::leaf_build_work` over the 
 (runner).
 
 The builds are on by default with the [weapon trail's
-sweep](frame-cost-hud.md#weapon-trail-sweep); the far-arm parts and the polled-leaf price are off.
+sweep](frame-cost-hud.md#weapon-trail-sweep), and so are the far-arm parts. The polled-leaf price is off.
 The scores are in the [case notes](frame-cost-case-notes.md#ring-builds-on-the-films).
 
 <a id="a-far-arm-part"></a>

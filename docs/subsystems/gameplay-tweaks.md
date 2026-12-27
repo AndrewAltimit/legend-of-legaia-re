@@ -15,24 +15,24 @@ A switch below therefore stacks with a patched disc: the engine's EXP rate multi
 
 Classes:
 
-- **(a) Avoided by construction** - a retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.
+- **(a) Cannot occur in the port** - a retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.
 - **(b) Engine switch** - a fix or a gameplay option that belongs in the engine. Either carried (the switches below) or open (ranked under [Open](#open)).
 - **(c) Patcher only** - disc-content randomizers, content mods and per-record edits. Their output is a disc, the engine plays it as data, and an engine switch would be a second implementation of the same edit.
 
 | Patcher feature | Class | Engine side |
 |---|---|---|
-| `--approach-softlock-fix` | (a) | The approach drive does not depend on a live clip, so the state-`0x19` park cannot form ([battle-action-exit-gates](battle-action-exit-gates.md)). |
+| `--approach-softlock-fix` | (a) | The approach drive does not depend on a live clip, so the freeze in state `0x19` cannot happen ([battle-action-exit-gates](battle-action-exit-gates.md)). |
 | `--conkram-freeze-fix` | (a) | Move-VM op `0x3C`'s keyframe pose is a `Vec` sized from its count, not a heap block; there is no failed allocation to copy through (`engine-vm` `move_vm::dispatch`). |
 | Charm softlock fix (`charm_fix`, ships with `--enemy-ally`) | (a) | The victory arm keeps the acting slot only when it is a living party slot (`victory_pose_fixup`, `engine-battle-vm` `battle_action::done`); the patch mirrors that invariant. |
-| Arts name fix (ZetaPhoenix, ships with `--super-arts-pack`) | (a) | The banner is centred on the name the port draws, measured each time (`engine-ui` `battle_name_banner`), so there is no stale width to keep. |
+| Arts name fix (ZetaPhoenix, ships with `--super-arts-pack`) | (a) | The banner is centred on the name the port draws, measured each time (`engine-ui` `battle_name_banner`), so no old width can remain. |
 | `--shiny-seru` | (b) carried | `WorldToggles::shiny_seru`. |
 | `--flee-exp` | (b) carried | `WorldToggles::flee_exp`. |
 | `--exp-scale` | (b) carried | `WorldToggles::exp_rate_permille`. |
 | `--gold-scale` | (b) carried | `WorldToggles::gold_rate_permille`. |
 | `--fortress-encounter-fix` | (b) carried | `WorldToggles::fortress_encounter_fix`. |
 | `--jewel-fix` | (b) carried | `WorldToggles::jewel_fix`. |
-| (no patcher flag) state-`0x51` HP-readout park | (b) carried | `WorldToggles::hp_readout_guard`; the patcher has no fix for this park. |
-| (no patcher flag) a Stoned monster left shrunken by Iota | (b) carried | `WorldToggles::stone_scale_fix`; the patcher has no fix for this oversight. |
+| (no patcher flag) state-`0x51` HP-readout park | (b) carried | `WorldToggles::hp_readout_guard`; the patcher has no fix for this freeze. |
+| (no patcher flag) a Stoned monster that stays small after Iota | (b) carried | `WorldToggles::stone_scale_fix`; the patcher has no fix for this oversight. |
 | (no patcher flag) the Bio Castle's west-only door | (b) carried | `WorldToggles::bio_castle_approach`, an enhancement: the patcher does not move the door. |
 | (no patcher flag) Tetsu spar fought before the measuring | (b) carried | `WorldToggles::tetsu_spar_fix`; the patcher has no fix for this softlock. |
 | (no patcher flag) the Point Card / Lippian Flute aimed at an ally | (b) carried | `WorldToggles::enemy_item_cursor_fix`; the patcher has no fix for this softlock. |
@@ -84,9 +84,11 @@ Each switch is one field of `legaia_engine_session::session_switches::GameplayTw
 | AP from damage | `--damage-ap AP` (`-200..=200`) | `100` | `100` |
 | Seru catch rate | `--seru-catch-rate PCT` | each Seru's own | each Seru's own |
 
+Eight of the rows are settings of a run as well: smarter monsters and the seven sliders. For those the value here is the one a new game starts with; a run in play has its own, which the rows then show and change ([run rules](run-rules.md#one-value-for-each-setting)). The other switches belong to the player's settings alone.
+
 The launcher groups the toggles under *Gameplay tweaks* and the sliders (the EXP rate with them) under *Battle tuning*; the play page has a panel for each. A slider cycles a fixed step list that starts at retail (`GameplayTweaks::SPIRIT_AP_STEPS` and its siblings); the flags take any value in range.
 
-The five fixes default on because a game the defect never touched plays identically with them on: the Fortress fix changes nothing on a save without the stale flag, the Tetsu fix changes nothing in a game that sparred after the measuring, the enemy-item cursor fix changes nothing for a player who never steps the Point Card or the Lippian Flute off the monster row, the readout guard is an identity while retail's readout invariant holds, and the Stoned-seat rescale changes nothing on an Iota cast with no Stoned monster. Shiny Seru keeps the default it shipped with. The jewel fix, run-away EXP and the EXP rate change the game's balance and default to retail.
+The five fixes default on because they change nothing in a game that the defect does not affect: the Fortress fix changes nothing on a save without the stale flag, the Tetsu fix changes nothing in a game that sparred after the measuring, the enemy-item cursor fix changes nothing for a player who never steps the Point Card or the Lippian Flute off the monster row, the readout guard is an identity while retail's readout invariant holds, and the fix for Stoned monsters changes nothing on an Iota cast with no Stoned monster. Shiny Seru keeps the default it was introduced with. The jewel fix, run-away EXP and the EXP rate change the game's balance and default to retail.
 
 ### Shiny Seru
 
@@ -106,9 +108,9 @@ Each monster record's base EXP is scaled before the victory sum (`apply_battle_l
 
 ### Gold rate
 
-Each monster record's base gold is scaled before the victory sum takes its `>> 1` (`apply_battle_loot`), with the patcher's `--gold-scale` arithmetic (`scale_gold_permille`, the EXP rule on the gold halfword): round half up, zero stays zero, a non-zero reward clamps to `1..=65535`. The Golden Book's +25%, the final halving and the special-battle zeroing then run on the scaled sum unchanged, so the engine pays what a disc patched with `--gold-scale` pays. At `1x` the payout, the purse and the `rand()` stream are the unscaled engine's. A pack's gold multiplier and the run's difficulty scale apply on top.
+Each monster record's base gold is scaled before the victory sum takes its `>> 1` (`apply_battle_loot`), with the patcher's `--gold-scale` arithmetic (`scale_gold_permille`, the EXP rule on the gold halfword): round half up, zero stays zero, a non-zero reward clamps to `1..=65535`. The Golden Book's +25%, the final halving and the special-battle zeroing then run on the scaled sum unchanged, so the engine pays what a disc patched with `--gold-scale` pays. At `1x` the payout, the purse and the `rand()` stream are the unscaled engine's. A pack's gold multiplier applies on top.
 
-The play page takes both rates from its URL for one visit, in the native flags' grammar (`?exp-rate=2`, `?gold-rate=1.5x`; `GameplayTweaks::parse_rate`): `set_rate_session` plays the rate without storing it, as a `play-window` launch flag does, and its selector shows it until the player picks another rate, which is remembered.
+The play page takes both rates from its URL for one visit, in the native flags' grammar (`?exp-rate=2`, `?gold-rate=1.5x`; `GameplayTweaks::parse_rate`): `set_rate_session` makes it the starting value without storing it, as a `play-window` launch flag does, and its selector shows it until the player picks another rate, which is remembered.
 
 ### Fortress battles fix
 
@@ -120,9 +122,9 @@ A field script's system-flag test asks `World::script_system_flag_test` instead 
 
 ### Enemy items aim at enemies
 
-The battle Item window's single-enemy picker, which serves the Point Card and the Lippian Flute, walks the monster row only and confirms only a living monster (`InventoryUseSession::step_target_cursor`, `target_on_effect_side`). Retail's picker (state `0x5B` of `FUN_801D0748`) builds its target ring around the acting member's stored target before it checks that the target is a monster (`0x801D18F8` against `0x801D1918..0x801D1950`), so an ally that member's last heal aimed at sits one Left from the first monster, and the confirm takes it. A Point Card spent there writes the ally's HP with no readout seed and parks the action in state `0x51`; the flute's kill leaves the ally standing at 0 HP ([items-and-equipment](../reference/glitches/items-and-equipment.md#enemy-items-aimed-at-an-ally)).
+The battle Item window's single-enemy picker, which serves the Point Card and the Lippian Flute, moves over the monsters only and accepts only a living monster (`InventoryUseSession::step_target_cursor`, `target_on_effect_side`). Retail's picker (state `0x5B` of `FUN_801D0748`) builds its target ring around the acting member's stored target before it checks that the target is a monster (`0x801D18F8` against `0x801D1918..0x801D1950`), so an ally whom that member last healed is one step Left of the first monster and can be confirmed. A Point Card used there writes the ally’s HP without updating the readout, and the action stops in state `0x51`; the flute leaves the ally at 0 HP ([items-and-equipment](../reference/glitches/items-and-equipment.md#enemy-items-aimed-at-an-ally)).
 
-Off, the engine runs retail's picker (`World::retail_enemy_item_input`, the ring in `BattleState::item_enemy_ring`), and the Point Card's discharge seeds no readout, so with the battle freeze guard off too the fight parks as retail's does.
+Off, the engine runs retail's picker (`World::retail_enemy_item_input`, the ring in `BattleState::item_enemy_ring`), and the Point Card does not update the readout, so with the battle freeze guard off too the fight freezes as in retail.
 
 ### Boss casts respect jewels
 
@@ -138,7 +140,7 @@ The resting value is live HP less the melee combo total still banked on the slot
 
 Retail re-syncs only on a poison or regen tick (`FUN_801E752C`); without one, every party-targeted action parks in `0x51` for good ([battle-action-exit-gates](battle-action-exit-gates.md#softlock-class-the-absorbing-readout)). Monster slots are untouched: their readout settles in one frame and the gate never waits on it. Measured against live HP alone, the guard would count the readout back up between a multi-hit attack's hits, so it would roll down, up and down again.
 
-The guard also caps the accumulator at the figure the readout shows. Retail's melee seed caps it there (`0x801EDB70`); its cast appliers clamp the damage against live HP and add the whole of it (Doomsday, PROT 0965: `0x801F77D8..0x801F7814`). A lethal cast on a seat whose readout already sits below live HP therefore drains the halfword through zero, and the bar reads `65529`. No monster reaches this with its own casts; a fight that hands a cast to another caster can. Live HP is floored at zero in both modes, so nothing past the readout (the menu, a save, a revive) sees the wrap.
+The guard also caps the accumulator at the figure the readout shows. Retail's melee seed caps it there (`0x801EDB70`); its cast appliers clamp the damage against live HP and add the whole of it (Doomsday, PROT 0965: `0x801F77D8..0x801F7814`). A lethal cast on a character whose readout is already below live HP therefore counts the halfword past zero, and the bar shows `65529`. No monster can cause this with its own casts, but it can happen in a fight that gives a cast to another caster. Live HP cannot go below zero in either mode, so the menu, a save or a revive is not affected.
 
 ### Stoned foes keep their size
 
@@ -170,7 +172,7 @@ Each slider is one scale at the reader the patcher's data or code edit changes, 
 | AP from damage | `World::accrue_spirit_gauge` via `spirit_gauge_fill_scaled` | `pct = over * scale / max_hp`, floored at `1`; zero grants nothing (the patch drops the floor too); negative subtracts with a floor at zero and the bonuses inert. `100` calls the retail kernel. |
 | Seru catch rate | `World::roll_seru_absorb` | One flat percent in place of the record's `+0x3F`, on capturable records only; the Magic Boost bonus still adds on top. |
 
-Tetsu (monster `79`, the unwinnable sparring partner) is pinned against both enemy sliders, as the patcher pins him. The patch scales the stored record; the engine scales at the reader, so a fight sees the same numbers but nothing on disc or in a save moves.
+Tetsu (monster `79`, the unwinnable sparring partner) is not affected by either enemy slider, as in the patcher. The patch scales the stored record, and the engine scales the value when it is read. The numbers in a fight are the same, but nothing on the disc or in a save changes.
 
 ## Verification
 
@@ -188,11 +190,11 @@ Each switch has a disc-free test that it changes behaviour when on and that its 
 | `gameplay_tweaks_start_at_the_engine_defaults`, `the_page_sliders_offer_the_engine_steps` (`play_toggles`) | `web-play` |
 | `switched_off_the_walk_is_the_retail_walk`, `switched_on_the_stream_takes_the_action_model` (`tests/field_action_movement.rs`) | `engine-core` |
 
-Tier 3 of the [host-drift gate](../tooling/host-drift.md) requires both hosts' switch sites to pass the `tweaks` field, and the host frame trace digests the tweaks, so a switch thrown on one host only shows as a divergence.
+Tier 3 of the [host-drift gate](../tooling/host-drift.md) requires both hosts' switch sites to pass the `tweaks` field, and the host frame trace includes the tweaks, so a switch that is set on only one host shows up as a difference.
 
 ## Open
 
-Ranked by how much of the engine each needs:
+In order of how much engine work each needs:
 
 1. **The split stat scale** - `--enemy-stat-scale`'s per-stat and `regular:` / `boss:` forms, over the patcher's monster classes.
 2. **Seru trading without a patched disc** - an engine-built `SeruTradeConfig` in place of the one parsed from the executable.

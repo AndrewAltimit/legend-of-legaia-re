@@ -32,15 +32,40 @@ floor_heights = [0, 56, 112, 160]
 ground = { tpage = 5, clut = 30720, tile = 0 }
 side = { tpage = 11, clut = 32523, tile = 38 }
 depth = 1024
-# The chasm walls go down from the rim into the dark, so each chasm reads
-# as a hole and not a block; the lake's glow comes from the lamps and the
-# rising embers.
+# Out past the tower's walls the drop goes down into the dark; the regions
+# below bring the lake up where the camera looks into it.
 shade = 96
 fade = 0
 # The tower's outer wall stands round the drop on every side but the
 # camera's, so the view over the far walls ends on stone, fading into the
 # dark, rather than on the clear colour.
 backdrop = { tpage = 11, clut = 32523, tile = 38, height = 1152, distance = 2, shade = 104 }
+# The two chasms the bridges cross and the moat either side of the middle
+# hall: the forge's lake stands close enough under the floor here for the
+# follow camera to see it burn.
+[[surround.regions]]
+rect = [11, 7, 12, 14]
+depth = 130
+shade = 128
+fade = 72
+
+[[surround.regions]]
+rect = [24, 7, 25, 14]
+depth = 130
+shade = 128
+fade = 72
+
+[[surround.regions]]
+rect = [5, 17, 12, 25]
+depth = 190
+shade = 128
+fade = 72
+
+[[surround.regions]]
+rect = [24, 17, 31, 25]
+depth = 190
+shade = 128
+fade = 72
 
 [tiles]
 origin = [20, 20]
@@ -99,17 +124,17 @@ rows = [
 "c" = { label = "parapet (terrace edge)", height = 1, walls = "all", wall = { kind = "box", height = 76, tpage = 12, clut = 32576, tile = 0 } }
 "." = { label = "hall floor", ground = { kind = "texture", tpage = 12, clut = 32576, tile = 8 } }
 "," = { label = "middle hall", height = 1, ground = { kind = "texture", tpage = 12, clut = 32576, tile = 1 } }
-":" = { label = "upper terrace", height = 2, ground = { kind = "texture", tpage = 11, clut = 32523, tile = 46 } }
+":" = { label = "upper terrace", height = 2, ground = { kind = "texture", tpage = 12, clut = 32576, tile = 8 } }
 "^" = { label = "brazier dais", height = 3, ground = { kind = "texture", tpage = 12, clut = 32576, tile = 0 } }
-"S" = { label = "first flight", ground = { kind = "texture", tpage = 6, clut = 30464, tile = 24 } }
-"s" = { label = "second flight", height = 1, ground = { kind = "texture", tpage = 6, clut = 30464, tile = 24 } }
+"S" = { label = "first flight", ground = { kind = "texture", tpage = 12, clut = 32583, tile = 13 } }
+"s" = { label = "second flight", height = 1, ground = { kind = "texture", tpage = 12, clut = 32583, tile = 13 } }
 "=" = { label = "chasm bridge", ground = { kind = "texture", tpage = 12, clut = 32576, tile = 0 } }
 "f" = { label = "forge floor", ground = { kind = "texture", tpage = 27, clut = 32192, tile = 0 } }
 "a" = { label = "shrine floor", ground = { kind = "texture", tpage = 12, clut = 32576, tile = 1 } }
 # Floor under a set piece standing against a wall, kept clear of the wall
 # torches and stalagmites.
 "k" = { label = "brazier stand", ground = { kind = "texture", tpage = 12, clut = 32576, tile = 8 } }
-"K" = { label = "brazier stand (terrace)", height = 2, ground = { kind = "texture", tpage = 11, clut = 32523, tile = 46 } }
+"K" = { label = "brazier stand (terrace)", height = 2, ground = { kind = "texture", tpage = 12, clut = 32576, tile = 8 } }
 "g" = { label = "forge floor (set piece)", ground = { kind = "texture", tpage = 27, clut = 32192, tile = 0 } }
 "h" = { label = "shrine floor (set piece)", ground = { kind = "texture", tpage = 12, clut = 32576, tile = 1 } }
 # Lava: the Rogue's Tower's water, turned to fire and set flowing by the
@@ -123,8 +148,8 @@ rows = [
 "F" = { label = "anvil", walls = "all", wall = { kind = "box", height = 64, tpage = 8, clut = 32256, tile = 8 } }
 "A" = { label = "ash altar", walls = "all", wall = { kind = "box", height = 96, tpage = 8, clut = 32256, tile = 0 } }
 "B" = { label = "brazier", height = 3, walls = "all", wall = { kind = "box", height = 40, tpage = 11, clut = 32523, tile = 38 } }
-">" = { label = "stair down", ground = { kind = "texture", tpage = 6, clut = 30464, tile = 24 } }
-"<" = { label = "stair up", height = 2, ground = { kind = "texture", tpage = 6, clut = 30464, tile = 24 } }
+">" = { label = "stair down", ground = { kind = "texture", tpage = 12, clut = 32583, tile = 13 } }
+"<" = { label = "stair up", height = 2, ground = { kind = "texture", tpage = 12, clut = 32583, tile = 13 } }
 
 [[spawns]]
 id = "from_below"
@@ -151,13 +176,14 @@ rect = [13, 3, 23, 3]
 event = { kind = "toast", line = "floor_2f_intro" }
 once = true
 
-# The brazier on the dais: the Cinder Warden's quest giver, examined from
-# the dais round it.
+# The brazier on the dais: the Cinder Warden's challenge, examined from the
+# dais round it.
 [[triggers]]
 id = "brazier"
 rect = [18, 32, 18, 32]
-event = { kind = "talk", npc = "ember_brazier" }
+event = { kind = "dialog", line = "ember_offer" }
 press = true
+requires = { quests = ["tower_trial"], min_level = 50, bosses_unbeaten = ["cinder_warden"] }
 
 # Once the Warden has fallen the brazier is only ash.
 [[triggers]]
@@ -166,7 +192,13 @@ rect = [18, 32, 18, 32]
 event = { kind = "dialog", line = "ember_after" }
 press = true
 requires = { bosses = ["cinder_warden"] }
-once = true
+
+[[triggers]]
+id = "brazier_asleep"
+rect = [18, 32, 18, 32]
+event = { kind = "dialog", line = "ember_asleep" }
+press = true
+idle = true
 
 [[encounters]]
 id = "lower_hall"
@@ -202,6 +234,7 @@ offset = [0, 44, 0]
 scale = 0.36
 animate = [{ kind = "spin", period = 180 }, { kind = "pulse", amount = 0.12, period = 46 }]
 light = { color = [255, 90, 30], radius = 900, height = 60, flicker = 0.45, period = 9 }
+gone = { bosses = ["cinder_warden"] }
 
 [[props]]
 id = "wisp_w"
@@ -212,6 +245,7 @@ offset = [40, 110, 40]
 scale = 0.8
 animate = [{ kind = "orbit", radius = 90, period = 240 }, { kind = "bob", amplitude = 14, period = 70 }, { kind = "spin", period = 90 }]
 light = { color = [255, 140, 60], radius = 420, flicker = 0.3, period = 12 }
+gone = { bosses = ["cinder_warden"] }
 
 [[props]]
 id = "wisp_e"
@@ -222,6 +256,7 @@ offset = [-40, 110, -40]
 scale = 0.8
 animate = [{ kind = "orbit", radius = 90, period = -240, phase = 0.5 }, { kind = "bob", amplitude = 14, period = 70, phase = 0.5 }, { kind = "spin", period = -90 }]
 light = { color = [255, 140, 60], radius = 420, flicker = 0.3, period = 12 }
+gone = { bosses = ["cinder_warden"] }
 
 # Iron braziers (`assets/models/brazier.glb`) at the stair down, the foot of
 # the first flight and either side of the stair up, so the way on reads
@@ -231,14 +266,16 @@ id = "brazier_landing_n"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 1]
 solid = true
-light = { color = [255, 120, 50], radius = 520, height = 140, flicker = 0.4, period = 9 }
+line = "look_brazier"
+light = { color = [255, 120, 50], radius = 600, height = 250, flicker = 0.4, period = 9 }
 
 [[props]]
 id = "brazier_landing_s"
 mesh = { asset = "models/brazier.glb" }
 tile = [13, 4]
 solid = true
-light = { color = [255, 120, 50], radius = 520, height = 140, flicker = 0.4, period = 11 }
+line = "look_brazier"
+light = { color = [255, 120, 50], radius = 600, height = 250, flicker = 0.4, period = 11 }
 
 [[props]]
 id = "brazier_flight_w"
@@ -246,7 +283,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [13, 15]
 scale = 1.1
 solid = true
-light = { color = [255, 120, 50], radius = 560, height = 140, flicker = 0.4, period = 10 }
+line = "look_brazier"
+light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 10 }
 
 [[props]]
 id = "brazier_flight_e"
@@ -254,7 +292,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [23, 15]
 scale = 1.1
 solid = true
-light = { color = [255, 120, 50], radius = 560, height = 140, flicker = 0.4, period = 12 }
+line = "look_brazier"
+light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 12 }
 
 [[props]]
 id = "brazier_up_w"
@@ -262,7 +301,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [16, 38]
 scale = 1.1
 solid = true
-light = { color = [255, 120, 50], radius = 560, height = 140, flicker = 0.4, period = 9 }
+line = "look_brazier"
+light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 9 }
 
 [[props]]
 id = "brazier_up_e"
@@ -270,7 +310,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [20, 38]
 scale = 1.1
 solid = true
-light = { color = [255, 120, 50], radius = 560, height = 140, flicker = 0.4, period = 11 }
+line = "look_brazier"
+light = { color = [255, 120, 50], radius = 640, height = 275, flicker = 0.4, period = 11 }
 
 # The forge: a brazier for the coals behind the anvils, and red banners of
 # the smiths over the door. The east shrine keeps two black obelisks
@@ -281,7 +322,8 @@ mesh = { asset = "models/brazier.glb" }
 tile = [1, 9]
 scale = 1.3
 solid = true
-light = { color = [255, 110, 40], radius = 600, height = 120, flicker = 0.5, period = 7 }
+line = "look_forge"
+light = { color = [255, 110, 40], radius = 680, height = 325, flicker = 0.5, period = 7 }
 
 [[props]]
 id = "forge_banner"
@@ -296,12 +338,14 @@ id = "shrine_obelisk_n"
 mesh = { asset = "models/obelisk.glb" }
 tile = [35, 9]
 solid = true
+line = "look_shrine_obelisk"
 
 [[props]]
 id = "shrine_obelisk_s"
 mesh = { asset = "models/obelisk.glb" }
 tile = [35, 13]
 solid = true
+line = "look_shrine_obelisk"
 
 [[props]]
 id = "shrine_ember"
@@ -341,7 +385,7 @@ rotation = [0.0, 45.0, 0.0]
 [[edges]]
 id = "torches"
 mesh = { object = 15 }
-walls = "#"
+walls = "#d"
 on = ".,:fa"
 every = 3
 inset = 6
@@ -353,7 +397,7 @@ hangs = true
 [[edges]]
 id = "stalagmites"
 mesh = { object = 24 }
-walls = "#o"
+walls = "#od"
 on = ".,:"
 every = 3
 phase = 1
@@ -381,8 +425,8 @@ yaw = [0.0, 0.0]
 [[beams]]
 id = "chasm_w"
 tile = [11, 13]
-offset = [64, -250, 0]
-height = 800
+offset = [64, -120, 0]
+height = 520
 width = [120, 80]
 color = [255, 120, 50]
 intensity = 90
@@ -396,8 +440,8 @@ seed = 211
 [[beams]]
 id = "chasm_e"
 tile = [24, 13]
-offset = [64, -250, 0]
-height = 800
+offset = [64, -120, 0]
+height = 520
 width = [120, 80]
 color = [255, 120, 50]
 intensity = 90
@@ -417,18 +461,25 @@ lamps = [
   { id = "ember_se", tile = [22, 23], offset = [0, 300, 0], color = [255, 120, 50], radius = 480, flicker = 0.35, period = 14 },
   # The lava lake glows up through the chasms and past the middle landing:
   # a slow swell far below, and its light on the bridges and the ledges.
-  { id = "moat_w", tile = [11, 10], offset = [0, -700, 0], color = [255, 100, 30], radius = 1000, breathe = 0.3, breathe_period = 200 },
-  { id = "moat_e", tile = [25, 10], offset = [0, -700, 0], color = [255, 100, 30], radius = 1000, breathe = 0.3, breathe_period = 220 },
-  { id = "run_w", tile = [10, 21], offset = [0, -700, 0], color = [255, 100, 30], radius = 1000, breathe = 0.3, breathe_period = 210 },
-  { id = "run_e", tile = [26, 21], offset = [0, -700, 0], color = [255, 100, 30], radius = 1000, breathe = 0.3, breathe_period = 230 },
+  { id = "moat_w", tile = [11, 10], offset = [0, -70, 0], color = [255, 100, 30], radius = 640, breathe = 0.3, breathe_period = 200 },
+  { id = "moat_e", tile = [25, 10], offset = [0, -70, 0], color = [255, 100, 30], radius = 640, breathe = 0.3, breathe_period = 220 },
+  { id = "run_w", tile = [10, 21], offset = [0, -70, 0], color = [255, 100, 30], radius = 640, breathe = 0.3, breathe_period = 210 },
+  { id = "run_e", tile = [26, 21], offset = [0, -70, 0], color = [255, 100, 30], radius = 640, breathe = 0.3, breathe_period = 230 },
   { id = "bridge_w", tile = [11, 10], offset = [0, -60, 64], color = [255, 120, 50], radius = 420, flicker = 0.15, period = 40 },
   { id = "bridge_e", tile = [25, 10], offset = [0, -60, 64], color = [255, 120, 50], radius = 420, flicker = 0.15, period = 44 },
   { id = "forge", tile = [3, 11], offset = [0, 80, 0], color = [255, 110, 40], radius = 560, flicker = 0.45, period = 8 },
+  # The torches down the terrace's side walls.
+  { id = "terrace_nw", tile = [7, 29], offset = [0, 200, 0], color = [255, 140, 70], radius = 680, flicker = 0.25, period = 11 },
+  { id = "terrace_sw", tile = [7, 35], offset = [0, 200, 0], color = [255, 140, 70], radius = 680, flicker = 0.25, period = 13 },
+  { id = "terrace_ne", tile = [29, 29], offset = [0, 200, 0], color = [255, 140, 70], radius = 680, flicker = 0.25, period = 12 },
+  { id = "terrace_se", tile = [29, 35], offset = [0, 200, 0], color = [255, 140, 70], radius = 680, flicker = 0.25, period = 10 },
   { id = "shrine", tile = [33, 11], offset = [0, 160, 0], color = [255, 200, 150], radius = 520, flicker = 0.1, period = 60 },
 ]
 
 # Smoke drifts down the side aisles and over the terrace.
 [fog]
+strength = 0.3
+color = [255, 205, 170]
 regions = [
   { rect = [8, 6, 10, 15], angle = 0.0, spread = 30.0, speed = 14 },
   { rect = [26, 6, 28, 15], angle = 180.0, spread = 30.0, speed = 14 },
@@ -445,11 +496,12 @@ height = [40, 100]
 count = 40
 velocity = [0.0, 1.6, 0.0]
 seed = 201
+gone = { bosses = ["cinder_warden"] }
 
 [[emitters]]
 kind = "embers"
 rect = [11, 7, 12, 14]
-height = [-640, -40]
+height = [-120, -10]
 count = 32
 life = 260
 velocity = [0.0, 2.4, 0.0]
@@ -459,7 +511,7 @@ seed = 202
 [[emitters]]
 kind = "embers"
 rect = [24, 7, 25, 14]
-height = [-640, -40]
+height = [-120, -10]
 count = 32
 life = 260
 velocity = [0.0, 2.4, 0.0]
@@ -469,7 +521,7 @@ seed = 203
 [[emitters]]
 kind = "embers"
 rect = [10, 18, 11, 24]
-height = [-640, -40]
+height = [-120, -10]
 count = 28
 life = 260
 velocity = [0.0, 2.4, 0.0]
@@ -479,7 +531,7 @@ seed = 206
 [[emitters]]
 kind = "embers"
 rect = [25, 18, 26, 24]
-height = [-640, -40]
+height = [-120, -10]
 count = 28
 life = 260
 velocity = [0.0, 2.4, 0.0]
@@ -508,6 +560,14 @@ seed = 205
 # the blue flame ramps 32257 / 32258 (row 504): each turned round the hue
 # circle and warmed, once on entry. The tower's water (30720) turns to
 # lava and flows.
+# The lake creeps.
+[[materials]]
+kind = "scroll"
+cell = { tpage = 5, clut = 30720, tile = 0 }
+dx = 0
+dy = 1
+period = 14
+
 [[materials]]
 kind = "tint"
 clut = 32384
@@ -559,6 +619,7 @@ tile = [18, 32]
 radius = 768
 inner = 160
 volume = 0.85
+gone = { bosses = ["cinder_warden"] }
 
 [[audio.ambient]]
 id = "moat_w"
@@ -609,4 +670,3 @@ id = "journal_2f"
 rect = [32, 12, 32, 12]
 event = { kind = "dialog", line = "journal_2f" }
 press = true
-once = true

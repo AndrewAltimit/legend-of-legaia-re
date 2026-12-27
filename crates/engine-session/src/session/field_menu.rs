@@ -422,8 +422,8 @@ impl<S: AudioSink> BootSession<S> {
     /// draw rules the hosts read off the mode (`camera_frame::nclip_cull_mode`,
     /// `camera_frame::prim_link_order`) are the field's on those frames, not
     /// the menu's. So are they through retail-faithful mode's load hold
-    /// (`PauseWipe::Loading`), while the field's last frame stands under the
-    /// curtain with the mode word already `CARD INIT`.
+    /// (`PauseWipe::Loading`), while the field's last frame stands under a
+    /// full curtain with the mode word already `CARD INIT`.
     pub fn frame_draw_mode(&self) -> SceneMode {
         self.host.world.draw_mode()
     }
@@ -635,7 +635,11 @@ impl<S: AudioSink> BootSession<S> {
             SubsessionHandoff::Options(state) => self.options_state = state,
         }
         if let Some(menu) = self.field_menu.as_mut() {
-            let _ = menu.resume(close_menu);
+            if close_menu {
+                menu.close_from_sub();
+            } else {
+                let _ = menu.resume(false);
+            }
         }
     }
 }

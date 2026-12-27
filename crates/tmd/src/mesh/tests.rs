@@ -620,6 +620,26 @@ fn the_hybrid_walk_places_each_half_in_one_count() {
     assert_eq!(tmd_to_color_mesh(&tri, &g3).indices.len(), 3 * c.len());
 }
 
+/// A primitive the texture filter drops takes no place, so the `i`-th place
+/// is the built mesh's `i`-th primitive.
+#[test]
+fn a_filtered_walk_skips_the_dropped_primitives() {
+    let ft3 = synth_pyramid_tmd();
+    let tmd = parse(&ft3).unwrap();
+    let mut n = 0;
+    let (t, _, total) = hybrid_link_walk_filtered(&tmd, &ft3, |_, _, _| {
+        n += 1;
+        n != 2
+    });
+    assert_eq!((t, total), (vec![0, 1, 2], 3));
+    let mut n = 0;
+    let (mesh, _) = tmd_to_vram_mesh_filtered_lit_vertices(&tmd, &ft3, |_, _, _| {
+        n += 1;
+        n != 2
+    });
+    assert_eq!(mesh.indices.len(), 3 * 3);
+}
+
 /// A battle body links its objects channel by channel, so an object stored
 /// second and drawn first takes the first places.
 #[test]

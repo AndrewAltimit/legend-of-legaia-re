@@ -1001,7 +1001,7 @@ impl LegaiaMinigames {
     }
 }
 
-/// A pause line for the page's browser font: printable ASCII kept, each
+/// A pause line for the page's browser font: letters kept, accented ones too, each
 /// two-byte `0xCE` icon escape a `*`, other bytes dropped.
 fn baka_pause_text_lossy(bytes: &[u8]) -> String {
     let mut s = String::new();
@@ -1015,9 +1015,9 @@ fn baka_pause_text_lossy(bytes: &[u8]) -> String {
             0xCF => {
                 it.next();
             }
-            0x20..=0x7E => s.push(b as char),
+            _ if legaia_game_tables::menu_pool::is_glyph(b) => s.push(char::from(b)),
             _ => {}
         }
     }
-    s
+    legaia_font::latin::plain_text(&s)
 }

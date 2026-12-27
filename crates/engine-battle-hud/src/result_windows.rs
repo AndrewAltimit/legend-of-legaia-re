@@ -165,8 +165,8 @@ pub fn drop_line(world: &World, item: &str) -> Option<String> {
             i += 2;
             continue;
         }
-        if (0x20..0x7F).contains(&b) && b != 0x7C {
-            out.push(b as char);
+        if legaia_game_tables::menu_pool::is_glyph(b) && b != 0x7C {
+            out.push(char::from(b));
         }
         i += 1;
     }

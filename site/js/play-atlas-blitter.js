@@ -41,6 +41,12 @@
       const bctx = this.base.getContext('2d');
       bctx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
       this.cache = new Map();
+      /* The draw lists blitted so far, and the list each tint last drew in
+       * (`_trim`). */
+      this.lists = 0;
+      this.usedAt = new Map();
+      /* The tinted copies with pixels their canvas does not hold yet. */
+      this.unput = [];
       /* While the page is entering a scene, not on the first menu's frame. */
       if (this.tinter) this._indexTexels();
     }
@@ -51,7 +57,20 @@
       return (rgba, r, g, b) => rt.psx_tint_atlas(rgba, r, g, b);
     }
     /* Forget the tinted copies (after the runtime's tint mode changed). */
-    invalidate() { this.cache.clear(); }
+    invalidate() { this.cache.clear(); this.usedAt.clear(); this.unput.length = 0; }
+    /* After a list: past `TINTS_KEPT` copies, the ones longest unused go. A
+     * fade or a pulse asks for a new colour every few frames, and each copy is
+     * the whole sheet. The colours of the list just drawn always stay. */
+    _trim() {
+      const list = this.lists++;
+      if (this.cache.size <= TINTS_KEPT) return;
+      const old = [...this.cache.keys()].filter((k) => this.usedAt.get(k) !== list)
+        .sort((a, b) => (this.usedAt.get(a) || 0) - (this.usedAt.get(b) || 0));
+      for (const k of old.slice(0, this.cache.size - (TINTS_KEPT >> 1))) {
+        this.cache.delete(k);
+        this.usedAt.delete(k);
+      }
+    }
     /* The tint kernel reads one texel and the colour, and an atlas holds few
      * distinct texels, most of them nothing: the kernel sees the palette, not the
      * sheet, and the answer goes only to the texels with any coverage. A transparent
@@ -93,15 +112,17 @@
         this.texelDense = dense;
       }
     }
-    /* The copy for tint `col` with rect `s` filled in. */
+    /* The copy for tint `col`; `s` joins its pixels, which `_flushTints` puts on the canvas. */
     _tintedRect(col, s) {
       const key = col[0] + ',' + col[1] + ',' + col[2];
+      this.usedAt.set(key, this.lists);
       let e = this.cache.get(key);
       if (!e) {
         const tinted = this.tinter(this.texelPalette, col[0], col[1], col[2]);
         const canvas = document.createElement('canvas');
         canvas.width = this.w; canvas.height = this.h;
-        e = { canvas, ctx: canvas.getContext('2d'), filled: new Set(),
+        const image = new ImageData(this.w, this.h);
+        e = { canvas, ctx: canvas.getContext('2d'), filled: new Set(), image, out: new Uint32Array(image.data.buffer), dirty: null,
           lut: new Uint32Array(tinted.buffer, tinted.byteOffset, tinted.byteLength >> 2) };
         this.cache.set(key, e);
       }
@@ -111,20 +132,29 @@
         const x0 = Math.max(0, Math.floor(s[0])), y0 = Math.max(0, Math.floor(s[1]));
         const x1 = Math.min(this.w, Math.ceil(s[0] + s[2])), y1 = Math.min(this.h, Math.ceil(s[1] + s[3]));
         if (x1 > x0 && y1 > y0) {
-          const rw = x1 - x0, rh = y1 - y0;
-          const out = new Uint32Array(rw * rh);
-          const dense = this.texelDense, lut = e.lut;
-          for (let y = 0, o = 0; y < rh; y++) {
-            const row = (y0 + y) * this.w + x0;
-            for (let x = 0; x < rw; x++, o++) {
-              const k = dense[row + x];
+          const dense = this.texelDense, lut = e.lut, out = e.out;
+          for (let y = y0; y < y1; y++) {
+            for (let o = y * this.w + x0, end = o + x1 - x0; o < end; o++) {
+              const k = dense[o];
               if (k !== 0xFFFF) out[o] = lut[k];
             }
           }
-          e.ctx.putImageData(new ImageData(new Uint8ClampedArray(out.buffer), rw, rh), x0, y0);
+          const d = e.dirty;
+          if (!d) { e.dirty = [x0, y0, x1, y1]; this.unput.push(e); }
+          else { d[0] = Math.min(d[0], x0); d[1] = Math.min(d[1], y0); d[2] = Math.max(d[2], x1); d[3] = Math.max(d[3], y1); }
         }
       }
       return e.canvas;
+    }
+    /* Once a tint and draw list, ahead of its first draw: a write between two draws
+     * off one canvas makes the browser copy the whole of it. */
+    _flushTints() {
+      for (const e of this.unput) {
+        const [x0, y0, x1, y1] = e.dirty;
+        e.dirty = null;
+        e.ctx.putImageData(e.image, 0, 0, x0, y0, x1 - x0, y1 - y0);
+      }
+      this.unput.length = 0;
     }
     _tintThroughPalette(col) {
       if (this.texelIndex === null) {
@@ -144,6 +174,7 @@
         /* Keyed on the tint as given: an ink is stored on the 5-bit grid, and
          * rounding it to 8 bits first would lose what the kernel reads. */
         const key = col[0] + ',' + col[1] + ',' + col[2];
+        this.usedAt.set(key, this.lists);
         let cv = this.cache.get(key);
         if (cv) return cv;
         const out = this._tintThroughPalette(col);
@@ -156,6 +187,7 @@
       }
       if (r === 255 && g === 255 && b === 255) return this.base;   /* identity multiply */
       const key = (r << 16) | (g << 8) | b;
+      this.usedAt.set(key, this.lists);
       let cv = this.cache.get(key);
       if (cv) return cv;
       cv = document.createElement('canvas');
@@ -175,8 +207,15 @@
     }
     blit(ctx, draws) {
       if (!draws) return;
+      const perRect = this.tinter && this.texelDense;
+      const copies = [];
+      if (perRect) {
+        for (const d of draws) copies.push(d.src && d.src[2] > 0 && d.src[3] > 0 ? this._tintedRect(d.color || [1, 1, 1, 1], d.src) : null);
+        this._flushTints();
+      }
+      let n = 0;
       for (const d of draws) {
-        const s = d.src, dst = d.dst, col = d.color;
+        const s = d.src, dst = d.dst, col = d.color, copy = copies[n++];
         if (!s || !dst || s[2] <= 0 || s[3] <= 0 || dst[2] <= 0 || dst[3] <= 0) continue;
         /* An alpha past 1 is a draw marker the native shader reads
          * (`ui_tint::ALPHA_WALKED_QUAD` on the D-pad glyph), an opaque tint
@@ -184,10 +223,11 @@
          * keeps the last draw's, so it is clamped here. */
         ctx.globalAlpha = col ? Math.min(1, Math.max(0, col[3])) : 1;
         const c = col || [1, 1, 1, 1];
-        ctx.drawImage(this.tinter && this.texelDense ? this._tintedRect(c, s) : this._tinted(c),
+        ctx.drawImage(copy || this._tinted(c),
           s[0], s[1], s[2], s[3], dst[0], dst[1], dst[2], dst[3]);
       }
       ctx.globalAlpha = 1;
+      this._trim();
     }
     /* A draw list carrying the save screen's subtractive darkening
      * (`darken: {at, level}`, the engine's `SaveScreenDarken`): retail pushes
@@ -223,6 +263,9 @@
       if (font) font.blit(ctx, over);
     }
   }
+
+  /* The tinted copies a sheet keeps: twice what the busiest screen draws. */
+  const TINTS_KEPT = 160;
 
   /* `ui_tint::ALPHA_SUBTRACT_BASE`: a text tint alpha from here to one past
    * it marks a text drawn under the save screen's darkening quad. */

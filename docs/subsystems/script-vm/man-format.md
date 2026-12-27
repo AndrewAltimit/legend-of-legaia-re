@@ -48,7 +48,7 @@ not.
 
 The record **index** space, on the other hand, is **flat**: `FUN_8003C8F0(id,
 partition_base)` indexes the concatenated `[P0..P1..P2]` record-offset table,
-and the consumers that name a record by number pass base `0` - the `.MAP` kind-1
+and the callers that identify a record by number pass base `0` - the `.MAP` kind-1
 trigger's `record` byte (`FUN_8003A55C`), and the op-`0x4C` nibble-C sub-3
 script-table teleport. Op `0x44` SPAWN_RECORD is the exception that proves it:
 its operand is also flat, and the dispatcher re-bases it into partition 2
@@ -109,9 +109,9 @@ byte-consistent):
   instead - the Noa/Gala placements carry ids 9/16 = locomotion records 8/15,
   exactly their standing-idle bank slots ([`formats/anm.md`](../../formats/anm.md)).
 - Placements parked at world `(16320, 16320)` (tile `(127, 127)` + half-tile
-  bits) are conditional spawns the scripts place later.
+  bits) are conditional spawns that scripts place later.
 
-Disc-gated pin: `engine-scene/tests/field_npc_placements_disc.rs`.
+Disc-gated test: `engine-scene/tests/field_npc_placements_disc.rs`.
 
 The `scene_event_scripts` prescript is a move-VM stager table, not field-VM
 bytecode. Its `[u16 count][u16 offsets[count]]` records are **move-VM
@@ -120,7 +120,7 @@ bytecode. Its `[u16 count][u16 offsets[count]]` records are **move-VM
 `model_sel = -1` (a transform/pivot node) plus the zero `reserved` halfword,
 and the `0x0008` terminator is move-VM opcode `0x08` (Halt). The field VM
 reaches them through the installer **`FUN_800252EC(id)`**, which resolves
-`record = _DAT_8007b8d0 + offsets[id]` and hands it to the part-stager
+`record = _DAT_8007b8d0 + offsets[id]` and passes it to the part-stager
 **`FUN_80021B04`** (`actor[+0x48] = record`, `actor[+0x70] = 2` PC, tick fn
 `FUN_80021DF4`); the move VM then runs `record+4` each frame. So the prescript
 is the per-scene sibling of the summon stagers: same record format, same

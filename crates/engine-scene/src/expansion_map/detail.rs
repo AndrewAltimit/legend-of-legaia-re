@@ -130,6 +130,9 @@ pub struct MeshLibrary {
     /// whose texels the hosts' texture filter would read as missing (all
     /// zero words) is drawn whole instead ([`super::terrain::tile_meshes`]).
     pub terrain_vram: Option<TerrainVram>,
+    /// The terrain's tile meshes, when a preload has made them ahead
+    /// ([`super::terrain::mesh_library_tiles`]).
+    pub terrain_tiles: Option<super::terrain::LibraryTiles>,
     /// The terrain resolved for drawing (heights, paint, colours) from
     /// [`Self::terrain`] (or the map's own `[terrain]`): built once here,
     /// where the blend palettes need it, and reused by the image build.

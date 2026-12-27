@@ -1,4 +1,4 @@
-# Every Seru cast learned to its last level on a monster that outlives it, and six of them at each lower tier: the numerals, the side effect's line and the reaction behind it (scripts/ci/film-cues.py)
+# Every Seru cast learned to its last level on a monster that outlives it, the summons a player meets most often at their first tier and six of them at each lower tier: the numerals, the side effect's line and the reaction behind it (scripts/ci/film-cues.py)
 s81_l3 --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s81_l3/retail
 s81_l5 --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --learned 5 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s81_l5/retail
 s81_l7 --spell 0x81 --state party_basic_attack_vs_gobu_gobu --target 3 --learned 7 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s81_l7/retail
@@ -24,18 +24,28 @@ s87_l3 --spell 0x87 --state party_basic_attack_vs_gobu_gobu --target 9 --learned
 s87_l5 --spell 0x87 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 5 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s87_l5/retail
 s87_l7 --spell 0x87 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 7 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s87_l7/retail
 s87_l9 --spell 0x87 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s87_l9/retail
+s88_l3 --spell 0x88 --state party_basic_attack_vs_gobu_gobu --target 3 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s88_l3/retail
 s88_l9 --spell 0x88 --state party_basic_attack_vs_gobu_gobu --target 3 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s88_l9/retail
+s89_l3 --spell 0x89 --state party_basic_attack_vs_gobu_gobu --target 8 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s89_l3/retail
 s89_l9 --spell 0x89 --state party_basic_attack_vs_gobu_gobu --target 8 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s89_l9/retail
+s8A_l3 --spell 0x8A --state party_basic_attack_vs_gobu_gobu --target 9 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s8A_l3/retail
 s8A_l9 --spell 0x8A --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s8A_l9/retail
 s8B_l9 --spell 0x8B --state party_basic_attack_vs_gobu_gobu --target 3 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s8B_l9/retail
 s8C_l9 --spell 0x8C --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s8C_l9/retail
+s8D_l3 --spell 0x8D --state party_basic_attack_vs_gobu_gobu --target 3 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s8D_l3/retail
 s8D_l9 --spell 0x8D --state party_basic_attack_vs_gobu_gobu --target 3 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s8D_l9/retail
 s8E_l9 --spell 0x8E --state party_basic_attack_vs_gobu_gobu --target 3 --rand-track --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s8E_l9/retail
+s8F_l3 --spell 0x8F --state party_basic_attack_vs_gobu_gobu --target 3 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s8F_l3/retail
 s8F_l9 --spell 0x8F --state party_basic_attack_vs_gobu_gobu --target 3 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s8F_l9/retail
+s90_l3 --spell 0x90 --state party_basic_attack_vs_gobu_gobu --target 3 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s90_l3/retail
 s90_l9 --spell 0x90 --state party_basic_attack_vs_gobu_gobu --target 3 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s90_l9/retail
+s91_l3 --spell 0x91 --state party_basic_attack_vs_gobu_gobu --target 8 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s91_l3/retail
 s91_l9 --spell 0x91 --state party_basic_attack_vs_gobu_gobu --target 8 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s91_l9/retail
+s92_l3 --spell 0x92 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s92_l3/retail
 s92_l9 --spell 0x92 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s92_l9/retail
+s93_l3 --spell 0x93 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s93_l3/retail
 s93_l9 --spell 0x93 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s93_l9/retail
+s94_l3 --spell 0x94 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 3 --monster-hp 9999 --retail-from captures/film-retail/seru-level-3/s94_l3/retail
 s94_l9 --spell 0x94 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s94_l9/retail
 s95_l9 --spell 0x95 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s95_l9/retail
 s99_l9 --spell 0x99 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s99_l9/retail

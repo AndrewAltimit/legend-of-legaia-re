@@ -118,8 +118,6 @@ pub(super) struct ScenesPage {
     scroll: usize,
     /// Put on the scene the player stands in at the first open.
     placed: bool,
-    /// Why the last press did nothing, until the cursor moves.
-    pub(super) refused: Option<&'static str>,
 }
 
 impl ScenesPage {
@@ -136,7 +134,6 @@ impl ScenesPage {
         } else {
             to.clamp(0, last)
         } as usize;
-        self.refused = None;
         self.keep_in_view(n);
     }
 
@@ -146,7 +143,6 @@ impl ScenesPage {
         self.cursor = 0;
         self.scroll = 0;
         self.placed = true;
-        self.refused = None;
     }
 
     /// Put the cursor on `label` (the scene the player is in), once.
@@ -242,8 +238,8 @@ impl PlayWindowApp {
         let Some(row) = self.scenes_rows().get(self.scenes_page.cursor).cloned() else {
             return;
         };
-        if let Some(why) = self.scene_jump_refusal() {
-            self.scenes_page.refused = Some(why);
+        // The page says why, and its rows are dimmed.
+        if self.scene_jump_refusal().is_some() {
             return;
         }
         if row.pack_map {
@@ -258,7 +254,6 @@ impl PlayWindowApp {
                     );
                     self.rebuild_scene_render_state();
                     self.hotkey_help = false;
-                    self.scenes_page.refused = None;
                 }
                 Err(e) => {
                     log::warn!("scenes page: pack map '{}' failed ({e:#})", row.label);
@@ -289,7 +284,6 @@ impl PlayWindowApp {
                 log::info!("scenes page: entered '{}' (mode={mode:?})", row.label);
                 self.rebuild_scene_render_state();
                 self.hotkey_help = false;
-                self.scenes_page.refused = None;
             }
             Err(e) => {
                 log::warn!("scenes page: enter '{}' failed ({e:#})", row.label);
@@ -313,6 +307,14 @@ impl PlayWindowApp {
         let key_ink = self.chrome().key;
         let text = self.chrome().text;
         let changed = self.chrome().changed;
+        // Where no jump can be made the rows are dimmed and the note under
+        // them says why, instead of an offer that would be refused.
+        let refused = self.scene_jump_refusal();
+        let row_ink = if refused.is_some() {
+            self.chrome().faint
+        } else {
+            text
+        };
         let height = super::settings_panel::plate_height(SHOWN, NOTE_LINES);
         let mut out = Vec::new();
         self.push_scrim(
@@ -369,13 +371,17 @@ impl PlayWindowApp {
                 &mut out,
                 &name,
                 (left, y - 2),
-                if current { changed } else { text },
+                if current { changed } else { row_ink },
             );
             put(
                 &mut out,
                 &label,
                 (right - label_w, y - 2),
-                if focused { key_ink } else { text },
+                if focused && refused.is_none() {
+                    key_ink
+                } else {
+                    row_ink
+                },
             );
             y += ROW_H;
         }
@@ -399,7 +405,7 @@ impl PlayWindowApp {
             + super::settings_panel::HEAD_H
             + SHOWN as i32 * ROW_H
             + super::settings_panel::ROWS_GAP;
-        let note = match (page.refused, rows.get(page.cursor)) {
+        let note = match (refused, rows.get(page.cursor)) {
             (Some(why), _) => why.to_string(),
             (None, Some(row)) if row.pack_map => {
                 format!("Cross: go to {}, a map of the loaded pack.", row.name)

@@ -5,22 +5,22 @@
 </header>
 
 <section class="doc-section" id="example" data-doc="-">
-  <h2>One flag, two scripts</h2>
-  <p>A guard blocks a gateway until a boss is beaten. The fight&rsquo;s ending script sets one flag, and the guard&rsquo;s script tests it. These invented bytes are the whole mechanism:</p>
+  <h2>Example: a flag used by two scripts</h2>
+  <p>A guard blocks a gateway until a boss is beaten. The fight&rsquo;s ending script sets one flag, and the guard&rsquo;s script tests it. These invented bytes show how it works:</p>
   <div class="table-wrap">
   <table class="data-table compact stack">
     <thead><tr><th>At</th><th>Bytes</th><th>Instruction</th><th>Flag clear</th><th>Flag set</th></tr></thead>
     <tbody>
-      <tr><td></td><td><code>51&nbsp;42</code></td><td>set flag <code>0x142</code></td><td></td><td>runs once, when the boss falls</td></tr>
-      <tr><td>0</td><td><code>71&nbsp;42&nbsp;06&nbsp;00</code></td><td>test flag <code>0x142</code>; if set, jump to 8</td><td>goes on to 4</td><td>jumps to 8</td></tr>
-      <tr><td>4</td><td><code>23&nbsp;05&nbsp;05</code></td><td>stand on tile (5, 5), in the gateway</td><td>the guard blocks the way</td><td>-</td></tr>
+      <tr><td></td><td><code>51&nbsp;42</code></td><td>set flag <code>0x142</code></td><td></td><td>runs once, when the boss is defeated</td></tr>
+      <tr><td>0</td><td><code>71&nbsp;42&nbsp;06&nbsp;00</code></td><td>test flag <code>0x142</code>; if set, jump to 8</td><td>continues at 4</td><td>jumps to 8</td></tr>
+      <tr><td>4</td><td><code>23&nbsp;05&nbsp;05</code></td><td>move to tile (5, 5), in the gateway</td><td>the guard blocks the way</td><td>-</td></tr>
       <tr><td>7</td><td><code>21</code></td><td>end</td><td>ends here</td><td>-</td></tr>
-      <tr><td>8</td><td><code>23&nbsp;09&nbsp;05</code></td><td>stand on tile (9, 5), beside it</td><td>-</td><td>the way is free</td></tr>
+      <tr><td>8</td><td><code>23&nbsp;09&nbsp;05</code></td><td>move to tile (9, 5), beside it</td><td>-</td><td>the way is free</td></tr>
       <tr><td>11</td><td><code>21</code></td><td>end</td><td>-</td><td>ends here</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Both runs were checked in the port&rsquo;s interpreter. The flag is saved with the game, so the guard is still out of the way after a reload.</p>
+  <p>Both cases were checked in the port's interpreter. The flag is saved with the game, so the guard is still beside the gateway after a reload.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 660 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Decoding the two bytes 51 42. The first digit, 5, means set. The other three digits, 1 42, are the flag index 0x142. Dividing by eight gives byte 0x28 of the array, at address 0x80085780. The remainder, 2, picks the third bit from the left, mask 0x20.">
       <defs><marker id="flag-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -58,10 +58,10 @@
 
 <section class="doc-section" id="default-case-extension-opcodes---the-fourth-flag-bank">
   <h2>Encoding</h2>
-  <h3 id="reading-a-flag-id">How to read a flag id</h3>
+  <h3 id="reading-a-flag-id">Flag index</h3>
   <p>The low four bits of the opcode and the operand byte that follows form the flag index. <code>51 42</code> is SET <code>0x142</code>; <code>61 42</code> is CLEAR <code>0x142</code>; <code>72 89 lo hi</code> is TEST <code>0x289</code> with a 16-bit jump. In the census tooling's words the full flag number is <code>(lead &amp; 0x8F) &lt;&lt; 8 | operand</code>.</p>
-  <p>Read strictly, the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> opcode space encodes a 12-bit operand: the low 4 bits of the opcode plus the next operand byte. The helper's argument also keeps the &ldquo;extended&rdquo; prefix bit (<code>0x80</code>, the bit that makes any other op cross-context) in its high bits, which suggests per-script-context banks within the same array. The largest index the dispatcher can construct is <code>0x8FFF</code>.</p>
-  <div class="callout callout-trap"><p class="callout-title">The extended form reads its index from the target-id byte</p><p>Every byte the arm reads is off <code>pbVar43</code>, the opcode pointer, which the cross-context prelude does not move. On the extended form <code>0xD0..0xFF</code> the index byte is therefore the target-id byte, and only the PC (<code>s8</code>) counts the prelude's step. No shipped script carries an extended flag op outside the <code>FF FF ..</code> filler records.</p></div>
+  <p>Strictly, the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> opcode space encodes a 12-bit operand: the low 4 bits of the opcode plus the next operand byte. The helper's argument also keeps the &ldquo;extended&rdquo; prefix bit (<code>0x80</code>, the bit that makes any other op cross-context) in its high bits, which suggests per-script-context banks within the same array. The largest index the dispatcher can construct is <code>0x8FFF</code>.</p>
+  <div class="callout callout-trap"><p class="callout-title">Index byte of the extended form</p><p>This case reads all its bytes relative to <code>pbVar43</code>, the opcode pointer, which the cross-context prelude does not move. On the extended form <code>0xD0..0xFF</code> the index byte is therefore the target-id byte, and only the PC (<code>s8</code>) counts the prelude's step. No shipped script contains an extended flag op outside the <code>FF FF ..</code> filler records.</p></div>
   <p>Within the array each helper picks the byte with <code>index &gt;&gt; 3</code> and the bit with <code>0x80 &gt;&gt; (index &amp; 7)</code>, so bits are MSB-first within a byte. The decompiled bodies:</p>
   <pre><code>// 0x8003CE08 (SET):
 (&amp;DAT_80085758)[(int)idx &gt;&gt; 3] |= (byte)(0x80 &gt;&gt; (idx &amp; 7));
@@ -72,7 +72,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
   <p>The <code>idx &gt;&gt; 3</code> shift is an <code>sra</code> (arithmetic), but every dispatcher-constructed index is positive (<code>(opcode &amp; 0x8F) &lt;&lt; 8 | operand</code>, max <code>0x8FFF</code>). The arithmetic / logical distinction only matters for the move VM's i16 wait operand (see <a href="../reference/memory-map.html#debug-flags">memory map, debug flags</a>).</p>
 
   <h3 id="default-route">How the default case decodes a flag op</h3>
-  <p>When the opcode byte matches no arm, the default arm of the dispatcher checks <code>*pbVar43 &amp; 0x70</code>, where <code>pbVar43</code> is the pointer to the opcode byte. Each of the three values calls one helper in the main executable <code>SCUS_942.54</code> with the same argument, <code>(*pbVar43 &amp; 0x8F) &lt;&lt; 8 | pbVar43[1]</code>.</p>
+  <p>When the opcode byte matches no case, the default case of the dispatcher checks <code>*pbVar43 &amp; 0x70</code>, where <code>pbVar43</code> is the pointer to the opcode byte. Each of the three values calls one helper in the main executable <code>SCUS_942.54</code> with the same argument, <code>(*pbVar43 &amp; 0x8F) &lt;&lt; 8 | pbVar43[1]</code>.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th><code>&amp; 0x70</code></th><th>Helper</th><th>Effect</th><th>Bytes</th></tr></thead>
@@ -83,13 +83,13 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
     </tbody>
   </table>
   </div>
-  <p>TEST carries a jump. A set flag jumps to <code>s8 + 2 + LE16(pbVar43[2..4])</code>, which is relative to the end of the index byte, and a clear one advances 4 (<code>0x801E35E8..0x801E3620</code>). <code>s8</code> is the register holding the running program counter.</p>
-  <p>The route is <code>opcode &amp; 0x70</code>, so <code>0x58..0x5F</code>, <code>0x68..0x6F</code> and <code>0x78..0x7F</code> are SET / CLEAR / TEST with a high index nibble like their <code>0x_0..0x_7</code> siblings. The effective opcode space therefore includes the explicit <code>0x21-0x4F</code> range <em>and</em> any byte whose high nibble is <code>0x5</code> / <code>0x6</code> / <code>0x7</code>: potentially 192 more &ldquo;wide&rdquo; opcodes routed to three SCUS dispatchers.</p>
+  <p>TEST includes a jump. A set flag jumps to <code>s8 + 2 + LE16(pbVar43[2..4])</code>, which is relative to the end of the index byte, and a clear one advances 4 (<code>0x801E35E8..0x801E3620</code>). <code>s8</code> is the register holding the running program counter.</p>
+  <p>The route is <code>opcode &amp; 0x70</code>, so <code>0x58..0x5F</code>, <code>0x68..0x6F</code> and <code>0x78..0x7F</code> are SET / CLEAR / TEST with a high index nibble, in the same way as <code>0x_0..0x_7</code>. The effective opcode space therefore includes the explicit <code>0x21-0x4F</code> range <em>and</em> any byte whose high nibble is <code>0x5</code> / <code>0x6</code> / <code>0x7</code>: potentially 192 more &ldquo;wide&rdquo; opcodes routed to three SCUS dispatchers.</p>
 
-  <p>The three flag ops are not rows of the dispatcher's opcode switch. They are what its <strong>default case</strong> does with a byte it has no arm for, which is why the source doc files them as default-case &ldquo;extension&rdquo; opcodes.</p>
+  <p>The three flag ops are not entries in the dispatcher's opcode switch. Its <strong>default case</strong> handles them, so the source doc lists them as default-case "extension" opcodes.</p>
 
   <h3 id="the-four-banks">The four flag banks</h3>
-  <p>The bank on this page is one of four. They differ in who can see a bit and how long it lasts.</p>
+  <p>The bank on this page is one of four. They differ in which scripts can see a bit and how long it lasts.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 660 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The four flag banks drawn by size. The local bank has 16 bits, one word per script. The context flag word has 32 bits, one per actor. The scratchpad word has 32 bits, one for the whole game. The system flags have 4096 bits, one array, saved with the game.">
       <defs><marker id="flag-b" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -106,7 +106,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
       <rect class="dg-node-accent" x="200" y="178" width="300" height="30" rx="3"/><text class="dg-label" x="350" y="198">4096 bits</text>
       <text class="dg-edge-label" x="512" y="198">saved</text>
     </svg>
-    <figcaption>The four places a script can keep a bit, not to scale: drawn true to size, the last bar would be 128 times as long as the ones above it. Only the last bank is saved, so it holds the story.</figcaption>
+    <figcaption>The four places a script can keep a bit, not to scale: drawn true to size, the last bar would be 128 times as long as the ones above it. Only the last bank is saved, so it is the one used for the story.</figcaption>
   </figure>
   <ol class="dg-alt-narrow">
     <li><strong>Local</strong>, <code>ctx[+0x62]</code>: 16 bits for one script.</li>
@@ -126,7 +126,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
     </tbody>
   </table>
   </div>
-  <p>The fourth bank is far larger than the other three, and it sits in the save block. A flag set by one script is visible to every later script, to the gates of every partition-2 record and, through a save, to the next play session.</p>
+  <p>The fourth bank is far larger than the other three, and it is part of the save block. A flag set by one script is visible to every later script, to the gates of every partition-2 record and, through a save, to the next play session.</p>
 
   <h3 id="bank-base">Location in memory</h3>
   <p>The three SCUS dispatchers all operate on the <strong>same bitfield array based at <code>0x80085758</code></strong>.</p>
@@ -134,18 +134,18 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
     <li>The disassembly of <code>FUN_8003ce64</code> (TEST) is <code>lui v1,0x8008; addiu v1,v1,0x4140</code> (<code>v1 = 0x80084140</code>) then <code>lbu v1, 0x1618(v0)</code> with <code>v0 = (idx &gt;&gt; 3) + v1</code>. The byte address is <code>0x80084140 + 0x1618 + (idx &gt;&gt; 3)</code> = <code>0x80085758 + (idx &gt;&gt; 3)</code>.</li>
     <li>The base is <code>0x80085758</code> itself: the Ghidra symbol <code>DAT_80085758</code> is <code>0x80084140 + 0x1618</code>, and the array is indexed directly from there.</li>
   </ul>
-  <div class="callout callout-trap"><p class="callout-title">The <code>0x1618</code> displacement is applied once</p><p>Applying it a second time, on top of the symbol that already contains it, gives <code>0x80086D70</code>. An earlier reading labelled the story-flag base <code>DAT_80086D70</code> by double-counting the save-block displacement that way; the array is at <code>0x80085758</code>.</p></div>
+  <div class="callout callout-trap"><p class="callout-title">Earlier error: applying the <code>0x1618</code> displacement twice</p><p>Applying it a second time, on top of the symbol that already contains it, gives <code>0x80086D70</code>. An earlier reading labelled the story-flag base <code>DAT_80086D70</code> by double-counting the save-block displacement that way; the array is at <code>0x80085758</code>.</p></div>
   <p>The bank is <strong>not</strong> a wholly separate region of memory. Its base <code>0x80085758</code> falls inside the story-flag RAM window <code>0x80085600..0x80085800</code> (at <code>+0x158</code>), and the bank extends past <code>0x80085800</code>: flag indices up to about <code>0xFFF</code> reach <code>0x80085758 + 0x1FF</code>.</p>
-  <p>In a retail SC save block the bank therefore lives at SC offset <code>0x1618</code> (= <code>0x200 + (0x80085758 - 0x80084340)</code>, via the <code>SAVE_GAME_DATA_RAM_BASE</code> formula in <code>crates/save</code>). There it overlaps the story-flag bitmap (<code>SC 0x14C0</code>, 512 bytes) and continues to the inventory array (<code>SC 0x1818</code>). Seeding the engine's <code>World::flags.system_flags</code> from <code>sc_block[0x1618..0x1818]</code> reproduces the live bank as of the save.</p>
-  <div class="callout callout-limit"><p>This bank is <strong>not</strong> sufficient on its own to drive a scene's collision. The <code>0x4C</code> nibble-7 wall paints reached through it are story-conditional collision <em>deltas</em>, not the base walkable grid; see <a href="field-locomotion.html">field locomotion</a>.</p></div>
+  <p>In a retail SC save block the bank is therefore at SC offset <code>0x1618</code> (= <code>0x200 + (0x80085758 - 0x80084340)</code>, via the <code>SAVE_GAME_DATA_RAM_BASE</code> formula in <code>crates/save</code>). There it overlaps the story-flag bitmap (<code>SC 0x14C0</code>, 512 bytes) and continues to the inventory array (<code>SC 0x1818</code>). Seeding the engine's <code>World::flags.system_flags</code> from <code>sc_block[0x1618..0x1818]</code> reproduces the live bank as of the save.</p>
+  <div class="callout callout-limit"><p>This bank alone is <strong>not</strong> enough to compute a scene's collision. The <code>0x4C</code> nibble-7 wall paints that depend on it are story-conditional <em>changes</em> to the base walkable grid; see <a href="field-locomotion.html">field locomotion</a>.</p></div>
 
   <h3 id="bit-order-pin">Bit order</h3>
   <p>The highest bit of a byte is the lowest flag number. A pair of save states confirms it.</p>
   <details class="disclosure">
     <summary>The byte that changed</summary>
     <div class="disclosure-body">
-  <p>The MSB-first bit order is pinned at byte level. Across the <code>rikuroa</code> save states taken before and after the Caruban boss fight, bank byte <code>0x80085780</code> flips <code>0x43 -&gt; 0x63</code> exactly when spine flag <code>0x142</code> sets. The changed bit is <code>0x20 = 0x80 &gt;&gt; (0x142 &amp; 7)</code>, and no neighbouring byte moves.</p>
-  <p>The same state corpus confirms that flags are cleared as well as set across the story: the <code>0x150..0x154</code> band drops between the Sebucus and Karisto eras.</p>
+  <p>The MSB-first bit order is confirmed at byte level. Between the <code>rikuroa</code> save states taken before and after the Caruban boss fight, in which story flag <code>0x142</code> is set, bank byte <code>0x80085780</code> changes <code>0x43 -&gt; 0x63</code>. The changed bit is <code>0x20 = 0x80 &gt;&gt; (0x142 &amp; 7)</code>, and no neighbouring byte changes.</p>
+  <p>The same state corpus confirms that flags are cleared as well as set across the story: the <code>0x150..0x154</code> band is cleared between the Sebucus and Karisto eras.</p>
     </div>
   </details>
   <h3 id="helper-call-sites">Helper call sites</h3>
@@ -164,15 +164,15 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
     </tbody>
   </table>
   </div>
-  <p>At these sites register <code>s0</code> holds <code>pbVar43</code> (the address of the current opcode byte in the script buffer) and <code>s8</code> holds the running <code>pc_offset</code> (the byte offset the dispatcher was entered with). That pair is the anchor the runtime provenance probe <code>autorun_flag_reader_watch.lua</code> uses to attribute each live flag set, clear or test to its exact bytecode offset.</p>
+  <p>At these sites register <code>s0</code> holds <code>pbVar43</code> (the address of the current opcode byte in the script buffer) and <code>s8</code> holds the running <code>pc_offset</code> (the byte offset the dispatcher was entered with). The runtime probe <code>autorun_flag_reader_watch.lua</code> uses these two registers to find the bytecode offset of each flag set, clear or test.</p>
   <p>Three secondary TEST call sites (<code>jal</code>s at <code>0x801E26B4</code>/<code>0x801E28A0</code>/<code>0x801E28BC</code>, the high-byte / gate op families) use different register allocation. There the probe recovers the op pointer by scanning the saved registers for a pointer whose bytes decode as the matching op and operand.</p>
     </div>
   </details>
   <h3 id="gates-without-writers">Gates on flags that are never written</h3>
-  <p>Not every flag a C1 or C2 gate names ever gets written.</p>
+  <p>Some flags tested by a C1 or C2 gate are never written.</p>
   <ul class="bullets">
-    <li><code>0x482</code>, the C1 gate of <code>map01</code>'s mist wall, has no writer that ever fires. A byte write-watch across the whole post-Zeto beat (probe <code>autorun_flag_writer_watch.lua</code>) sees only the <code>0x484</code> re-latch touch its byte, and the flag reads clear in every catalogued state through the Karisto era. Such gates pass forever; see the <code>0x482</code>/<code>0x63A</code> rows in the <a href="../reference/open-rev-eng-threads.html">open reverse-engineering threads</a>.</li>
-    <li>Neither <code>koin</code> gate is that class. <code>0x5D6</code> (the <code>koin4</code> gate) reads writer-less only to a walk that stops at the record's first line of text; it is a script self-latch. <code>0x50A</code> has no script writer at all, because its writer is native minigame-overlay code the script census cannot see. Both are worked through under <a href="#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative">native flag-bank writers</a>.</li>
+    <li><code>0x482</code>, the C1 gate of <code>map01</code>'s mist wall, has no writer that ever fires. A byte write-watch across the whole story section after Zeto (probe <code>autorun_flag_writer_watch.lua</code>) sees only the write of <code>0x484</code> change its byte, and the flag is clear in every catalogued state through the Karisto era. Such gates always pass; see the <code>0x482</code>/<code>0x63A</code> rows in the <a href="../reference/open-rev-eng-threads.html">open reverse-engineering threads</a>.</li>
+    <li>The two <code>koin</code> gates are different. <code>0x5D6</code> (the <code>koin4</code> gate) appears to have no writer only if decoding stops at the record's first line of text; it is a script self-latch. <code>0x50A</code> has no script writer at all, because it is written by native minigame-overlay code, which the script census does not cover. Both are explained under <a href="#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative">native flag-bank writers</a>.</li>
   </ul>
   <p class="provenance">Dispatcher: <code>FUN_801DE840</code> in PROT entry <code>0897_xxx_dat</code>, <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>. Helpers: <code>FUN_8003CE08</code> / <code>FUN_8003CE34</code> / <code>FUN_8003CE64</code> in <code>SCUS_942.54</code>.</p>
 </section>
@@ -194,20 +194,20 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
   </table>
   </div>
   <h3 id="a-system-flag-can-be-a-live-position-test-not-progress">Position flags</h3>
-  <p>A flag the census reports as &ldquo;set in one scene, tested in another&rdquo; is usually a progress latch. But the same ops build a <strong>continuously re-evaluated predicate</strong> when the entry script's per-frame body owns them, and the two are indistinguishable from a single mid-visit save.</p>
-  <p><code>conc</code>'s <code>0x6DE</code> is the worked case. From a cold entry, armed from the memory-card load screen, the sequence is:</p>
+  <p>A flag the census reports as &ldquo;set in one scene, tested in another&rdquo; is usually a progress latch. But when the ops are in the per-frame part of the entry script, the flag is a <strong>condition that is re-evaluated continuously</strong>. A single save made during a visit does not show which of the two it is.</p>
+  <p><code>conc</code>'s <code>0x6DE</code> is an example. From a cold entry, armed from the memory-card load screen, the sequence is:</p>
   <ol class="seq">
     <li>The save block's restore seeds the bank while the load screen is still up.</li>
     <li>The scene load clears <code>0x6DE</code> <strong>twice</strong> before the field mode word settles: from <code>P1[1]</code>'s spawn prologue at <code>+0x0010</code> and from the <code>P1[0]</code> entry script at <code>+0x0018</code>.</li>
-    <li>From the first field frame on, <code>P1[0]</code>'s per-frame body re-runs its <code>CD F8 0A 0E 33 48</code> player bounding-box test at <code>+0x0100</code> and takes the outside arm's <code>56 DE</code> SET at <code>+0x010B</code>, once every other frame, for as long as the player stands outside tiles <code>10..=51</code> x <code>14..=72</code>.</li>
+    <li>From the first field frame on, <code>P1[0]</code>'s per-frame body re-runs its <code>CD F8 0A 0E 33 48</code> player bounding-box test at <code>+0x0100</code> and runs the <code>56 DE</code> SET of the "outside" branch at <code>+0x010B</code>, once every other frame, for as long as the player stands outside tiles <code>10..=51</code> x <code>14..=72</code>.</li>
   </ol>
-  <p>Forcing the player inside that box mid-run stops the SET on the next pass and nothing writes the flag again. That is what makes it a predicate and not a latch: the flag's value is a property of where the party is standing. It is the <code>C2</code> gate on <code>conc</code>'s door records, so what it really encodes is &ldquo;the party is not in the plaza&rdquo;.</p>
+  <p>Forcing the player inside that box mid-run stops the SET on the next pass, and nothing writes the flag again. The flag is therefore a condition and not a latch: its value depends on where the party is standing. It is the <code>C2</code> gate on <code>conc</code>'s door records and means "the party is not in the plaza".</p>
   <p>Two things follow for anyone reading a capture:</p>
   <ul class="bullets">
     <li>A capture cannot be read as evidence about what the entry <em>ran</em>, because <code>conc</code>'s entry both clears and re-arms the flag.</li>
-    <li>The engine's own cold entry at entry point 0 stands inside the box, where retail writes nothing either.</li>
+    <li>The engine's own cold entry at entry point 0 is inside the box, where retail also writes nothing.</li>
   </ul>
-  <p>Both directions are pinned by <code>crates/engine-scene-host/tests/conc_flag_6de_position_latch_disc.rs</code>.</p>
+  <p>Both directions are tested by <code>crates/engine-scene-host/tests/conc_flag_6de_position_latch_disc.rs</code>.</p>
   <details class="disclosure">
     <summary>How the writes were measured</summary>
     <div class="disclosure-body">
@@ -215,24 +215,24 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
     </div>
   </details>
   <h4 id="position-test-anchor">Position flags in the port</h4>
-  <p>The port has to seat a box test on the actor it names, every frame.</p>
+  <p>In every frame, the port has to run a box test with the position of the actor that the test names.</p>
   <details class="disclosure">
-    <summary>How the port does it, and the scenes that show why</summary>
+    <summary>Implementation and example scenes</summary>
     <div class="disclosure-body">
-  <p>Retail resolves the cross-context target <code>0xF8</code> to the live player object on every evaluation. The engine's system context (id <code>0xFB</code>) has no position of its own, so <code>World::sync_field_ctx_player_anchor</code> re-seats it from the player actor before each frame slice.</p>
-  <p>Seeding it once at scene load is not equivalent. The script buffer's install resets the context to the origin, tile <code>(-1, -1)</code> is outside every authored box, and every <code>CD F8</code> gate in every scene's per-frame body (<code>0x6DE</code> here, the camera-parameter gates elsewhere) then answers &ldquo;outside&rdquo; for the whole visit.</p>
-  <p>A box test aimed at any other actor resolves that actor the same way (<code>FUN_8003C83C</code>), and the <a href="script-vm-opcodes-2.html#op-0x4d"><code>0x4D</code></a> arm reads <strong>its</strong> <code>+0x14</code> / <code>+0x18</code>. The engine steps such an op on the target's channel, with a placed NPC's live field position (<code>World::step_field_cross_context_bbox</code>).</p>
-  <p>The case that shows why: <code>nilboa</code>'s <code>CD 31</code> (the leader <strong>or member <code>0x31</code></strong> in <code>(53..55, 62..64)</code> raises <code>0x4F2</code>, the boulders' push gate). Stepped on the player-seated system context it read the player, and the flag fell the moment the leader swapped away from the box. Pinned by engine-core's <code>system_bbox_target</code> integration test.</p>
+  <p>Retail resolves the cross-context target <code>0xF8</code> to the live player object on every evaluation. The engine's system context (id <code>0xFB</code>) has no position of its own, so <code>World::sync_field_ctx_player_anchor</code> copies the player actor's position to it before each frame slice.</p>
+  <p>Setting it once at scene load is not enough. Installing the script buffer resets the context to the origin, and tile <code>(-1, -1)</code> is outside every box in the scripts, and every <code>CD F8</code> gate in every scene's per-frame body (<code>0x6DE</code> here, the camera-parameter gates elsewhere) then reports "outside" for the whole visit.</p>
+  <p>A box test aimed at any other actor resolves that actor the same way (<code>FUN_8003C83C</code>), and the <a href="script-vm-opcodes-2.html#op-0x4d"><code>0x4D</code></a> case reads <strong>its</strong> <code>+0x14</code> / <code>+0x18</code>. The engine steps such an op on the target's channel, with a placed NPC's live field position (<code>World::step_field_cross_context_bbox</code>).</p>
+  <p>An example is <code>nilboa</code>'s <code>CD 31</code> (the leader <strong>or member <code>0x31</code></strong> in <code>(53..55, 62..64)</code> raises <code>0x4F2</code>, the boulders' push gate). When it was run on the system context, which has the player's position, it tested the player, and the flag was cleared as soon as the leader was swapped away from the box. Tested by engine-core's <code>system_bbox_target</code> integration test.</p>
   <p>A spawned record's <code>CD F8</code> reads the player the same way, not the record's own context. <code>conc3</code>'s ceremony record <code>P2[10]</code> clears <code>0x527..0x52E</code> at <code>+0x180C</code> and re-runs the system loop's plaza test inline (<code>CD F8 00 00 38 48</code> at <code>+0x181E</code>), raising the room bit <code>0x528</code> at <code>+0x184D</code> while the party stands in the plaza.</p>
-  <p>The system loop runs no pass under the record, so that is the bit's only writer until the record ends. Stepped on the record's context the test read the record's words, answered &ldquo;outside&rdquo; and left the bit down (<code>conc3_mist_night_free</code>). Pinned by engine-core's <code>a_timeline_box_test_on_the_player_reads_where_the_player_stands</code>.</p>
-  <p>Not every <code>CD F8</code> arm is a predicate. <code>conc3</code>'s own loop raises <code>0x6DE</code> on the outside arm of <code>CD F8 0A 0E 33 48</code> at <code>+0xAC</code> and nothing in the scene lowers it, so there the bit is a latch: up once the loop has run a pass with the party outside the plaza box.</p>
+  <p>The system loop does not run while the record is active, so this is the bit's only writer until the record ends. When the test was run on the record's own context, it used the record's position, reported "outside" and left the bit clear (<code>conc3_mist_night_free</code>). Tested by engine-core's <code>a_timeline_box_test_on_the_player_reads_where_the_player_stands</code>.</p>
+  <p>Some <code>CD F8</code> tests do set a latch. <code>conc3</code>'s own loop sets <code>0x6DE</code> in the "outside" branch of <code>CD F8 0A 0E 33 48</code> at <code>+0xAC</code>, and nothing in the scene clears it. The bit therefore stays set once the loop has run with the party outside the plaza box.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="mechanism-bands">
   <h2>Flags used as working state</h2>
-  <p>These bands sit among the story flags, but each is a lock, a per-visit state or a scratch word:</p>
+  <p>These ranges are among the story flags, but each is a lock, a state for one visit or a scratch value:</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Flags</th><th>Used for</th><th>Lifetime</th></tr></thead>
@@ -248,7 +248,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
 
 <section class="doc-section" id="other-writers">
   <h2>Writers that are not script ops</h2>
-  <p>The census covers script-op operand spaces only. The bank's three helpers are ordinary functions, and native code calls them too: the field overlay's own entity tick on the way into a fight, and the minigame overlays when a session ends. A flag with no script writer may have one of these.</p>
+  <p>The census covers script ops only. The bank's three helpers are ordinary functions, and native code calls them too: the field overlay's own entity tick on the way into a fight, and the minigame overlays when a session ends. A flag with no script writer may have one of these.</p>
 
   <h3 id="the-entity-sms-battle-entry-flags">The entity state machine's battle-entry flags</h3>
   <p>The field entity tick <code>FUN_801DA51C</code> writes four low system flags on its way into a fight, in the state that copies the encounter record into the formation cell (<code>0x801DA698..0x801DA6EC</code>).</p>
@@ -265,17 +265,17 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
   </div>
   <p>What each flag is for:</p>
   <ul class="bullets">
-    <li><strong><code>0x19</code></strong> is the sparring tutorial's one-shot arm (<a href="battle-command-flow.html">battle command flow</a>).</li>
-    <li><strong><code>0x13</code></strong> is a mode and not a latch: the tail never clears it, so every fight entered while it is up reports itself through <code>0x03</code>.</li>
+    <li><strong><code>0x19</code></strong> is the one-shot flag that starts the sparring tutorial (<a href="battle-command-flow.html">battle command flow</a>).</li>
+    <li><strong><code>0x13</code></strong> is a mode and not a latch. This code never clears it, so every fight entered while it is set also sets <code>0x03</code>.</li>
     <li><strong><code>0x03</code></strong> is read by a scene entry script on the return from the fight. <code>cave01</code>'s install slice tests <code>0x03</code> (<code>70 03</code> at <code>P1[0]</code> <code>+0x77</code>, behind a clear <code>0x142</code>) and spawns <code>P2[17]</code>, Terra's after-battle coaching, whose first op clears the flag (<code>60 03</code>).</li>
-    <li><strong><code>0x35</code></strong> is the victory latch the results sequencer raises on its results frame (<code>FUN_8004E568</code>, <code>0x8004EECC</code>), so it reads &ldquo;the last fight was won&rdquo; from that frame until the next entry.</li>
+    <li><strong><code>0x35</code></strong> is the victory latch that the results sequencer sets on its results frame (<code>FUN_8004E568</code>, <code>0x8004EECC</code>). From that frame until the next battle entry, it means that the last fight was won.</li>
   </ul>
   <p>Port: <code>World::apply_battle_entry_flag_tail</code> beside the tutorial arm in <code>World::enter_battle</code>. The flags are <code>engine-battle::battle_tutorial</code>'s <code>BATTLE_REPORT_ARM_FLAG</code>, <code>BATTLE_REPORT_FLAG</code> and <code>BATTLE_ENTRY_CLEARED_FLAG</code>.</p>
 
   <h3 id="native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative">Minigame result flags <code>0x50A</code> and <code>0x5D6</code></h3>
-  <p>Native callers of the helpers are statically enumerable. A decoded <code>jal</code>/<code>j</code> word is a property of the bytes, not of the load base (see <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/call-target-integrity.md">call-target integrity</a>). So a disc-wide sweep of every call word targeting <code>FUN_8003CE08</code>/<code>_CE34</code>/<code>_CE64</code> across <code>SCUS_942.54</code> and every PROT entry, with the <code>a0</code> operand classified at each site (constant <code>li</code> versus computed), enumerates every native caller.</p>
-  <p>Constant-operand story-flag writers exist in exactly one family: the mode-24 minigame overlays. Mode 24 is the game mode a script's <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp"><code>0x3E</code></a> door-warp enters to run a minigame.</p>
-  <p>The minigame overlays write <a href="script-vm-flag-cases.html#flag-50a"><code>0x50A</code></a>, the clock actor writes the flags of the two timed escapes, and a <a href="script-vm-flag-cases.html#flag-5d6">debug editor</a> in the field overlay can write any flag. The other candidates were ruled out one by one.</p>
+  <p>The native callers of the helpers can be listed statically, because a <code>jal</code>/<code>j</code> word decodes the same way for any load base (see <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/call-target-integrity.md">call-target integrity</a>). A disc-wide sweep of every call word targeting <code>FUN_8003CE08</code>/<code>_CE34</code>/<code>_CE64</code> across <code>SCUS_942.54</code> and every PROT entry, with the <code>a0</code> operand classified at each site (constant <code>li</code> versus computed), finds every native caller.</p>
+  <p>Only the mode-24 minigame overlays write story flags with constant operands. Mode 24 is the game mode a script's <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp"><code>0x3E</code></a> door-warp enters to run a minigame.</p>
+  <p>The minigame overlays write <a href="script-vm-flag-cases.html#flag-50a"><code>0x50A</code></a>, the clock actor writes the flags of the two timed escapes, and a <a href="script-vm-flag-cases.html#flag-5d6">debug editor</a> in the field overlay can write any flag. The other candidates were ruled out individually.</p>
 </section>
 
 <section class="doc-section" id="terms">
@@ -288,7 +288,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
     <dt><code>+0x18</code> after a record</dt><dd>A byte offset into that record's script body: the program counter at which the op sits.</dd>
     <dt>C1 and C2 gates</dt><dd>The two flag lists in a partition-2 record's header (parsed by <code>FUN_8003BDE0</code>) that decide whether the record may spawn. A C1 flag <strong>blocks the record while set</strong>; a C2 flag lets it spawn only while set.</dd>
     <dt>Latch, self-latch</dt><dd>A flag set once and left set, recording that something happened. A record self-latches when its script sets the very flag its own C1 gate lists, so it plays on the visit that finds the flag clear and blocks itself afterwards.</dd>
-    <dt>Census</dt><dd>The static listing of every script site that sets, clears or tests a flag, produced by walking the decoded MANs. A census row is a site, not proof that the site ever runs.</dd>
+    <dt>Census</dt><dd>The static listing of every script site that sets, clears or tests a flag, produced by decoding all MANs. A census row shows where an op is; it does not prove that the op ever runs.</dd>
     <dt>Scene names</dt><dd>Lower-case names such as <code>conc</code>, <code>rikuroa</code> or <code>town01</code> are the disc's own scene names (the CDNAME table).</dd>
   </dl>
 </section>

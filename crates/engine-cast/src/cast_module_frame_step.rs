@@ -35,10 +35,9 @@
 /// share from the line's `CdlReadS` to its `Pause`, gives retail's step and
 /// frame length arm by arm in more than the one fight the table was read in.
 /// Gimard's (PROT `0903`) does on the Gobu Gobu opener and on Gaza's second
-/// fight, whose lighter stage retail runs on other steps than the table's. A
-/// module stays on the table until its effects' own work is priced: over
-/// twenty of the casts the census alone reads retail's step on about four
-/// passes in five, the table on nearly all in its own fight.
+/// fight, whose lighter stage retail runs on other steps than the table's. It
+/// is what is left with `WorldToggles::battle_summon_band_cost` down: with it
+/// up, every summon's band runs on its own frames' cost.
 pub const OWN_COST_SUMMONS: &[u32] = &[903];
 
 /// The capture casts whose band runs on its own frames' cost on a console's
@@ -955,6 +954,441 @@ pub const CAST_ARM_COST_TAILS: &[(u32, u8, u16, u8)] = &[
     (934, 25, 79, 2),
 ];
 
+/// [`CAST_ARM_COST_TAILS`] on a console ([`CdTiming::Console`]), off the
+/// frame-stepped Mednafen recordings
+/// (`scripts/ci/play-clock-films.py --arm-rows`): each pass's CPU words with a
+/// console's share of the stop watch's polls in place of Mednafen's, or the
+/// GPU's wait where the entry stands on it. A stretch the sixteen-entry ring
+/// hides takes the step the ring shows, and an arm the recording opens in or
+/// skips frames of has a row only where one step holds it throughout. An arm
+/// with no row keeps [`CONSOLE_ARM_STEPS`].
+pub const CONSOLE_CAST_ARM_COST_TAILS: &[(u32, u8, u16, u8)] = &[
+    // vera_summon_mid_cast
+    (905, 5, 0, 3),
+    (905, 5, 1, 4),
+    (905, 5, 11, 3),
+    (905, 8, 0, 4),
+    (905, 8, 1, 2),
+    // nighto_summon_mid_cast
+    (907, 6, 0, 1),
+    (907, 6, 4, 2),
+    // zenoir_summon_mid_cast
+    (908, 3, 0, 2),
+    (908, 4, 0, 2),
+    (908, 5, 23, 2),
+    // swordie_summon_mid_cast
+    (910, 4, 0, 2),
+    (910, 4, 3, 1),
+    // orb_summon_mid_cast
+    (911, 2, 0, 2),
+    (911, 4, 48, 1),
+    // freed_summon_mid_cast
+    (912, 2, 0, 3),
+    (912, 3, 0, 3),
+    (912, 3, 1, 2),
+    (912, 7, 0, 2),
+    (912, 11, 0, 1),
+    (912, 11, 12, 2),
+    (912, 13, 0, 2),
+    (912, 13, 13, 3),
+    (912, 13, 33, 2),
+    (912, 14, 0, 2),
+    (912, 18, 0, 3),
+    (912, 19, 9, 2),
+    // nova_summon_mid_cast
+    (913, 4, 0, 2),
+    (913, 5, 0, 2),
+    (913, 5, 5, 3),
+    (913, 5, 11, 2),
+    (913, 6, 0, 2),
+    (913, 16, 0, 3),
+    (913, 16, 63, 2),
+    (913, 20, 0, 4),
+    (913, 20, 15, 3),
+    // gola_gola_summon_mid_cast
+    (914, 3, 0, 2),
+    (914, 4, 0, 2),
+    (914, 5, 0, 2),
+    (914, 6, 0, 2),
+    (914, 7, 0, 2),
+    (914, 7, 19, 3),
+    (914, 7, 20, 2),
+    (914, 8, 0, 2),
+    (914, 11, 0, 1),
+    (914, 11, 178, 2),
+    (914, 11, 179, 1),
+    (914, 12, 0, 2),
+    (914, 14, 0, 3),
+    (914, 14, 1, 4),
+    // mushura_summon_mid_cast
+    (915, 6, 1, 2),
+    (915, 7, 0, 2),
+    (915, 8, 0, 2),
+    (915, 9, 0, 2),
+    (915, 10, 0, 2),
+    (915, 11, 0, 2),
+    (915, 12, 0, 2),
+    // aluru_summon_mid_cast
+    (916, 6, 0, 3),
+    (916, 11, 0, 2),
+    (916, 12, 0, 2),
+    (916, 13, 0, 2),
+    (916, 13, 13, 3),
+    (916, 13, 14, 2),
+    (916, 17, 0, 2),
+    (916, 18, 0, 2),
+    (916, 19, 0, 2),
+    (916, 19, 33, 3),
+    (916, 19, 37, 2),
+    // barra_summon_mid_cast
+    (917, 6, 0, 1),
+    (917, 7, 0, 1),
+    (917, 7, 4, 2),
+    (917, 7, 17, 3),
+    (917, 7, 18, 2),
+    (917, 9, 63, 1),
+    (917, 10, 0, 1),
+    (917, 11, 0, 1),
+    (917, 11, 7, 2),
+    (917, 12, 0, 2),
+    (917, 14, 0, 2),
+    (917, 15, 0, 2),
+    (917, 15, 3, 3),
+    (917, 15, 21, 2),
+    // slippery_summon_mid_cast
+    (920, 2, 0, 2),
+    (920, 6, 61, 3),
+    (920, 6, 63, 2),
+    (920, 6, 113, 3),
+    (920, 10, 5, 3),
+    (920, 10, 11, 4),
+    (920, 10, 31, 3),
+    // iota_summon_mid_cast
+    (921, 9, 0, 2),
+    (921, 10, 57, 3),
+    (921, 11, 0, 2),
+    (921, 11, 27, 3),
+    // puera_summon_mid_cast
+    (922, 2, 18, 2),
+    (922, 5, 6, 1),
+    (922, 6, 0, 1),
+    (922, 7, 0, 1),
+    (922, 7, 16, 2),
+    (922, 7, 17, 1),
+    (922, 7, 36, 2),
+    (922, 7, 37, 1),
+    (922, 8, 0, 1),
+    (922, 8, 43, 2),
+    (922, 10, 3, 1),
+    (922, 11, 0, 1),
+    (922, 12, 0, 1),
+    (922, 12, 1, 2),
+    (922, 14, 31, 3),
+    (922, 15, 0, 2),
+    (922, 16, 0, 2),
+    (922, 17, 0, 2),
+    (922, 18, 0, 2),
+    (922, 18, 20, 3),
+    (922, 19, 0, 3),
+    (922, 23, 0, 2),
+    (922, 23, 34, 3),
+    // gilium_summon_mid_cast
+    (923, 2, 0, 2),
+    (923, 4, 0, 3),
+    (923, 4, 1, 2),
+    (923, 5, 0, 3),
+    (923, 9, 0, 1),
+    (923, 9, 18, 2),
+    (923, 9, 19, 1),
+    (923, 9, 35, 2),
+    (923, 10, 0, 1),
+    (923, 12, 1, 1),
+    (923, 16, 8, 2),
+    (923, 17, 0, 2),
+    (923, 18, 0, 2),
+    (923, 22, 30, 3),
+    (923, 22, 31, 2),
+    // juggernaut_summon_mid_cast
+    (927, 2, 0, 2),
+    (927, 12, 0, 2),
+    (927, 14, 0, 2),
+    (927, 19, 0, 2),
+    (927, 19, 31, 3),
+    (927, 19, 41, 2),
+    (927, 20, 0, 2),
+    (927, 24, 0, 2),
+    (927, 24, 103, 3),
+    (927, 28, 0, 3),
+    // palma_summon_mid_cast
+    (928, 2, 0, 2),
+    (928, 4, 0, 2),
+    (928, 4, 35, 1),
+    (928, 5, 0, 2),
+    (928, 5, 136, 3),
+    (928, 5, 137, 2),
+    (928, 6, 0, 2),
+    (928, 12, 31, 1),
+    (928, 14, 0, 3),
+    (928, 15, 6, 3),
+    (928, 16, 0, 2),
+    // mule_summon_mid_cast
+    (929, 2, 0, 2),
+    (929, 3, 0, 2),
+    (929, 4, 6, 1),
+    (929, 5, 2, 3),
+    (929, 5, 3, 4),
+    (929, 6, 0, 4),
+    (929, 6, 9, 2),
+    (929, 10, 0, 1),
+    (929, 14, 35, 3),
+    (929, 14, 36, 2),
+    (929, 15, 84, 3),
+    (929, 15, 99, 2),
+    (929, 15, 117, 3),
+    (929, 16, 3, 2),
+    (929, 16, 105, 3),
+    (929, 17, 0, 2),
+    (929, 18, 0, 2),
+    (929, 18, 44, 3),
+    // horn_summon_mid_cast
+    (930, 4, 0, 4),
+    (930, 4, 42, 3),
+    (930, 5, 0, 3),
+    (930, 6, 0, 3),
+    (930, 7, 25, 3),
+    (930, 8, 0, 4),
+    (930, 10, 0, 3),
+    (930, 10, 10, 4),
+    (930, 11, 0, 4),
+    // jedo_summon_mid_cast
+    (931, 3, 0, 1),
+    (931, 4, 0, 1),
+    (931, 5, 0, 2),
+    (931, 5, 12, 3),
+    (931, 6, 0, 3),
+    (931, 7, 0, 3),
+    (931, 7, 17, 2),
+    (931, 10, 64, 1),
+    (931, 10, 97, 2),
+    (931, 10, 111, 1),
+    (931, 24, 5, 3),
+    (931, 24, 6, 2),
+    (931, 25, 20, 3),
+    (931, 25, 21, 2),
+    (931, 30, 1, 4),
+    (931, 30, 6, 3),
+];
+
+/// [`CONSOLE_CAST_ARM_COST_TAILS`] at Mednafen's own poll share
+/// ([`CdTiming::Mednafen`]).
+pub const MEDNAFEN_CAST_ARM_COST_TAILS: &[(u32, u8, u16, u8)] = &[
+    // theeder_summon_mid_cast
+    (904, 1, 0, 1),
+    // vera_summon_mid_cast
+    (905, 5, 0, 3),
+    (905, 5, 1, 4),
+    (905, 5, 11, 3),
+    (905, 8, 0, 4),
+    (905, 8, 1, 2),
+    // zenoir_summon_mid_cast
+    (908, 5, 32, 2),
+    // swordie_summon_mid_cast
+    (910, 1, 0, 3),
+    (910, 3, 1, 2),
+    (910, 4, 3, 1),
+    (910, 4, 32, 2),
+    (910, 4, 33, 1),
+    (910, 5, 22, 2),
+    (910, 5, 23, 1),
+    // orb_summon_mid_cast
+    (911, 2, 0, 2),
+    (911, 4, 48, 1),
+    // freed_summon_mid_cast
+    (912, 2, 0, 3),
+    (912, 3, 0, 3),
+    (912, 3, 1, 2),
+    (912, 7, 0, 2),
+    (912, 13, 0, 2),
+    (912, 13, 7, 3),
+    (912, 13, 39, 2),
+    (912, 14, 0, 2),
+    (912, 18, 0, 3),
+    (912, 18, 36, 4),
+    (912, 19, 0, 4),
+    (912, 19, 10, 2),
+    (912, 19, 76, 3),
+    // nova_summon_mid_cast
+    (913, 4, 0, 2),
+    (913, 5, 11, 2),
+    (913, 6, 0, 2),
+    (913, 16, 0, 3),
+    (913, 16, 73, 2),
+    (913, 20, 0, 4),
+    // gola_gola_summon_mid_cast
+    (914, 3, 0, 2),
+    (914, 4, 0, 2),
+    (914, 5, 0, 2),
+    (914, 6, 0, 2),
+    (914, 6, 24, 3),
+    (914, 7, 0, 3),
+    (914, 7, 21, 2),
+    (914, 8, 0, 2),
+    (914, 11, 0, 1),
+    (914, 11, 71, 2),
+    (914, 11, 72, 1),
+    (914, 11, 165, 2),
+    (914, 12, 0, 2),
+    (914, 12, 19, 3),
+    (914, 13, 28, 4),
+    // mushura_summon_mid_cast
+    (915, 6, 1, 2),
+    (915, 7, 0, 2),
+    (915, 8, 0, 2),
+    (915, 9, 0, 2),
+    (915, 10, 0, 2),
+    (915, 10, 29, 3),
+    (915, 11, 28, 2),
+    (915, 12, 0, 2),
+    (915, 12, 9, 3),
+    (915, 13, 0, 3),
+    (915, 13, 3, 2),
+    // aluru_summon_mid_cast
+    (916, 6, 5, 3),
+    (916, 11, 0, 2),
+    (916, 11, 27, 3),
+    (916, 11, 48, 2),
+    (916, 11, 69, 3),
+    (916, 14, 0, 3),
+    (916, 17, 0, 2),
+    (916, 18, 0, 2),
+    (916, 19, 0, 2),
+    (916, 19, 8, 3),
+    // barra_summon_mid_cast
+    (917, 6, 0, 1),
+    (917, 7, 0, 1),
+    (917, 7, 4, 2),
+    (917, 7, 17, 3),
+    (917, 7, 18, 2),
+    (917, 9, 63, 1),
+    (917, 10, 0, 1),
+    (917, 11, 0, 1),
+    (917, 11, 7, 2),
+    (917, 12, 0, 2),
+    (917, 12, 47, 3),
+    (917, 12, 64, 2),
+    // slippery_summon_mid_cast
+    (920, 2, 0, 2),
+    (920, 6, 61, 3),
+    (920, 6, 63, 2),
+    (920, 6, 113, 3),
+    // iota_summon_mid_cast
+    (921, 9, 0, 2),
+    (921, 10, 47, 3),
+    (921, 11, 0, 3),
+    (921, 11, 27, 4),
+    (921, 11, 34, 3),
+    // puera_summon_mid_cast
+    (922, 2, 18, 2),
+    (922, 5, 6, 1),
+    (922, 6, 0, 1),
+    (922, 7, 0, 1),
+    (922, 7, 16, 2),
+    (922, 7, 17, 1),
+    (922, 7, 36, 2),
+    (922, 7, 37, 1),
+    (922, 8, 0, 1),
+    (922, 8, 43, 2),
+    (922, 10, 3, 1),
+    (922, 11, 0, 1),
+    (922, 14, 31, 3),
+    (922, 15, 10, 2),
+    (922, 16, 0, 2),
+    (922, 16, 16, 3),
+    (922, 16, 39, 2),
+    (922, 17, 0, 2),
+    (922, 18, 0, 2),
+    (922, 18, 7, 3),
+    (922, 22, 5, 4),
+    (922, 23, 0, 3),
+    (922, 23, 46, 4),
+    (922, 24, 34, 3),
+    (922, 24, 35, 2),
+    // gilium_summon_mid_cast
+    (923, 2, 0, 2),
+    (923, 4, 0, 4),
+    (923, 4, 1, 2),
+    (923, 5, 0, 3),
+    (923, 10, 0, 1),
+    (923, 12, 1, 1),
+    (923, 16, 8, 2),
+    (923, 17, 0, 2),
+    (923, 18, 0, 2),
+    (923, 22, 30, 3),
+    (923, 22, 31, 2),
+    // juggernaut_summon_mid_cast
+    (927, 2, 0, 2),
+    (927, 12, 0, 2),
+    (927, 12, 31, 3),
+    (927, 12, 32, 2),
+    (927, 14, 0, 2),
+    (927, 14, 34, 3),
+    (927, 14, 35, 2),
+    (927, 18, 31, 3),
+    (927, 20, 17, 2),
+    (927, 24, 0, 2),
+    (927, 24, 84, 3),
+    (927, 28, 0, 3),
+    // palma_summon_mid_cast
+    (928, 2, 0, 2),
+    (928, 4, 0, 2),
+    (928, 4, 35, 1),
+    (928, 5, 0, 2),
+    (928, 5, 136, 3),
+    (928, 6, 0, 2),
+    (928, 12, 31, 1),
+    (928, 14, 0, 3),
+    (928, 14, 1, 4),
+    (928, 14, 23, 3),
+    (928, 15, 7, 3),
+    (928, 16, 0, 2),
+    // mule_summon_mid_cast
+    (929, 2, 0, 2),
+    (929, 3, 0, 2),
+    (929, 5, 1, 3),
+    (929, 5, 3, 4),
+    (929, 6, 0, 4),
+    (929, 6, 9, 2),
+    (929, 10, 0, 1),
+    (929, 14, 0, 3),
+    (929, 15, 79, 3),
+    (929, 17, 0, 2),
+    (929, 18, 0, 2),
+    (929, 18, 44, 3),
+    // horn_summon_mid_cast
+    (930, 4, 0, 4),
+    (930, 4, 42, 3),
+    (930, 5, 0, 3),
+    (930, 6, 0, 3),
+    (930, 7, 25, 3),
+    (930, 8, 0, 4),
+    (930, 11, 0, 4),
+    // jedo_summon_mid_cast
+    (931, 3, 0, 1),
+    (931, 4, 0, 1),
+    (931, 5, 0, 3),
+    (931, 6, 0, 3),
+    (931, 6, 6, 4),
+    (931, 6, 17, 3),
+    (931, 6, 26, 4),
+    (931, 6, 30, 3),
+    (931, 7, 0, 3),
+    (931, 7, 17, 2),
+    (931, 24, 3, 3),
+    (931, 25, 0, 3),
+    (931, 26, 0, 3),
+    (931, 30, 1, 4),
+];
+
 /// [`cast_arm_frame_step`] on the `pass`-th pass (from `0`) of the arm, the
 /// passes counted through the band's two states, with the arm's frames
 /// changing cost inside it ([`CAST_ARM_COST_TAILS`]).
@@ -965,11 +1399,13 @@ pub fn cast_arm_frame_step_on_pass(
     timing: CdTiming,
 ) -> Option<u8> {
     let base = cast_arm_frame_step(entry, phase, timing)?;
-    if timing != CdTiming::PcsxRedux {
-        return Some(base);
-    }
+    let tails = match timing {
+        CdTiming::PcsxRedux => CAST_ARM_COST_TAILS,
+        CdTiming::Console => CONSOLE_CAST_ARM_COST_TAILS,
+        CdTiming::Mednafen => MEDNAFEN_CAST_ARM_COST_TAILS,
+    };
     Some(
-        CAST_ARM_COST_TAILS
+        tails
             .iter()
             .rfind(|&&(e, p, n, _)| e == entry && p == phase && pass >= n)
             .map_or(base, |&(.., step)| step),
@@ -1684,6 +2120,54 @@ pub const MEDNAFEN_CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
     (0x37, 4, 0, 2),
     (0x37, 4, 27, 3),
     (0x37, 5, 21, 2),
+    // zeto_call_wave_mid_cast
+    (0x55, 3, 13, 2),
+    // zeto_big_wave_mid_cast
+    (0x56, 8, 40, 3),
+    // cort_mystic_shield_mid_cast
+    (0xAC, 1, 0, 2),
+    (0xAC, 2, 0, 2),
+    (0xAC, 2, 11, 3),
+    (0xAC, 3, 5, 2),
+    (0xAC, 4, 0, 3),
+    (0xAC, 4, 12, 4),
+    (0xAC, 5, 42, 3),
+    (0xAC, 6, 0, 3),
+    (0xAC, 6, 1, 2),
+];
+
+/// [`CONSOLE_CAST_ARM_COST_TAILS`] for the capture band's enemy casts, over
+/// [`CONSOLE_CAPTURE_ARM_STEPS`].
+pub const CONSOLE_CAPTURE_ARM_COST_TAILS: &[(u8, u8, u16, u8)] = &[
+    // cort_guilty_cross_mid_cast
+    (0x37, 3, 1, 2),
+    (0x37, 4, 0, 2),
+    (0x37, 4, 32, 3),
+    (0x37, 5, 0, 3),
+    (0x37, 5, 20, 2),
+    // zeto_call_wave_mid_cast
+    (0x55, 3, 11, 2),
+    // zeto_big_wave_mid_cast
+    (0x56, 7, 0, 3),
+    (0x56, 8, 5, 3),
+    (0x56, 8, 10, 4),
+    (0x56, 8, 39, 3),
+    // cort_mystic_shield_mid_cast
+    (0xAC, 1, 0, 2),
+    (0xAC, 2, 0, 2),
+    (0xAC, 2, 11, 3),
+    (0xAC, 2, 79, 2),
+    (0xAC, 3, 0, 2),
+    (0xAC, 4, 0, 2),
+    (0xAC, 4, 2, 3),
+    (0xAC, 4, 15, 4),
+    (0xAC, 5, 42, 3),
+    (0xAC, 6, 0, 3),
+    (0xAC, 6, 1, 2),
+    // cort_mystic_circle_mid_cast
+    (0xB7, 4, 0, 3),
+    (0xB7, 4, 12, 4),
+    (0xB7, 4, 26, 3),
 ];
 
 /// [`capture_arm_frame_step`] on the `pass`-th pass (from `0`) of the arm,
@@ -1713,13 +2197,14 @@ pub fn capture_arm_frame_step_on_pass(
             .flatten()
     });
     let tail = tail.or_else(|| {
-        (timing == CdTiming::Mednafen)
-            .then(|| {
-                MEDNAFEN_CAPTURE_ARM_COST_TAILS
-                    .iter()
-                    .rfind(|&&(s, p, n, _)| s == spell && p == phase && pass >= n)
-            })
-            .flatten()
+        let tails = match timing {
+            CdTiming::PcsxRedux => return None,
+            CdTiming::Console => CONSOLE_CAPTURE_ARM_COST_TAILS,
+            CdTiming::Mednafen => MEDNAFEN_CAPTURE_ARM_COST_TAILS,
+        };
+        tails
+            .iter()
+            .rfind(|&&(s, p, n, _)| s == spell && p == phase && pass >= n)
     });
     tail.map(|&(.., step)| step)
         .or_else(|| capture_arm_frame_step(spell, phase, timing))
@@ -1740,14 +2225,19 @@ mod tests {
         assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 27, med), Some(3));
         assert_eq!(capture_arm_frame_step_on_pass(0x37, 5, 20, med), None);
         assert_eq!(capture_arm_frame_step_on_pass(0x37, 5, 21, med), Some(2));
-        // The rows are Mednafen's alone: a console reads its table.
-        assert_eq!(
-            capture_arm_frame_step_on_pass(0x37, 3, 0, CdTiming::Console),
-            capture_arm_frame_step(0x37, 3, CdTiming::Console)
-        );
-        for w in MEDNAFEN_CAPTURE_ARM_COST_TAILS.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} {b:?}");
+        // A console reads its own rows, off the same recording: arm 4's front
+        // is as cheap there and turns dear some passes later.
+        let con = CdTiming::Console;
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 27, con), Some(2));
+        assert_eq!(capture_arm_frame_step_on_pass(0x37, 4, 40, con), Some(3));
+        for t in [
+            MEDNAFEN_CAPTURE_ARM_COST_TAILS,
+            CONSOLE_CAPTURE_ARM_COST_TAILS,
+        ] {
+            for w in t.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} {b:?}");
+            }
         }
     }
 
@@ -1783,21 +2273,46 @@ mod tests {
         // An arm with no row keeps its table step, an unread arm stays unread.
         assert_eq!(cast_arm_frame_step_on_pass(934, 20, 500, pcsx), Some(4));
         assert_eq!(cast_arm_frame_step_on_pass(903, 0, 0, pcsx), None);
-        // A console's table reads each arm at its own cost throughout.
-        assert_eq!(
-            cast_arm_frame_step_on_pass(934, 21, 40, CdTiming::Console),
-            cast_arm_frame_step(934, 21, CdTiming::Console)
-        );
         // Every row names an arm the table holds, and an arm's rows climb
         // by pass (the lookup takes the last one at or under the pass).
         for &(e, p, _, s) in CAST_ARM_COST_TAILS {
             assert!(cast_arm_frame_step(e, p, pcsx).is_some(), "{e} arm {p}");
             assert!((1..=4).contains(&s));
         }
-        for w in CAST_ARM_COST_TAILS.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} before {b:?}");
+        for t in [
+            CAST_ARM_COST_TAILS,
+            CONSOLE_CAST_ARM_COST_TAILS,
+            MEDNAFEN_CAST_ARM_COST_TAILS,
+        ] {
+            for w in t.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                assert!((a.0, a.1, a.2) < (b.0, b.1, b.2), "{a:?} before {b:?}");
+            }
         }
+        for (t, timing) in [
+            (CONSOLE_CAST_ARM_COST_TAILS, CdTiming::Console),
+            (MEDNAFEN_CAST_ARM_COST_TAILS, CdTiming::Mednafen),
+        ] {
+            for &(e, p, _, s) in t {
+                assert!(cast_arm_frame_step(e, p, timing).is_some(), "{e} arm {p}");
+                assert!((1..=4).contains(&s));
+            }
+        }
+    }
+
+    #[test]
+    fn a_console_arm_changes_cost_on_its_recordings_pass() {
+        // Vera's arm 5 opens on one frame under the clamp (607, then 762),
+        // stands on it and falls; Zenoir's arm 5 falls later under Mednafen's polls.
+        let con = CdTiming::Console;
+        assert_eq!(cast_arm_frame_step_on_pass(905, 5, 0, con), Some(3));
+        assert_eq!(cast_arm_frame_step_on_pass(905, 5, 1, con), Some(4));
+        assert_eq!(cast_arm_frame_step_on_pass(905, 5, 11, con), Some(3));
+        assert_eq!(cast_arm_frame_step_on_pass(908, 5, 23, con), Some(2));
+        assert_ne!(
+            cast_arm_frame_step_on_pass(908, 5, 23, CdTiming::Mednafen),
+            Some(2)
+        );
     }
 
     #[test]

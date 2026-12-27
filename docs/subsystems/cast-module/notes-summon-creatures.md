@@ -48,7 +48,7 @@ Ozma's closing hit stages the knockdown `+0x1F1` on every living target (`0x801F
 
 Each of Mushura's and Zenoir's rolls also adds to the readout's value window `0x801F6980` through the finisher, and the module replaces the raw roll there with the amount it applied. Every Mushura roll keeps the readout flag down until arm `0xC`'s pass raises it, which opens the [value rows](../battle-hud.md).
 
-Every roll is a whole `FUN_801DD0AC`, which calls the finisher `FUN_801DDB30` on the way out (`0x801DD478`). The spell XP tail and the victim's spirit gauge therefore run on the raw roll, whatever the module then lands. The pre-hits, Mule's wave and Ozma's ladder all roll through `World::summon_module_roll`, and the band's fold credits their XP beside its own hits'.
+Every roll is a whole `FUN_801DD0AC`, which calls the finisher `FUN_801DDB30` on the way out (`0x801DD478`). The spell XP tail and the victim's spirit gauge therefore use the raw roll and not the damage the module applies afterwards. The pre-hits, Mule's wave and Ozma's ladder all roll through `World::summon_module_roll`, and the band's fold credits their XP beside its own hits'.
 
 ## Fades and waits on the creature
 
@@ -96,7 +96,7 @@ Both weapons are past every clip's part count (Jedo's clips have 22 parts over 2
 
 These three Ra-Seru modules also write to other seats. The port's writers are `World::apply_meta_writes`, `apply_terra_writes` and `apply_ozma_writes`, and each writer's documentation tables its stores: the monster row placed in front of the creature and put back, hidden and shown, and the creature's animation rate arm by arm.
 
-**Animation rate.** The rate stores that Meta, Terra, Ozma and Spoon make on their creature's `+0x21D` land as the module returns, ahead of the frame's anim tick, so the pass that stores a rate already advances the clip at it (`World::ra_seru_creature_rate`). Applying them with the next pass's seat writes would land every store a pass late. Ozma's cursor would then read `4` ahead of the recording from arm 9 and `4` behind from arm 19, which moves arm 10's clip commit and the random numbers behind it. On the recording's cursors the `0xA0` film reads `.9325` against `.9164` (arms 11..15 `.99` against `.73..97`, arm 20 `.980` against `.862`), Meta `.9506` against `.9505` and Terra `.9852` against `.9841`.
+**Animation rate.** The rate stores that Meta, Terra, Ozma and Spoon make on their creature's `+0x21D` land as the module returns, ahead of the frame's anim tick, so the pass that stores a rate already advances the clip at it (`World::ra_seru_creature_rate`). Applying them with the next pass's seat writes would land every store a pass late. Ozma's cursor would then read `4` ahead of the recording from arm 9 and `4` behind from arm 19, which moves arm 10's clip commit and the random numbers behind it. On the recording's cursors the `0xA0` film reads `.9325` against `.9164` (arms 11..15 `.99` against `0.73..0.97`, arm 20 `.980` against `.862`), Meta `.9506` against `.9505` and Terra `.9852` against `.9841`.
 
 **Row scale.** Meta's and Terra's placement of the row halves each living monster's node radius `+0x58` beside its half scale, and the restore arm doubles it back. This shrinks the row's ground shadows to a quarter ([the ground shadow](../renderer/battle-actor.md#the-ground-shadow)).
 
@@ -104,7 +104,7 @@ These three Ra-Seru modules also write to other seats. The port's writers are `W
 
 ### Meta
 
-Meta's closing arms keep the creature on its idle clip and raise it (`y = (cursor - 800) * 16`) with two effect-`0xB` puffs per pair of retail frames. The tail reads the pass word `0x801F8F1C` for its low bit and increments it once a pass (`0x801F83EC..0x801F8400`), so the puffs follow the pass count at any frame step. Counted in vsyncs at a fixed step of `4`, the puffs would drift off retail's on the step-`3` and step-`2` frames of arms `9..0xF`: the `0x9E` film reads `.951` that way and `.978` on the pass count (arms `0xA`, `0xE` and `0xF` `.98` against `.88..93`). Grade `disassembly` + `capture`.
+Meta's closing arms keep the creature on its idle clip and raise it (`y = (cursor - 800) * 16`) with two effect-`0xB` puffs per pair of retail frames. The tail reads the pass word `0x801F8F1C` for its low bit and increments it once a pass (`0x801F83EC..0x801F8400`), so the puffs follow the pass count at any frame step. Counted in vsyncs at a fixed step of `4`, the puffs would drift off retail's on the step-`3` and step-`2` frames of arms `9..0xF`: the `0x9E` film reads `.951` that way and `.978` on the pass count (arms `0xA`, `0xE` and `0xF` `.98` against `0.88..0.93`). Grade `disassembly` + `capture`.
 
 ### Terra
 
@@ -151,7 +151,7 @@ The bump is bit 0 over the playing clip's own id, so the node's first tick advan
 
 `World::apply_mushura_run` carries the creature's fall and spin down the victim's lane in arms 6..8:
 
-- **Victim.** Arm 6's pass steps it back a sixth of its body radius (`*(+0x22C)[+0x58] / 6` into `+0x38`, the `0x2AAAAAAB` divide at `0x801F6FB0..0x801F7000`: `112` on Gobu Gobu's `672`). Arm 7's pre-hit turns it down the lane (`+0x46 = 0x800` at `0x801F7254`, whatever it staged). The reaction staged there (clip 4, then 5) then slides it straight back to `z = 426` before arm 9's `+0xCA`, as a retail RAM image holds it.
+- **Victim.** Arm 6's pass steps it back a sixth of its body radius (`*(+0x22C)[+0x58] / 6` into `+0x38`, the `0x2AAAAAAB` divide at `0x801F6FB0..0x801F7000`: `112` on Gobu Gobu's `672`). Arm 7's pre-hit turns it down the lane (`+0x46 = 0x800` at `0x801F7254`, regardless of the clip it staged). The reaction staged there (clip 4, then 5) then slides it straight back to `z = 426` before arm 9's `+0xCA`, as a retail RAM image holds it.
 - **Banking.** The fall of arms 7 and 8 banks the creature, `-sin(word * 32) / 8` (`0x801F70A8..0x801F70D4`), level on arm 8's pass.
 - **Idle rate.** Arm 8's pass writes `3` into the rate byte `+0x78` of the entry the creature's cast record `0x801C9348[4]` points at from `+0x4C` (`0x801F7324..0x801F7338`), idle `0`'s. The entry is archive RAM, so every later commit keeps the byte, and from arm 9 on the idle advances `24` a pass instead of `32`, as the recording's cursors read. Its walk dust (`FUN_801DEA50`) falls with it. Without the store the cast emits seven more dust spawns in arm 9, `19` `rand()` words, and every later draw of the cast is offset from retail's.
 - **Tint.** Arm 9's pass points the creature at its target and sets the soft-red word. Arm `0xA` sets the steady red word with the additive mode word `+0x08 = 0x81000000`, cleared on arm `0xB`'s pass.

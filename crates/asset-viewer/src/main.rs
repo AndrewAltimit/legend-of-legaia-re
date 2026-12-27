@@ -2,7 +2,7 @@
 //!
 //! On Windows a `windows`-subsystem program, so a double-click opens no
 //! console window; a start from a terminal still prints there
-//! ([`first_run::attach_terminal`], and `docs/tooling/releases.md` for the
+//! ([`terminal::attach_terminal`], and `docs/tooling/releases.md` for the
 //! trade-off).
 //!
 //! Modes:
@@ -50,29 +50,33 @@ mod cli;
 mod dialog_app;
 mod display;
 mod field_app;
-mod first_run;
 mod goto;
+mod home;
 mod loaders;
 mod loading;
 mod mesh_bounds;
+mod pad;
 mod pad_keymap;
 mod remember;
 mod scene_files;
 mod seq_play;
+mod source;
 mod stage_view;
+mod terminal;
 mod text;
 mod tmd_view;
 mod world_app;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use legaia_app_theme::folder_list::{DISC_IMAGES, has_extension};
 use legaia_engine_audio::DEFAULT_INPUT_RATE;
-use legaia_prot::{archive::Archive, cdname};
+use legaia_prot::cdname;
 use std::path::PathBuf;
 use winit::event_loop::{ControlFlow, EventLoop};
 
 use crate::battle_app::run_battle_scene;
-use crate::browser::{App, Browser, MeshBrowser, StageBrowser};
+use crate::browser::{App, MeshBrowser, StageBrowser};
 use crate::cli::{Bundle, ShapeFilter, parse_hex_u64, scene_bundle_dirs};
 use crate::dialog_app::run_dialog;
 use crate::display::Display;
@@ -95,33 +99,25 @@ use crate::world_app::run_world;
     long_about = "Windowed asset viewer for Legend of Legaia: TIM textures, \
         TMD meshes, VAB/SEQ audio, PROT browsing, and field/battle/dialog \
         scene demos.\n\n\
-        Pipeline prerequisite: run `legaia-extract \"<disc.bin>\" --out extracted` \
-        first - every subcommand reads files from that output tree (the \
+        Started alone it opens a window to choose a disc image in; \
+        `asset-viewer <disc.bin>` opens one directly. The other views read \
+        the files `legaia-extract \"<disc.bin>\" --out extracted` writes (the \
         `--extracted-root` default `extracted` resolves against the current \
         directory). The `field` and `dialog` demos additionally need the \
         dialog font under `extracted/font/`, written by `legaia-extract` or \
         by `font-extract --disc <bin>`."
 )]
+#[command(args_conflicts_with_subcommands = true)]
 struct Args {
-    /// The view to open. With none (a double-click), the viewer browses the
-    /// `extracted/PROT.DAT` it finds beside it, or says how to get one.
+    /// A disc image (.bin or .cue), or a folder `legaia-extract` wrote, to
+    /// browse.
+    file: Option<PathBuf>,
+    /// The view to open. With none (a double-click), the viewer browses what
+    /// it showed last or the `extracted/PROT.DAT` beside it, or asks for a
+    /// disc.
     #[command(subcommand)]
     cmd: Option<Cmd>,
 }
-
-/// What a start with no subcommand says when there is no extraction to
-/// browse: a double-click lands here, so it names the next step instead of
-/// printing usage.
-const NO_EXTRACTION: &str = "\
-asset-viewer shows the files legaia-extract writes; it does not read a disc
-image by itself, and no extracted/PROT.DAT was found beside it.
-
-  - To browse your disc with buttons, start legaia-explorer instead.
-  - To use this viewer, unpack the disc first:
-        legaia-extract \"<your disc.bin>\" --out extracted
-    then start asset-viewer from the folder holding \"extracted\" (it opens
-    extracted/PROT.DAT), or run `asset-viewer --help` for every view.
-";
 
 /// The archive a start with no subcommand browses: `extracted/PROT.DAT` (or
 /// a `PROT.DAT`) in the current folder, else `extracted/PROT.DAT` beside the
@@ -222,6 +218,7 @@ enum Cmd {
     },
     /// Browse every entry in a PROT.DAT archive.
     Prot {
+        /// The PROT.DAT, or a disc image or folder that holds it.
         prot_dat: PathBuf,
         /// CDNAME.TXT for nicer entry titles. Defaults to the CDNAME.TXT
         /// beside PROT_DAT, when there is one.
@@ -477,7 +474,7 @@ pub(crate) fn window_icon_rgba() -> Option<(Vec<u8>, u32, u32)> {
 fn main() -> std::process::ExitCode {
     reset_sigpipe();
     // First, so `--help`, the logger and every error reach the terminal.
-    let at_terminal = first_run::attach_terminal();
+    let at_terminal = terminal::attach_terminal();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let args = Args::parse();
     // Every window the viewer opens through `EngineWindow` takes the icon;
@@ -499,52 +496,24 @@ fn main() -> std::process::ExitCode {
     if let Some(dir) = legaia_app_theme::portable::pipeline_cache_dir(dirs::cache_dir()) {
         legaia_engine_render::set_pipeline_cache_dir_unguarded(dir);
     }
-    // Whether the view came from the desktop dialog: then a failure is said
-    // in a dialog too, there being no terminal to print it in.
-    let mut from_dialog = false;
-    let cmd = match args.cmd {
-        Some(c) => c,
-        None => match default_prot_dat() {
-            Some(prot_dat) => {
-                log::info!(
-                    "no view named: browsing {} (asset-viewer --help lists the others)",
-                    prot_dat.display()
-                );
-                Cmd::Prot {
-                    prot_dat,
-                    cdname: None,
-                    scus: None,
-                    start: None,
-                }
-            }
-            None if !at_terminal => {
-                let Some(prot_dat) = first_run::ask() else {
-                    return std::process::ExitCode::SUCCESS;
-                };
-                from_dialog = true;
-                Cmd::Prot {
-                    prot_dat,
-                    cdname: None,
-                    scus: None,
-                    start: None,
-                }
-            }
-            None => {
-                eprint!("{NO_EXTRACTION}");
-                return std::process::ExitCode::FAILURE;
-            }
-        },
+    let start = match args.cmd {
+        Some(cmd) => Start::View(cmd),
+        None => Start::Browse(args.file.or_else(default_prot_dat).or_else(|| {
+            let last = remember::Remembered::load().archive;
+            last.filter(|p| p.exists())
+        })),
     };
     // One line per failure, the cause chain inline, rather than the
     // `Debug` rendering a `Result`-returning `main` prints.
-    match run(cmd) {
+    match run(start) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("asset-viewer: {e:#}");
-            if from_dialog {
+            // A double-click has no terminal to read it in.
+            if !at_terminal {
                 let _ = rfd::MessageDialog::new()
                     .set_level(rfd::MessageLevel::Error)
-                    .set_title("Legend of Legaia asset viewer")
+                    .set_title("Legaia asset viewer")
                     .set_description(format!("The viewer stopped: {e:#}"))
                     .set_buttons(rfd::MessageButtons::Ok)
                     .show();
@@ -554,14 +523,29 @@ fn main() -> std::process::ExitCode {
     }
 }
 
+/// What the command line asks for.
+enum Start {
+    View(Cmd),
+    /// No view named: the file to browse, or the first screen.
+    Browse(Option<PathBuf>),
+}
+
 /// The chosen view, under the name the dispatch below reads it by.
 struct CmdArgs {
     cmd: Cmd,
 }
 
-fn run(cmd: Cmd) -> Result<()> {
-    let args = CmdArgs { cmd };
+fn run(start: Start) -> Result<()> {
     let remembered = remember::Remembered::load();
+    let cmd = match start {
+        Start::View(cmd) => cmd,
+        Start::Browse(file) => {
+            let mut app = App::new(remembered);
+            app.start_at(file);
+            return run_app(app, true);
+        }
+    };
+    let args = CmdArgs { cmd };
 
     if let Cmd::Seq {
         seq,
@@ -613,6 +597,7 @@ fn run(cmd: Cmd) -> Result<()> {
         return run_dialog(&path, message, &extracted_root, glyphs_per_frame);
     }
 
+    let mut disc_font = None;
     let (pending, browser, mesh_browser, stage_browser) = match args.cmd {
         Cmd::Tim { path, clut, offset } => {
             let (rgba, w, h) = if offset > 0 {
@@ -907,40 +892,29 @@ fn run(cmd: Cmd) -> Result<()> {
             scus,
             start,
         } => {
-            let archive =
-                Archive::open(&prot_dat).with_context(|| format!("open {}", prot_dat.display()))?;
-            let cdname = if let Some(p) = cdname_path {
-                Some(cdname::parse(&p).with_context(|| format!("parse {}", p.display()))?)
+            let opened = if prot_dat.is_dir() || has_extension(&prot_dat, DISC_IMAGES) {
+                source::open(&prot_dat)
             } else {
-                // `legaia-extract` writes CDNAME.TXT beside PROT.DAT; use it
-                // for the entry names when it is there.
-                prot_dat
-                    .parent()
-                    .map(|d| d.join("CDNAME.TXT"))
-                    .filter(|p| p.is_file())
-                    .and_then(|p| cdname::parse(&p).ok())
+                let name = prot_dat.display().to_string();
+                source::open_archive(&prot_dat, &name)
             };
-            let backdrop_mirror = load_backdrop_mirror_table(scus.as_deref(), &prot_dat);
-            let start = start.unwrap_or_else(|| remembered.entry_of(&prot_dat));
+            let source::Opened { mut browser, font } = opened.map_err(anyhow::Error::msg)?;
+            disc_font = font;
+            if let Some(p) = cdname_path {
+                let map = cdname::parse(&p).with_context(|| format!("parse {}", p.display()))?;
+                browser.cdname = Some(map);
+            }
+            if scus.is_some() {
+                browser.backdrop_mirror = load_backdrop_mirror_table(scus.as_deref(), &prot_dat);
+            }
+            browser.current = start.unwrap_or_else(|| remembered.entry_of(&browser.path));
             log::info!(
                 "PROT {}: {} entries, starting at {}",
                 prot_dat.display(),
-                archive.entries.len(),
-                start
+                browser.archive.entries.len(),
+                browser.current
             );
-            (
-                None,
-                Some(Browser {
-                    archive,
-                    cdname,
-                    backdrop_mirror,
-                    current: start,
-                    last_count: 0,
-                    path: prot_dat,
-                }),
-                None,
-                None,
-            )
+            (None, Some(browser), None, None)
         }
         Cmd::Seq { .. } => unreachable!("Cmd::Seq handled by the early-return path above"),
         Cmd::World { .. } => unreachable!("Cmd::World handled by the early-return path above"),
@@ -951,8 +925,6 @@ fn run(cmd: Cmd) -> Result<()> {
         }
     };
 
-    let event_loop =
-        legaia_app_theme::startup_guard::guarded(EventLoop::new).context("create event loop")?;
     // The TMD viewer needs continuous redraws to animate; everything else
     // can wait on input/redraw events.
     let needs_animation = pending
@@ -960,43 +932,42 @@ fn run(cmd: Cmd) -> Result<()> {
         .is_some_and(|d| d.mesh.is_some() || d.vram_mesh.is_some() || d.lines.is_some())
         || mesh_browser.is_some()
         || stage_browser.is_some();
-    event_loop.set_control_flow(if needs_animation {
+    let mut app = App::new(remembered);
+    app.pending = pending;
+    app.browser = browser;
+    app.mesh_browser = mesh_browser;
+    app.stage_browser = stage_browser;
+    let near: Vec<PathBuf> = std::env::args_os()
+        .skip(1)
+        .map(PathBuf::from)
+        .filter(|p| p.exists())
+        .chain([PathBuf::from("extracted")])
+        .collect();
+    if let Some(font) = disc_font.or_else(|| browser::find_font(&near)) {
+        app.font = font;
+    }
+    run_app(app, needs_animation)
+}
+
+fn run_app(mut app: App, animate: bool) -> Result<()> {
+    let event_loop = legaia_app_theme::startup_guard::guarded(|| {
+        let mut b = EventLoop::builder();
+        // A dropped file reaches a window through X11 only (`drop_backend`).
+        #[cfg(target_os = "linux")]
+        if legaia_app_theme::drop_backend::prefer_x11_for_drop_from_env(
+            legaia_app_theme::drop_backend::ASSET_VIEWER_KEEP_WAYLAND,
+        ) {
+            use winit::platform::x11::EventLoopBuilderExtX11;
+            b.with_x11();
+        }
+        b.build()
+    })
+    .context("create event loop")?;
+    event_loop.set_control_flow(if animate {
         ControlFlow::Poll
     } else {
         ControlFlow::Wait
     });
-
-    let mut app = App {
-        window: None,
-        renderer: None,
-        audio: None,
-        texture: None,
-        mesh: None,
-        vram_mesh: None,
-        vram: None,
-        lines: None,
-        mesh_view: None,
-        pending,
-        browser,
-        mesh_browser,
-        stage_browser,
-        fatal: None,
-        goto: Default::default(),
-        base_title: String::new(),
-        detail: None,
-        remembered,
-        font: browser::find_font(
-            &std::env::args_os()
-                .skip(1)
-                .map(PathBuf::from)
-                .filter(|p| p.exists())
-                .chain([PathBuf::from("extracted")])
-                .collect::<Vec<_>>(),
-        ),
-        font_atlas: None,
-        help: true,
-        sound_only: false,
-    };
     event_loop.run_app(&mut app).context("run event loop")?;
     match app.fatal {
         Some(e) => Err(e),

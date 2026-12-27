@@ -721,7 +721,7 @@ window.MgMuscle = (function () {
          * report it (the contest settles as a run). */
         mode = 'decided';
         reportLeg(false, 0, state.turn, state.hp_max[0]);
-        setBanner('RAN', 'the contest is given up — SPACE to start again', 100000, 'bad');
+        setBanner('RAN', 'you gave up the contest — SPACE to start again', 100000, 'bad');
       }
     }
 
@@ -949,7 +949,7 @@ window.MgMuscle = (function () {
           reportLeg(false, 0, state.turn, state.hp_max[0]);
           setBanner('YOU LOSE',
             (settlement
-              ? 'half the run banked: ' + settlement.score + ' coins'
+              ? 'you keep half of the coins: ' + settlement.score + ' coins'
               : '') + ' — SPACE to start again', 100000, 'bad');
         }
       } else {
@@ -1458,7 +1458,7 @@ window.MgMuscle = (function () {
       plate(180, 160, 126, 12, 'blue', false);
       text(s || '· · ·', 243, 166, 8, '#ffe9a8', 'center');
       if (selectSub === 'input') {
-        text('arrows commit · SPACE fight · ESC back', 306, 152, 6, '#aeb6c4', 'right', '');
+        text('arrows choose · SPACE fight · ESC back', 306, 152, 6, '#aeb6c4', 'right', '');
       }
     }
 
@@ -1862,7 +1862,7 @@ window.MgMuscle = (function () {
         g.fillStyle = '#11131c';
         g.fillRect(0, 150 * 2, hudCanvas.width, hudCanvas.height - 150 * 2);
         if (state.live) {
-          text('3D bodies unavailable on this image — text HUD only',
+          text('The 3D models could not be read from this disc image. Text only',
             160, 160, 7, '#aeb6c4', 'center', '');
         }
       }

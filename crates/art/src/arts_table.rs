@@ -177,8 +177,10 @@ impl ExeMap {
     }
 }
 
-/// Read an ASCII name string, stripping MES control prefixes (`0xCE XX [space]`
-/// colour / character-name substitutions) and any other control bytes.
+/// Read a name string, stripping MES control prefixes (`0xCE XX [space]`
+/// colour / character-name substitutions) and any other control bytes. A high
+/// glyph byte (a PAL build's accented letter) is kept as the `char` of its
+/// value, the form `legaia_font::text_bytes` hands back to the font.
 fn read_name(scus: &[u8], map: &ExeMap, va: u32) -> Option<String> {
     let start = map.off(va)?;
     let mut out = String::new();
@@ -196,8 +198,8 @@ fn read_name(scus: &[u8], map: &ExeMap, va: u32) -> Option<String> {
             }
             continue;
         }
-        if (0x20..0x7F).contains(&b) {
-            out.push(b as char);
+        if matches!(b, 0x20..=0x7E | 0x80..=0xBF | 0xD0..=0xFE) {
+            out.push(char::from(b));
         }
         i += 1;
     }

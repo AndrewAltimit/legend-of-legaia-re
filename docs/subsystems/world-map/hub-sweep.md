@@ -58,10 +58,11 @@ drives one level deeper:
   walk-on spawns `P2[5]`.
 - **`jouina`** lists `{jou, jouinb}`, both ungated; `P2[0..=19]` all carry the
   `C1=[0xF]` busy-latch pattern.
-- **`jou`'s door cutscene drives the player.** `P2[5]` uses the player channel (`A2 F8 06`
-  ExecMove + `C3 F8 ...` HaltAcquire). The timeline stepper models it (ExecMove arms an in-flight
-  countdown, HaltAcquire parks then steps past by encoded width; [cutscene.md](../cutscene.md)),
-  so the record reaches its trailing `0x3F`.
+- **`jou`'s door cutscene drives the player.** `P2[5]` uses the player channel
+  (`A2 F8 06` ExecMove + `C3 F8 ...` HaltAcquire). The timeline stepper models it
+  (ExecMove starts a countdown for the move, HaltAcquire waits for it and then steps
+  past by its encoded width; [cutscene.md](../cutscene.md)), so the record reaches its
+  trailing `0x3F`.
 
 <a id="chapter-1-hub-breadth-cave01--vell--suimon--the-drake-castle-chain"></a>
 
@@ -70,33 +71,35 @@ drives one level deeper:
 [`chapter1_hub_breadth_oracle.rs`](../../../crates/engine-shell/tests/chapter1_hub_breadth_oracle.rs)
 drives the remaining legs:
 
-- **`cave01`** is a passage with two mouths and one destination (`map01`), carried by two exit
-  records (`P2[0]` gate-0 trigger `(8, 89)`, `P2[1]` gate-1 band `(93..94, 96)`). Nine of 18 `P2`
-  records are gated: six self-latch one-shots plus an ordered beat chain `P2[13]` (C1 `0x15E` / C2
-  `0x15D`) -> `P2[14]` (C1 `0x169` / C2 `0x15E`) -> `P2[15]` (C1 `[0x13, 0x142]` / C2 `0x169`; the
-  final beat stops replaying once the Zeto flag sets). Ungated `P2[16]` sets the `0x15D` entry
-  key.
-- **`vell`** has a single exit, `P2[10]` (band `(88..92, 7)`). `P2[11]` self-latch C1=[`0x2AF`].
-  `P2[7]` carries `C1=[0x63A, 0x7]`, byte-identical to `vozz` `P2[7]`'s gate; `0x63A` is written
-  only late in the game, so the block passes for the whole first visit
+- **`cave01`** is a passage with two mouths and one destination (`map01`). It has two
+  exit records (`P2[0]` gate-0 trigger `(8, 89)`, `P2[1]` gate-1 band `(93..94, 96)`).
+  Nine of 18 `P2` records are gated. Six are one-shots that set their own flag. The
+  other three run in order: `P2[13]` (C1 `0x15E` / C2 `0x15D`) -> `P2[14]` (C1 `0x169` /
+  C2 `0x15E`) -> `P2[15]` (C1 `[0x13, 0x142]` / C2 `0x169`; it stops replaying once
+  `0x142`, the flag set after the Caruban fight, is set). Ungated `P2[16]` sets `0x15D`, the flag that starts the sequence.
+- **`vell`** has a single exit, `P2[10]` (band `(88..92, 7)`). `P2[11]` is a one-shot
+  gated on its own flag, C1=[`0x2AF`]. `P2[7]` has `C1=[0x63A, 0x7]`, byte-identical to
+  `vozz` `P2[7]`'s gate; `0x63A` is written only late in the game, so the gate passes
+  for the whole first visit
   ([settled](../../reference/re-settled-threads.md#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer)).
-  It also carries a gate-4 trigger family (record 53, five scattered tiles).
+  `vell` also has a gate-4 trigger family (record 53, five scattered tiles).
 - **`suimon`** has three ungated `0x3F` exits to `map01` ([it joins the kingdom's two
   halves](walking.md#the-overworld-is-not-one-walk-component)).
-- **Drake Castle is four scenes deep**: `jou -> jouina -> jouinb -> jouinc ->
-  jouind`. `jouinb` (`[19,7,13]`) is ungated: `P2[9]` back to `jouina`,
-  `P2[10]` on to `jouinc` (`[43,18,60]`, lists `{jouinb, jouind}`). The oracle
-  drives `jou -> jouina -> jouinb -> jouinc` in one session. `jouinc` /
-  `jouind`'s `P2` records are door-choreography families (a `0x00F` busy-mutex
-  and a per-visit `0x4BE..0x4C2` band), not story gates
+- **Drake Castle** is a chain of scenes: `jou -> jouina -> jouinb -> jouinc -> jouind`.
+  `jouinb` (`[19,7,13]`) is ungated: `P2[9]` leads back to `jouina`, `P2[10]` on to
+  `jouinc` (`[43,18,60]`, lists `{jouinb, jouind}`). The oracle test goes through
+  `jou -> jouina -> jouinb -> jouinc` in one session. The `P2` records of `jouinc` and
+  `jouind` choreograph the doors and are not story gates. They use a `0x00F` busy flag
+  and a per-visit `0x4BE..0x4C2` band
   ([`script-vm/flag-writers.md`](../script-vm/flag-writers.md#door-choreography-record-families-the-0x00f-busy-mutex--the-jouind-per-visit-band)).
 
 <a id="uru-mais-and-jouine-exits-carried-by-the-pch-sidecar"></a>
 
 ## Exits in the `.PCH` sidecar
 
-Five scenes keep their exits in a **second** trigger table, so a decoder that reads only the
-`.MAP` sees them as one-way. `uru`, `urudre1`, `urudre2`, `urudre3` and `jouine` each carry a
+Five scenes keep exits in a **second** trigger table. A decoder that reads only the `.MAP`
+sees `uru`, `urudre1`, `urudre3` and `jouine` as one-way, and finds only one of the two exit
+tiles of `urudre2`. `uru`, `urudre1`, `urudre2`, `urudre3` and `jouine` each carry a
 walk-on exit band in the scene's [`.PCH` sidecar](../../formats/scene-v12-table.md), a one-sector
 file with the same four-kind header shape. The `.PCH` is the next PROT entry after the `.MAP`, and
 the loader stages it at `+0x12000` inside the `0x28`-sector window it reads from the `.MAP`'s LBA.
@@ -114,28 +117,31 @@ The per-tile lookup searches it whenever the map's own table misses
 
 ### `uru` and the dream scenes
 
-`uru` is the hub and carries six doors: the `MAP03` exit, the story-gated FMV record
-(`C2=[0x36F]`), and three dream entrances: `P2[29]` `(110..112, 35)` to `urudre1`, `P2[33]`
-`(10..12, 98)` to `urudre2`, `P2[31]` `(80..82, 99)` to `urudre3`. All six bands are `.PCH`-only;
-`uru`'s exit band is `.PCH` records 23..26, `jouine`'s is records 3..5.
+`uru` is the hub and has five records that leave the scene: the `MAP03` exit, the story-gated
+FMV record (`C2=[0x36F]`), and three dream entrances: `P2[29]` `(110..112, 35)` to
+`urudre1`, `P2[33]` `(10..12, 98)` to `urudre2`, `P2[31]` `(80..82, 99)` to `urudre3`.
+All five bands are in the `.PCH` only; `uru`'s exit band is `.PCH` records 23..26,
+`jouine`'s is records 3..5.
 
 No dream band can be walked to from the hub. Each is in a wing the hub reaches only through a door
 object, `P0[16]` (west), `P0[18]` (east) or `P0[20]` (south), bound by gate-0 kind-1 records at
 `(30, 49..50)`, `(45..46, 49..50)` and `(37..39, 63)`. Touching one fades white and moves the
 player into its wing (`A3 F8`: `(30, 90)`, `(82, 4)`, `(119, 91)`).
 
-The doorways are walls until flag `0x3FC` is set. The entry script's `0x3FC` arm (`P1[0]`
-`+0x63..+0x81`) rewrites `(29..30, 48..50)`, `(46, 48..49)`, `(47, 50)` and `(37..39, 64)` with op
-`0x4C` nibble 7. The spoken scene `P2[38]` (walk-on `(37..39, 52..53)`, `C1=[0x3FC]`,
-`C2=[0x379, 0x4FF]`) runs the same five writes live (`+0x54E..+0x567`) and sets `0x3FC` at
-`+0x8B7`. `0x379` is Dr. Usha's talk (`doman` `P1[15]` `+0x1A43`), `0x4FF` Mrs. Usha's quiz
-(`P1[3]` `+0x8F2`, rows 2, 1, 3, 1). The `urudre*` retail states walk this chain on the pad.
+The doorways are walls until flag `0x3FC` is set. With the flag set, the entry script
+(`P1[0]` `+0x63..+0x81`) rewrites `(29..30, 48..50)`, `(46, 48..49)`, `(47, 50)` and
+`(37..39, 64)` with op `0x4C` nibble 7. The spoken scene `P2[38]` (walk-on
+`(37..39, 52..53)`, `C1=[0x3FC]`, `C2=[0x379, 0x4FF]`) runs the same five writes live
+(`+0x54E..+0x567`) and sets `0x3FC` at `+0x8B7`. `0x379` is set by Dr. Usha's talk
+(`doman` `P1[15]` `+0x1A43`) and `0x4FF` by Mrs. Usha's quiz (`P1[3]` `+0x8F2`, rows 2,
+1, 3, 1). The `urudre*` retail states were made by playing this chain on the pad.
 
 ### Exit record format
 
-The four `0x3F` records end alike: `B1 F8 13` (set the player's control flag),
-`34 05 FF FF FF 41 00` (white fade), the `0x3F` op, then the `26 FF FF` / `21` / `26 FE FF` park
-pair. `uru` `P2[42]` is 41 bytes: that tail plus a leading `0x379` flag test and a `0x6E6` set.
+The four `0x3F` records end the same way: `B1 F8 13` (set the player's control flag),
+`34 05 FF FF FF 41 00` (white fade), the `0x3F` op, then the `26 FF FF` / `21` /
+`26 FE FF` pair that parks the script. `uru` `P2[42]` is 41 bytes: that ending plus a
+leading `0x379` flag test and a `0x6E6` set.
 
 `jouine` has no `0x3F`. Its `P2[16]` is a 6809-byte cutscene record (the evolved-Cort boss fight)
 whose tail fades, stops the BGM and fires the FMV-trigger op `4C E2 08`. `fmv_id 8` plays

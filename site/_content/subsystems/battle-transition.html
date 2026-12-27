@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle &middot; transition from the field</div>
   <h1>Field-to-battle transition</h1>
-  <p class="lede">When a battle starts, the picture of the field breaks apart, the screen goes black while the fight is read from the disc, and the battle fades in. This page covers those few seconds: the five styles the picture can break apart in, what is loaded behind the black screen, and how the port reproduces an effect that relies on a screen that is never cleared.</p>
+  <p class="lede">When a battle starts, the picture of the field breaks apart, the screen goes black while the fight is read from the disc, and the battle fades in. This page describes the five transition styles, what is loaded during the black screen, and how the port reproduces an effect that depends on the screen not being cleared.</p>
 </header>
 
 <section class="doc-section" id="intro" data-doc-sub="field-to-battle-intro-presentation">
@@ -55,7 +55,7 @@
   <p>The screen is not cleared during the transition, so the particle styles draw over their own earlier frames.</p>
   <ul class="bullets">
     <li><strong>Spin-up</strong> keeps the field visible behind its particles.</li>
-    <li><strong>Scatter</strong>, which three formations use, darkens the screen slightly every frame. The parts of the field that have not yet moved are redrawn at rest and keep their brightness. Where a patch has flown away the field fades out over about half a second, and each flying patch leaves a fading trail. The fade rate was read from a frame-by-frame recording of one of those fights. The effect redraws every third frame, so the trails are separate squares. A patch that has moved off adds its light to whatever it passes over, so the field brightens where patches cross.</li>
+    <li><strong>Scatter</strong>, which three formations use, darkens the screen slightly every frame. The parts of the field that have not yet moved are redrawn at rest and keep their brightness. Where a patch has flown away the field fades out over about half a second, and each flying patch leaves a fading trail. The fade rate was read from a frame-by-frame recording of one of those fights. The effect redraws every third frame, so the trails are separate squares. A patch that has moved off adds its light to the picture it passes over, so the field brightens where patches cross.</li>
     <li><strong>Swirl</strong> accumulates its white discs and late bands. It redraws every second or third frame at first and every fourth once the bands break up. The port redraws on the same frames.</li>
   </ul>
   <p>Both hosts keep a model of the uncleared screen for the two particle styles and the curtain, which reproduces the fade. Without it, a patch that leaves would expose black.</p>
@@ -70,7 +70,7 @@
 <section class="doc-section" id="entry-fade">
   <h2>Fade into the fight</h2>
   <span id="the-battle-entry-fade"></span>
-  <p>Every fight starts with a full-screen fade. Battle init holds the screen on one colour until the stage loads, four counter units into the <a href="battle-stage-camera.html#the-battle-entry-sweep">entry sweep</a>, the camera's opening move. The stage loader then fades the fight in over <code>0x14</code> frames. The colour matches the end of the <a href="#styles">transition</a>: white after the spin-up and swirl styles and the scatter style's third form, and black after every other.</p>
+  <p>Every fight starts with a full-screen fade. Battle init keeps the screen at one colour until the stage loads, four counter units into the <a href="battle-stage-camera.html#the-battle-entry-sweep">entry sweep</a>, the camera's opening move. The stage loader then fades the fight in over <code>0x14</code> frames. The colour matches the end of the <a href="#styles">transition</a>: white after the spin-up and swirl styles and the scatter style's third form, and black after every other.</p>
   <p>The same loader pass hides the evolved Cort until his arrival module places him, and that module waits for the sweep to end.</p>
 </section>
 
@@ -82,6 +82,7 @@
 <section class="doc-section" id="captured-frame">
   <h2>The copied frame</h2>
   <p>Retail copies the displayed framebuffer. Both hosts of the port read back their finished frame on the tick the transition starts. The capture includes the 3D pass with any enabled enhancements (lighting and time of day, ground fog, see-through walls, glow) and the screen layers over it (retail&rsquo;s fog-pool particles, drop shadows, light pools, fades). It excludes the transition&rsquo;s own layer, which is drawn from the capture. With the enhancements off, the capture is the faithful frame.</p>
+  <p>Retail shows the field&rsquo;s last picture, without movement, while the transition loads, and that picture is the one the style breaks up. The port does the same in its retail modes. With smooth movement on, it keeps drawing the field until the style starts.</p>
   <p>Retail draws a 224-row area from VRAM row 4 and copies the display from row 0. Every style&rsquo;s texture coordinates therefore expect drawn row <em>d</em> at <code>v = d + 4</code>, with the rows around the frame cleared to transparent, and the port places its capture the same way. If the frame were placed at <code>v = 0</code>, the shatter would start four rows too high and the tile grid&rsquo;s wrapped last row would show below retail&rsquo;s 224 rows.</p>
 </section>
 

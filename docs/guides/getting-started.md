@@ -102,9 +102,9 @@ Clicking it downloads the archive for your system, checks it against
 `SHA256SUMS` and installs it over the unpacked folder. Your settings and saves
 are kept ([details](../tooling/releases.md#updating-in-place)).
 
-![The launcher with the disc ready: Play, then Play online beside a gold Update 1.65.0 button, Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads engine port 1.64.0](../../site/img/guides/launcher-update.png)
+![The launcher with the disc ready: Play, then Play online beside a blue Update 1.67.0 button, Change disc, Options, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads version 1.66.0](../../site/img/guides/launcher-update.png)
 
-The launcher with an update available: the gold button beside *Play online*.
+The launcher with an update available: the blue button beside *Play online*.
 
 <a id="2-check-your-disc-image"></a>
 
@@ -238,7 +238,7 @@ convert-dir`, as [Extracting assets](extracting-assets.md) describes.
 ## Programs in the archive
 
 Except for Legaia Explorer, these are in the `command-line-tools` folder. Each
-one answers `--help` and `--version`, and each subcommand has its own help
+one accepts `--help` and `--version`, and each subcommand has its own help
 (for example `./asset monster-archive --help`). In a source build the same
 programs are in `target/release/` after `cargo build --release`, so replace
 `./tool` with `./target/release/tool`.

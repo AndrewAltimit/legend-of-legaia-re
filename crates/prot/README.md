@@ -67,8 +67,8 @@ random blobs).
   word array and `Archive::toc`.
 
 - `toc_index` - `parse_prot_toc`, a zero-copy index over a borrowed
-  `PROT.DAT` buffer (`EntryMeta`: byte offset and size per entry), which is
-  how the browser hosts slice a disc they hold in WASM memory. Entries are
+  `PROT.DAT` buffer (`EntryMeta`: byte offset and size per entry). The browser hosts
+  use it to slice a disc they hold in WASM memory. Entries are
   sized through `runtime_toc`, the same span rule `archive` uses.
 
 - `timpack` - reader for an `container-formats::pack` of TIMs sitting behind a

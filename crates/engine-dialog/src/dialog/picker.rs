@@ -105,8 +105,10 @@ impl OwnedDialogPanel {
     }
 
     /// The open picker's option labels as drawn: each label re-decoded from
-    /// its `0x1F` lead with the `0xC1..=0xC7` name escapes resolved through
-    /// [`Self::substitutions`], as the box text is. Empty without a picker.
+    /// its `0x1F` lead the way a box line is (`decode_line`), so a PAL
+    /// build's accented letters and the `0xCE` / `0xCF` pairs are kept and the
+    /// `0xC1..=0xC7` name escapes resolve through [`Self::substitutions`].
+    /// Empty without a picker.
     ///
     /// [`legaia_mes::PickerOption::label`] carries no names (that crate has
     /// no tables), and both hosts printed it, so a choice such as dolk2's
@@ -118,27 +120,10 @@ impl OwnedDialogPanel {
         p.options
             .iter()
             .map(|o| {
-                let mut out = Vec::new();
-                let mut interp = Interpreter::new_at(&self.bytes, o.lead + 1);
-                loop {
-                    match interp.next_event() {
-                        Some(MesEvent::Glyph(g))
-                        | Some(MesEvent::SkipTwo(g))
-                        | Some(MesEvent::WideGlyph(_, g)) => out.push(g),
-                        Some(MesEvent::Substitute { kind, arg }) => {
-                            if let Some(name) = self
-                                .substitutions
-                                .as_ref()
-                                .and_then(|s| s.get(&(substitute_kind_key(kind), arg)))
-                            {
-                                out.extend_from_slice(name);
-                            }
-                        }
-                        Some(MesEvent::EndOfMessage(_)) | None => break,
-                        Some(_) => {}
-                    }
-                }
-                out
+                self.decode_line(o.lead + 1)
+                    .iter()
+                    .map(|(g, _)| g.byte)
+                    .collect()
             })
             .collect()
     }

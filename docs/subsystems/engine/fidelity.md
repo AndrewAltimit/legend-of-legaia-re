@@ -8,8 +8,8 @@ Part of [the engine reimplementation](../engine.md): the one definition of retai
 
 The knobs below live in three places: the persisted options
 (`OptionsState`), the world's toggles (`WorldToggles`) and the native
-window's launch flags. Each has one function that sets its share to retail and
-one that reads back what is off it:
+window's launch flags. Each has one function that sets its values to retail and
+one that reports which values differ from retail:
 
 | Where | Pin | Reading |
 |---|---|---|
@@ -29,7 +29,7 @@ the switch changed. Released, the set gives back what the pin lowered - the laun
 switches their launch values, the two port guards no switch carries (the hop
 landing guard, the off-axis battle entry) the engine default
 (`retail_released_returns_every_switch_it_lowered`). The window logs
-`WorldToggles::retail_deviations` once the launch has landed, and under
+`WorldToggles::retail_deviations` once the launch has finished, and under
 `--retail` the list is empty. It is what the retail-compare image child
 runs under, so a new enhancement that is added to `LaunchFidelity::retail`
 is off in the comparison without anyone remembering a `--no-*` flag.
@@ -58,7 +58,7 @@ options is safe by default. A headless comparison against retail calls
 
 ## Patcher features and the engine
 
-The disc patcher's fixes and gameplay options graduate into engine switches, so the port offers them without a patched disc. The carried ones are one `GameplayTweaks` value in the session switch set both hosts apply (the rows above from `shiny_seru` to the battle tuning sliders). Every patcher feature is classified on [gameplay tweaks](../gameplay-tweaks.md#classification): retail defects the port avoids by construction (the approach park, the Conkram freeze, the charm victory freeze, the arts banner width), switches carried or still open, and the disc-content randomizers and mods, which stay with the patcher because the engine plays their output as data.
+The disc patcher's fixes and gameplay options graduate into engine switches, so the port offers them without a patched disc. The carried ones are one `GameplayTweaks` value in the session switch set both hosts apply (the rows above from `shiny_seru` to the battle tuning sliders). Every patcher feature is classified on [gameplay tweaks](../gameplay-tweaks.md#classification): retail defects that cannot occur in the port (the approach park, the Conkram freeze, the charm victory freeze, the arts banner width), switches carried or still open, and the disc-content randomizers and mods, which stay with the patcher because the engine plays their output as data.
 
 <a id="the-visible-tile-crop-follows-the-framing"></a>
 
@@ -66,9 +66,9 @@ The disc patcher's fixes and gameplay options graduate into engine switches, so 
 
 Retail never draws a field scene's whole map: the render library walks only the cells the camera's visible tile window reaches, and each region record sizes that window for retail's own frustum. The window does two jobs. It bounds the ground to what the frame shows, and it leaves out what retail's camera was never meant to see: scenery between the lens and the player past the window's near edge, and the placed objects of another walk region.
 
-The policy (`field_view_window::crop_framing`) has three arms:
+The rule (`field_view_window::crop_framing`) has three cases:
 
-- **Retail framing** (the `Retail` preset with the knobs at identity, or a scripted shot): retail's window, as retail crops it. Every `retail-compare` capture is in this arm.
+- **Retail framing** (the `Retail` preset with the knobs at identity, or a scripted shot): retail's window, cropped as in retail. Every `retail-compare` capture falls in this case.
 - **A distance preset alone** (`Far` / `Farther`, knobs at identity): the camera keeps retail's angles from further back, so the frame covers retail's ground scaled about the focus. The crop walks the window grown by the preset's scale plus one tile (`engine-scene::field_view_window::widened_window`), and the actor cull tests the same grown window. The far edge then reaches past the frame and no black edge opens, while the near edge still keeps out what hangs at the lens.
 - **A re-aimed view** (drag, tilt, wheel zoom, `F3`): the window says nothing about what the frame covers, so it is lifted (`field_view_window::REGION_ONLY_WINDOW`) and the latched walk region alone bounds the crop.
 
@@ -86,17 +86,17 @@ The placed-object near reject follows the vantage the same way (`field_view_wind
 
 The distance preset, the orbit, the tilt and the wheel zoom shape the follow camera only. A shot a script stages (op `0x45`) is a framing the record authored, so the knobs stand down while any script that holds the player has one staged (`World::scripted_shot_holds_camera`): a timeline, a spawned helper record, or an ordinary talk on the inline dialogue runner. The talk case is `suimon`'s Water Gate Controller, whose key-use shots (`H` 744 and 872) frame the gate towers edge to edge on retail. Pinned by `engine-shell/tests/water_gate_issues.rs`.
 
-The knobs come back with the follow camera, and the follow camera comes back when the record lets the player go, whether or not it handed the shot back. Retail's ease never asks whether a shot is staged, so a talk or door that ends on its own shot leaves it standing until the player walks, then eases off it. The port does the same: `Camera::release_unheld_shot` drops its focus latch when the record lets go, since a latch that outlives the record freezes the follow camera on the shot for the rest of the scene ([script-vm.md](../script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths)).
+The knobs come back with the follow camera, and the follow camera comes back when the record lets the player go, whether or not it handed the shot back. Retail's ease does not check whether a shot is staged. After a talk or door that ends on its own shot, that shot stays until the player walks, and then the camera eases off it. The port does the same: `Camera::release_unheld_shot` drops its focus latch when the record lets go, since a latch that outlives the record freezes the follow camera on the shot for the rest of the scene ([script-vm.md](../script-vm/opcodes-actor-ctrl.md#0x45-camera-arm-widths)).
 
-The distance preset comes back gradually, or a `Far` preset would jump the frame by its own scaling the moment a talk ends (about 1100 units of eye travel after `koin4`'s P1[1]). `Camera::knob_blend` holds the preset at identity while a shot is held and brings it back one step per pass the follow ease runs, on the ease's own shift law, so the pull-back rides the same ease that walks the camera off the shot. The orbit, the tilt and the wheel zoom are direct manipulation and are not blended. At the retail preset the blend scales identity, so the faithful frame is unchanged (`engine-session/tests/shot_hand_back_knob_ease_disc.rs`).
+The distance preset comes back gradually, or a `Far` preset would jump the frame by its own scaling the moment a talk ends (about 1100 units of eye travel after `koin4`'s P1[1]). `Camera::knob_blend` holds the preset at identity while a shot is held and brings it back one step per pass the follow ease runs, on the ease's own shift law, so the pull-back uses the same ease that moves the camera away from the shot. The orbit, the tilt and the wheel zoom are direct manipulation and are not blended. At the retail preset the blend scales identity, so the faithful frame is unchanged (`engine-session/tests/shot_hand_back_knob_ease_disc.rs`).
 
 It goes out gradually as well (`Camera::lead_preset_out`) where a shot takes over at about the follow camera's own pose: a glide, or a snap that retail's closer camera shows as no cut at all, such as `rayman2`'s guard at the gate. A real cut puts it out at once.
 
-The preset also gives way to scenery. It moves the eye back along its own sight line, through whatever stands behind the point retail placed the lens at, and retail never sees that scenery because it is behind its camera. Down `koin6`'s stairwell it is the next flight of stairs, whose underside would fill half the frame; in `koin3` it is a street lamp and a passer-by.
+The preset also gives way to scenery. It moves the eye back along its own sight line, through whatever stands behind the point retail placed the lens at, and in retail that scenery is not visible because it is behind the camera. Down `koin6`'s stairwell it is the next flight of stairs, whose underside would fill half the frame; in `koin3` it is a street lamp and a passer-by.
 
 `engine-world-views::preset_room::settle` measures the stretch once a displayed frame, on both hosts: it casts a grid of rays from the pulled-back eye through retail's part of the picture to retail's lens, against the static scenery the frame draws. The preset takes the largest share of its pull-back that leaves the rays clear, less a small allowance for a post or a roof corner. The eye comes in within a few frames, goes back out once the way has stayed clear (`Camera::settle_preset_room`), and lands at once on a cut or a scene entry.
 
-An open scene keeps the whole preset, and the `Retail` preset measures nothing. Pinned by `engine-shell/tests/preset_room_disc.rs`.
+An open scene keeps the whole preset. The `Retail` preset skips this measurement. Pinned by `engine-shell/tests/preset_room_disc.rs`.
 
 The follow camera also keeps up through a touch or a walk-on record the walk itself sets off. Retail's field tick reads the player's lock once, before the walk, for the follow ease, so the frame the player brushes a door or steps onto a stand-and-press tile is eased like any other; the port latches the lock at its walk gate for the same reason ([encounter.md](../../formats/encounter.md#from-the-block-to-the-live-camera-compose-ease-snap)).
 
@@ -106,13 +106,13 @@ The pause menu freezes the field camera too. Retail swaps the field overlay out 
 
 ## Crop and cull under a scripted shot
 
-The crop and the field actor cull both read the cull view the follow camera publishes (focus, region box, visible tile window; `engine-field::camera::event_routing`). Retail's cull `FUN_801D79E8` runs every frame against the scratchpad globals whatever wrote them, so the view is published while the zone follow camera composes and while a script owns the shot. The one gap is a free-roam frame before the follow camera's first compose, whose focus is not yet the one retail's globals would hold. The region box in the view is the world's latch (scratchpad `0x1F800384..87`, written at every re-centre), which a beat's scripted player moves keep current while the follow tick is not running.
+The crop and the field actor cull both read the cull view the follow camera publishes (focus, region box, visible tile window; `engine-field::camera::event_routing`). Retail's cull `FUN_801D79E8` runs every frame on the scratchpad globals, no matter which code wrote them. The port therefore publishes the view both while the zone follow camera runs and while a script controls the shot. The one gap is a free-roam frame before the follow camera's first compose, because its focus is not yet the one in retail's globals. The region box in the view is the world's latch (scratchpad `0x1F800384..87`, written at every re-centre), which a beat's scripted player moves keep current while the follow tick is not running.
 
 A beat that takes the camera before the follow camera runs is cropped and culled for its whole length: `web-play/tests/rikuroa_summit_page.rs` pins the crop over `rikuroa`'s summit beat (`P2[48]`), reached on the arrival tick.
 
-A shot is cropped by the window its record wrote, which is why the entry script's install slice runs ahead of the arrival record ([cutscene.md](../cutscene/opening.md#the-entry-scripts-install-slice-runs-before-an-arrival-record); `town01`'s establishing pan).
+A shot is cropped by the window its record wrote, so the entry script's install slice has to run before the arrival record ([cutscene.md](../cutscene/opening.md#the-entry-scripts-install-slice-runs-before-an-arrival-record); `town01`'s establishing pan).
 
-A scripted shot crops even when its focus leaves the latched box. The follow camera lifts the crop there, because a port-side seat can leave its focus where retail's box would not be; a shot has no such seat, and retail's cell passes and cull test the box it stands on. The New Game opening opens on that case: `opdeene` `P2[18]` aims its first shot at focus tile `(84, 95)`, past the box `(33, 0)..(73, 67)` its player moves latched, and the record's window reaches no cell the box holds.
+A scripted shot crops even when its focus leaves the latched box. The follow camera lifts the crop there, because a port-side seat can leave its focus where retail's box would not be; a shot has no such seat, and retail's cell passes and cull test the box it stands on. The New Game opening opens on that case: `opdeene` `P2[18]` aims its first shot at focus tile `(84, 95)`, outside the box `(33, 0)..(73, 67)` that its player moves stored, and no cell in the box is within the record's window.
 Retail draws only the crawl until the `+0x2B8` shot re-aims at the player (a per-vsync film from `title_attract` through New Game, and the box, window and focus of a state saved in the shot); lifted, the crop would draw pack mesh `37`'s panels from the map's far side. Pinned by `engine-session/tests/opdeene_first_shot_crop_disc.rs`.
 
 A seat no door wrote latches the region box at its tile: `World::debug_seat_player` (the page's debug seat, `LEGAIA_SEAT`), `World::seat_player_at_tile_rescued` (`LEGAIA_START_TILE`) and `World::seat_player_at_tile` (the drivers' and tests' mid-scene seat). Only a door arrival, `World::seat_player_on_arrival_tile`, keeps the box its destination's entry latched; a seat that kept it would leave the focus outside the box and lift the crop.
@@ -123,7 +123,7 @@ A seat no door wrote latches the region box at its tile: `World::debug_seat_play
 
 ## Leaving a minigame
 
-Every mode the player can enter needs an exit on every host, or entering it is a softlock. `SceneHost::drain_minigame_warp` covers the failure cases, where a script armed a warp that could not be entered.
+Every mode the player can enter needs an exit on every host. Without one, the player is stuck in it. `SceneHost::drain_minigame_warp` covers the failure cases, where a script armed a warp that could not be entered.
 
 In retail, each of the five minigames quits through its own overlay's state machine: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of these are ported on both hosts (the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match), and each ends the visit through the return warp. Not every game's own exit is ported.
 

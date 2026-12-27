@@ -6,6 +6,9 @@ use super::*;
 /// screen divides by `3600` for minutes and `216000` for hours.
 pub const PLAY_COUNTER_HZ: u8 = 60;
 
+/// An offset `(dx, dy)` for each kind of the cursor primitive.
+pub type KindBobs = [(i32, i32); 4];
+
 /// The longest gap between two pause-hand steps that counts as menu frames
 /// (`World::pause_hand_bob`); a longer one is the menu closed in between.
 pub const PAUSE_HAND_MAX_STEP: u32 = 4;
@@ -118,6 +121,7 @@ impl World {
             .map_or(0, |d| if d > PAUSE_HAND_MAX_STEP { 1 } else { d as u8 });
         st.stepped_at = Some(now);
         let seat = st.seat.take();
+        st.calls = calls.to_vec();
         let mut out = [None; 4];
         for (kind, slot) in out.iter_mut().enumerate() {
             let hands: Vec<_> = calls
@@ -138,6 +142,37 @@ impl World {
             }
         }
         out
+    }
+
+    /// The bobs of the hands on a pause screen that a press has left, per
+    /// kind: `(stayed, moved)`. Their painters run as long as their windows
+    /// are up, so an animated hand keeps bobbing.
+    ///
+    /// On the frame of the press (`pending`) the old screen's calls are made
+    /// again where they stood, and their timers run on: that is `stayed`.
+    /// While its window slides, a call stands somewhere new each frame and
+    /// restarts its timer, so the hand draws the first bob entry (`moved`),
+    /// and the next call elsewhere starts over too.
+    ///
+    /// REF: FUN_8002B994 (`0x8002BA00..0x8002BA38`)
+    pub fn pause_cursor_carried(&self, pending: bool) -> (KindBobs, KindBobs) {
+        use legaia_engine_dialog::cursor_sprite::{CursorSprites, HandCall};
+        let start = HandCall {
+            x: 0,
+            y: 0,
+            mode: 1,
+        };
+        let moved = std::array::from_fn(|kind| {
+            CursorSprites::default()
+                .hands_frame(kind, &[start], 0, 0)
+                .map_or((0, 0), |p| (p.dx, p.dy))
+        });
+        let calls = self.menu.pause_hands.borrow().calls.clone();
+        if pending {
+            let bobs = self.pause_cursor_bob(&calls);
+            return (bobs.map(|b| b.unwrap_or_default()), moved);
+        }
+        ([(0, 0); 4], moved)
     }
 
     /// The frame of the page mark (kind `1`, mode `1`) a menu window draws at
@@ -170,6 +205,22 @@ impl World {
     /// it stands, which a seed does not replay.
     pub fn seat_pause_cursor_timers(&self, timers: [i32; 4]) {
         self.menu.pause_hands.borrow_mut().seat = Some(timers);
+    }
+
+    /// Seat the cursor primitive's whole state from a retail RAM image, for
+    /// the dialogue pager and the pause screens alike. A pause screen's first
+    /// draw behind the next counted tick is the table the image holds, its
+    /// timers already stepped.
+    pub fn seat_cursor_words(
+        &mut self,
+        words: &[legaia_engine_dialog::cursor_sprite::CursorWords; 4],
+    ) {
+        self.dialog.cursor_sprites.seat_words(words);
+        let counted = self.play_vsync_counter().wrapping_add(1);
+        let mut st = self.menu.pause_hands.borrow_mut();
+        st.sprites.seat_words(words);
+        st.stepped_at = Some(counted);
+        st.mark_stepped_at = Some(counted);
     }
 }
 

@@ -47,7 +47,7 @@ Endpoints agree within these tolerances:
 ### Yaw within the second tier
 
 The second tier is for a framing of the same bodies on ground a few units off. Its yaw endpoint
-carries a heading, and a replay reaches that heading only approximately. When the two eases then
+has a heading, and a replay reaches that heading only approximately. When the two eases then
 close on their endpoints from opposite sides, the live yaws differ by where each glide started.
 The engine's yaw is put as far short of its own endpoint as retail's live yaw stood from its, so
 the channel reads the difference of the endpoints. Eases on the same side, and an engine glide
@@ -125,8 +125,8 @@ of the combo lasts what the replay's does to within a pass (`0x0C` 69 vsyncs aga
 `0x25` 80 against 78, the closing `0x20` 96 against 96).
 
 Retail's Gala, however, starts at `(-985, -2047)` after state `0x0C`'s recentre and walks 60
-vsyncs (counter `512` to `596`) to her first swing. The replay stands her near the pair where her
-combo ends, and she arrives in under ten. From `0x14` to `0x50` the replay takes about 400 vsyncs,
+vsyncs (counter `512` to `596`) to her first swing. The replay places her near her
+position at the end of the combo, and she arrives in under ten. From `0x14` to `0x50` the replay takes about 400 vsyncs,
 and retail 465. With the counter pinned, case 8's yaw is retail's, and
 `gaza2_card_pre_neo_star_slash`'s with it.
 
@@ -151,7 +151,7 @@ holds the string's tail and not the walk's step. A walk under eight vsyncs is le
 
 ### The Done arm's own pass
 
-The same capture is the first pass of the Done arm. Its countdown `ctx[+0x6D8]` still holds the
+The same capture is the first pass of the Done arm. Its countdown `ctx[+0x6D8]` still has the
 `0x3C` that the arm seeds in the pass that stores `0x51`, with every HP bar settled, so nothing
 has stepped it (`done_arm_pass`). The frame on screen is two passes back, and the two passes step
 different tables:
@@ -200,8 +200,8 @@ exit pass `0x50` steps it by three vsyncs of those increments to the Done arm's 
 Each increment is `ceil(G / 0xC)` of the gap from the pose a pass before the arm, and
 `G - 6 * ceil(G / 12)` takes most values twice, six units of gap apart. The walk recovers the
 increment up to that pair and takes the smaller (pitch `4061` for the film's `4058`, depth `5998`
-for `5995`; TR x on the film's own `-113`). Seated on the film's pose the frame reads `.988`. The
-ice crystals and mist band that stood a few rows high in the engine came from the held pitch.
+for `5995`; TR x on the film's own `-113`). With the film's pose the frame scores `.988`. The ice crystals and the mist band were a
+few rows too high in the engine because of the held pitch.
 
 <a id="casts-and-the-pins-and-stamps-on-a-roll"></a>
 
@@ -209,9 +209,10 @@ ice crystals and mist band that stood a few rows high in the engine came from th
 
 ### Which casts are aligned
 
-Replayed casts are not aligned, because the step table there is not all that retail framed; their
-close-ups and module shots measured worse aligned (`shiny_refactor_gimard_precast` down `.043`,
-with the camera channel level). Two kinds are:
+The origin alignment is not used for replayed casts, except for the summon invoke `0x32`.
+Their close-ups and module shots scored lower with it (`shiny_refactor_gimard_precast`
+down `.043`, with the camera channel unchanged), so the step table does not fully describe
+retail's framing there. Two kinds are:
 
 - The summon invoke `0x32`, whose camera is an ease ([wait for the summon
   archive](battle-camera-ease-cases.md#a-wait-lasts-as-long-as-the-stream-took)).
@@ -231,15 +232,15 @@ A correct camera can also lower a frame's score when its content differs: aligne
 The seed state `0x0C` rolls the framing variant `ctx[+0xD]` and hands the action to the state that
 arms the framing on the same tick. A value written before the tick is rolled over, and one written
 after it arrives a pass late. The drive therefore sets `BattleActionCtx::camera_variant_pin` for
-its seat across the pre-seed states and the seed, and the seed stores the pin over its roll after
-the draws, so the `rand()` stream is unchanged.
+its seat across the pre-seed states and the seed, and after its draws the seed stores this
+pinned value over the drawn one, so the `rand()` stream is unchanged.
 
 The `super_queue_replace_*` states, captured two passes into `0x14`, show it: retail's table reads
 pitch `128` at rest, tilted by an earlier action's style, against the engine's `3`. With the
 variant pinned and the origin aligned their frames read `.547` (`.331` without). The remaining gap
 is the per-art yaw and the approach focus.
 
-Only a capture that stands past its seed state holds a roll to pin. One captured before it
+Only a capture that stands past its seed state has a roll to pin. One captured before it
 (`0x00`, `0x0A`, `0x0B`, or the seed pass `0x0C`) holds the byte that the previous action left, so
 the drive pins nothing and the replay keeps its own roll. A frame taken at such a gate is drawn
 before the seed either way. The pin matters to a child that plays on past its gate, as the cast
@@ -262,12 +263,12 @@ word.
 
 ### Variant
 
-A monster's strike takes the pin and the stamp on the same terms as a party member's action. It
-keeps the seed's roll, since Attack makes no store of its own, and the in-fight arm reads bit 1 as
-the shot's tilt. Across the 26 strike captures retail's pitch is `128` exactly where `ctx[+0xD]`
-has bit 1 (`battle_korb2_medusa_strike` `3`, `battle_chitei2_kemaro_lv2_strike` `1`). Pinned for
-party seats alone, every monster strike was framed on the replay's roll, and half of them stood on
-the other tilt.
+A monster's strike takes the pin and the stamp on the same terms as a party member's action. 
+The strike also keeps the seed's value, because Attack does not store its own, and the
+camera code uses bit 1 as the shot's tilt. Across the 26 strike captures retail's pitch is `128` exactly where `ctx[+0xD]`
+has bit 1 (`battle_korb2_medusa_strike` `3`, `battle_chitei2_kemaro_lv2_strike` `1`). When
+it was pinned only for party seats, every monster strike was framed with the replay's
+value, and half of them had the other tilt.
 
 A monster cast takes neither, because its Magic arm stores `0` over the roll. Stamped across the
 cast states, `battle_map01_lippian_kiss_of_death_mid_cast` lost `.073` of its camera.
@@ -278,15 +279,18 @@ A monster strike captured on the strike loop's first pass (`0x1E` at accumulator
 gated on the strike clip. That pass commits the clip and zeroes the accumulator, so a gate on the
 age alone is met one pass before the commit, with the engine's attacker still on its idle and the
 strike framing not yet armed. Example: `battle_chitei2_kemaro_lv2_strike` reads Kemaro on clip
-`0x06` at cursor `-24`. The idle and walk clips (`0` / `1`) are left ungated, since the engine may
-hold them under another id.
+`0x06` at cursor `-24`. The idle and walk clips (`0` / `1`) are not gated, because the
+engine may use another id for them.
 
 The clip that the gate names is the first byte of the strike stream that the picker drew
-(`+0x1DF..`, its swing picks as archive entry indices). A replay on another random stream draws
-other picks, so the gate holds only on a stream whose picks happen to start on retail's. When no
-stream reaches the phase, the search runs the streams again with the attacker's stream stood on
-the capture's own from the seed to the approach's end (`RetailBattle::strike_stream_steer`,
-`ActionSteer::queue` on a monster seat). The picks are drawn by then, so no draw moves.
+(`+0x1DF..`, its swing picks as archive entry indices). A replay on another `rand()`
+stream draws other picks, so the gate was met only on a stream whose first pick happened
+to be retail's. When no
+stream reaches the phase, the search runs the streams again with the attacker's strike
+stream set to the capture's from the seed to the end of the approach
+(`RetailBattle::strike_stream_steer`,
+`ActionSteer::queue` on a monster seat). The picks have been drawn by then, so the random
+numbers do not change.
 
 This is a fallback and not the general rule. Stood on the capture's stream from the start, every
 strike of that seat matched the gate and the fight reached the phase rounds earlier, which moved
@@ -301,7 +305,7 @@ on](battle-drive-capture.md#monster-casts-the-drive-relies-on)).
 The auto-fill leg of `FUN_801F0450` takes a party seat with record `+0xF8 & 0x2000` and a status
 in the `0x380` delegation group, such as the Evil Medallion's Rage. The seat's `+0x1DF..` stream
 is then rebuilt at the round's state `0x00` from `rand()` draws that the replay does not share.
-The drive stands the seat on the capture's stream from the round's fill to the strike loop
+The drive puts the seat on the capture's stream from the round's fill to the strike loop
 (`RetailBattle::delegated_stream`, `ActionSteer::queue` on a party seat whose bit is in
 `BattleActionCtx::delegated_seats`).
 
@@ -339,16 +343,16 @@ body](battle-history.md#the-keyframe-each-body-stands-on)) cannot see across a c
 The image child therefore poses the attacker on the ring's entry and cursor, resolved through the
 record's entry array `*(0x801C9348 + (slot - 3) * 4) + 0x4C`, and stands it on the position ring's
 displayed pair (`RetailBattle::engine_image_displayed_clips`, `LEGAIA_SEAT_DISPLAYED_CLIPS`,
-`World::seat_displayed_battle_clip`), after the camera is aligned. Posed on the idle's `24`
-instead, the Gilium frame reads `.840` against `.902` on its `0`, which shows that the screen is
-on slot two.
+`World::seat_displayed_battle_clip`), after the camera is aligned. With the idle's `24`
+the Gilium frame scores `.840`, and with its `0` it scores `.902`, which shows that the
+screen has slot two.
 
 A party member's strike loop takes the same seat. Its ring words are elements of the member's
 clip table, the array `FUN_80052FA0` builds at `*(0x801C9360 + seat * 4)`, whose index is the
 clip the engine plays (`ram_read::party_ring_clip`); the ring id `+0x1FB` is not, since a commit
-off a reused slot keeps the old id. `battle_jou_party_vahn_chain_late` holds the chain's next
+off a reused slot keeps the old id. `battle_jou_party_vahn_chain_late` has the chain's next
 arrow (table entry `16`) committed one pass back at cursor `32`, while the displayed slot still
-shows the arrow before it, entry `13` at `144`, under id `0`. Posed there, the frame reads `.9897`
+shows the arrow before it, entry `13` at `144`, under id `0`. Posed there, the frame scores `.9897`
 for `.9717`. `LEGAIA_DIAG_NO_PARTY_DISPLAYED_CLIP` turns it off.
 
 The same seat covers other captures whose live clip is newer than the screen:
@@ -365,8 +369,8 @@ at `0x801F72C4..0x801F72D0`), which commits it in mid-clip on the next anim tick
 Thunder Needle's arm 2 also raises the caster's node `+0x42` on the pass where it stages the
 wind-up (`0x801F7760`), so the displayed frame draws Koru without the floor clip
 (`RetailBattle::engine_image_displayed_floor_clips`, `LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP`). The RAM
-holds `+0x42 = 1`, but its finished ordering table draws Koru through the dispatcher's bank 2, as
-flat quads that the table renderer never emits. `koru_thunder_needle_mid_cast` reads `.987` with
+has `+0x42 = 1`, but its finished ordering table draws Koru through the dispatcher's bank 2, as
+flat quads that the table renderer never emits. `koru_thunder_needle_mid_cast` scores `.987` with
 that seat and `.975` without.
 
 ## Capture-band arms seat without a commit
@@ -374,7 +378,7 @@ that seat and `.975` without.
 Past the walk, a monster's capture-band module arm takes the same seat with no commit in the
 window. The retake runs `2 * frame_step` vsyncs back (`display_lag_vsyncs`). On passes that the
 history stores as the clamp `0x2BC`, the frame step reads `3` where the passes ran `4`, so the
-replay's frame stands short of the screen, while the rings name the keyframe that it showed.
+replay's frame stands short of the screen, while the rings give the keyframe that it showed.
 Evidence grade: `capture`.
 
 Example: `cort_evolved_card_doomsday_mid_cast` holds Cort's clip `7` on a cursor ring of
@@ -387,7 +391,7 @@ Two other gates stop where the replay's accumulator reads the RAM's, so their fr
 RAM's keyframe, two passes past the screen, and take the same seat:
 
 - **A monster cast's accumulator gate**, commit or no commit, because the cursor seat refuses a
-  one-shot clip. `battle_gimard_tail_fire_a` holds accumulator `432` beside cursor `224` on both
+  one-shot clip. `battle_gimard_tail_fire_a` has accumulator `432` beside cursor `224` on both
   sides, since the `0x2A` exit pass adds nothing to the accumulator ([the camera's
   prologue](../../subsystems/battle-action.md)). With that pass counted, the replay stood at
   cursor `216`, closer to the displayed `208`, and scored `.982` for that reason. On the ring's
@@ -396,5 +400,5 @@ RAM's keyframe, two passes past the screen, and take the same seat:
   `0x3D` and plays it through `0x3E` on the gate's accumulator.
   `battle_ropeway_orb_heal_mid_cast`'s cursor ring reads `40, 24, 12`. The screen shows the Orb on
   `12`, still facing the camera, where the RAM's `40` has turned it and raised its arms. On the
-  ring's slot it reads `1.000`, and so do `battle_balden_orb_v2_hyper_heal_mid_cast` and
+  ring's slot it scores `1.000`, and so do `battle_balden_orb_v2_hyper_heal_mid_cast` and
   `battle_jou_vera_v3_heal_mid_cast`.

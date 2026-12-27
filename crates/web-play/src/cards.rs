@@ -953,7 +953,10 @@ mod cross_host {
         MountedCard::from_bytes(formatted_memory_card(), "blank").expect("blank card")
     }
 
-    fn diff(a: &SaveFile, b: &SaveFile) -> Option<String> {
+    /// The first difference, past the system flags in `own`
+    /// (`man_census::landing_flag_writes`): the landing's writes, which a
+    /// block written after a load carries and the loaded block does not.
+    fn diff(a: &SaveFile, b: &SaveFile, own: &[u16]) -> Option<String> {
         // The save number in the window's summary is the block's filing,
         // not the save's state: this test writes every save into block 1.
         let filed_as_zero = |sf: &SaveFile| {
@@ -969,6 +972,13 @@ mod cross_host {
                 // does not.
                 if let Some(b) = w.get_mut(0x161A - legaia_save::card::RETAIL_LIVE_WINDOW_OFFSET) {
                     *b &= !0x02;
+                }
+                // The bank opens at SC `0x1618` (`0x80085758`).
+                for &f in own {
+                    let at = 0x1618 + usize::from(f >> 3);
+                    if let Some(b) = w.get_mut(at - legaia_save::card::RETAIL_LIVE_WINDOW_OFFSET) {
+                        *b &= !(0x80 >> (f & 7));
+                    }
                 }
             }
             sf
@@ -1050,7 +1060,7 @@ mod cross_host {
                 // 1. Both hosts load the library block to the same world.
                 let (n_sf, n_res) = native_load(&mut native, &card, block);
                 let (w_sf, w_res) = web_load(&mut rt, bytes.clone(), block);
-                if let Some(d) = diff(&n_sf, &w_sf) {
+                if let Some(d) = diff(&n_sf, &w_sf, &[]) {
                     failures.push(format!("{tag}: native vs web load: {d}"));
                 }
                 if n_res != w_res {
@@ -1073,12 +1083,14 @@ mod cross_host {
                 }
 
                 // 3. Each host loads the other's block to the same world.
+                let own =
+                    legaia_engine_scene::man_census::landing_flag_writes(&index, &n_res.scene);
                 let (n_from_w, _) = native_load(&mut native, &w_card, 1);
-                if let Some(d) = diff(&n_sf, &n_from_w) {
+                if let Some(d) = diff(&n_sf, &n_from_w, &own) {
                     failures.push(format!("{tag}: native load of the web block: {d}"));
                 }
                 let (w_from_n, _) = web_load(&mut rt, n_card.bytes.clone(), 1);
-                if let Some(d) = diff(&w_sf, &w_from_n) {
+                if let Some(d) = diff(&w_sf, &w_from_n, &own) {
                     failures.push(format!("{tag}: web load of the native block: {d}"));
                 }
                 checked += 1;

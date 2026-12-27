@@ -119,6 +119,17 @@ if command -v python3 >/dev/null 2>&1 && [[ -f "scripts/ci/check-md-links.py" ]]
     fi
 fi
 
+# Plain-wording gate: a short list of phrases that readers found off-putting,
+# over the staged docs, crate READMEs and site fragments. Rewrite the sentence;
+# docs/tooling/doc-density.md has the list.
+if command -v python3 >/dev/null 2>&1 && [[ -f "scripts/ci/check-plain-phrases.py" ]]; then
+    printf '[pre-commit] plain-wording check\n'
+    if ! python3 scripts/ci/check-plain-phrases.py --staged --quiet; then
+        printf '[pre-commit] wording to rewrite above -- see docs/tooling/doc-density.md (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)\n' >&2
+        exit 1
+    fi
+fi
+
 # Crate README module-list gate. A README that lists its crate's modules (or
 # tests) must name each `pub mod` of src/lib.rs and each tests/*.rs; a module
 # added without its row fails here. Whole-corpus, but it takes well under a
@@ -569,6 +580,15 @@ start_gate 'port provenance ratchet' \
 start_gate 'landing-page metric freshness' \
     '[pre-commit] the landing-page metrics are stale -- run python3 scripts/ci/update-progress-metrics.py and commit both JSON files (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)' \
     scripts/ci/update-progress-metrics.py --check --skip-catalog
+
+# The film timelines the site draws, against the film baselines, and the tests of
+# the section that draws them. Committed files only.
+start_gate 'film timelines' \
+    '[pre-commit] scripts/ci/film-timelines.json no longer fits the film baselines -- see docs/tooling/score-distribution.md#timelines (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)' \
+    scripts/ci/film-timelines.py --check
+start_gate 'comparison section' \
+    '[pre-commit] the home page'"'"'s comparison section fails its tests -- run python3 scripts/ci/test_site_measures.py (or LEGAIA_SKIP_PRECOMMIT=1 to bypass)' \
+    scripts/ci/test_site_measures.py
 
 # The retail-compare baseline files patched-disc (mod) states, the manifest's
 # `resident_patch` scenarios, under `patched_states`, apart from the retail

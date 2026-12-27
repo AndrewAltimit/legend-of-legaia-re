@@ -49,7 +49,7 @@ export async function serveSite(site) {
   return { port, stop };
 }
 
-/* `gl`: 'egl' asks for the real GPU, 'swiftshader' for the software rasteriser.
+/* `gl`: 'egl' asks for the real GPU ('vulkan' through its Vulkan driver), 'swiftshader' for the software rasteriser.
  * `vsync`: leave the browser's frame pacing on, which is what a display does to the
  * page; off lets requestAnimationFrame run as fast as the page gets through it. */
 export async function launchChromium({ gl = 'egl', vsync = false } = {}) {
@@ -64,12 +64,19 @@ export async function launchChromium({ gl = 'egl', vsync = false } = {}) {
     exe = [path.join(dir, 'chrome-linux/chrome'), path.join(dir, 'chrome-linux64/chrome')].find((p) => fs.existsSync(p));
   }
   // 'egl' is the real GPU: on Windows that is ANGLE's Direct3D backend, as Chrome uses.
-  const realGpu = process.platform === 'win32' ? 'd3d11' : 'gl-egl';
+  const realGpu = process.platform === 'win32' ? 'd3d11' : gl === 'vulkan' ? 'vulkan' : 'gl-egl';
   const glArgs = gl === 'swiftshader'
     ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : ['--use-gl=angle', `--use-angle=${realGpu}`, '--ignore-gpu-blocklist'];
   const pacing = vsync ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
+  /* playwright's defaults put Chromium's shared memory (command buffers, pictures, sound) in files
+   * under /tmp. With /tmp on a disk, any process there that writes makes the page and the GPU
+   * process wait for the filesystem's journal, for up to a second. A player's browser keeps it in
+   * /dev/shm, and so does this one where that has room. LEGAIA_DIAG_SHM_ON_DISK=1 keeps the default. */
+  const shmRoom = () => { try { const s = fs.statfsSync('/dev/shm'); return s.bavail * s.bsize > 2 ** 30; } catch (e) { return false; } };
+  const inRam = process.platform === 'linux' && !process.env.LEGAIA_DIAG_SHM_ON_DISK && shmRoom();
   return chromium.launch({ executablePath: exe, headless: true,
+    ignoreDefaultArgs: inRam ? ['--disable-dev-shm-usage'] : [],
     args: [...glArgs, '--enable-webgl', ...pacing, '--autoplay-policy=no-user-gesture-required'] });
 }
 

@@ -202,6 +202,24 @@ impl World {
         t.static_window.replace(window, spawns, lut);
     }
 
+    /// Capture harness (`LEGAIA_SEAT_REGION_BOX`): latch a retail state's own
+    /// walk-region box (scratchpad `0x1F800384..87`) and sweep the windowed
+    /// list over it. Retail latches both at a re-centre and keeps them while
+    /// the player walks on, so a state can hold a box no tile of its player's
+    /// would latch, where a seed re-centres on the spot it seats him.
+    /// `false` where the box is the one latched already.
+    pub fn seat_region_box(&mut self, window: [u8; 4]) -> bool {
+        if self.terrain.region_attributes.box_bytes == window {
+            return false;
+        }
+        self.terrain.region_attributes.box_bytes = window;
+        self.rebuild_static_object_window(window);
+        if let Some(v) = self.npcs.cull_view.as_mut() {
+            v.attr_box = window;
+        }
+        true
+    }
+
     /// Capture harness (`LEGAIA_SEAT_WINDOW_ACTORS`): stand the list on the
     /// ladder a retail state's own list was spawned on. Each `(descriptor,
     /// position)` names one rung: its height less the descriptor's `y_off`

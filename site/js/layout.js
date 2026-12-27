@@ -120,18 +120,15 @@ const NAV = [
   },
   {
     label: 'beyond legaia',
-    title: 'Beyond Legaia',
+    title: 'Porting other games',
     /* Written for a general reader: how a game gets ported this way, not how
        this game works, so they sit with the guides and not the tools. */
     items: [
-      { href: 'tooling/method-overview.html', text: 'The method from end to end', key: 'tooling/method-overview' },
-      { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Decomp, recomp, reimplementation', key: 'tooling/decomp-recomp-reimplementation' },
-      { href: 'tooling/porting-by-reimplementation.html', text: 'Porting by reimplementation', key: 'tooling/porting-by-reimplementation' },
-      { href: 'tooling/porting-by-reimplementation-example.html', text: 'Porting by reimplementation: one routine, end to end', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
-      { href: 'tooling/porting-by-reimplementation-checks.html', text: 'Porting by reimplementation: table of checks', key: 'tooling/porting-by-reimplementation-checks', indent: true, kind: 'ref' },
-      { href: 'tooling/porting-by-reimplementation-mistakes.html', text: 'Porting by reimplementation: common mistakes', key: 'tooling/porting-by-reimplementation-mistakes', indent: true, kind: 'notes' },
-      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing for other PS1 games', key: 'tooling/reusing-for-other-ps1-games' },
-      { href: 'tooling/retail-oracle-method.html', text: 'The retail-oracle method', key: 'tooling/retail-oracle-method' },
+      { href: 'tooling/decomp-recomp-reimplementation.html', text: 'Three ways to port a game', key: 'tooling/decomp-recomp-reimplementation' },
+      { href: 'tooling/porting-by-reimplementation.html', text: 'The porting method', key: 'tooling/porting-by-reimplementation' },
+      { href: 'tooling/porting-by-reimplementation-example.html', text: 'The porting method: worked examples', key: 'tooling/porting-by-reimplementation-example', indent: true, kind: 'more' },
+      { href: 'tooling/retail-oracle-method.html', text: 'Checking a port against the original', key: 'tooling/retail-oracle-method' },
+      { href: 'tooling/reusing-for-other-ps1-games.html', text: 'Reusing the code for another PS1 game', key: 'tooling/reusing-for-other-ps1-games' },
     ],
   },
   /* ----- Technical docs zone: the reverse engineering and the port's internals ----- */
@@ -215,7 +212,7 @@ const NAV = [
       { href: 'subsystems/battle-formulas-rounds.html', text: 'Battle formulas: rounds and rewards', key: 'subsystems/battle-formulas-rounds', indent: true, kind: 'more' },
       { href: 'subsystems/level-up.html', text: 'Level-up', key: 'subsystems/level-up' },
       { heading: 'Battle: spells and summons' },
-      { href: 'subsystems/cast-pipeline.html', text: 'A cast, end to end', key: 'subsystems/cast-pipeline' },
+      { href: 'subsystems/cast-pipeline.html', text: 'How a spell is cast', key: 'subsystems/cast-pipeline' },
       { href: 'subsystems/cast-module.html', text: 'Cast modules', key: 'subsystems/cast-module' },
       { href: 'subsystems/cast-module-damage.html', text: 'Cast modules: damage', key: 'subsystems/cast-module-damage', indent: true, kind: 'more' },
       { href: 'subsystems/cast-module-effects.html', text: 'Cast modules: hit colour, draws, clips', key: 'subsystems/cast-module-effects', indent: true, kind: 'more' },
@@ -477,6 +474,7 @@ const NAV = [
       { heading: 'Measuring: start here' },
       { href: 'tooling/measuring-parity.html', text: 'Measuring against retail', key: 'tooling/measuring-parity' },
       { href: 'tooling/verification-ladder.html', text: 'The verification ladder', key: 'tooling/verification-ladder' },
+      { href: 'tooling/porting-by-reimplementation-checks.html', text: 'The verification ladder: table of checks', key: 'tooling/porting-by-reimplementation-checks', indent: true, kind: 'ref' },
       { href: 'tooling/score-distribution.html', text: 'Score distribution', key: 'tooling/score-distribution' },
       { href: 'tooling/pixel-reasons.html', text: 'Pixel reasons', key: 'tooling/pixel-reasons' },
       { heading: 'Measuring: what is covered' },
@@ -632,7 +630,7 @@ function exploreNavSections() {
   return EXPLORE_GROUPS.map(g => ({
     label: g.label,
     title: g.title,
-    /* A '#Name' key is a subhead row, rendered like a docs group heading. */
+    /* A '#Name' key opens a group, as a docs `{ heading }` row does. */
     items: g.keys.map(k => (k.startsWith('#') ? { heading: k.slice(1) } : byKey.get(k))).filter(Boolean),
   }));
 }
@@ -735,11 +733,7 @@ function buildSidebar(active, depth, zone) {
     tog.addEventListener('click', () => {
       sec.classList.toggle('collapsed');
       tog.setAttribute('aria-expanded', String(!sec.classList.contains('collapsed')));
-      try {
-        const persisted = JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}');
-        persisted[section.label] = sec.classList.contains('collapsed');
-        localStorage.setItem('sidebar-collapsed', JSON.stringify(persisted));
-      } catch (e) {}
+      rememberFold(section.label, sec.classList.contains('collapsed'));
     });
     sec.appendChild(tog);
 
@@ -757,16 +751,13 @@ function buildSidebar(active, depth, zone) {
     for (const item of section.items) {
       if (!item.indent) family = null;
       if (item.heading) {
-        /* A group subhead inside a long section - not a link, not a page. */
+        /* A group inside a long section: its title folds the pages under it.
+           Nothing in this list may be plain text; it reads as a dead link. */
         const group = document.createElement('div');
         group.className = 'sidebar-group';
-        const h = document.createElement('div');
-        h.className = 'sidebar-subhead';
-        h.textContent = item.heading;
-        group.appendChild(h);
         parent = document.createElement('div');
         parent.className = 'sidebar-group-items';
-        group.appendChild(parent);
+        group.append(groupToggle(group, section.label + '/' + item.heading, item.heading), parent);
         nav.appendChild(group);
         continue;
       }
@@ -779,13 +770,6 @@ function buildSidebar(active, depth, zone) {
       if (item.indent) a.classList.add('nav-child');
       if (item.kind && family) {
         if (!family.list) openFamily(family, section, active);
-        if (!item.sub && family.kind !== item.kind) {
-          const k = document.createElement('div');
-          k.className = 'nav-kind';
-          k.textContent = KIND_TITLES[item.kind];
-          family.list.appendChild(k);
-          family.kind = item.kind;
-        }
         /* Under its subject the row drops the prefix; the full name stays the
            label everywhere it stands alone (search, prev / next, breadcrumb). */
         const own = shortLabel(item);
@@ -807,16 +791,12 @@ function buildSidebar(active, depth, zone) {
         parent.appendChild(a);
       }
       if (!item.indent) family = { row: a, item };
-      if (item.key === active && parent !== nav) parent.parentNode.classList.add('has-active');
+      if (item.key === active && parent !== nav) openActiveGroup(parent.parentNode);
     }
     sec.appendChild(nav);
 
     /* Restore collapsed state from localStorage (don't collapse the active section) */
-    let collapsed = COLLAPSED_BY_DEFAULT.has(section.label);
-    try {
-      const persisted = JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}');
-      if (section.label in persisted) collapsed = !!persisted[section.label];
-    } catch (e) {}
+    const collapsed = foldOf(section.label, COLLAPSED_BY_DEFAULT.has(section.label));
     if (collapsed && !hasActive) {
       sec.classList.add('collapsed');
       tog.setAttribute('aria-expanded', 'false');
@@ -836,7 +816,45 @@ function buildSidebar(active, depth, zone) {
   return sidebar;
 }
 
-/* What a companion page is for (NAV `kind`), as the reader sees it. */
+/* Which sections and groups the reader folded, kept between pages. */
+function savedFolds() {
+  try { return JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}') || {}; } catch (e) { return {}; }
+}
+function foldOf(name, otherwise) {
+  const saved = savedFolds();
+  return name in saved ? !!saved[name] : otherwise;
+}
+function rememberFold(name, collapsed) {
+  try { localStorage.setItem('sidebar-collapsed', JSON.stringify(Object.assign(savedFolds(), { [name]: collapsed }))); } catch (e) {}
+}
+
+/* The title of a group of pages: a button that folds them. */
+function groupToggle(group, name, title) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sidebar-subhead';
+  btn.innerHTML = '<span class="arrow" aria-hidden="true">▾</span>';
+  btn.append(title);
+  const set = (collapsed) => {
+    group.classList.toggle('collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  };
+  set(foldOf(name, false));
+  btn.addEventListener('click', () => {
+    set(!group.classList.contains('collapsed'));
+    rememberFold(name, group.classList.contains('collapsed'));
+  });
+  return btn;
+}
+
+/* The group that holds the page being read is open, whatever was saved. */
+function openActiveGroup(group) {
+  group.classList.add('has-active');
+  group.classList.remove('collapsed');
+  group.querySelector('.sidebar-subhead').setAttribute('aria-expanded', 'true');
+}
+
+/* What a companion page is for (NAV `kind`), as the series box says it. */
 const KIND_TITLES = { more: 'In depth', ref: 'Reference', notes: 'Case notes' };
 
 /* "Cast modules: damage" -> "damage", for a list already headed by the subject.
@@ -1472,15 +1490,15 @@ function wireDiscChip() {
       chip.classList.add('loaded');
       chip.classList.remove('empty');
       txt.textContent = meta.name;
-      chip.title = meta.name + ' is cached in this browser and feeds every page. Click to swap discs. Nothing is uploaded.';
+      chip.title = meta.name + ' is cached in this browser and used on every page. Click to change the disc. Nothing is uploaded.';
       /* The label text is hidden on a small phone, leaving only the status
          dot - so the accessible name has to be stated, not inferred. */
-      chip.setAttribute('aria-label', 'Disc loaded: ' + meta.name + '. Click to swap discs.');
+      chip.setAttribute('aria-label', 'Disc loaded: ' + meta.name + '. Click to change the disc.');
     } else {
       chip.classList.add('empty');
       chip.classList.remove('loaded');
       txt.textContent = 'Insert disc image (.bin)';
-      chip.title = 'Pick your Legend of Legaia .bin once - it is cached locally and every page reads from it. Nothing is uploaded.';
+      chip.title = 'Pick your Legend of Legaia .bin once. This browser keeps it and every page uses it. Nothing is uploaded.';
       chip.setAttribute('aria-label', 'No disc loaded. Click to insert a disc image (.bin).');
     }
     /* The home page's prominent disc slot mirrors the same state. */
@@ -1491,7 +1509,7 @@ function wireDiscChip() {
       const browse = slot.querySelector('.browse');
       if (meta && meta.name) {
         if (line) line.innerHTML = '<b>' + meta.name + '</b> is in the drive.' +
-          '<span class="sub">Cached in this browser - every page below reads from it. Nothing is uploaded.</span>';
+          '<span class="sub">It is kept in this browser and every page below uses it. Nothing is uploaded.</span>';
         if (browse) browse.textContent = 'Swap disc';
         /* Identity card (js/disc-info.js, home page only): what the cached
            image actually is - serial, region, build, PROT layout. */

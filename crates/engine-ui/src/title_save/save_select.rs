@@ -305,7 +305,10 @@ pub const SAVE_SELECT_TITLE_POS: (i32, i32) = (35, 13);
 /// REF: FUN_801E3EE0, FUN_80035F04
 pub fn save_select_title_pos(font: &legaia_font::Font, title: &str) -> (i32, i32) {
     let w = font
-        .measure(title.as_bytes(), &legaia_font::MeasureOptions::default())
+        .measure(
+            &legaia_font::text_bytes(title),
+            &legaia_font::MeasureOptions::default(),
+        )
         .max_px as i32;
     (0x30 - w / 2, 6 + 7)
 }

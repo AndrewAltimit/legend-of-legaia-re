@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier E</div>
   <h1>Tier E - code injection via the rodata gap</h1>
-  <p class="lede">A monster drops a second piece of gear. Running away earns a share of the EXP. An enemy turns on its own side. No number on the disc says any of that, so there is nothing to change: it takes new instructions. This tier puts them in bytes the executable never uses, and makes the game jump there.</p>
+  <p class="lede">Some mods add rules that the game does not have: a monster drops a second piece of gear, running away earns a share of the EXP, or an enemy attacks its own side. No value on the disc controls these, so they need new instructions. This tier puts the instructions in bytes the executable never uses, and makes the game jump there.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  Find a run of bytes that no instruction ever reads, find the exact moment in an existing routine where the new behaviour belongs, and overwrite two instructions there with a jump into the new code. The new code does its work, replays the two instructions it displaced, and jumps back. The difficult part is the first step, because bytes that are zero may still be read by the game.
+  Find a run of bytes that no instruction ever reads, find the point in an existing routine where the new behaviour belongs, and overwrite two instructions there with a jump into the new code. The new code does its work, replays the two instructions it displaced, and jumps back. The difficult part is the first step, because bytes that are zero may still be read by the game.
 </div>
 
 <section class="doc-section" id="what-for">
@@ -14,7 +14,7 @@
   <p>This is tier E, number 5 of the seven techniques in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image.</p>
   <dl class="kv">
     <dt>Lets you change</dt><dd>Behaviour: a new rule that runs at a chosen moment inside an existing routine, such as an extra drop roll at the reward tally, an EXP grant when the party escapes, or a captured <a href="../../reference/glossary.html#t-seru">Seru</a> that keeps a permanent +35%</dd>
-    <dt>Needs first</dt><dd>Hand-assembled <a href="../../reference/glossary.html#t-mips-ghidra">MIPS</a> (the instruction set of the PlayStation's CPU), a hook site whose two displaced instructions can be replayed, and a home proven unread at runtime by emulator read-watchpoints. The homes are finite and shared by every feature of this tier</dd>
+    <dt>Needs first</dt><dd>Hand-assembled <a href="../../reference/glossary.html#t-mips-ghidra">MIPS</a> (the instruction set of the PlayStation's CPU), a hook site whose two displaced instructions can be replayed, and a place for the code that emulator read-watchpoints have shown is never read at runtime. That space is limited and shared by every feature of this tier</dd>
     <dt>Beyond tier D</dt><dd>Tiers A-D change the data and script operands that existing logic consumes. None of them can add logic the game does not have</dd>
   </dl>
 </section>
@@ -61,7 +61,7 @@
 
       <text x="440" y="188" class="dt-lab">the two displaced instructions live inside the routine, so the original semantics survive</text>
     </svg>
-    <figcaption>The hook site is chosen where the new behaviour belongs and no live register is clobbered across the jump. The guards refuse a differently-laid-out image rather than corrupt it.</figcaption>
+    <figcaption>The hook site is chosen where the new behaviour belongs and where the jump overwrites no register that is still in use. The guards refuse an image with a different layout, so it is not corrupted.</figcaption>
   </figure>
 </section>
 
@@ -71,17 +71,17 @@
     <thead><tr><th>Mod</th><th>Hook site</th><th>Routine</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>--equipment-drops</code></td><td><code>0x8004F610</code> in the reward tally <code>FUN_8004E568</code> (SCUS)</td><td><code>0x8007AB80</code> + id table</td><td>Rolls a per-battle chance; grants one random equipment id through the game's own add-item helper, on top of the normal drop.</td></tr>
-      <tr><td><code>--flee-exp</code></td><td><code>0x801E5A10</code>, escape teardown state <code>0x66</code> of <code>FUN_801E295C</code> (battle overlay, PROT 0898)</td><td><code>0x8007AD00</code></td><td>Sums the fled formation's EXP, scales by <code>--flee-exp-pct</code>, banks it into every member's cumulative-XP cell.</td></tr>
-      <tr><td><code>--enemy-ally</code></td><td><code>0x80051990</code>, after the monster-setup loop (SCUS)</td><td><code>0x8007ACA0</code></td><td>Rolls a chance and sets the Confuse/Charm bits (<code>0x380</code> in <code>+0x16E</code>) on the frontmost enemy, so it attacks its own side. One companion edit widens the victory check's mask to <code>0x384</code> so a charmed enemy counts as down.</td></tr>
+      <tr><td><code>--flee-exp</code></td><td><code>0x801E5A10</code>, escape teardown state <code>0x66</code> of <code>FUN_801E295C</code> (battle overlay, PROT 0898)</td><td><code>0x8007AD00</code></td><td>Sums the fled formation's EXP, scales by <code>--flee-exp-pct</code>, adds it to every member's cumulative-XP value.</td></tr>
+      <tr><td><code>--enemy-ally</code></td><td><code>0x80051990</code>, after the monster-setup loop (SCUS)</td><td><code>0x8007ACA0</code></td><td>Rolls a chance and sets the Confuse/Charm bits (<code>0x380</code> in <code>+0x16E</code>) on the frontmost enemy, so it attacks its own side. A second edit widens the victory check's mask to <code>0x384</code> so a charmed enemy counts as down.</td></tr>
       <tr><td><code>--shiny-seru</code></td><td>nine detours across battle setup, capture, damage and the menus</td><td>four verified-dead regions (below)</td><td>A capturable enemy spawns with stats &times;1.35; once captured, its per-Seru flag grants a permanent +35% damage.</td></tr>
     </tbody>
   </table>
-  <p>Two design points need explaining. Flee-EXP's <em>hook</em> is in the battle overlay (reloaded each battle) but its <em>routine</em> is in the executable, so it survives every overlay swap. Enemy ally never adds a fourth combatant - retail is hard-wired to three party slots - it reuses the state a confused party member already has.</p>
+  <p>Two design points need explaining. Flee-EXP's <em>hook</em> is in the battle overlay (reloaded each battle) but its <em>routine</em> is in the executable, so the routine stays in memory when overlays change. Enemy ally does not add a fourth combatant, because retail has a fixed three party slots. It reuses the state that a confused party member already has.</p>
 </section>
 
 <section class="doc-section" id="zero-not-dead">
   <h2>Checking that zero bytes are unused</h2>
-  <p>The obvious test for a home - "find a run of zero bytes" - is wrong. A region can be solid zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table the game indexes by id: ask for an entry past the real end and the reader returns the injected bytes.</p>
+  <p>Looking for a run of zero bytes is not enough. A region can be all zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table that the game indexes by id. If the game then asks for an entry past the real end, it reads the injected bytes as data.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 272" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top strip: three real table entries followed by a zero region holding the injected routine; an index arrow past the table's end reads the routine as data. Bottom strip: a region no instruction reads, the only safe home">
       <title>A zero run that passes an all-zero check but is still read as table padding</title>
@@ -112,40 +112,40 @@
       <rect x="20" y="206" width="660" height="40" class="zd-ok"/><text x="350" y="226" class="zd-cell">injected routine</text>
       <text x="680" y="264" class="zd-good" text-anchor="end">no instruction ever reads it</text>
     </svg>
-    <figcaption>An all-zero check is satisfied either way. The only safe home is one a read-watchpoint in a live emulator never fires on.</figcaption>
+    <figcaption>Both regions pass an all-zero check. Only a region on which a read-watchpoint in a live emulator never fires is safe.</figcaption>
   </figure>
-  <p>The reliable test is <strong>whether any instruction reads the bytes at run time</strong>. The final homes are chosen by arming a read-watchpoint (a debugger trap that fires when any instruction reads the address) on each candidate under the PCSX-Redux emulator and exercising the worst cases - an item use, a victory pose, a summon cast - and keeping only the runs nothing touches. The structural table-overlap guard stays as a first filter; the watchpoint is the proof.</p>
+  <p>The reliable test is <strong>whether any instruction reads the bytes at run time</strong>. The final regions were chosen by setting a read-watchpoint (a debugger trap that fires when any instruction reads the address) on each candidate under the PCSX-Redux emulator. The worst cases were then played: an item use, a victory pose and a summon cast. Only the runs that nothing read were kept. The table-overlap guard is still the first filter, and the watchpoint gives the proof.</p>
 </section>
 
 <section class="doc-section" id="gap-map">
   <h2>Space shared between patches</h2>
-  <p>Every code-hook feature and two data blobs share one 1024-byte run, and four small verified-dead regions hold the rest. The first of the four, arena 1, is the 256 bytes at <code>0x8007AE00</code> in that run; the other three sit elsewhere in the executable. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
+  <p>Every code-hook feature and two data blobs share one 1024-byte run, and four small regions that were verified as dead hold the rest. The first of the four, arena 1, is the 256 bytes at <code>0x8007AE00</code> in that run; the other three are elsewhere in the executable. Each feature checks that its slot is all zero before writing, so features in different slots can be combined. The space is too small for a whole interactive screen, which goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
   <table class="layout">
-    <thead><tr><th>VA</th><th>Tenant</th><th>Size</th><th>Kind</th></tr></thead>
+    <thead><tr><th>VA</th><th>Used by</th><th>Size</th><th>Kind</th></tr></thead>
     <tbody>
       <tr><td><code>0x8007AB40</code></td><td>Seru Bell name string (<code>--unused-items</code>, the string variant)</td><td>10 B</td><td>data</td></tr>
       <tr><td><code>0x8007AB80</code></td><td>bonus-equipment routine + id table (<code>--equipment-drops</code>)</td><td>~128 B</td><td>code</td></tr>
       <tr><td><code>0x8007ACA0</code></td><td>enemy-ally charm routine (<code>--enemy-ally</code>)</td><td>~76 B</td><td>code</td></tr>
       <tr><td><code>0x8007AD00</code></td><td>run-away-EXP routine (<code>--flee-exp</code>)</td><td>~237 B</td><td>code</td></tr>
       <tr><td><code>0x8007AE00</code></td><td>arena 1: shiny Seru / Super-Art menu / arts-AP hooks / the <a href="g-ram-payload-carrier.html">tier G</a> loader stub (mutually exclusive)</td><td>256 B</td><td>code</td></tr>
-      <tr><td><code>0x8007AF00</code></td><td>Seru-trade config blob (<code>--seru-trade</code>, the config variant) - engine-facing, inert on hardware</td><td>24 B</td><td>data</td></tr>
+      <tr><td><code>0x8007AF00</code></td><td>Seru-trade config blob (<code>--seru-trade</code>, the config variant) , read by the port's engine and ignored on hardware</td><td>24 B</td><td>data</td></tr>
       <tr><td><code>0x80077728</code></td><td>gap 1: shiny-Seru setup, capture, bitmap, banner string</td><td>256 B</td><td>code + data</td></tr>
       <tr><td><code>0x8007AFF8</code></td><td>arena 2: a dead pocket between two sound tables</td><td>72 B</td><td>code</td></tr>
       <tr><td><code>0x80078A88</code></td><td>slot 6: padding between the <code>0x80078xxx</code> tables</td><td>68 B</td><td>code</td></tr>
     </tbody>
   </table>
-  <p>Shiny Seru alone occupies 618 of the 652 bytes across the four verified-dead regions, which is why it is mutually exclusive with the features that need the same arenas.</p>
+  <p>Shiny Seru alone occupies 618 of the 652 bytes across the four verified-dead regions, so it cannot be combined with the features that need the same arenas.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>Facts and tests</h2>
   <dl class="kv">
-    <dt>Host</dt><dd>A 1024-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the 256 bytes at <code>0x8007AE00</code> in that run and the other three lie elsewhere in the executable</dd>
+    <dt>Location</dt><dd>A 1024-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the 256 bytes at <code>0x8007AE00</code> in that run and the other three lie elsewhere in the executable</dd>
     <dt>Detour</dt><dd>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays them and jumps back</dd>
-    <dt>Edit class</dt><dd>In place, same size; consumes reclaimed rodata - a finite, shared resource</dd>
+    <dt>Edit class</dt><dd>In place, same size; uses reclaimed rodata, which is limited and shared</dd>
     <dt>Mods</dt><dd><code>--equipment-drops</code> &middot; <code>--flee-exp</code> &middot; <code>--enemy-ally</code> &middot; <code>--shiny-seru</code></dd>
     <dt>Guards</dt><dd>Hook-site words must match the USA build; every target must be all-zero; no target may overlap a catalogued table; routine VAs must be word-aligned</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - byte/disassembly oracles plus emulator playtests; no engine runtime oracle (the from-scratch engine cannot execute injected MIPS)</dd>
+    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> Byte and disassembly oracles plus emulator playtests; no engine runtime oracle, because the port's engine cannot execute injected MIPS</dd>
     <dt>Oracles</dt><dd><code>equipment_drops_real.rs</code> &middot; <code>flee_exp_real.rs</code> &middot; <code>enemy_ally_real.rs</code> &middot; <code>shiny_seru_real.rs</code></dd>
   </dl>
 </section>
@@ -161,7 +161,7 @@
       <tr><td>Charm bits <code>0x380</code> flip a target's side</td><td>Action-machine target selection on <code>actor+0x16E</code>; victory check <code>andi v0,v0,0x4</code> at <code>0x801E6638</code></td><td><a href="../../subsystems/battle-action.html">battle-action</a></td></tr>
       <tr><td>Party is hard-wired to three slots</td><td>Setup loop <code>FUN_800513F0</code> bounded <code>&lt; 3</code>; meshes and HUD exist for slots 0-2 only</td><td><a href="../../subsystems/battle.html">battle</a></td></tr>
       <tr><td>The four dead regions are unread</td><td>PCSX-Redux read-watchpoints across item use, victory pose and summon cast</td><td><a href="../../tooling/pcsx-redux-automation.html">pcsx-redux-automation</a></td></tr>
-      <tr><td>Hand-assembled bytes are what the oracle expects</td><td>Disc oracles decode the detour + routine + table and check every touched sector</td><td><a href="../../tooling/randomizer.html">randomizer</a></td></tr>
+      <tr><td>The hand-assembled bytes match what the oracle expects</td><td>Disc oracles decode the detour + routine + table and check every touched sector</td><td><a href="../../tooling/randomizer.html">randomizer</a></td></tr>
     </tbody>
   </table>
 </section>
@@ -169,28 +169,28 @@
 <details class="disclosure">
   <summary>History: the three tables that read the injected bytes</summary>
   <div class="disclosure-body">
-    <p>Three earlier homes passed the all-zero check and were still read at runtime as table padding: the victory mouth-override table at <code>0x80077E80</code> (a garbled mouth during the victory pose), the battle-overlay move-power table at <code>0x801F4F5C</code> (six attack ids read code as power and texture values), and the SsAPI sound tables around <code>0x800794F0</code> (an item-use sound never reported done, so the tutorial fight froze on a Healing Leaf). </p>
-    <p>The first two were caught by the table-overlap guard; the third table was not yet catalogued. Read-watch verification replaced "is it in a known table" as the acceptance test.</p>
+    <p>Three earlier locations passed the all-zero check and were still read at runtime as table padding: the victory mouth-override table at <code>0x80077E80</code> (a garbled mouth during the victory pose), the battle-overlay move-power table at <code>0x801F4F5C</code> (six attack ids read code as power and texture values), and the SsAPI sound tables around <code>0x800794F0</code> (an item-use sound never reported done, so the tutorial fight froze on a Healing Leaf). </p>
+    <p>The table-overlap guard caught the first two; the third table was not yet catalogued. The acceptance test is now read-watch verification instead of a check against known tables.</p>
   </div>
 </details>
 
 <details class="disclosure">
   <summary>History: the shiny flag in the level byte</summary>
   <div class="disclosure-body">
-    <p>Retail keeps a captured Seru as an <code>(id, level)</code> pair with no spare field. An early design hid the shiny flag in the unused high bit of the level byte; one shared routine (<code>FUN_800402F4</code>, spell level-up + display) read the level unmasked and rendered the "grew to level N" box blank. </p>
-    <p>The flag moved to a parallel per-Seru byte array in a reclaimed run of the character record, with a small hook mirroring the game's insert-at-front spell-list shift. A free bit in a live field is free only if you control every reader, and on a finished disc you usually do not.</p>
+    <p>Retail keeps a captured Seru as an <code>(id, level)</code> pair with no spare field. An early design stored the shiny flag in the unused high bit of the level byte. One shared routine (<code>FUN_800402F4</code>, spell level-up + display) read the level without masking that bit, and the "grew to level N" box was blank. </p>
+    <p>The flag moved to a parallel per-Seru byte array in a reclaimed run of the character record, with a small hook that shifts it the same way the game shifts the spell list when it inserts at the front. An unused bit in a field the game reads is safe to use only if you control every reader, and on a finished disc you usually do not.</p>
   </div>
 </details>
 
 <details class="disclosure">
-  <summary>Details: the R3000 traps (the PlayStation's CPU)</summary>
+  <summary>Details: common mistakes on the R3000 (the PlayStation's CPU)</summary>
   <div class="disclosure-body">
     <ul>
-      <li>Load-delay slot: a value loaded by <code>lw</code> is not usable in the very next instruction; a replayed displaced pair that depended on that spacing must keep it.</li>
-      <li>Jump alignment: <code>j</code> drops the target's low two bits, so a routine placed at an unaligned zero-run start jumps into the middle of a word. Every routine VA is rounded up to a word boundary; only byte-addressed data may sit unaligned.</li>
-      <li>Capturable set at patch time: no retail field says "this enemy is a Seru", so the shiny allowlist is built from the disc's own monster names - every enemy named after a player Seru-magic - and baked into a bitmap the setup routine indexes by id.</li>
+      <li>Load-delay slot: a value loaded by <code>lw</code> cannot be used in the next instruction. If the displaced pair depended on that spacing, the replayed pair must keep it.</li>
+      <li>Jump alignment: <code>j</code> drops the target's low two bits, so a routine placed at an unaligned zero-run start jumps into the middle of a word. Every routine VA is rounded up to a word boundary; only byte-addressed data may be unaligned.</li>
+      <li>Capturable set at patch time: no retail field says "this enemy is a Seru", so the shiny allowlist is built from the monster names on the disc. It has every enemy named after a player Seru-magic, stored as a bitmap that the setup routine indexes by id.</li>
     </ul>
-    <p>The from-scratch engine pays none of this: there the same feature is a set of <code>(character, spell)</code> pairs and a <code>&times;1.35</code> in the damage kernel.</p>
+    <p>None of this applies to the port's engine, where the same feature is a set of <code>(character, spell)</code> pairs and a <code>&times;1.35</code> in the damage kernel.</p>
   </div>
 </details>
 
@@ -199,9 +199,9 @@
   <div class="disclosure-body">
     <ol>
       <li>Find a hook site at the right control-flow moment; record the two words it displaces.</li>
-      <li>Choose a home: all-zero, outside every catalogued table, read-watch-verified, word-aligned, and sized for the routine.</li>
+      <li>Choose a location that is all-zero, outside every catalogued table, read-watch-verified, word-aligned, and sized for the routine.</li>
       <li>Replay the displaced pair inside the routine; guard every write as dead space.</li>
-      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it). If the routine is screen-sized, it has outgrown the gap - go to <a href="f-overlay-dead-region.html">tier F</a>.</li>
+      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it). If the routine is as large as a whole screen's code, the gap is too small; use <a href="f-overlay-dead-region.html">tier F</a>.</li>
     </ol>
   </div>
 </details>

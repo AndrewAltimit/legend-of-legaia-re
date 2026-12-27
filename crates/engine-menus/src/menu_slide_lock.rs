@@ -375,6 +375,25 @@ impl MenuSlideLock {
         }
     }
 
+    /// The rest of the frame whose press used a Door: its handler runs the
+    /// exit's program itself, on the press, and waits the latch out in its
+    /// own next phase, where a cancel on the root list requests the exit
+    /// screen and closes the windows a frame later.
+    ///
+    /// REF: FUN_801D8A58 (`0x801D8B14..0x801D8B3C`), FUN_801D8B90
+    /// (`0x801D8CD8..0x801D8CF0`)
+    pub fn exit_on_press(
+        &mut self,
+        widgets: &mut MenuWidgetState,
+        scripts: &MenuWidgetScripts,
+        frame_delta: u8,
+    ) {
+        self.seen = Some(MenuScreen::at(SUBSCREEN_EXIT));
+        self.frames = 0;
+        self.enter(widgets, scripts, SUBSCREEN_EXIT);
+        widgets.step_motion(frame_delta);
+    }
+
     /// `subscreen`'s phase 0.
     fn enter(&mut self, widgets: &mut MenuWidgetState, scripts: &MenuWidgetScripts, subscreen: u8) {
         // The Throw Out list is the Use list's window under its own id: phase
@@ -444,6 +463,7 @@ mod tests {
             shop_sell_away: Vec::new(),
             programs: Vec::new(),
             lock_programs: vec![
+                (0x801E_4A78, vec![0x05, 0, 0, 0, 0, 0, 0, 0]),
                 (0x801E_4BC0, open(50)),
                 (0x801E_4F18, open(43)),
                 (0x801E_4F2C, vec![0x01, 46, 0, 0, 0, 0, 0, 0]),
@@ -589,6 +609,29 @@ mod tests {
             assert_eq!(pad, opened + 12, "{f:?}");
             assert!(f.iter().all(|&(_, items, wind)| !(items && wind)));
         }
+    }
+
+    /// A used Door closes the windows on its own press, a frame ahead of a
+    /// cancel, which asks for the exit screen and closes them on the next.
+    #[test]
+    fn a_used_door_starts_the_close_on_its_press() {
+        let (mut lock, mut w, s) = (MenuSlideLock::default(), widgets(), scripts());
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x06), 20);
+        assert!(w.closing_origins().is_empty());
+        lock.exit_on_press(&mut w, &s, 1);
+        assert_eq!(lock.screen(), Some(MenuScreen::at(SUBSCREEN_EXIT)));
+        let leaving: Vec<_> = w.closing_origins().iter().map(|c| c.0).collect();
+        assert_eq!(leaving, [15], "on its way already");
+        // The exit screen that follows is the one already running.
+        let mut n = 0;
+        while !lock.frame(&mut w, Some(&s), Some(MenuScreen::at(SUBSCREEN_EXIT)), 1) {
+            n += 1;
+            assert!(n < 40);
+        }
+        assert!(
+            w.closing_origins().is_empty(),
+            "all off when the pad returns"
+        );
     }
 
     #[test]

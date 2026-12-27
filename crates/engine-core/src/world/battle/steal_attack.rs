@@ -220,8 +220,24 @@ impl World {
         &mut self,
         outcome: legaia_engine_cast::cast_arm_ticks::StealOutcome,
     ) {
-        let text = legaia_engine_cast::cast_arm_ticks::steal_caption(outcome, |item| {
-            self.cast_item_name(item)
+        use legaia_engine_cast::cast_arm_ticks::StealOutcome;
+        use legaia_ui_formats::battle_ui_strings::{BattleUiLabel as L, named_line};
+        // The disc's own lines; the port's wording without the module.
+        let own = |l: L| self.battle.ui_strings.get(l);
+        let text = match outcome {
+            StealOutcome::BagEmpty => own(L::CastStealNothing).map(str::to_string),
+            StealOutcome::FromMonster { hit: false, .. } => {
+                own(L::CastStealFailed).map(str::to_string)
+            }
+            StealOutcome::FromBag { item } => own(L::CastStealTail)
+                .map(|tail| named_line("`", &self.cast_item_name(item), tail, "")),
+            StealOutcome::FromMonster { item, .. } => own(L::CastStealMonster)
+                .map(|tail| named_line("`", &self.cast_item_name(item), tail, "")),
+        }
+        .unwrap_or_else(|| {
+            legaia_engine_cast::cast_arm_ticks::steal_caption(outcome, |item| {
+                self.cast_item_name(item)
+            })
         });
         self.raise_cast_message_bar(text);
     }

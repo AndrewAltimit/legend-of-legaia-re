@@ -435,3 +435,36 @@ fn beams_hold_their_ranges() {
         "{issues:#?}"
     );
 }
+
+/// A press that can fall silent is warned about: a bare talk, a gate and a
+/// `once` each need an ungated idle line under them.
+#[test]
+fn a_press_that_can_do_nothing_warns_until_it_has_an_idle_line() {
+    let silent = |map: &str| {
+        let issues = validate(&pack(map));
+        assert!(errors(&issues).is_empty(), "{issues:#?}");
+        issues
+            .iter()
+            .filter(|i| i.message.contains("a press here can do nothing"))
+            .count()
+    };
+    let at = "press = true\nrect = [1, 2, 1, 2]\n";
+    let line = "event = { kind = \"dialog\", line = \"hello\" }\n";
+    for (n, body) in [
+        (
+            1,
+            "event = { kind = \"talk\", npc = \"elder\" }\n".to_string(),
+        ),
+        (1, format!("{line}once = true\n")),
+        (1, format!("{line}requires = {{ flags = [\"f\"] }}\n")),
+        (0, line.to_string()),
+    ] {
+        let map = format!("{MAP}\n[[triggers]]\n{at}{body}");
+        assert_eq!(silent(&map), n, "{body}");
+        let map = format!("{map}\n[[triggers]]\n{at}{line}idle = true\n");
+        assert_eq!(silent(&map), 0, "{body} with an idle line");
+    }
+    let walk_on = format!("{MAP}\n[[triggers]]\nrect = [1, 2, 1, 2]\n{line}idle = true\n");
+    let e = errors(&validate(&pack(&walk_on)));
+    assert!(e.iter().any(|m| m.contains("`press = true`")), "{e:#?}");
+}

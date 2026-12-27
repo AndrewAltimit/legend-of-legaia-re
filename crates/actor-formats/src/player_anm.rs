@@ -181,7 +181,7 @@ impl PlayerAnmRecord {
 
 /// A single decoded player-ANM bundle (one type-0x05 section's worth of
 /// records).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PlayerAnmBundle {
     /// `count` from the container header.
     pub record_count: u32,
@@ -400,6 +400,28 @@ impl PlayerAnmBundle {
         };
         let next = self.bone_transform(record_index, next_frame, bone_index)?;
         Some(blend_bone_transform(cur, next, frac))
+    }
+
+    /// What sampling bone `bone_index` at `cursor` costs the frame blender
+    /// ([`sampler_cycles`]).
+    pub fn sample_cycles(
+        &self,
+        record_index: usize,
+        cursor: i16,
+        hold_at_end: bool,
+        bone_index: usize,
+    ) -> Option<u32> {
+        let rec = self.record(record_index).ok()?;
+        let last = (rec.frame_count as usize).checked_sub(1)?;
+        let frame = ((cursor >> 4).max(0) as usize).min(last);
+        let (at, next) = match (frame < last, hold_at_end) {
+            (true, _) => (NextEntry::Following, frame + 1),
+            (false, true) => (NextEntry::Held, frame),
+            (false, false) => (NextEntry::First, 0),
+        };
+        let cur = self.bone_transform(record_index, frame, bone_index)?;
+        let next = self.bone_transform(record_index, next, bone_index)?;
+        Some(sampler_cycles(&cur, rec.blends().then_some(&next), at))
     }
 
     /// Every bone of record `record_index` through [`Self::sample_bone`] - the
@@ -669,6 +691,69 @@ pub fn blend_bone_transform(cur: BoneTransform, next: BoneTransform, frac: i32) 
         r_y: r_y as i32,
         r_z: r_z as i32,
     }
+}
+
+/// Where the frame blender finds the entry it blends toward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NextEntry {
+    /// The clip's next frame.
+    Following,
+    /// The clip's first frame, past its last.
+    First,
+    /// The last frame itself, under the clamp bit.
+    Held,
+}
+
+/// What one call of the frame blender costs in PCSX-Redux interpreter cycles
+/// (`2` an instruction, `1` a data access), counted off its disassembly: the
+/// entry it picks, each translation it sign-extends, and on a clip with the
+/// blend gate the three angle calls and the retry past
+/// [`EULER_FLIP_THRESHOLD`]. `next` is the entry of `at` on a clip with the
+/// gate and `None` without it. The blender ignores the cursor's fraction
+/// here: a zero one costs what any other does.
+///
+/// REF: FUN_8001BE80, FUN_8001D088
+pub fn sampler_cycles(cur: &BoneTransform, next: Option<&BoneTransform>, at: NextEntry) -> u32 {
+    let extended = |t: &BoneTransform| -> u32 {
+        [t.t_x, t.t_y, t.t_z]
+            .iter()
+            .map(|&v| if (v as i16) < 0 { 2 } else { 0 })
+            .sum()
+    };
+    let head = match at {
+        NextEntry::Following => 56,
+        NextEntry::Held => 58,
+        NextEntry::First => 69,
+    };
+    let fixed = head + 64 + extended(cur) + 78 + 25;
+    let Some(next) = next else {
+        return fixed + 9 + 9;
+    };
+    // `FUN_8001D088`: each argument that wraps past half a turn, and the
+    // negate of a difference that is not zero. Returns the unwrapped pair.
+    let turn = |from: i32, to: i32| -> (u32, i32, i32) {
+        let (mut a, mut b) = (from & 0xFFF, to & 0xFFF);
+        let mut c = 76;
+        if a - b >= 0x800 {
+            b += 0x1000;
+            c += 4;
+        }
+        if b - a >= 0x800 {
+            a += 0x1000;
+            c += 4;
+        }
+        (c + if a == b { 0 } else { 2 }, a, b)
+    };
+    let x = turn(next.r_x, cur.r_x);
+    let y = turn(next.r_y, cur.r_y);
+    let z = turn(next.r_z, cur.r_z);
+    let sum = (x.1 - x.2).abs() + (y.1 - y.2).abs() + (z.1 - z.2).abs();
+    let retry = if sum > EULER_FLIP_THRESHOLD {
+        59 + turn(x.1 + 0x800, x.2).0 + turn(-(y.1 + 0x800), y.2).0 + turn(z.1 + 0x800, z.2).0
+    } else {
+        0
+    };
+    fixed + 123 + extended(next) + 64 + x.0 + y.0 + z.0 + retry
 }
 
 /// Find every player-ANM-shaped section in a single PROT entry.

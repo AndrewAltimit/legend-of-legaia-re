@@ -65,7 +65,7 @@
    "recording": "8dc72037d3e1"
   },
   "conc2_field_route_walk:52": {
-   "off": 1,
+   "off": 0,
    "recording": "3b39953c03b8"
   },
   "conc2_field_route_walk:76": {
@@ -73,16 +73,16 @@
    "recording": "ea3718430e5f"
   },
   "conc3_mist_night_free_displayed:64": {
-   "off": 6,
+   "off": 0,
    "recording": "d95d0ed81724"
   },
   "conc3_mist_night_free_displayed:65": {
-   "off": 5,
+   "off": 0,
    "recording": "f9c0989ef4a9"
   },
   "conc3_mist_night_free_displayed:67": {
-   "off": 6,
-   "recording": "343b916676b4"
+   "off": 0,
+   "recording": "2dd456f726cd"
   },
   "conc_field_card_boot:40": {
    "off": 0,
@@ -145,7 +145,7 @@
    "recording": "3b4e84f17bd9"
   },
   "koin1_field_route_walk:17": {
-   "off": 5,
+   "off": 0,
    "recording": "6b6f103ca97c"
   },
   "koin1_field_route_walk:55": {
@@ -153,7 +153,7 @@
    "recording": "71af24e2385b"
   },
   "koin1_field_route_walk:60": {
-   "off": 6,
+   "off": 0,
    "recording": "677ba1ccb8a9"
   },
   "koin2_field_door_hop:61": {

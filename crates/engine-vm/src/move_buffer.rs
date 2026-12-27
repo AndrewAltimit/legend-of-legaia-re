@@ -276,11 +276,26 @@ pub trait MoveBufferHost {
 ///    finishing bit ([`LANE0_SNAP_DOWN`] set) or OR's in
 ///    [`ENVELOPE_ADVANCE`] (clear).
 pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
+    envelope_tick_counted(state, frame_delta);
+}
+
+/// [`envelope_tick`] with the cycles its path takes on PCSX-Redux's
+/// interpreter scale (`2` an instruction and `1` a data access), each block of
+/// the listing counted once.
+pub fn envelope_tick_counted(state: &mut MoveBufferState, frame_delta: u8) -> u32 {
+    // The entry and the return (`0x80020740..0x80020760`, `0x80020A94`).
+    let mut cycles = 21 + 10;
     if state.env_flags & FROZEN != 0 {
-        return;
+        return cycles;
     }
+    // The INIT test, the debug word's and the advance gate's mask read.
+    cycles += 6 + 13 + 9;
 
     if state.env_flags & INIT != 0 {
+        cycles += 9 + 18;
+        if state.bone_count > 0 {
+            cycles += 6 + 26 * u32::from(state.bone_count);
+        }
         // Prime every lane to peak; arm the finishing sign-bit.
         for lane in 0..state.bone_count as usize {
             state.done_mask |= 1u32 << (lane & 0x1F);
@@ -316,9 +331,17 @@ pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
     } else {
         bc > 0 && state.lanes[bc - 1] == MoveBufferState::PEAK
     };
+    let finishing_now = state.done_mask & DONE_MASK_FINISHING != 0;
+    cycles += match (finishing_now, advance) {
+        (true, true) => 9,
+        (true, false) => 9 + 4,
+        (false, _) => 20,
+    };
     if advance {
         state.env_flags |= ENVELOPE_ADVANCE;
+        cycles += 10;
     }
+    cycles += 9 + if bc > 0 { 10 } else { 0 };
 
     // Up-ramp + down-ramp pass.
     for lane in 0..bc {
@@ -328,8 +351,20 @@ pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
         let finishing = dmask & DONE_MASK_FINISHING != 0;
         let prev_peaked = lane > 0 && dmask & (1u32 << ((lane - 1) & 0x1F)) != 0;
 
+        // The lane's test and the loop's step (`0x80020A80`).
+        cycles += 11 + 11;
+        if !peaked {
+            cycles += 4;
+        }
         // Up-ramp.
         if !peaked && !finishing {
+            cycles += 4
+                + 11
+                + match (lane, prev_peaked) {
+                    (0, _) => 20,
+                    (_, true) => 8 + 22,
+                    (_, false) => 8,
+                };
             // Lane 0 always ramps when not yet peaked; later lanes
             // ramp only after the previous lane peaked (cascade).
             if lane == 0 || prev_peaked {
@@ -341,13 +376,17 @@ pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
                 // Overshoot: clamp + mark this lane done.
                 state.lanes[lane] = MoveBufferState::PEAK;
                 state.done_mask |= bit;
+                cycles += 20;
                 if lane == bc - 1 {
+                    // The HOLD arm and the finishing arm are five each.
+                    cycles += 11 + 5 + 11;
                     if state.env_flags & HOLD == 0 {
                         state.done_mask |= DONE_MASK_FINISHING;
                     } else {
                         state.env_flags |= ENVELOPE_ADVANCE;
                     }
                     if state.env_flags & RESET_ON_COMPLETE != 0 {
+                        cycles += 9 + 2 + 14 * bc as u32 + 3;
                         for v in state.lanes[..bc].iter_mut() {
                             *v = 0;
                         }
@@ -358,16 +397,20 @@ pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
         }
 
         // Down-ramp. Skipped when HOLD is set.
+        cycles += 11;
         if state.env_flags & HOLD == 0 {
             let dmask = state.done_mask;
             let finishing = dmask & DONE_MASK_FINISHING != 0;
             let peaked = dmask & bit != 0;
+            cycles += 11 + if finishing { 6 } else { 0 };
             if finishing && peaked {
+                cycles += 11 + 11 + if lane == bc - 1 { 0 } else { 8 };
                 // Drain this lane only when the next lane has
                 // already drained (cascade goes top -> bottom).
                 let next_drained =
                     lane == bc - 1 || (state.done_mask & (1u32 << ((lane + 1) & 0x1F))) == 0;
                 if next_drained {
+                    cycles += 20;
                     let step = i32::from(state.down_velocity[lane]) * i32::from(frame_delta);
                     let new = i32::from(state.lanes[lane] as i16) - step;
                     state.lanes[lane] = new as u16;
@@ -379,10 +422,14 @@ pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
                 if state.lanes[lane] >= 0x3e81 {
                     state.lanes[lane] = 0;
                     state.done_mask &= !bit;
+                    cycles += 15;
                     if lane == 0 {
+                        cycles += 11;
                         if state.env_flags & LANE0_SNAP_DOWN == 0 {
                             state.env_flags |= ENVELOPE_ADVANCE;
+                            cycles += 5;
                         } else {
+                            cycles += 9;
                             state.done_mask &= !DONE_MASK_FINISHING;
                         }
                     }
@@ -390,6 +437,7 @@ pub fn envelope_tick(state: &mut MoveBufferState, frame_delta: u8) {
             }
         }
     }
+    cycles
 }
 
 /// Per-actor move-buffer cursor advance - port of

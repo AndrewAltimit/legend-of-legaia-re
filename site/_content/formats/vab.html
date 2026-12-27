@@ -117,11 +117,11 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>424 banks across 219 <code>PROT.DAT</code> entries. The <code>vab_01</code> block (raw TOC 1072..1194, extraction 1070..1192) is one bank per entry; extraction <code>0891</code> (<code>monster.snd</code>, filename label <code>0891_level_up</code>) is the single multi-bank archive (206 banks); most music banks ride inside <a href="scene-bundles.html">scene streaming containers</a></dd>
+    <dt>Where</dt><dd>424 banks across 219 <code>PROT.DAT</code> entries. The <code>vab_01</code> block (raw TOC 1072..1194, extraction 1070..1192) is one bank per entry; extraction <code>0891</code> (<code>monster.snd</code>, filename label <code>0891_level_up</code>) is the single multi-bank archive (206 banks); most music banks are inside <a href="scene-bundles.html">scene streaming containers</a></dd>
     <dt>Magic</dt><dd><code>0x56414270</code> - the bytes <code>pBAV</code> on disc, Sony's <code>VABp</code> read little-endian - at the bank's own offset 0, which is usually not the start of the PROT entry</dd>
     <dt>Size / stride</dt><dd>32-byte header, 16-byte program slots, 32-byte tones, 8-byte-unit sample sizes</dd>
     <dt>Parser</dt><dd><code>crates/vab</code> (<code>psx_vab</code>: header parser, extractor, SPU-ADPCM decoder; shares the filter constants with <code>crates/xa</code>); playback side <code>engine-audio::VabBank</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - standard Sony layout; the Legaia-specific rules are pinned by the bank-open and program-change routines (<a href="#how-we-know">evidence</a>) and disc-wide corpus tests</dd>
+    <dt>Confidence</dt><dd>Confirmed - standard Sony layout; the Legaia-specific rules come from the bank-open and program-change routines (<a href="#how-we-know">evidence</a>) and are tested on every bank of the disc</dd>
     <dt>Used by</dt><dd><a href="../subsystems/audio.html">Audio stack</a>, <a href="../media.html">Media player</a>, <a href="../viewer.html">Asset viewer</a></dd>
   </dl>
 </section>
@@ -131,17 +131,17 @@
   <p>The format is documented in the PsyQ SDK. A generic VAB extractor gives wrong results on this disc for the following reasons:</p>
   <ul class="bullets">
     <li>Most banks are stored in a <a href="scene-bundles.html">scene stream</a> and split over two of its chunks. Chunk 0 holds the header tables and a later chunk holds the sample bodies, so a chunk header lies between the two parts. <code>crates/vab::parse_header(buf, offset)</code> takes a starting offset for the first part; <code>vag_body_origin</code> finds the second.</li>
-    <li>Extraction filenames carry the <a href="cdname.html#numbering-space">+2 CDNAME numbering shift</a>. Identify a bank by the <code>pBAV</code> magic and the loader constant.</li>
+    <li>Extraction filenames have the <a href="cdname.html#numbering-space">+2 CDNAME numbering shift</a>. Identify a bank by the <code>pBAV</code> magic and the loader constant.</li>
     <li>A program number is not a tone-page index. There is one tone page per used program, so a program finds its page by its rank among the used programs.</li>
     <li>The VAG size table is 1-indexed. Slot 0 is a spacer, <code>0</code> in every retail bank; it is not a pitch or sample-rate field.</li>
-    <li>The sample rate is encoded in <code>center</code>. A 22.05 kHz body is authored with its <code>center</code> key an octave high. A port that also scales by 22050/44100 plays everything an octave low.</li>
+    <li>The sample rate is encoded in <code>center</code>. A 22.05 kHz sample has its <code>center</code> key an octave high. A port that also scales by 22050/44100 plays everything an octave low.</li>
   </ul>
 
 </section>
 
 <section class="doc-section" id="layout">
   <h2>Layout</h2>
-  <p>A bank is a fixed 32-byte header, a 128-slot program table, a packed run of 16-tone pages, a 256-entry sample-size table, and then the sample bodies.</p>
+  <p>A bank is a fixed 32-byte header, a 128-slot program table, the 16-tone pages, packed together, a 256-entry sample-size table, and then the sample bodies.</p>
   <h3 id="vab-header">Bank header (32 bytes)</h3>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">pBAV</span><span class="bm-size">magic</span></div>
@@ -181,9 +181,9 @@
   </div>
   <p>The parts are:</p>
   <ul class="bullets">
-    <li>Each <code>ProgAtr</code> slot carries a <code>tones</code> byte, volume, pan and reserved words retail reuses at open time.</li>
+    <li>Each <code>ProgAtr</code> slot has a <code>tones</code> byte, volume, pan and reserved words, which the game fills when it opens the bank.</li>
     <li>The pages are packed, one per used program, in slot order.</li>
-    <li>Sizes are in 8-byte units with <code>[0]</code> a spacer.</li>
+    <li>Sizes are in 8-byte units, and <code>[0]</code> is a spacer.</li>
     <li>The header part is <code>0x20 + 0x800 + 0x200&middot;ps + 0x200</code> bytes (<code>psx_vab::header_part_size</code>); the bodies follow in a different chunk, so on disc a 4-byte chunk header sits between the size table and the first sample block.</li>
     <li>The bodies are SPU-ADPCM: 16-byte blocks of 28 samples each.</li>
   </ul>
@@ -199,38 +199,38 @@
 
   <h3 id="where-vabs-sit">Location on the disc</h3>
   <ul class="bullets">
-    <li>The usual carrier is the <a href="scene-bundles.html">scene streaming</a> shape: a 4-byte chunk header, then the bank, split across two chunks.</li>
-    <li>There are 424 <code>pBAV</code> headers across 219 PROT entries. One entry, extraction <code>0891</code> (<code>monster.snd</code>), is an archive of 206 banks. Every other carrier holds one bank.</li>
-    <li>The <code>vab_01</code> block (raw TOC <code>1072..1194</code>) is the standard one-bank-per-entry layout: 121 of its 123 entries (extraction <code>1070..1192</code>) carry a bank, inside the entry's chunk stream rather than at byte 0; the last two, extraction <code>1191</code> and <code>1192</code>, are 2048-byte stubs with none.</li>
+    <li>Most banks are in the <a href="scene-bundles.html">scene streaming</a> format: a 4-byte chunk header, then the bank, split across two chunks.</li>
+    <li>There are 424 <code>pBAV</code> headers across 219 PROT entries. One entry, extraction <code>0891</code> (<code>monster.snd</code>), is an archive of 206 banks. Every other entry with a bank holds one.</li>
+    <li>The <code>vab_01</code> block (raw TOC <code>1072..1194</code>) is the standard one-bank-per-entry layout: 121 of its 123 entries (extraction <code>1070..1192</code>) have a bank, inside the entry's chunk stream and not at byte 0. The last two, extraction <code>1191</code> and <code>1192</code>, are 2048-byte stubs without one.</li>
     <li>Extraction <code>0889</code> and <code>0890</code> hold 1 and 0 banks.</li>
   </ul>
-  <p class="hint">Older counts of 207 and 203 banks for extraction <code>0889</code> and <code>0890</code>, and whole-corpus figures of 1191 headers across 239 entries, come from the expression <code>toc[p+5] - toc[p+3] + 4</code> running on into <code>0891</code>. That expression <a href="prot.html#deep-dive">is not an entry's size</a>.</p>
+  <p class="hint">Counts of 207 and 203 banks for extraction <code>0889</code> and <code>0890</code>, and of 1191 headers across 239 entries for the whole disc, are wrong. They come from the expression <code>toc[p+5] - toc[p+3] + 4</code>, which <a href="prot.html#deep-dive">is not an entry's size</a> and reads on into <code>0891</code>.</p>
 
 </section>
 
 <section class="doc-section" id="reading-a-stream-bank">
   <h2>Sample bodies</h2>
   <p>The 4-byte word in front of <code>pBAV</code> is a <a href="data-field.html">DATA_FIELD</a> chunk header <code>(type &lt;&lt; 24) | payload_len</code> with type <code>0x00</code>, and its payload length is the bank's header part only: <code>VabHdr</code>, the 128-slot program table, <code>ps</code> tone pages and the 256-slot size table.</p>
-  <p>The body chunk carries no magic. It is identified by length: <code>header_part_len + body_len == VabHdr.fsize</code>, so the body chunk is the one whose payload length is <code>fsize - header_part_len</code>. Its type byte is <code>0x01</code> in almost every bank and <code>0x03</code> in ten.</p>
+  <p>The body chunk has no magic number. It is identified by its length: <code>header_part_len + body_len == VabHdr.fsize</code>, so the body chunk is the one whose payload length is <code>fsize - header_part_len</code>. Its type byte is <code>0x01</code> in almost every bank and <code>0x03</code> in ten.</p>
   <p>The length rule holds on all 424 retail banks for the leading header, and the split over two chunks is checked for every top-level bank by the disc-gated <code>crates/vab/tests/corpus_chunk_carriage.rs</code>.</p>
   <p>The sample bodies do not start where the size table ends:</p>
   <ul class="bullets">
     <li>The position right after the size table is the body chunk's header, so the bodies start four bytes later. <code>psx_vab::parse</code> does not account for this, and the <code>byte_offset</code> it reports for each body is that chunk header's address. The data confirms the correct origin: a block's high nibble is a filter index for which only <code>0..=4</code> is legal, and from the corrected origin 100% of blocks are legal, against about chance from the uncorrected one.</li>
     <li>Six entries (<code>0886</code>, <code>1058</code>, <code>1059</code>, <code>1063</code>, <code>1064</code>, <code>1065</code>) have the SEQ chunk before the body chunk, so the bodies are thousands of bytes further on. A reader has to walk the chunks to find them.</li>
   </ul>
-  <p><code>psx_vab::vag_body_origin</code> reads the real origin off the stream, and <code>decode_vag_aligned</code>'s <code>{0, 4}</code> probe is the fallback for callers that hold only the body.</p>
+  <p><code>psx_vab::vag_body_origin</code> finds the real origin from the stream. For callers that have only the body, <code>decode_vag_aligned</code> tries the offsets <code>{0, 4}</code>.</p>
   <h3 id="two-wrongs">Six entries with matching offsets</h3>
   <p>Some callers contain a second four-byte error that cancels the one in <code>parse</code>. The two have to be corrected together. The details are under <a href="#case-notes">case notes</a>. In the port, <code>crates/vab</code> has three entry points, and using the wrong one gives wrong samples without an error:</p>
 
   <div class="table-wrap"><table>
     <thead><tr><th>Entry point</th><th>Use when</th></tr></thead>
     <tbody>
-      <tr><td><code>parse(buf, offset)</code></td><td>The bank sits at a known offset and the caller compensates for the body origin itself (its body spans are the chunk-header address)</td></tr>
-      <tr><td><code>parse_in_stream(buf, stream_start)</code></td><td>The bank is inside a DATA_FIELD stream; spans come back already resolved</td></tr>
+      <tr><td><code>parse(buf, offset)</code></td><td>The bank is at a known offset and the caller corrects the body origin itself (the body spans start at the chunk header)</td></tr>
+      <tr><td><code>parse_in_stream(buf, stream_start)</code></td><td>The bank is inside a DATA_FIELD stream; the returned spans are already correct</td></tr>
       <tr><td><code>vag_body_origin_at(buf, vab_offset)</code></td><td>Only the body origin is needed, from a buffer that may start at <code>pBAV</code></td></tr>
     </tbody>
   </table></div>
-  <p><code>vag_body_origin_at</code> finds the body chunk by walking forward from the end of the header part, so it needs no chunk-0 header and works on a buffer that starts at <code>pBAV</code>. The <code>pBAV</code> magic tells a consumer which buffer convention it was handed. <code>parse</code>'s own spans stay where they are: several callers compensate with a hard-coded <code>+4</code> of their own.</p>
+  <p><code>vag_body_origin_at</code> finds the body chunk by walking forward from the end of the header part, so it needs no chunk-0 header and works on a buffer that starts at <code>pBAV</code>. The caller can check for the <code>pBAV</code> magic to see which kind of buffer it has. <code>parse</code> still returns its uncorrected spans, because several callers add a hard-coded <code>+4</code> themselves.</p>
 </section>
 
 <section class="doc-section" id="multi-bank">
@@ -253,10 +253,10 @@
   <details class="disclosure">
     <summary>How the game reads one bank</summary>
     <div class="disclosure-body">
-  <p>Each bank is a two-chunk stream in the shape above, then a zero terminator, then sector slack the builder left its previous buffer contents in (banks 61 and 62 carry bank 60's bytes from the same buffer offset). Nothing reads past <code>fsize</code>.</p>
-  <p>The reader is <code>FUN_8003E104(bank, slot, dest)</code>: it checks <code>bank</code> against the count word, forms <code>start</code> and <code>end</code> from <code>table[bank]</code> / <code>table[bank + 1]</code>, and shifts both left by 11 (<code>ghidra/scripts/funcs/8003e104.txt</code>). The check only prints &ldquo;ERR monster over&rdquo; (<code>0x8003E14C</code>) and falls through, so a bank at or past the count still reads, off whatever words follow the table. The port's kernel is <code>vab_multi_bank::bank_read</code>, run against the routine by the retail kernel differential. Its three callers pass <code>monster_id - 1</code>.</p>
-  <p>The index is resident at <code>0x801C8980</code> because the boot image stages it: PROT <code>0895</code> reads one sector of raw TOC <code>0x37D</code> (= extraction 891) and <code>memcpy</code>s <code>0x400</code> bytes of it there.</p>
-  <p>The parser is <code>legaia_container_formats::vab_multi_bank</code>; the whole entry accounts structurally in <a href="../tooling/byte-accounting.html">byte accounting</a>.</p>
+  <p>Each bank is a two-chunk stream as described above, then a zero terminator. The rest of the last sector contains old data from the buffer of the tool that built the file (banks 61 and 62 have bank 60's bytes there, from the same buffer offset). Nothing reads past <code>fsize</code>.</p>
+  <p>The reader is <code>FUN_8003E104(bank, slot, dest)</code>: it checks <code>bank</code> against the count word, takes <code>start</code> and <code>end</code> from <code>table[bank]</code> / <code>table[bank + 1]</code>, and shifts both left by 11 (<code>ghidra/scripts/funcs/8003e104.txt</code>). The check only prints &ldquo;ERR monster over&rdquo; (<code>0x8003E14C</code>) and continues, so a bank number at or past the count still causes a read, with the words after the table as its limits. The port's version is <code>vab_multi_bank::bank_read</code>, which is tested against the original routine. Its three callers pass <code>monster_id - 1</code>.</p>
+  <p>The index is in RAM at <code>0x801C8980</code>. The boot code loads it there: PROT <code>0895</code> reads one sector of raw TOC <code>0x37D</code> (= extraction 891) and <code>memcpy</code>s <code>0x400</code> bytes of it there.</p>
+  <p>The parser is <code>legaia_container_formats::vab_multi_bank</code>. Every byte of the entry is explained in <a href="../tooling/byte-accounting.html">byte accounting</a>.</p>
     </div>
   </details>
 </section>
@@ -264,41 +264,41 @@
 <section class="doc-section" id="program-slots-vs-tone-pages">
   <h2>Program slots and tone pages</h2>
   <p>A SEQ ProgramChange (or an SFX descriptor) names a <strong>program number</strong>, which indexes the 128-slot <code>ProgAtr</code> table directly. The tone pages that follow are <em>packed</em>: one 16-tone page per program whose <code>tones</code> byte is non-zero, <code>ps</code> pages in total, in slot order.</p>
-  <p>A program finds its page by its rank among the used slots, not by its own number. 66 of the 218 wrapped banks (43 of the 77 <code>music_01</code> banks) leave gaps in their program numbers. If pages are indexed by the raw program number, most instruments of those banks play with the wrong tone or not at all.</p>
+  <p>To find a program's page, count the used slots before it; its own number is not the page index. 66 of the 218 wrapped banks (43 of the 77 <code>music_01</code> banks) leave gaps in their program numbers. If pages are indexed by the raw program number, most instruments of those banks play with the wrong tone or not at all.</p>
   <ul class="bullets">
-    <li>Retail builds the rank map once, at bank open: <code>FUN_80068D94</code> (<code>SsVabOpenHead</code>) walks the full <code>ProgAtr</code> table writing the running used-program count into each slot's <code>+8</code> reserved word, and the program-change handler <code>FUN_80068B98</code> reads that byte back as the page index (<a href="#how-we-know">evidence</a>).</li>
-    <li>The open also stashes each VAG's SPU address <code>&gt;&gt; 3</code> into the <code>+0xC</code> / <code>+0xE</code> reserved slots.</li>
-    <li>In the port, <code>engine-audio::VabBank::upload</code> expands pages into slot space. The rule is checked on every bank by the disc-gated <code>engine-audio/tests/real_vab_program_mapping.rs</code>.</li>
+    <li>The game computes this rank once, when it opens the bank: <code>FUN_80068D94</code> (<code>SsVabOpenHead</code>) goes through the full <code>ProgAtr</code> table and writes the number of used programs so far into each slot's <code>+8</code> reserved word. The program-change handler <code>FUN_80068B98</code> reads that byte as the page index (<a href="#how-we-know">evidence</a>).</li>
+    <li><code>SsVabOpenHead</code> also stores each VAG's SPU address <code>&gt;&gt; 3</code> into the <code>+0xC</code> / <code>+0xE</code> reserved slots.</li>
+    <li>In the port, <code>engine-audio::VabBank::upload</code> stores the pages by program number. The rule is checked on every bank by the disc-gated <code>engine-audio/tests/real_vab_program_mapping.rs</code>.</li>
   </ul>
   <details class="disclosure">
-    <summary>The unused-slot alias</summary>
+    <summary>Selecting an unused slot</summary>
     <div class="disclosure-body">
-      <p>Retail stores the rank counter <em>before</em> the used check increments it, so a program-change to an unused slot borrows the <em>next</em> used slot's page while keeping its own mvol/mpan.</p>
-      <p>The alias is not audible in the score, because a note-on searches the page for covering tones only <code>ProgAtr.tones</code> rows deep, and that count is the slot's own byte: <code>FUN_80066308</code> stages <code>ProgAtr[prog]+0</code> at <code>0x801CE348</code> (<code>0x80066474..0x80066484</code>) and <code>FUN_80068568</code> loops over exactly that many rows. An unused slot's count is zero, so its notes key no voice.</p>
-      <p>Some retail music selects unused slots: PROT 868 program 5 and PROT 996 program 19 (<code>engine-audio/tests/real_seq_program_change_coverage.rs</code> pins the census). A breakpoint census of PROT 996 (<code>uru</code>, BGM <code>2008</code>) sees the program-19 note reach no voice allocation between its neighbours'.</p>
-      <p>The engine keeps the alias and keys from <code>VabProgram::key_range_tones</code>, the first <code>key_tones</code> rows. A change past the last used slot reads garbage beyond the tone region in retail; the port leaves that slot an empty page, so those voices are silent.</p>
+      <p>The game stores the count <em>before</em> it checks whether the slot is used and increments it. A program change to an unused slot therefore selects the <em>next</em> used slot's page, with the unused slot's own mvol/mpan.</p>
+      <p>This cannot be heard. A note-on searches only the first <code>ProgAtr.tones</code> rows of the page, and that count is the slot's own byte: <code>FUN_80066308</code> stores <code>ProgAtr[prog]+0</code> at <code>0x801CE348</code> (<code>0x80066474..0x80066484</code>) and <code>FUN_80068568</code> loops over that many rows. An unused slot's count is zero, so its notes start no voice.</p>
+      <p>Some retail music selects unused slots: PROT 868 program 5 and PROT 996 program 19 (<code>engine-audio/tests/real_seq_program_change_coverage.rs</code> checks the full list). In a run of PROT 996 (<code>uru</code>, BGM <code>2008</code>) with breakpoints, the notes before and after the program-19 note each allocate a voice, and the program-19 note does not.</p>
+      <p>The port selects the same page and also searches only the first <code>key_tones</code> rows (<code>VabProgram::key_range_tones</code>). For a slot after the last used one, the original reads unrelated data past the tone region. The port gives that slot an empty page, so those voices are silent.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="tone-attributes">
   <h2>Tone attributes</h2>
-  <p>Each 32-byte tone (<code>VagAtr</code>) carries the standard Sony fields. A disc-wide census of every tone (424 banks, about 23k tones; <code>engine-audio/tests/real_vab_tone_attributes.rs</code>) fixes which of them the retail data populates:</p>
+  <p>Each 32-byte tone (<code>VagAtr</code>) has the standard Sony fields. A test over every tone on the disc (424 banks, about 23k tones; <code>engine-audio/tests/real_vab_tone_attributes.rs</code>) shows which of them the retail data uses:</p>
   <table>
-    <thead><tr><th>Field</th><th>Role in playback</th><th>Retail data</th></tr></thead>
+    <thead><tr><th>Field</th><th>Use in playback</th><th>Retail data</th></tr></thead>
     <tbody>
       <tr><td><code>vol</code> / <code>pan</code></td><td>Per-tone mix</td><td>Used</td></tr>
       <tr><td><code>center</code> / <code>shift</code></td><td>Key to pitch, including the sample rate</td><td>Used</td></tr>
       <tr><td><code>min</code> / <code>max</code></td><td>Note range that selects the tone</td><td>Used</td></tr>
       <tr><td><code>adsr1</code> / <code>adsr2</code></td><td>Envelope</td><td>Used</td></tr>
-      <tr><td><code>pbmin</code> / <code>pbmax</code></td><td>Pitch-bend range in semitones (<code>pbmin</code> down, <code>pbmax</code> up); the sequencer scales a <code>0xEn</code> wheel event by the <em>sounding tone's</em> range (<code>VabBank::bent_pitch</code>)</td><td>Only some tones carry a non-zero range. The common value is 2 (the GM default, &plusmn;2 semitones); a few tones at 4 / 12 / 24 / 40; a <code>(0, 0)</code> tone does not bend above centre</td></tr>
+      <tr><td><code>pbmin</code> / <code>pbmax</code></td><td>Pitch-bend range in semitones (<code>pbmin</code> down, <code>pbmax</code> up); the sequencer scales a <code>0xEn</code> wheel event by the <em>sounding tone's</em> range (<code>VabBank::bent_pitch</code>)</td><td>Only some tones have a non-zero range. The common value is 2 (the GM default, &plusmn;2 semitones); a few tones at 4 / 12 / 24 / 40; a <code>(0, 0)</code> tone does not bend above centre</td></tr>
       <tr><td><code>vibw</code> / <code>vibt</code></td><td>Vibrato</td><td>Always zero - no LFO needed</td></tr>
       <tr><td><code>porw</code> / <code>port</code></td><td>Portamento</td><td>Always zero</td></tr>
     </tbody>
   </table>
   <h3 id="center-shift-is-the-whole-pitch">Sample rate in <code>center</code> / <code>shift</code></h3>
-  <p><code>center</code> is the key at which the tone plays at unity: SPU pitch <code>0x1000</code>, 44.1 kHz - and <code>shift</code> raises it by <code>shift/128</code> of a semitone (positive, quantised to 1/16 by the driver).</p>
-  <p>The sample rate of a VAG body is stored only through <code>center</code>. The bank header has no per-sample rate, and the size table's leading spacer is not one either. A 22.05 kHz body has <code>center</code> twelve semitones above the key it should sound at. Multiplying the key-on pitch by <code>22050/44100</code> in addition to <code>note - center</code> applies the conversion twice and plays every voice an octave low.</p>
+  <p><code>center</code> is the key at which the tone plays at SPU pitch <code>0x1000</code>, 44.1 kHz. <code>shift</code> raises the pitch by <code>shift/128</code> of a semitone (always positive; the driver rounds it to steps of 1/16).</p>
+  <p>The sample rate of a VAG body is stored only in <code>center</code>. The bank header has no per-sample rate, and the first word of the size table is not one either. A 22.05 kHz body has <code>center</code> twelve semitones above the key it should sound at. Multiplying the key-on pitch by <code>22050/44100</code> in addition to <code>note - center</code> applies the conversion twice and plays every voice an octave low.</p>
   <p>The full key-on pitch calculation, both key-on paths and the table they index: <a href="../subsystems/audio.html#pitch-law">audio &sect; key-on pitch law</a>. <code>crates/vab</code>'s WAV writer uses a fixed 22050 for standalone extraction, which does not affect playback.</p>
 </section>
 
@@ -313,9 +313,9 @@
   <p>A caller that slices the buffer at the bank makes an error of four bytes in the opposite direction to the one in <code>parse</code>.</p>
   <ol class="bullets">
     <li>A caller that parses at the bank (<code>parse(entry, 4)</code>) gets spans that are absolute in <code>entry</code>.</li>
-    <li>It then hands the upload a buffer re-sliced at the bank, so every span is indexed four bytes too far on.</li>
-    <li>The parsed origin is short by the same four bytes, so on 212 of the 218 stream-carried banks the two errors land on the same byte.</li>
-    <li>On the six entries with the SEQ chunk first they do not. There the upload reads inside the SEQ chunk and puts a slice of the sequence into SPU RAM as a sample body, which measures as a legal-filter share of roughly a coin flip against 100% at the resolved origin.</li>
+    <li>It then passes the upload a buffer that starts at the bank, so every span is read four bytes too far on.</li>
+    <li>The parsed origin is too low by the same four bytes, so for 212 of the 218 banks in streams the two errors cancel.</li>
+    <li>In the six entries with the SEQ chunk first they do not. There the upload reads inside the SEQ chunk and copies part of the sequence into SPU RAM as a sample. Only about half of its blocks have a legal filter, compared with 100% at the correct origin.</li>
   </ol>
 </section>
 
@@ -324,13 +324,13 @@
   <p>The layout is the standard Sony one. The Legaia-specific rules are established by the bank-open and program-change routines and by tests over every bank on the disc.</p>
   
   <div class="table-wrap"><table>
-    <thead><tr><th>Evidence</th><th>What it establishes</th></tr></thead>
+    <thead><tr><th>Evidence</th><th>What it shows</th></tr></thead>
     <tbody>
       <tr><td><code>SsVabOpenHead</code>, <code>FUN_80068D94</code> (<code>ghidra/scripts/funcs/80068d94.txt</code>)</td><td>Rank map built at open into <code>ProgAtr+8</code>; VAG SPU address into <code>+0xC</code>/<code>+0xE</code></td></tr>
-      <tr><td>Program change, <code>FUN_80068B98</code> (<code>ghidra/scripts/funcs/80068b98.txt</code>)</td><td>Reads the rank byte back as the tone-page index; the unused-slot alias</td></tr>
-      <tr><td>Note-on tone search, <code>FUN_80066308</code> and <code>FUN_80068568</code></td><td>The search runs <code>ProgAtr.tones</code> rows deep, so an unused slot keys no voice</td></tr>
-      <tr><td>Multi-bank reader, <code>FUN_8003E104</code> (<code>ghidra/scripts/funcs/8003e104.txt</code>)</td><td>The 206-entry sector index: bound, <code>table[i]</code> / <code>table[i+1]</code>, <code>&lt;&lt; 11</code></td></tr>
-      <tr><td>Disc-wide corpus census</td><td>Sparse program sets; which tone fields are populated; <code>vag_table[0] == 0</code> in 424 / 424 banks; chunk 0 is the header part in every bank and the chunk-derived body origin is the only one with a legal ADPCM grid</td></tr>
+      <tr><td>Program change, <code>FUN_80068B98</code> (<code>ghidra/scripts/funcs/80068b98.txt</code>)</td><td>Reads the rank byte back as the tone-page index; an unused slot selects the next used page</td></tr>
+      <tr><td>Note-on tone search, <code>FUN_80066308</code> and <code>FUN_80068568</code></td><td>The search covers <code>ProgAtr.tones</code> rows, so an unused slot starts no voice</td></tr>
+      <tr><td>Multi-bank reader, <code>FUN_8003E104</code> (<code>ghidra/scripts/funcs/8003e104.txt</code>)</td><td>The 206-entry sector index: check of the count, <code>table[i]</code> / <code>table[i+1]</code>, <code>&lt;&lt; 11</code></td></tr>
+      <tr><td>Tests over the whole disc</td><td>Gaps in the program numbers; which tone fields are used; <code>vag_table[0] == 0</code> in 424 / 424 banks; chunk 0 is the header part in every bank and the ADPCM blocks are legal only at the body origin found from the chunks</td></tr>
     </tbody>
   </table></div>
   

@@ -49,7 +49,7 @@ kind = "test-setup"
 method = "mask"
 what = "garmel_zeto_appears_taunt shows the first line of its page alone: its older table draws the whole text without the page mark and its newer one with it, so the wait began inside the lag there too. conc3_ceremony_nebular_box holds its pager on the waiting page (state 0x19, scroll word 0) with the page mark up, so the seed meets the gate on the page at rest and takes that tick's frame. The frame on screen is older than both of the state's ordering tables: its rows stand most of a line short of their rest, mid-scroll, with the row above still in the box and no page mark."
 how = "Mask the box's text area, (20, 6) 284 x 56."
-evidence = "ot-soft over the state: record 1 draws the page at rest with its mark (the engine's frame) and record 0 the scroll's last step, two pixels short and unmarked; the capture matches neither (2901 and 3764 pixels) and stands a further ten pixels back. The page mark's timer (0x801C6014) reads 10 on its frame 0, a wait that began inside the display lag on this scene's frame step, so the displayed frame belongs to the scroll arm the RAM has left. A gate on the wait takes no displayed frame (ScriptGate::takes_displayed_frame is for a pager arm the RAM still stands in); a retake the lag less the mark's timer back would need the engine's scroll on retail's frame step."
+evidence = "ot-soft over the state: record 1 draws the page at rest with its mark (the engine's frame) and record 0 the scroll's last step, two pixels short and unmarked; the capture matches neither (2901 and 3764 pixels) and stands a further ten pixels back. The page mark's timer (0x801C6014) reads 10 on its frame 0, a wait that began inside the display lag on this scene's frame step, so the displayed frame belongs to the scroll arm the RAM has left. A gate on the wait takes no displayed frame (ScriptGate::takes_displayed_frame is for a pager arm the RAM still stands in); a retake the lag less the mark's timer back would need the engine's scroll on retail's frame step. conc3_ceremony_nebular_box_displayed, the same run saved two vsyncs earlier with the pager still in its scroll arm (0x0E), reads 1.0."
 
 [[cause]]
 id = "strike-attacker-drawn-uncued"
@@ -63,9 +63,9 @@ evidence = "PCSX-Redux replays with store watches on the seat's +0x0C and its no
 id = "ultra-charge-shot-arm0-step"
 kind = "unrecoverable"
 method = "correct"
-what = "cort_evolved_ultra_charge_mid_cast draws its module shot a few units off the displayed pose: the camera channel reads the eye at z 7283 against the state's 7315, and every edge of Cort's body and the floor's rows stand a pixel off. The shot's TR z drifts with the steps of the passes before the capture, and the replay runs arm 0 on the census's step where retail climbed into step 4 through the frame-cost ring; the state's ring holds arm 1's clamps alone, so the step retail's arm 0 ran is not in it."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-2,6,0,-1,-6' (still-camera-fit.py's best nudge of the drawn pose)."
-evidence = "still-camera-fit.py over the still: 15682 differing pixels as seated, 2852 at TR y -2, TR z +6, focus y -1, focus z -6 (104 frames searched). Seating Cort's seat-3 clip cursor anywhere in 222..254 leaves the 15682 unchanged, and a frame step of 3 or 2 on the seed arm raises it (20844, 29548), so the loss is the shot's pose, not a body's. The arm-0 step is docs/tooling/retail-compare/battle-phase.md's reading of the same still."
+what = "cort_evolved_ultra_charge_mid_cast's displayed frame lies between two of the replay's passes. Two passes back the shot's camera and Cort's body stand where retail's do, but the glow behind him and the floor ring are a growth step apart; three passes back the ring is right and the shot is a few units off. The shot and the ring both advance by the frame step, and the replay runs arm 0 on the census's step where retail climbed into step 4 through the frame-cost ring; the state's ring holds arm 1's clamps alone, so the step retail's arm 0 ran is not in it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_CAPTURE_DISPLAY_LAG=12;LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-2,6,0,-1,-6': the pass before the seated one, and still-camera-fit.py's best nudge of its pose."
+evidence = "Differing pixels: 18208 as seated (lag 8); 15682 one pass further back; 2852 there with the nudge; 30796 one pass later. Which pass the seat takes follows the frame price, which includes the score's work. Seating Cort's seat-3 clip cursor anywhere in 222..254 changes nothing, and a frame step of 3 or 2 on the seed arm raises the count, so the loss is the passes' steps, not a body's pose. cort_evolved_ultra_charge_displayed, whose sidecar records the drawn camera, differs in 4 pixels. The arm-0 step is docs/tooling/retail-compare/battle-phase.md's reading of the same still."
 
 [[cause]]
 id = "kor-mist-parts-rolled-back-by-vsync"
@@ -79,9 +79,9 @@ evidence = "With the sheets removed the still's loss rises from 4092 to 28269 pi
 id = "strike-camera-word-off-its-displayed-seat"
 kind = "unrecoverable"
 method = "correct"
-what = "Five battle stills on a strike or an art draw the floor, the backdrop strip and the bodies a fraction of a pixel off retail's: one eye word of the displayed camera stands off the seat. TR z, seated / on screen: battle_map02_death_wings_strike 4914 / 4912, battle_garmel_vera_v2_strike 4914 / 4912, battle_garmel_party_noa_lizard_tail_mid 4916 / 4918, battle_retona_songi_strike 4916 / 4917 (the RAM's word 4915 on all four); battle_garmel_party_gala_thunder_punch_open TR y 1279 / 1278 (the RAM's 1280). The walker lands a word on its endpoint inside the display lag, so the RAM does not date where it stood two passes back; the displayed-frame sidecar's camera record would close it."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,0,N,0,0,0' with N = -2 (battle_map02_death_wings_strike, battle_garmel_vera_v2_strike), +2 (battle_garmel_party_noa_lizard_tail_mid), +1 (battle_retona_songi_strike); '0,0,0,-1,0,0,0,0' (battle_garmel_party_gala_thunder_punch_open)."
-evidence = "still-camera-fit.py, differing pixels seated -> at the nudge: death_wings 4311 -> 0 (TR z -2), vera_v2 1148 -> 6 (TR z -2), lizard_tail 1472 -> 32 (TR z +2), songi 863 -> 5 (TR z +1), thunder_punch 2744 -> 5 (TR y -1). No other word moves any count. Each seated pose is LEGAIA_BATTLE_CAM_ALIGN's displayed half, one unit from the RAM's word on the axis the fit names: the same shape as camera-word-landed-inside-lag-off-its-seat, which holds TR z 4912 on two other strikes."
+what = "Six battle stills on a strike or an art draw the floor, the backdrop strip and the bodies a fraction of a pixel off retail's: one eye word of the displayed camera stands off the seat. TR z, seated / on screen: battle_map02_death_wings_strike 4914 / 4912, battle_garmel_vera_v2_strike 4914 / 4912, battle_map01_evil_fly_strike 4914 / 4912, battle_garmel_party_noa_lizard_tail_mid 4916 / 4918, battle_retona_songi_strike 4916 / 4917 (the RAM's word 4915 on all five); battle_garmel_party_gala_thunder_punch_open TR y 1279 / 1278 (the RAM's 1280). The walker lands a word on its endpoint inside the display lag, so the RAM does not date where it stood two passes back; the displayed-frame sidecar's camera record would close it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,0,N,0,0,0' with N = -2 (battle_map02_death_wings_strike, battle_garmel_vera_v2_strike, battle_map01_evil_fly_strike), +2 (battle_garmel_party_noa_lizard_tail_mid), +1 (battle_retona_songi_strike); '0,0,0,-1,0,0,0,0' (battle_garmel_party_gala_thunder_punch_open)."
+evidence = "still-camera-fit.py, differing pixels seated -> at the nudge: death_wings 4311 -> 0 (TR z -2), vera_v2 1148 -> 6 (TR z -2), lizard_tail 1472 -> 32 (TR z +2), songi 863 -> 5 (TR z +1), thunder_punch 2744 -> 5 (TR y -1), evil_fly 662 -> 0 (TR z -2, the word battle_map01_evil_fly_strike_displayed's sidecar records for the same retail picture). No other word moves any count. Each seated pose is LEGAIA_BATTLE_CAM_ALIGN's displayed half, one unit from the RAM's word on the axis the fit names: the same shape as camera-word-landed-inside-lag-off-its-seat, which holds TR z 4912 on two other strikes."
 
 [[cause]]
 id = "mist-boost-held-pad-older-than-ram"
@@ -105,7 +105,7 @@ kind = "unrecoverable"
 method = "correct"
 what = "battle_garmel_party_noa_frost_breath_open shows Gala (pool slot 2) as the translucent body FUN_8004DC68 makes of one standing near the camera, with no hard outline; the engine draws him solid, with his shadow. The pass reads the camera pose of the pass before the one it draws. Here that pose belongs to the approach's framing, which the first swing's re-arm has replaced in the tween table, so the state does not hold it."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_GHOST_POSE=0,1750,0,1280,5756,-667,0,-235,0'. The pose only decides the bit: any one that puts Gala inside the radius gives the same picture."
-evidence = "Differing pixels 1030 seated, 0 with the bit set. The strike accumulator ctx[+0x87C] reads 48 against the 72 of a walk three passes back, so the pass before the displayed one precedes the re-arm (displayed_ghost_pose holds the displayed pose there). On that held pose Gala stands at reach 1468 against a radius of 1439, 29 units outside. The RAM's slot 2 has +0x08 = 0x83000000 again for the pass under construction, and its node colour word 0x04666666 is the solid one of the pass between."
+evidence = "Differing pixels 1030 seated, 0 with the bit set. The strike accumulator ctx[+0x87C] reads 48 against the 72 of a walk three passes back, so the pass before the displayed one precedes the re-arm (displayed_ghost_pose holds the displayed pose there). On that held pose Gala stands at reach 1468 against a radius of 1439, 29 units outside. The RAM's slot 2 has +0x08 = 0x83000000 again for the pass under construction, and its node colour word 0x04666666 is the solid one of the pass between. battle_garmel_party_noa_frost_breath_open_displayed, another fight's frame of the same art with its sidecar, reads 1.0."
 
 [[cause]]
 id = "fire-puff-slot-reseeded-inside-lag"
@@ -121,7 +121,7 @@ kind = "unrecoverable"
 method = "mask"
 what = "battle_jou_party_gala_chain_mid shows Gala's target before his hit landed: on its idle loop and on the heading it had then. The hit committed inside the display lag, staged the target's reaction and turned it to face the attacker, and the actor keeps no history of its heading."
 how = "Mask the target and its shadow: (84, 84) 92 x 102."
-evidence = "The target's record ring +0x234 reads the reaction's record on its two newest slots and the idle's on the displayed one, at cursor 0. Posed on that idle (LEGAIA_SEAT_DISPLAYED_CLIPS=4:0:0) the still goes from 1287 to 1181 differing pixels and shows the body from another side. Every other body, the floor and the HUD match."
+evidence = "The target's record ring +0x234 reads the reaction's record on its two newest slots and the idle's on the displayed one, at cursor 0. Posed on that idle (LEGAIA_SEAT_DISPLAYED_CLIPS=4:0:0) the still goes from 1287 to 1181 differing pixels and shows the body from another side. Every other body, the floor and the HUD match. battle_jou_party_gala_chain_mid_displayed, another fight's frame of the same chain with its sidecar, reads 1.0."
 
 [[cause]]
 id = "hit-flash-blend-spent-inside-lag"
@@ -154,3 +154,19 @@ method = "mask"
 what = "garmel_zeto_appears_rising draws Zeto's body a fraction of a pixel off the screen's as he rises out of the pad, and the edges of a few light columns round him with it. The rise and the columns move on every pass and the state has no displayed-frame sidecar, so the seat works the screen's pass back from the RAM."
 how = "Mask Zeto and the columns: (100, 30) 120 x 186."
 evidence = "All 1244 differing pixels lie in the box, on the body's outline and texels and along the columns; the pad, the shell and the walls match. garmel_zeto_appears_rising_displayed, the same scene sixty vsyncs on with the sidecar's words, differs in 3 pixels, so the port's rise and columns are retail's."
+
+[[cause]]
+id = "talk-turned-the-player-inside-lag"
+kind = "test-setup"
+method = "correct"
+what = "keikoku_chest_open is saved as the chest's talk turns Vahn: the RAM's heading (2161) is a pass or two newer than the frame on screen, which still shows him on the heading he walked up on (2048). The turned body and its shadow are the still's differing pixels."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_HEADING=2048'."
+evidence = "ot-soft over the Mednafen state: record 0, the older table, matches the screen around Vahn and record 1, the newer, matches the engine's frame. The state holds no copy of the heading before the turn, so the seat cannot read it. The still reads .9966 as seated and .9998 with the override."
+
+[[cause]]
+id = "shard-parts-freed-inside-lag"
+kind = "unrecoverable"
+method = "correct"
+what = "rugi_p2_72_flyin_crossing lacks two of the shards that fly with Vahn through the ring, mesh parts at z 11464 and 11356: 64 pixels in two boxes, x 209..220 y 91..95 and x 280..288 y 68..70. Both were freed inside the display lag, so no live part holds their pose or colour."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_MESH_PARTS=5994,4416,-180,11464,0,0,515,1024,3377690736,1348,;5994,4416,-180,11356,0,0,3066,1024,3377531813,278,;5994,4416,-180,11232,0,0,485,1024,3378997937,1002,;5994,4416,-180,11164,0,0,2014,1024,3376960109,911,;5994,4416,-180,11040,0,0,4084,1024,3375315092,639,;5994,4416,-180,10908,0,0,3662,1024,3377741236,1196,': the state's four live parts and the two that were freed."
+evidence = "rugi_p2_72_flyin_crossing_displayed holds the same retail picture to the pixel, and its sidecar records six parts on the displayed pass, the state's four among them. Differing pixels 110 seated, 46 with the six."

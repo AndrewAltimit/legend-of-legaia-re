@@ -20,7 +20,10 @@
 //!   its ground's (the forests' `(8, 8, 8)`), where halls and rooms stand in
 //!   plain black, which a wide view keeps. A colour with the blue well over
 //!   the red ([`SKY_BLUE`]) is a sky: the ground ends in it, as the Sky
-//!   Gardens' lawn does behind its wall, and nothing runs on.
+//!   Gardens' lawn does behind its wall, and nothing runs on. Ground that
+//!   ends at the side of the grid itself ([`cut_by_the_grid`]) has no such
+//!   edge of its own: Jeremi's plain stops at column 0 beside its western
+//!   houses, so it runs on whatever the scene clears to.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -57,9 +60,15 @@ pub const SKY_BLUE: u8 = 24;
 
 /// Scenes of open ground that clear to black all the same. `opdeene`, the
 /// opening's first shot, stands on `deene`'s map and sets no clear colour.
-const FORESTS_UNDER_BLACK: [&str; 1] = ["opdeene"];
+/// `concend`'s rock runs under a dome of sky whose foot a wide view sees past.
+/// `uru` and `uru2` are fields of grass the grid's first row cuts off a few
+/// steps south of the entrance, with some cells of that row missing.
+const GROUND_UNDER_BLACK: [&str; 4] = ["opdeene", "concend", "uru", "uru2"];
 
 const CELL: f32 = 128.0;
+
+/// The last column of the floor grid.
+const LAST_COLUMN: i32 = 127;
 
 type Cell = (i32, i32);
 
@@ -79,7 +88,7 @@ pub fn extend(hf: &mut WalkHeightfield, scene: &str) {
         let mut sides = GroundApron {
             bounds: laid.bounds,
             cells: piece.iter().map(|c| quads[c] as u32).collect(),
-            under_black: FORESTS_UNDER_BLACK.contains(&scene),
+            under_black: GROUND_UNDER_BLACK.contains(&scene),
             ..Default::default()
         };
         let mut all = sides.clone();
@@ -265,6 +274,74 @@ impl Piece {
     }
 }
 
+/// Ground of an open piece that the walk region leaves out between the region
+/// and the camera.
+///
+/// Retail draws no cell outside the region's box, and its picture ends before
+/// the box does. The *Far* camera sees past it: `uru2`'s grass goes on for four
+/// rows south of the box its entrance stands in, and the picture ended there
+/// in a black strip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NearGround {
+    /// The piece's place in [`WalkHeightfield::aprons`].
+    piece: usize,
+    /// The sides of the box that face the camera: low `x`, low `z`, high `x`,
+    /// high `z`.
+    sides: [bool; 4],
+}
+
+impl NearGround {
+    /// The piece under cell `(col, row)`, seen from past `sides`.
+    pub fn at(hf: &WalkHeightfield, cell: [i32; 2], sides: [bool; 4]) -> Option<Self> {
+        let piece = 2 * piece_at(hf, cell)?;
+        sides.contains(&true).then_some(Self { piece, sides })
+    }
+
+    /// The quads it adds to the crop of `cells`.
+    pub fn indices(&self, hf: &WalkHeightfield, cells: &ViewCells) -> Vec<u32> {
+        let [x0, z0, x1, z1] = drawn_box(cells);
+        let near = |b: &&u32| {
+            let (col, row) = cell_of(hf, **b);
+            let past = [x0 - col, z0 - row, col + 1 - x1, row + 1 - z1];
+            // As far as a row runs on, and no further.
+            past.iter().all(|&n| n <= APRON_CELLS)
+                && past.iter().zip(self.sides).any(|(&n, near)| near && n > 0)
+        };
+        let own = hf.aprons[self.piece].cells.iter();
+        own.filter(near).flat_map(|b| quad(*b)).collect()
+    }
+
+    /// `stamp` of a crop these cells are drawn with.
+    pub fn stamp(near: Option<Self>, stamp: u32) -> u32 {
+        near.map_or(stamp, |n| {
+            let sides = (n.sides.iter()).fold(1, |bits, &s| bits << 1 | u32::from(s));
+            (stamp.rotate_left(5) ^ (sides << 16 | n.piece as u32)).max(1)
+        })
+    }
+}
+
+/// The open piece whose bounds hold cell `(col, row)`.
+fn piece_at(hf: &WalkHeightfield, [col, row]: [i32; 2]) -> Option<usize> {
+    hf.aprons.iter().step_by(2).position(|a| {
+        let [x0, z0, x1, z1] = a.bounds;
+        (x0..=x1).contains(&col) && (z0..=z1).contains(&row)
+    })
+}
+
+/// The cell of a quad's first vertex.
+fn cell_of(hf: &WalkHeightfield, base: u32) -> Cell {
+    let p = hf.positions[base as usize];
+    ((p[0] / CELL) as i32, (p[2] / CELL) as i32)
+}
+
+/// The cells the crop can draw, `[x0, z0, x1, z1]`, ends left out: the walk
+/// region's box less its first row, which the ground emitter starts after
+/// ([`ViewCells::ground_visible`]).
+fn drawn_box(cells: &ViewCells) -> [i32; 4] {
+    let [x0, z0, x1, z1] = cells.region.map(i32::from);
+    [x0, z0 + 1, x1, z1]
+}
+
 /// A ground quad's triangles from its first vertex, wound as
 /// [`crate::field_ground::render_indices`] winds the map's.
 fn quad(b: u32) -> [u32; 6] {
@@ -281,10 +358,9 @@ fn quad(b: u32) -> [u32; 6] {
 pub fn indices(hf: &WalkHeightfield, at: usize, cells: Option<&ViewCells>) -> Vec<u32> {
     let apron = &hf.aprons[at];
     let mut out = Vec::new();
-    if let Some([x0, z0, x1, z1]) = cells.map(|c| c.region.map(i32::from)) {
+    if let Some([x0, z0, x1, z1]) = cells.map(drawn_box) {
         let past = |b: &u32| {
-            let p = hf.positions[*b as usize];
-            let (col, row) = ((p[0] / CELL) as i32, (p[2] / CELL) as i32);
+            let (col, row) = cell_of(hf, *b);
             !(x0..x1).contains(&col) || (with_ends(at) && !(z0..z1).contains(&row))
         };
         let own = apron.cells.iter().filter(|b| past(b));
@@ -337,7 +413,8 @@ fn open_pieces(quads: &HashMap<Cell, usize>) -> Vec<Vec<Cell>> {
 /// that of the piece under the camera's focus, on a view `widened` past 4:3 of
 /// a scene that clears to a ground's colour. Under a dark one ([`DARK_CLEAR`]) seen from
 /// above ([`LEAST_DIP`]) it takes the ends and the gaps too; a lighter one keeps
-/// its horizon, and a blue one ([`SKY_BLUE`]) ends the ground. The hosts
+/// its horizon, and a blue one ([`SKY_BLUE`]) ends the ground, unless the grid
+/// is what ends it ([`cut_by_the_grid`]). The hosts
 /// append its [`indices`] to the ground's cropped list.
 pub fn under(
     hf: &WalkHeightfield,
@@ -346,22 +423,35 @@ pub fn under(
     clear_rgb: [u8; 3],
 ) -> Option<usize> {
     let [red, _, blue] = clear_rgb;
-    if !widened || blue.saturating_sub(red) >= SKY_BLUE {
+    if !widened {
         return None;
     }
+    let sky = blue.saturating_sub(red) >= SKY_BLUE;
     let [col, _, row] = camera.focus_world().map(|v| v.div_euclid(CELL as i32));
-    let sides = hf.aprons.iter().step_by(2).position(|a| {
-        let [x0, z0, x1, z1] = a.bounds;
-        (x0..=x1).contains(&col) && (z0..=z1).contains(&row)
-    })?;
+    let sides = piece_at(hf, [col, row])?;
+    if sky && !cut_by_the_grid(hf.aprons[2 * sides].bounds) {
+        return None;
+    }
     if clear_rgb == [0; 3] && !hf.aprons[2 * sides].under_black {
         return None;
     }
     let dark = clear_rgb.iter().all(|&c| c <= DARK_CLEAR);
+    Some(2 * sides + usize::from(dark && looks_down(camera)))
+}
+
+/// Whether the whole picture looks down, its top edge by [`LEAST_DIP`], so that
+/// no horizon is in it.
+pub fn looks_down(camera: &RetailCamGlobals) -> bool {
     // The projection's centre line stands 112 lines under the top of the frame.
     let pitch = camera.0[0] as f32 * std::f32::consts::TAU / 4096.0;
     let dip = pitch - (112.0 / camera.h().max(1) as f32).atan();
-    Some(2 * sides + usize::from(dark && dip.tan() >= LEAST_DIP))
+    dip.tan() >= LEAST_DIP
+}
+
+/// Whether a piece reaches the first or the last column of the floor grid, so
+/// that the map's size ends it and not an edge the map gave it.
+fn cut_by_the_grid([x0, _, x1, _]: [i32; 4]) -> bool {
+    x0 <= 0 || x1 >= LAST_COLUMN
 }
 
 /// Whether apron `at` is one with the ends and gaps ([`extend`] lays the sides
@@ -461,6 +551,37 @@ mod tests {
         assert_eq!(indices(&hf, 0, None).len(), own, "the whole map is drawn");
     }
 
+    /// The cells between the region and the eye draw, once each, and those past
+    /// the box's other sides do not.
+    #[test]
+    fn the_region_leaves_no_strip_before_the_camera() {
+        let mut hf = grid(block(4..34, 0..20), |_, _| 0);
+        extend(&mut hf, "uru2");
+        let cells =
+            crate::field_view_window::view_cells(&legaia_engine_field::camera::FieldCullView {
+                focus_stored: [-13 * 128, -10 * 128],
+                attr_box: [8, 4, 30, 18],
+                window: [-12, -12, 12, 12],
+            });
+        let south = NearGround::at(&hf, [13, 10], [false, true, false, false]).unwrap();
+        let mut drawn: Vec<Cell> = south
+            .indices(&hf, &cells)
+            .iter()
+            .step_by(6)
+            .map(|&b| cell_of(&hf, b))
+            .collect();
+        // Row 4 is the box's own first row, which the emitter starts after.
+        assert!(!cells.ground_visible(13, 4) && cells.ground_visible(13, 5));
+        drawn.sort_unstable();
+        let mut want = block(4..34, 0..5);
+        want.sort_unstable();
+        assert_eq!(drawn, want);
+        assert_eq!(NearGround::at(&hf, [40, 10], [true; 4]), None, "no piece");
+        assert_eq!(NearGround::at(&hf, [13, 10], [false; 4]), None);
+        assert_eq!(NearGround::stamp(None, 7), 7);
+        assert_ne!(NearGround::stamp(Some(south), 7), 7);
+    }
+
     /// Under a dark clear the ends, the notches and a one-cell gap are filled,
     /// level with the ground they meet; an enclosed pit is not, and cells over
     /// another piece draw only where the crop takes that piece away.
@@ -499,9 +620,12 @@ mod tests {
             })
         };
         let own = all.indices.len();
-        assert_eq!(indices(&hf, 1, Some(&cells([30, 20, 90, 40]))).len(), own);
-        let cropped = indices(&hf, 1, Some(&cells([30, 20, 60, 40])));
+        assert_eq!(indices(&hf, 1, Some(&cells([30, 19, 90, 40]))).len(), own);
+        let cropped = indices(&hf, 1, Some(&cells([30, 19, 60, 40])));
         assert_eq!(cropped.len(), own + 60 * 6);
+        // A box from row 20 draws from row 21: the fifteen cells of row 20.
+        let late = indices(&hf, 1, Some(&cells([30, 20, 90, 40])));
+        assert_eq!(late.len(), own + 15 * 6);
     }
 
     #[test]
@@ -520,7 +644,7 @@ mod tests {
         let mut cells = block(0..30, 0..20);
         cells.extend(block(40..70, 0..20));
         let mut hf = grid(cells, |_, _| 0);
-        let mut opening = hf.clone();
+        let bare = hf.clone();
         extend(&mut hf, "");
         let forest = [8, 8, 8];
         let at = &looking(0x180, 45, 3);
@@ -530,11 +654,18 @@ mod tests {
         assert_eq!(under(&hf, true, shallow, forest), Some(2), "a horizon");
         assert_eq!(under(&hf, false, at, forest), None);
         assert_eq!(under(&hf, true, at, [0; 3]), None);
-        extend(&mut opening, "opdeene");
-        assert_eq!(under(&opening, true, at, [0; 3]), Some(3));
-        assert_eq!(under(&opening, false, at, [0; 3]), None);
-        // The credits' garden (`edteien`).
+        for named in GROUND_UNDER_BLACK {
+            let mut open = bare.clone();
+            extend(&mut open, named);
+            assert_eq!(under(&open, true, at, [0; 3]), Some(3), "{named}");
+            assert_eq!(under(&open, false, at, [0; 3]), None);
+        }
+        // The credits' garden (`edteien`) ends in its sky; Jeremi's plain, cut
+        // off by the grid's first column, does not.
         assert_eq!(under(&hf, true, at, [128, 128, 255]), None);
+        let west = &looking(0x226, 11, 12);
+        assert_eq!(under(&hf, true, west, [128, 128, 255]), Some(0));
+        assert_eq!(under(&hf, false, west, [128, 128, 255]), None);
         assert_eq!(under(&hf, true, &looking(0x180, 35, 0), forest), None);
         assert_eq!(stamp(0, None), 0);
         assert_ne!(stamp(5, Some(0)), stamp(5, Some(1)));

@@ -172,6 +172,9 @@ pub struct CommitLogRow {
     /// column is the spell or item name.
     pub command_record: usize,
     pub target: CommitLogTarget,
+    /// A whole-side target's own label and content width off the disc's
+    /// record; `None` draws the port's word at the USA record's width.
+    pub side_label: Option<(String, u16)>,
     /// The element badge a single monster target's column wears: the commit
     /// arm copies the target-select record's string pointer and width into
     /// the column (`FUN_801D5718`, `+0x14` and `+0x06`), and that string is
@@ -202,12 +205,29 @@ pub const ALL_ALLIES_LABEL: &str = "All Allies";
 impl CommitLogRow {
     /// The target column's text (`""` for none).
     pub fn target_text(&self) -> &str {
+        if let (CommitLogTarget::AllEnemies | CommitLogTarget::AllAllies, Some((t, _))) =
+            (&self.target, &self.side_label)
+        {
+            return t;
+        }
         match &self.target {
             CommitLogTarget::Single(t) => t,
             CommitLogTarget::AllEnemies => ALL_ENEMIES_LABEL,
             CommitLogTarget::AllAllies => ALL_ALLIES_LABEL,
             CommitLogTarget::None => "",
         }
+    }
+
+    /// The disc record's width for a whole-side target, when it is not the
+    /// width the layout's own copy of the record has.
+    fn side_width_off_usa(&self) -> Option<u16> {
+        let own = self.side_label.as_ref()?.1;
+        let usa = match self.target {
+            CommitLogTarget::AllEnemies => ALL_ENEMIES_WIDTH,
+            CommitLogTarget::AllAllies => ALL_ALLIES_WIDTH,
+            _ => return None,
+        };
+        (i32::from(own) != i32::from(usa)).then_some(own)
     }
 
     /// The row as the layout kernel reads it, given a width measure. The
@@ -224,6 +244,12 @@ impl CommitLogRow {
                 CHIP_WIDTH
             },
             target: match &self.target {
+                // A record of another width lays out as a name that wide.
+                CommitLogTarget::AllEnemies | CommitLogTarget::AllAllies
+                    if let Some(width) = self.side_width_off_usa() =>
+                {
+                    LogTarget::Single { width }
+                }
                 CommitLogTarget::Single(t) => LogTarget::Single {
                     width: width(t)
                         + if self.target_badge.is_some() {

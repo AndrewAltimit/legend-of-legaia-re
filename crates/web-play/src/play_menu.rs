@@ -93,6 +93,7 @@ mod card_io;
 mod input;
 mod open_close;
 mod panel_draws;
+pub(crate) use panel_draws::MenuDrawLists;
 mod sub_screen_draws;
 
 /// The disc-sourced menu chrome (assembled atlas + its band rects) plus the

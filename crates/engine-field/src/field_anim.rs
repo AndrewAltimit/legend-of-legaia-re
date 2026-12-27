@@ -22,7 +22,9 @@
 //! ([`legaia_actor_formats::player_anm::blend_bone_transform`]) the prop path samples
 //! through.
 
-use legaia_actor_formats::player_anm::{BoneTransform, PlayerAnmBundle, blend_bone_transform};
+use legaia_actor_formats::player_anm::{
+    BoneTransform, NextEntry, PlayerAnmBundle, blend_bone_transform, sampler_cycles,
+};
 use legaia_anm::PoseFrame;
 
 /// The clip rate `actor+0x6A` a field actor plays at: the placed-object
@@ -408,6 +410,31 @@ impl FieldClipPlayer {
         }
     }
 
+    /// What each bone of the pose at `cursor` (`None` for the playhead)
+    /// costs the frame blender, into a caller's buffer, cleared and refilled
+    /// ([`sampler_cycles`]).
+    pub fn sampler_cycles_into(&self, cursor: Option<u32>, out: &mut Vec<u32>) {
+        out.clear();
+        let Some(last) = self.frames.len().checked_sub(1) else {
+            return;
+        };
+        let frame = ((cursor.unwrap_or(self.cursor) >> 4) as usize).min(last);
+        let (at, next) = match (frame < last, self.hold_at_end && cursor.is_none()) {
+            (true, _) => (NextEntry::Following, frame + 1),
+            (false, true) => (NextEntry::Held, frame),
+            (false, false) => (NextEntry::First, 0),
+        };
+        out.extend(
+            self.frames[frame]
+                .iter()
+                .zip(&self.frames[next])
+                .map(|(c, n)| {
+                    let n = row_bone(n);
+                    sampler_cycles(&row_bone(c), self.blend.then_some(&n), at)
+                }),
+        );
+    }
+
     /// The pose an actor on this clip shows at `cursor`, whatever the
     /// playhead: the record's own blend gate, and the last frame blending on
     /// into the first (an actor whose `+0x62` carries no clamp bit). What a
@@ -790,52 +817,42 @@ impl FieldPlayerAnim {
         })
     }
 
+    /// The locomotion clip playing now: the scene pick, the party-bank slot,
+    /// else the motion pair's.
+    fn active_clip(&self) -> &FieldClipPlayer {
+        if let Some((_, clip)) = self
+            .scene_clip
+            .as_ref()
+            .filter(|(r, _)| self.playing_scene == Some(*r))
+        {
+            return clip;
+        }
+        if let Some(clip) = self
+            .playing_slot
+            .and_then(|s| self.bank.get(s))
+            .and_then(Option::as_ref)
+        {
+            return clip;
+        }
+        if self.walking { &self.walk } else { &self.idle }
+    }
+
     /// Whether the clip [`Self::active_frame_count`] reads carries the
     /// blend gate ([`FieldClipPlayer::step_gate`]): the frame blender
     /// `FUN_8001BE80` then runs its blend arm on every object it poses.
     pub fn active_blends(&self) -> bool {
-        if let Some((_, clip)) = self
-            .scene_clip
-            .as_ref()
-            .filter(|(r, _)| self.playing_scene == Some(*r))
-        {
-            return clip.step_gate().0;
-        }
-        if let Some(clip) = self
-            .playing_slot
-            .and_then(|s| self.bank.get(s))
-            .and_then(Option::as_ref)
-        {
-            return clip.step_gate().0;
-        }
-        if self.walking {
-            self.walk.step_gate().0
-        } else {
-            self.idle.step_gate().0
-        }
+        self.active_clip().step_gate().0
     }
 
     /// Frame count of whichever locomotion clip is playing now.
     pub fn active_frame_count(&self) -> usize {
-        if let Some((_, clip)) = self
-            .scene_clip
-            .as_ref()
-            .filter(|(r, _)| self.playing_scene == Some(*r))
-        {
-            return clip.frame_count();
-        }
-        if let Some(clip) = self
-            .playing_slot
-            .and_then(|s| self.bank.get(s))
-            .and_then(Option::as_ref)
-        {
-            return clip.frame_count();
-        }
-        if self.walking {
-            self.walk.frame_count()
-        } else {
-            self.idle.frame_count()
-        }
+        self.active_clip().frame_count()
+    }
+
+    /// What posing the clip playing now costs the frame blender, by bone
+    /// ([`FieldClipPlayer::sampler_cycles_into`]).
+    pub fn active_sampler_cycles_into(&self, out: &mut Vec<u32>) {
+        self.active_clip().sampler_cycles_into(None, out);
     }
 
     /// One field tick with the player's control word at its template state

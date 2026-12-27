@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="cast">
   <h2>Dancers</h2>
-  <p>The overlay names every dancer through a per-mode spawn table and a five-record kind descriptor table; the bodies and clips come from the dance-hall scene module <code>other7</code>, whose first motion section is a 60-record animation bundle (PROT 1229). The rivals are dancer NPCs. The casino scene <code>koin3</code> places the same NPCs on its own floor.</p>
+  <p>The overlay selects every dancer through a per-mode spawn table and a five-record kind descriptor table; the bodies and clips come from the dance-hall scene module <code>other7</code>, whose first motion section is a 60-record animation bundle (PROT 1229). The rivals are dancer NPCs. The casino scene <code>koin3</code> places the same NPCs on its own floor.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Kind</th><th>Who</th><th>Mesh</th><th>Rig bones</th></tr></thead>
@@ -20,21 +20,21 @@
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>Moves.</strong> Each descriptor carries eleven move pairs: the miss reaction for Square and Circle, a chain-complete move per lane, and a groovy-move step per lane. A dancer is judged only while its bound clip is the idle or the dance loop, so any move, the miss reaction included, blocks its presses until it ends. Between moves a dancer stands in the idle until the count-in ends and in the dance loop from there on; the how-to holds the song, and Noa dances through it all the same.</li>
+    <li><strong>Moves.</strong> Each descriptor carries eleven move pairs: the miss reaction for Square and Circle, a chain-complete move per lane, and a groovy-move step per lane. A dancer is judged only while its bound clip is the idle or the dance loop, so any move, the miss reaction included, blocks its presses until it ends. Between moves a dancer plays the idle clip until the count-in ends and the dance loop after that. In the how-to the song is held back, and Noa still plays the dance loop.</li>
     <li><strong>Faces.</strong> Each dancer&rsquo;s eyes and mouth are two VRAM blits from a per-rig pose bank (open / blink / intense / wink) into the window the head samples. A miss shows the dancer&rsquo;s pose 2 and the end of a spin shows pose 3. Each time a dancer&rsquo;s dance loop restarts, Noa&rsquo;s face is copied again, with the sad pose 4 once she has missed four times. The port runs the same stamps every frame on the native window, the play page and the minigames page.</li>
     <li><strong>Disco King.</strong> In the how-to he stands on the lower floor, close to the fixed camera and below the visible frame. He is not judged or scored. A retail lesson shows only Noa at centre stage, and the port does the same.</li>
   </ul>
-  <p class="provenance">Spawner <code>FUN_801D0190</code>, descriptors at <code>0x801D4E1C</code>, face stamp <code>FUN_801D03C4</code>, per-dancer handler <code>FUN_801D1358</code>. The party-clip-bank bit <code>0x200</code> of a descriptor anim word is carried by no clip on the disc.</p>
+  <p class="provenance">Spawner <code>FUN_801D0190</code>, descriptors at <code>0x801D4E1C</code>, face stamp <code>FUN_801D03C4</code>, per-dancer handler <code>FUN_801D1358</code>. No clip on the disc has the party-clip-bank bit <code>0x200</code> of a descriptor anim word set.</p>
 </section>
 
 <section class="doc-section" id="presentation">
   <h2>HUD and sound</h2>
   <h3>HUD</h3>
   <ul class="bullets">
-    <li><strong>Three score boxes</strong> along the top, with the human always in the centre box. Free play draws only the centre one.</li>
+    <li><strong>Three score boxes</strong> along the top, each on the same side as its dancer on the floor. The player has the centre box, except in the finals, where the player&rsquo;s box is on the right and Mary&rsquo;s is in the centre. Free play draws only the centre one.</li>
     <li><strong>Gauge and beat track</strong> of the player. The code can also draw the rivals&rsquo; gauges, but only when a development counter is set, which never happens in retail. The gauge shows <code>Lv.</code> and one digit.</li>
     <li><strong>The beat track</strong> is twelve body tiles and the next eight chart cells as notes, scrolling under a clipped draw area. Body and caps flash on <code>beat &amp; 7 == 3</code> (<code>beat &amp; 3</code> at level 0) inside the first <code>0x46</code> phase units. Three stock markers show the Triangles left.</li>
-    <li>The whole HUD is blended additively, because every widget record has the additive blend rate.</li>
+    <li>Thirteen of the 34 widget records are marked semi-transparent and are blended additively. The rest, including the digits, the gauge, the score boxes and the notes, are opaque unless the drawing code asks for a blend.</li>
   </ul>
   <h3>Banners and sound</h3>
   <div class="table-wrap">
@@ -61,13 +61,13 @@
 <section class="doc-section" id="stage">
   <h2>Hall, floor and camera</h2>
   <h3>Scene load</h3>
-  <p>The hall, with its raised stage, checkered floor, banners, spotlight cones, smoke columns and fixtures, is the <code>other7</code> scene module&rsquo;s own field geometry, staged by the SCUS loaders the init calls. The overlay itself loads only sound. Its art pack (PROT 1230, 31 TIMs) carries the HUD page, the three dancer face strips and the venue textures, and 27 of its 31 images match a live retail VRAM capture byte for byte.</p>
+  <p>The hall, with its raised stage, checkered floor, banners, spotlight cones, smoke columns and fixtures, is the <code>other7</code> scene module&rsquo;s own field geometry, staged by the SCUS loaders the init calls. The overlay itself loads only sound. Its art pack (PROT 1230, 31 TIMs) contains the HUD page, the three dancer face strips and the venue textures, and 27 of its 31 images match a live retail VRAM capture byte for byte.</p>
   <h3>Scene save and restore</h3>
   <p>The init saves the walked-in scene&rsquo;s name and PROT block base and points the block base at <code>other7</code>; the teardown restores both, requests a BGM reload and takes the minigame return warp back to the field, once the results fade to black completes (22 of the hall's game frames).</p>
   <h3>Camera track</h3>
   <p>From the entry pose the camera eases (a half-cosine) from key to key, one segment per 113 game frames. That is 339 vsyncs, and because the code runs once per game frame the pose changes every third vsync. The track returns from key 13 to key 1, so key 0 is used only once. The camera is not synchronised with the beat. In the how-to it stays at the entry pose.</p>
   <p>At the far poses the camera is behind the stage-entrance curtain. Back-face rejection and the GPU&rsquo;s polygon-size limit keep the curtain from being drawn. The port applies both rules on every host to the hall, the marker tiles and the animated props, which include the curtain.</p>
-  <p>The camera also flies close past the spotlight beams and the four smoke columns. Retail skips an object whole when its origin comes within <code>0xA0</code> view units of the eye, so none of them covers the frame as it goes by. The smoke columns turn with the camera&rsquo;s yaw, so their flat sheets always face it. The port does both on every host.</p>
+  <p>The camera also flies close past the spotlight beams and the four smoke columns. Retail skips an object whole when its origin comes within <code>0xA0</code> view units of the eye, so none of them covers the frame as the camera passes it. The smoke columns turn with the camera&rsquo;s yaw, so their flat sheets always face it. The port does both on every host.</p>
   <h3>Shading</h3>
   <p>The hall is drawn with its stored TMD colours, followed by two further steps. Its light-source rows, which include the spotlight fixtures, use the field light that the mode initialiser sets on the switch into the dance. Draws whose record carries a cull radius or the farthest-corner flag go through the depth cue at weight 1 toward <code>0x80</code>, which takes every channel above <code>0x80</code> down one unit: retail&rsquo;s stage panel draws <code>0x8F</code> where the mesh bakes <code>0x90</code>. The native window applies the cue in PSX mode, as it does for the field; every host applies the light.</p>
   <h3>Floor tiles and props</h3>
@@ -87,7 +87,7 @@
   </ul>
   <p>The cyclers follow one leader. The overlay installs its own handler in move-VM op <code>0x20</code>, with two arms (numbered cases): arm 0 copies the leader&rsquo;s HSV adds into the caller and zeroes the caller&rsquo;s rates, and arm 1 sets the caller&rsquo;s V add. The leader calls arm 1 with <code>-200</code> on its first frames, so the hall is dark at the start. The tree runs at the hall&rsquo;s frame step, <code>3</code> in every parked dance state.</p>
   <h3>Light show in the port</h3>
-  <p><code>World::stage_dance_ambient</code> moves the walked-in scene&rsquo;s ambient seat aside and installs the hall&rsquo;s, and <code>World::step_dance_ambient</code> repaints the hall&rsquo;s own VRAM on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page). The walked-in scene&rsquo;s VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out. The hall&rsquo;s wall panels and stage screens are step-marker tiles, drawn in place on the hall&rsquo;s game frames, so their animation is the tiles&rsquo; flipbook.</p>
+  <p><code>World::stage_dance_ambient</code> sets the walked-in scene’s ambient effects aside and installs the hall’s, and <code>World::step_dance_ambient</code> repaints the hall&rsquo;s own VRAM on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page). The walked-in scene&rsquo;s VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out. The hall&rsquo;s wall panels and stage screens are step-marker tiles, drawn in place on the hall&rsquo;s game frames, so their animation is the tiles&rsquo; flipbook.</p>
   <h3 id="the-halls-palettes-are-the-fields-last-paint">Starting colours</h3>
   <p>The hall&rsquo;s starting colours depend on the moment you walk in. The game does not reload the hall&rsquo;s art at the door. It keeps the contents of video memory from the dance club, and the light show takes its palettes from there. Those palettes are already changing in the club, so the floor uses variations of the colour last shown there and not of the palette on the disc. The floor&rsquo;s cells also copy the leader only every other game frame, so they can be one step behind the walls.</p>
   <p class="provenance">Spawns <code>FUN_800252EC</code> at <code>0x801CF9A8</code>, <code>0x801CF9C0</code>; op <code>0x20</code> handler <code>FUN_801D387C</code>, installed at <code>0x801CF07C</code>. The leader&rsquo;s rows match retail&rsquo;s program row for row, but its phase is a clock of game frames, and a replay would have to restore every cycler&rsquo;s phase. The floor&rsquo;s colour in the two count-in comparison frames differs for this reason.</p>
@@ -172,7 +172,7 @@
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>Descriptor <code>+0x20</code> has no reader.</strong> Two byte scans over SCUS and every mapped overlay find no load at that displacement; &ldquo;dead data&rdquo; is an inference.</li>
-        <li><strong>The <code>Chicken!!</code> cell has no spawner.</strong> No widget record covers it, and the producible widget ids top out at <code>0x21</code>. A drawer elsewhere stays possible and unevidenced.</li>
+        <li><strong>The <code>Chicken!!</code> cell has no spawner.</strong> No widget record covers it, and the producible widget ids top out at <code>0x21</code>. Code elsewhere could still draw it, but there is no evidence of any.</li>
         <li><strong>Open:</strong> the dancers&rsquo; yaw on the retail floor.</li>
       </ul>
     </div>

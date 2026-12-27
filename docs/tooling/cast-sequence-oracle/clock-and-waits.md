@@ -8,8 +8,8 @@ Retail's frames do not all last their step. The frame driver `FUN_80016B6C` sets
 slowest of the last sixteen frames, capped at `4`
 ([the frame step](../../subsystems/battle-stage-camera/camera-action-shots.md#the-battle-frame-step-is-the-frames-own-cost)),
 and paces the loop with `VSync(step)`. A frame that costs more than `4` vsyncs, or more than the
-step the ring has not caught up to yet, takes longer: its timers still drain one step, so on wall
-vsyncs retail's arm runs long while its game time does not. Which frames overrun depends on the emulator's GPU and CPU cost model, and not on
+step the ring has not caught up to yet, takes longer. Its timers still count down by one step,
+so a retail arm takes longer in vsyncs but not in game time. Which frames overrun depends on the emulator's GPU and CPU cost model, and not on
 any game state that the engine has.
 
 The probe records the frame counter on every vsync. A pass's state stands on the
@@ -63,7 +63,8 @@ a later one (`module_drive_arms` reads the pair off the image): the seek arm's `
 the game loop while the drive finishes the battle selector's seek before it, and the poll arm
 returns busy until the module's own seek completes, with the rest of the frame running
 ([the seek before a summon's voice](../../subsystems/audio/pcm-drive.md#the-drive-holds-a-summons-voice)).
-How long either takes is the drive's seek time, which varies across drives and emulators. The engine
+The length of both waits is the drive's seek time, which varies between drives and between
+emulators. The engine
 keeps one model (`battle_cd_drive`, fitted to mednafen: `0.3` s plus a full-disc traverse a second,
 plus two vsyncs), which holds the seek arm `23..36` frames whole and the poll arm up to `29` ticks;
 the PCSX-Redux films this oracle pairs against seek in `1..4` vsyncs.
@@ -148,12 +149,12 @@ and the Spirit band's `+0x1E7` on it until the clip stages
 
 The engine holds the capture band's two CD polls
 ([CD reads in the capture band](#the-capture-bands-reads)). Three waits in a summon band are CD reads,
-which the engine's resident streams answer at once, so their segments differ in length without any
-engine error. The pairing keys each segment on its own, so they do not shift the rest of the cast's
+and the engine already has the data in memory and continues at once, so their segments differ
+in length without any engine error. The pairing keys each segment on its own, so they do not shift the rest of the cast's
 pairs; they do move the band's flash against the module's arms. Measured on the
 `party_basic_attack_vs_gobu_gobu` casts (Horn, Jedo, Freed), each a frame-step-`2` run:
 
-| Wait | What it polls | Retail | Engine |
+| Wait | What it waits for | Retail | Engine |
 |---|---|---|---|
 | `0x32` | `FUN_8003DE7C(1)`: with `0x8007B8C2` set, the pending-read word `gp+0x988` and the CD sync `FUN_8003F2B8(1)` (`0x8003DF70..0x8003DFFC`), the read the cast trigger started in `0x29` | `16` vsyncs, ending about `38` after `0x29` begins | one pass |
 | the side-band arm | `ctx[+0x276]`: the applier `FUN_801F12D0` requests and consumes one `0x10800`-byte slot per stage pair, from the `1` state `0x32` stores | `28` to `30` vsyncs a request, `1` or `2` a consume; four slots for Horn and Jedo (the stage drops at `8`), three for Freed (at `6`) | the byte is up for a modelled read time ([the side-band read's seek](#the-side-band-reads-seek)) |

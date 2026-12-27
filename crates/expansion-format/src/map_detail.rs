@@ -356,7 +356,9 @@ pub struct DecalDef {
     pub rect: Option<TileRect>,
     pub density: f32,
     pub seed: u64,
-    /// Legend characters a brush paints on; empty is every floor tile.
+    /// Legend characters a brush paints on; empty is every floor tile. A
+    /// solid tile is painted only when it is named here: with `offset` at a
+    /// wall's height that is a cap on its top.
     pub on: String,
     /// Offset from the tile centre, world units `[x, y, z]` (`y` up); a
     /// brush jitters `x` / `z` by up to `jitter`.
@@ -477,6 +479,10 @@ pub struct EmitterDef {
     /// while it is on (a glow's motes), never in the retail-faithful look.
     pub with_lighting: Option<bool>,
     pub seed: u64,
+    /// What takes it off the map: once this holds it is no longer drawn (a
+    /// fire that goes out with its keeper). Empty keeps it for good.
+    #[serde(skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
 }
 
 /// An [`EmitterDef`] with its kind's preset filled in.
@@ -861,6 +867,14 @@ pub struct LampDef {
     pub breathe: f32,
     /// Breath speed: frames per full breath.
     pub breathe_period: i32,
+    /// Draw the glow round the lamp itself. Off for a light with nothing to
+    /// see at its place: one under water, whose surface would cut the glow.
+    #[serde(skip_serializing_if = "is_true")]
+    pub halo: bool,
+    /// What takes it off the map: once this holds it is no longer drawn (a
+    /// fire that goes out with its keeper). Empty keeps it for good.
+    #[serde(skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
 }
 
 /// The breath period a light takes when its file names none: four
@@ -879,6 +893,8 @@ impl Default for LampDef {
             period: 24,
             breathe: 0.0,
             breathe_period: DEFAULT_BREATHE_PERIOD,
+            halo: true,
+            gone: Default::default(),
         }
     }
 }
@@ -1050,11 +1066,59 @@ impl MaterialFx {
 /// The retail field fog pool, armed over the map: drifting wisps spawned in
 /// tile regions, the system a retail scene's MAN section 4 drives
 /// (`docs/subsystems/field-ambient-fx.md`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct MapFog {
     pub regions: Vec<FogRegionDef>,
+    /// How strongly the wisps draw, `0..=1`: `1` is the pool's own additive
+    /// sheets, less is a thinner mist over the same drift.
+    #[serde(skip_serializing_if = "is_full_strength")]
+    pub strength: f32,
+    /// The wisps' colour, `255` a channel the pool's own grey.
+    #[serde(skip_serializing_if = "is_white")]
+    pub color: [u8; 3],
+    /// The most wisps alive at once; `0` is the pool's own cap.
+    #[serde(skip_serializing_if = "is_zero_u8")]
+    pub count: u8,
+}
+
+impl Default for MapFog {
+    fn default() -> Self {
+        Self {
+            regions: Vec::new(),
+            strength: 1.0,
+            color: [255; 3],
+            count: 0,
+        }
+    }
+}
+
+impl MapFog {
+    /// A wisp's packet colour `rgb` at the map's strength and colour. The
+    /// defaults hand it back unchanged.
+    pub fn shade(&self, rgb: [u8; 3]) -> [u8; 3] {
+        std::array::from_fn(|i| {
+            let k = self.strength.clamp(0.0, 1.0) * f32::from(self.color[i]) / 255.0;
+            (f32::from(rgb[i]) * k).round() as u8
+        })
+    }
+}
+
+fn is_full_strength(v: &f32) -> bool {
+    *v == 1.0
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
+fn is_white(v: &[u8; 3]) -> bool {
+    *v == [255; 3]
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 /// One fog spawn region.
@@ -1722,9 +1786,13 @@ impl crate::map::MapDef {
             for row in r0..=r1 {
                 for col in c0..=c1 {
                     let (c, r) = (usize::from(col), usize::from(row));
-                    let open = grid.get(c, r).is_some_and(|t| !t.void && t.walls != 0xF);
-                    let on =
-                        d.on.is_empty() || grid.char_at(c, r).is_some_and(|ch| d.on.contains(ch));
+                    let named = grid.char_at(c, r).is_some_and(|ch| d.on.contains(ch));
+                    let on = d.on.is_empty() || named;
+                    // A solid tile is painted only by a brush that names it:
+                    // the top of a wall.
+                    let open = grid
+                        .get(c, r)
+                        .is_some_and(|t| !t.void && (t.walls != 0xF || named));
                     if !open || !on || clear.contains(&[col, row]) {
                         continue;
                     }

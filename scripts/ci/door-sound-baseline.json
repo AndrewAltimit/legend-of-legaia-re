@@ -50,7 +50,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -74,7 +74,7 @@
       "score": {
         "retail": 189,
         "paired": 189,
-        "widest": 3,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -89,7 +89,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 3,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -113,7 +113,7 @@
       "score": {
         "retail": 68,
         "paired": 68,
-        "widest": 4,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -128,7 +128,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 3,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -152,7 +152,7 @@
       "score": {
         "retail": 166,
         "paired": 166,
-        "widest": 4,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -167,7 +167,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 4,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -179,13 +179,13 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 6,
+        "widest": 2,
         "engine_only": 0
       },
       "cuekey": {
         "retail": 2,
         "paired": 2,
-        "widest": 4,
+        "widest": 0,
         "engine_only": 0
       },
       "level": {
@@ -197,7 +197,7 @@
       "score": {
         "retail": 63,
         "paired": 63,
-        "widest": 5,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -323,13 +323,13 @@
       "cues": {
         "retail": 2,
         "paired": 1,
-        "widest": 3,
+        "widest": 0,
         "engine_only": 0
       },
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 2,
+        "widest": 1,
         "engine_only": 0
       },
       "word": {
@@ -347,13 +347,13 @@
       "cuekey": {
         "retail": 1,
         "paired": 1,
-        "widest": 5,
+        "widest": 2,
         "engine_only": 0
       },
       "score": {
         "retail": 67,
         "paired": 67,
-        "widest": 3,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -392,7 +392,7 @@
       "fight": {
         "retail": 7,
         "paired": 7,
-        "widest": 8,
+        "widest": 4,
         "engine_only": 0
       },
       "score": {
@@ -413,7 +413,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 8,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -436,8 +436,8 @@
       },
       "score": {
         "retail": 76,
-        "paired": 75,
-        "widest": 9,
+        "paired": 76,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -445,9 +445,9 @@
       "recording": "8736aa27a084",
       "cues": {
         "retail": 13,
-        "paired": 0,
-        "widest": 0,
-        "engine_only": 12
+        "paired": 13,
+        "widest": 5,
+        "engine_only": 0
       },
       "heard": {
         "retail": 0,
@@ -459,7 +459,7 @@
         "retail": 0,
         "paired": 0,
         "widest": 0,
-        "engine_only": 1
+        "engine_only": 0
       },
       "emitter": {
         "retail": 0,
@@ -469,9 +469,9 @@
       },
       "cuekey": {
         "retail": 13,
-        "paired": 10,
-        "widest": 80,
-        "engine_only": 2
+        "paired": 13,
+        "widest": 4,
+        "engine_only": 0
       },
       "score": {
         "retail": 131,
@@ -647,7 +647,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -671,7 +671,7 @@
       "score": {
         "retail": 50,
         "paired": 50,
-        "widest": 3,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -686,7 +686,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -710,7 +710,7 @@
       "score": {
         "retail": 172,
         "paired": 172,
-        "widest": 3,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -725,7 +725,7 @@
       "heard": {
         "retail": 3,
         "paired": 3,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -749,7 +749,7 @@
       "score": {
         "retail": 61,
         "paired": 61,
-        "widest": 3,
+        "widest": 1,
         "engine_only": 0
       }
     }

@@ -91,8 +91,9 @@ halfwords that the well-known "Access All Towns" GameShark code writes (`0x80085
 It is in the story-flag block (`SC + 0x14C0..0x16C0`), which the New Game `memset` clears, so the
 seed code can preset it like the inventory. The preset uses a second reusable region of
 `FUN_80034A6C`, `0x80034adc..0x80034aeb`: four `sw $zero` stores into `SC` words that the caller
-has already zeroed. That region holds either the bitmask or inventory slots 6–7, which is why
-`--all-warps` lowers the limit to five items. Both forms use `$v1`, because `$v0` carries a live
+has already zeroed. That region holds either the bitmask or inventory slots 6–7, so
+`--all-warps` lowers the limit to five items. Both forms use `$v1`, because `$v0`
+carries a live
 `0x2dc0` constant that is stored to `DAT_80073ef8` just below. The zero loop in the inventory
 region would clear `SC+0x161C` again, but it is always overwritten when the seed is rewritten.
 `region_unlocks_all_warps` / `scus_unlocks_all_warps` read the bitmask back, and

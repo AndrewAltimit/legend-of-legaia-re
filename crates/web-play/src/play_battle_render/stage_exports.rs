@@ -21,6 +21,19 @@ impl LegaiaRuntime {
                 .battle_render
                 .as_ref()
                 .is_some_and(|b| b.stage_present());
+        // The dark round Rim Elm's tree pit, on a view that sees past its skirt
+        // (the native window's `frame_clear` asks the same).
+        if !self.page_toggles.retail
+            && !self.page_toggles.psx_render
+            && let Some(h) = self.scene_host.host()
+            && let Some(dark) = legaia_engine_world_views::field_view_window::pit_clear(
+                &h.world,
+                self.scene_host.camera(),
+                self.page_toggles.view_widen,
+            )
+        {
+            return dark.to_vec();
+        }
         // The page draws no boot UI through the engine; the menu-overlay
         // screen term is the shared kernel's (`MenuRuntime::covers_field`).
         match self.scene_host.host() {

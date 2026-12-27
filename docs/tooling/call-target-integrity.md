@@ -83,7 +83,7 @@ derives independently.
 That file records PROT 0896's (CDNAME `bat_back_dat`) widely-cited base
 `0x801C5818` as an over-read artifact: the old entry footprint ran into the
 neighbouring overlay's bytes, so whole-file base recovery was dominated by the
-neighbour's code and returned `0x801CE818 - 0x9000` by construction. Head-only
+neighbour's code and always returned `0x801CE818 - 0x9000`. Head-only
 recovery over the corrected `0x9000`-byte entry lands at `0x801D4DF0`, which
 is the image's own link base and its `jp_options_status` row in the map. The
 `overlay_0896` dumps are printed at the `0x801C5818` import base, not that
@@ -130,8 +130,8 @@ fixes the printed call-site addresses and leaves every target where it was.
 That import's dumps cite twenty-nine SCUS-range targets the older import never
 reached; each lands on a body instruction or a delay slot of this disc's
 `SCUS_942.54`, none on a frame adjust, and no dump of any other image calls any
-of them. That is the signature of a link against another build's executable,
-which is what the image is. The targets are in the baseline for that reason:
+of them. That is the signature of a link against another build's executable, and this
+image is one. The targets are in the baseline for that reason:
 they measure which executable the image was linked against, not a defect in the
 corpus, and no `jal` edge out of this image is evidence about a USA routine.
 
@@ -146,8 +146,8 @@ threshold:
 scripts/ghidra-analysis/check-jal-target-integrity.py --threshold 90
 ```
 
-It prints the offending targets with the instruction each one lands on, which
-is what distinguishes the two failure modes. A target landing on a stack-frame
+It prints the offending targets with the instruction each one lands on, and that
+instruction distinguishes the two failure modes. A target landing on a stack-frame
 adjust or a bare immediate load is an unrecognized entry and harmless. A target
 landing on a store, a branch or a delay slot is not enterable, and a window
 full of them means the bytes are not what the dump says they are.
@@ -169,8 +169,8 @@ scripts/ghidra-analysis/check-jal-target-integrity.py --update-baseline
 
 It fails only on an unresolved target absent from
 `scripts/ghidra-analysis/jal-target-baseline.json`. The baseline keys on
-**targets, not on dump filenames**, and that choice is what makes the ratchet
-stable: importing another copy of an already-catalogued byte window adds dumps
+**targets, not on dump filenames**, and that choice keeps the ratchet stable: importing
+another copy of an already-catalogued byte window adds dumps
 but contributes no new target, while a genuinely mis-attributed window
 contributes addresses nothing in the corpus has ever pointed at. It also means
 a partial corpus can only produce a subset of the baseline, so a clone with
@@ -183,4 +183,4 @@ that has outlived its corpus says so instead of quietly widening the gate.
 
 See [`ghidra.md`](ghidra.md) for the dump scripts themselves and
 [`static-overlay-pipeline.md`](static-overlay-pipeline.md) for how an overlay's
-base gets recovered and what makes a recovery load-bearing.
+base gets recovered and when a recovery can be relied on.

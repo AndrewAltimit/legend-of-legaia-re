@@ -48,7 +48,7 @@ pub(crate) struct RandomizeArgs {
     /// (only with `--flee-exp`).
     #[arg(long, default_value_t = legaia_code_hooks::flee_exp::DEFAULT_PCT)]
     pub(crate) flee_exp_pct: u8,
-    /// With `--enemy-ally-pct`% probability per battle, **charm a random enemy**
+    /// With `--enemy-ally-pct`% probability per battle, **charm the frontmost enemy**
     /// onto the party's side as an uncontrolled ally (a same-size code hook into
     /// battle setup that sets the AI-delegated bits on the frontmost enemy, plus a
     /// one-word widen of the victory check so the ally isn't an enemy you must

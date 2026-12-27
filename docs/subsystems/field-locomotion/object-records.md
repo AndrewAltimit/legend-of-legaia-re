@@ -32,7 +32,7 @@ Both sweeps put draw kind `5` or `0` in the spawn template's `+0x14` on that bit
 
 The anchor actor is created by `FUN_80024c88(pos, ...)` (writes `actor+0x14/16/18`); `FUN_8003a55c` then writes `actor+0x60 = object_index` and copies record `+0x08` / `+0x0a` / `+0x0c` into `actor+0x24` / `+0x26` / `+0x28`, the rotation triple. The render dispatcher `FUN_8001ADA4` hands `actor+0x24` to the angle-triple -> GTE-matrix builder `FUN_80026988` (`addiu a0,s0,0x24` at `0x8001AF04`, `jal` at `0x8001AF08`, delay slot `move a1,s8`).
 
-That builder reads three angles at `a0+0x00` / `+0x02` / `+0x04` (`lhu` at `0x80026998`, `0x800269A4`, `0x800269F8`, each `& 0xFFF`, `<< 1`, indexed into the cos / sin LUTs at `DAT_8007b7f8` / `_DAT_8007b81c`) and writes exactly `Rx(a0+0x00) * Ry(a0+0x02) * Rz(a0+0x04)` - `m[0][2] = LUT_B[a0+0x02]` alone at `0x80026AC0`, which only the Y slot of that product can be. So `+0x26` is the yaw by construction. For a pure-Y angle the matrix is the row-major `[c 0 s; 0 1 0; -s 0 c]`, mapping local `+Z` to `(sin, 0, cos)` - the forward vector the locomotion walks along.
+That builder reads three angles at `a0+0x00` / `+0x02` / `+0x04` (`lhu` at `0x80026998`, `0x800269A4`, `0x800269F8`, each `& 0xFFF`, `<< 1`, indexed into the cos / sin LUTs at `DAT_8007b7f8` / `_DAT_8007b81c`) and writes exactly `Rx(a0+0x00) * Ry(a0+0x02) * Rz(a0+0x04)` - `m[0][2] = LUT_B[a0+0x02]` alone at `0x80026AC0`, which only the Y slot of that product can be. So `+0x26` is the yaw. For a pure-Y angle the matrix is the row-major `[c 0 s; 0 1 0; -s 0 c]`, mapping local `+Z` to `(sin, 0, cos)` - the forward vector the locomotion walks along.
 
 <a id="the-mesh-is-the-records-0x10-for-every-object-id"></a>
 

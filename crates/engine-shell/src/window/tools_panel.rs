@@ -96,157 +96,157 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 31] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
-        "The original game's debug screens over the scene. Square on its list: records.",
+        "The debug menu left in the original game. Square on its list opens the records.",
     ),
     (
         ToolRow::Diagnostics,
         "Diagnostics",
-        "Scene, frame, mesh and camera readouts on the screen. Key: F1.",
+        "Shows scene, frame, model and camera details on the screen. Key: F1.",
     ),
     (
         ToolRow::DebugCamera,
         "Debug camera",
-        "A wide orbit view of the field instead of the follow camera. Key: F3.",
+        "A free camera you turn around the scene with the mouse. Key: F3.",
     ),
     (
         ToolRow::AutoBattle,
         "Auto-battle",
-        "From the next round on, each party turn attacks the first living monster by itself.",
+        "Your party attacks the first living monster by itself, from the next round on.",
     ),
     (
         ToolRow::BattleCadence,
         "Battle cadence",
-        "On: battles advance once a battle frame, as the original does. Off: once a display frame.",
+        "On: battles run at the original's speed. Off: they advance on every display frame.",
     ),
     (
         ToolRow::FieldVoicePacing,
         "Field voice pacing",
-        "On: voiced cutscenes keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.",
+        "Voice timing in cutscenes. On: as in the PCSX-Redux emulator. Off: as on a console.",
     ),
     (
         ToolRow::BattleVoicePacing,
         "Battle voice pacing",
-        "On: voiced battle lines keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.",
+        "Voice timing in battle. On: as in the PCSX-Redux emulator. Off: as on a console.",
     ),
     (
         ToolRow::OverworldMarkers,
         "Overworld markers",
-        "A marker over each place on the world map. Not in the original game.",
+        "Shows a marker over each place on the world map. Not in the original game.",
     ),
     (
         ToolRow::EffectOutlines,
         "Effect outlines",
-        "A box around every effect sprite, so a spawn shows when its art is not loaded.",
+        "Draws a box around every effect, so you can see one whose picture is missing.",
     ),
     (
         ToolRow::Party,
         "Party",
-        "Left/Right pick, Cross seat: who fights, in battle order. Empty seats join at the start level.",
+        "Who is in the party, in battle order. Cross applies it. New members join at their first level.",
     ),
     (
         ToolRow::BattleBgm,
         "Battle music",
-        "Left/Right pick, Cross use: the track a fight plays from the next fight on.",
+        "The music for battles. Cross applies it from the next battle on.",
     ),
     (
         ToolRow::LearnSpell,
         "Teach a spell",
-        "Left/Right pick, Cross teach: adds the Seru spell to the list of the member on Teach to.",
+        "Cross teaches this Seru spell to the character chosen in Teach to.",
     ),
     (
         ToolRow::LearnTo,
         "Teach to",
-        "Left/Right pick: who Teach a spell teaches, Vahn, Noa or Gala.",
+        "The character who learns the spell in Teach a spell.",
     ),
     (
         ToolRow::StoryFlag,
         "Story flag",
-        "Left/Right pick (Square: +0x40), Cross set or clear: a story flag, as --set-flag.",
+        "A story flag by number. Square moves on by 0x40. Cross sets or clears it.",
     ),
     (
         ToolRow::GameShark,
         "GameShark file",
-        "Cross: apply the --cheat-file codes, or legaia-codes.txt in the settings folder.",
+        "Cross applies the codes in legaia-codes.txt in the settings folder, or in --cheat-file.",
     ),
     (
         ToolRow::MemoryCardOne,
         "Memory card 1",
-        "Left/Right pick, Cross insert: the window's own card, or another card file in its place.",
+        "The card in slot 1: the game's own card or another card file. Cross inserts it.",
     ),
     (
         ToolRow::MemoryCard,
         "Memory card 2",
-        "Left/Right pick, Cross insert: a card mounted before, or one in the saves folder.",
+        "The card in slot 2: one used before, or one in the saves folder. Cross inserts it.",
     ),
     (
         ToolRow::ExpansionPack,
         "Expansion pack",
-        "Left/Right pick, Cross load: an installed pack in place of the one playing, or None to turn it off.",
+        "Cross loads this installed pack in place of the current one. None turns the pack off.",
     ),
     (
         ToolRow::ExportSession,
         "Export session",
-        "Cross: write the running game to an .lgsf file in the saves folder.",
+        "Cross saves the running game to an .lgsf file in the saves folder.",
     ),
     (
         ToolRow::CopyReport,
         "Copy report",
-        "Cross: copy a bug report: version, system, scene, settings. No game data.",
+        "Cross copies details for a bug report: version, system, scene and settings. No game data.",
     ),
     (
         ToolRow::StartBattle,
         "Start a battle here",
-        "Cross: the scene's first encounter formation, through the normal transition.",
+        "Cross starts the first random battle this scene has.",
     ),
     (
         ToolRow::BackToTitle,
         "Back to title",
-        "Cross twice: leave for the title card. Progress since your last save is lost.",
+        "Press Cross twice to go to the title screen.",
     ),
     (
         ToolRow::BackToLauncher,
         "Back to launcher",
-        "Cross twice: leave the game for the launcher.",
+        "Press Cross twice to close the game and open the launcher.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyL),
         "Fishing",
-        "Start fishing from this scene. Key: Ctrl+L.",
+        "Starts fishing. Key: Ctrl+L.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyO),
         "Slot machine",
-        "Start the casino slots from this scene. Key: Ctrl+O.",
+        "Starts the casino's slot machine. Key: Ctrl+O.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyB),
         "Baka Fighter",
-        "Start a Baka Fighter duel from this scene. Key: Ctrl+B.",
+        "Starts a Baka Fighter duel. Key: Ctrl+B.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyM),
         "Muscle Dome",
-        "Start the Muscle Dome ladder from this scene. Key: Ctrl+M.",
+        "Starts the Muscle Dome contest. Key: Ctrl+M.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyK),
         "Dance",
-        "Start the dance minigame from this scene. Key: Ctrl+K.",
+        "Starts the dance minigame. Key: Ctrl+K.",
     ),
     (
         ToolRow::Enter(KeyCode::KeyU),
         "Dance how-to",
-        "The dance tutorial, with the Disco King showing each step. Key: Ctrl+U.",
+        "The dance tutorial, where the Disco King shows each step. Key: Ctrl+U.",
     ),
     (
         ToolRow::Enter(KeyCode::Backquote),
         "Game modes",
-        "The port's own modes: the expansion pack's, or the built-in practice set. Key: `.",
+        "Extra games that are not in the original: the expansion pack's, or practice games. Key: `.",
     ),
     (
         ToolRow::Enter(KeyCode::Backslash),
         "Trading cards",
-        "The expansion pack's card menu: binder, boosters, deck. Needs a pack with cards. Key: \\.",
+        "The expansion pack's cards: binder, boosters and deck. Needs a pack with cards. Key: \\.",
     ),
 ];
 
@@ -435,7 +435,7 @@ pub(super) fn write_session_file(dir: &Path, scene: &str, bytes: &[u8]) -> Resul
             Err(e) => return Err(format!("{}: {e}", path.display())),
         }
     }
-    Err("The saves folder is full of session files; move some out.".to_string())
+    Err("The saves folder has too many session files. Move some out.".to_string())
 }
 
 /// The system clipboard, opened on the report row's first press.
@@ -543,17 +543,19 @@ const FLIP_TO: &str = "Keys";
 /// The expansion-pack row with no pack to name.
 const NO_PACK: &str = "None";
 /// What a refused minigame press says.
-const REFUSED: &str = "Not from here: stand in a town, a field or on the world map.";
+const REFUSED: &str = "This does not work here. Go to a town, a dungeon or the world map first.";
 /// The note the first *Back to title* press leaves; a second press with it
 /// still up leaves the game. What becomes of the game in progress follows it
 /// (`quit_note`).
-const TITLE_ARMED: &str = "Cross again to leave for the title.";
+const TITLE_ARMED: &str = "Press Cross again to go to the title screen.";
 /// The same for *Back to launcher*.
-const LAUNCHER_ARMED: &str = "Cross again to leave for the launcher.";
+const LAUNCHER_ARMED: &str = "Press Cross again to close the game and open the launcher.";
 /// *Back to title* where the saves folder refuses the copy of the game.
-const NOT_KEPT: &str = "The game could not be kept: the saves folder refused it. Save first.";
+const NOT_KEPT: &str =
+    "The game could not write to the saves folder, so nothing was closed. Save first.";
 /// *Back to launcher* in a game started from a terminal or another program.
-const NO_LAUNCHER: &str = "This game was not started from the launcher.";
+const NO_LAUNCHER: &str =
+    "This game was not started from the launcher, so it cannot go back to it.";
 
 /// A row's value column.
 enum ToolValue {
@@ -665,7 +667,7 @@ impl PlayWindowApp {
             };
             *pick = (*pick as i32 + i32::from(dir)).rem_euclid(n) as usize;
             page.note = (n == 1).then(|| {
-                "No card files found. Mount one in the launcher, or put it in the saves folder."
+                "No other card files found. Put one in the saves folder, or drop it on this window."
                     .to_string()
             });
             return;
@@ -753,7 +755,7 @@ impl PlayWindowApp {
             }
             ToolRow::OverworldMarkers => {
                 if self.retail_session() {
-                    self.tools_page.note = Some("Off while No enhancements is on.".into());
+                    self.tools_page.note = Some("No enhancements is on, so this stays off.".into());
                     return;
                 }
                 let toggles = &mut self.session.host.world.toggles;
@@ -795,13 +797,13 @@ impl PlayWindowApp {
                         legaia_engine_battle::magic_xp::learn_spell_prepend(record, id);
                         format!("{who} learned {label}.")
                     }
-                    None => format!("No {who} to teach yet."),
+                    None => format!("{who} is not in this game yet."),
                 });
             }
             // A picker only: Teach a spell does the teaching.
             ToolRow::LearnTo => {
                 self.tools_page.note = Some(format!(
-                    "Teach a spell teaches {}.",
+                    "Teach a spell now teaches {}.",
                     LEARN_TO[self.tools_page.learn_to]
                 ));
             }
@@ -826,7 +828,9 @@ impl PlayWindowApp {
                 });
                 self.tools_page.note = Some(match path {
                     Some(path) => self.apply_codes_file(&path),
-                    None => format!("No settings folder to find {DEFAULT_CODES_FILE} in."),
+                    None => format!(
+                        "There is no settings folder on this system to read {DEFAULT_CODES_FILE} from."
+                    ),
                 });
             }
             ToolRow::MemoryCardOne => {
@@ -852,7 +856,7 @@ impl PlayWindowApp {
                 self.tools_page.note = Some(match pick {
                     Some(path) => match self.mount_port_two(&path) {
                         Ok(name) => format!("Memory card 2: {name}. The save screen shows it."),
-                        Err(name) => format!("Not a memory card: {name}."),
+                        Err(name) => format!("{name} is not a memory card the game can read."),
                     },
                     None => {
                         self.card = None;
@@ -914,8 +918,7 @@ impl PlayWindowApp {
                 if world.force_battle_here().is_some() {
                     self.hotkey_help = false;
                 } else {
-                    self.tools_page.note =
-                        Some("This scene registers no encounter formation to start.".into());
+                    self.tools_page.note = Some("This scene has no random battles.".into());
                 }
             }
             ToolRow::BackToTitle => {
@@ -931,7 +934,7 @@ impl PlayWindowApp {
                     self.tools_page.note =
                         Some(format!("{}{}.", first.unwrap_or_default(), c.as_str()));
                 } else if !matches!(self.boot_ui, BootUiState::Inactive) {
-                    self.tools_page.note = Some("The title is already up.".into());
+                    self.tools_page.note = Some("You are already at the title screen.".into());
                 } else if !title_armed {
                     self.tools_page.note = Some(self.leaving_note(TITLE_ARMED));
                 } else if !self.leave_game() {
@@ -1085,7 +1088,9 @@ impl PlayWindowApp {
         let wrote = std::fs::create_dir_all(&self.menu_runtime.save_dir)
             .and_then(|()| std::fs::write(&path, report));
         match wrote {
-            Ok(()) => format!("No clipboard here: wrote {REPORT_FILE} in the saves folder."),
+            Ok(()) => {
+                format!("No clipboard here, so the report is in {REPORT_FILE} in the saves folder.")
+            }
             Err(e) => format!("The report could not be copied or written: {e}"),
         }
     }
@@ -1182,7 +1187,7 @@ impl PlayWindowApp {
         let world = &mut self.session.host.world;
         match apply_text(world, &text, CheatTextFormat::for_path(path, &text), false) {
             Ok(report) => report.summary(),
-            Err(e) => format!("Codes not understood: {e}"),
+            Err(e) => format!("These codes could not be read: {e}"),
         }
     }
 

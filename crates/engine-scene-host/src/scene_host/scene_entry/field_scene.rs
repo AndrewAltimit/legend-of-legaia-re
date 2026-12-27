@@ -193,6 +193,7 @@ impl SceneHost {
         self.world.npcs.morph_dirty.clear();
         self.world.npcs.clip_current.clear();
         self.world.npcs.clip_bones.clear();
+        self.world.npcs.node_objects.clear();
         // An in-flight ledge hop is scene-scoped, and its steering lock is
         // one-way: `start_field_ledge_hop` ORs `0x0008_0000` into the player's
         // `move_state.flags` (retail `0x801D25A8..0x801D25B8` on the player
@@ -281,14 +282,8 @@ impl SceneHost {
         let carried = self
             .world
             .clock
-            .frame_cost
-            .filter(|_| self.world.toggles.field_frame_cost)
-            .map(|_| {
-                self.world
-                    .clock
-                    .next_frame_step
-                    .unwrap_or(self.world.clock.frame_step)
-            });
+            .step_across_load()
+            .filter(|_| self.world.toggles.field_frame_cost);
         // A capture's frame-time ring is that scene's load history.
         self.world.clock.clear_frame_cost();
         self.world.clock.carried_frame_step = None;
@@ -1515,8 +1510,13 @@ impl SceneHost {
         // decode as story-flag writes (seen as a story-gate drift in the
         // chapter-2 hub sweep), so widening this gate needs a text-boundary
         // stop first.
-        if matches!(name, "opdeene" | "opstati" | "opurud") {
-            self.world.pre_run_entry_script();
+        if matches!(name, "opdeene" | "opstati" | "opurud")
+            && !self.world.pre_run_entry_script()
+            && self.world.cutscene.timeline.is_some()
+        {
+            // The script did not spawn the record the entry installed.
+            self.world.cutscene.timeline = None;
+            self.world.cutscene.opening_chain_active = false;
         }
         // What the install's prologues queued has been through the load.
         self.world.settle_load_cues(ring_before);
@@ -1562,11 +1562,7 @@ impl SceneHost {
 /// asset table carries a `Flag(0x14)` or `Flag(0x0A)` descriptor
 /// (`FUN_8002541C`), at the drive's rate
 /// ([`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`]) and
-/// a vsync of the call's own around it: town01's `180` sectors read `85.9`
-/// vsyncs from the call's entry to its return on PCSX-Redux, the drive's
-/// `84.8` from the read command. `0` for a scene that streams none. What it
-/// costs the door's hold is
-/// `legaia_engine_system::mode_entry_init::door_pack_overrun_vsyncs`.
+/// a vsync of the call's own around it. `0` for a scene that streams none.
 ///
 /// REF: FUN_801D6704 (`0x801D6BF8..0x801D6C20`), FUN_8002541C, FUN_800255B8
 pub fn streamed_pack_read_vsyncs(index: &ProtIndex, scene: &Scene) -> u32 {
@@ -1611,8 +1607,11 @@ pub fn main_entry_decode_steps(index: &ProtIndex, idx: u32) -> u64 {
 }
 
 /// Cycles the pack walk `FUN_8002541C` spends on a scene's streamed pack
-/// (the block's `+4`) after its read
+/// (the block's `+4`) after its read. Mode `0x14` walks the pack's chunks
 /// ([`legaia_engine_system::mode_entry_init::battle_return_pack_walk_cycles`]);
+/// mode `0x0A` uploads the TIMs of an offset table
+/// (`0x80025484..0x800254C0`), which is the whole pack at
+/// [`legaia_engine_system::mode_entry_init::PACK_WALK_TIM_CYCLES_PER_BYTE`].
 /// `0` for a scene that streams none or a pack that does not read.
 // REF: FUN_8002541C
 pub fn streamed_pack_walk_cycles(index: &ProtIndex, scene: &Scene) -> u64 {
@@ -1623,11 +1622,20 @@ pub fn streamed_pack_walk_cycles(index: &ProtIndex, scene: &Scene) -> u64 {
     if !streams {
         return 0;
     }
+    let chunks = scene
+        .entries
+        .iter()
+        .any(|e| legaia_scene_formats::scene_asset_table::streams_scene_pac(&e.bytes));
     index
         .block_range_extraction(&scene.name)
         .and_then(|(start, _)| index.entry_bytes(start + 4).ok())
         .map_or(0, |b| {
-            legaia_engine_system::mode_entry_init::battle_return_pack_walk_cycles(&b)
+            use legaia_engine_system::mode_entry_init as init;
+            if chunks {
+                init::battle_return_pack_walk_cycles(&b)
+            } else {
+                b.len() as u64 * init::PACK_WALK_TIM_CYCLES_PER_BYTE
+            }
         })
 }
 
@@ -1765,39 +1773,6 @@ pub fn field_cost_table(
             });
         }
     }
-    // A posed placement's mesh at its clip's frame 0, as the animated
-    // renderer draws it; a clip whose bone count disagrees with the mesh
-    // poses nothing (`posed_prop_offsets`), and the raw mesh draws.
-    let bundle = legaia_engine_scene::npc_catalog::scene_anm_bundle(scene);
-    let mut posed_geom_of = std::collections::HashMap::new();
-    for d in placed.iter().filter(|d| d.anim_id != 0) {
-        let Some(t) = res.tmds.get(d.res_tmd) else {
-            continue;
-        };
-        posed_geom_of
-            .entry((d.res_tmd, d.anim_id))
-            .or_insert_with(|| {
-                let bones = bundle.as_ref().and_then(|b| {
-                    field_env::posed_prop_offsets(
-                        b,
-                        d.anim_id,
-                        field_env::PropPoseKey::REST,
-                        t.tmd.objects.len(),
-                    )
-                });
-                Some(match bones {
-                    Some(bones) => {
-                        decoration_geoms.push(
-                        legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd_posed(
-                            &t.tmd, &t.raw, &bones,
-                        ),
-                    );
-                        (decoration_geoms.len() - 1) as u32
-                    }
-                    None => *geom_of.get(&d.res_tmd)?,
-                })
-            });
-    }
     // Each placement's model and the player's, posed each frame at the live
     // clip (`PosedGeom`): their clips are the world's, not a rest key's. A
     // party / savepoint head (model `0xF0 + i`) draws its first live objects;
@@ -1838,6 +1813,10 @@ pub fn field_cost_table(
         v
     };
     let player_posed = posed(true, 0);
+    let placed_posed: Vec<_> = placed
+        .iter()
+        .map(|d| (d.anim_id != 0).then(|| posed(false, d.res_tmd)).flatten())
+        .collect();
     Some(FieldCostTable {
         decoration_geoms,
         posed_geoms,
@@ -1866,9 +1845,12 @@ pub fn field_cost_table(
                 }
             })
             .collect(),
+        prop_clips: legaia_engine_scene::npc_catalog::scene_anm_bundle(scene)
+            .map(std::sync::Arc::new),
         placed: placed
             .iter()
-            .map(|d| {
+            .zip(placed_posed)
+            .map(|(d, posed_geom)| {
                 let [p, v, q, l] = size(d.res_tmd);
                 CostPlaced {
                     x: d.world_x.clamp(-0x8000, 0x7FFF) as i16,
@@ -1877,7 +1859,7 @@ pub fn field_cost_table(
                     radius: d.cull_radius,
                     posed: d.anim_id != 0,
                     near_exempt: d.near_reject_exempt,
-                    facing: d.view_skip != 0,
+                    facing: d.view_skip,
                     window: field_env::placed_window_key(d, binds.as_ref()),
                     object: field_env::placed_object_key(d, binds.as_ref()),
                     bind: binds
@@ -1891,14 +1873,10 @@ pub fn field_cost_table(
                     mesh: mesh(d.res_tmd),
                     angles: [d.rot_x, d.rot_y, d.rot_z],
                     far: d.far_corner_order,
-                    geom: if d.anim_id != 0 {
-                        posed_geom_of
-                            .get(&(d.res_tmd, d.anim_id))
-                            .copied()
-                            .flatten()
-                    } else {
-                        geom_of.get(&d.res_tmd).copied()
-                    },
+                    geom: geom_of.get(&d.res_tmd).copied(),
+                    posed_geom,
+                    anchor: d.anchor,
+                    anim: d.anim_id,
                 }
             })
             .collect(),
@@ -1916,6 +1894,16 @@ pub fn field_cost_table(
         npc_prims_through: npc_prims.3,
         npc_heads: npc_prims.4,
         player: head(0),
+        part_geoms: legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
+            .into_iter()
+            .map(|ti| {
+                res.tmds.get(ti).map_or_else(Default::default, |t| {
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
+                        &t.tmd, &t.raw,
+                    )
+                })
+            })
+            .collect(),
         part_meshes: legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
             .into_iter()
             .map(mesh)

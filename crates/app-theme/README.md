@@ -29,7 +29,7 @@ from a short list of flat shapes and writes the SVG, the 256 px PNG, the
 |---|---|
 | `icons` | The PNGs as bytes (`GAME_PNG`, `EXPLORER_PNG`) for the window icons (the asset viewer's windows take Explorer's), and the `.ico` paths for build scripts. |
 | `win_icon` | `embed_in_bins`, for a build script: compiles a one-icon resource with the toolchain's resource compiler (`<arch>-w64-mingw32-windres`, `windres`, `llvm-windres`, `rc.exe`, or `$LEGAIA_WINDRES`) and links it into the package's binaries, on a Windows target only. |
-| `drop_backend` | `prefer_x11_for_drop_from_env`: on a Wayland session with XWayland on offer, the launcher and Explorer open as X11 clients, because winit 0.30 has no Wayland drag-and-drop; each has its own opt-out (`LEGAIA_LAUNCHER_WAYLAND`, `LEGAIA_EXPLORER_WAYLAND`). |
+| `drop_backend` | `prefer_x11_for_drop_from_env`: on a Wayland session with XWayland on offer, the launcher, Explorer and the asset viewer open as X11 clients, because winit 0.30 has no Wayland drag-and-drop; each has its own opt-out (`LEGAIA_LAUNCHER_WAYLAND`, `LEGAIA_EXPLORER_WAYLAND`, `LEGAIA_ASSET_VIEWER_WAYLAND`). |
 | `settings_file` | `set_aside` / `set_aside_notice` / `write_atomic` / `can_write` / `write_problem`: a settings file that exists but does not parse is renamed to `<name>.broken` (never overwritten by the defaults) and the program says where it went; every settings write lands whole (temp file, then rename). Explorer's `settings.json` and the launcher's `launcher.toml` both go through it. `can_write` tries a folder, and `write_problem` words the failure with what to do. |
 | `placement` | `restore` / `restore_physical`: where a window reopens. `large_unscaled` (with `LARGE_MONITOR`) is the one rule for a 1440p-or-larger monitor left at 100%, on which the launcher opens doubled and Explorer's first start zooms. The outer position a program saved when it last closed (physical pixels) is put back only when enough of the title bar to grab lands on a monitor that is still connected; otherwise the desktop places the window. Explorer, the launcher and the play window all use it. |
 | `folder_list` | `list`, `drive_places`, `find_dumps`: the folder listing behind the in-app file finders a controller can work (the launcher's disc / card / pack finder, Explorer's file browser), and the first-run search both make for a file named like a Legend of Legaia dump. |
@@ -49,14 +49,16 @@ still-sRGB-encoded `[r, g, b, 1.0]` a texture-modulating draw expects. Each
 `Palette` names roles, not hues: `ground` / `band` / `card` / `stripe` for
 surfaces from deepest up, `stage` for the mid-tone backdrop behind a preview
 (Explorer's 3D view: a near-black mesh and a bright one both stand off it), `raised` / `hover` / `pressed` / `open` for a
-button's states, `focus_fill` for the band under the focused row of an option list (the launcher's, the `F12` pages'), `rule` for separators, `outline` for a control's edge and `focus` for the ring round the control with keyboard or controller focus (a blue no fill uses, so focus never reads as the gold of a selection; Explorer's focused widget and the launcher's focused button both wear it, the launcher's through `Role::Focus`),
-`ink` / `ink_dim` / `ink_faint` for text, `accent` (the gold of the game's
-title lettering) with `accent_fill` / `on_accent` for the one primary button a
+button's states, `focus_fill` for the band under the focused row of an option list (the launcher's, the `F12` pages'), `rule` for separators, `outline` for a control's edge and `focus` for the ring round the control with keyboard or controller focus (a gold no fill uses, so focus never reads as the blue of a selection; Explorer's focused widget and the launcher's focused button both wear it, the launcher's through `Role::Focus`),
+`ink` / `ink_dim` / `ink_faint` for text, `accent` (the site's
+blue) with `accent_fill` / `on_accent` for the one primary button a
 screen has, and `good` / `warn` / `error` / `info` for status lines.
 
-`DARK` is the launcher's palette, each of its original float colours rounded
-to the nearest 8-bit step. `LIGHT` carries the same hues on white, with the
-accent darkened until it reads there. Explorer's themes apply the
+`DARK` and `LIGHT` are the project site's two themes: surfaces, accent, primary
+button, body text, hint text, green and amber are the custom properties of
+`site/css/styles.css`, and a test reads the stylesheet and compares them. What
+the site has no colour for (the focus ring, the pressed and focused tones, the
+secondary ink) is chosen here. Explorer's themes apply the
 surface, button (`raised` / `hover` / `pressed` / `open`), accent, selection,
 error, outline and text roles: a label is `ink_dim` (the launcher's help box),
 a button's label and strong text `ink` (the launcher's buttons), separators
@@ -66,8 +68,8 @@ which an unticked check box all but vanishes into the panel, and weak text
 (hints such as the start page's drop line) is `ink_faint`, where egui's own
 alpha-faded grey fell under 3:1. A hint is text a player is meant to read
 (the launcher's key reminder, a folder line, a drop hint), so `ink_faint`
-holds WCAG AA's 4.5:1 like the other text inks; it stays a visible step below
-`ink_dim`, which is what marks it as a hint.
+holds WCAG AA's 4.5:1 like the other text inks. It is a visible step fainter than
+`ink_dim`, so a reader can tell a hint from ordinary text.
 
 Key names are `info` (`chrome::KEY`) in all three programs: the launcher's
 Controls panel, Explorer's shortcut list and the play window's `F12` panel.

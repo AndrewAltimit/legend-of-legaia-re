@@ -144,7 +144,11 @@ impl<'a> FieldCameraMotionHost for FieldHostImpl<'a> {
         // `edkorout` `P2[0]`'s `530`-frame glide ends in pass `161` and the
         // record moves on in `162`.
         // REF: FUN_801DC0BC, FUN_8002519C, FUN_801DE840 (`0x801E29E0`)
+        //
+        // A count that ran out ahead of the mover leaves a step owed
+        // (`FieldVmState::glide_lands_next_walk`), and the mover live.
         self.world.camera.state.glide_frames > 0
+            || self.world.field_vm.glide_lands_next_walk
             || (self.world.field_vm.in_spawned_record_slice
                 && self.world.field_vm.glide_landed_on_frame)
     }

@@ -106,13 +106,14 @@ impl VramScrollFx {
     }
 }
 
-/// What `vsyncs` of a mode-4 part's rolling move its rect by, for a part
-/// that fires on every pass (period `+0xC4` under `2`, which the countdown
-/// underflows on any battle step): `+0xCC` halfwords left and `+0xCE` rows
-/// up a vsync, wrapped into the rect. `None` for a part on a longer period,
-/// whose firing depends on the pass split, or one that does not move.
-pub fn rolled_over(state: &ActorState, vsyncs: u32) -> Option<VramScrollFx> {
-    if state.anim_block_u16(OFF_PERIOD) as i16 >= 2 {
+/// What `vsyncs` of a mode-4 part's rolling move its rect by, over passes of
+/// at least `step` vsyncs each, for a part that fires on every one of them
+/// (period `+0xC4` under `step`, which the countdown underflows): `+0xCC`
+/// halfwords left and `+0xCE` rows up a vsync, wrapped into the rect. `None`
+/// for a part on a longer period, whose firing depends on the pass split, or
+/// one that does not move.
+pub fn rolled_over(state: &ActorState, vsyncs: u32, step: u8) -> Option<VramScrollFx> {
+    if state.anim_block_u16(OFF_PERIOD) as i16 >= i16::from(step) {
         return None;
     }
     let rect = (

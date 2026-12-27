@@ -16,6 +16,7 @@ use legaia_engine_scene_host::scene_host::BgmDirector as _;
 struct WindowAttractLane {
     live: bool,
     aborted: bool,
+    load_holds: bool,
 }
 
 impl legaia_engine_session::AttractLane for WindowAttractLane {
@@ -24,6 +25,9 @@ impl legaia_engine_session::AttractLane for WindowAttractLane {
     }
     fn running(&mut self) -> bool {
         self.live && !self.aborted
+    }
+    fn load_holds(&self) -> bool {
+        self.load_holds
     }
 }
 
@@ -392,6 +396,7 @@ impl PlayWindowApp {
     /// and score it.
     pub(super) fn reopen_title(&mut self) {
         self.session.host.world.hold_title_rand();
+        self.session.host.world.leave_run();
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title());
         self.start_title_bgm();
         self.close_gate(GateRule::Seen);
@@ -401,6 +406,7 @@ impl PlayWindowApp {
     /// washing in from white (`TitleSession::for_front_end_at`), under the
     /// title theme.
     pub(super) fn reopen_title_after_wipe(&mut self) {
+        self.session.host.world.leave_run();
         self.boot_ui = BootUiState::FrontEnd(self.session.front_end_title_entry());
         self.start_title_bgm();
         self.close_gate(GateRule::Seen);
@@ -509,6 +515,7 @@ impl PlayWindowApp {
                 let mut lane = WindowAttractLane {
                     live: cutscene_live,
                     aborted: false,
+                    load_holds: !self.session.host.world.toggles.skip_load_holds,
                 };
                 let step =
                     front_end.step(&mut self.session.mode_seat, pressed, pad_held, &mut lane);
@@ -523,6 +530,7 @@ impl PlayWindowApp {
                         self.close_gate(GateRule::Seen);
                     }
                     FrontEndStep::AttractStart(id) => start_attract = Some(id),
+                    FrontEndStep::TitleTheme => self.start_title_bgm(),
                     FrontEndStep::AttractEnded if lane.aborted => abort_attract = true,
                     FrontEndStep::AttractEnded => attract_finished = true,
                     FrontEndStep::Picked(TitleOutcome::NewGame) if self.run_rules_screen => {
@@ -742,10 +750,14 @@ impl PlayWindowApp {
                         }
                         // A title-opened menu has no root screen to return
                         // to: the sub-screen's exit closes it entirely.
-                        // A Door use's exit code closes the whole menu
-                        // (`FinishedSubsession::close_menu`).
+                        // A Door use closes the whole menu once its windows
+                        // have slid off (`FinishedSubsession::close_menu`).
                         if let Some(menu) = self.session.field_menu.as_mut() {
-                            let _ = menu.resume(self.menu_from_title || close_menu);
+                            if close_menu {
+                                menu.close_from_sub();
+                            } else {
+                                let _ = menu.resume(self.menu_from_title);
+                            }
                         }
                     }
                     // Adopt + persist the rebind now that the `self.boot_ui`
@@ -876,7 +888,9 @@ impl PlayWindowApp {
         {
             out.set_sequencer_paused(false);
         }
-        if end.restart_title_theme {
+        // Behind a load as long as retail's the front end says when
+        // (`FrontEndStep::TitleTheme`).
+        if end.restart_title_theme && self.session.host.world.toggles.skip_load_holds {
             self.start_title_bgm();
         }
     }
@@ -1247,7 +1261,7 @@ impl PlayWindowApp {
             }
         } else if let Some(root) = self.extracted_root.as_ref() {
             let path = root.join(rel);
-            match decode_str_video_only(&path) {
+            match decode_str_video_only(&path, |n| self.fmv_segment_window(fmv_id, 0, n)) {
                 Ok((frames, timing)) if !frames.is_empty() => {
                     log::info!(
                         "cutscene: playing fmv_id={fmv_id} {rel} ({} frames, {:.2} fps, no audio)",
@@ -1294,6 +1308,8 @@ impl PlayWindowApp {
             has_audio: false,
             movie_clock: legaia_engine_system::movie::cutscene::MovieClock::new(),
             skipped: false,
+            #[cfg(feature = "oracles")]
+            film_refreshes: 0,
         });
     }
 
@@ -1357,6 +1373,18 @@ impl PlayWindowApp {
             let due = c
                 .movie_clock
                 .due_frame(audio_secs, elapsed, c.frame_period.as_secs_f64());
+            // A film's movie runs on the recording's vsyncs, one a redraw.
+            #[cfg(feature = "oracles")]
+            let due = self.film_window.as_mut().map_or(due, |f| {
+                let shown = c.film_refreshes;
+                c.film_refreshes += 1;
+                self.pad = f.get_mut().movie_refresh();
+                // The middle of the vsync: a frame's own is on the edge.
+                legaia_engine_system::movie::cutscene::movie_frame_at(
+                    (shown as f64 + 0.5) / 60.0,
+                    c.frame_period.as_secs_f64(),
+                )
+            });
             #[cfg(feature = "test-control")]
             let due = self
                 .control
@@ -1365,9 +1393,8 @@ impl PlayWindowApp {
             c.idx = due;
             let show = due.min(c.frames.len().saturating_sub(1));
             // A frame is up for several redraws: decoded and uploaded once.
-            if !(c.uploaded.is_some() && c.frames.is_shown(show))
-                && let Some(f) = c.frames.picture(show)
-            {
+            let changed = !(c.uploaded.is_some() && c.frames.is_shown(show));
+            if changed && let Some(f) = c.frames.picture(show) {
                 match renderer.upload_texture(&f.rgba, f.width, f.height) {
                     Ok(tex) => c.uploaded = Some(tex),
                     Err(e) => log::warn!("cutscene upload: {e}"),
@@ -1384,6 +1411,17 @@ impl PlayWindowApp {
             if std::mem::take(&mut self.control.shot_asked) {
                 *self.control.shot.borrow_mut() = Some(renderer.capture_rgba_settled(&target));
             }
+            #[cfg(feature = "oracles")]
+            if let Some(film) = self.film_window.as_mut().map(|f| f.get_mut()) {
+                if changed && let Ok(img) = renderer.capture_rgba_settled(&target) {
+                    film.movie_frame(&img.rgba, img.width, img.height);
+                }
+                if film.done() {
+                    crate::window::exit_process(0);
+                }
+            }
+            #[cfg(not(feature = "oracles"))]
+            let _ = changed;
             let _ = renderer.render(target());
             renderer.set_black_backdrop(false);
         }

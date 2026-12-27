@@ -763,6 +763,21 @@ impl FieldMenuSession {
         }
         events
     }
+
+    /// The pushed sub-session ended the whole menu (a Door of Light or Door
+    /// of Wind use). The session goes to [`FieldMenuOutcome::Closed`], the
+    /// outcome of a cancel on the root list: retail runs the same program
+    /// for both, which closes every window, and writes the exit code only
+    /// once they have slid off.
+    ///
+    /// REF: FUN_801D8A58 (`0x801D8B14..0x801D8B1C`, `0x801D8B4C..0x801D8B6C`),
+    /// FUN_801D8B90 (`0x801D8CD8..0x801D8CE0`, `0x801D8D14..0x801D8D3C`),
+    /// FUN_801DD12C
+    pub fn close_from_sub(&mut self) {
+        if let FieldMenuPhase::Suspended { .. } = self.phase {
+            self.phase = FieldMenuPhase::Done(FieldMenuOutcome::Closed);
+        }
+    }
 }
 
 /// Plain-data view for the renderer. Engines call [`FieldMenuSession::view`]

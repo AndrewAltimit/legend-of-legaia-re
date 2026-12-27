@@ -1010,7 +1010,11 @@ pub(super) fn run_one(
                 let resume = session.current_resume();
                 let _ = session.resume_save(before.clone(), &resume.scene, &opts);
                 let after = session.host.world.save_full();
-                save_diff(&before, &after)
+                let own = legaia_engine_scene::man_census::landing_flag_writes(
+                    &session.host.index,
+                    &resume.scene,
+                );
+                save_diff(&landed(before, &own), &landed(after, &own))
             }));
             match r {
                 Ok(Some((field, detail))) => {

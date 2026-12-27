@@ -236,7 +236,7 @@ impl crate::world::World {
         s.hub_layers_of(hub.as_ref(), text, |id| {
             let name = names
                 .and_then(|t| t.item_name(id as u8))
-                .map(|n| n.as_bytes().to_vec())
+                .map(legaia_font::text_bytes)
                 .unwrap_or_else(|| format!("item {id:#04x}").into_bytes());
             (name, i32::from(bag.get(&(id as u8)).copied().unwrap_or(0)))
         })

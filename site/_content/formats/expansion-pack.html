@@ -8,7 +8,7 @@
 <span class="moved-ids" data-moved="expansion-pack-bundle.html"><span id="one-active-pack"></span><span id="clashes-by-target"></span><span id="per-pack-state-design-not-built"></span><span id="the-lxpack-bundle"></span><span id="bundle-file"></span><span id="bundle-header"></span><span id="bundle-entry"></span><span id="bundle-rules"></span><span id="sharing-and-trust"></span><span id="save-compatibility"></span><span id="diff-and-changelog"></span></span>
 <section class="doc-section" id="example" data-doc="-">
   <h2>A pack in two files</h2>
-  <p>This whole pack is two small text files in a folder called <code>lizards</code>. The first says what the pack is. The second makes a new monster out of one that is on the disc, and lets two of them turn up on the first world map.</p>
+  <p>This whole pack is two small text files in a folder called <code>lizards</code>. The first says what the pack is. The second makes a new monster out of one that is on the disc, and makes two of them appear on the first world map.</p>
   <p><code>pack.toml</code></p>
 <pre><code>id = "lizards"
 name = "Lizard Season"
@@ -50,12 +50,12 @@ formations = [{ formation = "pair", weight = 1 }]</code></pre>
     <li>The pack&rsquo;s <code>battle.toml</code> names retail monster 124 and gives it new numbers.</li>
     <li>The engine reads that monster&rsquo;s model, animations and attacks from the player&rsquo;s disc.</li>
     <li>When a random fight comes on <code>map01</code>, one fight in four is two Ember Lizards.</li>
-    <li>The other three are the usual fight.</li>
+    <li>The other three are the original fight.</li>
   </ol>
-  <p>Three ideas are at work here, and larger packs use the same ones:</p>
+  <p>This pack uses three ideas, and larger packs use the same ones:</p>
   <ul class="bullets">
-    <li><strong>A coordinate.</strong> <code>{ kind = "monster", id = 124 }</code> points at the player&rsquo;s disc. The pack holds no game data (<a href="#disc-references">disc references</a>).</li>
-    <li><strong>Names of its own.</strong> <code>ember_lizard</code> and <code>pair</code> are ids the pack made up, and it refers to them by name (<a href="#content-ids-and-namespacing">content ids</a>).</li>
+    <li><strong>A coordinate.</strong> <code>{ kind = "monster", id = 124 }</code> refers to the player’s disc. The pack contains no game data (<a href="#disc-references">disc references</a>).</li>
+    <li><strong>Names of its own.</strong> <code>ember_lizard</code> and <code>pair</code> are ids defined by the pack, and it refers to them by name (<a href="#content-ids-and-namespacing">content ids</a>).</li>
     <li><strong>One file per subject.</strong> Fights are in <code>battle.toml</code>. A pack with a map or a shop adds another file (<a href="#sections">content files</a>).</li>
   </ul>
   <p>To check it, and to play it from the folder:</p>
@@ -66,7 +66,7 @@ legaia-engine play-window --expansion lizards</code></pre>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
-  <p>This page covers the parts every pack shares, in the order a modder meets them: the pack's layout, the manifest and its versions, how a pack names disc content, the content sections, the content files, validation and the no-disc-bytes rule.</p>
+  <p>This page covers the parts common to every pack, in the order a modder needs them: the pack's layout, the manifest and its versions, how a pack names disc content, the content sections, the content files, validation and the no-disc-bytes rule.</p>
   <p>The larger content sections have pages of their own (<a href="expansion-pack-battle.html">battles</a>, <a href="expansion-pack-quests.html">quests</a>, <a href="expansion-pack-cutscenes.html">cutscenes</a>, <a href="expansion-pack-items.html">items</a>, <a href="expansion-pack-audio.html">audio</a>, <a href="expansion-pack-arts.html">arts and spells</a>, <a href="expansion-pack-maps.html">maps</a>, <a href="expansion-pack-modes.html">cards and game modes</a>, <a href="expansion-pack-bundle.html">sharing, updating and combining</a>); the tour is the <a href="../guides/expansion-packs.html">expansion packs hub</a>.</p>
   <dl class="kv">
     <dt>Source form</dt><dd>A directory: <code>pack.toml</code> plus optional section files, <code>maps/</code> and <code>assets/</code>.</dd>
@@ -83,8 +83,8 @@ legaia-engine play-window --expansion lizards</code></pre>
   </dl>
   <aside class="callout callout-tip">
     <p class="callout-title">No disc bytes</p>
-    <p>A pack carries <strong>no bytes from the disc</strong>. Every disc asset it uses is named by a coordinate (<a href="#disc-references"><code>DiscRef</code></a>) and read from the disc the player supplies, as with a shareable language pack.</p>
-    <p><a href="../guides/sample-pack.html">The sample pack</a> (<code>packs/sample/</code>) is written with exactly the format and tooling on this page.</p>
+    <p>A pack contains <strong>no bytes from the disc</strong>. It refers to every disc asset by a coordinate (<a href="#disc-references"><code>DiscRef</code></a>) and read from the disc the player supplies, as with a shareable language pack.</p>
+    <p><a href="../guides/sample-pack.html">The sample pack</a> (<code>packs/sample/</code>) uses the format and tools on this page.</p>
   </aside>
 </section>
 
@@ -113,7 +113,7 @@ legaia-engine play-window --expansion lizards</code></pre>
     <li>The loader reads the files above and ignores anything else. The validator reports an ignored file as a warning, so a misspelt section name is noticed.</li>
     <li><code>maps/</code> is flat: <code>maps/a/b.toml</code> is not a map.</li>
   </ul>
-  <p>The whole tree is one <code>PackFiles</code> value (<code>BTreeMap&lt;path, bytes&gt;</code>). The directory walker, the bundle reader and the browser workbench each produce one, so a pack parses the same way whichever form it arrived in.</p>
+  <p>The whole tree is one <code>PackFiles</code> value (<code>BTreeMap&lt;path, bytes&gt;</code>). The directory reader, the bundle reader and the browser workbench each produce one, so a pack is parsed in the same way in every form.</p>
 </section>
 
 <section class="doc-section" id="the-manifest" data-doc="the-manifest">
@@ -139,7 +139,7 @@ legaia-engine play-window --expansion lizards</code></pre>
       <tr><td><code>min_engine</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The oldest engine version the pack runs on, semver. Schema 2.</td></tr>
     </tbody>
   </table>
-  <p>The three required keys alone are a manifest:</p>
+  <p>A manifest with only the three required keys is valid:</p>
 <pre><code>id = "tower"
 name = "The Tower"
 version = "0.1.0"</code></pre>
@@ -153,12 +153,12 @@ version = "0.1.0"</code></pre>
     <li><code>tower_king</code> or <code>sample:tower_king</code> (the pack's own id): must be defined somewhere in this pack.</li>
     <li><code>other:thing</code>: content of pack <code>other</code>, which must be listed in <code>requires</code>. It is resolved by the engine once that pack is loaded, not by the validator.</li>
   </ul>
-  <p>A definition never carries a <code>:</code>; writing one is an error.</p>
+  <p>A <code>:</code> in a definition is an error.</p>
 </section>
 
 <section class="doc-section" id="disc-references" data-doc="disc-references">
   <h2>Disc references: naming retail content by coordinate</h2>
-  <p>A pack borrows retail content - a monster's model, a scene, a music track - without containing it. <code>refs::DiscRef</code> is the only way a pack names disc content: a TOML inline table tagged by <code>kind</code>.</p>
+  <p>A pack can use retail content, such as a monster's model, a scene or a music track, without containing it. <code>refs::DiscRef</code> is the only way a pack names disc content: a TOML inline table tagged by <code>kind</code>.</p>
 <pre><code>boss_model = { kind = "monster", id = 77 }
 arena      = { kind = "scene", name = "town01" }
 mesh       = { kind = "tmd", prot = 874, index = 3 }
@@ -204,13 +204,13 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
     </tbody>
   </table>
   <aside class="callout callout-trap">
-    <p class="callout-title">Which PROT index</p>
+    <p class="callout-title">PROT index numbering</p>
     <p>PROT numbers are <strong>extraction</strong> indices, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>, not raw TOC indices (<a href="cdname.html#numbering-space">numbering space</a>).</p>
   </aside>
   <p>References are checked in two steps:</p>
   <ul class="bullets">
     <li>Without a disc: <code>DiscRef::check_range</code> needs no disc and rejects a coordinate no NA disc can satisfy.</li>
-    <li>Against the player's disc: <code>refs::DiscResolver</code> is the disc-backed half: the engine (and the workbench) implement <code>resolve(&amp;DiscRef) -&gt; Result&lt;(), String&gt;</code> over the player's disc - does entry 874 hold a TMD with an object 3 - and <code>validate::validate_with</code> runs every coordinate a section recorded through it.</li>
+    <li>Against the player's disc: the engine and the workbench implement <code>refs::DiscResolver</code>: <code>resolve(&amp;DiscRef) -&gt; Result&lt;(), String&gt;</code> over the player's disc - does entry 874 hold a TMD with an object 3 - and <code>validate::validate_with</code> runs every coordinate a section recorded through it.</li>
   </ul>
 </section>
 
@@ -240,20 +240,20 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
 
   <h3 id="sections-in-brief">The sections with pages of their own, in brief</h3>
   <ul class="bullets">
-    <li><strong>battle.toml</strong>: monsters derived from a retail record (set or scaled stats, drop, steal, element, spells), formations of up to four monsters with optional waves, per-scene encounter overrides and named bosses. Formations compile to engine ids from <code>0xE000</code>; a once-only boss's victory is recorded in the save's expansion block.</li>
+    <li><strong>battle.toml</strong>: monsters derived from a retail record (set or scaled stats, drop, steal, element, spells), formations of up to four monsters with optional waves (more monsters that follow the first ones), per-scene encounter overrides and named bosses. Formations compile to engine ids from <code>0xE000</code>; a once-only boss's victory is recorded in the save's expansion block.</li>
     <li><strong>progression.toml</strong>: the XP curve (retail, scaled, banded or explicit), EXP and gold multipliers, enemy level scaling and level-up item rewards.</li>
     <li><strong>quests.toml</strong>: quests (giver, prerequisites keyed to retail system flags, party level and other quests, ordered or unordered objectives, rewards, repeat rules, a battle or boss started on the quest's start) and challenges (rule sets over one battle with a score). It references <code>quest</code>, <code>line</code>, <code>formation</code> and <code>boss</code>.</li>
     <li><strong>dialog.toml</strong>: dialogue lines in the translation markup, as rows and pages, with two- to four-option menus that set pack flags, chain a line or start a fight. Every line is compiled at validation, so text with no glyph is an error. It references <code>line</code>, <code>formation</code> and <code>boss</code>.</li>
     <li><strong>cutscenes.toml</strong>: scripted scenes: step lists (walks, turns, clips, camera moves, fades, lines with branches on the option picked, flags, items, a closing fight) on a main track and named tracks beside it, run by the engine's own sequencer. A map trigger, a map's arrival list, a pack NPC or a quest's start or completion plays one; Start skips one already seen. It references <code>line</code>, <code>formation</code>, <code>boss</code>, <code>quest</code> and <code>map</code>.</li>
-    <li><strong>items.toml</strong>: new consumables and equipment beside the retail item id space, equipment sets with tiered bonuses, and the pack's shops. A consumable runs one of the retail item handlers; worn gear folds into the battle seed like retail gear; a drop, steal, reward or shop row names a retail id or a pack item key.</li>
+    <li><strong>items.toml</strong>: new consumables and equipment beside the retail item id space, equipment sets with tiered bonuses, and the pack's shops. A consumable runs one of the retail item handlers; equipped gear changes the battle stats like retail gear; a drop, steal, reward or shop row uses a retail id or a pack item key.</li>
     <li><strong>audio.toml</strong>: the pack's own music tracks and sounds (WAV / Ogg Vorbis under <code>assets/</code>, with loop points and normalisation) and its music picks: the battle and boss themes of its fights, victory music, the music of each game mode. A map's <code>[audio]</code> table adds its music, music zones and positional ambient sources.</li>
-    <li><strong>arts.toml</strong>: new Tactical Arts, played with the hero's own retail art clips under the pack's power bytes, damage percent, element and status rider, and chains that end a turn's arts in a pack finisher.</li>
-    <li><strong>spells.toml</strong>: new Seru magic that casts as a retail Seru spell with the pack's MP, power, element, target shape and rider, learned by capturing a pack monster.</li>
-    <li><strong>maps/&lt;id&gt;.toml</strong>: one custom map per file, the file stem its id: a tile grid with walls and floor tiers laid over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead into the map from the retail game. It references <code>formation</code>, <code>boss</code>, <code>line</code>, <code>quest</code>, the <code>items.toml</code> shops and the <code>cards.toml</code> dealers.</li>
+    <li><strong>arts.toml</strong>: new Tactical Arts, played with the hero's own retail art clips and the pack's power bytes, damage percent, element and added status effect. Chains end a turn's arts with a pack finisher.</li>
+    <li><strong>spells.toml</strong>: new Seru magic that is cast like a retail Seru spell with the pack's MP, power, element, targets and added status effect, learned by capturing a pack monster.</li>
+    <li><strong>maps/&lt;id&gt;.toml</strong>: one custom map per file, with the file name (without <code>.toml</code>) as its id: a tile grid with walls and floor tiers laid over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead into the map from the retail game. It references <code>formation</code>, <code>boss</code>, <code>line</code>, <code>quest</code>, the <code>items.toml</code> shops and the <code>cards.toml</code> dealers.</li>
   </ul>
 
   <h3 id="party-toml">party.toml</h3>
-  <p>Who the party is: each slot names a hero (<code>vahn</code>, <code>noa</code>, <code>gala</code>) and the monster record whose model the hero <code>wears</code>, by coordinate, with an optional new-game <code>name</code> (at most 9 characters). <code>moves</code> (<code>hybrid</code> or <code>delilas</code>) and <code>che_hammer</code> pick how much of the arts kit the worn model brings.</p>
+  <p>Who the party is: each slot names a hero (<code>vahn</code>, <code>noa</code>, <code>gala</code>) and the monster record whose model the hero <code>wears</code>, by coordinate, with an optional new-game <code>name</code> (at most 9 characters). <code>moves</code> (<code>hybrid</code> or <code>delilas</code>) and <code>che_hammer</code> set how many of the worn model's arts the hero gets.</p>
 <pre><code>moves = "hybrid"
 
 [[slots]]
@@ -261,10 +261,10 @@ hero = "vahn"
 wears = { kind = "monster", id = 162 }   # Gi Delilas
 name = "Gi"
 # ... a slot each for noa and gala</code></pre>
-  <p>The transform is the play-as-Delilas swap, measured on the three siblings' rigs, so only monsters 162 (Gi), 163 (Che) and 164 (Lu) are accepted, each worn once, with a slot for each hero; <code>arts_voice</code> (<code>original</code>, <code>adjusted</code>, <code>removed</code>) picks what the arts shout banks carry.</p>
+  <p>The transform is the play-as-Delilas swap, measured on the three siblings' rigs, so only monsters 162 (Gi), 163 (Che) and 164 (Lu) are accepted, each worn once, with a slot for each hero; <code>arts_voice</code> (<code>original</code>, <code>adjusted</code>, <code>removed</code>) selects the voices for the arts shouts.</p>
   <p>It works at boot and writes nothing to the player's disc.</p>
   <dl class="kv stack terms">
-    <dt>Native window</dt><dd>The native window runs the swap over the whole disc image in memory, voice banks included (the rewritten XA files are read in place of the disc's), and caches the pass under its data directory so only the first boot pays for it. Acached boot is found by the image's path, size and modification time without reading it, with a full hash of the image on one boot in 16.</dd>
+    <dt>Native window</dt><dd>The native window runs the swap over the whole disc image in memory, voice banks included (the rewritten XA files are read in place of the disc's), and caches the result under its data directory, so only the first boot is slow. A cached result is found by the image's path, size and modification time without reading it, with a full hash of the image on one boot in 16.</dd>
     <dt>Play page</dt><dd>The play page runs it over the three files it holds, skipping the XA banks, in a module of its own (<code>site/wasm/party/</code>) that it fetches only when a pack names a party, and re-installs the session when the pack loads (the game in progress ends, as with a new disc).</dd>
     <dt>Turning it off</dt><dd>Turning the pack off on the play page, or a hot reload that drops or changes its party, loads the disc again for the original party.</dd>
   </dl>
@@ -273,8 +273,8 @@ name = "Gi"
 
 <section class="doc-section" id="versions-and-compatibility" data-doc="versions-and-compatibility">
   <h2>Versions and compatibility</h2>
-  <p>A pack states which format it is written in and which engine it needs, and the engine refuses one it cannot read before it parses anything else.</p>
-  <p>Three versions meet when a pack loads: the pack's own <code>version</code>, the <strong>pack format</strong> it is written in (<code>schema</code>), and the <strong>engine</strong> reading it (<code>manifest::ENGINE_VERSION</code>, the workspace version every engine crate shares).</p>
+  <p>A pack states which format it is written in and which engine it needs, and the engine refuses a pack it cannot read before it parses anything else.</p>
+  <p>Three versions are compared when a pack loads: the pack's own <code>version</code>, the <strong>pack format</strong> it is written in (<code>schema</code>), and the <strong>engine</strong> reading it (<code>manifest::ENGINE_VERSION</code>, the workspace version every engine crate shares).</p>
   <table>
     <thead><tr><th>Gate</th><th>Passes when</th><th>Refusal</th></tr></thead>
     <tbody>
@@ -283,19 +283,19 @@ name = "Gi"
     </tbody>
   </table>
   <ul class="bullets">
-    <li>The version checks run before the strict parse. <code>ExpansionPack::from_files</code> runs both gates first, on a lenient read of <code>pack.toml</code> (<code>manifest::ManifestPeek</code>). A pack from a newer format may carry keys this build does not know, and <code>deny_unknown_fields</code> would otherwise report the first of them as a typo. The version check reports the real reason.</li>
+    <li>The version checks run before the strict parse. <code>ExpansionPack::from_files</code> runs both version checks first, on a lenient read of <code>pack.toml</code> (<code>manifest::ManifestPeek</code>). A pack from a newer format may have keys this build does not know, and <code>deny_unknown_fields</code> would otherwise report the first of them as a typo. With the version check first, the error gives the real reason.</li>
     <li>Every reader gives the same refusal. Each one parses through <code>from_files</code>, so the native <code>--expansion</code>, the launcher, the play page and the workbench report it in the same way.</li>
     <li>Old packs keep loading: Schemas 2 (<code>cover</code>, <code>min_engine</code>) and 3 (<code>short_name</code>) only added optional keys, so an older pack is a valid newer one with them absent.</li>
-    <li>A key newer than its schema is a warning. The validator warns when a manifest uses a key newer than its <code>schema</code>, since an older engine would trip on it.</li>
+    <li>A key newer than its schema is a warning. The validator warns when a manifest uses a key newer than its <code>schema</code>, because an older engine would reject it.</li>
   </ul>
 
   <h3 id="dependencies">Dependencies</h3>
-  <p>A <code>requires</code> or <code>conflicts</code> entry is a pack id, optionally followed by <code>@</code> and a version range (<code>manifest::PackDep</code>). A range is one or more comparators, all of which must hold, separated by commas or spaces (<code>version::VersionReq</code>). The operators are cargo's:</p>
+  <p>A <code>requires</code> or <code>conflicts</code> entry is a pack id, optionally followed by <code>@</code> and a version range (<code>manifest::PackDep</code>). A range is one or more comparators, all of which must be true, separated by commas or spaces (<code>version::VersionReq</code>). The operators are cargo's:</p>
   <table>
     <thead><tr><th>Entry</th><th>Matches</th></tr></thead>
     <tbody>
       <tr><td><code>base</code></td><td>any version of <code>base</code></td></tr>
-      <tr><td><code>base@1.2.3</code>, <code>base@^1.2.3</code></td><td><code>&gt;=1.2.3, &lt;2.0.0</code>; below <code>1.0.0</code> the caret holds the leftmost non-zero part (<code>^0.2.3</code> is <code>&lt;0.3.0</code>)</td></tr>
+      <tr><td><code>base@1.2.3</code>, <code>base@^1.2.3</code></td><td><code>&gt;=1.2.3, &lt;2.0.0</code>; below <code>1.0.0</code> the caret keeps the leftmost non-zero part fixed (<code>^0.2.3</code> is <code>&lt;0.3.0</code>)</td></tr>
       <tr><td><code>base@~1.2.3</code></td><td><code>&gt;=1.2.3, &lt;1.3.0</code></td></tr>
       <tr><td><code>base@=1.2</code>, <code>base@1.2.*</code></td><td>any <code>1.2.x</code></td></tr>
       <tr><td><code>base@&gt;=1.2 &lt;2</code></td><td>both bounds; a missing part reads as the whole range of it</td></tr>
@@ -305,7 +305,7 @@ name = "Gi"
     <li>Pre-releases: a pre-release (<code>2.0.0-rc.1</code>) satisfies a range only when a comparator names a pre-release of the same <code>MAJOR.MINOR.PATCH</code>.</li>
     <li>Qualified ids: Content ids of another pack (<code>base:thing</code>) resolve against the id part of the entry.</li>
     <li>The check: <code>manifest::check_dependencies</code> checks a manifest against a list of installed <code>(id, version)</code> pairs and names each missing pack, out-of-range version and installed conflict.</li>
-    <li>Where a player sees it. The play page's pack library runs that check on every installed pack against the rest of the library (<code>LegaiaRuntime::expansion_library_check</code>). Under each pack it lists an unmet requirement (missing, or the wrong version installed) and a conflict with an installed pack, the active one called out.</li>
+    <li>Where a player sees it. The play page's pack library runs that check on every installed pack against the rest of the library (<code>LegaiaRuntime::expansion_library_check</code>). Under each pack it lists an unmet requirement (missing, or the wrong version installed) and a conflict with an installed pack, and marks a conflict with the active pack.</li>
   </ul>
 </section>
 
@@ -342,17 +342,17 @@ name = "Gi"
     <li>a quest prerequisite cycle;</li>
     <li>a card, booster or pack item nothing (reachable) grants.</li>
   </ul>
-  <p>They run over the pack's reference model (<code>xref</code>): one walk over the pack's JSON form that records every place a pack id is defined, written, read or used. For each place it also records the nearest definition holding it (the quest a reward is in, the map a trigger is on, the line a choice is in) and the gates on its way down.</p>
+  <p>They run over the pack's reference model (<code>xref</code>): one walk over the pack's JSON form that records every place a pack id is defined, written, read or used. For each place it also records the nearest definition that contains it (the quest a reward is in, the map a trigger is on, the line a choice is in) and the conditions that apply to it.</p>
   <p>The model follows engine flags named after an id (<code>cutscene.&lt;id&gt;</code>, <code>map.&lt;id&gt;.&lt;trigger&gt;</code>) to that id, and is checked against every declaration and reference the section rules resolve.</p>
   <p>Reachability is computed in rounds:</p>
   <ol class="bullets">
     <li>It starts at the maps with an entrance from a retail scene and the <code>auto_start</code> quests.</li>
-    <li>A place takes effect once its holder is reached and its gates hold, and then reaches what it names. A <code>talk</code> event counts as talking to its NPC, so it offers that giver's quests.</li>
-    <li>A gate holds once the quests and bosses it needs are reached and its flags are written by something reached; what it needs clear holds from the start.</li>
-    <li>The pass repeats until nothing changes.</li>
+    <li>A place takes effect once its containing definition is reached and its conditions are met. It then reaches the content it refers to. A <code>talk</code> event counts as talking to its NPC, so it offers that giver's quests.</li>
+    <li>A condition is met once the quests and bosses it needs are reached and its flags are written by something reached. A condition that a flag is clear is met from the start.</li>
+    <li>The computation repeats until nothing changes.</li>
   </ol>
   <ul class="bullets">
-    <li>The pass is optimistic: a reached quest is taken as completed and a reached boss as beaten, so what it reports unreachable is unreachable on every route.</li>
+    <li>The computation is optimistic: a reached quest is taken as completed and a reached boss as beaten, so what it reports unreachable is unreachable on every route.</li>
     <li>An empty pool grants everything. A booster with an empty pool grants every card.</li>
     <li>How many warnings: a flag or counter written and never read is one warning per id, at its first writer; one read and never written is a warning at each reader.</li>
   </ul>
@@ -360,10 +360,10 @@ name = "Gi"
 
 <section class="doc-section" id="the-no-disc-bytes-rule" data-doc="the-no-disc-bytes-rule">
   <h2>The no-disc-bytes rule</h2>
-  <p>A pack must not contain anything copied from the disc, and the validator enforces that on file contents and on file names. Every file under <code>assets/</code> must pass all four checks:</p>
+  <p>A pack must not contain anything copied from the disc, and the validator checks both file contents and file names. Every file under <code>assets/</code> must pass all four checks:</p>
   <ol class="bullets">
     <li>Allowed type: its extension is one of <code>png</code>, <code>gltf</code>, <code>glb</code>, <code>ogg</code>, <code>wav</code>, <code>txt</code>, <code>md</code>, <code>toml</code> (any case).</li>
-    <li>Its type's signature: its bytes carry that type's signature: the PNG header, <code>glTF</code> version 2, <code>OggS</code>, <code>RIFF....WAVE</code>, or valid UTF-8 text with no NUL (a <code>.gltf</code> must open with <code>{</code>).</li>
+    <li>Its type's signature: its bytes have that type's signature: the PNG header, <code>glTF</code> version 2, <code>OggS</code>, <code>RIFF....WAVE</code>, or valid UTF-8 text with no NUL (a <code>.gltf</code> must open with <code>{</code>).</li>
     <li>Not shaped like a disc format. Its bytes do not start like a disc format: TIM (<code>0x00000010</code>), Legaia TMD (<code>0x80000002</code>), Sony TMD (<code>0x00000041</code>), VAB (<code>pBAV</code>), SEQ (<code>pQES</code>), VAG (<code>VAGp</code>), a PS-X executable, a raw CD sector's sync pattern, or an ISO 9660 volume descriptor. They also contain no PS-X EXE header or sector sync pattern anywhere.</li>
     <li>Size: it is at most 8 MiB, and all assets together at most 64 MiB.</li>
   </ol>
@@ -379,9 +379,9 @@ name = "Gi"
   </table>
   <aside class="callout callout-provenance">
     <p class="callout-title">Reasons for the rule, and its limits</p>
-    <p>Packs are made to be shared, and the game's data may not be. With a coordinate, the engine reads the mesh, texture or cue from the player's own disc, and the pack can be posted publicly.</p>
-    <p>The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch.</p>
-    <p>The checks prevent accidents and cannot prove that a pack is clean. Text a modder pastes in from the game is still the modder's responsibility.</p>
+    <p>Packs are made to be shared, and sharing the game's data is not allowed. With a coordinate, the engine reads the mesh, texture or cue from the player's own disc, and the pack can be posted publicly.</p>
+    <p>The type allowlist catches most cases: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic number that rule 3 could detect.</p>
+    <p>The checks prevent accidents. They cannot prove that a pack contains no game data, and text that a modder copies from the game is the modder's responsibility.</p>
   </aside>
 </section>
 
@@ -389,7 +389,7 @@ name = "Gi"
   <h2>Sharing, updating and combining packs</h2>
   <p>To share a pack, put its folder into one <code>.lxpack</code> file:</p>
 <pre><code>asset expansion bundle lizards -o lizards.lxpack</code></pre>
-  <p>What happens to a pack after it leaves its folder has <a href="expansion-pack-bundle.html">a page of its own</a>:</p>
+  <p><a href="expansion-pack-bundle.html">A separate page</a> covers sharing and updating:</p>
   <ul class="bullets">
     <li>the <a href="expansion-pack-bundle.html#bundle-file"><code>.lxpack</code> file</a>, byte by byte;</li>
     <li><a href="expansion-pack-bundle.html#sharing-and-trust">the checks</a> a downloaded pack passes before it opens;</li>
@@ -401,7 +401,7 @@ name = "Gi"
 
 <section class="doc-section" id="tooling" data-doc="tooling">
   <h2>Tooling</h2>
-  <p>The command line covers every step: validate, bundle, unpack, compare, list and play.</p>
+  <p>The command line can validate, bundle, unpack, compare, list and play a pack.</p>
 <pre><code>asset expansion info                                   # schema, bundle version, layout
 asset expansion validate packs/sample [--strict]      # a directory or an .lxpack
 asset expansion bundle packs/sample -o sample.lxpack # refuses a pack with errors
@@ -414,7 +414,7 @@ legaia-engine play-window --expansion packs/sample --map genesis_1f --expansion-
   <ul class="bullets">
     <li>Exit status: <code>validate</code> exits non-zero on any error, and with <code>--strict</code> on any warning. None of these reads a disc.</li>
     <li>Installed packs: the native host's installed packs live in <code>packs/</code> under its data directory (<code>launcher::packs_dir</code>). <code>legaia-engine packs</code> lists each <code>.lxpack</code> and pack folder there with its version, authors, pack format and whether it plays, <code>--expansion</code> takes a pack id as well as a path, and the launcher's pack picker opens in that folder.</li>
-    <li>In the browser: the same checks run on the <a href="../tooling/expansion-workbench.html">expansion workbench</a>, with the visitor's disc resolving every coordinate.</li>
+    <li>In the browser: the same checks run on the <a href="../tooling/expansion-workbench.html">expansion workbench</a>, and every coordinate is checked against the visitor's disc.</li>
   </ul>
 </section>
 
@@ -422,10 +422,10 @@ legaia-engine play-window --expansion packs/sample --map genesis_1f --expansion-
   <h2>For engine developers</h2>
   <p>This part is for someone adding a content file to the engine. A pack author does not need it.</p>
   <h3 id="adding-a-sections-checks">Adding a section's checks</h3>
-  <p>A section implements <code>validate::SectionRules</code>, whose two methods default to doing nothing. Validation calls <code>declare</code> on every section first, then <code>check</code> on every section, then resolves references, so a quest may name a boss from <code>battle.toml</code> whatever order the sections run in.</p>
+  <p>A section implements <code>validate::SectionRules</code>, whose two methods default to doing nothing. Validation calls <code>declare</code> on every section first, then <code>check</code> on every section, then resolves references, so a quest may refer to a boss from <code>battle.toml</code> in any section order.</p>
   <ol class="steps">
     <li><b>Declare</b><span>every section registers the ids it defines</span></li>
-    <li><b>Check</b><span>every section checks its fields, names what it references, queues its coordinates</span></li>
+    <li><b>Check</b><span>every section checks its fields, registers what it references, queues its coordinates</span></li>
     <li><b>Resolve</b><span>references against the declared ids; coordinates through the disc resolver</span></li>
   </ol>
   <p>The <code>Checker</code> passed in knows which file is under check:</p>
@@ -433,13 +433,13 @@ legaia-engine play-window --expansion packs/sample --map genesis_1f --expansion-
     <thead><tr><th><code>Checker</code> method</th><th>Use</th></tr></thead>
     <tbody>
       <tr><td><code>declare(kind, id, field)</code></td><td>Pass 1: register a content id the section defines.</td></tr>
-      <tr><td><code>reference(kind, id, field)</code></td><td>Pass 2: name content of <code>kind</code>, resolved after both passes.</td></tr>
+      <tr><td><code>reference(kind, id, field)</code></td><td>Pass 2: refer to content of <code>kind</code>, resolved after both passes.</td></tr>
       <tr><td><code>disc_ref(field, &amp;DiscRef)</code></td><td>Pass 2: range-check a coordinate and queue it for the resolver.</td></tr>
       <tr><td><code>error</code> / <code>warning(field, msg)</code></td><td>Report against the current file.</td></tr>
       <tr><td><code>pack()</code>, <code>qualified(id)</code></td><td>Read the whole pack; form <code>pack:id</code>.</td></tr>
     </tbody>
   </table>
-  <p>Every section type sits in the section list in <code>validate.rs</code>, and every one implements the trait in its own module: <code>battle</code>, <code>progression</code>, <code>quest</code>, <code>dialog</code>, <code>cards</code>, <code>cutscene</code>, <code>modes</code>, <code>items</code>, <code>audio</code>, <code>arts</code> and <code>spells</code>, with a map's rules in <code>map_rules</code>.</p>
+  <p>Every section type is in the section list in <code>validate.rs</code>, and every one implements the trait in its own module: <code>battle</code>, <code>progression</code>, <code>quest</code>, <code>dialog</code>, <code>cards</code>, <code>cutscene</code>, <code>modes</code>, <code>items</code>, <code>audio</code>, <code>arts</code> and <code>spells</code>, with a map's rules in <code>map_rules</code>.</p>
   <p>Three sections override <code>check</code> alone, because they declare no pack-wide ids: progression has no ids, and the card and mode sections keep ids of their own, which they check themselves. The mode section's <code>check</code> covers the party nights, the duel tables and the races; the rest of an instance is checked when it is built.</p>
 </section>
 

@@ -45,14 +45,15 @@ pub const SHAFT_LENGTH_FRAC: f32 = 0.45;
 pub const SHAFT_INTENSITY: f32 = 0.16;
 
 /// The glow sprites for a frame's picked lights under `mood`: one halo per
-/// light plus a soft downward shaft. Empty when the mood's glow is zero.
+/// light plus a soft downward shaft, none for a light with its `halo` off.
+/// Empty when the mood's glow is zero.
 pub fn glow_sprites(lights: &[ScenePointLight], mood: &LightingMood) -> Vec<GlowSprite> {
     let g = mood.glow.clamp(0.0, 1.0);
     if g <= 0.0 {
         return Vec::new();
     }
     let mut out = Vec::with_capacity(lights.len() * 2);
-    for l in lights {
+    for l in lights.iter().filter(|l| l.halo) {
         let c = Vec3::from(l.color);
         out.push(GlowSprite {
             kind: GlowKind::Halo,

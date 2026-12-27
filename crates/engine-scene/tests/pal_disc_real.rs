@@ -250,7 +250,11 @@ fn the_committed_map_is_what_the_discs_measure() {
         committed.entries.keys().collect::<Vec<_>>()
     );
     for (idx, m) in &measured.entries {
-        assert_eq!(m, &committed.entries[idx], "entry {idx}");
+        // The `alias` lines are placed by hand; `the_menu_words_are_the_discs_own`
+        // checks what they reach.
+        let mut runs = committed.entries[idx].clone();
+        runs.aliases.clear();
+        assert_eq!(m, &runs, "entry {idx}");
     }
     // Most of the USA executable has a counterpart.
     assert!(committed.exe.covered() as usize * 100 >= USA_EXE_BODY * 94);
@@ -368,6 +372,33 @@ fn the_battle_chip_words_are_the_discs_own() {
         translated >= 5,
         "only {translated} of 7 words differ from USA"
     );
+    // The sentences the battle code finishes with a name, and the whole-side
+    // plates' own words.
+    for label in [
+        L::MagicLevelTail,
+        L::CastStealNothing,
+        L::CastStealTail,
+        L::CastStealFailed,
+        L::CastStealMonster,
+        L::ArtsListHelp,
+        L::ArtsListNextPage,
+    ] {
+        let line = words
+            .get(label)
+            .unwrap_or_else(|| panic!("{label:?} unresolved"));
+        assert!(line.chars().count() >= 8, "{label:?} is not a sentence");
+        assert!(
+            !["stole", "magic level", "Button"]
+                .iter()
+                .any(|w| line.contains(w)),
+            "{label:?} is the USA disc's"
+        );
+    }
+    for enemies in [true, false] {
+        let side = words.whole_side(enemies).expect("a whole-side record");
+        assert!(!side.text.trim().is_empty() && side.width > 0);
+        assert_ne!(side.text.trim(), if enemies { "All" } else { "All Allies" });
+    }
     // The Ra-Seru run: an empty slot, three names, the `-` placeholder.
     assert_eq!(words.raseru_label(4), Some("-"));
 }
@@ -477,4 +508,128 @@ fn the_opening_narration_frames_every_page() {
         crawls.iter().all(|b| b.count_matches()),
         "every declared page frames"
     );
+}
+
+/// The menu overlay's words, read through the map as the hosts read them:
+/// every pool label and every line of the save screen is on the disc, and
+/// most of them are the language's own.
+#[test]
+fn the_menu_words_are_the_discs_own() {
+    use legaia_game_tables::menu_pool::{MenuLabel, MenuPoolLabels};
+    use legaia_game_tables::save_text::{SAVE_SCREEN_LINES, SaveScreenText};
+    let Some((vfs, version)) = pal() else { return };
+    let index = ProtIndex::from_bytes(vfs.read("PROT.DAT").unwrap(), None)
+        .expect("index")
+        .with_disc_version(Some(version));
+    let overlay = index.entry_bytes(899).expect("PROT 0899");
+    let labels = MenuPoolLabels::from_menu_overlay(&overlay);
+    for label in MenuLabel::ALL {
+        let word = labels
+            .get(label)
+            .unwrap_or_else(|| panic!("{label:?} unresolved"));
+        assert!(!word.trim_matches(['@', ' ']).is_empty(), "{label:?}");
+    }
+    for (label, usa) in [
+        (MenuLabel::Atk, "ATK"),
+        (MenuLabel::Udf, "UDF"),
+        (MenuLabel::Spd, "SPD"),
+    ] {
+        assert_ne!(labels.get(label), Some(usa), "{label:?}");
+    }
+    let save = SaveScreenText::from_menu_overlay(&overlay);
+    for &(usa, _) in SAVE_SCREEN_LINES {
+        // The same word in Italian and Spanish.
+        if usa == "No" {
+            continue;
+        }
+        assert_ne!(save.get(usa), usa, "{usa:?} is not the disc's own line");
+    }
+}
+
+/// Every scene that sells something on the USA disc sells the same items on
+/// this one. The shop's name follows the item list, and a translated one may be
+/// longer than any USA name and carry accents.
+#[test]
+fn every_shop_has_the_usa_stock() {
+    use legaia_scene_formats::shop_stock;
+    let Some((vfs, _)) = pal() else { return };
+    let Some(usa) = disc("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let stock = |vfs: &DiscVfs| -> Vec<(usize, Vec<Vec<u8>>)> {
+        let scus = vfs.read(USA_EXECUTABLE).expect("the executable");
+        let mut sold = [false; 256];
+        for (id, s) in sold.iter_mut().enumerate() {
+            *s = item_names::item_price(&scus, id as u8).is_some_and(|p| p > 0);
+        }
+        entries(vfs)
+            .iter()
+            .enumerate()
+            .filter_map(|(i, bytes)| {
+                let shops = shop_stock::locate(bytes, Some(&sold))?;
+                let lists = shops
+                    .records
+                    .iter()
+                    .map(|r| r.id_offsets.iter().map(|&o| shops.decoded[o]).collect())
+                    .collect();
+                Some((i, lists))
+            })
+            .collect()
+    };
+    let (ours, theirs) = (
+        stock(&vfs),
+        stock(&DiscVfs::open(&usa).expect("open the USA image")),
+    );
+    assert!(theirs.len() > 10, "the USA disc has {} shops", theirs.len());
+    for (own, usa) in ours.iter().zip(&theirs) {
+        assert_eq!(own, usa);
+    }
+    assert_eq!(ours.len(), theirs.len());
+}
+
+/// Every scene the USA disc names has a name here, and the kingdom maps keep
+/// their label tables: an accent in a name does not drop it.
+#[test]
+fn every_place_name_reads() {
+    use legaia_scene_formats::place_names;
+    let Some((pal_vfs, version)) = pal() else {
+        return;
+    };
+    let Some(usa) = disc("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    // (scenes with a name, map labels) by CDNAME scene.
+    let names = |vfs: &DiscVfs| {
+        let cdname = String::from_utf8(vfs.read("CDNAME.TXT").expect("CDNAME.TXT")).unwrap();
+        let index = ProtIndex::from_bytes(vfs.read("PROT.DAT").unwrap(), Some(&cdname))
+            .expect("index")
+            .with_disc_version(disc_version(vfs));
+        let mut out = Vec::new();
+        for scene in index.cdname_scene_names() {
+            let Ok(loaded) = crate::scene::Scene::load(&index, &scene) else {
+                continue;
+            };
+            let Ok(Some(man)) = loaded.field_man_payload(&index) else {
+                continue;
+            };
+            out.push((
+                scene,
+                place_names::scene_name(&man).is_some(),
+                place_names::world_map_table(&man).map_or(0, |t| t.locations.len()),
+            ));
+        }
+        out
+    };
+    let ours = names(&pal_vfs);
+    let theirs = names(&DiscVfs::open(&usa).expect("open the USA image"));
+    assert!(theirs.iter().filter(|n| n.1).count() > 30, "{theirs:?}");
+    for (own, usa) in ours.iter().zip(&theirs) {
+        assert!(
+            own.1 >= usa.1 && own.2 == usa.2,
+            "{version:?}: {own:?} {usa:?}"
+        );
+    }
+    assert_eq!(ours.len(), theirs.len());
 }

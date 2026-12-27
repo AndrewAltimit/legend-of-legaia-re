@@ -1,37 +1,37 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; pixel reasons</div>
   <h1>The register of pixel reasons</h1>
-  <p class="lede">A frame of the port matches retail when every pixel is the same 15-bit colour. This register records why each remaining pixel differs, and reports the share of them that is explained.</p>
+  <p class="lede">A frame of the port matches retail when every pixel has the same 15-bit colour. This register records why the remaining pixels differ, and reports what share of them has a known cause.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="contents">
-  <h2>The three pieces</h2>
+  <h2>Files</h2>
   <dl class="kv terms">
     <dt><code>pixel-reasons.toml</code></dt><dd>One hand-written row per cause.</dd>
-    <dt><code>pixel-reasons-baseline.json</code></dt><dd>What was measured: how many pixels each still and film loses, the claims, and each set's share.</dd>
+    <dt><code>pixel-reasons-baseline.json</code></dt><dd>The measurements: how many pixels of each still and film differ, the claims, and each set&rsquo;s explained share.</dd>
     <dt><code>pixel-reasons.py</code></dt><dd>Measures, reports and checks.</dd>
   </dl>
   <p>All three are in <code>scripts/ci/</code>. The tool reads the stills of a <a href="retail-compare-reference.html#the-pixel-scores">retail comparison</a> run and the films of a <a href="cast-sequence-oracle-scores.html#strict-score">strict film run</a>. It draws nothing itself and changes no score.</p>
 </section>
 
-<section class="doc-section" id="claims" data-doc="a-cause-and-its-claims">
-  <h2>A cause and its claims</h2>
-  <p>A row names one cause: what is different and why, how it was corrected or masked so that anyone can run it again, and the evidence that ties the pixels to it. Its <strong>kind</strong> says whose difference it is:</p>
+<section class="doc-section" id="claims" data-doc="causes-and-claims">
+  <h2>Causes and claims</h2>
+  <p>A row describes one cause: what is different and why, how it was corrected or masked so that anyone can run it again, and the evidence that it affects these pixels. Its <strong>kind</strong> says where the difference comes from:</p>
   <dl class="kv terms">
     <dt><code>engine-gap</code></dt><dd>The engine draws it wrong.</dd>
-    <dt><code>test-setup</code></dt><dd>The harness stands the engine somewhere the capture does not.</dd>
-    <dt><code>other-emulator</code></dt><dd>The capture's emulator draws what the rule in use does not.</dd>
-    <dt><code>unrecoverable</code></dt><dd>The capture does not hold what decides the pixels.</dd>
+    <dt><code>test-setup</code></dt><dd>The test puts the engine in a different state from the capture.</dd>
+    <dt><code>other-emulator</code></dt><dd>The emulator that made the capture draws differently from the rule that the port uses.</dd>
+    <dt><code>unrecoverable</code></dt><dd>The capture does not contain the data that decides the pixels.</dd>
   </dl>
-  <p>A row is not a reason by itself. The tool measures which pixels the cause accounts for and files a <strong>claim</strong> for each still or stretch of film. A row with no claim fails the check. On a still, a claim records:</p>
+  <p>The tool measures which pixels a cause explains, and records a <strong>claim</strong> for each still or section of film. A row without a claim fails the check. On a still, a claim records:</p>
   <ul class="bullets">
-    <li>how many pixels differed, and how many of them become retail's once the cause is corrected, or lie in the mask;</li>
-    <li>how many pixels the correction broke. They come off the credit, so a change that trades pixels earns only what it nets;</li>
-    <li>how many still differ in the corrected frame. At zero the cause is the whole reason;</li>
-    <li>which pixels, with a hash of their places and both sides' colours.</li>
+    <li>how many pixels differed, and how many of them match retail once the cause is corrected, or are inside the mask;</li>
+    <li>how many pixels the correction made worse. These are subtracted, so only the net improvement counts;</li>
+    <li>how many still differ in the corrected frame. Zero means that the cause explains everything;</li>
+    <li>which pixels they are, with a hash of their positions and the colours on both sides.</li>
   </ul>
-  <p>A pixel has one reason. A claim takes only the pixels no other cause holds, so two causes on one still add up and never overlap.</p>
-  <p>Films keep counts per frame pair and no pictures. A film claim covers a range of vsyncs: what it lost, what it loses corrected (or outside its mask), and a hash of the per-pair counts. A change to any frame of the stretch moves a count and makes the claim stale.</p>
+  <p>Each pixel has only one cause. A claim leaves out pixels that another cause already explains, so the claims on one still never overlap and can be added.</p>
+  <p>Films keep counts per frame pair and no pictures. A film claim covers a range of vsyncs. It records how many pixels differed, how many differ after the correction (or outside the mask), and a hash of the counts per pair. A change to any frame of the range changes a count and makes the claim stale.</p>
   <figure class="diagram">
     <ol class="fig-flow" style="--cols: 0.8fr 0.9fr 2.2fr">
       <li class="fig-split"><ul class="fig-sides">
@@ -42,27 +42,27 @@
       <li class="fig-split"><ul class="fig-sides">
         <li class="fig-lane"><ol class="fig-flow">
           <li class="is-accent"><b>Claims</b><span>the pixels that one row of <code>pixel-reasons.toml</code> accounts for</span></li>
-          <li class="is-ok"><b>Explained share</b><span>the claims added up; each hash held, resolved or stale</span></li>
+          <li class="is-ok"><b>Explained share</b><span>the sum of the claims; each is held, resolved or stale</span></li>
         </ol></li>
-        <li><b>Split</b><span>colour, moved, rest: sorts the loss, gives no reason</span></li>
+        <li><b>Split</b><span>colour, moved, rest: the type of difference, not its cause</span></li>
       </ul></li>
     </ol>
-    <figcaption>How the pixels of one still are explained. A row files a claim through a corrected run or a mask, for pixels that no other row holds. A film is read the same way, with counts per frame pair in place of pixels.</figcaption>
+    <figcaption>How the pixels of one still are explained. A row makes a claim with a corrected run or a mask, for pixels that no other row has claimed. A film works in the same way, with counts per frame pair in place of pixels.</figcaption>
   </figure>
 </section>
 
-<section class="doc-section" id="split" data-doc="the-split-of-a-loss">
-  <h2>The split of a loss</h2>
-  <p>Stills and films split their loss the same three ways, and each differing pixel is in one part:</p>
+<section class="doc-section" id="split" data-doc="types-of-difference">
+  <h2>Types of difference</h2>
+  <p>For stills and films, every differing pixel is put in one of three groups:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Part</th><th>Test</th><th>Usually</th></tr></thead>
     <tbody>
       <tr><td><code>colour</code></td><td>Every channel within one 5-bit step</td><td>Colour arithmetic, a light level</td></tr>
-      <tr><td><code>moved</code></td><td>Further off, but retail's colour is on a neighbouring engine pixel</td><td>An edge or a texel out of place</td></tr>
-      <tr><td><code>rest</code></td><td>Further off, and not next door</td><td>Something the engine does not draw there</td></tr>
+      <tr><td><code>moved</code></td><td>A larger difference, but a neighbouring engine pixel has retail&rsquo;s colour</td><td>An edge or a texel out of place</td></tr>
+      <tr><td><code>rest</code></td><td>A larger difference, and no neighbour has the colour</td><td>Something the engine does not draw there</td></tr>
     </tbody>
   </table></div>
-  <p><code>moved</code> is an upper bound, since a flat area has matching neighbours by chance. The split sorts a loss and is not a reason for it.</p>
+  <p><code>moved</code> is an upper bound, because in a flat area a neighbour can match by chance. The groups describe the difference and do not explain it.</p>
 </section>
 
 <section class="doc-section" id="adding" data-doc="adding-a-reason">
@@ -73,31 +73,31 @@ scripts/ci/pixel-reasons.py --run RUN --claim my-cause --mask 'LABEL=x,y,w,h'
 scripts/ci/film-strict.py --gate --only FILM --engine-env K=V --out FIXED
 scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --corrected-films FIXED/enemy
 scripts/ci/pixel-reasons.py --films FILMS/enemy --claim my-cause --frames KEPT --mask-film 'FILM:LO..HI=x,y,w,h'</code></pre>
-  <p>A film's correction is the gate's film run again with the cause's setting: <code>film-strict.py --gate --only</code> films the named films the gate's way and <code>--engine-env</code> hands the setting to the engine. Such a film is strict but for that setting, which the claim reads and the gate never does. A film mask needs the pictures the gate deletes, so it reads a run of the same film that kept them (<code>--frames</code>); that run must lose what the gate's run loses on every pair of the stretch, or the claim is refused. A region of <code>@parts:DIR</code> is each pair's footprint of the cast parts a run in <code>DIR</code> left out of the draw: the pixels where the engine's frame changes without them. A region of <code>@prims:DIR:tpage=T,clut=C</code> is what the engine's own census of each frame covers with the packets of those fields.</p>
-  <p>Prefer a correction. A mask shows where the pixels are and leaves the why to the evidence; its claim records the region's area, so a wide mask over a few pixels can be seen. A mask can also be computed from the state (a file of 224 rows of booleans, the still's width); its row then says how, so anyone can compute it again.</p>
-  <p>A still is as wide as the display it compares: 320, or 640 for the slot machine&rsquo;s hi-res mode, whose two displays are compared pixel for pixel; and as tall: 224 rows, or 480 for the boot logo pass&rsquo;s 640&times;480 display. Its baseline row then carries its pixel count, and its masks and claims are in its own pixels.</p>
-  <p>An <code>engine-gap</code> row is work, not an excuse. It stays until the engine is fixed.</p>
+  <p>To correct a film, record the gate&rsquo;s film again with the setting for the cause: <code>film-strict.py --gate --only</code> records the named films as the gate does, and <code>--engine-env</code> passes the setting to the engine. The claim uses this film; the gate does not. A film mask needs the pictures, which the gate deletes, so it uses a run of the same film that kept them (<code>--frames</code>). That run must differ from retail by the same counts as the gate&rsquo;s run on every pair of the range, or the claim is refused. A region can also come from the engine. <code>@parts:DIR</code> is the area of the cast parts that a run in <code>DIR</code> did not draw, which means the pixels that change without them. <code>@prims:DIR:tpage=T,clut=C</code> is the area covered by the packets with those fields in the engine&rsquo;s list of each frame.</p>
+  <p>Use a correction if possible. A mask only shows where the pixels are, and the cause then depends on the evidence. Its claim records the area of the region, so a large mask over a few pixels is noticed. A mask can also be computed from the state (a file of 224 rows of booleans, the still&rsquo;s width). Its row then says how, so that anyone can compute it again.</p>
+  <p>A still has the size of the display it compares. The width is 320, or 640 for the slot machine’s hi-res mode. The height is 224 rows, or 480 for the 640×480 display of the boot logos. For other sizes the baseline row includes the pixel count, and the masks and claims use the still&rsquo;s own pixels.</p>
+  <p>An <code>engine-gap</code> row stays until the engine is fixed.</p>
 </section>
 
-<section class="doc-section" id="own-table" data-doc="drawing-a-states-own-table">
-  <h2>Drawing a state's own table</h2>
-  <p>A pixel's reason starts with the packet retail drew it with. For a PCSX-Redux state, <code>scripts/pcsx-redux/ot-soft</code> draws one of the state's two ordering-table records with that emulator's own software GPU, compiled from a local checkout by its <code>build.sh</code>, and writes the frame with a map of the packet that last changed each pixel.</p>
+<section class="doc-section" id="own-table" data-doc="drawing-the-ordering-table-of-a-state">
+  <h2>Drawing the ordering table of a state</h2>
+  <p>To explain a pixel, first find the packet that retail drew it with. For a PCSX-Redux state, <code>scripts/pcsx-redux/ot-soft</code> draws one of the state's two ordering-table records with that emulator&rsquo;s software GPU, which its <code>build.sh</code> compiles from a local checkout. It writes the frame and a map of the packet that last changed each pixel.</p>
 <pre><code>pcsxr-state extract STATE --start 0x80000000 --end 0x80200000 --out ram.bin
 pcsxr-state vram STATE --out vram.bin
 target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .pk</code></pre>
   <ul class="bullets">
-    <li>On a battle state the record the GPU has just drawn is the back buffer, and <code>ot-soft</code> reproduces it to the pixel on about half of them. The capture is the other buffer, the previous frame's, whose table the CPU is already rebuilding. Where nothing moves between the two frames the drawn record is still an exact picture of the capture.</li>
-    <li>On a field state the record often is the displayed frame: <code>dolk2_field_door_hop</code> and <code>town0d_house_interior</code> read to the pixel.</li>
+    <li>On a battle state the record that the GPU has just drawn is the back buffer, and <code>ot-soft</code> reproduces it exactly on about half of the states. The capture shows the other buffer, with the previous frame, and the CPU is already rebuilding its table. Where nothing moves between the two frames, the drawn record is still an exact picture of the capture.</li>
+    <li>On a field state the record is often the displayed frame: <code>dolk2_field_door_hop</code> and <code>town0d_house_interior</code> match exactly.</li>
   </ul>
-  <p>Where the record matches the capture at a differing pixel, its packet is the one retail drew there. Running the port's rule on that packet tells a rule gap from an input gap: if the rule gives retail's texel and colour, the port fed the rasteriser something else.</p>
-  <p>Where no state holds the packet, the port's own census does: <code>LEGAIA_DIAG_BATTLE_PRIMS</code> writes each primitive's screen corners and UVs. <code>build.sh</code> also builds <code>quad-probe</code>, which draws one such quad with the same GPU on a synthetic page whose texels encode their own U/V, and prints the texel it samples at each pixel it fills, or nothing at a pixel its walk leaves alone. That separates a texel rule from coverage: a differing pixel no packet of the census fills under the emulator's walk is a corner the port placed elsewhere, whatever texel rule paints it.</p>
+  <p>Where the record matches the capture at a differing pixel, its packet is the one retail drew there. Run the port&rsquo;s drawing rule on that packet. If the result is retail&rsquo;s texel and colour, the rule is right and the port gave the rasteriser different input.</p>
+  <p>If no state contains the packet, use the port&rsquo;s list of primitives: <code>LEGAIA_DIAG_BATTLE_PRIMS</code> writes each primitive&rsquo;s screen corners and UVs. <code>build.sh</code> also builds <code>quad-probe</code>, which draws one such quad with the same GPU on a synthetic page whose texels encode their U/V. It prints the texel that is sampled at each pixel it fills, and nothing for a pixel it does not fill. This separates a wrong texel from wrong coverage: if no packet in the list fills a differing pixel in the emulator, the port has a corner in the wrong place.</p>
 <pre><code>target/quad-probe 0 35 130 224 224  20 130 224 255  36 129 255 224  22 129 255 255</code></pre>
-  <p>It draws the quad as a <code>POLY_GT4</code>, two triangles. A <code>POLY_FT4</code> takes another routine, which walks the quad's outline whole, so <code>FLAT=1</code> probes that one: on a quad whose corners do not lie on one UV plane the two give different texels, and a flat packet's texels are only read on the flat walk.</p>
-  <h3 id="retired-pool">Packets a rebuild has not reached</h3>
-  <p>The capture of a battle state is the buffer whose table the CPU is already rebuilding, so <code>ot-soft</code> cannot draw it. Its packets are not all gone: each buffer allocates from its own pool, front to back, and a rebuild caught part of the way through has overwritten only the front. A scan of main RAM for a packet family&rsquo;s shape that leaves out every address either record links finds the displayed frame&rsquo;s own packets behind the write cursor, corners and colours intact.</p>
-  <h3 id="film-table">A film frame&rsquo;s table</h3>
-  <p>A film carries no RAM, but its recording can: <code>LEGAIA_RAM_AT</code> writes main RAM and the emulator state at chosen vsyncs, and <code>--retail-parts</code> a row per live part per vsync. The record <code>ot-soft</code> draws to the pixel is the frame the film shows next. Two helpers read it against the engine&rsquo;s side: <code>ot-owner-diff.py</code> groups the differing pixels by the retail packet that drew each, and <code>ot-census-diff.py</code> pairs retail&rsquo;s packets with the engine&rsquo;s census of that tick.</p>
-  <p>Packets that pair on their corners and differ in colour are an input the port fed the rasteriser, whatever rule then drew them. Three one-step residues under blended layers read that way: a fading column one vsync up its ramp, a fire bowl seated a pass late, and a starfield on another alpha.</p>
+  <p>It draws the quad as a <code>POLY_GT4</code>, two triangles. A <code>POLY_FT4</code> uses another routine, which draws the quad as one shape; <code>FLAT=1</code> tests that one. If the corners of a quad are not on one UV plane, the two routines give different texels, so use <code>FLAT=1</code> for a flat packet.</p>
+  <h3 id="retired-pool">Packets that remain after a partial rebuild</h3>
+  <p>The capture of a battle state is the buffer whose table the CPU is already rebuilding, so <code>ot-soft</code> cannot draw it. Some of its packets are still there. Each buffer allocates from its own pool, front to back, and a partial rebuild has overwritten only the front. To find the displayed frame’s packets, search main RAM for packets of the same type and leave out every address that either record links. The ones after the write cursor still have their corners and colours.</p>
+  <h3 id="film-table">The ordering table of a film frame</h3>
+  <p>A film contains no RAM, but it can be saved during recording: <code>LEGAIA_RAM_AT</code> writes main RAM and the emulator state at chosen vsyncs, and <code>--retail-parts</code> writes a row per live part per vsync. The record that <code>ot-soft</code> draws exactly is the frame that the film shows next. Two scripts compare it with the engine’s side: <code>ot-owner-diff.py</code> groups the differing pixels by the retail packet that drew each, and <code>ot-census-diff.py</code> pairs retail’s packets with the engine’s list for that tick.</p>
+  <p>If two packets have the same corners and different colours, the port gave the rasteriser the wrong colour. Three differences of one colour step under blended layers were found in this way: a fading column that was one vsync ahead, a fire bowl that was added a pass late, and a starfield with a different alpha.</p>
 </section>
 
 <section class="doc-section" id="stale" data-doc="outdated-claims">
@@ -107,35 +107,35 @@ target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .p
     <thead><tr><th>Verdict</th><th>Meaning</th><th>Check</th></tr></thead>
     <tbody>
       <tr><td>held</td><td>The same pixels differ by the same colours</td><td>Counts</td></tr>
-      <tr><td><code>[resolved]</code></td><td>All its pixels are retail's now</td><td>Passes; a bless drops the claim</td></tr>
-      <tr><td><code>[stale]</code></td><td>Some differ, and not as measured</td><td>Fails</td></tr>
+      <tr><td><code>[resolved]</code></td><td>All its pixels now match retail</td><td>Passes; updating the baseline removes the claim</td></tr>
+      <tr><td><code>[stale]</code></td><td>Some still differ, but not as measured</td><td>Fails</td></tr>
     </tbody>
   </table></div>
-  <p>A change elsewhere in the same still leaves a claim alone, unless the claim is on every differing pixel. A stale claim is measured again, or dropped, which puts its pixels back among the unexplained.</p>
+  <p>A change elsewhere in the same still does not affect a claim, unless the claim covers every differing pixel. A stale claim must be measured again or removed. If it is removed, its pixels count as unexplained again.</p>
 </section>
 
 <section class="doc-section" id="checks" data-doc="checks">
   <h2>Checks</h2>
-  <p><strong>The full gate</strong> reads the output of the stills and the strict films. It fails on a stale claim, and on a set whose share fell while its unexplained pixels rose. The second condition matters: fixing a cause that was in the register lowers the share and is no loss.</p>
-  <p><strong>Automated runs</strong> have no disc, so they hold the committed files to each other:</p>
+  <p><strong>The full gate</strong> reads the output of the stills and the strict films. It fails on a stale claim, and on a set whose share fell while its unexplained pixels rose. A lower share alone does not fail, because fixing a cause that was in the register also lowers it.</p>
+  <p><strong>Automated runs</strong> have no disc, so they check the committed files against each other:</p>
   <ul class="bullets">
     <li>every row is complete and has a claim, and every claim has a row;</li>
-    <li>no pixel is claimed twice, and no still or film claims more than it loses;</li>
-    <li>every still and film of the two pixel ratchets is here, and loses no more than its ratchet allows;</li>
-    <li>no set's floor fails against what its rows add up to.</li>
+    <li>no pixel is claimed twice, and no still or film claims more pixels than differ;</li>
+    <li>every still and film of the two pixel ratchets is listed, and differs by no more than its ratchet allows;</li>
+    <li>the sum of each set&rsquo;s rows is not below its floor.</li>
   </ul>
-  <p>The <a href="ratchet-integrity.html#loosening">loosening gate</a> holds each set's count of unexplained pixels. A bless keeps a floor the check passed, so only a rise the check failed moves the count, and that needs a ledger entry.</p>
+  <p>The <a href="ratchet-integrity.html#loosening">loosening gate</a> watches each set&rsquo;s count of unexplained pixels. Updating the baseline does not change a floor that passed the check, so the count changes only after a rise that failed it, and this needs a ledger entry.</p>
 </section>
 
 <section class="doc-section" id="limits" data-doc="limits">
   <h2>Limits</h2>
   <aside class="callout callout-limit">
-    <p class="callout-title">Whether the reason is right</p>
-    <p>The tool proves that a correction makes pixels retail's, not that the sentence beside it is true. That is what the evidence is for.</p>
+    <p class="callout-title">Limits of the evidence</p>
+    <p>The tool shows that a correction makes pixels match retail. It does not show that the description of the cause is true; that depends on the evidence in the row.</p>
   </aside>
   <ul class="bullets">
-    <li><strong>A coincidence.</strong> A correction that moves a whole picture lands on some pixels by chance. The broken pixels take back as many as it spoils, so the net is near zero for noise.</li>
-    <li><strong>Frames nobody captured.</strong> The share is of the stills and films in the corpus.</li>
+    <li><strong>Coincidence.</strong> A correction that moves a whole picture makes some pixels match by chance. The pixels it makes worse are subtracted, so the net result of chance matches is near zero.</li>
+    <li><strong>Frames that were not captured.</strong> The share covers only the stills and films in the corpus.</li>
   </ul>
 </section>
 

@@ -33,7 +33,7 @@ scene, tick it, drain what the tick queued.
   maps an entered map's exits lead to (a worker thread natively, idle-tick
   phases on the browser build). Reads no `World`; a map entered from it plays
   as one built cold
-  ([`expansion-pack-maps.md`](../../docs/formats/expansion-pack-maps.md#entry-cost-and-preparing-ahead)).
+  ([`expansion-pack-maps.md`](../../docs/formats/expansion-pack-maps.md#load-time-and-preparing-maps-in-advance)).
 - **`resume`** - where a loaded save resumes and where a New Game starts:
   the scene-entry choreography both hosts run, and the card-load seam
   (`CardLoadHost`).

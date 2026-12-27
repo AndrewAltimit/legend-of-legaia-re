@@ -1,0 +1,66 @@
+# The played battle set: one battle action heard as the port plays it, against the state's own Mednafen
+# recording (`captures/audio-pcm/<state>.wav`, `audio-pcm.py --capture`). The port runs its own frame
+# steps on a console's CD timing, both buses, from the state to the action's end.
+#
+#   scripts/ci/played-sound-films.py --set scripts/ci/film-sets/played-battle.txt \
+#       --baseline scripts/ci/played-battle-baseline.json --jobs 6 --out target/played-battle
+#
+# A line is played-sound.txt's: name, state, the most seconds heard, `cast`, and no pad.
+# See docs/subsystems/audio/pcm.md, "Played sound".
+# Seru spells and the Ra-Seru, from the summon's own state.
+theeder_summon_mid_cast theeder_summon_mid_cast 38 cast -
+zenoir_summon_mid_cast zenoir_summon_mid_cast 38 cast -
+nighto_summon_mid_cast nighto_summon_mid_cast 38 cast -
+orb_summon_mid_cast orb_summon_mid_cast 38 cast -
+swordie_summon_mid_cast swordie_summon_mid_cast 38 cast -
+gilium_summon_mid_cast gilium_summon_mid_cast 38 cast -
+vera_summon_mid_cast vera_summon_mid_cast 38 cast -
+gizam_summon_mid_cast gizam_summon_mid_cast 38 cast -
+viguro_summon_mid_cast viguro_summon_mid_cast 38 cast -
+freed_summon_mid_cast freed_summon_mid_cast 38 cast -
+nova_summon_mid_cast nova_summon_mid_cast 38 cast -
+gola_gola_summon_mid_cast gola_gola_summon_mid_cast 38 cast -
+mushura_summon_mid_cast mushura_summon_mid_cast 38 cast -
+barra_summon_mid_cast barra_summon_mid_cast 38 cast -
+aluru_summon_mid_cast aluru_summon_mid_cast 38 cast -
+slippery_summon_mid_cast slippery_summon_mid_cast 38 cast -
+iota_summon_mid_cast iota_summon_mid_cast 38 cast -
+puera_summon_mid_cast puera_summon_mid_cast 38 cast -
+juggernaut_summon_mid_cast juggernaut_summon_mid_cast 38 cast -
+meta_summon_mid_cast meta_summon_mid_cast 38 cast -
+terra_summon_mid_cast terra_summon_mid_cast 38 cast -
+ozma_summon_mid_cast ozma_summon_mid_cast 38 cast -
+palma_summon_mid_cast palma_summon_mid_cast 38 cast -
+mule_summon_mid_cast mule_summon_mid_cast 38 cast -
+horn_summon_mid_cast horn_summon_mid_cast 38 cast -
+jedo_summon_mid_cast jedo_summon_mid_cast 38 cast -
+# Enemy casts.
+zeto_call_wave_mid_cast zeto_call_wave_mid_cast 38 cast -
+zeto_big_wave_mid_cast zeto_big_wave_mid_cast 38 cast -
+cort_guilty_cross_mid_cast cort_guilty_cross_mid_cast 38 cast -
+cort_mystic_shield_mid_cast cort_mystic_shield_mid_cast 38 cast -
+battle_gimard_tail_fire_a battle_gimard_tail_fire_a 38 cast -
+battle_gimard_tail_fire_b battle_gimard_tail_fire_b 38 cast -
+zora_glare_petrify_pre zora_glare_petrify_pre 38 cast -
+zora_glare_petrify_post zora_glare_petrify_post 38 cast -
+cort_evil_seru_magic_mid_cast cort_evil_seru_magic_mid_cast 38 cast -
+cort_mystic_circle_mid_cast cort_mystic_circle_mid_cast 38 cast -
+gi_delilas_blazing_slash_mid_cast gi_delilas_blazing_slash_mid_cast 38 cast -
+che_delilas_megaton_press_mid_cast che_delilas_megaton_press_mid_cast 38 cast -
+lu_delilas_plasma_strike_mid_cast lu_delilas_plasma_strike_mid_cast 38 cast -
+cort_evolved_ultra_charge_mid_cast cort_evolved_ultra_charge_mid_cast 38 cast -
+cort_evolved_final_crisis_mid_cast cort_evolved_final_crisis_mid_cast 38 cast -
+# Strings, arts, an item, Spirit, a steal, a fight's last blow and a level-up.
+evil_medallion_rage_battle evil_medallion_rage_battle 38 cast -
+battle_melee_hit_spark battle_melee_hit_spark 38 cast -
+player_steal_skeleton_pre player_steal_skeleton_pre 38 cast -
+noa_levelup_fight_pre noa_levelup_fight_pre 38 cast -
+terra_party_battle_terra_string_pre terra_party_battle_terra_string_pre 38 cast -
+party_battle_noa_string_pre party_battle_noa_string_pre 38 cast -
+party_battle_vahn_string_pre party_battle_vahn_string_pre 38 cast -
+party_battle_gala_string_pre party_battle_gala_string_pre 38 cast -
+party_battle_noa_spirit_pre party_battle_noa_spirit_pre 38 cast -
+party_battle_vahn_hyper_elbow_pre party_battle_vahn_hyper_elbow_pre 38 cast -
+party_battle_vahn_healing_leaf_pre party_battle_vahn_healing_leaf_pre 38 cast -
+tetsu_spar_vahn_string_pre tetsu_spar_vahn_string_pre 38 cast -
+tetsu_spar_tetsu_attack_pre tetsu_spar_tetsu_attack_pre 38 cast -

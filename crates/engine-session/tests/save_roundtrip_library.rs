@@ -269,6 +269,34 @@ fn card_view(sf: &SaveFile) -> SaveFile {
     out
 }
 
+/// `(before, after)` over a landing in `scene`, without the flags the landing
+/// itself writes: retail restores the bank ahead of the scene's init, so what
+/// the scene's load slices write stands over the block's (`FUN_8001DCF8`,
+/// `FUN_8003A1E4`). Those are read off the disc's own records - the object and
+/// placement partitions, which the init runs - and any other flag a load
+/// changes is a fault.
+fn landed_views(
+    session: &NativeSession,
+    scene: &str,
+    before: &SaveFile,
+    after: &SaveFile,
+) -> (SaveFile, SaveFile) {
+    // The window opens at `0x80085600`, the flag bank at `0x80085758`.
+    const BANK: usize = 0x158;
+    let own = legaia_engine_scene::man_census::landing_flag_writes(&session.host.index, scene);
+    let view = |sf: &SaveFile| {
+        let mut out = card_view(sf);
+        for &f in &own {
+            let at = BANK + usize::from(f >> 3);
+            if let Some(b) = out.ext.story_flag_bits.get_mut(at) {
+                *b &= !(0x80 >> (f & 7));
+            }
+        }
+        out
+    };
+    (view(before), view(after))
+}
+
 fn blank_card() -> MountedCard {
     use legaia_save::card::{CARD_MAGIC, CARD_SIZE, DIR_FRAME_SIZE, DIR_FRAMES, state};
     let mut buf = vec![0u8; CARD_SIZE];
@@ -364,7 +392,8 @@ fn card_round_trip(session: &mut NativeSession) -> Vec<String> {
     }
     let _ = session.resume_save(read, &read_resume.scene, &opts());
     let after = session.host.world.save_full();
-    for d in save_diffs(&card_view(&before), &card_view(&after)) {
+    let (held, landed) = landed_views(session, &read_resume.scene, &before, &after);
+    for d in save_diffs(&held, &landed) {
         problems.push(format!("resume {d}"));
     }
     if session.host.world.active_scene_label != before_scene {
@@ -418,10 +447,13 @@ fn every_library_save_survives_load_and_a_save_load_round_trip() {
             ));
         }
         let loaded = session.host.world.save_full();
-        for d in save_diffs(
-            &card_view(&retail_carried(sf)),
-            &card_view(&retail_carried(&loaded)),
-        ) {
+        let (held, landed) = landed_views(
+            &session,
+            &resume.scene,
+            &retail_carried(sf),
+            &retail_carried(&loaded),
+        );
+        for d in save_diffs(&held, &landed) {
             failures.push(format!("{tag}: load {d}"));
         }
         // 2. Save / load round trip after the scene has run.

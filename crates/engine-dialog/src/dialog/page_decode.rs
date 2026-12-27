@@ -85,7 +85,7 @@ impl OwnedDialogPanel {
     /// reveal units before it: one unit per glyph, per spliced substitution
     /// glyph and per `0xCE` escape, none for a `0xCF` pair (the draw's count,
     /// `FUN_80036044`). The line ends at its terminator.
-    fn decode_line(&self, start: usize) -> Vec<(PanelGlyph, u32)> {
+    pub(crate) fn decode_line(&self, start: usize) -> Vec<(PanelGlyph, u32)> {
         let clut = self.current_clut;
         let glyph = |byte: u8| PanelGlyph { byte, clut };
         let mut out = Vec::new();
@@ -151,6 +151,13 @@ impl OwnedDialogPanel {
                 }
                 Some(MesEvent::Truncated(_)) => {}
             }
+        }
+        if self
+            .substitutions
+            .as_ref()
+            .is_some_and(|s| s.contains_key(&OE_LIGATURE_KEY))
+        {
+            fold_oe_glyphs(&mut out);
         }
         out
     }
@@ -279,5 +286,28 @@ impl OwnedDialogPanel {
         legaia_mes::scan_pickers(bytes)
             .into_iter()
             .find(|p| p.open == end)
+    }
+}
+
+/// [`legaia_font::fold_oe`] over decoded glyphs: the ligature takes the first
+/// letter's place in the reveal, and no escape operand counts as a letter.
+fn fold_oe_glyphs(glyphs: &mut Vec<(PanelGlyph, u32)>) {
+    let mut i = 0;
+    while i + 1 < glyphs.len() {
+        let folded = match (glyphs[i].0.byte, glyphs[i + 1].0.byte) {
+            (0xC0..=0xCF, _) => {
+                i += 2;
+                continue;
+            }
+            (b'o', b'e') => 0x9C,
+            (b'O', b'E') => 0x9D,
+            _ => {
+                i += 1;
+                continue;
+            }
+        };
+        glyphs[i].0.byte = folded;
+        glyphs.remove(i + 1);
+        i += 1;
     }
 }

@@ -365,7 +365,7 @@ panels = [
   { shot = "picker", crop = [0, 0, 1080, 1300] },
 ]
 width = 1200
-colors = 128
+colors = 256
 
 [[guide]]
 name = "android-update"
@@ -376,12 +376,13 @@ kind = "android"
 # (02-update-offered, 03-allow-unknown-apps, 05-installer-confirm and
 # 08-new-running, saved here as update-offered, update-allow, update-confirm
 # and update-done): two builds of the same code as 1.90.0 and 1.91.0.
+# The install page is the landscape one of Android 17.
 panels = [
   { shot = "update-offered" },
-  { shot = "update-allow", crop = [0, 120, 1080, 1100] },
+  { shot = "update-allow", crop = [0, 0, 2400, 950] },
 ]
 width = 1200
-colors = 128
+colors = 256
 
 [[guide]]
 name = "android-update-done"
@@ -393,7 +394,7 @@ panels = [
   { shot = "update-done", crop = [240, 0, 1920, 1080] },
 ]
 width = 1200
-colors = 128
+colors = 256
 
 [[guide]]
 name = "android-touch"

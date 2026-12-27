@@ -9,7 +9,7 @@ against a timed finisher, then the bosses that need a rule of their own.
 
 ## Guarding
 
-A foe that winds up is guarded against on the turn its blow lands. A capture-class charge body
+If an enemy charges for a turn before an attack, the hand guards on the turn of the attack. A capture-class charge body
 (Xain's Bull Charge, PROT 0953) sets its caster's ability latch (`0x801C8FE0`) and deals no
 damage, and the next cast through the body is the party-wide Terio Punch (power `0x274`), about
 900 on each member of a party in the 800s.
@@ -178,8 +178,9 @@ wiped party is left with is the normal floor of a lost fight
 band, whose C1 gate `0x448` was raised on the way in, spawns again on the reload. Songi hits one
 member a round for 1260..2380 and never the whole party.
 
-The party's level decides it. The retail party reaches Biron's castle at 50..53, which is why the
-run's level target looks that far ahead ([how the continuous hand plays](continuous-hand.md)). One
+The party's level decides it. The retail party reaches Biron's castle at 50..53, so the
+run's level target looks that far ahead ([how the continuous hand
+plays](continuous-hand.md)). One
 spell also takes very different amounts from two casters: Slippery (`0x92`) takes 3171 off Songi
 from Gala and 862 from Vahn. Gala held it at magic level 7 and Vahn at 3, which scales the
 attacker's roll by 1.75 and 1.25 before the defender's is subtracted, so a roll of about 4600

@@ -8,12 +8,12 @@
   <h2>Opening your disc</h2>
   <ol>
     <li>Start <em>Legaia Explorer</em>. The <a href="desktop-apps.html#unpack">first start</a> on Windows and macOS asks for permission.</li>
-    <li>Click the gold button. If Explorer found your disc, the button names it. Otherwise it reads <em>Open disc image...</em> and opens a file window.</li>
+    <li>Click the blue button. If Explorer found your disc, the button names it. Otherwise it reads <em>Open disc image...</em> and opens a file window.</li>
     <li>Choose an entry, a character or a song on the left, and press an export button or <kbd>Ctrl</kbd>+<kbd>E</kbd> to save what you see.</li>
   </ol>
   <figure class="screenshot">
-    <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="540" alt="Legaia Explorer's start page on a first run: the title, a gold Open Legend of Legaia (USA).bin button for a disc found in Downloads, beside Another disc image and Open extracted folder, the folder it was found in under them, and a list of what each view does" loading="lazy">
-    <figcaption>The start page when Explorer has found a disc image in Downloads. If it finds none, the gold button is <em>Open disc image...</em>.</figcaption>
+    <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="540" alt="Legaia Explorer's start page on a first run: the title, a blue Open Legend of Legaia (USA).bin button for a disc found in Downloads, beside Another disc image and Open extracted folder, the folder it was found in under them, and a list of what each view does" loading="lazy">
+    <figcaption>The start page when Explorer has found a disc image in Downloads. If it finds none, the blue button is <em>Open disc image...</em>.</figcaption>
   </figure>
   <p>You can also drop the <code>.bin</code> or <code>.cue</code> on the window, or type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>). <em>Open extracted folder...</em> opens a folder written by <code>legaia-extract</code>, or the disc image inside a folder you keep one in. While a disc is open, the same choices and the recent list are in the <em>Open</em> menu in the top bar. The next time you start Explorer, it opens the last disc again.</p>
   <h3 id="explorer-offers">Discs that Explorer offers</h3>
@@ -23,7 +23,7 @@
     <li><em>Found on this computer</em>: a disc image named for the game in Explorer's own folder, Downloads, the Desktop, Documents or your home folder. The USA disc comes first.</li>
     <li><em>The disc you opened last, now in ...</em>: a file with the same name in those folders or the folders inside them, when your last disc has been moved.</li>
   </ul>
-  <p>The first of these takes the gold button. <em>Another disc image...</em> beside it opens the file window.</p>
+  <p>The first of these takes the blue button. <em>Another disc image...</em> beside it opens the file window.</p>
   <h3 id="explorer-checks">Files that Explorer does not open</h3>
   <p>If the file is not a raw disc image, a red banner says what it is (a 2048-byte <code>.iso</code>, a <code>.chd</code>, an archive, or a <code>.cue</code> whose <code>.bin</code> is missing) and what to choose instead. Expansion packs and memory cards belong in the game's launcher, and the banner says so. If Explorer cannot read its own settings file, it keeps the file as <code>settings.json.broken</code> and tells you.</p>
 </section>
@@ -91,7 +91,7 @@
   </figure>
   <ul class="bullets">
     <li><strong>A party member</strong> shows the battle model with the equipment you select. On a narrow window the five equipment menus fold under one <em>Equipment</em> line; click it to open them.</li>
-    <li><strong>A monster</strong> (<code>Gimard Lv2</code>, with its element) has its stats above it as it fights with them, its Exp and Gold, what it drops, what the Evil God Icon steals from it and the magic it casts.</li>
+    <li><strong>A monster</strong> (<code>Gimard Lv2</code>, with its element) is shown with the stats it has in battle, its Exp and Gold, what it drops, what the Evil God Icon steals from it and the magic it casts.</li>
     <li>The search over the list finds those too. Type <code>Healing Leaf</code> to see who drops one.</li>
     <li>Every battle animation plays at game speed or one frame at a time, including every Tactical Art of Vahn, Noa and Gala by name.</li>
     <li><em>Export .glb</em> writes the animated model.</li>
@@ -101,7 +101,7 @@
     <img src="../img/desktop/explorer-people.jpg" width="1280" height="820" alt="The People list for Rim Elm: townspeople listed by the first thing each says with Tetsu picked, his model on the right, and what he says at each point of the story under it" loading="lazy">
     <figcaption>The people of Rim Elm. A row is the first thing that person says.</figcaption>
   </figure>
-  <p>Click <em>People</em> beside <em>Monsters</em> and choose a place to see everyone who stands in it, including those the story brings in later. Most of them have no name in the game, so each row is the first thing that person says. The search finds anyone by any words they say.</p>
+  <p>Click <em>People</em> beside <em>Monsters</em> and choose a place to see everyone in it, including people who appear later in the story. Most of them have no name in the game, so each row is the first thing that person says. The search finds anyone by any words they say.</p>
   <p>Under the model is the whole conversation: what they say at each point of the story, the choices you can pick, and what happens when you talk again. <em>Export .glb</em> writes the model with its animations. The <a href="../npcs.html">NPCs page</a> shows the same people in the browser.</p>
 </section>
 
@@ -133,6 +133,23 @@
   <p>The result is the same as <code>legaia-extract --all-textures</code>. <a href="getting-started.html#one-shot-extract">Getting started</a> describes what the folder contains.</p>
 </section>
 
+<section class="doc-section" id="explorer-randomize">
+  <h2>Making a randomized game</h2>
+  <figure class="screenshot">
+    <img src="../img/desktop/explorer-randomize.jpg" width="1280" height="800" alt="The Randomize view: a seed with a New seed button, the presets Item Mix-up, Balanced, Full Chaos and All off, the groups Items, Heroes, Monsters and battles and World with Off, Shuffle and Random for each part, and Make the game at the bottom" loading="lazy">
+    <figcaption>The <em>Randomize</em> view on the <em>Balanced</em> preset.</figcaption>
+  </figure>
+  <ol>
+    <li>Open <em>Randomize</em>. <em>Make a randomized game...</em> on the launcher's <a href="installing-mods.html#mods-page">Mods page</a> opens it too.</li>
+    <li>Pick a preset, and change any part you like. <em>Shuffle</em> deals the same things out to new places; <em>Random</em> draws from everything in the game.</li>
+    <li>Press <em>Make the game</em>. It takes a few seconds, and <em>Stop</em> ends it without leaving a file.</li>
+    <li>Press <em>Play it</em>. The launcher puts the patch on a copy of your disc (about 470&nbsp;MB) and is ready to play.</li>
+  </ol>
+  <p>The result is a small <code>.ppf</code> file in the export folder. You can send it to anyone who has their own USA disc, or use it with an emulator. The same seed and choices always make the same game, and <em>Copy seed and choices</em> copies both for a friend. A seed can be a number or any word. Your own disc image is never changed.</p>
+  <p>The group <em>On an emulator or a PlayStation only</em> holds changes to the game's own code, which this port does not run. The port has its own options for most of them (<em>Bonus equipment drops</em>, <em>Run-away EXP</em> and the bug fixes).</p>
+  <p>Only the USA disc can be randomized. The <a href="../tooling/rom-patcher.html">ROM patcher page</a> has more options.</p>
+</section>
+
 <section class="doc-section" id="explorer-play">
   <h2>Starting the game from Explorer</h2>
   <p><em>Play</em> in the top bar, or <kbd>F5</kbd>, starts the game on the open disc, at the title screen. It uses the same saves, keys and <a href="launcher.html">launcher</a> options as when you start the game directly, and the launcher remembers the disc.</p>
@@ -148,7 +165,7 @@
   </figure>
   <ul class="bullets">
     <li><em>Update to x.y.z</em> appears beside <em>Play</em> when a newer release is out. It downloads, checks and installs it, and opens Explorer again. Settings and saves are kept. If it cannot be installed, the red banner says why.</li>
-    <li><em>View</em> has the <em>Menu colours</em> (<em>System</em>, <em>Light</em> or <em>Dark</em>, shared with the game's launcher), the zoom (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>) and the <em>Export folder</em>, which <em>Change...</em> sets. On a 1440p or 4K screen that your desktop leaves at 100% scaling, the first start opens at 150% or 200% zoom in a window to match.</li>
+    <li><em>View</em> contains the <em>Menu colours</em> (<em>System</em>, <em>Light</em> or <em>Dark</em>, shared with the game's launcher), the zoom (<kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>) and the <em>Export folder</em>, which <em>Change...</em> sets. The window opens no larger than the screen. On a 1440p or 4K screen that your desktop leaves at 100% scaling, the first start opens at 150% or 200% zoom in a window to match.</li>
     <li>An error appears as a red banner until you press <em>Dismiss</em>. <em>Copy</em> copies its text. When the game stopped with an error, the button is <em>Copy report</em>, which adds the end of the log for a bug report, and <em>Show log</em> opens the log's folder.</li>
     <li>If Explorer itself crashed, the banner says so at the next start. <em>Copy report</em> then copies the crash file, <code>legaia-explorer-last-crash.txt</code>, which is beside the settings file.</li>
     <li><em>About</em> (<kbd>F1</kbd>) shows the version, the keyboard shortcuts and where the third-party licenses are.</li>
@@ -165,14 +182,14 @@
     <tbody>
       <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a disc image</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Show the path field</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>Switch between Browse, Characters &amp; monsters, Music &amp; movies and Extract</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>Switch between Browse, Characters &amp; monsters, Music &amp; movies, Extract and Randomize</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Step through the preview tabs</td></tr>
       <tr><td>Arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></td><td>Move through the archive, the character and monster list and the movie list</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd>, then <kbd>Down</kbd> or <kbd>Esc</kbd></td><td>Search the list, then go to the first match or clear the search</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Save what the view shows</td></tr>
       <tr><td><kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>F5</kbd></td><td>Play / Game options</td></tr>
       <tr><td><kbd>?</kbd></td><td>List every shortcut</td></tr>
-      <tr><td><kbd>Tab</kbd></td><td>Move between controls. A blue ring marks the current one; a selected tab or row is gold.</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>Move between controls. A gold ring marks the current one; a selected tab or row is blue.</td></tr>
       <tr><td><kbd>Enter</kbd> on <em>Open</em>, <em>View</em> or <em>Export</em></td><td>Open the menu with its first item focused; <kbd>Esc</kbd> closes it back onto its button</td></tr>
       <tr><td>With a 3D view focused: arrows, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd></td><td>Turn the model, zoom, reset it</td></tr>
     </tbody>

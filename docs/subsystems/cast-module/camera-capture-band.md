@@ -12,7 +12,7 @@ State `0x70` runs the module through `FUN_801F2160` and leaves for `0x71` when t
 
 **Yaw on exit.** The finishing arm stores the yaw base `ctx[+0x6DA] = 0x780`, and the port applies it as the module finishes (`capture_exit_yaw_base`, which lists the bodies and their store sites). The action SM advances the counter once a pass ahead of its state switch (`0x801E29E4..0x801E2A24`), so a store made inside `0x70`'s arm is not drifted on that pass: `0x71` reads `0x780` and the first Done pass `0x784` (`cort_evolved_card_pre_doomsday`). Stored ahead of the pass's drift, the yaw would be one step on, and Doomsday's `0x50` / `0x51` camera would run three to six units of yaw off retail's (`0x51` `.943` against `.809`; `BattleCamera::set_action_yaw_base_after_drift`).
 
-**Style on exit.** `0x70` stores style `1` each pass, and the finishing arm's `sb zero,0xd` clears it. The Done band's case 6 then frames from the default side, not half a turn round (`rugi_rogue__rogue_flame`'s `0x71` and `0x51` track retail's yaw to three units). The bodies without that store keep the half turn (`capture_exit_clears_style`).
+**Style on exit.** `0x70` stores style `1` each pass, and the finishing arm's `sb zero,0xd` clears it. The Done band's case 6 then frames from the default side and not from the opposite one (`rugi_rogue__rogue_flame`'s `0x71` and `0x51` track retail's yaw to three units). The bodies without that store keep the half turn (`capture_exit_clears_style`).
 
 ## Framings by body
 
@@ -210,7 +210,7 @@ Arm 8 returns once the word is spent and every party seat has settled.
 
 **Charge rays after the band.** The emitter `0x801F78CC` outlives the body. It keeps calling the stager (arms 0 and 1, the rays `0x801F78FC` / `0x801F794C`) after the band leaves `0x70`, through the "Xain is saving up his strength." line in `0x51`, since the stager pointer `gp[+0x714]` stays the module's until the next cast pages another image. The port keeps the body the band last ran (`CastFxState::module_per_arm_entry`) for those calls (`tunnelc_xain_bull_charge` strict film `.9970`).
 
-**Punch arm 6.** It seats two trail records `0x801F7AF8` a battle frame, held or not, each with three `rand()` draws stored over it (`+0x84 = r % 3 - 1`, `+0xB4 = r % 0x400 + 0x80`, `+0x28 = n * 0x600 + r % 0x200` for its running index `n`). On its leaving pass it halts every one and seats the fist `0x801F7D20` `620` units ahead of the caster at height `-0x154`. The records' op `0x20` calls run the stager `FUN_801F7624` (arm 2: three triples turned off the caller's yaw).
+**Punch arm 6.** It spawns two trail records `0x801F7AF8` on every battle frame, including held ones, each with three `rand()` draws stored over it (`+0x84 = r % 3 - 1`, `+0xB4 = r % 0x400 + 0x80`, `+0x28 = n * 0x600 + r % 0x200` for its running index `n`). On its leaving pass it halts every one and seats the fist `0x801F7D20` `620` units ahead of the caster at height `-0x154`. The records' op `0x20` calls run the stager `FUN_801F7624` (arm 2: three triples turned off the caller's yaw).
 
 **Punch arm 8.** The starfield is record `0x801F799C`, a camera-space sprite on the side-band page `(512, 0)`, over a stage the byte `3` keeps dark. The arm's clear (`sb zero,0x278` at `0x801F75E4`) sits behind its countdown and settle gates, so the director stores it and not the presentation decoder at the arm's entry (arm 8 `.898` against `.264`, the punch `.747`).
 

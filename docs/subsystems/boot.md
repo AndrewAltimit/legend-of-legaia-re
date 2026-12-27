@@ -151,8 +151,8 @@ calls `FUN_800608F0`, whose whole body is `break 0x103` (the SN/PsyQ
 debug-station host trap), then the lseek / read / close siblings
 `FUN_80060920` / `FUN_80060944` / `FUN_80060910`, then zero-fills to the next
 2 KB boundary. On a `-1` open it bumps the failure counter at `0x8007B86E` and
-returns. It reads a **host-PC file over the debug link**, which is why its
-operands are literal `h:\…` paths; no `h:\…` string is ever resolved onto a
+returns. It reads a **host-PC file over the debug link**, so its operands are literal
+`h:\…` paths; no `h:\…` string is ever resolved onto a
 PROT entry by name. The genuine ISO9660 path is `FUN_8003D3C4`, through the CD
 stack (`FUN_8005DBB4`, `FUN_8005BEFC`, `FUN_8005E9A4`, `FUN_8005EA84`,
 `FUN_8005FB84`).
@@ -547,8 +547,8 @@ retail roster, and a NEW GAME reseeds it.
 A port enhancement with no retail counterpart: a window in the menu's style, on
 black, that says *Loading* while a scene is entered from the title. Both play
 hosts show the same one (`engine-screens::load_window`, state and draws). It names
-the place when the save carries a name, shows a bar while the renderer's pipelines
-are being counted in, and a moving mark otherwise.
+the place when the save contains a name, shows a bar while the renderer's
+pipelines are being built, and a moving mark otherwise.
 
 - **When it opens.** At once for a New Game. For any other entry, only when the host
   expects the load to take `SHOW_FROM_MS` (500 ms) or longer: the renderer is not
@@ -559,8 +559,13 @@ are being counted in, and a moving mark otherwise.
   starts sooner than it does behind retail's black.
 - **Music.** The title theme plays on under the window and fades with it. The scene's
   own music commands wait until then
-  (`BootSession::begin_carried_load` / `release_carried_load`), so one track sounds
-  at a time.
+  (`BootSession::begin_carried_load` / `release_carried_load`), so only one
+  track plays at a time.
+- **Slow drivers.** The window draws the entered scene once into a target nobody sees
+  before it goes (`draw_scene_unseen`), so a driver that compiles at a pipeline's first
+  draw does it there and not on the game's first frame. Where frames have stood still for
+  500 ms in all beside the pipelines' building (`note_slow_frame`), that work stops while a
+  screen takes presses (`hold_warmup`), and the window waits for the battle's pipelines too.
 - **Input.** Every press made while it is up is dropped, and a button still held when
   it goes does nothing until it is released.
 - **Failure.** The window says what did not load, and a press returns to the title.
@@ -575,7 +580,7 @@ draws no `rand()` and leaves the opening's random stream as it was
 #### Title screen mode (`CARD`, 22/23)
 
 No mode-table row is named for the title: the table is a fixed 28-record array
-and its `+0x00` pointers yield the fourteen name pairs above and nothing else.
+and its `+0x00` pointers yield only the fourteen name pairs above.
 The title is still mode-table-driven:
 
 - `main()` seeds the mode before the loop. `FUN_8001D424` (called at
@@ -608,8 +613,8 @@ and `0x801CE818 + 0xEB44` reproduces the VA exactly; it is absent from SCUS. Its
 own master-mode stores are `0x801DDCF0` (`0x1A`, attract underflow into STR) and
 `0x801DFC00` / `0x801DFAFC` (`2`, into the field).
 
-PROT 0899 carries the options-menu config bundle **and** this overlay code,
-which is why the title screen, the memory-card manager and the in-field pause
+PROT 0899 carries the options-menu config bundle **and** this overlay code, so the
+title screen, the memory-card manager and the in-field pause
 menu share one mode pair and one overlay. The title *wordmark* TIM is in PROT
 0890 (see [Title art](#title-art)).
 
@@ -668,7 +673,8 @@ What the seat provides:
   transition is not delivered again as the first input of the mode it opened.
   The port clears the same edges through `InputState::clear_edges`. (Two stores
   in that block, `gp+0x564` and `gp+0x494`, are copies of the new mode rather
-  than clears; a fourth clear at `0x8007B938` sits beside the three.)
+  than clears. The block clears two more words: `gp+0x3D8`, the frame-begin-skip flag,
+  and `0x8007B938`.)
 - The clear happens on `enter` only. Retail clears the pad words and the *next*
   loop pass polls the pad fresh, so the clear only discards input for the mode
   being left. The port's hosts publish a pad word immediately *before* each
@@ -1144,13 +1150,23 @@ already up (`for_front_end_returned`).
 - The attract hand-off is opt-in per host (`TitleSession::attract_enabled`). The
   native window plays `fmv_id 0` through its MDEC path and the browser play page
   through its movie lane; a page without that lane finishes it at once.
+- The disc reads round the movie hold the screen in the retail-faithful mode only
+  (`TitleSession::set_load_holds`). The card fades to black and stays black for 59
+  vsyncs, then the movie starts. When it ends or is skipped, the movie dispatch clears
+  the frame to white (`0x801CECE8..0x801CEDD0`) and game mode `0x16` holds it for
+  102 vsyncs. The title theme opens on the last of them and the title comes up out of
+  the white *(capture: one film played out, one skipped)*. By default the loads
+  take no time.
+- Retail reads the skip buttons (`_DAT_8007B850 & 0x1F0`) once per movie picture,
+  about every four vsyncs, so a shorter tap can miss. Films show a held Cross ending
+  the movie and a Start press leaving it running *(capture)*.
 
 A cold `TitleSession` opens on row 0. Each host records the running title's
 `row_counter` into `ModeSeat::title_row` every frame and opens every later title
 through `TitleSession::for_front_end_at` on that row.
 
-CONTINUE is live on every front-end title, whatever the card rack holds, as in
-retail: the Continue screen is where a player reads, inserts or imports a card,
+CONTINUE is live on every front-end title, even with an empty card rack, as in retail:
+the Continue screen is where a player reads, inserts or imports a card,
 so greying the row on an empty rack locks out the player who has a card to
 bring. On the two-row menu a greyed row also turns Up / Down into a wrap back
 onto NEW GAME, which reads as dead arrow keys. `TitleSession::without_save_data`
@@ -1237,8 +1253,8 @@ buffer is empty in the `town01` opening saves.
   }
   ```
 
-  The target `"town01"` is the overlay literal at `0x801CE82C`, which is why
-  `opdeene`'s own data (MAN + event scripts) contains no `town01` string. The
+  The target `"town01"` is the overlay literal at `0x801CE82C`, so `opdeene`'s own data
+  (MAN + event scripts) contains no `town01` string. The
   pad bit `_DAT_8007B850 & 0x100` is the skip press: `0x8007B850` is the
   **held** word in the packed layout (dpad / system byte in bits 8..15, so
   Select + Start reads `0x900`), and `0x100` is Select - not Cross, and not an
@@ -1369,7 +1385,8 @@ Two functions carry the screen:
     `0x65` End (gated on the name's length via a `blez` check, so a name of
     blanks passes → state `2`).
     A nine-glyph name fills the record's 9-byte field and the append stores
-    its terminator at `+0x2B0`.
+    its terminator at `+0x2B0`, byte 0 of the summon stash's first slot, which the stash code
+    (`FUN_80042DBC`, `FUN_800432BC`) does not use.
   - `0x801F095C` / `0x801F09C0` / `0x801F097C` **confirm** - state `2` is one
     call that seats the hand on No, sets the shape word `DAT_8007BB94` to `4`
     and reads no pad; state `4` is the "Is this name okay?" Yes / No prompt.
@@ -1385,8 +1402,8 @@ nine bytes, and while the glyph under the hand (its table width plus one, or
 
 The window does not appear in place: it slides up from below the screen over 12
 vsyncs as the prompt opens and slides back down once Yes is taken. The machine
-reads no pad while it moves, and a press made then is held until the window is
-home. The confirmed name reaches the script on the scene's own step, after the
+reads no pad while it moves, and a press made then is kept until the window is
+in place. The confirmed name reaches the script on the scene's own step, after the
 window has gone.
 
 **Port.** The state machine is

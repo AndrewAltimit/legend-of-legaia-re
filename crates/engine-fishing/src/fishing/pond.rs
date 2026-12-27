@@ -62,6 +62,7 @@ impl PondSession {
             vsync_phase: 1,
             pacer: Default::default(),
             frame_cost: true,
+            console_cost: false,
             plate_frame: 0,
             seated_frame: None,
             driver_hud: None,
@@ -697,6 +698,13 @@ impl PondSession {
         self.frame_cost = on;
     }
 
+    /// Whether the frames are priced for a console
+    /// ([`super::pacing::CONSOLE_WORK_PER_MILLE`]) or for PCSX-Redux, whose
+    /// films the tables come from.
+    pub fn set_console_cost(&mut self, on: bool) {
+        self.console_cost = on;
+    }
+
     /// The frame pacer: its ring, step and live lure rings.
     pub fn pacer(&self) -> &PondPacer {
         &self.pacer
@@ -767,6 +775,11 @@ impl PondSession {
             self.plate_frame.saturating_sub(1),
             self.pacer.live_rings(),
         );
+        let work = if self.console_cost {
+            work * super::pacing::CONSOLE_WORK_PER_MILLE / 1000
+        } else {
+            work
+        };
         let span = self.pacer.end_frame(work);
         self.vsync_phase = if self.frame_cost {
             span as i32
@@ -1444,7 +1457,7 @@ impl PondSession {
     }
 
     /// The catch HUD off the words as they stand.
-    fn live_catch_hud(&self) -> PondCatchHud {
+    pub(super) fn live_catch_hud(&self) -> PondCatchHud {
         PondCatchHud {
             visible: Self::catch_hud_drawn(self.tick_entry),
             record: self.line_record,
@@ -1452,7 +1465,15 @@ impl PondSession {
             line_extent: self.lure_actor.map_or(0, |l| l.y_fixed),
             depth: self.depth,
             tension: self.gauge.tension(),
-            gauges_visible: self.phase == PondPhase::Hooked,
+            // The break arm (`0x801D3C0C..0x801D3C64`) leaves the hooked word
+            // set; state `10` clears it on the way back to the shore, so the
+            // gauges stay up under the `LINE BREAK!` pair. A line that runs
+            // off screen can also break with no fish on.
+            gauges_visible: match self.phase {
+                PondPhase::Hooked => true,
+                PondPhase::Snapped => self.fight_species.is_some(),
+                _ => false,
+            },
         }
     }
 

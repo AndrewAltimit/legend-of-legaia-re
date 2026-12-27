@@ -222,7 +222,7 @@ on every state to the cycle; the rest vary by what the path computes:
 | model actor | `148 + 1297` | `0.67` | each NPC / skinned actor drawn |
 | model object | `919` / `1252` on the morph stage | `0.43` / `0.58` | each object of a drawn model; by its path `429`, `+400` blended, `+125..141` a non-zero posed angle ([engine](../subsystems/engine/derived-frame-cost.md)) |
 | morph stage | `235..404` + `22` a vertex copied | `0.11..0.19` | each object of an actor whose `+0x10 & 0x1000` is up (`FUN_8001C604`), its vertices |
-| morph vertex | `61` | `0.028` | each vertex of an armed lane's VDF records (`FUN_8005B038`), whatever the lane's weight |
+| morph vertex | `61` | `0.028` | each vertex of an armed lane's VDF records (`FUN_8005B038`), at any lane weight |
 | placed actor | `1202` | `0.56` | each placed object drawn |
 | placed mesh | `75` | `0.035` | each of its meshes |
 | fog record | `635..677` | `0.30` | each live fog record |
@@ -331,7 +331,7 @@ Two kinds of actor are tested against the screen before they are drawn:
 - A move-VM part on draw kind `4` (the sprite emitter) costs `3300` cycles drawn and `705` off
   screen.
 
-The morph stage runs on every object of a gated actor, whatever the weights of its lanes.
+The morph stage runs on every object of a gated actor, at any lane weights.
 `FUN_8001C604` copies the object's vertices to scratch, then for each armed lane (`+0x6C`) walks
 the lane's VDF entry and blends each record that names the object (`FUN_8005B038`), with no test
 of the weight (`0x8001C680..0x8001C730`). `rim_elm_zoom_intro_pcsx`'s four tide meshes copy `448`
@@ -529,9 +529,9 @@ table is `legaia_engine_battle_loop::derived_cost`.
 
 | Unit | Cycles | Hblanks |
 |---|---:|---:|
-| A linked primitive, by leaf | `152..301` | `.071..140` |
-| An off-screen primitive | `206..260` | `.096..121` |
-| A culled primitive: the winding reject / the near floor | `68` or `92` / `120..152` | `.032` or `.043` / `.056..071` |
+| A linked primitive, by leaf | `152..301` | `0.071..0.140` |
+| An off-screen primitive | `206..260` | `0.096..0.121` |
+| A culled primitive: the winding reject / the near floor | `68` or `92` / `120..152` | `.032` or `.043` / `0.056..0.071` |
 | A dispatcher group / call | `226` / `252` | `.105` / `.117` |
 | A body draw, fixed / an object | `1412` / `679` | `.66` / `.32` |
 | A ghost's drawn object | `1159` | `.54` |
@@ -665,7 +665,7 @@ Three calls that it makes are priced separately:
   rms `117`).
 - **The clip-morph pair** (`FUN_800495C8` before the draw, `FUN_80049858` after) costs `228` on an
   entry that names no lane. On one that names lanes it costs `247`, `122` a lane, `117` a record
-  and `173` a vertex, whatever the lane's weight: the blend saves and blends every vertex and the
+  and `173` a vertex, at any lane weight: the blend saves and blends every vertex and the
   restore copies each back. A morphing body is `1` to `18` hblanks of a frame (`286` morphing
   draws, rms `17` cycles; Noa's battle form `10.8`, Caruban `3.3`, Mush Mush `2.9`, Gala `3.3`).
 - **The shadow's build** is the ring builder's shape-`0` call on `24`
@@ -858,7 +858,11 @@ per-phase price of each frame (`PondPacer`,
 ## Limits
 
 - PCSX-Redux states only; a Mednafen state carries no register file this
-  reader takes.
+  reader takes. Its memory does run: `--frame-image` seats a Mednafen frame's RAM and
+  scratchpad on a PCSX-Redux state's registers, for a field frame as for a battle's
+  (`battle-cost --mode console` reads the pacer's own window on either).
+- `frame-cost` and `field-units` total a routine on the clock the run is priced on, so
+  `--console-clock` and `--recompiler-clock` print that clock's cycles a routine.
 - Frames are cut at the per-frame handler `0x80025EEC`, which twelve of the mode table's per-frame
   modes share, the field and the battle among them. The world map (`0x80025F2C`) and the menu
   (`0x80025F74`) have handlers of their own.

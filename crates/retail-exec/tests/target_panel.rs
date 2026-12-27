@@ -165,7 +165,7 @@ fn the_target_panel_matches() {
             text_cursor: false,
         };
         let what = format!("run {run} ids {ids:?} mode {word} cursor {flags:#x} at {r:?}");
-        let port = target_panel_draws_for(&rig.font, &view, (r.x, r.y));
+        let port = target_panel_draws_for(&rig.font, None, &view, (r.x, r.y));
         let text: Vec<Ev> = log
             .iter()
             .filter(|e| matches!(e, Ev::Text(..) | Ev::Number(..) | Ev::Separator(..)))

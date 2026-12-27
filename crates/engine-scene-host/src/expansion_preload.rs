@@ -16,7 +16,10 @@
 //! preloading on - by a background preparation of every map the entered
 //! map's exits lead to. On the native host that is a worker thread; the
 //! browser build has none, so the play page runs the job a phase per idle
-//! frame ([`MapPreloader::step`]). Nothing here reads or writes `World`, and
+//! frame ([`MapPreloader::step`]). A map prepared that way then has the
+//! products the hosts derive from its static draws made as well, into their
+//! content memos ([`legaia_engine_scene::expansion_map::warm`]), so the first
+//! visit does not stop to derive them. Nothing here reads or writes `World`, and
 //! the product is the one the entry would have built itself, so a map
 //! entered from the cache plays bit-identically to one built cold.
 
@@ -27,6 +30,7 @@ use anyhow::{Context, Result};
 use legaia_engine_scene::expansion_map::detail::{
     MeshLibrary, needs_library, resolve_materials, resolve_mesh_library,
 };
+use legaia_engine_scene::expansion_map::warm::WarmJob;
 use legaia_engine_scene::expansion_map::{
     BaseInputs, SceneOverride, base_scenery, build_field_image, fill_borrowed_npc_clips, floor_lut,
     mesh_rest_shape, prop_records_at, prop_scales_at, resolve_map_npcs,
@@ -69,6 +73,8 @@ pub struct PreparedMap {
     pub particle_sheet: Option<legaia_expansion_format::map_detail::ParticleSheet>,
     /// The shoreline foam's palettes, when the map's water has foam.
     pub foam_cluts: Option<[u16; legaia_expansion_format::terrain::FOAM_BANDS]>,
+    /// The props the player can examine (`PropDef::line`).
+    pub examine: Vec<legaia_expansion_format::map::ExamineSpot>,
     /// What the preparation found worth saying (logged at the entry, so a
     /// map prepared on a worker says it when the player arrives).
     pub notes: Vec<(log::Level, String)>,
@@ -119,6 +125,16 @@ impl PreparedMap {
     }
 }
 
+/// The derivation, ahead of `map`'s entry, of what the hosts build from its
+/// static draws ([`legaia_engine_scene::expansion_map::warm`]). `None` for a
+/// map whose resource build failed.
+fn warm_job(index: &ProtIndex, map: &PreparedMap) -> Option<WarmJob> {
+    let mut scene = Scene::load(index, &map.base_name).ok()?;
+    scene.overrides = Some(map.overrides.clone());
+    let res = (**map.build.as_ref()?).clone();
+    Some(WarmJob::new(index, scene, res))
+}
+
 /// The maps `def`'s exits lead to, in exit order, each once.
 pub fn connected_maps(def: &MapDef) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -141,6 +157,8 @@ pub struct PrepareJob {
 enum Phase {
     /// The base scene's field layer and the mesh library.
     Library,
+    /// The terrain's tile meshes, a run of tiles a step.
+    Tiles(Box<LibraryDone>),
     /// The field image and the materials.
     Image(Box<LibraryDone>),
     /// NPCs and scenery.
@@ -201,7 +219,19 @@ impl PrepareJob {
             .with_context(|| format!("pack '{}' has no map '{map_id}'", pack.manifest.id))?;
         let phase = std::mem::replace(&mut self.phase, Phase::Done);
         self.phase = match phase {
-            Phase::Library => Phase::Image(Box::new(library_phase(index, pack, def, &map_id)?)),
+            Phase::Library => Phase::Tiles(Box::new(library_phase(index, pack, def, &map_id)?)),
+            Phase::Tiles(mut l) => {
+                if let Some(lib) = l.library.as_mut()
+                    && legaia_engine_scene::expansion_map::terrain::mesh_library_tiles(
+                        def, &l.grid, lib,
+                    )
+                    .with_context(|| format!("map '{map_id}' terrain"))?
+                {
+                    Phase::Tiles(l)
+                } else {
+                    Phase::Image(l)
+                }
+            }
             Phase::Image(l) => Phase::Npcs(Box::new(image_phase(def, &map_id, *l)?)),
             Phase::Npcs(i) => Phase::Build(Box::new(npc_phase(index, def, &map_id, *i)?)),
             Phase::Build(mut p) => {
@@ -384,6 +414,7 @@ fn npc_phase(index: &ProtIndex, def: &MapDef, map_id: &str, i: ImageDone) -> Res
     npcs.extend(scenery_props);
     let particle_sheet = library.as_ref().and_then(|l| l.particle_sheet);
     let foam_cluts = library.as_ref().and_then(|l| l.foam_sheet).map(|f| f.cluts);
+    let examine = legaia_engine_scene::expansion_map::examine_spots(def, library.as_ref());
     let collision = Arc::new(image.collision);
     let overrides = SceneOverride {
         map_id: map_id.to_string(),
@@ -409,6 +440,7 @@ fn npc_phase(index: &ProtIndex, def: &MapDef, map_id: &str, i: ImageDone) -> Res
         collision,
         particle_sheet,
         foam_cluts,
+        examine,
         notes,
         build: None,
     })
@@ -436,6 +468,16 @@ pub struct MapPreloader {
     ready: VecDeque<Arc<PreparedMap>>,
     /// In order of request.
     pending: Vec<(String, Pending)>,
+    /// Without worker threads, the maps just prepared whose static products
+    /// are still to derive ([`warm_job`]), a product a step; a worker derives
+    /// them itself once it has handed its map over.
+    warming: VecDeque<Warming>,
+}
+
+/// A prepared map's [`WarmJob`], made on its first step.
+enum Warming {
+    Queued(Arc<PreparedMap>),
+    Running(Box<WarmJob>),
 }
 
 impl MapPreloader {
@@ -444,6 +486,7 @@ impl MapPreloader {
     pub fn clear(&mut self) {
         self.ready.clear();
         self.pending.clear();
+        self.warming.clear();
         self.pack = None;
     }
 
@@ -458,6 +501,7 @@ impl MapPreloader {
         }
         let old = self.pack.replace(pack.clone());
         self.pending.clear();
+        self.warming.clear();
         match old {
             Some(old) if old.assets == pack.assets => self.ready.retain(|p| {
                 old.maps
@@ -604,7 +648,7 @@ impl MapPreloader {
             .iter()
             .position(|(_, p)| matches!(p, Pending::Stepped(_)))
         else {
-            return false;
+            return self.step_warming(index);
         };
         let job = match &mut self.pending[i].1 {
             Pending::Stepped(job) => job,
@@ -615,16 +659,34 @@ impl MapPreloader {
             Ok(None) => {}
             Ok(Some(done)) => {
                 self.pending.remove(i);
-                self.insert(Arc::new(done));
+                let done = Arc::new(done);
+                self.warming.push_back(Warming::Queued(done.clone()));
+                self.insert(done);
             }
             Err(e) => {
                 let (id, _) = self.pending.remove(i);
                 log::warn!("expansion: preparing map '{id}' failed: {e:#}");
             }
         }
-        self.pending
-            .iter()
-            .any(|(_, p)| matches!(p, Pending::Stepped(_)))
+        !self.warming.is_empty()
+            || self
+                .pending
+                .iter()
+                .any(|(_, p)| matches!(p, Pending::Stepped(_)))
+    }
+
+    /// Derive one product of the oldest map still to warm. `true` while more
+    /// are left.
+    fn step_warming(&mut self, index: &ProtIndex) -> bool {
+        let more = match self.warming.pop_front() {
+            None => return false,
+            Some(Warming::Queued(map)) => warm_job(index, &map).map(Box::new),
+            Some(Warming::Running(mut job)) => job.step(index).then_some(job),
+        };
+        if let Some(job) = more {
+            self.warming.push_front(Warming::Running(job));
+        }
+        !self.warming.is_empty()
     }
 }
 
@@ -639,8 +701,14 @@ fn spawn_worker(
     std::thread::Builder::new()
         .name(format!("map-prep-{map_id}"))
         .spawn(move || {
-            let r = PreparedMap::prepare(&index, &pack, &id).map_err(|e| format!("{e:#}"));
-            let _ = tx.send(r);
+            let r = PreparedMap::prepare(&index, &pack, &id);
+            // The map is ready to enter; what the host derives from it
+            // follows, off a copy of the build.
+            let warm = r.as_ref().ok().and_then(|map| warm_job(&index, map));
+            let gone = tx.send(r.map_err(|e| format!("{e:#}"))).is_err();
+            if let Some(mut job) = warm.filter(|_| !gone) {
+                while job.step(&index) {}
+            }
         })
         .ok()?;
     Some(Pending::Worker(rx))

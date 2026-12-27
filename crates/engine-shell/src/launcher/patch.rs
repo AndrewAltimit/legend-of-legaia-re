@@ -14,6 +14,7 @@ use legaia_disc_patch::{ppf, vcdiff};
 use legaia_translate::LanguagePack;
 use legaia_translate::language::{self, Language};
 use std::io::{Read, Seek, SeekFrom, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The largest file taken as a patch: a randomizer seed with every option on
 /// is tens of megabytes.
@@ -144,20 +145,31 @@ impl Patch {
         bases: &[DiscInfo],
         out_dir: &Path,
         progress: impl Fn(u8),
+        stop: &AtomicBool,
     ) -> std::result::Result<Patched, PatchProblem> {
         std::fs::create_dir_all(out_dir).map_err(|e| {
             PatchProblem::plain(format!("{} could not be made ({e})", out_dir.display()))
         })?;
         let part = PartFile::new(out_dir);
         let (base, stem, note) = match self.kind {
-            PatchKind::Ppf => (self.apply_ppf(bases, &part.0, progress)?, None, None),
-            PatchKind::Xdelta => (self.apply_xdelta(bases, &part.0, progress)?, None, None),
+            PatchKind::Ppf => (self.apply_ppf(bases, &part.0, progress, stop)?, None, None),
+            PatchKind::Xdelta => (
+                self.apply_xdelta(bases, &part.0, progress, stop)?,
+                None,
+                None,
+            ),
             PatchKind::Language => {
-                let (base, stem, note) = self.apply_language(bases, &part.0, progress)?;
+                let (base, stem, note) = self.apply_language(bases, &part.0, progress, stop)?;
                 (base, Some(stem), note)
             }
         };
         let stem = stem.unwrap_or_else(|| copy_name(&self.name));
+        // The copy was whole when the player stopped it: still not wanted.
+        let wanted = || match stop.load(Ordering::Relaxed) {
+            true => Err(PatchProblem::plain("stopped")),
+            false => Ok(()),
+        };
+        wanted()?;
         let written =
             |e: std::io::Error| PatchProblem::plain(format!("the copy could not be written ({e})"));
         // Checked before it replaces a copy that plays.
@@ -170,6 +182,7 @@ impl Patch {
                 "The patch is likely for another disc, or changes what the port relies on.",
             )
         })?;
+        wanted()?;
         let bin = out_dir.join(format!("{stem}.bin"));
         let cue = out_dir.join(format!("{stem}.cue"));
         std::fs::rename(&part.0, &bin).map_err(written)?;
@@ -191,6 +204,7 @@ impl Patch {
         bases: &'d [DiscInfo],
         part: &Path,
         progress: impl Fn(u8),
+        stop: &AtomicBool,
     ) -> std::result::Result<&'d DiscInfo, PatchProblem> {
         let patch = ppf::parse_ppf(&self.bytes)
             .map_err(|e| PatchProblem::new(format!("{e:#}"), GET_AGAIN))?;
@@ -222,7 +236,7 @@ impl Patch {
                 OTHER_DISC_FIX,
             )
         })?;
-        copy_disc(&base.bin, part, progress)?;
+        copy_disc(&base.bin, part, progress, stop)?;
         ppf::apply_ppf_to_file(part, &self.bytes)
             .map_err(|e| PatchProblem::plain(format!("{e:#}")))?;
         Ok(base)
@@ -233,6 +247,7 @@ impl Patch {
         bases: &'d [DiscInfo],
         part: &Path,
         progress: impl Fn(u8),
+        stop: &AtomicBool,
     ) -> std::result::Result<&'d DiscInfo, PatchProblem> {
         use vcdiff::VcdiffError;
         let unusable = |e: VcdiffError| match e {
@@ -249,7 +264,7 @@ impl Patch {
         for base in bases {
             let mut disc = std::fs::File::open(&base.bin).map_err(|e| disc_unread(base, &e))?;
             let out = std::fs::File::create(part).map_err(|e| not_copied(&e))?;
-            let mut out = std::io::BufWriter::new(out);
+            let mut out = std::io::BufWriter::new(Stoppable { to: out, stop });
             // A wrong disc fails its first checksum, in the first windows.
             match vcdiff::apply_to(&self.bytes, &mut disc, &mut out, |at, of| {
                 progress((at * 100 / of.max(1)) as u8);
@@ -277,6 +292,7 @@ impl Patch {
         bases: &'d [DiscInfo],
         part: &Path,
         progress: impl Fn(u8),
+        stop: &AtomicBool,
     ) -> std::result::Result<(&'d DiscInfo, String, Option<String>), PatchProblem> {
         let pack = std::str::from_utf8(&self.bytes)
             .ok()
@@ -306,13 +322,41 @@ impl Patch {
         let mut disc = legaia_disc_patch::disc::DiscPatcher::open(image).map_err(failed)?;
         let report = legaia_translate::import_pack(&mut disc, &pack).map_err(failed)?;
         progress(60);
-        std::fs::write(part, disc.image()).map_err(|e| not_copied(&e))?;
+        std::fs::File::create(part)
+            .and_then(|to| {
+                let mut to = Stoppable { to, stop };
+                // In pieces, so a stop does not wait for the whole disc.
+                disc.image()
+                    .chunks(4 << 20)
+                    .try_for_each(|c| to.write_all(c))
+            })
+            .map_err(|e| not_copied(&e))?;
         let note = match report.issues.len() {
             0 => None,
             n => Some(format!("{n} lines stay English.")),
         };
         let code = copy_name(&pack.language);
         Ok((base, format!("Legend of Legaia ({code})"), note))
+    }
+}
+
+/// A file that takes no more once the player has stopped the run: each kind
+/// of patch writes the copy its own way, and all of them end here.
+struct Stoppable<'a, W> {
+    to: W,
+    stop: &'a AtomicBool,
+}
+
+impl<W: Write> Write for Stoppable<'_, W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.stop.load(Ordering::Relaxed) {
+            return Err(std::io::Error::other("stopped"));
+        }
+        self.to.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.to.flush()
     }
 }
 
@@ -365,11 +409,15 @@ fn copy_disc(
     from: &Path,
     to: &Path,
     progress: impl Fn(u8),
+    stop: &AtomicBool,
 ) -> std::result::Result<(), PatchProblem> {
     let copy = || -> std::io::Result<()> {
         let mut from = std::fs::File::open(from)?;
         let len = from.metadata()?.len().max(1);
-        let mut to = std::fs::File::create(to)?;
+        let mut to = Stoppable {
+            to: std::fs::File::create(to)?,
+            stop,
+        };
         let mut buf = vec![0u8; 4 << 20];
         let mut done = 0u64;
         loop {
@@ -611,14 +659,14 @@ pub(super) mod tests {
             ("c.yaml", "not a Legend of Legaia language pack"),
         ] {
             let e = write(dir.path(), name, b"<html>404")
-                .apply(&[], dir.path(), |_| {})
+                .apply(&[], dir.path(), |_| {}, &AtomicBool::new(false))
                 .unwrap_err();
             assert!(e.why.contains(why), "{name}: {e:?}");
             assert!(e.fix.is_some(), "{name}");
         }
         let empty = PACK.replace("Cartao", "");
         let e = write(dir.path(), "d.yaml", empty.as_bytes())
-            .apply(&[], dir.path(), |_| {})
+            .apply(&[], dir.path(), |_| {}, &AtomicBool::new(false))
             .unwrap_err();
         assert!(e.why.contains("nothing in it"), "{e:?}");
     }
@@ -666,7 +714,7 @@ pub(super) mod tests {
         let out = dir.path().join("patched");
         let bases = [base.clone()];
         let made = write(dir.path(), "seed 7.ppf", &run(124))
-            .apply(&bases, &out, |_| {})
+            .apply(&bases, &out, |_| {}, &AtomicBool::new(false))
             .expect("applied");
         assert_eq!(made.info.path, out.join("seed 7.cue"));
         assert_eq!(made.base, base);
@@ -678,7 +726,7 @@ pub(super) mod tests {
         assert_eq!(stamp(&base), before);
         let len = std::fs::metadata(&base.bin).unwrap().len();
         let e = write(dir.path(), "past.ppf", &run(len))
-            .apply(&bases, &out, |_| {})
+            .apply(&bases, &out, |_| {}, &AtomicBool::new(false))
             .unwrap_err();
         assert!(e.why.contains("different disc"), "{e:?}");
         assert_eq!(patched_copies(&out).len(), 1);
@@ -698,7 +746,12 @@ pub(super) mod tests {
             .unwrap();
         let made = Patch::read(&offer.path)
             .unwrap()
-            .apply(std::slice::from_ref(&base), dir.path(), |_| {})
+            .apply(
+                std::slice::from_ref(&base),
+                dir.path(),
+                |_| {},
+                &AtomicBool::new(false),
+            )
             .expect("applied");
         assert_eq!(made.info.path, offer.copy_in(dir.path()));
         assert_eq!(made.info.text, DiscText::Translated(offer.language));
@@ -726,5 +779,21 @@ pub(super) mod tests {
             .flat_map(|s| s.iter().copied())
             .collect();
         assert_eq!(fit(&other), ppf::Fit::No);
+    }
+
+    /// A stopped run writes nothing more, whichever kind of patch it is.
+    #[test]
+    fn a_stopped_copy_ends_early_and_is_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("disc.bin");
+        std::fs::write(&from, [7u8; 4096]).unwrap();
+        let part = PartFile::new(dir.path());
+        let made = copy_disc(&from, &part.0, |_| {}, &AtomicBool::new(true));
+        assert!(made.is_err());
+        assert_eq!(std::fs::metadata(&part.0).unwrap().len(), 0);
+        let path = part.0.clone();
+        drop(part);
+        assert!(!path.exists());
+        assert_eq!(std::fs::read(&from).unwrap(), [7u8; 4096]);
     }
 }

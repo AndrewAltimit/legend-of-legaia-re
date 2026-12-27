@@ -17,7 +17,7 @@ use std::time::Instant;
 
 use legaia_engine_save_state::WorldSaveState;
 use legaia_engine_scene_host::expansion_preload::{
-    PREPARED_MAP_BUDGET, PREPARED_MAP_CAPACITY, connected_maps,
+    PREPARED_MAP_BUDGET, PREPARED_MAP_CAPACITY, PreparedMap, connected_maps,
 };
 use legaia_engine_scene_host::scene_host::SceneHost;
 use legaia_engine_system::input::PadButton;
@@ -244,8 +244,8 @@ fn time_sample_pack_map_entries() {
     }
 }
 
-/// The cold preparation of every sample-pack map phase by phase (library, field
-/// image, NPCs, resource build), then the entry from the cache: where a
+/// The cold preparation of every sample-pack map step by step (library, runs of
+/// terrain tiles, field image, NPCs, resource build), then the entry from the cache: where a
 /// map's entry time goes (printed with `--nocapture`; no timing is
 /// asserted).
 #[test]
@@ -274,9 +274,54 @@ fn time_sample_pack_map_phases() {
         let t = Instant::now();
         host.enter_expansion_map(id, "").expect("enter prepared");
         let warm = t.elapsed().as_secs_f64() * 1e3;
+        let steps: Vec<String> = phases.iter().map(|ms| format!("{ms:.1}")).collect();
         eprintln!(
-            "{id:18} library {:7.1}  image {:7.1}  npcs {:7.1}  build {:7.1}  | entry from cache {:7.1} ms",
-            phases[0], phases[1], phases[2], phases[3], warm
+            "{id:18} {:7.1} ms in steps of {} | entry from cache {warm:7.1} ms",
+            phases.iter().sum::<f64>(),
+            steps.join(" + ")
         );
+    }
+}
+
+/// The products a host derives from an entered map's static draws, cold and
+/// after [`WarmJob`] made them ahead: the same occluders and lifts, and
+/// where the time of a first visit goes (printed with `--nocapture`; no
+/// timing is asserted).
+#[test]
+fn warmed_static_products_are_the_ones_a_host_builds() {
+    use legaia_engine_scene::expansion_map::warm::WarmJob;
+    let pack = sample_pack();
+    let Some(host) = host(&pack) else {
+        return;
+    };
+    let index = host.index.clone();
+    let mut ids: Vec<String> = pack.maps.keys().cloned().collect();
+    ids.sort();
+    for id in &ids {
+        let p = PreparedMap::prepare(&index, &pack, id).expect("prepare");
+        let mut times = [Vec::new(), Vec::new()];
+        for t in &mut times {
+            let mut scene =
+                legaia_engine_scene::scene::Scene::load(&index, &p.base_name).expect("scene");
+            scene.overrides = Some(p.overrides.clone());
+            let res = (**p.build.as_ref().expect("built")).clone();
+            let at = Instant::now();
+            let mut job = WarmJob::new(&index, scene, res);
+            t.push(at.elapsed().as_secs_f64() * 1e3);
+            loop {
+                let at = Instant::now();
+                let more = job.step(&index);
+                t.push(at.elapsed().as_secs_f64() * 1e3);
+                if !more {
+                    break;
+                }
+            }
+        }
+        for (label, t) in ["cold", "warm"].iter().zip(&times) {
+            eprintln!(
+                "{id:18} {label} draws {:6.1}  occluders {:6.1}  fog {:6.1}  planes {:6.1}  lifts {:6.1} ms",
+                t[0], t[1], t[2], t[3], t[4]
+            );
+        }
     }
 }

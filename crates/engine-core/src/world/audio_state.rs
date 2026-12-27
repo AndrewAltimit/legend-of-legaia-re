@@ -345,6 +345,24 @@ pub struct AudioState {
     /// world ([`Self::bgm_slot_stops`]) falls silent at each until the next
     /// start installs.
     pub(crate) bgm_slot_stops: u32,
+    /// How many times the field init's close or a mid-scene start's teardown
+    /// (stage 2, `0x80024648`) has silenced the slot, beside
+    /// [`Self::bgm_slot_stops`].
+    pub(crate) bgm_slot_closes: u32,
+    /// How many times a track has been loaded onto the field-BGM slot from
+    /// its top whatever the track word did: the swap poller's stage-6
+    /// re-attach, the sub-op `0xA` commit of a held select the slot already
+    /// has loaded, and the load behind a field init that closed the slot
+    /// (the init forces the loaded index to `-100` at `0x801D70D4`, so the
+    /// same id loads afresh).
+    pub(crate) bgm_slot_installs: u32,
+    /// A field init has closed the slot and its poller loop has still to
+    /// load the track word ([`Self::bgm_slot_installs`]).
+    pub(crate) bgm_init_load_owed: bool,
+    /// The track word was stored under sound-flag bit 2, so the poller
+    /// copied it onto the loaded index and the slot sounds what it held
+    /// before (`0x80024518` -> `0x80024560`).
+    pub(crate) bgm_word_latched: bool,
     /// How many times op `0x35` sub-op `4` has replayed the slot's score
     /// (`FUN_80026478` at `0x801E0180`), which starts it from its top
     /// whether or not a pause held it.
@@ -353,6 +371,9 @@ pub struct AudioState {
     /// (`FUN_80062004`'s decrescendo; [`super::field_frame_units::score_fade_vsyncs`]).
     /// A stop of the slot's occupant ends it.
     pub(crate) bgm_fade_vsyncs: u16,
+    /// The vsyncs between two steps of the fade and what its tick count
+    /// leaves over them (`field_frame_units::score_fade_steps`).
+    pub(crate) bgm_fade_period: (u16, u16),
     /// Retail's sound-flag bit 0 (`_DAT_8007B750`): a script-owned track
     /// start is pending its commit. Op-`0x35` sub-op `9` raises it
     /// (`0x801E0260`); the sub-op `0xA` commit and the scene loader
@@ -363,8 +384,8 @@ pub struct AudioState {
     pub(crate) start_pending_commit: bool,
     /// Bit 1 of the sound flags `_DAT_8007B750`: the script has paused the
     /// BGM slot. Op-`0x35` sub-ops `2` / `3` raise it (`0x801E0150`,
-    /// `0x801E0174`); sub-ops `1`, `9`, `4` and `0xA` and the scene loader
-    /// end it. The engine keeps the bit so a host whose audio output arrives
+    /// `0x801E0174`); sub-ops `1`, `4` and `0xA` and the scene loader end it,
+    /// and a held start (sub-op `9`) leaves it as it stands. The engine keeps the bit so a host whose audio output arrives
     /// after the pause (the browser page's gesture-gated one) can bring the
     /// track up paused rather than sounding ([`Self::bgm_script_paused`]).
     pub(crate) bgm_script_paused: bool,
@@ -570,6 +591,36 @@ impl AudioState {
         self.bgm_slot_stops
     }
 
+    /// How many times the field init's close or a mid-scene start's teardown
+    /// has silenced the slot, beside [`Self::bgm_slot_stops`].
+    pub fn bgm_slot_closes(&self) -> u32 {
+        self.bgm_slot_closes
+    }
+
+    /// How many times a track has been loaded onto the field-BGM slot from
+    /// its top: the poller's stage-6 re-attach, a commit of the track the
+    /// slot has loaded, and the load behind a field init's close.
+    pub fn bgm_slot_installs(&self) -> u32 {
+        self.bgm_slot_installs
+    }
+
+    /// Whether the track word names a track the slot does not hold because a
+    /// start under sound-flag bit 2 only latched it.
+    pub fn bgm_word_latched(&self) -> bool {
+        self.bgm_word_latched
+    }
+
+    /// The field init's install slice ends: the poller loop behind it
+    /// (`0x801D72D4..0x801D7320`) loads the track word onto a slot the init
+    /// closed.
+    pub(crate) fn end_field_init_bgm_window(&mut self) {
+        self.bgm_entry_latch = false;
+        self.bgm_field_init_open = false;
+        if std::mem::take(&mut self.bgm_init_load_owed) {
+            self.bgm_slot_installs = self.bgm_slot_installs.wrapping_add(1);
+        }
+    }
+
     /// How many times op `0x35` sub-op `4` has replayed the slot's score
     /// from its top (`FUN_80026478`): a score counted off the world goes back
     /// to its first event at each, paused or stopped before it or not.
@@ -631,8 +682,13 @@ impl AudioState {
             sound_release: legaia_engine_system::sound_state::SoundReleaseTimer::default(),
             pending_sound_release: false,
             bgm_slot_stops: 0,
+            bgm_slot_closes: 0,
+            bgm_slot_installs: 0,
+            bgm_init_load_owed: false,
+            bgm_word_latched: false,
             bgm_replays: 0,
             bgm_fade_vsyncs: 0,
+            bgm_fade_period: (1, 0),
             start_pending_commit: false,
             bgm_script_paused: false,
             keep_audio_across_field_init: false,

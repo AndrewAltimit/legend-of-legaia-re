@@ -579,6 +579,16 @@ pub struct FxMeshModel {
     /// The quads go through handler bank 3's split leaf
     /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::tessellated`]).
     pub tessellated: bool,
+    /// The mesh is the shatter renderer's shards
+    /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::shattered`]).
+    pub shattered: bool,
+    /// The mesh went through the table renderer's winding test and clip: a
+    /// node whose `+0x42` is raised
+    /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::object_effect_kind`]).
+    pub far_arm: bool,
+    /// The quad leaves test each quad against the screen's edges
+    /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::off_screen_test`]).
+    pub off_screen_test: bool,
     /// The actor slot whose body casts a ground shadow: the shadow links
     /// straight after it. `None` on a node.
     pub seat: Option<usize>,
@@ -1665,6 +1675,18 @@ fn effect_model_draws_at(
         )
     };
     let node = |flags: u16, pos: [f32; 3], rot: [f32; 3]| node_scaled(flags, pos, rot, 0x1000);
+    // The dispatcher's case 5 skips a node whose origin stands nearer than its
+    // view-depth floor (`effect_ribbon::node_near_reject_depth`), read off the
+    // view depth its `MVMVA` stored: the world position `+0x14` under the
+    // camera (`0x8001AE0C..0x8001AE34`), whatever camera-relative prefix the
+    // node's draw takes after.
+    let too_near = |pos: [f32; 3], rot: [f32; 3], floor: Option<f32>| {
+        let (Some(cam), Some(floor)) = (part_cam, floor) else {
+            return false;
+        };
+        let origin = node(0, pos, rot);
+        cam.eye_point([origin[12], origin[13], origin[14]], battle)[2] < floor
+    };
     let mut out = FxModelDraws::default();
     let shared_place = place.map(|g| std::sync::Arc::new(*g));
     let shared_place = shared_place.as_ref();
@@ -1686,6 +1708,10 @@ fn effect_model_draws_at(
                 if drawn {
                     drawn_node(world, draw.node, &mut draw.world_pos, &mut draw.rot);
                 }
+                draw
+            })
+            .filter(|d| !too_near(d.world_pos, d.rot, d.near_reject_depth))
+            .map(|draw| {
                 // The part's render scale `+0x72` rides in its mesh; the
                 // placement needs it only where retail's halfword lanes wrap.
                 let model = node_scaled(draw.flags_52, draw.world_pos, draw.rot, draw.scale);
@@ -1735,20 +1761,7 @@ fn effect_model_draws_at(
             // its node takes the render scale `+0x72` the mesh carries.
             let scale = (rb.object_effect_scale * 4096.0).round() as u16;
             let model = node_scaled(rb.flags_52, rb.world_pos, rb.rot, scale);
-            // The draw-kind-4 tail skips a node whose origin stands nearer
-            // than its view-depth floor (`effect_ribbon::node_near_reject_depth`),
-            // read off the view depth the dispatcher's `MVMVA` stored: the
-            // world position `+0x14` under the camera (`0x8001AE0C..0x8001AE34`),
-            // whatever camera-relative prefix the node's draw takes after.
-            let origin = node(0, rb.world_pos, rb.rot);
-            match (part_cam, rb.near_reject_depth) {
-                (Some(cam), Some(floor))
-                    if cam.eye_point([origin[12], origin[13], origin[14]], battle)[2] < floor =>
-                {
-                    None
-                }
-                _ => Some((rb, model)),
-            }
+            (!too_near(rb.world_pos, rb.rot, rb.near_reject_depth)).then_some((rb, model))
         })
         .map(|(mut rb, model)| {
             if rb.object_effect_kind != 0 {
@@ -1809,6 +1822,9 @@ fn effect_model_draws_at(
                 }),
                 builder: Some(rb.builder),
                 tessellated: rb.tessellated,
+                shattered: rb.shattered,
+                far_arm: rb.object_effect_kind != 0,
+                off_screen_test: rb.off_screen_test,
                 mesh: rb.mesh,
             }
         })
@@ -1841,6 +1857,9 @@ fn effect_model_draws_at(
             }),
             builder: None,
             tessellated: false,
+            shattered: false,
+            far_arm: false,
+            off_screen_test: false,
             mesh: rb.mesh,
         })
         .collect();
@@ -2121,6 +2140,9 @@ mod tests {
             gte: None,
             builder: None,
             tessellated: false,
+            shattered: false,
+            far_arm: false,
+            off_screen_test: false,
             seat: None,
             walk,
         };
@@ -2244,6 +2266,9 @@ mod tests {
             gte: None,
             builder: None,
             tessellated: false,
+            shattered: false,
+            far_arm: false,
+            off_screen_test: false,
             seat: None,
             walk,
         };
@@ -2314,6 +2339,7 @@ mod tests {
                 shatter_sweep: None,
                 object_effect_kind: 0,
                 near_buckets: false,
+                near_reject_depth: None,
             },
             model: [0.0; 16],
             single_sided: false,
@@ -2336,6 +2362,9 @@ mod tests {
             gte: None,
             builder: None,
             tessellated: false,
+            shattered: false,
+            far_arm: false,
+            off_screen_test: false,
             seat: None,
             walk: fx_walk_rank(node),
         };
@@ -2467,6 +2496,7 @@ mod tests {
             cycler: Default::default(),
             prev_morph_weights: Vec::new(),
             last_vm_ops: 0,
+            last_vm_cycles: 0,
             vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,

@@ -325,6 +325,27 @@ pub fn hybrid_link_walk_in(
     buf: &[u8],
     channels: Option<&[u32]>,
 ) -> (Vec<u32>, Vec<u32>, u32) {
+    link_walk(tmd, buf, channels, |_, _, _| true)
+}
+
+/// [`hybrid_link_walk`] of a mesh whose textured half
+/// [`super::tmd_to_vram_mesh_filtered_lit_vertices`] built with `keep_prim`:
+/// a primitive the filter drops takes no place, so the walk's `i`-th
+/// textured place is the built mesh's `i`-th primitive.
+pub fn hybrid_link_walk_filtered(
+    tmd: &Tmd,
+    buf: &[u8],
+    keep_prim: impl FnMut(u16, u16, &[(u8, u8)]) -> bool,
+) -> (Vec<u32>, Vec<u32>, u32) {
+    link_walk(tmd, buf, None, keep_prim)
+}
+
+fn link_walk(
+    tmd: &Tmd,
+    buf: &[u8],
+    channels: Option<&[u32]>,
+    mut keep_prim: impl FnMut(u16, u16, &[(u8, u8)]) -> bool,
+) -> (Vec<u32>, Vec<u32>, u32) {
     use crate::descriptor::Descriptor;
     let mut order: Vec<usize> = (0..tmd.objects.len()).collect();
     if let Some(ch) = channels {
@@ -351,7 +372,8 @@ pub fn hybrid_link_walk_in(
                 // The textured half's rule (`vram_mesh_walk`), then the
                 // colour half's (`tmd_to_color_mesh_with_object_ids`); a
                 // primitive both emit is one packet, one place.
-                let (t, c) = (!prim.uvs.is_empty(), colour_group);
+                let t = !prim.uvs.is_empty() && keep_prim(prim.cba, prim.tsb, &prim.uvs);
+                let c = colour_group;
                 if t {
                     textured.push(place);
                 }

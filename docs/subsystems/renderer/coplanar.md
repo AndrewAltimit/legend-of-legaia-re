@@ -2,24 +2,23 @@
 
 Part of [the renderer](../renderer.md): retail's ordering model and the port's depth policy for coplanar surfaces.
 
-Retail has **no depth buffer**. Every primitive goes into the ordering table
-by its mean GTE Z and the table is drawn back to front, so coplanar surfaces
-- which the assets use freely - resolve painter-style:
+Retail has **no depth buffer**. Every primitive goes into the ordering table by its mean
+GTE Z and the table is drawn back to front. The assets use coplanar surfaces freely, and
+drawing order decides which one is visible:
 
-- a small decal on a large base usually lands in a **nearer bucket** (its
-  mean Z is local; the base's averages a span that reaches deeper), so it
-  paints after the base and wins;
+- a small decal on a large base usually goes into a **nearer bucket**, so it paints
+  after the base and stays on top. Its mean Z is local, while the base's averages a span
+  that reaches deeper;
 - prims in the **same** bucket resolve by insertion order (`AddPrim` is a
   head insertion, so the earliest-emitted prim draws last, on top);
 - **double-sided prims** - one triangle authored once per visible side with
-  opposite winding - never conflict, because the per-prim `NCLIP` rasterises
-  only the camera-facing copy.
+  opposite winding - never conflict, because the per-prim `NCLIP` rejects the copy that faces away from the camera.
 
-A depth-tested port turns each into per-pixel z-fighting. A disc census over
-`town01` / `rikuroa` / `jou` finds about 200 double-sided pairs per cave or
-town environment pack (about half differing per side in UVs), dozens of
-exactly coplanar decal prims inside single meshes, and hundreds of
-cross-draw pairs where terrain tiles overlap each other or a placed slab.
+In a depth-tested port each of these becomes per-pixel z-fighting. A disc census over
+`town01` / `rikuroa` / `jou` finds about 200 double-sided pairs per cave or town
+environment pack (about half differing per side in UVs), dozens of exactly coplanar
+decal prims inside single meshes, and hundreds of cross-draw pairs where terrain tiles
+overlap each other or a placed slab.
 
 The port resolves each class where it occurs, shared by the native renderer
 and the site's WebGL viewers:
@@ -62,63 +61,64 @@ graph colouring so chains of edge-adjacent prims alternate 0/1 instead of
 accumulating. Retail art authors about 1-unit offsets for the decals it
 separates explicitly, so the nudge stays inside authored practice.
 
-Both passes run over the **hybrid** of a TMD's textured and untextured halves
-as one stream (`legaia_tmd::mesh::resolve_hybrid`), because baked floor
-shadows and wall paintings are untextured `F*` / `G*` prims lying on textured
-bases. The kernel merges, runs both passes, then splits positions back to
-their owning half. A flagged colour vertex carries the pair bit in blend bit
-14 (`BLEND_DOUBLE_SIDED_BIT`): the colour-mesh shader's facing discard reads
-it natively, and the web merge re-keys it onto the merged CBA bit 15. Both
-hosts call the one kernel (native `assets.rs` static-env + posed-placement
-builds; web `build_hybrid_env_mesh(_posed)`).
+Both passes run over the **hybrid** of a TMD's textured and untextured halves as one
+stream (`legaia_tmd::mesh::resolve_hybrid`), because baked floor shadows and wall
+paintings are untextured `F*` / `G*` prims lying on textured bases. The kernel merges
+the halves, runs both passes, then splits positions back to their owning half. A flagged
+colour vertex stores the pair bit in blend bit 14 (`BLEND_DOUBLE_SIDED_BIT`): the
+colour-mesh shader's facing discard reads it natively, and the web merge moves it to the
+merged CBA bit 15. Both hosts call the one kernel (native `assets.rs` static-env +
+posed-placement builds; web `build_hybrid_env_mesh(_posed)`).
 
 ## Cross-draw overlaps
 
-`coplanar_draws` detects coplanar overlap clusters
-across a scene's resolved `EnvDraw` list (terrain + placed layers) and
-returns a per-draw world offset: the largest surface in a cluster stays put,
-and each overlapping smaller / later draw lifts `DRAW_NUDGE` per rank toward
-the surface's visible side - the "small decal wins" outcome of mean-Z
-bucketing. Equal planes rank by emission order: they share a bucket, a bucket
-draws last-linked first, so the draw emitted first lifts. The hosts hand the
-kernel the placed objects ahead of the terrain cells
-(`coplanar_draws::emission_order`), because the field frame body
-`FUN_80016444` runs the actor render passes (`FUN_8001D140`,
-`0x800166A4..0x80016738`) before the decoration pass (`FUN_8001D058` at
-`0x80016784`). `koin1`'s prize-counter banner, a placed additive sign on its
-terrain cell's brick panel, is that tie: retail's display list holds the
-banner's packets at lower addresses than the panel's and draws them after
-the panel (ranked terrain-first, the panel would lift over the banner and
-hide it). A lift never points down: a plane visible from below (a fallen
-log's underside) moves up, because a downward lift can sink it past the
-ground heightfield's `GROUND_SINK` (`vell`'s log). All three hosts that
-assemble field scenes apply the same map - the native play-window in its
-placement / posed-prop resolvers, the browser play page and the field-scene
-viewer in their placement / terrain position exporters (the drift gate's
-sim-pair rows pin all three call sites).
+`coplanar_draws` detects coplanar overlap clusters across a scene's resolved `EnvDraw`
+list (terrain + placed layers) and returns a per-draw world offset. The largest surface
+in a cluster stays put, and each overlapping smaller / later draw lifts `DRAW_NUDGE` per
+rank toward the surface's visible side. This reproduces the usual result of mean-Z
+bucketing, where the small decal is on top.
+
+Equal planes rank by emission order. They share a bucket, and a bucket draws its
+last-linked packet first, so the draw emitted first lifts. The hosts give the kernel the
+placed objects ahead of the terrain cells (`coplanar_draws::emission_order`), because
+the field frame body `FUN_80016444` runs the actor render passes (`FUN_8001D140`,
+`0x800166A4..0x80016738`) before the decoration pass (`FUN_8001D058` at `0x80016784`).
+`koin1`'s prize-counter banner, a placed additive sign on its terrain cell's brick
+panel, is such a tie. Retail's display list has the banner's packets at lower addresses
+than the panel's and draws them after the panel. Ranked terrain-first, the panel would
+lift over the banner and hide it.
+
+A lift never points down. A plane visible from below (a fallen log's underside) moves
+up, because a downward lift can sink it past the ground heightfield's `GROUND_SINK`
+(`vell`'s log). All three hosts that assemble field scenes apply the same map: the
+native play-window in its placement / posed-prop resolvers, and the browser play page
+and the field-scene viewer in their placement / terrain position exporters. The drift
+gate's sim-pair rows pin all three call sites.
 
 <a id="the-lift-is-taken-in-depth"></a>
 
 ## Depth lift
 
-A lift moves the draw's whole surface, and
-most lifted ground tiles also meet a neighbour they do not overlap. There the
-lift opens a step, and from the angles that look into it the step is a crack
-the space behind shows through: a dashed line along the tile seam (the ledge
-`rayman`'s collapse beat leaves the party on), which retail, with no lift and
-no depth buffer, never draws. So the native play-window keeps the lift beside
-each baked field draw (`FieldDrawLifts`), draws the tile where it stands and
-tests its depth as a point nearer the eye by the lift's length, taken at the
-view depth of the draw's origin (`coplanar_draws::depth_lifted_camera`, a
-constant added to the depth row of the draw's camera; under PSX mode's
-per-primitive order the same constant moves the link depth the shader keys).
-The tile wins its coplanar tie as before and its edges stay on its
-neighbours'. The browser play page does the same: `field_terrain_lifts` /
-`field_placement_lifts` hand it each draw's lift beside the lifted positions,
-and the scene pass takes the lift back out of the model (`_liftedModel`) and
-stages its length as `u_depth_lift`, which the vertex stage divides by the
-draw origin's `w` and pulls the clip depth and the log-depth `w` nearer by
-(`_stageDepthLift`). Both modes, both hosts.
+A lift moves the draw's whole surface, and most lifted ground tiles also meet a
+neighbour they do not overlap. There the lift opens a step. Seen from some angles the
+step is a crack that shows the space behind it, a dashed line along the tile seam. The
+ledge where `rayman`'s collapse scene leaves the party shows one. Retail, with no lift
+and no depth buffer, never draws it.
+
+The native play-window therefore keeps the lift beside each baked field draw
+(`FieldDrawLifts`) and draws the tile at its authored position. It tests the tile's
+depth as a point nearer the eye by the lift's length, taken at the view depth of the
+draw's origin (`coplanar_draws::depth_lifted_camera`, a constant added to the depth row
+of the draw's camera; under PSX mode's per-primitive order the same constant moves the
+link depth the shader keys). The tile still draws over its coplanar neighbour, and its
+edges still meet the adjacent tiles.
+
+The browser play page does the same. `field_terrain_lifts` / `field_placement_lifts`
+give it each draw's lift beside the lifted positions. The scene pass takes the lift back
+out of the model (`_liftedModel`) and stages its length as `u_depth_lift`. The vertex
+stage divides that length by the draw origin's `w` and pulls the clip depth and the
+log-depth `w` nearer by the result (`_stageDepthLift`). This applies in both modes on
+both hosts.
 
 The pull is a length, not a fixed fraction of view depth. A fraction small
 enough to stay inside one ordering-table bucket far from the eye pulls a near
@@ -137,7 +137,8 @@ could be neither a conflict nor an abutment. The pairs kept are walked in
 the order of the full walk, so the offsets are the same (the
 `pruned_walk_matches_the_full_walk` test pins it).
 
-Five properties of the kernel, each closing a view-angle-dependent fight:
+Five properties of the kernel each prevent a z-fight that appears only from some view
+angles:
 
 - **Normal families.** Conflicts are partitioned by normal (clustered by
   angle, never by quantizing the normal into a hash key); each family gets
@@ -148,9 +149,9 @@ Five properties of the kernel, each closing a view-angle-dependent fight:
   nudge or retail's 1-unit decal lattice. A whole-draw lift of exactly `1.0`
   maps a mesh's authored offset layer onto the neighbouring draw's base
   plane.
-- **Rank capacity is 16**, above the largest mutual-overlap clique in the
-  corpus (`taiku`'s plaza stacks six-plus instances of one slab on a single
-  plane); a low clamp parks the overflow on one shared lift.
+- **Rank capacity is 16**, above the largest mutual-overlap clique in the corpus
+  (`taiku`'s plaza stacks six-plus instances of one slab on a single plane). With a low
+  clamp, the draws past the limit would all share one lift.
 - Plane distance is measured point-through-plane, never `d - d`. Two
   matching sloped clusters carry representative normals that differ by float
   noise, and at world coordinates that scales into tens of units of spurious
@@ -163,17 +164,16 @@ Five properties of the kernel, each closing a view-angle-dependent fight:
 
 ## The walk-ground heightfield
 
-The `.MAP` walkable base grid is a fourth
-surface layer, and indoors and in towns the env pack lays authored floor art
-on the same plane with a different tessellation (`koin6`: the whole
-972-triangle ground grid and the env floor slabs at `y = 0`), which z-fights
-as wedge streaks along the grid's cell diagonals. The port sinks the ground
-layer `coplanar_draws::GROUND_SINK` (`0.4`) units below its authored height
-at every **render** site (native `heightfield_to_vram_mesh`, the play page /
-field-scene viewer / kingdom-walk position exporters, the dance stage), so
-the authored art wins and the ground still draws where nothing covers it.
-The heightfield struct keeps its authored heights - the `.glb` exporter and
-the fishing shore-anchor height queries must not shift.
+The `.MAP` walkable base grid is a fourth surface layer. Indoors and in towns the env
+pack lays authored floor art on the same plane with a different tessellation (`koin6`:
+the whole 972-triangle ground grid and the env floor slabs at `y = 0`), which z-fights
+as wedge streaks along the grid's cell diagonals. The port sinks the ground layer
+`coplanar_draws::GROUND_SINK` (`0.4`) units below its authored height at every
+**render** site (native `heightfield_to_vram_mesh`, the play page / field-scene viewer /
+kingdom-walk position exporters, the dance stage). The authored art is then on top, and
+the ground still draws where nothing covers it. The heightfield struct keeps its
+authored heights, because the `.glb` exporter and the fishing shore-anchor height
+queries must not shift.
 
 ## Depth precision
 
@@ -197,19 +197,17 @@ two residuals:
 
 - **Same-position stacks of curved shells** (`jouine`'s flesh walls), which
   no translation can separate everywhere.
-- Slivers the lift itself makes. `koin4`'s one survivor is two
-  decoration meshes from its env pack (extraction PROT entry 571, offsets
-  `0x5770` and `0x9AC8`, both placed unrotated) sharing two planes:
-  `z = 12288`, where their wall faces coincide, and `x = 13056`, where they
-  meet edge to edge with no authored overlap. The lift that clears the first
-  is `[0, -0.75, -0.75]`, and both components lie inside the second plane,
-  so it slides the abutment into a strip exactly `DRAW_NUDGE` wide (94.56
-  units of overlap, against 0 at authored positions). The lift is not
-  optional: without its Z component 8 pairs / 32 604 units fight on the real
-  plane. Both planes are far above `MIN_PLANE_AREA`; the kernel
-  declines the pair because `aabb_overlaps` correctly reports edge-adjacent
-  at authored positions, and the strip is half the
-  kernel's `1.5`-unit adjacency margin. No retail display list of `koin4` is
-  in the save library to compare against; the nearest, a `koin3` field run,
-  shows 4 screen-coincident groups above 16 px out of 1471 packets, each a
-  different texture family with a stable winner.
+- **Slivers the lift itself makes.** `koin4`'s one survivor is two decoration meshes
+  from its env pack (extraction PROT entry 571, offsets `0x5770` and `0x9AC8`, both
+  placed unrotated) sharing two planes: `z = 12288`, where their wall faces coincide,
+  and `x = 13056`, where they meet edge to edge with no authored overlap. The lift that
+  clears the first is `[0, -0.75, -0.75]`, and both components lie inside the second
+  plane, so it turns the shared edge into an overlapping strip exactly `DRAW_NUDGE` wide
+  (94.56 units of overlap, against 0 at authored positions). The lift cannot be dropped:
+  without its Z component 8 pairs / 32 604 units fight on the real plane. Both planes
+  are far above `MIN_PLANE_AREA`; the kernel declines the pair because `aabb_overlaps`
+  correctly reports edge-adjacent at authored positions, and the strip is half the
+  kernel's `1.5`-unit adjacency margin. No retail display list of `koin4` is in the save
+  library to compare against; the nearest, a `koin3` field run, shows 4
+  screen-coincident groups above 16 px out of 1471 packets, each a different texture
+  family with a stable winner.

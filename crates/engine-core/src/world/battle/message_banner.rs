@@ -138,14 +138,17 @@ impl World {
         true
     }
 
-    /// The NUL-terminated string at `va` in the battle overlay image.
+    /// The NUL-terminated string at `va` in the battle overlay image, an
+    /// accented letter as the `char` of its font byte.
     pub fn battle_overlay_string(&self, va: u32) -> Option<String> {
         let off = va.checked_sub(BATTLE_OVERLAY_BASE)? as usize;
         let bytes = self.tables.move_power_overlay.as_deref()?.get(off..)?;
         let end = bytes.iter().position(|&b| b == 0)?;
         let s = bytes.get(..end)?;
-        (!s.is_empty() && s.iter().all(|b| b.is_ascii() && !b.is_ascii_control()))
-            .then(|| String::from_utf8_lossy(s).into_owned())
+        (!s.is_empty()
+            && s.iter()
+                .all(|&b| legaia_game_tables::menu_pool::is_glyph(b)))
+        .then(|| s.iter().map(|&b| char::from(b)).collect())
     }
 
     /// The `0x59` line for the Seru staged in `ctx[+0x269]` (the engine's

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle command flow</div>
   <h1>Battle command flow</h1>
-  <p class="lede">In a battle the player first chooses a command for every party member, and only then does the round play out. This page covers the choosing: the Begin / Run prompt, the ring of commands around the D-pad, the item and magic windows and the target cursor. It is one state machine, and its whole position is a single byte. When everyone has chosen, it hands over to the <a href="battle-action.html">action state machine</a>, which carries the commands out.</p>
+  <p class="lede">In a battle the player first chooses a command for every party member, and only then does the round play out. This page covers how commands are chosen: the Begin / Run prompt, the ring of commands around the D-pad, the item and magic windows and the target cursor. One state machine runs all of these and stores its current state in a single byte. When everyone has chosen, the <a href="battle-action.html">action state machine</a> takes over and carries out the commands.</p>
 </header>
 
 <section class="doc-section" id="flow">
@@ -180,7 +180,7 @@
     <p>The helper <code>FUN_801D388C</code> moves them into place, sets their positions from the measured width of the name (<code>x = 16</code>, <code>name_w + 0x20</code>, <code>name_w + 0x60</code>) and scroll earlier rows up as the party commits. An all-target commit logs a dedicated &ldquo;all&rdquo; record in the target column.</p>
 
     <h3 id="the-commit-confirm-screen-0x6e">Confirmation screen</h3>
-  <p>The confirmation screen (<code>0x6E</code>) opens after the last member who can act has chosen, whatever the party size. No option turns it off. Begin starts the round (<code>0xFE</code>), and Reselect reopens the ring.</p>
+  <p>The confirmation screen (<code>0x6E</code>) opens after the last member who can act has chosen, for a party of any size. No option turns it off. Begin starts the round (<code>0xFE</code>), and Reselect reopens the ring.</p>
   <h3 id="the-cursors-opening-and-the-fifth-seat" data-doc-sub="battle-target-picker">Target selection</h3>
   <p>The target is stored in actor <code>+0x1DD</code>. The value is the target's slot number, <code>8</code> for the whole party or <code>9</code> for all enemies. A self-target stores the caster's own slot.</p>
   <p>The single-enemy cursor works as follows:</p>
@@ -196,10 +196,10 @@
   <p>An item is removed from the bag when the player confirms it in the item window. Its effect is applied when the member's turn comes. Until then the item is stored on the actor (category <code>+0x1DE == 1</code>, id <code>+0x1DF</code>).</p>
   <p>If the turn cannot run, the item is returned to the bag through <code>FUN_800421D4</code>. This happens in four places:</p>
   <ul class="bullets">
-    <li>the ring's cancel stepping back onto the member;</li>
-    <li>the turn picker's dead-slot sweep (<code>0x801DAC58</code>);</li>
-    <li>the Stone applier;</li>
-    <li>the win arm of <code>FUN_8004E568</code> (<code>0x8004F380</code>), for a battle won  before the member's turn came, because an earlier actor killed the last monster or the last monster fled.</li>
+    <li>when cancelling in the ring goes back to the member;</li>
+    <li>when the turn picker finds that the member is down (<code>0x801DAC58</code>);</li>
+    <li>when the member is turned to Stone;</li>
+    <li>the victory code of <code>FUN_8004E568</code> (<code>0x8004F380</code>), for a battle won before the member's turn came because an earlier actor killed the last monster or the last monster fled.</li>
   </ul>
   <aside class="callout callout-warn">
         <p class="callout-title">Items without effect</p>
@@ -213,18 +213,18 @@
   <p>The menus run as part of the ordinary battle frame. Times below are in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs and frame steps</a>: a vsync is one screen refresh, and the frame step is how many vsyncs one pass of the game logic spans.</p>
 
     <h3>Input delay</h3>
-  <p id="the-flow-reads-the-pad-once-a-battle-frame">The flow, the action state machine, the item and magic windows and the tutorial all read the pad word the pad builder latched at the previous frame's end (<code>_DAT_8007B874</code>). A press therefore takes effect on the battle frame after the one in which it was sampled.</p>
+  <p id="the-flow-reads-the-pad-once-a-battle-frame">The flow, the action state machine, the item and magic windows and the tutorial all read the pad word that was stored at the end of the previous frame (<code>_DAT_8007B874</code>). A press therefore takes effect on the battle frame after the one in which it was sampled.</p>
   <dl class="rpe">
-    <dt class="rpe-retail">Retail</dt><dd>At step 3 a cue sounds two, three or four vsyncs after the press, by where the press lands in the frame.</dd>
-    <dt class="rpe-port">Port</dt><dd>The engine's retail-faithful mode waits the same way. The engine's default takes a press on its own vsync.</dd>
-    <dt class="rpe-evidence">Evidence</dt><dd>PCSX-Redux films of the round prompt, the Auto / Command prompt and the arts entry, the target cursor and the item window agree vsync for vsync with the engine's retail-faithful mode.</dd>
+    <dt class="rpe-retail">Retail</dt><dd>At step 3 a cue sounds two, three or four vsyncs after the press, depending on when in the frame the button is pressed.</dd>
+    <dt class="rpe-port">Port</dt><dd>The engine's retail-faithful mode waits the same way. By default the engine reacts on the vsync of the press.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>PCSX-Redux recordings of the round prompt, the Auto / Command prompt and the arts entry, the target cursor and the item window agree vsync for vsync with the engine's retail-faithful mode.</dd>
   </dl>
 
     <h3>Frame cost</h3>
   <p>While a menu is open, retail still runs the action state machine and draws the stage, the combatants and the HUD, so a menu frame takes about as long as any other battle frame.</p>
   <dl class="kv">
     <dt>A full party's prompt</dt><dd>530 to 650 scanlines a frame; runs at step 3</dd>
-    <dt>The windows themselves</dt><dd>Their text and cursor packets on top: from about 10 scanlines for the round prompt to about 55 for the item window</dd>
+    <dt>The windows themselves</dt><dd>Their text and cursor packets add from about 10 scanlines for the round prompt to about 55 for the item window</dd>
   </dl>
     <p>The engine estimates the cost of menu frames in the same way, so a prompt runs at the same step as in retail.</p>
 </section>
@@ -259,12 +259,12 @@
   <p>These cursors use the states <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. The values between them, <code>0x5F..0x63</code>, are not used. The target flags of the selected item or spell decide which state is entered: <code>0x40</code> means the enemy side, and <code>0x20</code> means every target on that side.</p>
   <p>Entering an all-target state writes a group code to the member's target byte <code>+0x1DD</code>: <code>9</code> for every monster, <code>8</code> for the whole party. Cancelling selects the first living monster again. The Spikefish Flute is the only consumable that uses the all-enemies state <code>0x5D</code>.</p>
   <h4 id="the-one-ally-cursors-open-on-the-caster">Single-ally cursor</h4>
-  <p><code>0x64</code> (item) and <code>0x65</code> (magic) start on the acting member's own seat; Left adds one to the seat and Right subtracts one, both wrapping on the party count.</p>
+  <p><code>0x64</code> (item) and <code>0x65</code> (magic) start on the acting member. Left adds one to the slot number and Right subtracts one, and both wrap at the party count.</p>
     <h3 id="0xff-is-not-a-case">Idle value</h3>
   <p>While the action state machine runs, the flow byte is <code>0xFF</code>. The dispatcher has no case for this value, so it goes to the default and does nothing. The round is started by <code>0xFE</code>.</p>
   <aside class="callout callout-trap">
         <p class="callout-title">Overlapping state numbers</p>
-    <p>The flow byte and the action SM's <code>ctx[+0x07]</code> use the same numbers for different states. <code>ctx[7] == 0x64</code> is the start of a party run, and <code>ctx[6] == 0x64</code> is a target confirmation. State which byte is meant when quoting a number.</p>
+    <p>The flow byte and the action SM's <code>ctx[+0x07]</code> use the same numbers for different states. <code>ctx[7] == 0x64</code> is the start of a party run, and <code>ctx[6] == 0x64</code> is a target confirmation. When quoting a number, say which byte is meant.</p>
   </aside>
 </section>
 
@@ -276,11 +276,11 @@
   <h3>Party</h3>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>The spar does not change the party. Vahn fights alone because he is the only party member at that point of the story.</dd>
-    <dt class="rpe-port">Port</dt><dd>The port always places Vahn alone in this battle, whatever the field party is.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port always places Vahn alone in this battle, for any field party.</dd>
   </dl>
     <h3>Prompts</h3>
   <p>The tutorial prompts do not wait for a button. Each is a text actor of widget kind <code>0x0D</code> that is drawn every frame, and the menu under it reads the pad as usual. The styles described as &ldquo;waiting&rdquo; differ only in their text-actor key and their dark frame. In a retail capture, a single press of Left selects <strong>Begin</strong> while the lesson intro and its explanation are both on screen.</p>
-  <p>A prompt appears when the sliding widgets of its state have stopped. It stays until another prompt with the same key replaces it or the next menu step clears the list. The only pause comes after a wrong action, when the lesson is rewound: a 360-vsync countdown that a button press shortens.</p>
+  <p>A prompt appears when the sliding widgets of its state have stopped. It stays until another prompt with the same key replaces it or the next menu step clears the list. A pause occurs only after a wrong action, when the lesson is rewound. It is a 360-vsync countdown that a button press shortens.</p>
   <h3>End of the battle</h3>
   <p>The battle ends when a countdown in <code>ctx[+0x6B4]</code>, set by the hook, runs out.</p>
   <h3>Opening caption</h3>
@@ -291,8 +291,8 @@
   <h2>The Cort stage modules (overlays 968 / 969)</h2>
     <p>Each module consists of one function, a phase machine on <code>ctx[+0x289]</code> that controls the monster in the first monster seat. They are loaded by the stage loader and are not <a href="cast-module.html">cast modules</a>.</p>
   <dl class="kv">
-    <dt>968 - arrival</dt><dd>Seven phases behind a jump table at the image base, run on a countdown word in the image's own data</dd>
-    <dt>969 - defeat</dt><dd>The evolved form's end: a 150-vsync wait on the last blow, then light bursting from Cort's chest on every eighth pass, a white flash, and the return to the field</dd>
+    <dt>968 - arrival</dt><dd>Seven phases, reached through a jump table at the image base and timed by a countdown word in the image's data</dd>
+    <dt>969 - defeat</dt><dd>The defeat of the evolved form: a 150-vsync wait after the last blow, then light bursting from Cort's chest on every eighth pass, a white flash, and the return to the field</dd>
   </dl>
     <p>The arrival module changes the stage for the rest of the battle:</p>
   <ul class="bullets">
@@ -303,7 +303,7 @@
 
     <h3>Arrival sequence</h3>
   <p>In the evolved-Cort battle the intro sets the flow byte to <code>0x0C</code>, which the comparison tree does not handle, so the menu waits. The stage module writes <code>0x0B</code> when its arrival sequence is done, and the flow continues from there. A port that does not run the module would wait forever.</p>
-  <p>The sequence begins after the camera's entry sweep, since the frame driver does not run the state that sets <code>0x0C</code> until the sweep is over. Before that, the boss is not visible.</p>
+  <p>The sequence begins after the camera's entry sweep, because the frame driver does not run the state that sets <code>0x0C</code> until the sweep is over. Before that, the boss is not visible.</p>
   <p>The module also creates effect parts with meshes at the boss's position. Two crystal columns rise around him as he drops. They are still there when round one begins, and fade to black shortly afterwards.</p>
 </section>
 
@@ -314,8 +314,8 @@
   <dl class="kv">
     <dt>Driver</dt><dd><code>FUN_801D0748</code> in the battle overlay (PROT 0898, base <code>0x801CE818</code>)</dd>
     <dt>State</dt><dd>One byte, <code>ctx[+0x06]</code>. Dispatched by a comparison tree at <code>0x801D0C84..0x801D0DC8</code> with 22 cases and a default</dd>
-    <dt>Hand-off</dt><dd>State <code>0xFE</code> stores <code>ctx[+0x06] = 0xFF</code> and <code>ctx[+0x07] = 0</code>: the action SM takes the frame</dd>
-    <dt>Hand-back</dt><dd>The action SM's round end stores <code>ctx[+0x06] = 0x14</code> and bumps the round index <code>ctx[+0x28A]</code></dd>
+    <dt>Hand-off</dt><dd>State <code>0xFE</code> stores <code>ctx[+0x06] = 0xFF</code> and <code>ctx[+0x07] = 0</code>, and the action SM takes over</dd>
+    <dt>Hand-back</dt><dd>The action SM's round end stores <code>ctx[+0x06] = 0x14</code> and increments the round index <code>ctx[+0x28A]</code></dd>
     <dt>Input</dt><dd>The <em>packed</em> pad word: Left <code>0x8000</code>, Right <code>0x2000</code>, Down <code>0x4000</code>, Up <code>0x1000</code>; confirm and cancel masks at <code>0x800846D0</code> / <code>0x800846D4</code></dd>
     <dt>Stage overlays</dt><dd>PROT 967 (tutorial hook <code>FUN_801F6B70</code>), 968 (Cort arrival), 969 (Cort form change), all ticked by the SCUS side-band <code>FUN_80056208</code></dd>
     <dt>Port</dt><dd><code>engine-battle-menus::battle_input</code>, <code>battle_flow</code>, <code>battle_tutorial</code>, <code>battle_stage_module</code>; draw side <code>engine-ui::battle_command_ui</code></dd>

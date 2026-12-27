@@ -8,7 +8,7 @@
   <h2>Overview</h2>
   <p>The port opens a disc image directly (<code>--disc</code>, with no extraction step). It runs natively on winit and wgpu, and in the browser as WASM. Both versions run the same simulation code; only the outermost layer, the <strong>host</strong>, differs.</p>
   <figure class="diagram dg-lg dg-has-alt">
-    <svg viewBox="0 0 880 424" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The engine in five layers from the disc up. The disc image is read by the format parsers. Kernels hold the rules and interpreters. The engine core owns the world and runs the tick. The session and screens are shared by both hosts. The hosts are the desktop window and the browser page. The renderer and the sound code sit beside the core and read its state.">
+    <svg viewBox="0 0 880 424" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The engine in five layers from the disc up. The disc image is read by the format parsers. The kernels are the rules and interpreters. The engine core stores the world and runs the tick. The session and screens are shared by both hosts. The hosts are the desktop window and the browser page. The renderer and the sound code sit beside the core and read its state.">
       <defs><marker id="en-lay" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-label dg-start" x="14" y="36">Hosts</text>
       <text class="dg-sub dg-start" x="14" y="56">window, input, sound device</text>
@@ -20,7 +20,7 @@
       <text class="dg-label" x="768" y="42.5">Headless runs</text>
       <path class="dg-edge" d="M558 64 V78" marker-end="url(#en-lay)"/>
       <text class="dg-label dg-start" x="14" y="106">Session</text>
-      <text class="dg-sub dg-start" x="14" y="126">the game loop, written once</text>
+      <text class="dg-sub dg-start" x="14" y="126">shared by both play hosts</text>
       <rect class="dg-node" x="250" y="80" width="196" height="54" rx="5"/>
       <text class="dg-label" x="348" y="112.5">Game loop</text>
       <rect class="dg-node" x="460" y="80" width="196" height="54" rx="5"/>
@@ -63,7 +63,7 @@
   <div class="dg-alt-narrow">
     <dl class="kv stack">
       <dt>Hosts</dt><dd>Window, input, sound device: desktop window, browser page, headless runs.</dd>
-      <dt>Session</dt><dd>The game loop, written once: game loop, shops and inns, music director.</dd>
+      <dt>Session</dt><dd>Code that both play hosts share: game loop, shops and inns, music director.</dd>
       <dt>Core</dt><dd>The simulated world: the world and its tick, scene loading, pause menu.</dd>
       <dt>Kernels</dt><dd>Rules, with no world or GPU: script interpreters; battle, field and menus; draw lists.</dd>
       <dt>Formats</dt><dd>Bytes in, typed data out: archive and LZS; models and textures; sound, text and saves.</dd>
@@ -425,16 +425,16 @@
   <p>Affine texture mapping has no switch. The PlayStation has no perspective-correct texturing, and the mesh path reproduces that on both hosts, including the texture distortion it causes.</p>
 
   <h3 id="patcher-features-and-the-engine">Patcher features and the engine</h3>
-  <p>Fixes and gameplay options from the disc patcher become engine switches, so that the port offers them without a patched disc. The ones carried so far are held in one <code>GameplayTweaks</code> value in the session switch set that both hosts apply, and appear in the <a href="engine-knobs.html#knob-details-gameplay">gameplay settings</a> from Shiny Seru to the battle tuning sliders.</p>
+  <p>Fixes and gameplay options from the disc patcher become engine switches, so that the port offers them without a patched disc. The ones the engine has so far are stored in one <code>GameplayTweaks</code> value in the session switch set that both hosts apply, and appear in the <a href="engine-knobs.html#knob-details-gameplay">gameplay settings</a> from Shiny Seru to the battle tuning sliders.</p>
   <p>Every patcher feature is classified on <a href="gameplay-tweaks.html#classification">gameplay tweaks</a>:</p>
   <ul class="bullets">
-    <li>retail defects the port avoids by construction and so cannot occur in it - the approach park (softlock), the Conkram freeze, the charm victory freeze, the arts banner width;</li>
-    <li>switches carried, or still open as engine switches (enemy HP bars, Seru trading without a patched disc);</li>
+    <li>retail defects that cannot occur in the port because of how it is written: the approach park (softlock), the Conkram freeze, the charm victory freeze, the arts banner width;</li>
+    <li>features that are engine switches already, or are still to become engine switches (enemy HP bars, Seru trading without a patched disc);</li>
     <li>the disc-content randomizers and mods, which stay with the patcher because the engine plays their output as data.</li>
   </ul>
 
   <h3 id="leavable" data-doc-sub="leaving-a-minigame">Leaving a minigame</h3>
-  <p>Every mode the player can enter needs an exit on every host, or entering it is a softlock. In retail, each of the five minigames quits through its own overlay: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of these are ported on both hosts (the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match), and each ends the visit through the return warp. Not every game's own exit is ported.</p>
+  <p>Every mode the player can enter needs an exit on every host. Without one, the player is stuck in it. In retail, each of the five minigames quits through its own overlay: the slot cabinet's exit menu row, the duel's decided-match confirm, the arena's give-up arm. Some of these are ported on both hosts (the cabinet's Triangle / Select cash-out picker and its quit row, and the duel cabinet's PAY OUT choice after a decided match), and each ends the visit through the return warp. Not every game's own exit is ported.</p>
   <p>The engine therefore adds one of its own. <code>World::poll_minigame_escape</code> makes Start leave whichever minigame is running, through that game's own <code>exit_*</code>, so the cash-out, leg report or point bank match a deliberate exit. The Baka Fighter attract card is the exception, because it reads Start as its own begin button.</p>
   <p>The escape closes the mode-24 round trip (<code>World::minigame_return_warp</code>) when the entry came through a door warp. It runs in <code>World::tick</code>, so both hosts have it. <code>SceneHost::drain_minigame_warp</code> covers the failure cases, where a script armed a warp that could not be entered.</p>
   <p class="provenance">Tested by <code>engine-shell/tests/casino_floor_softlock.rs</code>, which enters each of the five through the door warp and checks that a pad press leaves it.</p>
@@ -485,7 +485,7 @@
       <tr><td>Title screen</td><td><code>engine-title::<wbr>title::<wbr>TitleSession</code></td><td>The NEW GAME / CONTINUE menu, entered out of white, with its attract countdown and movie hand-off. The real title sheet (PROT 0890 at <code>0x14228</code>, 256x256 8bpp) is decoded by <code>title_screen_atlas</code>. Layout: <a href="boot.html#title-overlay-state">boot</a>.</td></tr>
       <tr><td>Save select</td><td><code>engine-menus::<wbr>save_select::<wbr>SaveSelectSession</code></td><td>Slot-list browse with Load / Save / Delete confirms. See <a href="save-screen.html">save screen</a>.</td></tr>
       <tr><td>Encounters</td><td><code>engine-battle::<wbr>encounter</code></td><td>Per-scene table, step-driven random battle trigger, 5-phase transition.</td></tr>
-      <tr><td>Battle</td><td><code>engine-core</code> round loop over <code>engine-battle-loop</code>, <code>engine-battle</code> and <code>engine-battle-vm</code></td><td>Runs end to end: seats, all six commands, Tactical Arts with Miracle / Super expansion, status ticks, AP gauge, spoils. The party is assembled from the player battle files' equipment sections. <code>engine-battle::<wbr>target_picker</code> is the target cursor. See <a href="battle.html">battle</a>.</td></tr>
+      <tr><td>Battle</td><td><code>engine-core</code> round loop over <code>engine-battle-loop</code>, <code>engine-battle</code> and <code>engine-battle-vm</code></td><td>Covers the whole fight: placing the combatants, all six commands, Tactical Arts with Miracle / Super expansion, status ticks, AP gauge, spoils. The party is assembled from the player battle files' equipment sections. <code>engine-battle::<wbr>target_picker</code> is the target cursor. See <a href="battle.html">battle</a>.</td></tr>
       <tr><td>Equipment</td><td><code>engine-menus::<wbr>equipment</code></td><td>The typed 8-slot model and the catalog, overridable per id (<code>EquipmentCatalog::<wbr>set</code>).</td></tr>
       <tr><td>Seru capture + spell learning</td><td><code>engine-battle::<wbr>seru_learning</code></td><td>Per-character per-Seru point accumulator with banner session.</td></tr>
       <tr><td>Tactical Arts chain editor</td><td><code>engine-battle::<wbr>tactical_arts_editor</code></td><td>Menu-side compose / name / save flow with a per-character library.</td></tr>
@@ -528,13 +528,13 @@
       <tr><td><code>LGXD</code> trailer (optional)</td><td>One expansion pack's progress, an opaque <code>LXP1</code> block (<a href="../formats/expansion-pack-saves.html">expansion pack quests: saves</a>).</td></tr>
       <tr><td><code>LGXF</code> trailer (optional)</td><td>The run's rules, Boss Rush and ironman run id, versioned JSON (<a href="run-rules.html#saves-and-replays">run rules: saves and replays</a>).</td></tr>
       <tr><td><code>LGXG</code> trailer (optional)</td><td>The records screen's battle and escape tallies (<code>u32 battles</code>, <code>u32 escapes</code>; <a href="save-screen.html#the-records-tallies">save screen: the records tallies</a>).</td></tr>
-      <tr><td><code>LGXH</code> trailer (optional)</td><td>An armed field-VM <code>4C D3</code> escape countdown (<code>i32 remaining</code>, <code>i32 duration</code>, <code>i32 threshold</code>, <code>u32 flags</code>; <a href="script-vm-menuctrl.html#4c-d3-the-timed-flag-scheduler">field VM menu control: <code>4C D3</code>, the timed flag scheduler</a>); a card block carries the same four words at <code>+0x460..+0x484</code>.</td></tr>
+      <tr><td><code>LGXH</code> trailer (optional)</td><td>An armed field-VM <code>4C D3</code> escape countdown (<code>i32 remaining</code>, <code>i32 duration</code>, <code>i32 threshold</code>, <code>u32 flags</code>; <a href="script-vm-menuctrl.html#4c-d3-the-timed-flag-scheduler">field VM menu control: <code>4C D3</code>, the timed flag scheduler</a>); a card block has the same four words at <code>+0x460..+0x484</code>.</td></tr>
     </tbody>
   </table>
   </div>
     </div>
   </details>
-  <p>Each optional trailer is emitted only when it has something to carry, so a save without one is the same bytes as before the trailer existed. The writer emits the highest version any populated field requires; readers accept every earlier one. The retail-card bridge carries the same engine-only state in the unread tail of the memory-card save block (the SC block; <code>LGXE</code>, <a href="save-screen.html#the-engine-ext-blob-in-the-unread-tail">save screen: the engine ext blob in the unread tail</a>).</p>
+  <p>An optional trailer is written only when there is data for it, so a save without one has the same bytes as before that trailer was added. The writer uses the highest version that any populated field requires, and readers accept every earlier one. The retail-card bridge stores the same engine-only state in the unread tail of the memory-card save block (the SC block; <code>LGXE</code>, <a href="save-screen.html#the-engine-ext-blob-in-the-unread-tail">save screen: the engine ext blob in the unread tail</a>).</p>
 </section>
 
 <section class="doc-section" id="render-audio">
@@ -604,7 +604,7 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>Verification</h2>
-  <p>None of the original code runs in the port, so its fidelity has to be measured (<a href="../tooling/porting-by-reimplementation.html#measured">why</a>). <a href="../tooling/verification-ladder.html">The verification ladder</a> orders the checks below by the question each one answers, from format docs to the full game.</p>
+  <p>None of the original code runs in the port, so its fidelity has to be measured (<a href="../tooling/retail-oracle-method.html#shape">why</a>). <a href="../tooling/verification-ladder.html">The verification ladder</a> orders the checks below by the question each one answers, from format docs to the full game.</p>
   <p>Open work is tracked by the <a href="../tooling/port-catalog.html">port catalog</a>, which cross-references every dumped function against its docs page and its <code>// PORT:</code> tag in <code>crates/</code>, and by the list of <a href="../reference/open-rev-eng-threads.html">open RE threads</a>.</p>
   <div class="table-wrap">
   <table class="data-table stack">
@@ -626,7 +626,7 @@
   </div>
 
   <h3 id="engine-integration-scenarios">Engine scenarios</h3>
-  <p><code>scripts/engine/scenarios.toml</code> declares scenarios that drive the headless <code>BootSession</code> for a fixed frame count and assert the SHA-256 of the resulting <code>SaveFile</code> byte stream against a recorded baseline. It mirrors the byte-level <a href="../tooling/mednafen-automation.html#the-scenarios-manifest">mednafen scenarios manifest</a>, so a feature touching either layer has regression coverage on the other to consider.</p>
+  <p><code>scripts/engine/scenarios.toml</code> declares scenarios that drive the headless <code>BootSession</code> for a fixed frame count and assert the SHA-256 of the resulting <code>SaveFile</code> byte stream against a recorded baseline. It mirrors the byte-level <a href="../tooling/mednafen-automation.html#the-scenarios-manifest">mednafen scenarios manifest</a>, so a change that affects either layer should be checked against the other manifest as well.</p>
   <p>The schema is in <code>crates/engine-shell/src/scenarios.rs</code>; the disc-gated runner <code>crates/engine-shell/tests/scenarios.rs</code> exercises every entry. The CLI runner is <code>legaia-engine scenarios [--bless]</code>; <code>--bless</code> rewrites the manifest in place with the observed hashes.</p>
   <p>A row whose <code>expected_save_sha256</code> is empty is "unblessed": the test reports the observed hash and skips the assertion, and the CLI runner exits non-zero unless <code>--bless</code> is on. Every new scenario is therefore reviewed once before its hash is recorded.</p>
 

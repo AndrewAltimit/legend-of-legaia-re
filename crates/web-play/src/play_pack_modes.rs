@@ -93,3 +93,32 @@ impl LegaiaRuntime {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Disc-gated: a game entered before the first field frame still hands the
+    /// page the depth pair its pieces are drawn with. Without one the page
+    /// draws no table, cards, ball or course.
+    #[test]
+    fn a_game_entered_straight_away_has_its_depth_pair() {
+        let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        let bytes = std::fs::read(disc).expect("read the disc");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packs/sample");
+        let files = legaia_expansion_format::read_files(std::path::Path::new(dir)).expect("read");
+        let pack = legaia_expansion_format::bundle::write_bundle(&files).expect("bundle");
+        let mut rt = LegaiaRuntime::new();
+        assert!(rt.load_disc(bytes, String::new()).is_ok());
+        let _ = rt.load_expansion_core(&pack);
+        let _ = rt.enter_expansion_map_core("genesis_5f", "");
+        assert_eq!(rt.play_pack_mode_enter("wardens-duel"), "");
+        assert!(rt.play_fx_depth_affine().is_empty());
+        assert!(rt.tick_frame().is_ok());
+        assert!(rt.play_screen_prim_count() > 100);
+        assert_eq!(rt.play_fx_depth_affine().len(), 2);
+    }
+}

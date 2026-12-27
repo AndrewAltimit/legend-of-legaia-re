@@ -10,10 +10,10 @@ runs both hosts and compares the resulting worlds.
 
 | Piece | What it is |
 |---|---|
-| native side | `window::HeadlessPlayWindow`: the app `play-window` assembles (`assemble_play_window`, the launch stages after the intro movie) with no renderer, driven one display frame at a time - the redraw's sim ticks (`run_sim_ticks`), then the draw path's world-moving steps (`headless_frame_prep`) |
-| page side | the real `LegaiaRuntime`, driven the way `site/js/play-view-frame.js` drives it: the frame's ticks through `play_frame_ticks` (the export that owns their order on the page), the persistent tap set, the card-load take |
+| native side | `window::HeadlessPlayWindow`: the app that `play-window` assembles (`assemble_play_window`, the launch stages after the intro movie) with no renderer. It is driven one display frame at a time: the redraw's sim ticks (`run_sim_ticks`), then the draw path's steps that change the world (`headless_frame_prep`) |
+| page side | the real `LegaiaRuntime`, driven as `site/js/play-view-frame.js` drives it: the frame's ticks through `play_frame_ticks` (the export that decides their order on the page), the persistent tap set, and the check for a save loaded from a card |
 | sample | `engine-session::host_trace`: scene, mode, seat word and edges, `World::frame`, the world `rand()` state, field-VM pc, actor slots, field NPC positions, the retail camera globals, flag / roster / bag digests, dialogue, battle and field-VM contexts, the pause menu and its wipe, the merchant gate, the naming prompt, the host-held overlay screen (`sample_with_overlay`), and the five channels below |
-| verdict | per channel, the first display frame the two traces part on |
+| verdict | per channel, the first display frame on which the two traces differ |
 
 ### Scenarios
 
@@ -42,17 +42,17 @@ button as one press.
 
 ### Channels
 
-| Channel | What it holds | What parted it before the shared step |
+| Channel | What it holds | First difference before the step was shared |
 |---|---|---|
 | `bindings` | which actor slots are bound, each idle clip and pose, the lead's locomotion clip, every placed NPC's clip cursor | frame 0 of every scenario: the window bound these from its GPU upload |
 | `battle_stage` | the stage class, the backdrop depth-cue weight, the fog's stage cap, each actor's battle texture slot | the battle-entry frame: each host wrote them from its battle mesh build |
-| `audio` | the director's command record (`AudioCommandLog`): what the routing asked for, not what an output sounded | the first menu or shop press: the window queued a screen's blip, the page fired it at once, and the page's open blip lived in JS |
+| `audio` | the director's command record (`AudioCommandLog`): what the routing asked for, not what an output played | the first menu or shop press: the window queued a screen's blip, the page played it at once, and the page's open blip was in JS |
 | `switches` | the world toggles, locomotion rules, NPC switches, frame grab and camera distance a launch sets | frame 0: the window pushed its options into the world only from its first tick |
-| `pad` | the world's published pad word and the one before it, and the pad pump's held word | a shop's ticks: the window published and pumped a neutral word under it, the page neither |
+| `pad` | the world's published pad word and the one before it, and the pad pump's held word | a shop's ticks: the window published and pumped a neutral word under it, and the page did neither |
 | `pad_pump` | the pad pump's whole state, folded: edge words, the 32-vsync ring, the window kernel's repeat chord and count | every field tick: the window's closed menu runtime zeroed the repeat chord each tick and the page skipped the step, so a held direction auto-repeated in a battle item list on the page only |
-| `steps` | the frame step, its floor, the frame-cost price, the wall wait owed, the next step, whether the vsync opened a game frame | - |
-| `cost` | every term the frame-cost model prices the next field frame from (`World::field_frame_features`), with the readout decision and drawn-table time hosts report | - |
-| `fog` | the field fog pool, folded: its render step runs in each host's draw path and the price reads its quads | - |
+| `steps` | the frame step, its floor, the frame-cost price, the wall wait still to be served, the next step, whether the vsync opened a game frame | - |
+| `cost` | every term from which the frame-cost model prices the next field frame (`World::field_frame_features`), with the readout decision and drawn-table time that hosts report | - |
+| `fog` | the field fog pool, as a digest: its render step runs in each host's draw path and the price reads its quads | - |
 
 ### Rules the trace depends on
 
@@ -64,10 +64,10 @@ hosts call before building any mesh:
 - `battle_stage::stage_battle_world` when a battle starts.
 - `battle_stage::seat_summon_creature` on a summon cast.
 
-A host's draw code may point a bound slot at its own mesh handle, but it does not bind, unbind or
-seat. Without a renderer the window's `upload_assets` still sets the CPU VRAM base and the scene
-box, which the scripted VRAM effects need, and its audio director runs over `AudioOut::detached`,
-an output with no device.
+A host's draw code may point a bound slot at its own mesh handle, but it does not bind,
+unbind or place an actor. Without a renderer the window's `upload_assets` still sets the
+CPU VRAM base and the scene box, which the scripted VRAM effects need. Its audio
+director runs over `AudioOut::detached`, an output with no device.
 
 ### Limits
 
@@ -84,7 +84,7 @@ The `switches` channel checks that both hosts start from the same world at their
 table lists the page setting for each `play-window` switch. A switch without one is a difference
 between the hosts:
 
-| Native switch | Page twin |
+| Native switch | Page equivalent |
 |---|---|
 | `--retail`, `--psx-render`, `--dynamic-lighting`, `--no-dynamic-lighting`, `--no-dyn-shadows`, `--no-occlusion-fade`, `--no-volumetric-fog`, `--no-ssao` | the retail box (`set_retail_mode`) and the render checkboxes. `--retail` and `--psx-render` are also live rows of the window's `F12` panel (*No enhancements*, *PlayStation pixel look*), which write `launcher.toml` as the boxes write `legaia.switches`; so are the entry pulse, smarter monsters, the saved-chain Arts list and every gameplay tweak and battle-tuning switch below |
 | `--pal-50hz` | the page's *PAL speed (50 Hz)* box (`set_pal_clock`, listed while `play_pal_disc`), persisted with the other options as `pal_clock`; both hosts re-rate the shared `SimStepper` and the process-wide sequencer rate ([pal-builds](../../reference/pal-builds.md#effects-of-the-50-hz-clock)) |
@@ -115,11 +115,15 @@ between the hosts:
 | `--no-entry-pulse` (the launcher's Living ground pulse row) | `set_entry_pulse(false)`, the "Living ground pulse" box; the retail box also holds it off |
 | `--no-smooth-motion`, `--load-pauses`, `--no-instant-controls` (the launcher's Smooth motion, Skip loading pauses and Instant controls rows) | `set_smooth_motion`, `set_skip_load_pauses`, `set_instant_controls`, the Gameplay tweaks group's three boxes; remembered in the page's stored switches (`PageToggles::pacing`, one `Pacing` value on both hosts), and the retail box holds all three off. A wasm build without the exports hides the boxes |
 | `--no-shiny-seru`, `--flee-exp`, `--exp-rate`, `--gold-rate`, `--no-fortress-encounter-fix`, `--no-tetsu-spar-fix`, `--no-enemy-item-cursor-fix`, `--jewel-fix`, `--no-hp-readout-guard`, `--no-stone-scale-fix`, `--no-bio-castle-approach`, `--heal-numerals` (the Enhancements group's Heal numbers row; the retired opt-out `--no-heal-numerals` still parses and changes nothing), `--equipment-drops`, `--save-anywhere`, `--action-movement` and the battle-tuning sliders `--spirit-ap`, `--damage-ap`, `--seru-catch-rate`, `--enemy-attack-count`, `--enemy-stat-scale` (the launcher's Gameplay tweaks and Battle tuning groups) | the Gameplay tweaks and Battle tuning boxes (`set_shiny_seru` ... `set_enemy_stat_permille`), one `GameplayTweaks` value on both hosts |
+| `--carry-tweaks` (hidden; the launcher passes it) | none: the page reads the same `carried` set from its stored switches |
 | `--no-player-battle` | the Auto-battle box (`set_player_driven_battles`) |
-| `--simple-dialogue`, `--flat-y`, `--no-edge-collision`, `--no-solid-npcs`, `--no-live-npcs`, `--no-damage-finish`, `--seed-party`, `--battle` | none: comparison and debug opt-outs from the retail default, which is the page's only setting. `--battle first` has a runtime twin on both hosts, `World::force_battle_here`: the page's *Start a battle here* button (`debug_force_battle(-1)`) and the window's `F12` Tools row of the same name |
-| `--screenshot*`, `--pad-script`, `--key-script`, `--str-file`, `--cutscene-map` | none: native capture tooling. A player's shot is `Print Screen` on both hosts (the window's pictures folder, the page's download) |
+| `--simple-dialogue`, `--flat-y`, `--no-edge-collision`, `--no-solid-npcs`, `--no-live-npcs`, `--no-damage-finish`, `--seed-party`, `--battle` | none: comparison and debug opt-outs from the retail default, which is the page's only setting. `--battle first` has a runtime equivalent on both hosts, `World::force_battle_here`: the page's *Start a battle here* button (`debug_force_battle(-1)`) and the window's `F12` Tools row of the same name |
+| `--screenshot*`, `--pad-script`, `--key-script`, `--str-file`, `--cutscene-map` | none: native capture tooling. A player takes a screenshot with `Print Screen` on both hosts (the window's pictures folder, the page's download) |
 | `--play-record` | `debug_play_record(P, R)` from the console (`window.__playRuntime`); both call `BootSession::play_scene_record` |
 | `--fullscreen`, `--windowed`, `--window-scale` | the page's fullscreen button (`requestFullscreen`); the browser sizes the canvas |
+
+While a run is in play the rows it shares (the sliders and Smarter monsters) show and change its own values
+on both hosts (`World::run_values`, [run rules](../../subsystems/run-rules.md#one-value-for-each-setting)).
 
 The binary's `launch_switch_table_names_every_play_window_flag` test reads the table and fails on
 a switch that it does not name, or on a name that the window no longer takes. A name ending in `*`

@@ -96,6 +96,7 @@ flowchart TD
 
 - **Break opcodes.** `0x08` (HALT, size 0, sets flag bit `0x8`) and `0x09` (WAIT_SET, size 2) clear the loop flag. Every other opcode continues in the same frame.
 - **Out of range.** An opcode `>= 0x47` (read with `lh`, so `0x8000..` too) branches to the epilogue `0x80024150`, which adds the `$a2` the previous instruction left and loops while the flag stands: the word is skipped by the previous instruction's width, as `0x0B` is ([below](#reading-a-program-asset-move-disasm)), and does not end the frame. Ahead of a pass's first instruction `$a2` is the caller's register. The port's `move_vm::FrameStep` carries the width across the frame; the [differential](../tooling/retail-kernel-differential.md) holds it to retail.
+- **End of a record.** The loop does not know where a stager record ends, so a program with no closing halt runs the words of the record behind it. `map01`'s records `0x3AE` and `0x3CA` end on op `0x19`. When the loop is spent, the next record's `0xFFFF` is skipped, and its other words run as `00 18 0A 09` (a velocity), `05 09 50 25` (a rotation) and `0E 08` (a scale), the values retail's actors have in the Genesis Tree revival. These parts and the beams they spawn then move out in a line. The port extends an ambient part's words from the scene bundle as its PC reaches them (`world::ambient`).
 - **`0x2F` size.** The extension handler's return is the whole instruction's width, added to the PC like any other size ([widths](move-vm-overlay-ext.md#instruction-widths)).
 - **Re-entry.** The next frame's `FUN_80021DF4` runs its integration blocks, then re-enters `FUN_80023070` from the saved PC once the wait has drained below zero. A halted part (`flags & 8`) goes to the tick's halt handler at `0x80023040`.
 - **Sizes hide in delay slots.** Cases that look like no-ops in the decompiled C still advance the PC: `param_3` is set in a MIPS branch-delay slot (same pattern as the field VM, see [`script-vm.md`](script-vm.md) "Decompile quirks").
@@ -401,8 +402,8 @@ how one move program spawns another as a sub-actor. Port:
 `0x2C` is `[op, x, y, w, h]`: `+0xA0..+0xA6 = ops[1..4]`. If `w >= 0x11` it
 allocates `w * h * 2` bytes via `FUN_80017888` into `+0xA8`; otherwise it uses
 the inline buffer at `+0xAC`. `FUN_8005842C` then fills the buffer from the
-descriptor at `+0xA0` - the operands are a VRAM rect and the call captures it,
-which is what the mode-3 CLUT-cell cycler recolours every frame
+descriptor at `+0xA0` - the operands are a VRAM rect and the call captures it. The
+mode-3 CLUT-cell cycler recolours that copy every frame
 (`engine-field::clut_cell_fx`). The cycler's integrate sits ahead of the
 part's VM call in `FUN_80021DF4` (`0x800226D8..0x80022868` before the `jal`
 at `0x80022BA4`), so a rate an op stores takes effect on the next pass: a
@@ -877,8 +878,8 @@ same table the overlay-resident dispatcher `FUN_801F2D68` consumes via
 
 The `0x40` byte is tested once, on entry (`0x801F7AD0`). A wait that passes
 loops back to `0x801F7ADC`, which dispatches the next record's sub-op without
-testing its first byte again, so a passed wait followed by a zero byte runs
-sub-op `0` and kills the widget.
+testing its first byte again, so a wait that has passed, followed by a zero
+byte, runs sub-op `0` and removes the widget.
 
 ### Mask widget
 

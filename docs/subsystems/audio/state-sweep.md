@@ -99,14 +99,6 @@ during a load](#the-load-fades-the-title-theme)). The sweep reads it under the p
 seed drives the save-select session through a Load to the same frame of its result line, so the
 row reads `127` on both sides.
 
-`kor5_p2_5_pre_raise` is the one field row whose `track` misses, because of the seed's history and
-not the port's music. Retail's field source holds `2028` open and stopped, its loaded index on the
-park's (`3086`), under a sub-op `9` select of `2033` waiting for its commit (flags `0x0001`). That
-occupant is what the scene played before Gaza's fight, left in the slot by the field init after
-the fight's park. The seed resumes the save into `kor5`, whose entry starts `2019`, and runs
-`P2[5]` to the same select of `2033`. Neither side sounds, and the commit replaces either
-occupant.
-
 <a id="the-load-fades-the-title-theme"></a>
 
 ## Title theme during a load
@@ -170,7 +162,7 @@ The track is first heard on the field's own frames, and the port's held commands
 point: the first audio frame with `World::field_init_hold` run out resets the level and runs them
 (`AudioDirector::end_launch_hold`). In the faithful mode (`skip_load_holds` off, a `380`-vsync
 hold) the title's release and reverb ring out under the black and the opening's first note sounds
-`15` frames past the load. With the load skipped it follows the launch frame. Pinned by
+`15` frames past the load. With the load skipped, it sounds right after the launch frame. Pinned by
 `engine-session/tests/new_game_launch_audio_disc.rs`: `90` frames at `254`, then `239` .. `15`,
 `0`, `0`, and a silent load.
 
@@ -216,6 +208,49 @@ this way and match retail:
 
 With the sub-op 6 latch disabled the first three fail (the entry's own start replaces the kept
 track), while `retockin` passes either way because its entry parks.
+
+The replay runs through the destination's load hold (`World::field_init_hold`). The entry script
+names its track behind that hold, so a sample inside it would still read the scene the door left. A
+state inside a running record is timed by its script gate instead.
+
+The room sweep (`autorun_room_sweep.lua`) stood the player on a scene's doors one by one, and its
+`station_room_*`, `son_room_*` and `retockin_room_*` states name the door the capture first came
+through. It reached some scenes by writing another name over a door's destination:
+
+- `urudre2_room_*`, `urudre3_room_*`, `concnow_room_*` and `opstati_room_*` came through
+  `tunnelb`'s `P2[36]`, which leads to `tunnelc` on the disc and raises sub-op 6. They hold
+  `tunnelb`'s `2007`. The manifest names the door as the disc has it and the rewrite
+  (`via = "tunnelc"`), and the engine keeps `2007` too.
+- `son_room_arrival` came through `koin2`'s `P2[0]`, which leads to `kor`, and holds `koin2`'s
+  `2005`.
+
+Nobody hears `2007` in the dream scenes in play. `uru`'s own doors `P2[33]` and `P2[31]` raise no
+sub-op 6. `urudre2` starts `2046`, and `urudre3` starts `2019` behind the flag `0x3F3` that `P2[31]`
+sets (`engine-scene-host/tests/door_keep_bgm_disc.rs`).
+
+### Doors inside a scene
+
+An object's record can move the player within the scene and change the track on the way: sub-op 9
+selects, `MoveTo` moves, sub-op `0xA` commits. The object is [bound to its record by a gate-0
+trigger](../field-locomotion/trigger-block.md#kind-1-gate-0-object-binds) and runs when the player
+walks into it. A state behind such a door names its tile (`tile = [25, 29]`), and the seed pushes the
+player into the object from each side, with a press, until the record lands him where the state has
+him.
+
+| State | Record | Track |
+|---|---|---|
+| `uru_room_31_90`, `uru_room_119_91`, `uru_room_83_4` | `uru` `P0[16]`, `P0[18]`, `P0[20]` | `2025` |
+| `geremi_room_83_29` | `geremi` `P0[14]` | `2046` |
+| `retona_room_62_70` | `retona` `P0[3]` | `2025` |
+| `town0c_room_32_83` | `town0c` `P0[31]` | `2004` |
+| `retockin_room_105_7` | `retockin` `P0[14]`, behind `retock`'s door | `2021` |
+
+### Where the entry script ran
+
+The entry scripts of `koin1` and `doman` choose their track by a box test on the player's position.
+A state saved in a room behind an inner door lies outside the boxes, so the script would choose
+again from the wrong place. The player stands on the state's entry operand
+(`_DAT_80073EF4` / `_DAT_80073EF8`) for the entry's first slice and takes the state's own seat behind it.
 
 ### Credits
 
@@ -269,6 +304,12 @@ saved between a commit and the install (flags `0x19`, no field-BGM source open, 
 against loaded `1023`). The engine seeded there runs [the swap's
 stages](bgm-swap.md#the-swap-takes-a-settle-and-a-read) and holds the committed track as retail's
 poller does.
+
+`kor5_p2_5_pre_raise` was saved between a select and its commit, with nothing sounding: the field
+source holds `2028` open and stopped under a sub-op 9 select of `2033` (flags `0x0001`). The slot's
+occupant is what the scene played before Gaza's fight. The commit closes the source whatever it
+holds (`FUN_801DE840` `0x801E0264..0x801E02B8`: `FUN_800266E0`, `FUN_80026520`), so when both sides
+are silent under a pending select, `track` compares the selected track.
 
 ### Genesis Tree scenes
 

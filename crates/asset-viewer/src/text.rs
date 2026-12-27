@@ -1,6 +1,23 @@
 //! The size of the text the views draw over their scene.
 
+use legaia_app_theme::{DARK, Rgb};
 use legaia_engine_ui::TextDraw;
+
+const fn tint(c: Rgb) -> [f32; 4] {
+    [
+        c.0 as f32 / 255.0,
+        c.1 as f32 / 255.0,
+        c.2 as f32 / 255.0,
+        1.0,
+    ]
+}
+
+/// The overlays' colours: the desktop programs' dark theme, since what they
+/// lie over (a picture's surround, a scene) is dark in both themes.
+pub(crate) const INK: [f32; 4] = tint(DARK.ink);
+pub(crate) const DIM: [f32; 4] = tint(DARK.ink_dim);
+pub(crate) const ACCENT: [f32; 4] = tint(DARK.accent);
+pub(crate) const WARN: [f32; 4] = tint(DARK.warn);
 
 /// The room the overlays are laid out in, in glyph pixels: a window this
 /// size draws the dialog font at its own size, and one twice as large (a

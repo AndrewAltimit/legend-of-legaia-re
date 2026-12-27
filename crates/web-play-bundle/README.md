@@ -2,8 +2,8 @@
 
 The wasm module the play, minigames and game-modes pages load: a `cdylib` over
 [`legaia-web-play`](../web-play/README.md) and
-[`legaia-web-minigames`](../web-minigames/README.md) and nothing else, so a player
-downloads no inspector, ROM patcher or expansion workbench.
+[`legaia-web-minigames`](../web-minigames/README.md) only, so a player downloads no
+inspector, ROM patcher or expansion workbench.
 
 The crate holds no product of its own. It is the link, plus the measurement
 build's counting allocator (`bench-alloc`, read by

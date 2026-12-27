@@ -178,6 +178,10 @@ pub struct RetailAudio {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EngineAudio {
     pub track_word: Option<u16>,
+    /// A script's select waits for its commit
+    /// (`AudioState::start_pending_commit`, retail's sound flag bit 0).
+    #[serde(default)]
+    pub select_pending: bool,
     /// The attached track (`AudioDirector::last_started` while attached).
     pub track: Option<u16>,
     pub playing: bool,
@@ -640,6 +644,7 @@ pub fn finish_listen<S: AudioSink>(session: &BootSession<S>, obs: &mut EngineAud
     obs.bgm_voices_peak = obs.recent.iter().map(|c| c.1).max().unwrap_or(0);
     obs.sfx_loop_voices_peak = obs.recent.iter().map(|c| c.2).max().unwrap_or(0);
     obs.track_word = session.host.bgm_track_word;
+    obs.select_pending = session.host.world.audio.start_pending_commit();
     let Some(d) = session.bgm.as_ref() else {
         return;
     };
@@ -670,6 +675,22 @@ pub fn score(
         }
         _ => r_track == engine.track,
     };
+    let r_playing = music.is_some_and(|s| s.playing);
+    // Between a script's select (sub-op `9`, flag bit 0) and its commit a
+    // stopped slot has nothing left to play: the commit's arm rewinds and
+    // closes it (`FUN_801DE840` `0x801E0264`: `FUN_800266E0`, `FUN_80026520`)
+    // whatever it holds. The music there is the selected track, silent on
+    // both sides until the commit.
+    let select_waits = !r_playing
+        && !engine.playing
+        && retail.sound_flags & 1 != 0
+        && retail.swap.0 != retail.swap.1
+        && engine.select_pending;
+    let same_track = if select_waits {
+        engine.track_word == Some(retail.track_word)
+    } else {
+        same_track
+    };
     put(
         "track",
         same_track,
@@ -685,7 +706,6 @@ pub fn score(
             engine.track_word
         ),
     );
-    let r_playing = music.is_some_and(|s| s.playing);
     put(
         "playing",
         r_playing == engine.playing,
@@ -1076,38 +1096,48 @@ pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &
     // on another phase against the vsync than any pass from its top, so the
     // second ten take the nearest wait the first saw on that event, where it
     // is within a vsync's own budget.
-    let mut nearest = i64::MAX;
-    for pass in 0..2 {
-        for _ in 0..36_000 {
-            let at = d.audio().with_core(|core| core.sequencer_position());
-            if let Some((event, Some(wait))) = at
-                && event == pos.event
-            {
-                let off = (wait - pos.wait).abs();
-                if off == 0 || (pass == 1 && off == nearest) {
-                    return true;
+    // A voice line and the cues that sound meanwhile are the state's own.
+    d.audio().with_core(|core| {
+        core.with_score_alone(|core| {
+            let mut nearest = i64::MAX;
+            for pass in 0..2 {
+                for _ in 0..36_000 {
+                    if let Some((event, Some(wait))) = core.sequencer_position()
+                        && event == pos.event
+                    {
+                        let off = (wait - pos.wait).abs();
+                        if off == 0 || (pass == 1 && off == nearest) {
+                            return true;
+                        }
+                        nearest = nearest.min(off);
+                    }
+                    for _ in 0..FRAMES_PER_TICK {
+                        core.next_frame();
+                    }
                 }
-                nearest = nearest.min(off);
+                if nearest > SEAT_WAIT_REACH {
+                    eprintln!(
+                        "score seat: event {} wait {} never met (nearest {nearest})",
+                        pos.event, pos.wait
+                    );
+                    return false;
+                }
             }
-            d.audio().with_core(|core| {
-                for _ in 0..FRAMES_PER_TICK {
-                    core.next_frame();
-                }
-            });
-        }
-        if nearest > SEAT_WAIT_REACH {
             eprintln!(
-                "score seat: event {} wait {} never met (nearest {nearest})",
+                "score seat: event {} wait {} off by {nearest} on the first pass, not met on the second",
                 pos.event, pos.wait
             );
-            return false;
-        }
-    }
-    eprintln!(
-        "score seat: event {} wait {} off by {nearest} on the first pass, not met on the second",
-        pos.event, pos.wait
-    );
-    false
+            false
+        })
+    })
+}
+
+/// The track the state's music slot sounds.
+fn sounding_track<S: AudioSink>(session: &BootSession<S>, ram: &[u8]) -> Option<u16> {
+    let bank = TrackBank::load(&session.host);
+    RetailAudio::from_ram(ram, &bank, None)
+        .music_slot()
+        .and_then(|s| s.track)
 }
 
 /// [`seat_sounding_score`] for a film whose state plays on a track its track
@@ -1118,11 +1148,7 @@ pub(crate) fn seat_sounding_score<S: AudioSink>(session: &BootSession<S>, ram: &
 /// park, the world's slot flag is seated with the track.
 pub(crate) fn seat_film_score<S: AudioSink>(session: &mut BootSession<S>, ram: &[u8]) -> bool {
     use legaia_engine_scene_host::scene_host::BgmDirector;
-    let bank = TrackBank::load(&session.host);
-    let sounding = RetailAudio::from_ram(ram, &bank, None)
-        .music_slot()
-        .and_then(|s| s.track);
-    if let Some(track) = sounding
+    if let Some(track) = sounding_track(session, ram)
         && session
             .bgm
             .as_ref()
@@ -1156,6 +1182,34 @@ pub fn seat_sounding_score_from_state<S: AudioSink>(
         .ok()
         .and_then(|st| st.main_ram().ok().map(<[u8]>::to_vec))
         .is_some_and(|ram| seat_sounding_score(session, &ram))
+}
+
+/// Start the track a state file sounds where the session plays another, for a
+/// play-window child ([`seat_sounding_score_from_state`]'s other half): a fight a
+/// capture forced loads no battle bundle and plays its field's track on, where
+/// the replay's own start plays the battle theme. The track, once it is the
+/// session's; `None` for a state whose score is no known track.
+pub fn start_state_track<S: AudioSink>(
+    session: &mut BootSession<S>,
+    state: &std::path::Path,
+) -> Option<u16> {
+    use legaia_engine_scene_host::scene_host::BgmDirector;
+    let ram = if let Ok(st) = psx_pcsx_redux::SaveState::from_path(state) {
+        st.main_ram().to_vec()
+    } else {
+        psx_mednafen::SaveState::from_path(state)
+            .ok()?
+            .main_ram()
+            .ok()?
+            .to_vec()
+    };
+    let track = sounding_track(session, &ram)?;
+    let bytes = session.host.music_bank_entry_bytes(track).ok()??;
+    let d = session.bgm.as_mut()?;
+    if d.last_started != Some(track) {
+        d.start_owned_vab(track, &bytes);
+    }
+    Some(track)
 }
 
 #[cfg(test)]

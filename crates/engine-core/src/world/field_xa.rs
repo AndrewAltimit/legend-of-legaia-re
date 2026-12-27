@@ -696,22 +696,20 @@ mod tests {
         // other interrupts take `184` hblanks of every vsync, so the frame's
         // own work stretches by `263 / 79`; `garmel` `P2[12]`'s `440`-hblank
         // frames span six vsyncs.
-        assert_eq!(w.field_xa_polled_cost(400), 1286);
-        assert_eq!(
-            legaia_engine_battle_loop::frame_clock::frame_span(
-                super::super::field_frame_cost::field_xa_loaded_frame_cost(440, false),
-                4
-            ),
-            6
-        );
-        // No battle floor: `retock`'s inn stay works `276` hblanks a loaded
-        // frame and runs it four vsyncs, as retail's do.
-        let inn = super::super::field_frame_cost::field_xa_loaded_frame_cost(276, false);
-        assert_eq!(inn, 873);
-        assert_eq!(
-            legaia_engine_battle_loop::frame_clock::frame_span(inn, 4),
-            4
-        );
+        use super::super::field_frame_cost::field_xa_loaded_frame_cost as loaded;
+        use legaia_engine_battle_loop::frame_clock::frame_span;
+        assert_eq!(w.field_xa_polled_cost(400), i32::from(loaded(400, true)));
+        assert_eq!(loaded(400, false), 1286);
+        // Either clock's interrupts give the films' spans.
+        for recompiler in [false, true] {
+            assert_eq!(frame_span(loaded(440, recompiler), 4), 6);
+            // No battle floor: `retock`'s inn stay works `276` hblanks a
+            // loaded frame and runs it four vsyncs, as retail's do
+            // (`829..879` hblanks).
+            let inn = loaded(276, recompiler);
+            assert!((829..=879).contains(&inn), "{inn}");
+            assert_eq!(frame_span(inn, 4), 4);
+        }
         w.toggles.field_cd_timing = CdTiming::Console;
         assert_eq!(w.field_xa_polled_cost(400), 427);
         w.toggles.field_frame_span_law = false;
@@ -734,9 +732,12 @@ mod tests {
         w.tick();
         w.tick();
         let partial = w.field_xa_polled_cost(276);
-        assert!(partial > 276 && partial < 873, "{partial}");
+        let whole = i32::from(super::super::field_frame_cost::field_xa_loaded_frame_cost(
+            276, true,
+        ));
+        assert!(partial > 276 && partial < whole, "{partial}");
         w.tick();
-        assert_eq!(w.field_xa_polled_cost(276), 873, "loaded whole");
+        assert_eq!(w.field_xa_polled_cost(276), whole, "loaded whole");
     }
 
     /// The seek raises the drive word to `1` on its seek stage, and a clip

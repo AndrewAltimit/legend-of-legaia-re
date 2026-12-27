@@ -248,7 +248,8 @@ impl BakaDuelAssets {
         if let Some(Some(tim)) = self.fighter_tims.get(opponent) {
             vram.upload_tim(tim);
         }
-        write_disc_patch(&mut vram);
+        // The ground discs and the VITAL bars sample the resident patch.
+        legaia_render_kernels::system_patch::stand(&mut vram);
         vram
     }
 
@@ -291,23 +292,6 @@ const GLOW_RADIUS: i16 = 0x400;
 const SHADOW_RADIUS: i16 = 0x100;
 /// The glow's flag word: additive (`0x801D6BB8`, ABR `1`).
 const GLOW_FLAG_WORD: u32 = 0x9900_0000;
-/// The disc's patch texel: CLUT `0x7F84` entry `2` (`(66, 510)`), the
-/// semi-transparent colour `0xB9CE` (5-bit level `14`), sampled by 4bpp
-/// index `2` at `(0..2, 0xF0..0xF2)` of page `(960, 256)` - read off the
-/// player-select state's VRAM.
-const DISC_PATCH_CLUT: (u16, u16, u16) = (66, 510, 0xB9CE);
-const DISC_PATCH_TEXELS: (u16, u16, u16, u16) = (960, 256 + 0xF0, 3, 0x2222);
-
-/// Stand the disc's patch texel ([`DISC_PATCH_CLUT`], [`DISC_PATCH_TEXELS`])
-/// in `vram`: the page belongs to the resident system textures, which the
-/// duel's VRAM does not load.
-fn write_disc_patch(vram: &mut psx_tim::Vram) {
-    let (cx, cy, c) = DISC_PATCH_CLUT;
-    vram.write_clut_row(cx, cy, &c.to_le_bytes());
-    let (tx, ty, rows, t) = DISC_PATCH_TEXELS;
-    let bytes: Vec<u8> = (0..rows).flat_map(|_| t.to_le_bytes()).collect();
-    vram.write_block(tx, ty, 1, rows, &bytes);
-}
 /// The lift keeping a coplanar disc above the floor in a depth-tested host.
 const DISC_DEPTH_LIFT: f32 = 2.5;
 /// The share of its distance to the eye each glow vertex is pulled in by
@@ -435,9 +419,14 @@ pub struct BakaDuelScene {
     /// The view the pooled actors draw under and what carries it onto the
     /// frame's one camera.
     actor_stage: ActorStage,
+    /// The posed seat's ghosts' eye-space translation
+    /// ([`BakaFight::ghost_stand`]), PSX mode's.
+    ghost_eye: Option<[i32; 3]>,
     /// Each fighter's drop shadow (`FUN_801D6BB8` mode `0`).
     shadows: [Range<usize>; 2],
     walls: Vec<(Range<usize>, StagePlacement)>,
+    /// A frame has been posed since the build.
+    posed: bool,
     /// Sprite-arm quad instances, four vertices each.
     impact_sprites: Vec<Range<usize>>,
     /// Mesh-part instances: `(model, range)`.
@@ -483,8 +472,10 @@ impl BakaDuelScene {
             glow: 0..0,
             gte: None,
             actor_stage: ActorStage::default(),
+            ghost_eye: None,
             shadows: [0..0, 0..0],
             walls: Vec::new(),
+            posed: false,
             impact_sprites: Vec::new(),
             impact_meshes: Vec::new(),
             attr_generation: 0,
@@ -663,7 +654,16 @@ impl BakaDuelScene {
                     };
                     self.place_part(range.clone(), verts.into_iter(), at);
                     let rgb = colour.cue(quad.rgb);
-                    let tsb = impact_tsb(quad.tpage, colour);
+                    // The sprite arm's `GT4` stays one with a single colour
+                    // on its corners, for the instrument that dithers by
+                    // packet kind.
+                    // REF: FUN_8002A5A4
+                    let kind = if quad.gouraud {
+                        legaia_tmd::mesh::TSB_GOURAUD_BIT
+                    } else {
+                        legaia_tmd::mesh::TSB_FLAT_QUAD_BIT
+                    };
+                    let tsb = impact_tsb(quad.tpage, colour) | kind;
                     for (j, i) in range.enumerate() {
                         changed |= set(&mut self.uvs[i], quad.uvs[j]);
                         changed |= set(&mut self.cba_tsb[i], [quad.clut, tsb]);
@@ -834,8 +834,13 @@ impl BakaDuelScene {
         }
     }
 
-    /// Pose every dynamic range for this frame of `fight`.
+    /// Pose every dynamic range for this frame of `fight`. The exit state
+    /// draws nothing, so what the frame before it posed stands under the fade.
     pub fn pose(&mut self, assets: &BakaDuelAssets, fight: &BakaFight) {
+        if fight.picture_held() && self.posed {
+            return;
+        }
+        self.posed = true;
         let state = fight.cabinet().state();
         // The epilogue's arena pass as it ran: the state it was entered on,
         // less the scene suppress (`0x801D2090..0x801D20A4`).
@@ -960,7 +965,7 @@ impl BakaDuelScene {
         self.cba_tsb.extend_from_slice(&mesh.cba_tsb);
         // The packets are textured Gouraud quads sampling the builder's fixed
         // patch: page `(960, 256)` CLUT row 510 index `2`, `0xB9CE`, level `14`
-        // of `31` ([`write_disc_patch`] stands it in the duel VRAM). Drawn
+        // of `31` (`system_patch::stand` puts it in the duel VRAM). Drawn
         // textured, each pixel modulates the patch texel by the colour the
         // walk reached there, as the GPU does; a fill precomputed at the
         // corners (`texel * colour / 128` per vertex) rounds a step off on
@@ -1108,17 +1113,16 @@ impl BakaDuelScene {
     ) {
         let mut changed = false;
         // PSX mode: the emitter's own point, whose depth is the cue's `SZ`.
-        let ground = self.gte.map(|g| {
-            let view = camera.view();
-            (
-                g,
-                legaia_render_kernels::gte::GteDrawCamera::from_field_view(&view, 1.0),
-            )
-        });
+        // Its corners are the grid's own coordinates (`0x801CEC70..0x801CECB8`)
+        // under the view's `TR`, not the focus's as the field's ground hands
+        // them.
+        let ground = self
+            .gte
+            .map(|g| (g, g.bones_at([0.0; 3], [0; 3], 1.0, &[([0; 3], [0; 3])])[0]));
         for i in floor {
             let c = match &ground {
-                Some((g, cam)) => {
-                    let e = cam.ground_eye_point(self.base[i].map(|c| c.round() as i16));
+                Some((g, bone)) => {
+                    let e = bone.eye_point(self.base[i].map(|c| c.round() as i16));
                     self.positions[i] = g.world_of_eye(e);
                     floor_cue_colour(e[2].clamp(0, 0xFFFF))
                 }
@@ -1153,7 +1157,14 @@ impl BakaDuelScene {
             if fight.seat_retired(slot) || suppressed {
                 self.collapse(shadow);
             } else {
-                self.place_disc(shadow, fight.fighter_position(slot));
+                // Retail's placement keeps the ticks' order against the round
+                // SM's push; the clean one keeps a disc under its fighter.
+                let at = if self.gte.is_some() {
+                    fight.disc_position(slot)
+                } else {
+                    fight.fighter_position(slot)
+                };
+                self.place_disc(shadow, at);
             }
             let Some(asset) = assets
                 .fighters
@@ -1189,13 +1200,18 @@ impl BakaDuelScene {
             );
             self.tint_fighter(range, fight.fighter_colour(slot));
             let mut drawn = [false; 2];
+            self.ghost_eye = fight.ghost_stand().map(|s| {
+                legaia_render_kernels::gte::ActorGtePlace::new(&s.view).eye_translation(s.at[slot])
+            });
             for (owner, frame) in fight.afterimages() {
                 if *owner != slot {
                     continue;
                 }
                 for pass in frame.passes.iter().filter(|p| p.drawn) {
                     let k = (pass.bit & 1) as usize;
-                    let f = (i32::from(pass.cursor), m.hold);
+                    // Its tick sets the clip's clamp bit (`+0x62 |= 8`,
+                    // `0x801D4AC4..0x801D4AD0`): the last keyframe holds.
+                    let f = (i32::from(pass.cursor), true);
                     let range = self.ghost[slot][k].clone();
                     let rec = asset.first_record + bo::ACTION_SPECIAL;
                     self.pose_range(
@@ -1460,7 +1476,11 @@ impl BakaDuelScene {
                 })
                 .collect();
             if bones.len() == parts {
-                let bones = g.bones_at(origin, [0, yaw as u16, 0], 1.0, &bones);
+                let turn = [0, yaw as u16, 0];
+                let bones = match self.ghost_eye.filter(|_| pass == PosePass::Ghost) {
+                    Some(tr) => g.bones_at_eye(tr, turn, &bones),
+                    None => g.bones_at(origin, turn, 1.0, &bones),
+                };
                 for i in range {
                     let v = self.base[i].map(|c| c.round() as i16);
                     let bone = bones.get(self.object_ids[i] as usize);
@@ -1980,7 +2000,7 @@ impl BakaDuelSurface {
 
 #[cfg(test)]
 mod floor_cue_tests {
-    use super::{floor_cue_colour, write_disc_patch};
+    use super::floor_cue_colour;
 
     /// `IR0 = SZ >> 2` from the near word `0xE0` toward black, unclamped
     /// past the far colour by the `mtc2` and bounded by the output clamp.
@@ -1996,21 +2016,6 @@ mod floor_cue_tests {
         let rows: Vec<u8> = (0..6).map(|k| floor_cue_colour(7456 + 1536 * k)).collect();
         assert_eq!(rows, [122, 101, 80, 59, 38, 17]);
         assert_eq!(floor_cue_colour(16672), 0);
-    }
-
-    /// The disc patch the ground discs sample: CLUT `0x7F84` entry `2` and
-    /// 4bpp index `2` over `(0..2, 0xF0..0xF2)` of page `(960, 256)`.
-    #[test]
-    fn the_disc_patch_stands_its_texel() {
-        let mut vram = psx_tim::Vram::new();
-        write_disc_patch(&mut vram);
-        let clut_x = (0x7F84 & 0x3F) * 16;
-        let clut_y = 0x7F84 >> 6;
-        assert_eq!((clut_x + 2, clut_y), (66, 510));
-        assert_eq!(vram.pixel(66, 510), 0xB9CE);
-        for v in 0xF0..=0xF2 {
-            assert_eq!(vram.pixel(960, 256 + v) & 0x0FFF, 0x0222, "row {v}");
-        }
     }
 }
 

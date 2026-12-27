@@ -775,19 +775,18 @@ pub fn enemy_menu_rows(
         if run == 1 {
             // Drop the final character (the per-instance letter), then
             // append the suffix.
-            let mut bytes = row.label.clone().into_bytes();
-            bytes.pop();
-            bytes.extend_from_slice(dedup_suffix.as_bytes());
-            row.label = String::from_utf8_lossy(&bytes).into_owned();
+            row.label.pop();
+            row.label.push_str(dedup_suffix);
             // Retail bumps the run counter a second time here, which is what
             // makes the *next* member take the increment arm.
             run += 1;
         } else {
-            let mut bytes = row.label.clone().into_bytes();
-            if let Some(last) = bytes.last_mut() {
-                *last = last.wrapping_add(1);
+            // The byte store `label[len - 1] += 1`.
+            if let Some(last) = row.label.pop() {
+                let bumped =
+                    u8::try_from(u32::from(last)).map_or(last, |b| b.wrapping_add(1).into());
+                row.label.push(bumped);
             }
-            row.label = String::from_utf8_lossy(&bytes).into_owned();
         }
         row.members += 1;
         row.x = row.x.wrapping_add(px);

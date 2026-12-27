@@ -6,6 +6,8 @@ use legaia_engine_battle::monster_catalog::{
 use legaia_engine_run_rules::rules::{
     CarrySet, Difficulty, Ironman, NgPlus, Randomizer, RunMode, RunRules,
 };
+use legaia_engine_run_rules::save::RunSave;
+use legaia_engine_run_rules::values::RunValues;
 
 // ---------------------------------------------------------------------------
 // Run rules (`world::run_rules`): every reader is the identity under the
@@ -53,16 +55,25 @@ fn retail_rules_leave_every_reader_alone() {
     assert_eq!(w.run_exp_permille(), 1500);
     assert_eq!(w.run_enemy_stat_permille(73), 2000);
     assert_eq!(w.run_enemy_attack_permille(), 3000);
-    assert_eq!(w.run_scale_gold(123), 123);
+    w.toggles.gold_rate_permille = 3000;
+    assert_eq!(w.run_gold_permille(), 3000);
     assert_eq!(w.run_scale_price(777), 777);
     assert_eq!(w.run_scale_heal(200), 200);
     assert_eq!(w.run_scale_ap(32), 32);
     assert!(!w.run_smart_monsters() && !w.run_no_escape() && w.run_battle_items_allowed());
     assert_eq!(w.run_encounter_rate_permille(), 1000);
     assert_eq!(
+        w.run_rules_save_block(Vec::new())
+            .and_then(|b| RunSave::decode(&b))
+            .map(|s| s.rules.values()),
+        Some(w.start_values()),
+        "a save made outside a run keeps what was played with"
+    );
+    w.toggles = Default::default();
+    assert_eq!(
         w.run_rules_save_block(Vec::new()),
         None,
-        "a retail run writes no block"
+        "a retail game writes no block"
     );
     assert_eq!(w.run_rules_summary(), None);
     let roll = EncounterRoll {
@@ -357,10 +368,10 @@ fn a_custom_run_at_hards_enemy_stats_raises_run_hard() {
     assert!(!flag(1300));
 }
 
-/// The run's AP amounts read over the session tweaks, under the difficulty's
-/// AP scale; at the original's rules the tweaks stand alone.
+/// The run's AP amounts are the ones read, under the difficulty's AP scale;
+/// outside a run the starting values stand.
 #[test]
-fn the_runs_ap_amounts_read_over_the_tweaks() {
+fn the_runs_ap_amounts_are_the_ones_read() {
     let mut w = one_member_world();
     assert_eq!((w.run_spirit_ap(), w.run_damage_ap()), (32, 100));
     w.toggles.spirit_ap = 64;
@@ -430,4 +441,147 @@ fn the_start_rules_seed_the_bag_and_the_warps() {
     assert_eq!(got, bag(&start(r.clone())), "a function of the seed");
     r.mode = RunMode::BossRush;
     assert_eq!(bag(&start(r)), [(0x77, 5)]);
+}
+
+fn doubled() -> RunValues {
+    RunValues {
+        exp_permille: 2000,
+        gold_permille: 1500,
+        ..RunValues::RETAIL
+    }
+}
+
+/// The EXP and gold one fight pays, in this world.
+fn spoils(w: &mut World) -> (u32, u32) {
+    let f = FormationDef::new(1000, vec![FormationSlot::new(7)]);
+    let r = w.apply_battle_loot(&f, &slime_catalog());
+    (r.xp, r.gold)
+}
+
+/// A New Game takes the starting values as its own; afterwards the rows'
+/// stored values no longer reach it, and a change to the run does.
+#[test]
+fn a_run_has_one_value_for_each_setting() {
+    let mut w = one_member_world();
+    let retail = spoils(&mut w);
+    w.toggles.exp_rate_permille = 2000;
+    w.begin_new_game();
+    w.actors[0].battle.hp = 100;
+    w.party.party_count = 1;
+    assert_eq!(w.run_values().exp_permille, 2000);
+    assert_eq!(spoils(&mut w).0, retail.0 * 2, "once, not twice");
+    // The stored starting value is for the next run.
+    w.toggles.exp_rate_permille = 5000;
+    w.toggles.smarter_monster_targeting = true;
+    assert_eq!(w.run_values().exp_permille, 2000);
+    assert!(!w.run_smart_monsters());
+    w.set_run_values(RunValues {
+        exp_permille: 1000,
+        ..w.run_values()
+    });
+    assert!(w.run_rules.rules.is_retail());
+    assert_eq!(w.run_values(), RunValues::RETAIL, "a retail run stays one");
+    assert_eq!(spoils(&mut w).0, retail.0);
+    // Back at the title nothing is in play.
+    w.leave_run();
+    assert_eq!(w.run_values().exp_permille, 5000);
+}
+
+/// A run on a preset reads the preset's values whatever the rows say, and
+/// changing one keeps the others and says Custom.
+#[test]
+fn a_change_in_a_preset_run_makes_it_custom() {
+    let mut w = one_member_world();
+    w.toggles.enemy_stat_permille = 2000;
+    w.run_rules.rules = rules(Difficulty::Hard);
+    assert_eq!(w.run_enemy_stat_permille(30), 1350);
+    let hard = w.run_values();
+    w.set_run_values(RunValues {
+        gold_permille: 2000,
+        ..hard
+    });
+    assert_eq!(w.run_rules.rules.difficulty, Difficulty::Custom);
+    assert_eq!(w.run_enemy_stat_permille(30), 1350);
+    assert_eq!(w.run_scale_price(1000), 1250);
+    w.set_run_values(hard);
+    assert_eq!(w.run_rules.rules.difficulty, Difficulty::Hard);
+}
+
+/// The block an earlier version wrote: Easy, no settled mark.
+fn old_easy_block() -> Vec<u8> {
+    RunSave {
+        rules: rules(Difficulty::Easy),
+        ..Default::default()
+    }
+    .encode()
+    .expect("a ruled run writes a block")
+}
+
+/// A save from the time the rows multiplied the rules keeps its effective
+/// values: folded once on load, saved with the mark, never folded again;
+/// another old save, and one from before the change, fold on their own.
+#[test]
+fn an_old_save_takes_the_multiplied_options_in_once() {
+    let mut w = one_member_world();
+    w.toggles.carried_values = Some(doubled());
+    let old = old_easy_block();
+    let easy = rules(Difficulty::Easy).values();
+    w.run_rules_load_block(Some(&old));
+    let folded = w.run_values();
+    assert_eq!(folded.exp_permille, easy.exp_permille * 2);
+    assert_eq!(folded.gold_permille, easy.gold_permille / 2 * 3);
+    assert_eq!(folded.enemy_stat_permille, easy.enemy_stat_permille);
+    let new = w.run_rules_save_block(Vec::new()).expect("a block");
+    // Loaded again, and quit without saving: the same values each time.
+    for block in [&new, &old, &old, &new] {
+        w.run_rules_load_block(Some(block));
+        assert_eq!(w.run_values(), folded);
+    }
+    // A save of the original's rules had the rows on top as well.
+    w.run_rules_load_block(None);
+    assert_eq!(w.run_values(), doubled());
+    // A machine that never set the rows takes nothing in.
+    let mut other = one_member_world();
+    other.run_rules_load_block(Some(&new));
+    assert_eq!(other.run_values(), folded);
+    other.run_rules_load_block(Some(&old));
+    assert_eq!(other.run_values(), easy);
+}
+
+/// A run put back to the original's values stays there: its save carries the
+/// mark although its rules are the retail ones.
+#[test]
+fn a_run_put_back_to_retail_is_not_folded_again() {
+    let mut w = one_member_world();
+    w.toggles.carried_values = Some(doubled());
+    w.run_rules_load_block(None);
+    w.set_run_values(RunValues::RETAIL);
+    let block = w.run_rules_save_block(Vec::new()).expect("the mark");
+    w.run_rules_load_block(Some(&block));
+    assert_eq!(w.run_values(), RunValues::RETAIL);
+    // A new run on the same machine is settled from the start.
+    w.begin_new_game();
+    let block = w.run_rules_save_block(Vec::new()).expect("the mark");
+    w.run_rules_load_block(Some(&block));
+    assert_eq!(w.run_values(), RunValues::RETAIL);
+    // The mark survives a machine that never had the options.
+    let mut other = one_member_world();
+    other.run_rules_load_block(Some(&block));
+    assert_eq!(other.run_rules_save_block(Vec::new()), Some(block));
+}
+
+/// The retail mode holds the old options off, as it always did, and leaves
+/// the save as it was for a later session.
+#[test]
+fn retail_mode_neither_folds_nor_marks_an_old_save() {
+    let mut w = one_member_world();
+    w.toggles.carried_values = Some(doubled());
+    w.toggles.pin_retail();
+    let old = old_easy_block();
+    w.run_rules_load_block(Some(&old));
+    assert_eq!(w.run_values(), rules(Difficulty::Easy).values());
+    assert_eq!(w.run_rules_save_block(Vec::new()), Some(old));
+    w.run_rules_load_block(None);
+    assert_eq!(w.run_values(), RunValues::RETAIL);
+    assert_eq!(w.run_rules_save_block(Vec::new()), None);
 }

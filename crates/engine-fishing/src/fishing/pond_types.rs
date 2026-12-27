@@ -268,6 +268,9 @@ pub struct PondSession {
     /// Run each frame on the step its cost gives ([`super::PondPacer`]);
     /// off, every frame runs on the floor ([`VENUE_FRAME_STEP`]).
     pub(super) frame_cost: bool,
+    /// The frames cost what a console's do
+    /// ([`super::pacing::CONSOLE_WORK_PER_MILLE`]), not PCSX-Redux's.
+    pub(super) console_cost: bool,
     /// A harness's word on the next vsync ([`PondSession::seat_frame`]).
     pub(super) seated_frame: Option<Option<u8>>,
     /// The catch HUD's words as the last frame found them

@@ -6,18 +6,18 @@
 
 <section class="doc-section" id="install">
   <h2>Starting an encounter</h2>
-  <p>An encounter starts from a field entity, called the <em>carrier</em> here. When the carrier's state reaches 1, the entity tick copies a formation into a global cell and launches the battle in the same tick.</p>
+  <p>An encounter starts from a field entity, called the <em>carrier</em> here. When the carrier's state reaches 1, the entity tick copies a formation into a global cell and starts the battle in the same tick.</p>
   <h3 id="install-steps">Formation install</h3>
   <p>The install body is at <code>0x801DA620..0x801DA678</code>, inside the entity tick (jump table <code>0x801CEC28</code> on <code>entity[+0x8A]</code>):</p>
   <ol>
         <li>Clear the formation array <code>0x8007BD0C..0x8007BD0F</code> (slots 3, 2, 1, then 0 - slot 0 in the delay slot of <code>JAL 0x801DE190</code>).</li>
         <li><code>monster_count = entity[+0x94][+3]</code>.</li>
         <li>Copy <code>entity[+0x94][+4 ..+4+count]</code> into the cell byte-for-byte; clear <code>entity[+0x94]</code>, set <code>entity[+0x88] = 0</code>, <code>entity[+0x8A] = 2</code>.</li>
-        <li>Fall through the case-2/3 arm: <code>_DAT_8007B83C = 8</code>, <code>entity[+0x8A] = 4</code>, clear bit <code>0x80000</code> of <code>_DAT_8007C364[+0x10]</code> (the player context, corpus-stable at <code>0x80083794</code>).</li>
+        <li>Continue with the code of states 2 / 3: <code>_DAT_8007B83C = 8</code>, <code>entity[+0x8A] = 4</code>, clear bit <code>0x80000</code> of <code>_DAT_8007C364[+0x10]</code> (the player context, at <code>0x80083794</code> in every capture).</li>
       </ol>
   <p>The adjacent byte <code>0x8007BD11</code> selects the battle-data PROT entry (<code>0x367</code> or <code>0x36D</code>).</p>
-  <h3 id="install-arming">Arming</h3>
-  <p>The random roll <code>FUN_801D9E1C</code> sets <code>+0x88</code> / <code>+0x8A</code> / <code>+0x94</code> from the rolled formation index. Op <code>3E FF &lt;row&gt;</code> sets the state and the pointer from the row it names (<code>0x801E0740</code>, <code>0x801E0770</code>). The field VM's halt opcodes also store to <code>+0x94</code>, but what they store is their own opcode pointer, which starts no fight (<a href="../formats/encounter.html#inline-install">the halts</a>).</p>
+  <h3 id="install-arming">### Setting the carrier state</h3>
+  <p>The random roll <code>FUN_801D9E1C</code> sets <code>+0x88</code> / <code>+0x8A</code> / <code>+0x94</code> from the rolled formation index. Op <code>3E FF &lt;row&gt;</code> sets the state and the pointer for the given row (<code>0x801E0740</code>, <code>0x801E0770</code>). The field VM's halt opcodes also store to <code>+0x94</code>, but they store their own opcode pointer, which does not start a fight (<a href="../formats/encounter.html#inline-install">the halts</a>).</p>
   <p>The entity is the scene's system context (id <code>0xFB</code>, bound to the descriptor <code>0x80073EA0</code> at scene load) and not the player. The tick is reached through that descriptor and never by a direct <code>jal</code>. The call to <code>FUN_800243F0</code> in state 0 is the per-frame BGM/asset poller and not a location lookup.</p>
 </section>
 
@@ -38,7 +38,7 @@
   <p>The Sebucus and Karisto values are two region records and not two ends of one zoom axis. A model with a single zoom axis frames <code>map01</code> from well above retail's camera.</p>
   <h3 id="axis-convention">Pad directions and world axes</h3>
   <p>In retail, Up walks Z+ and Right walks X+ when the rotation count is zero. <code>FUN_800467E8</code> looks the direction nibble (<code>pad &amp; 0xF000</code>) up in the ring at <code>DAT_800766FC</code> (<code>1000, 3000, 2000, 6000, 4000, C000, 8000, 9000</code>), adds the octant count at <code>gp + 0x2D8</code>, masks <code>&amp; 7</code>, and writes the entry back over the pad bits. The step arms of <code>FUN_801D01B0</code> then fix the axes: <code>0x1000</code> = Z+, <code>0x4000</code> = Z-, <code>0x2000</code> = X+, <code>0x8000</code> = X-.</p>
-  <p>Retail's yaw-0 camera looks down +Z; the port's <code>world_map_camera_mvp</code> puts the eye on +X, so its azimuth-0 Up walks -X. A single-axis sign flip turns the frame from a rotation into a reflection, so the projection and the pad-to-axis mapping have to change together.</p>
+  <p>Retail's yaw-0 camera looks along +Z; the port's <code>world_map_camera_mvp</code> puts the eye on +X, so its azimuth-0 Up walks -X. Flipping the sign of one axis turns the rotation into a reflection, so the projection and the pad-to-axis mapping have to be changed together.</p>
   <p>In the port these are <code>tick_world_map</code>, <code>step_world_map_locomotion</code>, <code>live_world_map_tick</code>, <code>set_world_map_regions</code> (the region roll), <code>World::advance_with_collision</code> and <code>World::world_map_camera_relative_bits</code>.</p>
 </section>
 
@@ -46,43 +46,44 @@
   <h2>Entrances, conditions and NPCs</h2>
   <p>When the port loads a kingdom it reads every entrance and character from the disc's own records.</p>
   <h3 id="classifying-the-entity-kind-from-its-script">Actor placements</h3>
-  <p>The kind of a placed actor is read off its script. Partition-1 records (<code>ManFile::actor_placements</code>) are <code>[u8 N][N x 2 locals][model][anim_id][tile_x][tile_z][script]</code>, and <code>classify_placements</code> sorts them:</p>
+  <p>The kind of a placed actor is determined from its script. Partition-1 records (<code>ManFile::actor_placements</code>) are <code>[u8 N][N x 2 locals][model][anim_id][tile_x][tile_z][script]</code>, and <code>classify_placements</code> sorts them:</p>
   <ul class="bullets">
-  <li>a genuine door warp (base <code>0x3E</code>, <code>op0</code> in <code>100..=106</code>, not extended) is a <strong>Portal</strong> to scene-type <a href="../reference/glossary.html#t-overlay">overlay</a> <code>op0 - 100</code>;</li>
+  <li>a real door warp (base <code>0x3E</code>, <code>op0</code> in <code>100..=106</code>, not extended) is a <strong>Portal</strong> to scene-type <a href="../reference/glossary.html#t-overlay">overlay</a> <code>op0 - 100</code>;</li>
   <li>an inline <code>0x1F</code> text block or a scripted-battle install (<code>op0 &lt; 100</code>) is an <strong>NPC</strong>;</li>
   <li>anything else is Plain.</li>
   </ul>
-  <p>Twelve placements on the disc are genuine portals: seven in <code>koin1</code> and one each in <code>koin3</code>, <code>balden</code>, <code>balden2</code>, <code>map02</code> and <code>map03</code>. <code>balden2</code>&rsquo;s is in a streamed MAN, so a count over the scene bundles alone finds eleven. <code>map01</code> has none, so its entrances come from walk-on triggers.</p>
+  <p>Twelve placements on the disc are real portals: seven in <code>koin1</code> and one each in <code>koin3</code>, <code>balden</code>, <code>balden2</code>, <code>map02</code> and <code>map03</code>. The one in <code>balden2</code> is in a streamed MAN, so a count over the scene bundles alone finds eleven. <code>map01</code> has none, so its entrances come from walk-on triggers.</p>
   <h3 id="entrance-records">Entrances</h3>
-  <p>An entrance is a <code>.MAP</code> tile trigger that names a P2 record whose <code>0x3F</code> op holds the destination and arrival tile. <code>man_field_scripts::overworld_portal_sites</code> joins the three and decodes the op-<code>0x70</code> conditional pair as <code>ConditionalDest</code>. <code>enter_world_map_scene</code> runs each record through <code>partition2_record_gates</code> / <code>World::p2_record_gates_pass</code> (retail <code>FUN_8003BDE0</code>) and installs an <code>OverworldPortal</code> only when the gate passes.</p>
-  <p><code>auto_engage_world_map_portals</code> drives a matching Idle portal to its transition state once per visit, and <code>SceneHost::tick</code> drains the <code>WorldMapTransition</code>. An <code>OverworldPortal</code> loads its scene and puts the player on the arrival tile; a door portal resolves through <code>MapIdResolver</code>.</p>
-  <p>On the crossing tick the host also runs the entrance record's exit fade (<code>34 05 FF FF FF 41 00</code>), and the player stands still until the scene loads. A retail film of the same crossing shows the engaged bit up and the fade's actor installed on the crossing <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a>, the frame black 33 vsyncs later, and MAIN INIT about 76 vsyncs after it.</p>
-  <p><code>SceneHost::dispatch_walk_on_trigger</code> runs in world-map mode too. It leaves portal records to the entity SM and spawns other records as cutscene timelines, so that their C1 one-shot latch holds.</p>
+  <p>An entrance is a <code>.MAP</code> tile trigger that points to a P2 record whose <code>0x3F</code> op contains the destination and arrival tile. <code>man_field_scripts::overworld_portal_sites</code> joins the three and decodes the op-<code>0x70</code> conditional pair as <code>ConditionalDest</code>. <code>enter_world_map_scene</code> runs each record through <code>partition2_record_gates</code> / <code>World::p2_record_gates_pass</code> (retail <code>FUN_8003BDE0</code>) and installs an <code>OverworldPortal</code> only when the conditions are met.</p>
+  <p><code>auto_engage_world_map_portals</code> moves a matching Idle portal to its transition state once per visit, and <code>SceneHost::tick</code> processes the <code>WorldMapTransition</code>. An <code>OverworldPortal</code> loads its scene and puts the player on the arrival tile; a door portal resolves through <code>MapIdResolver</code>.</p>
+  <p>On the crossing tick the host also runs the entrance record's exit fade (<code>34 05 FF FF FF 41 00</code>), and the player stands still until the scene loads. A retail film of the same crossing shows the engaged bit set and the fade's actor installed on the crossing <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a>, the frame black 33 vsyncs later, and MAIN INIT about 76 vsyncs after it.</p>
+  <p>Some entrances play a scene first. <code>map03</code> <code>P2[13]</code>, the door to the Soren camp, flies the party there for about twenty seconds before its <code>0x3F</code>. The host checks the record's path (<code>RecordPathTrace::staged</code>) and runs such a record as the scene's timeline; its own scene change then leaves the overworld.</p>
+  <p><code>SceneHost::dispatch_walk_on_trigger</code> runs in world-map mode too. It leaves portal records to the entity SM and spawns other records as cutscene timelines, so that their C1 one-shot flag works.</p>
   <h3 id="talk-to-the-action-button">Talking</h3>
   <p>The action button works on the overworld as in a town, because the overworld runs the field overlay's pad controller (<code>FUN_801D01B0</code>). Its interaction probe <code>FUN_801CF9F4</code> tests one point 64 units ahead of the player against a &plusmn;72 box around every placed actor, and the dialog SM <code>FUN_80039B7C</code> resumes the touched placement's record past its spawn section.</p>
   <p>The port's <code>tick_world_map</code> runs that path (<code>world_map_record_talk_slot</code> &rarr; <code>trigger_field_interact</code> &rarr; <code>drive_inline_dialogue</code>) against the placements' live positions. The simplified-dialogue mode opens an NPC entity's inline text on confirm within one tile of its static spawn. The <a href="world-map-case-notes.html#fishing-signboards">fishing signboards</a> are talk-to records of this kind.</p>
   <h3 id="flag-writers">Story-flag writers</h3>
   <ul class="bullets">
-  <li><code>0x142</code> is set by plain <code>51 42</code> script bytes in <code>rikuroa</code>'s streaming-carrier MAN, in the post-victory record P2[50], which its own gate lets run once, and set again on entry by <code>dolk2</code> P1[0]. Four further records carry the same op as rows of a <strong>developer flag menu</strong>, so an opcode count credits six writers where two exist. The engine reaches it through the boss-stager record.</li>
-  <li><code>0x225</code> (the <code>town01</code> opening one-shot) is set by <code>town01</code> P2[3] itself, with a <code>52 25</code> at body <code>+0x3</code>. The record&rsquo;s own gate lists the flag, so it runs once.</li>
-  <li><code>0x482</code> (mist walls) has <strong>no</strong> script writer in either the field-VM census or the motion-VM census, so it is taken to be a direct code path in an overlay (<a href="../tooling/spine-flag-writers-capture.html">capture runbook</a>).</li>
+  <li><code>0x142</code> is set by plain <code>51 42</code> script bytes in <code>rikuroa</code>'s streaming MAN, in the post-victory record P2[50], which can run only once because of its own gate, and set again on entry by <code>dolk2</code> P1[0]. Four further records contain the same op as rows of a <strong>developer flag menu</strong>, so an opcode count finds six writers although there are only two. The engine sets it through the record that starts the boss fight.</li>
+  <li><code>0x225</code> (the <code>town01</code> opening one-shot) is set by <code>town01</code> P2[3], with a <code>52 25</code> at body <code>+0x3</code>. The record&rsquo;s own gate lists the flag, so it runs once.</li>
+  <li><code>0x482</code> (mist walls) has <strong>no</strong> script writer in either the field-VM census or the motion-VM census, so it is probably written directly by code in an overlay (<a href="../tooling/spine-flag-writers-capture.html">capture runbook</a>).</li>
   </ul>
-  <p>Two earlier readings are wrong: "<code>dolk2</code> is reached from a dungeon interior" (it is the same hub entrance selected by <code>0x142</code>), and "<code>0x482</code> is set in the <code>other7</code> block" (a script walk that had lost its place in SJIS text). More on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
+  <p>Two older statements are wrong: "<code>dolk2</code> is reached from a dungeon interior" (it is the same hub entrance selected by <code>0x142</code>), and "<code>0x482</code> is set in the <code>other7</code> block" (the decoder had lost its place in SJIS text). More on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
   <h3 id="sidecar-instruments">Reading the sidecar doors</h3>
-  <p>Five scenes keep their exits in a second trigger table, and a decoder has to meet three conditions to find them:</p>
+  <p>Five scenes have their exits in a second trigger table. To find them, a decoder must:</p>
   <ul class="bullets">
-  <li><strong>Walk each record on its own.</strong> A script walk that reads a partition as one stream loses its place inside the first long block of dialogue text and never reaches ops several kilobytes deeper.</li>
-  <li><strong>Do not cap the tile sweep.</strong> The sidecar's rows sort after the map's, and <code>uru</code>'s exit band is the 63rd of its 118 walk-on tiles.</li>
-  <li><strong>Wait long enough after stepping on a tile.</strong> These records spend hundreds of frames in explicit waits, or run a boss fight first.</li>
+  <li><strong>Decode each record separately.</strong> A decoder that reads a partition as one stream loses its place inside the first long block of dialogue text and never reaches ops several kilobytes deeper.</li>
+  <li><strong>Not limit the number of tiles.</strong> The sidecar's rows come after the map's, and <code>uru</code>'s exit band is the 63rd of its 118 walk-on tiles.</li>
+  <li><strong>Wait long enough after the player steps on a tile.</strong> These records spend hundreds of frames in explicit waits, or run a boss fight first.</li>
   </ul>
   <p>A live capture confirms that the search continues into the sidecar. Walking four tiles north from Uru Mais's own arrival tile under an emulator probe spawns record 42 and calls the scene-change routine with <code>MAP03</code>, returning into the field VM's <code>0x3F</code> arm, and that tile exists only in the sidecar.</p>
 </section>
 
 <section class="doc-section" id="overlay-leaves" data-doc-sub="top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers">
   <h2>Overlay terrain renderers</h2>
-  <p>Overworld meshes are drawn by overlay copies of the executable's renderers, which add a distance haze and bend the ground over the horizon. The per-primitive dispatcher picks its emit function from one of two tables, chosen by a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag. With the world-map overlay loaded, the overlay table's eight depth-cued slots point at the copies.</p>
+  <p>Overworld meshes are drawn by overlay copies of the executable's renderers, which add a distance haze and curve the ground at the horizon. The per-primitive dispatcher picks its emit function from one of two tables, chosen by a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag. With the world-map overlay loaded, the overlay table's eight depth-cued slots point at the copies.</p>
   <div class="table-wrap"><table class="data-table">
-    <thead><tr><th>Flag</th><th>Table</th><th>Banks</th><th>Lives in</th></tr></thead>
+    <thead><tr><th>Flag</th><th>Table</th><th>Banks</th><th>Location</th></tr></thead>
     <tbody>
       <tr><td>clear</td><td><code>0x8007657C</code></td><td>4 (alpha offset 0 / 50 / A0 / F0)</td><td>SCUS</td></tr>
       <tr><td>set</td><td><code>0x801F8968</code></td><td>1 (the alpha offset is skipped)</td><td>world-map overlay</td></tr>
@@ -102,21 +103,21 @@
           <tr><td>19</td><td><code>0x80043F10</code></td><td><code>0x801F8690</code></td><td>dpct + dpcs (FT4 / GT4)</td></tr>
         </tbody>
       </table></div>
-  <p>Each overlay leaf also bends every corner's screen Y by the curvature table entry its own depth indexes, after the back-face test and the ordering-table depth. The executable's four lit handlers never bend, and no overworld mesh reaches them. <code>mednafen-state prim-dispatch-table</code> decodes both tables from a <a href="../reference/glossary.html#t-save-state">save state</a>.</p>
+  <p>Each overlay leaf also shifts every corner's screen Y by the curvature table entry for its depth, after the back-face test and the ordering-table depth. The executable's four lit handlers do not apply the curvature, and no overworld mesh uses them. <code>mednafen-state prim-dispatch-table</code> decodes both tables from a <a href="../reference/glossary.html#t-save-state">save state</a>.</p>
   <h3 id="finding-the-leaves">Finding these routines</h3>
-  <p>Static searches miss them for three reasons: the GP0 command byte comes from a descriptor table and not an immediate, an overlay capture that stops at <code>0x801F0000</code> clips every leaf, and the horizon emitter is called by a direct <code>jal</code> from SCUS that a sweep of the overlay alone does not see. Capture the overlay with the wide window <code>0x801C0000..0x801F9000</code>.</p>
+  <p>Static searches do not find them, for three reasons: the GP0 command byte comes from a descriptor table and not an immediate, an overlay capture that ends at <code>0x801F0000</code> does not contain them, and the horizon emitter is called by a direct <code>jal</code> from SCUS that a search of the overlay alone does not find. Capture the overlay with the wide window <code>0x801C0000..0x801F9000</code>.</p>
   <h3 id="leaf-comparison">Comparison with the port</h3>
-  <p><code>retail-exec</code>&rsquo;s <code>world_map_prim_leaves</code> runs all eight leaves through <code>FUN_80043390</code> with the overworld bit up and the GTE seeded, and compares every linked packet with the kernels behind the hosts&rsquo; PSX-mode mesh stages:</p>
+  <p><code>retail-exec</code>&rsquo;s <code>world_map_prim_leaves</code> runs all eight leaves through <code>FUN_80043390</code> with the overworld bit set and the GTE initialised, and compares every linked packet with the kernels used by the hosts' PSX-mode mesh stages:</p>
   <ul class="bullets">
   <li><strong>Curvature.</strong> Each corner&rsquo;s <code>SY</code> is bent by the entry its own <code>SZ</code> indexes (<code>curvature_closed_form</code>).</li>
-  <li><strong>Colour.</strong> Every packet colour is cued at the GTE&rsquo;s precision (<code>dpcs_channel</code>). The level is loaded into <code>IR0</code> unclamped: <code>0x1000</code> under a non-zero mode byte is <code>0x1001</code>.</li>
+  <li><strong>Colour.</strong> The depth cue is applied to every packet colour at the GTE's precision (<code>dpcs_channel</code>). The level is loaded into <code>IR0</code> unclamped: <code>0x1000</code> under a non-zero mode byte is <code>0x1001</code>.</li>
   <li><strong>Near and off-screen tests.</strong> The near reject uses the unbent <code>AVSZ</code> or the farthest corner, and the off-screen test <code>FUN_80044798</code> the bent corners, for kinds 14..19 only.</li>
   <li><strong>Winding.</strong> The winding test reads the <strong>unbent</strong> corners, masked by the dispatcher&rsquo;s double-sided word. A triangle is kept on <code>NCLIP &gt;= 0</code>; quads 13, 15 and 17 on a first half <code>&gt; 0</code> or a second half <code>&lt; 0</code> (<code>blez</code> / <code>bgez</code>); quad 19 on <code>&gt;= 0</code> or <code>&lt;= 0</code> (<code>bltz</code> / <code>bgtz</code> at <code>0x801F8740</code> / <code>0x801F8774</code>).</li>
   </ul>
   <h3 id="unbent-winding">Back faces in the port</h3>
-  <p>The hosts test the unbent corners, as retail does. On the bent corners about one random primitive in twenty reads its winding the other way, so a host that culled the triangle it rasterises would drop or keep a different few. Under the world-map object pass&rsquo;s <code>NCLIP</code> (<code>camera_frame::world_map_object_nclip</code>, on both hosts) and an overworld bend, the vertex stage projects each corner without the bend (<code>overworld_unbent_winding</code> natively, <code>overworldUnbentWinding</code> on the play page), rejects a triangle that faces away and a quad whose halves both do, and tells the fragment stage to keep the rest whatever their bent winding. An edge-on half is left to the rasteriser&rsquo;s winding.</p>
+  <p>The hosts test the unbent corners, as retail does. With the bent corners, about one random primitive in twenty has the opposite winding, so a host that culled the triangle it rasterises would drop or keep the wrong ones. Under the world-map object pass&rsquo;s <code>NCLIP</code> (<code>camera_frame::world_map_object_nclip</code>, on both hosts) and an overworld bend, the vertex stage projects each corner without the bend (<code>overworld_unbent_winding</code> natively, <code>overworldUnbentWinding</code> on the play page), rejects a triangle that faces away and a quad whose halves both do, and tells the fragment stage to keep the rest regardless of their bent winding. For an edge-on half the rasteriser's winding decides.</p>
   <h3 id="ground-cell-rules">Ground cells</h3>
-  <p><code>FUN_801F89B8</code> draws the ground and has rules of its own (<code>overworld_ground_link</code>). It bends <code>SXY</code> before its <code>NCLIP</code>, and drops a cell whose <code>(x + 1, z)</code> corner is nearer than <code>SZ = 0x40</code> or whose halves both face away on the bent corners (<code>0x801F8CFC..0x801F8D78</code>). Its off-screen test is the rasteriser&rsquo;s own clip. Both hosts&rsquo; vertex stages apply the near and winding drops per ground cell on the overworld.</p>
+  <p><code>FUN_801F89B8</code> draws the ground and has different rules (<code>overworld_ground_link</code>). It bends <code>SXY</code> before its <code>NCLIP</code>, and drops a cell whose <code>(x + 1, z)</code> corner is nearer than <code>SZ = 0x40</code> or whose halves both face away on the bent corners (<code>0x801F8CFC..0x801F8D78</code>). Off-screen cells are clipped by the rasteriser. Both hosts&rsquo; vertex stages apply the near and winding drops per ground cell on the overworld.</p>
 </section>
 
 <section class="doc-section" id="frame-dispatch" data-doc-sub="per-frame-dispatch-scus-resident">
@@ -129,26 +130,26 @@
 8001675c  bne   v1, v0, 0x8001676c
 80016764  jal   0x801d7ea0             ; horizon emitter</code></pre>
   <h3 id="horizon-emitter">Horizon emitter</h3>
-  <p>The horizon emitter <code>FUN_801D7EA0</code> draws a full-screen ripple, and only three scenes use it (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>). Each band copies display row <code>i</code> to a scratch row, clears the row, and draws the copy back stretched across <code>x_a .. x_c</code>, so it warps everything sorted deeper than its layer and leaves the text alone. If the gate <code>_DAT_801F351C</code> is set, the emitter:</p>
+  <p>The horizon emitter <code>FUN_801D7EA0</code> draws a full-screen ripple, and only three scenes use it (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>). Each band copies display row <code>i</code> to a scratch row, clears the row, and draws the copy back stretched across <code>x_a .. x_c</code>, so it distorts everything sorted deeper than its layer but not the text. If the gate <code>_DAT_801F351C</code> is set, the emitter:</p>
   <ol class="bullets">
     <li>clears the gate;</li>
     <li>advances the angle <code>_DAT_801F3518 += DAT_1F800393 * _DAT_801F3524</code>;</li>
     <li>loops 224 times emitting two POLY_FT4 (cmd <code>0x2C808080</code>, chain tag <code>0x9000000</code>) plus one small prim per step, vertices projected through the sine LUT at <code>0x8007B81C</code> with <code>_DAT_801F3520</code> and its 4/5 as scale moduli.</li>
   </ol>
-  <p>The gate is armed by <code>FUN_801D1344</code> (reads <code>_DAT_8007BCD0/D4/D8</code>) &rarr; <code>FUN_801D8258</code> (writes the gate + <code>_DAT_801F3520/24/28</code>). Field-VM op <code>0x4C</code> nibble 4, subs A / B / C, write or ramp the three words.</p>
-  <p>The world keeps the three words in every field scene with their ramps (<code>World::field_ripple</code>) and arms the emitter each field game frame in retail&rsquo;s order: the arm off the words the previous frame left, then the ramp scheduler, which counts <code>DAT_1F800393</code> vsyncs a frame, then the scripts. A PCSX-Redux trace of <code>ropeway</code>&rsquo;s words and the emitter&rsquo;s registers matches frame for frame. The rows go to a row-warp pass on both hosts (<code>Renderer::set_field_ripple</code>, the page&rsquo;s <code>webgl-field-ripple.js</code>), under the screen layers and the HUD, in clean and PSX mode.</p>
+  <p>The gate is set by <code>FUN_801D1344</code> (reads <code>_DAT_8007BCD0/D4/D8</code>) &rarr; <code>FUN_801D8258</code> (writes the gate + <code>_DAT_801F3520/24/28</code>). Field-VM op <code>0x4C</code> nibble 4, subs A / B / C, write or ramp the three words.</p>
+  <p>The world keeps the three words in every field scene with their ramps (<code>World::field_ripple</code>) and runs the emitter each field game frame in retail's order: first the gate is set from the words of the previous frame, then the ramp scheduler runs, which counts <code>DAT_1F800393</code> vsyncs a frame, and then the scripts. A PCSX-Redux trace of <code>ropeway</code>&rsquo;s words and the emitter&rsquo;s registers matches frame for frame. The rows go to a row-warp pass on both hosts (<code>Renderer::set_field_ripple</code>, the page&rsquo;s <code>webgl-field-ripple.js</code>), under the screen layers and the HUD, in clean and PSX mode.</p>
   <p>Each band redraws its own row. Band <code>i</code> copies VRAM row <code>band_off + i</code> and draws at <code>y = i - 4</code> under the field&rsquo;s draw offset <code>(0, 4)</code>, which is the same row, and the <code>ropeway</code> shots confirm it (no row offset fits best).</p>
-  <p>Some dumps print these two routines <code>0xE818</code> too low, as <code>0x801C2B2C</code> (the wrapper) and <code>0x801C9688</code> (the emitter). They are the same bodies, because PSX overlays are not relocated.</p>
+  <p>Some dumps print these two routines <code>0xE818</code> too low, as <code>0x801C2B2C</code> (the wrapper) and <code>0x801C9688</code> (the emitter). They are the same functions, because PSX overlays are not relocated.</p>
   <h3 id="sky-band">Sky band</h3>
   <p><code>FUN_801F73E4</code> (PROT 0901) draws the sky. The terrain sweep <code>FUN_801F69D8</code> calls it first, unconditionally, so every overworld frame draws it into the farthest ordering-table bucket and the terrain draws over it.</p>
   <ul class="bullets">
   <li><strong>Placement.</strong> It zeroes the yaw word, rebuilds the view, and projects <code>(0, 0, 10000)</code> from the raw eye position; the result&rsquo;s screen Y is the camera&rsquo;s horizon row, and the band&rsquo;s top edge sits 16 pixels below it.</li>
   <li><strong>Sprites.</strong> Five 128&times;128 <code>SPRT</code>s alternate the two tiles of the 8bpp page at <code>(512, 256)</code> (CLUT <code>0x7A80</code>, the kingdom bundle&rsquo;s 256-colour TIM), scrolled by <code>((sx + playerX / 64 + yaw) &amp; 0xFF) - 0xFF</code> and darkened from <code>0x808080</code> to <code>0x404040</code> once system flag <code>0x14C</code> is set.</li>
   <li><strong>Visibility.</strong> At the walk camera&rsquo;s pitch the terrain hides most of it. It shows where the visible-tile window or a coast leaves the top of the frame open.</li>
-  <li><strong>Port.</strong> Both resident overworld states&rsquo; packets reproduce exactly, and the port draws the band on <a href="../reference/glossary.html#t-host">both hosts</a>, depth-tested at the far plane. A sprite on the second tile reads down to the page&rsquo;s last row, so its <code>v + h</code> is <code>256</code>, one past a byte. The port draws its rows but the last as one quad ending on texel row <code>255</code> and the last row on <code>255</code> alone; one quad held at <code>255</code> would read every row a texel short (<code>map01_tree_revival_cutscene</code>&rsquo;s middle sprite).</li>
+  <li><strong>Port.</strong> The port reproduces the packets of both overworld save states exactly. It draws the band on <a href="../reference/glossary.html#t-host">both hosts</a>, depth-tested at the far plane. A sprite on the second tile reads down to the page&rsquo;s last row, so its <code>v + h</code> is <code>256</code>, one past a byte. The port draws its rows but the last as one quad ending on texel row <code>255</code> and the last row on <code>255</code> alone; one quad held at <code>255</code> would read every row a texel short (<code>map01_tree_revival_cutscene</code>&rsquo;s middle sprite).</li>
   </ul>
   <h3 id="pass-iterator">Actor passes</h3>
-  <p>Each frame <code>FUN_8002519C</code> ticks the actors on five linked lists, with heads at <code>_DAT_8007C34C..+0x20</code>. Per node, bit <code>0x8</code> of <code>+0x10</code> takes an early return; otherwise it <code>jalr</code>s the tick at <code>+0x0C</code>.</p>
+  <p>Each frame <code>FUN_8002519C</code> ticks the actors on five linked lists, with heads at <code>_DAT_8007C34C..+0x20</code>. A node with bit <code>0x8</code> of <code>+0x10</code> set is skipped; otherwise its tick at <code>+0x0C</code> is called with <code>jalr</code>.</p>
   <div class="table-wrap"><table class="data-table">
         <thead><tr><th>Offset</th><th>Type</th><th>Role</th></tr></thead>
         <tbody>
@@ -166,28 +167,28 @@
   <p>The render dispatcher <code>FUN_8001ADA4</code> then draws each actor according to its render mode:</p>
   <ul class="bullets">
   <li><strong>Case 4</strong> splits on <code>actor[+0x9E]</code>: <code>0x4000</code> &rarr; <code>FUN_8002A5A4</code>, <code>0x2000</code> &rarr; overlay <code>FUN_801CFA48</code>, else <code>FUN_80028158</code>.</li>
-  <li><strong>Case 5</strong> walks <code>+0x44</code> calling <code>FUN_8002735C</code> when the actor's <code>+0x42</code> is non-zero, <code>FUN_80029888</code> when that is zero and <code>+0x7A</code> is not, else <code>FUN_80043390</code>. Across four save states in three game modes every one of 5089 gate hits took the last arm.</li>
-  <li><strong>Case 1</strong> re-poses each piece from the scene&#39;s animation bank before drawing it (<a href="../formats/world-map-overlay.html">slot-4 records</a>).</li>
+  <li><strong>Case 5</strong> walks <code>+0x44</code> calling <code>FUN_8002735C</code> when the actor's <code>+0x42</code> is non-zero, <code>FUN_80029888</code> when that is zero and <code>+0x7A</code> is not, else <code>FUN_80043390</code>. In four save states in three game modes, all 5089 calls took the last of these.</li>
+  <li><strong>Case 1</strong> poses each piece from the scene&#39;s animation bank before drawing it (<a href="../formats/world-map-overlay.html">slot-4 records</a>).</li>
   <li><strong>Cases 2/3/6/7/8/B</strong> are LOD, particle, billboard and palette-cycle branches.</li>
   </ul>
   <h3 id="walk-pool">Mesh pool and map file</h3>
-  <p>The walk pool <code>DAT_8007C018</code> settles at 45 entries on <code>map01</code>: five party meshes then the 40-mesh landmark pack, so pack mesh <code>i</code> is pool slot <code>i + 5</code>.</p>
+  <p>The walk pool <code>DAT_8007C018</code> contains 45 entries on <code>map01</code>: five party meshes then the 40-mesh landmark pack, so pack mesh <code>i</code> is pool slot <code>i + 5</code>.</p>
   <p>The field-file loader <code>FUN_8001F7C0</code> resolves the walk <code>.MAP</code> by PROT entry index (<code>FUN_8003E8A8</code> over the in-RAM TOC at <code>0x801C70F0</code>, index from <code>0x80084540</code>). A live Drake walk reads index 85, the raw uncompressed <code>0x10000</code> region at PROT.DAT <code>0x655800</code>.</p>
 </section>
 
 <section class="doc-section" id="walk-rendering">
   <h2>Ground in the port</h2>
-  <p>The port draws the ground as one heightfield mesh. <code>Scene::walk_heightfield</code> &rarr; <code>build_walk_heightfield</code> sweeps the <code>0x1000</code> cells, emits one quad per cell with corner Y = <code>-lut[nibble]</code>, and bakes per-cell UV + <code>[clut, tpage]</code> (<code>WalkHeightfield::uvs</code> / <code>::cba_tsb</code>). The heightfield is drawn <strong>without</strong> the Y-flip the pack meshes get, because flipping it sinks every raised cell under its own buildings.</p>
+  <p>The port draws the ground as one heightfield mesh. <code>Scene::walk_heightfield</code> &rarr; <code>build_walk_heightfield</code> sweeps the <code>0x1000</code> cells, emits one quad per cell with corner Y = <code>-lut[nibble]</code>, and bakes per-cell UV + <code>[clut, tpage]</code> (<code>WalkHeightfield::uvs</code> / <code>::cba_tsb</code>). The heightfield is drawn <strong>without</strong> the Y-flip the pack meshes get, because with the flip every raised cell would be below its buildings.</p>
   <h3 id="ground-texture-rule">Texture rule</h3>
-  <p>Each cell's object record selects its texture: <code>u = (id % 8) * 32</code>, <code>v = (id / 8) * 32</code> from <code>+0x14</code>; the page from <code>+0x15</code> (<code>0x1A</code> grass, <code>0x0C</code> mountain, <code>0x1B</code>/<code>0x1C</code> water, <code>0x0B</code> forest); the CLUT from <code>+0x16</code>. The rule matches the object record on every captured cell. Grass tiles occupy the atlas's top-left 3x3 block, which can look like a positional pattern (<code>(col%3,row%3)</code> on a single page with <code>+0x14</code> unused), but <code>+0x14</code> is the selector.</p>
+  <p>Each cell's object record selects its texture: <code>u = (id % 8) * 32</code>, <code>v = (id / 8) * 32</code> from <code>+0x14</code>; the page from <code>+0x15</code> (<code>0x1A</code> grass, <code>0x0C</code> mountain, <code>0x1B</code>/<code>0x1C</code> water, <code>0x0B</code> forest); the CLUT from <code>+0x16</code>. The rule matches the object record on every captured cell. Grass tiles are in the atlas's top-left 3x3 block. This can look like a pattern based on position (<code>(col%3,row%3)</code> on a single page with <code>+0x14</code> unused), but the tile is selected by <code>+0x14</code>.</p>
   <h3 id="landmarks-and-markers">Landmarks and markers</h3>
   <p>Landmarks come from <code>Scene::walk_object_placements</code>. Entities draw as kind-coded markers (portals cyan, NPCs green, encounter zones red) and the player as a marker with a facing tick.</p>
-  <p><code>LEGAIA_WORLDMAP_SLOT4=1</code> overlays the decoded slot-4 <strong>animation bank</strong>: one polyline per (clip, part) through that part&rsquo;s decoded 12-bit translations across its clip (<code>world_map_overlay::translation_path_segments</code>). Slot 4 is an ANM container and holds no meshes. The paths are object-local, so they draw about the world origin.</p>
+  <p><code>LEGAIA_WORLDMAP_SLOT4=1</code> overlays the decoded slot-4 <strong>animation bank</strong>: one polyline per (clip, part) through that part&rsquo;s decoded 12-bit translations across its clip (<code>world_map_overlay::translation_path_segments</code>). Slot 4 is an ANM container without meshes. The paths are object-local, so they draw about the world origin.</p>
 </section>
 
 <section class="doc-section" id="clut-walk">
   <h2>Water palette table</h2>
-  <p>The water shimmers because a table in the kingdom bundle rewrites eight palette cells on a timer. Format: <code>[u32 count=8][u32 entry_offsets[8]]</code>, then per entry <code>[u8 kind=1][u8 nframes][u16 cumulative_size][u16 dest_x][u16 dest_y]</code> + <code>nframes</code> x <code>[u8 0][u8 hold_vsyncs][u16 0][u16 src_x][u16 src_y]</code>.</p>
+  <p>The water animation comes from a table in the kingdom bundle that rewrites eight palette cells at fixed intervals. Format: <code>[u32 count=8][u32 entry_offsets[8]]</code>, then per entry <code>[u8 kind=1][u8 nframes][u16 cumulative_size][u16 dest_x][u16 dest_y]</code> + <code>nframes</code> x <code>[u8 0][u8 hold_vsyncs][u16 0][u16 src_x][u16 src_y]</code>.</p>
   <ol class="bullets">
   <li>The asset-type dispatcher (case 6) installs it at <code>DAT_8007B7C8</code>.</li>
   <li>Field init spawns one actor per entry with the accumulator set to 100, so all eight fire on the first tick.</li>
@@ -195,9 +196,9 @@
   </ol>
   <p>The interval is <code>ceil(hold/dt) * dt</code>. The ocean head at fb <code>(0, 506)</code> (18 steps, hold 8) fires every 9 vsyncs, a full cycle of 162 vsyncs, about 2.7 s.</p>
   <h3 id="clut-sources">Source palettes</h3>
-  <p>The source palettes are stored at VRAM rows 498/499/501..505 as raw CLUT-block records in the bundle's slot-0 TIM list (no TIM magic; <code>clut_walk::park_strips</code>). <code>map02</code> / <code>map03</code> ship only rows {501, 503, 505} and keep the rest in VRAM from the Drake upload, so the engine loads Drake's byte-identical records for the missing rows. The VRAM parity oracle excludes exactly the destination cells (<code>WORLD_MAP_CLUT_CYCLE_CELLS</code>) on all three kingdoms.</p>
+  <p>The source palettes are stored at VRAM rows 498/499/501..505 as raw CLUT-block records in the bundle's slot-0 TIM list (no TIM magic; <code>clut_walk::park_strips</code>). <code>map02</code> / <code>map03</code> ship only rows {501, 503, 505} and use the others left in VRAM by the Drake upload, so the engine loads Drake's byte-identical records for the missing rows. The VRAM parity oracle excludes only the destination cells (<code>WORLD_MAP_CLUT_CYCLE_CELLS</code>) on all three kingdoms.</p>
   <h3 id="clut-fades">Palette fades from scripts</h3>
-  <p>Scripts can copy, fill or fade one palette cell. <code>FUN_801E4C58</code> is the field-VM <code>0x4C</code> n6 sub-<code>0x61</code> one-shot copy / fill, and <code>FUN_801E4794</code> the multi-frame cross-fade. <code>map01</code> holds exactly eight such ops, all on row 498, with their length in vsyncs through the same skip byte.</p>
+  <p>Scripts can copy, fill or fade one palette cell. <code>FUN_801E4C58</code> is the field-VM <code>0x4C</code> n6 sub-<code>0x61</code> one-shot copy / fill, and <code>FUN_801E4794</code> the multi-frame cross-fade. <code>map01</code> has eight such ops, all on row 498. Their length is in vsyncs, counted with the same skip byte.</p>
 </section>
 
 <section class="doc-section" id="dev-tooling">
@@ -215,8 +216,8 @@
           <tr><td><code>0x801CF344</code></td><td>dev-menu string table; <code>DAT_8007B5F8</code> encounter-rate readout; <code>_DAT_801F2E90</code> BGM readout</td></tr>
         </tbody>
       </table></div>
-  <p>In the port <code>engine-field::world_map::WorldMapController</code> models the four camera globals and the toggle (<code>tick(pad_input)</code>). <code>engine-dev-menu::dev_menu_leaves</code> holds the 24-row dev-menu model (<code>DevMenuRow</code>, <code>is_closed</code>, <code>cursor_step</code>, <code>format_fixed_decimal</code>, <code>decode_camera_readout</code>), the escape-timer scheduler, the battle-records model and the equipment stat-comparison preview; <code>engine-ui</code> owns the draw halves (<code>records_screen_draws_for</code>, <code>dev_menu_list_draws_for</code>). <code>legaia-engine play-window --world-map</code> shows the camera state in the HUD.</p>
-  <p>The top-view controller has no walk path: with the view flag clear its branch goes to the epilogue. The overworld opens the pause menu through the ordinary field arm. See <a href="save-screen.html#where-the-save-rows-pad-route-is">save screen</a>.</p>
+  <p>In the port <code>engine-field::world_map::WorldMapController</code> models the four camera globals and the toggle (<code>tick(pad_input)</code>). <code>engine-dev-menu::dev_menu_leaves</code> contains the 24-row dev-menu model (<code>DevMenuRow</code>, <code>is_closed</code>, <code>cursor_step</code>, <code>format_fixed_decimal</code>, <code>decode_camera_readout</code>), the escape-timer scheduler, the battle-records model and the equipment stat-comparison preview; <code>engine-ui</code> has the drawing code (<code>records_screen_draws_for</code>, <code>dev_menu_list_draws_for</code>). <code>legaia-engine play-window --world-map</code> shows the camera state in the HUD.</p>
+  <p>The top-view controller does nothing while walking: with the view flag clear it goes straight to the epilogue. The overworld opens the pause menu in the same way as other field scenes. See <a href="save-screen.html#where-the-save-rows-pad-route-is">save screen</a>.</p>
 </section>
 
 <section class="doc-section" id="engine-port">
@@ -224,7 +225,7 @@
   <div class="table-wrap"><table class="data-table">
     <thead><tr><th>Module</th><th>Ports</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td><code>engine-field::world_map_entity</code></td><td>carrier entity SM</td><td><code>EntityState</code> (Idle / Activating / Transitioning / Terminal), <code>WorldMapEntityHost</code>, <code>step(entity_idx, ctx, host)</code>; per-entity roles <code>EncounterZone</code> / <code>Portal</code> / <code>Npc</code>. Serves field-resident carriers too.</td></tr>
+      <tr><td><code>engine-field::world_map_entity</code></td><td>carrier entity SM</td><td><code>EntityState</code> (Idle / Activating / Transitioning / Terminal), <code>WorldMapEntityHost</code>, <code>step(entity_idx, ctx, host)</code>; per-entity roles <code>EncounterZone</code> / <code>Portal</code> / <code>Npc</code>. Also used for carriers in ordinary field scenes.</td></tr>
       <tr><td><code>engine-core::World</code></td><td>walk, regions, portals, NPC talk</td><td><code>tick_world_map</code>, <code>set_world_map_regions</code>, <code>enter_world_map_scene</code>, <code>auto_engage_world_map_portals</code>; battles return via <code>battle_return_mode</code>.</td></tr>
       <tr><td><code>engine-field::world_map</code></td><td>top-view controller</td><td>camera globals + toggle.</td></tr>
       <tr><td><code>build_walk_heightfield</code> / <code>prim_dispatch</code></td><td>ground, top-view terrain</td><td>heightfield with baked per-cell texturing; overlay-variant prim table.</td></tr>
@@ -234,15 +235,15 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>## Evidence</h2>
   <div class="table-wrap"><table class="data-table">
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it shows</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>entity tick</td><td><code>FUN_801DA51C</code></td><td>the 5-state carrier SM; formation install + mode-8 write in one tick</td><td><code>overlay_world_map_801da51c</code></td></tr>
       <tr><td>region roll</td><td><code>FUN_801D9E1C</code></td><td>region-keyed encounter roll per tile crossing</td><td>world-map overlay</td></tr>
       <tr><td>top-view controller</td><td><code>FUN_801E76D4</code></td><td>toggle combo, scroll / azimuth / zoom globals; walk branch is the epilogue</td><td><code>overlay_dialog_801e76d4.txt</code></td></tr>
       <tr><td>dev-menu renderer</td><td><code>FUN_801EAD98</code></td><td>row labels, CLOSED gating, readouts</td><td><code>overlay_dialog_801ead98.txt</code></td></tr>
-      <tr><td>gate-arm wrapper</td><td><code>FUN_801D1344</code></td><td>the overworld's real per-frame chain; arms the horizon gate</td><td><code>801cfc40.txt</code> window</td></tr>
+      <tr><td>gate-setting wrapper</td><td><code>FUN_801D1344</code></td><td>the overworld's per-frame chain; sets the horizon gate</td><td><code>801cfc40.txt</code> window</td></tr>
       <tr><td>horizon emitter</td><td><code>FUN_801D7EA0</code></td><td>224-step cos-projected sky plane</td><td>world-map overlay</td></tr>
       <tr><td>render tick</td><td><code>FUN_80016444</code></td><td>submode-2 gated direct call into the overlay</td><td>SCUS</td></tr>
       <tr><td>prim dispatcher</td><td><code>FUN_80043390</code></td><td>flag-selected table; eight overlay leaves at <code>0x801F7644..0x801F8690</code></td><td><code>dump_world_map_top_prim_leaves.py</code></td></tr>

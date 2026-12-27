@@ -34,6 +34,8 @@ use crate::modes::PendingCardReward;
 pub enum CardNotice {
     /// A card joined the collection. `new`: never owned before.
     Card { id: String, name: String, new: bool },
+    /// The pack's starter cards joined it, `count` of them at once.
+    Starter { count: usize },
     /// An unopened booster joined the inventory.
     Booster { id: String, name: String },
     /// A card left the collection (a lost stake).
@@ -48,6 +50,7 @@ impl CardNotice {
                 name, new: true, ..
             } => format!("Got card: {name} (new!)"),
             Self::Card { name, .. } => format!("Got card: {name}"),
+            Self::Starter { count } => format!("Starter deck: {count} cards"),
             Self::Booster { name, .. } => format!("Got booster: {name}"),
             Self::Lost { name, .. } => format!("Lost card: {name}"),
         }
@@ -224,12 +227,9 @@ pub fn collect(
 /// Hand over the pack's starter cards the first time its collection is
 /// used.
 pub fn grant_starter(progress: &mut CardProgress, book: &CardBook, notices: &mut Vec<CardNotice>) {
-    for id in progress.grant_starter(book) {
-        notices.push(CardNotice::Card {
-            name: card_name(book, &id),
-            id,
-            new: true,
-        });
+    let count = progress.grant_starter(book).len();
+    if count > 0 {
+        notices.push(CardNotice::Starter { count });
     }
 }
 

@@ -207,16 +207,22 @@ fn build_inventory_session(world: &World) -> InventoryUseSession {
 pub fn item_display_text(world: &World, id: u8) -> ItemDisplayText {
     let text = world.menu.text.as_ref();
     ItemDisplayText {
-        name: world
-            .item_display_name(id)
-            .or_else(|| {
-                world
-                    .tables
-                    .item_catalog
-                    .get(id)
-                    .map(|e| e.name.to_string())
-            })
-            .unwrap_or_else(|| format!("Item {id:02X}")),
+        name: if id == legaia_engine_menus::equip_session::REMOVE_ROW_ID {
+            // Id 0 names no item: it is the equip list's Remove row, whose
+            // word the executable holds. Empty makes the screen use its own.
+            text.and_then(|t| t.remove_row.clone()).unwrap_or_default()
+        } else {
+            world
+                .item_display_name(id)
+                .or_else(|| {
+                    world
+                        .tables
+                        .item_catalog
+                        .get(id)
+                        .map(|e| e.name.to_string())
+                })
+                .unwrap_or_else(|| format!("Item {id:02X}"))
+        },
         desc: text
             .and_then(|t| t.item_desc(id))
             .unwrap_or_default()

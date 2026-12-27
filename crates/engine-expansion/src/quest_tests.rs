@@ -648,6 +648,19 @@ title = "Rematch"
 description = ""
 prerequisites = { quests = ["keeper"] }
 objectives = [{ kind = "win_boss", boss = "echo" }, { kind = "win_boss", boss = "keeper" }]
+
+[[quests]]
+id = "side"
+title = "Side"
+description = ""
+ordered = false
+objectives = [{ kind = "win_boss", boss = "side" }, { kind = "reach_level", level = 70 }]
+
+[[quests]]
+id = "later"
+title = "Later"
+description = ""
+objectives = [{ kind = "win_boss", boss = "early" }, { kind = "reach_level", level = 80 }]
 "#,
     )
     .unwrap();
@@ -655,5 +668,8 @@ objectives = [{ kind = "win_boss", boss = "echo" }, { kind = "win_boss", boss = 
     // `climb` must be complete, so its reach_level counts.
     assert_eq!(levels.get("keeper"), Some(&60));
     assert_eq!(levels.get("echo"), Some(&60));
-    assert_eq!(levels.len(), 2);
+    // A quest's own level counts, but not one it asks for after the boss.
+    assert_eq!(levels.get("side"), Some(&70));
+    assert_eq!(levels.get("early"), Some(&0));
+    assert_eq!(levels.len(), 4);
 }

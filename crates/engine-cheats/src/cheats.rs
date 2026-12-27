@@ -168,6 +168,11 @@ pub trait WorldCheats {
     /// afterwards.
     fn cheat_set_coins(&mut self, coins: u64) -> u32;
 
+    /// Set the fishing points the prize counters spend, clamped to
+    /// [`legaia_save::minigame_save::FISHING_POINTS_MAX`], in a fishing
+    /// session that is running too. Returns the points afterwards.
+    fn cheat_set_fishing_points(&mut self, points: u64) -> i32;
+
     /// Add `qty` of item `id` through the bag's retail add helper. `None` for
     /// id `0` and for a Ra-Seru stage, which is not a bag item.
     fn cheat_give_item(&mut self, id: u8, qty: u8) -> Option<ItemGrant>;
@@ -344,6 +349,16 @@ impl WorldCheats for World {
             legaia_engine_core::casino_coin_bank::COIN_BANK_CEILING,
         )) as u32;
         self.minigames.casino_coins
+    }
+
+    fn cheat_set_fishing_points(&mut self, points: u64) -> i32 {
+        let max = legaia_save::minigame_save::FISHING_POINTS_MAX;
+        let points = points.min(max as u64) as i32;
+        self.minigames.fishing_points = points;
+        if let Some(s) = self.minigames.fishing.as_mut() {
+            s.record.points = points;
+        }
+        points
     }
 
     fn cheat_give_item(&mut self, id: u8, qty: u8) -> Option<ItemGrant> {
@@ -609,7 +624,8 @@ impl WorldCheats for World {
             }
             PlayerCheat::MaxAp => match self.cheat_max_ap() {
                 0 => "no party members".to_string(),
-                n => format!("AP full for {n} member(s)."),
+                1 => "AP filled for 1 member.".to_string(),
+                n => format!("AP filled for {n} members."),
             },
             PlayerCheat::GrantSeru(level) => {
                 let got = self.cheat_grant_seru(*level);
@@ -648,6 +664,12 @@ impl WorldCheats for World {
             }
             PlayerCheat::Gold(g) => format!("Gold set to {}.", self.cheat_set_gold(*g)),
             PlayerCheat::Coins(c) => format!("Coins set to {}.", self.cheat_set_coins(*c)),
+            PlayerCheat::FishingPoints(p) => {
+                format!(
+                    "Fishing points set to {}.",
+                    self.cheat_set_fishing_points(*p)
+                )
+            }
             PlayerCheat::GiveItem { query, qty } => {
                 let pairs = self.item_name_pairs();
                 let Some(id) = resolve_item(query, pairs.iter().map(|(i, n)| (*i, n.as_str())))
@@ -768,6 +790,8 @@ pub enum PlayerCheat {
     Gold(i64),
     /// The casino coin bank (clamped).
     Coins(u64),
+    /// The fishing points (clamped).
+    FishingPoints(u64),
     /// Add `qty` of the item `query` names (id, `0x`-hex id or name).
     GiveItem { query: String, qty: u8 },
     /// Random encounters on (`true`) / off.
@@ -785,7 +809,7 @@ pub enum PlayerCheat {
 /// The cheat list as `(key, label)` rows, in panel order: the native flag is
 /// `--cheat-<key>`, the page's control carries the label. A host test pins
 /// that each row has a control on both hosts.
-pub const PLAYER_CHEAT_LIST: [(&str, &str); 12] = [
+pub const PLAYER_CHEAT_LIST: [(&str, &str); 13] = [
     ("level", "Level"),
     ("restore", "Restore HP/MP"),
     ("max-ap", "Max AP"),
@@ -794,6 +818,7 @@ pub const PLAYER_CHEAT_LIST: [(&str, &str); 12] = [
     ("max-items", "Max items"),
     ("gold", "Gold"),
     ("coins", "Coins"),
+    ("fishing", "Fishing points"),
     ("item", "Item"),
     ("encounters", "No encounters"),
     ("noclip", "Walk through walls"),
@@ -824,18 +849,21 @@ pub enum CheatControl {
 /// with no hover text (the window's `F12` Cheats page).
 pub fn cheat_help(key: &str) -> &'static str {
     match key {
-        "level" => "Every party member to this level, with each one's own retail growth.",
-        "restore" => "HP and MP refilled and the fallen revived, in battle too.",
-        "max-ap" => "Every member's AP (Spirit) gauge full.",
-        "seru" => "Every Seru spell learned, at this level.",
-        "arts" => "Every art in each member's list learned.",
-        "max-items" => "Every held item and usable consumable to 99.",
-        "gold" => "The gold purse set to this amount.",
-        "coins" => "The casino coin bank set to this amount.",
-        "item" => "Pick an item with Left / Right; each press adds one.",
-        "encounters" => "Random encounters off; story and boss fights still happen.",
+        "level" => "Sets every party member to this level, with the stats they would have at it.",
+        "restore" => "Fills HP and MP and revives fallen members, also in battle.",
+        "max-ap" => "Fills every member's AP.",
+        "seru" => "Teaches every member every Seru spell, at this spell level.",
+        "arts" => "Teaches every member all of their arts.",
+        "max-items" => "Sets every item you have, and every item you can use, to 99.",
+        "gold" => "Sets your gold to this amount.",
+        "coins" => "Sets your casino coins to this amount.",
+        "fishing" => {
+            "Sets your fishing points to this amount. Spend them at the fishing prize counters."
+        }
+        "item" => "Left / Right chooses an item. Each press adds one.",
+        "encounters" => "No random battles. Story and boss battles still happen.",
         "noclip" => "Walk through walls, people and props. Doors still open.",
-        "travel" => "With a pack: the Journal's Travel page lists every map.",
+        "travel" => "With an expansion pack, the Journal's Travel page lists every map.",
         _ => "",
     }
 }
@@ -846,6 +874,10 @@ const LEVEL_LADDER: &[i64] = &[1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70,
 const SERU_LADDER: &[i64] = &[1, 2, 3, 4, 5, 6, 7, 8, 9];
 /// Gold and coin amounts, up to the purse cap.
 const PURSE_LADDER: &[i64] = &[0, 1_000, 10_000, 50_000, 100_000, 1_000_000, 9_999_999];
+
+/// Fishing point amounts: the prices the two counters ask lie between, and the
+/// last is the most the game holds.
+const FISHING_LADDER: &[i64] = &[0, 1_000, 10_000, 50_000, 100_000, 999_999];
 
 impl CheatControl {
     /// The control for [`PLAYER_CHEAT_LIST`] `key`.
@@ -864,6 +896,11 @@ impl CheatControl {
             "gold" | "coins" => CheatControl::Amount {
                 values: PURSE_LADDER,
                 default: 4,
+            },
+            // The maximum, so one press gives it.
+            "fishing" => CheatControl::Amount {
+                values: FISHING_LADDER,
+                default: FISHING_LADDER.len() - 1,
             },
             "item" => CheatControl::Item,
             _ => return None,
@@ -906,6 +943,7 @@ impl PlayerCheat {
             PlayerCheat::MaxItems => "max-items",
             PlayerCheat::Gold(_) => "gold",
             PlayerCheat::Coins(_) => "coins",
+            PlayerCheat::FishingPoints(_) => "fishing",
             PlayerCheat::GiveItem { .. } => "item",
             PlayerCheat::RandomEncounters(_) => "encounters",
             PlayerCheat::WalkThroughWalls(_) => "noclip",
@@ -930,6 +968,7 @@ impl PlayerCheat {
             "max-items" => PlayerCheat::MaxItems,
             "gold" => PlayerCheat::Gold(n as i64),
             "coins" => PlayerCheat::Coins(n.max(0.0) as u64),
+            "fishing" => PlayerCheat::FishingPoints(n.max(0.0) as u64),
             "item" => PlayerCheat::GiveItem {
                 query: text.to_string(),
                 qty: byte,
@@ -995,6 +1034,7 @@ mod tests {
             PlayerCheat::MaxItems,
             PlayerCheat::Gold(1),
             PlayerCheat::Coins(1),
+            PlayerCheat::FishingPoints(1),
             PlayerCheat::give_item_spec("healing-leaf:5"),
             PlayerCheat::RandomEncounters(false),
             PlayerCheat::WalkThroughWalls(true),
@@ -1010,6 +1050,23 @@ mod tests {
                 qty: 5
             }
         );
+    }
+
+    #[test]
+    fn one_press_of_the_fishing_row_gives_the_most_points() {
+        let Some(CheatControl::Amount { values, default }) = CheatControl::for_key("fishing")
+        else {
+            panic!("an amount row");
+        };
+        let max = legaia_engine_fishing::fishing::FISH_POINTS_CAP;
+        assert_eq!(values[default], i64::from(max));
+        assert_eq!(legaia_save::minigame_save::FISHING_POINTS_MAX, max);
+        let mut w = world_with_trio();
+        let cheat = PlayerCheat::from_key("fishing", values[default] as f64, "").unwrap();
+        assert_eq!(w.apply_cheat(&cheat, None), "Fishing points set to 999999.");
+        assert_eq!(w.minigames.fishing_points, max);
+        assert_eq!(w.cheat_set_fishing_points(u64::MAX), max, "held at the cap");
+        assert_eq!(w.cheat_set_fishing_points(250), 250);
     }
 
     #[test]
@@ -1064,7 +1121,7 @@ mod tests {
         );
         assert_eq!(
             w.apply_cheat(&PlayerCheat::MaxAp, None),
-            "AP full for 3 member(s)."
+            "AP filled for 3 members."
         );
         let mut hurt = w.party.roster.members[1].hp_mp_sp();
         hurt.hp_cur = 1;

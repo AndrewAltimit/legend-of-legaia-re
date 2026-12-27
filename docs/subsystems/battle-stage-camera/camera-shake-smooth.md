@@ -210,8 +210,9 @@ at every orbit angle. It is a base, not the composed rotation; the composed view
 GTE scratch `0x1F8003C8`. The actor render `FUN_80048A08` multiplies that camera matrix per actor
 (`FUN_8005B3A8(&DAT_1f8003c8, ...)` with the actor's `+0x24` rotation trio, GTE TR from the
 actor's `+0x2C` view-translation trio). The actors and their stage translations therefore draw at
-4× under the same camera. That is what makes the small battle meshes (party 134–284 units,
-monsters 77–368) read at retail size against the deep translation: `256 * 4*370 / 7680` ≈ 49 px
+4× under the same camera. The small battle meshes (party 134–284 units, monsters
+77–368) therefore appear at retail size against the deep translation: `256 * 4*370 /
+7680` ≈ 49 px
 for a 370-unit monster.
 
 The 4× comes from the base matrix, not from the actor field `+0x78`, which
@@ -229,8 +230,8 @@ at the far framing. Guard: `the_ground_under_an_actor_projects_under_the_actor` 
 retail seat through both classes at every framing and requires the same pixel.
 
 The scale belongs to the mode and not to the stage. `DAT_8007BF10` is a per-mode base matrix
-([`renderer.md`](../renderer.md)), and the backdrop is one more actor drawn through it, so a fight
-whose stage stream does not resolve still draws its actors and effects at 4× under the phase
+([`renderer.md`](../renderer.md)), and the backdrop is one more actor drawn through it, so a
+fight whose stage data cannot be loaded still draws its actors and effects at 4× under the phase
 camera. Both play hosts take the scale from one decision,
 `legaia_engine_session::battle_fx::battle_world_scale`, and draw every battle through the phase
 camera; a `SIM_PAIRS` row of the [host-drift gate](../../tooling/host-drift.md) pins the effect

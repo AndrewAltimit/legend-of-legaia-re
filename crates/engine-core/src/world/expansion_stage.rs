@@ -60,21 +60,6 @@ impl World {
         }
     }
 
-    /// Whether the card toasts wait: a mode session is in play (in the
-    /// world or on its board), or a table's stage still plays out. They
-    /// show once the session has left play - over the results card or the
-    /// field - so they never lie over a mode's HUD.
-    pub fn pack_mode_holds_toasts(&self) -> bool {
-        self.table_stage_up()
-            || (self.mode == SceneMode::Expansion
-                && self.expansion.mode_seat.as_deref().is_some_and(|s| {
-                    matches!(
-                        s.stage,
-                        legaia_engine_expansion::modes::ModeStage::Playing { .. }
-                    )
-                }))
-    }
-
     /// Whether a duel or poker table in the world owns the frame.
     pub fn table_stage_up(&self) -> bool {
         self.pack_mode_stage()
@@ -208,28 +193,32 @@ impl World {
         Some((map.map_id.clone(), props))
     }
 
-    /// The draw-record keys of the props the open seat's table hides on the
-    /// map the player is on (`PROP_RECORD_BASE + n`, from
-    /// `legaia_engine_scene::expansion_map`): what
-    /// [`World::hidden_object_records`] adds, so both hosts skip their draws.
-    /// Empty once the seat closes; collision is never touched.
-    pub fn pack_mode_hidden_prop_records(&self) -> Vec<usize> {
-        if self.mode != SceneMode::Expansion {
-            return Vec::new();
-        }
-        let (Some(seat), Some(map)) = (
-            self.expansion.mode_seat.as_deref(),
-            self.expansion.map.as_ref(),
-        ) else {
+    /// The draw-record keys of the map's props that are not drawn this frame
+    /// (`PROP_RECORD_BASE + n`, from `legaia_engine_scene::expansion_map`):
+    /// those whose `gone` holds, and those the open seat's table hides.
+    /// [`World::hidden_object_records`] adds them, so both hosts skip their
+    /// draws. Collision is never touched.
+    pub fn expansion_hidden_prop_records(&self) -> Vec<usize> {
+        let Some(map) = self.expansion.map.as_ref() else {
             return Vec::new();
         };
-        match &seat.hidden_props {
-            Some((id, props)) if *id == map.map_id => props
-                .iter()
-                .map(|i| legaia_engine_scene::expansion_map::PROP_RECORD_BASE + i)
-                .collect(),
-            _ => Vec::new(),
-        }
+        let table: &[usize] = match self
+            .expansion
+            .mode_seat
+            .as_deref()
+            .filter(|_| self.mode == SceneMode::Expansion)
+            .and_then(|s| s.hidden_props.as_ref())
+        {
+            Some((id, props)) if *id == map.map_id => props,
+            _ => &[],
+        };
+        map.def
+            .props
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| table.contains(i) || self.expansion_gone(&p.gone))
+            .map(|(i, _)| legaia_engine_scene::expansion_map::PROP_RECORD_BASE + i)
+            .collect()
     }
 
     /// The map NPC ids instance `id` names as the other seats' bodies.
@@ -413,6 +402,13 @@ impl World {
             else {
                 return;
             };
+            if seat.world_stage.walls.is_none()
+                && let Some(m) = &self.expansion.map
+            {
+                seat.world_stage.walls = Some(std::sync::Arc::new(
+                    legaia_engine_expansion::stage_walls::StageWalls::of(&m.def, &m.grid),
+                ));
+            }
             seat.stage_frame = seat.world_stage.step(mode);
             let mode_id = mode.id.clone();
             if seat.hidden_props.is_none() {

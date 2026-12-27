@@ -81,7 +81,7 @@ refused:
 
 *Mods* on the launcher opens the Mods page:
 
-![The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The Mods button reads Mods: 2 on, and the help box says Harder Climb was installed in the packs folder.](../../site/img/guides/launcher-mods-page.png)
+![The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, the Make a randomized game row. The Mods button reads Mods: 2 on.](../../site/img/guides/launcher-mods-page.png)
 
 The Mods page with two packs on: the sample pack, and an add-on that requires
 it and so loads after it.
@@ -95,7 +95,9 @@ it and so loads after it.
   folder, creating it if needed.
 - *Language* lists the translations that came with the game ([Playing in
   another language](#playing-in-another-language)).
-- *Disc patches* lists your own disc, each patched copy with its size, and
+- *Make a randomized game...*, under *Disc patches*, opens Legaia Explorer to
+  [shuffle items, monsters and more](modding-and-translation.md#randomizing).
+- *Disc patches* also lists your own disc, each patched copy with its size, and
   *Remove N unused copies*.
 
 `Delete` removes the selected pack or patched copy. The first press says what
@@ -110,7 +112,8 @@ pack outside the packs folder.
 2. The launcher finds which of your discs the patch was made for: the chosen
    one, those you used before, or another in the same folder. It makes a
    patched copy in the `patched/` folder beside `packs/`, checks it, and uses
-   it as the disc to play. It does not change your own disc image.
+   it as the disc to play. It does not change your own disc image. `Esc` (or
+   Circle) stops it.
 3. To return to your own disc, right-click *Change disc...*.
 
 A new patch is always applied to your original disc, not to an earlier patched
@@ -118,7 +121,7 @@ copy. Each copy takes about 470 MB, so after a new patch the launcher says how
 many older copies there are. Remove them on the Mods page by pressing `Delete`
 twice on a copy, or `Enter` twice on *Remove N unused copies*.
 
-![The launcher's Mods page with two patched copies: under Disc patches, a Your own disc row marked Unpatched, the copy in use marked In use, another copy marked 445 MB, and a Remove 1 unused copy row marked 445 MB in orange.](../../site/img/guides/launcher-mods-patched.png)
+![The launcher's Mods page with two patched copies: under Disc patches, a Make a randomized game row, a Your own disc row marked Unpatched, the copy in use marked In use, another copy marked 445 MB, and a Remove 1 unused copy row marked 445 MB in orange.](../../site/img/guides/launcher-mods-patched.png)
 
 Two patched copies: the one in use, and an older one that can be removed.
 
@@ -174,9 +177,9 @@ for this visit only, and you choose it again the next time.
 
 A link of the form `play.html?pack=<address of an .lxpack>` offers that pack
 when the page opens. The page names the site the pack comes from and installs
-it only if you agree. Some sites do not let other pages read their files. In
-that case the page says so, and you can download the file and drop it on the
-page instead.
+it only if you agree. Some sites do not let other pages read their files. If so,
+the page tells you, and you can
+download the file and drop it on the page instead.
 
 <a id="translations-and-texture-packs"></a>
 
@@ -200,7 +203,7 @@ Legaia (USA, Brazilian Portuguese) - ready*. To go back, choose the first row
 under *Language*. In the browser nothing is written, and you choose the
 language again on your next visit.
 
-![The launcher's Mods page after Brazilian Portuguese was chosen: the disc box reads Legend of Legaia (USA, Brazilian Portuguese) - ready, the Language section lists English, Português do Brasil marked In use, French, German, Italian, Polish and Spanish, and the help box says the disc is ready.](../../site/img/guides/launcher-language.png)
+![The launcher's Mods page after Brazilian Portuguese was chosen: the disc box reads Legend of Legaia (USA, Brazilian Portuguese) - ready, the Language section lists English, Português do Brasil marked In use, French, German, Italian, Polish and Spanish.](../../site/img/guides/launcher-language.png)
 
 The Mods page with a translation in use.
 
@@ -313,11 +316,11 @@ pack.
 
 The [save
 editor](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/save-editor.html)
-opens a memory card or a single save and lets you change the money, the item
-counts, and each party member's level, EXP, HP, MP and base stats. It runs in
-the browser and uploads nothing.
+opens a memory card or a single save and lets you change the money, the
+fishing and Point Card points, the item counts, and each party member's level,
+EXP, HP, MP and base stats. It runs in the browser and uploads nothing.
 
-![The save editor with a raw memory card open: Opened memcard1.mcr: 1 Legend of Legaia save; 251 item names read from the disc and kept in this browser; the save's block, Vahn - 0:00:00, selected; then Money (casino coins 0, gold 500), Vahn's level, EXP, HP, MP and base stats as fields, and the start of the item slots, Slot 0: Healing Leaf](../../site/img/guides/save-editor.jpg)
+![The save editor with a raw memory card open: Opened memcard1.mcr: 1 Legend of Legaia save; a button to load item names from your disc; the save's block, Vahn - 0:00:00, selected; then Money (casino coins 0, gold 500), Points (fishing points 0, Point Card points 0) and Vahn's level, EXP, HP, MP and base stats as fields](../../site/img/guides/save-editor.jpg)
 
 A memory card open in the save editor. Choose a save, then change the money,
 each character's numbers and the items.

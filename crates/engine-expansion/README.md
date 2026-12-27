@@ -35,6 +35,7 @@ battle-spoils steps. With no pack loaded every kernel is the identity.
 | `mode_stage` | `WorldStage`: a golf round or race played on a pack map, mapped onto the field each frame (leader pose and clip, balls, aim arrow, bodies, boost trails, camera shot, banner). Presentation only. |
 | `poker_stage`, `duel_stage` | Texas Hold'em and the Grid Duel played at a table in the world: the session's view laid out as cards (and chips) round the seats, and the camera's shots. |
 | `party` | A party night played alone: the player against the night's AI rivals, in the world's mode seat. |
+| `stage_walls` | The height of a map's wall tiles, and how far down a stage shot has to look to see over them. Presentation only. |
 | `podium_stage` | A party night's podium on a pack map: the top three's leaders on the blocks, confetti and the camera's shot. |
 
 Format and engine wiring: [`expansion-pack-battle.md`](../../docs/formats/expansion-pack-battle.md), [`expansion-pack-quests.md`](../../docs/formats/expansion-pack-quests.md).

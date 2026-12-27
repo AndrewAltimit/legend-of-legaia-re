@@ -24,6 +24,10 @@ pub fn substitute_kind_key(kind: legaia_mes::SubstituteKind) -> u8 {
 /// pair prints. Distinct from every [`substitute_kind_key`] value.
 pub const SCRIPT_COUNTER_KEY: u8 = 0xCE;
 
+/// Map key whose presence says the box draws `oe` / `OE` as one ligature
+/// glyph ([`legaia_font::fold_oe`], the French disc). It names no escape.
+pub const OE_LIGATURE_KEY: (u8, u8) = (0xFF, 0);
+
 /// The `0xCE` operands that print a script counter instead of a sprite:
 /// escape-table rows `0x0B..=0x0E` carry `string_id == 0` and `y_offset`
 /// `0..=3`, and the renderer reads that `y_offset` as the counter index

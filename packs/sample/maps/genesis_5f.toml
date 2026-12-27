@@ -148,13 +148,27 @@ rect = [14, 15, 16, 15]
 event = { kind = "talk", npc = "rest_keeper" }
 press = true
 
+[[triggers]]
+id = "keeper_beaten"
+rect = [14, 15, 16, 15]
+event = { kind = "dialog", line = "keeper_beaten" }
+press = true
+idle = true
+requires = { flags = ["tables_beaten"] }
+
+[[triggers]]
+id = "keeper_idle"
+rect = [14, 15, 16, 15]
+event = { kind = "dialog", line = "keeper_idle" }
+press = true
+idle = true
+
 # The notice board inside the door lists the tables.
 [[triggers]]
 id = "table_board"
 rect = [8, 7, 8, 7]
 event = { kind = "dialog", line = "rest_board" }
 press = true
-once = true
 
 # The keeper's tables open once he has welcomed the party: the card room
 # through the west door, the games room through the east.
@@ -175,7 +189,7 @@ requires = { flags = ["rest_open"] }
 # The High Table's empty chair, on its south side: sitting down deals in.
 [[triggers]]
 id = "high_table_seat"
-rect = [18, 11, 18, 11]
+rect = [17, 11, 19, 11]
 event = { kind = "mode", mode = "tower-high-table" }
 press = true
 requires = { flags = ["rest_open"] }
@@ -202,6 +216,35 @@ id = "hearth"
 rect = [28, 8, 28, 8]
 event = { kind = "rest", save = true }
 press = true
+
+# The tables before the keeper has opened them.
+[[triggers]]
+id = "card_room_shut"
+rect = [7, 10, 7, 11]
+event = { kind = "dialog", line = "rest_shut" }
+press = true
+idle = true
+
+[[triggers]]
+id = "games_room_shut"
+rect = [29, 10, 29, 11]
+event = { kind = "dialog", line = "rest_shut" }
+press = true
+idle = true
+
+[[triggers]]
+id = "high_table_seat_shut"
+rect = [17, 11, 19, 11]
+event = { kind = "dialog", line = "rest_shut" }
+press = true
+idle = true
+
+[[triggers]]
+id = "game_night_table_shut"
+rect = [32, 11, 34, 13]
+event = { kind = "dialog", line = "rest_shut" }
+press = true
+idle = true
 
 # Sound: the Rest plays the bar's tune (`bgm` above); the games room on the
 # east side has the Sol casino's "Wild Declaration" (18), cross-fading as the
@@ -429,6 +472,7 @@ tile = [18, 10]
 offset = [0, 0, 83]
 scale = 1.3
 solid = true
+line = "look_high_table"
 
 # A barrel stack at the bar's west end, barrels by the hall's south door,
 # and the armory's small glass case on its counter.
@@ -438,6 +482,7 @@ mesh = { object = 111 }
 tile = [10, 15]
 offset = [62, 0, 26]
 solid = true
+line = "look_barrels"
 
 [[props]]
 id = "barrels_hall"
@@ -445,6 +490,7 @@ mesh = { object = 131 }
 tile = [27, 17]
 offset = [-19, 0, -22]
 solid = true
+line = "look_barrels"
 
 [[decor]]
 mesh = { object = 144 }
@@ -468,7 +514,7 @@ solid = true
 
 [[decor]]
 mesh = { object = 142 }
-tile = [21, 17]
+tile = [21, 16]
 offset = [-63, -127, 64]
 solid = true
 
@@ -484,6 +530,7 @@ mesh = { object = 120 }
 tile = [4, 12]
 rotation = [0.0, 90.0, 0.0]
 solid = true
+line = "look_card_table"
 
 [[props]]
 id = "card_case"
@@ -493,6 +540,7 @@ offset = [49, -95, 46]
 rotation = [0.0, 90.0, 0.0]
 scale = 0.75
 solid = true
+line = "look_card_case"
 
 [[decor]]
 mesh = { object = 136 }
@@ -577,6 +625,7 @@ mesh = { object = 78 }
 tile = [35, 8]
 rotation = [0.0, 0.0, 0.0]
 solid = true
+line = "look_arcade"
 
 [[props]]
 id = "arcade_mid"
@@ -584,6 +633,7 @@ mesh = { object = 78 }
 tile = [35, 10]
 rotation = [0.0, 0.0, 0.0]
 solid = true
+line = "look_arcade"
 
 [[props]]
 id = "arcade_s"
@@ -591,6 +641,7 @@ mesh = { object = 78 }
 tile = [35, 15]
 rotation = [0.0, 0.0, 0.0]
 solid = true
+line = "look_arcade"
 
 [[decor]]
 mesh = { object = 131 }
@@ -617,6 +668,7 @@ id = "piano"
 mesh = { object = 24 }
 tile = [13, 24]
 solid = true
+line = "look_piano"
 
 [[decor]]
 mesh = { object = 76 }

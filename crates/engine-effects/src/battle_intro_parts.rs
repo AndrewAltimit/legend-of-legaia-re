@@ -57,6 +57,10 @@
 //! bit set. The port draws the packets as gouraud flat quads at that texel's
 //! modulation (`colour * 112 / 128`), semi-transparent on the colour word's
 //! ABR, so the draw does not depend on the host's VRAM holding the patch.
+//! PSX mode draws the textured packets themselves, off the patch
+//! `BattleIntro::land_capture_rgba` stands in the captured page: the GPU
+//! multiplies the texel by the interpolated colour, which lands a level away
+//! from interpolating the products on some pixels of a ray.
 //!
 //! PORT: FUN_801CE8CC (`0x801CED58..0x801CF10C`, the part seats of the style
 //! switch)
@@ -70,8 +74,9 @@ use legaia_render_kernels::battle_intro::{
 };
 use legaia_render_kernels::battle_intro_styles::IntroStyle;
 use legaia_render_kernels::gte::{GteVec3, ScreenXY, gte_divide, gte_persp_term};
-use legaia_render_kernels::screen_prim::{FlatQuad, ScreenPrim};
+use legaia_render_kernels::screen_prim::{FlatQuad, ScreenPrim, ScreenQuad};
 use legaia_render_kernels::sprite_arm::ColourWord;
+use legaia_render_kernels::system_patch;
 
 use crate::effect_default_arm;
 
@@ -338,13 +343,32 @@ impl IntroPart {
             // the film's ray packets sit in at view depth `0x3C0` - as the
             // byte offset the style bodies' links are keyed on.
             let otz = (pc.iter().map(|c| c.1).sum::<i32>() >> 8) << 2;
+            let xy = std::array::from_fn(|c| (pc[c].0.x as i16, pc[c].0.y as i16));
+            if legaia_render_kernels::battle_intro::patch_is_captured() {
+                let word = |c: usize| {
+                    let [r, g, b, ..] = colour.cue(p.rgb[c]);
+                    u32::from_be_bytes([0, r, g, b])
+                };
+                prims.push(ScreenPrim::Textured(ScreenQuad {
+                    xy,
+                    uv: system_patch::UV,
+                    clut: system_patch::CLUT,
+                    tpage: system_patch::TPAGE | (u16::from(colour.abr & 3) << 5),
+                    color: word(0),
+                    gouraud: Some(std::array::from_fn(word)),
+                    semi_transparent: colour.semi,
+                    ot_index: otz.max(0) as u32,
+                    depth: None,
+                }));
+                continue;
+            }
             let col = |c: usize| -> [u8; 4] {
                 let cued = colour.cue(p.rgb[c]);
                 let m = |k: u8| ((u16::from(k) * PATCH_TEXEL_8) >> 7).min(255) as u8;
                 [m(cued[0]), m(cued[1]), m(cued[2]), 0xFF]
             };
             prims.push(ScreenPrim::Flat(FlatQuad {
-                xy: std::array::from_fn(|c| (pc[c].0.x as i16, pc[c].0.y as i16)),
+                xy,
                 color: col(0),
                 gouraud: Some(std::array::from_fn(col)),
                 semi_transparent: colour.semi,

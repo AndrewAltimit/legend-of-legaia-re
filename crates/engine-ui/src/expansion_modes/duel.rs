@@ -23,8 +23,11 @@ use legaia_render_kernels::screen_prim::{ScreenPrim, ScreenQuad};
 use super::cards::{element_color, owner_color, rarity_color, side_label};
 use super::{Align, Canvas, LINE, STAGE_H, STAGE_W, ink, pen};
 
-/// The score plates' width over the table, and under the 2D board.
-const HUD_SCORE_W: i32 = 84;
+/// The score plates' widths over the table, each held between these by its
+/// name ([`hud_score_widths`]), and under the 2D board.
+const HUD_SCORE_W: (i32, i32) = (64, 142);
+/// The least room the prompt keeps between the two plates.
+const HUD_PROMPT_W: i32 = 96;
 const BOARD_SCORE_W: i32 = 70;
 
 /// A card on the 2D board.
@@ -129,12 +132,33 @@ fn prompt(mode: &ActiveMode, v: &DuelView, me: usize) -> String {
     match v.phase {
         DuelPhase::PickCard { seat } if seat == me => "Choose a card",
         DuelPhase::PickCell { seat, .. } if seat == me => "Choose a cell",
-        DuelPhase::PickCard { .. } | DuelPhase::PickCell { .. } => "Rival is thinking...",
-        DuelPhase::Spoils { winner } if winner == me => "Take a rival's card",
-        DuelPhase::Spoils { .. } => "The rival takes a card",
+        DuelPhase::PickCard { .. } | DuelPhase::PickCell { .. } => "Rival's turn",
+        DuelPhase::Spoils { winner } if winner == me => "Take one card",
+        DuelPhase::Spoils { .. } => "Rival takes one",
         DuelPhase::Finished => "Duel over",
     }
     .to_string()
+}
+
+/// The prompt with its colour: over a cell already filled that it is, over
+/// an elemental one what the cell does to the `held` card, else whose turn
+/// it is.
+fn turn_line(
+    mode: &ActiveMode,
+    v: &DuelView,
+    me: usize,
+    held: Option<&DuelCard>,
+) -> (String, [f32; 4]) {
+    if matches!(v.phase, DuelPhase::PickCell { seat, .. } if seat == me)
+        && !mode.watching
+        && v.grid[v.cell_cursor[me]].is_some()
+    {
+        return ("Cell is taken".to_string(), pen::RED);
+    }
+    match held.and_then(|card| cell_hint(v, me, card)) {
+        Some(hint) => (hint, pen::GREEN),
+        None => (prompt(mode, v, me), pen::GOLD),
+    }
 }
 
 /// The selected card's details on one panel: its full name, rarity and
@@ -187,6 +211,27 @@ fn cell_hint(v: &DuelView, me: usize, card: &DuelCard) -> Option<String> {
     })
 }
 
+/// The name on a score plate.
+fn plate_name(mode: &ActiveMode, seat: usize, mine: bool) -> String {
+    mode.seat_label(seat, if mine { "You" } else { "Rival" })
+}
+
+/// The table HUD's two plate widths: each as wide as its name, so "The
+/// Warden's Second" reads in full beside "You", and both drawn in alike when
+/// two long names would crowd the prompt out.
+fn hud_score_widths(mode: &ActiveMode, me: usize, rival: usize) -> (i32, i32) {
+    let want = |seat, mine| {
+        (super::text_room(&plate_name(mode, seat, mine)) + 13).clamp(HUD_SCORE_W.0, HUD_SCORE_W.1)
+    };
+    let (l, r) = (want(me, true), want(rival, false));
+    let room = STAGE_W - 16 - HUD_PROMPT_W;
+    if l + r <= room {
+        return (l, r);
+    }
+    let l = l.min(room - r.min(room / 2));
+    (l, room - l)
+}
+
 /// The score plates: the player's on the left in blue, the rival's on the
 /// right in red. A one-row plate (`tall` false, under the 2D board) sets
 /// the name and the count side by side; a two-row plate (the table HUD's
@@ -202,14 +247,14 @@ fn scores(
     me: usize,
     rival: usize,
     y: i32,
-    w: i32,
+    widths: (i32, i32),
     tall: bool,
 ) {
     let plate = [10, 14, 24, 200];
     let h = if tall { 18 + LINE } else { 18 };
     // The count's box: two digits.
     const COUNT_W: i32 = 16;
-    for (seat, left) in [(me, true), (rival, false)] {
+    for (seat, left, w) in [(me, true, widths.0), (rival, false, widths.1)] {
         let x = if left { 4 } else { STAGE_W - 4 - w };
         c.panel(x, y, w, h, plate, ink::PANEL_EDGE);
         let bar = if left { x + 1 } else { x + w - 5 };
@@ -220,7 +265,7 @@ fn scores(
         } else {
             (x + 4, x + w - 9)
         };
-        let name = mode.seat_label(seat, if left { "You" } else { "Rival" });
+        let name = plate_name(mode, seat, left);
         let count = v.scores[seat].to_string();
         if tall {
             c.text_in(name, l, y + 2, r - l, pen::WHITE, Align::Left);
@@ -294,12 +339,18 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &DuelView, log: &[Strin
 
     // Under the board: the selected card, the turn line, the newest event.
     let sy = GRID_Y + 3 * CELL_H + 1;
-    scores(c, mode, v, me, rival, sy, BOARD_SCORE_W, false);
+    scores(
+        c,
+        mode,
+        v,
+        me,
+        rival,
+        sy,
+        (BOARD_SCORE_W, BOARD_SCORE_W),
+        false,
+    );
     let held = focus_card(v, me).and_then(|(s, i)| v.hands[s].get(i));
-    let (line, pen_) = match held.and_then(|card| cell_hint(v, me, card)) {
-        Some(hint) => (hint, pen::GREEN),
-        None => (prompt(mode, v, me), pen::GOLD),
-    };
+    let (line, pen_) = turn_line(mode, v, me, held);
     let pw = STAGE_W - 2 * (4 + BOARD_SCORE_W + 4);
     c.text_in(line, STAGE_W / 2, sy + 2, pw, pen_, Align::Centre);
     if focus_card(v, me).is_none()
@@ -347,19 +398,15 @@ pub(super) fn hud(c: &mut Canvas, mode: &ActiveMode, v: &DuelView, outro: bool) 
         return 0;
     }
     let (me, rival) = seats(mode);
-    scores(c, mode, v, me, rival, 4, HUD_SCORE_W, true);
+    let (lw, rw) = hud_score_widths(mode, me, rival);
+    scores(c, mode, v, me, rival, 4, (lw, rw), true);
     let plate = [10, 14, 24, 170];
     // The prompt between the two plates.
-    let (px, pw) = (4 + HUD_SCORE_W + 4, STAGE_W - 2 * (4 + HUD_SCORE_W + 4));
+    let (px, pw) = (4 + lw + 4, STAGE_W - lw - rw - 16);
     c.panel(px, 4, pw, 18, plate, ink::PANEL_EDGE);
-    // Over an elemental cell the prompt says what the cell does to the
-    // held card.
     let held = focus_card(v, me).and_then(|(s, i)| v.hands[s].get(i));
-    let (line, pen_) = match held.and_then(|card| cell_hint(v, me, card)) {
-        Some(hint) => (hint, pen::GREEN),
-        None => (prompt(mode, v, me), pen::GOLD),
-    };
-    c.text_in(line, STAGE_W / 2, 6, pw - 8, pen_, Align::Centre);
+    let (line, pen_) = turn_line(mode, v, me, held);
+    c.text_in(line, px + pw / 2, 6, pw - 8, pen_, Align::Centre);
     // The selected card bottom-left, the controls bottom-right, the hand
     // between them.
     bottom_bar(c, mode, v, me);

@@ -460,6 +460,26 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_SUMMON_OWN_COST",
             &mut toggles.battle_summon_own_cost,
         ),
+        (
+            "LEGAIA_BATTLE_ARM_STEP_FLOOR",
+            &mut toggles.battle_arm_step_floor,
+        ),
+        (
+            "LEGAIA_BATTLE_FUNNEL_CLIP_SEEK",
+            &mut toggles.battle_funnel_clip_seek,
+        ),
+        (
+            "LEGAIA_BATTLE_CAPTURE_BAND_COST",
+            &mut toggles.battle_capture_band_cost,
+        ),
+        (
+            "LEGAIA_BATTLE_SUMMON_BAND_COST",
+            &mut toggles.battle_summon_band_cost,
+        ),
+        (
+            "LEGAIA_BATTLE_SUMMON_BAND_CONSOLE",
+            &mut toggles.battle_summon_band_console,
+        ),
         ("LEGAIA_BATTLE_LEAF_PATHS", &mut toggles.battle_leaf_paths),
         ("LEGAIA_BATTLE_LEAF_HUD", &mut toggles.battle_leaf_hud),
         (
@@ -725,23 +745,11 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLACED_LIVE",
             &mut toggles.field_cost_placed_live,
         ),
-        // Placed objects' own path by the static arm's branches
-        // (`WorldToggles::field_cost_placed_static_arm`).
-        (
-            "LEGAIA_FIELD_COST_PLACED_STATIC_ARM",
-            &mut toggles.field_cost_placed_static_arm,
-        ),
         // The CLUT-walk actors' list entries
         // (`WorldToggles::field_cost_clut_walk`).
         (
             "LEGAIA_FIELD_COST_CLUT_WALK",
             &mut toggles.field_cost_clut_walk,
-        ),
-        // Two more cell paths by their branches
-        // (`WorldToggles::field_cost_cell_branches`).
-        (
-            "LEGAIA_FIELD_COST_CELL_BRANCHES",
-            &mut toggles.field_cost_cell_branches,
         ),
         // Plain parts' ticks by their passes, children charged at the spawn
         // (`WorldToggles::field_cost_plain_part_vm`).
@@ -764,23 +772,23 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_OTHER_MEASURED",
             &mut toggles.field_cost_other_measured,
         ),
-        // An actor's motion program priced where it holds one
-        // (`WorldToggles::field_cost_motion_programs`).
+        // The passes counted block by block
+        // (`WorldToggles::field_cost_counted_paths`).
         (
-            "LEGAIA_FIELD_COST_MOTION_PROGRAMS",
-            &mut toggles.field_cost_motion_programs,
-        ),
-        // A sprite part priced by its probe and leaf
-        // (`WorldToggles::field_cost_sprite_paths`).
-        (
-            "LEGAIA_FIELD_COST_SPRITE_PATHS",
-            &mut toggles.field_cost_sprite_paths,
+            "LEGAIA_FIELD_COST_COUNTED_PATHS",
+            &mut toggles.field_cost_counted_paths,
         ),
         // The price on the recompiler's clock
         // (`WorldToggles::field_cost_recompiler_core`).
         (
             "LEGAIA_FIELD_COST_RECOMPILER_CORE",
             &mut toggles.field_cost_recompiler_core,
+        ),
+        // A console's CPU and GPU over a field frame on its timing
+        // (`WorldToggles::field_console_frame_cost`).
+        (
+            "LEGAIA_FIELD_CONSOLE_FRAME_COST",
+            &mut toggles.field_console_frame_cost,
         ),
         // A field frame's length counted from the `VSync` return
         // (`WorldToggles::field_cost_wall_from_return`).

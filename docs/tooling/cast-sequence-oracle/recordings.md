@@ -9,7 +9,7 @@ On the caster seat's action state `0x0A` it injects the cast by writing
 `actor[+0x1DE] = 2`, `+0x1DF = spell` and `+0x1DD = target`, as
 [`autorun_w3a_cast_oracle.lua`](../../../scripts/pcsx-redux/autorun_w3a_cast_oracle.lua)
 does. This is past the command-flow validator and before `0x0C` reads the category. Retail
-then pages the module in and runs it on retail bytes.
+then loads the module and runs it as usual.
 
 From the caster's cast begin (`0x28`) the probe grabs `PCSX.GPU.takeScreenShot()` every
 `--every` vsyncs. From the inject it writes one `meta.csv` row per vsync:
@@ -69,7 +69,7 @@ the recorder on:
 | `LEGAIA_BATTLE_MONSTER_CAST` | `seat,spell,p;ground` instead, for a monster caster |
 | `LEGAIA_DIAG_CAST_SEQ` | the recording directory |
 | `LEGAIA_DIAG_CAST_SEQ_SEAT` | only a cast by this seat (retail numbering) starts the recording |
-| `LEGAIA_DIAG_CAST_SEQ_EVERY` / `_TAIL` / `_MAX` | frame cadence in ticks (`1`), ticks past the Done band before exit (`60`), frame cap (`2000`; the driver passes `4000`, past the retail side's span) |
+| `LEGAIA_DIAG_CAST_SEQ_EVERY` / `_TAIL` / `_MAX` | frame cadence in ticks (`1`; `0` writes the rows and draws nothing), ticks past the Done band before exit (`60`), frame cap (`2000`; the driver passes `4000`, past the retail side's span) |
 
 The engine child starts from a replay of the state, so several values have to be copied from
 the recording or the state. They are harness seats: no play path sets them.

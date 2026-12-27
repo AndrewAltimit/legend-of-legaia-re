@@ -70,8 +70,8 @@ Legaia's movies use the PSX **"Iki"** bitstream variant, not the common STRv2 la
 per-block DC and quantization scale are outside the entropy bitstream: they are in a separate
 LZSS-compressed table right after the frame header, and the bitstream carries only AC
 coefficients. STRv2 would put a per-frame qscale in the header and each block's DC inside the
-bitstream; Legaia overwrites STRv2's header qscale/version fields with the frame width/height,
-which is what a strict STRv2 parser rejects.
+bitstream; Legaia overwrites STRv2's header qscale/version fields with the frame
+width/height, and a strict STRv2 parser rejects the result.
 
 The decoder is from-scratch; sources are the PSX-SPX BS-compression pages and jPSXdec's
 `PlayStation1_STR_format.txt` (format docs only).

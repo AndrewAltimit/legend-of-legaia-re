@@ -10,7 +10,10 @@
  *   LegaiaPlayLoading.allowed(rt)   -> may this session show the window?
  *   LegaiaPlayLoading.run(rt, o)    -> Promise<'done' | 'failed' | 'replaced'>
  *     o.over      the overlay canvas the window covers
- *     o.steps     [() => value | Promise], run in order
+ *     o.steps     [(progress) => value | Promise], run in order;
+ *                 `progress(done, total)` counts a step's own work
+ *     o.cold      the renderer's first steps, any of which can hold the page
+ *                 for seconds: the music is queued that far ahead
  *     o.reason    what the window says when a step throws
  *     o.alive     () => false once another start replaced this load
  *     o.onLeave   the steps are done and the window starts to fade: start
@@ -27,10 +30,12 @@
   const HOLD_MS = 500;
   const HOLD_MIN_MS = 150;
   const HOLD_MAX_MS = 1500;
-  /* How far the queue may still be ahead when the music starts to fade, and
-   * the longest the page waits for it to get there. */
-  const LAG_MS = 40;
-  const LAG_WAIT_MS = 1200;
+  /* Ahead of the first load (`o.cold`), whose length is the graphics
+   * driver's to decide: mixed in parts, with a painted frame between. */
+  const HOLD_COLD_MS = [3000, 6000, 9000, 12000];
+  /* The queued music's fade as the window leaves: the launch's own ramp
+   * (`load_window::LEAVE_MS`). */
+  const FADE_MS = 300;
 
   /* A frame has been drawn and handed to the browser. A hidden tab gets no
    * animation frame, so a timer stands in for one there. */
@@ -118,7 +123,12 @@
       state = rt.play_load_frame(now);
       if (state === 'idle') { settle('done'); return; }
       raf = requestAnimationFrame(frame);
-      if (state === 'leave' && was !== 'leave' && o.onLeave) o.onLeave();
+      if (state === 'leave' && was !== 'leave') {
+        /* What is queued fades out from here, whatever its depth, and the
+         * game is heard from its first frame. */
+        rt.play_load_cut_audio(FADE_MS, false);
+        if (o.onLeave) o.onLeave();
+      }
       if (state === 'failed') {
         if (!failedAt) { failedAt = now; canvas.style.pointerEvents = 'auto'; }
         if (window.legaiaPollGamepad) window.legaiaPollGamepad(padHeld, padPulse);
@@ -133,25 +143,31 @@
     try {
       frame();
       await painted();
-      let hold = HOLD_MS, longest = 0;
+      let hold = HOLD_MS, longest = 0, at = 0;
+      if (o.cold) {
+        for (const ms of HOLD_COLD_MS) {
+          if (replaced()) break;
+          rt.play_load_hold_audio(ms);
+          await painted();
+        }
+      }
+      const progress = (done, total) => {
+        if (o.cold && !replaced()) rt.play_load_progress(Math.round((at + done / total) * 100), o.steps.length * 100);
+      };
       for (const step of o.steps) {
         if (replaced()) break;
-        rt.play_load_hold_audio(hold);
+        progress(0, 1);
+        rt.play_load_hold_audio(o.cold ? HOLD_COLD_MS[HOLD_COLD_MS.length - 1] : hold);
         const t0 = performance.now();
-        const wait = step();
+        const wait = step(progress);
         const ran = performance.now() - t0;
         if (wait && typeof wait.then === 'function') await wait;
+        at++;
         if (o.onStep) o.onStep(ran);
         longest = Math.max(longest, ran);
         hold = Math.max(HOLD_MIN_MS, Math.min(HOLD_MAX_MS, longest * 2));
         await painted();
       }
-      /* The queue plays back down before the fade: a fade mixed behind half
-       * a second of sound would be heard after the picture has gone. */
-      if (!replaced()) rt.play_load_hold_audio(0);
-      const t0 = performance.now();
-      while (!replaced() && rt.play_load_audio_lag_ms() > LAG_MS
-        && performance.now() - t0 < LAG_WAIT_MS) await painted();
       if (replaced()) settle('replaced');
       else rt.play_load_done();
     } catch (err) {
@@ -159,7 +175,7 @@
       if (replaced()) settle('replaced');
       else {
         if (o.onError) o.onError(err);
-        try { rt.play_load_hold_audio(0); rt.play_load_fail(o.reason || 'The scene did not load.'); }
+        try { rt.play_load_cut_audio(FADE_MS, true); rt.play_load_fail(o.reason || 'The scene did not load.'); }
         catch (e) { settle('failed'); /* a trapped engine draws nothing more */ }
       }
     }

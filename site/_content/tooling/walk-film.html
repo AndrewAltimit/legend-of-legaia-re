@@ -7,7 +7,7 @@
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>Overview</h2>
   <p>The film tests how the field behaves over time: the player&rsquo;s path under a held pad, the camera that follows him, the position and heading of every townsperson, and the random draws that the scene makes.</p>
-  <p>It shows what a single frame cannot, and what the <a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">retail comparison corpus</a> (one frame per save state) therefore does not test: how fast the follow camera closes, which way the pad turns the player, and how a script that moves the player affects the camera. The output reads retail RAM, so it stays under <code>captures/</code> and out of the repository.</p>
+  <p>The <a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">retail comparison corpus</a> compares one frame per save state, so it cannot test movement. The film can: how fast the follow camera catches up, which way the pad turns the player, and how a script that moves the player affects the camera. The output contains values from retail RAM, so it stays under <code>captures/</code> and is not committed.</p>
   <p>Both sides start from the same retail save state, take the same pad schedule, and write one row per vsync with the same columns.</p>
   <figure class="diagram">
     <ol class="fig-flow" style="--cols: 1fr 1.6fr 1fr">
@@ -29,25 +29,26 @@
     </tbody>
   </table>
   </div>
-  <p>The engine side also writes <code>engine.records.csv</code> (<code>tick,flat,pc</code>): every script context it steps, and the touched record the talk runner holds, under the placement's flat index. A row pairs with the <code>record</code> column of retail's actor row for that flat, the context's cursor <code>+0x9E</code>.</p>
-  <p>Both sides write headings in retail&rsquo;s space: retail&rsquo;s <code>+0x26</code> raw, and the engine&rsquo;s player and placements half a turn (<code>2048</code>) round from the engine&rsquo;s own <code>0</code> = <code>+Z</code> word. Compare headings modulo <code>4096</code>, because retail keeps an unwrapped word (<code>5958</code>, <code>-1024</code>).</p>
-  <p>The film is a report: it prints what differs and fails nothing. Four gates run on its recordings: <a href="walk-film-sets.html#the-cutscene-ratchet">the cutscene ratchet</a>, <a href="#the-field-sound-ratchet">the field sound ratchet</a>, <a href="#the-rand-ratchet">the rand ratchet</a> and <a href="#the-frame-cost-gates">the frame-cost gates</a>.</p>
+  <p>The engine side also writes <code>engine.records.csv</code> (<code>tick,flat,pc</code>): every script context that it steps, and the touched record that the talk runner is running, under the placement's flat index. A row pairs with the <code>record</code> column of retail's actor row for that flat, the context's cursor <code>+0x9E</code>.</p>
+  <p>Both sides write headings in retail&rsquo;s convention. Retail&rsquo;s <code>+0x26</code> is written unchanged. For the engine&rsquo;s player and placements, half a turn (<code>2048</code>) is added, because in the engine <code>0</code> = <code>+Z</code>. Compare headings modulo <code>4096</code>, because retail keeps an unwrapped word (<code>5958</code>, <code>-1024</code>).</p>
+  <p>The film itself only prints the differences and never fails. Four checks with a baseline run on its recordings: <a href="walk-film-sets.html#the-cutscene-ratchet">the cutscene ratchet</a>, <a href="#the-field-sound-ratchet">the field sound ratchet</a>, <a href="#the-rand-ratchet">the rand ratchet</a> and <a href="#the-frame-cost-gates">the frame-cost gates</a>.</p>
 
   <details class="disclosure" id="terms">
     <summary>Terms: vsync, pass, step, flat, seat and others</summary>
   <dl class="kv terms">
-    <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A <a href="../reference/glossary.html#t-pass">pass</a> is one run of the game&rsquo;s per-frame logic, also called a game frame. The frame step is how many vsyncs a pass spans. The engine ticks once a vsync.</dd>
+    <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A <a href="../reference/glossary.html#t-pass">pass</a> is one run of the game&rsquo;s per-frame logic, also called a game frame. The frame step is how many vsyncs a pass takes. The engine ticks once a vsync.</dd>
     <dt>Placement, flat, seat</dt><dd>A placement is a record in the scene&rsquo;s MAN file that puts one actor on the map. Its <em>flat</em> is its index ("flat <code>21</code>"), counted from the first placement of partition 1, and its <em>seat</em> is the position it stands on. <code>P1[n]</code> and <code>P2[n]</code> name records by <a href="../reference/glossary.html#t-partition">partition</a>.</dd>
     <dt>Wanderer, ambient stream</dt><dd>A wanderer is a placement that walks about without a script moving it. Its ambient stream is the motion program that decides each step, using <code>rand()</code>.</dd>
     <dt><code>rng</code> column</dt><dd>The <code>rand()</code> seed word, written every vsync on both sides. Two films whose columns agree made the same random draws on the same vsyncs.</dd>
-    <dt>Seed</dt><dd>To copy a value from the retail state&rsquo;s RAM into the engine before the film starts. Only the harness does this; play never does. Most seeds can be turned off with an environment variable.</dd>
-    <dt>Agree, part</dt><dd>A film agrees up to the first row on which the two sides differ, and parts there. "Off retail <code>N</code>" counts the rows that differ.</dd>
-    <dt>Still</dt><dd>A one-frame comparison against a save state, as the corpus makes; a film is the comparison over time.</dd>
+    <dt>Seed</dt><dd>To copy a value from the retail state&rsquo;s RAM into the engine before the film starts. Only this test does it; the game never does. Most seeds can be turned off with an environment variable.</dd>
+    <dt>Agree, part</dt><dd>A film agrees up to the first row on which the two sides differ, and <em>parts</em> there. "Off retail <code>N</code>" means that <code>N</code> rows differ.</dd>
+    <dt>Still</dt><dd>A one-frame comparison against a save state, as in the corpus. A film compares over time.</dd>
+    <dt>Ratchet</dt><dd>A check with a committed baseline that fails if a result gets worse than the baseline.</dd>
   </dl>
 
   <div class="callout callout-limit"><p class="callout-title">Limits</p>
     <ul class="bullets">
-      <li>An engage, a touch or a CD load that the engine answers at once separates the two runs permanently. A film that parts early is therefore not always a defect; <a href="#where-a-film-parts">finding the cause of a difference</a> gives the cause for each film.</li>
+      <li>If the engine reacts at once to a fight, a touch or a CD load that takes time in retail, the two runs stay apart for the rest of the film. A film that parts early is therefore not always a defect. <a href="#where-a-film-parts">Finding the cause of a difference</a> gives the cause for each film.</li>
       <li>A wanderer&rsquo;s path depends on its history of random draws, so a wanderer that parts after a few dozen vsyncs is not a finding by itself. A placement that is off retail from the first row is.</li>
       <li>The film copies the frame times that the state holds. If a scene&rsquo;s frames get slower during the film, retail changes step and the engine may not (<a href="walk-film-phase.html#phase-cost-after">frame step</a>).</li>
     </ul>
@@ -64,19 +65,19 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <h3 id="pad-input">Pad input</h3>
   <p>A span names any pad button on both sides (<code>UP</code>, <code>CROSS</code>, <code>L1</code>, <code>TRIANGLE</code>, <code>START</code>, ...); spans that overlap hold their buttons together, so <code>10-90:UP,10-90:RIGHT</code> is a diagonal.</p>
   <p><code>LEGAIA_RC_WALK_PAD=&lt;file&gt;</code> drives the engine side from a file in place of the spans. Its rows are <code>tick,0xMASK</code>, one per change of the held word, as a <code>LEGAIA_DIAG_TICK_DIGEST</code> run writes them. <code>autorun_field_walk_film.lua</code> takes the same rows as <code>LEGAIA_PAD_FILE</code>.</p>
-  <p>A retail pass reads the pad that the probe set one vsync earlier, and a pass is on a game frame, so a pad file made from an engine digest has to be replayed on retail two vsyncs early: each row goes in at <code>tick - 2</code>, and a one-vsync press is widened to two vsyncs, on the retail side only. <code>retail - 1</code> of a draw then pairs with the engine tick.</p>
+  <p>A retail pass reads the pad that the probe set one vsync earlier, and passes run only on game frames. A pad file made from an engine digest therefore has to be replayed on retail two vsyncs early. On the retail side only, each row goes in at <code>tick - 2</code>, and a one-vsync press is widened to two vsyncs. A draw at retail vsync <code>n</code> then pairs with engine tick <code>n - 1</code>.</p>
   <a id="recompiler"></a>
   <h3 id="recompiler-and-interpreter">Recompiler and interpreter</h3>
-  <p>The retail side records on PCSX-Redux's recompiler (<code>--fast</code>). On some states the recompiler hangs: <code>rim_elm_queen_bee_battle</code> leaves the CPU in a BIOS handler on its first vsync, and the game appears frozen for 700 vsyncs. A film whose frame-pacer ring cursor (<code>0x8007B758</code>) never moves over its last 60 vsyncs is re-recorded on the interpreter, which runs the state on into its fight. <code>--interp</code> forces the interpreter.</p>
+  <p>The retail side records on PCSX-Redux's recompiler (<code>--fast</code>). On some states the recompiler hangs: <code>rim_elm_queen_bee_battle</code> leaves the CPU in a BIOS handler on its first vsync, and the game appears frozen for 700 vsyncs. A film whose frame-pacer ring cursor (<code>0x8007B758</code>) never moves over its last 60 vsyncs is recorded again on the interpreter, where the game continues into its fight. <code>--interp</code> forces the interpreter.</p>
   <a id="run-option"></a><a id="engine-side"></a>
   <h3 id="engine-settings">Engine settings</h3>
-  <p>The engine side is seeded as in the <a href="retail-compare-seeding.html">retail comparison corpus</a>, with the camera on the state's pose and the options that both play hosts turn on: the compass bias, the edge wall probes, terrain follow, solid and living NPCs. <code>--run</code> sets the Field Move option to Run; read it from the retail side's step (a run step is <code>24</code> at frame step <code>2</code>, a walk step <code>16</code>), since the seed has no host to mirror it.</p>
+  <p>The engine side is seeded as in the <a href="retail-compare-seeding.html">retail comparison corpus</a>, with the camera on the state's pose and the options that both play hosts turn on: the compass bias, the edge wall probes, terrain follow, solid and living NPCs. <code>--run</code> sets the Field Move option to Run; read it from the retail side's step (a run step is <code>24</code> at frame step <code>2</code>, a walk step <code>16</code>), because no play host sets the option for the film.</p>
 </section>
 
 <section class="doc-section" id="reading-it" data-doc="reading-the-output">
   <h2>Reading the output</h2>
   <a id="pairing"></a>
-  <p>A retail pass is a row where the player or camera changed. The engine walks one vsync at a time and eases on the pass grid, so each retail pass pairs with the last engine row at the same position, and the summary counts the camera fields that differ. Look at the pairing count first: if it is low, the two walked different paths.</p>
+  <p>A retail pass is a row where the player or camera changed. The engine moves the player on every vsync but eases the camera only once a pass. Each retail pass is therefore paired with the last engine row at the same position, and the summary counts the camera fields that differ. Look at the pairing count first. If it is low, the player took different paths on the two sides.</p>
   <a id="placement-report"></a>
   <h3 id="columns">Columns</h3>
   <div class="table-wrap">
@@ -94,34 +95,34 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
     </tbody>
   </table>
   </div>
-  <p>The player's two clip cursors step once a pass by the step times the frame step, and draw after the step, so a row where the two frame grids agree reads the same cursor on both sides.</p>
+  <p>The player's two clip cursors step once a pass by the step times the frame step, and draw after the step, so on a row where both sides start a pass on the same vsync, the cursors are equal.</p>
   <p>The view depth is the one that the draw walk <code>FUN_8001ADA4</code> wrote on the last frame (the <code>MVMVA</code> of the origin at <code>0x8001AE20</code>). With the other three inputs it shows when the walk drops a model by its near reject (depth under <code>0xA1</code> on the kind-<code>1</code> arm).</p>
-  <p>The placement report is keyed on the flat index. A wanderer's heading and position depend on its history of <code>rand()</code> draws, so a wanderer that parts from retail after a few dozen vsyncs is not a finding by itself. A placement that is off retail from the first row is.</p>
+  <p>The placement report lists placements by flat index. A wanderer's heading and position depend on its history of <code>rand()</code> draws, so a wanderer that parts from retail after a few dozen vsyncs is not a finding by itself. A placement that is off retail from the first row is.</p>
   <p>A state saved during a walk has one more pass of the old pad queued, so the first pass differs, as in the first row of <code>kor3_field_route_walk</code>.</p>
   <a id="shots"></a>
   <h3 id="screenshots-and-saved-states">Screenshots and saved states</h3>
-  <p><code>LEGAIA_SHOT_EVERY=&lt;n&gt;</code> (with <code>LEGAIA_SHOT_FROM</code> / <code>LEGAIA_SHOT_TO</code>) keeps a screenshot every <code>n</code> vsyncs (<code>shot_&lt;vsync&gt;.raw</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/raw2png.py" target="_blank" rel="noopener"><code>raw2png.py</code></a>). <code>LEGAIA_SAVE_AT</code> saves states through a beat, which a scratch manifest can then give to the image channel.</p>
+  <p><code>LEGAIA_SHOT_EVERY=&lt;n&gt;</code> (with <code>LEGAIA_SHOT_FROM</code> / <code>LEGAIA_SHOT_TO</code>) keeps a screenshot every <code>n</code> vsyncs (<code>shot_&lt;vsync&gt;.raw</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/raw2png.py" target="_blank" rel="noopener"><code>raw2png.py</code></a>). <code>LEGAIA_SAVE_AT</code> saves states during the film, which can be listed in a temporary manifest for the image channel.</p>
   <h3 id="random-draws-per-channel">Random draws per channel</h3>
-  <p>The engine also writes <code>engine.draws.csv</code> (<code>tick,flat,draws</code>, each ambient channel's <code>rand()</code> draws), to compare with a retail breakpoint on <code>0x80056798</code>. The film runs the fog pool's render step as a play host does (<code>NativeSession::fog_render_tick</code>), since the live count that the step writes gates the next tick's fog spawns and their draws. It starts from the state's fog records (<code>retail_fog_live</code>, the records with no step back to the displayed frame).</p>
+  <p>The engine also writes <code>engine.draws.csv</code> (<code>tick,flat,draws</code>, each ambient channel's <code>rand()</code> draws), to compare with a retail breakpoint on <code>0x80056798</code>. The film runs the fog pool's render step as a play host does (<code>NativeSession::fog_render_tick</code>), because that step writes the live count, which decides the next tick's fog spawns and their draws. It starts from the state's fog records (<code>retail_fog_live</code>, the records as they are, not stepped back to the displayed frame).</p>
   <a id="cues"></a><a id="cues-menu"></a>
   <h3 id="sound-cues">Sound cues</h3>
-  <p>Both sides log the cue ring. Retail's <code>cues</code> column is the ring's four ids (<code>0x8007B6D8</code>, <code>-1</code> empty). An id that newly fills a slot is a push: the ager empties a played slot the frame after, so a repeated push shows as a new fill.</p>
-  <p>The engine's column is the ids that its producers handed out that tick, read from a tap on <code>World::take_sfx_ring_ops</code> (<code>World::open_sfx_ring_tap</code>), since the session drains the ring for its director inside the tick. The report pairs each retail push with the engine's nearest push of the same id and prints the offset in vsyncs.</p>
-  <p>The hosts key the pause menu's sounds themselves (<code>AudioDirector::queue_ui_cue</code>), so these are not on the engine's ring. They are keyed from the edge that the menu reads (<code>BootSession::pause_menu_edge</code> after the slide gate). In the retail-faithful mode a confirm sounds two vsyncs after the press and a cursor step three, and nothing sounds before the wipe opens the menu.</p>
-  <p>The session's own menu step keys the sound by the same rule (<code>field_menu_dispatch::pause_frame_blip</code>, read back with <code>BootSession::take_pause_menu_blip</code>), and the film writes it to the column, with a confirm for an open that does not come from the field VM, because retail's ring carries all of them. <code>LEGAIA_RC_NO_MENU_CUES=1</code> leaves them out. The menu films from <code>town01_field_card_boot</code> and <code>conc_field_card_boot</code> pair every retail push on its vsync, the open's <code>0x20</code> included, and a Down during the open wipe sounds on neither side.</p>
+  <p>Both sides log the cue ring. Retail's <code>cues</code> column is the ring's four ids (<code>0x8007B6D8</code>, <code>-1</code> empty). A slot that changes to an id is a push. Retail empties a played slot on the next frame, so the same id pushed again also shows as a new push.</p>
+  <p>The engine's column has the ids that were pushed in that tick, read from a tap on <code>World::take_sfx_ring_ops</code> (<code>World::open_sfx_ring_tap</code>), because the session empties the ring into its audio director inside the tick. The report pairs each retail push with the engine's nearest push of the same id and prints the offset in vsyncs.</p>
+  <p>The hosts play the pause menu's sounds themselves (<code>AudioDirector::queue_ui_cue</code>), so these are not on the engine's ring. They follow the button press that the menu reads (<code>BootSession::pause_menu_edge</code>, after the check that the slide has ended). In the retail-faithful mode, the sound comes two vsyncs after the press for a confirm and three for a cursor step, and there is no sound before the wipe opens the menu.</p>
+  <p>The session's own menu step finds the sound by the same rule (<code>field_menu_dispatch::pause_frame_blip</code>, read back with <code>BootSession::take_pause_menu_blip</code>), and the film writes it to the column. If the menu is opened by something other than the field VM, the film adds a confirm, because retail's ring contains all of these sounds. <code>LEGAIA_RC_NO_MENU_CUES=1</code> leaves them out. The menu films from <code>town01_field_card_boot</code> and <code>conc_field_card_boot</code> pair every retail push on its vsync, including the <code>0x20</code> for opening the menu. A Down during the opening wipe makes no sound on either side.</p>
 </section>
 
 <section class="doc-section" id="where-a-film-parts" data-doc="finding-the-cause-of-a-difference">
   <h2>Finding the cause of a difference</h2>
   <a id="rand-callers"></a>
-  <p>When the <code>rng</code> column of a film parts, some routine drew more or fewer random numbers than retail's. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_field_rand_callers.lua" target="_blank" rel="noopener"><code>autorun_field_rand_callers.lua</code></a> finds the routine: it counts the calls of the <code>rand()</code> thunk <code>FUN_80056798</code> by return address, a vsync at a time, and writes the fog pool beside them (<code>fog_pool.csv</code>, the rows that <code>LEGAIA_RC_WALK_FOG=1</code> writes on the engine side). Run it on the film's state up to the vsync on which the column parts. The field's callers:</p>
+  <p>When the <code>rng</code> column of a film parts, some routine in the engine drew more or fewer random numbers than in retail. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_field_rand_callers.lua" target="_blank" rel="noopener"><code>autorun_field_rand_callers.lua</code></a> finds the routine: it counts the calls of the <code>rand()</code> thunk <code>FUN_80056798</code> by return address, a vsync at a time, and also writes the fog pool (<code>fog_pool.csv</code>, the rows that <code>LEGAIA_RC_WALK_FOG=1</code> writes on the engine side). Run it on the film's state up to the vsync on which the column parts. The field's callers:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Return address</th><th>Consumer</th><th>Draws</th></tr></thead>
     <tbody>
       <tr><td><code>0x801D61CC</code>, <code>0x801D61E8</code>, <code>0x801D6200</code></td><td>the ambient emitter <code>FUN_801D6058</code>, scene arm</td><td><code>72</code> a pass: twenty-four candidates, three draws each</td></tr>
       <tr><td><code>0x801D6214</code>, <code>0x801D622C</code>, <code>0x801D6238</code></td><td>the same arm's bursts</td><td>one for a burst's size, two for each of its points</td></tr>
-      <tr><td><code>0x801D629C..0x801D6560</code></td><td>the fog spawner <code>FUN_801D629C</code></td><td>five for a record it seats, two for one the overworld depth test drops, none for one it rejects</td></tr>
+      <tr><td><code>0x801D629C..0x801D6560</code></td><td>the fog spawner <code>FUN_801D629C</code></td><td>five for a record that it creates, two for one that the overworld depth test drops, none for one that it rejects</td></tr>
       <tr><td><code>0x801D371C</code>, <code>0x801D4600</code></td><td>the move-VM extension <code>FUN_801D362C</code>: an ambient part's random operand</td><td>one an op</td></tr>
       <tr><td><code>0x80038C74</code>, <code>0x80039080</code></td><td>the scripted-motion VM <code>FUN_80038158</code>: a wanderer's stream</td><td>one a decision</td></tr>
     </tbody>
@@ -129,17 +130,17 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   </div>
   <a id="four-causes"></a>
   <h3 id="films-that-part-before-their-end">Films that part before their end</h3>
-  <p>Read with that probe at the first parted pass, each film that still parts before its end has one of two causes:</p>
+  <p>The probe was run at the first pass that differs, for each film that still parts before its end. There are two causes:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Cause</th><th>Films</th><th>Kind</th></tr></thead>
     <tbody>
-      <tr><td>A wanderer's stream is at another phase than the state's: at the save, flat <code>21</code> is in its prologue's turn <code>38 80 3C</code> (<code>+0x54</code> at <code>39</code> of <code>60</code>) and its stream defers to it (<a href="walk-film-findings.html#a-turn-in-flight-at-the-save">the turn</a>)</td><td><code>doman_field_card_boot</code></td><td>engine (the turn) and seed</td></tr>
+      <tr><td>A wanderer's stream is at a different point than in the state. At the save, flat <code>21</code> is in its prologue's turn <code>38 80 3C</code> (<code>+0x54</code> at <code>39</code> of <code>60</code>) and its stream waits for the turn (<a href="walk-film-findings.html#a-turn-in-flight-at-the-save">the turn</a>)</td><td><code>doman_field_card_boot</code></td><td>engine (the turn) and seed</td></tr>
       <tr><td>The measured step changes inside the film</td><td><code>korout_field_door_hop</code>, <code>field_walled_collision_pin</code></td><td>retail's frame time</td></tr>
     </tbody>
   </table>
   </div>
-  <p>With the <a href="walk-film-phase.html#frame-step">frame-step ring</a> copied, the pass clock is the cause only in the last row. Every other film whose emitter draws each pass opens its passes on retail's vsyncs up to the pass on which it parts.</p>
+  <p>With the <a href="walk-film-phase.html#frame-step">frame-step ring</a> copied, the timing of the passes is the cause only in the last row. In every other film whose emitter draws on each pass, the passes start on retail's vsyncs up to the pass on which the film parts.</p>
   <a id="parts-fixed"></a>
   <p>The rules that brought the other films into agreement are with the <a href="walk-film-findings.html#rules-behind-the-films-that-agree">findings</a>.</p>
 </section>
@@ -152,19 +153,19 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 
 <section class="doc-section" id="the-game-frames-phase" data-doc="the-game-frames-phase">
   <h2>The game frame&rsquo;s phase</h2>
-  <p>A game frame lasts several vsyncs, and its length depends on what the frames before it cost. The film therefore also copies where in its frame the state was saved, the ring of recent frame times, and the values that set the price of a frame.</p>
+  <p>A game frame lasts several vsyncs, and its length depends on how long the frames before it took. The film therefore also copies the point in the frame at which the state was saved, the ring of recent frame times, and the values that determine the cost of a frame.</p>
   <p class="more"><a href="walk-film-phase.html">Phase, frame step and cost level</a></p>
 </section>
 
 <section class="doc-section" id="menus-and-shops-in-a-film" data-doc="menus-and-shops-in-a-film">
   <h2>Menus and shops in a film</h2>
-  <p>A menu or shop state is filmed as a play host runs it: the menu overlay steps, the pad goes to the screen, and the field stays frozen behind it.</p>
+  <p>A menu or shop state is filmed as in a play host: the menu gets the button presses, and the field behind it does not move.</p>
   <p class="more"><a href="walk-film-sound.html">Menus, shops and the menu sounds</a></p>
 </section>
 
 <section class="doc-section" id="the-musics-columns" data-doc="the-musics-columns">
   <h2>The music&rsquo;s columns</h2>
-  <p><code>--audio</code> also compares the music. The cue ring shows what a script asked for, and the music's columns show what the sound driver did with it: track swaps, doors, and the first note of a new track.</p>
+  <p><code>--audio</code> also compares the music. The cue ring shows which sounds a script requested. The music's columns show what the sound driver did: track changes, doors, and the first note of a new track.</p>
   <p class="more"><a href="walk-film-sound.html">The columns, the paired edges and the results</a></p>
 </section>
 
@@ -176,52 +177,52 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 
 <section class="doc-section" id="the-field-sound-ratchet" data-doc="the-field-sound-ratchet">
   <h2>The field sound ratchet</h2>
-  <p>The committed set of sound films has a baseline: the edges that pair with retail's may not fall, and the edges that only the engine makes may not rise.</p>
-  <p class="more"><a href="walk-film-sound.html">What the baseline holds and when the check fails</a></p>
+  <p>The committed set of sound films has a baseline. An <em>edge</em> is a change in one of the music's columns, such as the start of a track. The number of edges that pair with retail's must not fall, and the number that only the engine makes must not rise.</p>
+  <p class="more"><a href="walk-film-sound.html">Contents of the baseline and when the check fails</a></p>
 </section>
 
 <section class="doc-section" id="picture-films" data-doc="picture-films">
   <h2>Picture films</h2>
-  <p>The other films on this page compare words. A picture film compares what the two sides draw: every frame retail puts on screen while the player walks, opens a menu or plays a minigame, against the port's frame of the same pass, at the native 320x240 in PSX mode. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/motion.txt" target="_blank" rel="noopener"><code>motion.txt</code></a> names the films and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/motion-films.py" target="_blank" rel="noopener"><code>motion-films.py</code></a> runs them:</p>
+  <p>The other films on this page compare values in memory. A picture film compares the pictures. Every frame that retail shows while the player walks, opens a menu or plays a minigame is compared with the port's frame of the same pass, at the native 320x240 in PSX mode. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/film-sets/motion.txt" target="_blank" rel="noopener"><code>motion.txt</code></a> names the films and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/motion-films.py" target="_blank" rel="noopener"><code>motion-films.py</code></a> runs them:</p>
 <pre><code>scripts/ci/motion-films.py --iso &lt;scratch disc&gt; --record    # film retail's side of the films with no recording
 scripts/ci/motion-films.py --only town_menu --worst 3       # one film, its three worst passes as pictures
 scripts/ci/motion-films.py --propose /tmp/motion.json       # score the set, write a candidate baseline
 scripts/ci/motion-films.py --check                          # score the set against the baseline</code></pre>
-  <h3 id="which-pass-drew-a-frame">Which pass drew a frame</h3>
-  <p>The RAM on a vsync belongs to the newest pass, and the frame on screen to an older one. The pacer <code>FUN_80016B6C</code> puts the display on the page the last <code>DrawOTag</code> drew, then draws the table this pass built. The recorder counts both calls, so every kept frame carries the number of the pass that drew it: <code>passes.csv</code> has a row a pass with the words it was drawn with, and <code>frames.csv</code> a row a new picture.</p>
+  <h3 id="which-pass-drew-a-frame">The pass that drew a frame</h3>
+  <p>On any vsync, RAM contains the values of the newest pass, but the frame on screen was drawn by an older one. The pacer <code>FUN_80016B6C</code> shows the page that the last <code>DrawOTag</code> drew, and then draws the table that this pass built. The recorder counts both calls, so it knows for every frame which pass drew it. <code>passes.csv</code> has one row for each pass, with the values that it was drawn with, and <code>frames.csv</code> has one row for each new picture.</p>
   <h3 id="the-engines-side">The engine's side</h3>
-  <p>The play window trades its own session for the one the headless film seats (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/parity/src/retail_compare/film_window.rs" target="_blank" rel="noopener"><code>film_window.rs</code></a>) and writes the same files. A walking film runs on retail's recorded passes, frame steps and <code>rand()</code> words, so a picture is judged apart from the pacing, which the <a href="#the-frame-cost-gates">frame-cost gates</a> score. The menu overlay's CD read, a scene load and the frames of the overworld's map display are read from the same recording.</p>
-  <p>The pause menu's screens, the shops, the prize counter, the inn, a chest and the field's notices are walking films too. Two options in <code>motion.txt</code> reach a screen from an ordinary field state, on both sides: <code>poke=V:X:Z:H:BOX</code> stands the player at a counter, a lift or a tile on vsync <code>V</code>, with the walk-region box retail holds there, and <code>ram=ADDR:WIDTH:VALUE,..</code> writes a coin total or a story flag into the state before the first pass. A state on the save grid names its memory card with <code>card=FILE</code>. A poked film keeps the camera and the ambient effects of the place it was poked from until the scene moves them, so read the frames around a window before the film's mean.</p>
-  <p>A film can also open on a minigame's last frame and play on in the field. <code>pair=field</code> scores only its field passes, each side dated from its own first one.</p>
+  <p>The play window replaces its own session with the one that the headless film sets up (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/parity/src/retail_compare/film_window.rs" target="_blank" rel="noopener"><code>film_window.rs</code></a>) and writes the same files. A walking film runs on retail's recorded passes, frame steps and <code>rand()</code> words, so the picture score does not depend on the pacing, which the <a href="#the-frame-cost-gates">frame-cost gates</a> check separately. The timing of the menu overlay's CD read, of a scene load and of the overworld's map display also comes from the recording.</p>
+  <p>The pause menu's screens, the shops, the prize counter, the inn, a chest and the field's notices are walking films too. Two options in <code>motion.txt</code> bring both sides from an ordinary field state to a screen: <code>poke=V:X:Z:H:BOX</code> puts the player at a counter, a lift or a tile on vsync <code>V</code>, with the walk-region box that retail has there, and <code>ram=ADDR:WIDTH:VALUE,..</code> writes a coin total or a story flag into the state before the first pass. A state on the save grid names its memory card with <code>card=FILE</code>. After a poke, the camera and the ambient effects are still those of the old place until the scene moves them. For such a film, look at the frames around a menu window and not only at the film's mean score.</p>
+  <p>A film can also start on a minigame's last frame and continue in the field. <code>pair=field</code> scores only its field passes, and each side counts from its own first one.</p>
   <h3 id="pairing-and-score">Pairing and score</h3>
   <ul class="bullets">
-    <li><strong>Walking films.</strong> Pass <code>n</code> opens on the vsync pass <code>n - 1</code> was drawn on, and is paired with the engine's pass that opened on that vsync. Behind a scene load, passes are dated from the first frame the new scene steps.</li>
-    <li><strong>Minigame films.</strong> The engine runs a minigame on its own clock, so passes pair on the frame of the minigame's own words, by the keys the <a href="minigame-film.html">minigame film</a> uses.</li>
+    <li><strong>Walking films.</strong> Pass <code>n</code> starts on the vsync on which pass <code>n - 1</code> was drawn, and is paired with the engine's pass that started on that vsync. After a scene load, passes are counted from the first frame on which the new scene runs.</li>
+    <li><strong>Minigame films.</strong> The engine runs a minigame on its own clock, so passes are paired by the minigame's own counters, with the same keys as in the <a href="minigame-film.html">minigame film</a>.</li>
   </ul>
-  <p>No offset is searched for on either side. The scores are the mean share of equal pixels (<code>exact</code>), the same within one shade (<code>step</code>), the lowest pass (<code>worst</code>) and the passes with every pixel equal (<code>identical</code>). <code>words off</code> counts the passes whose player, camera or heading word differs: read it first, because a camera word that differs moves the whole picture.</p>
+  <p>The scoring does not search for a better offset between the two sides. The scores are the mean share of equal pixels (<code>exact</code>), the same within one shade (<code>step</code>), the lowest pass (<code>worst</code>) and the passes with every pixel equal (<code>identical</code>). <code>words off</code> counts the passes whose player, camera or heading value differs. Look at it first, because a different camera value moves the whole picture.</p>
 </section>
 
 <section class="doc-section" id="the-rand-ratchet" data-doc="the-rand-ratchet">
   <h2>The rand ratchet</h2>
-  <p>This ratchet measures how long a film's random draws agree with retail's, over one idle film for each field state. It shows whether the field makes retail's draws at retail's times.</p>
+  <p>This ratchet measures how long a film's random draws agree with retail's, over one idle film for each field state. It shows whether the field draws the same random numbers as retail at the same times.</p>
   <p class="more"><a href="walk-film-sets.html">How agreement is counted</a></p>
 </section>
 
 <section class="doc-section" id="npc-talks" data-doc="npc-talks">
   <h2>NPC talks</h2>
-  <p><code>npc-talks.py</code> presses Cross on every placement that can be touched and compares who answers, how the talker turns and animates, and what it goes back to.</p>
-  <p class="more"><a href="walk-film-sets.html">What is compared, and the baseline</a></p>
+  <p><code>npc-talks.py</code> presses Cross on every placement that can be touched and compares who answers, how the talker turns and animates, and what it does after the talk.</p>
+  <p class="more"><a href="walk-film-sets.html">The compared values and the baseline</a></p>
 </section>
 
 <section class="doc-section" id="the-frame-cost-gates" data-doc="the-frame-cost-gates">
   <h2>The frame-cost gates</h2>
-  <p>The model of what a field frame costs is scored on the pacer columns of its own idle films.</p>
+  <p>The model that estimates the cost of a field frame is tested on the pacer columns of a separate set of idle films.</p>
   <p class="more"><a href="walk-film-sets.html">The gates, their films and their cache</a></p>
 </section>
 
 <section class="doc-section" id="what-it-has-settled" data-doc="findings">
   <h2>Findings</h2>
-  <p>These rules of retail were measured with the film, and the engine follows them. Two pages have the films and numbers behind them: <a href="walk-film-findings.html">camera, movement and placements</a>, and <a href="walk-film-findings-scripts.html">talks, scripts and random draws</a>.</p>
+  <p>These rules of retail were measured with the film, and the engine follows them. The films and numbers are on two pages: <a href="walk-film-findings.html">camera, movement and placements</a>, and <a href="walk-film-findings-scripts.html">talks, scripts and random draws</a>.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Rule</th><th>Film</th></tr></thead>
@@ -229,7 +230,7 @@ scripts/ci/motion-films.py --check                          # score the set agai
       <tr><td>The follow camera and a cutscene glide move once per game frame, and not on every vsync</td><td><code>bylon_mist_gala_goes_ahead</code>, <code>vozz_genesis_tree_gala_at_tree</code></td></tr>
       <tr><td>A player carried by a script counts as standing still for the camera</td><td><code>tower_field_walk</code></td></tr>
       <tr><td>A wall slide turns the player on the pass that moves him</td><td><code>kor3_field_route_walk</code></td></tr>
-      <tr><td>A placement stands on its header tile from the start of the scene</td><td><code>koin1_field_route_walk</code></td></tr>
+      <tr><td>A placement is on its header tile from the start of the scene</td><td><code>koin1_field_route_walk</code></td></tr>
       <tr><td>A talk turns the talker to the player, stops the other wanderers, and restores the heading at its end</td><td><code>town01_field_card_boot</code>, <code>retock_innkeeper_talk_open</code></td></tr>
       <tr><td>A script that waits for the player's walk continues on the pass after the walk ends</td><td><code>tower_field_walk</code></td></tr>
       <tr><td>Placements do not move during the battle intro</td><td><code>rim_elm_queen_bee_battle</code></td></tr>

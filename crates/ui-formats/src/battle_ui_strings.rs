@@ -133,6 +133,52 @@ pub const OVL_TEAM_SURPRISED: u32 = 0x801F_4CD8;
 /// `<name> surprised the enemy.` - the solo pre-emptive banner.
 pub const OVL_SOLO_SURPRISED: u32 = 0x801F_4CF8;
 
+/// The tail of the "magic level increased" banner, past the four bytes of
+/// lead the overlay keeps in front of it. Copied after the spell's name by
+/// `FUN_801F452C` (`0x801F4580` / `0x801F4588`).
+pub const OVL_MAGIC_LEVEL_TAIL: u32 = 0x801F_6844;
+
+/// PROT entry and load base of the Steal cast module.
+pub const STEAL_MODULE_PROT_INDEX: u32 = 941;
+const STEAL_MODULE_BASE_VA: u32 = 0x801F_69D8;
+/// The lines the Steal cast module puts in the message bar, with one site
+/// each: nothing in the bag, the tail after a stolen item's name, a missed
+/// roll, and the piece that closes a monster-from-monster steal.
+const STEAL_MODULE_LABELS: [(u32, StrRef, BattleUiLabel); 4] = [
+    (
+        0x801F_83A0,
+        StrRef::Pair {
+            lui: 0x801F_7920,
+            lo: 0x801F_7924,
+        },
+        BattleUiLabel::CastStealNothing,
+    ),
+    (
+        0x801F_83B4,
+        StrRef::Pair {
+            lui: 0x801F_7998,
+            lo: 0x801F_79A0,
+        },
+        BattleUiLabel::CastStealTail,
+    ),
+    (
+        0x801F_83C4,
+        StrRef::Pair {
+            lui: 0x801F_7A3C,
+            lo: 0x801F_7A40,
+        },
+        BattleUiLabel::CastStealFailed,
+    ),
+    (
+        0x801F_83E0,
+        StrRef::Pair {
+            lui: 0x801F_7ABC,
+            lo: 0x801F_7AC4,
+        },
+        BattleUiLabel::CastStealMonster,
+    ),
+];
+
 /// The timed fight's strip format string - the first bytes of the overlay,
 /// registered as text actor `1` by the round-start arm (`lui`+`addiu` pair
 /// `0x801D0F80..0x801D0F84`) whenever the formation's first monster is Koru
@@ -156,7 +202,7 @@ pub const RASERU_LABEL_STRIDE: u32 = 10;
 pub const RASERU_LABEL_MAX: u8 = 4;
 
 /// Every overlay-resident battle label, in address order.
-pub const OVERLAY_LABELS: [(u32, BattleUiLabel); 10] = [
+pub const OVERLAY_LABELS: [(u32, BattleUiLabel); 11] = [
     (OVL_TIMED_FIGHT_STRIP, BattleUiLabel::TimedFightStrip),
     (OVL_ARTS_LIST_HELP, BattleUiLabel::ArtsListHelp),
     (OVL_ARTS_LIST_NEXT_PAGE, BattleUiLabel::ArtsListNextPage),
@@ -167,6 +213,7 @@ pub const OVERLAY_LABELS: [(u32, BattleUiLabel); 10] = [
     (OVL_AMBUSHED, BattleUiLabel::Ambushed),
     (OVL_BEGIN, BattleUiLabel::CommitBegin),
     (OVL_ESCAPE, BattleUiLabel::CommitEscape),
+    (OVL_MAGIC_LEVEL_TAIL, BattleUiLabel::MagicLevelTail),
 ];
 
 /// One site in `SCUS_942.54` that forms each [`SCUS_LABELS`] address, by
@@ -245,7 +292,7 @@ pub const SCUS_REFS: [(u32, StrRef); 15] = [
 /// address, by retail VA: the `lui` / `addiu` pair of the routine that
 /// stores or registers it. `Defense` has no reference (nothing moves it) and
 /// the Ra-Seru run is indexed by arithmetic, so neither is listed.
-pub const OVERLAY_REFS: [(u32, StrRef); 9] = [
+pub const OVERLAY_REFS: [(u32, StrRef); 10] = [
     (
         OVL_TIMED_FIGHT_STRIP,
         StrRef::Pair {
@@ -309,6 +356,13 @@ pub const OVERLAY_REFS: [(u32, StrRef); 9] = [
             lo: 0x801D_10DC,
         },
     ),
+    (
+        OVL_MAGIC_LEVEL_TAIL,
+        StrRef::Pair {
+            lui: 0x801F_4580,
+            lo: 0x801F_4588,
+        },
+    ),
 ];
 
 /// One label the battle screen can put on a chip or a banner.
@@ -365,6 +419,16 @@ pub enum BattleUiLabel {
     ArtsListHelp,
     /// The arts list's next-page Triangle help line.
     ArtsListNextPage,
+    /// The magic-level banner's tail, after the spell's name.
+    MagicLevelTail,
+    /// The Steal cast's line for an empty bag.
+    CastStealNothing,
+    /// Its tail after a stolen item's name.
+    CastStealTail,
+    /// Its line for a missed roll.
+    CastStealFailed,
+    /// The piece after the name when a monster robs a monster.
+    CastStealMonster,
 }
 
 /// The battle UI labels read off one image pair.
@@ -376,6 +440,26 @@ pub enum BattleUiLabel {
 pub struct BattleUiStrings {
     labels: std::collections::BTreeMap<BattleUiLabel, String>,
     raseru: Vec<String>,
+    whole_side: [Option<WholeSideLabel>; 2],
+}
+
+/// Base of the battle placement records in `SCUS_942.54`, `0x18` bytes each.
+const PLACEMENT_RECORDS_VA: u32 = 0x8007_6C10;
+/// The records an all-target surface shows: the enemy side's, the party's.
+const WHOLE_SIDE_RECORDS: [u32; 2] = [0x3D, 0x3E];
+
+/// The label an all-target surface shows for a whole side, with its placement
+/// record's seats and content width. The seats and the width are the disc's:
+/// the Spanish record is wider and rests further left than the others.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WholeSideLabel {
+    pub text: String,
+    /// Rest seat (seat B, record `+0x0A` / `+0x0C`).
+    pub rest: (i16, i16),
+    /// The `x` it slides in from (seat A, `+0x02`).
+    pub start_x: i16,
+    /// Content width (`+0x06`).
+    pub width: i16,
 }
 
 impl BattleUiStrings {
@@ -396,6 +480,34 @@ impl BattleUiStrings {
             if let Some(off) = map.off(va)
                 && let Some(s) = cstr_at(scus, off)
             {
+                self.labels.insert(label, s);
+            }
+        }
+        self.whole_side = WHOLE_SIDE_RECORDS.map(|n| {
+            let at = map.off(PLACEMENT_RECORDS_VA + n * 0x18)?;
+            let rec = scus.get(at..at + 0x18)?;
+            let half = |o: usize| i16::from_le_bytes([rec[o], rec[o + 1]]);
+            let text = u32::from_le_bytes([rec[0x14], rec[0x15], rec[0x16], rec[0x17]]);
+            Some(WholeSideLabel {
+                text: cstr_at(scus, map.off(text)?)?,
+                rest: (half(0x0A), half(0x0C)),
+                start_x: half(0x02),
+                width: half(0x06),
+            })
+        });
+    }
+
+    /// The whole-side label of the enemies, or of the party. `None` when no
+    /// executable was read.
+    pub fn whole_side(&self, enemies: bool) -> Option<&WholeSideLabel> {
+        self.whole_side[usize::from(!enemies)].as_ref()
+    }
+
+    /// Add the Steal cast module's lines (PROT [`STEAL_MODULE_PROT_INDEX`]).
+    pub fn merge_steal_module(&mut self, module: &[u8]) {
+        for (va, site, label) in STEAL_MODULE_LABELS {
+            let at = string_refs::resolve(&[(va, site)], module, STEAL_MODULE_BASE_VA, va);
+            if let Some(s) = cstr_at(module, (at - STEAL_MODULE_BASE_VA) as usize) {
                 self.labels.insert(label, s);
             }
         }
@@ -480,6 +592,42 @@ impl BattleUiStrings {
 /// NUL-terminated ASCII at `off`, or `None` when the offset is past the end or
 /// the string is empty. Non-ASCII bytes (the `0xC1` name token the banner lines
 /// carry) survive as their Latin-1 characters so a caller can still find them.
+/// A sentence the battle code builds by appending `tail` to a name, as the
+/// disc words it. The USA tails follow the name; some PAL ones are whole
+/// sentences with the name inside, behind a `0xC2` / `0xC3` (item, spell) or
+/// `0xC1` (party member) token, or - in the French magic-level line - behind
+/// a bracketed placeholder the localisation left unfilled, which retail
+/// prints as it is. There the name goes in its place and `lead` is dropped.
+pub fn named_line(lead: &str, name: &str, tail: &str, member: &str) -> String {
+    if let (Some(a), Some(b)) = (tail.find('['), tail.find(']'))
+        && a < b
+    {
+        return format!("{}{name}{}", &tail[..a], &tail[b + 1..]);
+    }
+    let mut out = String::new();
+    let mut named = false;
+    let mut chars = tail.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\u{c1}' => {
+                chars.next();
+                out.push_str(member);
+            }
+            '\u{c2}' | '\u{c3}' => {
+                chars.next();
+                out.push_str(name);
+                named = true;
+            }
+            _ => out.push(c),
+        }
+    }
+    if named {
+        out
+    } else {
+        format!("{lead}{name}{out}")
+    }
+}
+
 fn cstr_at(bytes: &[u8], off: usize) -> Option<String> {
     let tail = bytes.get(off..)?;
     let end = tail.iter().position(|&b| b == 0).unwrap_or(tail.len());
@@ -492,6 +640,24 @@ fn cstr_at(bytes: &[u8], off: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_named_line_takes_its_name_where_the_disc_puts_it() {
+        assert_eq!(named_line("", "Gimard", "'s up.", "Vahn"), "Gimard's up.");
+        assert_eq!(named_line("`", "Leaf", "' gone.", ""), "`Leaf' gone.");
+        assert_eq!(
+            named_line("", "Gimard", "\u{ad}Up \u{c3}\u{1} now!", "Vahn"),
+            "\u{ad}Up Gimard now!"
+        );
+        assert_eq!(
+            named_line("", "Gimard", " : up, \u{c1}\u{1}.", "Vahn"),
+            "Gimard : up, Vahn."
+        );
+        assert_eq!(
+            named_line("", "Gimard", "Up [name] now.", ""),
+            "Up Gimard now."
+        );
+    }
 
     /// The overlay reader is offset arithmetic against the load base; a
     /// synthetic entry with the pool at its pinned VAs must round-trip.

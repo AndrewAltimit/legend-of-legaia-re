@@ -330,7 +330,7 @@ pub(super) fn doors(run: &mut PatchRun<'_>) -> StepResult {
             ));
             if !rep.skipped.is_empty() {
                 run.summary.push_str(&format!(
-                    "  {} hub scene(s) too big to grow in place, kept original doors\n",
+                    "  {} scene(s) had no room for the new door data and kept their original doors\n",
                     rep.skipped.len()
                 ));
             }

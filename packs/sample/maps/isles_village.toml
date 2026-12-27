@@ -83,7 +83,7 @@ rows = [
 "m" = { label = "market square", ground = { kind = "texture", tpage = 12, clut = 32004, tile = 20 } }
 "p" = { label = "village green", height = 1, ground = { kind = "texture", tpage = 12, clut = 32004, tile = 20 } }
 "y" = { label = "yard", ground = { kind = "texture", tpage = 12, clut = 32006, tile = 12 } }
-"h" = { label = "hedge", walls = "all", ground = { kind = "texture", tpage = 12, clut = 32001, tile = 9 }, wall = { kind = "box", height = 56, tpage = 12, clut = 32001, tile = 9 } }
+"h" = { label = "hedge", walls = "all", ground = { kind = "texture", tpage = 12, clut = 32001, tile = 9 }, wall = { kind = "box", height = 56, tpage = 23, clut = 31682, tile = 18 } }
 "," = { label = "shingle", ground = { kind = "texture", tpage = 12, clut = 32004, tile = 13 } }
 "~" = { label = "bay", walls = "all", height = 3, ground = { kind = "texture", tpage = 9, clut = 31880, tile = 56 } }
 "j" = { label = "jetty", height = 1, ground = { kind = "texture", tpage = 27, clut = 32128, tile = 9 } }
@@ -124,13 +124,13 @@ press = true
 # The two game tables: the action button at the player's place sits down.
 [[triggers]]
 id = "duel_seat"
-rect = [10, 10, 10, 10]
+rect = [10, 10, 11, 10]
 event = { kind = "mode", mode = "haven-duel" }
 press = true
 
 [[triggers]]
 id = "lantern_seat"
-rect = [56, 34, 56, 34]
+rect = [56, 32, 56, 34]
 event = { kind = "mode", mode = "mist-lantern-table" }
 press = true
 
@@ -148,7 +148,7 @@ label = "Fisher Dunn"
 model = { kind = "npc", scene = "town01", index = 12 }
 tile = [35, 46]
 facing = 4
-line = "isles_fisher_active"
+line = "isles_fisher_idle"
 line_after = "isles_fisher_done"
 after = { quests = ["isles_nets"] }
 
@@ -256,6 +256,7 @@ tile = [5, 17]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.7
 solid = true
+line = "look_cottage"
 
 [[props]]
 id = "cottage_w2"
@@ -264,6 +265,7 @@ tile = [13, 17]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.7
 solid = true
+line = "look_cottage"
 
 [[props]]
 id = "cottage_w3"
@@ -272,6 +274,7 @@ tile = [19, 17]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.62
 solid = true
+line = "look_cottage"
 
 [[props]]
 id = "cottage_e1"
@@ -279,6 +282,7 @@ mesh = { scene = "town01", object = 43 }
 tile = [38, 28]
 scale = 0.7
 solid = true
+line = "look_cottage"
 
 [[props]]
 id = "cottage_e2"
@@ -286,6 +290,7 @@ mesh = { scene = "town01", object = 42 }
 tile = [46, 28]
 scale = 0.7
 solid = true
+line = "look_cottage"
 
 [[props]]
 id = "elder_house"
@@ -294,6 +299,7 @@ tile = [27, 11]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.72
 solid = true
+line = "look_elder_house"
 light = { color = [255, 180, 110], radius = 560, height = 90, flicker = 0.2, period = 13 }
 
 [[props]]
@@ -303,6 +309,7 @@ tile = [56, 22]
 rotation = [0.0, 90.0, 0.0]
 scale = 0.85
 solid = true
+line = "look_lodge"
 light = { color = [255, 170, 90], radius = 700, height = 100, flicker = 0.3, period = 11 }
 
 [[props]]
@@ -312,6 +319,7 @@ tile = [8, 30]
 rotation = [0.0, 270.0, 0.0]
 scale = 0.55
 solid = true
+line = "look_trading_post"
 
 # The green: the well at its heart, the windmill on its knoll, the old
 # tree in the west meadow. (Rim Elm's sails are a placement its MAN binds
@@ -322,6 +330,7 @@ id = "well"
 mesh = { scene = "town01", object = 28 }
 tile = [28, 22]
 solid = true
+line = "look_well"
 
 [[props]]
 id = "windmill"
@@ -329,6 +338,7 @@ mesh = { scene = "town01", object = 13 }
 tile = [7, 6]
 scale = 1.2
 solid = true
+line = "look_windmill"
 
 [[props]]
 id = "great_tree"
@@ -338,6 +348,7 @@ mesh = { scene = "vell", object = 3 }
 tile = [16, 8]
 scale = 0.72
 solid = true
+line = "look_great_tree"
 animate = [{ kind = "sway", axis = "x", degrees = 1.5, period = 260 }]
 
 # The catch landed on the shingle: crates stacked by the water, baskets and
@@ -350,6 +361,7 @@ tile = [4, 40]
 rotation = [0.0, 70.0, 0.0]
 scale = 0.9
 solid = true
+line = "look_catch"
 
 [[props]]
 id = "catch_crates_b"
@@ -358,6 +370,7 @@ tile = [13, 42]
 rotation = [0.0, -15.0, 0.0]
 scale = 0.7
 solid = true
+line = "look_catch"
 
 # Market stalls: plank tables in two rows along the aisle, long side to
 # it, each laid with its wares resting on its top,
@@ -570,6 +583,7 @@ mesh = { scene = "town01", object = 46 }
 tile = [11, 28]
 scale = 0.8
 solid = true
+line = "look_goods"
 
 [[props]]
 id = "market_goods_ne"
@@ -578,6 +592,7 @@ tile = [21, 28]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.8
 solid = true
+line = "look_goods"
 
 [[props]]
 id = "market_goods_sw"
@@ -585,6 +600,7 @@ mesh = { scene = "town01", object = 46 }
 tile = [11, 33]
 scale = 0.8
 solid = true
+line = "look_goods"
 
 [[props]]
 id = "market_goods_se"
@@ -593,6 +609,7 @@ tile = [21, 33]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.8
 solid = true
+line = "look_goods"
 
 [[props]]
 id = "market_goods_pell"
@@ -600,6 +617,7 @@ mesh = { scene = "town01", object = 46 }
 tile = [7, 34]
 scale = 0.8
 solid = true
+line = "look_goods"
 
 [[decor]]
 mesh = { scene = "town01", object = 33 }
@@ -665,6 +683,7 @@ mesh = { scene = "town01", object = 46 }
 tile = [18, 36]
 scale = 0.85
 solid = true
+line = "look_catch"
 
 [[props]]
 id = "dock_cargo_e"
@@ -673,6 +692,7 @@ tile = [35, 36]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.85
 solid = true
+line = "look_catch"
 
 [[decor]]
 mesh = { scene = "town01", object = 33 }
@@ -714,6 +734,7 @@ offset = [0, 0, 20]
 rotation = [0.0, 180.0, 0.0]
 scale = 0.6
 solid = true
+line = "look_cottage"
 light = { color = [255, 180, 110], radius = 480, height = 80, flicker = 0.2, period = 14 }
 
 [[props]]
@@ -722,6 +743,7 @@ mesh = { asset = "models/net_rack.glb" }
 tile = [10, 42]
 rotation = [0.0, 90.0, 0.0]
 solid = true
+line = "look_net_rack"
 
 [[props]]
 id = "float_lantern"
@@ -1258,36 +1280,6 @@ meshes = [
   { mesh = { scene = "vell", object = 12 }, weight = 1, scale = [0.35, 0.5] },
 ]
 
-# The hedges: leafy bushes along every hedge tile.
-[[scatter]]
-id = "hedge_leaves"
-rect = [0, 0, 63, 38]
-on = "h"
-density = 1.0
-seed = 4207
-jitter = 24
-yaw = [0.0, 360.0]
-scale = [0.08, 0.11]
-keep_clear = false
-meshes = [{ mesh = { scene = "town01", object = 88 }, weight = 1 }]
-
-# Ferns grow in the long grass only: the short
-# grass along the lanes and round the houses stays clean.
-[[scatter]]
-id = "meadow_flowers"
-rect = [1, 2, 62, 37]
-on = "G"
-density = 0.1
-seed = 4203
-jitter = 50
-yaw = [0.0, 360.0]
-scale = [0.8, 1.3]
-keep_clear = true
-meshes = [
-  { mesh = { scene = "vell", object = 41 }, weight = 4 },
-  { mesh = { scene = "town01", object = 89 }, weight = 1, scale = [0.3, 0.45] },
-]
-
 # Potted flowers stand along the inside of each yard's hedge, not out in
 # the meadow.
 [[edges]]
@@ -1370,6 +1362,12 @@ dx = 1
 dy = 0
 period = 8
 
+# Leaf at dusk: the trees' and hedges' bright noon green taken down.
+[[materials]]
+kind = "tint"
+clut = 31682
+color = [100, 116, 96]
+
 [lighting]
 mood = "dusk"
 lamps = [
@@ -1403,7 +1401,10 @@ max_step = 44
 skirt = 12
 seed = 4220
 variation = 0.24
-blend = 0.6
+blend = 0.8
+soften = 0.35
+detail = 4
+detail_reach = 1
 sun = [210.0, 34.0]
 shading = 0.55
 shapes = [
@@ -1843,6 +1844,7 @@ scale = 0.34
 [[decor]]
 mesh = { asset = "models/rowboat.glb" }
 tile = [21, 46]
+hangs = true
 offset = [0, 34, 0]
 rotation = [0.0, 10.0, 0.0]
 scale = 1.0
@@ -1850,6 +1852,7 @@ scale = 1.0
 [[decor]]
 mesh = { asset = "models/rowboat.glb" }
 tile = [39, 44]
+hangs = true
 offset = [0, 34, 0]
 rotation = [0.0, 80.0, 0.0]
 scale = 1.0

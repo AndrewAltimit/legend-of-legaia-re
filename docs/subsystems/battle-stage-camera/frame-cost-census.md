@@ -152,8 +152,9 @@ notes](frame-cost-case-notes.md#arms-kept-on-the-table)).
 ### Effect ticks
 
 The effects cost their ticks as well as their links. Every live move-VM part runs its node tick
-`FUN_80021DF4` and every live child of the effect pool `_DAT_8007BD30` its walker step, whatever
-it links, and the census counts only the link (a spark's one or two primitives). Priced on its
+`FUN_80021DF4` and every live child of the effect pool `_DAT_8007BD30` its walker step,
+including those that link nothing, and the census counts only the link (a spark's one
+or two primitives). Priced on its
 own, the tick is the action-state table's measured load (`World::battle_frame_tick_cost`:
 `EFFECT_PART_COST`, `2` hblanks a part, and the effect walker's own branches,
 [below](#the-effect-walkers-price)), added over the census line. The film scores are in the [case
@@ -229,10 +230,17 @@ floor clip's `+0x42` first (`0x80048E9C`), then `+0x7A` (`0x80048EAC`), and hand
 the [shatter renderer](../renderer/shatter.md) `FUN_80029888`, which splits and moves every
 primitive itself in `FUN_80029DD8`.
 
-The census prices it on the law the field's shattering models already use
-(`derived_cost::SHATTER_CYCLES`: `4774` an object, `50` a vertex, `855` a triangle, `1625` a
-quad). `WorldToggles::battle_leaf_shatter`, on by default (`LEGAIA_BATTLE_LEAF_SHATTER=0` restores
-the dispatcher's price). Grade `disassembly` for the branch, `capture` (runner) for the cycles.
+The census prices it on what the renderer costs the retail interpreter in a fight
+(`derived_cost::BATTLE_SHATTER_CYCLES`: `1100` cycles an object, `1095` a triangle, `2085` a quad,
+the loop over a primitive's corners included). `WorldToggles::battle_leaf_shatter`, on by default
+(`LEGAIA_BATTLE_LEAF_SHATTER=0` restores the dispatcher's price). Grade `disassembly` for the branch,
+`capture` (runner) for the cycles.
+
+An effect node whose mesh is built each frame (draw kind `4`) takes the same branch (`0x8001BD70`),
+one object of the builder's quads. The shell of ice in Water Crystals is eight such nodes of `736`
+quads in all, `1551184` cycles or `723` hblanks a frame. Counted as dispatcher draws, the whole frame
+was priced at about `600`.
+
 Gimard's case is in the [case notes](frame-cost-case-notes.md#gimard-breaking-up).
 
 <a id="the-derived-table"></a>
@@ -253,7 +261,7 @@ hblanks, interrupts out unless named):
 | `LINKED_BACKDROP_WORK` | `42` | the stage's unlinked primitives, `17..55` over `.200` a link; the grid `-5` |
 | `EFFECT_PART_COST` | `2` a part | its tick `.74` (mean), a kind-4 build `3.0` |
 | `effect_pool_cost` | `1.6` a child | a draw `.31`, a step `.07` a sweep, `1.8` a retire |
-| `FLOOR_CLIP_WALK_MILLI` | `.16` a primitive | `.21..34` a primitive walked, `.127` through the dispatcher |
+| `FLOOR_CLIP_WALK_MILLI` | `.16` a primitive | `0.21..0.34` a primitive walked, `.127` through the dispatcher |
 | `SCANLINE_WASH_WORK` | `60` | not read: no library state stands under the wash |
 | `PARTY_GHOST_DRAW_COST` | `90` a ghost | `70` (Gala), `81` (Noa), `97` (Vahn); a monster's `32..75` |
 

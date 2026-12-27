@@ -84,6 +84,7 @@ impl<S: AudioSink> BootSession<S> {
     ) -> Option<legaia_engine_field::fog_particles::FogView> {
         let world = &mut self.host.world;
         if !legaia_engine_core::world::World::fog_mode(world.mode) {
+            world.fog.pending_dt = 0;
             return None;
         }
         let shot = self
@@ -95,11 +96,15 @@ impl<S: AudioSink> BootSession<S> {
             shot,
             centre,
         );
-        let view = frame.field_view()?;
+        let Some(view) = frame.field_view() else {
+            world.fog.pending_dt = 0;
+            return None;
+        };
         let fx = world.field_fx_view(&view);
-        if world.fog.gate {
-            let _ = world.fog_render_step(&view);
-        }
+        // A closed gate walks nothing and still spends the pass's step: left
+        // banked, the first walk after the script raises the gate aged the
+        // sheets that pass had just seated by every pass since the last one.
+        let _ = world.fog_render_step(&view);
         Some(fx)
     }
 
@@ -527,6 +532,9 @@ impl<S: AudioSink> BootSession<S> {
         if self.host.world.toggles.field_cost_score_notes {
             let n = self.score_shadow.step(&self.host);
             self.host.world.note_score_vsync(n);
+            self.host
+                .world
+                .note_score_voices(self.score_shadow.voices());
             let events = self.score_shadow.last_events();
             self.host.world.note_score_vsync_events(events);
             // The same calc and the three behind it for the battle frame's

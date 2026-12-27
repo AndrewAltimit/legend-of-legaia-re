@@ -76,16 +76,17 @@ pub struct NpcCatalog {
 }
 
 /// Decode the first line of an inline dialog block into a display label.
-/// Glyph bytes are ASCII-compatible from `0x20`, so the printable run is the
-/// text; control bytes (line breaks, the `0x1F` segment lead) end the line.
+/// Printable ASCII and accented letters are the text; control bytes (line breaks, the `0x1F` segment lead) end the line.
 fn dialog_label(inline: &[u8]) -> Option<String> {
     let segs = legaia_engine_dialog::dialog::decode_inline_segments(inline);
     let first = segs.into_iter().next()?;
     let line: String = first
         .iter()
         .take_while(|&&b| b != 0x00)
-        .filter(|&&b| (0x20..=0x7E).contains(&b))
-        .map(|&b| b as char)
+        .filter_map(|&b| match b {
+            0x20..=0x7E => Some(b as char),
+            _ => legaia_font::latin::cell_for_byte(b).and_then(|c| c.ch),
+        })
         .collect();
     let line = line.trim();
     if line.len() < 2 {

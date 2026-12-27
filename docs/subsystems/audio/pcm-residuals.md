@@ -46,8 +46,9 @@ roundings](#the-spu-core-is-mednafens-to-the-sample).
 The more voices a flush writes, the later its key-ons sound: `1.15` to `1.25` samples a voice over
 six recordings, with under a sample of scatter. Two voices keyed on different vsyncs are therefore
 up to a dozen samples apart, and retail's chords sound later than its single notes by a fixed
-amount. The count includes a voice a CC7 or CC10 re-volumed in that vsync, which is what separates
-`sebucus_overworld_resident`'s `1.48` against keyed voices alone from its `1.20`.
+amount. The count includes a voice a CC7 or CC10 re-volumed in that vsync; this
+accounts for the difference between
+`sebucus_overworld_resident`'s `1.48` against keyed voices alone and its `1.20`.
 
 `FUN_80065BAC` walks the 24 voices and calls `FUN_8006C048` once for each with a flag up, and that
 routine loops over all 24 mask bits inside (`0x8006C048`), so a call costs the same near `920`

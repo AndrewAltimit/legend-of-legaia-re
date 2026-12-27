@@ -122,8 +122,8 @@ impl World {
         wrote
     }
 
-    /// Roll each seeded rect a live every-pass stage scroller animates by the
-    /// vsyncs between the state's instant and the landing
+    /// Roll each seeded rect a live scroller of the stage or of the Mystic
+    /// Shield fires on in every pass by the vsyncs between the state's instant and the landing
     /// ([`crate::world::AmbientFxState::vram_rect_seed_lead`]). A harness
     /// seat: `cort_evolved_card_pre_doomsday`'s probe injects at vsync `87`,
     /// and the arena's flame-streak rect `(832, 0, 63, 191)` rolls a row a
@@ -139,17 +139,18 @@ impl World {
             .iter()
             .map(|(r, _)| *r)
             .collect();
-        let Some(scene) = self.casting.stage_fx.as_ref() else {
-            return false;
-        };
-        let rolls: Vec<_> = scene
-            .parts
+        let step = self.ambient.vram_rect_seed_lead_step.max(2);
+        let c = &self.casting;
+        let rolls: Vec<_> = c
+            .stage_fx
             .iter()
+            .chain(c.mystic_shield_fx.iter())
+            .flat_map(|scene| scene.parts.iter())
             .filter(|p| {
                 !p.finished
                     && p.state.move_submode == legaia_engine_field::vram_scroll::RENDER_MODE_SCROLL
             })
-            .filter_map(|p| legaia_engine_field::vram_scroll::rolled_over(&p.state, lead))
+            .filter_map(|p| legaia_engine_field::vram_scroll::rolled_over(&p.state, lead, step))
             .filter(|fx| seeded.contains(&fx.rect))
             .collect();
         let mut wrote = false;
@@ -372,8 +373,28 @@ impl World {
         }
         if let Some(fx) = legaia_engine_field::clut_cell_fx::mode3_integrate(&mut part.state, delta)
         {
-            self.battle.cell_fx.push(fx);
+            self.queue_battle_cell_fx(fx);
         }
+    }
+
+    /// Queue one recolour and note what its call costs the frame. The texels
+    /// are the rect's capture; before the host's VRAM has given one, each is
+    /// taken as lit.
+    fn queue_battle_cell_fx(&mut self, fx: legaia_engine_field::clut_cell_fx::ClutCellFx) {
+        use legaia_engine_field::clut_cell_fx::{HSV_UPLOAD_CYCLES, hsv_cell_cycles};
+        let lit;
+        let src = match self.battle.cell_captures.get(&fx.rect) {
+            Some(src) => src,
+            None => {
+                lit = vec![0x7FFF; usize::from(fx.rect.2) * usize::from(fx.rect.3)];
+                &lit
+            }
+        };
+        let cycles = hsv_cell_cycles(src, &fx) + HSV_UPLOAD_CYCLES;
+        self.battle.uncounted_cycles += cycles;
+        self.battle.uncounted_console_cycles +=
+            cycles * legaia_engine_battle_loop::console_cost::CLUT_CELL_MILLI / 1000;
+        self.battle.cell_fx.push(fx);
     }
 
     /// A seated cycler's run to the cast begin
@@ -421,7 +442,7 @@ impl World {
                     if let Some(fx) =
                         legaia_engine_field::clut_cell_fx::mode3_integrate(&mut shown, 0)
                     {
-                        self.battle.cell_fx.push(fx);
+                        self.queue_battle_cell_fx(fx);
                     }
                     self.battle.stage_cycler_restores.push((rect, kept));
                     true

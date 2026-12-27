@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; retail comparison corpus</div>
   <h1>Retail comparison corpus</h1>
-  <p class="lede">The project keeps a library of moments from the original game ("retail"), each saved in an emulator. This check puts the port into each moment it can, in turn, and asks how many things are the same: where the player stands, where the camera is, what music plays, what is in the bag, and every pixel of the picture. Each answer is a score, and a score that falls from one version of the port to the next fails the check.</p>
+  <p class="lede">The project keeps a library of moments from the original game ("retail"), each saved in an emulator. This check puts the port into each moment it can, in turn, and compares the two: where the player stands, where the camera is, what music plays, what is in the bag, and every pixel of the picture. Each comparison gives a score. The check fails if a score falls from one version of the port to the next.</p>
 </header>
 
 <section class="doc-section" id="example" data-doc="-">
-  <h2>One moment in Rim Elm</h2>
+  <h2>Example: a save state in Rim Elm</h2>
   <p>The state <code>town01_field_card_boot</code> was saved in Rim Elm just after a memory card was loaded. The check reads the original&rsquo;s values out of the saved memory, loads the same save into the port, and compares. These are lines from its report:</p>
   <div class="table-wrap">
   <table class="data-table compact stack">
@@ -23,8 +23,8 @@
     </tbody>
   </table>
   </div>
-  <p>The last column is the same state with the port&rsquo;s player put at <code>(3392, 2776)</code> on purpose, to show what a fault looks like. <code>position</code> falls to 0. <code>camera</code> loses a quarter, because its two focus words out of eight follow the player. <code>facing</code> loses a little, because one heading of the 22 is now wrong. The other channels do not notice. A low score therefore says where to look as well as that something is wrong.</p>
-  <p>The picture has channels of its own. In this state 0.9997 of the pixels are identical to the original&rsquo;s (<a href="#image">the image channel</a>).</p>
+  <p>The last column is the same state with the port&rsquo;s player put at <code>(3392, 2776)</code> on purpose, to show what a fault looks like. <code>position</code> falls to 0. <code>camera</code> loses a quarter, because its two focus words out of eight follow the player. <code>facing</code> loses a little, because one heading of the 22 is now wrong. The other channels do not change. A low score therefore also shows where to look for the fault.</p>
+  <p>The picture is scored separately. In this state 0.9997 of the pixels are identical to the original&rsquo;s (<a href="#image">the image channel</a>).</p>
 <pre><code>scripts/ci/retail-compare.py --images --filter town01_field_card_boot</code></pre>
 </section>
 
@@ -56,15 +56,15 @@
   <p>This page explains what the check measures and how, for a reader new to it. Read <a href="#what-a-score-means">what a score means</a> first. The detail is on three kinds of companion page: a reference for running and changing the check, reference pages for each kind of state and for the image channel, and case notes for what one state or capture showed. When a report points to an entry, read that entry.</p>
   <div class="table-wrap">
   <table class="compact">
-    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
+    <thead><tr><th>Page</th><th>Contents</th></tr></thead>
     <tbody>
       <tr><td><strong>Retail comparison corpus</strong> (this page)</td><td>What the check measures, what a score means, the corpus, the seeding model, the channels, and a summary of each companion page.</td></tr>
       <tr><td><a href="retail-compare-reference.html">Reference</a></td><td>Running the check, reading the report, the ratchet, the values read from a state, the battle seeding steps, each channel&rsquo;s rules, the image channel&rsquo;s details and the divergence lookup.</td></tr>
-      <tr><td><a href="retail-compare-seeding.html">Seeding and state kinds</a></td><td>How a save state becomes an engine session: the seed stage by stage, what it cannot carry, the histories copied from the capture, and the mid-script, menu and minigame gates.</td></tr>
-      <tr><td><a href="retail-compare-battle-seed.html">What a battle capture holds</a></td><td>The history a fight in progress carries, entry by entry: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits, rewards.</td></tr>
-      <tr><td><a href="retail-compare-battle-drive.html">Driving a battle to its phase</a></td><td>How the replayed fight reaches the captured instant: the phase plans, the press drive, replayed casts, the battle channels and the track word.</td></tr>
-      <tr><td><a href="retail-compare-image.html">Image channel instruments</a></td><td>The smoke tier, the tools for reading one frame closely, and how a battle drive&rsquo;s frame is taken from the instant the display showed.</td></tr>
-      <tr><td><a href="retail-compare-divergence.html">Divergence shapes, worked through</a></td><td>Each recurring kind of low score with the states that show it, what was measured, and what the harness or the engine does about it.</td></tr>
+      <tr><td><a href="retail-compare-seeding.html">Seeding and state kinds</a></td><td>How a save state becomes an engine session: the seeding stages, what seeding cannot restore, the values copied from the capture, and how mid-script, menu and minigame states are reached.</td></tr>
+      <tr><td><a href="retail-compare-battle-seed.html">What a battle capture holds</a></td><td>The values that a fight in progress has built up, one entry for each: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits, rewards.</td></tr>
+      <tr><td><a href="retail-compare-battle-drive.html">Driving a battle to its phase</a></td><td>How the replayed fight is brought to the captured instant: the phase plans, the button presses, replayed casts, the battle channels and the track word.</td></tr>
+      <tr><td><a href="retail-compare-image.html">Image channel instruments</a></td><td>The quick smoke-test run, the tools for examining one frame, and how the engine&rsquo;s battle frame is taken from the instant that the display showed.</td></tr>
+      <tr><td><a href="retail-compare-divergence.html">Divergence shapes, worked through</a></td><td>Each recurring kind of low score, with the states that show it, what was measured, and how the harness or the engine handles it.</td></tr>
       <tr><td><a href="retail-compare-case-notes.html">Case notes</a></td><td>Findings about one state or capture: the facing and npcs channels on single states, field states captured across a door, the patched-disc captures.</td></tr>
     </tbody>
   </table>
@@ -75,7 +75,7 @@
 <section class="doc-section" id="what-a-score-means" data-doc="what-a-score-means">
   <h2>What a score means</h2>
   <p>A state&rsquo;s score is the mean of its channels, each between 0 and 1. A channel at 1 means the engine&rsquo;s value equals retail&rsquo;s within that channel&rsquo;s tolerance at the captured instant. For the picture, only a frame whose pixels are all identical to retail&rsquo;s counts as a match.</p>
-  <p>A state is not free play. A save does not hold everything that happened before the capture, so the seed copies some of that history from the capture (a <em>harness seat</em>): the phase of an animation, an effect or a palette cycle, the camera&rsquo;s place in a glide, the random-number seed. Each copied value is listed with its reason (<a href="retail-compare-seeding.html">seeding and state kinds</a>). A high score therefore says that the engine draws and holds the same state from the same starting point. It does not say that the engine would have reached that point on its own. <a href="cast-sequence-oracle.html">Films</a> cover stretches of time, and the <a href="full-game-ladder.html">full-game ladder</a> covers play from New Game. The <a href="score-distribution.html">score distribution</a> shows the spread of the picture scores, worst states first.</p>
+  <p>A state is not free play. A save does not hold everything that happened before the capture, so the seed copies some of that history from the capture (a <em>harness seat</em>): the phase of an animation, an effect or a palette cycle, the camera&rsquo;s place in a glide, the random-number seed. Each copied value is listed with its reason (<a href="retail-compare-seeding.html">seeding and state kinds</a>). A high score therefore means that the engine draws the same picture and has the same values from the same starting point. It does not mean that the engine would have reached that point on its own. <a href="cast-sequence-oracle.html">Films</a> cover stretches of time, and the <a href="full-game-ladder.html">full-game ladder</a> covers play from New Game. The <a href="score-distribution.html">score distribution</a> shows the spread of the picture scores, worst states first.</p>
 </section>
 
 <section class="doc-section" id="channels" data-doc="channels">
@@ -90,7 +90,7 @@
       <tr><td><code>position</code></td><td></td><td>player <code>(X, Z)</code> after settling: 1 within 4 units, linear to 0 at 256</td></tr>
       <tr><td><code>footing</code></td><td>field, overworld</td><td>engine floor sample at retail&rsquo;s <code>(X, Z)</code> against retail&rsquo;s footing: 1 within 2, 0 at 128</td></tr>
       <tr><td><code>camera</code></td><td></td><td>mean of eight parts: pitch, yaw, <code>H</code>, three eye words, two focus words</td></tr>
-      <tr><td><code>facing</code></td><td>field</td><td>mean over the player and every placement standing on its retail seat; each heading 1 within 32, 0 at 512, wrapped (<a href="retail-compare-reference.html#the-facing-channel">below</a>)</td></tr>
+      <tr><td><code>facing</code></td><td>field</td><td>mean over the player and every placement that stands where retail has it; each heading 1 within 32, 0 at 512, wrapped (<a href="retail-compare-reference.html#the-facing-channel">below</a>)</td></tr>
       <tr><td><code>npcs</code></td><td>field</td><td>mean over every placement retail draws or parks that no ambient stream walks (<a href="retail-compare-reference.html#the-npcs-channel">below</a>)</td></tr>
       <tr><td><code>bgm</code></td><td></td><td>1 when the engine&rsquo;s track-select word equals retail&rsquo;s</td></tr>
       <tr><td><code>fog_gate</code></td><td></td><td>1 when the engine&rsquo;s fog-pool gate equals retail&rsquo;s</td></tr>
@@ -99,7 +99,7 @@
       <tr><td><code>flags</code></td><td></td><td>1 - differing bits / bits set on either side, over the whole story-flag bitmap</td></tr>
       <tr><td><code>inventory</code></td><td></td><td>fraction of non-empty bag slots equal, slot for slot, plus gold</td></tr>
       <tr><td><code>enemies</code> / <code>enemy_hp</code> / <code>battle_party</code> / <code>phase</code></td><td>battle</td><td>see <a href="retail-compare-battle-drive.html#battle-channels">battle channels</a></td></tr>
-      <tr><td><code>menu</code></td><td>menu</td><td>1 when the engine&rsquo;s pause menu holds retail&rsquo;s sub-screen (<a href="#menu">menu states</a>)</td></tr>
+      <tr><td><code>menu</code></td><td>menu</td><td>1 when the engine&rsquo;s pause menu is on retail&rsquo;s sub-screen (<a href="#menu">menu states</a>)</td></tr>
       <tr><td><code>minigame</code></td><td>minigame</td><td>fraction of the session&rsquo;s words equal (<a href="#minigame">minigame states</a>)</td></tr>
       <tr><td><code>card_panel</code></td><td>card screens</td><td>fraction of the info panel&rsquo;s pixels within tolerance (<a href="retail-compare-seeding.html#card-screens">card screens</a>)</td></tr>
       <tr><td><code>image</code></td><td></td><td>fraction of <code>8 &times; 8</code> blocks within tolerance (<a href="#image">the image channel</a>)</td></tr>
@@ -116,13 +116,13 @@
   <h4 id="img-metric">Scores per state</h4>
   <dl class="kv">
     <dt><code>within</code> (the <code>image</code> score)</dt><dd>the fraction of <code>8 &times; 8</code> blocks whose mean colour is within <code>24</code> of retail&rsquo;s on every channel</dd>
-    <dt><code>exact</code></dt><dd>the fraction of pixels identical to retail&rsquo;s, compared as the 15-bit words the framebuffer holds</dd>
+    <dt><code>exact</code></dt><dd>the fraction of pixels identical to retail&rsquo;s, compared as the 15-bit words in the framebuffer</dd>
     <dt><code>step</code></dt><dd>the fraction of pixels within one 5-bit step on every channel</dd>
     <dt><code>mae</code></dt><dd>mean absolute error per channel per pixel, in 8-bit units, for reference</dd>
   </dl>
   <div class="callout callout-limit" id="image-is-not-identical">
     <p class="callout-title">An <code>image</code> of 1.000 is not an identical frame</p>
-    <p>It means that no block of the picture has a visibly wrong colour. The block test shows a wrong camera, missing or extra geometry, wrong CLUTs and wrong overlays, which are the differences a player would notice. It does not show a texture sampled a texel off, an edge a pixel out or a limb a pass early, and a frame can score 1.000 with half its pixels different. Only <code>exact</code> shows that a frame is identical.</p>
+    <p>It means that no block of the picture has a visibly wrong colour. The block test shows a wrong camera, missing or extra geometry, wrong CLUTs and wrong overlays, which are the differences a player would notice. It does not show a texture sampled a texel off, an edge that is one pixel out or a limb that is one pass early, and a frame can score 1.000 with half its pixels different. Only <code>exact</code> shows that a frame is identical.</p>
   </div>
 
     <p>How the two frames are made comparable (the compared rows, the PSX-mode child, the rules of the emulator that drew a state), the repeatability of the pixel scores and the tools for examining one frame are in <a href="retail-compare-reference.html#image-details">image channel details</a>.</p>
@@ -145,7 +145,7 @@
 
 <section class="doc-section" id="corpus" data-doc="the-corpus">
   <h2>The corpus</h2>
-  <p>Every <code>[[scenarios]]</code> block in <code>scripts/scenarios.toml</code> whose <code>backup_fingerprint</code> resolves to a file under <code>saves/library/mednafen/</code> or <code>saves/library/pcsx-redux/</code> is one corpus state. A backup that several scenarios name is used once, under the first label. The scenarios with a <code>resident_patch</code> are corpus states too, scored and filed under <code>patched_states</code> (<a href="retail-compare-reference.html#patched-states">above</a>).</p>
+  <p>Every <code>[[scenarios]]</code> block in <code>scripts/scenarios.toml</code> whose <code>backup_fingerprint</code> resolves to a file under <code>saves/library/mednafen/</code> or <code>saves/library/pcsx-redux/</code> is one corpus state. A backup that several scenarios name is used once, under the first label. The scenarios with a <code>resident_patch</code> are corpus states too, scored and filed under <code>patched_states</code> (<a href="retail-compare-reference.html#patched-states">patched-disc states</a>).</p>
   <p>Each state is classed by the game-mode word and the scene label:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -173,19 +173,19 @@
 
 <section class="doc-section" id="seeding" data-doc="the-seeding-model">
   <h2>The seeding model</h2>
-  <p>Seeding puts the engine into the captured situation before anything is scored. It has five stages. <a href="retail-compare-seeding.html">Seeding and state kinds</a> describes them in order, then lists what seeding cannot carry and the history it copies from the capture instead.</p>
+  <p>Seeding puts the engine into the captured situation before anything is scored. It has five stages. <a href="retail-compare-seeding.html">Seeding and state kinds</a> describes them in order, then lists what seeding cannot restore from the save and what it copies from the capture instead.</p>
   <ol class="steps">
-    <li><strong>Resume.</strong> The engine opens the state&rsquo;s scene through its own card-load path over the lifted save: story flags first, then the scene entry, then party, flags, bag and gold.</li>
-    <li><strong>Seat.</strong> The player stands on retail&rsquo;s <code>(X, Z)</code> with the floor-sampled height, as a warp landing, standing on the tile rather than crossing onto it.</li>
-    <li><strong>Camera.</strong> The zone camera&rsquo;s arrival snap is re-armed and composes from the state&rsquo;s own camera parameter block.</li>
-    <li><strong>Frame step.</strong> The step retail was running at is rebuilt from the state and handed over.</li>
-    <li><strong>Settle.</strong> The session ticks a fixed window with no input - or, for a mid-script, battle or menu state, runs to that state&rsquo;s phase.</li>
+    <li><strong>Resume.</strong> The save data is read out of the state, and the engine loads it through its own card-load path: story flags first, then the scene entry, then party, flags, bag and gold.</li>
+    <li><strong>Placement.</strong> The player is put on retail&rsquo;s <code>(X, Z)</code> at the height of the floor there. This counts as arriving by a warp, so the player is already on the tile and does not step onto it.</li>
+    <li><strong>Camera.</strong> The zone camera&rsquo;s arrival snap is armed again and uses the state&rsquo;s own camera parameter block.</li>
+    <li><strong>Frame step.</strong> The frame step that retail was running at is worked out from the state and given to the engine.</li>
+    <li><strong>Settle.</strong> The session runs for a fixed number of ticks with no input. For a mid-script, battle or menu state it runs until it reaches that state&rsquo;s phase.</li>
   </ol>
   <figure class="diagram">
     <ol class="fig-flow" style="--cols: 1.5fr 0.9fr 1.3fr">
       <li class="fig-split"><ul class="fig-sides">
         <li class="is-accent"><b>The save</b><span>through the five stages above</span></li>
-        <li class="is-warn"><b>Histories</b><span>the <code>rand()</code> seed, script counters, palette cyclers, clip cursors: copied from the capture</span></li>
+        <li class="is-warn"><b>Copied values</b><span>the <code>rand()</code> seed, script counters, palette cyclers, clip cursors, copied from the capture</span></li>
       </ul></li>
       <li><b>One seed</b><span>retail-faithful settings</span></li>
       <li class="fig-split"><ul class="fig-sides">
@@ -193,12 +193,12 @@
         <li><b><code>play-window</code> image child</b><span>draws the frame</span></li>
       </ul></li>
     </ol>
-    <figcaption>What the five stages cannot rebuild from the save is copied from the capture, and each copied value is listed with its reason. Both halves take the same seed, so the frame and the other channels describe the same run.</figcaption>
+    <figcaption>Values that the five stages cannot rebuild from the save are copied from the capture, and each copied value is listed with its reason. The headless session and the image child are seeded in the same way, so the frame and the other channels describe the same run.</figcaption>
   </figure>
 
   <p>That page&rsquo;s seeding section has five parts:</p>
   <ul class="bullets">
-    <li><a href="retail-compare-seeding.html#seed-state-channels">State channels</a>: the headless half, which measures every channel but the frame - the card-load resume, the camera snap, the standing seat, the frame-step hand-over and a <code>--flags-first</code> diagnostic arm.</li>
+    <li><a href="retail-compare-seeding.html#seed-state-channels">State channels</a>: the headless session, which measures every channel except the frame. This part covers the card-load resume, the camera snap, the player&rsquo;s placement, the frame step and the <code>--flags-first</code> diagnostic option.</li>
     <li><a href="retail-compare-seeding.html#seed-image-child">Image channel</a>: the <code>play-window</code> child that renders the frame, seeded the same way as the headless side.</li>
     <li><a href="retail-compare-seeding.html#what-seeding-does-not-carry">Limits of seeding</a>: script progress outside a running record, actor state and timing, with the copied values that cover part of each. A difference here is a limit of the check and not an engine defect.</li>
     <li><a href="retail-compare-seeding.html#seed-histories">Values held or copied from the capture</a>: the clocks and random values that moved in retail between the scene entry and the capture, from script counters and the <code>rand()</code> seed to palette cyclers, fog sheets, clip cursors and attached lights.</li>
@@ -212,10 +212,10 @@
 
   <ul class="bullets">
     <li><a href="retail-compare-seeding.html#ms-what-the-state-holds">Mid-script states</a>: the fields of the record&rsquo;s context that the seed reads off the actor lists.</li>
-    <li><a href="retail-compare-seeding.html#ms-the-gate">The gate</a>: the rule, and its special cases for a one-frame PC, a dialogue box, a picker, a glide, a walk&rsquo;s wait, a timed BGM release and a capture parked right after a scene change.</li>
+    <li><a href="retail-compare-seeding.html#ms-the-gate">The gate</a>: the rule for when the engine has reached the same place, and its special cases for a one-frame PC, a dialogue box, a picker, a glide, a walk&rsquo;s wait, a timed BGM release and a capture parked right after a scene change.</li>
     <li><a href="retail-compare-seeding.html#ms-displayed-frame">Frame gate</a>: which instant the image child takes.</li>
     <li><a href="retail-compare-seeding.html#ms-drives">Reaching the gate</a>: resuming a record the card load does not start, engaging a placement or an object, and paging dialogue.</li>
-    <li><a href="retail-compare-seeding.html#a-record-that-took-the-player-at-the-install-pass">Records that take the player at the install pass</a>: a cutscene that starts before the scene&rsquo;s per-frame script loop has run once.</li>
+    <li><a href="retail-compare-seeding.html#a-record-that-took-the-player-at-the-install-pass">Records that take control of the player at the install pass</a>: a cutscene that starts before the scene&rsquo;s per-frame script loop has run once.</li>
   </ul>
 </section>
 
@@ -225,24 +225,24 @@
   <p>The seed replays the fight from a running field and then places it at the capture&rsquo;s phase. In outline:</p>
   <ol class="steps">
     <li><strong>Enter the fight</strong> with the captured formation, party, stage variant and map id, in the capture&rsquo;s seat order.</li>
-    <li><strong>Pin the random stream</strong> at the entry, searched over, since the capture holds the stream at the capture rather than at the entry.</li>
-    <li><strong>Stand the combatants</strong> on their captured ground and headings, taking back pushes the capture already holds.</li>
-    <li><strong>Land the HUD glides</strong> and each body&rsquo;s animation keyframe the capture had already reached.</li>
-    <li><strong>Take back</strong> hits already landed this action, rewards already granted and turns already spent.</li>
-    <li><strong>Place the phase</strong>: the captured command-flow byte, action-state cursor and acting seat.</li>
+    <li><strong>Set the random stream</strong> at the start of the fight. The capture has the stream as it was at the captured moment and not at the start, so the starting value is found by a search.</li>
+    <li><strong>Place the combatants</strong> on their captured positions and headings, and undo any push that those positions already include.</li>
+    <li><strong>Finish the HUD glides</strong> that had ended by the capture, and set each fighter&rsquo;s animation to the captured keyframe.</li>
+    <li><strong>Undo</strong> the hits of the current action, the rewards and the turns that the captured values already include, because the replay makes them again.</li>
+    <li><strong>Set the phase</strong> from the captured command-flow byte, action-state cursor and acting seat.</li>
   </ol>
-  <p>Without any one of these steps, a channel would score low for a reason that is not a port defect. The values each step reads and the engine side of each are listed in <a href="retail-compare-reference.html#battle-steps">battle seeding steps</a>; the detail is on <a href="retail-compare-battle-seed.html">what a battle capture holds</a> and <a href="retail-compare-battle-drive.html">driving a battle to its phase</a>.</p>
+  <p>Without any one of these steps, a channel would score low for a reason that is not a port defect. The values that each step reads, and the engine code that uses them, are listed in <a href="retail-compare-reference.html#battle-steps">battle seeding steps</a>; the detail is on <a href="retail-compare-battle-seed.html">what a battle capture holds</a> and <a href="retail-compare-battle-drive.html">driving a battle to its phase</a>.</p>
 </section>
 
 <section class="doc-section" id="menu" data-doc="menu-states">
   <h2>Menu states</h2>
-  <p>A menu-class capture (mode <code>0x17</code>) names the screen it is on in the menu overlay&rsquo;s sub-screen word <code>DAT_801E46A4</code> (<a href="../subsystems/save-screen-internals.html#sub-screen-function-pointer-table">save screen</a>). A pause-menu screen is reached with pad input, and a screen that a script opens is opened the way the script does it. If the word is clear, the capture is of the title screen.</p>
+  <p>In a menu-class capture (mode <code>0x17</code>), the menu overlay&rsquo;s sub-screen word <code>DAT_801E46A4</code> says which screen is open (<a href="../subsystems/save-screen-internals.html#sub-screen-function-pointer-table">save screen</a>). A pause-menu screen is reached with pad input, and a screen that a script opens is opened the way the script does it. If the word is clear, the capture is of the title screen.</p>
   <p>The cases are in the <a href="retail-compare-seeding.html#menu">menu section of Seeding and state kinds</a>:</p>
   <ul class="bullets">
     <li><a href="retail-compare-seeding.html#menu-pause-screens">Pause menu screens</a>, and <a href="retail-compare-seeding.html#menu-past-confirm">after a row's confirm</a>;</li>
     <li><a href="retail-compare-seeding.html#menu-script-entered">screens opened by a script</a> (the casino prize exchange and the gold shops);</li>
     <li><a href="retail-compare-seeding.html#menu-map-display">the map display</a>;</li>
-    <li><a href="retail-compare-seeding.html#menu-title">captures of the title screen</a>, and its <a href="retail-compare-seeding.html#card-screens">card screens</a> have a pixel-test channel of their own;</li>
+    <li><a href="retail-compare-seeding.html#menu-title">captures of the title screen</a>, and of its <a href="retail-compare-seeding.html#card-screens">card screens</a>, which have a separate pixel-test channel;</li>
     <li><a href="retail-compare-seeding.html#menu-staging-source">camera target of a pause menu</a>.</li>
   </ul>
 </section>
@@ -251,28 +251,28 @@
   <h2>Movie states</h2>
   <p>An STR movie (modes <code>0x1A</code> / <code>0x1B</code>) has nothing to seed, because the frame on screen comes from the movie file. Only the image channel is scored, in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/parity/src/retail_compare/movie_run.rs" target="_blank" rel="noopener"><code>movie_run.rs</code></a>.</p>
   <ul class="bullets">
-    <li><strong>Retail&rsquo;s frame</strong> reads 24-bit when the dispatch slot&rsquo;s <code>+0x04</code> colour flag says so.</li>
+    <li><strong>Retail&rsquo;s frame</strong> is read as 24-bit when the colour flag at <code>+0x04</code> in the dispatch slot is set for it.</li>
     <li><strong>The engine&rsquo;s frame</strong> is the one the stream word <code>DAT_801CAD90</code> names, decoded through <code>psx_mdec</code> and centred in the 240-line display.</li>
   </ul>
-  <p>The stream word runs ahead of the buffer on screen, by <code>3</code> frames at most, so the candidates are scored and the best is taken and named in the detail. A tie on <code>within</code> goes to the smaller <code>mae</code>: on a low-detail fade every candidate scores <code>1.000</code>, and the earliest of them is a step of the fade brighter than the frame retail showed (<code>movie_mv2_t900_retail</code>).</p>
+  <p>The stream word runs ahead of the buffer on screen, by <code>3</code> frames at most, so the candidates are scored and the best is taken and named in the detail. If two candidates have the same <code>within</code>, the one with the smaller <code>mae</code> is taken. This matters on a low-detail fade, where every candidate scores <code>1.000</code> and the earliest is one step of the fade brighter than the frame retail showed (<code>movie_mv2_t900_retail</code>).</p>
   <p class="provenance">The states are made by <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_movie_state.lua" target="_blank" rel="noopener"><code>autorun_movie_state.lua</code></a>, with op <code>4C E2</code>&rsquo;s two stores.</p>
 </section>
 
 <section class="doc-section" id="minigame" data-doc="minigame-states">
   <h2>Minigame states</h2>
-  <p>A minigame-class capture (mode <code>0x19</code>) names its minigame by the door warp&rsquo;s sub-id <code>_DAT_8007BA34</code> (field-VM op <code>0x3E</code>, stored at <code>0x801E07B8</code>). The scene label stays the departure scene&rsquo;s.</p>
-  <p>The seed lands the save in that departure scene and takes the same warp (<code>World::request_minigame_warp</code>). The image child does it through <code>play-window --key-script</code> (the slot machine&rsquo;s <code>Ctrl+O</code>). Four channels are scored: <code>mode</code>, <code>scene</code>, <code>minigame</code> and <code>image</code> (<code>retail_compare::minigame_run</code>).</p>
-  <p>Only a phase the warp itself reaches is seeded, or one that a fixed pad sequence reaches from there with no random draw in it. The phases are listed minigame by minigame in the <a href="retail-compare-seeding.html#minigame">minigame section of Seeding and state kinds</a>:</p>
+  <p>In a minigame-class capture (mode <code>0x19</code>), the minigame is identified by the door warp&rsquo;s sub-id <code>_DAT_8007BA34</code> (field-VM op <code>0x3E</code>, stored at <code>0x801E07B8</code>). The scene label is still that of the scene the player left.</p>
+  <p>The seed loads the save in that scene and takes the same warp (<code>World::request_minigame_warp</code>). The image child does it through <code>play-window --key-script</code> (the slot machine&rsquo;s <code>Ctrl+O</code>). Four channels are scored: <code>mode</code>, <code>scene</code>, <code>minigame</code> and <code>image</code> (<code>retail_compare::minigame_run</code>).</p>
+  <p>A phase is seeded only if the warp leads directly to it, or if a fixed pad sequence reaches it from there without a random draw. The phases are listed minigame by minigame in the <a href="retail-compare-seeding.html#minigame">minigame section of Seeding and state kinds</a>:</p>
   <ul class="bullets">
-    <li><a href="retail-compare-seeding.html#mg-slot-machine">the slot machine</a>, <a href="retail-compare-seeding.html#mg-fishing">fishing</a>, <a href="retail-compare-seeding.html#mg-baka-fighter">Baka Fighter</a> and <a href="retail-compare-seeding.html#mg-dance">the dance</a>, each with the state words that name a seedable phase;</li>
-    <li><a href="retail-compare-seeding.html#mg-dance-hall-seats">the harness seats the dance hall&rsquo;s light show takes</a>;</li>
+    <li><a href="retail-compare-seeding.html#mg-slot-machine">the slot machine</a>, <a href="retail-compare-seeding.html#mg-fishing">fishing</a>, <a href="retail-compare-seeding.html#mg-baka-fighter">Baka Fighter</a> and <a href="retail-compare-seeding.html#mg-dance">the dance</a>, each with the state words that identify a phase that can be seeded;</li>
+    <li><a href="retail-compare-seeding.html#mg-dance-hall-seats">the values copied from the capture for the dance hall&rsquo;s light show</a>;</li>
     <li><a href="retail-compare-seeding.html#mg-unseeded">values that are not seeded</a>.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="divergence" data-doc="divergence-shapes">
   <h2>Divergence shapes</h2>
-  <p>Low scores fall into a small number of kinds (<em>shapes</em>), and each has a usual cause. The table lists them. The last column links to the details on <a href="retail-compare-divergence.html">Divergence shapes</a>.</p>
+  <p>Low scores fall into a small number of kinds (<em>shapes</em>), and each has a usual cause. <a href="retail-compare-divergence.html">Divergence shapes</a> has the details.</p>
   <p>Examples are a frame that matches retail&rsquo;s other framebuffer, an emulator&rsquo;s dither, a mesh that retail does not draw, script history that a card load undoes, and a clock that the seed does not replay. The lookup table from the shape in the report to its usual cause is in <a href="retail-compare-reference.html#divergence-table">divergence lookup</a>.</p>
 </section>
 
@@ -283,7 +283,7 @@
 
 <section class="doc-section" id="sibling-instruments" data-doc="-">
   <h2>Related checks</h2>
-  <p>Two other checks cover what the corpus does not: sequences over time, and how much of the game the corpus holds.</p>
+  <p>Two other checks cover what the corpus does not. One compares sequences over time, and the other measures how much of the game the corpus includes.</p>
 
   <h3 id="cast-sequence-oracle">The cast-sequence oracle</h3>
   <p>The corpus scores one moment per state. The cast-sequence oracle records a whole cast on both sides, with a PCSX-Redux probe on retail and the <code>play-window</code> recorder on the engine. The two are paired on the action machine&rsquo;s clock and the cast module&rsquo;s phase, and scored frame by frame. Its own page is <a href="cast-sequence-oracle.html">the cast-sequence oracle</a>, which covers <a href="cast-sequence-oracle.html#cso-runs">repeatability and caching</a> and <a href="cast-sequence-oracle-scores.html#cso-sound">how a sound cue is counted and matched</a>.</p>
@@ -300,13 +300,13 @@ scripts/ci/cast-sequence-batch.py casts.txt --jobs 4</code></div>
   <span id="terms"></span>
   <p>The <a href="../reference/glossary.html">glossary</a> has the full list; these are the terms used on this page.</p>
   <dl class="kv terms">
-    <dt>State, capture</dt><dd>One retail <a href="../reference/glossary.html#t-save-state">save state</a> from the library: an emulator&rsquo;s snapshot of the whole console at one instant. The page says "the capture holds X" for what that snapshot&rsquo;s RAM or VRAM contains.</dd>
+    <dt>State, capture</dt><dd>One retail <a href="../reference/glossary.html#t-save-state">save state</a> from the library: an emulator&rsquo;s snapshot of the whole console at one instant. "The capture holds X" on this page means that the snapshot&rsquo;s RAM or VRAM contains X.</dd>
     <dt>Channel</dt><dd>One compared observable (the player&rsquo;s position, the camera, the frame on screen, ...), scored from 0 to 1 against retail. A state&rsquo;s score is the mean of its measured channels.</dd>
     <dt>Seed</dt><dd>To put the engine into the capture&rsquo;s situation: the same scene, party, flags, player position and camera, loaded through the port&rsquo;s own memory-card path.</dd>
-    <dt>Harness seat</dt><dd>A value the harness copies from the retail capture into the engine before comparing, so that both sides stand on the same history. The game code is not changed, and these pages say so wherever such a value is used. "To seat" is to place the engine on such a value.</dd>
+    <dt>Harness seat</dt><dd>A value the harness copies from the retail capture into the engine before comparing, so that both sides start from the same values. The game code is not changed, and these pages say wherever such a value is used. "To seat" a value is to set it in this way.</dd>
     <dt>Settle window</dt><dd>The fixed number of ticks, with no input, that a seeded session runs before it is sampled.</dd>
-    <dt>Gate</dt><dd>The game state a seeded run has to reach before it is sampled, for a state that is not sampled after the settle window: a script record on the same instruction, a battle in the same phase, a menu on the same screen.</dd>
-    <dt>Drive</dt><dd>The presses the harness makes on the engine&rsquo;s own command surfaces to bring a battle or a menu to the capture&rsquo;s phase.</dd>
+    <dt>Gate</dt><dd>The game state that a seeded run has to reach before it is sampled, when it is not sampled after the settle window. Examples are a script record on the same instruction, a battle in the same phase and a menu on the same screen.</dd>
+    <dt>Drive</dt><dd>The button presses the harness makes in the engine&rsquo;s own menus to bring a battle or a menu to the capture&rsquo;s phase.</dd>
     <dt>Image child</dt><dd>The <code>play-window</code> process the harness starts to render the engine&rsquo;s frame. It is the real renderer, seeded the same way as the headless session that scores the other channels.</dd>
     <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A <a href="../reference/glossary.html#t-pass">pass</a> is one run of the game&rsquo;s per-frame logic. The frame step is how many vsyncs a pass spans, from one to four, picked from recent frame costs. A port tick is one vsync.</dd>
     <dt>Pacer, frame-time ring</dt><dd>The ring holds the cost of recent frames; the <a href="../reference/glossary.html#t-hblank-frame-cost">pacer</a> is the code at the end of the frame that turns the ring&rsquo;s maximum into the next frame step.</dd>

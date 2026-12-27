@@ -171,7 +171,13 @@ fn centred_line(
     y: i32,
 ) -> (Option<(i32, i32)>, i32) {
     let mut prims = CentringPrims::new(font, text);
-    let half = exec_centered_text(&mut prims, 0, center_x as i16, y as i16);
+    let mut half = exec_centered_text(&mut prims, 0, center_x as i16, y as i16);
+    // The PAL routine returns a twelfth of the line's width in pixels (French
+    // `0x801E4B3C..0x801E4B50`), where the NTSC-U one counts bytes; only a
+    // PAL session's font has the second face.
+    if let Some(f) = font.filter(|f| f.has_dialog_face()) {
+        half = f.layout_ascii(text).advance_x as i32 / 12;
+    }
     (prims.pen.map(|(x, y)| (i32::from(x), i32::from(y))), half)
 }
 
@@ -303,6 +309,21 @@ pub fn block_badge_draws_for(
 const BLOCK_BADGE_DIGIT_DX: i32 = 0x16;
 /// The write panel's badge: `No.` at `(x - 0x55, 0x54)` (`0x801E2904`).
 const CARD_WORK_BADGE: (i32, i32) = (-0x55, 0x54);
+/// The PAL overlays seat the badge by the line beside it instead: `No.` at
+/// half the line's width and `0x1A` left of the panel's centre, on the write
+/// panel and the confirm prompt alike (German `0x801E3D20..0x801E3D74` and
+/// `0x801E39D4..`).
+const PAL_BADGE_GAP: i32 = 0x1A;
+
+/// The `No.` label's x offset from the panel centre beside `line`: `usa` on
+/// the NTSC-U build, the PAL rule on a font with the PAL dialog face.
+fn badge_dx(font: &legaia_font::Font, line: &str, usa: i32) -> i32 {
+    if font.has_dialog_face() {
+        -(font.layout_ascii(line).advance_x as i32 / 2) - PAL_BADGE_GAP
+    } else {
+        usa
+    }
+}
 /// The progress tube (record 4) at `(x - 0x34, 0x90)` (`0x801E2BF4` /
 /// `0x801E2BC8`).
 const CARD_WORK_TUBE: (i32, i32) = (-0x34, 0x90);
@@ -371,6 +392,71 @@ pub const CARD_RESULT_Y: i32 = 0x60;
 /// `0x801DF530`).
 pub const CARD_DAMAGED_Y: i32 = 0x50;
 
+/// Where a card notice's lines and box go.
+///
+/// * One line is centred on `y = banner.line_y`, its box `13 * half` wide and
+///   `0xD` tall. A PAL notice of `n` rows (its `|` breaks) makes that box
+///   `14 * n - 1` tall (French `0x801DF24C..0x801DF298`).
+/// * The damaged-data box (sub-mode `0x13`, `0x801DF4EC..0x801DF548`) is
+///   three lines on `0x50 / 0x60 / 0x70` in a `0x30`-tall box as wide as the
+///   **last** line. The PAL overlays start `8` px higher a row and step `16`
+///   a row, so the block stays centred, in a box `16` a row tall and as wide
+///   as the widest line (French `0x801E00A0..0x801E017C`). They hand the box
+///   the last line's `y`, which hangs it below its own text; here it goes
+///   round the block.
+struct NoticeLayout<'a> {
+    lines: [&'a str; 3],
+    ys: [i32; 3],
+    count: usize,
+    half: i32,
+    height: i32,
+}
+
+impl<'a> NoticeLayout<'a> {
+    fn of(font: Option<&legaia_font::Font>, banner: &CardBannerView<'a>) -> Self {
+        let rows = |s: &str| s.matches('|').count() as i32 + 1;
+        let half = |s: &str| centred_line(font, s, DIALOG_TEXT_CENTER_X, 0).1;
+        let lines = [banner.lines.0, banner.lines.1, banner.note];
+        if banner.note.is_empty() {
+            return Self {
+                lines,
+                ys: [banner.line_y; 3],
+                count: 1,
+                half: half(lines[0]),
+                height: legaia_font::LINE_HEIGHT as i32 * rows(lines[0]) - 1,
+            };
+        }
+        let total: i32 = lines.iter().map(|l| rows(l)).sum();
+        let mut y = CARD_DAMAGED_Y - 8 * (total - 3);
+        let ys = lines.map(|l| {
+            let at = y;
+            y += 0x10 * rows(l);
+            at
+        });
+        let widest = lines.iter().map(|l| half(l)).max().unwrap_or(0);
+        Self {
+            lines,
+            ys,
+            count: 3,
+            half: if total == 3 { half(lines[2]) } else { widest },
+            height: 0x10 * total,
+        }
+    }
+
+    fn lines(&self) -> impl Iterator<Item = (&'a str, i32)> {
+        self.lines.into_iter().zip(self.ys).take(self.count)
+    }
+
+    fn frame(&self) -> Option<(i32, i32, i32, i32)> {
+        messagebox_rect(
+            DIALOG_TEXT_CENTER_X,
+            self.ys[0],
+            13 * self.half,
+            self.height,
+        )
+    }
+}
+
 /// Sprites + text for [`CardBannerView`], at retail's geometry. `block` is
 /// the picked block (the grid cell): the write / read panel carries its
 /// `No.` badge, as `FUN_801E1C1C` mode 4 draws it.
@@ -404,7 +490,10 @@ pub fn card_banner_draws_for(
                 block_badge_into(
                     &mut sprites,
                     block,
-                    (x + CARD_WORK_BADGE.0, CARD_WORK_BADGE.1),
+                    (
+                        x + badge_dx(font, banner.lines.0, CARD_WORK_BADGE.0),
+                        CARD_WORK_BADGE.1,
+                    ),
                     stage_origin,
                     stage_scale,
                 );
@@ -428,45 +517,21 @@ pub fn card_banner_draws_for(
             stage_origin,
             stage_scale,
         );
-    } else if !banner.note.is_empty() {
-        // The damaged-data box (sub-mode `0x13`, `0x801DF4EC..0x801DF548`):
-        // three lines centred on `0xA0` at `y = 0x50 / 0x60 / 0x70`, in
-        // `FUN_801E36C4(0xA0, 0x50, 13 * n, 0x30)` where `n` is the text
-        // drawer's `(strlen + 1) / 2` return for the **last** line.
-        let x = DIALOG_TEXT_CENTER_X;
-        let mut half = 0;
-        for (i, line) in [banner.lines.0, banner.lines.1, banner.note]
-            .into_iter()
-            .enumerate()
-        {
-            half = emit_centered_text(
+    } else {
+        let notice = NoticeLayout::of(Some(font), banner);
+        for (line, y) in notice.lines() {
+            emit_centered_text(
                 &mut texts,
                 font,
                 line,
-                x,
-                CARD_DAMAGED_Y + 0x10 * i as i32,
+                DIALOG_TEXT_CENTER_X,
+                y,
                 stage_origin,
                 stage_scale,
             );
         }
         if let Some(rects) = rects
-            && let Some(frame) = messagebox_rect(x, CARD_DAMAGED_Y, 13 * half, 0x30)
-        {
-            nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
-        }
-    } else {
-        let x = DIALOG_TEXT_CENTER_X;
-        let half = emit_centered_text(
-            &mut texts,
-            font,
-            banner.lines.0,
-            x,
-            banner.line_y,
-            stage_origin,
-            stage_scale,
-        );
-        if let Some(rects) = rects
-            && let Some(frame) = messagebox_rect(x, banner.line_y, 13 * half, 0xD)
+            && let Some(frame) = notice.frame()
         {
             nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
         }
@@ -595,24 +660,18 @@ pub(crate) fn card_work_tube_frame(banner: &CardBannerView<'_>) -> (i32, i32, i3
 
 /// The frame [`card_banner_draws_for`] boxes for `banner`: the sliding write
 /// / read panel, the damaged-data box or the result line's box.
-pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> Option<(i32, i32, i32, i32)> {
+pub(crate) fn card_banner_frame(
+    font: Option<&legaia_font::Font>,
+    banner: &CardBannerView<'_>,
+) -> Option<(i32, i32, i32, i32)> {
     if banner.work {
         let (y, w, h, _) = CARD_WORK_PANEL;
         let x = CARD_WORK_SLIDE_START_X
             + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t)
                 / 0x1000;
         messagebox_rect(x, y, w, h)
-    } else if !banner.note.is_empty() {
-        let (_, half) = centred_line(
-            None,
-            banner.note,
-            DIALOG_TEXT_CENTER_X,
-            CARD_DAMAGED_Y + 0x20,
-        );
-        messagebox_rect(DIALOG_TEXT_CENTER_X, CARD_DAMAGED_Y, 13 * half, 0x30)
     } else {
-        let (_, half) = centred_line(None, banner.lines.0, DIALOG_TEXT_CENTER_X, banner.line_y);
-        messagebox_rect(DIALOG_TEXT_CENTER_X, banner.line_y, 13 * half, 0xD)
+        NoticeLayout::of(font, banner).frame()
     }
 }
 
@@ -680,26 +739,23 @@ pub fn confirm_dialog_panel_draws_for(
 /// "Do you wish to save?", whose shorter line leaves the badge closer
 /// (`0x801E25B8` / `0x801E25BC`) - and `No.` `0x16` left of it, both at the
 /// slide `y + 4` (`0x801E262C..0x801E2630`). The prompt choice and the shift
-/// are one branch on retail, so the prompt text selects the shift here.
+/// are one branch on retail, so the prompt text selects the shift here. A
+/// PAL build seats it by the prompt's width ([`badge_dx`]).
 pub fn confirm_dialog_badge_draws_for(
+    font: &legaia_font::Font,
     prompt: &str,
     block: u8,
     slide_y: i32,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
-    let numeral_x = CONFIRM_DIALOG_CENTER_X
-        + if prompt == CONFIRM_PROMPT_FREE_BLOCK {
-            -0x3A
-        } else {
-            -0x5A
-        };
-    block_badge_draws_for(
-        block,
-        (numeral_x - BLOCK_BADGE_DIGIT_DX, slide_y + 4),
-        stage_origin,
-        stage_scale,
-    )
+    let numeral = if prompt == CONFIRM_PROMPT_FREE_BLOCK {
+        -0x3A
+    } else {
+        -0x5A
+    };
+    let label_x = CONFIRM_DIALOG_CENTER_X + badge_dx(font, prompt, numeral - BLOCK_BADGE_DIGIT_DX);
+    block_badge_draws_for(block, (label_x, slide_y + 4), stage_origin, stage_scale)
 }
 
 /// The free-block question - the one confirm whose badge sits `0x20` right.
@@ -726,7 +782,13 @@ pub fn confirm_dialog_text_draws_for(
     // badge sits in, `0x801E24F4..0x801E2508`, the question `strcat`-ed on)
     // and the `No` row's string carries two trailing ones, so the glyphs
     // land two spaces right of a bare centre on the question and one left
-    // on `No`.
+    // on `No`. A PAL build's question has no lead (German `0x801E38E4`): the
+    // badge moves instead. Nor does its `No` row carry the blanks.
+    let (lead, no_trail) = if font.has_dialog_face() {
+        ("", "")
+    } else {
+        (CONFIRM_PROMPT_LEAD, CONFIRM_NO_TRAIL)
+    };
     let mut emit = |lead: &str, text: &str, trail: &str, center_x: i32, y: i32, color| {
         let line = format!("{lead}{text}{trail}");
         if let (Some((left_x, top_y)), _) = centred_line(Some(font), &line, center_x, y) {
@@ -743,7 +805,7 @@ pub fn confirm_dialog_text_draws_for(
         }
     };
     emit(
-        CONFIRM_PROMPT_LEAD,
+        lead,
         prompt,
         "",
         CONFIRM_DIALOG_CENTER_X + CONFIRM_PROMPT_CENTER_DX,
@@ -756,7 +818,7 @@ pub fn confirm_dialog_text_draws_for(
     let option_center_x = CONFIRM_DIALOG_CENTER_X + CONFIRM_OPTION_CENTER_DX;
     for (opt, trail, dy) in [
         (options[0], "", CONFIRM_OPTION_YES_DY),
-        (options[1], CONFIRM_NO_TRAIL, CONFIRM_OPTION_NO_DY),
+        (options[1], no_trail, CONFIRM_OPTION_NO_DY),
     ] {
         emit(
             "",
@@ -1049,11 +1111,14 @@ mod card_work_sprite_tests {
     /// free-block "save?" question, `No.` `0x16` left, both at `y + 4`.
     #[test]
     fn the_confirm_badge_shifts_on_the_free_block_question() {
+        let font = legaia_font::Font::placeholder();
         let y = CONFIRM_DIALOG_SLIDE_TARGET_Y;
-        let over = confirm_dialog_badge_draws_for("Do you wish to overwrite?", 2, y, (0, 0), 1);
+        let over =
+            confirm_dialog_badge_draws_for(&font, "Do you wish to overwrite?", 2, y, (0, 0), 1);
         assert_eq!((over[1].dst.0, over[1].dst.1), (0xA0 - 0x5A, y + 4));
         assert_eq!(over[0].dst.0, 0xA0 - 0x5A - 0x16);
-        let free = confirm_dialog_badge_draws_for(CONFIRM_PROMPT_FREE_BLOCK, 2, y, (0, 0), 1);
+        let free =
+            confirm_dialog_badge_draws_for(&font, CONFIRM_PROMPT_FREE_BLOCK, 2, y, (0, 0), 1);
         assert_eq!(free[1].dst.0, 0xA0 - 0x3A);
     }
 }

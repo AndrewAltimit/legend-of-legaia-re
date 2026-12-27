@@ -101,6 +101,17 @@ pub struct TextBalloon {
     pub parent_link: bool,
     /// Kill bit (`+0x10 & 8`). A killed balloon is dropped by its owner.
     pub killed: bool,
+    /// The last tick reached the draw leaf. Its timer already carries that
+    /// tick's step (`0x801DA8D0..0x801DA8E4`), so the last drawn frame stands
+    /// at or past [`Self::total`].
+    pub drew: bool,
+    /// Linked on the actor list ahead of the scene's entry fade: the entry
+    /// script's install slice (`jal 0x8003AB2C` at `0x8003BAD8`) spawned it,
+    /// and the fade's spawn (`jal 0x8003ADAC` at `0x8003BAE0`) comes after.
+    /// The two share an ordering-table bucket, where the later link draws
+    /// first, so this balloon stands over the black at full brightness and
+    /// one spawned behind the fade dims with the scene.
+    pub over_entry_fade: bool,
 }
 
 /// Outcome of one [`TextBalloon::tick`].
@@ -133,6 +144,8 @@ impl TextBalloon {
             total: BALLOON_TOTAL,
             parent_link: true,
             killed: false,
+            drew: false,
+            over_entry_fade: false,
         }
     }
 
@@ -240,6 +253,7 @@ impl TextBalloon {
             self.timer = self.total;
         }
         // Timer state machine (0x801DA890..).
+        self.drew = self.timer >= 1 && self.timer < self.total;
         if self.timer < 1 {
             self.timer += 1;
             BalloonTick::Startup
@@ -297,6 +311,28 @@ mod tests {
         // Timer went 1..0x78 by 1 per draw tick = 0x77 draws.
         assert_eq!(draws, 0x77);
         assert!(b.killed);
+    }
+
+    /// The timer steps ahead of the draw, so [`TextBalloon::drew`] and not
+    /// the timer says whether a tick drew: not on the startup tick, still on
+    /// the one whose step reaches the total.
+    #[test]
+    fn drew_marks_exactly_the_draw_ticks() {
+        let mut b = TextBalloon::spawn_measured(b"x", 0x10);
+        let mut last_timer = 0;
+        loop {
+            let t = b.tick(true, 3);
+            assert_eq!(b.drew, t == BalloonTick::Draw);
+            match t {
+                BalloonTick::Draw => last_timer = b.timer,
+                BalloonTick::Killed => break,
+                BalloonTick::Startup => {}
+            }
+        }
+        assert!(
+            last_timer >= b.total,
+            "the last drawn frame is at the total"
+        );
     }
 
     #[test]

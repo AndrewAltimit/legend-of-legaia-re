@@ -41,7 +41,7 @@ file picker. The app copies the file into its own storage, checks it, and
 shows *Disc ready*. It uses that disc from then on, and you can delete the
 original file.
 
-![Left: the launcher on its first start, under the touch controls, with Choose your Legend of Legaia (USA) disc image at the top, the Choose disc button focused, a help box saying the .bin of about 470 MB is copied into the app once, and the option list. Right: the system file picker on Downloads, listing Legend of Legaia (USA).bin, 467 MB, above the APK](../../site/img/guides/android-choose-disc.png)
+![Left: the launcher on its first start, under the touch controls, with Choose your Legend of Legaia disc image at the top, the Choose disc button focused, a help box saying the .bin of about 470 MB is copied into the app once, and the option list. Right: the system file picker on Downloads, listing Legend of Legaia (USA).bin, 467 MB, above the APK](../../site/img/guides/android-choose-disc.png)
 
 The first start (left), and the file picker that **Choose disc** opens
 (right). Tap the `.bin`.
@@ -63,16 +63,17 @@ through *Change disc*, and the app makes a patched copy of your disc
 
 When no controller is in use, the screen shows a d-pad, the four face buttons,
 L1/L2, R1/R2, Select, Start and a menu button (three lines) that opens the
-settings. On a wide screen Select, Start and the menu button stand at the sides,
-under the shoulder buttons, so nothing covers the game's texts at the top and
-bottom. The controls disappear when you press a button on a controller and come
+settings. On a wide screen Select, Start and the menu button are at the sides,
+under the shoulder
+buttons, so that they do not cover the game's text at the top and bottom. The
+controls disappear when you press a button on a controller and come
 back when you touch the screen.
 
 ![The overworld on a phone: Vahn at a town gate, the party HUD at the top, and the touch controls at the sides: L2 and L1 top left with Select and the menu button under them, R1 and R2 top right with Start under them, the d-pad bottom left and the four face buttons bottom right](../../site/img/guides/android-touch.jpg)
 
 The touch controls in the game, at the default 50% opacity.
 
-![The in-game settings over the village: Look and feel focused and Picture, then the touch controls' rows, On-screen controls Auto, Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the window's rows, with the focused row's help under them](../../site/img/guides/android-settings.jpg)
+![The in-game settings over the village: Look and feel and Picture, then the touch controls' rows, On-screen controls Auto and focused, Show them on touch, Hide them for a controller, Controls opacity 50%, Controls size 100% and Vibrate on touch, then the window's rows, with the focused row's help under them](../../site/img/guides/android-settings.jpg)
 
 The settings that the menu button opens. The *Touch controls* rows come near the top.
 
@@ -104,9 +105,9 @@ stays.
 
 ### Controllers and handheld buttons
 
-Built-in buttons and USB or Bluetooth controllers work without setup, and you
-can connect one during a game. Buttons work by position: the bottom face
-button is Cross and the right one is Circle, whatever is printed on them. The
+Built-in buttons and USB or Bluetooth controllers work without setup, and you can connect
+one during a game. Buttons work by position and not by their label: the bottom face button
+is Cross and the right one is Circle. The
 prompts show the labels of the controller you last pressed, such as A and B on
 an Xbox controller.
 
@@ -158,22 +159,19 @@ When a newer release is out, the launcher shows an **Update** button beside
 against the release's `SHA256SUMS` and asks Android to install it. Your disc
 copy, saves and settings are kept.
 
-![Left: the launcher on a phone with a gold Update button beside Play online. Right: Android's Install unknown apps page for Legend of Legaia 1.90.0, its Allow from this source switch still off](../../site/img/guides/android-update.png)
+![Left: the launcher on a phone with a blue-framed Update button beside Play online. Right: Android 17's Install apps page for Legend of Legaia 1.90.0, with Always allow not chosen yet](../../site/img/guides/android-update.png)
 
 The **Update** button beside *Play online* (left). The first time, the app
-opens Android's *Install unknown apps* page for itself (right). Switch on
-*Allow from this source* and go back.
+opens Android's page for apps that install other apps (right). Choose
+*Always allow*, or *Allow from this source* before Android 17, and go back.
 
-- The first time, Android asks whether Legend of Legaia may install apps.
-  Allow it (*Allow from this source*, or *Always allow* on Android 17) and go
-  back.
 - On Android 17 the app opens again by itself after the update. If it closes
   instead, open it from the app list.
 - If you cancel, nothing changes and the button stays. If the download fails
   or does not match its checksum, it is not installed and the button says
   *Retry update*.
 
-![Left: Android's dialog over the dimmed launcher, Legend of Legaia, Do you want to update this app?, with Cancel and Update. Right: the launcher afterwards, its header reading engine port 1.91.0 and no Update button](../../site/img/guides/android-update-done.png)
+![Left: Android's dialog over the dimmed launcher, Update this app?, Legend of Legaia, with Cancel and Update. Right: the launcher afterwards, its header reading version 1.91.0, up to date, and no Update button](../../site/img/guides/android-update-done.png)
 
 Android's confirmation (left), and the launcher in the new version (right).
 These two are test builds numbered 1.90.0 and 1.91.0.
@@ -204,8 +202,8 @@ image, and says why.
 ### A controller does not work
 
 Open **Controls › Test controllers, device report** in the launcher. It lists
-every input device the app sees, what it took each one for, and the live
-button and axis values. Use *Share* or *Copy* to include the list in a bug
+every input device the app detects, what kind of device it thinks each one is,
+and the live button and axis values. Use *Share* or *Copy* to include the list in a bug
 report.
 
 ### The game closed unexpectedly

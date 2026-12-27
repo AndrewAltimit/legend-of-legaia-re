@@ -33,9 +33,9 @@ The algorithm is a sliding-window LZSS variant:
   LZSS matcher (with one-step lazy matching) whose output the retail decoder
   accepts byte-for-byte, **not** a bit-exact clone of Sony's packer. Its
   correctness criterion is `decompress(compress(x)) == x`; it packs tightly
-  enough that a re-packed asset fits its original footprint even where that
-  footprint has no compressed slack (e.g. a scene MAN), which is what makes an
-  in-place same-size edit possible. See the
+  enough that a re-packed asset fits its original footprint even where that footprint
+  has no compressed slack (e.g. a scene MAN). In-place same-size edits depend on this.
+  See the
   [randomizer / disc patcher](../../docs/tooling/randomizer.md).
 
 ### Comparison with other games' LZSS

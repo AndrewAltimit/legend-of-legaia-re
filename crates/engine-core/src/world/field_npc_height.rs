@@ -173,7 +173,11 @@ impl World {
                 c.is_live()
             }
         };
-        for c in self.field_vm.channels.iter().filter(ticks) {
+        // Counted by path, each script actor's tick holds its own sample
+        // (`Self::counted_script_tick_cycles`).
+        let counted = self.toggles.field_cost_counted_paths && self.toggles.field_cost_tick_paths;
+        let scanning = self.field_vm.channels.iter().filter(|_| !counted);
+        for c in scanning.filter(ticks) {
             let slot = u8::try_from(c.placement_index).ok();
             let (x, z) = (!c.object_bind)
                 .then(|| slot.and_then(|s| self.npcs.positions.get(&s).copied()))
@@ -218,9 +222,93 @@ impl World {
     ///
     // REF: FUN_8002519C, FUN_8003BC08, FUN_801D79E8, FUN_801D6058, FUN_801D84D0
     pub(crate) fn field_tick_path_cycles(&self) -> (u32, u32) {
+        self.field_tick_paths(&mut |_, _, _, _| {})
+    }
+
+    /// Each script actor's tick as [`Self::field_tick_path_cycles`] prices it:
+    /// its channel's placement or record index (`None` for a window object no
+    /// record binds), whether it is a bound object, its `+0x10` word and its
+    /// cycles, for a film to set beside `retail-exec actor-ticks`' rows.
+    pub fn field_tick_path_rows(&self) -> Vec<(Option<usize>, bool, u32, u32)> {
+        let mut rows = Vec::new();
+        self.field_tick_paths(&mut |key, object, flags, cycles| {
+            rows.push((key, object, flags, cycles));
+        });
+        rows
+    }
+
+    /// Cycles the player's contact scan `FUN_801CF754` spends on the actors
+    /// [`Self::field_tick_path_cycles`] counts: each by its `+0x10` skip bits
+    /// (the exemption and the cull bit) and by where it stands from him.
+    ///
+    // REF: FUN_801CF754
+    pub(crate) fn field_contact_scan_cycles(&self) -> u32 {
+        use super::field_frame_units::{CONTACT_SCAN_CYCLES, contact_scan_cycles};
+        use legaia_engine_field::contact_candidates::{
+            DIRECT_POS_MASK, SKIP_STATE_MASK, VISIBLE_ACTOR_CAP,
+        };
+        use legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT;
+        let Some((px, pz)) = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| (a.move_state.world_x, a.move_state.world_z))
+        else {
+            return 0;
+        };
+        let mut cycles = CONTACT_SCAN_CYCLES;
+        let mut stored = 0;
+        let mut scan = |x: i16, z: i16, radius: i16, flags: u32| {
+            if stored == VISIBLE_ACTOR_CAP {
+                return;
+            }
+            let skipped = flags & SKIP_STATE_MASK != 0 || self.field_actor_culled_at(x, z, radius);
+            let (spent, kept) = contact_scan_cycles(
+                skipped,
+                flags & DIRECT_POS_MASK != 0,
+                i32::from(x) - i32::from(px),
+                i32::from(z) - i32::from(pz),
+            );
+            cycles += spent;
+            stored += usize::from(kept);
+        };
+        for c in &self.field_vm.channels {
+            let slot = u8::try_from(c.placement_index)
+                .ok()
+                .filter(|_| !c.object_bind);
+            let flags = c.ctx.flags
+                | slot
+                    .and_then(|s| self.npcs.ambient.get(&s))
+                    .map_or(0, |a| a.vm.actor_flags)
+                | if c.object_bind { 0 } else { MOVING_CLASS };
+            if flags & CONTEXT_RETIRE_BIT != 0 {
+                continue;
+            }
+            let (x, z) = slot
+                .and_then(|s| self.npcs.positions.get(&s).copied())
+                .unwrap_or((c.ctx.world_x as i16, c.ctx.world_z as i16));
+            let radius = c
+                .object_bind
+                .then(|| self.bound_object_placed(c.placement_index))
+                .flatten()
+                .map_or(0, |p| i16::from(p.radius));
+            scan(x, z, radius, flags);
+        }
+        let window = &self.terrain.static_window;
+        for p in self
+            .field_cost_table
+            .iter()
+            .flat_map(|t| &t.placed)
+            .filter(|p| p.window.as_ref().is_some_and(|k| window.draws(k)))
+        {
+            scan(p.x, p.z, i16::from(p.radius), 0);
+        }
+        cycles
+    }
+
+    fn field_tick_paths(&self, row: &mut dyn FnMut(Option<usize>, bool, u32, u32)) -> (u32, u32) {
         use super::field_frame_units::{
             TickClip, TickHeightArm, motion_program_tick_cycles, script_actor_tick_cycles,
-            script_actor_tick_split_cycles, standing_system_tick_cycles,
+            standing_system_tick_cycles,
         };
         use legaia_engine_field::field_channels::CONTEXT_RETIRE_BIT;
         let arm = |x: i16, z: i16, radius: i16, flags: u32| {
@@ -279,21 +367,26 @@ impl World {
             };
             actors += 1;
             let arm = arm(x, z, object.map_or(0, |p| i16::from(p.radius)), flags);
-            cycles += if self.toggles.field_cost_motion_programs {
-                {
-                    let program = if c.object_bind {
-                        self.npcs.object_ambient.get(&c.placement_index)
-                    } else {
-                        ambient
-                    };
-                    let cycles = program.map_or(0, |p| {
-                        motion_program_tick_cycles(p.standing_op(engaged, flags, (x, z)))
-                    });
-                    script_actor_tick_split_cycles(arm, clip, cycles)
-                }
-            } else {
-                script_actor_tick_cycles(arm, clip)
-            };
+            if self.toggles.field_cost_counted_paths {
+                let program = if c.object_bind {
+                    self.npcs.object_ambient.get(&c.placement_index)
+                } else {
+                    ambient
+                };
+                let spent = self.counted_script_tick_cycles(
+                    arm,
+                    (x, z),
+                    flags,
+                    posed.then(|| self.script_clip(c)),
+                    super::npc_morph::MorphOwner::of(c),
+                ) + program.map_or(0, |p| {
+                    motion_program_tick_cycles(p.standing_op(engaged, flags, (x, z)))
+                });
+                row(Some(c.placement_index), c.object_bind, flags, spent);
+                cycles += spent;
+                continue;
+            }
+            cycles += script_actor_tick_cycles(arm, clip);
         }
         // The placed objects no record binds are the window sweep's, on the
         // list while its last re-centre planned them (`FUN_801D7B50`).
@@ -303,6 +396,18 @@ impl World {
             .filter(|p| p.window.as_ref().is_some_and(|k| window.draws(k)))
         {
             actors += 1;
+            if self.toggles.field_cost_counted_paths {
+                let spent = self.counted_script_tick_cycles(
+                    arm(p.x, p.z, i16::from(p.radius), 0),
+                    (p.x, p.z),
+                    0,
+                    p.posed.then_some((0, 0)),
+                    None,
+                );
+                row(None, true, 0, spent);
+                cycles += spent;
+                continue;
+            }
             cycles += script_actor_tick_cycles(
                 arm(p.x, p.z, i16::from(p.radius), 0),
                 if p.posed {
@@ -313,6 +418,142 @@ impl World {
             );
         }
         (cycles, actors)
+    }
+
+    /// One script actor's tick `FUN_8003BC08` counted by its path, less its
+    /// motion program and any slice of a script: the cull and height arms
+    /// ([`script_actor_tick_cycles`](super::field_frame_units::script_actor_tick_cycles)),
+    /// the floor sample `FUN_80019278` where the actor takes one, the ramp
+    /// envelope `FUN_80020740` under `+0x10 & 0x1000`, and the clip advance
+    /// `FUN_800204F8` for `clip`, its move id and `+0x62` word.
+    ///
+    // REF: FUN_8003BC08, FUN_80019278, FUN_800204F8, FUN_80020740
+    fn counted_script_tick_cycles(
+        &self,
+        arm: super::field_frame_units::TickHeightArm,
+        (x, z): (i16, i16),
+        flags: u32,
+        clip: Option<(u16, u16)>,
+        morph: Option<super::npc_morph::MorphOwner>,
+    ) -> u32 {
+        use super::field_frame_units::{TickClip, TickHeightArm, script_actor_tick_cycles};
+        let height = match arm {
+            TickHeightArm::Sampled => {
+                // `0x8003BC7C`'s test of the save gate runs only where the
+                // actor's own bits are down; the glide arm is `0x8003BCA8`.
+                script_actor_tick_cycles(TickHeightArm::Bare, TickClip::None)
+                    - if flags & 0x0002_0200 != 0 { 11 } else { 0 }
+                    + 4
+                    + if flags & 0x2000 != 0 { 29 + 6 + 3 } else { 9 }
+                    + self.floor_sample_cycles(x, z, flags)
+            }
+            arm => script_actor_tick_cycles(arm, TickClip::None),
+        };
+        let envelope = flags & 0x1000 != 0;
+        // The consumer's entry, its move-id test and its return.
+        let entry = 4 + 21 + 9 + 10;
+        height
+            + match clip {
+                // A posed actor skips the flag test at `0x8003BDB0`.
+                Some((id, word)) => {
+                    entry - 11
+                        + 11
+                        + 9
+                        + 13
+                        + 16
+                        + 11
+                        + 13
+                        + 10
+                        + 16
+                        + self.scene_clip_rate_cycles(id)
+                        + if id >= 0x400 { 5 } else { 0 }
+                        + if word & 2 != 0 { 0 } else { 4 + 16 + 3 }
+                }
+                None if envelope => entry,
+                None => 0,
+            }
+            + if envelope {
+                4 + self.morph_envelope_cycles(morph)
+            } else {
+                0
+            }
+    }
+
+    /// The rate read of the clip consumer: a gated record divides its rate
+    /// (`0x800205C8..0x800205E8`), any other loads it.
+    fn scene_clip_rate_cycles(&self, id: u16) -> u32 {
+        let gated = usize::from(id)
+            .checked_sub(1)
+            .and_then(|i| self.locomotion.scene_clip_meta.get(i))
+            .is_some_and(|&(_, gated, _)| gated);
+        if gated { 20 } else { 3 }
+    }
+
+    /// The move id and the `+0x62` word a posed channel's clip runs on: a
+    /// bound object's word is its prop's.
+    fn script_clip(&self, c: &legaia_engine_field::field_channels::FieldChannel) -> (u16, u16) {
+        let id = c.ctx.move_id;
+        let prop = c.object_bind.then(|| {
+            self.props
+                .bank
+                .props
+                .values()
+                .find(|p| p.record == c.placement_index)
+        });
+        match prop.flatten() {
+            Some(p) => (u16::from(p.anim.anim_id), p.anim.flags),
+            None => (id, c.ctx.local_flags),
+        }
+    }
+
+    /// One floor sample `FUN_80019278` at `(x, z)` for an actor whose
+    /// `+0x10` word is `flags`, counted by its path: the near-bucket
+    /// rewrite, then a stair tile's record scan and mean, a flat tile's
+    /// early out or the four-corner blend.
+    fn floor_sample_cycles(&self, x: i16, z: i16, flags: u32) -> u32 {
+        let (tx, tz) = ((i32::from(x) >> 6) / 2, (i32::from(z) >> 6) / 2);
+        let cell = self
+            .terrain
+            .object_cells
+            .get(((tz & 0x7F) as usize) * super::FIELD_GRID_STRIDE + (tx & 0x7F) as usize)
+            .copied()
+            .unwrap_or(0);
+        let mut cycles = 83 + 29 + 22;
+        cycles += if flags & 0x8000_0000 != 0 {
+            2 + 5 + 2
+        } else {
+            13 + 8
+                + if cell & 0x1000 == 0 { 7 } else { 0 }
+                + if cell & 0x1800 == 0x800 { 7 + 5 + 2 } else { 0 }
+        };
+        if cell & legaia_engine_field::field_elevation::CELL_ELEVATION_OVERRIDE != 0 {
+            // The lookup's wrapper `FUN_801D5630` is `71` cycles, `8` of them
+            // the scan's call that `floor_scan_at` holds.
+            let found = self
+                .terrain
+                .elevation_overrides
+                .iter()
+                .any(|r| i32::from(r.tile_x) == tx && i32::from(r.tile_z) == tz);
+            return cycles
+                + 8
+                + 71
+                + self.floor_scan_at(x, z)
+                + 6
+                + if found { 26 } else { 0 }
+                + 60
+                + 2;
+        }
+        let base = 0x4000 + tz * super::FIELD_GRID_STRIDE as i32 + tx;
+        let tier = |off: i32| self.field_map_byte(base + off) & 0x0F;
+        let c = tier(0);
+        cycles += 14;
+        for off in [1, 0x80, 0x81] {
+            if tier(off) != c {
+                return cycles + 126 + 2;
+            }
+            cycles += if off == 0x81 { 9 } else { 11 };
+        }
+        cycles
     }
 
     /// The placed table's entry for the object the bind channel `key` runs:
@@ -421,7 +662,8 @@ mod tests {
 
     /// A script actor's tick is priced by its own arms: a retired context
     /// is off the list, one whose record has run out is not, and each clip
-    /// class adds its own.
+    /// class adds its own. The class means' path; the counted one lists the
+    /// same contexts.
     #[test]
     fn the_tick_path_counts_every_context_not_retired() {
         use crate::world::field_frame_units::{
@@ -429,6 +671,7 @@ mod tests {
         };
         use legaia_engine_field::field_channels::{CONTEXT_RETIRE_BIT, FieldChannel};
         let mut w = stepped_world(-64);
+        w.toggles.field_cost_counted_paths = false;
         let idle = standing_system_tick_cycles(w.fog.gate, None);
         assert_eq!(w.field_tick_path_cycles(), (idle, 0));
         for i in 0..3 {
@@ -447,6 +690,8 @@ mod tests {
         assert_eq!(actors, 2);
         let each = script_actor_tick_cycles(TickHeightArm::Sampled, TickClip::None);
         assert_eq!(cycles, idle + 2 * each);
+        w.toggles.field_cost_counted_paths = true;
+        assert_eq!(w.field_tick_path_cycles().1, 2);
         assert!(
             script_actor_tick_cycles(TickHeightArm::Culled(0), TickClip::None)
                 < script_actor_tick_cycles(TickHeightArm::Culled(7), TickClip::None)

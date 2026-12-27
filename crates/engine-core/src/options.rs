@@ -30,8 +30,7 @@ pub fn apply_to_world(opts: &OptionsState, world: &mut World) {
     world.toggles.volumetric_fog = opts.volumetric_fog;
     // The PAL speed row runs the 50 Hz clock on a PAL disc only, as both
     // hosts' steppers do (`apply_pal_clock`).
-    world.toggles.pal_50hz =
-        opts.pal_clock && world.toggles.region_rules == crate::world::RegionRules::PAL;
+    world.toggles.pal_50hz = opts.pal_clock && world.toggles.region_rules.is_pal();
     let events_was_on = world.toggles.retail_options.vibration_events == 0;
     world.toggles.retail_options = opts.retail_options();
     // Committing Events vibration Off zeroes the live rumble words

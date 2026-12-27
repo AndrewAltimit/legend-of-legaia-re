@@ -39,7 +39,7 @@
   </ul>
   <h3 id="workflow-commit">Which packs may be shared</h3>
   <ul class="bullets">
-    <li>Distributable packs (<code>site/lang/*.yaml</code>) may be committed. They contain new text and a table of disc positions. A disc-free test fails the build if a tracked pack still carries <code>source:</code>.</li>
+    <li>Distributable packs (<code>site/lang/*.yaml</code>) may be committed. They contain new text and a table of disc positions. A test that needs no disc fails the build if a tracked pack still contains <code>source:</code>.</li>
     <li>Working packs must not be committed, because they contain the game's script. <code>/translations/</code> and <code>legaia_*.yaml</code> are gitignored.</li>
   </ul>
   <h3 id="workflow-browser">In the browser</h3>
@@ -72,7 +72,7 @@
   </dl>
   <h3 id="terms">Terms</h3>
   <dl class="kv terms">
-    <dt>Pack</dt><dd>One YAML file holding a translation: a list of entries, each a line of the game's text and where it lives on the disc.</dd>
+    <dt>Pack</dt><dd>One YAML file holding a translation: a list of entries, each a line of the game's text and its position on the disc.</dd>
     <dt>Key</dt><dd>An entry's address on the disc (a <em>disc coordinate</em>), such as <code>scus:str:0x80012260</code>. It is a position and not the text, so a pack can be shared without the game's script.</dd>
     <dt>Budget</dt><dd>The number of bytes a line may take. The game's text is packed tightly, so a translation usually has to fit in the room the English took.</dd>
     <dt>Same-size</dt><dd>An edit that changes bytes without moving anything else on the disc. A translation made this way can be shared as a small patch.</dd>
@@ -91,12 +91,12 @@
     <thead><tr><th>Subcommand</th><th>Flags</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td><code>export</code></td><td><code>--input</code>, <code>-o</code></td><td>every cataloged string into a working pack with empty <code>translation:</code> fields</td></tr>
-      <tr><td><code>coverage</code></td><td><code>--input</code>, <code>--json</code>, <code>--verbose</code></td><td>the export measured against the script walk: walked lines, exported lines and each missing line's reason, per scene; counts and offsets only, no text</td></tr>
+      <tr><td><code>coverage</code></td><td><code>--input</code>, <code>--json</code>, <code>--verbose</code></td><td>compares the export with the dialogue lines found by following the scene scripts: lines found, lines exported and the reason for each missing line, per scene; counts and offsets only, no text</td></tr>
       <tr><td><code>init</code></td><td><code>--lang</code>, <code>--from</code> or <code>--input</code>, <code>--contributor</code> (repeatable), <code>--resume</code>, <code>--chunk N</code>, <code>-o</code></td><td>an empty per-language skeleton; <code>--resume</code> pre-fills from a working or shareable pack by key; <code>--chunk</code> also writes <code>&lt;stem&gt;.001.yaml</code>, ...</td></tr>
       <tr><td><code>merge</code></td><td><code>--base</code>, <code>--pack</code> (repeatable, in order), <code>-o</code></td><td>merges filled entries onto the base by key; <code>-o</code> may be the base</td></tr>
       <tr><td><code>stats</code></td><td><code>--pack</code>, <code>--input</code>, <code>--verbose</code></td><td>coverage + encodability + budgets; with <code>--input</code> a full in-memory dry run</td></tr>
       <tr><td><code>space</code></td><td><code>--input</code>, <code>--pack</code>, <code>--section</code>, <code>--allow-relayout</code>, <code>--scene</code>, <code>--json</code>, <code>--verbose</code></td><td>room report: each string's room, English use and, with <code>--pack</code>, the pack's use and what <code>import</code> does with each line (a dry run)</td></tr>
-      <tr><td><code>strip</code></td><td><code>--pack</code>, <code>-o</code>, <code>--notes</code></td><td>the shareable shape: filled entries only, no <code>source:</code> / <code>context:</code></td></tr>
+      <tr><td><code>strip</code></td><td><code>--pack</code>, <code>-o</code>, <code>--notes</code></td><td>writes the shareable form: filled entries only, no <code>source:</code> / <code>context:</code></td></tr>
       <tr><td><code>import</code></td><td><code>--input</code>, <code>--pack</code>, <code>--output</code>, <code>--patch</code>, <code>--allow-relayout</code>, <code>--accents strict|fold|font</code>, <code>--verbose</code></td><td>applies a pack to a copy; <code>--accents</code> overrides the pack's <code>accents:</code> header; <code>--allow-relayout</code> needs <code>--output</code> and refuses <code>--patch</code></td></tr>
       <tr><td><code>lift-official</code></td><td><code>--from</code>, <code>--target</code>, <code>-o</code>, <code>--fold-accents</code>, <code>--language</code>, <code>--baseline</code></td><td>another Latin disc's text as a USA-keyed working pack (<a href="#official-pal">below</a>)</td></tr>
       <tr><td><code>diff-disc</code></td><td><code>--input</code>, <code>--other</code></td><td>text-free alignment counts between two discs</td></tr>
@@ -106,21 +106,21 @@
 </section>
 
 <section class="doc-section" id="pack-shapes">
-  <h2>Pack shapes</h2>
-  <p>A pack has two shapes. Share only the distributable one.</p>
+  <h2>Working and distributable packs</h2>
+  <p>A pack has two forms. Share only the distributable one.</p>
   <table class="stack">
-    <thead><tr><th>Shape</th><th><code>source:</code></th><th>Holds</th><th>Lives</th></tr></thead>
+    <thead><tr><th>Form</th><th><code>source:</code></th><th>Contents</th><th>Where it belongs</th></tr></thead>
     <tbody>
       <tr><td>working</td><td>yes</td><td>the disc's own text, for the translator to read</td><td>your machine only</td></tr>
-      <tr><td>distributable</td><td>no</td><td>only the <em>new</em> text, keyed by disc coordinates</td><td>shareable / committable</td></tr>
+      <tr><td>distributable</td><td>no</td><td>only the <em>new</em> text, keyed by disc coordinates</td><td>may be shared and committed</td></tr>
     </tbody>
   </table>
-  <p><code>strip</code> drops every <code>source:</code> and <code>context:</code> field and every unfilled entry. The key is a position on the disc, so a distributable pack carries none of the original script. Its <code>budget</code> is only a hint: <code>import</code> re-measures every target on the disc it patches and rejects anything that does not fit. </p>
+  <p><code>strip</code> drops every <code>source:</code> and <code>context:</code> field and every unfilled entry. The key is a position on the disc, so a distributable pack contains none of the original script. Its <code>budget</code> is only a hint: <code>import</code> re-measures every target on the disc it patches and rejects anything that does not fit. </p>
 </section>
 
 <section class="doc-section" id="yaml-schema">
   <h2>Pack format</h2>
-  <p>A pack is a header and a fixed list of sections. Each section holds entries of the shape below; the table after it says what each section covers and how its entries are written back.</p>
+  <p>A pack is a header and a fixed list of sections. Each section is a list of entries in the format below. The table after it says what each section covers and how its entries are written back.</p>
 <pre><code>format: 'legaia-text-pack-v1'
 language: 'fr'
 game: 'Legend of Legaia (USA) SCUS-94254'
@@ -149,13 +149,13 @@ sections:
       <tr><td><code>monster_names</code></td><td>enemy names (battle plaque and battle lines)</td><td><code>mon:&lt;id&gt;</code></td><td>rewrite inside the monster's record (PROT 867), re-pack its fixed slot</td></tr>
     </tbody>
   </table>
-  <p>Dialogue sections are line-granular: the pager packs up to three consecutive segments into one box (<a href="../formats/mes.html">MES</a>), so consecutive pack entries are consecutive rows on screen. Translate them as a group, each row inside its own budget.</p>
+  <p>Each entry in the dialogue sections is one line. The game puts up to three consecutive lines into one box (<a href="../formats/mes.html">MES</a>), so consecutive pack entries are consecutive rows on screen. Translate them as a group, each row inside its own budget.</p>
   <details class="disclosure">
     <summary>Shared strings, alignment padding and duplicates</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li>Strings pointer-shared by several table slots export once; the <code>context</code> lists the referencing ids, and interior pointers clamp the budget.</li>
-        <li>The SCUS name pools are 4-byte aligned, so each budget also claims the 0..3 zero bytes after the terminator (checked to be zero, and never past another string). That is about 1.5 extra bytes on average, and the tightest tables need it.</li>
+        <li>A string that several table slots point to is exported once. Its <code>context</code> lists the ids that use it. If another pointer leads into the middle of the string, the budget is reduced to match.</li>
+        <li>The SCUS name pools are 4-byte aligned, so each budget also includes the 0..3 zero bytes after the terminator (checked to be zero, and never past another string). This adds about 1.5 bytes on average, which the tightest tables need.</li>
         <li>Duplicate PROT TOC entries over the same disc bytes are deduplicated by LBA.</li>
         <li><code>ui_menu</code> pools are pinned by VA windows in the menu (PROT 0899), battle (PROT 0898) and field (PROT 0897) overlays; see <a href="../subsystems/field-menu.html">field menu</a>. Short writes zero-fill the old span. A window that mixes labels with debug formats reads each string token-aware (a <code>{c1:00}</code> name token is not a terminator) and keeps only UI-shaped text.</li>
         <li>The port draws the game's own strings on these screens, so a translation of them appears both in the original game and in the port:
@@ -165,8 +165,8 @@ sections:
             <li>the save and load screens (the card check, the prompts and answers, the results, the slot captions);</li>
             <li>the name-entry screen, and the field's code lock, flag window, coin counter and tile-board prompts.</li>
           </ul>
-          Its readers follow a moved label through the code that forms its address and keep accent-cell bytes.</li>
-        <li>The two notice templates are patched by their renderers: the spell sentence must open with its <code>{c3:..}</code> token, and the art line must keep its <code>{c1:..}</code> and <code>{c5:..}</code> tokens; import refuses a translation that breaks either.</li>
+          The port finds a label that was moved by reading the code that forms its address, and it keeps the bytes of accented letters.</li>
+        <li>The game fills in the two notice sentences by overwriting parts of them. The spell sentence must therefore open with its <code>{c3:..}</code> token, and the art line must keep its <code>{c1:..}</code> and <code>{c5:..}</code> tokens; import refuses a translation that breaks either rule.</li>
         <li>A monster name keeps its markup: a leading <code>{5e:xx}</code> element badge and a trailing <code> $N</code> variant. Its in-place budget is the record's own room up to the next data the record addresses; a longer name grows the record, never above the longest retail name (15 bytes).</li>
       </ul>
     </div>
@@ -196,7 +196,7 @@ sections:
       <tr><td><code>font</code></td><td>written as the byte <code>0x82</code></td><td>the accent font is written once: accented glyphs built from the disc's own letters, with a width each</td></tr>
     </tbody>
   </table>
-  <p>One table, <code>legaia_font::latin</code>, holds the byte layout (CP437 / CP850, the bytes the PAL discs use) and the folds; the CLI, the ROM patcher and the workbench all read it. <code>translate import --accents</code> overrides the header; <code>stats</code> and <code>space --pack</code> list every character that will not draw as typed, with its key and index. Cyrillic, Greek and CJK have no glyph and no fold. Reference: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/translation/pack-format.md#accents" target="_blank" rel="noopener">pack-format.md &sect; Accents</a>.</p>
+  <p>One table, <code>legaia_font::latin</code>, has the byte layout (CP437 / CP850, the bytes the PAL discs use) and the plain-letter replacements (folds); the CLI, the ROM patcher and the workbench all read it. <code>translate import --accents</code> overrides the header; <code>stats</code> and <code>space --pack</code> list every character that will not draw as typed, with its key and index. Cyrillic, Greek and CJK have no glyph and no fold. Reference: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/translation/pack-format.md#accents" target="_blank" rel="noopener">pack-format.md &sect; Accents</a>.</p>
 </section>
 
 <section class="doc-section" id="budgets">
@@ -205,16 +205,16 @@ sections:
   <table>
     <thead><tr><th>Target</th><th>Budget</th></tr></thead>
     <tbody>
-      <tr><td>Menu / battle / system labels</td><td>the original string's span plus its alignment padding; a longer label moves, and every instruction or pointer that reaches it is rewritten - into bytes other labels in the same image free, the menu overlay's reserved translation bytes, or (system text) the name tables' free runs; a label nothing references directly stays, and longer is reported</td></tr>
+      <tr><td>Menu / battle / system labels</td><td>the original string's span plus its alignment padding; a longer label moves, and every instruction or pointer that reaches it is rewritten. It moves into bytes that other labels in the same image no longer use, the menu overlay's reserved translation bytes, or (system text) free space in the name tables. A label that no code or pointer references directly cannot move, so a longer one is reported</td></tr>
       <tr><td>Party name / place name</td><td>fixed fields: 9 and 31 bytes</td></tr>
-      <tr><td>Item / spell / art / accessory name</td><td>in place, its 4-byte-aligned slot - so 0..3 spare bytes depending on the English length; a longer name moves into bytes other, shorter names give up, and its table pointers follow (still same-size, PPF-safe)</td></tr>
+      <tr><td>Item / spell / art / accessory name</td><td>in place, its 4-byte-aligned slot, which leaves 0..3 spare bytes depending on the English length; a longer name moves into bytes that shorter names no longer use, and its table pointers are changed to match (still same-size, PPF-safe)</td></tr>
       <tr><td>Monster name</td><td>in place, its record's 7 / 11 / 15-byte slot; a longer one grows the record, up to 15 bytes (the longest retail name)</td></tr>
       <tr><td>Dialogue line</td><td>its own span, space-padded when shorter; an overflowing line triggers the MAN rewriter, which grows the line and relocates everything after it (<a href="../formats/man-relocation.html">MAN relocation</a>)</td></tr>
-      <tr><td>Whole scene</td><td>the rewritten MAN must recompress into its original LZS footprint - the original scenes have no spare compressed space</td></tr>
+      <tr><td>Whole scene</td><td>the rewritten MAN must recompress into its original LZS footprint, because the original scenes have no spare compressed space</td></tr>
     </tbody>
   </table>
   <h3 id="budget-names">When a name is too long</h3>
-  <p>A name that is too long for its slot is moved automatically. The pause menu, battle and every other screen read names through the executable's pointer tables, and those are the only references to them, so the text can live anywhere in the name pools.</p>
+  <p>A name that is too long for its slot is moved automatically. The pause menu, battle and every other screen read names through the executable's pointer tables, and those are the only references to them, so the text can be anywhere in the name pools.</p>
   <p>A name moves only when the other translations leave a free run long enough for it; otherwise it stays in English and is reported (<code>no free run</code>). Shorten it or other names in the same tables.</p>
   <p>A name also has to fit on the screen. A very long item name runs into the quantity column.</p>
   <h3 id="budget-scenes">When a scene's dialogue is too long</h3>
@@ -224,16 +224,16 @@ sections:
   <h3 id="budget-see">Seeing how much room there is</h3>
   <p><code>legaia-patcher translate space --input DISC.bin [--pack PACK.yaml]</code> reports every name region, monster record, label pool and scene with what uses it, and the <a href="translation-workbench.html">translation workbench</a> shows the same numbers in the browser while you edit, with each line's width on screen drawn in the game's font.</p>
   <details class="disclosure">
-    <summary>The check on <code>raw:</code> writes</summary>
+    <summary>How <code>raw:</code> writes are checked</summary>
     <div class="disclosure-body">
       <p>The <code>0x1F &lt;text&gt; 0x00</code> dialogue framing is short enough to occur by chance in binary data such as music, sample banks, mesh packs, monster archives and animation slots. A write into one would pass every budget check and freeze the game.</p>
-      <p>Both export and import therefore accept a <code>raw:</code> target only when its PROT entry carries at least <code>MIN_CARRIER_PROSE</code> multi-word segments; real carriers and binary banks separate by a wide margin. <code>scus:</code>, <code>man:</code> and <code>ui:</code> targets are structurally addressed and unaffected.</p>
+      <p>Both export and import therefore accept a <code>raw:</code> target only when its PROT entry contains at least <code>MIN_CARRIER_PROSE</code> multi-word segments. Entries with real dialogue have far more of these than binary data does. <code>scus:</code>, <code>man:</code> and <code>ui:</code> targets are found through the game's own structures, so they do not need this check.</p>
     </div>
   </details>
   <details class="disclosure">
     <summary>Order with the randomizer</summary>
     <div class="disclosure-body">
-      <p>Combined with a randomizer run, a pack is applied in two phases. Dialogue (<code>man:</code> / <code>raw:</code>) goes first, because the door, location-rename and starting-bag passes move MAN records, and text already in them moves with them. Names (<code>scus:</code> / <code>ui:</code>) go last, because the equipment-bonus-drop pass classifies gear by matching English item names; nothing in the randomizer relocates a SCUS or overlay string. The randomizer otherwise reads ids, never text.</p>
+      <p>Combined with a randomizer run, a pack is applied in two phases. Dialogue (<code>man:</code> / <code>raw:</code>) goes first, because the door, location-rename and starting-bag passes move MAN records, and text already in them moves with them. Names (<code>scus:</code> / <code>ui:</code>) go last, because the equipment-bonus-drop pass classifies gear by matching English item names; the randomizer does not move any SCUS or overlay string. Everywhere else the randomizer reads ids and not text.</p>
     </div>
   </details>
 </section>
@@ -250,13 +250,13 @@ sections:
 <section class="doc-section" id="official-pal">
   <h2>Translations from another disc</h2>
   <p>Sony shipped French, German and Italian discs (<code>SCES_019.44</code> / <code>.45</code> / <code>.46</code>), plus Spanish (<code>.47</code>) and an English European release (<code>SCES_017.52</code>).</p>
-  <p>They are structurally 1:1 with the USA disc, so their text can be copied to the USA disc id for id and line for line, from your own two discs, in the browser or on the command line. The official text is never bundled with this site. The three measured discs have their name tables pinned; the others are found by search at run time.</p>
+  <p>Their data has the same structure as the USA disc's, so their text can be copied to the USA disc id for id and line for line, from your own two discs, in the browser or on the command line. The official text is never bundled with this site. For the French, German and Italian discs the addresses of the name tables are built in. On the others the tool searches for the tables when it runs.</p>
   <p>A community translation published as a binary patch (xdelta, PPF) becomes an editable pack the same way: apply the patch to the disc it was made for, then lift from the result with <code>--language</code> naming the language (the disc does not say).</p>
   <p>A patched USA disc works as well as a patched PAL one. Lines that the patch did not change come out as the underlying disc's text. Japanese discs cannot be read this way.</p>
   <table>
     <thead><tr><th>Command</th><th>Does</th></tr></thead>
     <tbody>
-      <tr><td><code>translate lift-official --from OTHER.bin --target USA.bin -o pack.yaml</code></td><td>Detects the build, re-keys every table and line into a filled working pack. <code>--language pt-BR</code> stamps a fan patch's language; <code>--baseline RETAIL.bin</code> blanks every line the patch left as the retail disc had it, so only the translator's own text remains. <code>--fold-accents</code> (browser default) maps <code>&eacute;</code>&rarr;<code>e</code>, <code>&szlig;</code>&rarr;<code>ss</code>.</td></tr>
+      <tr><td><code>translate lift-official --from OTHER.bin --target USA.bin -o pack.yaml</code></td><td>Detects the build and writes every table and line into a filled working pack with USA keys. <code>--language pt-BR</code> sets the language of a fan patch; <code>--baseline RETAIL.bin</code> blanks every line the patch left as the retail disc had it, so only the translator's own text remains. <code>--fold-accents</code> (browser default) maps <code>&eacute;</code>&rarr;<code>e</code>, <code>&szlig;</code>&rarr;<code>ss</code>.</td></tr>
       <tr><td><code>translate diff-disc</code></td><td>Alignment counts between two discs, text-free.</td></tr>
       <tr><td><code>translate fit-report</code></td><td>Per-string vs per-MAN fit, text-free.</td></tr>
     </tbody>
@@ -266,7 +266,7 @@ sections:
     <summary>Fit numbers and the recommended steps</summary>
     <div class="disclosure-body">
       <p>The PAL discs gave most scene entries one extra sector at mastering. Without the relayout, 36-60% of the name tables fit, and about half of the dialogue when counted per string.</p>
-      <p>Overlay and executable labels are lifted by the code and data that point at them (the PAL builds lay their string pools out differently); an opening crawl the PAL build reflowed into more pages pairs its text pages in order. Recommended path: lift &rarr; <code>fit-report</code> &rarr; import with relayout &rarr; font patch &rarr; <code>strip</code> to <code>site/lang/&lt;lang&gt;.yaml</code>. Full layout, accent map and fit numbers: <a href="pal-localizations.html"><code>pal-localizations.md</code></a>.</p>
+      <p>Labels in the overlays and the executable are matched by the code and data that point at them, because the PAL builds lay out their string pools differently. Where a PAL build splits an opening crawl into more pages, the text pages are paired in order. Recommended path: lift &rarr; <code>fit-report</code> &rarr; import with relayout &rarr; font patch &rarr; <code>strip</code> to <code>site/lang/&lt;lang&gt;.yaml</code>. Full layout, accent map and fit numbers: <a href="pal-localizations.html"><code>pal-localizations.md</code></a>.</p>
     </div>
   </details>
 </section>
@@ -299,15 +299,15 @@ sections:
 <section class="doc-section" id="how-we-know">
   <h2>Code and tests</h2>
   <table class="stack">
-    <thead><tr><th>Component</th><th>Where</th><th>What it proves</th></tr></thead>
+    <thead><tr><th>Component</th><th>Where</th><th>What the code or test ensures</th></tr></thead>
     <tbody>
       <tr><td>Exporter / importer</td><td><code>crates/translate/src/{export,import}.rs</code></td><td>Same-size writes, source check, per-scene rollback, two-phase ordering.</td></tr>
       <tr><td>Markup codec</td><td><code>markup.rs</code></td><td>Byte-exact decode&harr;encode; per-character encodability errors.</td></tr>
-      <tr><td>Carrier gate</td><td><code>segments.rs</code> (<code>is_dialog_carrier</code>), test <code>translation_carrier_gate_real.rs</code></td><td>Binary banks and real carriers separate on the retail disc.</td></tr>
+      <tr><td>Carrier gate</td><td><code>segments.rs</code> (<code>is_dialog_carrier</code>), test <code>translation_carrier_gate_real.rs</code></td><td>The check tells binary data and real dialogue apart on the retail disc.</td></tr>
       <tr><td>Overlay UI pools</td><td><code>ui.rs</code>, test <code>translation_ui_menu_real.rs</code></td><td>Menu / battle label windows at their disc coordinates.</td></tr>
       <tr><td>MAN rewriter</td><td><code>legaia_scene_formats::man_edit</code> (<code>apply_text_edits</code>, <code>text_edits_preserve_scripts</code>)</td><td>A grown line leaves the scene script identical when re-walked.</td></tr>
       <tr><td>PAL lift + fit</td><td><code>translation/{lift,diff,fit}.rs</code>, tests <code>translate_lift_official_real.rs</code>, <code>translate_relayout_import_real.rs</code></td><td>1:1 alignment; the fit numbers above.</td></tr>
-      <tr><td>Shipped-pack hygiene</td><td>test <code>translation_shipped_packs.rs</code></td><td>No tracked pack carries <code>source:</code>; with a disc, no translation is its own English line with the words reversed.</td></tr>
+      <tr><td>Published packs</td><td>test <code>translation_shipped_packs.rs</code></td><td>No tracked pack contains <code>source:</code>; with a disc, no translation is its own English line with the words reversed.</td></tr>
     </tbody>
   </table>
 </section>

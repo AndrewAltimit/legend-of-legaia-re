@@ -130,6 +130,29 @@ impl Sequencer {
         self.voice_held
     }
 
+    /// How many voices carry a note this sequence keyed, sounding or released:
+    /// the records whose owner (`+0x10`) is the sequence, which is what its
+    /// volume change `FUN_80067E9C` walks.
+    ///
+    /// REF: FUN_80067E9C
+    pub fn owned_records(&self) -> u32 {
+        self.owned_voices().count_ones()
+    }
+
+    /// The voices [`Self::owned_records`] counts, a bit each.
+    pub fn owned_voices(&self) -> u32 {
+        (0..self.voice_note.len())
+            .filter(|&v| self.voice_note[v].is_some())
+            .fold(0, |mask, v| mask | 1 << v)
+    }
+
+    /// One retail vsync ([`Self::step_vsync`]) on an SPU nobody hears: the
+    /// voices run on to the next one ([`Spu::advance_silent`]).
+    pub fn step_vsync_silent(&mut self, spu: &mut Spu) {
+        self.step_vsync(spu);
+        spu.advance_silent(self.flush_samples as u32);
+    }
+
     /// Voice `voice`'s allocation age (the record's `+0x02`).
     pub fn voice_age(&self, voice: usize) -> u16 {
         self.voice_age[voice]

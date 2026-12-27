@@ -290,7 +290,10 @@ That agreement holds only while each frame's step is the arming frame's: the mov
 whole step on its opening vsync, and the count spends it over the frame's vsyncs, so after a step
 change the count trails the mover by the difference. The port reads a trailing count as owing the
 step only while the mover's credited frames since the arm are under the glide
-(`FieldVmState::glide_arm_credited`). Both cases are worked through in the [case
+(`FieldVmState::glide_arm_credited`). The count can also lead the mover, when a fresh glide is armed
+on a long frame and the next ones are shorter: it then runs out on an opening vsync with a step
+still owed (`map03` `P2[13]`'s `418`-frame glide, armed at step `4` and run at `3`), and the record
+waits for the walk that takes it. Both trailing cases are worked through in the [case
 notes](case-notes.md#glide-waits).
 
 <a id="a-dead-mover-is-still-linked-for-a-frame"></a>

@@ -130,7 +130,7 @@ Some states are left out of the table:
 
 The **`emitter`** channel (`--cue-voices`) adds the state's own cue voices to the track render,
 for scenes with a looping sound such as Rim Elm's river. The voices are resumed from the state's
-SPU: voice records owned `0x21`, here voices 16..18, and nothing else. A silenced recording cannot
+SPU: only the voice records owned `0x21`, here voices 16..18. A silenced recording cannot
 show the emitter alone, because stopping the sequences leaves their held notes ringing beside it.
 
 An offset scan between the two halves has its best residual at `0` in every window, so the river
@@ -219,15 +219,19 @@ four-minute run does.
 
 The channels above record a state that stands still. `scripts/ci/played-sound-films.py` scores what a player hears while something happens: a door that swaps the track, a walk, a talk, a fight's start and end, a chest, a level-up, the pause menu, the New Game scene, the whole credits and the minigames. `scripts/mednafen/play-record.py` makes the recordings, with a pad script played into mednafen as a movie, and the engine films the same state under the same pad script. The set is `scripts/ci/film-sets/played-sound.txt`.
 
-Each film gives five figures:
+Each film gives seven figures:
 
 - Within: the share of seconds whose mean difference over the frequency bands is at most `2.5` dB.
 - Level: the mean level over the film, engine less retail, in dB.
 - Missing: seconds in which retail sounds and the engine is `20` dB or more under it at every lag tried.
 - Extra: the same with the sides exchanged.
+- Steady: Within with nothing shifted, so a sound in its place and a sound half a second late differ.
+- Aligned: Within on one alignment of the whole film, which may move by up to `25` seconds and pays for each move. A fight that lasts four seconds longer than retail's plays the field's track four seconds later, past the three seconds Within searches.
 - Clipped: samples at the SPU's clamp, retail then engine. It is printed and not held, because retail's own mix reaches the clamp in fights and minigames.
 
 A fight or a minigame plays by its own random draws once a button is pressed. Its cue times part from the recording's, so its Within is low while its level still agrees. Read Within on the field films and Level on the others.
+
+The cabinet film shows how much of such a gap is the draw. The port held the opponent's install for the `26` vsyncs PCSX-Redux takes, where mednafen's drive takes `51` ([frame pacing](../minigame-baka-fighter.md#frame-pacing)), and the duel drew from a stream of its own seed. Each press then met another exchange. With the drive's own hold and the state's `rand()` word, Within goes from `0.759` to `0.983` with no change to the mixer.
 
 A film that plays through scene loads carries `follow` at the end of its line: retail reads the disc for seconds there and the engine does not, so each second is searched about the lag of the last one that fitted. `opening` is that film. The engine is `1.8` s ahead of mednafen past its first scene change and `4.2` s past its second, and past each load the two mixes agree again. Most of the lag is the picture's and not the sound's: in `opstati` mednafen's frames wait on the GPU and run four vsyncs where the engine's run three, so the change's fade starts about `110` vsyncs later in the song and covers other notes. On retail's own frame steps the first fade's seconds agree. `--verbose` prints the lag of every second.
 
@@ -238,5 +242,20 @@ A field film reads its voice clips and jingles off the disc (`LEGAIA_DISC_BIN`),
 A cue that takes a voice still sounding cuts it within one sample, and a loud one pops. Retail's recordings hold the same pops, some larger than any the engine makes, so a jump in the waveform is a fault only where retail's cue at that instant has none.
 
 The set runs with retail's load times. `LEGAIA_DIAG_WALK_PORT_LOADS=1` with `LEGAIA_RC_PORT_PAD=1` films the field rows as the default mode plays them, with instant doors. The next track then starts earlier than in the recording, so the per-second figures of a film with a door no longer pair; listen to those for clicks and gaps.
+
+### One battle action
+
+`scripts/ci/film-sets/played-battle.txt` scores fights an action at a time: Seru summons, the Ra-Seru, enemy casts, arts strings, an item, Spirit, a steal, a fight's last blow and a level-up. Each line is a saved state inside the action, and its retail side is the hands-off recording `audio-pcm.py --capture` made of it.
+
+```bash
+scripts/ci/played-sound-films.py --set scripts/ci/film-sets/played-battle.txt \
+    --baseline scripts/ci/played-battle-baseline.json --jobs 6 --out target/played-battle
+```
+
+The engine plays the action on its own frame steps with a console's CD timing, as a play session does. None of the still comparison's frame-step pins are set. Three things are taken from the state: the `rand()` word, the track and the bar it stands on, since a fight a script starts keeps the field's track and a replayed one does not. The film ends where the action does. Past that the next actor's roll decides what is heard.
+
+A row whose Steady is low and Aligned is high plays the right sounds at another time, which is a frame-pacing difference. A row low in both has a wrong or missing sound.
+
+### Baselines
 
 `--propose PATH` writes a candidate baseline and `--check` holds it. Until a baseline is committed, `--check` skips. The recordings are Sony-derived and stay in `captures/`.

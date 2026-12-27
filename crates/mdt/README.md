@@ -54,8 +54,8 @@ note telling you to cross-check with `mdt records`.
 
 ## Relation to the move VM
 
-The move VM (`FUN_80023070`, 71 opcodes) shares the "move" label and
-nothing else: it does not read this buffer. See
+The move VM (`FUN_80023070`, 71 opcodes) is unrelated apart from the "move" label: it
+does not read this buffer. See
 [`docs/subsystems/move-vm.md`](../../docs/subsystems/move-vm.md).
 
 ## CLI

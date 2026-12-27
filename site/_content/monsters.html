@@ -260,7 +260,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
   <div class="enemy-table-shell">
     <div class="enemy-table-toolbar" id="enemy-table-toolbar" style="display: none;">
       <input type="search" id="enemy-table-filter" placeholder="Filter by name, id, item or spell…">
-      <label class="enemy-table-statview" title="How the disc's formation rows meet the enemy. Random encounters are the common case and carry no tag in the table; boss, story and both-ways enemies are tagged beside their name.">
+      <label class="enemy-table-statview" title="How you meet the enemy in the game. Boss, story and both-ways enemies have a tag beside their name. Enemies without a tag are met only in random encounters.">
         Met
         <select id="enemy-table-fight">
           <option value="all" selected>any fight</option>
@@ -276,7 +276,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
           <option value="all" selected>any</option>
         </select>
       </label>
-      <label class="enemy-table-statview" title="The raw record on the disc is not what you fight: the battle loader boosts ATK / UDF / LDF / INT as it installs each enemy. A boss fight (one the game will not let you run from) gets ATK ×5/4, UDF/LDF ×2, INT ×9/8; a random encounter gets ATK ×1, UDF/LDF ×7/4, INT ×5/4. 'In battle' shows each enemy the way it is met (its boss / story tag, or none for a random encounter).">
+      <label class="enemy-table-statview" title="The game raises ATK / UDF / LDF / INT above the values on the disc when it loads an enemy into a battle. A boss fight (one the game will not let you run from) gets ATK ×5/4, UDF/LDF ×2, INT ×9/8; a random encounter gets ATK ×1, UDF/LDF ×7/4, INT ×5/4. 'In battle' uses the boost for the kind of fight in which you meet each enemy.">
         Stats
         <select id="enemy-table-statview">
           <option value="battle" selected>in battle</option>
@@ -312,8 +312,8 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
         <thead>
           <tr id="enemy-table-head">
             <th class="col-id"   data-key="id">#</th>
-            <th class="col-name" data-key="name" title="Enemy name. A tag beside it marks a boss, story or both-ways enemy; random encounters carry none.">Name</th>
-            <th data-key="element" class="col-elem" title="Element - shifts elemental damage dealt and taken. Blank: neutral.">Elem</th>
+            <th class="col-name" data-key="name" title="Enemy name. A tag beside it marks a boss, story or both-ways enemy. No tag means random encounters only.">Name</th>
+            <th data-key="element" class="col-elem" title="Element. It changes the elemental damage dealt and taken. Blank means neutral.">Elem</th>
             <th data-key="hp" class="grp">HP</th>
             <th data-key="mp">MP</th>
             <th data-key="s1" class="grp" title="Attack - the enemy's physical offense.">ATK</th>
@@ -353,16 +353,16 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     <dt><strong>Elem</strong></dt>
     <dd>The monster's element. Its effect on damage is small: 96% for the same element, 104% for the opposed element and 100% otherwise. An Art applies it twice.</dd>
     <dt><strong>Boss / story / both tag</strong></dt>
-    <dd>Each fight has a no-escape switch, which the game reads from the fight's row on the disc or sets from a story script. When it is on, you cannot run away, the enemies get the stronger stat boost, and the side-effect checks below apply. The boss fights captured so far (Gaza, Cort) have it on, and every captured random encounter has it off, so in play you can tell by whether the game lets you escape. The switch belongs to the fight, and no byte in a monster's record marks it as a boss. The tags are:
+    <dd>Each fight has a no-escape switch, which the game reads from the fight's row on the disc or sets from a story script. When it is on, you cannot run away, the enemies get the stronger stat boost, and the side-effect checks below apply. The boss fights captured so far (Gaza, Cort) have it on, and every captured random encounter has it off, so in play you can tell by whether the game lets you escape. The switch is a property of the fight. A monster's record has no byte that marks it as a boss. The tags are:
       <ul class="bullets">
         <li><em>boss</em>: met only with the switch on, or in a fight started from a script</li>
         <li><em>story</em>: started by the story, with the switch off. A few fights are like this, and they use the random-encounter rules (not yet confirmed in play)</li>
-        <li><em>both</em>: met both ways</li>
+        <li><em>both</em>: met with the switch on in some fights and off in others</li>
         <li>no tag: met only in random encounters</li>
       </ul>
       The <em>Met</em> filter above the table selects one kind.</dd>
     <dt><strong>Seru side-effects</strong> (row panel)</dt>
-    <dd>Which of the six stat reductions your Seru magic can put on this enemy, in the kind of fight it is met in. A solid chip lands on every cast, and repeated casts add up. A dashed chip lands once, and later casts of that element print "No effect." for the rest of the battle. A struck-through chip never lands. Hover over a chip for the reason. The panel also lists both kinds of fight side by side. Every random-encounter enemy has the same set: all of them add up except AGL, which lands once. <a href="#side-effects">Seru side effects</a>, below, has the rules.</dd>
+    <dd>Which of the six stat reductions your Seru magic can put on this enemy, in the kind of fight where you meet it. A solid chip means the effect works on every cast and repeated casts add up. A dashed chip means it works once, and later casts of that element print "No effect." for the rest of the battle. A struck-through chip means it never works. Hover over a chip for the reason. The panel also lists both kinds of fight side by side. Every random-encounter enemy has the same set: all of them add up except AGL, which works once. <a href="#side-effects">Seru side effects</a>, below, has the rules.</dd>
     <dt><strong>EXP / Gold</strong></dt>
     <dd>The base rewards on the disc, which are the same on the USA and PAL discs. The amount you receive is smaller, and depends on the version of the game:
       <div class="table-wrap">
@@ -396,7 +396,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
         </tbody>
       </table>
       </div>
-      <p>The table shows each enemy as it is met, and the <em>Stats</em> selector switches to the values on the disc. Both rows were confirmed from save states: Gaza and Cort have the switch and the first set, and every random-encounter capture has the second. Only Kemaro is met both ways, in four boss rows and eight random rows. Its row shows the random-encounter values, and its panel shows both.</p>
+      <p>The table shows each enemy as it is met, and the <em>Stats</em> selector switches to the values on the disc. Both rows were confirmed from save states: Gaza and Cort have the switch and the first set, and every random-encounter capture has the second. Only Kemaro appears in both kinds of fight, in four boss rows and eight random rows. Its row shows the random-encounter values, and its panel shows both.</p>
       <p>Published walkthroughs list the boss-fight numbers for every enemy, which overstates the defence of a random-encounter enemy by 8/7.</p>
       <p>The Japanese version and the three PAL executables (FR/DE/IT) have no boost, so their enemies use the values on the disc. Zeto's ATK / UDF / LDF / INT there are 108 / 95 / 76 / 117, and 135 / 190 / 152 / 131 in the USA version. Zetopheonix was the first to report this regional difference.</p>
     </div>
@@ -418,10 +418,10 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     </tbody>
   </table>
   <p class="hint">Nighto, Aluru and the Ra-Seru spells have no side effect. A level-1 or level-2 spell has none either, and shows no banner.</p>
-  <p>Whether the reduction lands depends on the kind of fight and on one check. Before it applies the effect, the game compares the target's current base stat with the value on its disc record. If they are equal, the effect goes through. If they differ, the game prints "No effect.". A reduction that lands changes the base stat, so the same effect cannot pass the check a second time.</p>
+  <p>Whether the reduction works depends on the kind of fight and on one check. Before it applies the effect, the game compares the target's current base stat with the value on its disc record. If they are equal, the effect is applied. If they differ, the game prints "No effect.". A successful reduction changes the base stat, so the same effect cannot pass the check a second time.</p>
 
   <h3 id="side-effects-random">Random encounters</h3>
-  <p>The check is skipped for everything except AGL. Every cast lands, and repeated casts add up: two level-5 Gimard casts leave ATK at 81% of its starting value, and a third leaves 73%. AGL is checked in every kind of fight, so it can be lowered once.</p>
+  <p>The check is skipped for everything except AGL. Every cast works, and repeated casts add up. For example, two level-5 Gimard casts leave ATK at 81% of its starting value, and a third leaves 73%. AGL is checked in every kind of fight, so it can be lowered once.</p>
 
   <h3 id="side-effects-boss">Boss fights</h3>
   <p>In a fight you cannot run from, two rules change:</p>
@@ -429,10 +429,10 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     <li>Four casts in five have no side effect, decided by a random roll before the check. The roll is skipped for light spells and when the enemy is weak to the spell: thunder against earth, water, fire or wind, or the opposite element (earth&harr;wind, water&harr;fire, light&harr;dark).</li>
     <li>The check then runs for every element. Loading the fight has already raised the boss's ATK, DEF and INT, so they differ from the record before the first cast, and lowering them never works. SPD and AGL are not raised, so each can be lowered once. MP is checked against a value that the effect does not change, so it can be lowered on every cast that passes the roll.</li>
   </ol>
-  <p>For example, against Gaza with Swordie at magic level 5, the first cast that passes the roll lowers SPD by 10%. Later casts print "No effect.", because SPD no longer matches the record. Gimard prints "No effect." from the first cast at any level, because Gaza's ATK was raised ×5/4. Puera takes 10% of Gaza's current MP on every cast that passes the roll. Against a Gobu Gobu in a random encounter, every Swordie and Gimard cast lands and lowers the stat again.</p>
+  <p>For example, against Gaza with Swordie at magic level 5, the first cast that passes the roll lowers SPD by 10%. Later casts print "No effect.", because SPD no longer matches the record. Gimard prints "No effect." from the first cast at any level, because Gaza's ATK was raised ×5/4. Puera takes 10% of Gaza's current MP on every cast that passes the roll. Against a Gobu Gobu in a random encounter, every Swordie and Gimard cast works and lowers the stat again.</p>
 
   <h3 id="side-effects-immunity">Immunity</h3>
-  <p>The monster record has no immunity field for these effects, and no battle code reads one. One byte of the record does act as a resistance, for three summons and not for the stat reductions: Nighto and Aluru give up their instant-death or status effect against an enemy whose model uses a double-width texture page, and Zenoir uses the same test for an effect on enemies that are already down. The byte records the texture width. It covers most large boss models and a few ordinary families, but not the three Berserkers, which <a href="writeups/glitches/status-and-damage.html#berserker-instant-death">can be killed outright</a>.</p>
+  <p>The monster record has no immunity field for these effects, and the battle code does not read one. One byte of the record acts as a resistance to three summons, but not to the stat reductions. Nighto and Aluru give up their instant-death or status effect against an enemy whose model uses a double-width texture page, and Zenoir uses the same test for an effect on enemies that are already down. The byte records the texture width. It covers most large boss models and a few ordinary families, but not the three Berserkers, which <a href="writeups/glitches/status-and-damage.html#berserker-instant-death">can be killed outright</a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="subsystems/battle-formulas.html#seru-side-effects">Battle formulas - Seru magic side effects</a>
@@ -682,9 +682,9 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     return activeVerdicts(r).reduce((acc, v) => acc + (VERDICT_SCORE[v] ?? 0), 0);
   }
   function fmtFight(r) {
-    if (r.fight === 3) return '<span class="fight-tag is-boss" title="Met only in boss fights: the no-escape switch is on - its formation rows set it, or the story starts the fight from script. The boss stat-boost profile applies and the side-effect checks are the boss ones.">boss</span>';
+    if (r.fight === 3) return '<span class="fight-tag is-boss" title="Met only in boss fights: the no-escape switch is on, either in its formation rows or because a script starts the fight. The boss stat boosts and the boss side-effect checks apply.">boss</span>';
     if (r.fight === 2) return '<span class="fight-tag" title="Met both ways: in random-encounter rows and in at least one boss fight. The table shows the random side; the boss rules apply in its boss appearance.">both</span>';
-    if (r.fight === 1) return '<span class="fight-tag" title="Started by the story, but on a formation row whose no-escape switch is off - by the data on the disc the game runs it under the random-encounter rules (random boost profile, every side-effect lands). Not yet confirmed in play.">story</span>';
+    if (r.fight === 1) return '<span class="fight-tag" title="Started by the story, but on a formation row with the no-escape switch off. By the data on the disc, the random-encounter rules apply (random boosts, every side effect works). Not yet confirmed in play.">story</span>';
     return '<span class="fight-tag" title="Met in random encounters (rows a region can roll).">random</span>';
   }
   function chipTitle(r, i, v) {
@@ -692,18 +692,18 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     const scripted = r.fightScripted;
     let why;
     if (v === 'never') {
-      why = `never lands: before applying the effect the game checks the target's ${k.key} against its disc record, and the boss-fight boost already raised this enemy's ${k.key} at load, so every cast prints "No effect."`;
+      why = `never works: before applying the effect the game compares the target's ${k.key} with its disc record. The boss-fight boost has already raised this enemy's ${k.key}, so every cast prints "No effect."`;
     } else if (v === 'once') {
       why = scripted
-        ? `lands once: ${k.key} is not boosted in a boss fight, so the first cast passes the record check and lowers ${k.key}; every later cast prints "No effect."`
-        : `lands once: AGL is checked against the record in every kind of fight, and the first cast moves it; every later cast prints "No effect."`;
+        ? `works once: ${k.key} is not boosted in a boss fight, so the first cast passes the check and lowers ${k.key}. Every later cast prints "No effect."`
+        : `works once: AGL is checked in every kind of fight, and the first cast changes it. Every later cast prints "No effect."`;
     } else {
       why = scripted
-        ? `lands on every cast that survives the roll (the check reads a value the effect never changes)`
-        : `lands on every cast and stacks (random encounters skip the record check)`;
+        ? `works on every cast that passes the roll (the check reads a value that the effect does not change)`
+        : `works on every cast and adds up (random encounters skip the check)`;
     }
     const roll = scripted
-      ? ` In a boss fight 4 casts in 5 are thrown away before the check unless the spell is ${r.resistBypass.length ? r.resistBypass.join(' or ') : 'light'}.`
+      ? ` In a boss fight 4 casts in 5 have no side effect unless the spell is ${r.resistBypass.length ? r.resistBypass.join(' or ') : 'light'}.`
       : '';
     return `${k.key} down (${k.element}: ${k.spells}) - ${why}.${roll} Size: 5 / 10 / 15 / 20% at magic level 3-4 / 5-6 / 7-8 / 9.`;
   }
@@ -748,7 +748,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
       : r.fightScripted
         ? 'Met in <b>boss fights</b> (the game will not let you run), so the <b>Boss fight</b> column applies.'
         : r.fight === 1
-          ? 'A story fight on a row whose no-escape switch is off, so the <b>Random encounter</b> column applies.'
+          ? 'A story fight with the no-escape switch off, so the <b>Random encounter</b> column applies.'
           : 'Met in <b>random encounters</b>, so the <b>Random encounter</b> column applies.';
     const bypass = r.resistBypass.length ? r.resistBypass.join(' / ') : 'light';
     const profiles = r.fight !== 2 ? '' : `
@@ -762,7 +762,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
       <div class="mesh-anim-label">Seru-magic side-effects</div>
       <div class="mesh-met">${fmtFight(r)}${metLine}</div>
       <table><thead><tr><th>Effect</th><th>Spell element</th><th${metCls(false)}>Random encounter</th><th${metCls(true)}>Boss fight</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="why"><b>once</b>: the first cast lands, every later cast of that element prints "No effect.". <b>stacks</b>: every cast lands and lowers the stat again. Size 5% at magic level 3-4, 10% at 5-6, 15% at 7-8, 20% at 9. In a boss fight four casts in five are thrown away first unless the spell is <b>${escapeHtml(bypass)}</b> (${escapeHtml(r.element_name || 'neutral')} enemy). No per-enemy immunity to these debuffs exists on the disc - see <a href="subsystems/battle-formulas.html#seru-side-effects">battle formulas</a>.</p>
+      <p class="why"><b>once</b>: the first cast works, and every later cast of that element prints "No effect.". <b>stacks</b>: every cast works and lowers the stat again. Size 5% at magic level 3-4, 10% at 5-6, 15% at 7-8, 20% at 9. In a boss fight four casts in five have no side effect unless the spell is <b>${escapeHtml(bypass)}</b> (${escapeHtml(r.element_name || 'neutral')} enemy). No enemy on the disc has its own immunity to these effects: see <a href="subsystems/battle-formulas.html#seru-side-effects">battle formulas</a>.</p>
     </div>`;
   }
 
@@ -788,7 +788,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
       <dt>Drop</dt><dd>${r.drop_item ? escapeHtml(fmtDrop(r)) : dim('none')}</dd>
       <dt>Steal</dt><dd>${r.steal_item ? escapeHtml(fmtSteal(r)) : dim('none')}</dd>
       <dt>Seru debuffs</dt><dd>${fmtDebuffs(r)}
-        <span class="debuff-legend" title="Seru side-effect chips. Solid: every cast lands and the drops stack. Dashed: the first cast lands, every later cast of that element prints 'No effect.'. Struck through: never lands.">
+        <span class="debuff-legend" title="Seru side-effect chips. Solid: every cast works and the reductions add up. Dashed: the first cast works, and every later cast of that element prints 'No effect.'. Struck through: never works.">
           <span><span class="debuff-chip">DEF</span>stacks</span>
           <span><span class="debuff-chip is-once">SPD</span>once, then "No effect."</span>
           <span><span class="debuff-chip is-never">ATK</span>never</span>
@@ -1710,7 +1710,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     const prog = LoadProgress.create(status);
     try {
       const buf = await prog.read(f, `Reading ${f.name}`);
-      prog.indeterminate('Initialising decoder…');
+      prog.indeterminate('Starting the decoder…');
       const mod = await LegaiaWasm.load();
       viewer = new mod.LegaiaViewer('enemy-table-canvas');
       prog.indeterminate('Parsing PROT.DAT - this can take a few seconds…');

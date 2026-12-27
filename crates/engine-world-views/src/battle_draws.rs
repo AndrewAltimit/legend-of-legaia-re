@@ -195,6 +195,7 @@ fn ground_shadow_scaled(
             == 0,
         tessellated: false,
         near_buckets: false,
+        off_screen_test: false,
         far_corner: false,
         object_effect_kind: 0,
         object_effect_scale: 1.0,
@@ -463,6 +464,53 @@ pub fn battle_actor_table_clip(world: &World, actor_idx: usize) -> Option<Battle
         node: angles.map(|a| a as i16),
         cue: None,
     })
+}
+
+/// [`BattleTableClip`] for the field player, raised by field-VM `CC F8 C2`
+/// (`rugi` `P2[72]` flies the party through the tower's shell so): the same
+/// table renderer, off the node the player's GTE placement `pos` / `angles`
+/// was read from. `None` for a player that draws unclipped.
+// REF: FUN_8001B964, FUN_8001C204
+pub fn field_player_table_clip(
+    world: &World,
+    pos: [f32; 3],
+    angles: [u16; 3],
+    scale: f32,
+) -> Option<BattleTableClip> {
+    if world.mode == SceneMode::Battle {
+        return None;
+    }
+    let kind = i16::try_from(world.field_vm.player_field_42).ok()?;
+    let row = world.object_effect.row(kind.checked_sub(1)?)?;
+    Some(BattleTableClip {
+        scale: (scale * 4096.0).round() as u16,
+        row: [row[0], row[1], row[2]],
+        lo: i32::from(row[3]),
+        hi: i32::from(row[4]),
+        pos: pos.map(|c| c.round() as i16),
+        node: angles.map(|a| a as i16),
+        cue: None,
+    })
+}
+
+/// The source primitive of each triangle a slab clip built, off the source
+/// vertices it returned ([`table_clip_vram_mesh`]) and the indices it walked:
+/// what a mesh's places in its model's walk are rebuilt by.
+pub fn table_clip_source_prims(indices: &[u32], sources: &[u32]) -> Vec<usize> {
+    let mut starts = Vec::new();
+    let mut k = 0;
+    while k + 3 <= indices.len() {
+        let a = indices[k];
+        starts.push(a);
+        let quad = indices.get(k..k + 6) == Some(&[a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+        k += if quad { 6 } else { 3 };
+    }
+    sources
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|t| starts.partition_point(|&s| s <= t[0]).saturating_sub(1))
+        .collect()
 }
 
 /// Where a raised body's object-local vertices stand for the table renderer's
@@ -914,15 +962,17 @@ pub fn battle_body_color_mesh_placed(
     Some(mesh)
 }
 
-/// Give a blending body's untextured half the draw mode each primitive finds
-/// in the GPU's register this frame (`BattleState::body_draw_modes`), over
-/// the one mode its own textured packets carry. Runs after the colour word's
+/// Give a blending body's untextured half, or that of its `ghost`th
+/// after-image, the draw mode each primitive finds in the GPU's register this
+/// frame (`BattleState::body_draw_modes`), over the one mode its own textured
+/// packets carry. Runs after the colour word's
 /// blend, whose ABR reaches a textured page and never an untextured packet.
 /// `mesh` is the unclipped build of `tmd`. Without a walk the half keeps its
 /// body's mode.
 pub fn carry_body_draw_modes(
     world: &World,
     actor_idx: usize,
+    ghost: Option<u8>,
     tmd: &legaia_tmd::Tmd,
     raw: &[u8],
     mesh: &mut legaia_tmd::mesh::ColorMesh,
@@ -931,7 +981,7 @@ pub fn carry_body_draw_modes(
         .battle
         .body_draw_modes
         .iter()
-        .find(|m| usize::from(m.slot) == actor_idx)
+        .find(|m| usize::from(m.slot) == actor_idx && m.ghost == ghost)
     else {
         return;
     };
@@ -1422,6 +1472,16 @@ fn ghost_model_step(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every piece a slab clip cuts a primitive into takes that primitive's
+    /// place in its body's walk.
+    #[test]
+    fn a_clipped_primitives_pieces_keep_its_place() {
+        // A quad over vertices 0..4, then a triangle, then another quad.
+        let whole = [0, 1, 2, 1, 3, 2, 4, 5, 6, 7, 8, 9, 8, 10, 9];
+        let sources = [0, 1, 3, 0, 3, 2, 7, 8, 10];
+        assert_eq!(table_clip_source_prims(&whole, &sources), vec![0, 0, 2]);
+    }
 
     /// A variant stored past the bones takes its channel's place, whole: its
     /// triangles keep their own order.

@@ -18,10 +18,16 @@ use legaia_render_kernels::quality_ladder::{
 /// the player did not make.
 const LONGER: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// The notice of a step: what changed and which key opens the settings page,
-/// where *Automatic quality* says how to have it back.
-fn step_notice(rung: QualityRung) -> String {
-    format!("Running slow: {} (F12)", rung.words())
+/// The notice of a step: what changed and what opens the settings page for
+/// the touch controls, a controller or the keyboard, where
+/// *Automatic quality* says how to have it back.
+fn step_notice(rung: QualityRung, touch: bool, pad: bool) -> String {
+    let opens = match (touch, pad) {
+        (true, _) => "Menu button",
+        (false, true) => "Select+Start",
+        (false, false) => "F12",
+    };
+    format!("Running slow: {} ({opens})", rung.words())
 }
 
 /// See [`PlayWindowApp::quality_help`].
@@ -244,7 +250,8 @@ impl PlayWindowApp {
         if let Some(rung) = stepped {
             self.apply_quality();
             log::info!("play-window: automatic quality: {}", rung.words());
-            self.show_notice(step_notice(rung));
+            let touch = self.last_pad == Some(crate::window::mobile::TOUCH_STYLE);
+            self.show_notice(step_notice(rung, touch, self.last_pad.is_some()));
             if let Some((_, at)) = self.notice.as_mut() {
                 *at += LONGER;
             }
@@ -277,8 +284,10 @@ mod tests {
         };
         let width = |s: &str| font.layout_ascii(s).advance_x as i32;
         for rung in QualityRung::ALL {
-            let text = step_notice(rung);
-            assert!(width(&text) <= 300, "{text}: {}", width(&text));
+            for (touch, pad) in [(false, false), (false, true), (true, true)] {
+                let text = step_notice(rung, touch, pad);
+                assert!(width(&text) <= 300, "{text}: {}", width(&text));
+            }
         }
         let all = "ambient occlusion off, 480-line picture, lamp shadows off";
         for held in ["", all] {

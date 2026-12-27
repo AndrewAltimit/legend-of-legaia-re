@@ -22,7 +22,7 @@ The parts drain their wait timers at retail's per-frame product
 | 8 | `*(0x801F63A8)` (PROT 0898 record `0x801F5B28`, library mesh `0x18`) on the creature, after a 16x1 `MoveImage` of the CLUT at `(0xD0, 0x1DC)` onto `(0xE0, 0x1DC)` | the breath |
 
 Arm 3's `0x801F7820` is not recovered by the static spawn scan (its `lui` /
-`addiu` pair is split across the arm), which is why the director names the records.
+`addiu` pair is split across the arm), so the director names the records.
 
 #### Fire rings and tunnel
 
@@ -178,7 +178,7 @@ PROT 0905 anchors on points the arm builds on its stack
 | 8 | `0x801F85D4`, `0x801F862C` | the creature (`0x801F7A48` / `7A60`) |
 | 9 | `0x801F868C`, `0x801F86EC`, `0x801F8730`, `0x801F8774`, `0x801F87D4` | the target (`0x801F7B34..0x801F7B94`) |
 
-`vera_summon_mid_cast` holds arm 0's four records and nothing else, at
+`vera_summon_mid_cast` holds only arm 0's four records, at
 `(-365, -418, -810)`: dropped `+0x3E = 3 << 3` a step by the part tick's
 motion block from `y = -0x280` over the target's raised hand. The first two
 are the glow discs (shape `0`, 28 columns), the last two one four-point star

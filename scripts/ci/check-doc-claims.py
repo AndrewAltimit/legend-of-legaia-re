@@ -83,7 +83,9 @@ NARRATION = re.compile(
     r"|went from|from `?\.\d{2,3}`? to `?\.\d{2,3})", re.I)
 NARRATION_SKIP = ('docs/decomp-recomp-reimplementation.md', 'docs/porting-by-reimplementation.md',
                   'site/_content/tooling/decomp-recomp-reimplementation.html',
-                  'site/_content/tooling/porting-by-reimplementation.html')
+                  'site/_content/tooling/porting-by-reimplementation.html',
+                  'docs/porting-by-reimplementation-example.md',
+                  'site/_content/tooling/porting-by-reimplementation-example.html')
 NARRATION_REGISTERS = ('docs/reference/re-falsified-threads', 'docs/reference/re-settled-threads',
                        'docs/reference/re-do-not-re-walk')
 

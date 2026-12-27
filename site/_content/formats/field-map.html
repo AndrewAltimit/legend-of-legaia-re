@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; field map</div>
   <h1>Per-scene field map <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every town, dungeon and overworld the player can walk in has one map file. For each square of the floor it says where the walls are, how high the ground stands, which object is placed there and what happens when the player steps on it. It does not hold the models or the scripts: those are in other entries of the scene.</p>
+  <p class="lede">Every town, dungeon and overworld the player can walk in has one map file. For each square of the floor it says where the walls are, how high the ground is, which object is placed there and what happens when the player steps on it. The models and the scripts are in other entries of the scene.</p>
 </header>
 
 <section class="doc-section" id="one-tile">
   <h2>How a tile is described</h2>
-  <p>A scene is a square of 128 &times; 128 <em>tiles</em>, each 128 world units wide. The file has two grids that cover it, one for walls and floor and one for objects, and two lists that the grids and the game look things up in. To find out about one tile, the game takes its column and row and reads each part:</p>
+  <p>A scene is a square of 128 &times; 128 <em>tiles</em>, each 128 world units wide. The file has two grids that cover it, one for walls and floor and one for objects, and two lists: the objects, and the events that start on a tile. To find out about one tile, the game takes its column and row and reads each part:</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One tile, column 10 and row 5, looked up in the four parts of the map file. The collision grid holds one byte for it at 0x428A: the high digit is four wall bits and the low digit a floor tier. The object map holds a two-byte cell at 0x8514, whose low nine bits choose one of 512 object descriptors of 32 bytes at the start of the file. The trigger block is a list, searched for a record whose first two bytes are 10 and 5.">
       <defs><marker id="fm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -237,10 +237,10 @@
     </svg>
     <figcaption>A corner of an invented scene, and the two layers in its collision and floor grid. The picture has row 0 at the top. The rules for walking on it are on <a href="../subsystems/field-locomotion.html#collision-tile">field locomotion</a>.</figcaption>
   </figure>
-  <div class="dg-alt-narrow"><p>One byte per tile holds two layers. Take the byte <code>A2</code>:</p>
+  <div class="dg-alt-narrow"><p>Each byte has two parts. Take the byte <code>A2</code>:</p>
   <ul class="bullets">
     <li>The first digit is the walls. <code>A</code> is 2 + 8, the two right-hand quarters of the tile. The values 1, 2, 4 and 8 stand for the top left, top right, bottom left and bottom right quarter.</li>
-    <li>The second digit is the floor level, 2. It is a line number in a list of 16 heights, which the scene's script file (MAN) holds.</li>
+    <li>The second digit is the floor level, 2. It is a line number in a list of 16 heights, which is in the scene's script file (MAN).</li>
   </ul></div>
   <p>The file is the first entry of the scene's block on the disc and is <code>0x12000</code> bytes long. The loader copies it unchanged into the field buffer, so an offset in the file is also the offset in memory.</p>
 </section>
@@ -250,21 +250,21 @@
   <dl class="kv">
     <dt>Where</dt><dd>Slot 0 of each scene's block in <a href="prot.html">PROT.DAT</a> (<code>DATA\FIELD\&lt;scene&gt;.MAP</code>); 101 entries</dd>
     <dt>Reached by</dt><dd>the scene-asset loader <code>FUN_8001F7C0</code>, by raw TOC index (<code>FUN_8003E8A8</code>'s <code>toc[idx + 2]</code>)</dd>
-    <dt>Magic</dt><dd>None: a fixed footprint plus a trigger-block header that chains</dd>
-    <dt>Size / stride</dt><dd><code>0x12000</code> bytes (36 sectors), four regions that sum to it with nothing left over</dd>
+    <dt>Magic</dt><dd>None: recognised by its fixed size and by offsets in the trigger-block header that follow from each other</dd>
+    <dt>Size / stride</dt><dd><code>0x12000</code> bytes (36 sectors), the sum of the four regions</dd>
     <dt>In RAM</dt><dd>The per-scene field buffer, pointer at scratchpad <code>0x1F8003EC</code></dd>
     <dt>Retail reader</dt><dd><code>FUN_8003A55C</code>, <code>FUN_80019278</code> (grids and descriptors); <code>FUN_801D5630</code> / <code>FUN_801D5AE0</code> (trigger block)</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::field_map</code> (<code>crates/scene-formats/src/field_map.rs</code>)</dd>
-    <dt>Confidence</dt><dd>Confirmed - every offset is read off a consumer's disassembly, and the region sizes sum to the on-disc footprint with nothing left over</dd>
+    <dt>Confidence</dt><dd>Confirmed - every offset comes from the disassembly of code that reads it, and the region sizes add up to the file size</dd>
     <dt>Used by</dt><dd><a href="../subsystems/field-locomotion.html">field locomotion</a> (collision, floor height, triggers), the environment draw resolver</dd>
     <dt>Grid</dt><dd>128 &times; 128 tiles of 128 world units</dd>
-    <dt>Detection</dt><dd>Fixed footprint <em>and</em> a trigger-block header that chains; class <code>field_map</code></dd>
+    <dt>Detection</dt><dd>Fixed size <em>and</em> a consistent trigger-block header; class <code>field_map</code></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="layout">
   <h2 id="region-map">Layout</h2>
-  <p>The file is four fixed-size regions back to back, each read by its own routine. </p>
+  <p>The file is four fixed-size regions, one after another, each read by its own routine. </p>
   <div class="byte-map" role="img" aria-label="Field map regions: object descriptor table 0x4000 bytes at offset 0, collision and floor grid 0x4000 bytes at 0x4000, per-tile object-index map 0x8000 bytes at 0x8000, per-tile trigger block 0x2000 bytes at 0x10000">
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x00000</span><span class="bm-name">object descriptors</span><span class="bm-size">0x4000</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x04000</span><span class="bm-name">collision + floor grid</span><span class="bm-size">0x4000</span></div>
@@ -285,10 +285,10 @@
   <p>In a collision byte the high nibble is four sub-cell wall bits and the low nibble a floor-elevation tier.</p>
   <h3 id="region-consumers">Evidence for the offsets</h3>
   <details class="disclosure">
-    <summary>Consumers and instructions</summary>
+    <summary>Routines and instructions</summary>
     <div class="disclosure-body">
   <div class="table-wrap"><table>
-    <thead><tr><th>Region</th><th>Consumer that pins the offset</th><th>Instructions</th></tr></thead>
+    <thead><tr><th>Region</th><th>Routine that shows the offset</th><th>Instructions</th></tr></thead>
     <tbody>
       <tr><td><code>+0x00000</code> object descriptors</td><td><code>FUN_8003A55C</code></td><td><code>andi s2,v0,0x1ff</code> then <code>sll v0,s2,0x5</code> - a cell's low 9 bits scaled by <code>0x20</code></td></tr>
       <tr><td><code>+0x04000</code> collision grid</td><td><code>FUN_80019278</code>, <code>FUN_8003A55C</code></td><td><code>sll v0,a2,0x7</code> / <code>addiu v0,v0,0x4000</code>; <code>lbu v0,0x4000(v0)</code>; next-row neighbour <code>lbu v1,0x80(s0)</code></td></tr>
@@ -299,14 +299,14 @@
   <p>Dumps: <code>ghidra/scripts/funcs/8003a55c.txt</code>, <code>ghidra/scripts/funcs/80019278.txt</code>, <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5630.txt</code>.</p>
     </div>
   </details>
-  <h3 id="the-whole-image-stays-resident">Residency</h3>
-  <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table, for example, is still read after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p>
-  <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> beside the grids it already holds; see <a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">the object bind</a>.</p>
+  <h3 id="the-whole-image-stays-resident">Use after loading</h3>
+  <p>Retail reads every region for as long as the scene runs. The descriptor table, for example, is still read after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p>
+  <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> next to the two grids; see <a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">the object bind</a>.</p>
 </section>
 
 <section class="doc-section" id="trigger-block">
   <h2 id="trigger-block-0x10000">Trigger block (<code>+0x10000</code>)</h2>
-  <p>The block opens with an 18-byte header naming four sub-tables, then the four bodies laid back-to-back:</p>
+  <p>The block opens with an 18-byte header that locates four sub-tables, followed by the four bodies:</p>
   <div class="byte-map" role="img" aria-label="Trigger block header, 18 bytes: end offset, then four pairs of body offset and record count">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">end offset</span><span class="bm-size">u16</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x02</span><span class="bm-name">offset, count [0]</span><span class="bm-size">2 &times; s16</span></div>
@@ -329,29 +329,29 @@
   </table></div>
   <p>A record matches when its first two bytes equal the player's tile column and row. The record strides are not in the file: they come from a separate four-byte table in the executable, and retail's are <code>4, 4, 4, 8</code>.</p>
   <details class="disclosure">
-    <summary>How the walker <code>FUN_801D5AE0</code> pins the header slots</summary>
+    <summary>How <code>FUN_801D5AE0</code> reads the header</summary>
     <div class="disclosure-body">
-  <p>The header slots are pinned by the sub-table walker <code>FUN_801D5AE0</code>, which for kind <code>k</code> forms <code>v1 = block + k*4</code> and then reads <code>lh v0,0x2(v1)</code> (body offset) and <code>lh v1,0x4(v1)</code> (record count). Its record stride comes from a separate 4-byte table in SCUS BSS, <code>DAT_8007B318 + k</code> (<code>addiu v0,v0,-0x4ce8</code> off <code>lui 0x8008</code>), and its match test is <code>rec[0] == tile_x &amp;&amp; rec[1] == tile_z</code> - <code>lbu v0,0x0(a3)</code> / <code>lbu v0,0x1(a3)</code> with the cursor advanced by <code>addu a3,a3,a0</code>.</p>
+  <p>The meaning of each header word comes from the sub-table reader <code>FUN_801D5AE0</code>. For kind <code>k</code> it computes <code>v1 = block + k*4</code> and then reads <code>lh v0,0x2(v1)</code> (body offset) and <code>lh v1,0x4(v1)</code> (record count). Its record stride comes from a separate 4-byte table in SCUS BSS, <code>DAT_8007B318 + k</code> (<code>addiu v0,v0,-0x4ce8</code> off <code>lui 0x8008</code>), and its match test is <code>rec[0] == tile_x &amp;&amp; rec[1] == tile_z</code> - <code>lbu v0,0x0(a3)</code> / <code>lbu v0,0x1(a3)</code> with the cursor advanced by <code>addu a3,a3,a0</code>.</p>
   <p>Retail's strides are <code>4, 4, 4, 8</code>. Dump: <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5ae0.txt</code>.</p>
     </div>
   </details>
   <h3 id="fallback-window">Fallback window</h3>
-  <p>When no record in the file matches, the game searches a second block, which is not in the file. The fallback window comes from how the file is read. The index path of the scene-asset loader <code>FUN_8001F7C0</code> issues a <code>0x28</code>-sector request (<code>li a1,0x28</code>, byte total <code>0x14000</code> - <code>lui s1,0x1</code> / <code>ori s1,s1,0x4000</code>), which is <code>0x2000</code> bytes more than the map. Those trailing sectors are the <em>next</em> PROT entry's leading bytes, and <code>FUN_801D5630</code> searches them with the same header shape when the primary block misses.</p>
-  <p>In practice that window is the scene's own <code>.PCH</code> (<a href="scene-v12-table.html">scene-v12-table</a>), and a record that exists only there has been seen to fire in a running game: <code>uru</code>'s exit band <code>(36, 5, 42, 1)</code> exists in no <code>.MAP</code> record and reaches <code>FUN_8003BDE0</code> from the fallback read.</p>
-  <p>The same loader stages <code>DATA\FIELD\&lt;scene&gt;.PCH</code> at <code>+0x12000</code> (zero-filling <code>0x800</code> bytes when the open fails - <code>lui v0,0x1</code> / <code>ori v0,v0,0x2000</code>, <code>li a2,0x800</code>) and sets <code>_DAT_8007B8D0 = base + 0x12800</code> (<code>lui a0,0x1</code> / <code>ori a0,a0,0x2800</code>), so the map ends at <code>0x12000</code>. Dump: <code>ghidra/scripts/funcs/8001f7c0.txt</code>.</p>
+  <p>When no record in the file matches, the game searches a second block, which is not in the file. The fallback window comes from how the file is read. The index path of the scene-asset loader <code>FUN_8001F7C0</code> issues a <code>0x28</code>-sector request (<code>li a1,0x28</code>, byte total <code>0x14000</code> - <code>lui s1,0x1</code> / <code>ori s1,s1,0x4000</code>), which is <code>0x2000</code> bytes more than the map. Those trailing sectors are the <em>next</em> PROT entry's leading bytes, and <code>FUN_801D5630</code> searches them, using the same header layout, when the primary block has no match.</p>
+  <p>In practice that window is the scene's own <code>.PCH</code> (<a href="scene-v12-table.html">scene-v12-table</a>), and a record that exists only there has been seen to fire in a running game: <code>uru</code>'s exit band <code>(36, 5, 42, 1)</code> is in no <code>.MAP</code> record, and it reaches <code>FUN_8003BDE0</code> from the fallback read.</p>
+  <p>The same loader places <code>DATA\FIELD\&lt;scene&gt;.PCH</code> at <code>+0x12000</code> (zero-filling <code>0x800</code> bytes when the open fails - <code>lui v0,0x1</code> / <code>ori v0,v0,0x2000</code>, <code>li a2,0x800</code>) and sets <code>_DAT_8007B8D0 = base + 0x12800</code> (<code>lui a0,0x1</code> / <code>ori a0,a0,0x2800</code>), so the map ends at <code>0x12000</code>. Dump: <code>ghidra/scripts/funcs/8001f7c0.txt</code>.</p>
 </section>
 
 <section class="doc-section" id="detection">
   <h2>Detection</h2>
-  <p>The test is <code>size == 0x12000</code> and a trigger-block header that chains:</p>
+  <p>The test is <code>size == 0x12000</code> and a trigger-block header whose offsets follow from each other:</p>
   <ul class="bullets">
     <li><code>offset[0]</code> equals the end of the header (<code>0x12</code>);</li>
     <li>each following <code>offset[k]</code> equals the previous body's end plus the 2-byte gap;</li>
     <li>the <code>u16</code> at <code>+0x00</code> equals the end of the last body plus 2.</li>
   </ul>
-  <p>Across the whole PROT corpus that chain holds for 100 entries with <strong>zero</strong> false positives, and no entry outside the <code>0x12000</code> size class satisfies it at <code>+0x10000</code>. Five relations over nine header words must hold, so random data does not match.</p>
+  <p>On the whole disc 100 entries pass this test, with <strong>zero</strong> false positives, and no entry of another size passes it at <code>+0x10000</code>. It checks five relations between nine header words, so random data does not match.</p>
   <h3 id="the-footprint-is-necessary-not-sufficient">File size as a test</h3>
-  <p>The size <code>0x12000</code> (36 sectors) does not identify the format. 111 PROT entries carry it and only 101 are field maps. The other ten are ordinary members of their scene blocks that happen to be that long:</p>
+  <p>The size <code>0x12000</code> (36 sectors) does not identify the format. 111 PROT entries have it and only 101 are field maps. The other ten are ordinary members of their scene blocks that happen to be that long:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Entry</th><th>Block slot</th><th>Class</th></tr></thead>
     <tbody>
@@ -360,9 +360,9 @@
       <tr><td>1074, 1087, 1089, 1187</td><td>inside the <code>vab_01</code> block</td><td><code>scene_vab_stream</code> (<code>VABp</code> at <code>+4</code>)</td></tr>
     </tbody>
   </table></div>
-  <p>The trigger chain rejects all ten. A reader that looks for the map by size alone would accept them, and five of them are inside named scene blocks, so find the map by its <a href="#numbering">slot</a>.</p>
+  <p>The trigger-block test rejects all ten. A reader that looks for the map by size alone would accept them, and five of them are inside named scene blocks, so find the map by its <a href="#numbering">slot</a>.</p>
   <h3 id="the-zeroed-trigger-header">Empty trigger header</h3>
-  <p>One <code>0x12000</code> entry has a header of all zeros: <code>dream</code>'s map (extraction 126, <code>#define dream 128</code>, though its file is named for the block before it, the <a href="cdname.html#numbering-space"><code>+2</code> numbering</a>), the scene the towns' inn stays cross into. Its object table and collision grid are entirely zero; its object-index map carries a single stray byte (<code>0x04</code> at <code>+0xC081</code>) and its trigger <em>body</em> past the zeroed header is not empty either.</p>
+  <p>One <code>0x12000</code> entry has a header of all zeros: <code>dream</code>'s map (extraction 126, <code>#define dream 128</code>, though its file is named for the block before it, the <a href="cdname.html#numbering-space"><code>+2</code> numbering</a>), the scene that plays during a stay at a town inn. Its object table and collision grid are entirely zero; its object-index map has a single stray byte (<code>0x04</code> at <code>+0xC081</code>) and its trigger <em>body</em> past the zeroed header is not empty either.</p>
   <details class="disclosure">
     <summary>How the detector accepts it</summary>
     <div class="disclosure-body">
@@ -371,32 +371,32 @@
     </div>
   </details>
   <h3 id="byte-statistics-do-not-identify-it">Byte statistics</h3>
-  <p>A small map leaves most of its two <code>128 x 128</code> grids at zero, so a classifier that looks at byte statistics scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
-  <p>Only the fixed size and the trigger-block chain separate them from padding. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
+  <p>A small map leaves most of its two <code>128 x 128</code> grids at zero. A classifier that looks at byte statistics therefore puts these entries in <code>mostly_zeros</code> (which wrongly marks them as <em>placeholder</em> entries) or <code>unknown_low_entropy</code>, and a few of the densest in <code>unknown_other</code>.</p>
+  <p>Only the fixed size and the trigger-block test separate them from padding. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
 </section>
 
 <section class="doc-section" id="numbering">
   <h2>Finding a scene's map</h2>
-  <p>The map is <strong>slot 0 of the scene's block in extraction space</strong>, i.e. extraction index <code>define - 2</code> under the <a href="cdname.html#numbering-space">+2 numbering correction</a>. The runtime's own resolution is <code>FUN_8003E8A8</code>'s <code>toc[idx + 2]</code>; the engine mirrors it in <code>Scene::field_map_index</code>.</p>
+  <p>The map is <strong>slot 0 of the scene's block in extraction space</strong>, i.e. extraction index <code>define - 2</code> under the <a href="cdname.html#numbering-space">+2 numbering correction</a>. The runtime's own resolution is <code>FUN_8003E8A8</code>'s <code>toc[idx + 2]</code>; the engine does the same in <code>Scene::field_map_index</code>.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Do not search forward from the label</p>
-    <p>Resolving the map as &ldquo;the first <code>0x12000</code> entry at or after the scene's label&rdquo; instead picks the <em>next</em> scene's map, and so the wrong collision grid.</p>
+    <p>Resolving the map as &ldquo;the first <code>0x12000</code> entry at or after the scene's label&rdquo; finds the <em>next</em> scene's map, with the wrong collision grid.</p>
   </aside>
-  <p>Two blocks outside the named-scene range (<code>other1</code>, <code>other7</code>) also carry a <code>0x12000</code> slot 0, so the size class is not exactly "one per named scene".</p>
+  <p>Two blocks outside the named-scene range (<code>other1</code>, <code>other7</code>) also have a <code>0x12000</code> entry in slot 0, so there are more of them than named scenes.</p>
 </section>
 
 <section class="doc-section" id="floor">
   <h2 id="the-map-alone-does-not-draw-a-floor">Floor geometry</h2>
-  <p>The <code>+0x04000</code> grid holds only a 4-bit <strong>tier</strong> per tile. The elevation it stands for lives in the 16-entry <code>s16</code> floor-height LUT that <code>FUN_8003AEB0</code> installs at scene entry from the scene <strong>MAN</strong> header, so the visible ground depends on two assets that are loaded separately:</p>
+  <p>The <code>+0x04000</code> grid has only a 4-bit <strong>tier</strong> per tile. The elevation of each tier is in the 16-entry <code>s16</code> floor-height LUT that <code>FUN_8003AEB0</code> installs at scene entry from the scene <strong>MAN</strong> header, so the visible ground depends on two assets that are loaded separately:</p>
   <ol class="steps">
-    <li><b>Scene bundle entry</b><span>the PROT entry that carries the scene's assets</span></li>
+    <li><b>Scene bundle entry</b><span>the PROT entry with the scene's assets</span></li>
     <li><b>MAN payload</b><span>the scene's script-and-data file</span></li>
     <li><b>Floor-height LUT</b><span>16 <code>s16</code> entries, installed by <code>FUN_8003AEB0</code></span></li>
     <li><b>Ground surface, and every object's world Y</b><span>tier &rarr; elevation</span></li>
   </ol>
   <h3 id="scenes-without-a-floor">When the MAN is missing</h3>
-  <p>Neither consumer reports an error when the MAN cannot be found. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT (no ground surface) and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, all at height zero and with no ground under them.</p>
-  <p>A field scene without a floor therefore has a MAN resolution problem, not a problem in this file: the map parses, the object layer resolves, and the placement counts stay right. <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> is the corpus-wide guard - it asserts the MAN and the LUT resolve for every field-map block on the disc bar three named ones, because counting the draws does not show this failure.</p>
+  <p>Neither of the two functions that use the heights reports an error when the MAN cannot be found. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT (no ground surface) and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, all at height zero and with no ground under them.</p>
+  <p>A field scene without a floor therefore has a MAN resolution problem, not a problem in this file: the map parses, the objects resolve, and the number of placements is correct. Counting the draws does not show this failure, so <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> checks that the MAN and the LUT resolve for every field-map block on the disc except three named ones.</p>
 </section>
 
 <section class="doc-section" id="see-also">

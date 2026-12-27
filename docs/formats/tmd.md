@@ -29,7 +29,7 @@ All three `*_top` offsets are relative to the end of the header (file byte `0x0C
 | `0x04` | u32 | `flags` | `0` on disc; the runtime sets it to `1` after pointer fixup | Confirmed |
 | `0x08` | u32 | `nobj` | Number of objects | Confirmed |
 
-The registration function `FUN_80026B4C` bails with the dev string `"Model Version Err: %x"` when `*tmd != 0x80000002`.
+The registration function `FUN_80026B4C` returns early and logs the developer message `"Model Version Err: %x"` when `*tmd != 0x80000002`.
 
 ## Object table (28 bytes per object × nobj)
 
@@ -45,7 +45,7 @@ The registration function `FUN_80026B4C` bails with the dev string `"Model Versi
 
 After `FUN_800268DC` runs at load time, `vert_top` / `normal_top` / `prim_top` are patched in place to absolute RAM addresses. Static tools do not apply that patch: they use `ptr_base + offset` with `ptr_base = 12` (`HEADER_SIZE`).
 
-The `flags` word is the relocation sentinel, and it makes the fixup idempotent. `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so re-registering an already-relocated TMD is a no-op rather than a double-relocation. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard is what makes that safe.
+The `flags` word prevents the pointers from being fixed up twice. `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so a TMD can safely be registered again. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard makes that safe.
 
 Two implications. A static tool must never write `flags`, since a `1` on disc would make the runtime skip a relocation the mesh still needs. And a port that parses to typed offsets instead of patching pointers in place has no relocation to get wrong, so it does not reimplement one.
 
@@ -70,7 +70,7 @@ The primitive section is a sequence of **groups**. Each group is an 8-byte heade
 | `+6` | u8 | `flag` | PSX SDK flag byte (lighting / shading) | Confirmed |
 | `+7` | u8 | `mode` | PSX SDK mode byte (FT3 / FT4 / GT3 / GT4 ...) | Confirmed |
 | `+8` | `count * ilen * 4` | records | The primitives | Confirmed |
-| after the records | `ilen * 4` | footer | One more record's worth of bytes that no walker reads as a primitive: the renderer and the colour grade `FUN_801D5E20` both step over it before the next header | Confirmed |
+| after the records | `ilen * 4` | footer | One more record's worth of bytes that no code reads as a primitive: the renderer and the colour grade `FUN_801D5E20` both skip it before the next header | Confirmed |
 
 The per-prim layout depends on the prim type. The renderer (`FUN_8002735C`)
 treats the 8-byte-stride table at `0x8007326C` as a packed `{u32 first; u32
@@ -81,8 +81,7 @@ reads exactly **two fields** from it (`8002735c.txt:80027460..80027500`):
 - **`byte4`** = `second & 0xFF` → the **base vertex-index offset** in u16 units
   (stored to `sp+0xbc`).
 
-Bytes 0/1/2 of `first` and 1/2/3 of `second` are not consumed by the fast-path
-dispatch. The accurate per-row projection (matching
+Bytes 0/1/2 of `first` and 1/2/3 of `second` are not used by the renderer. The accurate per-row projection (matching
 [`legaia_tmd::descriptor`](../../crates/tmd/src/descriptor.rs)'s `TABLE`):
 
 Each row covers **four** flags values - a tri/quad pair for each of two adjacent
@@ -134,15 +133,12 @@ walk this table do not agree on it:
 | 5, 7  | 0, 1  | `byte4` (7 / 6)               | `byte4 + 2` (9 / 8) |
 
 They agree everywhere except the **lit textured rows 0/1**, where
-`FUN_8002735c`'s `byte4 + 2` fallback reads past the vertex indices and into the
-normal-index block that trails them. The on-disc packets put the four vertex
-indices of a lit textured quad at **byte 12** for both rows (see the layouts
+`FUN_8002735c`'s `byte4 + 2` fallback reads past the vertex indices into the normal-index block after them. In the files, the four vertex indices of a lit textured quad at **byte 12** for both rows (see the layouts
 below), so [`legaia_tmd::descriptor`](../../crates/tmd/src/descriptor.rs) resolves
 `6` (u16 units) for both - which is what `FUN_80029888` computes for row 1, and
 the one place its row-0 arithmetic (`byte4` = 7 → byte 14) parts company with the
 data. Pinned across every field/town env pack (10229 lit quads, 107 scenes):
-offset 12 is the only candidate with zero out-of-range indices, and it leaves the
-quads planar (0.78 units mean out-of-plane, vs 65-166 for 14/16/18). Guarded by
+offset 12 is the only candidate that gives no out-of-range indices, and the quads are then flat (0.78 units mean out-of-plane, vs 65-166 for 14/16/18). Guarded by
 `crates/engine-scene/tests/env_mesh_prims_disc.rs`.
 
 Reading rows 0/1 quads at the `FUN_8002735c` offset makes their indices exceed
@@ -155,7 +151,7 @@ of its 163 prims).
 The bytes from the prim's start up to the vertex-index offset hold either a
 **texture block** (`FT*`/`GT*` textured prims) or a **color block** (`F*`/`G*`
 untextured prims) - selected by the packet shape (byte-3 low 2 bits: `1` / `3`
-are textured, `0` / `2` are flat / gouraud). [`legaia_tmd::descriptor`](../../crates/tmd/src/descriptor.rs)
+are textured, and `0` / `2` for untextured flat / gouraud). [`legaia_tmd::descriptor`](../../crates/tmd/src/descriptor.rs)
 resolves the shape and the `vertex_offset` per group.
 
 - **Textured** (`legaia_prims::extract_textures`): `[u0, v0, cba_lo, cba_hi, u1,
@@ -165,11 +161,11 @@ resolves the shape and the `vertex_offset` per group.
   - **byte1 = 0** (rows 0/1, flags `0x10`-`0x17`): the light-source-lit variant.
     The texture block is at **offset 0** (ahead of the vertices); per-vertex data
     trails the vertex indices. e.g. Rim Elm env-mesh pack 36 `FT4`/`GT3`/`GT4`
-    prims carry `cba = 0x7ac?` (CLUT row 491) at prim byte 2.
+    prims have `cba = 0x7ac?` (CLUT row 491) at prim byte 2.
   - **byte1 = 3** (rows 4/5, flags `0x20`-`0x27`): baked per-vertex colours
     precede the block - **one** colour word for flat `FT*` (block at byte 4),
     `n_vertices` words for gouraud `GT*` (block at byte 12 for `GT3`, byte 16 for
-    `GT4`). Here the block does end at the vertex-index offset.
+    `GT4`). In these rows the block ends at the vertex-index offset.
 
   `block_start = vertex_offset - block_len` therefore holds only for the
   byte1 = 3 rows. Applied to the byte1 = 0 rows it reads `(cba, tsb)` from
@@ -215,8 +211,7 @@ colour slots and the vertex indices for quads, so `colour[i]` pairs with
 
 The baked rows above carry their shading in the colour block. The **lit** rows
 carry it in **normal indices that trail the vertex indices**, and the texture
-block is a fixed 12 bytes for both tris and quads - the quad packs `u3`/`v3` into
-the half-word the tri layout leaves as padding:
+block is a fixed 12 bytes for both tris and quads - a quad stores `u3`/`v3` in the half-word that is padding in a triangle:
 
 ```
 GT3 (flags 0x14/15), ilen 6, 24-byte record:
@@ -243,15 +238,14 @@ slot 36 object 0: `8 + 44*3 + 100*4 = 540`, its declared normal count). The
 normal *before* the vertices - `[12-byte texture block][n0][v0 v1 v2]` - which is
 what row 0's `byte4` (7 → byte 14) encodes.
 
-Neither renderer lights from the normal array. `FUN_8002735c` reads only the
+Neither renderer reads the normal array. `FUN_8002735c` reads only the
 prim pointer (`param_1[4]`), the vertex base (`param_1[0]`) and the loop count
 (`param_1[5]`) - never the object header's normal table (`param_1[2]` /
-`param_1[3]`). `FUN_80029888`, the sibling that handles the lit rows (the only
+`param_1[3]`). `FUN_80029888`, which handles the lit rows (the only
 other function in `SCUS_942.54` that reads the descriptor table), issues no `NC*`
 op either: between them the two renderers run exactly one GTE colour op, `DPCS`
 (`cop2 0x780010`). The lit rows' normals are read by the per-prim dispatcher
-`FUN_80043390` instead, the path every measured field frame's polygons come
-from: flags `0x10..=0x17` select its `NCCS` / `NCCT` handlers, which shade each
+`FUN_80043390` instead, which draws the polygons of every field frame measured so far: flags `0x10..=0x17` select its `NCCS` / `NCCT` handlers, which shade each
 corner from the normal index in the packet - flat row 0 tri at `+0x0C` (before
 the vertices), flat row 0 quad at `+0x14` (after them), gouraud row 1 one per
 corner trailing the vertices. See
@@ -262,7 +256,7 @@ engine's mesh builder keeps each lit corner's normal
 Mis-reading an untextured colour block as a texture block yields bogus `(cba,
 tsb)` and samples a random VRAM page, which shows as a flat green tint or a
 transparent hole. `legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid` surfaces both (textured
-UVs + untextured colours) for a hybrid render; see
+UVs + untextured colours) so that both kinds of face can be drawn; see
 [`character-mesh.md` § Hybrid render](character-mesh.md#hybrid-render-textured--untextured-prims).
 
 ## Worked example
@@ -289,11 +283,11 @@ Big TMD `0000.tmd` (760 prims, 15232-byte section):
 | 8   | (20 bytes per prim) | Prim 0: lit `FT3` (row 0), start of the uniform 20-byte stride |
 | 8 + 760×20 = 15208 | Trailing 24 bytes of padding | |
 
-The primitives of a group follow each other at `ilen*4` bytes with no per-primitive sub-headers. The group's `flags` select the shape: `0x20` and `0x22` are the baked-colour `FT3` and `FT4`, `0x10` is the [lit `FT3`](#lit-textured-records-rows-01). Walker: `legaia_tmd::legaia_prims::iter_groups`.
+The primitives of a group follow each other every `ilen*4` bytes with no sub-headers. The group's `flags` select the shape: `0x20` and `0x22` are the baked-colour `FT3` and `FT4`, `0x10` is the [lit `FT3`](#lit-textured-records-rows-01). Walker: `legaia_tmd::legaia_prims::iter_groups`.
 
 ## TMD pointer table
 
-`FUN_80026B4C` writes registered TMDs to `*(int **)(idx * 4 + 0x8007C018)`. Confirmed readers in retail (4 functions, all setup-not-render):
+`FUN_80026B4C` writes registered TMDs to `*(int **)(idx * 4 + 0x8007C018)`. Confirmed readers in retail (4 functions, which all do setup work, not rendering):
 
 | Function | Role |
 |---|---|
@@ -302,7 +296,7 @@ The primitives of a group follow each other at `ilen*4` bytes with no per-primit
 | `FUN_8001EBEC` | Per-frame OBJECT[10/11] swap (pose select for player TMDs) |
 | `FUN_8001E890` | Field player loader; installs the character TMDs at `DAT_8007C018[0..4]` (below) |
 
-`FUN_8001E890` loads through `FUN_8003eb98(0x36C, …)` in retail, with the dev paths `data\field\player.lzs` / `h:\prot\all\data\field\player.lz` on the other branch (the dev file is absent from the ISO9660 walk). `0x36C` (876) is a raw-TOC index, so the entry is **extraction 0874** - the `player_data` block under the [+2 numbering shift](cdname.md#numbering-space), whose section 0 holds the `[0..4]` character TMDs ([`character-mesh.md`](character-mesh.md), [`world-map-overlay.md` § Disc-side source of `[0..4]`](world-map-overlay.md#disc-side-source-of-04)). Extraction 0876 is a streaming VAB + TIM_LIST + SEQ entry and carries no character mesh. After the install the function caps the group count (`entry[+0x08] = 10`) and dispatches the equipment-conditional patch into `FUN_8001EBEC`.
+`FUN_8001E890` loads through `FUN_8003eb98(0x36C, …)` in retail, with the dev paths `data\field\player.lzs` / `h:\prot\all\data\field\player.lz` on the other branch (the dev file is not on the disc). `0x36C` (876) is a raw-TOC index, so the entry is **extraction 0874** - the `player_data` block under the [+2 numbering shift](cdname.md#numbering-space), whose section 0 has the `[0..4]` character TMDs ([`character-mesh.md`](character-mesh.md), [`world-map-overlay.md` § Disc-side source of `[0..4]`](world-map-overlay.md#disc-side-source-of-04)). Extraction 0876 is a streaming VAB + TIM_LIST + SEQ entry and carries no character mesh. After the install the function limits the group count to 10 (`entry[+0x08] = 10`) and calls `FUN_8001EBEC`, which changes the model according to the equipment.
 
 The per-actor `OBJECT[i]` is a 28-byte struct copied into `actor[0x44][i+1]` from `tmd + 12 + i*28` - `sizeof(OBJECT) = 28`.
 

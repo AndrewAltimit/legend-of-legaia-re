@@ -107,11 +107,10 @@ The wrapper:
 4. On exit, prints the CSV row count and the probe's own `=== probe hits ===` banner from the log,
    as a `=== probe summary ===` block.
 
-The `-stdout` flag is what makes the autorun's `PCSX.log(...)`
-calls visible to the parent shell.
+The `-stdout` flag makes the autorun's `PCSX.log(...)` calls visible to the parent shell.
 
-The runner compiles the probe with `luajit -bl` first when `luajit` is installed,
-and stops the emulator if the log shows a probe dying at load. Lua's cap of 60
+If `luajit` is installed, the runner first compiles the probe with `luajit -bl`. It stops the
+emulator if the log shows that the probe failed to load. Lua's cap of 60
 upvalues per function is the usual cause, and without these a probe that does
 not compile idles in the emulator until whatever timeout wraps the run.
 
@@ -121,8 +120,8 @@ not compile idles in the emulator until whatever timeout wraps the run.
 audio backend, a private profile, and private copies of the memory cards. It keeps
 the 1x pace and the guest timing of a windowed run, so it is the default for
 [`cast-sequence.py`](../cast-sequence-oracle.md) (`--window` asks for the window).
-Several run side by side with no display lock. A run that has to write a memory
-card names its card with `LEGAIA_MCD1`; a shared card still takes the shared lock.
+Several run side by side with no display lock. A run that has to write to a memory card must
+name the card with `LEGAIA_MCD1`. A shared card still needs the shared lock.
 
 Where a windowed run's time goes:
 

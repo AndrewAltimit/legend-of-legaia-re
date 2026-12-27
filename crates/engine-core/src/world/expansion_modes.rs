@@ -125,11 +125,56 @@ impl World {
         let maps = self.pack_mode_maps();
         let (source, modes, cards) = self.mode_sections();
         let mode = ActiveMode::build_with_maps(modes, cards, &maps, id, seed, &opts)?;
-        let seat = PackModeSeat::playing(return_mode, source, mode).with_maps(maps);
+        let mut seat = PackModeSeat::playing(return_mode, source, mode).with_maps(maps);
+        self.brief_pack_mode(&mut seat);
         self.expansion.mode_seat = Some(Box::new(seat));
         self.remember_pack_mode_player();
         self.mode = SceneMode::Expansion;
         Ok(())
+    }
+
+    /// Enter mode instance `id` for a player who sat down at it in the world
+    /// (a map trigger, a dialogue choice): [`Self::enter_pack_mode`], with a
+    /// poker table's buy-in asked of the purse first. A refusal shows as a
+    /// notice and changes nothing.
+    pub fn sit_at_pack_mode(&mut self, id: &str) -> bool {
+        let (_, modes, _) = self.mode_sections();
+        let price = modes.poker.iter().find(|t| t.id == id).map(|t| {
+            let price = i64::from(t.buy_in) * i64::from(t.chip_value);
+            (price, Currency::from(t.currency))
+        });
+        if let Some((price, currency)) = price {
+            let (purse, unit) = match currency {
+                Currency::Gold => (i64::from(self.party.money), "gold"),
+                Currency::Coins => (i64::from(self.minigames.casino_coins), "coins"),
+            };
+            if purse < price {
+                self.expansion
+                    .toasts
+                    .push(format!("A seat costs {price} {unit}. You have {purse}."));
+                return false;
+            }
+        }
+        if let Err(e) = self.enter_pack_mode(id) {
+            log::warn!("expansion: mode `{id}`: {e:?}");
+            self.expansion
+                .toasts
+                .push("This game can't be played right now.".to_string());
+            return false;
+        }
+        true
+    }
+
+    /// Put the rules up over `seat`'s session the first time its kind of
+    /// game is played.
+    pub(in crate::world) fn brief_pack_mode(&mut self, seat: &mut PackModeSeat) {
+        let Some(kind) = seat.active().map(ActiveMode::kind) else {
+            return;
+        };
+        if !self.expansion.briefed.contains(&kind) {
+            self.expansion.briefed.push(kind);
+            seat.briefing = true;
+        }
     }
 
     /// Close the seat and restore the suspended mode. A session still
@@ -220,11 +265,19 @@ impl World {
             }
             _ => BuildOptions::default(),
         };
+        let picking = seat.active().is_none();
         let step = {
             let (_, modes, cards) = self.mode_sections();
             seat.step(pad, prev, modes, cards, &opts, seed, &mut rng)
         };
-        self.stage_pack_mode(&mut seat);
+        if picking {
+            self.brief_pack_mode(&mut seat);
+        }
+        // Under the rules the stage stands on its first frame, so its
+        // opening shot plays once they are read.
+        if !(seat.briefing && seat.stage_frame.is_some()) {
+            self.stage_pack_mode(&mut seat);
+        }
         match step {
             SeatStep::Stay => self.expansion.mode_seat = Some(seat),
             SeatStep::Leave => {
@@ -242,6 +295,9 @@ impl World {
                 // night scores it.
                 if self.expansion.party.is_none() {
                     self.grant_pack_mode_rewards(&mode_id, &settlement.results.rewards);
+                    if settlement.won {
+                        self.expansion_mode_won(&mode_id);
+                    }
                 }
                 self.expansion.mode_seat = Some(seat);
             }
@@ -284,7 +340,7 @@ impl World {
                 card: c.clone(),
             }));
         }
-        let lines = legaia_engine_expansion::modes::granted_lines(&rewards);
+        let lines = legaia_engine_expansion::modes::granted_lines(&rewards, self.mode_sections().2);
         self.grant_pack_mode_rewards(night_id, &rewards);
         if won {
             self.expansion_mode_won(night_id);

@@ -154,6 +154,9 @@ pub(super) struct WindowedCutscene {
     /// The player aborted the movie (`fmv_skip_edge_hit`): the next redraw
     /// ends it as a drained one.
     pub(super) skipped: bool,
+    /// Redraws a film has shown the movie for: its clock.
+    #[cfg(feature = "oracles")]
+    pub(super) film_refreshes: u64,
 }
 
 /// Pre-decoded publisher-logos atlas + GPU upload. Created once at boot
@@ -436,6 +439,8 @@ pub(super) struct PlayWindowApp {
     /// The font without its shadow, for the chrome's light plate; uploaded
     /// only while the chrome draws light.
     pub(super) chrome_atlas: Option<UploadedFontAtlas>,
+    /// `LEGAIA_DIAG_STALL_TRACE` (`stall_trace`).
+    pub(super) stall_trace: Option<super::stall_trace::StallTrace>,
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,
@@ -893,6 +898,13 @@ pub(super) struct PlayWindowApp {
     /// frame (and the shatter's shade page), not just the capture frame's.
     /// Dropped with `battle_intro`.
     pub(super) battle_intro_vram: Option<legaia_engine_render::UploadedVram>,
+    /// The field's last frame before an encounter's load window, which the
+    /// display holds and the styles sample (`World::intro_picture`): the
+    /// readback, and how many times the display's width it covers.
+    pub(super) intro_held: Option<(legaia_engine_render::CaptureImage, f32)>,
+    /// The last frame drew the settings panel or the pause notice over the
+    /// picture [`Self::intro_held`] stands for.
+    pub(super) intro_held_covered: bool,
     /// Lazily-cached monster stat archive (PROT 867) bytes, decoded once and
     /// reused for every battle so each transition doesn't re-decompress 16 MB.
     pub(super) monster_archive: Option<std::sync::Arc<Vec<u8>>>,

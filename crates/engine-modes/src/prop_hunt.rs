@@ -43,6 +43,9 @@ pub const HUNTER_SPEED: Fx = 5 * FX_ONE / 2;
 pub const INSPECT_REACH: i32 = 24;
 /// Frames between inspects.
 pub const INSPECT_COOLDOWN: u32 = 20;
+/// Frames an expert AI hunter stands after a check before it goes on; a
+/// regular stands twice as long, a novice three times.
+pub const AI_LOOK_FRAMES: u32 = 90;
 /// Frames between taunts.
 pub const TAUNT_COOLDOWN: u32 = 5 * 60;
 /// Frames the choose phase lasts.
@@ -118,6 +121,50 @@ impl Arena {
             }
         }
         self.centre()
+    }
+
+    /// Where the hunters wait: the centre, or the open spot nearest to it
+    /// when a blocker covers the centre.
+    pub fn hunter_spawn(&self) -> Vec2 {
+        const STEP: i32 = 8;
+        let c = self.centre();
+        let b = self.bounds;
+        let reach = (b.x1 - b.x0).max(b.y1 - b.y0) / FX_ONE / STEP + 1;
+        (0..=reach)
+            .find_map(|ring| {
+                let at =
+                    |x: i32, y: i32| Vec2::new(c.x + x * STEP * FX_ONE, c.y + y * STEP * FX_ONE);
+                (-ring..=ring)
+                    .flat_map(|k| [(k, ring), (k, -ring), (ring, k), (-ring, k)])
+                    .map(|(x, y)| at(x, y))
+                    .filter(|&p| self.open(p))
+                    .min_by_key(|&p| (p - c).len_sq())
+            })
+            .unwrap_or(c)
+    }
+
+    /// The way round a blocker for a walker at `from` heading `dir` to
+    /// `goal`: `dir` itself while nothing is in the way, else along the
+    /// blocker's face, to the goal's side of it or to its nearer corner.
+    fn around(&self, from: Vec2, dir: (i32, i32), goal: Vec2) -> (i32, i32) {
+        let hit = |dx: i32, dy: i32| {
+            let next = Vec2::new(from.x + dx * HUNTER_SPEED, from.y + dy * HUNTER_SPEED);
+            self.blockers.iter().find(|b| b.contains(next))
+        };
+        let along = |at: Fx, to: Fx, lo: Fx, hi: Fx| {
+            if to < lo || (to < hi && at - lo < hi - at) {
+                -1
+            } else {
+                1
+            }
+        };
+        if let Some(b) = hit(dir.0, 0) {
+            (0, along(from.y, goal.y, b.y0, b.y1))
+        } else if let Some(b) = hit(0, dir.1) {
+            (along(from.x, goal.x, b.x0, b.x1), 0)
+        } else {
+            dir
+        }
     }
 
     pub fn centre(&self) -> Vec2 {
@@ -385,14 +432,21 @@ impl PropHuntSession {
 
     fn start_round(&mut self, ev: &mut Vec<HuntEvent>) {
         let hunters = self.hunters_for(self.round);
-        let centre = self.cfg.arena.centre();
+        let spawn = self.cfg.arena.hunter_spawn();
         let scores: Vec<i64> = self.avatars.iter().map(|a| a.score).collect();
         let n = self.cfg.seats.len();
         self.avatars = (0..n)
             .map(|seat| {
                 let hunter = hunters.contains(&seat);
                 let pos = if hunter {
-                    centre
+                    // Side by side where there is room.
+                    let k = hunters.iter().position(|&h| h == seat).unwrap_or(0) as i32;
+                    let beside = Vec2::new(spawn.x + k * 88 * FX_ONE, spawn.y);
+                    if self.cfg.arena.open(beside) {
+                        beside
+                    } else {
+                        spawn
+                    }
                 } else {
                     self.cfg.arena.random_point(&mut self.rng)
                 };
@@ -472,7 +526,12 @@ impl PropHuntSession {
         else {
             return Vec::new();
         };
-        self.avatars[hunter].cooldown = INSPECT_COOLDOWN;
+        self.avatars[hunter].cooldown = match self.cfg.seats[hunter] {
+            SeatKind::Human => INSPECT_COOLDOWN,
+            SeatKind::Ai(AiTier::Novice) => 3 * AI_LOOK_FRAMES,
+            SeatKind::Ai(AiTier::Regular) => 2 * AI_LOOK_FRAMES,
+            SeatKind::Ai(AiTier::Expert) => AI_LOOK_FRAMES,
+        };
         self.checked[hunter].push(t);
         let mut ev = Vec::new();
         match t {
@@ -533,7 +592,7 @@ impl PropHuntSession {
     fn toward(&self, seat: usize, goal: Vec2) -> (i32, i32) {
         let d = goal - self.avatars[seat].pos;
         let step = FX_ONE * 2;
-        (
+        let dir = (
             if d.x > step {
                 1
             } else if d.x < -step {
@@ -548,7 +607,8 @@ impl PropHuntSession {
             } else {
                 0
             },
-        )
+        );
+        self.cfg.arena.around(self.avatars[seat].pos, dir, goal)
     }
 
     /// One AI seat's frame: (walk direction, inspect, taunt).
@@ -572,13 +632,18 @@ impl PropHuntSession {
                             self.cfg.arena.random_point(&mut self.rng)
                         } else {
                             let at = same[self.rng.below(same.len() as u32) as usize];
-                            let r = self.cfg.props[a.prop].radius * 3 * FX_ONE;
-                            let off = Vec2::new(self.rng.range(-r, r), self.rng.range(-r, r));
-                            if self.cfg.arena.open(at + off) {
-                                at + off
-                            } else {
-                                at
-                            }
+                            // Clear of the decoy, so two props are seen.
+                            let near = self.cfg.props[a.prop].radius * 2 * FX_ONE;
+                            let r = near * 2;
+                            (0..16)
+                                .map(|_| {
+                                    at + Vec2::new(self.rng.range(-r, r), self.rng.range(-r, r))
+                                })
+                                .find(|&p| {
+                                    (p - at).len_sq() >= i64::from(near).pow(2)
+                                        && self.cfg.arena.open(p)
+                                })
+                                .unwrap_or(at)
                         };
                         self.avatars[seat].goal = Some(g);
                         g
@@ -602,6 +667,10 @@ impl PropHuntSession {
                 (dir, false, taunt)
             }
             (Role::Hunter, HuntPhase::Hunt { .. }) if !a.out => {
+                // It takes a look round after a check.
+                if a.cooldown > 0 {
+                    return ((0, 0), false, false);
+                }
                 let unchecked: Vec<Target> = self
                     .targets()
                     .into_iter()
@@ -632,7 +701,7 @@ impl PropHuntSession {
                         d / bias
                     })
                     .unwrap();
-                let inspect = self.in_reach(seat, pick).is_some() && a.cooldown == 0;
+                let inspect = self.in_reach(seat, pick).is_some();
                 let dir = if inspect {
                     (0, 0)
                 } else {
@@ -687,13 +756,14 @@ impl PropHuntSession {
                     let count = self.cfg.props.len();
                     let confirm = match self.cfg.seats[seat] {
                         SeatKind::Ai(tier) => {
-                            // Experts pick the prop with the most decoys.
+                            // Experts pick among the props with the most decoys.
                             let p = if tier == AiTier::Expert {
-                                (0..count)
-                                    .max_by_key(|&p| {
-                                        self.cfg.decoys.iter().filter(|d| d.prop == p).count()
-                                    })
-                                    .unwrap()
+                                let decoys =
+                                    |p| self.cfg.decoys.iter().filter(|d| d.prop == p).count();
+                                let most = (0..count).map(decoys).max().unwrap_or(0);
+                                let best: Vec<usize> =
+                                    (0..count).filter(|&p| decoys(p) == most).collect();
+                                best[self.rng.below(best.len() as u32) as usize]
                             } else {
                                 self.rng.below(count as u32) as usize
                             };
@@ -960,6 +1030,22 @@ mod tests {
         let q = a.slide(p, Vec2::new(20 * FX_ONE, 5 * FX_ONE));
         assert_eq!(q, Vec2::new(170 * FX_ONE, 205 * FX_ONE));
         assert!(!a.open(Vec2::new(-1, 0)));
+    }
+
+    #[test]
+    fn hunters_start_on_open_ground_and_ai_walks_round_a_blocker() {
+        let a = cfg(vec![SeatKind::Human; 2]).arena;
+        assert!(!a.open(a.centre()));
+        assert!(a.open(a.hunter_spawn()));
+
+        let mut s = PropHuntSession::new(cfg(vec![SeatKind::Human; 2]));
+        s.avatars[0].pos = Vec2::new(170 * FX_ONE, 200 * FX_ONE);
+        let goal = Vec2::new(230 * FX_ONE, 200 * FX_ONE);
+        for _ in 0..200 {
+            let dir = s.toward(0, goal);
+            s.walk(0, dir);
+        }
+        assert!((s.avatars[0].pos - goal).len_sq() <= i64::from(8 * FX_ONE).pow(2));
     }
 
     #[test]

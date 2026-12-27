@@ -36,27 +36,27 @@
 
 <section class="doc-section" id="contents">
   <h2>Contents</h2>
-  <p>Behind the TOC, two discernable patterns:</p>
+  <p>After the TOC there are two recognisable patterns:</p>
   <ol class="bullets">
     <li>A memory-bus test pattern (alternating bit-walk values used to validate RAM during development).</li>
     <li>Paired random blobs (Inferred: test inputs for the audio / video pipelines).</li>
   </ol>
-  <p>No part of the file is referenced by retail gameplay code; the file is included on disc but never loaded. This is one of the few &ldquo;dead&rdquo; claims in the project that rests on <em>no reference existing</em> rather than on &ldquo;no static caller&rdquo; - see the <a href="../tooling/address-reference-scan.html">address reference scan</a> for the difference.</p>
+  <p>No part of the file is referenced by retail gameplay code; the file is on the disc but never loaded. The evidence is that <em>no reference to it exists</em>, which is stronger than finding “no static caller”; see the <a href="../tooling/address-reference-scan.html">address reference scan</a> for the difference.</p>
 </section>
 
 <section class="doc-section" id="treatment">
   <h2>Use by the tools</h2>
-  <p>Skipped by the categorize pipeline (the sweep that classifies every archive entry by format). Not interesting for either preservation or the engine port - but knowing it is inert saves anyone else from digging through it, and it keeps the <a href="pochi.html">pochi-fill slots</a> company as the disc's other developer-placeholder pattern.</p>
+  <p>The categorize pipeline (the sweep that classifies every archive entry by format) skips the file, because neither preservation nor the engine port needs it. The disc's other developer placeholders are the <a href="pochi.html">pochi-fill slots</a>.</p>
 </section>
 
 <section class="doc-section" id="annex">
   <h2>Patcher annex</h2>
-  <p>Because nothing reads it, <code>DMY.DAT</code> is the largest stretch of the disc a patch can overwrite without breaking anything. The <a href="../tooling/randomizer.html">patcher</a>'s equipment editor uses it when a rebuilt <a href="battle-data-pack-items.html#parking-the-records-in-dmydat">player battle file</a> outgrows its <code>PROT.DAT</code> slot - a weapon model transplanted into another character's file, or the Super Arts Pack's animation block.</p>
-  <p>The file's first <code>0x8000</code> bytes (header, <code>record[0]</code>, descriptor table) stay in the PROT entry; the grown slot region is parked here, with the descriptor offsets pointing into <code>DMY.DAT</code>. The retail loader streams by offset from the entry's start LBA and never bounds a file by its TOC span, so it follows the offsets across without modification.</p>
+  <p>Because nothing reads it, <code>DMY.DAT</code> is the largest part of the disc that a patch can overwrite safely. The <a href="../tooling/randomizer.html">patcher</a>'s equipment editor uses it when a rebuilt <a href="battle-data-pack-items.html#parking-the-records-in-dmydat">player battle file</a> outgrows its <code>PROT.DAT</code> slot - a weapon model transplanted into another character's file, or the Super Arts Pack's animation block.</p>
+  <p>The file's first <code>0x8000</code> bytes (header, <code>record[0]</code>, descriptor table) stay in the PROT entry; the enlarged slot region is stored here, with the descriptor offsets pointing into <code>DMY.DAT</code>. The retail loader streams by offset from the entry's start LBA and never checks a file against its TOC span, so it follows the offsets without modification.</p>
   <ul class="bullets">
-    <li>A bump-allocator marker (<code>LGAX</code>, version, sectors used) in the file's last sector records what an earlier patch already placed, so a second patch of the same disc allocates past the first.</li>
+    <li>A bump-allocator marker (<code>LGAX</code>, version, sectors used) in the file's last sector records what an earlier patch already stored, so a second patch of the same disc allocates after the first.</li>
     <li>The first sector (its own offset table) is left alone so the archive still parses.</li>
-    <li>The image keeps its size, so a PPF carries the annex.</li>
+    <li>The image keeps its size, so a PPF patch can include the added data.</li>
   </ul>
 </section>
 

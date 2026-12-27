@@ -162,7 +162,36 @@ pub struct TitleSession {
     entry_wash: i32,
     /// The audio level the last tick stored ([`Self::music_level`]).
     level: Option<u8>,
+    /// Whether the disc reads around the attract movie hold the screen as
+    /// long as retail's do ([`Self::set_load_holds`]).
+    load_holds: bool,
+    /// Frames of black left ahead of the attract movie's first picture.
+    movie_wait: u16,
+    /// Frames of white left behind the attract movie, ahead of the wash.
+    card_init_wait: u16,
 }
+
+/// Black vsyncs between the frame that stores mode `0x1A` and the attract
+/// movie's start: the movie overlay's read, the file lookup and the seek. A
+/// PCSX-Redux film of the title left alone reads mode `0x1A` from row `946`
+/// and shows the movie's third picture on row `1020`, which puts the start of
+/// its track on row `1006` (`movie_frame_at`'s picture lag and two frames).
+///
+/// REF: FUN_801CEA3C, FUN_801CF098
+pub const ATTRACT_MOVIE_WAIT_VSYNCS: u16 = 59;
+
+/// Vsyncs of game mode `0x16`, CARD INIT, behind the attract movie. The movie
+/// dispatch leaves the whole frame white for it: its `fmv_id 0` arm clears
+/// `0x1E0 x 0x1E8` with `0xFF, 0xFF, 0xFF` and raises the entry word to `2`
+/// (`0x801CECE8..0x801CEDD0`). Played out and skipped alike, two films read
+/// `102`, and open the title theme on the last.
+///
+/// REF: FUN_801CEA3C
+pub const ATTRACT_CARD_INIT_VSYNCS: u16 = 102;
+
+/// Vsyncs of game mode `0x17` behind it before the wash's level falls: the
+/// title's overlay is resident, so its `Init` reads nothing.
+pub const ATTRACT_TITLE_INIT_VSYNCS: u16 = 3;
 
 impl TitleSession {
     pub fn new() -> Self {
@@ -175,7 +204,23 @@ impl TitleSession {
             tick: Self::cold_boot_tick(),
             entry_wash: 0,
             level: None,
+            load_holds: false,
+            movie_wait: 0,
+            card_init_wait: 0,
         }
+    }
+
+    /// Whether the disc reads around the attract movie hold the screen
+    /// ([`ATTRACT_MOVIE_WAIT_VSYNCS`], [`ATTRACT_CARD_INIT_VSYNCS`]), as in
+    /// the retail-faithful mode, or take no time.
+    pub fn set_load_holds(&mut self, hold: bool) {
+        self.load_holds = hold;
+    }
+
+    /// Whether this tick was CARD INIT's last behind the attract movie: it
+    /// opens the title theme on it.
+    pub fn theme_due(&self) -> bool {
+        self.card_init_wait == ATTRACT_TITLE_INIT_VSYNCS + 1
     }
 
     /// The title as retail's front end enters it, opened on `row`: the menu
@@ -281,8 +326,12 @@ impl TitleSession {
 
     /// The brightness the card draws at: `0x80` at rest, falling to black
     /// over the last sixteen frames of the attract countdown
-    /// ([`crate::title_overlay::backdrop_shade`]).
+    /// ([`crate::title_overlay::backdrop_shade`]), and black from there to the
+    /// movie's first picture.
     pub fn card_shade(&self) -> u8 {
+        if matches!(self.phase, TitlePhase::Attract { .. }) {
+            return 0;
+        }
         crate::title_overlay::backdrop_shade(1, self.menu.countdown, 0, 0).unwrap_or(0)
     }
 
@@ -330,6 +379,10 @@ impl TitleSession {
     pub fn tick(&mut self, input: TitleInput) -> Vec<TitleEvent> {
         let mut events = Vec::new();
         self.level = None;
+        if self.card_init_wait > 0 {
+            self.card_init_wait -= 1;
+            return events;
+        }
         // `AttractDelay` under the entry wash: the level drains and nothing
         // reads the pad. The frame that finds it spent stores `AttractIdle`
         // and re-arms the countdown (`0x801DDABC..0x801DDAD4`); the menu is
@@ -405,6 +458,9 @@ impl TitleSession {
                                     fmv_id: crate::title_overlay::ATTRACT_FMV_ID,
                                     playing: false,
                                 };
+                                if self.load_holds {
+                                    self.movie_wait = ATTRACT_MOVIE_WAIT_VSYNCS;
+                                }
                             }
                             // Re-arm either way; with the flag off there
                             // is nothing to hand the screen to and the
@@ -417,15 +473,15 @@ impl TitleSession {
             }
             // The movie owns the screen; the session freezes until the
             // host calls `finish_attract`.
-            TitlePhase::Attract { .. } => {}
+            TitlePhase::Attract { .. } => self.movie_wait = self.movie_wait.saturating_sub(1),
             TitlePhase::Done(_) => {}
         }
         events
     }
 
     /// The `fmv_id` waiting for a host to pick up, or `None` when the
-    /// session is not in [`TitlePhase::Attract`] or a host already took
-    /// it. Always [`ATTRACT_FMV_ID`] on retail.
+    /// session is not in [`TitlePhase::Attract`], the movie's load still
+    /// holds the screen, or a host already took it. Always [`ATTRACT_FMV_ID`] on retail.
     ///
     /// [`ATTRACT_FMV_ID`]: crate::title_overlay::ATTRACT_FMV_ID
     pub fn attract_pending(&self) -> Option<i16> {
@@ -433,7 +489,7 @@ impl TitleSession {
             TitlePhase::Attract {
                 fmv_id,
                 playing: false,
-            } => Some(fmv_id),
+            } if self.movie_wait == 0 => Some(fmv_id),
             _ => None,
         }
     }
@@ -477,7 +533,16 @@ impl TitleSession {
             self.tick = Self::cold_boot_tick();
             self.phase = TitlePhase::MainMenu { cursor: row };
             self.entry_wash = crate::title_overlay::ATTRACT_DELAY_SEED;
+            if self.load_holds {
+                self.card_init_wait = ATTRACT_CARD_INIT_VSYNCS + ATTRACT_TITLE_INIT_VSYNCS;
+            }
         }
+    }
+
+    /// Stand the menu on a running title's own words, for a harness: the
+    /// attract countdown `_DAT_801EF16C`.
+    pub fn seat_countdown(&mut self, countdown: i32) {
+        self.menu.countdown = countdown;
     }
 
     /// Pack a [`TitleInput`] into the two pad words the ported menu

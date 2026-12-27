@@ -269,8 +269,9 @@ fn the_sample_pack_journal_lists_its_chain_and_challenge() {
     );
     assert_eq!(j.quests[0].objectives.len(), next.objectives.len());
     let toasts = drain_toasts(&mut w);
+    // The first quest was done before its start could be shown, so only its
+    // completion is.
     for t in [
-        format!("Quest started: {}", first.title),
         format!("Quest complete: {}", first.title),
         format!("Quest started: {}", next.title),
     ] {
@@ -401,7 +402,12 @@ fn a_challenge_event_arms_and_starts_its_fight_or_says_why_not() {
         w.expansion.quests.challenge.as_ref().map(|c| c.id.as_str()),
         Some("sprint")
     );
-    assert_eq!(drain_toasts(&mut w), ["Challenge ready: Sprint"]);
+    // The screen is on its way into the fight, so the notice waits.
+    assert_eq!(w.expansion_toast(), None);
+    assert_eq!(
+        w.expansion.toasts.current(),
+        Some("Challenge ready: Sprint")
+    );
 }
 
 #[test]
@@ -554,11 +560,15 @@ fn a_press_zone_fires_on_the_button_and_a_toast_event_shows_the_first_page() {
 
     // Facing it from the next tile fires it too; facing away does not.
     stand_on(&mut w, 1, 1);
-    let facing_at = (0..8u16).find(|&s| {
-        w.actors[0].move_state.render_26 = ((s * 0x200 + 0x800) & 0xfff) as i16;
-        w.expansion_press_triggers()
-    });
-    assert!(facing_at.is_some(), "some facing reaches the next tile");
+    // So does a facing one compass point off it: a hero who walks into the
+    // thing slides along it and turns.
+    let facings = (0..8u16)
+        .filter(|&s| {
+            w.actors[0].move_state.render_26 = ((s * 0x200 + 0x800) & 0xfff) as i16;
+            w.expansion_press_triggers()
+        })
+        .count();
+    assert_eq!(facings, 3, "straight at it and a point to either side");
     stand_on(&mut w, 4, 2);
     assert!(
         (0..8u16).all(|s| {
@@ -633,4 +643,56 @@ fn a_save_made_with_a_pack_set_goes_on_when_the_set_is_reordered() {
         .expect("activates");
     assert_eq!(w.expansion_toast(), None);
     assert_eq!(quests(&w), ["a_quest", "b_quest"]);
+}
+
+/// Quest, item and card notices show over the walked field alone: under a
+/// game or a fight they wait with their time stopped.
+#[test]
+fn a_notice_waits_under_a_game_and_a_fight() {
+    let mut w = field_world(10);
+    w.activate_expansion(challenge_pack()).unwrap();
+    w.expansion.toasts.push("Got it".into());
+    for mode in [SceneMode::Expansion, SceneMode::Battle, SceneMode::Fishing] {
+        w.mode = mode;
+        assert!(w.expansion_notices_wait(), "{mode:?}");
+        assert_eq!(w.expansion_toast(), None, "{mode:?}");
+    }
+    w.mode = SceneMode::Field;
+    assert!(!w.expansion_notices_wait());
+    assert_eq!(w.expansion_toast(), Some("Got it"));
+}
+
+/// Sitting down at a poker table asks the purse for the buy-in.
+#[test]
+fn a_poker_seat_asks_for_its_buy_in() {
+    let mut w = field_world(10);
+    w.activate_expansion(sample_pack()).unwrap();
+    drain_toasts(&mut w);
+    w.party.money = 4_999;
+    assert!(!w.sit_at_pack_mode("tower-high-table"));
+    assert_eq!(w.mode, SceneMode::Field);
+    assert_eq!(
+        drain_toasts(&mut w),
+        ["A seat costs 5000 gold. You have 4999."]
+    );
+    w.party.money = 5_000;
+    assert!(w.sit_at_pack_mode("tower-high-table"));
+    assert_eq!(w.mode, SceneMode::Expansion);
+}
+
+/// What a map names `gone` leaves once its conditions hold, and an empty
+/// table never does.
+#[test]
+fn a_gone_condition_needs_naming_and_holding() {
+    use legaia_expansion_format::quest::Prerequisites;
+    let mut w = field_world(10);
+    w.activate_expansion(challenge_pack()).unwrap();
+    let gone = Prerequisites {
+        flags: vec!["beaten".into()],
+        ..Default::default()
+    };
+    assert!(!w.expansion_gone(&Prerequisites::default()));
+    assert!(!w.expansion_gone(&gone));
+    w.expansion_notify(QuestEvent::FlagSet("beaten".into()));
+    assert!(w.expansion_gone(&gone));
 }

@@ -279,8 +279,8 @@ def main():
     ap.add_argument("--bless", action="store_true", help="write the committed baseline (the better of it and the measurement)")
     ap.add_argument("--play-cost", action="store_true",
                     help="run the frame-cost model on its own price, as play does, instead of anchored on the "
-                         "state's measured frames; the committed baselines hold the anchored runs, so only "
-                         "--propose takes it with them")
+                         "state's measured frames; a baseline names the run it holds (`play_cost`) and "
+                         "is checked against that one alone")
     ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
@@ -290,14 +290,19 @@ def main():
     label = baseline.stem.removesuffix("-baseline") + "-films"
     if a.propose and Path(a.propose).resolve() == baseline.resolve():
         sys.exit("--propose writes a candidate; --bless writes the committed baseline")
-    if a.play_cost and (a.check or a.bless):
-        ap.error("--play-cost reads against no committed baseline: they hold the anchored runs")
     ratchet = a.check or a.propose or a.bless
     if ratchet:
         a.no_retail = True
     if a.check and not baseline.exists():
         print(f"[skip] {baseline.name} is not committed; --propose writes a candidate")
         return 0
+    committed = json.loads(baseline.read_text()) if ratchet and baseline.exists() else {"films": {}}
+    # A baseline names the run its rows were taken on; the other run's rows are no better or worse.
+    holds_play = bool(committed.get("play_cost"))
+    if holds_play != a.play_cost and committed["films"]:
+        if a.check:
+            ap.error(f"{baseline.name} holds the {'--play-cost' if holds_play else 'anchored'} runs")
+        committed = {"films": {}}
     only = set(a.only.split(",")) if a.only else None
     todo = [f for f in films(a.set) if not only or f[0] in only]
     names = [f[0] for f in todo]
@@ -342,7 +347,7 @@ def main():
         Path(a.json).write_text(json.dumps(doc, indent=1) + "\n")
     if not ratchet:
         return 0
-    full = json.loads(baseline.read_text())["films"] if baseline.exists() else {}
+    full = committed["films"]
     base = {k: v for k, v in full.items() if k in names}
     failures, rises = compare(base, rows, errors, names)
     print(f"[{label}] {len(rows)} of {len(names)} films measured, {len(base)} baselined; "
@@ -353,7 +358,8 @@ def main():
         print(f"  [above] {line}")
     if a.propose or a.bless:
         target = baseline if a.bless else Path(a.propose)
-        target.write_text(json.dumps({"films": propose(full, rows)}, indent=2) + "\n")
+        found = ({"play_cost": True} if a.play_cost else {}) | {"films": propose(full, rows)}
+        target.write_text(json.dumps(found, indent=2) + "\n")
         print(f"[{'bless' if a.bless else 'propose'}] {target}")
     return 1 if (a.check and failures) else 0
 

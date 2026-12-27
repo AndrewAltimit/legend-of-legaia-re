@@ -6,13 +6,13 @@ This is the directory of the main Ghidra-traced functions in Legaia's runtime. T
 
 Every row is `| Address | Role |`, grouped into sections by subsystem. The conventions are:
 
-- **A bare hex address is a function entry point** (`8001A55C`, no `0x` prefix). Rows for things that are *not* function entries carry a `0x` prefix and say what they are - `0x8007326C` (data), `0x801DDCCC` (instruction), `0x801DFC3C` (branch target). Search on the digits alone: prose elsewhere in the corpus writes the same address as `FUN_8001a55c`, in the other case.
+- **A bare hex address is a function entry point** (`8001A55C`, no `0x` prefix). Rows for things that are *not* function entries have a `0x` prefix and say what they are - `0x8007326C` (data), `0x801DDCCC` (instruction), `0x801DFC3C` (branch target). Search on the digits alone: prose elsewhere in the corpus writes the same address as `FUN_8001a55c`, in the other case.
 - **Each entry has a Ghidra dump** under `ghidra/scripts/funcs/<addr>.txt` - read it for the canonical disassembly and decompiled C. The dumps are gitignored (they are Sony-derived) and regenerable from the Ghidra project; see [`tooling/ghidra.md`](../tooling/ghidra.md).
-- **Functions at `0x801C0000+` are RAM-loaded overlays**, dumped as `overlay_<label>_<addr>.txt`. Several overlays share that address window, so one address can name a *different function* depending on which overlay was resident when the dump was taken. If a row's description does not match the code, check first that the dump is of the right overlay.
+- **Functions at `0x801C0000+` are RAM-loaded overlays**, dumped as `overlay_<label>_<addr>.txt`. Several overlays share that address window, so one address can name a *different function* depending on which overlay was loaded when the dump was taken. If a row's description does not match the code, check first that the dump is of the right overlay.
 - A row marked **[details ↓]** links to a longer description in the Function details section at the bottom of its page.
 - Some addresses printed in the dumps do not exist at runtime. The printed address depends on the load base given to Ghidra at import, so a dump can show real code beside an address no runtime image uses. Before treating an unfamiliar `0x801E…`/`0x8020…` address as a new function, check [`overlay-va-aliases.md`](overlay-va-aliases.md), which lists the measured offsets and the corrected addresses for the known cases.
 
-- PROT 0896 has no rows. The image links at `0x801D4DF0` (the base is recovered from its own call graph, not from a capture), but nothing on the disc calls into it, zero of its 322 SCUS-range calls land on a `SCUS_942.54` function entry, and no dump was taken at that base. Its roughly fifty function entries therefore have addresses and no descriptions. A `overlay_0896_*` filename in the dump corpus is usually another image's bytes; see [`overlay-va-aliases.md`](overlay-va-aliases.md#prot-0896-two-programs-one-law-each).
+- PROT 0896 has no rows. The image links at `0x801D4DF0` (the base is recovered from its own call graph, not from a capture), but nothing on the disc calls into it, none of its 322 SCUS-range calls reaches a `SCUS_942.54` function entry, and no dump was taken at that base. Its roughly fifty function entries therefore have addresses and no descriptions. A `overlay_0896_*` filename in the dump corpus is usually another image's bytes; see [`overlay-va-aliases.md`](overlay-va-aliases.md#prot-0896-two-programs-one-law-each).
 
 This directory covers the functions that other pages refer to; an address missing here is not necessarily unknown. [`tooling/port-catalog.md`](../tooling/port-catalog.md) tracks per-function dumped / documented / ported status across the whole corpus.
 
@@ -20,11 +20,11 @@ This directory covers the functions that other pages refer to; an address missin
 
 | Page | Covers |
 |---|---|
-| [`functions/asset-loading.md`](functions/asset-loading.md) | Asset loading + dispatch; per-stage asset table machinery; disc / loader chain; scene / stage init (mode-0x02 loader callees). |
+| [`functions/asset-loading.md`](functions/asset-loading.md) | Asset loading + dispatch; per-stage asset tables; disc / loader chain; scene / stage init (mode-0x02 loader callees). |
 | [`functions/runtime-libs.md`](functions/runtime-libs.md) | PSX runtime / standard libraries (libgte, BIOS veneers); CD / file-system (libcd-style); helpers; static actor templates (the 24-byte records whose tick pointer is a routine's only reference); stub helpers. |
 | [`functions/game-modes.md`](functions/game-modes.md) | Input + debug subsystem; move / animation subsystem; game-mode state machine; title overlay. |
 | [`functions/battle.md`](functions/battle.md) | Battle subsystem; slot-B summon / cast modules (PROT 0903..0966), whose two tick-body families have a section each - [the eleven player-Seru bodies](functions/battle.md#the-eleven-player-seru-tick-bodies) and [the fourteen trampoline-reached arms](functions/battle.md#the-fourteen-trampoline-reached-arms); boot / `init.pak` overlay (PROT 0895); on-screen elements (HUD + 2D sprite/effect list); per-frame draw; sparring-tutorial overlay (PROT 0967); command-block persistence + target menu (overlay 0898); field->battle transition overlay; unreferenced SCUS entry points. |
-| [`functions/cast-modules.md`](functions/cast-modules.md) | Slot-B cast / summon module band (PROT 0903..0966) - the addresses that are **not** entries: each image's own data tail, and the neighbour's bytes every image ends in. Entry rows stay on `functions/battle.md`. |
+| [`functions/cast-modules.md`](functions/cast-modules.md) | Slot-B cast / summon module band (PROT 0903..0966) - the addresses that are **not** entries: each image's data tail, and the bytes of the next image at the end of every image. Entry rows stay on `functions/battle.md`. |
 | [`functions/script-vms.md`](functions/script-vms.md) | Script VMs; field-locomotion math helpers. |
 | [`functions/renderer.md`](functions/renderer.md) | Renderer; renderer / GPU primitives; ANM animation container; MES / dialog text interpreter; dialog-overlay actor-frame helpers. |
 | [`functions/audio.md`](functions/audio.md) | Audio - the libsnd / libspu stack, SsAPI sequencer, SPU transfer engine, XA streaming. |
@@ -57,8 +57,8 @@ This directory covers the functions that other pages refer to; an address missin
 
 ## See also
 
-- [`docs/subsystems/script-vm.md`](../subsystems/script-vm.md) - the field/event VM dispatcher (`FUN_801DE840`) anchoring many of these entries.
+- [`docs/subsystems/script-vm.md`](../subsystems/script-vm.md) - the field/event VM dispatcher (`FUN_801DE840`), which calls many of these functions.
 - [`docs/subsystems/battle-action.md`](../subsystems/battle-action.md) - the battle-action SM (`FUN_801E295C`) and its helpers.
 - [`docs/reference/memory-map.md`](memory-map.md) - the RAM globals these functions read and write.
-- [`docs/tooling/ghidra.md`](../tooling/ghidra.md) - how the dumps backing this directory are produced.
+- [`docs/tooling/ghidra.md`](../tooling/ghidra.md) - how the dumps behind this directory are produced.
 - [`docs/reference/overlay-va-aliases.md`](overlay-va-aliases.md) - the measured VA-offset aliases in the dump corpus, and which printed addresses are phantoms.

@@ -70,7 +70,7 @@ The caster and the victim are never on screen together. Arm 0 hides every party 
 
 ### The blade
 
-Arms 2 to 4 keep a moving point in `0x801F7B48` and seat the blade's two sides around it, `96` units across its heading: once on arm 2, and on every pass of arms 3 and 4 whether held or not. The host seats them once a battle frame, as it does PROT 0962's rays, so the trail's density follows the frame step. Retail's recording runs these arms at step `4` ([the capture table](../battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)). Arm 3's shot closes on the victim as the countdown falls.
+Arms 2 to 4 keep a moving point in `0x801F7B48` and seat the blade's two sides around it, `96` units across its heading: once on arm 2, and on every pass of arms 3 and 4, including held ones. The host seats them once a battle frame, as it does PROT 0962's rays, so the trail's density follows the frame step. Retail's recording runs these arms at step `4` ([the capture table](../battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)). Arm 3's shot closes on the victim as the countdown falls.
 
 The newest pair of sides sits on the shot's focus. Arm 3 drains the word by the whole pass's `scalar * delta` in one `subu` and only then works out the focus and the blade on it (`0x801F70FC..0x801F7398`). The port therefore seats the blade from the pass's last tick, one set a pass, the pass that leaves the arm included (`CaptureCamArm::spawns_at_pass_end` for arms 3 and 4, `World::module_tick_closes_pass`).
 

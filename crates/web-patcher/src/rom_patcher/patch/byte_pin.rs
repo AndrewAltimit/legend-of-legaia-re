@@ -190,12 +190,12 @@ const PINS: &[(&str, &str, &str)] = &[
     (
         "everything",
         "f970713ee3e0163657c7cfdfa4a82e2181ecee6906c8b102a059f7f9ae8426ae",
-        "86d1209011e8b7cca92667c035bb8c03b63a6671a8f54b4a77da85be4fdd245b",
+        "ce848d60c4e7d97db6bdc7b995a8925471bc9f0b9a83eddfa03ea342033eb502",
     ),
     (
         "challenge",
         "2f83096eb0c25581941de74766e3463ae943e6d9b2843fa2aa449a41ca76c331",
-        "0591be89876fb1391e0a384f04b15b9603ac738882b2deea8546782714556a7c",
+        "d2613f310a24a0d55c1bd34f9e94ccf25a6a1b1b18dfc02ad13aa928a7a8611a",
     ),
     (
         "party",

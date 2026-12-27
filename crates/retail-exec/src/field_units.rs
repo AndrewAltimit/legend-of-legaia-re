@@ -465,7 +465,7 @@ pub fn field_units(state: &PcsxState) -> Result<BTreeMap<&'static str, PassUnits
     run.cpu.mark_log.clear();
     let f = run.frame()?;
     let log = std::mem::take(&mut run.cpu.mark_log);
-    let ground_in_decoration = f.of(0x801F_6D48).cycles_pcsx() + f.of(GROUND_ALT).cycles_pcsx();
+    let ground_in_decoration = f.of(0x801F_6D48).clock + f.of(GROUND_ALT).clock;
     let mut out = BTreeMap::new();
     for p in PASSES {
         let mut slice = Vec::new();
@@ -485,7 +485,7 @@ pub fn field_units(state: &PcsxState) -> Result<BTreeMap<&'static str, PassUnits
         }
         let mut pu = PassUnits {
             calls,
-            total: f.of(p.entry).cycles_pcsx()
+            total: f.of(p.entry).clock
                 - if p.name == "decoration" {
                     ground_in_decoration
                 } else {

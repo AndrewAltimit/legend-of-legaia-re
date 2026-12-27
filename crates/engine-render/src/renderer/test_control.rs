@@ -32,15 +32,14 @@ impl Renderer {
     /// first call and stays so, and no earlier: a driver may lay a readable
     /// surface out differently. An error where the surface cannot be read.
     pub fn ask_presented(&mut self) -> Result<()> {
-        let surface = self.surface.as_ref().context("no surface")?;
+        anyhow::ensure!(self.surface.is_some(), "no surface");
         anyhow::ensure!(
             READABLE.load(Ordering::Relaxed),
             "this display's surface cannot be read back"
         );
         if !self.config.usage.contains(wgpu::TextureUsages::COPY_SRC) {
             self.config.usage |= wgpu::TextureUsages::COPY_SRC;
-            let _driver = pipes::driver_lock();
-            surface.configure(&self.device, &self.config);
+            self.configure_surface();
         }
         self.presented_copy.got.take();
         self.presented_copy.asked.set(true);

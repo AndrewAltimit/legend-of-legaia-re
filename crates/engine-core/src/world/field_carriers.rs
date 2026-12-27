@@ -44,6 +44,7 @@ impl World {
         self.npcs.landed_ticks.clear();
         self.npcs.talk_player_landed = None;
         self.npcs.talk_handed_at = None;
+        self.npcs.talk_passed_at = None;
         self.props.walk_touch.clear();
         self.props.boss_stagers.clear();
         self.props.active_walk_touch = None;
@@ -831,13 +832,21 @@ impl World {
     /// `conc`'s shop counters (`P1[43]`..`P1[46]`) open their boxes a frame
     /// behind a direct touch.
     ///
-    /// REF: FUN_8002519C, FUN_8003BC08 (0x8003BD10..0x8003BD38)
+    /// A speaker behind its proxy is reached on the same walk. The proxy's
+    /// own section can put it there: a seat op links the actor back at the
+    /// list's tail (`jiji`'s flat `14` seats `13` by `A3 0D 3F 51`).
+    ///
+    /// REF: FUN_8002519C, FUN_8003BC08 (0x8003BD10..0x8003BD38), FUN_801D81E0
     pub(crate) fn note_talk_hand_off(&mut self, speaker: u8, at: (i16, i16)) {
         let proxy = self
             .touched_talk_proxy(speaker, at)
-            .filter(|&proxy| self.actor_list_key(speaker) < self.actor_list_key(proxy))
             .filter(|_| self.clock.game_tick_live);
-        self.npcs.talk_handed_at = proxy.map(|proxy| (self.frame, proxy));
+        let ahead =
+            proxy.is_some_and(|proxy| self.actor_list_key(speaker) < self.actor_list_key(proxy));
+        self.npcs.talk_handed_at = proxy.filter(|_| ahead).map(|proxy| (self.frame, proxy));
+        self.npcs.talk_passed_at = proxy
+            .filter(|_| !ahead)
+            .map(|proxy| (self.frame, self.ambient_channels_between(proxy, speaker)));
     }
 
     /// The ops a touched talk proxy's section aims at other actors ahead of

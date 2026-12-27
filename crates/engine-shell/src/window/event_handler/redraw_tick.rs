@@ -46,7 +46,13 @@ impl PlayWindowApp {
         if self.screenshot.is_none()
             && let Some(out) = self.session.audio.as_ref()
         {
-            out.follow_game(ticks, true);
+            // A frame that blocks stops the sound of a game that stands still;
+            // the title's music plays on through one.
+            let in_game = !matches!(
+                self.boot_ui,
+                BootUiState::FrontEnd(_) | BootUiState::Continue(_) | BootUiState::RunRules
+            );
+            out.follow_game(ticks, in_game);
         }
         if let Some(line) = self.pacing.frame(ticks, self.sim_stepper.locked_quantum()) {
             log::debug!("{line}");
@@ -325,6 +331,10 @@ impl PlayWindowApp {
                 (first_tick_pad, held_pad)
             } else {
                 let takes = self.screen_gate.step(first_tick_pad, run_ticks);
+                legaia_engine_session::run_rules::show_gate_on_run_rules(
+                    &mut self.session.host.world,
+                    &self.screen_gate,
+                );
                 (takes, held_pad & takes)
             };
         // A display faster than the 60 Hz sim redraws between two ticks, and
@@ -1003,6 +1013,28 @@ impl PlayWindowApp {
             self.session.host.world.arm_retail_step_track();
             self.session.host.world.arm_retail_rand_track();
         }
+        // `LEGAIA_SEAT_CAST_MONSTER_HP`: the recorder writes this HP into
+        // every living monster as the recording opens (`--monster-hp`). One
+        // the write lowers takes it here, not from the fight's start: Cort's
+        // Mystic Shield breaks on the pass that reads it.
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| sc.cast_monster_hp.get().is_some())
+            && self.cast_step_track_begins()
+            && let Some(hp) = self
+                .screenshot
+                .as_ref()
+                .and_then(|sc| sc.cast_monster_hp.take())
+        {
+            let world = &mut self.session.host.world;
+            let party = world.party.party_count as usize;
+            for a in world.actors.iter_mut().skip(party) {
+                if a.battle_monster_id.is_some() && a.battle.hp > hp {
+                    a.battle.hp = hp;
+                }
+            }
+        }
     }
 
     /// Where a step track opens. `LEGAIA_DIAG_CAST_STEP_ARM=state,phase,word`
@@ -1532,6 +1564,8 @@ impl PlayWindowApp {
         self.seat_gate_rand();
         #[cfg(feature = "oracles")]
         self.seat_film_score();
+        #[cfg(feature = "oracles")]
+        self.seat_state_track();
         self.seat_strike_deal();
         self.diag_walk_poke();
         match self.session.tick() {
@@ -1547,6 +1581,20 @@ impl PlayWindowApp {
             }
             Ok(_) => {}
             Err(e) => log::error!("session tick: {e:#}"),
+        }
+        if let Some((turns_taken, outcome)) = self.screenshot.as_ref().and_then(|sc| sc.dome_leg) {
+            let world = &mut self.session.host.world;
+            // Behind the step, as the headless seed decides it. The hub's
+            // first visit ends with the leg, so this lands once.
+            if world.minigames.muscle_dome.is_some()
+                && world.minigames.muscle_hub.first_visit.is_some()
+            {
+                world.seat_decided_muscle_leg(legaia_engine_minigames::muscle_dome::LegReport {
+                    survived: true,
+                    outcome,
+                    turns_taken,
+                });
+            }
         }
         #[cfg(feature = "oracles")]
         if let Some(film) = self.film_window.as_mut() {

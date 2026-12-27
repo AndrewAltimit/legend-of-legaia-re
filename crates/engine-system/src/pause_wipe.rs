@@ -48,12 +48,6 @@ pub const PAUSE_WIPE_STEP: i32 = 10;
 /// mode (`WorldToggles::skip_load_holds` off).
 pub const LOAD_HOLD_OPEN_VSYNCS: u16 = 60;
 
-/// Of those, the vsyncs the last field frame stays on the screen before
-/// the display goes black: game mode `0x17` arrives at vsync `42`, `14`
-/// after the spawning pass, and the filmed frame holds the level-`160`
-/// curtain until then.
-pub const LOAD_HOLD_LAST_FRAME_VSYNCS: u16 = 14;
-
 /// Vsyncs from the closing press to the field's return while retail
 /// reloads the field overlay: over `conc` Circle's edge reads at vsync `251`
 /// and game mode `3` returns at `331`; the menu's windows slide out over the
@@ -91,10 +85,12 @@ pub enum PauseWipe {
     /// Phase `4`: the menu has closed and the field is brightening.
     Closing { level: i32, vsyncs: u8 },
     /// The menu has spawned and its overlay is loading
-    /// ([`LOAD_HOLD_OPEN_VSYNCS`]): the field is stopped, its last frame
-    /// stands under the curtain and then the screen is black; the menu
-    /// takes no input. `held` counts the vsyncs so far.
-    Loading { level: i32, held: u16 },
+    /// ([`LOAD_HOLD_OPEN_VSYNCS`]): the field is stopped and the screen is
+    /// black, for the `CARD INIT` handler sets the display up afresh ahead of
+    /// the read (`FUN_8002574C`: `FUN_8001DAF8`, `FUN_8001763C`), so the last
+    /// field frame's curtain is never shown. The menu takes no input. `held`
+    /// counts the vsyncs so far.
+    Loading { held: u16 },
     /// The menu has closed and the field overlay is loading
     /// ([`LOAD_HOLD_CLOSE_VSYNCS`]): black, the field stopped. `left`
     /// counts down to the lifting ramp.
@@ -127,11 +123,8 @@ impl PauseWipe {
     /// opens a game frame after it ([`PauseWipe::Spawning`]): `ran` is the
     /// vsyncs since the pass.
     pub fn hold_for_load(&mut self, ran: u8) {
-        if let PauseWipe::Opening { level, .. } = *self
-            && self.menu_spawned()
-        {
+        if matches!(self, PauseWipe::Opening { .. }) && self.menu_spawned() {
             *self = PauseWipe::Loading {
-                level,
                 held: u16::from(ran),
             };
         }
@@ -141,7 +134,7 @@ impl PauseWipe {
     /// ([`PauseWipe::Loading`]) to a recording's. `ends` is whether the menu's
     /// first pass has drawn by this vsync there. A no-op outside the load.
     pub fn seat_load(&mut self, ends: bool) {
-        if let PauseWipe::Loading { held, .. } = self {
+        if let PauseWipe::Loading { held } = self {
             *held = if ends {
                 LOAD_HOLD_OPEN_VSYNCS - 1
             } else {
@@ -239,11 +232,8 @@ impl PauseWipe {
                 level: level - step,
                 vsyncs: 0,
             },
-            PauseWipe::Loading { level, held } if held + 1 < LOAD_HOLD_OPEN_VSYNCS => {
-                PauseWipe::Loading {
-                    level,
-                    held: held + 1,
-                }
+            PauseWipe::Loading { held } if held + 1 < LOAD_HOLD_OPEN_VSYNCS => {
+                PauseWipe::Loading { held: held + 1 }
             }
             PauseWipe::Loading { .. } => PauseWipe::Opening {
                 level: PAUSE_WIPE_FULL,
@@ -280,8 +270,6 @@ impl PauseWipe {
             PauseWipe::Spawning { level, .. } => level,
             PauseWipe::Closing { level, .. } => level,
             PauseWipe::Picking { .. } => 0,
-            // The frame after the spawning pass, one pass on, then black.
-            PauseWipe::Loading { level, held } if held < LOAD_HOLD_LAST_FRAME_VSYNCS => level,
             PauseWipe::Loading { .. } | PauseWipe::Reloading { .. } => PAUSE_WIPE_FULL,
             _ => return None,
         };
@@ -382,7 +370,7 @@ mod tests {
     }
 
     /// Retail-faithful holds: the spawned menu waits out the overlay load
-    /// (the last field frame, then black), and a close holds black for the
+    /// in black, and a close holds black for the
     /// field's reload before the lifting ramp.
     #[test]
     fn the_load_holds_keep_the_menu_off_and_the_screen_dark() {
@@ -393,7 +381,7 @@ mod tests {
         }
         w.hold_for_load(2);
         assert!(!w.menu_spawned());
-        assert_eq!(w.curtain_level(), Some(160));
+        assert_eq!(w.curtain_level(), Some(PAUSE_WIPE_FULL as u8));
         let mut n = 2;
         while !w.menu_spawned() {
             w.tick(2);

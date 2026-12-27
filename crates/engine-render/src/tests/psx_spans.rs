@@ -697,3 +697,87 @@ fn a_tile_across_the_whole_screen_range_steps_its_texels_as_the_emulator() {
         assert_eq!((at(2), at(3)), (u, v), "({x}, {y})");
     }
 }
+
+/// Every pixel the emulator's walk fills of a lone triangle is offered by the
+/// host's widened one, wound as the packet is: a hair-thin one a column wide
+/// among them, a shard of Neo Star Slash's crystals seen edge-on.
+#[test]
+fn a_triangles_margin_offers_its_whole_walk() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let mut tris: Vec<Tri> = vec![
+        [(258, 119), (258, 139), (257, 118)],
+        [(257, 118), (256, 108), (258, 119)],
+        [(258, 139), (255, 119), (257, 118)],
+        [(263, 108), (263, 140), (262, 107)],
+        [(64, 142), (63, 109), (67, 142)],
+        [(53, 99), (52, 142), (52, 141)],
+    ];
+    let mut s = 0x91_u32;
+    let mut r = |lo: i32, hi: i32| {
+        s = s.wrapping_mul(0x41C6_4E6D).wrapping_add(12345);
+        lo + ((s >> 16) as i32) % (hi - lo)
+    };
+    for _ in 0..200 {
+        let (x, y) = (r(0, 300), r(0, 180));
+        tris.push([0; 3].map(|_| (x + r(0, 4), y + r(0, 45))));
+    }
+    let turn = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+        (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+    };
+    let mut short = Vec::new();
+    for t in tris {
+        let lane = |k: fn(&(i32, i32)) -> i32| {
+            Val::f(&[
+                k(&t[0]) as f32,
+                k(&t[1]) as f32,
+                k(&t[2]) as f32,
+                k(&t[2]) as f32,
+            ])
+        };
+        let (qx, qy) = (lane(|c| c.0), lane(|c| c.1));
+        let at: Vec<(f64, f64)> = (0..3)
+            .map(|k| {
+                let f = m.function("pcsx_edge_margin");
+                let o = m
+                    .call(
+                        f,
+                        vec![qx.clone(), qy.clone(), Val::u(&[3]), Val::I(vec![k])],
+                    )
+                    .expect("no discard")
+                    .expect("a margin");
+                let c = t[k as usize];
+                (
+                    f64::from(c.0) + f64::from(o.floats()[0]),
+                    f64::from(c.1) + f64::from(o.floats()[1]),
+                )
+            })
+            .collect();
+        let p = t.map(|c| (f64::from(c.0), f64::from(c.1)));
+        let (area, own) = (turn(at[0], at[1], at[2]), turn(p[0], p[1], p[2]));
+        if own != 0.0 {
+            assert_eq!(area > 0.0, own > 0.0, "{t:?}");
+        }
+        for (y, l, r) in walk(t) {
+            for x in l.max(0)..r {
+                let s = (f64::from(x) + 1.0 - 1.0 / 256.0, f64::from(y));
+                let e = [
+                    turn(at[0], at[1], s),
+                    turn(at[1], at[2], s),
+                    turn(at[2], at[0], s),
+                ];
+                if !e.iter().all(|v| v * area.signum() > 0.0) {
+                    short.push((t, x, y));
+                }
+            }
+        }
+    }
+    assert!(
+        short.is_empty(),
+        "{} pixels not offered: {:?}",
+        short.len(),
+        &short[..short.len().min(12)]
+    );
+}

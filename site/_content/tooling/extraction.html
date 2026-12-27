@@ -28,7 +28,7 @@
   <div class="cli"><code>./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></div>
   <p>Each line of output starts with <code>[legaia-extract]</code>. The run has these parts, in order:</p>
   <ol class="steps">
-    <li><b>Disc image</b><span>ISO9660 walk; prints the SHA-256 and region. <code>disc-extract</code></span></li>
+    <li><b>Disc image</b><span>Reads the ISO9660 filesystem, and prints the SHA-256 and region. <code>disc-extract</code></span></li>
     <li><b>PROT.DAT</b><span>1233 entries, named via <code>CDNAME.TXT</code>. <code>prot-extract</code></span></li>
     <li><b>Classify</b><span>The format of each entry, from its first bytes. <code>asset categorize</code></span></li>
     <li><b>Decompress</b><span>LZS sections. The output is checked. <code>lzs-decode</code></span></li>
@@ -49,7 +49,7 @@
         <tr><th scope="row">CD-XA demux</th><td data-label="Reads">The raw 2352-byte sectors of the disc <code>.bin</code></td><td class="is-ok" data-label="Writes"><code>XA_WAV/</code>, one WAV for each file and channel</td></tr>
       </tbody>
     </table>
-    <figcaption>What each stage of <code>legaia-extract</code> reads and writes. The CD-XA step reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Each optional output has its own <code>--skip-*</code> flag.</figcaption>
+    <figcaption>What each stage of <code>legaia-extract</code> reads and writes. The CD-XA step reads the raw image, because the Form-1 copy made when the filesystem is read cuts every audio sector short. Each optional output has its own <code>--skip-*</code> flag.</figcaption>
   </figure>
   <p class="hint">Each stage is also a <a href="#per-stage-tools">separate program</a>.</p>
   <h3 id="skip-flags">Options</h3>
@@ -58,7 +58,7 @@
     <thead><tr><th>Flag</th><th>Skips</th></tr></thead>
     <tbody>
       <tr><td><code>--skip-verify</code></td><td>Hashing the whole image. The stage prints the image's SHA-256 and the region it reads from the disc. It does not say whether the hash is a known one; <a href="../guides/getting-started.html#verify-disc"><code>disc-extract verify</code></a> does.</td></tr>
-      <tr><td><code>--skip-png</code></td><td>Streaming-container TIM &rarr; PNG (a handful of files; the bulk inventory is the catalogs).</td></tr>
+      <tr><td><code>--skip-png</code></td><td>Converting the TIMs in the streaming containers to PNG. This is only a few files; the catalogs list all the textures.</td></tr>
       <tr><td><code>--skip-xa</code></td><td>The CD-XA audio demux (voice lines, streamed audio).</td></tr>
       <tr><td><code>--skip-catalog</code></td><td><code>prot_tim_catalog.tsv</code> + <code>prot_tim_deep_catalog.tsv</code>.</td></tr>
       <tr><td><code>--skip-font</code></td><td>The <code>font/</code> dialog-font artifacts.</td></tr>
@@ -81,7 +81,7 @@
       <tr><td><code>streaming/####_&lt;name&gt;/chunk##_&lt;TYPE&gt;/</code></td><td>TMD chunks split into numbered meshes, TIM lists (+ PNG), opaque blobs (MAN, MES, MOVE, VDF)</td></tr>
       <tr><td><code>prot_tim_catalog.tsv</code> <code>prot_tim_deep_catalog.tsv</code></td><td>flat TIM inventory; TIMs inside LZS-compressed sections</td></tr>
       <tr><td><code>font/</code></td><td>dialog-font atlas, width table, metadata</td></tr>
-      <tr><td><code>XA/</code></td><td>raw Form-1 dumps. Their audio is cut short, so use <code>XA_WAV/</code></td></tr>
+      <tr><td><code>XA/</code></td><td>raw Form-1 copies. Their audio is cut short, so use <code>XA_WAV/</code></td></tr>
       <tr><td><code>XA_WAV/XAn_fileN_chM.wav</code></td><td>correctly paced per-channel voice / streamed audio</td></tr>
     </tbody>
   </table>
@@ -92,7 +92,7 @@
 <details class="disclosure">
     <summary>Streamed audio</summary>
     <div class="disclosure-body">
-      <p>The CD-XA step reads the raw 2352-byte sectors of the disc image and writes one WAV per <code>(file_no, ch_no)</code> channel, at the rate and stereo mode in each sector's subheader. The files in <code>extracted/XA/</code> are not usable as audio. The disc-walk step copies them as Form-1 files, which cuts every Form-2 audio sector from 2324 to 2048 bytes and mixes a file's channels into one stream. The USA disc has 34 files with 316 channels, all 4-bit at 37.8 kHz. The decoder is bit-exact. It handles 4-bit groups only, and skips other channels with a warning.</p>
+      <p>The CD-XA step reads the raw 2352-byte sectors of the disc image and writes one WAV per <code>(file_no, ch_no)</code> channel, at the rate and stereo mode in each sector's subheader. The files in <code>extracted/XA/</code> are not usable as audio. The first step copies them as Form-1 files, which cuts every Form-2 audio sector from 2324 to 2048 bytes and mixes a file's channels into one stream. The USA disc has 34 files with 316 channels, all 4-bit at 37.8 kHz. The decoder is bit-exact. It handles 4-bit groups only, and skips other channels with a warning.</p>
     </div>
   </details>
 </section>
@@ -175,10 +175,10 @@ xa convert &lt;file.xa&gt; [-o out.wav]                       # single Form-1 du
 
 <section class="doc-section" id="disc-gated-tests">
   <h2>Tests</h2>
-  <p>The pipeline has tests that run only when <code>LEGAIA_DISC_BIN</code> is the path of a valid <code>.bin</code>. Without it they skip and pass, so CI needs no game data. Do not change that.</p>
+  <p>The pipeline has tests that run only when <code>LEGAIA_DISC_BIN</code> is the path of a valid <code>.bin</code>. Without it they skip and pass, so that CI needs no game data. Keep that behaviour in new tests.</p>
   <div class="cli"><code>LEGAIA_DISC_BIN="/path/to/Legend of Legaia (USA).bin" cargo test --workspace</code></div>
   <ul class="bullets">
-    <li>The disc walk: the file count and the SHA-256 of key files.</li>
+    <li>Reading the disc: the file count and the SHA-256 of key files.</li>
     <li>Sector write-back: rewritten sectors keep valid EDC/ECC.</li>
     <li>The archive: the entries cover <code>PROT.DAT</code> exactly, and the entry size matches the game's own routine (<code>FUN_8003E68C</code>).</li>
     <li>The full pipeline: the entry count, sub-asset totals, a TIM round trip and the catalog digests.</li>

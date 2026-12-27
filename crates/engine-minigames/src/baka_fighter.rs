@@ -75,6 +75,12 @@ pub const SECRET_TALLY_FRAME_STEP: i32 = 4;
 /// capture). The port's load is instant by default.
 pub const OPPONENT_INSTALL_LOAD_VSYNCS: i32 = 26;
 
+/// [`OPPONENT_INSTALL_LOAD_VSYNCS`] on a drive that takes a console's time to
+/// seek ([`pacing::CdPollTiming::Console`]): Mednafen, stepped a vsync at a
+/// time from `minigame_baka_fighter`, reads `0x1E` for `51` vsyncs on the
+/// first rung (capture). No later rung is recorded on such a drive.
+pub const CONSOLE_OPPONENT_INSTALL_LOAD_VSYNCS: i32 = 51;
+
 /// [`OPPONENT_INSTALL_LOAD_VSYNCS`] on a later rung: the same film reads
 /// `0x1E` for `30` vsyncs on its second and third rungs, the read starting
 /// from wherever the tally's announcer line left the head (capture).

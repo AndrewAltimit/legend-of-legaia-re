@@ -964,8 +964,8 @@ The full spell-to-module map is static spell-table data
 ([spell-table.md](../formats/spell-table.md#capture-class-module-index-prot-09350966)).
 Notes on the census:
 
-- Xain's Bloody Horns and Terio Punch bypass the ladder, which is why Earth
-  Jewels do not reduce them although Xain's element byte is 0 (Earth).
+- Xain's Bloody Horns and Terio Punch bypass the ladder, so Earth Jewels do not reduce
+  them although Xain's element byte is 0 (Earth).
 - No monster record carries Curse All `0x53`, and no case of the picker's
   [hardcoded special-cast switch](../formats/spell-table.md#the-hardcoded-special-cast-switch-the-second-selection-mechanism)
   queues it. It is unused content, like the dummied Freeze Thunder `0x2C`.

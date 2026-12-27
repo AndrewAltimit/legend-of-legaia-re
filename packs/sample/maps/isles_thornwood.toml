@@ -106,6 +106,12 @@ id = "from_grotto"
 tile = [98, 5]
 facing = 0
 
+# Beside Ost's fire: where a party the queen has beaten comes to.
+[[spawns]]
+id = "hermit_camp"
+tile = [73, 39]
+facing = 5
+
 [[exits]]
 id = "to_village"
 rect = [0, 40, 0, 42]
@@ -125,11 +131,11 @@ rect = [1, 39, 3, 43]
 event = { kind = "toast", line = "isles_thornwood_intro" }
 once = true
 
-# Inside the north gate: the queen wakes.
+# Inside the north gate: the queen, and a last word before she wakes.
 [[triggers]]
 id = "hive_gate"
 rect = [96, 11, 100, 12]
-event = { kind = "boss", boss = "isles_hive_queen" }
+event = { kind = "dialog", line = "isles_queen_offer" }
 requires = { bosses_unbeaten = ["isles_hive_queen"] }
 
 # Hermit Ost at his camp, standing by the fire beside his log. The West
@@ -143,7 +149,8 @@ model = { kind = "npc", scene = "town01", index = 37 }
 tile = [74, 37]
 facing = 5
 line = "isles_hermit_hello"
-requires = { bosses_unbeaten = ["isles_hive_queen"] }
+line_after = "isles_hermit_after"
+after = { bosses = ["isles_hive_queen"] }
 
 [[encounters]]
 id = "west_wood"
@@ -155,9 +162,10 @@ id = "east_wood"
 rect = [45, 0, 87, 55]
 table = "isles_thornwood"
 
+# Short of the queen's tree, so that no wandering pack cuts in on her.
 [[encounters]]
 id = "ruin_court"
-rect = [89, 11, 107, 47]
+rect = [89, 17, 107, 47]
 table = "isles_ruins"
 
 # Mushroom Hollow: a sunken glade with a fairy ring of toadstools, giant
@@ -170,6 +178,7 @@ tile = [24, 21]
 rotation = [0.0, 8.0, 0.0]
 scale = 0.55
 solid = true
+line = "look_hollow_log"
 
 [[props]]
 id = "giant_cap_0"
@@ -178,6 +187,7 @@ tile = [19, 23]
 rotation = [0.0, 20.0, 0.0]
 scale = 2.6
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "giant_cap_1"
@@ -186,6 +196,7 @@ tile = [31, 28]
 rotation = [0.0, 140.0, 0.0]
 scale = 2.3
 solid = true
+line = "look_giant_cap"
 
 [[props]]
 id = "giant_cap_2"
@@ -194,6 +205,7 @@ tile = [30, 21]
 rotation = [0.0, 260.0, 0.0]
 scale = 2.0
 solid = true
+line = "look_giant_cap"
 
 [[decor]]
 mesh = { scene = "cave01", object = 30 }
@@ -356,6 +368,7 @@ mesh = { scene = "uru", object = 1 }
 tile = [56, 18]
 scale = 1.7
 solid = true
+line = "look_shrine_tablet"
 
 [[props]]
 id = "shrine_stone_0"
@@ -365,6 +378,7 @@ offset = [-3, 0, 48]
 rotation = [0.0, 10.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_stone_1"
@@ -374,12 +388,13 @@ offset = [-45, 0, 41]
 rotation = [0.0, 55.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[decor]]
 mesh = { scene = "uru", object = 34 }
 tile = [54, 23]
-offset = [45, -34, 41]
-rotation = [0.0, 90.0, 0.0]
+offset = [-20, -34, 41]
+rotation = [0.0, 270.0, 0.0]
 scale = 1.5
 
 [[props]]
@@ -390,6 +405,7 @@ offset = [3, 0, 48]
 rotation = [0.0, 145.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_stone_4"
@@ -399,6 +415,7 @@ offset = [3, 0, -48]
 rotation = [0.0, 190.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[decor]]
 mesh = { scene = "uru", object = 34 }
@@ -415,6 +432,7 @@ offset = [-45, 0, -41]
 rotation = [0.0, 280.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_stone_7"
@@ -424,6 +442,7 @@ offset = [-3, 0, -48]
 rotation = [0.0, 325.0, 0.0]
 scale = 2.8
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_pillar_w"
@@ -432,6 +451,7 @@ tile = [51, 16]
 rotation = [0.0, 20.0, 0.0]
 scale = 0.3
 solid = true
+line = "look_shrine_stone"
 
 [[props]]
 id = "shrine_pillar_e"
@@ -440,6 +460,7 @@ tile = [61, 16]
 rotation = [0.0, -25.0, 0.0]
 scale = 0.26
 solid = true
+line = "look_shrine_stone"
 
 [[decor]]
 mesh = { scene = "rugi", object = 12 }
@@ -455,6 +476,7 @@ mesh = { object = 3 }
 tile = [57, 6]
 scale = 0.34
 solid = true
+line = "look_lookout_tree"
 animate = [{ kind = "sway", axis = "x", degrees = 1.2, period = 300 }]
 
 [[props]]
@@ -464,6 +486,7 @@ tile = [54, 7]
 rotation = [0.0, 30.0, 0.0]
 scale = 1.2
 solid = true
+line = "look_cairn"
 
 # The hermit's camp, pitched round his log: the fire before it, a
 # moss-roofed lean-to with his bedroll behind, firewood stacked, a pot, a
@@ -475,6 +498,7 @@ mesh = { scene = "town01", object = 41 }
 tile = [75, 36]
 scale = 0.5
 solid = true
+line = "look_hermit_log"
 
 [[props]]
 id = "hermit_lean_to"
@@ -483,6 +507,7 @@ tile = [79, 35]
 rotation = [0.0, 200.0, 0.0]
 scale = 1.3
 solid = true
+line = "look_lean_to"
 
 [[props]]
 id = "hermit_lantern"
@@ -598,6 +623,7 @@ mesh = { object = 3 }
 tile = [98, 16]
 scale = 0.4
 solid = true
+line = "look_hive"
 animate = [{ kind = "pulse", amount = 0.05, period = 70 }]
 light = { color = [255, 200, 60], radius = 760, height = 140, flicker = 0.35, period = 20 }
 
@@ -611,6 +637,23 @@ offset = [0, 80, 0]
 scale = 1.6
 animate = [{ kind = "spin", period = 500 }, { kind = "bob", amplitude = 12, period = 200 }]
 light = { color = [120, 200, 255], radius = 640, height = 60, flicker = 0.1, period = 50 }
+
+# Two lit lamp posts at the head of the grotto stair, which the forest's near
+# trees would otherwise leave in the dark.
+[[props]]
+id = "stair_lamp_w"
+mesh = { asset = "models/lamp_post.glb" }
+tile = [96, 3]
+offset = [-40, 0, 0]
+light = { color = [255, 200, 130], radius = 620, height = 120, flicker = 0.25, period = 13 }
+
+[[props]]
+id = "stair_lamp_e"
+mesh = { asset = "models/lamp_post.glb" }
+tile = [100, 3]
+offset = [40, 0, 0]
+rotation = [0.0, 180.0, 0.0]
+light = { color = [255, 200, 130], radius = 620, height = 120, flicker = 0.25, period = 15 }
 
 [[props]]
 id = "gate_torch_w"
@@ -632,65 +675,73 @@ light = { color = [255, 170, 90], radius = 420, height = 60, flicker = 0.35, per
 id = "court_stone_0_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 24]
-rotation = [0.0, 95.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_0_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 24]
-rotation = [0.0, 101.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_1_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 28]
-rotation = [0.0, 128.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_1_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 28]
-rotation = [0.0, 134.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_2_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 36]
-rotation = [0.0, 161.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_2_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 36]
-rotation = [0.0, 167.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_3_95"
 mesh = { scene = "uru", object = 8 }
 tile = [95, 40]
-rotation = [0.0, 194.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 [[props]]
 id = "court_stone_3_101"
 mesh = { scene = "uru", object = 8 }
 tile = [101, 40]
-rotation = [0.0, 200.0, 0.0]
+rotation = [0.0, 0.0, 0.0]
 scale = 2.4
 solid = true
+line = "look_court_stone"
 
 # The forest. Old giants stand in groves (clusters), tall trunks and bent
 # trees fill between them, and shrubs and ferns crowd the thicket floor;
@@ -935,20 +986,32 @@ meshes = [
   { mesh = { object = 41 }, weight = 1, scale = [1.0, 1.4] },
 ]
 
-[[scatter]]
+# Fallen stone lies where it fell: along the foot of the court's walls, the
+# paving itself clear.
+[[edges]]
 id = "ruin_rubble"
-rect = [89, 11, 107, 47]
-on = "qQ,"
-density = 0.14
+mesh = { scene = "uru", object = 30 }
+walls = "#"
+on = ","
+every = 5
+inset = 46
+jitter = 40
+yaw_jitter = 180.0
+scale_range = [0.7, 1.2]
 seed = 4304
-jitter = 50
-yaw = [0.0, 360.0]
-scale = [0.4, 0.8]
-meshes = [
-  { mesh = { object = 22 }, weight = 2, scale = [0.35, 0.55] },
-  { mesh = { scene = "uru", object = 30 }, weight = 2, scale = [0.8, 1.3] },
-  { mesh = { scene = "town01", object = 41 }, weight = 1, scale = [0.25, 0.4] },
-]
+
+[[edges]]
+id = "ruin_shards"
+mesh = { object = 22 }
+walls = "#"
+on = ","
+every = 5
+phase = 2
+inset = 40
+jitter = 40
+yaw_jitter = 180.0
+scale_range = [0.35, 0.5]
+seed = 4311
 
 [[scatter]]
 id = "ruin_pillars"
@@ -957,8 +1020,8 @@ on = "o"
 density = 1.0
 seed = 4305
 jitter = 0
-yaw = [0.0, 30.0]
-scale = [0.3, 0.4]
+yaw = [0.0, 0.0]
+scale = [0.36, 0.36]
 meshes = [
   { mesh = { scene = "town01", object = 7 }, weight = 1 },
   { mesh = { scene = "town01", object = 10 }, weight = 1 },
@@ -1000,15 +1063,11 @@ yaw_jitter = 10.0
 scale_range = [0.7, 1.1]
 seed = 4306
 
-[[decals]]
-cell = { tpage = 11, clut = 32515, tile = 33 }
-span = 2
-tile = [98, 32]
-offset = [0, 3, 0]
-size = [520, 520]
-sides = 16
-color = [130, 130, 130]
-yaw = [0.0, 0.0]
+[[decor]]
+mesh = { scene = "rugi", object = 12 }
+tile = [97, 32]
+offset = [128, 3, 0]
+scale = 2.6
 
 # Ash under the hermit's fire.
 [[decals]]
@@ -1020,20 +1079,6 @@ size = [170, 170]
 sides = 10
 color = [60, 56, 52]
 yaw = [0.0, 0.0]
-
-# Moss on the shrine's turf.
-[[decals]]
-cell = { tpage = 12, clut = 32590, tile = 13 }
-rect = [50, 15, 62, 26]
-density = 0.25
-seed = 4317
-size = [80, 80]
-size_jitter = 0.4
-sides = 9
-offset = [0, 2, 0]
-jitter = 40
-yaw = [0.0, 360.0]
-color = [100, 104, 92]
 
 [[emitters]]
 kind = "leaves"
@@ -1163,11 +1208,11 @@ materials = [
   { name = "moss", chars = "t", lift = 26, roughness = 14, tint = [112, 120, 100], cells = [
     { tpage = 12, clut = 32590, tile = 3 }, { tpage = 12, clut = 32590, tile = 4 }, { tpage = 12, clut = 32590, tile = 5 }, { tpage = 12, clut = 32590, tile = 7 }, { tpage = 12, clut = 32590, tile = 11 }, { tpage = 12, clut = 32590, tile = 13 }, { tpage = 12, clut = 32590, tile = 15 }, { tpage = 12, clut = 32590, tile = 18 }, { tpage = 12, clut = 32590, tile = 19 }, { tpage = 12, clut = 32590, tile = 27 }, { tpage = 12, clut = 32590, tile = 35 }, { tpage = 12, clut = 32590, tile = 43 }, { tpage = 12, clut = 32590, tile = 44 }, { tpage = 12, clut = 32590, tile = 45 },
   ] },
-  { name = "court stone", chars = "q=v", rotate = false, tint = [128, 124, 132], cells = [
-    { tpage = 11, clut = 32512, tile = 0 }, { tpage = 11, clut = 32512, tile = 1 }, { tpage = 11, clut = 32512, tile = 2 }, { tpage = 11, clut = 32512, tile = 8 }, { tpage = 11, clut = 32512, tile = 9 }, { tpage = 11, clut = 32512, tile = 10 }, { tpage = 11, clut = 32512, tile = 16 }, { tpage = 11, clut = 32512, tile = 17 }, { tpage = 11, clut = 32512, tile = 18 }, { tpage = 11, clut = 32512, tile = 24 }, { tpage = 11, clut = 32512, tile = 25 }, { tpage = 11, clut = 32512, tile = 26 }, { tpage = 11, clut = 32512, tile = 32 }, { tpage = 11, clut = 32512, tile = 33 }, { tpage = 11, clut = 32512, tile = 40 }, { tpage = 11, clut = 32512, tile = 41 }, { tpage = 11, clut = 32512, tile = 48 }, { tpage = 11, clut = 32512, tile = 49 }, { tpage = 11, clut = 32512, tile = 56 }, { tpage = 11, clut = 32512, tile = 57 },
+  { name = "court stone", chars = "q=v", from = "town01", rotate = false, tint = [96, 100, 92], cells = [
+    { tpage = 26, clut = 31366, tile = 37 }, { tpage = 26, clut = 31366, tile = 38 }, { tpage = 26, clut = 31370, tile = 20 },
   ] },
-  { name = "inner court", chars = "Qo", rotate = false, tint = [140, 132, 128], cells = [
-    { tpage = 11, clut = 32513, tile = 0 }, { tpage = 11, clut = 32513, tile = 1 }, { tpage = 11, clut = 32513, tile = 2 }, { tpage = 11, clut = 32513, tile = 8 }, { tpage = 11, clut = 32513, tile = 9 }, { tpage = 11, clut = 32513, tile = 10 }, { tpage = 11, clut = 32513, tile = 16 }, { tpage = 11, clut = 32513, tile = 17 }, { tpage = 11, clut = 32513, tile = 18 }, { tpage = 11, clut = 32513, tile = 24 }, { tpage = 11, clut = 32513, tile = 25 }, { tpage = 11, clut = 32513, tile = 26 }, { tpage = 11, clut = 32513, tile = 32 }, { tpage = 11, clut = 32513, tile = 33 }, { tpage = 11, clut = 32513, tile = 40 }, { tpage = 11, clut = 32513, tile = 41 }, { tpage = 11, clut = 32513, tile = 48 }, { tpage = 11, clut = 32513, tile = 49 }, { tpage = 11, clut = 32513, tile = 56 }, { tpage = 11, clut = 32513, tile = 57 },
+  { name = "inner court", chars = "Qo", from = "town01", rotate = false, tint = [124, 126, 128], cells = [
+    { tpage = 26, clut = 31366, tile = 45 }, { tpage = 26, clut = 31366, tile = 46 }, { tpage = 26, clut = 31366, tile = 53 },
   ] },
   { name = "ruin footing", chars = "#", tint = [110, 106, 118], cells = [
     { tpage = 11, clut = 32512, tile = 27 }, { tpage = 11, clut = 32512, tile = 28 }, { tpage = 11, clut = 32512, tile = 29 }, { tpage = 11, clut = 32512, tile = 30 }, { tpage = 11, clut = 32512, tile = 31 }, { tpage = 11, clut = 32512, tile = 36 }, { tpage = 11, clut = 32512, tile = 37 }, { tpage = 11, clut = 32512, tile = 38 }, { tpage = 11, clut = 32512, tile = 39 },
@@ -1188,6 +1233,13 @@ water = { level = -130, from = "town01", cells = [{ tpage = 9, clut = 31880, til
 # horizon, so the far edge of the wide view is sky, not the clear colour.
 sky = { tpage = 25, clut = 32194, rect = [0, 64, 127, 127], radius = 20, span = [-4000, 4000], repeat = 10, color = [120, 128, 120] }
 
+# The great trees' leaf is the villages' bright one; under this wood's roof
+# it is the same deep green as the fern and the fir.
+[[materials]]
+kind = "tint"
+clut = 31682
+color = [70, 96, 84]
+
 [lighting]
 mood = "dusk"
 lamps = [
@@ -1197,6 +1249,9 @@ lamps = [
   { id = "well_glow", tile = [19, 46], offset = [0, 40, 0], color = [120, 230, 200], radius = 700, breathe = 0.3, breathe_period = 300 },
   { id = "shrine", tile = [56, 20], offset = [0, 240, 0], color = [190, 210, 255], radius = 900 },
   { id = "camp_fire", tile = [75, 38], offset = [0, 60, -20], color = [255, 150, 70], radius = 760, flicker = 0.35, period = 9 },
+  # The open sky over the court, on the paving between the pillars.
+  { id = "court_n", tile = [98, 22], offset = [0, 300, 0], color = [170, 190, 230], radius = 1000 },
+  { id = "court_s", tile = [98, 41], offset = [0, 300, 0], color = [170, 190, 230], radius = 1000 },
   # Rootlight: a breathing green over each shrub on the Genesis root.
   { id = "rootlight_0", tile = [6, 38], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 240 },
   { id = "rootlight_1", tile = [15, 31], offset = [0, 40, 0], color = [120, 255, 160], radius = 340, breathe = 0.6, breathe_period = 260 },
@@ -1266,6 +1321,8 @@ motes = 10
 seed = 4
 
 [fog]
+strength = 0.3
+color = [220, 240, 225]
 regions = [
   { rect = [16, 18, 34, 32], angle = 0.0, spread = 50.0, speed = 6 },
   { rect = [36, 26, 48, 40], angle = 180.0, spread = 40.0, speed = 8 },

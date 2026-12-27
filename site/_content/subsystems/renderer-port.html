@@ -20,7 +20,7 @@
 <section class="doc-section" id="frame">
   <h2>Passes of a frame</h2>
   <figure class="diagram">
-    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The port renderer frame, left to right: the software VRAM page is uploaded; the opaque scene pass draws all meshes, discarding the semi-transparent texels of blended primitives; the blend pass re-draws only those primitives far to near, one pipeline per blend mode; the screen-space overlay draws quads in ordering-table order; then the battle HUD, menu chrome and text. A capture path writes a drawn frame back into the VRAM page. Enhancement passes hang off the scene passes and are identity when off.">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The port renderer frame, left to right: the software VRAM page is uploaded; the opaque scene pass draws all meshes, discarding the semi-transparent texels of blended primitives; the blend pass re-draws only those primitives far to near, one pipeline per blend mode; the screen-space overlay draws quads in ordering-table order; then the battle HUD, menu chrome and text. A capture path writes a drawn frame back into the VRAM page. Enhancement passes are attached to the scene passes and leave the frame unchanged when off.">
       <defs><marker id="rp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="40" width="152" height="56" rx="4"/>
       <text class="dg-label" x="96" y="65">Software VRAM</text>
@@ -33,7 +33,7 @@
       <text class="dg-sub" x="440" y="81">far to near, 4 modes</text>
       <rect class="dg-node-accent" x="536" y="40" width="152" height="56" rx="4"/>
       <text class="dg-label" x="612" y="65">Screen overlay</text>
-      <text class="dg-sub" x="612" y="81">ordering-table walk</text>
+      <text class="dg-sub" x="612" y="81">in ordering-table order</text>
       <rect class="dg-node" x="708" y="40" width="152" height="56" rx="4"/>
       <text class="dg-label" x="784" y="65">HUD, chrome, text</text>
       <text class="dg-sub" x="784" y="81">engine-ui draw lists</text>
@@ -42,7 +42,7 @@
       <path class="dg-edge" d="M516 68 L534 68" marker-end="url(#rp-arrow)"/>
       <path class="dg-edge" d="M688 68 L706 68" marker-end="url(#rp-arrow)"/>
       <rect class="dg-group" x="182" y="140" width="344" height="140" rx="6"/>
-      <text class="dg-sub dg-start" x="192" y="156">enhancements: identity when off</text>
+      <text class="dg-sub dg-start" x="192" y="156">enhancements: no change when off</text>
       <rect class="dg-node" x="196" y="170" width="150" height="44" rx="4"/>
       <text class="dg-label" x="271" y="189">Enhanced lighting</text>
       <text class="dg-sub" x="271" y="205">moods, lamps, halos</text>
@@ -82,22 +82,22 @@
       <tr><td>Texture modulation</td><td>unconditional</td><td><code>texel * colour / 128</code> with the stored colour word, which is the only lighting on most paths</td></tr>
       <tr><td>Semi-transparency</td><td><code>set_semi_blend</code>, on by default</td><td>the four blend equations, per texel</td></tr>
       <tr><td>5-bit blend arithmetic</td><td>PSX mode</td><td>the GPU&rsquo;s truncating 5-bit blend: a half-and-half layer drops the half step, a quarter layer adds <code>F&gt;&gt;2</code>, and the frame reads as a 15-bit framebuffer (<a href="renderer.html#psx-blend">renderer</a>)</td></tr>
-      <tr><td>GTE whole units and register limits</td><td>PSX mode</td><td>every corner floored where the GTE floors it (<a href="renderer-internals.html#whole-units">whole units</a>); a corner whose eye-space X / Y or depth passes the GTE&rsquo;s 16-bit <code>IR</code> / <code>SZ</code> saturation lands where <code>RTPS</code> wrote it, not where a plain projection puts it (<a href="renderer.html#gte-limits">renderer</a>)</td></tr>
-      <tr><td>Sub-pixel vertex snap</td><td>PSX mode</td><td>the per-vertex shimmer on slow geometry; corners truncate onto the 320&times;240 grid and each scanline takes its texels at the row itself</td></tr>
-      <tr><td>15-bit ordered dither</td><td>PSX mode</td><td>the cross-hatched gradients of a 5-bit-per-channel framebuffer, on every Gouraud or texture-blended polygon, the screen pass&rsquo;s opaque ones included</td></tr>
-      <tr><td>Field draw order</td><td>PSX mode</td><td>a nearer primitive losing to a farther one, as the ordering table paints it (<a href="#field-link-order">the field link order</a>)</td></tr>
+      <tr><td>GTE whole units and register limits</td><td>PSX mode</td><td>every corner floored where the GTE floors it (<a href="renderer-internals.html#whole-units">whole units</a>); a corner whose eye-space X / Y or depth exceeds the GTE's 16-bit <code>IR</code> / <code>SZ</code> limits is drawn at the saturated position <code>RTPS</code> writes (<a href="renderer.html#gte-limits">renderer</a>)</td></tr>
+      <tr><td>Sub-pixel vertex snap</td><td>PSX mode</td><td>the per-vertex shimmer on slow geometry; corners are truncated onto the 320×240 grid, and each scanline samples its texels at that row</td></tr>
+      <tr><td>15-bit ordered dither</td><td>PSX mode</td><td>the cross-hatched gradients of a 5-bit-per-channel framebuffer, on every Gouraud or texture-blended polygon, including the opaque ones in the screen pass</td></tr>
+      <tr><td>Field draw order</td><td>PSX mode</td><td>a farther primitive drawn over a nearer one where the ordering table sorts them that way (<a href="#field-link-order">the field link order</a>)</td></tr>
     </tbody>
   </table>
   </div>
   <p>There is no synthetic light. Shading is stored in each primitive&rsquo;s colour word, and the only colour operation is the <a href="../reference/glossary.html#t-depth-cue">depth cue</a>. A missing colour stream defaults to white, which makes the mesh too bright.</p>
   <h3 id="the-native-target">Native-resolution target</h3>
-  <p>In PSX mode the whole frame (the 3D scene, the screen primitives, text, sprites and fades) is drawn into an offscreen texture the size of the PSX display and then magnified to fit the window: with nearest-neighbour sampling at a whole factor, and with the sharp-bilinear filter between two. <code>Renderer::set_native_resolution(Some((320, 240)))</code> enables it. The browser page does the same with a <code>320 x 240</code> canvas.</p>
+  <p>In PSX mode the whole frame (the 3D scene, the screen primitives, text, sprites and fades) is drawn into an offscreen texture the size of the PSX display and then magnified to fit the window: with nearest-neighbour sampling at a whole factor, and with the sharp-bilinear filter at any other factor. <code>Renderer::set_native_resolution(Some((320, 240)))</code> enables it. The browser page does the same with a <code>320 x 240</code> canvas.</p>
   <p>The size of the target follows the display:</p>
   <ul class="bullets">
-    <li>In widescreen the target keeps 240 lines and widens to the view&rsquo;s ratio (<code>widescreen::psx_target</code>): <code>320 &times; 240</code> at 4:3 and <code>426 &times; 240</code> at 16:9.</li>
+    <li>In widescreen the target keeps 240 lines and is widened to the view's ratio (<code>widescreen::psx_target</code>): <code>320 &times; 240</code> at 4:3 and <code>426 &times; 240</code> at 16:9.</li>
     <li>The slot machine uses a 640-wide display, so its target is <code>640 &times; 240</code>, shown as a 4:3 picture (<a href="minigame-slot-machine-presentation.html#the-display-is-640-wide">slot machine</a>).</li>
       </ul>
-  <p>Outside PSX mode the frame is drawn at the window&rsquo;s own size and fills it at every size (<a href="renderer-port-pixel-rules.html#fitting-the-window">details</a>). The <em>Pixel-exact scaling</em> option holds the picture to a whole multiple of 320x240 in both modes.</p>
+  <p>Outside PSX mode the frame is drawn at the window&rsquo;s own size and fills it at every size (<a href="renderer-port-pixel-rules.html#fitting-the-window">details</a>). The <em>Pixel-exact scaling</em> option limits the picture to a whole multiple of 320x240 in both modes.</p>
   <p>At the native size the port can follow the GPU&rsquo;s rasterisation rules directly: which pixels a triangle covers, which texel each pixel reads, and how colours are interpolated and dithered. The frame is drawn without multisampling in both hosts. Emulators differ from the console in some of these rules, so the renderer also has a PCSX-Redux rule set, used only when a capture from that emulator is scored. All of these rules are on <a href="renderer-port-pixel-rules.html#native-target-details">the pixel rules page</a>.</p>
   <h3 id="dither-rules">Dither on screen primitives</h3>
   <p>The GPU dithers Gouraud polygons and texture-blended polygons, opaque or not, and does not dither flat untextured quads or sprites. PSX mode applies the same rule to the port's screen pass (<code>screen_prim::psx_rule_flags</code>). 2D chrome is drawn undithered, and the dialogue window's fill is dithered.</p>
@@ -106,7 +106,7 @@
 <section class="doc-section" id="blend" data-doc-sub="semi-transparency">
   <h2>Semi-transparency</h2>
   <p>Transparency is decided per texel. Within a semi-transparent primitive, bit 15 of the palette entry selects blended or opaque. The port therefore draws these primitives twice: the opaque pass draws everything and discards the blended texels, and a blend pass draws the semi-transparent triangles again and keeps only those texels. Untextured primitives have no such bit and blend every pixel.</p>
-  <p>A whole draw can also be made semi-transparent. Retail reads the top byte of an actor's colour word as primitive flags and combines them with every packet, so one byte can make the whole actor blend. The port carries that byte per draw.</p>
+  <p>A whole draw can also be made semi-transparent. Retail reads the top byte of an actor's colour word as primitive flags and combines them with every packet, so one byte can make the whole actor blend. The port stores that byte for each draw.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Mode</th><th>Equation</th><th>Floor 100, light 80</th></tr></thead>
@@ -118,22 +118,22 @@
     </tbody>
   </table>
   </div>
-  <p><code>B</code> is the colour already in the frame and <code>F</code> the colour of the primitive. The last column works one channel through: a floor of brightness 100 under a light of brightness 80, out of 255. Results are held between 0 and 255.</p>
+  <p><code>B</code> is the colour already in the frame and <code>F</code> the colour of the primitive. The last column is an example for one colour channel: a floor of brightness 100 under a light of brightness 80, out of 255. Results are clamped to the range 0 to 255.</p>
   <h3 id="blend-order">Blend order</h3>
   <p>Blended primitives are sorted far to near across the whole frame, regardless of which mesh they belong to. The sort key is the mean depth of the primitive&rsquo;s corners, as in retail&rsquo;s ordering table. A quad uses the mean of its four corners, so its two triangles share one key. Primitives with equal keys are drawn in reverse order of submission, as in one bucket of the retail table.</p>
-  <p>Opaque primitives at the same depth keep the first one drawn, on both hosts. In PSX mode, a battle and the overworld also follow the order in which retail links packets within one entry of the table. Because retail adds packets at the front, the first linked is drawn last and covers the others.</p>
+  <p>When opaque primitives have the same depth, both hosts keep the first one drawn. In PSX mode, a battle and the overworld also follow the order in which retail links packets within one entry of the table. Because retail adds packets at the front, the first linked is drawn last and covers the others.</p>
   <p>The link order of each scene type and the scenes used to check it are on <a href="renderer-port-case-notes.html#blend-order-cases">the draw-order cases page</a>.</p>
 </section>
 
 <section class="doc-section" id="carried-mode">
-  <h2>Carried draw mode</h2>
+  <h2>Draw mode of untextured primitives</h2>
   <p>The GPU keeps one draw mode across the whole packet stream, and a packet that does not set a field uses the value already there. The texpage register (page, blend mode, colour depth, dither) starts at the draw environment&rsquo;s <code>E1</code> word. An <code>E1</code> packet rewrites all of it, and every textured polygon rewrites the page and the blend mode through its page halfword. An untextured primitive has no page word, so it blends in the mode left by whichever of these came last.</p>
   <figure class="diagram" data-fold="none">
-    <svg viewBox="0 0 880 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three packets in order and the texpage register under them. The draw environment's E1 word sets blend mode 0. A textured polygon of a battle body, page mode 1 ORed with the body's colour word, sets the register to mode 1. The untextured Gouraud quad after it carries no page, so it blends in mode 1, the textured polygon's, not mode 0.">
+    @Three packets in order, with the texpage register shown under them. The draw environment's E1 word sets blend mode 0. A textured polygon of a battle body, page mode 1 ORed with the body's colour word, sets the register to mode 1. The untextured Gouraud quad after it has no page, so it blends in mode 1, which the textured polygon set.">
       <defs><marker id="rp-cm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="10" y="14" width="240" height="50" rx="4"/><text class="dg-label" x="130" y="36">E1 (draw environment)</text><text class="dg-sub" x="130" y="54">sets mode 0</text>
       <rect class="dg-node" x="320" y="14" width="240" height="50" rx="4"/><text class="dg-label" x="440" y="36">Textured polygon</text><text class="dg-sub" x="440" y="54">page word: mode 1</text>
-      <rect class="dg-node-accent" x="630" y="14" width="240" height="50" rx="4"/><text class="dg-label" x="750" y="36">Untextured G4</text><text class="dg-sub" x="750" y="54">no page: takes the register</text>
+      <rect class="dg-node-accent" x="630" y="14" width="240" height="50" rx="4"/><text class="dg-label" x="750" y="36">Untextured G4</text><text class="dg-sub" x="750" y="54">no page: uses the register</text>
       <path class="dg-edge" d="M250 39 L318 39" marker-end="url(#rp-cm-arrow)"/>
       <path class="dg-edge" d="M560 39 L628 39" marker-end="url(#rp-cm-arrow)"/>
       <rect class="dg-node" x="10" y="118" width="860" height="44" rx="4"/>
@@ -146,8 +146,8 @@
     </svg>
     <figcaption>Packets in draw order from left to right, with the register below. A textured polygon writes the page and blend fields, and the untextured quad after it reads them.</figcaption>
   </figure>
-  <p>This affects few primitives on the disc. A walk of every drawn <a href="../reference/glossary.html#t-ordering-table">ordering table</a> in the retail save-state library finds 65 untextured semi-transparent primitives, out of 1385, whose mode differs from the last <code>E1</code>&rsquo;s. All of them are part of a battle body whose colour word forces blending.</p>
-  <p id="untextured-half">Some battle bodies contain untextured groups as well as textured ones. Both hosts draw those groups as a second mesh of the same body, with the same colour word, depth cue, back-face word and floor clip, and blend it in the mode the body&rsquo;s textured packets leave. The bodies concerned and the parts not modelled are on <a href="renderer-port-bodies.html#untextured-halves">the page on bodies</a>.</p>
+  <p>This affects few primitives on the disc. In the drawn <a href="../reference/glossary.html#t-ordering-table">ordering tables</a> of the retail save-state library, 65 of the 1385 untextured semi-transparent primitives use a mode that differs from the last <code>E1</code> packet's. All of them are part of a battle body whose colour word forces blending.</p>
+  <p id="untextured-half">Some battle bodies contain untextured groups as well as textured ones. Both hosts draw those groups as a second mesh of the same body, with the same colour word, depth cue, back-face word and floor clip, and blend it in the mode set by the body's textured packets. The bodies concerned and the parts not modelled are on <a href="renderer-port-bodies.html#untextured-halves">the page on bodies</a>.</p>
 </section>
 
 <section class="doc-section" id="field-link-order">
@@ -157,7 +157,7 @@
   <h3 id="field-order">Draw order on the field</h3>
   <p>Retail has no depth buffer. Each primitive is linked into the ordering table at one depth, and nearer links are drawn later. In <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> the port draws field primitives in that order instead of testing depth per pixel (<code>Renderer::set_field_prim_order</code>). Three rules give the link:</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three primitives link into an ordering table. An ordinary primitive links at the mean depth of its corners. A primitive whose colour word carries 0x10000000 links at its farthest corner. An actor with a bit of 0x80800000 in its flags draws with the table base ten buckets nearer.">
+    <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three primitives link into an ordering table. An ordinary primitive links at the mean depth of its corners. A primitive whose colour word has bit 0x10000000 set links at its farthest corner. An actor with a bit of 0x80800000 in its flags draws with the table base ten buckets nearer.">
       <rect class="dg-node" x="10" y="10" width="270" height="44" rx="4"/><text class="dg-label" x="145" y="30">Any primitive</text><text class="dg-sub" x="145" y="46">links at its corners&rsquo; mean SZ</text>
       <rect class="dg-node" x="10" y="62" width="270" height="44" rx="4"/><text class="dg-label" x="145" y="82">Colour word bit 0x10000000</text><text class="dg-sub" x="145" y="98">links at its farthest corner</text>
       <rect class="dg-node" x="10" y="114" width="270" height="44" rx="4"/><text class="dg-label" x="145" y="134">Actor +0x10 &amp; 0x80800000</text><text class="dg-sub" x="145" y="150">table base ten buckets nearer</text>
@@ -167,59 +167,59 @@
       <path class="dg-edge" d="M280 136 L398 100" marker-end="url(#rp-ot-arrow)"/>
       <defs><marker id="rp-ot-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
     </svg>
-    <figcaption>The colour word comes from an object record&rsquo;s flag <code>0x800</code>, on a decoration cell and on a placed object alike. A spawn section&rsquo;s <code>31 1F</code> sets the actor&rsquo;s high bit on a placed object or prop, and the floor sampler sets <code>0x800000</code> on the player for each step over a cell without bit <code>0x1000</code>. A ground cell keeps the bucket its own emitter gives it.</figcaption>
+    <figcaption>The colour-word bit comes from flag <code>0x800</code> of an object record, both for decoration cells and for placed objects. A spawn section&rsquo;s <code>31 1F</code> sets the actor&rsquo;s high bit on a placed object or prop, and the floor sampler sets <code>0x800000</code> on the player for each step over a cell without bit <code>0x1000</code>. A ground cell stays in the bucket chosen by the ground emitter.</figcaption>
   </figure>
   <p>The floor sampler sets the same bit on NPCs and on overworld landmarks. It draws an actor ten buckets nearer, for example so that a character seated on a throne is in front of the throne&rsquo;s mesh. An effect&rsquo;s own program can set it too: some of the steam in <code>korb2</code> and the smoke in <code>garmel</code> draws over the grating and the pillars just in front of it.</p>
-  <p>The clean frame uses per-pixel depth, with one exception: an actor that carries this bit tests its depth ten buckets nearer than its position. Both hosts test a vertex that would pass the near plane at the near plane.</p>
+  <p>The clean frame uses per-pixel depth, with one exception: an actor with this bit set is depth-tested ten buckets nearer than its position. If that would move a vertex past the near plane, both hosts test it at the near plane.</p>
   <p>The dance hall is drawn by the same path. The Baka Fighter arena and the fishing lake are each one mesh, built in the order in which retail links its parts, and PSX mode draws them in runs: the arena's floor behind everything, then its glow, shadows, walls and fighters, for example (<code>engine-minigame-scenes::venue_link</code>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer-port/link-order.md#the-minigame-venues-draw-by-run" target="_blank" rel="noopener">the runs of each venue</a>). The order within one bucket, the measurements and the parts not modelled are on <a href="renderer-port-case-notes.html#field-order-cases">the draw-order cases page</a>.</p>
 </section>
 
 <section class="doc-section" id="overlay">
   <h2>Screen-space overlay</h2>
-  <p>A screen primitive is a textured or flat quad with an ordering-table index. The overlay pass draws them in retail&rsquo;s order, farthest bucket first and later-submitted first within a bucket. Primitives use the 320x240 display coordinates of the retail emitters, and the <a href="../reference/glossary.html#t-overlay">overlay</a> is stretched over the surface.</p>
+  <p>A screen primitive is a textured or flat quad with an ordering-table index. The overlay pass draws them in retail&rsquo;s order, farthest bucket first, and within a bucket the most recently submitted first. Primitives use the 320x240 display coordinates of the retail emitters, and the <a href="../reference/glossary.html#t-overlay">overlay</a> is stretched over the surface.</p>
   <p>The pass draws what retail sends as 2D packets into the 3D table: battle streaks and trails, the field-to-battle transition styles and billboards. The corner projection is the GTE&rsquo;s, including its reciprocal and its saturating screen coordinates.</p>
-  <p id="the-far-bucket-under-the-cast-wash">Backdrops are the exception. The colour wash of a cast and the overworld sky band are linked in the farthest bucket, so both hosts draw them in the scene pass, after the clear and before the first 3D draw. Drawn in the overlay, a wash would cover every additive effect over the sky.</p>
+  <p id="the-far-bucket-under-the-cast-wash">Backdrops are the exception. The colour wash of a cast and the overworld sky band are linked in the farthest bucket, so both hosts draw them in the scene pass, after the clear and before the first 3D draw. If a wash were drawn in the overlay, it would cover every additive effect in front of the sky.</p>
   <h3 id="battle-link-order">Draw order in battle</h3>
   <p>A battle has one ordering table. The bodies, the after-image ghosts, the effect parts, the draw-kind-4 nodes and the backdrop shell all go through the same per-primitive handlers, which link each primitive at its corners' mean depth. In PSX mode both hosts draw every battle mesh primitive in that order, as on the field. A ring around a monster is therefore drawn over the whole body when its packets are nearer, even where part of the body is in front of it. Battle fades are drawn at their own entry in the same way. The special cases are:</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Primitive</th><th>Sort position in PSX mode</th></tr></thead>
     <tbody>
-      <tr><td>Effect part whose colour word carries the far-corner bit</td><td>At its farthest corner, as a field prop does</td></tr>
-      <tr><td>After-image ghost</td><td>Twenty buckets behind its own corners (the <code>0x50</code>-byte table offset the body draw gives a ghost node, <code>FUN_80048A08</code>), so its body covers it wherever they overlap</td></tr>
-      <tr><td>Ground grid</td><td>Its own far entry (<code>0x3FEC &gt;&gt; 2</code>), so what links past it paints under it</td></tr>
-      <tr><td>Weapon-trail bands</td><td>Depth-tested and sorted at the entry retail links them at (their corners' averaged depth), each under the <a href="battle-actor-rendering.html#how-the-weapon-trail-blends">blend rule it inherits</a></td></tr>
-      <tr><td>The move-FX streak, the clip-tag ribbon</td><td>Depth-tested at the entry retail links them at (their anchor's depth), so a nearer body covers them</td></tr>
+      <tr><td>Effect part whose colour word carries the far-corner bit</td><td>At its farthest corner, as for a field prop</td></tr>
+      <tr><td>After-image ghost</td><td>Twenty buckets behind its own corners (the <code>0x50</code>-byte table offset the body draw gives a ghost node, <code>FUN_80048A08</code>), so the body covers the ghost wherever they overlap</td></tr>
+      <tr><td>Ground grid</td><td>Its own far entry (<code>0x3FEC &gt;&gt; 2</code>), so anything linked farther than that is drawn under it</td></tr>
+      <tr><td>Weapon-trail bands</td><td>Depth-tested and sorted at the entry where retail links them (the average depth of their corners), each with the <a href="battle-actor-rendering.html#how-the-weapon-trail-blends">blend rule it inherits</a></td></tr>
+      <tr><td>The move-FX streak, the clip-tag ribbon</td><td>Depth-tested at the entry where retail links them (their anchor's depth), so a nearer body covers them</td></tr>
       <tr><td>Cast-arm and flight ribbons</td><td>Depth-tested at the anchor's depth, through the view in effect when the ribbon was built rather than the drawn camera (<a href="renderer-port-case-notes.html#ribbon-links">example</a>)</td></tr>
       <tr><td>The other screen primitives</td><td>Drawn over the 3D frame</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Clean rendering keeps per-pixel depth. Sorting by mean depth makes surfaces change order suddenly as the camera turns, which is visible on retail. One tie is still settled by retail&rsquo;s order: flat cast sprites on one plane, such as the stones and the smoke of Ozma&rsquo;s cast, stand in the order the dispatcher walks them (<code>effect_draws::order_tied_sheets</code>). Rounding decided it otherwise, and a dark stone showed as a black disc in the smoke.</p>
+  <p>Clean rendering keeps per-pixel depth. Sorting by mean depth makes surfaces change order suddenly as the camera turns, which is visible on retail. Clean rendering uses retail's order in one case, flat cast sprites that lie on the same plane, such as the stones and the smoke of Ozma's cast. These are drawn in the order in which the dispatcher visits them (<code>effect_draws::order_tied_sheets</code>). Without this rule, rounding decides the order, and a dark stone can appear as a black disc in the smoke.</p>
 </section>
 
 <section class="doc-section" id="capture">
   <h2>Copying a frame into VRAM</h2>
-  <p>The field-to-battle transition samples the field frame that was on screen when the encounter started. The renderer reads the presented frame back, including screen layers and enhancement passes but not the transition&rsquo;s own primitives, quantises it to 15-bit colour and writes it into a rectangle of the software VRAM page, where any reader can use it.</p>
-  <p>Two details differ from retail. The transition&rsquo;s depth-cue bank has no channel in the overlay. Retail also subtracts from the display buffer each frame instead of clearing it, so its strips leave fading trails where the port&rsquo;s leave black.</p>
+  <p>The field-to-battle transition samples the field frame that was on screen when the encounter started. The renderer reads the presented frame back, including screen layers and enhancement passes but not the transition&rsquo;s own primitives, quantises it to 15-bit colour and writes it into a rectangle of the software VRAM page, where any draw that samples VRAM can use it.</p>
+  <p>Two details differ from retail. The overlay has no input for the transition's depth-cue bank, so that cue is not applied. Retail also subtracts from the display buffer each frame instead of clearing it, so its strips leave fading trails where the port&rsquo;s leave black.</p>
 </section>
 
 <section class="doc-section" id="frame-persist">
   <h2>Frame accumulation during casts</h2>
-  <p>A retail battle frame normally begins with an opaque black rectangle in its farthest bucket. Some cast phases replace it with a subtractive wash, so the additive layers of each frame are added to what the earlier frames left. A Super or Miracle Art does the same once it has faded the stage to black, which is why its finisher leaves fading images on screen.</p>
+  <p>A retail battle frame normally begins with an opaque black rectangle in its farthest bucket. Some cast phases replace it with a subtractive wash, so the additive layers of each frame are added to the remains of the earlier frames. A Super or Miracle Art does the same once it has faded the stage to black, so its finisher leaves fading images on screen.</p>
   <p>In PSX mode the port reproduces this on both hosts. While the wash is active, each frame starts from an earlier one instead of being cleared. Retail draws into two display pages in turn, so the earlier frame is the one two game frames back; the renderer keeps a ring of presented frames and reads the matching one. The ring starts to fill when a cast module is loaded. The shared kernel is <code>render_kernels::frame_persist</code>.</p>
-  <p>Bloom turns this off on both hosts, because it reads the frame it adds to. Outside PSX mode the frame is always cleared, and these effects are dimmer than on retail. Timing and examples are on <a href="renderer-port-case-notes.html#frame-persist-cases">the draw-order cases page</a>.</p>
+  <p>Bloom turns this off on both hosts, because bloom reads the same frame that it adds to. Outside PSX mode the frame is always cleared, and these effects are dimmer than on retail. Timing and examples are on <a href="renderer-port-case-notes.html#frame-persist-cases">the draw-order cases page</a>.</p>
 </section>
 
 <section class="doc-section" id="enhancements">
   <h2>Enhancement passes</h2>
-  <p>These passes are additions of the port. Each one leaves the frame pixel-identical to the faithful render when it is off. Defaults and switches are in the <a href="engine.html#current-knobs-and-defaults">settings tables</a>.</p>
+  <p>These passes are additions of the port. When a pass is off, the frame is pixel-identical to the faithful render. Defaults and switches are in the <a href="engine.html#current-knobs-and-defaults">settings tables</a>.</p>
   <h3 id="enh-lighting">Enhanced lighting</h3>
   <p>Shades the scene for a time of day, adds point lights at lamps, brightens primitives tagged as emissive, and draws glow sprites and light shafts. A light takes its brightness and colour from its emitter. An emissive primitive ignores point lights, because it would otherwise be lit by its own glow. Both hosts compute the lights in a shared kernel; shadows from individual lamps are available only in the native renderer.</p>
   <h3 id="enh-occlusion">Camera-occlusion fade</h3>
   <p>Dissolves walls that stand between the camera and the player into a 4x4 screen-door pattern. It starts only when five rays show that the character is completely hidden by geometry the frame draws, and it affects only the meshes on those rays.</p>
   <h3 id="enh-fog">Volumetric ground fog</h3>
-  <p>Draws a fog bank on the visible ground. It is separate from the retail <a href="field-ambient-fx.html#fog">fog pool</a>. A coverage map made from the static geometry keeps the fog off open air, and at an edge the fog spills over and thins out. In battle it is a thin haze at a third of the field opacity.</p>
+  <p>Draws a fog bank on the visible ground. It is separate from the retail <a href="field-ambient-fx.html#fog">fog pool</a>. A coverage map made from the static geometry keeps the fog off open air, and at an edge the fog extends slightly past the edge and thins out. In battle it is a thin haze at a third of the field opacity.</p>
   <h3 id="enh-ssao">Ambient occlusion</h3>
   <p>SSAO darkens creases and contact points, using a depth and normal pre-pass of the opaque scene. The result is blurred along depth and normal edges and applied directly after the opaque draws, so water, glass, halos, effects and the HUD are not darkened. Characters are not darkened either, but they still cast contact shadows on the ground. It runs on the field, expansion maps, the world map and in battle, and not in the minigame venues. <kbd>Home</kbd> or <code>--no-ssao</code> turns it off.</p>
   <h3 id="enh-bloom">Bloom</h3>
@@ -227,7 +227,7 @@
   <h3 id="enh-display-filter">Display filter</h3>
   <p>The last pass over the presented picture, HUD and text included: sharp-bilinear scaling, scanlines, a CRT or an LCD grid (<code>--display-filter</code>). Every filter is aligned to the display&rsquo;s 240 lines and fades out on a small picture. Screenshots and captures are not filtered. Off by default.</p>
   <h3 id="enh-texture-filter">Texture filter</h3>
-  <p>Samples the 3D scene's palette-indexed textures with a bilinear blend or a per-fragment xBR instead of the nearest texel (<code>--texture-filter</code>). Each sample is resolved through its palette before blending and stays inside its polygon's own part of the texture page, so neighbouring textures do not bleed in. Text, menus and the HUD are not filtered, and PSX mode always samples the nearest texel. Nearest is the default.</p>
+  <p>Samples the 3D scene's palette-indexed textures with a bilinear blend or a per-fragment xBR instead of the nearest texel (<code>--texture-filter</code>). Each sample is resolved through its palette before blending and is limited to the part of the texture page that its polygon uses, so neighbouring textures do not bleed in. Text, menus and the HUD are not filtered, and PSX mode always samples the nearest texel. Nearest is the default.</p>
   <h3 id="enh-widescreen">Widescreen</h3>
   <p>Widens the 3D view beyond 4:3 while keeping its height and pixel scale, so more of the world is visible at the sides (<code>--aspect</code> / <code>--no-widescreen</code>; the default matches the window). Menus stay in the centred 4:3 column unless the UI layout moves them. Full-screen fades and washes cover the whole picture. Tests that only decide what is drawn use the wider view, and tests that affect game state, random numbers or the frame-cost model keep their 4:3 result. Resolution is a separate setting (Window, Native 240 lines, 2x-4x). <em>Pillarbox cutscenes</em>, off by default, returns scripted field shots to 4:3. <code>--retail</code> and the comparison tools draw 4:3.</p>
   <h3 id="ui-layout-presets">UI layout presets</h3>
@@ -236,8 +236,8 @@
 
 <section class="doc-section" id="profiler">
   <h2>Frame profiler</h2>
-  <p><code>LEGAIA_PROFILE=1</code> prints a rolling one-second timing breakdown from the native window: frame average and percentiles, draw counts, and the tick / pose / draw-list / encode / submit / present split. When it is off, every entry point returns on one cached flag. <code>scripts/ci/frame-bench.py</code> and <code>frame-bench-web.mjs</code> run it, and the browser's own counters, over a fixed scene set (<a href="../tooling/frame-bench.html">frame benchmark</a>).</p>
-  <p>Two optimisations came from the benchmark. A rebuilt mesh reuses the previous frame's buffers where it can, and a body placed again every frame keeps its own buffers and writes its new vertices once. The shadow stage draws only what each light reaches.</p>
+  <p><code>LEGAIA_PROFILE=1</code> prints a rolling one-second timing breakdown from the native window: frame average and percentiles, draw counts, and the tick / pose / draw-list / encode / submit / present split. When it is off, every entry point checks one cached flag and returns. <code>scripts/ci/frame-bench.py</code> and <code>frame-bench-web.mjs</code> run it, and the browser's own counters, over a fixed scene set (<a href="../tooling/frame-bench.html">frame benchmark</a>).</p>
+  <p>Two optimisations came from the benchmark. A rebuilt mesh reuses the previous frame's buffers where it can, and a body that is placed again every frame keeps its own buffers and writes its new vertices once. In addition, the shadow stage draws only the geometry that each light reaches.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">

@@ -264,7 +264,7 @@ Puera's arm `0x12` stands twenty-three records `0x801F989C` in a ring before the
 
 Kemaro (`0x90`), Puera (`0x94`) and Juggernaut (`0x99`) run a director over their hold tables that carries every camera write of the body, read off each image's own disassembly: the `FUN_801D829C` cuts on the arms' passes, and the drifts the arms add to the camera globals (pitch / yaw `0x8007B790` / `0x8007B792`, TR `0x800840B8..C0`). Ports: `cast_module_camera::kemaro_direct`, `puera_direct`, `juggernaut_direct`.
 
-**Drifts.** They run on every pass, held or not, with two exceptions. Puera's run only while its countdown is still positive, since they sit past the `blez`. Kemaro's arm 4 drifts only while its drained countdown stays above `scalar << 5`, tested once a pass on the whole pass's drain, so the pass that crosses drifts none of its frames. A per-tick test would drift three of four (pitch `3970`, TR z `4316` against retail's `3976`, `4348`). Juggernaut's cuts and drifts are PROT 0966's one for one; the Evil Seru Magic body is the same choreography, numbered differently.
+**Drifts.** They run on every pass, including held ones, with two exceptions. Puera's run only while its countdown is still positive, since they sit past the `blez`. Kemaro's arm 4 drifts only while its drained countdown stays above `scalar << 5`, tested once a pass on the whole pass's drain, so the pass that crosses drifts none of its frames. A per-tick test would drift three of four (pitch `3970`, TR z `4316` against retail's `3976`, `4348`). Juggernaut's cuts and drifts are PROT 0966's one for one; the Evil Seru Magic body is the same choreography, numbered differently.
 
 **Spawns.** Each director reports its spawn calls, so the records are seated on the arm that makes the call. Every anchor is a literal stack trio or a seat: Puera's arm 13 seats two rings and its arm 18 a standing ring of 23, each point off the trig table the arm indexes. The fades are the presentation hook's, decoded off the image ([Presentation calls](port-presentation.md)). The captions are the arms' own (`ModuleCaption::ModuleString` prints the string at the head of 0927's image, its attack name).
 
@@ -328,7 +328,7 @@ Without the cursor store the appear clip would run out two frames later and clip
 - puts it on a floor ring of radius `0x2000 / 7` at `y = -0x2000 - (k << 10)`;
 - turns it by three more draws (pitch and roll `rand() % 0x101 - 0x80`, yaw `rand() & 0xFFF`; two further draws per part are overwritten).
 
-Arm 20 drops them `(step * scalar) << 7` a pass, held or not, until each lands on `y = -0x100`, and each landing raises the pad's rumble. Ports: `cast_module_camera::puera_crystal_seats` / `puera_crystal_fall`, applied by `World::apply_puera_writes`. Arm 20's half-step drift lands on the pitch `0x8007B790` (`0x801F8704..0x801F871C`), not the yaw.
+Arm 20 drops them `(step * scalar) << 7` on every pass, including held ones, until each lands on `y = -0x100`, and each landing raises the pad's rumble. Ports: `cast_module_camera::puera_crystal_seats` / `puera_crystal_fall`, applied by `World::apply_puera_writes`. Arm 20's half-step drift lands on the pitch `0x8007B790` (`0x801F8704..0x801F871C`), not the yaw.
 
 **Breaking up the structure.** Arm 23 (`0x801F8A98..0x801F8D10`) drains its word by the whole pass and then steps the parts arm 13 seated:
 
@@ -340,7 +340,7 @@ The leaving pass halts handles `0..=26`. Ports: `puera_body_shatter`, `puera_rim
 
 ### Juggernaut
 
-**Parts that follow a lead.** 0927's epilogue copies the first of arm 23's fourteen kept handles over the other thirteen on every pass, held or not (`+0x14..+0x1B`, `0x801F832C..0x801F8570`). The first record's program carries the point, and the rings and the ray fan of arms 24..26 follow it (`World::juggernaut_ride_lead`, records `JUGGERNAUT_ARM23_LEAD` and `JUGGERNAUT_ARM23_RIDERS`). PROT 0966 keeps the same copy at `0x801F8AF0..0x801F8D30` (`World::evil_seru_ride_lead`, records `EVIL_SERU_ARM23_LEAD` and `EVIL_SERU_ARM23_RIDERS`), until arm 26 flushes the pool and zeroes the lead's handle.
+**Parts that follow a lead.** 0927's epilogue copies the first of arm 23's fourteen kept handles over the other thirteen on every pass, including held ones (`+0x14..+0x1B`, `0x801F832C..0x801F8570`). The first record's program carries the point, and the rings and the ray fan of arms 24..26 follow it (`World::juggernaut_ride_lead`, records `JUGGERNAUT_ARM23_LEAD` and `JUGGERNAUT_ARM23_RIDERS`). PROT 0966 keeps the same copy at `0x801F8AF0..0x801F8D30` (`World::evil_seru_ride_lead`, records `EVIL_SERU_ARM23_LEAD` and `EVIL_SERU_ARM23_RIDERS`), until arm 26 flushes the pool and zeroes the lead's handle.
 
 **Clips.** The clip stores of arms 19 and 24 carry no `+0x1DC` bump (`sb v0,0x1da(s3)` at `0x801F7524` and `0x801F7AD4`), so they commit at the playing clip's natural end, as on the other [clip-gated creatures](../battle-actor-rendering.md#one-staged-anim-channel-actor0x1da). Arm 23 commits clip `4` at rate `2`, and the head holds it through arm 24; clip `5`'s lunge toward the camera does not cut in.
 

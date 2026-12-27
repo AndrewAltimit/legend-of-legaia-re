@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier A</div>
   <h1>Tier A - static-table overwrites</h1>
-  <p class="lede">What a monster lets you steal, what a spell costs in MP, which element beats which, what a shop charges, what the casino sells: on a randomizer seed all of these change, and every one is a single byte flipped in a fixed-width table the game already carries. The write is trivial. The work is knowing exactly which byte - in a stripped binary with no symbol names.</p>
+  <p class="lede">A randomizer seed can change what a monster lets you steal, what a spell costs in MP, which element beats which, what a shop charges and what the casino sells. The game stores all of these in fixed-width tables, so each change is a small overwrite in one of them. The write is easy. The hard part is finding the right byte in a stripped binary with no symbol names.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">Summary</div>
-  Find the routine that <em>reads</em> a stat at runtime, walk back to the table it indexes, recover the stride and the field offset, and check every record against the published game data. Then overwrite only the value column, in place, and re-encode the touched <a href="../../reference/glossary.html#t-sector-edc-ecc">sector</a> (its error-detection and error-correction fields cover the payload, so they are recomputed). Structural bytes - ids, masks, slot types, progression gates - never move.
+  Find the routine that <em>reads</em> a stat at runtime, follow it back to the table it indexes, work out the stride and the field offset, and check every record against the published game data. Then overwrite only the value column, in place, and re-encode the touched <a href="../../reference/glossary.html#t-sector-edc-ecc">sector</a> (its error-detection and error-correction fields cover the payload, so they are recomputed). Structural bytes (ids, masks, slot types, progression gates) are never changed.
 </div>
 
 <section class="doc-section" id="what-for">
@@ -20,13 +20,13 @@
 </section>
 
 <section class="doc-section" id="how-it-works">
-  <h2>How a table is pinned</h2>
-  <p>None of these tables has a label in the executable. Each is located from its <strong>consumer</strong> - the routine that reads it while the game runs - and validated against the curated tables before a single byte is written.</p>
+  <h2>How a table is found</h2>
+  <p>None of these tables has a label in the executable. Each is located from its <strong>consumer</strong>, the routine that reads it while the game runs, and is checked against the curated tables before anything is written.</p>
   <div class="flow">
     <div class="num">1</div><div class="layer">Find the reader</div><div class="desc">The steal resolver, the cast-MP deduction, the damage kernel, the shop pricer. Most live in overlays, not the executable.</div><div class="crate"><a href="../../reference/glossary.html#t-mips-ghidra">Ghidra</a> + overlay capture</div>
     <div class="num">2</div><div class="layer">Recover the base</div><div class="desc">MIPS forms a 32-bit address as a <code>lui</code>/<code>addiu</code> pair; scan for the pair, since a plain cross-reference finds nothing.</div><div class="crate">find_lui_writers.py</div>
     <div class="num">3</div><div class="layer">Read the stride + field</div><div class="desc">The index multiply gives the stride; the load offset gives the field byte.</div><div class="crate">disassembly</div>
-    <div class="num">4</div><div class="layer">Validate every record</div><div class="desc">Decode the whole table and compare it to the published walkthrough data - zero mismatches or it is not the table.</div><div class="crate">gamedata</div>
+    <div class="num">4</div><div class="layer">Validate every record</div><div class="desc">Decode the whole table and compare it with the published walkthrough data. A single mismatch means it is not the table.</div><div class="crate">gamedata</div>
     <div class="num">5</div><div class="layer">Overwrite the value column</div><div class="desc">Shuffle or re-roll one field per record; leave ids, masks and gates untouched; re-encode the sector.</div><div class="crate">DiscPatcher</div>
   </div>
   <figure class="overlay-strip">
@@ -52,44 +52,44 @@
       <text x="500" y="108" class="st-addr">+4</text>
       <text x="20" y="136" class="st-lab">highlighted bytes are the only ones the randomizer moves - the chance column stays, so how often a steal lands is unchanged</text>
     </svg>
-    <figcaption>A tier-A edit rewrites one column of a fixed-stride table. The steal table's field order is <em>chance first, item second</em> - the reverse of the drop fields inside a monster record.</figcaption>
+    <figcaption>A tier-A edit rewrites one column of a fixed-stride table. The steal table's field order is <em>chance first, item second</em>, the reverse of the drop fields inside a monster record.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="tables">
   <h2>The tables</h2>
   <table class="layout">
-    <thead><tr><th>Table</th><th>Where</th><th>Stride</th><th>Field moved</th><th>Mod</th></tr></thead>
+    <thead><tr><th>Table</th><th>Where</th><th>Stride</th><th>Field changed</th><th>Mod</th></tr></thead>
     <tbody>
       <tr><td>Steal</td><td><code>SCUS</code> <code>DAT_80077828</code></td><td>2 B</td><td>item byte at <code>+1</code>; chance at <code>+0</code> preserved</td><td><code>--steals</code></td></tr>
       <tr><td>Spell record</td><td><code>SCUS</code> <code>DAT_800754C8</code></td><td>12 B</td><td>MP cost at <code>+3</code>, permuted across costed spells</td><td><code>--spell-cost</code></td></tr>
       <tr><td>Equipment bonus</td><td><code>SCUS</code> <code>DAT_80074F68</code></td><td>8 B</td><td>stat tuple, permuted within a slot category; equip mask + slot type preserved</td><td><code>--equip-bonus</code></td></tr>
       <tr><td>Item record</td><td><code>SCUS</code> <code>DAT_80074368</code></td><td>12 B</td><td>price <code>u16</code> at <code>+2</code></td><td>item prices</td></tr>
-      <tr><td>Move power</td><td>PROT 0898 (battle overlay) file <code>0x26744</code></td><td>26 B</td><td>power / behaviour bytes - <a href="../../formats/move-power.html">move-power</a></td><td><code>--move-power</code></td></tr>
+      <tr><td>Move power</td><td>PROT 0898 (battle overlay) file <code>0x26744</code></td><td>26 B</td><td>power / behaviour bytes, see [move-power]</td><td><code>--move-power</code></td></tr>
       <tr><td>Element affinity</td><td>PROT 0898</td><td>8&times;8 cells</td><td>damage-scale percentages permuted (100 = neutral, 0 = immune)</td><td><code>--element-affinity</code></td></tr>
       <tr><td>Casino prizes</td><td>PROT 0899 (menu overlay) file <code>0x15D00</code></td><td>8 B</td><td>whole record shuffled, so a prize keeps its coin price and progression gate</td><td><code>--casino</code></td></tr>
     </tbody>
   </table>
-  <p>Two of the seven live in <strong>overlays</strong> - the code the game pages into RAM per mode - rather than in the executable. The technique is identical; only the file the write targets differs.</p>
+  <p>Three of the seven are in <strong>overlays</strong>, the code the game loads into RAM for each mode, and the rest are in the executable. The technique is the same; only the file to write to differs.</p>
 </section>
 
 <section class="doc-section" id="variants">
   <h2>Two variants</h2>
   <ul>
-    <li>New-game seed stamp (the <em>stamp</em> variant, <code>--starting-level</code>). The executable holds the roster the game seeds at New Game. Overwriting its displayed-level byte, growth-curve rows and the lead's cumulative-XP words is a same-size edit aimed at the boot template instead of a gameplay table - <a href="../../formats/new-game-table.html">new-game table</a>.</li>
-    <li>String injection (the <em>string</em> variant, <code>--unused-items</code>): Naming an unused item re-points its name-table pointer (a tier-A write) <em>and</em> writes the new string into a reserved zero run - the executable's rodata gap, the contended region the <a href="e-rodata-gap-code.html#gap-map">tier E</a> map lays out.</li>
+    <li>New-game seed stamp (the <em>stamp</em> variant, <code>--starting-level</code>). The executable holds the roster the game seeds at New Game. Overwriting its displayed-level byte, growth-curve rows and the lead's cumulative-XP words is a same-size edit of the boot template instead of a gameplay table. See <a href="../../formats/new-game-table.html">new-game table</a>.</li>
+    <li>String injection (the <em>string</em> variant, <code>--unused-items</code>): naming an unused item changes its name-table pointer (a tier-A write) <em>and</em> writes the new string into a reserved run of zeros in the executable's rodata gap. Several mods share that gap; the <a href="e-rodata-gap-code.html#gap-map">tier E</a> page has a map of it.</li>
   </ul>
-  <p>Tier A composes with everything: every edit is same-size and self-contained, so none can disturb another's offsets.</p>
+  <p>Tier A can be combined with every other tier. Each edit is same-size and self-contained, so it cannot disturb another edit's offsets.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
   <h2>Facts and tests</h2>
   <dl class="kv">
     <dt>Target</dt><dd>Fixed-width tables in <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a> (the game's executable, always resident) or in the data section of a raw <a href="../../reference/glossary.html#t-overlay">overlay</a>, a block of code the game loads into RAM for one mode (entries 0898 battle and 0899 menu of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive)</dd>
-    <dt>Edit class</dt><dd>In place, same size - no compression, no relocation, no new code</dd>
+    <dt>Edit class</dt><dd>In place, same size, without compression, relocation or new code</dd>
     <dt>Mods</dt><dd><code>--steals</code> &middot; <code>--spell-cost</code> &middot; <code>--equip-bonus</code> &middot; <code>--move-power</code> &middot; <code>--element-affinity</code> &middot; item prices &middot; <code>--casino</code> &middot; <code>--starting-level</code> (variant: stamp) &middot; <code>--unused-items</code> (variant: string)</dd>
-    <dt>Ground truth</dt><dd>The <a href="../../reference/gamedata.html">curated game-data tables</a> - every located table is byte-validated against them before it is trusted</dd>
-    <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - each table pinned from its reader and cross-checked field-by-field</dd>
+    <dt>Ground truth</dt><dd>The <a href="../../reference/gamedata.html">curated game-data tables</a> . Every located table is checked byte by byte against them before it is used</dd>
+    <dt>Confidence</dt><dd>tag-done">Confirmed</span> Each table was located from its reader and checked field by field</dd>
     <dt>Oracles</dt><dd><code>cross_table_integrity_real.rs</code> plus one disc-round-trip test per feature</dd>
   </dl>
 </section>
@@ -112,7 +112,7 @@
 <details class="disclosure">
   <summary>Details: why a cross-reference query finds nothing</summary>
   <div class="disclosure-body">
-    <p>Two properties of the binary make step 2 above necessary. Most game logic lives in RAM overlays loaded at <code>0x801C0000+</code>, so a table read only by overlay code has zero references in the executable - "no static caller" never means dead. And a MIPS 32-bit address is assembled from two instructions (<code>lui</code> for the high half, <code>addiu</code> for the low half); Ghidra's reference manager does not join them, so a direct cross-reference on the table address returns nothing even when it is read every frame. The base is recovered by scanning for the writer pair instead - <a href="../../tooling/ghidra.html">Ghidra workflow</a>.</p>
+    <p>Two properties of the binary make step 2 above necessary. Most game logic lives in RAM overlays loaded at <code>0x801C0000+</code>, so a table read only by overlay code has no references in the executable, and "no static caller" does not mean the table is unused. Also, a MIPS 32-bit address is assembled from two instructions (<code>lui</code> for the high half, <code>addiu</code> for the low half); Ghidra's reference manager does not join them, so a direct cross-reference on the table address returns nothing even when it is read every frame. Scanning for the writer pair finds the base instead. See <a href="../../tooling/ghidra.html">Ghidra workflow</a>.</p>
   </div>
 </details>
 
@@ -122,7 +122,7 @@
     <ol>
       <li>Locate the table through its consumer (overlay sweep + <code>lui</code>/<code>addiu</code> scan).</li>
       <li>Decode the whole table and byte-validate every field against <code>gamedata</code>.</li>
-      <li>Move only the value column; preserve every structural byte.</li>
+      <li>Change only the value column; preserve every structural byte.</li>
       <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it) under <code>crates/patcher/tests/</code> that re-decodes the patched image and checks the multiset is preserved and every touched sector is EDC/ECC-valid.</li>
     </ol>
   </div>

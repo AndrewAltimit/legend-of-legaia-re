@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; move-table VM</div>
   <h1>Move-table VM</h1>
-  <p class="lede">The move VM animates effects. A torch flame, a puff of smoke, a spell's beam and each piece of a summoned Seru is a <em>part</em>: an actor with a small program of its own that says how to move, turn, scale, recolour and spawn further parts. Every frame the interpreter continues each part's program until it reaches a wait. It is also called the move-table VM, after the tables that hold the programs.</p>
+  <p class="lede">The move VM animates effects. A torch flame, a puff of smoke, a spell's beam and each piece of a summoned Seru is a <em>part</em>: an actor with a small program of its own that says how to move, turn, scale, recolour and spawn further parts. Every frame the interpreter continues each part's program until it reaches a wait. It is also called the move-table VM, after the tables that contain the programs.</p>
 </header>
 
 <section class="doc-section" id="example">
@@ -97,8 +97,8 @@
   </ol>
   <aside class="callout callout-trap">
     <p class="callout-title">Sizes count 16-bit words, not bytes</p>
-    <p>Operands, sizes and the PC all count in <strong>16-bit units</strong>. The other Legaia VMs use byte streams, so a disassembler that assumes bytes here decodes garbage from the second instruction on.</p>
-    <p>Handlers that look like no-ops in decompiled C still advance the PC - the increment hides in a branch-delay slot (on MIPS, the instruction after a branch runs before the branch lands).</p>
+    <p>Operands, sizes and the PC all count in <strong>16-bit units</strong>. The other Legaia VMs use byte streams, so a disassembler that assumes bytes here goes wrong from the second instruction on.</p>
+    <p>Handlers that look like no-ops in decompiled C still advance the PC. The increment is in a branch-delay slot (on MIPS, the instruction after a branch runs before the branch is taken).</p>
   </aside>
   <h3 id="record-header">Record header</h3>
   <p>Every record starts <code>[i16 model_sel][u16 reserved]</code> before its bytecode. The selector says what kind of part the record becomes:</p>
@@ -116,15 +116,15 @@
   <h3 id="record-sources">Where programs come from</h3>
   <p>Two kinds of table hold move records, in the same format:</p>
   <ul class="bullets">
-    <li><strong>Summon and cast stagers.</strong> The code image of a spell carries the records of its parts, and seats them with <code>FUN_80021B04</code>.</li>
+    <li><strong>Summon and cast stagers.</strong> The code image of a spell contains the records of its parts and spawns them with <code>FUN_80021B04</code>.</li>
     <li><strong>The scene's prescript table.</strong> A field script spawns a record by number with op <code>0x34</code> sub-op 3, which calls <code>FUN_800252EC</code>. A running part can spawn another record of the same table with move opcode <code>0x25</code>.</li>
   </ul>
-  <p>Field-VM op <code>0x22</code> <code>EXEC_MOVE</code> is not one of them, despite its name. It plays an animation clip from the scene's clip bank and never touches a move program.</p>
+  <p>Field-VM op <code>0x22</code> <code>EXEC_MOVE</code> is not one of these sources, despite its name. It plays an animation clip from the scene's clip bank and does not use a move program.</p>
 </section>
 
 <section class="doc-section" id="opcode-table" data-doc-sub="opcode-reference">
   <h2>Instruction set</h2>
-  <p>There are 71 opcodes, grouped here by what they change. The full list with sizes and stores is folded below the table.</p>
+  <p>There are 71 opcodes, grouped here by what they change. The full list with sizes and stores can be opened below the table.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Group</th><th>Opcodes</th><th>What they do</th></tr></thead>
@@ -228,23 +228,23 @@
   <p>The format of a move record on the disc is on <a href="../formats/mdt.html">MDT</a>, and the longer notes behind the &ldquo;below&rdquo; links are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm.md" target="_blank" rel="noopener"><code>docs/subsystems/move-vm.md</code></a>.</p>
   <h3 id="disasm-tool">Listing a program</h3>
   <p><code>asset move-disasm</code> lists a move program statically. For each instruction it prints the width, mnemonic, operands and the actor fields it stores, the <code>0x2F</code> sub-ops included. It takes one record, every record of a cast / summon module (<code>slot-b</code>), or a scene's prescript table.</p>
-  <p>Loops and the ten conditional branches are reported, not followed. The widths come from the disassembly, and the engine's tests hold its executing VM to the same widths opcode by opcode.</p>
+  <p>It reports loops and the ten conditional branches but does not follow them. The widths come from the disassembly, and the engine's tests check every opcode of its VM against them.</p>
   <details class="disclosure">
     <summary>Details of five instruction groups</summary>
     <div class="disclosure-body">
       <h4 id="op-loops">Loops: <code>18</code> to <code>1B</code></h4>
-      <p><code>0x18</code> latches its own PC into <code>+0x88</code> and a count into <code>+0x8C</code>. <code>0x19</code> decrements and jumps back to the body start (past the <code>0x18</code>) until the count underflows, so a count of <code>N</code> runs the body <code>N + 1</code> times.</p>
-      <p>A count with bit <code>0x4000</code> never decrements - the infinite loop ambient effects idle on. <code>0x1A</code> / <code>0x1B</code> are the same on a second register pair, so programs can nest two loops.</p>
+      <p><code>0x18</code> stores its own PC in <code>+0x88</code> and a count in <code>+0x8C</code>. <code>0x19</code> decrements and jumps back to the body start (past the <code>0x18</code>) until the count underflows, so a count of <code>N</code> runs the body <code>N + 1</code> times.</p>
+      <p>A count with bit <code>0x4000</code> is not decremented, so the loop is infinite. Ambient effects run in such loops. <code>0x1A</code> / <code>0x1B</code> are the same on a second register pair, so programs can nest two loops.</p>
       <h4 id="op-child-spawn">Child spawn: <code>25</code></h4>
-      <p><code>0x25</code> seats a child part from the per-scene prescript stager table at the parent's world position and render slots - how one move program spawns another as a sub-actor.</p>
+      <p><code>0x25</code> spawns a child part from the per-scene prescript stager table, with the parent's world position and render slots. One move program uses it to start another.</p>
       <h4 id="op-shatter-row">Shatter row: <code>21</code></h4>
-      <p><code>0x21</code> writes one row of the deformation table at <code>0x8007BE60</code> (a burst offset and a flag word) and points the part at it, so when the part's model breaks into triangles it breaks about that offset and under those flags.</p>
-      <p>On Mt. Rikuroa two spawned meshes write rows with the shrink flag, so their triangles collapse in place as the shatter ramps rather than flying apart at full size; both play hosts draw them that way.</p>
-      <p>A field-effect part&rsquo;s model slot resolves against the scene&rsquo;s environment pack on both hosts, not against the entry the scene bundle names. In Mt. Rikuroa and about twenty other scenes the pack streams from an entry the bundle does not name, and a bundle-keyed list leaves every field-effect part there undrawn.</p>
+      <p><code>0x21</code> writes one row of the deformation table at <code>0x8007BE60</code> (a burst offset and a flag word) and points the part at it, so when the part's model breaks into triangles, the offset is its centre and the flags control the motion.</p>
+      <p>On Mt. Rikuroa two spawned meshes write rows with the shrink flag, so their triangles shrink in place during the shatter and do not fly apart at full size; both play hosts draw them that way.</p>
+      <p>A field-effect part&rsquo;s model slot resolves against the scene&rsquo;s environment pack on both hosts, not against the entry the scene bundle names. In Mt. Rikuroa and about twenty other scenes the pack streams from an entry the bundle does not name, and with a list built from the bundle no field-effect part there would be drawn.</p>
       <h4 id="op-framebuffer-grab">Framebuffer grab: <code>45</code></h4>
-      <p><code>0x45</code> sets render mode 7, which draws nothing. Each tick the part tick projects the part's position with one <code>RTPS</code> (<code>FUN_8003D368</code>) and links a GP0 <code>0x80</code> VRAM-to-VRAM copy (<code>FUN_800468A4</code>) of the screen rectangle round that point into a fixed VRAM rect, where a textured mesh can sample the drawn frame.</p>
-      <p>Seven field prescript records carry it (<code>jou</code>, <code>kor5</code>, <code>korb3</code>, <code>noaru</code>, <code>uru</code>, <code>uru2</code>), each grabbing 64&times;64 pixels into (832, 0); in <code>kor5</code> it runs during the Genesis Tree beat.</p>
-      <p>Both play hosts project the request through the camera of the frame they last drew and land the copy through the same queue as the field VM's <code>43 12</code> photo grab.</p>
+      <p><code>0x45</code> sets render mode 7, which draws no part. Each tick, the code projects the part's position with one <code>RTPS</code> (<code>FUN_8003D368</code>) and links a GP0 <code>0x80</code> VRAM-to-VRAM copy (<code>FUN_800468A4</code>) of the screen rectangle round that point into a fixed VRAM rect, where a textured mesh can sample the drawn frame.</p>
+      <p>Seven field prescript records use it (<code>jou</code>, <code>kor5</code>, <code>korb3</code>, <code>noaru</code>, <code>uru</code>, <code>uru2</code>), each grabbing 64&times;64 pixels into (832, 0); in <code>kor5</code> it runs during the Genesis Tree beat.</p>
+      <p>Both play hosts project the request with the camera of the frame they last drew and make the copy through the same queue as the field VM's <code>43 12</code> photo grab.</p>
       <h4 id="op-emitters">Emitters: <code>13</code>, <code>23</code> and <code>42</code></h4>
       <p>Three ops put a part into draw kind 4 (<code>+0x56 = 4</code>), each selecting a different emitter through <code>+0x9E</code>:</p>
       <ul class="bullets">
@@ -261,27 +261,28 @@
   <h2>Timing and edge cases</h2>
   <h3 id="rates-late">Timing of a stored rate</h3>
   <p>The actor tick applies the stored rates <em>before</em> it runs the program, so a rate that an instruction stores takes effect on the next tick.</p>
-  <p>The palette pulses show this. Op <code>0x2C</code> captures a rectangle of VRAM for the <a href="../reference/glossary.html#t-clut">CLUT</a>-cell cycler, which recolours it every frame, and op <code>0x30</code> puts the original back. A rate stored for the cycler takes effect on the next pass: a program of <code>+32</code> / <code>-32</code> rate stores turns at the top and bottom of its triangle one pass after the op.</p>
+  <p>The palette pulses are an example. Op <code>0x2C</code> captures a rectangle of VRAM for the <a href="../reference/glossary.html#t-clut">CLUT</a>-cell cycler, which recolours it every frame, and op <code>0x30</code> puts the original back. A rate stored for the cycler takes effect on the next pass: in a program that stores rates of <code>+32</code> and <code>-32</code> in turn, the value changes direction one pass after the op.</p>
   <p>The port integrates battle parts' cyclers in the same order.</p>
   <h3 id="past-the-table">Opcodes past the table</h3>
-  <p>A word of <code>0x47</code> or more (read signed, so <code>0x8000</code> and up too) does not end the frame. It branches to the dispatcher's epilogue, which adds the width the previous instruction left in its size register and loops on while the flag stands. So the stray word is stepped over by that width, the same way <code>0x0B</code> is.</p>
-  <p>Ahead of a pass's first instruction the width is whatever the caller left. The port's <code>move_vm::FrameStep</code> carries the width across the frame, and the <a href="../tooling/retail-kernel-differential.html">retail-kernel differential</a> (<a href="../reference/glossary.html#t-kernel-differential">glossary</a>) holds it to retail.</p>
+  <p>A word of <code>0x47</code> or more (read signed, so <code>0x8000</code> and up too) does not end the frame. It branches to the dispatcher's epilogue, which adds the width the previous instruction left in its size register and continues the loop. The unknown word is therefore skipped by that width, in the same way as <code>0x0B</code>.</p>
+  <p>The loop does not know where a record ends, so a program with no closing halt runs the words of the record behind it. <code>map01</code>'s records <code>0x3AE</code> and <code>0x3CA</code> end on op <code>0x19</code>. When the loop is spent, the next record's <code>0xFFFF</code> is skipped, and its other words run as a velocity (<code>00 18 0A 09</code>), a rotation (<code>05 09 50 25</code>) and a scale (<code>0E 08</code>). In the Genesis Tree revival these parts and the beams they spawn then move out in a line.</p>
+  <p>For the first instruction of a pass, the width is the value the caller left in the register. The port's <code>move_vm::FrameStep</code> keeps the width across the frame, and the <a href="../tooling/retail-kernel-differential.html">retail-kernel differential</a> (<a href="../reference/glossary.html#t-kernel-differential">glossary</a>) checks it against retail.</p>
   <h3 id="seated-mid-walk">First tick of a spawned part</h3>
-  <p>A program can spawn (&ldquo;seat&rdquo;) further parts. The per-frame list walk reads each node's <code>next</code> before it runs the node, and a new part is linked at the list's tail. So whether a new part runs in the frame that spawned it depends on what stands behind its spawner.</p>
+  <p>A program can spawn (&ldquo;seat&rdquo;) further parts. The per-frame list walk reads each node's <code>next</code> before it runs the node, and a new part is linked at the list's tail. So whether a new part runs in the frame that spawned it depends on whether other parts are behind its spawner in the list.</p>
   <ul class="bullets">
-    <li><strong>Seated from inside a part's own tick.</strong> The new part runs on the same frame only when something already stood behind the seating part. An emitter that is the newest node seats parts that wait a frame; one with older parts behind it seats parts that move on the frame they appear. Barra's cloud stream is the second kind.</li>
-    <li><strong>Seated from a seater's own first run.</strong> The new part lands behind the nodes still to be walked as well: a new node runs its program once as it is seated, so an op <code>0x20</code> call it opens with seats parts the same walk reaches. Viguro's ring emitter (PROT 0909) calls its stager before its first wait, and retail's first ring shows one radius step on the frame it opens. An emitter that opens on <code>WAIT 0</code> seats from the walk instead.</li>
-    <li><strong>Seated from the walk step that follows such a run.</strong> What the first run seated already stands behind the part when the walk reaches it, so the part is no longer the tail and a second call on that frame seats parts the walk reaches too. Mule's bubble emitter (PROT 0929, <code>0x801F9194</code>) seats one volley of twenty-four from its first run and another from its first walk step, and a retail part list holds both one texture frame along at the end of that frame.</li>
+    <li><strong>Spawned during a part's own tick.</strong> The new part runs on the same frame only when another node was already behind its spawner. If the emitter is the last node, its parts wait a frame. If it has older parts behind it, its parts move on the frame they appear. Barra's cloud stream is an example of the second case.</li>
+    <li><strong>Spawned during the spawner's own first run.</strong> A new node runs its program once as it is created. If that program starts with an op <code>0x20</code> call, the parts it spawns go behind the nodes still to be processed, and the same walk reaches them. Viguro's ring emitter (PROT 0909) calls its stager before its first wait, and retail's first ring shows one radius step on the frame it appears. An emitter that starts with <code>WAIT 0</code> spawns its parts from the walk instead.</li>
+    <li><strong>Spawned from the walk step after such a run.</strong> The parts from the first run are already behind the spawner when the walk reaches it, so it is no longer the last node. The walk therefore also reaches the parts of a second call on that frame. Mule's bubble emitter (PROT 0929, <code>0x801F9194</code>) spawns one volley of twenty-four from its first run and another from its first walk step. In a retail part list both volleys have advanced one texture frame at the end of that frame.</li>
   </ul>
   <p>The port follows this rule on both hosts.</p>
 </section>
 
 <section class="doc-section" id="ext-dispatcher">
   <h2>The field extension (opcode 0x2F)</h2>
-  <p>Op <code>0x2F</code> is an escape into a second instruction set. It reads a 16-bit sub-opcode and dispatches through a 61-entry jump table in the field <a href="../reference/glossary.html#t-overlay">overlay</a> (<code>FUN_801D362C</code>, table <code>0x801CE868</code>).</p>
+  <p>Op <code>0x2F</code> leads to a second instruction set. It reads a 16-bit sub-opcode and dispatches through a 61-entry jump table in the field <a href="../reference/glossary.html#t-overlay">overlay</a> (<code>FUN_801D362C</code>, table <code>0x801CE868</code>).</p>
   <ul class="bullets">
     <li>The sub-opcode is bounds-checked before the jump, so there is no out-of-bounds path.</li>
-    <li>Only the field overlay carries this dispatcher, so battle-side move records cannot reach it.</li>
+    <li>Only the field overlay contains this dispatcher, so move records in battle cannot use it.</li>
   </ul>
   <p>Its sub-ops fall into these groups:</p>
   <div class="table-wrap">
@@ -291,8 +292,8 @@
       <tr><td>Shared scratch table</td><td><code>25</code>..<code>28</code> <code>31</code> <code>32</code> <code>34</code> <code>35</code> <code>0F</code>..<code>11</code></td><td>A 16-slot table actors use to hand each other positions, tween sources, render banks and scales; a cycle counter can pick the slot</td></tr>
       <tr><td>Player-relative moves</td><td><code>24</code> <code>2A</code> <code>0E</code> <code>12</code> <code>23</code> <code>3A</code> <code>3B</code></td><td>Lerp toward the player or the camera focus, place the actor on a quadratic Bezier, lerp the anim bank, write the bearing to the player or a scene placement&rsquo;s position into the bytecode</td></tr>
       <tr><td>Branches</td><td><code>06</code> <code>07</code> <code>0A</code> <code>0B</code> <code>13</code> <code>14</code> <code>36</code>..<code>39</code></td><td>Ten conditional branches: player inside / outside a box or radius, a shared predicate word, a story flag set or clear</td></tr>
-      <tr><td>Story flags</td><td><code>13</code> <code>14</code> <code>1C</code> <code>1D</code></td><td>Test, set and clear the field VM's story-flag bank; a backward branch onto a wait is the spin the ambient cyclers idle on</td></tr>
-      <tr><td>Self-modifying</td><td><code>04</code> <code>1B</code> <code>1E</code> <code>06</code> <code>07</code></td><td>Write the actor's position, a copy loop or an addition into the bytecode a few words ahead; the box branches canonicalise their own operands in place</td></tr>
+      <tr><td>Story flags</td><td><code>13</code> <code>14</code> <code>1C</code> <code>1D</code></td><td>Test, set and clear the field VM's story-flag bank; ambient cyclers wait for a flag by branching back to a wait</td></tr>
+      <tr><td>Self-modifying</td><td><code>04</code> <code>1B</code> <code>1E</code> <code>06</code> <code>07</code></td><td>Write the actor's position, a copy loop or an addition into the bytecode a few words ahead; the box branches rewrite their own operands in a standard order</td></tr>
       <tr><td>Colour</td><td><code>1F</code> <code>20</code> <code>3C</code></td><td>HSV ramps on a packed RGB (the ambient "pulsating flesh" and lightning effects); the field clear colour</td></tr>
       <tr><td>Object effects</td><td><code>17</code>..<code>1A</code> <code>2B</code>..<code>2D</code></td><td>The object-effect parameter table; the scanline strip emitter (<code>2C</code>, which no shipped record issues)</td></tr>
     </tbody>
@@ -301,12 +302,12 @@
   <p>Per-sub-op detail is on the companion page, <a href="move-vm-overlay-ext.html">Move VM: op 0x2F extension</a> (<code>move-vm-overlay-ext.md</code>).</p>
   <aside class="callout callout-trap">
     <p class="callout-title">The decompiled C shows the wrong width for every sub-op</p>
-    <p>Every in-range sub-op has its own width (2 to 16 words); there is no size-1 arm. The widths sit in branch-delay slots, so the decompiled C reports the bounds-check default for every arm.</p>
+    <p>Every in-range sub-op has its own width (2 to 16 words); none has size 1. The widths are in branch-delay slots, so the decompiled C shows the bounds-check default for every sub-op.</p>
     <p>The HSV ramps were once read as one-word instructions for this reason.</p>
   </aside>
   <aside class="callout">
     <p class="callout-title">A sibling that is not the move VM</p>
-    <p>Puzzle rooms run a discrete <strong>tile-board mode</strong> in the same overlay, a byte-cell grid where each d-pad press moves exactly one cell. It is not town locomotion (that is <a href="field-locomotion.html">field locomotion</a>).</p>
+    <p>Puzzle rooms run a discrete <strong>tile-board mode</strong> in the same overlay, a byte-cell grid where each d-pad press moves exactly one cell. Walking in towns is described under <a href="field-locomotion.html">field locomotion</a>.</p>
   </aside>
 </section>
 
@@ -342,7 +343,7 @@
 
 <section class="doc-section" id="screen-fx-widgets" data-doc-sub="screen-effect-widget-family-prot-0900">
   <h2>Screen-effect widgets (PROT 0900)</h2>
-  <p>The resident slot-B overlay PROT 0900 (slot B is the second, smaller overlay window, beside the slot-A window that holds the field, battle or menu overlay) hosts four 2D screen widgets - the presentation layer of iris wipes, letterboxes and tweened panels.</p>
+  <p>The resident slot-B overlay PROT 0900 (slot B is the second, smaller overlay window, beside the slot-A window that holds the field, battle or menu overlay) contains four 2D screen widgets, used for iris wipes, letterboxes and tweened panels.</p>
   <p>They are not move-VM programs. They are ordinary actors on the effect list with a per-frame handler, and all share one four-mode interpolator.</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -356,19 +357,19 @@
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>Sprite script waits.</strong> The handler tests a record's <code>0x40</code> wait byte once, on entry. A wait that passes loops back to dispatch the next record's sub-op without testing its first byte again, so a passed wait followed by a zero byte runs sub-op <code>0</code> and kills the widget.</li>
-    <li><strong>Panel tweens draw from their targets.</strong> There is no latch for a zero duration: a move with <code>dur = 0</code> shows at once, while the current values stay where the last tween left them, so the next tween starts from there.</li>
+    <li><strong>Sprite script waits.</strong> The handler tests a record's <code>0x40</code> wait byte once, on entry. A wait that passes loops back to dispatch the next record's sub-op without testing its first byte again, so a wait that has passed, followed by a zero byte, runs sub-op <code>0</code> and removes the widget.</li>
+    <li><strong>Panel tweens draw from their targets.</strong> A move with <code>dur = 0</code> shows at once, but the stored current values do not change, so the next tween starts from where the last one ended.</li>
   </ul>
-  <p>On the disc only the ten ending-sequence (<code>ed*</code>) scenes invoke the family, through field-VM op <code>0x43</code> sub-ops <code>0x10..0x15</code>.</p>
+  <p>On the disc only the ten ending-sequence (<code>ed*</code>) scenes use these widgets, through field-VM op <code>0x43</code> sub-ops <code>0x10..0x15</code>.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">The mask widget does not draw summons</p>
-    <p>The mask widget can be misread as a summon-part renderer. A live capture of a Gimard cast shows the summon draws as an ordinary battle actor through the rigid-keyframe pipeline (<a href="battle-action.html#summon-overlay">battle action</a>).</p>
+    <p>The mask widget looks like a renderer for summon parts, but it is not. A live capture of a Gimard cast shows that the summon is drawn as an ordinary battle actor through the rigid-keyframe pipeline (<a href="battle-action.html#summon-overlay">battle action</a>).</p>
   </aside>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>Each claim above rests on a traced routine. Dump names are files under <code>ghidra/scripts/funcs/</code> unless the cell says otherwise.</p>
+  <p>Each claim above is based on a traced routine. Dump names are files under <code>ghidra/scripts/funcs/</code> unless the cell says otherwise.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>

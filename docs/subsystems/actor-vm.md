@@ -212,7 +212,7 @@ at `0x801C5818` and PROT 0897 at `0x801CE818`, `0x9000` apart, and 0896's
 bytes from file offset `0x9000` on *are* 0897's. So for a 0896 file offset
 `X >= 0x9000` the printed VA `0x801C5818 + X` equals the field overlay's true
 VA. `FUN_801C6C78` itself sits at file offset `0x1460`, below that seam, in
-PROT 0896's own head at an unrecovered base
+PROT 0896's own head, whose link base is `0x801D4DF0`
 ([`static-overlays.toml`](../../crates/asset/data/static-overlays.toml)), so
 `0x801C6C78` is not a runtime VA. It also falls inside the window
 [`call-target-integrity.md`](../tooling/call-target-integrity.md#scope-the-overlay_0896-window-below-0x801ce818)
@@ -221,7 +221,7 @@ marks untrustworthy: 18 of its 42 `jal`s target `0x8002CDD0` and
 head is a Japanese-build options menu the USA build never runs
 (`crates/engine-menus/src/options.rs`).
 
-The menu family drops the floor to `1` on entry and writes the saved value back from `DAT_801EF19C` on exit, which is why the field floor survives a pause-menu round trip.
+The menu family drops the floor to `1` on entry and writes the saved value back from `DAT_801EF19C` on exit, so the field floor survives a pause-menu round trip.
 
 The consequence for ordinary field play: `DAT_8007B9D8 = 2`, so **actor motion advances every second vsync** (~30 Hz), not every vsync.
 
@@ -233,7 +233,7 @@ The consequence for ordinary field play: `DAT_8007B9D8 = 2`, so **actor motion a
 
 `World::tick` drives the pool on the same clock. It banks a vsync per retail frame and runs the per-actor passes (`tick_actor_physics` / `tick_actors` / `tick_actor_motions`) once every `World::clock.frame_step` of them; the pass that fires carries `frame_step` as the dispatcher's `frame_delta` rather than a constant `1`.
 
-The gate and the scalar are one change, not two. Gating alone would halve wall-clock motion; scaling alone would double it. Together they conserve vsyncs-per-second, which is what leaves every duration where it was and moves only the sample rate. `World::tick_field_npc_ambient` rides the same gate, so op `0x0D` stays in lockstep with its ramp scheduler (see [`motion-vm.md`](motion-vm.md#the-ambient-vms-own-facing-ops)).
+The gate and the scalar are one change, not two. Gating alone would halve wall-clock motion; scaling alone would double it. Together they conserve vsyncs-per-second, so every duration stays the same and only the sample rate changes. `World::tick_field_npc_ambient` rides the same gate, so op `0x0D` stays in lockstep with its ramp scheduler (see [`motion-vm.md`](motion-vm.md#the-ambient-vms-own-facing-ops)).
 
 The property is pinned directly in `crates/engine-core/tests/actor_cadence.rs`: across cadences `1..=4` the integrated displacement and the timer drain are identical while the pose count scales as `1 / cadence`. A change that moves a duration is a regression, not a reason to retune the assertion.
 

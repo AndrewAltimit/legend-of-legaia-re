@@ -36,7 +36,7 @@
     <li>Larger fights. A battle has room for four monsters, and <a href="../formats/expansion-pack-battle.html#waves">waves</a> bring in more as earlier ones fall.</li>
     <li>Progress up to level 99, with a new XP curve, EXP and gold multipliers, and enemies that grow with the party above a level you choose.</li>
     <li><a href="../formats/expansion-pack-maps.html">Maps</a> painted tile by tile with the scenery of an original scene, with their own walls, heights, props, NPCs, encounter zones and entrances.</li>
-    <li>Quests that follow the story flags of the game and the pack, challenges with scores, trading cards from battles and dealers, and five <a href="../subsystems/expansion-modes.html">game modes</a>, several of them playable <a href="playing-online.html">online</a>.</li>
+    <li>Quests that depend on story events in the game and the pack, challenges with scores, trading cards from battles and dealers, and five <a href="../subsystems/expansion-modes.html">game modes</a>, several of them playable <a href="playing-online.html">online</a>.</li>
   </ul>
   <p>To start, play the <a href="sample-pack.html">sample pack</a>, then open it on the <a href="../tooling/expansion-workbench.html">workbench</a> to see how each part is written.</p>
 </section>
@@ -131,7 +131,7 @@
     </a>
     <a class="card" href="../formats/expansion-pack-quests.html">
       <div class="card-title">Quests, dialogue and saves</div>
-      <div class="card-body">Quests and challenges, pack dialogue on the retail dialogue runner, and the progress block a save carries.</div>
+      <div class="card-body">Quests and challenges, pack dialogue in the game's own dialogue boxes, and how a save stores the pack's progress.</div>
     </a>
     <a class="card" href="../formats/expansion-pack-maps.html">
       <div class="card-title">Maps</div>
@@ -149,7 +149,7 @@
 </section>
 
 <section class="doc-section" id="reaching-the-engine" data-doc="-">
-  <h2>How a pack reaches the engine</h2>
+  <h2>How a pack is loaded</h2>
   <p>The desktop version loads a pack folder or an <code>.lxpack</code>; the browser loads an <code>.lxpack</code>, from a file or from the workbench. Both validate the pack, refuse it if it has errors, and activate it through <code>SceneHost::activate_expansion_pack</code>, which is <code>World::activate_expansion</code>. This builds the battle tables, replaces the XP curve and loads any progress that the save has for the pack.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two hosts, one activation path. Native: the launcher's Mods page or play-window --expansion with a folder or an .lxpack. Browser: the play page's Mods panel, or the workbench's Play pack hand-off through IndexedDB, both reaching LegaiaRuntime.load_expansion. Both validate the files and call SceneHost.activate_expansion_pack, which is World.activate_expansion. From there New Game, Continue, entrances, the Journal's Travel page and the direct map entries play with the pack.">

@@ -71,7 +71,7 @@ heals in the bag, from the bag. `kor` rolls encounters, and the floors above it 
   next boss (Gaza's second fight, `korb3`) is fought.
 - Once only the refill is still owed, the fighting stops at the bag's three heals a member, since
   going on would spend the heals that it is fighting to buy back.
-- Training from the bag ends when the bag is down to its reserve, whatever the purse holds. At a
+- Training from the bag ends when the bag is down to its reserve, regardless of the gold in the purse. At a
   waypoint that is not the item's own counter, a purse (with the outgrown armament sold) still
   short of the items and of the heal reserve that a counter sells before them (three heals a
   member at the Healing Flower's price) sends the hand back to the scene whose rest last lifted

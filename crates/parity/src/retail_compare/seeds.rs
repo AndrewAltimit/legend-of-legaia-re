@@ -382,6 +382,23 @@ pub fn retail_cursor_timers(ram: &[u8]) -> [i32; 4] {
     })
 }
 
+/// The cursor primitive's state per kind as the RAM holds it, for a run that
+/// goes on from the saved instant.
+pub fn retail_cursor_words(ram: &[u8]) -> [legaia_engine_dialog::cursor_sprite::CursorWords; 4] {
+    std::array::from_fn(|kind| {
+        let k = kind as u32;
+        let record = CURSOR_RECORDS + k * 0x18;
+        legaia_engine_dialog::cursor_sprite::CursorWords {
+            frame: game_anchors::u32_at(ram, PAGE_MARK_FRAME - 4 + k * 4) as i32,
+            timer: game_anchors::u32_at(ram, CURSOR_TIMERS + k * 4) as i32,
+            last: (
+                game_anchors::i16_at(ram, record + 4),
+                game_anchors::i16_at(ram, record + 6),
+            ),
+        }
+    })
+}
+
 /// The actor tick that runs a move-VM part (`FUN_80021DF4`).
 pub(super) const PART_TICK: u32 = 0x8002_1DF4;
 
@@ -2317,6 +2334,18 @@ pub fn retail_ambient_streams(ram: &[u8]) -> Vec<RetailAmbientStream> {
         .collect()
 }
 
+/// The placements' actor list (`_DAT_8007C354`) as flat MAN indices
+/// (`+0x50`), head to tail, those without a stream included.
+// REF: FUN_8002519C, FUN_80020454
+pub fn retail_actor_list(ram: &[u8]) -> Vec<u16> {
+    let player = game_anchors::player_ptr(ram);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .map(|n| game_anchors::u16_at(ram, n + 0x50))
+        .collect()
+}
+
 /// Every field-actor-ticked placement whose walk kernel runs a budgeted
 /// op-`0x38` turn at the save: the halt bit `+0x10 & 0x400` up and the op
 /// the acquire seated at `+0x94` (`sw s0,0x94(s5)`, the shared halt-acquire
@@ -2352,6 +2381,63 @@ pub fn retail_held_turns(ram: &[u8]) -> Vec<(u16, u8, u8, u16)> {
                     op1,
                     game_anchors::u16_at(ram, n + 0x54),
                 )
+            })
+        })
+        .collect()
+}
+
+/// A placement's compass walk at the save ([`retail_held_walks`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RetailHeldWalk {
+    /// The placement's flat index `+0x50`.
+    pub flat: u16,
+    /// The op's two operand bytes.
+    pub body: (u8, u8),
+    /// The units the kernel has spent on the leg, `+0x54`.
+    pub spent: u16,
+    /// Where the walker stands, `+0x14` / `+0x18`.
+    pub pos: (i16, i16),
+}
+
+/// Every placement mid-way through a compass walk at the save: the halt bit
+/// `+0x10 & 0x400` up and a `37` / `41` seated at `+0x94` for this actor
+/// (`B7 <id>` / `C1 <id>`, or the plain op of its own record). A leg spends
+/// the frame step a tick, so its phase holds every frame of another length
+/// the scene drew before the save, which a seed's own run at one step does
+/// not: the giant of `edstati3` (`C1 19 02 D4` and seven more) stands at
+/// `7332` with `494` spent, between two places a run of whole steps stops at.
+// REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003774C (the 0x37 / 0x41 arm)
+pub fn retail_held_walks(ram: &[u8]) -> Vec<RetailHeldWalk> {
+    let player = game_anchors::player_ptr(ram);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 0x400 != 0)
+        .filter_map(|n| {
+            let op = game_anchors::u32_at(ram, n + 0x94);
+            if !(0x8000_0000..0x8020_0000).contains(&op) {
+                return None;
+            }
+            let code = game_anchors::u8_at(ram, op);
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let crossed = code & 0x80 != 0;
+            if !matches!(code & 0x7F, 0x37 | 0x41)
+                || (crossed && u16::from(game_anchors::u8_at(ram, op + 1)) != flat)
+            {
+                return None;
+            }
+            let at = op + if crossed { 2 } else { 1 };
+            Some(RetailHeldWalk {
+                flat,
+                body: (
+                    game_anchors::u8_at(ram, at),
+                    game_anchors::u8_at(ram, at + 1),
+                ),
+                spent: game_anchors::u16_at(ram, n + 0x54),
+                pos: (
+                    game_anchors::i16_at(ram, n + 0x14),
+                    game_anchors::i16_at(ram, n + 0x18),
+                ),
             })
         })
         .collect()
@@ -3658,11 +3744,11 @@ pub fn retail_stashed_field(ram: &[u8], vram: &[u8]) -> RetailStashedField {
 }
 
 /// A battle state's RAM with the field's parked actor-pool block copied back
-/// over it, as the return does; `None` when the re-entry word is not `1` or
-/// no VRAM is at hand.
+/// over it, as the return does; `None` when the re-entry word is neither a
+/// battle's `1` nor a minigame's `2`, or no VRAM is at hand.
 fn stashed_field_ram(ram: &[u8], vram: &[u8]) -> Option<Vec<u8>> {
     use legaia_engine_mode::mode_transition::{ACTOR_POOL_BYTES, ACTOR_POOL_STASH_RECT};
-    if game_anchors::u32_at(ram, FIELD_REENTRY_WORD) != 1 {
+    if !matches!(game_anchors::u32_at(ram, FIELD_REENTRY_WORD), 1 | 2) {
         return None;
     }
     let (x, y, w, h) = ACTOR_POOL_STASH_RECT;

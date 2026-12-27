@@ -180,9 +180,10 @@ reads `66` / `86` with `587` / `772`. Each is exactly `ceil((rem + frame_step * 
 table one pass old with one walk applied. A drifting yaw trails its counter by a few units while
 the gap stays under `0xC` - the eight units the `0x19` parks read.
 
-Case 9 is the exception while the round prompt unfolds. The menu SM leaves before its state arm,
-which is what re-arms case 9, while any widget glide is in flight (`0x801D0B2C..0x801D0BA0`), so
-the prompt's first frames walk the table the round's opening armed, once, linearly.
+Case 9 is the exception while the round prompt unfolds. The menu SM's state arm re-arms
+case 9, but while any widget glide is in flight the SM returns before that arm
+(`0x801D0B2C..0x801D0BA0`), so the prompt's first frames walk the table the round's
+opening armed, once, linearly.
 `gaza2_card_first_menu`, ten vsyncs into `0x1E`, reads TR z increment `353` with `1050` to go and
 TR y `19` with `47`, which is `ceil(gap / 0xE)` of a table armed eleven frames earlier from the
 entry sweep's close-up (TR `(0, 0x600, 2867)`), not a re-arm's `ceil(1050 / 0xE) = 75`.
@@ -229,9 +230,10 @@ the field camera left, moved off the seat axis by `battle_entry_yaw`. This is a 
 carried by `BattleCamInputs::entry_yaw`, which `battle_cam_inputs` fills from
 `World::locomotion.camera_azimuth`.
 
-The opening keeps retail's yaw. The [entry sweep](#the-battle-entry-sweep) and the name hold run
-on retail's yaw `0`, which is what frames the whole enemy party under the intro banner, and the
-hand-over to case 9 swings the yaw out to the set-aside azimuth over its own glide
+The opening keeps retail's yaw. The [entry sweep](#the-battle-entry-sweep) and the name
+hold run on retail's yaw `0`, so the whole enemy party is in frame under the intro
+banner, and the hand-over to case 9 swings the yaw out to the set-aside azimuth over
+its own glide
 (`BattleCamera::start_entry_sweep`, `hand_over_from_entry_sweep`). Opened on the field azimuth
 instead, the close-in on the origin left most of the enemy row out of frame.
 

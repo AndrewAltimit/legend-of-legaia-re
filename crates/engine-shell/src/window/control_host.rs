@@ -785,7 +785,7 @@ impl PlayWindowApp {
                     .map(|r| {
                         json!({
                             "name": r.label(),
-                            "value": r.value(&self.options_state, &s),
+                            "value": self.row_value(*r, &s),
                             "default": r.default_value(),
                             "held": self.quality_reason(*r).is_some(),
                         })
@@ -805,7 +805,7 @@ impl PlayWindowApp {
                 now(json!({
                     "name": row.label(),
                     "was": was,
-                    "value": row.value(&self.options_state, &self.live_switches()),
+                    "value": self.row_value(row, &self.live_switches()),
                 }))
             }
             "toggles" => {
@@ -1116,7 +1116,7 @@ impl PlayWindowApp {
         if row == OptionRow::UiLayoutFile {
             return Err("a file is chosen by hand".into());
         }
-        if self.retail_session() && row.overridden_by_retail() {
+        if self.held_by_retail(row) {
             return Err("`No enhancements` holds this setting".into());
         }
         let was = row.value(&self.options_state, &self.live_switches());

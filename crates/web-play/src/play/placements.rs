@@ -254,7 +254,7 @@ impl LegaiaRuntime {
             .enumerate()
             .map(|(i, d)| {
                 if i < f.decoration_start {
-                    field_object_link_rank(matches!(f.window_keys.get(i), Some(Some(_))))
+                    field_object_link_rank(matches!(f.window_keys.get(i), Some(Some(_))), d.cell)
                 } else {
                     overworld_link_rank(Link::Decoration, d.cell)
                 }
@@ -324,11 +324,11 @@ impl LegaiaRuntime {
     }
 
     /// Whether the lead draws ten buckets nearer on the cell it stands on
-    /// (`World::player_near_buckets`).
+    /// (`World::lead_near_buckets`).
     pub fn play_player_near_buckets(&self) -> bool {
         self.scene_host.host().is_some_and(|h| {
             let [x, _, z] = h.world.fog_player_world_pos();
-            h.world.player_near_buckets(x, z)
+            h.world.lead_near_buckets(x, z)
         })
     }
 

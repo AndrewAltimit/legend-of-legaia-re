@@ -172,7 +172,7 @@ Retail never clears either target. Two decays fade the old picture instead:
   every frame (`0x801D1228..0x801D1230`). The drain `FUN_80046978` multiplies the colour by the
   frame step `0x1F800393` (`0x80046994..0x800469EC`), and the quad lands on the buffer the frame
   draws into. The display has two, so an undrawn pixel holds for two frames and then drops 8 per
-  channel times the step: one 5-bit level every two vsyncs, whatever the step.
+  channel times the step: one 5-bit level every two vsyncs, for any step.
 - On the intermediate, the mid-pass emitter `FUN_801D1D9C`
   (`ghidra/scripts/funcs/overlay_field_battle_intro_801d1d9c.txt`) is `FUN_80024EE4`'s shape
   pointed one screen right: a five-word `0x2B` semi-transparent quad over

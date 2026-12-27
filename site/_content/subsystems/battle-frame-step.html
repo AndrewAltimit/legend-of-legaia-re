@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle.html">battle</a> &middot; battle: length of a frame</div>
   <h1>Battle: how long a frame lasts <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">A battle frame does not last a fixed time. When there is much to draw, the console needs two, three or four screen refreshes for one, and the game then moves everything further in that frame, so that the fight does not slow down. This page covers how the game measures the last frame, how it picks the next step, and how the port, which has no such delays, works out the step the console would have taken.</p>
+  <p class="lede">A battle frame does not last a fixed time. When there is a lot to draw, the console needs two, three or four screen refreshes for one frame. The game then moves everything further in that frame, so that the fight does not slow down. This page covers how the game measures the last frame, how it picks the next step, and how the port, which has no such delays, calculates the step the console would have used.</p>
 </header>
 
 <section class="doc-section" id="frame-step">
@@ -12,7 +12,7 @@
   <p>The frame driver <code>FUN_80016B6C</code> rebuilds the byte every frame. The measure of cost is the frame time in <strong>hblanks</strong> (horizontal blanking intervals, one per scanline).</p>
   <ol class="seq">
     <li>The newest frame time (an hblank count) is stored in a sixteen-entry ring at <code>0x80084098</code>.</li>
-    <li>The ring's maximum is binned at <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code> into step <code>1</code> / <code>2</code> / <code>3</code>, else <code>4</code>.</li>
+    <li>The ring's maximum is compared with <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code>, giving step <code>1</code> / <code>2</code> / <code>3</code>, else <code>4</code>.</li>
     <li>The step is raised to the floor at <code>0x8007B9D8</code>.</li>
   </ol>
   <p>A frame of <code>0x2D0</code> hblanks or more is stored as <code>0x2BC</code> but compared raw, so <code>0x2D0</code> still reads <code>3</code> and anything longer <code>4</code>.</p>
@@ -82,13 +82,13 @@
       <text class="dg-sub dg-start" x="26" y="376">A pass's step and its frame's length are one value, read off the ring through the frame before it,</text>
       <text class="dg-sub dg-start" x="26" y="393">so the first frame of an expensive draw runs on the cheaper step.</text>
     </svg>
-    <figcaption>One pass and the frame end that paces it. A pass's own cost sets the step of the next pass. The port ticks once a vsync; with retail battle cadence on (the default on both hosts) the whole pass runs, in this order, on the first tick of each <code>BattleFrameClock</code> frame, and the ticks between hold. Addresses and the captures that establish the order: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/frame-step.md">battle stage and camera</a>.</figcaption>
+    <figcaption>One pass and the end of the frame, where the next step is chosen. The cost of a pass sets the step of the next pass. The port ticks once a vsync; with retail battle cadence on (the default on both hosts) the whole pass runs, in this order, on the first tick of each <code>BattleFrameClock</code> frame, and nothing changes on the ticks between. The addresses, and the captures that show the order, are on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/frame-step.md">battle stage and camera</a>.</figcaption>
   </figure>
 
   <h3>Typical values</h3>
   <p>The floor in battle is <code>1</code>, so the step depends only on how long frames take and not on the game state. Most battle captures read <code>2</code>, while summon close-ups, module casts and the arts input read <code>3</code>.</p>
-  <p>The port ticks once a vsync, which keeps every per-vsync rate whatever the step. It groups the ticks into frames (<code>BattleFrameClock</code>, two vsyncs by default) for the root-motion carry and the camera; a tween armed over <em>n</em> frames lands in <em>n</em> / step steps.</p>
-  <p>A replay that knows retail&rsquo;s step for a state installs it, which is how the retail comparison drives summon close-ups.</p>
+  <p>The port ticks once a vsync, so every per-vsync rate is correct at any step. It groups the ticks into frames (<code>BattleFrameClock</code>, two vsyncs by default) for the root-motion carry and the camera; a tween set to <em>n</em> frames finishes in <em>n</em> / step steps.</p>
+  <p>A replay can use retail&rsquo;s known step for a state. The retail comparison does this for summon close-ups.</p>
 
   <h3>Frame cost in the port</h3>
   <p>The port estimates how long retail would take to run a frame and applies the same step calculation. Outside the summon states the estimate is a measured base for the current state plus a cost for what the frame draws:</p>
@@ -125,10 +125,10 @@
     <li>Mednafen models drawing time. A model of the GPU built on the v2 GPU's measured costs, with no constant fitted to either emulator, reproduces its waits to within <code>8</code> hblanks at the median.</li>
   </ul>
   <p>The GPU is the slower of the two mostly when a single member is on screen and in the less complex states of a summon.</p>
-  <p>The two emulators also disagree on CPU time: PCSX-Redux charges two cycles an instruction, and with its CD command waits Guilty Cross's arms cost about <code>1650</code> hblanks, against <code>650</code> on mednafen.</p>
+  <p>The two emulators also differ in CPU time. PCSX-Redux charges two cycles an instruction, and with its CD command waits Guilty Cross's arms cost about <code>1650</code> hblanks, against <code>650</code> on mednafen.</p>
 
   <h3>CD polling during voice clips</h3>
-  <p>While a voice clip plays, the clip sequencer polls the drive from inside the CD interrupt, issuing the next position query the moment the last one answers, until the head passes the clip&rsquo;s end. How much CPU those polls take depends on how fast the drive answers:</p>
+  <p>While a voice clip plays, the clip sequencer polls the drive from inside the CD interrupt, sending the next position query as soon as the last one is answered, until the head passes the clip&rsquo;s end. How much CPU those polls take depends on how fast the drive answers:</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Machine</th><th>A command is answered after</th><th>Share of the CPU the polls take</th></tr></thead>
@@ -138,17 +138,17 @@
     </tbody>
   </table>
   </div>
-  <p>Both play hosts use the console timing. The comparison films, stills and test harnesses use PCSX-Redux&rsquo;s, because the recordings they are scored against come from that emulator, and because changing the timing changes the random rolls of the full-game ladder. <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> selects it in play. The measured agreement and the casts affected are in the <a href="#frame-step-notes">case notes</a>.</p>
+  <p>Both play hosts use the console timing. The comparison films, stills and test harnesses use PCSX-Redux&rsquo;s, because the recordings they are compared with come from that emulator, and because changing the timing changes the random rolls of the full-game ladder. <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> selects it in play. The measured agreement and the casts affected are in the <a href="#frame-step-notes">case notes</a>.</p>
   <p>Clips differ in how they affect the ring. On PCSX-Redux, a CD-XA clip started by an item or by Spirit keeps the ring at its maximum value for as long as the clip is being read. A clip started by a summon module does not.</p>
   <p>The summon films have frames of <code>250</code> to <code>460</code> hblanks while such a clip plays, so the summon states without a measured step, and the cleanup states after them, run at step <code>2</code> or <code>3</code> as in retail.</p>
   <h3>Seek time before a clip</h3>
-  <p>Between clips the battle parks the idle drive on the acting member's own voice bank. An art's shout from that bank starts reading at once and adds its cost to its own frame. A shout from another file waits on PCSX-Redux's seek, about three vsyncs whatever the distance, and its polls start part way into the next frame.</p>
+  <p>Between clips the battle leaves the idle drive on the acting member's voice bank. An art's shout from that bank starts reading at once and adds its cost to its own frame. A shout from another file waits on PCSX-Redux's seek, about three vsyncs for any distance, and its polls start part way into the next frame.</p>
   <p>The port includes that seek. Without it, the first frames of an art&rsquo;s finish run one step too low and every shot change of the per-art camera is a frame late. With it, the camera in the arts films is within about two pixels of retail&rsquo;s.</p>
   <h3>Optional GPU cost model</h3>
   <p>An opt-in switch (<code>LEGAIA_BATTLE_GPU_COST=1</code>) has the native window cost every triangle and screen primitive it drew on that GPU model and store the longer of that and the CPU estimate in the ring. It is off by default for two reasons:</p>
   <ul class="bullets">
     <li>Compared with the PCSX-Redux films it can only add error, since that emulator charges nothing for drawing. The error appears at the summon flash, where the close-up of a lone caster stays at step <code>2</code>.</li>
-    <li>Compared with mednafen's steps it agrees less, because the port draws geometry retail never links (the stage and bodies under the summon flash, <code>626</code> polygons against retail's <code>48</code>) and this pushes light arms over the step-<code>2</code> line.</li>
+    <li>Compared with mednafen's steps it agrees less, because the port draws geometry retail never links (the stage and bodies under the summon flash, <code>626</code> polygons against retail's <code>48</code>) and this raises the cost of light arms above the limit for step <code>2</code>.</li>
   </ul>
   <p>The remaining difference between the port and mednafen on summons is in CPU time.</p>
 </section>
@@ -159,7 +159,7 @@
   <ul class="bullets">
     <li>When a lone member is struck by a special clip with two ghosts and a four-hit spark burst, the step reaches <code>3</code>, as in retail.</li>
     <li>Caruban&rsquo;s body has <code>842</code> triangles. In his Fire Breath against a lone Vahn, the after-image ghosts bring the frames close to the step-<code>3</code> threshold and the flames push them over it. The camera then turns at retail&rsquo;s rate, and the stage&rsquo;s horizon mist crosses the view at the end of the turn as it does in retail.</li>
-    <li>In Tri-Somersault, the first slow-motion frame with one ghost must be counted on its own pass. Counted a pass late, it is charged for both ghosts and runs at step <code>4</code> where retail runs at <code>3</code>.</li>
+    <li>In Tri-Somersault, the first slow-motion frame with one ghost must be counted on its own pass. If it is counted a pass late, it is charged for both ghosts and runs at step <code>4</code>, while retail runs at <code>3</code>.</li>
     <li>Three kinds of frame are close to a threshold: Tri-Somersault&rsquo;s first lone-ghost frame, Gala&rsquo;s chain commit and Noa&rsquo;s two-ghost frames. With a separate cost for each kind of primitive they run at retail&rsquo;s step. With a single cost per primitive, each is one step too high.</li>
   </ul>
   <p>Tri-Somersault also shows the effect of the keyframe decode. Retail&rsquo;s first commit pass costs <code>818</code> hblanks, step <code>4</code>. The port estimates <code>816</code> with the decode and <code>682</code> without it, which gives step <code>3</code>. At step <code>3</code>, Vahn&rsquo;s root motion is four units short for the rest of the art.</p>
@@ -168,7 +168,7 @@
   <ul class="bullets">
     <li>With console timing, the port&rsquo;s summon steps match mednafen&rsquo;s on <code>.69</code> of the vsyncs, against <code>.13</code> with PCSX-Redux timing.</li>
     <li>Cort&rsquo;s Guilty Cross plays its cues at <code>.98</code> correlation with mednafen&rsquo;s recorded sound, against <code>.86</code>.</li>
-    <li>Five enemy-cast films score lower on sound cues under console timing: Medusa&rsquo;s Glare, Lip King&rsquo;s Kiss of Death, Plasma Strike, Doomsday and Aluru Cannon. None of them loses a cue to a test on the frame step.</li>
+    <li>Five recordings of enemy casts score lower on sound cues under console timing: Medusa&rsquo;s Glare, Lip King&rsquo;s Kiss of Death, Plasma Strike, Doomsday and Aluru Cannon. None of them loses a cue to a test on the frame step.</li>
     <li>In Kiss of Death, Plasma Strike and Doomsday, longer frames change how many passes draw a random number before the cast&rsquo;s roll, so the roll has a different result. With retail&rsquo;s draws, the cues play.</li>
     <li>Glare keeps its cue, and Aluru Cannon plays one a tick outside the scoring window.</li>
   </ul>

@@ -421,6 +421,7 @@ pub fn battle_hud_frame_draws(
             multi_plates: &multi_plates,
             bar_dy: bh::battle_readout_bar_dy(w),
             panels_dy: bh::battle_round_prompt_panels_dy(w),
+            whole_side: [true, false].map(|e| w.battle.ui_strings.whole_side(e)),
             target_select: target_select
                 .as_ref()
                 .or(target_select_leaving.as_ref().map(|(p, _)| p))

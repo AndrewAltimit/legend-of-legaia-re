@@ -266,9 +266,14 @@ impl ImpactPart {
     }
 
     /// The part's draw for this tick, or `None` for a part that draws
-    /// nothing (a transform node that never became a sprite).
+    /// nothing: a transform node that never became a sprite, or a part its
+    /// halt op ended this tick, which the actor walk passes over
+    /// (`FUN_8001ADA4`, `+0x10 & 0xA` at `0x8001AE54`).
     pub fn draw(&self) -> Option<ImpactDraw> {
         let st = &self.state;
+        if self.halted || st.flags & 0xA != 0 {
+            return None;
+        }
         let colour = ColourWord::of(st);
         if self.model_sel >= 0 {
             return Some(ImpactDraw::Mesh {
@@ -495,6 +500,7 @@ mod tests {
         }
         assert!(stepped, "the loop moves the cell");
         assert!(p.halted, "the template halts");
+        assert!(p.draw().is_none(), "the halting tick draws nothing");
     }
 
     #[test]

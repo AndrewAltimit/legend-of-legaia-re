@@ -18,7 +18,10 @@ use legaia_engine_modes::party::{
 };
 use legaia_render_kernels::screen_prim::ScreenPrim;
 
-use super::{Canvas, LINE, STAGE_H, STAGE_W, footer, ink, labels_to_draws, pen, seat_color};
+use super::{
+    Align, Canvas, LINE, STAGE_H, STAGE_W, footer, ink, labels_to_draws, name_wordings, pen,
+    seat_color,
+};
 use crate::TextDraw;
 
 /// One player's scoreboard row.
@@ -114,7 +117,9 @@ pub fn round_line(night: &PartyNight, rec: &RoundRecord, number: usize) -> Strin
     let who = match winners.len() {
         0 => "nobody wins".to_string(),
         1 => format!("{} wins", winners[0]),
-        _ => format!("{} tie", winners.join(" & ")),
+        2 => format!("{} tie", winners.join(" & ")),
+        n if n == rec.rows.len() => "everyone ties".to_string(),
+        n => format!("{n} tie for first"),
     };
     let mut line = format!("Round {number}: {title} - {who}");
     if rec.pot > 0 {
@@ -481,7 +486,8 @@ fn compose(card: &PartyCard) -> Canvas {
             c.text_right(heading.clone(), STAGE_W - 6, 2, pen::DIM);
             let mut y = 24;
             if let Some(l) = last {
-                c.text_centre(l.clone(), STAGE_W / 2, y, pen::WHITE);
+                let w = STAGE_W - 12;
+                c.text_in(l.clone(), STAGE_W / 2, y, w, pen::WHITE, Align::Centre);
                 y += LINE + 2;
             }
             let (tx, tw) = (24, 272);
@@ -489,7 +495,7 @@ fn compose(card: &PartyCard) -> Canvas {
             y += rows.len().max(1) as i32 * 16 + 12;
             if let Some(p) = pick {
                 let h = 20 + p.options.len() as i32 * LINE;
-                c.panel(40, y, 240, h, [40, 26, 74, 255], ink::HIGHLIGHT);
+                c.panel(4, y, STAGE_W - 8, h, [40, 26, 74, 255], ink::HIGHLIGHT);
                 let who = if p.yours {
                     "You're last: pick the next round!".to_string()
                 } else {
@@ -500,9 +506,10 @@ fn compose(card: &PartyCard) -> Canvas {
                     let oy = y + 18 + i as i32 * LINE;
                     let on = i == p.cursor;
                     if on {
-                        c.rect(44, oy, 232, LINE, ink::SELECT);
+                        c.rect(8, oy, STAGE_W - 16, LINE, ink::SELECT);
                     }
-                    c.text(o.clone(), 50, oy, if on { pen::WHITE } else { pen::DIM });
+                    let pen_ = if on { pen::WHITE } else { pen::DIM };
+                    c.text_in(o.clone(), 12, oy, STAGE_W - 24, pen_, Align::Left);
                 }
                 footer(
                     &mut c,
@@ -514,7 +521,8 @@ fn compose(card: &PartyCard) -> Canvas {
                 );
             } else {
                 if let Some(n) = next {
-                    c.text_centre(n.clone(), STAGE_W / 2, y, pen::GOLD);
+                    let w = STAGE_W - 12;
+                    c.text_in(n.clone(), STAGE_W / 2, y, w, pen::GOLD, Align::Centre);
                 }
                 footer(
                     &mut c,
@@ -593,7 +601,16 @@ fn compose(card: &PartyCard) -> Canvas {
             );
         }
     }
-    c
+    c.in_chrome()
+}
+
+/// A player's name on the podium; the reader's own says so.
+fn shown_name(r: &PartyRow) -> String {
+    if r.you && r.name != "You" {
+        format!("{} (you)", r.name)
+    } else {
+        r.name.clone()
+    }
 }
 
 /// The podium standing in the world: a title strip over the field, and a
@@ -619,33 +636,39 @@ fn caption(c: &mut Canvas, night: &str, rows: &[PartyRow], prize: &[String], ove
         .collect();
     let h = 4 + 2 * (LINE - 2) + prize_rows.len() as i32 * (LINE - 2) + 2;
     c.panel(
-        30,
+        4,
         top,
-        STAGE_W - 60,
+        STAGE_W - 8,
         h,
         [14, 10, 30, 210],
         [228, 196, 90, 255],
     );
-    for (i, x) in [(1usize, 80), (0, STAGE_W / 2), (2, STAGE_W - 80)] {
+    // Three columns, each name held to its own.
+    const COLUMN: i32 = 102;
+    for (i, x) in [
+        (1usize, STAGE_W / 2 - COLUMN),
+        (0, STAGE_W / 2),
+        (2, STAGE_W / 2 + COLUMN),
+    ] {
         let Some(r) = rows.get(i) else { continue };
-        let mut name = r.name.clone();
-        if r.you && r.name != "You" {
-            name.push_str(" (you)");
-        }
-        c.text_centre(
-            format!("{} {}", place_text(r.place), name),
+        c.text_in(
+            name_wordings(&format!("{} ", place_text(r.place)), &shown_name(r)),
             x,
             top + 4,
+            COLUMN - 4,
             if r.you { pen::GOLD } else { pen::WHITE },
+            Align::Centre,
         );
         c.text_centre(score_text(r.score), x, top + 4 + LINE - 2, pen::DIM);
     }
     for (i, row) in prize_rows.into_iter().enumerate() {
-        c.text_centre(
+        c.text_in(
             row,
             STAGE_W / 2,
             top + 4 + (2 + i as i32) * (LINE - 2),
+            STAGE_W - 16,
             pen::GREEN,
+            Align::Centre,
         );
     }
     footer(
@@ -694,15 +717,13 @@ fn podium(c: &mut Canvas, rows: &[PartyRow], frame: u32, party: bool) {
         c.dot(cx, fy - 21, 4, col);
         c.rect(cx - 8, fy - 13, 3, 8, col);
         c.rect(cx + 5, fy - 13, 3, 8, col);
-        let mut name = r.name.clone();
-        if r.you && r.name != "You" {
-            name.push_str(" (you)");
-        }
-        c.text_centre(
-            name,
+        c.text_in(
+            name_wordings("", &shown_name(r)),
             cx,
             fy - 40,
+            68,
             if r.you { pen::GOLD } else { pen::WHITE },
+            Align::Centre,
         );
     }
     c.rect(40, base, 240, 2, [250, 236, 190, 255]);

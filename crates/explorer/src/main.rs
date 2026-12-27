@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use legaia_app_theme::{crash_report, placement};
 use legaia_explorer::Explorer;
 use legaia_explorer::app::{App, Automation};
-use legaia_explorer::settings::{MIN_WINDOW, Settings};
+use legaia_explorer::settings::{FIRST_WINDOW, MIN_WINDOW, Settings};
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
@@ -23,11 +23,11 @@ use winit::window::WindowId;
 const HELP: &str = "\
 legaia-explorer - browse, preview and extract the assets on your Legend of Legaia disc
 
-Usage: legaia-explorer [DISC.bin | DISC.cue | EXTRACTED_FOLDER]
+Usage: legaia-explorer [--randomize] [DISC.bin | DISC.cue | EXTRACTED_FOLDER]
 
 Starts the desktop app. The optional path is opened at start; otherwise the
 last disc or folder is reopened. No game data is included: the app reads only
-the disc image you choose.
+the disc image you choose. --randomize opens the Randomize view.
 ";
 
 fn main() -> eframe::Result {
@@ -70,25 +70,30 @@ fn main() -> eframe::Result {
         legaia_updater::cleanup(&exe);
     }
     let initial = std::env::args_os()
-        .nth(1)
+        .skip(1)
         .map(PathBuf::from)
-        .filter(|p| !p.as_os_str().is_empty() && !p.to_string_lossy().starts_with('-'))
+        .find(|p| !p.as_os_str().is_empty() && !p.to_string_lossy().starts_with('-'))
         .or_else(|| std::env::var_os("LEGAIA_EXPLORER_OPEN").map(PathBuf::from));
     let mut explorer = Explorer::new(Settings::default_path());
-    let auto = Automation::from_env();
+    let mut auto = Automation::from_env();
+    // How the game's launcher opens this program from its Mods page.
+    if std::env::args_os().skip(1).any(|a| a == "--randomize") {
+        auto.tab = Some("randomize".into());
+    }
     // A scripted capture reads the player's settings but writes none back:
     // its `LEGAIA_EXPLORER_TAB` / `_SELECT` picks would otherwise be the
     // view the next real start opens on.
     if auto.screenshot.is_some() {
         explorer.keep_settings_read_only();
     }
-    // The size the window had when it last closed (the settings file).
+    // The size the window had when it last closed (the settings file); held
+    // to the monitor in the builder hook below.
     let size = explorer
         .settings
         .window_size
         .filter(|[w, h]| w.is_finite() && h.is_finite())
         .map(|[w, h]| [w.max(MIN_WINDOW[0]), h.max(MIN_WINDOW[1])])
-        .unwrap_or([1280.0, 820.0]);
+        .unwrap_or(FIRST_WINDOW);
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title("Legaia Explorer")
         .with_app_id("legaia-explorer")
@@ -137,7 +142,17 @@ fn main() -> eframe::Result {
                     }
                     b.with_inner_size(size)
                 }
-                None => b,
+                // A window taller than the screen (the default on a
+                // 1366x768 laptop) had its last rows below the edge.
+                None => match placement::restore_size(
+                    Some(size.map(|v| v as u32)),
+                    saved_pos,
+                    &monitors,
+                    MIN_WINDOW.map(|v| v as u32),
+                ) {
+                    Some(fit) => b.with_inner_size(fit.map(|v| v as f32)),
+                    None => b,
+                },
             };
             match placement::restore(saved_pos, zoom, &monitors) {
                 Some(pos) => b.with_position(pos),

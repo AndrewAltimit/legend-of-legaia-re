@@ -27,7 +27,7 @@ Each overlay's function dumps are `ghidra/scripts/funcs/overlay_<label>_<addr>.t
 | World map | ✓ | `overlay_world_map.bin` / `overlay_world_map_top.bin` / `overlay_world_map_walk.bin` | World map controller (`FUN_801E76D4`), dev menu renderer (`FUN_801EAD98`); top-20 dumped per program; `world_map_top` lacks `FUN_801DE840` and `FUN_801EAD98` (top-view capture, no movement). Source: the overworld controller lives IN the field overlay PROT 0897 (`FUN_801E76D4` at base+0x18EBC; signature byte-matches 0897 via `asset overlay find-sig`) - these captures are the field overlay resident during overworld, not a separate "world-map overlay". |
 | Cutscene / dialogue | ✓ | `overlay_cutscene_dialogue.bin` / `overlay_cutscene_mapview.bin` | These two are the FIELD overlay resident during actor-scripted dialogue (op*/ed* labels), NOT the FMV decoder. The actual STR/MDEC FMV-decoder overlay is PROT 0970 (`cutscene_str`, modes 26/27; pinned statically from the disc - see [`static-overlay-pipeline.md`](static-overlay-pipeline.md)). |
 | Minigame hub - fishing, slot, Baka Fighter, dance, debug menu | ✓ | `overlay_fishing.bin` / `overlay_slot_machine.bin` / `overlay_baka_fighter.bin` / `overlay_dance.bin` / `overlay_debug_menu.bin` | Five DISTINCT slot-A overlays that VA-alias the same window, not one binary. Static sources: fishing 0972, slot machine 0975, baka fighter 0976, dance 0980 - mode-24 door-warp sub-ids 0/3/4/6 (op `0x3E`; each anchored by a documented function prologue; the old 0973 slot attribution was its image in 0973's over-read tail). See [`script-vm.md § 0x3E WARP`](../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). → [detail](#minigame-hub-overlay-controllers) |
-| Muscle Dome | ✓ | `overlay_muscle_dome.bin` | Distinct from the minigame-hub family; per-frame match controller `FUN_801D0748`. The capture is the whole battle-action overlay - the dome is a battle mode, not a card game. → [detail](#muscle-dome-overlay-controllers) |
+| Muscle Dome | ✓ | `overlay_muscle_dome.bin` | Distinct from the minigame-hub family; per-frame match controller `FUN_801D0748`. The capture is the whole battle-action overlay, because the dome is a battle mode. → [detail](#muscle-dome-overlay-controllers) |
 
 #### Minigame-hub overlay controllers
 
@@ -52,14 +52,13 @@ that, not control flow. All functions dumped.
 than the overlay resident in it, so everything above an image's own footprint is
 the *previous* slot-A occupant still in RAM
 ([`static-overlay-pipeline.md`](static-overlay-pipeline.md#a-small-overlay-does-not-clear-the-slot)
-has the per-image strata). PROT 0971 (`debug_menu`) carries only `0x1800` bytes,
-so most of what an `overlay_debug_menu_` filename claims is fishing (0972)
-bytes. `0x801D26CC` / `0x801D2050` / `0x801D2278` / `0x801D4948` / `0x801D5C2C`
+has the per-image strata). For example, PROT 0971 (`debug_menu`) has only `0x1800` bytes, so
+most dumps with the name `overlay_debug_menu_` are really from fishing (0972). `0x801D26CC` / `0x801D2050` / `0x801D2278` / `0x801D4948` / `0x801D5C2C`
 are all that case - byte-identical across the fishing, slot-machine and
 debug-menu captures, framed as an entry by 0972 alone, and already documented as
 fishing routines in [`minigame-fishing.md`](../subsystems/minigame-fishing.md).
-They are one function each, not five per-minigame variants. Resolve the image
-with `locate-entry-image.py` before trusting a filename prefix.
+They are one function each, not five per-minigame variants. Find the image with
+`locate-entry-image.py` and do not rely on the filename prefix.
 
 #### Muscle Dome overlay controllers
 
@@ -273,15 +272,13 @@ scripts/ghidra-analysis/extract-duckstation-overlay.py SCUS-94254_1.sav --out /t
 scripts/ghidra-analysis/import-overlay-named.sh /tmp/legaia_overlay_fishing.bin fishing
 ```
 
-The decompressed state payload also carries more than main RAM, at fixed
-offsets: the disc's cue path string sits in the (uncompressed) header, the
+The decompressed payload contains more than main RAM, at fixed offsets: the disc's cue path string sits in the (uncompressed) header, the
 first zstd frame is a 256x192 RGBA thumbnail, and in the second frame main
 RAM starts at payload `+0x1A62` with VRAM (1 MiB) at `RAM_end + 0x396`
 (payload `+0x201DF8`; a ~0x396-byte GPU-register block sits between). Pin
 the VRAM base against a landmark before reading coordinates out of it: a
-base short by that GPU block makes every located CLUT colour appear at one
-uniform halfword shift, which reads as a "relocation" when it is only an
-extraction error.
+base short by that GPU block shifts every CLUT colour by the same number of halfwords. This
+looks like a "relocation", but it is an extraction error.
 
 The `import-overlay-named.sh` step imports as `overlay_fishing.bin` in the Ghidra project (base `0x801C0000`, MIPS LE) and runs auto-analysis. Run `inventory_overlay.py` afterwards to get the function list, then write a `dump_<label>_overlay.py` for the functions of interest.
 
@@ -383,7 +380,7 @@ Once captured, the engine-side cutscene driver in `engine-core` can
 upgrade from "stub" to "drives the XA stream against the captured
 mode table."
 
-## Bulk import of static overlay candidates
+## Importing overlay candidates from the disc
 
 The `find-overlay` heuristic surfaces PROT entries that look like overlay code (high `addiu sp, sp, -X` density). To bulk-import the top candidates:
 

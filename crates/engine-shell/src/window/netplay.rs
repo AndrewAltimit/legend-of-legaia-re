@@ -225,6 +225,30 @@ pub(in crate::window) fn start_netplay(
     }))
 }
 
+/// The port's menu screens in a desktop theme's colours.
+fn menu_chrome(
+    p: &legaia_app_theme::Palette,
+) -> legaia_engine_ui::expansion_modes::chrome::MenuChrome {
+    let fill = |c: legaia_app_theme::Rgb| [c.0, c.1, c.2];
+    let pen = |c: legaia_app_theme::Rgb| {
+        let f = c.to_f32();
+        [f[0], f[1], f[2]]
+    };
+    legaia_engine_ui::expansion_modes::chrome::MenuChrome {
+        backdrop: fill(p.band),
+        bar: fill(p.stripe),
+        panel: fill(p.card),
+        edge: fill(p.outline),
+        select: fill(p.selection),
+        highlight: fill(p.selection_stroke),
+        text: pen(p.ink),
+        dim: pen(p.ink_dim),
+        accent: pen(p.accent),
+        good: pen(p.good),
+        bad: pen(p.error),
+    }
+}
+
 impl PlayWindowApp {
     /// This tick's room frame, before the world's, on `pad` (zero on a tick
     /// the field does not own). The return is the pad bits the field may
@@ -316,8 +340,12 @@ impl PlayWindowApp {
                 self.netplay_menu = None;
             }
             Err(e) => {
+                log::warn!("netplay: {e:#}");
                 if let Some(m) = self.netplay_menu.as_mut() {
-                    m.menu.notice = Some(format!("{e:#}"));
+                    m.menu.notice = Some(match launch.host {
+                        Some(port) => format!("Port {port} is in use. Choose another port."),
+                        None => "No answer. Check the address with the host.".to_string(),
+                    });
                 }
             }
         }
@@ -516,37 +544,19 @@ impl PlayWindowApp {
     /// chrome draws light (`chrome_dark` off, its shadowless atlas loaded).
     pub(in crate::window) fn light_menu_chrome(
         &self,
-    ) -> Option<legaia_engine_ui::expansion_modes::light::LightChrome> {
+    ) -> Option<legaia_engine_ui::expansion_modes::chrome::MenuChrome> {
         if self.chrome_dark || self.chrome_atlas.is_none() {
             return None;
         }
-        let p = &legaia_app_theme::LIGHT;
-        let fill = |c: legaia_app_theme::Rgb| [c.0, c.1, c.2];
-        let pen = |c: legaia_app_theme::Rgb| {
-            let f = c.to_f32();
-            [f[0], f[1], f[2]]
-        };
-        Some(legaia_engine_ui::expansion_modes::light::LightChrome {
-            backdrop: fill(p.band),
-            bar: fill(p.stripe),
-            panel: fill(p.card),
-            edge: fill(p.outline),
-            select: fill(p.selection),
-            highlight: fill(p.selection_stroke),
-            text: pen(p.ink),
-            dim: pen(p.ink_dim),
-            accent: pen(p.accent),
-            good: pen(p.good),
-            bad: pen(p.error),
-        })
+        Some(menu_chrome(&legaia_app_theme::LIGHT))
     }
 
     /// [`Self::light_menu_chrome`] while the Multiplayer screen covers the
     /// stage: the screen then draws light, with the `F12` panel. The roaming
-    /// panel sits over the field and keeps the dark palette.
+    /// panel sits over the field and keeps the dark theme.
     pub(in crate::window) fn light_multiplayer_screen(
         &self,
-    ) -> Option<legaia_engine_ui::expansion_modes::light::LightChrome> {
+    ) -> Option<legaia_engine_ui::expansion_modes::chrome::MenuChrome> {
         self.light_menu_chrome()
             .filter(|_| self.multiplayer_screen_up())
     }
@@ -555,7 +565,7 @@ impl PlayWindowApp {
     /// in play draws over the field or its own table and stays dark.
     pub(in crate::window) fn light_mode_picker(
         &self,
-    ) -> Option<legaia_engine_ui::expansion_modes::light::LightChrome> {
+    ) -> Option<legaia_engine_ui::expansion_modes::chrome::MenuChrome> {
         use legaia_engine_ui::expansion_modes::ModeScreen;
         self.light_menu_chrome().filter(|_| {
             matches!(
@@ -583,7 +593,7 @@ impl PlayWindowApp {
             (None, _) => Vec::new(),
         };
         if let Some(light) = self.light_multiplayer_screen() {
-            legaia_engine_ui::expansion_modes::light::light_prims(&mut prims, &light);
+            legaia_engine_ui::expansion_modes::chrome::recolour_prims(&mut prims, &light);
         }
         prims
     }
@@ -804,6 +814,36 @@ mod remembered_tests {
         let menu = NetMenu::new(Some("Guest"), &had).menu;
         assert_eq!(menu.name, "Guest");
         assert_eq!(menu.address, "example.org:7777");
+    }
+
+    /// The Multiplayer screen's dark colours are the desktop palette's. Its
+    /// ground is the window's and its bar the band's, which the light theme
+    /// draws alike.
+    #[test]
+    fn the_menu_screens_dark_colours_are_the_apps() {
+        use legaia_engine_ui::expansion_modes::chrome::MenuChrome;
+        let p = &legaia_app_theme::DARK;
+        let want = MenuChrome {
+            backdrop: [p.ground.0, p.ground.1, p.ground.2],
+            bar: [p.band.0, p.band.1, p.band.2],
+            ..menu_chrome(p)
+        };
+        let dark = MenuChrome::DARK;
+        for (got, want) in [
+            (dark.backdrop, want.backdrop),
+            (dark.bar, want.bar),
+            (dark.panel, want.panel),
+        ] {
+            let near = got.iter().zip(want).all(|(&a, b)| a.abs_diff(b) < 8);
+            assert!(near, "{got:?} is not a 5-bit step from {want:?}");
+        }
+        let fills = MenuChrome {
+            backdrop: dark.backdrop,
+            bar: dark.bar,
+            panel: dark.panel,
+            ..want
+        };
+        assert_eq!(dark, fills);
     }
 
     #[test]

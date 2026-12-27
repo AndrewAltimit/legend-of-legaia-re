@@ -12,22 +12,20 @@ matrices, q19.12 translation vectors, i64-widened multiply-add. It exposes:
 - a small CPU rasteriser (`raster::rasterize_triangle`, top-left fill rule,
   integer-pixel bounding-box iterator) for validating captured traces.
 
-On-screen rendering projects through `f32` wgpu math (the field's
-`perspective_rh`, the battle GTE projection, `project_billboard`'s effect
-quads all use the exact divide). This module is the citation point for code
-that must reproduce per-vertex GTE behaviour: effect spawners, hit detection,
-animation re-targeting, the parity oracles.
+On-screen rendering projects through `f32` wgpu math (the field's `perspective_rh`, the
+battle GTE projection, `project_billboard`'s effect quads all use the exact divide).
+This module is for code that must reproduce per-vertex GTE behaviour: effect spawners,
+hit detection, animation re-targeting, the parity oracles.
 
 ## Perspective divide (UNR reciprocal)
 
-The projection is not an exact
-`OFX + (H * IR1) / SZ3`. The GTE approximates `1 / SZ3` with an Unsigned
-Newton-Raphson step seeded from a 257-entry table, then applies
-`OFX + (IR1 * (H / SZ3)) >> 16` with an arithmetic (floor) shift.
-`gte_divide` (`legaia_engine_camera::gte_divide`, re-exported as
-`gte::gte_divide` so the simulation's own screen points - the fishing rod
-tip - divide the same way) reproduces two hardware quirks, and is used by
-`Gte::rtps` and its `Camera::transform` RTPT shim:
+The projection is not an exact `OFX + (H * IR1) / SZ3`. The GTE approximates `1 / SZ3`
+with an Unsigned Newton-Raphson step seeded from a 257-entry table, then applies
+`OFX + (IR1 * (H / SZ3)) >> 16` with an arithmetic (floor) shift. `gte_divide`
+(`legaia_engine_camera::gte_divide`) reproduces two hardware quirks, and is used by
+`Gte::rtps` and its `Camera::transform` RTPT shim. It is re-exported as
+`gte::gte_divide` so that the simulation's own screen points, such as the fishing rod
+tip, divide the same way:
 
 - Near or behind the camera (`2 * SZ3 <= H`, including `SZ3 == 0`) the
   quotient saturates to `0x1FFFF` and the divide-overflow FLAG bit (17) is

@@ -36,12 +36,12 @@ pub(crate) fn waiting(win: &EngineWindow, title: &str, text: Text<'_>) -> bool {
         draws.extend(text_draws_for(
             &font.layout_ascii("Only the first start with a graphics driver takes this long."),
             (8, 26),
-            [0.7, 0.85, 1.0, 1.0],
+            crate::text::DIM,
         ));
         draws.extend(text_draws_for(
             &font.layout_ascii("Esc: quit"),
             (8, 44),
-            [0.7, 0.85, 1.0, 1.0],
+            crate::text::DIM,
         ));
         let draws = crate::text::enlarge(draws, crate::text::scale(r.surface_size()));
         let overlay = TextOverlay {

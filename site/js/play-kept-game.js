@@ -40,7 +40,8 @@
  *   `{ place, scene, party, money, run }`. `resume(bytes, landed)` lands it
  *   and calls `landed()` once its game runs; it answers false for a copy
  *   that did not load. `fell()` is told that the ironman run played here
- *   ended in another tab.
+ *   ended in another tab. `unkept(when)` is told once that the browser
+ *   refused to store a copy; `when` is the time of the one it still has.
  *
  * Classic script. Requires legaia-saves.js first. */
 (function () {
@@ -130,7 +131,7 @@
     } catch (e) { return new Set(); }
   }
 
-  function install({ el, runtime, describe, resume, fell }) {
+  function install({ el, runtime, describe, resume, fell, unkept }) {
     const tab = newId();
     let keeping = false;
     /* This tab's hold on a copy, and whether that copy is of the game that
@@ -140,6 +141,8 @@
     /* The ironman run played here, by its last copy. */
     let run = '';
     let settled = false;
+    /* The browser turned the last write down. */
+    let refused = false;
     let offering = false;
     let offerTimer = 0;
     let offered = '';
@@ -239,7 +242,14 @@
         mine = true;
       }
       const kept = Object.assign({}, about, { updated: Date.now(), tab, data: LegaiaSaves.b64encode(bytes) });
-      if (!write(hold.id, kept)) return;   /* full: the last one stands */
+      if (!write(hold.id, kept)) {
+        /* Full or blocked: the last one stands, and the player is told once. */
+        const before = read(hold.id);
+        if (!refused && unkept) unkept(before && before.updated);
+        refused = true;
+        return;
+      }
+      refused = false;
       if (!settled) {
         settled = true;
         setAside();
@@ -299,7 +309,7 @@
       const when = new Date(kept.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
       text.textContent = `Your last game was interrupted${kept.place ? ` at ${kept.place}` : ''} (${when}).`;
       row.append(text,
-        button('Continue it', 'Go on from the last copy this browser kept of it', () => goOn(id)),
+        button('Continue it', 'Continue from the last copy this browser kept', () => goOn(id)),
         button('Discard', 'Delete the kept copy. Saves on the memory card are not touched.', () => {
           clear(id);
           refresh();

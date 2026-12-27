@@ -432,6 +432,11 @@ pub struct GolfCourse {
     /// other seats' golfers, in seat order with the player's seat skipped.
     /// A seat with none draws as a stand-in figure.
     pub bodies: Vec<String>,
+    /// The other golfers' names in a round played offline, in seat order; a
+    /// seat without one reads as its number.
+    pub rivals: Vec<String>,
+    /// How well the rival of a round played alone golfs.
+    pub ai_tier: AiTier,
     pub holes: Vec<GolfHole>,
 }
 
@@ -680,6 +685,9 @@ pub struct PropHuntArena {
     /// Health a hunter loses inspecting a decoy.
     pub miss_penalty: u32,
     pub ai_tier: AiTier,
+    /// The other players' names offline, in seat order; a seat without one
+    /// reads as its number.
+    pub rivals: Vec<String>,
 }
 
 impl Default for PropHuntArena {
@@ -700,6 +708,7 @@ impl Default for PropHuntArena {
             hunter_health: 100,
             miss_penalty: 10,
             ai_tier: AiTier::Regular,
+            rivals: Vec::new(),
         }
     }
 }

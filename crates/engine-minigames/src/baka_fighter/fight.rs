@@ -55,6 +55,15 @@ pub const BAKA_CUE_CURSOR: u8 = 0x21;
 /// Menu cancel blip.
 pub const BAKA_CUE_CANCEL: u8 = 0x37;
 
+/// The stand of an afterimage's ghosts ([`BakaFight::ghost_stand`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GhostStand {
+    /// Each seat's world position.
+    pub at: [[f32; 3]; 2],
+    /// The actors' view it was carried into eye space under.
+    pub view: legaia_engine_camera::psx_camera::FieldCameraView,
+}
+
 /// The running Baka Fighter duel.
 #[derive(Debug, Clone)]
 pub struct BakaFight {
@@ -249,6 +258,13 @@ pub struct BakaFight {
     pub(super) facing: [bool; 2],
     /// Both actors' X off the round setup's stand: the kernel's `+/-0x20`.
     pub(super) push_x: i32,
+    /// Where each seat's tick drew its shadow disc ([`Self::disc_position`]).
+    pub(super) disc_at: [[f32; 3]; 2],
+    /// Both seats' positions and the actors' view as the last frame's draw
+    /// walk had them.
+    pub(super) stood: Option<GhostStand>,
+    /// [`Self::ghost_stand`].
+    pub(super) ghost_stand: Option<GhostStand>,
     /// Actor `+0x6A` before its `>> 3`: `speed * divisor`.
     pub(super) clip_rate: [i32; 2],
     /// The combat ticks ran this frame's clip selectors.
@@ -377,6 +393,9 @@ impl BakaFight {
             push_ease: 0,
             facing: super::ROUND_SETUP_FACING,
             push_x: 0,
+            disc_at: [[0.0; 3]; 2],
+            stood: None,
+            ghost_stand: None,
             clip_rate: [super::SPAWN_CLIP_RATE; 2],
             clips_stepped: false,
         }
@@ -603,6 +622,25 @@ impl BakaFight {
         [x + self.push_x as f32, 0.0, z]
     }
 
+    /// Where a seat's shadow disc draws this frame. Each combat tick draws its
+    /// own (`jal 0x801D6BB8` at `0x801D47F4`), and the round SM runs between
+    /// the two: on the frame of a blow the player's disc stands where he
+    /// stood ahead of the push, the opponent's where it leaves him.
+    pub fn disc_position(&self, slot: usize) -> [f32; 3] {
+        self.disc_at[slot & 1]
+    }
+
+    /// What an afterimage's ghosts stand by this frame. Their own transform
+    /// call (`jal 0x8003D344` at `0x801D4B98`) goes through a register the
+    /// routine never sets, so the mesh pass reads the actor's `+0x2C` as the
+    /// last frame's draw walk left it: that frame's position under that
+    /// frame's view, turned by this one's. `None` ahead of a first frame.
+    ///
+    /// REF: FUN_801d49e8, FUN_8001b964
+    pub fn ghost_stand(&self) -> Option<&GhostStand> {
+        self.ghost_stand.as_ref()
+    }
+
     /// A seat's yaw: the combat tick writes `+0x26 = 0x400` while the block's
     /// facing word `+0x28` is clear and `-0x400` while it is set
     /// (`0x801D4070..0x801D4084`); the round setup clears it for the player
@@ -696,6 +734,29 @@ impl BakaFight {
         &self.cabinet_frame
     }
 
+    /// Whether the exit state holds the last picture: nothing is redrawn under
+    /// its fade (`hold_exit_picture`).
+    pub fn picture_held(&self) -> bool {
+        self.exit_hold.is_some()
+    }
+
+    /// The farthest ordering-table bucket drawn undithered this frame, or
+    /// `None`. The gradient wipe and the all-clear fade each link a draw-mode
+    /// packet with the dither bit down at the head of their bucket
+    /// (`SetDrawMode(0, 0, 0x46)` at `0x801D6530..0x801D654C`, and
+    /// `FUN_80024EE4`'s at `0x80024FAC..0x80024FCC`), and no widget nearer
+    /// than it raises the bit again.
+    ///
+    /// REF: FUN_801D6480, FUN_80024EE4
+    pub fn dither_cut(&self) -> Option<u32> {
+        let frame = &self.cabinet_frame;
+        let wipe = frame.wipe.map(|w| w.bucket);
+        let fade = frame
+            .clear_fade
+            .map(|_| crate::baka_cabinet::CLEAR_FADE_BUCKET);
+        wipe.into_iter().chain(fade).max()
+    }
+
     /// The vsyncs the running game frame spans, and the step it runs at
     /// (`DAT_1F800393`).
     pub fn frame_span_vsyncs(&self) -> u64 {
@@ -709,6 +770,13 @@ impl BakaFight {
     #[doc(hidden)]
     pub fn seat_frame(&mut self, opens: Option<super::SeatedFrame>) {
         self.seated_frame = Some(opens);
+    }
+
+    /// Stand the cabinet's blink phase (`DAT_801DC12C`) on a capture's word:
+    /// it runs from the overlay's load and nothing clears it. A harness seat.
+    #[doc(hidden)]
+    pub fn seat_blink(&mut self, phase: i32) {
+        self.cabinet.seat_blink(phase);
     }
 
     pub fn running_step(&self) -> u32 {

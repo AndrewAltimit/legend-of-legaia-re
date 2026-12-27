@@ -5,6 +5,17 @@
 use super::*;
 use legaia_engine_camera::widescreen::{self, RenderScale, ViewAspect};
 
+/// `LEGAIA_DIAG_FRAME_SIZE=<w>x<h>`: draw the frame at that size whatever the
+/// window's, so a 4K frame can be timed on a smaller display.
+fn diag_frame_size() -> Option<(u32, u32)> {
+    static SIZE: std::sync::OnceLock<Option<(u32, u32)>> = std::sync::OnceLock::new();
+    *SIZE.get_or_init(|| {
+        let v = std::env::var("LEGAIA_DIAG_FRAME_SIZE").ok()?;
+        let (w, h) = v.split_once('x')?;
+        Some((w.parse().ok()?, h.parse().ok()?))
+    })
+}
+
 impl PlayWindowApp {
     /// The session's view aspect: `--aspect` / `--no-widescreen`, else the
     /// persisted option (4:3 while `--retail` pins it). A scripted run
@@ -181,14 +192,14 @@ impl PlayWindowApp {
         texts: &mut [legaia_engine_ui::TextDraw],
         windows: &[legaia_engine_ui::ui_layout::WindowElement],
         stacking: &legaia_engine_ui::shop_screen::ShopStacking,
-    ) {
+    ) -> Vec<legaia_engine_ui::TextDraw> {
         let preset = self.ui_layout();
         if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
-            return;
+            return Vec::new();
         }
         self.sync_pack_ui_layout();
         let frame = self.ui_layout_frame(w, h);
-        stacking.place(preset, &frame, sprites, texts, windows);
+        stacking.place(preset, &frame, sprites, texts, windows)
     }
 
     /// Keep the active expansion pack's `assets/ui_layout.toml` installed
@@ -330,6 +341,9 @@ impl PlayWindowApp {
                 return Some((display_w, self.screen_display_h()));
             }
             return Some(widescreen::psx_target(aspect, window));
+        }
+        if let Some(size) = diag_frame_size() {
+            return Some(size);
         }
         widescreen::frame_target(self.quality_scale(self.render_scale()), aspect, window)
     }

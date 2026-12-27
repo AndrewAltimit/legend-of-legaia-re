@@ -6,12 +6,11 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
-  <p>The programs are not a scene MAN section, an effect bundle or an actor spawn record; they sit in a small table inside the menu overlay's own data segment - the code
-  module that hosts the pause menu, shop and save UI. This page is the byte-level spec; the interpreter is on the
+  <p>The programs are not a scene MAN section, an effect bundle or an actor spawn record; they are in a small table in the data segment of the menu overlay, the code module with the pause menu, shop and save UI. This page is the byte-level spec; the interpreter is on the
   <a href="../subsystems/actor-vm.html">actor VM</a> page.</p>
   <dl class="kv">
-    <dt>In the game</dt><dd>The choreography of pause-menu, shop and save-UI windows opening, closing and sliding</dd>
-    <dt>Where</dt><dd>Menu overlay, PROT extraction entry 0899 (slot-A base <code>0x801CE818</code>): programs cluster at file <code>0x16260..0x16740</code>, VA <code>0x801E4A78..0x801E4F58</code></dd>
+    <dt>In the game</dt><dd>How the pause-menu, shop and save-UI windows open, close and slide</dd>
+    <dt>Where</dt><dd>Menu overlay, PROT extraction entry 0899 (slot-A base <code>0x801CE818</code>): programs are at file <code>0x16260..0x16740</code>, VA <code>0x801E4A78..0x801E4F58</code></dd>
     <dt>Magic</dt><dd>None - a zero opcode byte terminates a program</dd>
     <dt>Size / stride</dt><dd>4 bytes per instruction; programs are 2 to 7 instructions long on disc</dd>
     <dt>Retail reader</dt><dd><code>FUN_801D6628(&amp;program)</code>, 13-entry jump table at <code>0x801CED70</code></dd>
@@ -23,8 +22,7 @@
 
 <section class="doc-section" id="layout">
   <h2>Instruction encoding</h2>
-  <p>Each instruction is exactly 4 bytes. After every dispatch the interpreter re-reads byte 0 of the next
-  slot (<code>lbu v0,0x0(s4)</code> at <code>0x801D6854</code>) and stops when it is zero.</p>
+  <p>Each instruction is exactly 4 bytes. After every instruction the interpreter reads byte 0 of the next one (<code>lbu v0,0x0(s4)</code> at <code>0x801D6854</code>) and stops when it is zero.</p>
 
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">opcode</span><span class="bm-size">u8</span></div>
@@ -35,13 +33,13 @@
   <div class="table-wrap"><table class="layout">
     <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td>opcode</td><td><code>0x01..=0x0D</code> dispatch through the 13-entry jump table at <code>0x801CED70</code> (<code>sltiu v0, opcode-1, 0xd</code> at <code>0x801D6680</code>); <code>0x00</code> terminates the program</td></tr>
+      <tr><td>opcode</td><td><code>0x01..=0x0D</code> select a handler from the 13-entry jump table at <code>0x801CED70</code> (<code>sltiu v0, opcode-1, 0xd</code> at <code>0x801D6680</code>); <code>0x00</code> terminates the program</td></tr>
       <tr><td>window id</td><td>Index into the 52-record <a href="../subsystems/field-menu.html">window descriptor table</a> at <code>0x801E4738</code>. The VM computes <code>0x801E4738 + id*0x10</code> and reads the record's <code>x</code> / <code>y</code> as the instruction's default coordinates</td></tr>
       <tr><td>operand</td><td>Packed position for opcodes <code>0x02</code> / <code>0x09</code>: <code>x = (w &gt;&gt; 7) &amp; 0x1FE</code>, <code>y = w &amp; 0xFF</code>. Style byte for <code>0x03</code>. Zero elsewhere on disc</td></tr>
     </tbody>
   </table></div>
   <h3 id="opcodes-on-disc">Opcodes</h3>
-  <p>Opcode semantics (create / snap / slide / close / close-all / destroy) belong to the interpreter and are documented with its port in <code>crates/engine-vm/src/lib.rs</code> and on the <a href="../subsystems/actor-vm.html">actor VM</a> page. Of the thirteen opcode values the jump table dispatches, six are observed in disc programs:</p>
+  <p>What each opcode does (create / snap / slide / close / close-all / destroy) is documented with the port of the interpreter in <code>crates/engine-vm/src/lib.rs</code> and on the <a href="../subsystems/actor-vm.html">actor VM</a> page. The jump table has thirteen opcode values, and six of them occur in programs on the disc:</p>
   <table class="narrow">
     <thead><tr><th>Opcode</th><th>What the interpreter does</th></tr></thead>
     <tbody>
@@ -53,52 +51,49 @@
       <tr><td><code>0x0A</code></td><td>Destroy, re-create and snap back in place</td></tr>
     </tbody>
   </table>
-  <p>The seven not observed are <code>0x03</code> (write the style byte), <code>0x08</code> (destroy immediately), <code>0x09</code> (open and snap to the operand position), and four no-ops: <code>0x07</code> and <code>0x0B..=0x0D</code>.</p>
+  <p>The seven that do not occur are <code>0x03</code> (write the style byte), <code>0x08</code> (destroy immediately), <code>0x09</code> (open and snap to the operand position), and four no-ops: <code>0x07</code> and <code>0x0B..=0x0D</code>.</p>
 </section>
 
 <section class="doc-section" id="where">
   <h2>Location</h2>
-  <p>Each caller materialises a program pointer with a <code>lui</code> / <code>addiu</code> pair (or forwards one through a saved register) and calls <code>FUN_801D6628(&amp;program)</code>. The referenced programs cluster in one data region of the image: file <code>0x16260..0x16740</code>, VA <code>0x801E4A78..0x801E4F58</code>. Because the table is overlay data
-  at fixed addresses, the lookup is <strong>per boot, not per scene</strong>: the same programs are resident whenever
-  the menu overlay is - pause menu, shop, save UI, every scene.</p>
-  <p>Nothing indexes the programs, so they are recovered from their callers, in two ways:</p>
+  <p>Each caller builds a program pointer with a <code>lui</code> / <code>addiu</code> pair (or passes one on from a saved register) and calls <code>FUN_801D6628(&amp;program)</code>. The programs are in one data region of the image: file <code>0x16260..0x16740</code>, VA <code>0x801E4A78..0x801E4F58</code>. They are overlay data at fixed addresses, so they are <strong>the same in every scene</strong> and are in memory whenever the menu overlay is loaded.</p>
+  <p>There is no list of the programs, so they are found through their callers, in two ways:</p>
   <ul class="bullets">
-    <li><code>legaia_game_tables::widget_script::scan</code> recovers the programs structurally: decode every <code>jal 0x801D6628</code> word in the image, resolve each site's <code>a0</code> materialisation, and keep the targets that parse as terminated programs with in-range opcodes and window ids.</li>
-    <li>Call sites that forward the pointer through a saved register (the shop pair among them) are not resolvable by that pass; those programs are pinned by reading the caller's disassembly.</li>
+    <li><code>legaia_game_tables::widget_script::scan</code> decodes every <code>jal 0x801D6628</code> word in the image, works out the <code>a0</code> value at each call, and keeps the targets that parse as terminated programs with in-range opcodes and window ids.</li>
+    <li>That scan cannot resolve calls that take the pointer from a saved register (including the two shop programs). Those programs were found by reading the caller's disassembly.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="pinned">
-  <h2>Pinned programs</h2>
-  <p>These programs are byte-verified on the disc image. Each bracket is one 4-byte instruction, abbreviated to its opcode and, where shown, its window id; <code>[00]</code> is the terminator.</p>
+  <h2>Known programs</h2>
+  <p>These programs were checked byte for byte on the disc image. Each bracket is one 4-byte instruction, abbreviated to its opcode and, where shown, its window id; <code>[00]</code> is the terminator.</p>
   <table>
     <thead><tr><th>VA</th><th>File offset</th><th>Program bytes</th><th>What it does</th><th>Caller</th></tr></thead>
     <tbody>
       <tr><td><code>0x801E4E38</code></td><td><code>0x16620</code></td><td><code>[05][01 21][01 2A][01 20][01 28][01 22][00]</code></td><td>close all, then open vendor plate (<code>0x21</code>), picker (<code>0x2A</code>), gold (<code>0x20</code>), and windows <code>0x28</code> and <code>0x22</code></td><td>shop picker open, <code>FUN_801DAFD4</code></td></tr>
       <tr><td><code>0x801E4E54</code></td><td><code>0x1663C</code></td><td><code>[04 28][04 2A][04 22][00]</code></td><td>close the picker windows, keep gold + vendor plate</td><td>shop Sell transition, <code>FUN_801DAFD4</code></td></tr>
-      <tr><td><code>0x801E4A78</code></td><td><code>0x16260</code></td><td><code>[05][00]</code></td><td>close-all: begin-close every live window (<code>FUN_80035A4C</code>)</td><td>menu-open staging (multiple callers)</td></tr>
+      <tr><td><code>0x801E4A78</code></td><td><code>0x16260</code></td><td><code>[05][00]</code></td><td>close-all: begin-close every live window (<code>FUN_80035A4C</code>)</td><td>opening a menu (multiple callers)</td></tr>
       <tr><td><code>0x801E4D50</code> / <code>0x801E4D78</code></td><td><code>0x16538</code> / <code>0x16560</code></td><td><code>[01 07][00]</code></td><td>open window 7</td><td>spell level-up notice, <code>FUN_801D9280</code> / <code>FUN_801D9594</code></td></tr>
       <tr><td><code>0x801E4EA8</code> / <code>0x801E4EDC</code></td><td><code>0x16690</code> / <code>0x166C4</code></td><td><code>[01 1F][00]</code></td><td>open window 31</td><td>Point Card toast, <code>FUN_801DB7F4</code> / <code>FUN_801DB380</code></td></tr>
     </tbody>
   </table>
-  <p>The shop pair is additionally pinned by the randomizer's Seru-trading vendor,
-  which reuses exactly these scripts (<code>legaia_code_hooks::seru_overlay::consts</code>, <a
+  <p>The randomizer's Seru-trading vendor uses the same two shop scripts, which confirms them (<code>legaia_code_hooks::seru_overlay::consts</code>, <a
   href="../subsystems/shop.html">shop flow</a>).</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>Evidence</h2>
-  <p>The encoding is read off the interpreter's disassembly, and the programs are read off the disc image.</p>
+  <p>The encoding comes from the interpreter's disassembly, and the programs from the disc image.</p>
   <details class="disclosure"><summary>Disassembly anchors</summary>
   <div class="table-wrap"><table>
     <thead><tr><th>Function / site</th><th>Address</th><th>What it establishes</th><th>Evidence</th></tr></thead>
     <tbody>
       <tr><td>Interpreter entry</td><td><code>FUN_801D6628</code></td><td>Takes a program pointer; 4-byte stride</td><td>Disassembly of PROT 0899 at slot-A base <code>0x801CE818</code></td></tr>
-      <tr><td>Opcode range check</td><td><code>0x801D6680</code></td><td><code>sltiu v0, opcode-1, 0xd</code> - 13 handlers, <code>0x00</code> falls out</td><td>Disassembly</td></tr>
+      <tr><td>Opcode range check</td><td><code>0x801D6680</code></td><td><code>sltiu v0, opcode-1, 0xd</code> - 13 handlers, <code>0x00</code> is outside the range</td><td>Disassembly</td></tr>
       <tr><td>Jump table</td><td><code>0x801CED70</code></td><td>The 13 handler addresses</td><td>Disassembly</td></tr>
       <tr><td>Terminator re-read</td><td><code>0x801D6854</code></td><td><code>lbu v0,0x0(s4)</code> after each dispatch - a zero byte ends the program</td><td>Disassembly</td></tr>
-      <tr><td>Window-table index</td><td><code>0x801E4738 + id*0x10</code></td><td>Byte 1 is a window id, not an actor or animation id</td><td>Disassembly of the base materialisation</td></tr>
-      <tr><td>Program bytes</td><td>file <code>0x16260..0x16740</code></td><td>The pinned programs above exist on the disc as listed</td><td>Read off the disc image</td></tr>
+      <tr><td>Window-table index</td><td><code>0x801E4738 + id*0x10</code></td><td>Byte 1 is a window id, not an actor or animation id</td><td>Disassembly of the code that builds the base address</td></tr>
+      <tr><td>Program bytes</td><td>file <code>0x16260..0x16740</code></td><td>The programs above are on the disc as listed</td><td>Read off the disc image</td></tr>
     </tbody>
   </table></div>
   </details>
@@ -108,9 +103,9 @@
 <section class="doc-section" id="files">
   <h2>In the port</h2>
   <ul class="bullets">
-    <li>Parser and scanner: <code>legaia_game_tables::widget_script</code> (the parser plus the <code>jal</code>-site scanner). Its disc pins are in <code>crates/game-tables/tests/widget_script_real.rs</code>.</li>
+    <li>Parser and scanner: <code>legaia_game_tables::widget_script</code> (the parser plus the <code>jal</code>-site scanner). Its disc tests are in <code>crates/game-tables/tests/widget_script_real.rs</code>.</li>
     <li>Interpreter: <code>legaia_engine_vm::run</code>.</li>
-    <li>Host and trigger wiring: <code>legaia_engine_menus::menu_widget</code> resolves the same programs from the user's disc at boot and runs them through the interpreter (<a href="../subsystems/actor-vm.html#where-the-programs-live">actor VM</a>).</li>
+    <li>Host and trigger wiring: <code>legaia_engine_menus::menu_widget</code> reads the same programs from the user's disc at boot and runs them through the interpreter (<a href="../subsystems/actor-vm.html#where-the-programs-live">actor VM</a>).</li>
   </ul>
 </section>
 

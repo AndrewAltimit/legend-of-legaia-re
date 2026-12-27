@@ -1,20 +1,20 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-action.html">battle action</a> &middot; exit gates</div>
   <h1>Battle action exit gates and softlock classes</h1>
-  <p class="lede">The <a href="battle-action.html">action state machine</a> plays a chosen battle command out, advancing one state byte each frame. Two of its states wait on a condition and have no timeout. State <code>0x51</code> waits for the party's HP readouts to finish counting, and state <code>0x19</code> waits for the attacker to come within reach. If the condition can no longer be met, the battle never advances. The camera's idle sweep keeps running, so both cases look the same on screen: the camera orbits the acting actor indefinitely. This page calls such a stuck state a <strong>park</strong>.</p>
+  <p class="lede">The <a href="battle-action.html">action state machine</a> plays a chosen battle command and keeps its progress in one state byte. Two of its states wait for a condition and have no timeout. State <code>0x51</code> waits for the party's HP readouts to finish counting, and state <code>0x19</code> waits for the attacker to come within reach. If the condition can no longer be met, the battle never advances. The camera's idle sweep keeps running, so both cases look the same on screen: the camera orbits the acting actor indefinitely. This page calls such a stuck state a <strong>park</strong>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
-  <p>What each state waits on, what breaks the wait, and what recovers it.</p>
+  <p>For each state, the table lists what it waits for, what can prevent the condition from becoming true, and what recovers from it.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th></th><th><code>0x51</code> HP-readout park</th><th><code>0x19</code> approach park</th></tr></thead>
     <tbody>
-      <tr><td>Waits on</td><td>settle check <code>FUN_801E7250</code> answering &ldquo;settled&rdquo;</td><td>range check <code>FUN_8004E2F0</code> returning 0</td></tr>
+      <tr><td>Waits on</td><td>settle check <code>FUN_801E7250</code> returning &ldquo;settled&rdquo;</td><td>range check <code>FUN_8004E2F0</code> returning 0</td></tr>
       <tr><td>Invariant</td><td>displayed HP minus live HP equals the pending accumulator, on every party slot</td><td>a clip with root motion is playing while the poll fails</td></tr>
       <tr><td>Broken by</td><td>a displayed / live mismatch left with a zero accumulator</td><td>a stale exit-to-idle flag ending the approach clip</td></tr>
-      <tr><td>Retail trigger</td><td>a restore's assigning seed landing on a drain still in flight</td><td>Kemaro putting a walk-less monster back with the flag still set, then that monster's out-of-reach melee inside one idle cycle</td></tr>
+      <tr><td>Retail trigger</td><td>a restore's assigning seed applied while a drain is still running</td><td>Kemaro puts back a monster without a walk clip while the flag is still set, and that monster then starts a melee from out of reach within one idle cycle</td></tr>
       <tr><td>Caught in unmodified play</td><td>yes - the Point Card aimed at a party member</td><td>yes - the second Gaza fight</td></tr>
       <tr><td>Self-recovers</td><td>on a poison or regen tick of the affected member</td><td>never</td></tr>
       <tr><td>Disc patch</td><td>none</td><td><code>legaia-patcher randomize --approach-softlock-fix</code></td></tr>
@@ -29,14 +29,14 @@
   <p>The party HUD counts HP down over several frames after a hit. Part of the job of the <a href="battle-action.html#at-a-glance">Done band</a> (states <code>0x50..0x52</code>, which clean up an action before the turn passes on) is to let that count finish.</p>
   <ol class="steps">
     <li><b>0x50 seeds</b><span>a countdown</span></li>
-    <li><b>0x51 decrements</b><span>but only on a pass where the settle check answers &ldquo;settled&rdquo;</span></li>
+    <li><b>0x51 decrements</b><span>but only on a pass where the settle check returns &ldquo;settled&rdquo;</span></li>
     <li><b>0x51 leaves</b><span>when the countdown is negative and the menu flag is clear</span></li>
   </ol>
-  <p>The decrement is gated on the settle check: a "not settled" answer skips the store and nothing else. A parked battle is therefore in state <code>0x51</code> with the countdown frozen at the value <code>0x50</code> seeded.</p>
-  <p>Only the party side waits. Retail draws no HP readout for monsters, and their displayed-HP mirror is maintained without being drawn or animated.</p>
+  <p>When the settle check returns "not settled", only the decrement is skipped. A parked battle is therefore in state <code>0x51</code> with the countdown still at the value <code>0x50</code> set.</p>
+  <p>Only the party side waits. Retail draws no HP readout for monsters, and their displayed-HP value is maintained but not drawn or animated.</p>
 
   <h3 id="three-fields-and-two-ways-to-seed-them">Fields</h3>
-  <p>Each actor carries its live HP, the HP the HUD displays, and a signed <strong>accumulator</strong> that holds how far the display still has to move. A per-frame <strong>drain</strong> moves the display by a step and takes the same step off the accumulator. It is skipped when the accumulator is zero.</p>
+  <p>Each actor has its live HP, the HP the HUD displays, and a signed <strong>accumulator</strong> with the distance the display still has to move. A per-frame <strong>drain</strong> moves the display by a step and takes the same step off the accumulator. It is skipped when the accumulator is zero.</p>
   <p>A writer that changes HP <strong>seeds</strong> the accumulator in one of two ways, shown in the figure: an <em>accumulating</em> seed adds its delta to the value already there, and an <em>assigning</em> seed overwrites it.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="HP readout invariant: live HP at actor plus 0x14C and displayed HP at plus 0x172 are linked by the pending accumulator at plus 0x10, which the per-actor tick drains a quarter per frame into the readout. The drain is guarded off when the accumulator is zero. An accumulating seed adds to the accumulator and preserves the invariant; an assigning seed overwrites it and, if it lands mid-drain, leaves displayed HP above live HP with a zero accumulator, which nothing can move.">
@@ -62,7 +62,7 @@
       <path class="dg-edge" d="M300 180 L400 104" marker-end="url(#beg-arrow)"/>
       <path class="dg-edge-dim" d="M600 180 L490 104" marker-end="url(#beg-arrow)"/>
     </svg>
-    <figcaption>A restore of <code>H</code> that lands while the readout still has <code>A</code> to fall leaves live HP at <code>L + H</code> and ramps the readout from <code>D</code> to <code>D + H</code>. It settles <code>A</code> above live HP with a zero accumulator. Only the drain moves the readout, and the drain is skipped at zero, so every later action targeting that member is told "not settled".</figcaption>
+    <figcaption>A restore of <code>H</code> applied while the readout still has <code>A</code> to fall leaves live HP at <code>L + H</code> and ramps the readout from <code>D</code> to <code>D + H</code>. It settles <code>A</code> above live HP with a zero accumulator. Only the drain moves the readout, and the drain is skipped at zero, so every later action targeting that member is told "not settled".</figcaption>
   </figure>
 
   <h3 id="the-drain">HP countdown</h3>
@@ -77,59 +77,59 @@
   <ul class="bullets">
     <li>the hit resolver <code>FUN_801EC3E4</code> accumulates at every site;</li>
     <li>the item / restore applier <code>FUN_800402F4</code> assigns at all three of its seeds;</li>
-    <li>the streamed cast modules carry their own HP writers and follow the safe convention.</li>
+    <li>the streamed cast modules have separate HP writers and follow the safe convention.</li>
   </ul>
-  <p>The broken state is a party slot whose displayed HP differs from its live HP while its accumulator is zero. Two kinds of write produce it: an assigning seed that lands while a drain is still in flight, which discards the remainder, and a live-HP write that seeds nothing. Three paths in retail could do this:</p>
+  <p>The broken state is a party slot whose displayed HP differs from its live HP while its accumulator is zero. Two kinds of write produce it: an assigning seed applied while a drain is still running, which discards the remainder, and a live-HP write without a seed. Three paths in retail could do this:</p>
   <ul class="bullets">
-    <li><strong>Menu restore:</strong> does not cause it. A party-targeted action holds its own <code>0x51</code> open until every party readout settles, so the drain has always finished before the menu can act.</li>
-    <li><strong>The Lost Grail's Final Heal:</strong> can cause it. The Done band itself runs this auto-revive on a member whose HP has just reached zero. In every auto-revive measured it landed on an already drained accumulator, with a comfortable margin at mid-game HP totals. The margin shrinks as max HP grows, because a bigger readout takes more frames to drain.</li>
-    <li><strong>The Point Card:</strong> causes it, on controller input alone in an unmodified battle. Aimed at a living party member, its discharge writes live HP and seeds neither side (see the <a href="../writeups/glitches/items-and-equipment.html">items glitch write-up</a>).</li>
+    <li><strong>Menu restore:</strong> does not cause it. A party-targeted action stays in its own <code>0x51</code> until every party readout settles, so the drain has always finished before the menu can act.</li>
+    <li><strong>The Lost Grail's Final Heal:</strong> can cause it. The Done band runs this auto-revive on a member whose HP has just reached zero. In every auto-revive measured, the accumulator had already drained, with time to spare at mid-game HP totals. The margin shrinks as max HP grows, because a bigger readout takes more frames to drain.</li>
+    <li><strong>The Point Card:</strong> causes it in an unmodified battle through normal play. When it is used on a living party member, its damage changes live HP without a seed (see the <a href="../writeups/glitches/items-and-equipment.html">items glitch write-up</a>).</li>
   </ul>
   <h3 id="a-revive-fades-its-member-in">Revival</h3>
-  <p>A Phoenix or the Final Heal restores HP and leaves the body kneeling, then fades it out and brings it back standing. The applier stores <code>+0x21C = 2</code> (<code>0x800410D0</code>), the same fade a defeated monster takes. The kneel drains to black, drawn additive. When a party member's colour reaches zero the arm stages the idle (<code>0x80050344..0x80050354</code>), and the actor fades in standing. A recording holds the kneel for 116 vsyncs after the revive.</p>
+  <p>A Phoenix or the Final Heal restores HP and leaves the body kneeling, then fades it out and brings it back standing. The applier stores <code>+0x21C = 2</code> (<code>0x800410D0</code>), the same fade a defeated monster takes. The kneeling body, drawn additively, fades to black. When a party member's colour reaches zero, the code starts the idle clip (<code>0x80050344..0x80050354</code>), and the actor fades in standing. In a recording the kneel lasts for 116 vsyncs after the revive.</p>
   <p>A poison or regen tick on the affected member clears the park. The battle code re-synchronises the two values in one place only, the per-round status ticker, which assigns live HP to displayed HP after each of its own writes.</p>
 
   <h3 id="the-exit-tests-the-value-not-the-crossing">Exit test</h3>
-  <p>The exit reads the countdown fresh on every pass and holds while the menu flag is up, which also sets a minimum of twelve frames. No field records that the countdown crossed zero on a given frame.</p>
+  <p>The exit test reads the countdown again on every pass and waits while the menu flag is set. The flag also imposes a minimum of twelve frames. No field records that the countdown crossed zero on a given frame.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Porting note</p>
-    <p>A port that conditions the exit on the crossing itself misses the exit permanently if the menu flag is up on that one frame.</p>
+    <p>A port that exits only on the frame where the countdown crosses zero never exits if the menu flag is set on that frame.</p>
   </aside>
 
   <h3 id="sideband-stage">Length of the Done band</h3>
-  <p>An ordinary action's <code>0x51</code> runs 76 vsyncs at frame step 2, not the 62 the countdown alone gives. The extra time comes from picking the next actor:</p>
+  <p>An ordinary action's <code>0x51</code> runs 76 vsyncs at frame step 2, while the countdown alone would give 62. The extra time comes from picking the next actor:</p>
   <ol class="seq">
     <li>State <code>0x50</code> picks the next actor and raises a side-band stage byte.</li>
     <li>The side-band loader then reads that actor's two side-band slots off the disc, one CD read a slot.</li>
     <li>The countdown reaches the twelve-frame floor while the read is still running, and waits there.</li>
-    <li>Its last twelve frames run after the stage drops.</li>
+    <li>Its last twelve frames run after the stage byte is cleared.</li>
   </ol>
   <p>Three cases follow from that:</p>
   <ul class="bullets">
-    <li>A pick with no live key (the round's last actor) keeps the stale base and still raises the stage, so the round's last <code>0x51</code> is the same length.</li>
+    <li>A pick with no live key (the round's last actor) keeps the old base and still sets the stage, so the round's last <code>0x51</code> is the same length.</li>
     <li>A pick with a side wiped out drops the seed, and only the plain countdown remains.</li>
-    <li>The port has no read to wait on, since its side-band is resident, but it keeps the time: the pick raises the stage for the reads' time, and the band's dwell and the holds downstream wait on it.</li>
+    <li>The port has no disc read here, because its side-band data is already in memory, but it keeps the same timing. The pick sets the stage for as long as the reads would take, and the Done band and later waits depend on it.</li>
   </ul>
   <p>The stage advances in whole battle passes. <code>FUN_801F17F8</code> runs once a pass after the action SM, the applier <code>FUN_801F12D0</code> first and the transfer SM after it, so the SM of a pass reads the stage the previous pass's applier left:</p>
   <ol class="steps">
     <li>An odd stage requests a slot and steps to the even one; the transfer SM steps on once no read is in flight.</li>
     <li>On the next pass the transfer SM opens <code>readef.DAT</code>, seeks to the slot and queues <code>0x10800</code> bytes, 33 sectors.</li>
-    <li>It polls the drive each pass and marks the slot landed on the first that finds it idle; the applier on the pass after steps the even stage on.</li>
+    <li>It polls the drive each pass and marks the slot as loaded on the first pass that finds it idle. The applier advances the even stage on the next pass.</li>
   </ol>
-  <p>A slot therefore takes the drive's read time for 33 sectors, rounded up to whole passes. On PCSX-Redux a data read's first sector lands 0.8 vsyncs after the read command and the second 12.8 after it whatever the distance, and the rest arrive at double speed. This is the same timing as the field's chunk stream (<a href="cutscene.html">cutscene</a>), and gives 25.2 vsyncs for a slot, so the poll on the first pass 26 vsyncs or more past the issuing pass finds it done.</p>
-  <p>A PCSX-Redux film of a jou turn at frame step 3 reads the stage <code>2</code> for 33 vsyncs, <code>3</code> for 3 and <code>4</code> for 33, and the first <code>0x51</code> pass that reads it down comes 72 vsyncs after the seed. At step 2 the same sequence reads 30, 2, 30 and 64. Both match that timing. So does the film's second turn, whose step falls from 3 to 2 inside its read (<code>0x51</code> lasts 81 vsyncs, as in retail).</p>
+  <p>A slot therefore takes the drive's read time for 33 sectors, rounded up to whole passes. On PCSX-Redux a data read's first sector lands 0.8 vsyncs after the read command and the second 12.8 after it for any distance, and the rest arrive at double speed. This is the same timing as the field's chunk stream (<a href="cutscene.html">cutscene</a>), and gives 25.2 vsyncs for a slot, so the poll on the first pass 26 vsyncs or more past the issuing pass finds it done.</p>
+  <p>In a PCSX-Redux recording of a jou turn at frame step 3, the stage is <code>2</code> for 33 vsyncs, <code>3</code> for 3 and <code>4</code> for 33, and the first <code>0x51</code> pass that finds it cleared comes 72 vsyncs after the seed. At step 2 the same sequence gives 30, 2, 30 and 64. Both match that timing. The recording's second turn also matches; its step falls from 3 to 2 during its read (<code>0x51</code> lasts 81 vsyncs, as in retail).</p>
   <p>In the port, <code>WorldToggles::battle_sideband_turn_passes</code> (on by default, both hosts; <code>LEGAIA_BATTLE_SIDEBAND_PASSES=0</code> turns it off natively) steps the stage on the applier's passes (<code>World::step_sideband_passes</code>, kernel <code>battle_action::sideband_turn_slot_landed</code>). With it off, the port uses the fitted slot time of <code>sideband_turn_seed_vsyncs</code>.</p>
 
   <h3 id="in-the-port-two-slot-numberings-meet-at-the-settle-check">Slot numbering in the port</h3>
-  <p>Retail's battle loader places the party at slots <code>0..2</code> and monster <code>k</code> at <code>3 + k</code>, whatever the party size. The port compacts the monster row to sit right after the party, so it maps each slot back to retail's numbering before the settle check and the drain test it. The same map is used everywhere else the battle code meets retail's numbering (<a href="battle.html#slot-numbering">slot numbering</a>).</p>
-  <p>The port also has a guard that retail does not. The HP-readout guard (<code>WorldToggles::hp_readout_guard</code>, on by default, off in retail mode) re-seeds the accumulator of a party slot found in the broken state, so the park cannot hold (<a href="gameplay-tweaks.html#freeze-guard">battle freeze guard</a>).</p>
+  <p>Retail's battle loader places the party at slots <code>0..2</code> and monster <code>k</code> at <code>3 + k</code> for any party size. The port compacts the monster row to sit right after the party, so it maps each slot back to retail's numbering before the settle check and the drain test it. The same map is used wherever the battle code uses retail's numbering (<a href="battle.html#slot-numbering">slot numbering</a>).</p>
+  <p>The port also has a guard that retail does not. The HP-readout guard (<code>WorldToggles::hp_readout_guard</code>, on by default, off in retail mode) re-seeds the accumulator of a party slot found in the broken state, so the park cannot last (<a href="gameplay-tweaks.html#freeze-guard">battle freeze guard</a>).</p>
   <p>Without that map, a two-member party's first monster reads as a party slot. A monster killed by Nighto's instant death, which zeroes live HP without seeding the readout, would then park the action permanently. The same kill is harmless in retail.</p>
 </section>
 
 <section class="doc-section" id="approach-park">
   <h2>The <code>0x19</code> approach softlock</h2>
   <p>State <code>0x19</code> recomputes facing, calls the range check, and advances to the strike loop only when it returns in-range. It has no movement code and no timeout. The movement comes from the per-actor animation tick, which adds a root-motion term to the actor's position while a <strong>clip</strong> (one animation) with a non-zero speed is playing.</p>
-  <p>The walk states <code>0x15..0x18</code> run only for a monster whose action table carries walk tag <code>0x20</code>. Of the 186 monster records, 180 have none, and fall back to state <code>0x19</code> with the generic Move clip staged. For almost every monster the approach therefore depends on that clip continuing to play.</p>
+  <p>The walk states <code>0x15..0x18</code> run only for a monster whose action table contains walk tag <code>0x20</code>. Of the 186 monster records, 180 have none, and fall back to state <code>0x19</code> with the generic Move clip staged. For almost every monster the approach therefore depends on that clip continuing to play.</p>
 
   <h3 id="how-the-move-clip-dies">End of the Move clip</h3>
   <p>The clip is ended early by a flag left over from a previous action. This is the sequence in the second Gaza fight:</p>
@@ -146,23 +146,23 @@
   <ul class="bullets">
     <li>An ordinary hit does not cause it. The action that lands the hit waits until the struck actor's reaction has ended, and that end clears the bit.</li>
     <li>Of the cast and summon modules, only Kemaro puts its target back in a way that keeps the bit.</li>
-    <li>The bit lasts one idle cycle, which is 360 vsyncs for Gaza 2. His idle loop is the longest of the 180 walk-less monsters and his five-frame Move loop the shortest, so the park occurs in his fight and almost nowhere else.</li>
+    <li>The bit lasts one idle cycle, which is 360 vsyncs for Gaza 2. His idle loop is the longest of the 180 walk-less monsters and his five-frame Move loop the shortest, so the park is likely in his fight and very unlikely in others.</li>
   </ul>
-  <p>A parked save reads the flag byte as zero, because the commit that ended the clip consumed the bit. The stale flag is visible only before that. The causal check re-arms the bit by hand, and the clip ends at its first natural end. Without the bit, the same re-stage walks in and strikes.</p>
-  <p>A party attacker's reach comes from a three-entry static table, and a monster's is scaled by size. The range check returns "out of range" for any target code of 8 or more, so an all-target action can never satisfy a range poll.</p>
+  <p>A parked save reads the flag byte as zero, because the commit that ended the clip cleared the bit. The leftover flag is visible only before that. To confirm the cause, the bit was set by hand, and the clip then ended at its first natural end. Without the bit, the monster walks in and strikes after the same steps.</p>
+  <p>A party attacker's reach comes from a three-entry static table, and a monster's is scaled by size. The range check returns "out of range" for any target code of 8 or more, so an all-target action can never pass the range check.</p>
 
   <h3>Disc patch</h3>
-  <p><code>legaia-patcher randomize --approach-softlock-fix</code> (off by default; also offered by the <a href="../tooling/rom-patcher.html">in-browser ROM patcher</a>) replaces nine redundant words in the <code>0x19</code> arm with a guard. The replaced words re-derive the facing each frame, which the neighbouring states already do. The guard checks for a staged clip that has ended while the poll still fails, and sets the state back to <code>0x14</code>.</p>
-  <p>Retail's own arm then re-stages the clip and the monster resumes walking. An approach whose clip is still playing is unaffected.</p>
+  <p><code>legaia-patcher randomize --approach-softlock-fix</code> (off by default; also offered by the <a href="../tooling/rom-patcher.html">in-browser ROM patcher</a>) replaces nine redundant words in the code of state <code>0x19</code> with a guard. The replaced words re-derive the facing each frame, which the neighbouring states already do. The guard checks for a staged clip that has ended while the poll still fails, and sets the state back to <code>0x14</code>.</p>
+  <p>Retail's code for <code>0x14</code> then restarts the clip and the monster resumes walking. An approach whose clip is still playing is unaffected.</p>
 
   <h3>Port behaviour</h3>
-  <p>This park does not occur in the engine. Its approach movement is the same root-motion term, applied in every approach state whether or not a clip is playing.</p>
-  <p>Every tag search in the action state machine runs over the monster's real action table, so the 180 records without tag <code>0x20</code> take <code>0x19</code> as in retail and the six that carry one play their own approach clips. A disc-gated sweep fights every one of the 186 records.</p>
+  <p>This park does not occur in the engine. Its approach movement uses the same root-motion term, but applies it in every approach state even when no clip is playing.</p>
+  <p>Every tag search in the action state machine runs over the monster's real action table, so the 180 records without tag <code>0x20</code> take <code>0x19</code> as in retail and the six that have one play their approach clips. A disc-gated sweep fights every one of the 186 records.</p>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>The approach park is also told step by step in the <a href="../writeups/gaza-orbit-softlock.html">Gaza softlock write-up</a>. The full reference - field tables, both seeding conventions store by store, the Final Heal measurements, the Done-band teardown and the item applier's arms - is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action-exit-gates.md" target="_blank" rel="noopener"><code>docs/subsystems/battle-action-exit-gates.md</code></a>.</p>
+  <p>The approach park is also described step by step in the <a href="../writeups/gaza-orbit-softlock.html">Gaza softlock write-up</a>. The full reference - field tables, both seeding conventions store by store, the Final Heal measurements, the Done-band teardown and the item applier's arms - is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action-exit-gates.md" target="_blank" rel="noopener"><code>docs/subsystems/battle-action-exit-gates.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle-action.html">Action state machine</a>

@@ -171,6 +171,7 @@ impl World {
             Some(slot) => self.step_field_vertical(usize::from(slot)),
             None => self.field_settle_clip_tail(),
         }
+        self.tick_pause_session();
         self.tick_field_system_channel_clip_reset();
         self.tick_player_scale_ramp();
         self.npcs.looks.tick(self.ramp_pool_step());
@@ -821,11 +822,17 @@ impl World {
                 .rem_euclid(4096) as i16;
             self.actors[slot].move_state.render_26 = heading;
         }
-        // speed = ((base_step * player[+0x72]) >> 12) * DAT_1F800393, for
-        // one retail frame at the overworld's frame step
+        // speed = ((base_step * player[+0x72]) >> 12) * DAT_1F800393
+        // (`0x801D0564..0x801D05C4`), the running frame's own step under the
+        // retail walk: `6` units on a frame of two vsyncs, `10` on one of
+        // three. The smooth walk spreads the frame of three
         // ([`WORLD_MAP_FRAME_STEP`]).
         let mult = i32::from(self.actors[slot].move_state.field_72);
-        let dt = WORLD_MAP_FRAME_STEP;
+        let dt = if !self.toggles.smooth_walk && self.clock.game_tick_live {
+            i32::from(self.clock.frame_step.max(1))
+        } else {
+            WORLD_MAP_FRAME_STEP
+        };
         let mut speed = ((self.field_base_step() * mult) >> 12) * dt;
         // Terrain slow (`0x801D05B8..0x801D05E8`): the same controller halves
         // the step on an object-grid tile carrying `0x4000` while the scene
@@ -1980,5 +1987,39 @@ fn kingdom_index_for_scene_label(label: &str) -> Option<u8> {
         "map02" => Some(1),
         "map03" => Some(2),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod frame_walk_tests {
+    use super::*;
+
+    /// The retail walk's overworld frame moves `3` units a vsync of its own
+    /// frame step, rounded up to a 2-unit sub-step: `6` at two vsyncs (a
+    /// `map01` stretch on Mednafen), `10` at three on
+    /// PCSX-Redux. It is no fixed `10` a frame.
+    #[test]
+    fn an_overworld_frame_walks_by_its_own_step() {
+        for (step, units) in [(1u8, 4), (2, 6), (3, 10), (4, 12)] {
+            let mut w = World::new();
+            w.install_field_player(0);
+            w.enter_world_map();
+            w.party.scene_save_allowed = true;
+            w.toggles.smooth_walk = false;
+            w.clock.game_tick_live = true;
+            w.clock.game_tick_fired = true;
+            w.clock.frame_step = step;
+            let ms = &mut w.actors[0].move_state;
+            ms.field_72 = 0x0C00;
+            (ms.world_x, ms.world_z) = (2000, 2000);
+            if let Some(c) = w.world_map.ctrl.as_mut() {
+                c.view_mode = 0;
+            }
+            w.set_pad(input::PadButton::Up.mask());
+            w.step_world_map_locomotion();
+            let ms = &w.actors[0].move_state;
+            let moved = (i32::from(ms.world_x) - 2000).abs() + (i32::from(ms.world_z) - 2000).abs();
+            assert_eq!(moved, units, "frame step {step}");
+        }
     }
 }

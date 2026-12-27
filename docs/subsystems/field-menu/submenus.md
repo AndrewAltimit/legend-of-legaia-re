@@ -63,12 +63,7 @@ motion pass `FUN_80031AE4`, the first call of the per-frame window walker
 `FUN_80031D00` (`0x80031DC0`). It zeroes the latch (`0x80031AE8`), then for
 every window whose motion word `+0x20` is `1` (sliding) or `-1` (closing) adds
 the frame delta `DAT_1F800393` to the progress `+0x1E`; at the duration (`0xC`,
-the motion sub-object's `+0`) the progress resets, the motion word steps down
-and the window lands on its target. A window still moving after that is
-placed at `source + (target - source) * progress / 12` (closing:
-`(park - source)`) and counted onto the latch (`0x80031CCC..0x80031CD8`). A
-still window copies its live position into the slide source; a finished close
-(`-2`) sits on its park and the draw walker destroys it in the same frame
+the motion sub-object's `+0`) the progress resets, the motion word steps down and the window is at its target. A window still moving after that is placed at `source + (target - source) * progress / 12` (closing: `(park - source)`) and added to the latch count (`0x80031CCC..0x80031CD8`). A window that is not moving copies its live position into the slide source. A window that has finished closing (`-2`) is at its park, and the draw walker destroys it in the same frame
 (`0x80031E04..0x80031E20`).
 
 All sub-screens follow the same sequence (`FUN_801D6B20`, the root picker, is
@@ -78,13 +73,11 @@ the simplest example):
   **after** the request: it compares the request word `DAT_801E46A4` with the
   settled copy at `0x801DC950..0x801DC970`, zeroes the phase word, and calls
   the handler through the table at `0x801E4F40`.
-- Phase 0 hands `FUN_801D6628` the screen's window program and steps to
-  phase 1. It reads no pad.
+- Phase 0 passes the screen's window program to `FUN_801D6628` and steps to phase 1. It does not read the pad.
 - Phase 1 loads the latch and skips its input while it is non-zero
   (`0x801D6B90..0x801D6B98` in the root picker; `0x801DC334` and `0x801DC438`
   in the prize counter; the same load heads every handler's input phase).
-- Every handler ends in `FUN_80031D00`, so the latch the next frame reads is
-  the one this frame's motion pass left.
+- Every handler ends in `FUN_80031D00`, so the next frame reads the latch as this frame's motion pass left it.
 
 Every phase-0 program closes the open set (`[05]`) or creates a window, so
 every one starts a twelve-frame motion. After a press that changes the
@@ -131,8 +124,7 @@ A host keeps the root session until `pause_menu_finished` reports the exit's sli
 
 `MenuWidgetState::step_motion` is the motion pass and keeps the
 latch; the [kernel differential](../../tooling/retail-kernel-differential.md)
-runs it against `FUN_80031AE4` pass by pass. `engine-menus::menu_slide_lock`
-holds the program table, and its `MenuSlideLock` runs a screen's programs
+runs it against `FUN_80031AE4` pass by pass. `engine-menus::menu_slide_lock` contains the program table, and its `MenuSlideLock` runs a screen's programs
 against the window list when the menu changes screen and reports whether the
 pad may be read. The pause menu calls
 `field_menu_dispatch::pause_slide_gate` once per menu frame, before any other
@@ -309,7 +301,7 @@ command focus, list focus and 60 vsyncs of browsing -
 | Confirm (`0x800846D0 & _DAT_8007B874`) | disabled row (`entry & 0x800`, `80032d04`) buzzes (cue `0x23`); else mode = 2 + cue `0x20` (`80032d34`) | `80032ccc..` |
 | Cancel (`0x800846D4`) | cue `0x37`, mode = 3 | `80032dcc` |
 
-Up / Down never scroll, which is why the lists read as fixed 12-row pages.
+Up / Down never scroll, so the lists look like fixed 12-row pages.
 Move cues (`0x21`) enqueue into the 4-slot UI ring at `0x8007B6D8`.
 
 **PAGE header** (`80032e18..80032f20`, drawn while the count is non-zero).

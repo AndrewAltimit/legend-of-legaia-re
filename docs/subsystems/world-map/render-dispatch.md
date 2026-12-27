@@ -164,13 +164,14 @@ scratch row `(0, 1)`, the line clears the row near-black, and the two quads draw
 stretched across `x_a .. x_c` (`u 0 .. 255`, then `255 .. 319`). The ripple therefore warps
 whatever was drawn deeper than its layer.
 
-Retail draws it. The cutscene recording `ropeway_p2_31` (`captures/film-retail/cutscene/`,
-PCSX-Redux) shows the door, the stairs and the pillars bent row by row while the record's ramp is
-up, and straight again once the script has ramped the words back to `0`, so the SCUS draw gate
-(`_DAT_8007BC3C == 2`) is up in that scene. In `uru_p2_29` the words come up only once the frame
-has gone dark, so neither side shows it. A row-to-row shift count over the shots does not separate
-the ripple from the scene: the port's frames of the same record score alike with the pass on and
-off.
+Retail does draw the ripple. The cutscene recording `ropeway_p2_31`
+(`captures/film-retail/cutscene/`, PCSX-Redux) shows the door, the stairs and the
+pillars bent row by row while the record's ramp is active, and straight again once the
+script has ramped the words back to `0`. The SCUS draw gate (`_DAT_8007BC3C == 2`) is
+therefore open in that scene. In `uru_p2_29` the words are set only once the frame has
+gone dark, so neither side shows it. A row-to-row shift count over the shots does not
+separate the ripple from the scene: the port's frames of the same record score alike
+with the pass on and off.
 
 ### Port of the ripple
 
@@ -184,16 +185,17 @@ The order inside the frame follows a PCSX-Redux trace of the three words and the
 `_DAT_801F3518` / `_DAT_801F3520` / `_DAT_801F3524` across `ropeway` P2[31] (`4C 4A 50 00 00 00`,
 a wait `4A 0A 00`, then `4C 4A 00 00 F0 00`):
 
-- The arm reads the words the previous frame left. A word written on one frame reaches
-  `_DAT_801F3520` on the next, and the angle steps `DAT_1F800393 * step` (`160` a frame at `80`).
-- The ramp scheduler (`FUN_80036D80`) runs after the arm and before the scripts, so a ramp holds
-  its start through the op's own frame and steps from the next.
+- The arming code reads the words the previous frame left. A word written on one frame
+  reaches `_DAT_801F3520` on the next, and the angle steps `DAT_1F800393 * step` (`160`
+  a frame at `80`).
+- The ramp scheduler (`FUN_80036D80`) runs after the arming code and before the scripts,
+  so a ramp keeps its start value through the op's own frame and steps from the next.
 - The scheduler counts `DAT_1F800393` vsyncs a frame, so the `240`-tick ramp runs
-  `80, 79, 78, 78, 77, ...` and is gone in about 120 frames, not 240.
+  `80, 79, 78, 78, 77, ...` and finishes in about 120 frames, not 240.
 - All of it runs once a game frame and not once a vsync.
 
-With this order the port's arms match the trace frame for frame: five frames at `80` (angle
-`160 .. 800`), then the ramp down.
+With this order the values the port arms the emitter with match the trace frame for
+frame: five frames at `80` (angle `160 .. 800`), then the ramp down.
 
 Each band redraws its own row. Band `i` copies VRAM row `band_off + i` (the `sh` of
 `0x20(sp) + s5` at `0x801D817C`) and draws its quads at `y = i - 4` (`addiu s2, s5, -0x4` at

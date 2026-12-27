@@ -1,14 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; playthrough coverage</div>
   <h1>Playthrough coverage</h1>
-  <p class="lede">This tool finds undocumented functions that the game runs, so that those can be documented first. A scripted segment of the opening is played under PCSX-Redux, a PlayStation emulator, with a <a href="../reference/glossary.html#t-breakpoint">breakpoint</a> on every function that has a disassembly <a href="../reference/glossary.html#t-dump">dump</a> but no explanation in <code>docs/</code>. The functions that stop at a breakpoint do run, so they are documented next.</p>
+  <p class="lede">This tool finds undocumented functions that the game runs, so that those can be documented first. A scripted segment of the opening is played under PCSX-Redux, a PlayStation emulator, with a <a href="../reference/glossary.html#t-breakpoint">breakpoint</a> on every function that has a disassembly <a href="../reference/glossary.html#t-dump">dump</a> but no explanation in <code>docs/</code>. A function whose breakpoint is hit does run, so it is documented next.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="contents">
   <h2>Overview</h2>
-  <p>Static analysis cannot tell a dead function from a hot one nobody has written up; a trace of the running game can.</p>
-  <p>The set of functions under watch is the <em>gap-set</em>: dumped by Ghidra (the disassembler the project reads the game's code with) but cited nowhere in the docs. A <em>segment</em> is one stretch of play between two save states.</p>
-  <p>Early segments (boot, the first field frame, dialogue) mostly hit code that is already documented, and the unexplained hits concentrate in battle internals, story scripting and NPC interaction. So success is measured as the gap-set shrinking per segment, not as raw coverage.</p>
+  <p>Static analysis does not show whether an undocumented function is unused or runs all the time. A trace of the running game does.</p>
+  <p>The functions with breakpoints are the <em>gap-set</em>: dumped by Ghidra (the disassembler the project reads the game's code with) but cited nowhere in the docs. A <em>segment</em> is one stretch of play between two save states.</p>
+  <p>Early segments (boot, the first field frame, dialogue) mostly hit code that is already documented, and the unexplained hits concentrate in battle internals, story scripting and NPC interaction. Progress is therefore measured by how much each segment reduces the gap-set.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The capture and triage loop. The port catalog gives the gap-set: functions that are dumped, not documented and not ignored, written to gap_worklist.txt. A catalogued save state anchors a segment. The trace probe arms one execution breakpoint per gap-set address, plays the segment and writes a CSV of hits plus a game-mode timeline. Overlay hits are attributed to the resident overlay by containment. A person reads the dump, documents the function and tags it; once the address is cited under docs it leaves the gap-set on the next regenerate, and the segment's end state is catalogued as the next segment's anchor.">
       <defs>
@@ -37,52 +37,52 @@
       <path class="dg-edge-dim" d="M773 140 L773 170 L188 170" marker-end="url(#pc-ah)"/>
       <text class="dg-edge-label" x="420" y="190">end state becomes the next segment's anchor</text>
     </svg>
-    <figcaption>One turn of the loop per segment. The only input that cannot be synthesized is a save state at a new place in the story, which is where a human at the pad helps.</figcaption>
+    <figcaption>One turn of the loop per segment. The only input that cannot be synthesized is a save state at a new place in the story. A person has to play to that place with the pad.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
     <ol class="seq">
       <li><strong>The gap-set.</strong> The port catalog gives the functions that are dumped, not documented and not ignored, written to <code>gap_worklist.txt</code>.</li>
-      <li><strong>A save-state anchor.</strong> A catalogued, fingerprinted save state is where the segment starts.</li>
-      <li><strong>The trace probe.</strong> It arms one execution breakpoint per gap-set address and plays the segment.</li>
-      <li><strong>Hits and modes.</strong> The probe writes a CSV of the addresses that fired and a timeline of the game mode.</li>
+      <li><strong>A save-state anchor.</strong> The segment starts from a catalogued, fingerprinted save state.</li>
+      <li><strong>The trace probe.</strong> It sets one execution breakpoint per gap-set address and plays the segment.</li>
+      <li><strong>Hits and modes.</strong> The probe writes a CSV of the addresses that were hit and a timeline of the game mode.</li>
       <li><strong>Attribution.</strong> Each overlay hit is attributed to the resident overlay's function by containment.</li>
       <li><strong>Read, document, tag.</strong> A person reads the dump and cites the address in <code>docs/</code>.</li>
     </ol>
-    <p>Two things feed the next turn: a cited address leaves the gap-set when the worklist is regenerated, and the segment's end state becomes the next segment's anchor.</p>
-    <p class="caption">One turn of the loop per segment. The only input that cannot be synthesized is a save state at a new place in the story, which is where a human at the pad helps.</p>
+    <p>For the next segment, a cited address leaves the gap-set when the worklist is regenerated, and the end state becomes the new anchor.</p>
+    <p class="caption">One turn of the loop per segment. The only input that cannot be synthesized is a save state at a new place in the story. A person has to play to that place with the pad.</p>
   </div>
-  <p>The harness under it is <a href="pcsx-redux-automation.html">PCSX-Redux automation</a>; the gap-set is defined off the <a href="port-catalog.html">port catalog</a>, whose dashboard prints its live size.</p>
+  <p>The scripts use <a href="pcsx-redux-automation.html">PCSX-Redux automation</a>. The gap-set comes from the <a href="port-catalog.html">port catalog</a>, whose dashboard prints its current size.</p>
   <aside class="callout callout-limit">
-    <p class="callout-title">What it cannot see</p>
+    <p class="callout-title">What it does not show</p>
     <ul>
-      <li><strong>Anything a segment does not play.</strong> A function that fires is reachable; one that stays silent has only not been exercised by that stretch of play. The scripted sparring fight, with its single opponent, never opens the command-menu layer, so the functions behind it surfaced in the next segment's fight instead.</li>
-      <li><strong>Anything outside the gap-set.</strong> Breakpoints sit on dumped function entries only. A hit whose address no dumped function contains lies above the dumped set, and shows up as a hit with no containing range, not as a function.</li>
-      <li><strong>Which overlay an address belonged to.</strong> A hit is an address at a moment. For the overlay window it has to be <a href="#attribution">attributed</a> afterwards, from the game mode and the resident image.</li>
+      <li><strong>Anything a segment does not play.</strong> A function that is hit is reachable. A function that is not hit was only not used in that segment. For example, the scripted sparring fight with its single opponent never opens the command-menu layer, so the functions behind it were first hit in the next segment's fight.</li>
+      <li><strong>Anything outside the gap-set.</strong> Breakpoints are set only on the entries of dumped functions. If no dumped function contains the address of a hit, it is listed without a function.</li>
+      <li><strong>Which overlay an address belonged to.</strong> A hit only gives an address and a time. In the overlay window it has to be <a href="#attribution">attributed</a> afterwards, using the game mode and the image that was loaded.</li>
     </ul>
   </aside>
 </section>
 
 <section class="doc-section" id="gap-set" data-doc="the-gap-set">
   <h2>The gap-set</h2>
-  <p>A function is in the gap-set when three conditions hold together:</p>
+  <p>A function is in the gap-set when all three conditions are true:</p>
   <div class="cli"><code>GAP-SET = dumped AND NOT documented AND NOT ignored</code></div>
   <ul class="bullets">
-    <li><strong>dumped</strong> - a Ghidra dump exists, so the address is a function entry that can be broken on.</li>
-    <li><strong>not documented</strong> - no file under <code>docs/</code> cites the address, so breakpoints go only to the unexplained residue.</li>
-    <li><strong>not ignored</strong> - not host-replaced PsyQ / BIOS / libgte / libspu code from the catalog's ignore list, which is out of the port's scope and hot every frame.</li>
+    <li><strong>dumped</strong> - a Ghidra dump exists, so the address is a function entry where a breakpoint can be set.</li>
+    <li><strong>not documented</strong> - no file under <code>docs/</code> cites the address, so breakpoints are set only on unexplained functions.</li>
+    <li><strong>not ignored</strong> - not on the catalog's ignore list. PsyQ / BIOS / libgte / libspu code is out of the port's scope, and it runs every frame.</li>
   </ul>
-  <p><code>scripts/pcsx-redux/build_gap_worklist.py</code> regenerates <code>gap_worklist.txt</code> (add <code>--bucket scus</code> for the executable alone) after any new dump or doc lands.</p>
-  <div class="callout callout-trap"><p class="callout-title">Naming a pending target documents it</p><p>"Documented" means the address hex appears in any file under <code>docs/</code>. Naming a still-open target in prose silently drops it from the gap-set, so refer to a pending target by cluster or mode and cite the hex only once the function is characterized.</p></div>
+  <p><code>scripts/pcsx-redux/build_gap_worklist.py</code> regenerates <code>gap_worklist.txt</code> (add <code>--bucket scus</code> for the executable alone) after adding a dump or a doc.</p>
+  <div class="callout callout-trap"><p class="callout-title">Do not cite an address before it is documented</p><p>"Documented" means the address hex appears in any file under <code>docs/</code>. Mentioning the address of an open target therefore removes it from the gap-set without a message. Refer to it by its group or mode, and cite the address only when the function is understood.</p></div>
 </section>
 
 <section class="doc-section" id="harness" data-doc="the-harness">
   <h2>The harness</h2>
-  <p><code>autorun_trace_segment.lua</code> is a script that runs inside the emulator. It arms one non-pausing execution breakpoint per gap-set address, plays a segment, and writes two things:</p>
+  <p><code>autorun_trace_segment.lua</code> is a script that runs inside the emulator. It sets one non-pausing execution breakpoint per gap-set address, plays a segment, and writes:</p>
   <ul class="bullets">
-    <li><code>trace_segment.csv</code>, one row per address that fired, with the columns <code>addr, hits, first_frame, first_mode, first_ra, stem</code>;</li>
+    <li><code>trace_segment.csv</code>, one row per address that was hit, with the columns <code>addr, hits, first_frame, first_mode, first_ra, stem</code>;</li>
     <li>a timeline of the game mode (field, battle, menu and so on) over the segment.</li>
   </ul>
-  <p>It is passive: it records whatever runs, so an input timeline is optional.</p>
+  <p>It records whatever runs, so an input timeline is optional.</p>
   <p>Environment variables configure a run:</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Environment</th><th>Meaning</th></tr></thead>
@@ -98,88 +98,88 @@
   <h3 id="headless">Running it headless</h3>
   <ul class="bullets">
     <li>Run under <code>xvfb-run -a</code> with <code>LEGAIA_BOOT_DELAY=2</code>. A real display throttles an unfocused window.</li>
-    <li>Anchor on a catalogued, fingerprinted save from the immutable library through <code>run_probe.sh --scenario &lt;label&gt;</code>, never a live quicksave slot, which the next save overwrites.</li>
-    <li>About 150 breakpoints arm at once. More stalls the emulator, so <code>trace_scenario.sh</code> captures the gap-set as a union of windowed passes.</li>
+    <li>Start from a catalogued, fingerprinted save in the library with <code>run_probe.sh --scenario &lt;label&gt;</code>, and not from a quicksave slot, which the next save overwrites.</li>
+    <li>About 150 breakpoints can be set at once. More would stall the emulator, so <code>trace_scenario.sh</code> divides the gap-set into address windows, runs one after another and combines the results.</li>
     <li>The probe writes its CSV incrementally, so a late emulator abort still leaves the hits on disk.</li>
   </ul>
   <h3 id="from-boot">Driving the game from boot</h3>
-  <p><code>autorun_play_from_boot.lua</code> builds the checkpoint corpus, the chain of save states the segments start from. It skips logos and the intro, confirms NEW GAME, advances the opening dialogue and saves a checkpoint at a target game mode, then resumes from a checkpoint to drive the next segment.</p>
+  <p><code>autorun_play_from_boot.lua</code> makes the save states that the segments start from. It skips logos and the intro, confirms NEW GAME, advances the opening dialogue and saves a checkpoint at a target game mode, then resumes from a checkpoint to drive the next segment.</p>
   <ul class="bullets">
     <li>Launch with <code>-fastboot</code>. The default boot path stalls on an early CD read when headless.</li>
-    <li>It ticks on two per-frame execution breakpoints rather than on vsync, because the title's streamed music stops vsync delivery to the script while the game keeps running.</li>
-    <li>Checkpoint at field run, not field init.</li>
+    <li>The script is driven by two per-frame execution breakpoints and not by vsync, because during the title's streamed music it receives no vsync events although the game runs.</li>
+    <li>Save the checkpoint in the field run mode and not in field init.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="attribution" data-doc="attribution-scus-vs-overlay">
   <h2>Attribution</h2>
-  <p>A hit is an address, and an address does not always name one function.</p>
+  <p>A hit is an address, and an address does not always identify one function.</p>
   <ul class="bullets">
     <li>An executable address (<code>0x800xxxxx</code>) is always resident, so a hit there means that function ran.</li>
-    <li>An <a href="../reference/glossary.html#t-overlay">overlay</a> address (<code>0x801C0000</code> and up) is <strong>VA-aliased</strong>: several overlays are loaded into the same address window at different times, so a hit only means "the resident overlay executed this address".</li>
+    <li>An <a href="../reference/glossary.html#t-overlay">overlay</a> address (<code>0x801C0000</code> and up) is <strong>VA-aliased</strong>: several overlays are loaded into the same address window at different times, so a hit only means that the resident overlay executed this address.</li>
   </ul>
   <h3 id="containment">Attribution by containment</h3>
-  <p>The CSV's <code>stem</code> is whichever overlay the dump of that address came from, usually not the resident one. The right identity is the function of the <em>resident</em> overlay whose range contains the hit, and the hit's game mode picks the overlay. <code>attribute_overlay_hits.py</code> does this and flags each function as documented or new.</p>
-  <p>Three things to keep in mind when reading its output:</p>
+  <p>The CSV's <code>stem</code> is whichever overlay the dump of that address came from, usually not the resident one. The correct function is the one in the <em>resident</em> overlay whose range contains the hit. The game mode at the hit shows which overlay that is. <code>attribute_overlay_hits.py</code> does this and flags each function as documented or new.</p>
+  <p>When reading its output:</p>
   <ul class="bullets">
     <li>Several hot addresses inside one range are interior PCs of one function, not several functions.</li>
-    <li>A co-resident overlay slot is identified by comparing live RAM with the static image, and its occupant varies by context: the slot at <code>0x801F69D8</code> holds the sparring-tutorial overlay in the first fight and the effect-render overlay in a normal one.</li>
-    <li>Matching bytes in RAM prove the bytes are resident, never that they <em>executed</em> there: the same VA can be a data table in one overlay and code in another.</li>
+    <li>A co-resident overlay slot is identified by comparing live RAM with the static image, because different overlays use it at different times. The slot at <code>0x801F69D8</code> contains the sparring-tutorial overlay in the first fight and the effect-render overlay in a normal one.</li>
+    <li>Matching bytes in RAM prove that the bytes are loaded, but not that they <em>executed</em>: the same VA can be a data table in one overlay and code in another.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="loop" data-doc="the-capture--triage-loop">
   <h2>The capture and triage loop</h2>
-  <p>One segment is one turn of this loop, and the loop is the figure at the top of the page as a procedure.</p>
+  <p>These are the steps for one segment, as in the figure at the top of the page.</p>
   <ol class="steps steps-vertical">
     <li><b>Author</b><span>Pick the start save, the gap-set window and any pad timeline.</span></li>
-    <li><b>Run</b><span>Probe headless, retrying past the boot race; produce the CSV and the mode timeline.</span></li>
-    <li><b>Triage</b><span>In hit-count order: read the dump, understand the function, document it on its subsystem or format page with a <a href="../reference/functions.html">key functions</a> row, and tag the crate that consumes it.</span></li>
-    <li><b>Catalogue</b><span>Back up the end state as the next segment's start and cite its fingerprint in the ledger.</span></li>
+    <li><b>Run</b><span>Run the probe headless, and retry if the boot fails; this gives the CSV and the mode timeline.</span></li>
+    <li><b>Triage</b><span>In hit-count order: read the dump, understand the function, document it on its subsystem or format page with a <a href="../reference/functions.html">key functions</a> row, and tag the crate that uses it.</span></li>
+    <li><b>Catalogue</b><span>Back up the end state as the next segment's start and add its fingerprint to the table below.</span></li>
   </ol>
 </section>
 
-<section class="doc-section" id="ledger" data-doc="segment-ledger">
-  <h2>Segment ledger</h2>
-  <p>The segments chain: each one's end state is the next one's anchor. Every anchor is a retail capture shot on an unpatched image, catalogued by fingerprint (save states are gitignored; only fingerprints are cited).</p>
+<section class="doc-section" id="ledger" data-doc="segments-so-far">
+  <h2>Segments so far</h2>
+  <p>Each segment's end state is the next one's anchor. Every anchor was captured on an unpatched retail image and is catalogued by fingerprint (save states are gitignored; only fingerprints are cited).</p>
   <div class="table-wrap"><table class="stack">
-    <thead><tr><th>Seg</th><th>Span</th><th>Chains from the last by</th><th>What it settled</th></tr></thead>
+    <thead><tr><th>Seg</th><th>Span</th><th>Method</th><th>Result</th></tr></thead>
     <tbody>
       <tr><td>S1</td><td>Cold boot, title, NEW GAME, the opening prologue</td><td>The boot-onward driver</td><td>How to drive the game from boot headless</td></tr>
       <tr><td>S2</td><td>Prologue to Rim Elm</td><td>Mashing on the field tick</td><td>The town scene-load callees</td></tr>
       <tr><td>S3</td><td>First free walk in Rim Elm</td><td>A targeted name-entry driver</td><td>The opening parks on the name-entry screen</td></tr>
-      <tr><td>S4</td><td>First door warp, out of Vahn's house</td><td>A grid-BFS door navigator</td><td>Real collision, no position pokes</td></tr>
+      <tr><td>S4</td><td>First door warp, out of Vahn's house</td><td>A grid-BFS door navigator</td><td>Works with real collision and without changing the position in memory</td></tr>
       <tr><td>S5</td><td>First battle</td><td>Replaying a recorded human pad timeline</td><td>It is the scripted Tetsu spar, not a random encounter</td></tr>
       <tr><td>S6</td><td>First real fight (the Queen Bee ambush)</td><td>Its own field-mode anchor</td><td>Command-menu persistence and the field-to-battle transition</td></tr>
     </tbody>
   </table></div>
-  <p>Three of the segments needed a driver of their own:</p>
+  <p>Three of the segments needed their own input scripts:</p>
   <dl class="kv terms">
-    <dt id="s3-captured-the-town01-opening-is-the-name-entry-screen">S3: name entry</dt><dd>The opening script suspends on a <code>STATE_RESUME</code> op that hands off to the name-entry state machine, which holds the player with no dialog box until a name is confirmed. Mashing Cross only appends letters; the driver holds the accept option and pulses Cross. The port's mirror of the screen is <code>legaia_engine_menus::name_entry</code>.</dd>
-    <dt>S4: door navigation</dt><dd>The controller reads the scene's walkability grid, runs a BFS from the player's tile, visits the boundary tiles where door triggers live nearest first, and learns the pad-to-world mapping online. Read struct fields at their real width: the player's X and Z are 16-bit, and a 32-bit read folds the facing word into the coordinate.</dd>
+    <dt id="s3-captured-the-town01-opening-is-the-name-entry-screen">S3: name entry</dt><dd>The opening script suspends on a <code>STATE_RESUME</code> op that hands off to the name-entry state machine, which waits without a dialog box until a name is confirmed. Pressing Cross repeatedly only adds letters. The script therefore keeps the cursor on the accept option and presses Cross. The port's version of the screen is <code>legaia_engine_menus::name_entry</code>.</dd>
+    <dt>S4: door navigation</dt><dd>The controller reads the scene's walkability grid, runs a BFS from the player's tile, and visits the tiles at the edge, where the door triggers are, nearest first. It works out which pad direction moves the player which way as it goes. Read struct fields at their real width: the player's X and Z are 16-bit, and a 32-bit read would include the facing word.</dd>
     <dt>S5: the first battle</dt><dd>Rim Elm has no random encounters at that point in the story. The first fight is the sparring tutorial, started by choosing the third entry of Tetsu's four-item list - which a mash-only driver never selects - so it was captured by recording a person's pad input and replaying it.</dd>
   </dl>
 </section>
 
-<section class="doc-section" id="guarding" data-doc="guarding-an-oracle-that-reads-the-library">
-  <h2>Guarding an oracle that reads the library</h2>
-  <p>A test that consumes these anchors has <strong>three</strong> gitignored inputs: the disc image, <code>extracted/</code> and the save-state library. The repo's rule is that a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated test</a> skips and passes when its data is missing, and that means every input it reads.</p>
+<section class="doc-section" id="guarding" data-doc="skipping-tests-when-the-save-library-is-missing">
+  <h2>Skipping tests when the save library is missing</h2>
+  <p>A test that uses these anchors has <strong>three</strong> gitignored inputs: the disc image, <code>extracted/</code> and the save-state library. The repo's rule is that a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated test</a> skips and passes when its data is missing, and this applies to every input it reads.</p>
   <ul class="bullets">
-    <li><strong>The trap.</strong> A per-anchor skip inside the loop looks guarded, but with no library at all every anchor skips, the count of checked anchors stays zero, and the non-vacuity assertion fails.</li>
-    <li><strong>The fix.</strong> A directory-level skip before the loop, which keeps the assertion meaningful for a library that lost one anchor.</li>
-    <li><strong>How to detect it.</strong> Remove the root rather than read the source: hide <code>saves/</code>, run every test that reads it, and anything that fails rather than skips has a guard narrower than its inputs.</li>
+    <li><strong>Problem.</strong> A skip for each anchor inside the loop is not enough. Without a library every anchor is skipped, the count of checked anchors stays zero, and the assertion that something was checked fails.</li>
+    <li><strong>Fix.</strong> Skip the test before the loop if the directory is missing. The assertion then still finds a library that lacks an anchor.</li>
+    <li><strong>How to detect it.</strong> Hide <code>saves/</code> and run every test that reads it. A test that fails instead of being skipped has this problem.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="resolved" data-doc="findings">
   <h2>Findings</h2>
-  <p>A documented function leaves the gap-set on the next regenerate, so the burndown shows in the worklist. What follows is what the traces settled.</p>
+  <p>A documented function leaves the gap-set when the worklist is next regenerated. The traces showed the following:</p>
   <ul class="bullets">
-    <li><strong>Always-resident executable hits are mostly infrastructure</strong>: library code the host replaces (libgte, libcd, libgpu, the heap), a developer profiler HUD, no-op stubs. The game logic concentrates in the overlays.</li>
-    <li><strong>Field hits land on the per-actor tick path</strong> - the loop that runs each actor's inline-dialogue machine, motion VM and move-table VM - and its hottest function is the per-actor visibility cull. That the trace lands on the central per-frame loop is evidence the harness reaches the main path.</li>
+    <li><strong>Hits in the executable are mostly infrastructure</strong>: library code that the engine replaces (libgte, libcd, libgpu, the heap), a developer profiler HUD, and stubs that do nothing. Most of the game logic is in the overlays.</li>
+    <li><strong>Field hits are in the per-actor tick.</strong> This is the loop that runs each actor's inline-dialogue machine, motion VM and move-table VM. Its most frequent function is the per-actor visibility cull. The trace therefore reaches the main per-frame loop.</li>
     <li><strong>Mode 24 hits are the Noa dance overlay</strong>, its dance-floor render group (<a href="../subsystems/minigame-dance.html">dance minigame</a>).</li>
-    <li><strong>The first battle</strong> surfaced the always-resident on-screen-element family (party status HUD, the floating damage-number list, per-actor markers) and new battle-overlay draw functions, among them the Arts announcement banner and an arena scatter routine Ghidra had never made a function.</li>
-    <li><strong>The first real fight</strong> surfaced the Arts command-block persistence pair and the enemy target menu builder, showed the <code>0x801F69D8</code> slot holding the effect-render overlay, and caught the field-to-battle transition state machine running in the field overlay's battle-intro image.</li>
+    <li><strong>The first battle</strong> reached the always-resident on-screen-element family (party status HUD, the floating damage-number list, per-actor markers) and new battle-overlay draw functions, among them the Arts announcement banner and an arena scatter routine Ghidra had never made a function.</li>
+    <li><strong>The first real fight</strong> reached the Arts command-block persistence pair and the enemy target menu builder. It showed that the <code>0x801F69D8</code> slot contains the effect-render overlay, and that the field-to-battle transition state machine runs in the field overlay's battle-intro image.</li>
   </ul>
   <p>The functions are catalogued on <a href="../reference/functions.html">key functions</a>; the per-hit tables are on the full page.</p>
   <div class="see-also">

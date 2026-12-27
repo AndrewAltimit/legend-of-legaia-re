@@ -133,6 +133,17 @@ pub fn drop_line_template(scus: &[u8]) -> Option<Vec<u8>> {
     mes_string_at(scus, &map, va)
 }
 
+/// The word of the equip candidate list's Remove row: entry `0` of the
+/// verb table the list kernel's row-name resolver indexes for a class
+/// `0x4000` row (`0x8007329C`), one `char` per font byte.
+pub fn remove_row_label(scus: &[u8]) -> Option<String> {
+    let map = ExeMap::parse(scus)?;
+    let o = map.off(0x8007_329C)?;
+    let va = u32::from_le_bytes(scus.get(o..o + 4)?.try_into().ok()?);
+    let word = mes_string_at(scus, &map, va)?;
+    (!word.is_empty()).then(|| word.iter().map(|&b| char::from(b)).collect())
+}
+
 /// The NUL-terminated MES string at `va`, escape operands kept.
 fn mes_string_at(scus: &[u8], map: &ExeMap, va: u32) -> Option<Vec<u8>> {
     let mut out = Vec::new();

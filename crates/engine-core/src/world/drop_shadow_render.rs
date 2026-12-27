@@ -200,8 +200,7 @@ impl World {
                     ],
                     self.field_draw_shift(usize::from(slot)),
                 ),
-                m.flags & SHADOW_NEAR_BIT != 0
-                    || self.player_near_buckets(i32::from(m.world_x), i32::from(m.world_z)),
+                self.lead_near_buckets(i32::from(m.world_x), i32::from(m.world_z)),
                 lead_place,
             );
         }

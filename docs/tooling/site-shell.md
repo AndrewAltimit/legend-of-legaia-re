@@ -30,10 +30,24 @@ hiding one and keeping the other is not a safe simplification on its own.
 A page's zone is the `NAV` section that lists it (`READING_ZONES`), never its
 URL, so a page can change zone without its address changing. `tooling/` serves
 both reading zones: the how-to pages (extraction, the randomizer, language
-packs) and the "Beyond Legaia" method pages are guides, the instruments are
+packs) and the "Porting other games" method pages are guides, the instruments are
 technical docs. Place a new page by its reader: someone using a tool or curious
 about the game gets a guide; someone asking how the bytes or the code work gets
 a technical doc. Both reading zones share one page layout, `.zone-docs`.
+
+## Pages that were merged
+
+A page that is merged into another one keeps its address. Its row leaves `PAGES`
+and `NAV`, and the `REDIRECTS` table in `_gen.py` gets one: the old path, the
+page that took the content, and the new place of each old section id. `_gen.py`
+writes a small `noindex` page at the old address. Its script leads to the new
+place of the section in the link, and a refresh inside `<noscript>` and a
+visible link lead to the default place. The page is not in the sidebar, the
+search index or the sitemap.
+
+`check-site-links.py` checks every place a redirect leads to, and fails when a
+page of the site still links to an old address. A section that moves while its
+page stays uses the *Moved headings* component instead.
 
 ## The sidebar's page list
 
@@ -51,13 +65,15 @@ Three fields shape what a reader sees:
 - **`label` is a key, `title` is the text.** `label` keys `READING_ZONES`, the
   persisted collapse state and the search index, so it never changes; `title`
   is the reader-facing name (`subsystems` reads "How the game works").
-- **`{ heading: '...' }` rows are group subheads.** They render as
-  `.sidebar-subhead` inside a long section and are not pages: every walker of
-  `NAV` items skips a row with no `key`, which is what keeps them out of
-  prev / next and the explore groups. The sidebar wraps each subhead and the
-  items up to the next one in a `.sidebar-group`: the subhead is drawn as an
-  underlined accent label and the items hang off a guide rail
-  (`.sidebar-group-items`), so a grouped section reads as a tree.
+- **`{ heading: '...' }` rows open a group.** They render as a
+  `.sidebar-subhead` button inside a long section and are not pages: every walker of
+  `NAV` items skips a row with no `key`, so they do not appear in prev / next or the
+  explore groups. The sidebar wraps each title and the
+  items up to the next one in a `.sidebar-group`: the title folds and opens the
+  items, which hang off a guide rail (`.sidebar-group-items`). The fold is kept
+  between pages, and the group of the current page is always open.
+- **Every row of the sidebar does something when clicked.** A plain text label
+  in a list of links reads as a link that is broken, so the sidebar has none.
 - **Long sections open collapsed.** `COLLAPSED_BY_DEFAULT` names the reference
   sections; one opens when it holds the current page or the reader opened it
   before. All of them expanded at once is a list that buries the short section a
@@ -73,7 +89,7 @@ each. Items inside a group run from overview to detail.
 A **companion page** is indented under the page it extends and carries a `kind`
 that says how it is meant to be used:
 
-| `kind` | Shown as | For |
+| `kind` | In the series box | For |
 |---|---|---|
 | `more` | In depth | Explains one part of the subject; read after the main page. |
 | `ref` | Reference | Tables to look something up in. |
@@ -83,8 +99,7 @@ List companions in that order. The shell does two things with them:
 
 - **The sidebar folds them.** The parent's row gets a button with the number of
   companions (`openFamily()`), and the list opens when the reader is on one of
-  the subject's pages. Rows with `indent` and no `kind` stay visible, which is
-  what the guides use.
+  the subject's pages. Rows with `indent` and no `kind` stay visible; the guides use these.
 - **Each page gets a series box** (`buildSeriesBox()`, `.series-box`): under the
   header of a companion, at the foot of the subject's main page. It lists the
   subject's pages by kind, so a page does not carry its own table of siblings.
@@ -107,7 +122,7 @@ it, companions included; `check-site-links.py` checks that. All of them use
 `ul.subject-list`.
 
 The explore sidebar is built from `EXPLORE_GROUPS` rather than from `NAV`
-sections. A `'#Name'` entry in a group's `keys` is a subhead row there, the
+sections. A `'#Name'` entry in a group's `keys` opens a group there, the
 explore counterpart of a `{ heading }` row.
 
 Two things the shell derives from `NAV` instead of trusting the page:
@@ -132,8 +147,7 @@ Two things the shell derives from `NAV` instead of trusting the page:
 Dark is the default; light is opt-in through the top-bar toggle
 (`buildThemeToggle`), which stores `site-theme` and sets `data-theme="light"`
 on the root element. The page template's head carries a one-line script that
-applies a stored choice before the stylesheet loads, so a light-theme reader
-never sees a dark first paint.
+applies a stored choice before the stylesheet loads, so a light-theme reader never sees a dark first paint.
 
 The whole light palette is one block, `:root[data-theme="light"]`, restating
 the custom properties declared on `:root`. That only works while components
@@ -179,7 +193,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Flow figure | in a `figure.diagram`: `ol.fig-flow` of `li` (`b`, `span`, optional `.fig-tag`; `.is-accent` / `.is-ok` / `.is-warn`), with `.fig-split` > `.fig-sides` for parallel boxes, `.fig-ring`, `.fig-apart`, `p.fig-back`; `ul.fig-rows` for several chains under one header; `ol.fig-levels` for bars | Any drawing that is only boxes and arrows. HTML, so the text keeps its size and the figure stacks on a phone; it needs no phone alternate and no `aria-label`. |
 | Figure table | `table.fig-table` in a `figure.diagram`, each `td` with a `data-label`, tints as above; `--first` sets the first column | A small comparison drawn as cells; each row is a card on a phone. |
 | Figure key | `ol.fig-key` under an SVG with numbered marks | Labels of a graph that has to shrink on a phone. |
-| Two picture scores | `figure.two-scores` with `js/two-scores.js` | The slider on the method page; the one-pixel state is in the HTML, so it reads without script. |
+| Two picture scores | `figure.two-scores` with `js/two-scores.js` | The slider on the page about checking a port; the one-pixel state is in the HTML, so it reads without script. |
 | Large diagram | `figure.diagram.dg-lg` (+ `.dg-code` on a label) | A diagram drawn on a viewBox about 880 units wide: its labels read at 11px or more in the article column. |
 | Stage strip | `figure.diagram.stage-strip` > `ol` > `li` (picture, `b`, `span`) | The stages of a process, each with a picture of the screen at that moment. |
 | Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
@@ -246,8 +260,8 @@ each has a way to steer it.
 - **Unbreakable inline code.** A line may break after any hyphen, so
   `_gen.py`'s `mark_unbreakable_code` puts `class="nb"` on an inline `<code>`
   that is one hyphenated token of at most 32 characters (a CLI flag, a crate
-  name, a file name). Longer spans keep their break opportunities, which is
-  what stops one running wider than a phone. Write the class by hand on a span
+  name, a file name). Longer spans keep their break opportunities, so they do not run
+  wider than a phone's screen. Write the class by hand on a span
   the rule misses.
 - **Glossary links.** `autolink_glossary` links the first prose use per page
   of each term in `GLOSSARY_AUTOLINK` to its entry on the glossary page, as
@@ -578,9 +592,8 @@ A breakout spans its grid cell, and in the docs zone that cell sits between
 the sidebar and the TOC rail: at a 1440px viewport it is no wider than the
 docs column, so widening the page's `max-width` alone gives the exhibit
 nothing. A `.prose-page` therefore drops the TOC rail's column until the
-viewport is wide enough to hold both (the `Responsive shell` block, 1400px to
-1679px), which is what lets a ten-column table sit unscrolled on a 1440px
-desktop.
+viewport is wide enough to hold both (the `Responsive shell` block, 1400px to 1679px),
+so a ten-column table fits on a 1440px desktop without scrolling.
 
 The policy is one custom property, so it holds only while every prose cap is
 spelled `max-width: var(--measure)`. A literal `72ch` on a new component is

@@ -67,13 +67,13 @@ The copy is `interrupted.lgsf` in the saves folder. It is made only while you
 could save: in the field or on the world map, outside a fight, a cutscene, a
 movie or an online room. A fight or cutscene therefore starts again from
 before it began. When you quit normally, the game is kept as [the one to go on
-with](launcher.md#going-on-where-you-quit) instead. A copy left by a power cut
+with](launcher.md#continuing-where-you-quit) instead. A copy left by a power cut
 is offered the next time the launcher opens.
 
 The browser page keeps the same copy in the browser's storage, and also takes
 one when you switch to another tab. After the tab was closed, or the phone's
 browser dropped it, the title screen says *Your last game was interrupted*.
-*Continue it* goes on from there; *Discard* deletes the copy. If you start
+*Continue it* continues from there; *Discard* deletes the copy. If you start
 another game instead, the copy moves to the page's saves as *Interrupted
 game*. With the page open in two tabs, each game has a copy of its own. It is
 not a memory-card save: clearing the browser's site data removes it.
@@ -165,11 +165,11 @@ page assumes the driver's button order and reads the D-pad from the hat.
 The file window uses the desktop's file-chooser portal. Without a portal, drop
 the file on the window or type its path.
 
-On Wayland, the launcher and Legaia Explorer use XWayland, because the window
-library does not support dropping files on Wayland. Without XWayland
-(`DISPLAY` is not set), or with `LEGAIA_LAUNCHER_WAYLAND=1` or
-`LEGAIA_EXPLORER_WAYLAND=1`, they use Wayland directly, and you cannot drop
-files. The game itself uses the desktop's default.
+On Wayland, the launcher, Legaia Explorer and the asset viewer use XWayland,
+because the window library does not support dropping files on Wayland. Without
+XWayland (`DISPLAY` is not set), or with `LEGAIA_LAUNCHER_WAYLAND=1`,
+`LEGAIA_EXPLORER_WAYLAND=1` or `LEGAIA_ASSET_VIEWER_WAYLAND=1`, they use
+Wayland directly, and you cannot drop files. The game itself uses the desktop's default.
 
 ### Windows: a console window flashes
 

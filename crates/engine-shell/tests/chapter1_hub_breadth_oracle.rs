@@ -15,8 +15,9 @@
 //! ordered chain `P2[13] -> P2[14] -> P2[15]` (`C2 = [0x15D]` -> `C2 =
 //! [0x15E]` -> `C2 = [0x169]`, each latching the next beat's requirement;
 //! `P2[16]` SETs the chain's `0x15D` entry key). `P2[15]`'s `C1` also lists
-//! `0x142` - the dolk/dolk2 Zeto switch flag - so the final beat stops
-//! replaying once Zeto falls. The `P2[13]` gate is proven both ways in-engine
+//! `0x142` - the dolk/dolk2 switch flag, set after the Caruban fight - so the
+//! final beat stops replaying once Caruban falls. The `P2[13]` gate is proven
+//! both ways in-engine
 //! (installs-nothing when `0x15D` clear; walk-on spawns the timeline with it
 //! set), and the interior hop `cave01 -> map01` is driven to `SceneEntered`.
 //!
@@ -36,7 +37,7 @@
 //! partition-2 records are ungated `0x3F` exits to `map01` (+0x1C each) with
 //! wide walk-on bands - the Water Gate is a pure pass-through corridor
 //! between the two halves of the Drake overworld, story-varied only through
-//! the shared controller's `P1[0]` test of the Zeto flag `0x142`. Driven
+//! the shared controller's `P1[0]` test of the Caruban flag `0x142`. Driven
 //! `map01 -> suimon -> map01`.
 //!
 //! **Part D - `jouinb` (deep Drake Castle; new ground).** Scripted bundle,

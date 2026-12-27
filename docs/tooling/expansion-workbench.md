@@ -988,8 +988,8 @@ uploaded arrays (1.5 s), beside 0.8 s of engine map entry.
 folder) go through `import_bundle`, which runs the
 [import gates](../formats/expansion-pack.md#sharing-and-trust) before
 anything is parsed; a refusal names its gate and what it means ("It needs a
-newer engine than this one", "Packs are data only: ..."), and the session
-keeps the pack it had. A folder drop is walked with the File and Directory
+newer engine than this one", "Packs are data only: ..."), and the pack you had open stays
+open. A folder drop is walked with the File and Directory
 Entries API and loads like **Open folder**; a dropped disc image is pointed at
 the disc picker.
 
@@ -1081,7 +1081,7 @@ gates with `LegaiaRuntime::expansion_bundle_info` / `expansion_bundle_cover`,
 replaces any version installed under the same id, and plays it; the list shows
 each pack's cover, version and authors with Enable and Remove, and marks the
 pack the engine has loaded as on. Nothing loads a pack on its own: with no
-`?expansion=1` hand-off every visit starts with the game as it shipped, and
+`?expansion=1` hand-off every visit starts with the original game, without a pack, and
 only a row's **Enable** turns a pack on (its maps and custom game modes then
 join the Scenes list as a section marked experimental); **Disable** turns it
 off. Every load re-reads the stored bytes

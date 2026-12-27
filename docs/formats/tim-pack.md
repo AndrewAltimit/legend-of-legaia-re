@@ -2,7 +2,7 @@
 
 `prot::timpack` reads the multi-TIM texture packs that sit near the head of a scene's CDNAME block (raw-TOC `+4`), plus the two boot-UI regions at the head of `PROT.DAT`. It is **not a distinct container**. What it reads is an ordinary [pack](pack.md) with a 4-byte DATA_FIELD `TIM_LIST` chunk header `(0x01 << 24) | payload_len` still in front of it. The reader's "marker" byte is that header's type byte, and its `+4` on every offset is the header's length.
 
-`categorize` classes the same carriers `data_field_streaming` (chunk-headered) or `pack` (bare), not `tim_pack`. The reader stays correct, and this page records its header math because that is what the code does.
+`categorize` classes the same carriers `data_field_streaming` (chunk-headered) or `pack` (bare), not `tim_pack`. The reader is still correct, and this page describes its header arithmetic because the code uses it.
 
 Implementation: [`crates/prot/src/timpack.rs`](../../crates/prot/src/timpack.rs) (`is_tim_pack`, `unpack`, `detected_ext`).
 
@@ -36,7 +36,7 @@ The `+4` is the chunk header. A [pack](pack.md) counts its offsets from the coun
 
 The two entries in `PROT.DAT`'s TOC head - **raw TOC entries 0 and 1**, the region the
 extraction index space skips (extraction entry `p` = raw entry `p + 2`; see
-[prot.md](prot.md)) - are both TIM-packs, and they are CDNAME's two head defines.
+[prot.md](prot.md)) - are both TIM-packs, and they are the first two names in CDNAME.
 Raw entry 0 (`init_data`, sectors 3..55) declares 20 members and is the **boot-resident
 system UI**; raw entry 1 (`gameover_data`, sectors 55..121) declares one, a TMD chunk
 follows it, and it is the GAME OVER screen's, loaded only by that overlay. The two
@@ -53,25 +53,20 @@ sprite strip (`0x19438`, image `(960,400)` 60×24), **six bare row-patch members
 at `(976,256..)`). Raw entry 1's single TIM is a UI page at image `(640,0)` with a
 256-entry CLUT declared `(0,480,256,1)`.
 
-Two member shapes deviate from a plain TIM list:
+Two kinds of member differ from a plain TIM list:
 
 - Flat-strip CLUT upload: the retail per-TIM uploader `FUN_800198E0`
   (`see ghidra/scripts/funcs/800198e0.txt`) uploads every member TIM's CLUT block as a
-  flattened `(clut_x, clut_y, w*h, 1)` strip, NOT the declared `w × h` rect (which for
-  the row-510/511 banks would overflow VRAM at `y >= 512`). The bundle's strips populate
-  CLUT rows 510/511 (`fb_x` 0..320) plus the `(896, 498..=501)` / `(976, 304..=307)`
+  flattened `(clut_x, clut_y, w*h, 1)` strip. It does not use the declared `w × h` rectangle, which for the row-510/511 banks would go past the end of VRAM at `y >= 512`. The bundle's strips fill CLUT rows 510/511 (`fb_x` 0..320) plus the `(896, 498..=501)` / `(976, 304..=307)`
   side cells and raw entry 1's row-480 strip. See
   [npc-palette.md](npc-palette.md#boot-resident-strip-band-rows-510511) for the
   row layout and the capture evidence.
-- Row-patch members: Six members carry no TIM magic: an 8-byte preamble followed by
+- Row-patch members: Six members have no TIM magic. Each is an 8-byte preamble followed by
   a bare TIM-style image block `[u32 bnum][u16 x][u16 y][u16 w][u16 h]` + halfword data
   (`bnum = 12 + w*h*2`). All six declare `(960, y, 256, 1)` for
-  `y ∈ {456, 457, 458, 460, 461, 462}` - single rows patched over the atlas image,
-  VRAM-edge-clipped to the visible 64 words. Live captures hold exactly these bytes over
-  the disc atlas at those rows, in every phase.
+  `y ∈ {456, 457, 458, 460, 461, 462}` - single rows written over the atlas image and clipped at the edge of VRAM to the visible 64 words. Every live capture has these bytes over the disc atlas at those rows.
 
-Raw entry 0 is uploaded once at boot (`FUN_801CECD0`, PROT 0895) and never evicted -
-resident from the title screen through every scene/mode. That is why field env meshes
+Raw entry 0 is uploaded once at boot (`FUN_801CECD0`, PROT 0895) and stays in video memory from the title screen on, in every scene and mode. That is why field env meshes
 can reference CBA cells on row 510 (`town01` env slots 21/26/74, `rikuroa` slots
 50/51/63: CBA `(64,510)`, texpage `(960,256)`) that no scene TIM ever uploads; the
 engine mirrors the upload in its scene VRAM pre-pass

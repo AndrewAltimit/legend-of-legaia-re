@@ -11,7 +11,7 @@
  * the value it was loaded with, so whatever a modder writes by hand
  * round-trips through the page.
  */
-import { h, grid, listEd, gateBox } from './expansion-workbench-forms.js';
+import { h, grid, listEd, gateBox, GONE } from './expansion-workbench-forms.js';
 import { decorEd, scatterEd, edgesEd, decalsEd, materialsEd, animatorsEd, tileField, surroundEd } from './expansion-workbench-detail-forms.js';
 import { helpLink } from './expansion-workbench-help.js';
 
@@ -163,7 +163,8 @@ function lightingEd(mctx, box, map) {
       { k: 'period', t: 'int', label: 'Flicker period (frames)' },
       { k: 'breathe', t: 'float', label: 'Breathe 0..1', hint: 'a slow, even swell' },
       { k: 'breathe_period', t: 'int', label: 'Breath period (frames)' },
-    ], p)),
+      { k: 'halo', t: 'dbool', label: 'Glow round the lamp', hint: 'off for a lamp under water' },
+    ], p), gateBox(mctx, l, 'gone', p, GONE)),
   });
   box.append(sec);
 }
@@ -171,8 +172,17 @@ function lightingEd(mctx, box, map) {
 /** `[fog]`: the retail fog pool's spawn regions over the map. */
 function fogEd(mctx, box, map) {
   const fg = map.fog || (map.fog = { regions: [] });
+  // Left out of the file at their defaults, so filled in for the form.
+  if (fg.strength == null) fg.strength = 1;
+  if (!fg.color) fg.color = [255, 255, 255];
+  if (fg.count == null) fg.count = 0;
   const sec = h('details', { class: 'xw-box', 'data-path': 'fog', open: (fg.regions || []).length ? true : null },
     h('summary', { class: 'xw-box-head' }, `Fog (${(fg.regions || []).length} region(s))`, h('span', { class: 'xw-hint' }, ' drifting wisps, the retail fog pool')), helpLink('../formats/expansion-pack-map-atmosphere.html#fog', 'fog'));
+  sec.append(grid(mctx, fg, [
+    { k: 'strength', t: 'float', label: 'Strength 0..1', hint: 'less is a thinner mist' },
+    { k: 'color', t: 'tuple', n: 3, names: ['r', 'g', 'b'], label: 'Colour', hint: '255 is the pool\'s own grey' },
+    { k: 'count', t: 'int', label: 'Wisps alive', hint: '0 = the pool\'s own 24, at most 72' },
+  ], 'fog'));
   listEd(mctx, sec, fg, 'regions', 'fog', {
     add: 'Region',
     make: () => ({ rect: [0, 0, 3, 3], angle: 0, spread: 90, speed: 24 }),
@@ -212,7 +222,7 @@ function emittersEd(mctx, box, map) {
       { k: 'color_end', t: 'otuple', n: 3, names: ['r', 'g', 'b'], label: 'Colour at death' },
       { k: 'additive', t: 'osel', bool: true, opts: [['true', 'additive (glows)'], ['false', 'averaged']], label: 'Blend', none: '(the kind\'s)' },
       { k: 'with_lighting', t: 'osel', bool: true, opts: [['true', 'with enhanced lighting only'], ['false', 'always']], label: 'Drawn', none: '(always)' },
-    ], p)),
+    ], p), gateBox(mctx, e, 'gone', p, GONE)),
   });
   box.append(sec);
 }

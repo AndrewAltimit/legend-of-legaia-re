@@ -1,49 +1,49 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; reusing for other PS1 games</div>
-  <h1>Reusing this repo for other PS1 games</h1>
-  <p class="lede">Part of this project describes the PlayStation and not one game: the disc's sector layout, Sony's file formats (<a href="../reference/glossary.html#t-tim">TIM</a>, <a href="../reference/glossary.html#t-vab-seq">VAB, SEQ</a>, <a href="../reference/glossary.html#t-xa">XA</a>, <a href="../reference/glossary.html#t-str-mdec">STR</a>), the <a href="../reference/glossary.html#t-gte">GTE</a> and SPU hardware (the geometry coprocessor and the sound chip), emulator save states.</p>
-  <p class="lede">This page sorts the crates (the Rust libraries the project is built from) and the scripts by how far they can be reused for another title. It lists the assumptions about Legend of Legaia that would be wrong for a second game, and describes the project's working method, which can be reused as a whole.</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; reusing the code for another PS1 game</div>
+  <h1>Reusing the code for another PS1 game</h1>
+  <p class="lede">Part of this project's code deals with the PlayStation in general and can be used for other games. It covers the disc's sector layout, Sony's file formats (<a href="../reference/glossary.html#t-tim">TIM</a>, <a href="../reference/glossary.html#t-vab-seq">VAB, SEQ</a>, <a href="../reference/glossary.html#t-xa">XA</a>, <a href="../reference/glossary.html#t-str-mdec">STR</a>), the <a href="../reference/glossary.html#t-gte">GTE</a> and SPU hardware (the geometry coprocessor and the sound chip), and emulator save states.</p>
+  <p class="lede">This page sorts the crates (the Rust libraries the project is built from) and the scripts by how far they can be reused for another title. It also lists the assumptions about Legend of Legaia that would be wrong for a second game. <a href="porting-by-reimplementation.html">The porting method</a> and <a href="retail-oracle-method.html">Checking a port against the original</a> describe the working method, which does not depend on the game.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>Three classes of reusability</h2>
-  <p>Every crate falls into one of three classes. The classification is read off each crate's source, not its README.</p>
+  <p>Every crate falls into one of three classes, according to its source code.</p>
   <dl class="kv">
     <dt>Generic PS1</dt><dd>Works on any PSX disc, or any file of that format.</dd>
-    <dt>Generic, Legaia quirks</dt><dd>Sony's format or hardware, but the code bakes in something Legaia does. Each quirk is named below.</dd>
-    <dt>Legaia-only</dt><dd>Legaia's own containers, data or runtime. A worked example, not a dependency.</dd>
+    <dt>Generic, Legaia quirks</dt><dd>Reads Sony's format or models Sony's hardware, but assumes something that Legaia does. Each of these quirks is named below.</dd>
+    <dt>Legaia-only</dt><dd>Handles Legaia's own containers, data or runtime. Useful as an example to read.</dd>
   </dl>
   <p>The package name follows the class:</p>
   <ul class="bullets">
     <li>the standalone generic crates are named <code>psx-*</code> (lib <code>psx_*</code>), and everything else <code>legaia-*</code>;</li>
     <li>the two engine crates with a generic core (<code>legaia-engine-audio</code>, <code>legaia-render-kernels</code>) keep the engine's prefix;</li>
-    <li>the directory under <code>crates/</code> carries no prefix either way.</li>
+    <li>directory names under <code>crates/</code> have no prefix in either case.</li>
   </ul>
-  <figure class="ru-map" aria-label="Crates sorted by how far they carry to another game. Generic PS1 crates can be taken as they are. Generic crates with Legaia quirks work once the named quirk is handled. Legaia-only crates are a worked example, not a dependency.">
+  <figure class="ru-map" aria-label="Crates sorted by how far they can be reused for another game. Generic PS1 crates can be taken as they are. Generic crates with Legaia quirks work once the named quirk is handled. Legaia-only crates are useful as an example to read.">
     <div class="ru-band ru-generic">
-      <div class="ru-head"><strong>Take it as it is</strong><span>any PSX disc, or any file of that format</span></div>
+      <div class="ru-head"><strong>Use as it is</strong><span>any PSX disc, or any file of that format</span></div>
       <div class="ru-chips"><code>iso</code><code>xa</code><code>bytes</code><code>retail-exec</code></div>
     </div>
     <div class="ru-band ru-quirks">
-      <div class="ru-head"><strong>Take it, and check the quirk</strong><span>Sony's format or hardware, with something of Legaia's baked in</span></div>
+      <div class="ru-head"><strong>Use, after checking the quirk</strong><span>Sony's format or hardware, with an assumption from Legaia</span></div>
       <div class="ru-chips"><code>tim</code><code>vab</code><code>seq</code><code>lzs</code><code>mdec</code><code>mednafen</code><code>pcsx-redux</code><code>ram-image</code><code>engine-audio</code><code>render-kernels::gte</code></div>
     </div>
     <div class="ru-band ru-only">
-      <div class="ru-head"><strong>Read it as a worked example</strong><span>Legaia's own containers, data and runtime</span></div>
+      <div class="ru-head"><strong>Read as an example</strong><span>Legaia's own containers, data and runtime</span></div>
       <div class="ru-chips"><code>tmd</code><code>container-formats</code><code>prot</code><code>format families</code><code>engine-*</code></div>
     </div>
-    <figcaption>The bottom of the crate stack, sorted by how far it carries. The <a href="#method">method</a> transfers more completely than any band here.</figcaption>
+    <figcaption>The lower-level crates, sorted by how far they can be reused.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="depending" data-doc="depending-on-a-crate">
   <h2>Depending on a crate</h2>
-  <p>Nothing here is on crates.io. Take a crate as a git dependency and turn off its default <code>cli</code> feature, which adds the command-line binary and its dependencies (for some crates, other Legaia crates):</p>
+  <p>Nothing here is on crates.io. Add a crate as a git dependency and turn off its default <code>cli</code> feature, which adds the command-line binary and its dependencies (for some crates, other Legaia crates):</p>
   <div class="cli"><code>psx-tim = { git = "https://github.com/AndrewAltimit/legend-of-legaia-re", default-features = false }</code></div>
   <ul class="bullets">
     <li>Every crate is <code>MIT OR Unlicense</code>.</li>
     <li>The binaries build with <code>cargo build --release -p &lt;crate&gt;</code>.</li>
-    <li>None embeds Sony bytes, and none needs a Legaia disc to run on another game's files unless noted.</li>
+    <li>None contains Sony bytes. Unless noted, none needs a Legaia disc to run on another game's files.</li>
   </ul>
 </section>
 
@@ -56,7 +56,7 @@
     <tbody>
       <tr><td><code>psx-iso</code></td><td>Generic</td><td><code>RawDisc::open</code>, <code>iso9660::walk_files</code>, <code>write::patch_file_logical</code></td><td><code>disc-extract</code></td></tr>
       <tr><td><code>psx-xa</code></td><td>Generic</td><td><code>demux::demux_raw_sectors</code>, <code>decode</code>, <code>StreamingDecoder</code></td><td><code>xa</code></td></tr>
-      <tr><td><code>psx-retail-exec</code></td><td>Generic</td><td><code>Cpu::call</code>, <code>Cpu::hook</code>, <code>Cpu::calls</code>, <code>gte::Gte</code> (the hardware-exact GTE); the Legaia comparisons are its tests alone (<a href="retail-kernel-differential.html">method</a>)</td><td>-</td></tr>
+      <tr><td><code>psx-retail-exec</code></td><td>Generic</td><td><code>Cpu::call</code>, <code>Cpu::hook</code>, <code>Cpu::calls</code>, <code>gte::Gte</code> (the hardware-exact GTE); the Legaia comparisons are only in its tests (<a href="retail-kernel-differential.html">method</a>)</td><td>-</td></tr>
       <tr><td><code>psx-bytes</code></td><td>Generic</td><td><code>u16_le</code> / <code>u32_le</code> returning <code>Option</code></td><td>-</td></tr>
       <tr><td><code>psx-tim</code></td><td>Quirks</td><td><code>parse</code>, <code>parse_strict</code>, <code>decode_rgba8</code>, <code>encode::encode_replacement</code></td><td><code>tim</code></td></tr>
       <tr><td><code>psx-vab</code></td><td>Quirks</td><td><code>parse</code>, <code>find_vabs</code>, <code>decode_vag</code></td><td><code>vab</code></td></tr>
@@ -92,43 +92,43 @@
     <li>an ISO9660 walker that resolves names the way the console does (case-insensitive, <code>;1</code> stripped);</li>
     <li>the write side: EDC and P/Q ECC re-encode by the ECMA-130 math, and <code>patch_file_logical</code> to rewrite bytes inside a file.</li>
   </ul>
-  <p>Four things in it name Legaia:</p>
+  <p>Four parts of it are specific to Legaia:</p>
   <ul class="bullets">
     <li><code>extract_prot_dat</code>, <code>extract_cdname_txt</code> and <code>extract_scus</code> are shorthands for Legaia's root files; use <code>read_file_in_image</code> or <code>find_path_in_image</code>.</li>
-    <li><code>disc-extract verify</code> knows only Legaia's image hash; pass <code>--expected</code>.</li>
-    <li><code>relayout::grow_prot_dat</code> grows one file and renumbers every reference after it. Its safety rests on a fact proved for Legaia only - no executable seeks a later file by absolute LBA (<a href="../formats/disc.html#full-iso-relayout">relayout</a>). Check another game's executable first.</li>
+    <li><code>disc-extract verify</code> has only Legaia's image hash built in. Pass <code>--expected</code> for another disc.</li>
+    <li><code>relayout::grow_prot_dat</code> grows one file and renumbers every reference after it. This is safe only if no executable finds a later file by absolute sector number (LBA), which has been proved only for Legaia (<a href="../formats/disc.html#full-iso-relayout">relayout</a>). Check another game's executable first.</li>
     <li><code>grow_prot_dat_by_name</code> looks up <code>PROT.DAT</code> by name.</li>
   </ul>
   <h3><code>psx-xa</code></h3>
-  <p>CD-XA ADPCM in 4- and 8-bit, mono and stereo, decoded bit-identically to jPSXdec's reference. The one Legaia-shaped helper, <code>demux_disc_all</code>, visits only files named <code>*.XA</code>; for XA interleaved in <code>.STR</code> files or an archive, feed <code>demux_raw_sectors</code> the raw sectors.</p>
+  <p>CD-XA ADPCM in 4- and 8-bit, mono and stereo, decoded bit-identically to jPSXdec's reference. One helper, <code>demux_disc_all</code>, assumes Legaia's layout and visits only files named <code>*.XA</code>. For XA interleaved in <code>.STR</code> files or an archive, pass the raw sectors to <code>demux_raw_sectors</code>.</p>
   <h3><code>psx-bytes</code></h3>
-  <p>Bounds-checked little-endian readers returning <code>Option</code>; no dependencies.</p>
+  <p>Bounds-checked little-endian readers that return <code>Option</code>. It has no dependencies.</p>
 </section>
 
 <section class="doc-section" id="quirks" data-doc="generic-crates-with-legaia-quirks">
   <h2>Generic crates with Legaia quirks</h2>
-  <p>Each of these reads a Sony format or models Sony hardware, with one thing Legaia does baked in. The table names the quirk and the way round it.</p>
+  <p>Each of these reads a Sony format or models Sony hardware, and assumes something that Legaia does. The table names the quirk and what to do about it.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Crate</th><th>The quirk</th><th>What to do on another game</th></tr></thead>
     <tbody>
-      <tr><td><code>tim</code></td><td><code>Vram::upload_tim</code> lands a CLUT block as a linear run along row <code>fb_y</code> (palette <code>i</code> at <code>fb_x + 16*i</code>), as Legaia's loader does - not the rectangle a stock <code>LoadImage</code> writes.</td><td>Upload CLUTs with <code>Vram::write_block</code> until a capture shows the loader's layout.</td></tr>
-      <tr><td><code>vab</code></td><td>Legaia carries every VAB as two chunks of a stream, with a 4-byte header between the header part and the bodies.</td><td><code>parse</code> on a standalone VAB; concatenate split <code>.VH</code> / <code>.VB</code> files first.</td></tr>
-      <tr><td><code>seq</code></td><td><code>u32</code> big-endian version (15-byte header); meta events with no length byte (<code>FF 51 tt tt tt</code>, <code>FF 2F</code>). Both are what the statically linked libsnd reader consumes, so other libsnd titles most likely match - untested.</td><td>Check one tempo event by hand; SMF-style length bytes would misparse.</td></tr>
-      <tr><td><code>lzs</code></td><td>Common LZSS parameters (4 KB ring, cursor at <code>0xFEE</code>, 18-byte match), but the ring starts zero-filled, not with spaces; no size header; the <code>.lzs</code> container is Legaia's.</td><td>Compare the game's decompressor; magic-check decoded bytes, since junk decodes without error.</td></tr>
+      <tr><td><code>tim</code></td><td><code>Vram::upload_tim</code> writes a CLUT block as one line along row <code>fb_y</code> (palette <code>i</code> at <code>fb_x + 16*i</code>), as Legaia's loader does. A stock <code>LoadImage</code> writes a rectangle.</td><td>Upload CLUTs with <code>Vram::write_block</code> until a capture shows the loader's layout.</td></tr>
+      <tr><td><code>vab</code></td><td>Legaia stores every VAB as two chunks of a stream, with a 4-byte header between the header part and the bodies.</td><td><code>parse</code> on a standalone VAB; concatenate split <code>.VH</code> / <code>.VB</code> files first.</td></tr>
+      <tr><td><code>seq</code></td><td><code>u32</code> big-endian version (15-byte header); meta events with no length byte (<code>FF 51 tt tt tt</code>, <code>FF 2F</code>). Both are what the statically linked libsnd reader expects, so other libsnd titles most likely match. This is untested.</td><td>Check one tempo event by hand; SMF-style length bytes would misparse.</td></tr>
+      <tr><td><code>lzs</code></td><td>Common LZSS parameters (4 KB ring, cursor at <code>0xFEE</code>, 18-byte match), but the ring starts zero-filled, not with spaces; no size header; the <code>.lzs</code> container is Legaia's.</td><td>Compare the game's decompressor. Check the decoded bytes for a known magic number, since junk decodes without error.</td></tr>
       <tr><td><code>mdec</code></td><td>The decoder is the rare <b>Iki</b> bitstream. A STRv2 frame shares its <code>0x3800</code> word and comes back blank or garbage with no error. The STRv2/v3 path needs a VLC table unpacked from Legaia's STR overlay.</td><td>Reuse the sector parser and A/V demux; check <code>frame[6..8]</code> before decoding.</td></tr>
-      <tr><td><code>mednafen</code></td><td>Library generic; a Legaia string search is only the fallback, and <code>main_ram_with_anchors</code> takes another game's. The CLI pulls in Legaia crates, and <code>identify</code>, <code>display-list</code>, <code>clut-trace</code>, <code>prim-dispatch-*</code> read Legaia structures.</td><td>Use the library, or <code>extract</code> / <code>diff</code> / <code>bisect</code> / <code>vram-dump</code> / <code>spu</code>.</td></tr>
+      <tr><td><code>mednafen</code></td><td>The library is generic. A search for Legaia's strings is only the fallback, and <code>main_ram_with_anchors</code> takes another game's strings. The CLI pulls in Legaia crates, and <code>identify</code>, <code>display-list</code>, <code>clut-trace</code>, <code>prim-dispatch-*</code> read Legaia structures.</td><td>Use the library, or <code>extract</code> / <code>diff</code> / <code>bisect</code> / <code>vram-dump</code> / <code>spu</code>.</td></tr>
       <tr><td><code>pcsx-redux</code></td><td>Main RAM, VRAM and scratchpad are all found by walking the state's protobuf; only the scene / mode / player accessors read Legaia's globals, and Legaia's string search is the fallback for a payload the walk does not recognise.</td><td><code>SaveState::from_path_structural</code> or <code>pcsxr-state --game generic</code>; <code>identity_with</code> takes your own profile.</td></tr>
-      <tr><td><code>ram-image</code></td><td>Game knowledge enters as a <code>GameProfile</code> (anchor strings, identity globals, manifest defaults); the Legaia profile is the default of every older API. <code>prim_dispatch</code> and <code>source_hunt</code> are Legaia's.</td><td>Implement <code>GameProfile</code> or use <code>GenericGame</code>; <code>diff</code>, <code>bisect</code>, <code>ram_slice</code>, <code>prim_pool</code> take any 2 MiB image.</td></tr>
+      <tr><td><code>ram-image</code></td><td>Facts about the game are passed in as a <code>GameProfile</code> (anchor strings, identity globals, manifest defaults); the Legaia profile is the default of every older API. <code>prim_dispatch</code> and <code>source_hunt</code> are Legaia's.</td><td>Implement <code>GameProfile</code> or use <code>GenericGame</code>; <code>diff</code>, <code>bisect</code>, <code>ram_slice</code>, <code>prim_pool</code> take any 2 MiB image.</td></tr>
       <tr><td><code>engine-audio</code></td><td>The SPU has no pitch modulation, noise or FM (Legaia never enables them); battle-voice, duck and slot modules are Legaia's runtime; <code>legaia-prot</code> is a plain dependency though only <code>note-trace</code> uses it.</td><td><code>spu::Spu</code> plus <code>Sequencer</code> play any libsnd SEQ + VAB pair.</td></tr>
-      <tr><td><code>render-kernels</code></td><td><code>gte</code> is a register-level GTE (every command, FLAG bits, cycle costs, the UNR divide) inside a crate that depends on Legaia's engine. Its divide, NCLIP, AVSZ, SQR, OP and MVMVA match the hardware; its RTPS keeps its own q19.12 scale and its colour ops are not hardware-exact - <code>psx-retail-exec</code>'s <code>gte</code> is.</td><td>Vendor <code>src/gte/</code> without <code>camera_relative.rs</code>.</td></tr>
+      <tr><td><code>render-kernels</code></td><td><code>gte</code> is a register-level GTE (every command, FLAG bits, cycle costs, the UNR divide) inside a crate that depends on Legaia's engine. Its divide, NCLIP, AVSZ, SQR, OP and MVMVA match the hardware; its RTPS uses its own q19.12 scale, and its colour ops are not hardware-exact. The <code>gte</code> of <code>psx-retail-exec</code> is.</td><td>Copy <code>src/gte/</code> without <code>camera_relative.rs</code>.</td></tr>
     </tbody>
   </table>
   </div>
 </section>
 
 <section class="doc-section" id="worked-example" data-doc="-">
-  <h2>A worked example</h2>
+  <h2>Example program</h2>
   <p><code>crates/pcsx-redux/examples/bring_your_own_game.rs</code> runs the generic crates on inputs built in code, none of them from a game:</p>
   <ul class="bullets">
     <li>a 4-bit TIM with its CLUT through <code>parse_strict</code>, <code>decode_rgba8</code> and <code>write_png</code>;</li>
@@ -138,15 +138,15 @@
   </ul>
   <p>A test runs the same code in CI, with no disc. To run it yourself:</p>
   <pre><code>cargo run -p psx-pcsx-redux --example bring_your_own_game -- &lt;out_dir&gt;</code></pre>
-  <div class="callout callout-trap"><p class="callout-title">The SEQ step is not evidence about other games</p><p>It builds the shape <code>psx-seq</code> parses: meta events without a length byte, which is what the libsnd reader in Legaia's executable consumes. No other title's SEQ is tested here. The step also shows a common error: an SMF-style tempo event (<code>FF 51 03 tt tt tt</code>) does not read as the right tempo.</p></div>
+  <div class="callout callout-trap"><p class="callout-title">The SEQ step is not evidence about other games</p><p>It builds a file of the form that <code>psx-seq</code> parses, with meta events that have no length byte, because the libsnd reader in Legaia's executable expects that. No other title's SEQ is tested here. The step also shows a common error: an SMF-style tempo event (<code>FF 51 03 tt tt tt</code>) does not read as the right tempo.</p></div>
 </section>
 
 <section class="doc-section" id="legaia-only" data-doc="legaia-only-crates">
   <h2>Legaia-only crates</h2>
-  <h3 id="legaia-tmd"><code>legaia-tmd</code> reads Legaia's TMD variant, not Sony's</h3>
-  <p><a href="../reference/glossary.html#t-tmd">TMD</a> is the model format. <code>parse</code> requires bit 31 of the <code>id</code> word (Legaia's <code>0x80000002</code>) and rejects a stock <code>0x00000041</code> TMD, and the primitive walker reads Legaia's grouped primitives, not stock packets (<a href="../formats/tmd.html">TMD</a>).</p>
-  <p>The object table and vertex layout are shared, so it is a starting point for a stock reader, not one.</p>
-  <h3 id="legaia-rest">The rest</h3>
+  <h3 id="legaia-tmd"><code>legaia-tmd</code></h3>
+  <p><a href="../reference/glossary.html#t-tmd">TMD</a> is the model format, and this crate reads Legaia's variant of it. <code>parse</code> requires bit 31 of the <code>id</code> word (Legaia's <code>0x80000002</code>) and rejects a stock <code>0x00000041</code> TMD, and the primitive reader expects Legaia's grouped primitives instead of stock packets (<a href="../formats/tmd.html">TMD</a>).</p>
+  <p>The object table and vertex layout are the same in both, so the crate is a starting point for writing a stock reader.</p>
+  <h3 id="legaia-rest">Other crates</h3>
   <ul class="bullets">
     <li><code>legaia-container-formats</code> is Legaia's container layer (DATA_FIELD streams, the pack format, sound bundles). Its <code>tim_scan</code> is generic but brings the crate's dependencies.</li>
     <li><code>prot</code>, <code>mes</code>, <code>anm</code>, the format families and every <code>engine-*</code> crate describe Legaia's own data and runtime.</li>
@@ -156,82 +156,50 @@
 <section class="doc-section" id="scripts" data-doc="emulator-automation-scripts">
   <h2>Emulator automation scripts</h2>
   <h3 id="scripts-pcsx">PCSX-Redux</h3>
-  <p><code>scripts/pcsx-redux/lib/probe/</code> is a Lua library over the emulator's Lua API, and most of it knows nothing about Legaia: RAM reads, breakpoints, pad overrides, save-state loading, the boot / arm / capture / quit driver, instruction tracing and write attribution, watchpoints, CSV output, declarative <code>.probe.toml</code> specs.</p>
+  <p><code>scripts/pcsx-redux/lib/probe/</code> is a Lua library over the emulator's Lua API, and most of it is not specific to Legaia: RAM reads, breakpoints, pad overrides, save-state loading, the boot / arm / capture / quit driver, instruction tracing and write attribution, watchpoints, CSV output, declarative <code>.probe.toml</code> specs.</p>
   <p>The Legaia parts are the USA-build fingerprint guard, the battle-state reader, the Ghidra-generated symbol table and the <code>LEGAIA_*</code> variable names.</p>
   <p><code>run_probe.sh</code> stages the disc image in a private directory so a <code>.ppf</code> patch file beside it is never applied by accident. See <a href="pcsx-redux-automation.html">PCSX-Redux automation</a>.</p>
   <h3 id="scripts-mednafen">Mednafen</h3>
   <p><code>run-mednafen.sh</code>, <code>state-diff.py</code> and <code>watchpoint-bisect.py</code> wrap the generic <code>mednafen-state</code> subcommands. The rest of <code>scripts/mednafen/</code> reads Legaia structures. See <a href="mednafen-automation.html">Mednafen automation</a>.</p>
-  <div class="callout callout-trap"><p class="callout-title">Fingerprint before you arm</p><p>A probe with hard-coded addresses, pointed at the wrong build or region, returns a CSV of plausible garbage with no error. Check a few words of always-resident code first, the way the <code>version</code> guard does.</p></div>
+  <div class="callout callout-trap"><p class="callout-title">Check the build first</p><p>A probe with hard-coded addresses that runs on the wrong build or region returns a CSV of plausible but wrong values, with no error. Check a few words of code that is always in memory first, as the <code>version</code> guard does.</p></div>
 </section>
 
-<section class="doc-section" id="method" data-doc="the-transferable-method">
-  <h2>The transferable method</h2>
-  <p>The parts most worth taking to another game are practices, not crates. <a href="retail-oracle-method.html">The retail-oracle method</a> writes them up engine-neutral, in the order to adopt them.</p>
-  <p>Each page below documents one practice for Legaia. The practices do not depend on Legaia; much of the code that carries them out does, and <a href="#instruments">the table below</a> says where.</p>
-  <div class="card-grid">
-    <a class="card" href="retail-compare.html">
-      <div class="card-title">Measure against retail RAM and VRAM</div>
-      <div class="card-body">Seed the reimplementation from each retail save state, score every channel against the state's own RAM and displayed VRAM, and ratchet the scores. The save state is the oracle; no emulator runs.</div>
-    </a>
-    <a class="card" href="retail-kernel-differential.html">
-      <div class="card-title">Run the original's routines beside their ports</div>
-      <div class="card-body">A user-mode R3000 interpreter runs a routine off the disc on generated inputs, and every byte it wrote is compared with the port's. It reaches inputs no save state holds, and <code>psx-retail-exec</code> is a generic crate.</div>
-    </a>
-    <a class="card" href="../reference/re-settled-threads.html#grades">
-      <div class="card-title">Grade every claim by its evidence</div>
-      <div class="card-body"><code>disassembly</code>, <code>capture</code>, <code>decompiled-C</code> or <code>inference</code>. The <code>decompiled-C</code> grade is a re-audit worklist: a claim nobody has confirmed against instructions.</div>
-    </a>
-    <a class="card" href="../reference/re-do-not-re-walk.html">
-      <div class="card-title">Keep the falsified readings</div>
-      <div class="card-body">Plausible readings of the bytes that turned out wrong, with the reasoning intact, so the next person does not re-derive them.</div>
-    </a>
-    <a class="card" href="disc-coverage.html">
-      <div class="card-title">Take the denominator from the disc</div>
-      <div class="card-body">Coverage of each code image's bytes, and per-entry byte accounting, so an unwalked format is a run at the top of a list. Reference scans turn "no caller found" into "no reference exists".</div>
-    </a>
-    <a class="card" href="determinism-replay.html">
-      <div class="card-title">Make runs reproducible</div>
-      <div class="card-body">A text pad script replays to bit-identical state traces; the soak harness generates such scripts from seeded random play and reduces each finding.</div>
-    </a>
-    <a class="card" href="ghidra.html#decompiler-artifacts">
-      <div class="card-title">Do not trust the decompiler's C</div>
-      <div class="card-body">Labels printed as calls, dropped register arguments, reordered stores, wrong load bases: the ways Ghidra's C has put false claims into these docs. MIPS- and Ghidra-specific, not game-specific.</div>
-    </a>
-  </div>
-  <p>Related pages: <a href="byte-accounting.html">byte accounting</a>, <a href="address-reference-scan.html">address reference scans</a> and the <a href="soak-harness.html">soak harness</a>.</p>
-  <h3 id="instruments">Reusing the checks</h3>
-  <p>The method pages transfer as method. The code behind them does not transfer evenly: some of it describes the PlayStation or nothing but git, and some of it is this game's addresses from the first line. The table says which, so a second project knows what it takes and what it writes.</p>
+<section class="doc-section" id="method" data-doc="reusing-the-checks">
+  <h2>Reusing the checks</h2>
+  <span id="instruments"></span>
+  <p>The practices behind the checks do not depend on Legaia, and <a href="retail-oracle-method.html">Checking a port against the original</a> describes them for any game. The code that carries them out can be reused only in part. Some of it is general to the PlayStation or needs only git, and some of it contains this game's addresses throughout.</p>
   <div class="table-wrap">
   <table class="stack">
-    <thead><tr><th>Instrument</th><th>What carries</th><th>What is Legaia's</th></tr></thead>
+    <thead><tr><th>Check</th><th>Can be reused</th><th>Specific to Legaia</th></tr></thead>
     <tbody>
       <tr><td><a href="retail-kernel-differential.html">Routine differential</a></td><td><code>psx-retail-exec</code> as a crate: the R3000 interpreter, its GTE, call hooks and the entry ledger</td><td>The image loaders for <code>SCUS_942.54</code> and the PROT overlays, the <code>differential!</code> macro in the crate's tests, every comparison</td></tr>
       <tr><td><a href="retail-compare.html">State corpus</a></td><td>The state readers, the manifest (<code>psx_ram_image::scenarios</code>), the seed-and-score method</td><td><code>legaia-parity</code>: every observable's address, the seeding, the channels</td></tr>
-      <tr><td><a href="cast-sequence-oracle.html">Films</a></td><td>The probe library, the pairing-on-the-game's-clock idea, the per-vsync seed log</td><td>The probes' addresses, the action-state and module-phase keys, the cue ring</td></tr>
+      <tr><td><a href="cast-sequence-oracle.html">Films</a></td><td>The probe library, the rule of pairing frames on the game's own clock, the per-vsync seed log</td><td>The probes' addresses, the action-state and module-phase keys, the cue ring</td></tr>
       <tr><td><a href="../subsystems/audio.html#state-sweep">Sound</a></td><td>The SPU and sequencer models, the state readers' SPU side, recording the emulator's output</td><td>The libsnd record addresses, the keying and cue differentials</td></tr>
       <tr><td><a href="ratchet-integrity.html">Ratchet integrity</a></td><td><code>check-baseline-loosening.py</code>'s mechanism and ledger, <code>disc-test-tally.py</code>'s skip count</td><td>The <code>RULES</code> table of this repository's baselines, the <code>LEGAIA_*</code> variable names</td></tr>
-      <tr><td><a href="build-and-test-speed.html#full-gate">Revert scan</a></td><td><code>revert-scan.py</code> as it stands: it reads git and nothing else</td><td>Nothing</td></tr>
+      <tr><td><a href="build-and-test-speed.html#full-gate">Revert scan</a></td><td><code>revert-scan.py</code> as it is; it reads only git</td><td>Nothing</td></tr>
       <tr><td><a href="disc-coverage.html">Disc denominators</a></td><td>The counting method, <code>psx-iso</code> for the walk</td><td>The PROT archive, the overlay map, the format classes</td></tr>
       <tr><td><a href="port-catalog.html">Port catalog, provenance</a></td><td>The <code>// PORT:</code> tag convention, deriving status from the tree, gating the delta</td><td>The dump corpus layout and its address ranges</td></tr>
-      <tr><td><a href="full-game-ladder.html">Full-game ladder</a></td><td>Tiers per story segment, a continuous run, a seed set</td><td>The scripted hand, the milestones, the saves</td></tr>
+      <tr><td><a href="full-game-ladder.html">Full-game ladder</a></td><td>Tiers per story segment, a continuous run, a seed set</td><td>The scripted player, the milestones, the saves</td></tr>
       <tr><td><a href="determinism-replay.html">Determinism, soak</a></td><td>A pad-transition text file, the twice-run test, seeded random play with detectors</td><td>Both drive this engine's session</td></tr>
       <tr><td><a href="host-drift.html">Host pair, frame hash, cost ratchet</a></td><td>The methods: paired hosts, hashed frames, counted costs</td><td>The scripts drive this project's window and play page</td></tr>
-      <tr><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/doc-density.md" target="_blank" rel="noopener">Doc and shell gates</a></td><td><code>check-doc-density.py</code>, <code>check-md-links.py</code>, <code>check-shell-observer-traps.py</code></td><td>The paths they scan</td></tr>
+      <tr><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/doc-density.md" target="_blank" rel="noopener">Doc and shell checks</a></td><td><code>check-doc-density.py</code>, <code>check-md-links.py</code>, <code>check-shell-observer-traps.py</code></td><td>The paths they scan</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Two rows are worth taking first:</p>
+  <p>Two of these are the best to start with:</p>
   <ul class="bullets">
-    <li><strong>The routine differential</strong> needs only the executable's bytes and an interpreter, so it works before any engine runs, and <code>psx-retail-exec</code> knows nothing of Legaia.</li>
-    <li><strong>The ratchet's two guards</strong> (a baseline may not loosen without a ledger entry, a skip is not a pass) cost an afternoon and protect every score that comes after.</li>
+    <li><strong>The routine differential</strong> needs only the executable's bytes and an interpreter, so it works before any engine runs, and <code>psx-retail-exec</code> contains nothing specific to Legaia.</li>
+    <li><strong>The two rules for baselines</strong> (a baseline may not loosen without a ledger entry, and a skipped test is not a pass) take an afternoon to set up and protect every score that comes after.</li>
   </ul>
-  <p><a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every instrument by the gap it closes.</p>
+  <p><a href="porting-by-reimplementation-checks.html">The table of checks</a> lists every check with the problem it finds.</p>
   <h3 id="traps">Common errors in PS1 projects</h3>
   <ul class="bullets">
-    <li>A save state replays the RAM of the disc that booted it: a state loaded onto a patched image still runs the old code. Verify disc edits from a cold boot or a memory-card load.</li>
-    <li>PCSX-Redux silently applies a <code>.ppf</code> sitting beside the image (<a href="pcsx-redux-automation.html#patched-disc-taint">patched-disc taint</a>).</li>
-    <li>Ghidra does not resolve MIPS <code>lui</code> / <code>addiu</code> pairs as references, so xref queries miss heavily used globals.</li>
-    <li>"No static caller in the executable" means "look in the overlays", not "dead code" (<a href="overlay-capture.html">overlay capture</a>).</li>
+    <li>Ghidra does not resolve MIPS <code>lui</code> / <code>addiu</code> pairs as references, so a search for references misses heavily used globals (<a href="ghidra.html">Ghidra in Docker</a>).</li>
+    <li>A save state keeps the memory of the disc that started it, and PCSX-Redux applies a <code>.ppf</code> file beside the image (<a href="retail-oracle-method.html#old-ram">keeping save states trustworthy</a>).</li>
+    <li>A function with no caller in the executable is usually called from an overlay (<a href="retail-oracle-method.html#no-static-caller">functions with no visible caller</a>, <a href="overlay-capture.html">overlay capture</a>).</li>
+    <li>Ghidra's C is wrong in repeatable ways, all of them specific to MIPS and Ghidra and not to Legaia (<a href="ghidra.html#decompiler-artifacts">decompiler artifacts</a>). A wrong overlay base also changes <code>jal</code> targets (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/call-target-integrity.md" target="_blank" rel="noopener">call-target integrity</a>) and printed addresses (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md" target="_blank" rel="noopener">dump corpus integrity</a>).</li>
+    <li>A shell command that watches a process can mislead: a pipe returns the exit status of the wrong stage, and <code>pgrep -f</code> matches its own caller (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/shell-observer-traps.md" target="_blank" rel="noopener">shell observer traps</a>).</li>
   </ul>
 </section>
 

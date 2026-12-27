@@ -10,11 +10,11 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>What it is</dt><dd>An 81-row cross-reference, one row per debug sound-test slot, compiled by Stann0x.</dd>
-    <dt>Purpose</dt><dd>Retail has no track-name table - a scene script starts music by number. This table names those numbers, as the <a href="gamedata.html">curated game-data tables</a> name items and enemies.</dd>
+    <dt>Purpose</dt><dd>Retail has no track-name table; a scene script starts music by number. This table gives those numbers names.</dd>
     <dt>Naming spaces</dt><dd>Debug sound-test ID + title &middot; in-game context &middot; official OST title &middot; proposed relocalization.</dd>
     <dt>Disc join</dt><dd>Global BGM id <code>2000 + i</code> plays sound-test track <code>i</code>, loaded from extraction entry <code>988 + i</code>, one linear run (the retail resolver <code>FUN_800243F0</code>).</dd>
     <dt>Bank layout</dt><dd>As curated, piecewise: extraction entry <code>988 + i</code> for tracks <code>0..=67</code>, <code>990 + i</code> for <code>68..=80</code>, two-entry gap at <code>1056</code>/<code>1057</code>. From track 68 that disagrees with what the resolver loads; which entries those rows hold is open.</dd>
-    <dt>Resolver</dt><dd><code>legaia_engine_system::music_labels</code> - the engine HUD and viewers name tracks through it.</dd>
+    <dt>Resolver</dt><dd><code>legaia_engine_system::music_labels</code> - the engine HUD and viewers get track names from it.</dd>
     <dt>Confidence</dt><dd><span class="tag tag-partial">Inferred</span>; OST columns <span class="tag tag-done">Confirmed</span> against the published listing.</dd>
   </dl>
 </section>
@@ -22,9 +22,9 @@
 <section class="doc-section" id="why">
   <h2>Four names for one track</h2>
   <ol>
-    <li><strong>Debug sound-test ID</strong> - the internal asset/track identifier the game's debug sound test exposes (<code>M01</code>, <code>M14A</code>, <code>M26B1</code>, plus a few non-<code>M</code> labels like <code>ALNDRA</code>, <code>JBGM</code>, <code>KANASIMI</code>). This is the handle closest to the on-disc track order.</li>
+    <li><strong>Debug sound-test ID</strong> - the internal asset/track identifier the game's debug sound test exposes (<code>M01</code>, <code>M14A</code>, <code>M26B1</code>, plus a few non-<code>M</code> labels like <code>ALNDRA</code>, <code>JBGM</code>, <code>KANASIMI</code>). This name is closest to the on-disc track order.</li>
     <li><strong>Debug sound-test title</strong> - the short Japanese working title shown beside that ID in the debug menu (e.g. "field with mist"). These describe the <em>scene the track was written for</em>, not its mood.</li>
-    <li><strong>In-game context</strong> - where the track is actually heard during play (often broader or different from the debug title - a track written for one scene gets reused elsewhere).</li>
+    <li><strong>In-game context</strong> - where the track is actually heard during play (often broader or different from the debug title, because a track written for one scene is reused elsewhere).</li>
     <li><strong>Official OST title</strong> - the title the published soundtrack album gives the track, where one exists (many debug entries have no OST counterpart).</li>
   </ol>
   <p>The table's last column, <em>Relocalization</em>, is Stann0x's proposed English title for the track.</p>
@@ -40,8 +40,8 @@
 
 <section class="doc-section" id="sound-test-rows">
   <h2>Where the ID and title columns come from</h2>
-  <p>The debug ID and Japanese title columns are the rows of the music test in PROT 0974: 81 records of <code>0x84</code> bytes from file offset <code>0x728</code>, each a Shift-JIS string of a backtick, the ID, full-width padding and the working title, in the table's <code>#</code> order. <code>crates/gamedata/tests/music_vs_disc.rs</code> pins every row. The rows are verbatim, typos included: #50 writes its particle in katakana (前向きナ), #76 reads <code>Ｍ１３0</code> with a half-width zero, and #74 and #80 are a bare ID with no title.</p>
-  <p>The field overlay (PROT 0897, file <code>0x2467C</code>) carries a second, shorter sound test: 71 records of <code>[u16 bgm id][8-byte ASCII name]</code>, <code>2000..=2071</code> ending on <code>0xFFFF</code>. It has no row for <code>2044</code> (#44, <code>M49</code>), names #57 <code>KANA</code> rather than <code>KANASIMI</code>, and stops at <code>M123</code>, so the borrowed and dev rows from #72 on exist only in PROT 0974's table.</p>
+  <p>The debug ID and Japanese title columns are the rows of the music test in PROT 0974: 81 records of <code>0x84</code> bytes from file offset <code>0x728</code>, each a Shift-JIS string of a backtick, the ID, full-width padding and the working title, in the table's <code>#</code> order. <code>crates/gamedata/tests/music_vs_disc.rs</code> checks every row. The rows are verbatim, typos included: #50 writes its particle in katakana (前向きナ), #76 reads <code>Ｍ１３0</code> with a half-width zero, and #74 and #80 are a bare ID with no title.</p>
+  <p>The field overlay (PROT 0897, file <code>0x2467C</code>) has a second, shorter sound test: 71 records of <code>[u16 bgm id][8-byte ASCII name]</code>, <code>2000..=2071</code> ending on <code>0xFFFF</code>. It has no row for <code>2044</code> (#44, <code>M49</code>), names #57 <code>KANA</code> rather than <code>KANASIMI</code>, and stops at <code>M123</code>, so the borrowed and dev rows from #72 on exist only in PROT 0974's table.</p>
 </section>
 
 <section class="doc-section" id="disc-join">
@@ -52,7 +52,7 @@
     <thead><tr><th>Scene</th><th>Script starts</th><th>Track it names</th></tr></thead>
     <tbody>
       <tr><td><code>town01</code> (Rim Elm)</td><td><code>2016</code></td><td>#16 <code>M14B</code> - Rim Elm theme</td></tr>
-      <tr><td>The three kingdom overworlds</td><td><code>2000</code> / <code>2001</code></td><td>#0 <code>M01</code> / #1 <code>M02</code> - the misty / mist-free overworld pair</td></tr>
+      <tr><td>The three kingdom overworlds</td><td><code>2000</code> / <code>2001</code></td><td>#0 <code>M01</code> / #1 <code>M02</code> - the overworld themes with and without Mist</td></tr>
       <tr><td><code>bylon</code></td><td><code>2019</code></td><td>#19 <code>M17</code> - Byron Monastery</td></tr>
       <tr><td>Sol's floors</td><td>per floor</td><td><code>M16</code> casino, <code>M23</code> bar, <code>M100</code> Sol, <code>M112</code> disco</td></tr>
       <tr><td><code>geremi</code></td><td><code>2047</code></td><td>#47 <code>M102</code> - Jeremi</td></tr>
@@ -60,30 +60,30 @@
     </tbody>
   </table>
   <h3>Curated row-to-entry map</h3>
-  <p>The curated table's own map from a row to the entry that holds it is not a single linear run. It puts sound-test index onto two contiguous extraction ranges with a two-entry gap between them:</p>
+  <p>The curated table's own map from a row to the entry that holds it is not a single linear run. It maps the sound-test index to two contiguous extraction ranges with a two-entry gap between them:</p>
   <figure class="diagram">
     <div class="byte-map" role="img" aria-label="Sound-test tracks 0 to 67 at extraction 988 plus i, a gap at entries 1056 and 1057, then tracks 68 to 80 at extraction 990 plus i">
       <div class="bm-cell bm-accent" style="--w:68"><span class="bm-off">988..=1055</span><span class="bm-name">tracks 0..=67</span><span class="bm-size">entry = 988 + i</span></div>
       <div class="bm-cell bm-pad" style="--w:7"><span class="bm-off">1056, 1057</span><span class="bm-name">gap</span><span class="bm-size">not tracks</span></div>
       <div class="bm-cell bm-accent" style="--w:20"><span class="bm-off">1058..=1070</span><span class="bm-name">tracks 68..=80</span><span class="bm-size">entry = 990 + i</span></div>
     </div>
-    <figcaption>The map as curated. Global BGM id <code>2000 + i</code> is one flat id space; the curated map puts the files behind it in two runs. Entry 1056 is a VAB-only sound bank with no score, and 1057 holds a VAB and a score; the four placeholder-filled slots <code>1066..=1069</code> are the dev-leftover rows #76..=79.</figcaption>
+    <figcaption>The map as curated. Global BGM ids <code>2000 + i</code> are continuous; the curated map puts their files in two runs. Entry 1056 is a VAB-only sound bank with no score, and 1057 holds a VAB and a score; the four placeholder-filled slots <code>1066..=1069</code> are the dev-leftover rows #76..=79.</figcaption>
   </figure>
   <aside class="callout callout-trap">
     <p class="callout-title">Open question: the entries of rows 68 to 80</p>
-    <p>From row <code>68</code> the curated map disagrees with the resolver and with the field overlay's sound test. They put row <code>68 + j</code> at entry <code>1056 + j</code>; the map puts it at <code>1058 + j</code>. Under the resolver's reading, <code>1056</code> is what loads for the ending theme <code>2068</code>, whose score the field init stages from another entry, and <code>1057</code> is <code>2069</code>. Which entries those thirteen rows hold is not settled.</p>
+    <p>From row <code>68</code> the curated map disagrees with the resolver and with the field overlay's sound test. They put row <code>68 + j</code> at entry <code>1056 + j</code>; the map puts it at <code>1058 + j</code>. Under the resolver's reading, <code>1056</code> is what loads for the ending theme <code>2068</code>, whose score the field init stages from another entry, and <code>1057</code> is <code>2069</code>. It is not known which entries those thirteen rows hold.</p>
   </aside>
-  <p>The low range starts at extraction <strong>988</strong>: the first two tracks (<code>M01</code>/<code>M02</code>) live in the entries whose extraction filename reads <code>monster_test</code>, because CDNAME <code>#define</code> numbers are raw TOC indices and the named content sits two entries earlier (<a href="../formats/cdname.html">the +2 filename skew</a>).</p>
-  <p>Scenes carry <strong>no local SEQ data</strong>: apart from a dev bank and one scene-local copy of <code>M01</code>, every music sequence on the disc lives in this bank plus the boot/battle banks, so the scene-local id space (<code>&lt; 2000</code>) is the rare exception.</p>
+  <p>The low range starts at extraction <strong>988</strong>: the first two tracks (<code>M01</code>/<code>M02</code>) are in the entries whose extraction filename reads <code>monster_test</code>, because CDNAME <code>#define</code> numbers are raw TOC indices and the named content is two entries earlier (<a href="../formats/cdname.html">the +2 filename skew</a>).</p>
+  <p>Scenes carry <strong>no local SEQ data</strong>: apart from a dev bank and one scene-local copy of <code>M01</code>, every music sequence on the disc is in this bank or the boot/battle banks, so the scene-local ids (<code>&lt; 2000</code>) are rarely used.</p>
   <p class="hint">In the port: <code>legaia_engine_system::music_labels</code> holds the piecewise map.</p>
   <details class="disclosure" id="how-we-know">
     <summary>Evidence: script census, sequences on the disc, playthrough captures</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>Script census.</strong> The global pool resolves through <code>FUN_800243F0</code> (<a href="../subsystems/script-vm-decoding.html#bgm-table">script VM</a>). Collecting every field-VM op-<code>0x35</code> start in every scene and looking up each id in this table gives the expected label in each scene.</li>
-        <li><strong>Pochi alignment.</strong> The four placeholder-filled slots (extraction <code>1066..=1069</code>) land exactly on the four dev-leftover rows (#76..=79 - the <code>M130</code> flute piano, <code>M117</code>, <code>MPIANO</code> and the <code>獣衣</code> <code>LEVELUP</code> row), still holding their sound-test slots on the retail NA disc.</li>
-        <li><strong>Battle-bank copies.</strong> The ten boot/battle-bank SEQ copies (extraction <code>877..886</code>) resolve, under this map, to exactly the ten battle/boss themes (#26, #27, #28, #30, #31, #32, #51, #61, #67, #73). The bank contains only battle music if the low range starts at 988 and not otherwise. The title theme #65 sits at extraction <code>1053</code> and is <strong>not</strong> in the battle bank. Pinned by which SEQ data is resident on the disc at each entry.</li>
-        <li><strong>Runtime corroboration.</strong> Playthrough captures show the live BGM global agreeing with the join wherever the scene name itself names the track: <code>2022</code> in <code>doman</code> (#22 "Doctor Doman's laboratory"), <code>2054</code> in <code>nilboa</code> (#54 "Nivora"), <code>2021</code> in <code>dolk2</code> (#21 "Dolk Castle revived") against <code>2010</code> in mist-era <code>dolk</code> (#10 "mist outbreak"), <code>2063</code> in <code>opdeene</code> (#63 opening act 1), <code>2038</code> in <code>taiku</code> (#38 Soren flight). These are played values, independent of the script census.</li>
+        <li><strong>Pochi alignment.</strong> The four placeholder-filled slots (extraction <code>1066..=1069</code>) match the four dev-leftover rows (#76..=79 - the <code>M130</code> flute piano, <code>M117</code>, <code>MPIANO</code> and the <code>獣衣</code> <code>LEVELUP</code> row), which still have their sound-test slots on the retail NA disc.</li>
+        <li><strong>Battle-bank copies.</strong> The ten boot/battle-bank SEQ copies (extraction <code>877..886</code>) resolve, under this map, to the ten battle/boss themes (#26, #27, #28, #30, #31, #32, #51, #61, #67, #73). The bank contains only battle music if the low range starts at 988 and not otherwise. The title theme #65 is at extraction <code>1053</code> and is <strong>not</strong> in the battle bank. The evidence is the SEQ data found on the disc at each entry.</li>
+        <li><strong>Runtime check.</strong> Playthrough captures show that the live BGM global agrees with this table wherever the scene name itself names the track: <code>2022</code> in <code>doman</code> (#22 "Doctor Doman's laboratory"), <code>2054</code> in <code>nilboa</code> (#54 "Nivora"), <code>2021</code> in <code>dolk2</code> (#21 "Dolk Castle revived") against <code>2010</code> in mist-era <code>dolk</code> (#10 "mist outbreak"), <code>2063</code> in <code>opdeene</code> (#63 opening act 1), <code>2038</code> in <code>taiku</code> (#38 Soren flight). These are played values, independent of the script census.</li>
       </ul>
     </div>
   </details>

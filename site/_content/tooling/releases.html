@@ -38,13 +38,13 @@ legaia-tools-&lt;version&gt;-x86_64-unknown-linux-gnu.tar.gz
 legaia-tools-&lt;version&gt;-universal-apple-darwin.tar.gz
 legend-of-legaia-&lt;version&gt;-android-arm64.apk
 SHA256SUMS</code></pre>
-  <p><code>&lt;version&gt;</code> is the tag without its leading <code>v</code>. Each archive extracts to one top-level folder. Besides the programs and the license files (the project is <code>MIT OR Unlicense</code>) it carries three generated text files:</p>
+  <p><code>&lt;version&gt;</code> is the tag without its leading <code>v</code>. Each archive extracts to one top-level folder. Besides the programs and the license files (the project is <code>MIT OR Unlicense</code>) it contains three generated text files:</p>
   <ul class="bullets">
     <li><code>README-PLAY.txt</code>: what to open, the disc image you need, the controls, and where settings and saves are kept</li>
     <li><code>command-line-tools/README.txt</code>: one line per tool</li>
     <li><code>THIRD-PARTY-LICENSES.txt</code>: the licenses of the crates used</li>
   </ul>
-  <p>The APK has the program, the license files and <code>THIRD-PARTY-LICENSES.txt</code> (under <code>assets/</code>) itself, and is signed with the project's key (<a href="#android-key">below</a>).</p>
+  <p>The APK is installed as it is. It contains the program, the license files and <code>THIRD-PARTY-LICENSES.txt</code> (under <code>assets/</code>), and is signed with the project's key (<a href="#android-key">below</a>).</p>
   <p>Where the build host can run the result (the native Linux row and macOS), the build starts the staged engine, game entry and Explorer with <code>--version</code>, so a program that cannot start fails the release.</p>
   <h3 id="third-party">Third-party notices</h3>
   <p>The notices are written at staging time by <code>scripts/ci/third-party-licenses.py</code> from the crates the programs actually link (<code>cargo tree</code> per target, so features resolve as in the build), with each distinct license text once. The release fails when a linked crate declares no license or a license has no text anywhere.</p>
@@ -55,7 +55,7 @@ SHA256SUMS</code></pre>
 
 <section class="doc-section" id="layout" data-doc="archive-layout">
   <h2>Archive contents</h2>
-  <p>The top folder holds what a player opens. The command-line programs are one level down.</p>
+  <p>The top folder has the programs that a player opens. The command-line programs are one level down.</p>
 <pre><code>legaia-tools-&lt;version&gt;-&lt;target&gt;/
     Legend of Legaia            (.exe on Windows, .app on macOS)
     Legaia Explorer             (.exe on Windows, .app on macOS)
@@ -68,13 +68,13 @@ SHA256SUMS</code></pre>
         legaia-engine           the engine: launcher, play-window, every subcommand
         asset-viewer  legaia-extract  legaia-mod  legaia-patcher  asset  tim  tmd  vab  ...</code></pre>
   <h3 id="launcher">The launcher program</h3>
-  <p><code>Legend of Legaia</code> on Linux and Windows is a small launcher stub that starts <code>command-line-tools/legaia-engine</code> with the same arguments; a lone file argument (from "Open with", or a drop on the icon) becomes <code>--open &lt;file&gt;</code>. One copy of the engine serves both the game and the command line.</p>
-  <p>The stub and Explorer's <em>Play</em> button find the engine by walking up to four folders above the running program, which also covers a plain <code>cargo build</code> and a macOS bundle.</p>
+  <p><code>Legend of Legaia</code> on Linux and Windows is a small launcher stub that starts <code>command-line-tools/legaia-engine</code> with the same arguments; a single file argument (from "Open with", or a file dropped on the icon) becomes <code>--open &lt;file&gt;</code>. One copy of the engine serves both the game and the command line.</p>
+  <p>The stub and Explorer's <em>Play</em> button find the engine by searching up to four folders above the running program. The same search works for a plain <code>cargo build</code> and for a macOS bundle.</p>
   <h3 id="updating" data-doc-sub="updating-in-place">Updating in place</h3>
   <p>The game's launcher and Explorer check for a newer release when they start. When there is one, the launcher shows an <em>Update to x.y.z</em> button beside <em>Play online</em>, and Explorer shows a button beside <em>Play</em>. One click downloads this platform's archive, checks it against <code>SHA256SUMS</code>, installs it over the folder it runs from and starts the program again. Settings, saves and logs live in your per-user folders, or in <code>portable-data</code> in <a href="../guides/playing-and-viewing.html#portable-mode">portable mode</a>, so the update does not change them, and files you added to the release folder stay. Set <code>LEGAIA_NO_UPDATE_CHECK=1</code> to turn the check off.</p>
   <p>The guides' launcher picture is a scripted capture: <code>LEGAIA_LAUNCHER_SCREENSHOT=&lt;png&gt;</code> writes the launcher's first frame and exits, waiting for the update check when <code>LEGAIA_UPDATE_AS_VERSION</code> is set (the program must sit in a <code>command-line-tools/</code> folder). It runs under <code>xvfb-run</code> with <code>HOME</code> on a scratch folder, so the disc card shows no real home folder or user name.</p>
   <h3 id="bundled-pack" data-doc-sub="the-bundled-expansion-pack">The bundled pack</h3>
-  <p><code>packs/sample.lxpack</code> is <a href="../guides/sample-pack.html">the Sample Expansion Pack</a>, bundled when the archive is built. The bundler refuses a pack that fails validation, which includes the <a href="../formats/expansion-pack.html#the-no-disc-bytes-rule">no-disc-bytes rule</a>, so the pack holds only disc coordinates and its own art and audio.</p>
+  <p><code>packs/sample.lxpack</code> is <a href="../guides/sample-pack.html">the Sample Expansion Pack</a>, bundled when the archive is built. The bundler refuses a pack that fails validation, which includes the <a href="../formats/expansion-pack.html#the-no-disc-bytes-rule">no-disc-bytes rule</a>, so the pack contains only disc coordinates and its own art and audio.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -93,7 +93,7 @@ SHA256SUMS</code></pre>
 git push origin v0.2.0</code></pre>
   <p>The workflow runs the tests, builds every target, and creates the release for the tag if it does not exist. The figure shows its jobs, except <code>build-android</code>, which builds the APK after the tests and which <code>publish</code> also waits for.</p>
   <figure class="diagram dg-has-alt">
-    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The release workflow. A v-star tag starts three jobs in parallel: verify runs fmt, clippy and the test suite on the self-hosted runner; build-cross builds the two Linux targets and Windows on the arm64 self-hosted runner; build-macos builds the universal macOS archive on a GitHub-hosted macOS runner. Each build job uploads its archives as workflow artifacts and never touches the release. The publish job waits for all three, checks that all four archives are present, writes SHA256SUMS and makes the one edit to the GitHub release.">
+    <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The release workflow. A v-star tag starts three jobs in parallel: verify runs fmt, clippy and the test suite on the self-hosted runner; build-cross builds the two Linux targets and Windows on the arm64 self-hosted runner; build-macos builds the universal macOS archive on a GitHub-hosted macOS runner. Each build job uploads its archives as workflow artifacts and does not change the release. The publish job waits for all three, checks that all four archives are present, writes SHA256SUMS and makes the one edit to the GitHub release.">
       <defs>
         <marker id="rel-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
       </defs>
@@ -133,7 +133,7 @@ git push origin v0.2.0</code></pre>
           <li><code>build-macos</code>: the universal macOS archive, on a GitHub-hosted runner.</li>
         </ul>
       </li>
-      <li><strong>The build jobs upload their archives as workflow artifacts.</strong> Neither touches the release.</li>
+      <li><strong>The build jobs upload their archives as workflow artifacts.</strong> They do not change the release.</li>
       <li><strong><code>publish</code></strong> needs all three jobs. It checks for 4 archives, or fails.</li>
       <li><strong>The GitHub release</strong> gets the 4 archives and <code>SHA256SUMS</code> in one edit.</li>
     </ol>
@@ -158,33 +158,33 @@ git push origin v0.2.0</code></pre>
       <tr><td><code>universal-apple-darwin</code></td><td>Native on a macOS runner; the two slices fused by <code>lipo</code></td><td><code>Legend of Legaia.app</code>, <code>Legaia Explorer.app</code></td></tr>
     </tbody>
   </table></div>
-  <p>Every target also carries every command-line program. The per-target list is declared in <code>release-build.sh</code>, which fails when an expected program is missing from the build, so none can be left out by mistake.</p>
+  <p>Every target also includes all the command-line programs. <code>release-build.sh</code> has the list for each target and fails when an expected program is missing from the build.</p>
 </section>
 
 <section class="doc-section" id="icons" data-doc="icons">
   <h2>Icons and platform details</h2>
-  <p>The game and Explorer carry original icons drawn by a script in <code>crates/app-theme/icons/</code>, with no game art in them. The outputs are committed, so a release does not run the script. Each platform attaches the icon its own way:</p>
+  <p>The game and Explorer have original icons, drawn by a script in <code>crates/app-theme/icons/</code> without any game art. The outputs are committed, so a release does not run the script. Each platform attaches the icon its own way:</p>
   <ul class="bullets">
     <li>Windows executables embed the icon through <code>windres</code>;</li>
     <li>the macOS bundles name it in <code>Info.plist</code>;</li>
     <li>the engine and Explorer also set a window icon at runtime.</li>
   </ul>
-  <p><code>release-build.sh</code> fails unless all three Windows executables carry an icon group.</p>
+  <p><code>release-build.sh</code> fails unless all three Windows executables contain an icon group.</p>
   <h3 id="platform-details">Platform notes</h3>
   <dl class="kv">
     <dt>macOS</dt><dd>Built on a GitHub-hosted runner, since Apple's SDK cannot be redistributed onto a Linux one. Both slices are fused into one file per program, deployment target macOS 11. The bundles are ad-hoc signed, because arm64 macOS refuses to run unsigned code, but not notarised, so Gatekeeper asks the player to confirm the first launch; <code>README-PLAY.txt</code> gives the steps.</dd>
     <dt>Windows console</dt><dd><code>legaia-engine.exe</code> is a console program, so its subcommands work normally in a terminal. The top-level <code>Legend of Legaia.exe</code> is a GUI-subsystem stub that starts it with no console window and reports a failure in a message box. The build reads the PE headers and fails unless the stub is GUI and the engine console.</dd>
-    <dt>Legaia Explorer</dt><dd>A GUI program on every target with no command-line contract, so it is GUI-subsystem itself on Windows and needs no stub. It draws through OpenGL (egui's glow backend) and links no wgpu.</dd>
+    <dt>Legaia Explorer</dt><dd>A GUI program on every target. It is not meant to be used from the command line, so on Windows it is a GUI-subsystem program and needs no stub. It draws through OpenGL (egui's glow backend) and links no wgpu.</dd>
     <dt>Why <code>-gnu</code> on Windows</dt><dd>mingw-w64 is an apt package that emits x86_64 PE objects on an arm64 host, and the whole workspace crosses with it, GUI included. The MSVC ABI would need a downloaded Microsoft SDK.</dd>
     <dt>The engine's stack</dt><dd>The play window's first scene load needs more than the 1 MiB an MSVC link reserves for the main thread (mingw reserves 2 MiB, Linux and macOS give 8 MiB). Every Windows link of <code>legaia-engine</code> reserves 8 MiB.</dd>
-    <dt>Checking on a Windows desktop</dt><dd>A program started over SSH lands in session 0 with no visible desktop and never draws; a scheduled task with an interactive principal runs it on the user's desktop. Key messages posted to the game window with a scan code reach winit's own key mapping without taking the focus (bound keys, hotkeys, a whole rebind); <kbd>Ctrl</kbd> chords need real input, since winit reads modifiers from the key state. Fullscreen on a second monitor is a scripted check there, not a test: Linux has none, because Xvfb gives winit one RandR CRTC.</dd>
+    <dt>Checking on a Windows desktop</dt><dd>A program started over SSH runs in session 0, which has no visible desktop, and never draws. A scheduled task with an interactive principal runs it on the user's desktop. Key messages posted to the game window with a scan code reach winit's own key mapping without taking the focus (bound keys, hotkeys, a whole rebind); <kbd>Ctrl</kbd> chords need real input, since winit reads modifiers from the key state. Fullscreen on a second monitor is checked there by a script. Linux has no automatic version of that check, because Xvfb gives winit one RandR CRTC.</dd>
     <dt>Why an ALSA sysroot</dt><dd>The engine's audio and controller crates bind <code>libasound</code> and <code>libudev</code> through <code>pkg-config</code>, which needs x86_64 copies to cross-link. Arm64 Ubuntu's package mirror publishes no amd64 packages, so the setup script fetches the four <code>.deb</code>s from the main archive and unpacks them into a cache, without root and without changing the apt sources. The build checks the glibc 2.28 pin in the symbol table.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="android-key" data-doc="the-android-signing-key">
   <h2>The Android signing key</h2>
-  <p>Android installs an update only over an app signed with the same key, so the APK is signed with one project key for its whole life. It lives in two repository secrets, <code>LEGAIA_ANDROID_KEYSTORE_BASE64</code> (the PKCS#12 keystore) and <code>LEGAIA_ANDROID_KEYSTORE_PASSWORD</code>, named once in <code>scripts/ci/android-signing-names.sh</code>. The release job reads them when it publishes and fails, naming the missing secret, without them; a dry run signs with a throwaway key and publishes nothing. Every signed APK is checked with <code>apksigner</code> against the committed certificate pin.</p>
+  <p>Android installs an update only over an app signed with the same key, so every version of the APK is signed with one project key. The key is stored in two repository secrets, <code>LEGAIA_ANDROID_KEYSTORE_BASE64</code> (the PKCS#12 keystore) and <code>LEGAIA_ANDROID_KEYSTORE_PASSWORD</code>, whose names are defined in <code>scripts/ci/android-signing-names.sh</code>. The release job reads them when it publishes and fails, naming the missing secret, without them; a dry run signs with a throwaway key and publishes nothing. Every signed APK is checked with <code>apksigner</code> against the committed certificate pin.</p>
   <h3 id="android-key-setup">Creating the key (once, by the repository owner)</h3>
   <p>With a JDK's <code>keytool</code> and a <code>gh</code> login that administers the repository, from a clone:</p>
   <div class="cli"><code>scripts/ci/setup-android-signing.sh --dry-run</code></div>
@@ -195,7 +195,7 @@ git push origin v0.2.0</code></pre>
 <section class="doc-section" id="provisioning" data-doc="runner-provisioning">
   <h2>Runner provisioning</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Requirement</th><th>How it arrives</th><th>Root?</th></tr></thead>
+    <thead><tr><th>Requirement</th><th>How it is installed</th><th>Root?</th></tr></thead>
     <tbody>
       <tr><td><code>mingw-w64</code></td><td><code>sudo apt install mingw-w64</code></td><td>Yes, once</td></tr>
       <tr><td>Rust target std</td><td><code>rustup target add</code>, automatic</td><td>No</td></tr>
@@ -205,12 +205,12 @@ git push origin v0.2.0</code></pre>
       <tr><td><code>libasound2-dev</code>, <code>libudev-dev</code></td><td>Already present for the native build</td><td>Yes, once</td></tr>
     </tbody>
   </table></div>
-  <p>Root-free tooling is cached under <code>$LEGAIA_RELEASE_CACHE</code> (default <code>~/.cache/legaia-release</code>); deleting it forces a clean reinstall. The macOS job names its hosted image by version; when GitHub retires that image the job fails before its first step, and the fix is to move <code>runs-on</code> to a supported label and rehearse with a build-only dispatch before tagging.</p>
+  <p>Root-free tooling is cached under <code>$LEGAIA_RELEASE_CACHE</code> (default <code>~/.cache/legaia-release</code>); deleting it forces a clean reinstall. The macOS job names its hosted image by version; when GitHub retires that image, the job fails before its first step. To fix it, move <code>runs-on</code> to a supported label and rehearse with a build-only dispatch before tagging.</p>
 </section>
 
 <section class="doc-section" id="main-ci" data-doc="interaction-with-main-ciyml">
   <h2>Interaction with <code>main-ci.yml</code></h2>
-  <p><code>main-ci.yml</code> does not trigger on tags: two workflows on one tag would compete for the single self-hosted runner. The release is still tested, because its <code>verify</code> job runs the same format, lint and test gates, and <code>publish</code> needs it. Disc-gated tests skip there exactly as in CI.</p>
+  <p><code>main-ci.yml</code> does not trigger on tags: two workflows on one tag would compete for the single self-hosted runner. The release is still tested, because its <code>verify</code> job runs the same format, lint and test gates, and <code>publish</code> needs it. Disc-gated tests skip there, as they do in CI.</p>
 </section>
 
 <section class="doc-section" id="rehearsal" data-doc="local-rehearsal">
@@ -218,7 +218,7 @@ git push origin v0.2.0</code></pre>
   <p>Both scripts run outside CI. Use them to check a change to the targets before tagging:</p>
 <pre><code>scripts/ci/setup-cross-toolchain.sh x86_64-pc-windows-gnu
 scripts/ci/release-build.sh 0.0.0-test x86_64-pc-windows-gnu</code></pre>
-  <p>On a Mac the same pair builds the <code>universal-apple-darwin</code> row. The archive and its <code>.sha256</code> land in <code>target/dist/</code>, inside the gitignored <code>target/</code>.</p>
+  <p>On a Mac the same pair builds the <code>universal-apple-darwin</code> row. The archive and its <code>.sha256</code> are written to <code>target/dist/</code>, inside the gitignored <code>target/</code>.</p>
   <div class="see-also">
     <span class="see-also-label">Related</span>
     <a href="../guides/desktop-apps.html">Desktop apps</a>

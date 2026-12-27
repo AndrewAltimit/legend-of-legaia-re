@@ -113,10 +113,11 @@ impl<'a> Floors<'a> {
         }
     }
 
-    fn tier(&self, col: u16, row: u16) -> f32 {
+    /// The floor `(ox, oz)` from the centre of tile `(col, row)`.
+    fn on_tile(&self, col: u16, row: u16, ox: f32, oz: f32) -> f32 {
         self.grid
-            .get(usize::from(col), usize::from(row))
-            .map_or(0.0, |t| f32::from(self.ladder[usize::from(t.tier)]))
+            .corners(&self.ladder, col.into(), row.into())
+            .floor_at(ox, oz)
     }
 
     /// The world `(x, z)` an item's origin stands at.
@@ -126,8 +127,8 @@ impl<'a> Floors<'a> {
     }
 
     /// The floor an item's `offset[1]` is measured from, as the field
-    /// image's builder places it: its own tile's tier, or the terrain under
-    /// its origin.
+    /// image's builder places it: its own tile's floor there, or the terrain
+    /// under its origin.
     fn item_floor(&self, it: &Item<'_>) -> f32 {
         match &self.field {
             Some(f) => {
@@ -135,7 +136,7 @@ impl<'a> Floors<'a> {
                 f.sample_world(x.round() as i32, z.round() as i32)
                     .unwrap_or(0) as f32
             }
-            None => self.tier(it.tile[0], it.tile[1]),
+            None => self.on_tile(it.tile[0], it.tile[1], it.offset[0], it.offset[2]),
         }
     }
 
@@ -146,7 +147,8 @@ impl<'a> Floors<'a> {
             Some(f) => f.sample_world(xi, zi).map(|h| h as f32),
             None => {
                 let (c, r) = self.def.tile_at_world(self.grid, xi, zi)?;
-                Some(self.tier(c, r))
+                let (cx, cz) = self.def.tile_centre(c, r);
+                Some(self.on_tile(c, r, x - cx as f32, z - cz as f32))
             }
         }
     }
@@ -644,7 +646,7 @@ fn gather(
             let xz = [cx as f32 + d.offset[0], cz as f32 + d.offset[2]];
             let floor = match &floors.field {
                 Some(_) => floors.ground(xz[0], xz[1]).unwrap_or(0.0),
-                None => floors.tier(d.tile[0], d.tile[1]),
+                None => floors.on_tile(d.tile[0], d.tile[1], d.offset[0], d.offset[2]),
             };
             judged.push(Judged {
                 at: src.path(),
@@ -677,7 +679,7 @@ fn gather(
             supports.push(Support {
                 item: usize::MAX,
                 name: format!("the wall box at [{col}, {row}]"),
-                top: floors.tier(col as u16, row as u16) + f32::from(*height),
+                top: floors.on_tile(col as u16, row as u16, 0.0, 0.0) + f32::from(*height),
                 bounds: bounds(&area),
                 area,
             });

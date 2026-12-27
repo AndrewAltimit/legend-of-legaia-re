@@ -48,7 +48,22 @@ pub(super) struct LoadScreen {
     /// How long the last load's work took, in milliseconds: what the next is
     /// expected to.
     last_ms: Option<f64>,
+    /// The scene has been drawn once, so its first draw's work is behind.
+    scene_drawn: bool,
+    /// Frames have stood still for [`SLOW_DRIVER`] in all beside the driver's
+    /// compiling: this start keeps that work behind the loading window
+    /// ([`PlayWindowApp::note_slow_frame`]).
+    pub(super) slow_driver: bool,
+    /// What the frames over [`SLOW_FRAME`] add up to so far.
+    stood_still: std::time::Duration,
 }
+
+/// A frame that held the window this long is one the player notices.
+const SLOW_FRAME: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// What such frames add up to on a driver that is taken as slow. One hitch of
+/// a busy machine is not that: waiting for every pipeline costs seconds.
+const SLOW_DRIVER: std::time::Duration = std::time::Duration::from_millis(500);
 
 impl PlayWindowApp {
     /// Whether this session may show the loading window ([module docs](self)).
@@ -71,7 +86,50 @@ impl PlayWindowApp {
     /// asks ahead of its landing, to keep the theme up for it.
     pub(super) fn card_load_shows_window(&self) -> bool {
         self.load_window_allowed()
-            && (!self.pipelines_ready || self.load.last_ms.is_some_and(|ms| ms >= SHOW_FROM_MS))
+            && (!self.pipelines_ready
+                || self.load.last_ms.is_some_and(|ms| ms >= SHOW_FROM_MS)
+                || (self.load.slow_driver && !self.load.scene_drawn))
+    }
+
+    /// A redraw begun at `began` is over: the long ones, while pipelines are
+    /// still building beside them, tell a driver that holds frames up.
+    pub(super) fn note_slow_frame(&mut self, began: std::time::Instant) {
+        let took = began.elapsed();
+        if self.load.slow_driver
+            || self.pipelines_ready
+            || self.loading_shown
+            || self.load.window.visible()
+            || took < SLOW_FRAME
+        {
+            return;
+        }
+        self.load.stood_still += took;
+        if self.load.stood_still < SLOW_DRIVER {
+            return;
+        }
+        log::info!(
+            "graphics: frames stood still for {} ms; preparing goes on behind the loading window",
+            self.load.stood_still.as_millis()
+        );
+        self.load.slow_driver = true;
+    }
+
+    /// Draw the entered scene once where nobody sees it, under the loading
+    /// window: a driver that compiles at a pipeline's first draw held the
+    /// game's first frame for seconds, on black.
+    fn draw_scene_unseen(&mut self) {
+        self.load.scene_drawn = true;
+        if self.uploaded_vram.is_none() || self.font_atlas.is_none() {
+            return;
+        }
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.set_unseen(true);
+        }
+        self.draw_frame_unticked();
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.set_unseen(false);
+        }
+        legaia_engine_render::profile::startup("scene drawn unseen");
     }
 
     /// Run `work`, behind the loading window when this load gets one. A New
@@ -197,6 +255,7 @@ impl PlayWindowApp {
         if !self.load.window.visible() {
             return false;
         }
+        legaia_engine_render::hold_warmup(false);
         if self.load.window.failed() {
             // The one press it takes: back to the title. No tick reads the
             // controllers or the touch screen under the window.
@@ -232,6 +291,9 @@ impl PlayWindowApp {
                 let _ = self.win.advance_tick(100);
             }
             if self.load.work.is_none() && self.scene_pipelines_ready() {
+                if !self.load.scene_drawn && !self.load.window.failed() {
+                    self.draw_scene_unseen();
+                }
                 self.load.window.loaded();
             }
         } else {
@@ -263,7 +325,12 @@ impl PlayWindowApp {
         let Some(r) = self.win.renderer.as_ref() else {
             return true;
         };
-        let (built, total) = r.pipelines_built_for(legaia_engine_render::PipelineTier::Scene);
+        // On a slow driver the battle's too: nothing compiles beside the game.
+        let (built, total) = r.pipelines_built_for(if self.load.slow_driver {
+            legaia_engine_render::PipelineTier::Battle
+        } else {
+            legaia_engine_render::PipelineTier::Scene
+        });
         if built >= total {
             return true;
         }

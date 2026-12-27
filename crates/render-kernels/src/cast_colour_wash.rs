@@ -44,7 +44,8 @@
 //! is drawn before everything else in the frame and every scene primitive
 //! covers it. [`band_prims`] marks each quad with the far-plane
 //! [`CornerDepth`] for the same reason: it lands only where the scene left
-//! the depth clear.
+//! the depth clear. A frame drawn by link places it inside that bucket
+//! ([`linked_last`]), over whatever else retail links there.
 //!
 //! # The scanline modes (`0x801F2958..0x801F2D20`)
 //!
@@ -327,6 +328,54 @@ pub fn scanline_prims(w: &CastColourWash, stage_h: i32) -> Vec<ScreenPrim> {
     out
 }
 
+/// Whether `p` is one of [`scanline_prims`]'s strips.
+pub fn is_scanline_strip(p: &ScreenPrim) -> bool {
+    matches!(p, ScreenPrim::Textured(q) if is_strip(q))
+}
+
+fn is_strip(q: &ScreenQuad) -> bool {
+    q.tpage == SCANLINE_TPAGE
+        && q.clut == SCANLINE_CLUT
+        && q.ot_index == WASH_OT
+        && q.xy[2].1 == q.xy[0].1 + 1
+}
+
+/// `prims` placed in the farthest bucket ([`WASH_OT`]) of a battle frame drawn
+/// by entry: behind every nearer entry and over the bucket's other links. The
+/// wash links from the module's tick, ahead of the bodies and the stage
+/// (`AddPrim` prepends, so it paints last there), and a stage sky wide enough
+/// for its corners to saturate at `SZ 0xFFFF` links its quads in the same
+/// bucket: Genocidal Cannon's strips hide those but for their clear texels.
+///
+/// `link_depth` maps a view depth to the shared projection's depth. The key
+/// sorts the wash ahead of the frame's blended primitives.
+pub fn linked_last(prims: &mut [ScreenPrim], link_depth: impl Fn(f32) -> f32) {
+    use crate::prim_near_reject::entry_view_depth;
+    let last = WASH_OT as i32;
+    // Midway between the bucket's nearest link and the farthest of the next.
+    let w = 0.5 * (entry_view_depth(last, 0.0, 2) + entry_view_depth(last - 1, 1.0, 2));
+    let depth = CornerDepth::new([link_depth(w); 4]).with_scene_key(w);
+    for p in prims {
+        match p {
+            ScreenPrim::Textured(q) => q.depth = Some(depth),
+            ScreenPrim::Flat(q) => q.depth = Some(depth),
+        }
+    }
+}
+
+/// The strips [`scanline_prims`] links over retail's own lines
+/// (`0..`[`WASH_BOTTOM`]): two a line, and a third where the row's start
+/// offset leaves the first strip short of `0x40`. What the wash's price in a
+/// frame reads. Zero where it links none.
+pub fn scanline_strips(w: &CastColourWash) -> u32 {
+    if !w.armed() || !matches!(w.mode, 1 | 2) || w.height == 0 {
+        return 0;
+    }
+    (0..WASH_BOTTOM)
+        .map(|y| 2 + u32::from(scanline_wobble(w, y).wrapping_add(w.u_base) > 0xBF))
+        .sum()
+}
+
 /// Widescreen (draw-only, not retail): the strips that continue each
 /// scanline row of [`scanline_prims`] past the display, `extra` stage
 /// pixels each side of a `span`-pixel display. The row's texels repeat
@@ -338,12 +387,6 @@ pub fn scanline_margin_strips(prims: &[ScreenPrim], extra: i16, span: i16) -> Ve
     if extra <= 0 {
         return out;
     }
-    let is_strip = |q: &ScreenQuad| {
-        q.tpage == SCANLINE_TPAGE
-            && q.clut == SCANLINE_CLUT
-            && q.ot_index == WASH_OT
-            && q.xy[2].1 == q.xy[0].1 + 1
-    };
     let mut rows: std::collections::BTreeMap<i16, (ScreenQuad, ScreenQuad)> = Default::default();
     for p in prims {
         let ScreenPrim::Textured(q) = p else { continue };

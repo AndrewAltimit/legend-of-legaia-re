@@ -465,5 +465,25 @@ fn a_summon_module_seeks_its_file_then_waits_on_the_drive() {
             slot: 0xC
         })
     );
+    // Aluru's tree tells arm 1 by a constant it keeps on the stack. Read as
+    // arm 0's, her seek held the cast a second time and her voice ran some
+    // twenty vsyncs late.
+    assert_eq!(
+        arms(916),
+        Some(ModuleDriveArms {
+            seek_arm: 1,
+            poll_arm: 3,
+            slot: 0xC
+        })
+    );
+    // The seek arm is the one that polls the side-band stage ahead of it.
+    for (entry, _) in &images {
+        if let (Some(a), Some(side)) = (
+            arms(*entry),
+            legaia_engine_cast::cast_module_camera::sideband_wait_arm(*entry),
+        ) {
+            assert_eq!(a.seek_arm, side, "PROT {entry}");
+        }
+    }
     assert_eq!(arms(946), None);
 }

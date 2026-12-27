@@ -140,6 +140,16 @@ impl World {
     ///
     /// PORT: FUN_80039B7C (the `0x80039F48..0x80039F80` face-the-player arm)
     pub fn snap_talker_to_player(&mut self, slot: u8) {
+        if self.npcs.facing_save.is_none_or(|(held, _)| held != slot) {
+            // Engaged by another record's `B1 <id> 08`: op `0x31` with bit 8
+            // copies its target's own heading into `+0x5A`, as the touch post
+            // does for the actor the player touched. `uru`'s seven name
+            // plates hand their talk to flat `46`, which turns to the player
+            // and back.
+            // REF: FUN_801DE840 (0x801DEDCC..0x801DEDD4)
+            self.release_talk_facing();
+            self.save_talk_facing(slot);
+        }
         // Retail's class gate, which the paragraphs above describe and this
         // arm used to skip: the snap runs only for `flags & 0x420000 ==
         // 0x20000`. `FUN_8003A1E4` ORs `0x20000` into every partition-1

@@ -180,6 +180,13 @@ The module writes the latch `0x8007BDB0` itself. Arm 1 (`0x801F6C38`) polls the 
 alone; arm 3 polls `CdSync(1)` and calls `0x136`. Gilium's arm 1 stores its own clip `0xD` the
 same way, after the selector's `7`.
 
+The seek arm is read off the module's own dispatch (`battle_cast_cue::module_drive_arms`), and it is
+the arm that polls the stage in every module. Aluru's dispatch (PROT 0916) compares arm `1` against a
+constant it stores on the stack in the prologue (`sw t3,0x3c(sp)`, `lw t3,0x3c(sp)` at
+`0x801F6A7C` and `0x801F6ADC`), so the reader follows such constants. With her seek on arm `0` the
+selector's seek held the cast there, the module's own held arm `1` as well, and her voice ran `.4` to
+`.45` seconds late.
+
 <a id="a-head-cue-behind-a-gate-the-detector-missed"></a>
 
 ## Gates on the head cue

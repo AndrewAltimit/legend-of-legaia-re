@@ -1134,7 +1134,8 @@ pub const FLAG_BLENDED_POLY: u32 = 8;
 pub const TPAGE_DITHER_UP: u16 = 1 << 9;
 /// A [`FlatQuad::abr_mode`] bit on a semi-transparent Gouraud quad whose own
 /// draw-mode packet leaves the dither bit clear: the pause wipe's bands
-/// (`0xE100005E`, `FUN_8003479C`). The other blended Gouraud fills on record
+/// (`0xE100005E`, `FUN_8003479C`) and the Baka cabinet's gradient wipe
+/// (`0xE1000046`, `FUN_801D6480`). The other blended Gouraud fills on record
 /// raise it.
 pub const ABR_DITHER_DOWN: u8 = 4;
 /// The ordering-table buckets the 2D chrome links in, behind a draw-mode
@@ -1519,6 +1520,7 @@ pub fn append_geometry_each_cut(
 /// pixel in any order, so the stretch is one run at one place in the sort. A
 /// rain streak's line walk is some hundred one-pixel quads, and a host that
 /// orders every sorted primitive against the others takes the streak as one.
+/// So do a scanline wash's strips, which are opaque and share no pixel.
 ///
 /// `spans` holds each primitive's index and runs, the last of `geo.runs` in
 /// order; a joined stretch keeps its first primitive's index.
@@ -1533,6 +1535,9 @@ pub fn join_plain_sorted(
     let plain = |k: usize| match (&prims[k], prims[k].blend_class()) {
         (ScreenPrim::Flat(_), c @ BlendClass::Semi(1..=3)) => {
             Some((c, prims[k].scene_key()?.to_bits()))
+        }
+        (p, c) if crate::cast_colour_wash::is_scanline_strip(p) => {
+            Some((c, p.scene_key()?.to_bits()))
         }
         _ => None,
     };
@@ -1794,8 +1799,9 @@ fn push_prim(
                 // its own for the blend, and every Gouraud one on record keeps
                 // the dither up there, in the chrome buckets too: the attached
                 // lights (`0xE100023E`), the credits' fade bands
-                // (`0xE1000255`), the dialog fill. The pause wipe's bands
-                // are the exception ([`ABR_DITHER_DOWN`]).
+                // (`0xE1000255`), the dialog fill. The pause wipe's bands and
+                // the Baka cabinet's gradient wipe are the exceptions
+                // ([`ABR_DITHER_DOWN`]).
                 match (q.gouraud.is_some(), q.semi_transparent) {
                     (false, _) => 0,
                     (true, true) if q.abr_mode & ABR_DITHER_DOWN != 0 => {

@@ -304,6 +304,7 @@ impl SceneHost {
         let mut active = active;
         active.particle_sheet = prepared.particle_sheet;
         active.foam_cluts = prepared.foam_cluts;
+        active.examine_spots = prepared.examine.clone();
         self.world.expansion.map = Some(active);
         // The map's fog pool and its gate (no-op without `[fog]`).
         self.world.arm_expansion_fog();
@@ -383,6 +384,8 @@ impl SceneHost {
         self.world.expansion.mode_seat = seat;
         if was == legaia_engine_mode::mode::SceneMode::Expansion {
             self.world.mode = legaia_engine_mode::mode::SceneMode::Expansion;
+            // The game's HUD has the place-name banner's row.
+            self.world.cutscene.text_balloon = None;
         }
         if let Err(e) = entered {
             log::warn!("expansion: mode map '{map}' did not enter: {e:#}");
@@ -537,9 +540,7 @@ impl SceneHost {
                 }
             }
             MapEvent::Mode { mode } => {
-                if let Err(e) = w.enter_pack_mode(mode) {
-                    log::warn!("expansion: map trigger mode `{mode}`: {e:?}");
-                }
+                w.sit_at_pack_mode(mode);
             }
             MapEvent::Rest { cost, save } => {
                 w.expansion_rest(*cost, *save);
@@ -557,6 +558,25 @@ impl SceneHost {
         }
         if let Some(flag) = trigger.once_flag {
             self.world.expansion_notify(QuestEvent::FlagSet(flag));
+        }
+    }
+
+    /// Run the triggers one tick fired, an idle answer last and only when
+    /// nothing before it answered: a `talk` answers when a quest had a line
+    /// or a cutscene for it, every other event by itself.
+    fn run_map_triggers(&mut self, fired: Vec<FiredTrigger>) {
+        let queued = self.world.expansion.quests.dialog.queued.len();
+        let mut answered = false;
+        for t in fired {
+            if t.idle {
+                let e = &self.world.expansion;
+                let spoke = e.quests.dialog.queued.len() > queued;
+                if answered || spoke || self.world.expansion_cutscene_active() {
+                    continue;
+                }
+            }
+            answered |= !matches!(t.event, MapEvent::Talk { .. });
+            self.run_map_trigger(t);
         }
     }
 
@@ -614,9 +634,7 @@ impl SceneHost {
         };
         let fired = active.take_events();
         let map_id = active.map_id.clone();
-        for trigger in fired {
-            self.run_map_trigger(trigger);
-        }
+        self.run_map_triggers(fired);
         let Some(exit) = exit else {
             return Ok(None);
         };

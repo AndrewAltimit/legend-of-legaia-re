@@ -19,6 +19,7 @@ A row holds:
   pager        the field pager's state word
   frame, step  the main loop's frame counter and the frame step
   cpu, sync    the last frame's hblanks to the end of the CPU's work, and past its wait on the GPU
+  rand         the BIOS `rand()` seed word
 
 `--keep VSYNC:PATH,...` also writes the first state at or past each vsync. Numbers only, but a kept
 state is Sony-derived: a scratch or `captures/` folder. It changes nothing and gates nothing.
@@ -44,7 +45,7 @@ sys.modules["play_record"] = rec
 spec.loader.exec_module(rec)
 
 COLUMNS = ("at", "scene", "mode", "word", "req", "loaded", "stage", "flags", "off", "vol",
-           "clip", "pager", "frame", "step", "cpu", "sync")
+           "clip", "pager", "frame", "step", "cpu", "sync", "rand")
 VCOUNT = 0x8007A894
 
 
@@ -68,7 +69,8 @@ def words(raw: bytes) -> list | None:
     return [get("<I", VCOUNT), scene, get("<H", 0x8007B83C), get("<i", 0x8007BAC8),
             get("<i", 0x8007BAB8), get("<i", 0x8007BA9C), get("<I", 0x8007BA5C), flags, off, vol,
             get("<I", 0x8007BC20), get("<I", 0x801F2734), get("<I", 0x8007B798),
-            b[pad + 20 + 0x393], get("<i", 0x8007B6C0), get("<i", 0x8007B6C4)]
+            b[pad + 20 + 0x393], get("<i", 0x8007B6C0), get("<i", 0x8007B6C4),
+            f"{get('<I', 0x80009010):08x}"]
 
 
 def play(state: Path, pad: str, seconds: int, display: int, keep: list[tuple[int, str]]) -> list:

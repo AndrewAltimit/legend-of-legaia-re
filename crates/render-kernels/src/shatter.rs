@@ -42,7 +42,8 @@ pub const FLAG_SWEEP_Z: u32 = 0x0020_0000;
 /// The flags that leave the default arm (`lui v0,0x3a` at `0x80029F6C`).
 const NON_DEFAULT: u32 = FLAG_NO_PUSH | FLAG_SWEEP_X | FLAG_SWEEP_Y | FLAG_SWEEP_Z;
 /// The three sweep flags (`lui v0,0x38` at `0x80029FCC`).
-const SWEEP: u32 = FLAG_SWEEP_X | FLAG_SWEEP_Y | FLAG_SWEEP_Z;
+/// Any of the three: the front that turns and shrinks the shards behind it.
+pub const SWEEP: u32 = FLAG_SWEEP_X | FLAG_SWEEP_Y | FLAG_SWEEP_Z;
 
 /// The NCLIP word (`Renderer::set_backface_cull` encoding) a shattering
 /// body draws under: `FUN_80029DD8` runs `RTPT` and emits the packet with no
@@ -190,6 +191,32 @@ impl ShatterObject {
         self.off
     }
 
+    /// Whether triangle `verts` stands past the sweep front, whose shard turns
+    /// and moves where the rest draw intact; `None` on a word with no sweep
+    /// flag. What a frame's cost reads of a shard's path.
+    ///
+    /// REF: FUN_80029DD8
+    pub fn past_front(&self, verts: [[i16; 3]; 3]) -> Option<bool> {
+        if self.word & SWEEP == 0 {
+            return None;
+        }
+        let (_, c) = self.moved(verts);
+        Some(self.front(c, (self.word & 0xFFFF) as i32).0)
+    }
+
+    /// The triangle's corners with the burst offset on them, and their
+    /// centroid.
+    fn moved(&self, verts: [[i16; 3]; 3]) -> ([[i16; 3]; 3], [i32; 3]) {
+        let off = self.off;
+        let p: [[i16; 3]; 3] =
+            std::array::from_fn(|i| std::array::from_fn(|a| verts[i][a].wrapping_add(off[a])));
+        let c: [i32; 3] = std::array::from_fn(|a| {
+            let s = i32::from(p[0][a]) + i32::from(p[1][a]) + i32::from(p[2][a]);
+            s.wrapping_mul(0x555) >> 12
+        });
+        (p, c)
+    }
+
     /// One triangle through `FUN_80029DD8`: `verts` are the object-local
     /// vertices, the result is where they draw in the same frame.
     ///
@@ -211,12 +238,7 @@ impl ShatterObject {
     /// PORT: FUN_80029DD8
     pub fn triangle(&mut self, verts: [[i16; 3]; 3]) -> [[i32; 3]; 3] {
         let off = self.off;
-        let p: [[i16; 3]; 3] =
-            std::array::from_fn(|i| std::array::from_fn(|a| verts[i][a].wrapping_add(off[a])));
-        let c: [i32; 3] = std::array::from_fn(|a| {
-            let s = i32::from(p[0][a]) + i32::from(p[1][a]) + i32::from(p[2][a]);
-            s.wrapping_mul(0x555) >> 12
-        });
+        let (p, c) = self.moved(verts);
         let word = self.word;
         let v = (word & 0xFFFF) as i32;
         let tr = if word & NON_DEFAULT == 0 {
@@ -236,6 +258,26 @@ impl ShatterObject {
     /// The sweep arms (`0x80029FF0..0x8002A1B8`): measure, then either come
     /// apart by `d` or draw intact with the identity.
     fn sweep_arm(&mut self, c: [i32; 3], v: i32) -> [i32; 3] {
+        let (past, d) = self.front(c, v);
+        if !past {
+            self.cur = euler_rot_psx((0, 0, 0));
+            return c;
+        }
+        let word = self.word;
+        let tr = push(c, d);
+        if word & FLAG_NO_SPIN == 0 {
+            self.cur = euler_rot_psx(((d << 4) as i16, (d << 2) as i16, (d << 4) as i16));
+        }
+        if word & FLAG_SHRINK != 0 {
+            let s = (0x1000 - d * 8).max(0);
+            self.cur = scale_matrix(&self.cur, s);
+        }
+        tr
+    }
+
+    /// Centroid `c` against the front at draw value `v`: whether it is past
+    /// it, and its distance.
+    fn front(&self, c: [i32; 3], v: i32) -> (bool, i32) {
         let sw = self.sweep;
         // The object's translation with the burst offset folded in
         // (`T - M * off`, `0x800298E4..0x8002991C`), then the centroid
@@ -262,20 +304,7 @@ impl ShatterObject {
             let front = h3 + v;
             (proj < front, proj.wrapping_sub(front))
         };
-        let d = d.wrapping_abs();
-        if !past {
-            self.cur = euler_rot_psx((0, 0, 0));
-            return c;
-        }
-        let tr = push(c, d);
-        if word & FLAG_NO_SPIN == 0 {
-            self.cur = euler_rot_psx(((d << 4) as i16, (d << 2) as i16, (d << 4) as i16));
-        }
-        if word & FLAG_SHRINK != 0 {
-            let s = (0x1000 - d * 8).max(0);
-            self.cur = scale_matrix(&self.cur, s);
-        }
-        tr
+        (past, d.wrapping_abs())
     }
 }
 

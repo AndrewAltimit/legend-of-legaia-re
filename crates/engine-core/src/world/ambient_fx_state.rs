@@ -138,6 +138,8 @@ pub struct AmbientFxState {
     /// host's software VRAM by
     /// [`crate::world::World::apply_vram_rect_copies`].
     pub vram_rect_copies: Vec<legaia_engine_vm::vram_rect_copy::RectCopyCall>,
+    /// Parts the last walk freed, for the frame's price.
+    pub(crate) torn_down: u32,
     /// The latest ambient tick's move-VM framebuffer grabs (render mode 7,
     /// `legaia_engine_vm::vram_grab`), waiting for a host to project them
     /// through its frame's camera ([`crate::world::World::queue_vram_grabs`]).
@@ -202,6 +204,12 @@ pub struct AmbientFxState {
     /// scrollers. The landing rolls each seeded rect a live every-pass
     /// scroller animates on by them. `0` everywhere but a cast film's child.
     pub vram_rect_seed_lead: u32,
+    /// The shortest pass inside [`Self::vram_rect_seed_lead`]
+    /// (`LEGAIA_SEAT_VRAM_RECTS_LEAD_STEP`): a scroller whose period is under it
+    /// fired on every one of those passes. `0` reads as `2`, the shortest
+    /// battle step. The Mystic Shield's scroller has period `2`, so its rect
+    /// takes the lead only when every pass ran step `3` or `4`.
+    pub vram_rect_seed_lead_step: u8,
     /// The seed lands on the recording's opening frame, not on the first
     /// pass in [`Self::vram_rect_seed_until_state`] (the cast-sequence child,
     /// `LEGAIA_SEAT_VRAM_RECTS_ON_OPENING`): the frame its film pairs with the
@@ -243,6 +251,7 @@ impl AmbientFxState {
             tim_reload_due: false,
             vram_rect_copies: Vec::new(),
             vram_grabs: Vec::new(),
+            torn_down: 0,
             grabs_ahead: Vec::new(),
             frame_grab: FrameGrab::default(),
             cell_fx_seed: Vec::new(),
@@ -251,6 +260,7 @@ impl AmbientFxState {
             vram_rect_seed_until_action: false,
             vram_rect_seed_until_state: None,
             vram_rect_seed_lead: 0,
+            vram_rect_seed_lead_step: 0,
             vram_rect_seed_on_opening: false,
             cell_source_seed: Vec::new(),
         }

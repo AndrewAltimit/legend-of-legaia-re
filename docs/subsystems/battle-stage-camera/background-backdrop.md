@@ -117,8 +117,9 @@ Sweeps: `rim_elms_four_stage_streams_all_claim_the_same_vram` and
 
 The game registers one mesh and draws it through two actors. `FUN_800513F0` registers the TMD once
 and allocates two actors from the same descriptor (addresses in the table above). Both are
-ordinary battle actors on the normal draw path, walked pointer-indirect, which is why
-`DAT_80076810` has no resolved reader. They are two genuine draw entries: each gets its own part
+ordinary battle actors on the normal draw path, reached through a pointer, so
+`DAT_80076810` has no resolved reader. They are two genuine draw entries: each gets its
+own part
 table, zeroed in `actor_alloc` (`80020f04`) and allocated in the link pass (`80021184`), and live
 battle states read two distinct table pointers.
 

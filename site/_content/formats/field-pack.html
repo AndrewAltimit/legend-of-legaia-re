@@ -1,16 +1,16 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; field-pack format</div>
   <h1>Field-pack <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">"Field-pack" is an old name for entries that begin with <code>0x01059B84</code>. They are ordinary <a href="data-field.html">DATA_FIELD streams</a> whose single chunk is a <a href="pack.html">pack</a> (<code>container-formats::pack</code>) of PSX TIMs or Legaia TMDs, holding a scene's textures or meshes. The supposed magic number is the chunk's <code>(type &lt;&lt; 24) | size</code> header, the "97-entry schema" is the pack's <code>[count][word offsets]</code> table, and the "byte-identical 91 KB constant block" is the set of textures that two Rim Elm scenes share.</p>
+  <p class="lede">"Field-pack" is an old name for entries that begin with <code>0x01059B84</code>. They are ordinary <a href="data-field.html">DATA_FIELD streams</a> whose single chunk is a <a href="pack.html">pack</a> (<code>container-formats::pack</code>) of PSX TIMs or Legaia TMDs, with a scene's textures or meshes. The supposed magic number is the chunk's <code>(type &lt;&lt; 24) | size</code> header, the "97-entry schema" is the pack's <code>[count][word offsets]</code> table, and the "byte-identical 91 KB constant block" is the set of textures that two Rim Elm scenes share.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>What it is</dt><dd>One <a href="data-field.html">DATA_FIELD</a> chunk wrapping one <a href="pack.html">container-formats::pack</a> </dd>
-    <dt>Where</dt><dd>Raw-TOC offset <code>+4</code> of a scene's <a href="cdname.html">CDNAME</a> block (extraction index <code>#define + 2</code>). 23 blocks carry one; the rest reserve the slot with a <a href="pochi.html">pochi filler</a></dd>
-    <dt>The "magic"</dt><dd><code>0x01059B84</code> = <code>(TIM_LIST &lt;&lt; 24) | 0x059B84</code>. The low 24 bits are that carrier's payload length, so the word differs per file - it occurs exactly once in the whole archive</dd>
-    <dt>Two forms</dt><dd>18 carriers lead with the chunk header; 5 carry the bare pack at offset 0. The bundle's <code>Flag</code> descriptor picks which</dd>
+    <dt>Where</dt><dd>Raw-TOC offset <code>+4</code> of a scene's <a href="cdname.html">CDNAME</a> block (extraction index <code>#define + 2</code>). 23 blocks have one; the others have a <a href="pochi.html">pochi filler</a> in that slot</dd>
+    <dt>The "magic"</dt><dd><code>0x01059B84</code> = <code>(TIM_LIST &lt;&lt; 24) | 0x059B84</code>. The low 24 bits are the payload length of that entry, so the word differs per file and occurs once in the whole archive</dd>
+    <dt>Two forms</dt><dd>18 entries start with the chunk header; 5 have the bare pack at offset 0. The bundle's <code>Flag</code> descriptor selects the reader</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::field_pack::scene_pack</code> (corrected reader); <code>detect</code> / <code>CANONICAL_SCHEMA</code> kept for the classifier and the <code>asset field-pack</code> CLI</dd>
     <dt>Confidence</dt><dd>Confirmed - loader disassembly plus a whole-archive byte sweep (<a href="#how-we-know">evidence</a>)</dd>
     <dt>Used by</dt><dd><a href="scene-bundles.html">scene bundles</a>, <a href="../subsystems/asset-loader.html">asset loader</a></dd>
@@ -19,7 +19,7 @@
 
 <section class="doc-section" id="layout">
   <h2>Layout</h2>
-  <p>A carrier comes in two forms, and both are a pack. The chunk-headered form (18 carriers):</p>
+  <p>These entries come in two forms, and both are a pack. The form with a chunk header (18 entries):</p>
   <div class="byte-map" role="img" aria-label="A chunk-headered carrier: four-byte chunk header, the pack count word, the word-offset table, the TIM or TMD members, then zero padding">
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">chunk header</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">count</span><span class="bm-size">u32</span></div>
@@ -27,28 +27,27 @@
     <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">+0x08 + 4&times;count</span><span class="bm-name">members, back to back</span><span class="bm-size">size &minus; 4 &minus; 4 &times; count</span></div>
     <div class="bm-cell bm-pad bm-var" style="--w:4"><span class="bm-off">+0x04 + size</span><span class="bm-name">zero pad</span><span class="bm-size">to the sector-aligned end</span></div>
   </div>
-  <p>The bare form (5 carriers) is identical minus the chunk header:</p>
+  <p>The bare form (5 entries) is the same without the chunk header:</p>
   <div class="byte-map" role="img" aria-label="A bare carrier: the pack count word, the word-offset table, then the members">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">count</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent bm-var" style="--w:6"><span class="bm-off">+0x04</span><span class="bm-name">word_offset[count]</span><span class="bm-size">4 &times; count</span></div>
     <div class="bm-cell bm-var" style="--w:14"><span class="bm-off">+0x04 + 4&times;count</span><span class="bm-name">members, back to back</span><span class="bm-size">to the sector-aligned end</span></div>
   </div>
-  <p>Grey is the <a href="data-field.html">DATA_FIELD</a> chunk header. Everything after it is a plain <a href="pack.html">container-formats::pack</a>: word offsets are <code>&times; 4</code> from the count word, and member 0 starts exactly where the table ends. The table below gives offsets for the chunk-headered form.</p>
+  <p>Grey is the <a href="data-field.html">DATA_FIELD</a> chunk header. Everything after it is a plain <a href="pack.html">container-formats::pack</a>: word offsets are <code>&times; 4</code> from the count word, and member 0 starts where the table ends. The table below gives offsets for the form with a chunk header.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td><code>+0x00</code></td><td>4</td><td><code>chunk_header</code></td><td><code>(type &lt;&lt; 24) | size</code>. Present in 18 of 23 carriers; absent in the other 5</td></tr>
-      <tr><td><code>+0x04</code></td><td>4</td><td><code>count</code></td><td>Pack member count (30..173 across the corpus)</td></tr>
+      <tr><td><code>+0x00</code></td><td>4</td><td><code>chunk_header</code></td><td><code>(type &lt;&lt; 24) | size</code>. Present in 18 of 23 entries; absent in the other 5</td></tr>
+      <tr><td><code>+0x04</code></td><td>4</td><td><code>count</code></td><td>Pack member count (30..173 over the whole disc)</td></tr>
       <tr><td><code>+0x08</code></td><td>4 &times; count</td><td><code>word_offset[]</code></td><td>Byte offset = <code>word_offset[i] * 4</code>, relative to the count word</td></tr>
       <tr><td>after the table</td><td>rest</td><td>members</td><td>PSX <a href="tim.html">TIMs</a> under type <code>0x01</code>, Legaia <a href="tmd.html">TMDs</a> under type <code>0x02</code></td></tr>
     </tbody>
   </table>
-  <p>The type byte agrees with the members' own magic in every carrier: all-TIM (<code>0x00000010</code>)
-  under <code>0x01</code> (<code>TIM_LIST</code>), all-Legaia-TMD (<code>0x80000002</code>) under <code>0x02</code> (<code>TMD</code>). Of the 18 chunk-headered carriers, eight are TIM packs and ten
-  TMD packs; the five bare ones hold TIMs but for <code>monster_data</code>.</p>
-  <p><code>size</code>, the low 24 bits of the chunk header, is the payload length: <code>4 + size</code> lands inside the entry, before its sector padding, in all 18.</p>
-  <p><code>word_offset[0] * 4</code> equals the header end (<code>4 + 4&times;count</code>) in all 23 carriers. That is the anchor the reader gates on.</p>
-  <p>The chunk-headered form is the same construction the <a href="scene-bundles.html">scene bundles</a> open with: a <code>(type &lt;&lt; 24) | size</code> word at offset 0. The walk that consumes it terminates on the zero pad after the single chunk, so these files are one-chunk DATA_FIELD streams.</p>
+  <p>The type byte agrees with the members' own magic in every entry: all-TIM (<code>0x00000010</code>)
+  under <code>0x01</code> (<code>TIM_LIST</code>), all-Legaia-TMD (<code>0x80000002</code>) under <code>0x02</code> (<code>TMD</code>). Of the 18 entries with a chunk header, eight are TIM packs and ten are TMD packs. The five bare ones contain TIMs, except <code>monster_data</code>.</p>
+  <p><code>size</code>, the low 24 bits of the chunk header, is the payload length: <code>4 + size</code> is inside the entry, before its sector padding, in all 18.</p>
+  <p><code>word_offset[0] * 4</code> equals the header end (<code>4 + 4&times;count</code>) in all 23 entries. The reader uses this as its test.</p>
+  <p>The form with a chunk header starts like the <a href="scene-bundles.html">scene bundles</a>: a <code>(type &lt;&lt; 24) | size</code> word at offset 0. The reader stops at the zero padding after the single chunk, so these files are DATA_FIELD streams of one chunk.</p>
 </section>
 
 <section class="doc-section" id="corrected">
@@ -56,29 +55,29 @@
   <table>
     <thead><tr><th>Old claim</th><th>What it is</th></tr></thead>
     <tbody>
-      <tr><td>Magic <code>0x01059B84</code></td><td>town01's chunk header. <code>0x059B84</code> = 367,492 = the pack's byte length, so every carrier's word differs - which is why a corpus scan finds the "magic" exactly once</td></tr>
+      <tr><td>Magic <code>0x01059B84</code></td><td>town01's chunk header. <code>0x059B84</code> = 367,492 = the pack's byte length, so the word differs in every entry, and a scan of the archive finds the "magic" only once</td></tr>
       <tr><td>"97-entry schema, byte-identical everywhere"</td><td><code>[u32 count = 96][u32 word_offset[96]]</code>. <code>CANONICAL_SCHEMA[0] = 0x60</code> is the count, not an offset. town0b's table is 98 words with count 97, so it is not identical</td></tr>
       <tr><td>"~91 KB schema-indexed region, a global constant"</td><td>town01 and town0c share the first three members of their texture packs - the same Rim Elm atlases. Their offset tables diverge at the fifth word (<code>0x6609</code> vs <code>0x6a09</code>)</td></tr>
       <tr><td>Slot clusters named NPC record / event trigger / collision box</td><td>Member sizes in <strong>words</strong>. &times;4 gives bytes: <code>0x2088</code> is the standard <code>0x8220</code> 64&times;256 4bpp atlas, <code>0x218</code> a 2144-byte 16&times;64 sprite. All TIMs</td></tr>
-      <tr><td>"The per-scene payload is the preamble" (234 / 233 / 227 KB)</td><td>The superseded over-reading <a href="prot.html">entry size</a>. Those bytes are the block's earlier entries - the prescript and the scene asset table. On its own sectors the carrier starts with the chunk header</td></tr>
-      <tr><td>"The magic has zero runtime references"</td><td>True, and now expected: there is no magic to reference</td></tr>
-      <tr><td>"Eight carriers, four per block"</td><td>Four entries of one block all "carrying" the same block-final pack is the over-read signature. Each block has one carrier</td></tr>
+      <tr><td>"The per-scene payload is the preamble" (234 / 233 / 227 KB)</td><td>The superseded over-reading <a href="prot.html">entry size</a>. Those bytes are the block's earlier entries - the prescript and the scene asset table. On its own sectors the entry starts with the chunk header</td></tr>
+      <tr><td>"The magic has zero runtime references"</td><td>True, because the word is not a magic number</td></tr>
+      <tr><td>"Eight entries, four per block"</td><td>Four entries of one block seemed to contain the same pack because of the over-read. Each block has one</td></tr>
     </tbody>
   </table>
-  <p>The numbers behind those rows:</p>
+  <p>The measurements for those rows:</p>
   <ul class="bullets">
     <li>Schema: <code>CANONICAL_SCHEMA[96] = 0x16651</code> is the last member's word offset. town0b's table starts <code>0x62</code>.</li>
-    <li>Shared block: the two carriers are <code>0005_town01</code> and <code>0023_town0c</code>; their first three texture members match byte for byte. Their last members sit at <code>0x16651</code> and <code>0x16a31</code>.</li>
+    <li>Shared block: the two entries are <code>0005_town01</code> and <code>0023_town0c</code>; their first three texture members match byte for byte. Their last members are at <code>0x16651</code> and <code>0x16a31</code>.</li>
     <li>Size clusters: <code>0x218</code> / <code>0x110</code> / <code>0x90</code> / <code>0x2088</code> words are 2144, 1088, 576 and <code>0x8220</code> bytes. The 2144-byte member is a 16&times;64 4bpp sprite with a 16-colour CLUT.</li>
-    <li>Preamble: the earlier entries are the prescript <code>0003_town01</code> (6144 bytes) and the asset table <code>0004_town01</code> (227,328 bytes). The chunk header is at offset 0 of the carrier.</li>
-    <li>One carrier per block: town01 = <code>0005</code>, town0b = <code>0014</code>, town0c = <code>0023</code>.</li>
+    <li>Preamble: the earlier entries are the prescript <code>0003_town01</code> (6144 bytes) and the asset table <code>0004_town01</code> (227,328 bytes). The chunk header is at offset 0 of the entry.</li>
+    <li>One entry per block: town01 = <code>0005</code>, town0b = <code>0014</code>, town0c = <code>0023</code>.</li>
   </ul>
   <p>The falsified format reading itself is recorded on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
 </section>
 
 <section class="doc-section" id="block-layout">
   <h2>Location on the disc</h2>
-  <p>Every scene's <a href="cdname.html">CDNAME</a> block seats the same slots at the same offsets from its <code>#define</code>, in raw-TOC space (extraction index = raw &minus; 2):</p>
+  <p>Every scene's <a href="cdname.html">CDNAME</a> block has the same slots at the same offsets from its <code>#define</code>, in raw-TOC space (extraction index = raw &minus; 2):</p>
   <table>
     <thead><tr><th>Block offset</th><th>Content</th></tr></thead>
     <tbody>
@@ -90,20 +89,19 @@
       <tr><td><code>+5…</code></td><td>the battle-stage <a href="scene-bundles.html#scene-tmd-stream-bare-tmd-prefix">backdrop meshes</a></td></tr>
     </tbody>
   </table>
-  <p>The first three names come from the loader's own path literals (<code>FUN_8001F7C0</code>). The <code>+4</code> position is what the by-index branch of <code>FUN_800255B8</code> computes directly: <code>FUN_8003EB98(scene_index + 4, …)</code> with <code>scene_index = *(0x80084540)</code>, the block's <code>#define</code> value. town01 is 3 and town0c is <code>0x15</code>, both matching <code>CDNAME.TXT</code>.</p>
-  <p>Sweeping the <code>+4</code> slot of every <code>#define</code> finds 23 carriers. The rest of the slots hold one-sector pochi fill: a scene with no streamed pack still reserves the slot.</p>
+  <p>The first three names come from path strings in the loader (<code>FUN_8001F7C0</code>). The by-index branch of <code>FUN_800255B8</code> computes the <code>+4</code> position directly: <code>FUN_8003EB98(scene_index + 4, …)</code> with <code>scene_index = *(0x80084540)</code>, the block's <code>#define</code> value. town01 is 3 and town0c is <code>0x15</code>, both matching <code>CDNAME.TXT</code>.</p>
+  <p>Checking the <code>+4</code> slot of every <code>#define</code> finds 23 of these entries. The other slots contain one sector of pochi fill, because a scene with no streamed pack still has the slot.</p>
 </section>
 
 <section class="doc-section" id="loader-chain">
   <h2>Loading</h2>
   <p><code>FUN_800255B8</code> loads one streamed file into the scene asset buffer <code>*(0x8007B85C)</code> and returns its sector count,
-  choosing the path by a mode argument; <code>FUN_8002541C</code> calls that loader and then reads the buffer with the reader the same mode
-  selects.</p>
+  choosing the path by a mode argument; <code>FUN_8002541C</code> calls that loader and then reads the buffer with the reader for the same mode.</p>
   <ol class="steps steps-vertical">
-    <li><b>Scene asset table (block <code>+3</code>)</b><span>Carries a <code>Flag(0x14)</code> or <code>Flag(0x0A)</code> descriptor, which becomes the mode argument.</span></li>
+    <li><b>Scene asset table (block <code>+3</code>)</b><span>Has a <code>Flag(0x14)</code> or <code>Flag(0x0A)</code> descriptor, which becomes the mode argument.</span></li>
     <li><b><code>FUN_800255B8</code></b><span>Loads the block's <code>+4</code> entry into the scene asset buffer.</span></li>
     <li><b><code>FUN_8002541C</code></b><span>Picks a reader: mode <code>0x14</code> walks chunks into the dispatcher <code>FUN_8001F05C</code>; mode <code>0x0A</code> calls <code>LoadImage</code> per member of a bare pack.</span></li>
-    <li><b>TIM or TMD members</b><span>Are consumed by the TIM and TMD readers this site already documents.</span></li>
+    <li><b>TIM or TMD members</b><span>Are read by the ordinary TIM and TMD readers.</span></li>
   </ol>
   <table>
     <thead><tr><th>Mode</th><th>Path</th><th>Reader</th></tr></thead>
@@ -113,35 +111,31 @@
       <tr><td><code>0x14</code></td><td><code>DATA\FIELD\&lt;scene&gt;.pac</code></td><td>DATA_FIELD chunk walk into the <a href="asset-type.html">asset-type dispatcher</a></td></tr>
     </tbody>
   </table>
-  <p>The scene name in the path comes from the name table at <code>0x80084548</code>. When the build flag at <code>0x8007B8C2</code> is set (retail), the whole path build is skipped for <code>FUN_8003EB98(*(0x80084540) + 4, *(0x8007B85C), 1)</code>, the by-index route named above.</p>
+  <p>The scene name in the path comes from the name table at <code>0x80084548</code>. When the build flag at <code>0x8007B8C2</code> is set (retail), the game builds no path and calls <code>FUN_8003EB98(*(0x80084540) + 4, *(0x8007B85C), 1)</code>, the by-index branch described above.</p>
   <p>The two readers that retail bundles select work like this:</p>
   <ul class="bullets">
-    <li>Mode <code>0x0A</code> treats the buffer as a bare pack: <code>count = base[0]</code>, then for <code>i</code> in <code>0..count</code> it reads <code>base[1 + i]</code>, shifts left 2 and calls <code>FUN_800198E0</code> (<code>LoadImage</code>) at <code>base + word_offset[i] * 4</code>. This is the reader the five bare carriers fit; the loop would run 17 million times on a chunk-headered one.</li>
-    <li>Mode <code>0x14</code> walks DATA_FIELD chunks: <code>size = *base &amp; 0xFFFFFF</code>, dispatch <code>FUN_8001F05C(base + 4, *base, 0, 1)</code>, advance <code>base += (size &amp; ~3) + 4</code>, stop when the size field is zero. This is the reader the 18 chunk-headered carriers fit, and the type byte it hands the dispatcher is exactly the <code>0x01</code> / <code>0x02</code> that matches their members.</li>
+    <li>Mode <code>0x0A</code> treats the buffer as a bare pack: <code>count = base[0]</code>, then for <code>i</code> in <code>0..count</code> it reads <code>base[1 + i]</code>, shifts left 2 and calls <code>FUN_800198E0</code> (<code>LoadImage</code>) at <code>base + word_offset[i] * 4</code>. This reader suits the five bare entries. On an entry with a chunk header the loop would run 17 million times.</li>
+    <li>Mode <code>0x14</code> walks DATA_FIELD chunks: <code>size = *base &amp; 0xFFFFFF</code>, dispatch <code>FUN_8001F05C(base + 4, *base, 0, 1)</code>, advance <code>base += (size &amp; ~3) + 4</code>, stop when the size field is zero. This reader suits the 18 entries with a chunk header, and the type byte it passes to the dispatcher is the <code>0x01</code> / <code>0x02</code> that matches their members.</li>
   </ul>
-  <p>Both paths end in an already-documented reader; neither needs a field-pack parser.</p>
+  <p>Both paths use an ordinary reader, so no field-pack parser is needed.</p>
 
   <h3 id="flag-descriptor-is-the-mode">Flag descriptor</h3>
   <p>The mode comes from the scene's own asset table. The dispatcher <code>FUN_8001F05C</code> handles type bytes
-  <code>0x0A</code> / <code>0x0F</code> / <code>0x14</code> by returning <code>(case &lt;&lt; 8)</code> and nothing else (an <code>andi</code> of the still-zero accumulator <code>s4</code>, plus the case).</p>
-  <p>The descriptor walker <code>FUN_80020224</code> ORs every descriptor's return into one status word. The field init shifts that right by 8 and hands it
-  to <code>FUN_8002541C</code> (<code>801d6bf8</code>: <code>sra s1, s4, 0x8</code>, then <code>jal 0x8002541c</code>).</p>
-  <p>So a <code>Flag(0x14)</code> descriptor in the bundle <em>is</em> "stream <code>&lt;scene&gt;.pac</code>", and <code>Flag(0x0A)</code> is "stream <code>tim.dat</code>": a request to stream the
-  block's <code>+4</code> entry.</p>
-  <p>The corpus agrees block by block. Over the 100 scene blocks whose <code>+3</code> entry parses as a descriptor table:</p>
+  <code>0x0A</code> / <code>0x0F</code> / <code>0x14</code> by returning <code>(case &lt;&lt; 8)</code> and doing nothing else (an <code>andi</code> of the still-zero accumulator <code>s4</code>, plus the case).</p>
+  <p>The descriptor walker <code>FUN_80020224</code> ORs every descriptor's return into one status word. The field init shifts that right by 8 and passes it to <code>FUN_8002541C</code> (<code>801d6bf8</code>: <code>sra s1, s4, 0x8</code>, then <code>jal 0x8002541c</code>).</p>
+  <p>So a <code>Flag(0x14)</code> descriptor in the bundle means "stream <code>&lt;scene&gt;.pac</code>", and <code>Flag(0x0A)</code> means "stream <code>tim.dat</code>". Both are read from the block's <code>+4</code> entry.</p>
+  <p>The entries on the disc match this. Over the 100 scene blocks whose <code>+3</code> entry parses as a descriptor table:</p>
   <table>
-    <thead><tr><th>Bundle carries</th><th>Block <code>+4</code> holds</th><th>Blocks</th></tr></thead>
+    <thead><tr><th>Bundle contains</th><th>Block <code>+4</code> contains</th><th>Blocks</th></tr></thead>
     <tbody>
-      <tr><td><code>Flag(0x14)</code></td><td>a chunk-headered single-chunk pack</td><td>16</td></tr>
+      <tr><td><code>Flag(0x14)</code></td><td>a single-chunk pack with a chunk header</td><td>16</td></tr>
       <tr><td><code>Flag(0x14)</code></td><td>a multi-chunk DATA_FIELD stream (<code>MAN</code> / <code>MES</code> / <code>MOVE</code> / <code>VDF</code>)</td><td>12</td></tr>
       <tr><td><code>Flag(0x0A)</code></td><td>a bare pack</td><td>4</td></tr>
       <tr><td>no <code>Flag</code></td><td>a one-sector pochi filler</td><td>64</td></tr>
     </tbody>
   </table>
-  <p>Two blocks break the pattern in the harmless direction - <code>opurud</code> and <code>other7</code> carry a chunk-headered pack
-  with no <code>Flag</code> descriptor to reach it.</p>
-  <p><code>Flag(0x0F)</code> (<code>move.mdt</code>) appears in no retail bundle. That is consistent with
-  the move table being descriptor type <code>0x05</code> inside the bundle, not a streamed file (<a href="mdt.html">MDT</a>).</p>
+  <p>Two blocks are exceptions: <code>opurud</code> and <code>other7</code> have a pack with a chunk header but no <code>Flag</code> descriptor to load it.</p>
+  <p><code>Flag(0x0F)</code> (<code>move.mdt</code>) appears in no retail bundle. This fits the fact that the move table is descriptor type <code>0x05</code> inside the bundle and is not streamed (<a href="mdt.html">MDT</a>).</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -157,7 +151,7 @@
       <tr><td>Asset-type dispatcher</td><td><code>FUN_8001F05C</code> at <code>8001f574</code> / <code>8001f60c</code> / <code>8001f658</code></td><td>Types <code>0x0A</code> / <code>0x0F</code> / <code>0x14</code> return <code>(case &lt;&lt; 8)</code> and do nothing else</td><td><code>funcs/8001f05c.txt</code></td></tr>
       <tr><td>Descriptor walker</td><td><code>FUN_80020224</code>, caller at <code>801d6bf8</code></td><td>Status word is the OR of the descriptor returns; the caller shifts it right by 8 into the mode</td><td><code>funcs/80020224.txt</code>, <code>funcs/overlay_0897_801d6704.txt</code></td></tr>
       <tr><td>Field-file loader</td><td><code>FUN_8001F7C0</code></td><td><code>.MAP</code> at <code>+0</code>, <code>.PCH</code> at <code>+0x12000</code>, <code>efect.dat</code> at <code>+0x12800</code> - the block's first three slots by name</td><td><code>funcs/8001f7c0.txt</code></td></tr>
-      <tr><td>Corpus sweep</td><td>whole-archive byte scan</td><td>One magic occurrence archive-wide, at offset 0; every member's magic agrees with the chunk type; the Flag / form correspondence</td><td>-</td></tr>
+      <tr><td>Corpus sweep</td><td>whole-archive byte scan</td><td>The word occurs once in the archive, at offset 0; every member's magic agrees with the chunk type; the Flag / form correspondence</td><td>-</td></tr>
     </tbody>
   </table>
     </div>
@@ -180,16 +174,15 @@ if let Some(p) = field_pack::scene_pack(&amp;entry_bytes) {
     println!("{} members, type {:?}", p.members.len(), p.asset_type());
     for r in &amp;p.members { /* a PSX TIM or a Legaia TMD */ }
 }</code></pre>
-      <p><code>scene_pack</code> gates on the pack anchor (<code>word_offset[0] * 4 == 4 + 4*count</code>), on monotonic offsets, and - when a chunk header is present - on a legal type byte whose declared size fits the buffer.</p>
-      <p>Disc-gated coverage: <code>crates/scene-formats/tests/field_pack_real.rs</code> pins the carrier positions, the chunk-header arithmetic, the agreement of type byte and member magic, and the shared prefix of the two Rim Elm scenes.</p>
-      <p><code>detect</code> / <code>FieldPack</code> / <code>CANONICAL_SCHEMA</code> stay for the classifier and the <code>asset field-pack</code> CLI. <code>CANONICAL_SCHEMA</code> is a verbatim copy of town01's pack table, count word included.</p>
+      <p><code>scene_pack</code> checks the first offset (<code>word_offset[0] * 4 == 4 + 4*count</code>), on monotonic offsets, and - when a chunk header is present - on a legal type byte whose declared size fits the buffer.</p>
+      <p>Disc-gated coverage: <code>crates/scene-formats/tests/field_pack_real.rs</code> checks the positions of the entries, the chunk-header arithmetic, the agreement of type byte and member magic, and the shared prefix of the two Rim Elm scenes.</p>
+      <p><code>detect</code> / <code>FieldPack</code> / <code>CANONICAL_SCHEMA</code> are kept for the classifier and the <code>asset field-pack</code> CLI. <code>CANONICAL_SCHEMA</code> is a verbatim copy of town01's pack table, count word included.</p>
     </div>
   </details>
   <details class="disclosure" id="runtime-ram">
     <summary>Earlier RAM base</summary>
     <div class="disclosure-body">
-      <p><code>_DAT_8007B8D0</code> is the <code>efect.dat</code> base, and <code>FUN_8001F7C0</code> sets it to <code>*(0x1F8003EC) + 0x12800</code>. So <code>_DAT_8007B8D0 - 0x12800</code> recovers the <strong>field-file scratch base</strong> - the buffer holding
-      <code>&lt;scene&gt;.MAP</code> at <code>+0</code> and <code>&lt;scene&gt;.PCH</code> at <code>+0x12000</code>. It is
+      <p><code>_DAT_8007B8D0</code> is the <code>efect.dat</code> base, and <code>FUN_8001F7C0</code> sets it to <code>*(0x1F8003EC) + 0x12800</code>. So <code>_DAT_8007B8D0 - 0x12800</code> recovers the <strong>field-file scratch base</strong> - the buffer with <code>&lt;scene&gt;.MAP</code> at <code>+0</code> and <code>&lt;scene&gt;.PCH</code> at <code>+0x12000</code>. It is
       not a field-pack base, and nothing at <code>base + 0x60</code> is a schema slot.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Save</th><th>CDNAME</th><th>Scene <code>0x80084540</code></th><th><code>_DAT_8007B8D0</code></th><th>Field-file scratch base</th></tr></thead>
@@ -198,20 +191,20 @@ if let Some(p) = field_pack::scene_pack(&amp;entry_bytes) {
           <tr><td><code>mc0</code></td><td><code>town0c</code></td><td><code>0x15</code></td><td><code>0x800B4DF0</code></td><td><code>0x800A25F0</code></td></tr>
         </tbody>
       </table></div>
-      <p><code>base + 0x60</code> in the <code>mc2</code> save holds GP0 GPU primitive packets: the scene's
+      <p><code>base + 0x60</code> in the <code>mc2</code> save contains GP0 GPU primitive packets: the scene's
       primitive scratch, unrelated to the pack's offset table.</p>
       <p>The scene's own asset buffer is the separate
-      <code>0x62C00</code>-byte allocation at <code>*(0x8007B85C)</code>, allocated once by <code>FUN_8001E1B4</code> (<code>8001e28c</code>: <code>FUN_80017888(0, 0x62C00)</code> then <code>sw v0, -0x47a4(at)</code>). The streamed pack lands there, at offset 0.</p>
-      <p>The constants and a <code>recover_base()</code> helper live in <code>crates/parity/src/capture_observations.rs</code> under <code>field_pack_load</code>, a historical module name.</p>
+      <code>0x62C00</code>-byte allocation at <code>*(0x8007B85C)</code>, allocated once by <code>FUN_8001E1B4</code> (<code>8001e28c</code>: <code>FUN_80017888(0, 0x62C00)</code> then <code>sw v0, -0x47a4(at)</code>). The streamed pack is loaded there, at offset 0.</p>
+      <p>The constants and a <code>recover_base()</code> helper are in <code>crates/parity/src/capture_observations.rs</code> under <code>field_pack_load</code>, a historical module name.</p>
     </div>
   </details>
   <details class="disclosure" id="loader-order-of-operations">
     <summary>Loader order of operations during a scene change</summary>
     <div class="disclosure-body">
-      <p>A save captured mid-transition between <code>town01</code> and <code>town0c</code> pins the sequencing. It shows four things:</p>
+      <p>A save captured mid-transition between <code>town01</code> and <code>town0c</code> shows the order of the steps:</p>
       <ul class="bullets">
-        <li>The scene-bundle pool at <code>0x80084540</code> already carries the <strong>destination</strong> scene name.</li>
-        <li><code>_DAT_8007B8D0</code> still reads the <strong>previous</strong> scene's value.</li>
+        <li>The scene-bundle pool at <code>0x80084540</code> already has the <strong>destination</strong> scene name.</li>
+        <li><code>_DAT_8007B8D0</code> still has the <strong>previous</strong> scene's value.</li>
         <li>The destination scene's scratch region is partially populated; the previous scene's is zeroed.</li>
         <li>The <code>0x8015CBD0</code> table is bit-identical between the pre- and mid-transition snapshots.</li>
       </ul>
@@ -220,9 +213,9 @@ if let Some(p) = field_pack::scene_pack(&amp;entry_bytes) {
         <li>Write the new scene name into the bundle pool.</li>
         <li>Zero the previous scratch region.</li>
         <li>Populate the destination region.</li>
-        <li>Flip <code>_DAT_8007B8D0</code> last.</li>
+        <li>Update <code>_DAT_8007B8D0</code> last.</li>
       </ol>
-      <p>Mid-transition, a scene swap is detectable by the pool slot's CDNAME label disagreeing with the base implied by <code>_DAT_8007B8D0</code>. The detector and its constants are <code>legaia_parity::capture_observations::field_pack_intra_transition</code>:</p>
+      <p>A scene change in progress can be detected because the pool slot's CDNAME label does not match the base implied by <code>_DAT_8007B8D0</code>. The detector and its constants are <code>legaia_parity::capture_observations::field_pack_intra_transition</code>:</p>
 <pre><code>use legaia_parity::capture_observations::field_pack_intra_transition;
 
 if let Some((label, stale_base)) =
@@ -237,7 +230,7 @@ if let Some((label, stale_base)) =
   <details class="disclosure" id="mednafen-state-diff-observations">
     <summary>What differs in RAM between two town saves</summary>
     <div class="disclosure-body">
-      <p>A Mednafen save-state diff over <code>0x801C0000..0x80200000</code> lights up a 9 KB region at <code>0x801F69D8..0x801F8F02</code> that toggles between two MIPS-code overlays: different scenes load different per-area code into the same slot. Its first 16 bytes match the standard PSX function prologue, confirming an overlay and not a data buffer.</p>
+      <p>A Mednafen save-state diff over <code>0x801C0000..0x80200000</code> shows a 9 KB region at <code>0x801F69D8..0x801F8F02</code> that switches between two MIPS-code overlays: different scenes load different per-area code into the same slot. Its first 16 bytes match the standard PSX function prologue, which confirms that it is an overlay.</p>
       <h4 id="town01-vs-town0c-diff"><code>town01</code> and <code>town0c</code></h4>
       <div class="table-wrap"><table>
         <thead><tr><th>Region</th><th>Bytes changed</th><th>Interpretation</th></tr></thead>
@@ -250,7 +243,7 @@ if let Some((label, stale_base)) =
           <tr><td><code>0x801F3488..0x801F69D8</code></td><td class="num">7.6 KB</td><td>Top of slot A below slot B - the resident overlay image's tail (<a href="../reference/memory-map.html">memory map</a>)</td></tr>
         </tbody>
       </table></div>
-      <p>The 9 KB overlay slot does not change between <code>mc2</code> and <code>mc0</code>: both are town-resident saves sharing a town overlay there.</p>
+      <p>The 9 KB overlay slot does not change between <code>mc2</code> and <code>mc0</code>: both saves were made in a town and have the same town overlay there.</p>
       <p>Disc-gated coverage: <code>town01_field_pack_save_documents_active_scene_and_ram_base</code> and <code>town01_vs_town0c_diff_lights_up_field_pack_pool</code> in <code>crates/parity/tests/real_saves.rs</code>.</p>
     </div>
   </details>

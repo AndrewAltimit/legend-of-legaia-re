@@ -372,7 +372,7 @@ has just added ([rows without a bucket](#rows-a-refresh-added-and-nobody-has-buc
 | `effect_ribbon.rs` | `801cfa48` | Wired: the move VM's op-`0x42` carriers arm it and both battle hosts draw `World::active_effect_kind4_draws` ([module tags](#a-module-tag-answers-for-its-file-not-for-its-routine)) |
 | `scene_transition_actor.rs` | `80021934` | Wired: `SceneHost::tick` parks every named transition and overworld-portal crossing in `SceneTransitionHold`, which keeps the departing scene ticking and the player engaged for the `0x46`-frame countdown, so a door's exit fade lands before the switch on the actor's mode-2 hand-off. The streaming half stays with the `Scene` load |
 | `morph_weight_apply.rs` | `8002174c` | Wired: field-VM `4C D8` -> `FUN_801D77F4` -> descriptor `0x8007068C`, seated by `World::spawn_morph_weight_actor`. `MorphWeightEnvelope::tick` steps from `World::tick_handler_actors`, and `apply_morph_weights` poses the mesh through `World::morph_weight_posed_tmd` on both hosts |
-| `shop.rs` | `801db7f4` `801dbd94` | Wired: `MenuRuntime::quantity_session` installs the retail stepper when a list stages a stack and takes the pad for the screen; `ShopConfirm` is not reached from the shop flow ([shop.md](../subsystems/shop.md#the-quantity-screen-is-a-stepper)) |
+| `shop.rs` | `801db7f4` `801dbd94` | Wired: `MenuRuntime::quantity_session` installs the retail stepper when a list stages a stack and takes the pad for the screen; `ShopConfirm` is not reached from the shop flow ([shop.md](../subsystems/shop.md#quantity-screen)) |
 
 Three of the routines are heavily used on the disc, so the gap is a port that is not reached and
 not a port of dead code. A five-form [address-reference scan](address-reference-scan.md) finds
@@ -705,7 +705,7 @@ that writes that state and then runs the ordinary engine path.
 | `world/battle/capture.rs` + `battle_formulas/victory.rs` | `801e70bc` | `seru_cast_magic_xp_ladder` seeds the spell |
 | `magic_xp.rs` | `801e92dc` | `seru_capture_ladder` ([Seru capture](#seru-capture)) |
 | `magic_xp.rs` | `801f452c` | `seru_cast_magic_xp_ladder`: round prompt to spell submenu to the threshold cross and the level-up banner |
-| `field_actor_program.rs` | `801d4a60` `801d5a24` | `scripted_scene_program_gate` sets system flag `0x17` / `0x0C` (the `MAN_LOAD_RESUME` flags) and loads a scene, which is what the flag means in retail (an opener ran and its closer did not), then steps the program that the loader seats |
+| `field_actor_program.rs` | `801d4a60` `801d5a24` | `scripted_scene_program_gate` sets system flag `0x17` / `0x0C` (the `MAN_LOAD_RESUME` flags) and loads a scene. In retail the flag means the same (an opener ran and its closer did not). It then steps the program that the loader seats |
 | `world/vm_hosts/field_host/talk.rs` | `801d2d38` | the three-actor talk. Its one shipped carrier is a `43 02` in `nilboa`; `gated_field_arms_disc` finds it by disassembling the scene corpus and executes that record ([below](#three-actor-talk)) |
 | `world/battle/monster_ai.rs` | `801e7320` | the confuse-class target resolver. `confused_monster_target_gate` lands Confuse on a monster and drives the fight, against an unconfused monster in the same battle |
 | `world/field_movement/locomotion.rs` | `801d2404` | the ledge hop: `field_ledge_hop_disc`, promoted, walks the player into a real `town01` ledge and checks the whole arc |

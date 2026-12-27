@@ -38,7 +38,7 @@ This state waits for the caster's clip to end, then shows the target panels and 
 - sizes the AP bar (record `0x0F`'s width `0x80076D7E`) off the target: its AGL `+0x154` less six, or `base * 7 / 5 + 8` with no ceiling when its `+0x1F9` byte is up or its spent turn (`+0x16C == 0`) was a Spirit action;
 - stages the extended gauge `min(0x120, target base * 7 / 5 + 8)` into `ctx[+0x6DC]`, and the actor's spirit `+8` (`+10` with ability bit `0x200`) capped at 100 into `ctx[+0x6DE]`.
 
-**Other classes** raise UI elements 6/0x4E/0x4F (monster effect) or 7 (party effect) again per slot. A queue head of `0xFE` (the Point Card, whatever the category) sizes the frame again (`FUN_801F0348`), brings it in to three quarters (`0x801E40A4..0x801E40B8`) and commits class `0x0E`.
+**Other classes** raise UI elements 6/0x4E/0x4F (monster effect) or 7 (party effect) again per slot. A queue head of `0xFE` (the Point Card, in any category) sizes the frame again (`FUN_801F0348`), brings it in to three quarters (`0x801E40A4..0x801E40B8`) and commits class `0x0E`.
 
 **Next:** `0x3F`.
 
@@ -198,7 +198,7 @@ This state waits out the `0x1E` count with `FUN_801D5854(actor, 6)` each pass. B
 
 ## State `0x6A` - Capture - sustain
 
-This state holds while the capture plays and the screen rotates. It decrements `ctx[+0x6D8]`. Only a count that has gone negative is tested against the stream: it is set back to `1` while `ctx[+0x276] != 0`, so the band never leaves while a stream is in flight, whatever the frame step.
+This state holds while the capture plays and the screen rotates. It decrements `ctx[+0x6D8]`. Only a count that has gone negative is tested against the stream: it is set back to `1` while `ctx[+0x276] != 0`, so for any frame step the band does not end while a stream is in flight.
 
 Below 0 with no stream, it sets `ctx[+0x6D8] = 0x3C`, calls `FUN_801D99BC` and `FUN_801D8DE8(0x43, 1)` (run-UI close), sets `actor[+0x4] = 0` and calls `FUN_801D5854(0, 9)`. Case 9 is the group framing, a camera program that stores to no actor field (`0x801D6EF4..0x801D7134`).
 

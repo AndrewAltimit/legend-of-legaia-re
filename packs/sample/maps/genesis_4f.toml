@@ -96,14 +96,14 @@ rows = [
 ":" = { label = "gallery", height = 2, ground = { kind = "texture", tpage = 10, clut = 32070, tile = 48 } }
 "e" = { label = "gallery ledge", height = 2, walls = "all", wall = { kind = "box", height = 40, tpage = 24, clut = 32258, tile = 28 } }
 "b" = { label = "gallery ledge (colonnade side)", height = 1, walls = "all", wall = { kind = "box", height = 40, tpage = 24, clut = 32258, tile = 28 } }
-"D" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"d" = { label = "stair down (east)", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"," = { label = "colonnade", height = 1, ground = { kind = "texture", tpage = 5, clut = 30785, tile = 33 } }
-"U" = { label = "stair up", height = 1, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"c" = { label = "column", height = 1, walls = "all", ground = { kind = "texture", tpage = 5, clut = 30785, tile = 33 } }
+"D" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"d" = { label = "stair down (east)", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"," = { label = "colonnade", height = 1, ground = { kind = "texture", tpage = 10, clut = 32192, tile = 51 } }
+"U" = { label = "stair up", height = 1, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"c" = { label = "column", height = 1, walls = "all", ground = { kind = "texture", tpage = 10, clut = 32192, tile = 51 } }
 "f" = { label = "court rim", height = 1, walls = "all", wall = { kind = "box", height = 32, tpage = 9, clut = 32196, tile = 41 } }
 "h" = { label = "court rim (court side)", walls = "all", wall = { kind = "box", height = 32, tpage = 9, clut = 32196, tile = 41 } }
-"u" = { label = "court steps", height = 1, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
+"u" = { label = "court steps", height = 1, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
 "." = { label = "sunken court", ground = { kind = "texture", tpage = 10, clut = 32070, tile = 40 } }
 "w" = { label = "court pool", walls = "all", ground = { kind = "texture", tpage = 9, clut = 32206, tile = 3 } }
 # The moss over the sleeping Colossus: a low mound, examined from the court.
@@ -112,8 +112,8 @@ rows = [
 "a" = { label = "archive walk", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
 "k" = { label = "cloister", height = 1, ground = { kind = "texture", tpage = 9, clut = 32198, tile = 28 } }
 "p" = { label = "cloister pool", height = 1, walls = "all", ground = { kind = "texture", tpage = 9, clut = 32206, tile = 3 } }
-">" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
-"<" = { label = "stair up", height = 2, ground = { kind = "texture", tpage = 9, clut = 32194, tile = 30 } }
+">" = { label = "stair down", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
+"<" = { label = "stair up", height = 2, ground = { kind = "texture", tpage = 24, clut = 32258, tile = 28 } }
 
 [[spawns]]
 id = "from_below"
@@ -145,8 +145,9 @@ once = true
 [[triggers]]
 id = "sunken_court"
 rect = [23, 19, 25, 21]
-event = { kind = "talk", npc = "vault_heart" }
+event = { kind = "dialog", line = "vault_offer" }
 press = true
+requires = { quests = ["hanging_garden"], min_level = 60, bosses_unbeaten = ["verdant_colossus"] }
 
 [[triggers]]
 id = "sunken_court_still"
@@ -154,7 +155,13 @@ rect = [23, 19, 25, 21]
 event = { kind = "dialog", line = "vault_after" }
 press = true
 requires = { bosses = ["verdant_colossus"] }
-once = true
+
+[[triggers]]
+id = "sunken_court_asleep"
+rect = [23, 19, 25, 21]
+event = { kind = "dialog", line = "vault_asleep" }
+press = true
+idle = true
 
 [[encounters]]
 id = "west_gallery"
@@ -187,6 +194,7 @@ rotation = [90.0, 0.0, 0.0]
 scale = 0.75
 animate = [{ kind = "spin", period = -720 }, { kind = "pulse", amount = 0.08, period = 120 }]
 light = { color = [120, 255, 150], radius = 1300, height = 40, flicker = 0.12, period = 50 }
+gone = { bosses = ["verdant_colossus"] }
 
 [[props]]
 id = "vault_heart"
@@ -197,6 +205,7 @@ offset = [0, 220, 384]
 scale = 2.2
 animate = [{ kind = "spin", period = 400 }, { kind = "bob", amplitude = 18, period = 200 }]
 light = { color = [120, 255, 140], radius = 1000, height = 0, flicker = 0.12, period = 40 }
+gone = { bosses = ["verdant_colossus"] }
 
 [[props]]
 id = "heart_ring_a"
@@ -272,34 +281,30 @@ tile = [33, 25]
 # the end of the spine, a pale lamp at its head.
 [[decor]]
 id = "root_trunk_nw"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [2, 15]
-offset = [-24, -1152, -24]
-scale = 1.7
+offset = [-24, 0, -24]
 rotation = [0.0, 20.0, 0.0]
 
 [[decor]]
 id = "root_trunk_ne"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [6, 15]
-offset = [24, -1152, -24]
-scale = 1.6
+offset = [24, 0, -24]
 rotation = [0.0, 110.0, 0.0]
 
 [[decor]]
 id = "root_trunk_sw"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [2, 21]
-offset = [-24, -1152, 24]
-scale = 1.65
+offset = [-24, 0, 24]
 rotation = [0.0, 200.0, 0.0]
 
 [[decor]]
 id = "root_trunk_se"
-mesh = { scene = "vell", object = 7 }
+mesh = { asset = "models/root_column.glb" }
 tile = [6, 21]
-offset = [24, -1152, 24]
-scale = 1.75
+offset = [24, 0, 24]
 rotation = [0.0, 290.0, 0.0]
 
 [[props]]
@@ -309,12 +314,14 @@ tile = [1, 18]
 offset = [-30, 15, 0]
 rotation = [0.0, 80.0, 0.0]
 solid = true
+line = "look_archive_tablet"
 
 [[props]]
 id = "archive_pillar"
 mesh = { object = 122 }
 tile = [4, 23]
 solid = true
+line = "look_archive_pillar"
 
 # The archive's lamp: a lantern standing on a white marble pedestal
 # (`concnow` mesh 69); its light is the `archive_lamp` lamp below.
@@ -342,6 +349,7 @@ id = "cloister_urn_n"
 mesh = { object = 44 }
 tile = [44, 19]
 solid = true
+line = "look_urn"
 
 [[decor]]
 id = "cloister_pedestal"
@@ -440,24 +448,28 @@ id = "urn_nw"
 mesh = { object = 44 }
 tile = [10, 7]
 solid = true
+line = "look_urn"
 
 [[props]]
 id = "urn_ne"
 mesh = { object = 44 }
 tile = [38, 7]
 solid = true
+line = "look_urn"
 
 [[props]]
 id = "urn_sw"
 mesh = { object = 44 }
 tile = [10, 33]
 solid = true
+line = "look_urn"
 
 [[props]]
 id = "urn_se"
 mesh = { object = 44 }
 tile = [38, 33]
 solid = true
+line = "look_urn"
 
 # Moss over the court floor.
 [[decals]]
@@ -498,6 +510,7 @@ height = [10, 120]
 count = 30
 color = [140, 255, 150]
 seed = 403
+gone = { bosses = ["verdant_colossus"] }
 
 [[emitters]]
 kind = "sparkles"
@@ -510,7 +523,7 @@ seed = 409
 [lighting]
 mood = "dusk"
 lamps = [
-  { id = "court_glow", tile = [24, 20], offset = [0, 60, 0], color = [90, 220, 120], radius = 900, flicker = 0.15, period = 60 },
+  { id = "court_glow", tile = [24, 20], offset = [0, 60, 0], color = [90, 220, 120], radius = 900, flicker = 0.15, period = 60, gone = { bosses = ["verdant_colossus"] } },
   # A pale shaft over the heart, so the vault is not one green (the beam
   # below, once the engine reads it).
   { id = "heart_shaft", tile = [24, 20], offset = [0, 360, 0], color = [235, 245, 210], radius = 560, flicker = 0.05, period = 90 },
@@ -596,6 +609,8 @@ with_lighting = true
 seed = 411
 
 [fog]
+strength = 0.3
+color = [215, 255, 225]
 regions = [{ rect = [18, 14, 30, 26], angle = 0.0, spread = 180.0, speed = 8 }]
 
 [[audio.ambient]]
@@ -645,6 +660,7 @@ tile = [24, 20]
 radius = 700
 inner = 160
 volume = 0.35
+gone = { bosses = ["verdant_colossus"] }
 
 # ---------------------------------------------------------------------------
 # Rootlight. In the Root Archive the root's own trunks rise out of the
@@ -684,5 +700,4 @@ id = "journal_4f"
 rect = [4, 19, 4, 19]
 event = { kind = "dialog", line = "journal_4f" }
 press = true
-once = true
 

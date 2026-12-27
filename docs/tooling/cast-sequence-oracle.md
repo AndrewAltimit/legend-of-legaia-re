@@ -51,6 +51,7 @@ The topic pages under `docs/tooling/cast-sequence-oracle/`:
 | [Traces and diagnostic files](cast-sequence-oracle/diagnostics.md) | Why a traced recording does not score, the engine's diagnostic CSVs and the capture-class roll. |
 | [What each side records](cast-sequence-oracle/recordings.md) | The retail probe's and the engine recorder's files, columns and the ghost trace. |
 | [The player's timing](cast-sequence-oracle/play-clock.md) | The port on a play session's console timing against Mednafen recordings. |
+| [Films on the port's own pace](cast-sequence-oracle/own-pace.md) | The battle films ranked by how far the port's own frame prices drift from retail. |
 | [The camera](cast-sequence-oracle/camera.md) | The camera against the frame step and the camera channel of the report. |
 | [The pairing rule](cast-sequence-oracle/pairing.md) | How engine ticks pair with retail frames, and the flip on a wait end. |
 | [The random stream](cast-sequence-oracle/rand-stream.md) | How the engine is put on retail's random words, and how the logged words compare the two sides. |
@@ -72,8 +73,8 @@ The sections after that are:
 
 - **Segments.** One row per key (an action state or module phase), with retail's length
   in vsyncs, the engine's in ticks, the number of pairs and their mean. If the lengths
-  differ, the port's timing is wrong there. A one-tick engine segment against a long
-  retail one is an arm that the engine runs through without its countdown.
+  differ, the port's timing is wrong there. If a segment is one tick long in the engine and
+  much longer on retail, the engine is running that arm without its countdown.
 - **Worst pairs.** The lowest-scoring scene pairs.
 - **Strip.** The rows of `strip.png`, each `retail | engine | |diff|`: the worst pair of
   each of the worst segments, plus evenly spaced pairs, in time order.

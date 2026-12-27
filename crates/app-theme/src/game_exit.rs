@@ -79,7 +79,8 @@ pub fn window_failure_message(detail: &str) -> String {
         "Legend of Legaia could not open its window.\n\n\
          The game draws through your graphics driver, and the driver did not offer \
          what it needs. Installing the latest driver for your graphics card usually \
-         fixes this. Over a remote desktop, try again at the computer itself.\n\n\
+         fixes this. If the computer is very busy, close other programs and try again. \
+         Over a remote desktop, try again at the computer itself.\n\n\
          Details: {detail}"
     )
 }

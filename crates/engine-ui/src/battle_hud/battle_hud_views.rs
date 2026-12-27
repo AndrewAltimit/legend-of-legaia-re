@@ -578,6 +578,11 @@ pub struct BattleHudFrame<'a> {
     /// unless a picker's cursor sits on the enemy row
     /// (`engine-battle-hud::battle_target_select_plaque`).
     pub target_select: Option<(&'a str, Option<u8>)>,
+    /// The disc's whole-side labels, the enemies' then the party's
+    /// (`legaia_ui_formats::battle_ui_strings::BattleUiStrings::whole_side`):
+    /// a [`Self::target_select`] naming a whole side draws these in place of
+    /// the port's word. `None` keeps the word and the USA record's seats.
+    pub whole_side: [Option<&'a legaia_ui_formats::battle_ui_strings::WholeSideLabel>; 2],
     /// The target-select pair's glide, `(elapsed, total)` of the record
     /// both plaques share (`legaia_engine_battle::battle_hud_state::TargetSelectSlide`):
     /// [`Self::target_select`] walks from `max(rest + 0x80, 0x148)` to its

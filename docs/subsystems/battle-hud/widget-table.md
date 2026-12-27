@@ -97,8 +97,7 @@ The class byte picks the layout arm. Two matter for the battle screen:
   bottom-right, top, bottom, left, right. Tile-set 0 is the gold border: 4x4
   corners and 24x4 / 4x24 edges cut from one 32x32 patch at texels `(160, 0)`.
 
-A cap pair is the last two quads of a frame set, which is why `0x80073A60` sits
-three tile-sets into the pool.
+A cap pair is the last two quads of a frame set, so `0x80073A60` is three tile-sets into the pool.
 
 ## The status-element badge sheet
 
@@ -127,8 +126,8 @@ block is `16 x 16` at VRAM `(0, 511)` - sub-palettes 0..15 and no more.
 Sub-palettes 16 / 17 / 18 come from a separate **CLUT-only TIM** immediately
 before it at `PROT.DAT[0x1858]` (`0x1858 + 0x88 == 0x18E0`), whose block is
 `16 x 3` at VRAM `(256, 511)` (so the strip runs to VRAM x 288) and whose image
-block is a four-word stub. An atlas bake rooted at the sheet cannot see it,
-which is why the port's badge accessor answers per cell. Constants and bake:
+block is a four-word stub. An atlas baked from the sheet does not contain it, so the
+port's badge accessor works per cell. Constants and bake:
 `engine-menus::save_menu_atlas::SYSTEM_UI_CLUT_EXT_TIM_OFFSET`.
 
 ## The element badges and their per-badge palette

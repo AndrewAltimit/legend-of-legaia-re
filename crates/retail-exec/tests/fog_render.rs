@@ -298,8 +298,10 @@ fn the_fog_pass_matches_retail() {
         }
         cpu.mem.wr32(PRIM_PTR, PRIMS);
 
+        let mut pass_cycles = None;
         if round % 2 == 0 {
             assert_eq!(cpu.call(PASS, &[]), Stop::Returned, "round {round}");
+            pass_cycles = Some(cpu.cost_pcsx());
         } else {
             // The pass's setup alone (an empty walk), then the step on each
             // live record in slot order, summed as the pass sums it.
@@ -322,6 +324,9 @@ fn the_fog_pass_matches_retail() {
         let quads = pool.render_step(&view, &env).to_vec();
         let label = format!("round {round} overworld {overworld} angles {angles:x?} eye {eye:?}");
 
+        if let Some(cycles) = pass_cycles {
+            assert_eq!(cycles, u64::from(pool.walk_cycles), "{label}: cycles");
+        }
         for r in &pool.records {
             let at = POOL + 0xA4 + u32::from(r.slot) * STRIDE;
             let retail = (

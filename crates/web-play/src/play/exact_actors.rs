@@ -29,6 +29,17 @@ impl ExactKey {
         self
     }
 
+    pub(crate) fn quads(&mut self, v: &[legaia_engine_ui::TextDraw]) -> &mut Self {
+        self.0.reserve(v.len() * 12);
+        for d in v {
+            let (x, y, w, h) = d.dst;
+            let (sx, sy, sw, sh) = d.src;
+            self.words(&[x as u32, y as u32, w, h, sx, sy, sw, sh])
+                .floats(&d.color);
+        }
+        self
+    }
+
     pub(crate) fn bones(&mut self, bones: &[([i16; 3], [i16; 3])]) -> &mut Self {
         for (t, r) in bones {
             for c in t.iter().chain(r) {
@@ -93,6 +104,9 @@ pub(crate) const EXACT_SLOT_OVERLAY: u32 = 0x3000_0000;
 /// The [`ExactStamps`] slot of the screen-primitive answer
 /// (`play_screen_prim_stamp`).
 pub(crate) const EXACT_SLOT_SCREEN: u32 = 0x3000_0001;
+/// The [`ExactStamps`] slot of the pause menu's draw lists
+/// (`play_menu_draws_stamp`).
+pub(crate) const EXACT_SLOT_MENU: u32 = 0x3000_0002;
 /// The [`ExactStamps`] slot of the player's `f32` pose
 /// (`player_mesh_stamp`).
 pub(crate) const EXACT_SLOT_PLAYER_MESH: u32 = u32::MAX - 1;

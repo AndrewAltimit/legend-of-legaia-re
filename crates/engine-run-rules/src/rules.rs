@@ -49,10 +49,10 @@ impl Difficulty {
     /// One line saying what the preset changes, for a rules screen's foot.
     pub fn blurb(self) -> &'static str {
         match self {
-            Difficulty::Easy => "Weaker foes, fewer fights, more EXP and gold.",
+            Difficulty::Easy => "Weaker monsters, fewer fights, more EXP and gold.",
             Difficulty::Normal => "The original game's balance.",
-            Difficulty::Hard => "Tougher, smarter foes; dear shops, weak heals.",
-            Difficulty::Nightmare => "Brutal foes, no escape, half-strength heals.",
+            Difficulty::Hard => "Stronger, smarter monsters, higher prices, weaker healing.",
+            Difficulty::Nightmare => "Much stronger monsters, no escape, healing halved.",
             Difficulty::Custom => "Your own scales: Left/Right sets each one below.",
         }
     }
@@ -132,9 +132,9 @@ pub struct Knobs {
     pub encounter_rate_permille: u16,
     /// Shop buy prices.
     pub price_permille: u16,
-    /// What a healing item restores.
+    /// Multiplies what healing items restore.
     pub heal_permille: u16,
-    /// The AP a Spirit turn and a hit taken charge.
+    /// Multiplies the AP from Spirit and from taking damage.
     pub ap_gain_permille: u16,
     /// A monster's single-target attack picks the weakest living member.
     pub smart_monsters: bool,
@@ -223,16 +223,16 @@ impl Knobs {
     /// What knob `i` of [`Self::rows`] scales, for a help line.
     pub fn help(i: usize) -> &'static str {
         match i {
-            0 => "Each monster's HP, MP and battle stats.",
-            1 => "How many swings a monster's agility buys.",
-            2 => "The EXP each monster pays.",
-            3 => "The gold a victory pays.",
-            4 => "How fast walking fills the random-encounter gauge.",
-            5 => "What shops charge.",
-            6 => "What a healing item restores.",
-            7 => "The AP a Spirit turn and a hit taken charge.",
-            8 => "A monster's single-target attack picks the weakest member.",
-            _ => "The party's Run command never works.",
+            0 => "Multiplies every monster's HP, MP and battle stats.",
+            1 => "How many attacks monsters make in a turn.",
+            2 => "Multiplies the experience from every monster.",
+            3 => "Multiplies the gold from every battle.",
+            4 => "How often random battles start.",
+            5 => "Multiplies the prices in shops.",
+            6 => "Multiplies what healing items restore.",
+            7 => "Multiplies the AP from Spirit and from taking damage.",
+            8 => "Monsters attack the weakest party member.",
+            _ => "The party cannot run from battles.",
         }
     }
 
@@ -241,15 +241,15 @@ impl Knobs {
     pub fn rows(&self) -> [(&'static str, String); 10] {
         let gate = |on: bool| if on { "Yes" } else { "No" }.to_string();
         [
-            ("Foe stats", permille_label(self.enemy_stat_permille)),
-            ("Foe attacks", permille_label(self.enemy_attack_permille)),
+            ("Enemy strength", permille_label(self.enemy_stat_permille)),
+            ("Enemy attacks", permille_label(self.enemy_attack_permille)),
             ("EXP", permille_label(self.exp_permille)),
             ("Gold", permille_label(self.gold_permille)),
             ("Encounters", permille_label(self.encounter_rate_permille)),
             ("Shop prices", permille_label(self.price_permille)),
             ("Healing", permille_label(self.heal_permille)),
             ("AP gain", permille_label(self.ap_gain_permille)),
-            ("Smart foes", gate(self.smart_monsters)),
+            ("Smarter monsters", gate(self.smart_monsters)),
             ("No escape", gate(self.no_escape)),
         ]
     }
@@ -361,12 +361,12 @@ impl PartyRow {
     /// The row's label.
     pub const fn label(self) -> &'static str {
         match self {
-            PartyRow::CatchPct => "Seru catch",
+            PartyRow::CatchPct => "Seru catch rate",
             PartyRow::CatchScale => "Catch scale",
             PartyRow::MagicGrowth => "Magic growth",
             PartyRow::Accessories => "Accessories",
             PartyRow::SpiritAp => "Spirit AP",
-            PartyRow::DamageAp => "AP when hit",
+            PartyRow::DamageAp => "AP from damage",
             PartyRow::ArtsPower => "Arts power",
         }
     }
@@ -375,24 +375,26 @@ impl PartyRow {
     pub const fn help(self) -> &'static str {
         match self {
             PartyRow::CatchPct => {
-                "The chance a killing blow absorbs a Seru. Original: each Seru's own, 1 to 80%."
+                "The chance to absorb a Seru when you defeat it. Original: each Seru's own, 1 to 80%."
             }
             PartyRow::CatchScale => {
-                "Multiplies each Seru's own catch chance. Original: x1. Unused with one flat chance."
+                "Multiplies each Seru's own chance. No effect when a catch rate is set. Original: x1."
             }
             PartyRow::MagicGrowth => {
-                "How fast Seru magic levels from casting it, one level a cast at most. Original: x1."
+                "How fast Seru magic gains levels when you cast it. Original: x1."
             }
             PartyRow::Accessories => {
                 "How many accessories each character can wear, none to five. Original: 3."
             }
             PartyRow::SpiritAp => {
-                "The AP a Spirit turn charges; below 0 it drains. The AP gain scale applies on top. Original: 32."
+                "The AP you gain from Spirit, before AP gain. Below 0 you lose AP. Original: 32."
             }
             PartyRow::DamageAp => {
-                "The AP losing a full HP bar charges; below 0 it drains. AP gain applies on top. Original: 100."
+                "The AP you gain for losing all your HP, before AP gain. Below 0 you lose AP. Original: 100."
             }
-            PartyRow::ArtsPower => "What the party's Tactical Arts deal. Original: x1.",
+            PartyRow::ArtsPower => {
+                "Multiplies the damage of the party's Tactical Arts. Original: x1."
+            }
         }
     }
 }
@@ -589,14 +591,16 @@ impl StartRow {
     pub const fn help(self) -> &'static str {
         match self {
             StartRow::Level => "The level each hero starts and joins at, up to 14. Original: 1.",
-            StartRow::DoorOfWind => "Warps the party to a visited town; used up. Original: none.",
+            StartRow::DoorOfWind => {
+                "Item: takes the party to a town you have visited. Original: none."
+            }
             StartRow::AllWarps => {
                 "Door of Wind lists every town from the start, visited or not. Original: No."
             }
-            StartRow::Incense => "Keeps random fights away for a while; used up. Original: none.",
+            StartRow::Incense => "Item: fewer random battles for a while. Original: none.",
             StartRow::SpeedChain => "Accessory: its wearer always goes first. Original: none.",
             StartRow::ChickenHeart => "Accessory: running away works more often. Original: none.",
-            StartRow::GoodLuckBell => "Accessory: fewer random fights. Original: none.",
+            StartRow::GoodLuckBell => "Accessory: fewer random battles. Original: none.",
         }
     }
 }
@@ -1122,7 +1126,7 @@ mod tests {
         assert_eq!(permille_label(1350), "x1.35");
         assert_eq!(permille_label(1500), "x1.5");
         let rows = Difficulty::Nightmare.knobs().rows();
-        assert_eq!(rows[0], ("Foe stats", "x1.8".to_string()));
+        assert_eq!(rows[0], ("Enemy strength", "x1.8".to_string()));
         assert_eq!(rows[9], ("No escape", "Yes".to_string()));
     }
 

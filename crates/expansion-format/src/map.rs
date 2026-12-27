@@ -440,6 +440,43 @@ pub struct PropDef {
     /// wall): the resting check passes it over off the floor.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hangs: bool,
+    /// The `dialog.toml` line said when the player examines the prop: the
+    /// action button pressed facing its drawn footprint, where no NPC and no
+    /// `press` trigger answers. Empty is a prop with nothing to say.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub line: String,
+    /// What takes it off the map: once this holds it is no longer drawn,
+    /// and its light with it (a
+    /// fire that goes out with its keeper). Its
+    /// collision stays. Empty keeps it for good.
+    #[serde(skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
+}
+
+/// Where a prop with a [`PropDef::line`] is examined.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExamineSpot {
+    pub line: String,
+    /// The prop's map-local tile.
+    pub tile: (u16, u16),
+    /// Its drawn footprint, a convex world `[x, z]` polygon; may be empty.
+    pub hull: Vec<[f32; 2]>,
+}
+
+impl ExamineSpot {
+    /// Whether world `(x, z)`, on map-local `tile`, lies on the prop.
+    pub fn holds(&self, x: i32, z: i32, tile: Option<(u16, u16)>) -> bool {
+        if tile == Some(self.tile) {
+            return true;
+        }
+        let (x, z) = (x as f32, z as f32);
+        let n = self.hull.len();
+        let side = |i: usize| {
+            let (a, b) = (self.hull[i], self.hull[(i + 1) % n]);
+            (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])
+        };
+        n >= 3 && ((0..n).all(|i| side(i) >= 0.0) || (0..n).all(|i| side(i) <= 0.0))
+    }
 }
 
 /// A field NPC a pack places on a map.
@@ -718,6 +755,13 @@ pub struct TriggerZone {
     /// brazier, a notice board), not a tile that talks at every passer-by.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub press: bool,
+    /// The answer to a press that nothing else here answers: of the open
+    /// `idle` triggers under it the first fires, and only when no other
+    /// trigger did, or the only one that did was a `talk` no quest had a
+    /// line for. A brazier whose quest is not open yet still says something.
+    /// `press` triggers only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub idle: bool,
     /// What must hold for the zone to fire: the quest prerequisite shape.
     /// A shut zone fires nothing and spends no `once`; it fires on the
     /// first entry after it opens. Empty is always open.
@@ -862,6 +906,59 @@ impl TileGrid {
     pub fn char_at(&self, col: usize, row: usize) -> Option<char> {
         (col < self.width && row < self.height).then(|| self.chars[row * self.width + col])
     }
+
+    /// The tier the ground takes its corner height from at `(col, row)`: the
+    /// tile's own, a void tile's a floor neighbour's left of, above or
+    /// diagonal to it (`0` with none), and one tile past the right and
+    /// bottom edges the edge tile's.
+    pub fn corner_tier(&self, col: usize, row: usize) -> u8 {
+        let (col, row) = (
+            col.min(self.width.saturating_sub(1)),
+            row.min(self.height.saturating_sub(1)),
+        );
+        let floor = |c: Option<usize>, r: Option<usize>| {
+            self.get(c?, r?).filter(|t| !t.void).map(|t| t.tier)
+        };
+        floor(Some(col), Some(row))
+            .or_else(|| floor(col.checked_sub(1), Some(row)))
+            .or_else(|| floor(Some(col), row.checked_sub(1)))
+            .or_else(|| floor(col.checked_sub(1), row.checked_sub(1)))
+            .unwrap_or(0)
+    }
+
+    /// The floor heights of tile `(col, row)`'s four corners through the
+    /// map's ladder.
+    pub fn corners(&self, ladder: &[i16; FLOOR_TIERS], col: usize, row: usize) -> TileCorners {
+        TileCorners(
+            [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dc, dr)| {
+                i32::from(ladder[usize::from(self.corner_tier(col + dc, row + dr))])
+            }),
+        )
+    }
+}
+
+/// The floor heights of one tile's corners, `[-X -Z, +X -Z, -X +Z, +X +Z]`:
+/// a tier is the height of a tile's own low corner, and the floor runs
+/// between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileCorners(pub [i32; 4]);
+
+impl TileCorners {
+    /// The height the tile's cell draws at: the corners' mean, retail's
+    /// (`Placement::world_y`) - their Y-down heights summed and divided
+    /// toward zero.
+    pub fn cell_height(self) -> i32 {
+        -((-self.0.iter().sum::<i32>()) / 4)
+    }
+
+    /// The floor `(ox, oz)` world units from the tile's centre: flat inside
+    /// a tier, sloped at a tier's edge, and held at the tile's edge past it.
+    pub fn floor_at(self, ox: f32, oz: f32) -> f32 {
+        let at = |o: f32| (o / 128.0 + 0.5).clamp(0.0, 1.0);
+        let (x, z) = (at(ox), at(oz));
+        let [a, b, c, d] = self.0.map(|h| h as f32);
+        (a * (1.0 - x) + b * x) * (1.0 - z) + (c * (1.0 - x) + d * x) * z
+    }
 }
 
 const VOID: Tile = Tile {
@@ -1001,6 +1098,24 @@ impl MapDef {
         }
     }
 
+    /// How far below height `0` the map draws at its deepest, world units:
+    /// the surround's drop and its regions', and a terrain's water. `0` for a
+    /// map with nothing under its floor. A host that crops a scene to the
+    /// tiles near the camera reads it: seen from above, ground this far down
+    /// shows from further ahead than the floor beside it.
+    pub fn deepest_drop(&self) -> i32 {
+        let surround = self
+            .surround
+            .iter()
+            .flat_map(|s| std::iter::once(s.depth).chain(s.regions.iter().map(|r| r.depth)));
+        let water = self
+            .terrain
+            .iter()
+            .filter_map(|t| t.water.as_ref())
+            .map(|w| -w.level as i32);
+        surround.map(i32::from).chain(water).fold(0, i32::max)
+    }
+
     /// The floor-tier ladder as 16 heights (up positive), or `None` when the
     /// map takes the base scene's. A ground motion's rungs hold their rest
     /// heights.
@@ -1073,6 +1188,27 @@ mod tests {
 
     fn parse(text: &str) -> MapDef {
         toml::from_str(text).expect("map parses")
+    }
+
+    /// At a tier's edge the floor slopes between the corners' tiers, and an
+    /// item stands on it where it is, not on the tile's own tier. A void
+    /// tile takes a floor neighbour's tier, so an edge over a drop is level.
+    #[test]
+    fn a_tiles_floor_slopes_between_its_corner_tiers() {
+        let def = parse(
+            "name = \"t\"\nfloor_heights = [0, 64]\n[tiles]\nrows = [\"..\", \"^^\", \"  \"]\n\
+             [tiles.legend]\n\".\" = {}\n\"^\" = { height = 1 }\n",
+        );
+        let grid = def.tile_grid().unwrap();
+        let ladder = def.floor_ladder().unwrap();
+        let edge = grid.corners(&ladder, 0, 0);
+        assert_eq!(edge, TileCorners([0, 0, 64, 64]));
+        assert_eq!(edge.cell_height(), 32);
+        assert_eq!(edge.floor_at(0.0, 0.0), 32.0);
+        assert_eq!(edge.floor_at(40.0, -64.0), 0.0);
+        assert_eq!(edge.floor_at(0.0, 32.0), 48.0);
+        assert_eq!(edge.floor_at(0.0, 200.0), 64.0, "held past the edge");
+        assert_eq!(grid.corners(&ladder, 1, 1), TileCorners([64; 4]));
     }
 
     const ARENA: &str = r######"

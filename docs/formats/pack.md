@@ -10,7 +10,7 @@ Implementation: [`crates/container-formats/src/pack.rs`](../../crates/container-
 |---|---|---|---|---|
 | `+0x00` | u32 | `count` | Number of members | Confirmed |
 | `+0x04 + i*4` | u32 | `word_offset[i]` | Start of member `i`, in 4-byte words from the start of the pack | Confirmed |
-| `word_offset[0] * 4` | - | members | Sub-asset bytes, packed back to back | Confirmed |
+| `word_offset[0] * 4` | - | members | Sub-asset bytes, one after another | Confirmed |
 
 Member `i` occupies bytes `[word_offset[i] * 4 .. word_offset[i+1] * 4)`. The last member runs to the end of the pack data.
 

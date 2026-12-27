@@ -10,8 +10,7 @@ use legaia_engine_menu_runtime::menu_runtime::MenuRuntime;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_render::{
     CaptureImage, ColorSceneDraw, RenderTarget, Scene as RenderScene, SceneDraw, TextOverlay,
-    UploadedColorMesh, UploadedFontAtlas, UploadedVram, UploadedVramMesh,
-    window::{EngineWindow, orbit_camera_mvp},
+    UploadedColorMesh, UploadedFontAtlas, UploadedVram, UploadedVramMesh, window::EngineWindow,
 };
 use legaia_engine_scene::scene::Scene;
 use legaia_engine_scene::scene_resources::{BuildOptions, SceneLoadKind, SceneResources};
@@ -92,6 +91,8 @@ mod screens;
 #[path = "window/session_steps.rs"]
 mod session_steps;
 mod settings_panel;
+#[path = "window/stall_trace.rs"]
+mod stall_trace;
 #[path = "window/str_player.rs"]
 mod str_player;
 #[path = "window/title_save_draws.rs"]

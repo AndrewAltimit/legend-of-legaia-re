@@ -14,8 +14,8 @@ scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt              # th
 ```
 
 It exits 1 when two runs differ, naming the first frame and column per scene and mode, and when a run cannot show anything. Hashes are never committed: they differ between drivers, so the
-two sides of a comparison come from one machine in one session. The hash run is never the
-timing run either, since every frame reads back; that is
+two sides of a comparison come from one machine in one session. Do not use a hash run to
+measure speed either, because it reads back every frame; that is
 [`frame-bench-web.mjs`](frame-bench.md)'s job.
 
 ## What a run does
@@ -23,15 +23,16 @@ timing run either, since every frame reads back; that is
 Each of the four default scenes runs in each of two modes on a fresh page, so no scene inherits another's
 state:
 
-| Scene | Drives |
+| Scene | What it plays |
 |---|---|
 | `town01` | A dense town, walked down, up and left by the pad script |
-| `world_map` | `map01`, walked up off Rim Elm's door, then left and right across the field |
-| `battle` | `map01`, a forced fight, the confirm held on a rhythm until a round plays out |
+| `world_map` | `map01`, walked up from Rim Elm's door, then left and right across the field |
+| `battle` | `map01`, a forced fight, with the confirm button pressed at regular intervals until a round has played |
 | `cast` | `map01`, a forced fight with a big summon seeded in flight |
 | `world_mist` | `map01`, walked north from Rim Elm's door to the river, whose mist is 32 field-FX parts drawn through their own GTE registers in the PlayStation look; the plain `world_map` walk never has them on screen. By name only |
 | `bio_castle` | `jouina`, the same walk: every env morph live. By name only (`--scene`), for a change to them |
-| `dance` | `town01`, warped into the dance hall at frame 20 (as host-pair's `dance`), presses on a rhythm: the hall's record runs, corner stream and ambient VRAM. By name only |
+| `dance` | `town01`, warped into the dance hall at frame 20 (as host-pair's `dance`), with presses at regular intervals: the hall's record runs, corner stream and ambient VRAM. By name only |
+| `village` | The sample expansion pack's village, walked right, up and left: hundreds of draws with semi-transparent primitives. By name only |
 | `menu` | `town01`, the pause menu opened and each row entered and left. By name only |
 | `dialog` | `town01`, each placement talked to in turn until one answers, then confirm through its pages. By name only |
 | `shop` | `bylon`, the scene's first shop armed, a pick, a close. By name only |
@@ -42,7 +43,8 @@ The overworld pick puts the party on Rim Elm's door (`map01` `P2[0]`), so `world
 
 The last five are the overlay's own screens, where the GL column says little. Each fails its run
 if its screen never came up (`menu` up, `shop` up, a dialog's draws open, a battle over) or if it
-shows too few distinct overlays, and the run prints both figures. The menu opens past the map
+shows too few distinct overlays, and the run prints both figures. The GL column reads
+`covered` under a menu whose picture hides the scene, since the page draws no scene there. The menu opens past the map
 install's post-load pad hold (`FUN_8003ADAC`'s `0x28` frames) and its entry fade, which drop a
 press. `results` and `levelup` hold their confirm six frames (`tapHold`): under the retail mode a
 one-frame tap every 20 frames was never read, so the fight never ended.
@@ -52,8 +54,8 @@ one-frame tap every 20 frames was never read, so the fight never ended.
 | `retail` | The page's own No enhancements and PlayStation pixel look boxes: a 320x240 canvas |
 | `enhanced` | A fresh browser profile's defaults, every enhancement as a player gets it |
 
-The scene is entered and the page's animation loop stopped in one task, so no frame runs on
-the wall clock. Each frame is then the page's own single step: `PlayView.step()`, then
+The driver enters the scene and stops the page's animation loop in one task, so that no frame
+depends on the wall clock. It then produces each frame with the page's own functions: `PlayView.step()`, then
 `_frame()`, which runs exactly one sim tick and resyncs the sim clock
 (`play_resync_sim_clock`). The pad is keyboard events through the page's own listeners, keyed
 by frame number.
@@ -65,9 +67,9 @@ town01 retail 0042 gl=<hash> ov=<hash> st=<hash> lit=1.000 col=704
 ```
 
 `gl` is the default framebuffer read back, `ov` the 2D overlay canvas the menus, dialogue and
-HUD text draw on, `st` the engine's `state_json`. A difference in `st` is the simulation; one
-in `gl` alone is the renderer. `lit` and `col` are the share of non-black pixels and the count
-of colours, off a sample of the frame, for the check below. DOM text on the page, a movie's
+HUD text draw on, `st` the engine's `state_json`. A difference in `st` comes from the
+simulation. A difference in `gl` alone comes from the renderer. `lit` and `col` are the share of non-black pixels and the count
+of colours, in a sample of the frame. The check below uses them. DOM text on the page, a movie's
 own canvas are not in it. The Muscle Dome's hub screens are: they draw in the GL frame, through
 the screen-primitive pass.
 
@@ -76,7 +78,7 @@ the screen-primitive pass.
 ## Control runs
 
 A run fails if a scene is vacuous: under a tenth of its frames distinct, over half blank, a pad
-script that did not move the player, or a battle that never came up. A `--counts` run, which reads
+script that did not move the player, or the battle never started. A `--counts` run, which reads
 no pixels, fails on the last two and on a screen that never came up, so the cost ratchet's browser
 rows cannot price a frame the scene never reached. These were all run:
 
@@ -86,7 +88,7 @@ rows cannot price a frame the scene never reached. These were all run:
 | The play bundle against the tool bundle, which links the same play host | One tree, a site with each on the play page | Agree |
 | Two builds of one tree | `build-wasm.sh --fast` twice, the second into a fresh target directory | The same bytes, and agree |
 | The shipped build against the iteration build | `build-wasm.sh` against `--fast`: different bytes | Agree |
-| A pixel moved, by the driver | `--poke scene/mode:frame` changes one pixel before the read | Exactly that frame differs |
+| A pixel moved, by the driver | `--poke scene/mode:frame` changes one pixel before the read | Only that frame differs |
 | A pixel moved, in the page | A scratch site whose frame clears one pixel | Every frame of every scene and mode differs, in the `gl` column only |
 
 Repeat the first and the `--poke` after changing the driver.
@@ -95,8 +97,8 @@ Repeat the first and the `--poke` after changing the driver.
 
 ## Sources of variation
 
-**A hardware GPU's MSAA resolve.** On the real driver, the same frame on the same bundle comes
-back now and then with a few pixels off by a little, scattered over the picture, with state and
+**MSAA on a hardware GPU.** With a real GPU driver, a frame sometimes has a few slightly
+different pixels, scattered over the picture, with state and
 overlay unchanged; once in a while a first frame differs across half its pixels. A frame or two
 in ninety does it, a different frame each run, in both modes, with every enhancement off too.
 Ask for a context without MSAA and it stops; SwiftShader, which keeps the page's context as it
@@ -108,16 +110,16 @@ PSX mode draws into a single-sample framebuffer of its own on either form, so it
 depend on the context's MSAA ([the native target](../subsystems/renderer-port/native-target.md)):
 a retail run with `--no-msaa` and one without agree.
 
-**A 2D canvas's raster.** Read back every frame, the browser moves the overlay from GPU to
-software raster at a point that depends on how much was drawn between reads, and the two differ
-by a few pixels on a scaled quad. A page that repaints less then reads as drawing something else,
+**A 2D canvas's raster.** When every frame is read back, the browser at some point switches
+the overlay from GPU to software drawing, and when it does so depends on how much was drawn
+between reads. The two differ by a few pixels on a scaled quad. A page that repaints less then reads as drawing something else,
 with the frames forced onto one raster agreeing. So the driver asks every 2D context for
 `willReadFrequently`: the hash reads the software raster, on both sides.
 
-**Nothing else moved a frame.** These change when things happen against the ticks, and hashes
-stayed line for line:
+**Nothing else changed a frame.** These change the timing of events relative to the ticks, and
+the hashes stayed the same:
 
-| Moved | How | Reads as |
+| Changed | How | Result |
 |---|---|---|
 | The wall clock | `--real-clock` | The stepped path reads no clock that reaches a frame |
 | The audio pump and disc reads | `--jitter seed` sleeps between steps | The sim is not paced by audio |
@@ -136,7 +138,8 @@ of it steps with the frames.
 
 ## When two runs differ
 
-`--compare` names the column first, which splits simulation from renderer. Then:
+`--compare` first names the column that differs, which shows whether the cause is in the
+simulation or the renderer. Then:
 
 - `--shots dir --shot-every n` writes PNGs. It waits between frames, which can hide a difference
   that needs no wait.

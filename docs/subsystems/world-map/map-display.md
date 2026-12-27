@@ -97,7 +97,7 @@ between the frame prologue `FUN_8001698C` and the render tick `FUN_80016444(0)`;
 |---|---|---|
 | `0` | `0x801CE8B0` | Seeds the fade timer `0x801CF778` with `4`. |
 | `1` | `0x801CE8D8` | Stages the survey camera, flattens the curvature table (`FUN_800271A8(0, 0)`), clamps the camera, spawns the player's map pointer. |
-| `2` | `0x801CE9C4` | Counts the timer down; below zero it seats the camera over the player and enters mode `0x32`. |
+| `2` | `0x801CE9C4` | Counts the timer down; below zero it places the camera over the player and enters mode `0x32`. |
 | `0x32` | (past the table) | Interactive. No arm runs; the tail does everything. |
 | `3` | `0x801CEA74` | Counts the timer up; at `5` it restores the walk camera, the tile window and the curvature table. |
 | `4` | `0x801CEB98` | Kills the pointer and spawns the walk frame's fade-in, `FUN_801D58F0(2, 0xFFFFFF, 0, 0, 8, 0)`. |
@@ -112,10 +112,10 @@ and leaving darkens in the same steps.
 
 ### Frame rate
 
-The survey view draws the whole kingdom, and the drawing decides how long a frame takes. The frame
-time sits at its `0x2BC` cap, so every frame but the first reads a frame step of `4`, but the
-frame itself lasts longer than four vsyncs. In walk films of the three overworlds the pacer's ring
-cursor `0x8007B758` holds for:
+The survey view draws the whole kingdom, and the drawing time sets the length of a
+frame. The measured frame time is at its `0x2BC` cap, so every frame but the first reads
+a frame step of `4`, but the frame itself lasts longer than four vsyncs. In walk films
+of the three overworlds the pacer's ring cursor `0x8007B758` keeps one value for:
 
 | Kingdom | Opening frames | Interactive frames |
 |---|---|---|
@@ -130,25 +130,28 @@ pointer, lasts one vsync more than its neighbours. The port takes the lengths fr
 `engine-core::world::config`. No film records the closing frames; the port gives them the opening's
 length.
 
-The pan moves one tile a frame and the timer `0x801CF778` steps once a frame, so both are slower on
-the kingdoms with longer frames. The pad is read once a frame, on the word the frame before latched
-as its body ended, so a press shorter than a frame can fall between two reads and do nothing.
-Before the first frame, game mode `0x0C` loads PROT 0981 on the black the ramp ended on. The port
-waits `25` vsyncs. The films show `25` on `map01` and about `18` on `map02` and `map03`; the time
-depends on where the drive's head stands.
+The pan moves one tile a frame and the timer `0x801CF778` steps once a frame, so both
+are slower on the kingdoms with longer frames. The pad is read once a frame, from the
+word latched as the previous frame's body ended, so a press shorter than a frame can
+fall between two reads and do nothing. Before the first frame, game mode `0x0C` loads
+PROT 0981 while the screen is still black from the ramp. The port waits `25` vsyncs. The
+films show `25` on `map01` and about `18` on `map02` and `map03`; the time depends on
+the position of the drive's head.
 
 ### What moves under the display
 
-The mode handler `FUN_80025F2C` calls the render tick `FUN_80016444` with `a0 = 0`, which branches
-past every actor-list walk (`beq s0,zero` at `0x8001657C`). The actors, the ambient parts and their
-scripts stand still while the display is up, and are drawn where the walk left them: `map01`'s mist
-sheets keep their pose, and the scripted emitters draw no `rand()`.
+The mode handler `FUN_80025F2C` calls the render tick `FUN_80016444` with `a0 = 0`,
+which branches past every actor-list walk (`beq s0,zero` at `0x8001657C`). The actors,
+the ambient parts and their scripts do not advance while the display is open, and are
+drawn where they were when it opened: `map01`'s mist sheets keep their pose, and the
+scripted emitters draw no `rand()`.
 
 The palette walkers step in the draw walk ([CLUT walk](ground-texturing.md#port-of-the-clut-walk)),
 so the sea keeps moving, one step a display frame. The pointer turns because the display's own tick
 calls its handler.
 
-The port gates the lists on `World::field_lists_walk` and the same test in `World::tick`.
+The port skips the lists with `World::field_lists_walk` and the same test in
+`World::tick`.
 
 ### Smooth display
 
@@ -165,8 +168,8 @@ and runs the interactive mode every vsync between those frames:
   (`MapDisplay::fade_grey_between`).
 - An exit press restarts the frame clock, so the fade-out runs its five frames from the press.
 
-With the toggle off the display matches retail bit for bit. The retail comparison, the films and
-the ladder all run it off.
+With the toggle off the display matches retail bit for bit. The retail comparison, the
+films and the scripted full-game playthrough all run with it off.
 
 ### Camera
 
@@ -246,17 +249,19 @@ kingdom MANs at once. See
 ### Port
 
 - **State machine.** The stepper, the clamp and the panel geometry are
-  `legaia_engine_field::map_display`. `World::pace_map_display` runs it on its own frame clock, a
-  frame every `map_display_frame_vsyncs` vsyncs with the edge word taken against the last frame's
-  pad. The smooth default adds the interactive mode's per-vsync steps between frames, and the
-  retail-faithful mode (`WorldToggles::skip_load_holds` off) holds `MAP_DISPLAY_LOAD_VSYNCS` of
-  black for the load first.
-- **Entry.** `World::tick_world_map` opens the display when the ramp completes, and while it is up
-  `World::tick` runs `tick_map_display` in place of the whole overworld arm.
-- **Actors.** The entry ramp's word stays at `0xFF` under the display, and the actor cull
-  `FUN_801D79E8` passes every actor while it is set. The draw walk's near reject reads the survey
-  camera (`World::draw_walk_camera`). Measured by the walk camera behind the display, Zora's
-  Floating Castle stands too near the eye and is lost from the map.
+  `legaia_engine_field::map_display`. `World::pace_map_display` runs it on its own frame
+  clock: one frame every `map_display_frame_vsyncs` vsyncs, with the edge word taken
+  against the last frame's pad. The smooth default adds the interactive mode's per-vsync
+  steps between frames. The retail-faithful mode (`WorldToggles::skip_load_holds` off)
+  first keeps the screen black for `MAP_DISPLAY_LOAD_VSYNCS` while the load would run.
+- **Entry.** `World::tick_world_map` opens the display when the ramp completes, and
+  while it is open `World::tick` runs `tick_map_display` in place of all the overworld
+  ticks.
+- **Actors.** The entry ramp's word stays at `0xFF` under the display, and the actor
+  cull `FUN_801D79E8` passes every actor while it is set. The draw walk's near reject
+  reads the survey camera (`World::draw_walk_camera`). If it read the walk camera behind
+  the display, Zora's Floating Castle would be too near the eye and would be missing
+  from the map.
 - **Camera.** It is a `FieldCameraFrame::WorldMapDisplay` (`camera_view::map_display_frame`): the
   walk frame's composition under the survey pose, with the curvature bend off. Both curvature
   rebuilds run under the frame's `OFY = 114`, so from mode `1` on the overworld draws six rows
@@ -302,21 +307,22 @@ frame (`lw a0,-0x878(v0)` / `jalr` at `0x801CEC2C..0x801CEC44`), and mode `4` ra
 (`ori v0,v0,0x8` at `0x801CEBB8`).
 
 In the port the scene host reads the record off PROT 0981 on a kingdom map
-(`map_display::pointer_record`, `World::install_map_pointer_source`). `World::tick_map_display`
-spawns it when `MapDisplay::pointer_alive` rises, ticks it after the display's own tick, and drops
-it at mode `4`. The port keeps the leader's heading half a turn from retail's `+0x26`, so the
-spawn takes the half turn off. The pointer draws as a field part (`World::map_pointer_part_draws`, chained into
-`active_field_fx_part_draws`), which both play hosts draw on the overworld too: the render
-dispatcher's case-5 arm (`0x8001B1A8` in `FUN_8001ADA4`) reads no overworld bit. Its mesh is all
-`F*` / `G*` packets, so it draws through the field part pass's colour half. Disc pins:
-`engine-scene-host/tests/map_display_pointer_disc.rs` and the page's
+(`map_display::pointer_record`, `World::install_map_pointer_source`).
+`World::tick_map_display` spawns it when `MapDisplay::pointer_alive` rises, ticks it
+after the display's own tick, and drops it at mode `4`. The port stores the leader's
+heading half a turn away from retail's `+0x26`, so the spawn subtracts that half turn.
+The pointer draws as a field part (`World::map_pointer_part_draws`, chained into
+`active_field_fx_part_draws`), which both play hosts draw on the overworld too: case 5
+of the render dispatcher (`0x8001B1A8` in `FUN_8001ADA4`) reads no overworld bit. Its
+mesh is all `F*` / `G*` packets, so it draws through the field part pass's colour half.
+Disc tests: `engine-scene-host/tests/map_display_pointer_disc.rs` and the page's
 `web-play/tests/map_display_pointer_page.rs`.
 
 <a id="the-pointers-ink"></a>
 
 ### Pointer blending
 
-The pointer is drawn averaged with the ground, although its script asks for additive blending (ABR
+The pointer mostly averages with the ground, although its script asks for additive blending (ABR
 `1`). The dispatcher stages the word's two blend fields apart (`0x80043504..0x8004351C`): ABR
 `<< 21` into `0x1F800030`, ABE `<< 25` into `0x1F800034`. The untextured leaves read only the ABE
 word and OR it into the packet's code byte (`lw v0,-0x2e0(t2)` / `or t8,t8,v0` at `0x800449B8` in
@@ -324,20 +330,33 @@ the kind-12 leaf, `0x80044B94` in kind 13); only the textured leaves read the AB
 page halfword. An `F*` / `G*` packet has no page, so it blends on the draw mode the chain last
 set.
 
-Retail's newest ordering table on `world_map_display_map01_retail` confirms it. The pointer is
-`0x22` / `0x2A` packets (flat, semi) whose reds are the mesh's baked face colours one depth-cue
-step down (`94` to `93`, `178` to `177`), with no `E1` among them and the textured packets around
-them leaving ABR `0`. Rasterised in chain order (`scripts/mednafen/ot-raster.py`) they are the
-dark red facets on screen. The port's colour half takes the word's ABE and not its ABR
-(`SummonPartDraw::apply_render_state_color`), so the untextured prims blend on the PSX default
-mode `0`.
+The pointer's sixteen facets are `0x22` / `0x2A` packets (flat, semi) spread over about seventy
+entries of the table, and the map's own packets lie between them. Most follow a tree or a ground
+cell, whose pages carry ABR `0`, and average. The others take the mode of the packet they follow:
+
+| Kingdom | Packet ahead of the facet | Page | Facet |
+|---|---|---|---|
+| Drake | a cloud sheet | `0x26` | added |
+| Sebucus | a light fan | `0x3F` | added |
+| Karisto | a sea shadow | `0x59`, `0x5F` | subtracted |
+
+Drawing recorded tables of the three displays with the emulator's rasteriser gives the recorded
+frames exactly (`scripts/pcsx-redux/ot-soft`).
+
+In PSX mode the port walks the same packets (`draw_mode_walk::map_display`): the effect nodes, the
+landmarks, the decorations and the ground cells of the display's tile window, each at the entry its
+leaf links it on. Each facet takes the mode of the packet drawn before it, and both hosts put that
+mode in the facet's blend word. The carts and signs are not walked, which leaves two facets of
+Sebucus's pointer added where a sign ahead of them makes retail average. Outside PSX mode the
+pointer averages. Grade `disassembly` +
+`capture`.
 
 ### Depth cue without curvature
 
-The map display removes the curvature bend but keeps the distance haze. `FUN_800271A8(0, 0)`
-empties the curvature table and nothing else: the continent still goes through the overworld
-leaves, so its depth cue and sort bucket read `SZ` as they do on the walk view, and at the survey
-camera's `SZ` the cue lifts the ground to about `0xC4`.
+The map display removes the curvature bend but keeps the distance haze.
+`FUN_800271A8(0, 0)` only empties the curvature table. The continent still goes through
+the overworld leaves, so its depth cue and sort bucket read `SZ` as they do on the walk
+view, and at the survey camera's `SZ` the cue lifts the ground to about `0xC4`.
 
 The port's frame scale carries a flag for this (`overworld_curvature::FLAT_TABLE_SCALE`), since a
 scale of `0` would also make each ground cell a field cell that paints over the decorations and

@@ -19,7 +19,7 @@
   <h4 id="retail-switch"><code>--retail</code> and <em>No enhancements</em></h4>
   <p><code>play-window --retail</code>, the <em>No enhancements</em> row of the <code>F12</code> panel and the play page's <em>No enhancements</em> box switch off everything that departs from the original game. The entries below state what this does to each setting: <em>unchanged</em> means that the setting does not affect fidelity, because it belongs to the player's machine or because it is a timing model that measures the original in both positions. Leaving the mode restores the earlier values.</p>
   <h4 id="look-and-feel">The <em>Look and feel</em> preset</h4>
-  <p>Both hosts also offer one setting over everything that changes how the game looks or plays: the launcher's and the <code>F12</code> panel's <em>Look and feel</em> row and the play page's selector of the same name (<code>legaia_engine_session::look_and_feel</code>). It reads <strong>Enhanced</strong> (every row it covers is at its first-start value), <strong>Original</strong> (the retail-faithful switch plus PSX rasterisation; the rows under it keep their values) or <strong>Custom</strong> (any other mix). The window, the sound levels and the menu colours are not part of it.</p>
+  <p>Both hosts also have one setting that covers everything that changes how the game looks or plays: the launcher's and the <code>F12</code> panel's <em>Look and feel</em> row and the play page's selector of the same name (<code>legaia_engine_session::look_and_feel</code>). It reads <strong>Enhanced</strong> (every row it covers is at its first-start value), <strong>Original</strong> (the retail-faithful switch plus PSX rasterisation; the rows under it keep their values) or <strong>Custom</strong> (any other mix). The window, the sound levels and the menu colours are not part of it.</p>
   <h4 id="picture-preset">The <em>Picture</em> preset</h4>
   <p>A second row covers the picture filters alone (texture filter, temporal AA, anti-aliasing, sharpening, colour grade, display filter): the launcher's and the <code>F12</code> panel's <em>Picture</em> row and the play page's selector (<code>legaia_engine_session::picture_preset</code>). It reads <strong>Crisp</strong> (every filter off, the first-start picture), <strong>Smooth</strong> (temporal AA, xBR textures, 20% sharpening), <strong>Scanlines</strong>, <strong>CRT</strong> (the CRT filter with CRT gamma), <strong>LCD</strong>, or <strong>Custom</strong> for any other mix. Temporal AA is read as on or off, so a stored DLSS reads as Smooth, and the upscale quality is not part of the preset.</p>
   <h3 id="host-hotkeys">Hotkeys</h3>
@@ -138,10 +138,10 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-ground-fog">Ground fog (volumetric)</h4><p class="knob-what">A drifting mist bank characters part</p><ul class="knob-facts"><li><b>Default</b> off (maturing)</li><li><b>Key or flag</b> <code>F9</code>; <code>--no-volumetric-fog</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <summary><h4 id="knob-ground-fog">Ground fog (volumetric)</h4><p class="knob-what">A drifting mist bank that characters push aside</p><ul class="knob-facts"><li><b>Default</b> off (maturing)</li><li><b>Key or flag</b> <code>F9</code>; <code>--no-volumetric-fog</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>A low drifting mist bank over the outdoor areas of the scenes that read as misty or night (never inside a door-reached room), parted by every character walking through it, with wakes that refill. It lies on the drawn ground and runs off its edges. A battle takes its field scene's bank as a thin, ankle-high haze (<a href="renderer.html#volumetric-ground-fog-enhancement">renderer: volumetric ground fog</a>).</p>
-  <p>The engine simulates it once per tick; off draws the frame without it. Presentation only: the bank reads the actors and does not write to them. Replays and the retail comparison corpus force it off.</p>
+  <p>This adds a low drifting mist over the outdoor areas of scenes that count as misty or night (never inside a room reached through a door). Characters walking through it push it aside, and it fills in again behind them. It lies on the drawn ground and runs off its edges. A battle uses its field scene's mist as a thin, ankle-high haze (<a href="renderer.html#volumetric-ground-fog-enhancement">renderer: volumetric ground fog</a>).</p>
+  <p>The engine simulates it once per tick; off draws the frame without it. This is presentation only: the mist reads the actors' positions and does not write to them. Replays and the retail comparison corpus force it off.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::volumetric_fog</code> &rarr; <code>World::toggles.volumetric_fog</code>. <strong>Off</strong> on every host while the look matures; the toggle persists. Key <code>F9</code>; <code>--no-volumetric-fog</code> disables for the session whatever the options file says; the "Ground fog" row and checkbox.</p>
     </div>
@@ -187,7 +187,7 @@
     <summary><h4 id="knob-display-filter">Display filter</h4><p class="knob-what">Imitates a screen: scanlines, a CRT, an LCD, or sharp scaling</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--display-filter</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
   <p>The display filter is the last pass, over the whole presented picture including the HUD and text (<a href="renderer-port.html#enhancements">renderer port: display filter</a>). <strong>Sharp bilinear</strong> gives crisp pixels at any scale, and equals the nearest-neighbour magnify at a whole step. <strong>Scanlines</strong> draws a brightness-following beam on each of the display's 240 lines and keeps the brightness. <strong>CRT</strong> adds an aperture-grille mask to that beam, with a slight curve, rounded corners, a vignette and a mild glow. <strong>LCD</strong> shows the pixel grid as thin gaps.</p>
-  <p>A 240-line frame is the line grid itself. A sharper frame keeps its resolution under a virtual 240-line grid. On a small picture the lines and the mask fade out to avoid shimmer.</p>
+  <p>On a 240-line frame the lines match the frame's own rows. A sharper frame keeps its resolution and gets a virtual 240-line grid. On a small picture the lines and the mask fade out to avoid shimmer.</p>
   <p>Off presents the frame without a filter. Screenshots, every capture and the retail-compare readback stay unfiltered. <code>--retail</code> and <code>pin_retail</code> force it off. Presentation only.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_display_filter</code>, persisted as <code>OptionsState::display_filter</code>. Off. <code>--display-filter off|sharp-bilinear|scanlines|crt|lcd</code> for the session; the "Display filter" row on the launcher, the <code>F12</code> panel and the play page.</p>
@@ -232,7 +232,7 @@
   <details class="knob">
     <summary><h4 id="knob-auto-quality">Automatic quality</h4><p class="knob-what">Turns the picture down where the graphics card is too slow</p><ul class="knob-facts"><li><b>Default</b> on</li><li><b>Set by</b> Launcher and <kbd>F12</kbd> row, <code>auto_quality</code></li><li><b>Under <code>--retail</code></b> never acts</li></ul></summary>
     <div class="knob-body">
-  <p>When the median frame of eight seconds misses the display's rate by a quarter and the wait is on the graphics card, the desktop window takes one step: ambient occlusion off, then 720 lines, then 480, then lamp shadows off. It never steps back up by itself, and it never writes the options it holds down. Changing one of them, or turning the row off, gives it back. The browser play page follows the same rules with a <em>Put it back</em> button.</p>
+  <p>When the median frame of eight seconds misses the display's rate by a quarter and the graphics card is the cause, the desktop window takes one step: ambient occlusion off, then 720 lines, then 480, then lamp shadows off. It does not step back up on its own, and it does not write the options it has turned down. Changing one of those options, or turning this row off, restores them. The browser play page follows the same rules with a <em>Put it back</em> button.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::auto_quality</code>, default on. The rules are <code>crates/render-kernels/src/quality_ladder.rs</code>; the window's half is <code>crates/engine-shell/src/window/auto_quality.rs</code>.</p>
     </div>
@@ -331,7 +331,7 @@
   <details class="knob">
     <summary><h4 id="knob-psx-rasterisation">PlayStation pixel look (PSX rasterisation)</h4><p class="knob-what">Native 240 lines (320&times;240 at 4:3), vertex snap, dither: on is the retail look</p><ul class="knob-facts"><li><b>Default</b> off (clean)</li><li><b>Key or flag</b> <code>--psx-render</code></li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
     <div class="knob-body">
-  <p>This selects strict PlayStation rasterisation at the display's own 320×240, magnified nearest-neighbour: the retail vertex snap, the GTE's whole units and register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). This is the one knob whose <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
+  <p>This selects strict PlayStation rasterisation at the display's own 320×240, magnified nearest-neighbour: the retail vertex snap, the GTE's whole units and register limits, the ordering-table draw order and 15-bit dither (<a href="renderer.html#psx-mode">renderer: PSX mode</a>). For this setting the <em>on</em> position is the retail one; see <a href="engine.html#two-directions">the two directions</a> below.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>Renderer::set_psx_mode</code> + <code>set_native_resolution</code>. Off. <code>--psx-render</code> or <code>LEGAIA_PSX_RENDER=1</code>; the window's <code>F12</code> <em>PlayStation pixel look</em> row; the "PlayStation pixel look" checkbox on the browser play page.</p>
     </div>
@@ -385,7 +385,7 @@
     <div class="knob-body">
   <p>During a Seru spell, a summon or a long enemy special, Cross doubles the cast's speed and Triangle skips to just ahead of its hit, and once the result has been read, to the next turn.</p>
   <p>The simulation is the same either way. A doubled display step runs two sim ticks, and a skip runs them undrawn behind a short dip to black, so damage, the random-number order, MP and spell experience match a watched cast.</p>
-  <p>A skip lands on an arm of the cast module's own phase machine about 72 vsyncs ahead of its damage store, and returns at once if a blow defeats someone.</p>
+  <p>A skip stops at a step of the cast module's own phase machine about 72 vsyncs before it stores its damage, and ends at once if a blow defeats someone.</p>
   <p>After that the hit, the numbers and a fall play at their own speed for about a second and a half after the last of them; then the rest is also run undrawn, stopping for any line of text. A second press ends that wait (<a href="cast-module.html">cast modules</a>). The two modules that read the pad, Fatal Decision and Death Game, are left out.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::cast_speed_controls</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page; off under <code>pin_retail</code> / <code>--retail</code>, in a multiplayer room and in every scripted, headless and scoring run. The "Cast speed controls" row and checkbox.</p>
@@ -417,11 +417,11 @@
   <p>The launcher's and the page's <em>Smooth motion</em> row drives four world toggles together, and <code>--no-smooth-motion</code> turns all four off. Each is <strong>on</strong> by default and off under <code>pin_retail</code> / <code>--retail</code>. Retail advances most things once a <em>game</em> frame, 15 to 30 times a second, while the port draws every vsync, and these toggles fill in the motion between.</p>
   <dl class="kv stack terms">
     <dt id="knob-smooth-walk">Smooth walk: <code>World::toggles.smooth_walk</code></dt>
-    <dd>The player's walk pays each game frame's step out a vsync at a time, so the figure moves every vsync. Retail commits the whole step once a frame (<code>16</code> units every two vsyncs in a town, <code>10</code> every three on the overworld); off does the same, and reaches a trigger tile or an encounter crossing with the frame's whole step taken.</dd>
+    <dd>Each game frame's step is divided over its vsyncs, so the player's figure moves every vsync. Retail takes the whole step once a frame (<code>16</code> units every two vsyncs in a town, <code>10</code> every three on the overworld). Off does the same, so a trigger tile or an encounter crossing is reached with the frame's whole step taken.</dd>
     <dt id="knob-smooth-map-display">Smooth map display: <code>World::toggles.smooth_map_display</code></dt>
-    <dd>The L1 map display runs every vsync at retail's speeds. The held d-pad pans a tile per five vsyncs a fifth of a tile at a time, the fades take retail's time stepped every vsync, and the pad is read every vsync. Retail draws the survey a frame every five vsyncs (twelve frames a second) and steps everything on that clock (<a href="world-map.html#map-display">world map: the map display, PROT 0981</a>); off does the same, bit for bit.</dd>
+    <dd>The L1 map display runs every vsync at retail's speeds. The held d-pad pans a tile per five vsyncs a fifth of a tile at a time, the fades last as long as retail's but step every vsync, and the pad is read every vsync. Retail draws a frame of the map every five vsyncs (twelve frames a second) and steps everything at that rate (<a href="world-map.html#map-display">world map: the map display, PROT 0981</a>); off does the same, bit for bit.</dd>
     <dt id="knob-smooth-camera">Smooth camera: <code>World::toggles.smooth_camera</code></dt>
-    <dd>Field and battle camera moves draw every vsync where retail steps them once a game frame (15 to 30 poses a second). In the field, a glide (a cutscene's scripted pan, ease or dolly) is drawn on the line to the pose the next frame stores, and the follow ease and other stepped moves draw a step behind, with the fog sheets following the drawn camera (<a href="cutscene-internals.html#smooth-camera">cutscenes: the smooth camera</a>). A battle draws one battle frame behind with every body and effect node on the same phase, each body's parts turning along the short arc between frames (<a href="battle-stage-camera.html#smooth-battle-camera">battle camera: the smooth battle camera</a>). Presentation only; off draws the stored pose, bit for bit.</dd>
+    <dd>Field and battle camera moves draw every vsync where retail steps them once a game frame (15 to 30 poses a second). In the field, a glide (a cutscene's scripted pan, ease or dolly) is drawn at points on the line to the pose the next frame stores. The follow ease and other stepped moves are drawn one step behind. The fog sheets follow the drawn camera (<a href="cutscene-internals.html#smooth-camera">cutscenes: the smooth camera</a>). A battle draws one battle frame behind with every body and effect node on the same phase, each body's parts turning along the short arc between frames (<a href="battle-stage-camera.html#smooth-battle-camera">battle camera: the smooth battle camera</a>). This is presentation only; off draws the stored pose, bit for bit.</dd>
     <dt id="knob-smooth-actors">Smooth field actors: <code>World::toggles.smooth_actors</code></dt>
     <dd>The field's bodies draw every vsync where retail steps them once a game frame. A scripted walker, an NPC's walk leg, a turn, the player's pose and every NPC's clip draw one game frame behind, stepped by the share of the frame already shown, and a follow focus pinned onto the player follows the drawn player (<a href="field-locomotion.html#smooth-actors">field locomotion: smooth field actors</a>). A placement (a warp), a half turn and a body that already moves every vsync draw live. Presentation only; off draws the stored bodies, bit for bit.</dd>
   </dl>
@@ -446,7 +446,7 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-hop-landing-guard">Ledge-hop landing guard</h4><p class="knob-what">Refuses a hop the player could not walk out of</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <summary><h4 id="knob-hop-landing-guard">Ledge-hop landing guard</h4><p class="knob-what">Refuses a hop to a place the player could not walk out of</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
 
     <div class="knob-code"><b>In the code</b>
@@ -456,9 +456,9 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-slot-quick-collect">Slot machine quick collect</h4><p class="knob-what">A Cross press banks a slot-machine win at once</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <summary><h4 id="knob-slot-quick-collect">Slot machine quick collect</h4><p class="knob-what">A Cross press collects a slot-machine win at once</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>A Cross press while the slot machine counts a win in banks the rest of the tally at once. Retail's payout state reads no pad: the tally moves on every odd frame and the caption holds for 121 frames regardless of input (<a href="minigame-slot-machine-presentation.html#port">slot machine</a>).</p>
+  <p>Pressing Cross while the slot machine counts a win adds the rest of the tally at once. Retail's payout state reads no pad: the tally moves on every odd frame and the caption holds for 121 frames regardless of input (<a href="minigame-slot-machine-presentation.html#port">slot machine</a>).</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.slot_quick_collect</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
     </div>
@@ -470,7 +470,7 @@
 
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::locomotion.leading_edge_wall_probes</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. <code>--no-edge-collision</code> disables, and with it a player can walk through gates that retail closes with walls alone, such as Octam station's lift before its attendant opens it.</p>
-  <p>This is retail's three-probe leading-edge wall footprint (<code>FUN_801cfe4c</code>'s <code>DAT_801f2214</code> table). The player stops about 47 units off a wall plane (<a href="field-locomotion.html#collision-tile">field locomotion: collision, <code>FUN_801CFE4C</code></a>). Off is the single candidate-centre test that the locomotion oracles and the breadth-first-search navigation drivers run on, which is why the <code>World</code> field itself still defaults off.</p>
+  <p>This is retail's three-probe leading-edge wall footprint (<code>FUN_801cfe4c</code>'s <code>DAT_801f2214</code> table). The player stops about 47 units off a wall plane (<a href="field-locomotion.html#collision-tile">field locomotion: collision, <code>FUN_801CFE4C</code></a>). Off is a single test at the centre of the new position. The locomotion oracles and the breadth-first-search navigation drivers use that test, so the <code>World</code> field still defaults to off.</p>
     </div>
     </div>
   </details>
@@ -480,7 +480,7 @@
 
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::npcs.solid</code>. <strong>On</strong> in <code>play-window</code> and on the browser play page. <code>--no-solid-npcs</code> disables.</p>
-  <p>Retail's actor-collision probes (<code>FUN_801cfc40</code>'s <code>DAT_801f21b4</code> table) make field NPCs solid. Placed props are solid either way; this gates the NPC arm only.</p>
+  <p>Retail's actor-collision probes (<code>FUN_801cfc40</code>'s <code>DAT_801f21b4</code> table) make field NPCs solid. Placed props are solid either way; this setting affects only NPCs.</p>
     </div>
     </div>
   </details>
@@ -548,7 +548,7 @@
   <details class="knob">
     <summary><h4 id="knob-centre-finisher-label">Centred finisher name</h4><p class="knob-what">Centres the name of a Super or Miracle Art's finishing move</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>The name of a Super or Miracle Art's finishing move is centred under the action. Retail measures one fixed name ("Vulture Blade") first and re-measures only names its arts table holds, so a finisher's name starts where that name would and is off centre.</p>
+  <p>The name of a Super or Miracle Art's finishing move is centred under the action. Retail measures one fixed name ("Vulture Blade") first and re-measures only names its arts table holds, so a finisher's name starts at the position of that fixed name and is off centre.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.centre_finisher_label</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
     </div>
@@ -560,7 +560,7 @@
 
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>OptionsState::retail_static_window</code> &rarr; <code>StaticObjectWindow::retail_windowing</code>. <strong>On</strong>. The launcher's and the page's "Original prop culling" row.</p>
-  <p>This is retail's windowed static-object list (<code>FUN_801D7B50</code>). A <code>.MAP</code> placement handled by the sub-area window sweep draws only while the camera's latched region box holds it. It is on because it is retail behaviour and because the props it leaves out are other rooms' scenery. Off draws every placement for the whole map (<a href="field-locomotion.html">field locomotion</a>).</p>
+  <p>This is retail's windowed static-object list (<code>FUN_801D7B50</code>). A <code>.MAP</code> placement handled by the sub-area window sweep draws only while it is inside the camera's stored region box. It is on because it is retail behaviour and because the props it leaves out belong to other rooms. Off draws every placement for the whole map (<a href="field-locomotion.html">field locomotion</a>).</p>
     </div>
     </div>
   </details>
@@ -592,8 +592,8 @@
   <details class="knob">
     <summary><h4 id="knob-heal-numbers">Heal numbers</h4><p class="knob-what">A green number over a healed character</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--heal-numerals</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>A battle restore shows a green number (the damage sheet's digits under a green tint) over its patient: an item's HP / MP / revive arm, the Life and Magic Grail ticks, the Lost Grail's Final Heal, the AI companion's heal and a heal cast.</p>
-  <p>Retail shows none of these. The applier and the healing modules push nothing onto the damage-number ring, as filmed on a Healing Berry. With this off, only the HP figure counts up (<a href="battle-hud.html">battle HUD</a>). Kiss of Death's <code>1</code>, the poison tick and the fatal-decision heal are retail's own numbers and are shown either way. Presentation only.</p>
+  <p>When a character is healed in battle, a green number (the damage sheet's digits with a green tint) appears over them: for an item that restores HP or MP or revives, the Life and Magic Grail ticks, the Lost Grail's Final Heal, the AI companion's heal and a healing spell.</p>
+  <p>Retail shows none of these. Its healing code adds nothing to the damage-number ring, as seen in a film of a Healing Berry. With this off, only the HP figure counts up (<a href="battle-hud.html">battle HUD</a>). Kiss of Death's <code>1</code>, the poison tick and the fatal-decision heal are retail's own numbers and are shown either way. Presentation only.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.heal_numerals</code>. Off; always off under <code>pin_retail</code> / <code>--retail</code>. <code>--heal-numerals</code> enables; the launcher's and <code>F12</code>'s Heal numbers row; the same-named box on the browser play page; remembered on both.</p>
     </div>
@@ -602,7 +602,7 @@
   <details class="knob">
     <summary><h4 id="knob-arts-saved-list">Saved-chain Arts list</h4><p class="knob-what">The Arts command opens a saved-chain list</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--arts-saved-list</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>The command ring's Arts arm opens the port's saved-chain list instead of retail's per-press directional input (<a href="battle-round-loop.html">battle round loop</a>). The directional entry still opens during the sparring tutorial, whose drill is checked on the entry's own buffer, and when no chain is saved. Not retail.</p>
+  <p>The Arts entry of the command ring opens the port's saved-chain list instead of retail's per-press directional input (<a href="battle-round-loop.html">battle round loop</a>). The directional entry still opens during the sparring tutorial, whose exercise is checked in the entry's own buffer, and when no chain is saved. Not retail.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.arts_saved_list</code>. Off; off under <code>pin_retail</code>. <code>play-window --arts-saved-list</code> (the launcher's Saved-chain Arts list row) or <code>LEGAIA_ARTS_SAVED_LIST=1</code> on a native session; the "Saved-chain Arts list" checkbox on the browser play page; remembered on both.</p>
     </div>
@@ -613,7 +613,7 @@
     <div class="knob-body">
   <p>A monster's single-target attack goes to the lowest-HP living party member instead of retail's uniform random pick. The faithful pick is still rolled in full, so the random-number stream is unchanged (<a href="battle-round-loop.html">battle round loop</a>). Not retail.</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's and the browser play page's Smarter monsters row.</p>
+  <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's and the browser play page's Smarter monsters row. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>
@@ -658,7 +658,7 @@
     <div class="knob-body">
   <p>Scales each monster's EXP reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--exp-scale</code> arithmetic (<a href="gameplay-tweaks.html#exp-rate">gameplay tweaks: EXP rate</a>).</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.exp_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--exp-rate MULT</code>; the launcher's EXP rate row; the "EXP rate" selector on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.exp_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--exp-rate MULT</code>; the launcher's EXP rate row; the "EXP rate" selector on the browser play page. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>
@@ -667,7 +667,7 @@
     <div class="knob-body">
   <p>Scales each monster's gold reward, <code>0.5x</code> to <code>5x</code>, with the patcher's <code>--gold-scale</code> arithmetic (<a href="gameplay-tweaks.html#gold-rate">gameplay tweaks: Gold rate</a>).</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.gold_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--gold-rate MULT</code>; the launcher's Gold rate row; the "Gold rate" selector on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.gold_rate_permille</code>. <code>1x</code>; <code>1x</code> under <code>pin_retail</code>. <code>--gold-rate MULT</code>; the launcher's Gold rate row; the "Gold rate" selector on the browser play page. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>
@@ -681,7 +681,7 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-tetsu-spar-fix">Tetsu spar order fix</h4><p class="knob-what">A spar fought early no longer strands a quest</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-tetsu-spar-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
+    <summary><h4 id="knob-tetsu-spar-fix">Tetsu spar order fix</h4><p class="knob-what">A spar fought early no longer blocks a quest</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-tetsu-spar-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
   <p>In <code>town01</code> a field script reads flag <code>0x20C</code> as set once the spar (<code>0x20B</code>) and the measuring (<code>0x227</code>) both are, so a spar fought before the measuring still lets the hunters return to Rim Elm (<a href="gameplay-tweaks.html#tetsu-spar-fix">gameplay tweaks: Tetsu spar order fix</a>).</p>
     <div class="knob-code"><b>In the code</b>
@@ -701,7 +701,7 @@
   <details class="knob">
     <summary><h4 id="knob-jewel-fix">Boss casts respect jewels</h4><p class="knob-what">Boss cinematic casts honour jewels and guards</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--jewel-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>The boss cinematic casts roll the respecting wrapper, so elemental jewels and guards apply, the patcher's <code>--jewel-fix</code> (<a href="gameplay-tweaks.html#jewel-fix">gameplay tweaks: Boss casts respect jewels</a>). Not retail.</p>
+  <p>The boss cinematic casts use the damage routine that takes elemental jewels and guards into account, the patcher's <code>--jewel-fix</code> (<a href="gameplay-tweaks.html#jewel-fix">gameplay tweaks: Boss casts respect jewels</a>). Not retail.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.jewel_fix</code>. Off; off under <code>pin_retail</code>. <code>--jewel-fix</code>; the launcher's Boss casts respect jewels row; the same-named box on the browser play page.</p>
     </div>
@@ -710,7 +710,7 @@
   <details class="knob">
     <summary><h4 id="knob-freeze-guard">Battle freeze guard</h4><p class="knob-what">Re-seeds a stuck HP readout</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-hp-readout-guard</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>This re-seeds a party HP readout that differs from live HP with nothing pending. The battle's wait on that readout, the state-<code>0x51</code> park, can then no longer become a softlock (<a href="gameplay-tweaks.html#freeze-guard">gameplay tweaks: Battle freeze guard</a>). It changes nothing while retail's readout invariant holds.</p>
+  <p>This re-seeds a party HP readout that differs from live HP with nothing pending. The battle's wait on that readout, in state <code>0x51</code>, can then no longer become a softlock (<a href="gameplay-tweaks.html#freeze-guard">gameplay tweaks: Battle freeze guard</a>). It changes nothing while retail's readout invariant holds.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.hp_readout_guard</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-hp-readout-guard</code> disables; the launcher's Battle freeze guard row; the same-named box on the browser play page.</p>
     </div>
@@ -719,7 +719,7 @@
   <details class="knob">
     <summary><h4 id="knob-stone-scale-fix">Stoned foes keep their size</h4><p class="knob-what">A Stoned monster returns at full size</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Key or flag</b> <code>--no-stone-scale-fix</code></li><li><b>Under <code>--retail</code></b> off</li></ul></summary>
     <div class="knob-body">
-  <p>When Iota leaves, a Stoned monster returns at its normal render scale. Retail's restore stores no scale and leaves it at the very small size arm 9 gave it (<a href="gameplay-tweaks.html#stone-scale-fix">gameplay tweaks: Stoned foes keep their size</a>). Changes nothing on a cast with no Stoned monster.</p>
+  <p>When Iota leaves, a Stoned monster returns at its normal render scale. Retail's restore stores no scale and leaves it at the very small size that arm 9 of the cast gave it (<a href="gameplay-tweaks.html#stone-scale-fix">gameplay tweaks: Stoned foes keep their size</a>). Changes nothing on a cast with no Stoned monster.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.stone_scale_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-stone-scale-fix</code> disables; the launcher's Stoned foes keep their size row; the same-named box on the browser play page.</p>
     </div>
@@ -755,7 +755,7 @@
   <details class="knob">
     <summary><h4 id="knob-battle-tuning">Battle tuning</h4><p class="knob-what">Enemy strength, enemy attack count, Spirit AP, AP from damage, Seru catch rate</p><ul class="knob-facts"><li><b>Default</b> retail: <code>1x</code>, <code>1x</code>, <code>32</code>, <code>100</code>, each Seru's own</li><li><b>Key or flag</b> <code>--enemy-stat-scale</code>, <code>--enemy-attack-count</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code></li><li><b>Under <code>--retail</code></b> retail</li></ul></summary>
     <div class="knob-body">
-  <p>Five sliders. Each is one scale at its reader with the patcher's arithmetic for the same flag (<a href="gameplay-tweaks.html#battle-tuning">gameplay tweaks: Battle tuning</a>).</p>
+  <p>Five sliders. Each scales its value where the game reads it, with the patcher's arithmetic for the same flag (<a href="gameplay-tweaks.html#battle-tuning">gameplay tweaks: Battle tuning</a>).</p>
   <div class="table-wrap">
   <table class="data-table stack">
     <thead><tr><th>Launcher row</th><th>Field</th><th>Flag</th><th>Retail value</th></tr></thead>
@@ -769,7 +769,7 @@
   </table>
   </div>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance">Default retail, held there by <code>pin_retail</code>. The launcher's Battle tuning group; the play page's Battle tuning panel.</p>
+  <p class="provenance">Default retail, held there by <code>pin_retail</code>. The launcher's Battle tuning group; the play page's Battle tuning panel. The value a new game starts with; a run in play has <a href="run-rules.html#one-value-for-each-setting">its own</a>.</p>
     </div>
     </div>
   </details>
@@ -827,17 +827,17 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-quick-save">Quick save and quick load</h4><p class="knob-what">One key writes the running game to one slot; another lands it</p><ul class="knob-facts"><li><b>Default</b> available; off in retail mode</li><li><b>Set by</b> <code>PgUp</code> / <code>PgDn</code></li></ul></summary>
+    <summary><h4 id="knob-quick-save">Quick save and quick load</h4><p class="knob-what">One key saves the running game to one slot; another loads it</p><ul class="knob-facts"><li><b>Default</b> available; off in retail mode</li><li><b>Set by</b> <code>PgUp</code> / <code>PgDn</code></li></ul></summary>
     <div class="knob-body">
   <p>One key saves the running game to a single slot and another loads it, on both play hosts. It is a port enhancement with no retail counterpart.</p>
-  <p>The slot holds an engine session save - an <a href="engine.html#the-lgsf-save-format">LGSF</a> file with its resume trailer, the file the <code>F12</code> Tools page and the play page's <em>Export session</em> write - and a load works the same way as a dropped or imported save. The two hosts differ only in where the slot is stored: the native window's saves folder (<code>quicksave.lgsf</code>), the page's browser save store.</p>
+  <p>The slot stores an engine session save, which is an <a href="engine.html#the-lgsf-save-format">LGSF</a> file with its resume trailer. The <code>F12</code> Tools page and the play page's <em>Export session</em> write the same kind of file, and a load works the same way as a dropped or imported save. The two hosts differ only in where the slot is stored: the native window's saves folder (<code>quicksave.lgsf</code>), the page's browser save store.</p>
   <p>A press is refused, with a notice saying why, in these cases (<code>quick_refusal</code>):</p>
   <ul class="bullets">
     <li>in the original-game mode (<code>--retail</code>, the page's No enhancements), where no port feature reaches the game;</li>
     <li>in an ironman run, whose one save is the card's autosave;</li>
     <li>in a multiplayer room, and during a movie;</li>
     <li>with the pause menu open, or on another host screen (game over, the run-rules and Boss Rush screens, a naming prompt);</li>
-    <li>during a fight, and for a save while a committed fight has yet to begin;</li>
+    <li>during a fight, and, for a save, when a fight has been triggered but has not started;</li>
     <li>on the title, for a save, because there is no game to write. A load works there.</li>
   </ul>
     <div class="knob-code"><b>In the code</b>
@@ -852,7 +852,7 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-quality-step-down">Quality step-down on the play page</h4><p class="knob-what">On missed cadence, sheds enhancements and scales the canvas</p><ul class="knob-facts"><li><b>Default</b> armed</li><li><b>Set by</b> The <em>Automatic quality</em> box; <code>?autoquality=0</code> unarms it</li></ul></summary>
+    <summary><h4 id="knob-quality-step-down">Quality step-down on the play page</h4><p class="knob-what">When frames are missed, turns enhancements off and scales the canvas</p><ul class="knob-facts"><li><b>Default</b> armed</li><li><b>Set by</b> The <em>Automatic quality</em> box; <code>?autoquality=0</code> unarms it</li></ul></summary>
     <div class="knob-body">
   <p>When frames are missed for a sustained time, the page turns enhancements off and scales the 3D canvas, for the session only. It does not write any option, and it does not act under retail or PSX rasterisation (<a href="browser-host.html#quality-step-down">browser host: the quality step-down, <code>play-quality-ladder.js</code></a>).</p>
     <div class="knob-code"><b>In the code</b>
@@ -867,9 +867,9 @@
   <p>These differ from the original and cannot be switched off.</p>
 
   <details class="knob">
-    <summary><h4 id="knob-solo-spar">Solo Tetsu spar</h4><p class="knob-what">Seats Vahn alone in the sparring tutorial</p><ul class="knob-facts"><li><b>In the original</b> No override; the story's party is Vahn alone there</li></ul></summary>
+    <summary><h4 id="knob-solo-spar">Solo Tetsu spar</h4><p class="knob-what">Vahn fights the sparring tutorial alone</p><ul class="knob-facts"><li><b>In the original</b> No override; the story's party is Vahn alone there</li></ul></summary>
     <div class="knob-body">
-  <p>The sparring tutorial is fought by Vahn alone, even when the field party has more members. They return with the return to the field. Retail has no such override, because the story's party is Vahn alone at that point, so with the retail party this changes nothing (<a href="battle.html">battle: the sparring tutorial prompt machine, overlay 967</a>).</p>
+  <p>The sparring tutorial is fought by Vahn alone, even when the field party has more members. They come back when the fight ends and the field returns. Retail has no such override, because the story's party is Vahn alone at that point, so with the retail party this changes nothing (<a href="battle.html">battle: the sparring tutorial prompt machine, overlay 967</a>).</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::sparring_fight_pending</code>. <strong>On</strong>, not a knob.</p>
     </div>
@@ -890,14 +890,14 @@
 
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::roll_block</code>. <strong>On</strong>, not a knob.</p>
-  <p>Mystic Shield does not shake the controller when vibration is Off. Retail's arm writes its controller jolt without the vibration test that every other battle rumble makes (<code>0x801ECAC8..0x801ECAF8</code>), so there it shakes the pad even when the row is Off. Haptics only.</p>
+  <p>Mystic Shield does not shake the controller when vibration is Off. Retail's arm writes its controller jolt without the vibration test that every other battle rumble makes (<code>0x801ECAC8..0x801ECAF8</code>), so in retail the pad shakes even when the row is Off. This affects vibration only.</p>
     </div>
     </div>
   </details>
   <details class="knob">
     <summary><h4 id="knob-minigame-escape">Leaving a minigame with Start</h4><p class="knob-what">One exit shared by all five minigames</p><ul class="knob-facts"><li><b>In the original</b> A different control in a different overlay per game</li></ul></summary>
     <div class="knob-body">
-  <p>Start leaves any of the five mode-24 minigames. In Baka Fighter this applies from the player select on, because Start begins the game on the attract card. Retail quits each game through its own overlay's state machine, with a different control per game, and only some of those arms are ported, so this exit is shared by all of them (<a href="engine.html#leavable">below</a>). Each game's own <code>exit_*</code> runs, so the cash-out, leg report or point bank match a deliberate exit.</p>
+  <p>Start leaves any of the five mode-24 minigames. In Baka Fighter this applies from the player select on, because Start begins the game on the attract card. Retail quits each game through its own overlay's state machine, with a different control per game, and only some of those exits are ported, so all five share this one (<a href="engine.html#leavable">below</a>). Each game's own <code>exit_*</code> runs, so the cash-out, leg report or point bank match a deliberate exit.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::poll_minigame_escape</code>. <strong>On</strong>, not a knob.</p>
 
@@ -911,10 +911,10 @@
 <section class="doc-section" id="for-contributors">
   <h2>How the retail switch works in the code</h2>
   <p>This part is for contributors who add a setting or write a comparison against the original.</p>
-  <p>Settings live in three places: the persisted options (<code>OptionsState</code>, the file <code>legaia-options.toml</code>), the world's toggles (<code>WorldToggles</code>, reached as <code>World::toggles</code>) and the native window's launch flags. Each has one function that sets its share to retail and one that reads back what is off it:</p>
+  <p>Settings live in three places: the persisted options (<code>OptionsState</code>, the file <code>legaia-options.toml</code>), the world's toggles (<code>WorldToggles</code>, reached as <code>World::toggles</code>) and the native window's launch flags. Each has one function that sets its values to retail and one that reports which values differ from retail:</p>
   <div class="table-wrap">
   <table class="data-table stack">
-    <thead><tr><th>Where</th><th>Sets it to retail</th><th>Reads what is off retail</th></tr></thead>
+    <thead><tr><th>Where</th><th>Sets it to retail</th><th>Reports what differs from retail</th></tr></thead>
     <tbody>
       <tr><td>Persisted options</td><td><code>OptionsState::pin_retail</code></td><td><code>OptionsState::retail_deviations</code></td></tr>
       <tr><td>World toggles</td><td><code>WorldToggles::pin_retail</code></td><td><code>WorldToggles::retail_deviations</code></td></tr>
@@ -924,12 +924,12 @@
   </div>
   <p><code>play-window --retail</code> turns every enhancement off and applies both pins for the session, writing nothing back: the options pin, and the world pin through the session switch set both hosts share (<code>legaia_engine_session::session_switches::SessionSwitches::apply</code>, which the browser's retail mode calls too). <code>--dynamic-lighting</code> beside it keeps enhanced lighting on (the retail-compare enhanced smoke tier); the flags that force a single enhancement, tweak or tuning value (<code>--no-ssao</code>, <code>--smart-monsters</code>, <code>--exp-rate</code> and the rest of that family) conflict with it.</p>
   <p>Both hosts also take it live. The page's <em>No enhancements</em> box and the window's <code>F12</code> row of that name pin or release the options mid-game and re-apply the launch's switch set with <code>retail</code> flipped; the page's tweak boxes and the window's tweak rows re-apply it with the switch changed.</p>
-  <p>Released, the set gives back exactly what the pin lowered: the launch switches return to their launch values, and the two port guards no switch carries (the hop landing guard, the off-axis battle entry) return to the engine default (<code>retail_released_returns_every_switch_it_lowered</code>).</p>
-  <p>The window logs <code>WorldToggles::retail_deviations</code> once the launch has landed, and under <code>--retail</code> the list is empty. The retail-compare image child also runs under <code>--retail</code>, so an enhancement added to <code>LaunchFidelity::retail</code> is automatically off in that comparison.</p>
+  <p>When the mode is turned off, everything the pin changed is restored: the launch switches return to their launch values, and the two port guards that have no switch (the hop landing guard, the off-axis battle entry) return to the engine default (<code>retail_released_returns_every_switch_it_lowered</code>).</p>
+  <p>The window logs <code>WorldToggles::retail_deviations</code> once the launch has finished, and under <code>--retail</code> the list is empty. The retail-compare image child also runs under <code>--retail</code>, so an enhancement added to <code>LaunchFidelity::retail</code> is automatically off in that comparison.</p>
   <h3 id="no-environment-reads">Environment variables</h3>
   <p>Engine code does not read environment variables for gameplay switches, because a <code>wasm32</code> build has no process environment and the browser could not set them. A native session copies its environment switches onto <code>WorldToggles</code> in one place (<code>legaia_engine_session::native::apply_env_world_toggles</code>, on every native session open); the play page has a setter for each player-facing one (<code>set_battle_frame_cadence</code>, <code>set_arts_saved_list</code>, <code>set_smart_monsters</code>, <code>set_world_map_markers</code>).</p>
   <p>The frame-cost measurement switches (<code>LEGAIA_BATTLE_FRAME_SPAN</code>, <code>LEGAIA_BATTLE_POLY_COST</code>, <code>LEGAIA_BATTLE_PARTY_STEP</code>, <code>LEGAIA_BATTLE_GPU_COST</code>, <code>LEGAIA_BATTLE_POLY_SOURCE</code>, <code>LEGAIA_BATTLE_CD_TIMING</code>, <code>LEGAIA_FIELD_FRAME_COST</code>, <code>LEGAIA_FISHING_FRAME_COST</code>) have no page setter: the page runs each at its <code>WorldToggles::new</code> value. Tier 15 of the <a href="../tooling/host-drift.html#tiers">host-drift gate</a> fails on a new environment read in an engine crate.</p>
-  <p>A bare <code>World</code> is not set to retail. <code>WorldToggles::new</code> holds every <code>World::toggles</code> knob at its listed default (the photosensitivity slew, the entry pulse, the load-hold skip, the immediate pad, the smooth walk and map display and the default-on tweaks among them), so that a host without options support still gets the defaults. A headless comparison against retail has to call <code>pin_retail</code>.</p>
+  <p>A bare <code>World</code> is not set to retail. <code>WorldToggles::new</code> sets every <code>World::toggles</code> knob to its listed default (the photosensitivity slew, the entry pulse, the load-hold skip, the immediate pad, the smooth walk and map display and the default-on tweaks among them), so that a host without options support still gets the defaults. A headless comparison against retail has to call <code>pin_retail</code>.</p>
 
 </section>
 

@@ -2,6 +2,7 @@
 //! frame it wipes from, and handing each frame's screen prims to the redraw.
 
 use super::*;
+use legaia_engine_core::world::IntroPicture;
 
 impl PlayWindowApp {
     /// Arm, advance or drop the field-to-battle intro emitter so it tracks the
@@ -33,6 +34,9 @@ impl PlayWindowApp {
             match step_battle_intro(&self.session.host, &mut self.battle_intro, false, widen) {
                 BattleIntroStep::Idle { .. } => {
                     self.battle_intro_vram = None;
+                    if self.session.host.world.intro_picture() == IntroPicture::Live {
+                        self.intro_held = None;
+                    }
                     return (None, Vec::new());
                 }
                 BattleIntroStep::Pending => return (self.battle_intro.take(), Vec::new()),
@@ -98,6 +102,7 @@ impl PlayWindowApp {
         renderer: &legaia_engine_render::Renderer,
         target: legaia_engine_render::RenderTarget<'_>,
         base: Option<&psx_tim::Vram>,
+        held: Option<(legaia_engine_render::CaptureImage, f32)>,
     ) -> Option<legaia_engine_render::UploadedVram> {
         let intro = intro?;
         let base = base?;
@@ -107,6 +112,7 @@ impl PlayWindowApp {
             renderer,
             target,
             base,
+            held,
             |img| {
                 // `LEGAIA_DIAG_INTRO_CAPTURE=<png>`: the frame the intro
                 // landed, as read back - what its styles will sample.

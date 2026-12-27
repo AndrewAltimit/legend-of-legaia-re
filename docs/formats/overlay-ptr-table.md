@@ -15,14 +15,14 @@ Implementation: `crates/overlay-images/src/overlay_ptr_table.rs`.
                         ; a `jr ra; nop` stub or a leading ASCII string)
 ```
 
-The pointer-table length `N` ranges from 4 to 64. Tables come in three shapes:
+The pointer-table length `N` ranges from 4 to 64. There are three kinds of table:
 - Function entry-point tables - small, monotonic; one slot per public function.
 - Switch dispatch tables - larger, repeating; emitted by the C compiler for `switch(x)` over a dense integer range.
 - Per-mode actor vtables - small alphabet of 3 distinct values across N slots.
 
 ## Detection
 
-Two checks produce zero overlap with already-named formats:
+Two checks are enough to match no entry of a known format:
 
 1. The first u32 is in `0x801C0000..=0x801FFFFF` (the overlay window).
 2. The run of consecutive overlay-pointer u32s is between 4 and 64 long.
@@ -34,14 +34,13 @@ We do not require monotonicity - switch dispatch tables legitimately contain rep
 All matches cluster in the `0900..=0968_xxx_dat` PROT range - sized 14 KB to 160 KB. Pointer-range distribution:
 
 - 30 entries: `0x801F6Axx`–`0x801F71xx` cluster (small function-entry tables, monotonic, 5–14 entries).
-- 12 entries: `0x801F84xx+` cluster (some monotonic, some switch dispatch with repeating handlers).
+- 12 entries: `0x801F84xx+` cluster (some ascending, some switch tables with repeated handlers).
 
 A handful of entries in the same band lead with a NUL-padded ASCII title string instead (so the detector's first-word test does not match them); the pointer table follows the title in 0924/0927, while 0907 goes straight to code. The title is the
 battle special-attack name the overlay stages, not a song: `0907_xxx_dat.BIN` "Hell's Music"
 is **Nighto's summon stager** (capture-pinned on the spell-`0x85` slot of the summon loader's
 `903..=913` range; the name also appears in the SCUS spell table - `Hell's Music|Kill or confuse
-enemy.` - and in `summon.dat`'s attack-name records, exactly parallel to Gimard's `Burning
-Attack`). It is not a "Disco King" dance song: the dance overlay (0980)
+enemy.` - and in `summon.dat`'s attack-name records, like Gimard's `Burning Attack`). It is not a "Disco King" dance song: the dance overlay (0980)
 contains zero slot-B loader callsites - its music is sequenced BGM via the sound streaming
 loader. `0924_xxx_dat.BIN` "Ultimate Rave" and `0927_xxx_dat.BIN` "Dark Eclipse" are the same
 attack-titled, stager-shaped family (part-spawn call census matches the pinned stagers). Their

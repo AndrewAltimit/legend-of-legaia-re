@@ -65,7 +65,7 @@ All offsets are file-relative.
 
 | Offset | Size | Field | Meaning | Confidence |
 |---|---|---|---|---|
-| `+0x00` | u32 | `desc_off` | Descriptor-table offset. Also reads as a type-0 streaming chunk header `(0x00<<24)\|size`, which is how streaming-format walkers skip the head | Confirmed |
+| `+0x00` | u32 | `desc_off` | Descriptor-table offset. Also reads as a type-0 streaming chunk header `(0x00<<24)\|size`, so streaming-format walkers skip the head | Confirmed |
 | `+0x04` | u32 | `clut_a_off` | Offset of texture block A inside `record[0]`'s **decoded** output | Confirmed |
 | `+0x08` | u32 | `clut_b_off` | Offset of texture block B inside `record[0]`'s decoded output | Confirmed |
 | `+0x0C` | u32 | `budget` | `record[0]` decoded size (LZS output-byte budget) | Confirmed |
@@ -141,7 +141,7 @@ with the **raw in-RAM TOC index** `char_id + 0x360` - extraction entry `char_id 
 
 The offsets are the live-traced `FUN_800558FC` reads (see
 [`character-mesh.md` § Battle form](character-mesh.md#battle-form---assembled-from-the-player-files))
-and equal the TOC `start_lba × 0x800` of extraction 863..866 exactly.
+and equal the TOC `start_lba × 0x800` of extraction 863..866.
 
 `FUN_80052FA0` is the per-character **assembler**. It LZS-decodes `record[0]` and its sub-records
 into the battle party palette (rows 481..483), decodes the five equipment-selected sections, and
@@ -197,7 +197,7 @@ the retail disc:
 padding. The value does not come from the header. `FUN_80052770` opens each file with a fixed 16-sector
 prologue read - `FUN_800559EC(…, 0x8000)` → `FUN_8003E800(dst, 0x10, 1)` loads the first `0x10`
 sectors (header + `record[0]` + descriptor table) before the slot region is streamed - so `0x8000` is a constant in the loader. `legaia_actor_formats::battle_data_pack` reaches the same base
-by probing sector boundaries until every slot's `dec_size` prefix reads sane.
+by probing sector boundaries until every slot has a plausible `dec_size` prefix.
 
 ## Descriptor table
 
@@ -219,7 +219,7 @@ entries** - Gala (0865):
 69 68 67 66 | 00
 ```
 
-Terra (0866) carries only five `id = 0` entries - no variant slots.
+Terra (0866) has only the five `id = 0` entries, so she has no slots for other equipment.
 
 The slot ids are equippable item ids - the [item-name table](item-table.md) id space, the
 same ids the [equipment stat table](equipment-table.md) indexes. The five sections are the
@@ -232,22 +232,22 @@ match. An `id = 0` entry supplies the section's **default** when nothing matched
 section counter (`ghidra/scripts/funcs/80052770.txt`; the `*0x414 + -0x7ff7b762` read is record
 `+0x196`).
 
-Vahn's file (0863) carries a body section (`0x43` Hunter Clothes … `0x4A`), a head section, a
+Vahn's file (0863) has a body section (`0x43` Hunter Clothes … `0x4A`), a head section, a
 weapon section (`0x22` Survival Knife … plus `0xBA`), a Ra-Seru weapon section (`0x01..0x09` Meta
 tiers) and a footwear section, each with its `id = 0` fallback. In a full-party battle save with
-Vahn wearing Hunter Clothes / Survival Knife / Ra-Seru Meta, the assembled battle mesh's vertex
-pools byte-match exactly the `id = 0x43`, `0x22` and `0x01` sections, and the defaults for the
+Vahn wearing Hunter Clothes / Survival Knife / Ra-Seru Meta, the assembled battle mesh's
+vertex pools byte-match the `id = 0x43`, `0x22` and `0x01` sections, and the defaults for the
 unequipped slots - see
 [`character-mesh.md` § Battle form](character-mesh.md#battle-form---assembled-from-the-player-files).
 
 The section index does not always mean the same kind of equipment. Sections 0 (body), 1 (head) and 4 (footwear)
-agree across Vahn, Noa and Gala. Vahn and Gala carry generic weapons in section 2 and Ra-Seru
+agree across Vahn, Noa and Gala. Vahn and Gala have generic weapons in section 2 and Ra-Seru
 tiers in section 3; **Noa has the two reversed** (section 2 = Ra-Seru Terra
 `$1..$8`, section 3 = the Fangs / Feral / club / nail family). The files follow the character
 record: section `k` is matched against record byte `+0x196 + k` (`FUN_80052770` case 4,
 `lbu v1,0x75E(v0)` at `0x800529D0` off `0x80084140 + (char - 1) * 0x414 + k`), and Noa's record
-keeps her Ra-Seru in byte 2 and her weapon in byte 3. The two per-character halfword tables in
-`SCUS_942.54` say so: weapon byte `0x8007B42C` = `2, 3, 2`, Ra-Seru byte `0x8007B424` = `3, 2, 3`
+keeps her Ra-Seru in byte 2 and her weapon in byte 3. The two per-character halfword
+tables in `SCUS_942.54` confirm this: weapon byte `0x8007B42C` = `2, 3, 2`, Ra-Seru byte `0x8007B424` = `3, 2, 3`
 ([`field-menu.md`](../subsystems/field-menu.md), [`save-record.md`](save-record.md)).
 
 <a id="every-section-is-bone-geometry---the-item-is-not-its-own-object"></a>
@@ -266,11 +266,12 @@ Equipment is part of the body mesh. A section's slot holds whole skeleton bone o
 Armour behaves the same way and can make an object *smaller*: Hunter Clothes (`0x43`) takes Vahn's
 torso from 79 vertices to 64. The armour replaces the bare body part, and a full endgame set replaces ten of his fifteen bone objects.
 
-Two readings that look right and are not:
+Two common mistakes:
 
-- Comparing vertex positions does not find the added geometry, because the equipped hand shares as
-  few as one vertex position with the bare hand. A radius envelope does: the centroid of the bare object's vertices plus its reach, with equipped
-  primitives classified by whether their corners fall outside it. That leaves 4-31 primitives
+- Comparing vertex positions does not find the added geometry, because the equipped hand
+  shares as few as one vertex position with the bare hand. A radius test works better:
+  take the centroid of the bare object's vertices and its reach, and classify each
+  equipped primitive by whether its corners fall outside. That leaves 4-31 primitives
   straddling the boundary per weapon, which belong to both hand and weapon.
   Presentation aid
   [`equip_diff`](../../crates/actor-formats/src/battle_char_assembly/equip_diff.rs).
@@ -286,30 +287,32 @@ Two readings that look right and are not:
 
 An item can be separated by the primitive's CLUT word (`cba`): a weapon is drawn from its own palette
 column, and across all 81 section-2 / section-3 records **no primitive mixes the two**. The
-item is an exact primitive subset of the bone object, selected by material.
+item is therefore a subset of the bone object's primitives, selected by material.
 
-Geometry alone is not enough. Connectivity splits Gala's and most of Noa's weapons off
-cleanly but not Vahn's, which weld to the fist at the grip aperture. The joint shows which palette group is which: a TMD object is authored about its own bone origin, so the flesh
-half always reaches the origin and the held item never does.
+Geometry alone is not enough. Connectivity separates Gala's and most of Noa's weapons but
+not Vahn's, which share vertices with the fist where it grips the weapon. The joint shows
+which palette group is which: a TMD object is modelled around its own bone origin, so the
+flesh part always reaches the origin and the held item never does.
 
 Classes over the 81 held-item records
 ([`equip_item`](../../crates/actor-formats/src/battle_char_assembly/equip_item.rs)):
 
 | Class | Records | Shape |
 |---|---:|---|
-| `own-object` | 6 | The item is already its own `0xFE` object - retail shipped the split. |
+| `own-object` | 6 | The item is already a separate `0xFE` object in the retail file. |
 | `separate` | 21 | Own connected component, **zero** shared vertices. Lossless. |
 | `welded` | 53 | Palette subset joined at the grip rim; 3-64 shared welded vertices. |
 | `fused` | 1 (+51 armour) | No material boundary: the section's whole contribution, item and host together. The one held-item case is Noa's first Ra-Seru armband (single palette across the object). |
 
-A `welded` cut is exact at primitive level but the exported item has an **open grip**: the shaft
-inside the closed fist was never modelled, so Vahn's Great Axe comes out with a visibly
-interrupted haft. The disc has no geometry there, so an exporter should report the gap.
+A `welded` cut is exact at primitive level but the exported item has an **open grip**: the
+shaft inside the closed fist was never modelled, so Vahn's Great Axe is exported with a
+visible gap in the shaft. The disc has no geometry there, so an exporter should report the gap.
 
 Sections 0 / 1 / 4 (body, head, feet) have no separable item. They carry no surplus object
-(`nobj == attach_count` in all 51 records), and their palette groups separate body from trim. Every one of the 51, and the single-palette armband,
-exports as `fused` - the section's whole contribution to the assembly
-(`AssembledCharacter::section_of`), with the class in the file's root name. This is a choice of completeness over separation. It is keyed on the section rather than on a diff against the
+(`nobj == attach_count` in all 51 records), and their palette groups separate body from trim. All
+51, and the single-palette armband, are exported as `fused`: the section's whole
+contribution to the assembly (`AssembledCharacter::section_of`), with the class in the
+file's root name. The export is then complete but not separated from the body. It is keyed on the section rather than on a diff against the
 bare model, because a section can be geometrically identical to the default and differ only in
 its texture pool (Noa's Green Robe is her starting robe).
 
@@ -319,8 +322,9 @@ Over all 132 equipment records: `own-object` 6, `separate` 21, `welded` 53, `fus
 
 ### Item-only extraction
 
-The disc does not define where an item ends and the hand begins: the section replaces the whole hand object, and nothing says which primitives are the axe and which are Vahn's wrist strap
-(which the palette cut, being about material, claims as item). The item-alone export therefore uses a fixed rule plus a per-record override table, and every result says whether an override applied
+The disc does not define where an item ends and the hand begins: the section replaces the whole hand object, and
+no data says which primitives are the axe and which are Vahn's wrist strap (the palette
+cut counts the strap as part of the item). The item-alone export therefore uses a fixed rule plus a per-record override table, and every result says whether an override applied
 ([`equip_isolate`](../../crates/actor-formats/src/battle_char_assembly/equip_isolate.rs), table
 `crates/actor-formats/data/equip-isolation.toml`).
 
@@ -328,16 +332,16 @@ The rule: the item is everything the section adds, except the character's own fl
 
 | Sections | Reading | Body = |
 |---|---|---|
-| headgear (1), held items (2 / 3) | **colour diff** | a primitive whose sampled texels mostly (`>= 0.5`) reappear, within one 5-bit step per channel, in what the *bare* counterpart object samples. The bare hand and head are exactly "no item". |
-| body (0), footwear (4) | **identity** | a primitive the bare object also carries with the **same corner positions and colours**. The bare torso and legs are the default *outfit*, not "nothing" - by colour alone a dark robe would be body because the default robe is dark. |
+| headgear (1), held items (2 / 3) | **colour diff** | a primitive whose sampled texels mostly (`>= 0.5`) reappear, within one 5-bit step per channel, in what the *bare* counterpart object samples. The bare hand and head are the character without an item. |
+| body (0), footwear (4) | **identity** | a primitive the bare object also carries with the **same corner positions and colours**. The bare torso and legs wear the default *outfit*, so comparing colours alone would count a dark robe as body, because the default robe is dark. |
 
-Both readings are backed by a skin test on the primitive's texels. Either the generic peach band
-(`>= 0.6` of texels: `r > g > b`, `r >= 17/31`, hue 8-45 degrees, saturation 0.2-0.68 - narrow
-enough that wood, leather and gold stay out), *or* the character's own face colours (`>= 0.45`
+Both methods also use a skin test on the primitive's texels. A primitive counts as skin if its texels match either the generic peach range
+(`>= 0.6` of texels: `r > g > b`, `r >= 17/31`, hue 8-45 degrees, saturation 0.2-0.68 ,
+narrow enough to exclude wood, leather and gold), *or* the character's own face colours (`>= 0.45`
 of texels within two 5-bit steps of a warm texel of the bare head object; Gala's skin is too dark
-for the generic band). The Ra-Seru forms need it: Meta $7-$9 and Terra $4-$6 re-texture the fist
-they leave bare with a palette the bare hand never used. A `200+` surplus that is not a byte copy
-is a second copy of the limb, not a second piece of the item, and stays out.
+for the generic band). The test is needed for the Ra-Seru forms: Meta $7-$9 and Terra
+$4-$6 leave the fist bare but texture it with a palette the bare hand never uses. A `200+`
+surplus that is not a byte copy is a second copy of the limb and is left out.
 
 The table supplies what the rule cannot determine, per `(character, id)`: a mode override
 (`colour-diff` / `identity` / `whole` / `palette`), palette columns or whole bone-tag objects
@@ -352,15 +356,15 @@ reports). Each rule carries a note. Cases in the table:
   scatter of re-textured primitives over the default plate.
 - Gala's Ra-Seru Club and Mace re-author the arm with a plate gauntlet in the same navy as his
   bare wrist band.
-- Gala's two headbands are dark leather that the colour diff loses and the identity reading finds.
+- Gala's two headbands are dark leather. The colour comparison misses them and the identity comparison finds them.
 
-A keep by object, by column or by `whole` mode still leaves the flesh behind: a primitive it forces in is dropped again when it passes the skin test. Only an explicit `"tag:ordinal"` keep is absolute.
+A keep by object, by column or by `whole` mode still leaves the flesh behind: a primitive it forces in is dropped again when it passes the skin test. Only an explicit `"tag:ordinal"` keep is never dropped.
 
 Every rule must name a record, a column, an object and primitives that exist -
 `crates/actor-formats/tests/equip_isolate_real.rs` checks that, and that every one of the 132 records
 still keeps something and (for a held item) leaves the hand behind.
 
-The palette cut reflects the disc data and stays the reference export. The item-alone cut involves judgement, for example whether a full-arm gauntlet, the elbow segment a Ra-Seru covers, or the shorts in an armour record belong to the item. A different decision is entered in the table.
+The palette cut follows the disc data and is the reference export. The item-alone cut involves judgement, for example whether a full-arm gauntlet, the elbow segment a Ra-Seru covers, or the shorts in an armour record belong to the item. To decide differently, edit the table.
 
 <a id="skin-inside-a-kept-primitive-masked-at-texel-level"></a>
 
@@ -368,17 +372,17 @@ The palette cut reflects the disc data and stays the reference export. The item-
 
 Some primitives contain both: a quad whose texture paints the item and the
 flesh beside it. Noa's three Clips are eight such quads (the band plus the forehead around it),
-the top of her robes paints the shoulders above the neckline, Vahn's Seals the brow under the
-circlet and his armours the neck inside the collar, a claw the knuckles, Gala's plates the
-V of the chest. Each samples a 4 - 45 % skin share, under the drop threshold, so the whole quad
-stays and the skin comes with it.
+the top of her robes includes the shoulders above the neckline, Vahn's Seals include the
+brow under the circlet, his armours the neck inside the collar, a claw the knuckles, and
+Gala's plates the V of the chest. In each of these, 4 - 45 % of the texels are skin. That
+is under the drop threshold, so the whole quad is kept, including its skin.
 
 [`equip_skin_mask`](../../crates/actor-formats/src/battle_char_assembly/equip_skin_mask.rs) cuts
 that skin out instead of dropping the quad:
 
 1. A kept primitive is **mixed** when at least 4 % of its sampled texels are flesh *and* at least
-   25 % are clearly not (neither flesh nor any warm tone). The second bar keeps horns, claw tips
-   and bone blades whole: they are one warm material shaded light to dark, so their light shades
+   25 % are clearly not (neither flesh nor any warm tone). The second condition keeps
+   horns, claw tips and bone blades whole: they are one warm material shaded light to dark, so their light shades
    match skin and their dark shades are warm too.
 2. A **flesh texel** is in a band narrower than the primitive test's - hue 12 - 36 degrees,
    saturation 0.30 - 0.62, `r >= 12/31`, at any brightness, which takes every character's skin
@@ -397,7 +401,7 @@ The copy lives only in the loadout VRAM, which the full-character model never sa
 only the item-alone mesh (export, preview, thumbnail) is re-pointed at it.
 `crates/actor-formats/tests/equip_alone_skin_real.rs` builds every record through the shared
 loadout path, asserts no mostly-flesh triangle and at most a 1 % flesh share on pinned records
-(both Clips the report named, robes, a Seal, armour, plates, a band, the Mace, the Great Axe), and
+(two Clips, robes, a Seal, armour, plates, a band, the Mace, the Great Axe), and
 a geometry floor on all of them; `LEGAIA_ITEM_ALONE_SHEETS=<dir>` writes the contact sheets the
 thresholds were set against.
 
@@ -405,8 +409,8 @@ thresholds were set against.
 
 ### Reconstructing the grip
 
-A welded item has an open grip after the cut: Vahn's Great Axe comes away as an axe
-head on a stub of shaft plus a pommel end, each terminating in an open ring of vertices.
+A welded item has an open grip after the cut: Vahn's Great Axe becomes an axe head on a
+short piece of shaft plus a pommel end, each ending in an open ring of vertices.
 [`equip_repair`](../../crates/actor-formats/src/battle_char_assembly/equip_repair.rs) infers the
 missing stretch:
 
@@ -416,21 +420,22 @@ missing stretch:
    within 2x; centroid gap at most 6 mean radii; lateral offset under 0.9 mean radii. The opening
    direction is taken from the geometry *behind* each rim, because the rim itself may be oblique
    (a fist grips diagonally).
-3. Loft each pair into a tube by zipping the two rims by angle about the axis. The rim with more
-   vertices donates UV / CBA-TSB / colour to every tube vertex.
+3. Loft each pair into a tube by zipping the two rims by angle about the axis. Every tube
+   vertex takes its UV / CBA-TSB / colour from the rim with more vertices.
 
 The result is marked `grip inferred` (with bridge and triangle counts) in the summary, on the page
-and in the glTF root name, and only ever touches the item-alone export.
+and in the glTF root name, and affects only the item-alone export.
 
-Over all 81 held-item records, nine take a bridge, all Vahn's (`0x22`-`0x24`, `0x2E`-`0x33`: the
+Over all 81 held-item records, nine get a bridge, all of them Vahn's (`0x22`-`0x24`, `0x2E`-`0x33`: the
 axes, maces and the shorter blades); Noa's and Gala's shafts are modelled through the fist. Three cases are excluded:
 
 - Rims that face **away** from each other are never joined (a Ra-Seru armband is open at both
   ends; a helmet has neck and crown holes).
 - A single rim is not capped, because the shape of a cap would be a guess.
 - Rims on different objects are never paired. Vahn's swords put the
-  blade on the hand object and the pommel block on the forearm, both *closed* at the fist, and a
-  cross-object rule joins the elbow-facing rims of two Ra-Seru arm plates through the joint.
+  blade on the hand object and the pommel block on the forearm, both *closed* at the fist,
+  and pairing across objects would join the elbow-facing rims of two Ra-Seru arm plates
+  through the joint.
 
 `crates/actor-formats/tests/equip_repair_real.rs` sweeps the 81 records (only ever additive, every bridge
 inside the section's objects, the Great Axe closes). With `LEGAIA_EQUIP_SHEETS=<dir>` it writes a
@@ -446,16 +451,17 @@ byte-copies of their attach bone - same vertex pool, same primitive block. **Six
 all of Noa's section-2 records, four of her section-3 ones, and three of Gala's section-3 ones.
 In six of those the `0xFF` surplus is the *bare hand* while a `0xFE` extra holds the weapon alone.
 
-So "skip every `200+` object" drops real geometry, and "draw every `200+` object" z-fights a limb.
+Skipping every `200+` object therefore loses real geometry, and drawing every one makes a limb z-fight with its copy.
 The test is a byte comparison against the attach bone: `AssembledCharacter::duplicate_objects`.
 
 <a id="carrying-a-weapon-into-another-characters-file"></a>
 
 ### Moving a weapon to another character's file
 
-The loader selects a section by the equipped item id, and each retail file only carries records
-for the items its character can equip. A weapon handed to another character through the SCUS
-owner mask alone therefore lands on that character's `id = 0` weapon default - the bare hand.
+The loader selects a section by the equipped item id, and each retail file only has
+records for the items its character can equip. If only the SCUS owner mask is changed to
+give a weapon to another character, that character therefore gets the `id = 0` weapon
+default, the bare hand.
 For the weapon to be shown, their file needs a record for it, and the patcher builds one
 (`legaia_patcher::equip_transplant`; the patcher's `--equip-owner` does it for every weapon it
 enables):
@@ -464,44 +470,43 @@ enables):
    [item-alone cut](#the-item-alone---an-opinionated-cut-with-a-committed-rule-table) (retail
    prims verbatim, CBA columns remapped onto the target section's CLUT columns -
    `party_swap::weapon_fuse`, the same cut the Delilas swap fuses a host's weapon with).
-2. Merge and re-seat: they are merged into the **target's** weapon-section default record,
+2. Merge and refit: they are merged into the **target's** weapon-section default record,
    channel by channel: donor bone `k` of the section maps to target bone `k`. The held-item
    sections are the same three arm bones (upper arm, forearm, hand) in the same order on every
-   file, only numbered per skeleton (Vahn `3 4 5`, Noa `7 8 9`). Coordinates do not copy
-   verbatim - see the re-seat notes below.
-3. Texture: the donor's section tile rides along as the record's pool, texels no weapon
-   primitive samples blanked, under the weapon's palettes installed on the target section's
+   file, only numbered per skeleton (Vahn `3 4 5`, Noa `7 8 9`). Coordinates cannot be
+   copied unchanged; see the next section.
+3. Texture: the donor's section tile becomes the record's pool, with the texels no weapon
+   primitive samples blanked, and the weapon's palettes are installed on the target section's
    columns (`clut_x = 176` for Noa's section 3). Sections 2 and 3 share texpage `0x16` and differ
    only by tile row (`y0 = 0` / `0x80`), so a cross-section transplant only shifts the fused prims' `v` by 128.
-4. Keep the rest: the target default's header, loader frame, attach list and swing / attach
-   records survive whole (`splice_record_tmd`), with the swing record's `+0x74` set to the donor
+4. Keep the rest: the target default's header, loader frame, attach list and swing /
+   attach records are kept unchanged (`splice_record_tmd`), with the swing record's `+0x74` set to the donor
    weapon's arm cost.
 
-Re-seating (`legaia_patcher::equip_hand_frame`). Each object is authored about its own bone
-origin, but the three skeletons' arm-bone frames differ: the same Short Sword runs along `-Y` in
-Vahn's hand frame, `-Z` in Noa's and `(0, +0.5, +0.85)` in Gala's, and the wrist origin sits at a
-different point along the shaft (`crates/patcher/examples/hand_frame_fit.rs` measures it). Each
+The module is `legaia_patcher::equip_hand_frame`. Each object is modelled around its own
+bone origin, but the three skeletons' arm-bone frames differ: the same Short Sword runs along `-Y` in
+Vahn's hand frame, `-Z` in Noa's and `(0, +0.5, +0.85)` in Gala's, and the wrist origin is
+at a different point along the shaft (`crates/patcher/examples/hand_frame_fit.rs` measures it). Each
 channel's geometry goes through a rigid transform calibrated from the disc:
 
-- Every weapon both files carry (the `any`-owner knives, Short Sword, claws, clubs and axes) is
+- Every weapon that is in both files (the `any`-owner knives, Short Sword, claws, clubs and axes) is
   cut out of both; its principal frame and far tip are fitted, the roll sign about the shaft is
   chosen by consensus, the translation is refined by a translation-only ICP, and the per-weapon
   transforms are averaged per channel.
 - The calibration is **per weapon class**. Noa's clubs run along `(+0.77, +0.33, +0.54)` in her
   hand while her blades run along `-Z`, so a sword transplant calibrates on the shared blades, a
   club on the shared clubs and axes, claws on claws.
-- Leave-one-out over the shared blades puts a re-seated blade on the target's own record within
+- Leave-one-out over the shared blades places a refitted blade on the target's own record within
   4-9 GTE units nearest-point RMS (verbatim copying: 22-55), shaft axes within 2 degrees.
 - The forearm channel (Vahn's swords keep a pommel block there) calibrates from the claws, which
   occupy the forearm in all three files. A channel with no shared weapon on it is dropped, and the report says so.
 - The section's `0xFF` variant is a byte copy of the armed hand on every retail weapon record of
   all three files (only the bare defaults ship a differently posed variant), so the transplant
-  emits one armed hand and aliases the variant's object-table entry onto it.
+  emits one armed hand and points the variant's object-table entry at it.
 
 The record is appended to the target's weapon section and the file re-packed from `data_base`
-with `0x800`-aligned slots (`playerize::rebuild_player_file`). Size is the constraint. Vahn's
-Astral Sword record for Noa comes out at 7 sectors, and the retail files tile their footprints
-exactly; the optimal LZS parse frees 4 / 2 / 5 sectors in Vahn's / Noa's / Gala's files and none
+with `0x800`-aligned slots (`playerize::rebuild_player_file`). The limit is space. Vahn's
+Astral Sword record for Noa takes 7 sectors, and the retail files leave no free sectors; the optimal LZS parse frees 4 / 2 / 5 sectors in Vahn's / Noa's / Gala's files and none
 in Terra's. The patcher therefore moves the boundaries between PROT entries 863..865 - the loader streams
 each file by descriptor offsets from the entry's own start LBA, so a file that grows into its neighbour's former sectors needs only a new TOC word. When those sectors run out, it stores the records outside `PROT.DAT`.
 
@@ -521,8 +526,8 @@ The loader never bounds a player file by its TOC span. `FUN_800558FC` opens the 
   current LBA), then read `size >> 11` sectors.
 
 As a result the offsets are 32-bit and can reach anywhere later on the disc, and because
-the gap is shifted as an unsigned value a selected slot must never sit *before* the previous one -
-records stay in chain order.
+the gap is shifted as an unsigned value a selected slot must never be *before* the
+previous one, so records stay in chain order.
 
 A rebuilt file that outgrows the pool keeps its first `0x8000` bytes in the PROT entry (header,
 `record[0]`, descriptor table) and puts its whole slot region, in chain order, into
@@ -531,12 +536,13 @@ the end of the disc. Every table offset is displaced by the byte distance from t
 base to the annexed region. The entry's old record sectors stay where they were and nothing reads
 them.
 
-- `legaia_actor_formats::player_file_annex` tells an annexed table from a retail one (the chain starts at
-  a non-zero sector-aligned offset), splits a retail-shaped rebuilt file into the two halves, and
-  materialises the retail-shaped file back for every existing parser.
+- `legaia_actor_formats::player_file_annex` tells a table with records in `DMY.DAT` from a
+  retail one (the chain starts at a non-zero sector-aligned offset), splits a rebuilt file
+  into the two parts, and joins them again into the retail layout for the existing
+  parsers.
 - `DiscPatcher::{annex_player_file, read_player_file, patch_player_file}` are the disc side, with
   a bump allocator whose marker (`LGAX`, version, sectors used) lives in `DMY.DAT`'s last sector,
-  so a second patch of an already-annexed disc allocates past the first.
+  so a second patch of the same disc allocates after the first.
 - The image keeps its size, so the change can be shipped as a PPF patch.
 
 Verified in PCSX-Redux from a pre-battle save on the patched disc: Noa and Gala both draw the
@@ -544,8 +550,8 @@ Astral Sword through the battle with their records streamed from `DMY.DAT`.
 
 What this does not unlock: a Ra-Seru level form or a body / head / footwear record is the donor's whole limb or torso on the donor's skeleton, and cannot be placed on the target's bone (see
 [Every section is bone geometry](#every-section-is-bone-geometry---the-item-is-not-its-own-object)),
-so those slots still fall through to the target's default record. Terra's file carries no
-equipment sections at all.
+so those slots still use the target's default record. Terra's file has no equipment
+sections.
 
 ## Slot region
 
@@ -588,13 +594,13 @@ surplus objects `0xFF` / `0xFE`: `0xFF` is the per-clip swap variant and `0xFE` 
 part (see [Equipment-variant track](#equipment-variant-track-entry-0xa4--fun_8004ccd4) and
 [`character-mesh.md` § Battle form](character-mesh.md#battle-form---assembled-from-the-player-files)).
 
-An unflagged slot's pool bytes (`upload_flag == 0`) are dead: the next section's decode overwrites
+An unflagged slot's pool bytes (`upload_flag == 0`) are never used: the next section's decode overwrites
 them in RAM before they reach VRAM.
 
 The assembled objects are effect-read, not only drawn. The Spirit charge's streamer effect
-samples authored **vertex indices** of specific objects (on Noa's retail assembly, the hair part's
-49 vertices and the `0xFE` weapon extra's 56), pinned live by content-diffing the charge's GPU
-display list between a clean and a glitched tick on retail and patched discs. A rebuild that ships
+samples fixed **vertex indices** of specific objects (on Noa's retail assembly, the hair part's
+49 vertices and the `0xFE` weapon extra's 56), confirmed in the running game by comparing
+the charge's GPU display list between a clean and a glitched tick on retail and patched discs. A rebuild that ships
 a zero-vertex object in one of those slots makes the streamer read the bytes after the empty pool, and the effect is drawn away from the model. A prim-less object with a real vertex
 pool (all vertices at the object origin, so the part's pose channel places them at its joint) avoids this and draws nothing.
 
@@ -624,9 +630,10 @@ Only the region below `clut_a_off` is battle-persistent. The member init decodes
 into a single `0x19000`-byte allocation, uploads the two image blocks, then LZS-decodes the five
 equip-section sub-records *sequentially into the same buffer starting at `clut_a_off`* (cursor
 advancing per section - the walk `legaia_actor_formats::battle_char_palette::parse_record` mirrors).
-Everything from `clut_a_off` on is load-time scratch. Anything that must stay readable per frame
-lives below it, and an edit that adds such data must grow that region (shifting `clut_a_off` /
-`clut_b_off` / `budget` and the paired `+0x5C` word up). It must not use payload space above it.
+Everything from `clut_a_off` on is used only while loading. Data that must stay readable
+every frame has to be below `clut_a_off`. An edit that adds such data must grow that
+region (shifting `clut_a_off` / `clut_b_off` / `budget` and the paired `+0x5C` word up)
+and must not use the space above it.
 
 ### Action entries
 
@@ -649,8 +656,8 @@ header is `0xAC` bytes:
 | `+0xA4` | variant windows | Two `[start, end]` pairs ([Equipment-variant track](#equipment-variant-track-entry-0xa4--fun_8004ccd4)) |
 | `+0xAC` | keyframe stream | `[u8 part_count][u8 frame_count][9-byte TRS records]` (the monster entries keep theirs at `+0x8C`) |
 
-Slot 0 is the neutral **idle** loop; its frame 0 is the combat-stance rest pose that sockets the
-assembled battle mesh. The effect-script region carries per-footfall dust on the walk entry,
+Slot 0 is the neutral **idle** loop; its frame 0 is the combat-stance rest pose, which
+places the parts of the assembled battle mesh. The effect-script region contains dust for each footstep on the walk entry,
 impact flashes on the reactions and per-swing sparks on the equipment records; it is shared by the
 swing records and the art-bank entries.
 
@@ -664,7 +671,7 @@ the 12 disc words:
 | `0x00..0x0B` | `record[0]` entries | Reactions, idle, block |
 | `0x0C` / `0x0D` / `0x0E` | Swing records spliced from equipment sections 2 / 3 / 4 | Direction-command swings L / R / D |
 | `0x0F` | Section 4's second swing record | Direction-command swing U |
-| `0x10` / `0x11` | **Dynamic** | `FUN_8004AD80` materialises an art-bank record for any staged id `>= 0x10` |
+| `0x10` / `0x11` | **Dynamic** | `FUN_8004AD80` loads an art-bank record for any staged id `>= 0x10` |
 
 The four direction-command swings use the same byte values the Tactical-Arts command queue stages
 as anim ids, so they are **per-equipment animations**. For a dynamic slot the anim commit loads
@@ -672,10 +679,10 @@ the record's keyframe stream into a scratch buffer and rewrites the queued id to
 
 Populated slots (asserted by the disc-gated `player_action_table_real` test): all four
 characters carry entries `0..0xB` with `action_tag == slot`. Vahn / Noa / Gala have decodable
-streams at `{0,1,2,3,4,5,7,8,9,11}`, Terra at `{0,1,2,3,4,5,9,11}` (her 7/8 entries exist but hold
-empty streams). **Entry 6's stream is empty in all four files.** That is expected: retail's idle
-anim id is `0` (the SM stages `+0x1DA = 0`), and the `FUN_801D5854(actor, 6..9)` calls are a
-separate camera/presentation program space - id 6 never reaches the anim system.
+streams at `{0,1,2,3,4,5,7,8,9,11}`, Terra at `{0,1,2,3,4,5,9,11}` (her 7/8 entries exist
+but have empty streams). **Entry 6's stream is empty in all four files.** That is expected: retail's idle
+anim id is `0` (the SM stages `+0x1DA = 0`), and the `FUN_801D5854(actor, 6..9)` calls use
+a separate set of camera/presentation program ids, so id 6 never reaches the anim system.
 
 The slot semantics are the **action-tag space** (see
 [`monster-animation.md` § Action tags](monster-animation.md#action-tags-and-the-0x1ef-reaction-map)):
@@ -683,20 +690,20 @@ The slot semantics are the **action-tag space** (see
 | Tag | Clip |
 |---|---|
 | `0` | idle |
-| `1` | walk / approach (staged by the attack band's party arm) |
+| `1` | walk / approach (staged by the party branch of the attack states) |
 | `2` / `3` | light flinches |
 | `4` / `5` | knockdown / get-up |
 | `7` / `8` / `9` | ready / recover / defeat (staged by the SM and the `FUN_8004AD80` end-of-clip chains) |
 | `0x0B` | block |
 
-Attack swings do not come from these entries: they come from the equipment-spliced slots
+Attack swings are not in these entries. They come from the equipment-spliced slots
 `0xC..0xF` and the dynamic art slots. The engine plays the hit-reaction family through
 `engine-core::World::queue_battle_reaction` (the `FUN_800402F4` staging rule) and keeps the SM
 pose ids on their same-numbered entries (`apply_battle_pose`; idle maps to entry 0).
 
 `part_count` equals the character's **skeleton bone count** (15 Vahn / 16 Noa / 15 Gala / 17 Terra
 - the assembled mesh's `nobj` minus its equipment extras). Channel `i` drives assembled object `i`
-(post-sort, object index == bone tag), and the extras ride their attach bone's channel through the
+(post-sort, object index == bone tag), and the extras use their attach bone's channel, through the
 assembled blob's side tables. The retail consumers are the battle render node's update
 `FUN_80047430` → `FUN_8004AD80`: the node's `+0x4C` anim context is one of these entries, the
 loader rewrites the in-RAM action table to absolute pointers and points the entry's `+0x88` at
@@ -721,11 +728,11 @@ A character's clips reach the same decoder through two containers that encode th
 
 - Inline in `record[0]` - raw. Every entry the action-offset table points at carries its
   stream **verbatim** at `+0xAC`: `[u8 parts][u8 frames]` then `parts * frames` 9-byte TRS
-  records, exactly `2 + parts * frames * 9` bytes. The head gives the only length.
-  Entries are laid end to end (word-aligned) in the decoded block, and the retail splice
-  `FUN_800557B8` copies `(parts*frames*9 + 5) >> 2` words after the `0xAC` header, which pins the
-  same arithmetic from the code side. No size field, no flag, no compression at this layer - the
-  block's own LZS is the only encoding. This covers the reaction family, the idle and the spliced
+  records, `2 + parts * frames * 9` bytes in total. Only the head gives the length.
+  Entries are stored one after another (word-aligned) in the decoded block, and the retail splice
+  `FUN_800557B8` copies `(parts*frames*9 + 5) >> 2` words after the `0xAC` header, which
+  confirms the same arithmetic in the code. There is no size field, flag or compression at
+  this layer; only the block's own LZS applies. This covers the reaction family, the idle and the spliced
   [swing records](#swing-records-equipment-sections--slots-0xc0xf).
 - In a `readef.DAT` `"ME"` body - channel-delta. An art record's stream is an archive body
   whose size word carries a bit-15 compression flag. Every player-art body on the retail disc has
@@ -734,17 +741,17 @@ A character's clips reach the same decoder through two containers that encode th
 
 Both decode to the same `[parts][frames][9-byte TRS]` bytes and the same absolute-model-space pose
 model
-([`monster-animation.md` § Packed stream](monster-animation.md#packed-stream-entry-0x8c)), so the two are interchangeable after decoding. A raw inline stream can be rewritten
-byte-for-byte in place - hold `parts` and `frames` and every later offset in the block stays
-valid. A `"ME"` body has to be re-encoded, and its encoded length depends on the content.
+([`monster-animation.md` § Packed stream](monster-animation.md#packed-stream-entry-0x8c)), so the two are interchangeable after decoding. A raw inline stream can
+be rewritten in place: if `parts` and `frames` do not change, every later offset in the
+block stays valid. A `"ME"` body has to be re-encoded, and its encoded length depends on the content.
 
 <a id="swing-records-equipment-sections--slots-0xc0xf"></a>
 
 ### Swing records
 
-Each selected section's decoded payload carries self-relative offsets to its swing record(s) at
+Each selected section's decoded payload has self-relative offsets to its swing record(s) at
 `+0x04` (and `+0x08` for section 4). A swing record is a standard [action entry](#action-entries).
-The splice helper `FUN_800557B8` pins the shape: it copies `0x2B` words (`0xAC` bytes) of header
+The splice helper `FUN_800557B8` confirms the layout: it copies `0x2B` words (`0xAC` bytes) of header
 plus `(parts*frames*9 + 5) >> 2` words of stream into the persistent buffer. `FUN_80052FA0`
 installs the copy at action-table word `0x28 + section*4` (slot `0xC + section − 2`; section 4's
 `+0x08` record at word `0x3C` = slot `0xF`) and points the entry's `+0x88` at `entry+0xAC`
@@ -752,8 +759,8 @@ installs the copy at action-table word `0x28 + section*4` (slot `0xC + section �
 
 Disc census (every equippable id in every file, disc-gated `swing_anim_real` test):
 
-- Sections 0/1 carry `0` in both words.
-- Every section-2/3/4 slot carries a valid record at `+0x04` (and section 4 at `+0x08`), with
+- Sections 0/1 have `0` in both words.
+- Every section-2/3/4 slot has a valid record at `+0x04` (and section 4 at `+0x08`), with
   `parts` = the character's skeleton bone count (up to +2 channels on slots with surplus objects)
   and the stream end inside the section footprint.
 - The record's `+0x00` byte is neither the runtime slot nor a class id. It is in the entry
@@ -769,9 +776,10 @@ given equipped-id set).
 ### Clip morphs
 
 A section's `+0x10` count and `+0x14` offsets name its **clip morphs**: per-vertex delta records the
-battle draw blends onto the assembled mesh while the entry that names them plays. The record is the
-monster archive's [clip morph](monster-animation.md#clip-morphs-fun_800495c8--fun_80049858) byte for
-byte, with one byte the monster side leaves unread:
+battle draw blends onto the assembled mesh while the entry that names them plays. The
+record has the same layout as the monster archive's
+[clip morph](monster-animation.md#clip-morphs-fun_800495c8--fun_80049858), and also uses
+one byte that the monster code does not read:
 
 ```text
 +0x00  u8      unread
@@ -789,22 +797,23 @@ byte, with one byte the monster side leaves unread:
 1. Every action-table slot below `section + 0xD` whose entry holds the record's key at `+0x77`
    takes a copy of it (`FUN_80055854`): in its `+0x04` lane, or in `+0x08` when `+0x04` is already
    linked (`lw v0,0x4(a1); bne v0,zero` at `0x8005340C`). The section's own swing is spliced before
-   its scan, so a weapon's records reach the swing that weapon brings.
-2. Only a record no slot took is offered to the art bank, by the same rule over each record's
-   embedded entry (key at record `+0x9B`, lanes at `+0x28` / `+0x2C`, `0x80053464..0x80053514`).
+   its scan, so a weapon's records can link to that weapon's swing.
+2. A record that no slot took is then compared with the art bank, by the same rule over
+   each record's embedded entry (key at record `+0x9B`, fields at `+0x28` / `+0x2C`, `0x80053464..0x80053514`).
 
 The copy helper walks the record to find its length (the run count, then each run's count, both
-signed, `count` doubled into words) and relocates nothing inside it. The per-actor draw
-`FUN_80048A08` then runs the blend `FUN_800495C8` and the restore `FUN_80049858` over the committed
-entry's two lanes on a party seat exactly as on a monster's.
+signed, `count` doubled into words) and changes no offset inside it. The per-actor draw
+`FUN_80048A08` then runs the blend `FUN_800495C8` and the restore `FUN_80049858` over the
+committed entry's two fields, for a party member as for a monster.
 
 Disc census: 36 records across the four files. Vahn's two are on the section-3 items `0x08` /
 `0x09`; Noa's head section carries one per item (key `0x10`, her art-bank record 0) and six of her
 weapons one or two each; Gala's are on one section-2 item, six section-3 items and his footwear
 `0x69`; Terra's ten are on her default sections, three keyed to her reaction slots `3..5`, one to
-her art records and five (keys `0x0C`, `0x0D`, `0x12`) to nothing her table holds. Retail's draw walks them: two lanes of 65
-vertices on Noa's seat through her weapon `0x11`'s left swing, one of 38 or 39 on Gala's through
-footwear `0x69`'s down and up swings (`retail-exec battle-cost --mode drawctx`, columns `mlanes` /
+her art records and five (keys `0x0C`, `0x0D`, `0x12`) to nothing her table holds. Retail's
+draw uses them: two morphs of 65 vertices on Noa during the left swing of her weapon
+`0x11`, and one of 38 or 39 vertices on Gala during the down and up swings of footwear
+`0x69` (`retail-exec battle-cost --mode drawctx`, columns `mlanes` /
 `mverts`).
 
 Parser: `legaia_actor_formats::battle_char_assembly::{section_clip_morphs, party_clip_morphs}`
@@ -818,7 +827,7 @@ installed as `Actor::battle_clip_morphs`), so both play hosts blend them through
 
 The self-relative word at `record[0]` `+0x58` locates the bank: `[u32 count]` then `count`
 `0xD0`-stride records starting at `bank + 4`. Each record is a `0x24`-byte arts-matcher head plus
-a standard `0xAC`-byte action entry (`0x24 + 0xAC = 0xD0` exactly):
+a standard `0xAC`-byte action entry (`0x24 + 0xAC = 0xD0`):
 
 | Record offset | Size | Field | Meaning |
 |---|---|---|---|
@@ -828,7 +837,7 @@ a standard `0xAC`-byte action entry (`0x24 + 0xAC = 0xD0` exactly):
 | `+0x24` | 0xAC | action entry | The standard header - fields below are record-relative |
 | `+0x24` | u8 x n | `power[]` | Per-strike power run, indexed by `FUN_801EC3E4` with the strike cursor (actor `+0x1F4`); run length = the entry's event-frame strike count. `0x16..0x1F` on named arts is the UDF/LDF power encoding ([art-data.md](art-data.md)); `0` on base records |
 | `+0x28` / `+0x2C` | u32 | clip-morph lanes | `0` on disc; written at load by the key scan |
-| `+0x9B` | u8 | `attach_key` | Entry `+0x77`. Matched against the equipment sections' clip-morph keys; also the clip-identity byte per-clip effect triggers compare (`FUN_8005112C` weapon trail, `FUN_8004CE2C` impact freeze/tint arms) |
+| `+0x9B` | u8 | `attach_key` | Entry `+0x77`. Matched against the equipment sections' clip-morph keys; also the clip-identity byte per-clip effect triggers compare (`FUN_8005112C` weapon trail, `FUN_8004CE2C` impact freeze/tint branches) |
 | `+0x9C` | u8 | `rate` | Entry `+0x78`. Playback rate |
 | `+0xA8` | u8 | `loop_count` | Entry `+0x84`. `FUN_8004AD80` → actor `+0x21B` and `+0x176<<4`; `FUN_80047430` does the wrap. `0xFF` marks the base-archive records. Parser field `ArtAnimRecord::rate_alt` |
 | `+0xAC` | u32 | `stream_ptr` | Entry `+0x88`. `0` on disc; pointed at the decoded scratch buffer at commit |
@@ -837,7 +846,7 @@ a standard `0xAC`-byte action entry (`0x24 + 0xAC = 0xD0` exactly):
 
 The playback rate is at `+0x78`. Entry `+0x84` is not a rate, and it is `0` in most playable art records.
 
-`FUN_8004AD80`'s install arithmetic pins the bank head: `q*0xD0 + bank + 4 − 0xCDC` =
+`FUN_8004AD80`'s install arithmetic gives the start of the bank: `q*0xD0 + bank + 4 − 0xCDC` =
 `bank + 4 + (q−0x10)*0xD0 + 0x24` (entry), name read at `−0xCF0` (record `+0x10`), stream-source
 byte at `−0xCF6` (record `+0x0A`). `FUN_80052FA0`'s morph scan reads the keys at
 `bank + 4 + k*0xD0 + 0x9B` (`8004ad80.txt` / `80052fa0.txt`).
@@ -863,8 +872,8 @@ record's keyframe stream through its archive).
 An art record's keyframe stream is stored outside the player file. `FUN_8004AD80` calls
 `FUN_8002B28C(_DAT_8007BD74, scratch, stream_source)`, and `_DAT_8007BD74` is the battle side-band
 streaming buffer: `FUN_801F17F8` fills it with one `0x10800`-byte slot of
-`data\battle\summon.dat` / `readef.DAT` ([`summon-readef.md`](summon-readef.md)). The player art
-archives live at the head of the **`readef.DAT`** (extraction PROT 894) slots:
+`data\battle\summon.dat` / `readef.DAT` ([`summon-readef.md`](summon-readef.md)). The
+player art archives are at the start of the **`readef.DAT`** (extraction PROT 894) slots:
 
 | Character | Main archive (named arts) | Base archive (`loop_count = 0xFF`) |
 |---|---|---|
@@ -884,8 +893,8 @@ Archive layout (reader `FUN_8002B28C`, `8002b28c.txt`):
 | `+0x03` | u16 x count | `entry_sizes[]` - bit 15 = compressed, low 15 bits = size |
 | `+0x03 + 2*count` | var | Concatenated bodies, in entry order |
 
-A clear bit 15 means the body is the packed keyframe stream verbatim. A set bit 15 routes through
-the **channel-delta codec** `FUN_8002A9CC` (`8002a9cc.txt`):
+A clear bit 15 means the body is the packed keyframe stream verbatim. A set bit 15 means
+the body is decoded by the **channel-delta codec** `FUN_8002A9CC` (`8002a9cc.txt`):
 
 - header byte `(b0 & 0xC0) == 0x40`; u16 offsets at `+1` / `+3` to a 4-bit operand stream and a
   byte stream (`[parts][frames]` + literal low bytes); selector bits at `+5`;
@@ -894,8 +903,9 @@ the **channel-delta codec** `FUN_8002A9CC` (`8002a9cc.txt`):
 - frame 0 accumulates spatially down the parts, later frames temporally per channel;
 - each frame row re-packs into the standard 9-byte TRS records.
 
-Every art entry on the retail disc has bit 15 set, so the codec is the exercised path. Decoded
-output is validated across the full corpus: every stream is length-exact (`2 + parts*frames*9`)
+Every art entry on the retail disc has bit 15 set, so the codec is always used. Decoded
+output is validated for every entry: each stream has the expected length
+(`2 + parts*frames*9`)
 with `parts` == the character's skeleton bone count.
 
 Parsers: `legaia_actor_formats::me_archive` (`parse` + `decode_channel_delta`) and
@@ -904,9 +914,9 @@ Parsers: `legaia_actor_formats::me_archive` (`parse` + `decode_channel_delta`) a
 
 #### Which archive is resident
 
-The battle phase decides whether the main or the base archive is used. The resident `*0x8007BD74` buffer
-holds one `0x10800` slot at a time, and which archive is resident when `FUN_8004AD80` commits
-decides the read.
+The battle phase decides whether the main or the base archive is used. The `*0x8007BD74`
+buffer holds one `0x10800` slot at a time, and `FUN_8004AD80` reads from whichever archive
+is loaded when it commits an animation.
 
 ```mermaid
 sequenceDiagram
@@ -923,34 +933,36 @@ sequenceDiagram
 ```
 
 - Main archive (`3*char+1`) - resident during turns. Every scheduled turn the initiative
-  scheduler `FUN_801DABA4` writes the acting entity's group base into `ctx+0x277` and kicks the
-  applier SM `FUN_801F12D0` (`ctx+0x276 = 1`). The group base is `3*(char−1)` from `DAT_8007BD10`
+  scheduler `FUN_801DABA4` writes the acting entity's group base into `ctx+0x277` and
+  starts the applier state machine (SM) `FUN_801F12D0` (`ctx+0x276 = 1`). The group base is `3*(char−1)` from `DAT_8007BD10`
   for a party actor and `3 * monster_record[+0x1C]` (the monster's readef group byte) for an
   enemy; an AI-delegated party attacker substitutes the delegate's group. The SM requests slot
   `base+0`, uploads it, requests slot `base+1`, and **stops there for readef groups** (the stage-4
   tail resets the SM unless bit 7 is set or `base == 0x36`).
-- Base archive (`3*char+2`) - resident at battle end. The battle-end arms request it directly
+- Base archive (`3*char+2`) - resident at battle end. The battle-end code requests it directly
   through `FUN_80055B4C` (one slot, bypassing the group SM): the scheduler's no-living-enemy
-  branch and the battle-action SM's victory arm (`FUN_801E295C`, which first re-rolls `ctx+0x13`
+  branch and the battle-action SM's victory branch (`FUN_801E295C`, which first re-rolls `ctx+0x13`
   onto a living party member). The victory sequencer then stages the win poses - ids
-  `0x11..=0x18` = bank records 1..8, exactly the eight `loop_count == 0xFF` records with
+  `0x11..=0x18` = bank records 1..8, the eight `loop_count == 0xFF` records with
   `stream_source` `0..=7` in all four retail files.
 
-The exact cover observable on disc (the eight base records' sources = `0..=7`; the remaining
-records' max source = the main archive's `count − 1`) follows from this phase split. Decomps `overlay_battle_action_801daba4.txt`,
+This split by phase explains the source numbers on the disc: the eight base records use
+sources `0..=7`, and the highest source among the remaining records is the main archive's
+`count − 1`. Decomps `overlay_battle_action_801daba4.txt`,
 `overlay_battle_action_801e295c.txt`, `overlay_muscle_dome_801f12d0.txt`, `80055b4c.txt`.
 
-Two consequences, measured in the running game:
+This has two effects, both measured in the running game:
 
-- The scratch is **one shared buffer** (`FUN_8004AD80` passes the same gp-relative pointer to
-  every materialise; `0x800E7EA0` in the battle captures), so a later commit by any actor
-  overwrites it under a still-playing clip.
-- The **Spirit charge** stages the base-archive record `0x11` *mid-battle*, outside the window the
-  base archive is resident in, so its commit routinely decodes **main-archive entry 0** under the
-  record's own 59-frame metadata and `[+0x85, +0x86)` loop window. Retail does this (scratch header read live on a retail disc mid-charge), and it causes no visible error because the loop rows land in the
-  aliased stream's own hold section. Rows past the decoded body read whatever the scratch last
-  held, and a never-written tail is zeros - an all-zero pose row seats every part on the model
-  origin, which the charge close-up camera sits on. Consumers that re-author these archives must
+- The scratch is **one shared buffer** (`FUN_8004AD80` passes the same gp-relative pointer
+  for every load; `0x800E7EA0` in the battle captures), so a later commit by any actor
+  overwrites it while an earlier clip may still be playing.
+- The **Spirit charge** stages the base-archive record `0x11` *mid-battle*, when the base
+  archive is not loaded, so its commit routinely decodes **main-archive entry 0** under the
+  record's own 59-frame metadata and `[+0x85, +0x86)` loop window. Retail does this (scratch header read live on a retail disc mid-charge), and
+  it causes no visible error, because the loop rows fall in the part of the wrong stream
+  where the pose is held. Rows past the end of the decoded body read whatever was last in
+  the scratch buffer, or zeros if nothing was written there. An all-zero pose row places
+  every part at the model origin, where the charge close-up camera is. Consumers that re-author these archives must
   keep every row the loop window can address inside decoded data (the party swap clamps
   `+0x85`/`+0x86` to the aliased stream - see [`randomizer.md`](../tooling/randomizer.md)).
 
@@ -958,7 +970,7 @@ Two consequences, measured in the running game:
 
 ### Facial animation tracks
 
-Two fields of the `0xAC` action-entry header are per-clip **facial keyframe tracks**:
+Two fields of the `0xAC` action-entry header are **facial keyframe tracks** for the clip:
 
 | Entry offset | Track | Shape |
 |---|---|---|
@@ -967,8 +979,8 @@ Two fields of the `0xAC` action-entry header are per-clip **facial keyframe trac
 
 The consumer is the per-frame facial animator `FUN_8004C7B4`, called from the render-node update
 `FUN_80047430` with the node's `+0x68` anim cursor (in integer keyframes) as the frame counter,
-for every party member except Terra (char index 3 is skipped). The eye/mouth identity is pinned
-visually from battle captures: the `+0x8C` frames are the wide two-eye band (frame 1 a narrowed
+for every party member except Terra (char index 3 is skipped). Battle captures show which
+track is which: the `+0x8C` frames are the wide two-eye band (frame 1 a narrowed
 blink) and the `+0x98` frames the closed / open mouth shapes.
 
 Activity rule: a record is active while `start <= clip_frame <= end` (`end != 0`, counter
@@ -982,14 +994,14 @@ clamped at `0xFE`). Its `frame_id` selects a face frame from the static per-char
 | Mouth rect sizes + destination offsets | `DAT_800768E4` | |
 | Per-slot origin deltas | `DAT_800768FC/FE` | 3 slots - the member band origins `(0x200 + p*0x80, 0x100)` |
 
-No active record selects frame 0 (the neutral face); when no record is active the neutral frame is
-re-stamped instead. This is the usual state: the idle entries' tracks are empty in all four
+When no record is active, frame 0 (the neutral face) is stamped; no record selects frame
+0. This is the usual state: the idle entries' tracks are empty in all four
 retail files**, and the eye/mouth records live on the flinch / knockdown / recover / defeat and
 equipment-swing entries. Character-record word `+0xF8` flag `0x2000` - ability-bitfield (`+0xF4`)
 bit 45, the Rage passive (Evil Medallion) - forces the neutral mouth frame.
 
-Each stamp is a libgpu `MoveImage` (`FUN_80058490`) from the frame strip (parked in the
-character's texture band by the normal pool uploads) onto the live face rows of section 1's rect.
+Each stamp is a libgpu `MoveImage` (`FUN_80058490`) from the frame strip (uploaded to the
+character's texture band with the other textures) onto the visible face rows of section 1's rect.
 Vahn in band slot 0: eyes `(544,384) 15x17 → (512,272)`, mouth `(544,452) 7x16 → (516,298)`,
 re-stamped every frame (live-traced across a battle entry with
 `autorun_battle_moveimage_trace.lua`). The animator is paused during a summon cast, so a trace taken mid-cast shows no stamps. This is the ~220-byte face-row difference a captured VRAM
@@ -997,16 +1009,16 @@ band shows against the pool default; a character whose stamped frame equals the 
 in the catalogued captures, Terra always) shows none.
 
 Art clips read the same two offsets through a different entry. `FUN_8004AD80` installs the
-art-bank record's embedded entry (bank record `+0x24`) as the slot `0x10`/`0x11` pointer, so the
-track reads land at bank record `+0xB0` (eyes) / `+0xBC` (mouth). The art clips are face-rich:
-32 of 33 Vahn, 33 of 35 Noa and 30 of 32 Gala bank records carry non-empty tracks; Terra's nine
+art-bank record's embedded entry (bank record `+0x24`) as the slot `0x10`/`0x11` pointer, so
+the tracks are at bank record `+0xB0` (eyes) / `+0xBC` (mouth). Most art clips have them:
+32 of 33 Vahn, 33 of 35 Noa and 30 of 32 Gala bank records have non-empty tracks; Terra's nine
 are all empty.
 
-Victory-celebration override: During the battle-end celebration the mouth source switches.
-`FUN_8004C7B4`'s override branch gates on four conditions:
+Victory-celebration override: During the battle-end celebration the mouth frames come from
+a different table. `FUN_8004C7B4` takes this override branch when four conditions hold:
 
-1. the battle-end signal `DAT_8007BD71 == 0xFE` (the SM's `0x5A` monster-wipe arm / `0x66` escape
-   teardown);
+1. the battle-end signal `DAT_8007BD71 == 0xFE` (set by the state machine's `0x5A`
+   monster-wipe case or its `0x66` escape teardown);
 2. the victory sequencer `FUN_8004E568` running (phase halfword `ctx+0x6CE != 0`);
 3. the celebration flag `DAT_8007BD60` bit `0x80` (set by the sequencer's asset-load step,
    explicitly cleared on a party wipe, never set on an escape);
@@ -1014,20 +1026,21 @@ Victory-celebration override: During the battle-end celebration the mouth source
    HP-tier pick from the per-character id tables at `DAT_800788A0/A2/A4` (a held debug pad combo
    on `_DAT_8007B850` substitutes any of `0x11..0x18` directly).
 
-Inside the window the mouth pass walks **sixteen** 3-byte records from the static table at
-`0x80077E80`, indexed `char*0x180 + staged_id*0x30 + i*3` with the *raw* band byte. The addressed
-rows start at `+0x330`; char stride `0x180` is exactly 8 bands × `0x30`, so the 24 rows tile
-contiguously. The frame counter for both passes (the eye pass still reads the entry's `+0x8C`
+While the override is active, the mouth pass reads **sixteen** 3-byte records from the static table at
+`0x80077E80`, indexed `char*0x180 + staged_id*0x30 + i*3` with the *raw* band byte. The
+addressed rows start at `+0x330`; the char stride `0x180` is 8 bands × `0x30`, so the 24
+rows are contiguous. The frame counter for both passes (the eye pass still reads the entry's `+0x8C`
 records) becomes the global victory counter `gp[+0x9EA] >> 1`, reset to 0 when the sequencer
 stages the win pose (`sh zero,0x9EA(gp)` at `0x8004EF18`) and clamped at `0xFE` by the reader.
-The battle tick `FUN_80046A20` advances it on entry, every battle frame and with no gate:
-`gp[+0x9EA] += DAT_1F800393`, the frame step (`0x80046A58..0x80046A7C`). The counter therefore runs on vsyncs, and its `>> 1` is a 30 Hz clock at any frame step. The record shape and mouth-frame indexing are unchanged. The retail rows only ever select
-non-neutral in-range mouth frames, some held to end `0xFF` - the win-quote mouth flap.
+The battle tick `FUN_80046A20` advances it on entry, unconditionally on every battle frame:
+`gp[+0x9EA] += DAT_1F800393`, the frame step (`0x80046A58..0x80046A7C`). The counter therefore counts vsyncs, and its `>> 1` is a 30 Hz clock at any frame step. The record shape and mouth-frame indexing are unchanged. The
+retail rows select only non-neutral in-range mouth frames, some of them with end `0xFF`.
+They move the mouth during the win quote.
 
 Port: `legaia_actor_formats::face_anim` carries:
 
-- the track parser (`FaceTracks` / `battle_face_tracks`; the swing entries' tracks ride on
-  `battle_char_assembly::SwingAnimation::face`, the art-bank embedded entries' on
+- the track parser (`FaceTracks` / `battle_face_tracks`; the swing entries' tracks are in
+  `battle_char_assembly::SwingAnimation::face`, the art-bank embedded entries' in
   `ArtAnimRecord::face`);
 - the SCUS table parsers (`FaceFrameTables::from_scus`; the override table as
   `ArtMouthTables::from_scus` with an `ArtMouthTables::track` lookup keyed by the staged id);
@@ -1037,11 +1050,11 @@ Port: `legaia_actor_formats::face_anim` carries:
 Both play hosts (the native play-window and the browser play page) register each assembled
 member's tracks and re-stamp the current eye/mouth frame per tick through
 `psx_tim::Vram::move_image` (the `MoveImage` port), keyed by the playing clip's `action_id` and
-keyframe cursor. A staged id `>= 0x10` selects the art-bank record's embedded tracks, every other
-id its action slot's. The override window is the battle-end sequence's
-(`VictorySequence::face_window`): open on a win from the results frame on, for a member whose
-clip sits in the dynamic-art band. Its counter is zeroed on that frame and takes the frame step a
-battle pass, as `gp+0x9EA` does.
+keyframe cursor. A staged id `>= 0x10` selects the art-bank record's embedded tracks;
+every other id selects the tracks of its action slot. The override window is the battle-end sequence's
+(`VictorySequence::face_window`): it is open after a win from the results frame on, for a
+member whose clip id is in the dynamic-art range. Its counter is zeroed on that frame and
+increases by the frame step on every battle pass, as `gp+0x9EA` does.
 
 Disc-gated validation: `crates/actor-formats/tests/face_anim_real.rs` (table anchors; track census over
 `record[0]`, swing and art-bank entries; override-table census - 40 live records, in-range
@@ -1061,10 +1074,10 @@ The last 8 bytes of the `0xAC` action-entry header are a third per-clip track: t
 | `+0xA4` / `+0xA6` | Pair 0, windows 0 and 1 |
 | `+0xA8` / `+0xAA` | Pair 1, windows 0 and 1 |
 
-A window is active while `start <= clip_frame <= end` with `end != 0` - the facial tracks'
-activity rule without the `frame_id` byte. The consumer is `FUN_8004CCD4`, called back to back
-with the facial animator from `FUN_80047430` under the same guards (party render slots, Terra
-skipped, animator not paused). It swaps meshes: it writes Legaia-TMD
+A window is active while `start <= clip_frame <= end` with `end != 0`. This is the facial
+tracks' rule; there is no `frame_id` byte. The consumer is `FUN_8004CCD4`, called back to back
+with the facial animator from `FUN_80047430` under the same conditions (party render
+slots, Terra skipped, animator not paused). It swaps meshes: it writes Legaia-TMD
 object pointers into the render node's per-channel model table (`*(node+0x44) + 4 + channel*4`,
 the array the draw pass `FUN_80048A08` hands to `tmd_render` once per animation channel).
 
@@ -1079,13 +1092,13 @@ attach count). The splice `FUN_800536BC` tags each section's surplus `0xFF` (the
 
 At registration `FUN_800513F0` snapshots, per party slot, the two attach-bone channel indices
 (`ctx+0x23A`/`+0x23B`) and the default-vs-variant object-pointer pairs (`ctx+0x1030..0x103C`:
-default = the bone's own object, variant = the `0xFF` object at `nobj−2`/`nobj−1`). Per frame
-`FUN_8004CCD4` picks which pointer sits in each attach channel:
+default = the bone's own object, variant = the `0xFF` object at `nobj−2`/`nobj−1`). Every
+frame `FUN_8004CCD4` chooses the pointer for each attach channel:
 
-- Extra-channel escape: if the playing stream's part count (first byte at `*(entry+0x88)`)
+- Extra-channel case: if the playing stream's part count (first byte at `*(entry+0x88)`)
   differs from the idle stream's, the clip is one of the extra-channel swings: the pass
-  force-installs the variant of the pair recorded at `ctx+0x240` and returns.
-- Window test: Otherwise the `ctx+0x240` pair is pinned to its default and every other pair
+  always installs the variant of the pair recorded at `ctx+0x240` and returns.
+- Window test: Otherwise the `ctx+0x240` pair is set to its default and every other pair
   follows the entry's `+0xA4` windows - variant inside a window, default outside.
 
 The arts motion-trail renderer `FUN_80049348` re-runs the pass per after-image ghost (history
@@ -1101,30 +1114,32 @@ objects parked in his hand for that pass.
 
 Retail census: live `+0xA4` windows exist **only in Noa's file** - her reaction entries
 1..5/7..9, 28 of her 35 art-bank records (every named art, e.g. `Vulture Blade` frames 3..47) and
-her swing records. Vahn / Gala / Terra carry all-zero windows everywhere, so for them the pass writes the defaults every frame. The extra-channel escape fires exactly where the disc has
-`0xFE` surplus: Noa's `0x1E` weapon band (17-part swings vs 16 bones) and Gala's Ra-Seru Ozma high
+her swing records. Vahn / Gala / Terra have only all-zero windows, so for them the pass writes the defaults every frame. The
+extra-channel case applies only where the disc has `0xFE` surplus: Noa's `0x1E` weapon band (17-part swings vs 16 bones) and Gala's Ra-Seru Ozma high
 tiers (16/17-part swings vs 15 bones). Decomps `8004ccd4.txt`, `80047430.txt`, `80049348.txt`,
 `800536bc.txt`, `80053898.txt`, `800513f0.txt`, `80048a08.txt`.
 
-Port: `legaia_engine_battle::battle_attach_swap` holds the decision (`resolve_attach_swap`)
-and the table it writes (`BattleModelTable`: object index per channel, identity at registration,
+Port: `legaia_engine_battle::battle_attach_swap` contains the decision
+(`resolve_attach_swap`) and the table it writes (`BattleModelTable`: object index per channel, identity at registration,
 pairs from `AttachPairs::from_assembly`, pinned ordinal = `AssembledCharacter::pinned_pair`). Each
-decoded clip carries its entry tail as `MonsterAnimation::variant_track` (stream part count +
-`+0xA4` bytes). The world steps a party seat's table on every battle pose and both play hosts draw
+decoded clip keeps the end of its entry as `MonsterAnimation::variant_track` (stream part count +
+`+0xA4` bytes). The world updates a party member's table on every battle pose and both play hosts draw
 only the objects it names for the playing stream's channels (`engine-world-views::battle_draws::battle_live_drawn_objects`),
-which also hides the `0xFE` extras outside surplus-channel streams. The after-image walk re-runs
-the swap per ghost into the live table, so on a ghosted frame the live body draws the table the last
-ghost left (`FUN_800480D8` calls the walk before the live draw and nothing restores the table). Disc
+which also hides the `0xFE` extras outside surplus-channel streams. The after-image code
+re-runs the swap for each ghost and writes to the live table. On a frame with ghosts, the
+live body is therefore drawn with the table the last ghost left (`FUN_800480D8` draws the
+ghosts before the live body and nothing restores the table). Disc
 sweep: `crates/engine-battle/tests/battle_attach_swap_real.rs`.
 
 What this costs anything that rewrites a section's objects. The `0xFF` variant replaces the
-hand, in the hand's own channel, for the frames a window covers. A rebuild that leaves the surplus
-objects empty therefore deletes the attach bone's whole part whenever a window opens. Retail's own
+hand, in the hand's own channel, for the frames a window covers. If a rebuilt file leaves
+the surplus objects empty, the attach bone's whole part therefore disappears whenever a
+window opens. Retail's own
 variant is that bone's mesh again: byte-equal vertices and prims on Vahn / Gala / Terra, same
 topology with alternate vertices on Noa. A `0xFE` extra has a pose channel of its own and draws *alongside* the bone, so emptying that one is correct.
 `legaia_party_swap::playerize` mirrors the attach bone's geometry into the variant by
-aliasing its object-table entry, which costs nothing because both the retail splice and the port
-address the data purely through that entry.
+pointing its object-table entry at that geometry. This takes no extra space, because the
+retail splice and the port both find the data through that entry.
 
 ### The 0x5C no-reader sweep
 
@@ -1144,29 +1159,30 @@ base stored at `0x801C9360 + char*4` (`80052fa0.txt`):
 
 In all four retail files `+0x5C == clut_a_off − 4`, the **zero word immediately before
 `record[0]`'s first image block**. `+0x58` has a reader (`FUN_8004AD80`, `base+0x58+4` = the
-art-bank skip count). `+0x5C` has none: it is a rebased-at-load paired-relocation field with no
-reader in any image on the disc. Every action-table consumer indexes `base + index*4` for its
+art-bank skip count). `+0x5C` has none: the loader rebases it together with `+0x58`, but
+no image on the disc reads it. Every action-table consumer indexes `base + index*4` for its
 slots or reads `+0x58`/`+0xAC`, and `+0x5C` (= slot `0x17`) falls outside every consumer's range.
 The CLUT upload uses the file-header fields `file+0x04`/`+0x08` instead.
 
-At run time: a read watch catches any reader, however it forms the address. Over the
+At run time: a read watch catches any reader, however it computes the address. Over the
 three party members' `+0x5C` words, located off `0x801C9360 + char*4` in the state
 (`autorun_arena_read_watch.lua`, `LEGAIA_WATCH_RANGES`), on
 `battle_garmel_party_vahn_tornado_flame_open` and `battle_garmel_party_noa_frost_breath_open`
 (two arts strings and their victory, `2400` vsyncs each) the word takes no read while the battle
 runs. The control, Vahn's `+0x58` beside it, is read by the anim commit (`0x8004B710` in
-`FUN_8004AD80`) and the arts driver (`0x801EF2D0`) in both runs. The only accesses come after the
-battle's teardown has handed the heap to the field, which clears and reuses it (`0x8003D2A4`,
+`FUN_8004AD80`) and the arts driver (`0x801EF2D0`) in both runs. The only accesses come
+after the battle ends and its heap memory is given back to the field, which clears and
+reuses it (`0x8003D2A4`,
 `0x8001A5F0`). Grade `disassembly` + `capture`.
 
-Coverage: the negative is re-derived word-wise from bytes, not from the Ghidra dump corpus,
-over `SCUS_942.54` plus all 83 mapped overlay images - 518,656 instruction words. There are
+Coverage: the search decodes every word from the bytes and does not rely on the Ghidra
+dumps. It covers `SCUS_942.54` plus all 83 mapped overlay images - 518,656 instruction words. There are
 eight word-width (`lw`/`sw`) accesses at displacement `0x5c` with a base register other than
 `sp`, and none reads a `record[0]` pointer:
 
 | Site | Access | What the base is |
 |---|---|---|
-| `0x800532D4` / `0x800532E4` (SCUS) | `lw` / `sw` | the relocation above - the read-modify-write itself. |
+| `0x800532D4` / `0x800532E4` (SCUS) | `lw` / `sw` | the relocation above (its read-modify-write). |
 | `0x8002702C` (SCUS) | `sw` | third component of a sign-extended `(x, y, z)` triple written to `+0x58`/`+0x5C`/`+0x60` of a render struct. |
 | `0x801F7984` (PROT 0900) | `lw` | scratchpad: base is `lui s1,0x1f80; ori s1,s1,0x2a8` = `0x1F8002A8`, at `0x801F7090`. |
 | `0x801F72F4` (PROT 0901) | `lw` | scratchpad: base is `lui s1,0x1f80; ori s1,s1,0x2a8` = `0x1F8002A8`. |
@@ -1176,7 +1192,7 @@ eight word-width (`lw`/`sw`) accesses at displacement `0x5c` with a base registe
 
 - SCUS is exhaustive: all 110,080 words of the `t_size = 0x6B800` text decode individually.
   The executable holds 31 loads at displacement `0x5c`; 21 are `sp`-relative stack locals and
-  9 of the remaining 10 are `lh`/`lhu`, which cannot read a 32-bit relocated pointer. Exactly one
+  9 of the remaining 10 are `lh`/`lhu`, which cannot read a 32-bit relocated pointer. One
   non-`sp` **word** load remains: `0x800532D4`, the relocation.
 - The PROT 0931 load is not a `record[0]` read. Its base is reached by a two-step pointer walk
   off the module context (`lw v1,0x22c(s6)`; `lw v1,0x44(v1)`), and PROT 0931 never materialises
@@ -1188,9 +1204,9 @@ eight word-width (`lw`/`sw`) accesses at displacement `0x5c` with a base registe
   `overlay_summon_render_0900.bin`, where it prints as `0x801F9AF4`. Entry 0900's own content is
   `0x2800` bytes, so that offset is `0x91C` past its end, inside PROT 0901 - the over-read the
   [static overlay map](../tooling/static-overlay-pipeline.md) warns about.
-- What the sweep cannot see is a reader that pre-biases its base
-  (`addiu rX, rec0, 0x40; lw rY, 0x1c(rX)`). The bound on that residual is the action-table
-  consumer census above: every consumer indexes inside the action-slot range or reads a named
+- What the sweep cannot see is a reader that adjusts its base first
+  (`addiu rX, rec0, 0x40; lw rY, 0x1c(rX)`). The list of action-table readers above makes
+  this unlikely: every consumer indexes inside the action-slot range or reads a named
   field.
 
 ### The ME footprint sweep
@@ -1209,11 +1225,11 @@ error.
 
 A control run supports the result. The same scanner and validator run over `readef.DAT`
 (extraction 894, 5,271,552 bytes, 78 slots), where the archives are known present: 151 raw
-`0x4D45` hits, of which exactly 8 validate - one at offset `0x0` of each documented slot
-`3*char+1` / `3*char+2`, with the documented entry counts (Vahn 17/8, Noa 18/8, Gala 19/8, Terra
-1/8). Zero false positives, zero false negatives. A validator that stopped at structural fit would
-support neither result: 2 of the 5 player-file hits pass the size-table fit test, and 143 of
-the 151 `readef.DAT` hits reject.
+`0x4D45` hits, of which 8 validate - one at offset `0x0` of each documented slot
+`3*char+1` / `3*char+2`, with the documented entry counts (Vahn 17/8, Noa 18/8, Gala 19/8,
+Terra 1/8). There are no false positives and no false negatives. Checking only the size
+table would not be enough: 2 of the 5 player-file hits pass that test. The full validator
+rejects 143 of the 151 `readef.DAT` hits.
 
 ## Texture-pool VRAM placement
 
@@ -1238,9 +1254,9 @@ Per member the loader issues up to seven upload blocks through `FUN_80053B9C`
 | section 4 | same | `0x60` | `0x80` | `0x20` | `0x80` |
 
 The two `record[0]` rects are inline in the loader. The five section rects come from the static
-`SCUS_942.54` table at **`0x800775B8`** (4 × u16 per section, indexed by equip-section 0..4). The `record[0]` blocks are chained: block A ends exactly where block B begins, and block B finishes the
-decoded record. Their `clut_n` is not fixed - seven of the eight retail blocks ship a real palette
-run (16, 32, 48 or 240 entries); only `PLAYER1`'s first block is pixel-only.
+`SCUS_942.54` table at **`0x800775B8`** (4 × u16 per section, indexed by equip-section 0..4). The `record[0]` blocks are chained: block
+A ends where block B begins, and block B ends the decoded record. Their `clut_n` varies:
+seven of the eight retail blocks have a palette run (16, 32, 48 or 240 entries); only `PLAYER1`'s first block is pixel-only.
 
 `FUN_80053B9C` reads the block's `[u16 clut_x][u16 clut_n]` prefix and issues two `LoadImage`s
 (wrapper `FUN_800583C8`, literal `"LoadImage"` debug string):
@@ -1251,20 +1267,21 @@ run (16, 32, 48 or 240 entries); only `PLAYER1`'s first block is pixel-only.
 - Pixels: rect `(x0 + 0x200 + p*0x80, y0 + 0x100, w, h)` from the bytes after the CLUT run
   (`w` in VRAM halfwords).
 
-The seven rects **tile the member's band exactly** - 128 halfwords × 256 rows at
-`x ∈ [0x200 + p*0x80, +0x80)`, `y ∈ [0x100, 0x200)`, i.e. texpages `0x18 + 2p` / `0x19 + 2p` -
-precisely the pages and CLUT row the registration-time mesh relocation `FUN_80053A28` retargets
+The seven rects **fill the member's band with no gaps**: 128 halfwords × 256 rows at
+`x ∈ [0x200 + p*0x80, +0x80)`, `y ∈ [0x100, 0x200)`, i.e. texpages `0x18 + 2p` / `0x19 + 2p`.
+These are the pages and CLUT row that `FUN_80053A28` assigns when it relocates the mesh at
+registration
 ([`character-mesh.md` § Battle render](character-mesh.md#battle-render-load-time-tsbcba-relocation)).
-Unflagged sections upload nothing; their band area keeps whatever the other blocks wrote.
+Sections without the flag upload nothing, so their part of the band keeps what the other blocks wrote.
 
 One unflagged record is a stripped pool, not an empty one. Noa's Force Blade (`0x25`, section
 3) is her Short Sword (`0x24`) record up to the pool: same attach list and TMD, same pool offset at
 `+0x0C`, one swing-record byte apart, with the flag at `+0x12` cleared and the decode ending exactly
 at that pool offset. Its blade primitives sample section 3's rect and CLUT column 12, which only
-that missing pool fills, so under retail's loader the blade draws whatever the rect last held - in a
-fresh VRAM nothing at all, in the item-alone cut, the item-plus-limb cut and the assembled model
-alike. Retail never reaches the record: the [equipment table](equipment-table.md) mask makes the
-Force Blade Vahn's alone. The port uploads the Short Sword's pool for it
+that missing pool fills, so under retail's loader the blade is drawn with whatever was
+last in the rect. In an empty VRAM the blade is invisible, in the item-alone cut, the
+item-plus-limb cut and the assembled model. Retail never uses the record, because the
+[equipment table](equipment-table.md) mask lets only Vahn equip the Force Blade. The port uploads the Short Sword's pool for it
 (`battle_char_assembly::stripped_pool_donor`, called from `character_texture_uploads`): a flagged
 record of the same section with an identical loader frame, TMD and pool offset. It is the only such
 record in the four files (`crates/actor-formats/tests/equip_texture_coverage_real.rs`, which also
@@ -1274,8 +1291,8 @@ Validation (disc + save-library gated `parity/tests/battle_char_texture_live.rs`
 decoding the player files with the live party ids (`DAT_8007BD10`) and equipped item ids (char
 record `+0x196`) and comparing every block against captured battle VRAM reproduces the bands at
 99.7-100 % per member across the `party_battle_gobu_gobu` and `noa_levelup_fight_pre` captures
-(most blocks byte-exact). The residual is a single ~220-byte cluster in section 1's rect (face
-rows) - the facial animator's current frame, see
+(most blocks byte-exact). The difference is one ~220-byte cluster in section 1's rect
+(face rows), the facial animator's current frame; see
 [Facial animation tracks](#facial-animation-tracks-entry-0x8c--0x98). A first-battle-frame
 capture, before the upload pass runs, still shows field texels in the band.
 
@@ -1313,12 +1330,12 @@ Two details to note:
 ### The catalog tier
 
 [`legaia_actor_formats::battle_texture_catalog`](../../crates/actor-formats/src/battle_texture_catalog.rs)
-is the third texture tier, alongside the raw and LZS TIM catalogs. It keys each block by
+is the third texture catalog, next to the raw and LZS TIM catalogs. It keys each block by
 `(PROT entry, record, section, pool offset)`, where `record = -1` marks the two header `record[0]`
-blocks and `section` then carries the block ordinal.
+blocks and `section` is then the block ordinal.
 
 There is no magic to check, so the catalog tests the structure: a block's declared extent
-`4 + clut_n*2 + w*h*2` must land **precisely** on the byte the layout says it ends at - the end of
+`4 + clut_n*2 + w*h*2` must end at the byte the layout gives: the end of
 the decoded record for a section block, the next block's offset for the first of the chained
 `record[0]` pair - and `clut_n` must be a whole number of 16-colour palettes. Retail satisfies
 this for every block in all four files, so a wrong rect or a short decode fails the catalog.
@@ -1331,39 +1348,40 @@ this for every block in all four files, so a wrong rect or a short decode fails 
 | 866 | `PLAYER4` | 2 | 5 |
 
 153 blocks in total, every one 4bpp and 128 rows tall, 128 or 256 texels wide - about 1.34 MiB of
-pixel data. Two ship `clut_n = 0`: they upload pixels only and sample a palette a sibling block
-put on the shared row, so decoding them needs the row the whole file assembles
+pixel data. Two have `clut_n = 0`. They upload only pixels and use a palette that another
+block put on the shared row, so decoding them needs the row assembled from the whole file
 (`assemble_clut_row`).
 
 Because the section index picks the placement rect and
 [Noa's weapon sections are swapped](#descriptor-table), Noa's Ra-Seru art tiles a different part
-of her band than Vahn's or Gala's. Do not read "section 3 is the Ra-Seru slot" as a rule.
+of her band than Vahn's or Gala's. Section 3 is therefore not the Ra-Seru slot for every character.
 
-Rows carry the same fields a [`tim_deep_catalog`](tim.md) row does, so a generic texture consumer
-can hold both: coordinates, dimensions, bpp, palette count, a content fingerprint and a **label**.
+Rows have the same fields as a [`tim_deep_catalog`](tim.md) row, so generic texture code
+can use both: coordinates, dimensions, bpp, palette count, a content fingerprint and a **label**.
 Because the descriptor ids are item ids, handing the builder an
 [item-name table](item-table.md) resolves each label to the equipment whose art it is
-(`"Noa - Ra-Seru Terra $8"`). `decode_block` renders one row to RGBA from nothing but the
+(`"Noa - Ra-Seru Terra $8"`). `decode_block` renders one row to RGBA from only the
 `PROT.DAT` image and its TOC spans.
 
 ### Replacing a block
 
-`legaia_texture_replace::battle_texture` writes one back. The size limit differs from the LZS texture tier's: a player file's records are addressed by the descriptor table, whose chain
-invariant pins every later record in place, so the edited record must recompress into its own slot
-allocation (`size - 4`, past the `dec_size` prefix) and nothing downstream may move. Retail leaves
+`legaia_texture_replace::battle_texture` writes one back. The size limit differs from the LZS texture tier's: a player file's records are addressed by the descriptor table, which
+requires each record to start where the previous one ends. The edited record must
+therefore recompress into its own slot allocation (`size - 4`, past the `dec_size`
+prefix), and no later record may move. Retail leaves
 a median of a few hundred spare bytes per slot and as few as 2, so a detailed repaint may not fit. The tool then reports the excess and writes nothing.
 
-A replacement rewrites the pixels plus **only the palette it was exported through**, leaving the
-block's sibling palettes byte-identical so their recolour variants keep working. Entries are
+A replacement rewrites the pixels plus **only the palette it was exported through**, leaving
+the block's other palettes unchanged so their recolour variants keep working. Entries are
 compared in the post-STP frame the runtime samples (`FUN_80053B9C` ORs `0x8000` onto every
-non-zero entry as it uploads, so `0x1234` and `0x9234` are one colour), and an unchanged slot
-keeps its stored bytes verbatim - retail stores most entries with STP clear.
+non-zero entry as it uploads, so `0x1234` and `0x9234` are one colour), and an unchanged
+slot keeps its stored bytes; retail stores most entries with STP clear.
 
 The site's [ROM-patcher page](../tooling/randomizer/content-art.md#texture-replacement) lists the same blocks
 as the texture family `battle-equip`, folding the two slot spaces into its
 `(entry, section, offset)` coordinate: a descriptor index in `section`, `record[0]` block `n` as
-`-1 - n`. Palette 0 is the convention there for viewing, exporting and re-encoding, so an exported
-PNG is the frame the write expects back.
+`-1 - n`. The page always uses palette 0 for viewing, exporting and re-encoding, so an
+exported PNG can be written back as it is.
 
 ## Parser status
 
@@ -1373,7 +1391,7 @@ Every module below is in `legaia_actor_formats` (`crates/actor-formats`).
 |---|---|
 | [`battle_char_palette`](../../crates/actor-formats/src/battle_char_palette.rs) | The runtime-pinned framing: header words, descriptor chain, `record[0]` + sub-record palette assembly. Byte-exact vs live battle VRAM. |
 | [`battle_char_assembly`](../../crates/actor-formats/src/battle_char_assembly.rs) | The battle-init consumer chain: section selection (`select_sections`), mesh splice (`assemble_character`), TSB/CBA relocation (`relocate_tsb_cba`), texture-pool uploads (`character_texture_uploads` and friends). |
-| [`battle_char_assembly::equip_diff`](../../crates/actor-formats/src/battle_char_assembly/equip_diff.rs) | Presentation aid: what one loadout changed against the all-defaults assembly, by the radius-envelope test. Approximate by construction, not a port - retail never compares two assemblies. |
+| [`battle_char_assembly::equip_diff`](../../crates/actor-formats/src/battle_char_assembly/equip_diff.rs) | Presentation aid: what one loadout changed against the all-defaults assembly, by the radius-envelope test. An approximation with no retail counterpart: retail never compares two assemblies. |
 | [`battle_char_assembly::equip_item`](../../crates/actor-formats/src/battle_char_assembly/equip_item.rs) | The exact cut: `item_partition` splits a weapon / Ra-Seru section into held item and limb by palette column, falling through to `fused`. Swept by `crates/actor-formats/tests/equip_item_real.rs`. |
 | [`battle_char_assembly::equip_isolate`](../../crates/actor-formats/src/battle_char_assembly/equip_isolate.rs) | The opinionated cut: `isolate_item` plus the override table. Swept by `crates/actor-formats/tests/equip_isolate_real.rs`. |
 | [`battle_char_assembly::equip_skin_mask`](../../crates/actor-formats/src/battle_char_assembly/equip_skin_mask.rs) | Texel-level skin mask on the item-alone mesh: mixed primitives re-pointed at a masked direct-colour copy. Swept by `crates/actor-formats/tests/equip_alone_skin_real.rs`. |
@@ -1386,7 +1404,7 @@ Every module below is in `legaia_actor_formats` (`crates/actor-formats`).
 `offset[i+1] == offset[i] + size[i]`, sector-aligned sizes, all-zero terminator) plus the
 header-word ordering (`clut_a < clut_b < budget`). That accepts all four retail player files -
 including Terra's 0866, whose table is all-default entries - and rejects every other PROT entry.
-The table starts at `desc_off` itself; reading it 4 bytes later (entry 0's `id` as a "record
+The table starts at `desc_off`; reading it 4 bytes later (entry 0's `id` as a "record
 count") makes 0866 look empty and the last 0865 slot over-run its footprint.
 
 ## VRAM byte-match corpus
@@ -1463,10 +1481,11 @@ the player files.
 ## Open questions
 
 None. The one shape the [no-reader sweep](#the-0x5c-no-reader-sweep) could not exclude by
-scanning, a reader that reaches `+0x5C` off a pre-biased base, is answered by a read watch on the
-word ([below the sweep](#the-0x5c-no-reader-sweep)): no read lands on it while the battle runs.
+scanning, a reader that adjusts its base address before reading `+0x5C`, is ruled out by a
+read watch on the word ([below the sweep](#the-0x5c-no-reader-sweep)): nothing reads it
+while the battle runs.
 
-Settled, with the section that carries the evidence: Noa's swapped sections 2 and 3 follow her
+Answered questions, with the section that has the evidence: Noa's swapped sections 2 and 3 follow her
 record's equip bytes ([Descriptor table](#descriptor-table)); the victory counter is advanced by
 the battle tick ([Facial animation tracks](#facial-animation-tracks-entry-0x8c--0x98)); texture placement is per section
 ([placement](#texture-pool-vram-placement)); slot ids are item ids

@@ -142,6 +142,7 @@ impl World {
                 pos: [x, floor - offset[1], z],
                 color: color.map(|c| f32::from(c) / 255.0 * g),
                 radius: f32::from(radius),
+                halo: true,
             }
         };
         let mut out: Vec<_> = def
@@ -149,8 +150,9 @@ impl World {
             .lamps
             .iter()
             .enumerate()
+            .filter(|(_, l)| !self.expansion_gone(&l.gone))
             .map(|(i, l)| {
-                light(
+                let mut lamp = light(
                     i as u32,
                     l.tile,
                     l.offset.map(f32::from),
@@ -158,11 +160,13 @@ impl World {
                     l.radius,
                     [l.flicker, l.breathe],
                     [l.period, l.breathe_period],
-                )
+                );
+                lamp.halo = l.halo;
+                lamp
             })
             .collect();
-        // A prop a mode table hides takes its light with it.
-        let hidden = self.pack_mode_hidden_prop_records();
+        // A prop that is not drawn takes its light with it.
+        let hidden = self.expansion_hidden_prop_records();
         for (i, p) in def.props.iter().enumerate() {
             let Some(l) = &p.light else {
                 continue;
@@ -406,6 +410,9 @@ impl World {
         let centre = |c: u16, r: u16| def.tile_centre(c, r);
         let mut out = Vec::new();
         for (e, emitter) in def.emitters.iter().enumerate() {
+            if self.expansion_gone(&emitter.gone) {
+                continue;
+            }
             let em = emitter.resolved();
             if em.with_lighting && !enhanced_lighting {
                 continue;
@@ -514,7 +521,18 @@ impl World {
                 }
             })
             .collect();
+        if def.fog.count > 0 {
+            self.fog.cap =
+                u16::from(def.fog.count).min(legaia_engine_field::fog_particles::FOG_CAP_RAISED);
+        }
         self.set_ambient_particles_enabled(true);
+    }
+
+    /// The active pack map's fog, whose strength and colour the drawn wisps
+    /// take ([`legaia_expansion_format::map_detail::MapFog::shade`]). `None`
+    /// off a map.
+    pub fn expansion_fog(&self) -> Option<&legaia_expansion_format::map_detail::MapFog> {
+        Some(&self.expansion.map.as_ref()?.def.fog)
     }
 }
 

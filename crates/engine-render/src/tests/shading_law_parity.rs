@@ -1353,6 +1353,7 @@ fn native_light_vp(pos: [f32; 3], radius: f32) -> [[f32; 4]; 4] {
         pos,
         color: [1.0; 3],
         radius,
+        halo: true,
     })
     .to_cols_array_2d()
 }

@@ -332,7 +332,8 @@ fn swing(atk: u16, hp: u16, p: &[Hero; 3]) -> f64 {
 const SPELL_FRACTION: f64 = 0.6;
 
 /// Swings a round for a monster on the retail AI (its AGL buys the budget;
-/// a boss script's `hits` stand in for it instead).
+/// a boss script's `hits` stand in for it instead). The pack sets `agility`
+/// on its monsters to about 1.8 swing costs for this.
 const RETAIL_AI_SWINGS: f64 = 1.5;
 
 // --- The fights -------------------------------------------------------------

@@ -192,3 +192,41 @@ fn returning_from_the_attract_re_enters_through_init() {
     s.finish_attract();
     assert_eq!(s.retail_submode(), TitleOverlaySubMode::AttractIdle as u8);
 }
+
+/// The retail-faithful mode keeps the disc reads round the movie: black ahead
+/// of it, then CARD INIT's white, the theme on its last frame.
+#[test]
+fn the_loads_round_the_movie_hold_the_screen() {
+    use legaia_engine_title::title::{
+        ATTRACT_CARD_INIT_VSYNCS, ATTRACT_MOVIE_WAIT_VSYNCS, ATTRACT_TITLE_INIT_VSYNCS,
+    };
+    let mut s = armed();
+    s.set_load_holds(true);
+    assert!(idle_until_attract(&mut s));
+    for _ in 0..ATTRACT_MOVIE_WAIT_VSYNCS {
+        assert_eq!(s.attract_pending(), None);
+        assert_eq!(s.card_shade(), 0);
+        s.tick(TitleInput::default());
+    }
+    assert_eq!(s.attract_pending(), Some(ATTRACT_FMV_ID));
+    s.mark_attract_started();
+    s.finish_attract();
+    let white = s.entry_wash_level();
+    let mut theme = vec![];
+    for t in 1..=ATTRACT_CARD_INIT_VSYNCS + ATTRACT_TITLE_INIT_VSYNCS {
+        s.tick(TitleInput::default());
+        assert_eq!(s.entry_wash_level(), white, "white on frame {t}");
+        if s.theme_due() {
+            theme.push(t);
+        }
+    }
+    assert_eq!(theme, [ATTRACT_CARD_INIT_VSYNCS - 1]);
+    for _ in 0..4 {
+        s.tick(TitleInput::default());
+    }
+    assert_ne!(
+        s.entry_wash_level(),
+        white,
+        "the wash runs behind the holds"
+    );
+}

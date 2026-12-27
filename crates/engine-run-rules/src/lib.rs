@@ -6,7 +6,8 @@
 //! ([`save::RunSave`]); its default is the retail game, and every engine
 //! reader folds it in as an identity at that default. [`setup::RulesSetup`]
 //! is the New Game rules screen both hosts draw, [`boss_rush`] the Boss Rush
-//! run and its intermission, [`scaling`] New Game+'s enemy curve. The
+//! run and its intermission, [`scaling`] New Game+'s enemy curve,
+//! [`values::RunValues`] the settings a run shares with the options list. The
 //! randomizer's planning logic is the disc patcher's
 //! (`legaia-randomizer`); the engine applies its picks at the readers
 //! instead of writing a disc. The `World` side is
@@ -19,3 +20,4 @@ pub mod rules;
 pub mod save;
 pub mod scaling;
 pub mod setup;
+pub mod values;
