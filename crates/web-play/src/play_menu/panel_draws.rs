@@ -57,6 +57,10 @@ impl LegaiaRuntime {
             surface_w,
             surface_h,
         );
+        let cut_late = field_menu_dispatch::pause_overlap_cut_late(
+            self.root_menu(),
+            menu.sub.as_ref().map(|PlaySub::Session(s)| s.as_ref()),
+        );
         let menu_ctx = || {
             let mut c = assets.menu_ctx(origin, scale);
             c.rects = c
@@ -65,7 +69,7 @@ impl LegaiaRuntime {
                 .with_list_columns(cols)
                 .with_goods_slots(world.map_or(3, |w| w.accessory_slots()))
                 .with_options_popup(world.and_then(|w| w.menu.widgets.options_popup_stamp()))
-                .with_layout_placed(placed)
+                .with_layout_placed(placed || cut_late)
                 .with_notice(
                     legaia_engine_ui::pause_menu::held_notice(
                         self.menu.spell_level_notice().is_some(),
@@ -155,7 +159,7 @@ impl LegaiaRuntime {
             (&menu.text_carry, screen.text_marks()),
         ] {
             let mut c = c.borrow_mut();
-            c.set_defer_occlusion(by_window);
+            c.set_defer_occlusion(by_window || cut_late);
             c.set_marks(marks);
         }
         if let Some(w) = world

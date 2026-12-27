@@ -42,7 +42,7 @@ impl PlayWindowApp {
             font: &self.font,
             rects: rects
                 .with_list_columns(cols)
-                .with_layout_placed(placed)
+                .with_layout_placed(placed || self.pause_overlap_cut_late())
                 .with_notice(
                     held_notice(
                         self.menu_runtime.spell_level_notice().is_some(),
@@ -54,6 +54,17 @@ impl PlayWindowApp {
             origin,
             scale,
         }
+    }
+
+    /// `field_menu_dispatch::pause_overlap_cut_late` of the open menu.
+    fn pause_overlap_cut_late(&self) -> bool {
+        let BootUiState::FieldMenu { sub } = &self.boot_ui else {
+            return false;
+        };
+        legaia_engine_menu_runtime::field_menu_dispatch::pause_overlap_cut_late(
+            self.session.field_menu.as_ref(),
+            sub.as_ref(),
+        )
     }
 
     /// The pause menu's windows where the walker has them this frame
@@ -106,7 +117,9 @@ impl PlayWindowApp {
         // where it puts them (`pause_menu::occlude_placed`, after the
         // layout).
         let mut carry = carry.borrow_mut();
-        carry.set_defer_occlusion(self.pause_menu_placed_by_window(surface_w, surface_h));
+        carry.set_defer_occlusion(
+            self.pause_menu_placed_by_window(surface_w, surface_h) || self.pause_overlap_cut_late(),
+        );
         carry.set_marks(marks);
         if !text && (pending || !closing.is_empty()) {
             carry.set_bobs(pause_screens::carried_bobs(

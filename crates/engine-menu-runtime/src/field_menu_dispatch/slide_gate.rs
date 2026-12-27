@@ -168,6 +168,34 @@ fn stamp_popup(
     }
 }
 
+/// A Door use closes every window on its own press
+/// ([`legaia_engine_menus::menu_slide_lock::MenuSlideLock::exit_on_press`]).
+pub(super) fn close_on_press(world: &mut World) {
+    let state = &mut world.menu;
+    if let Some(scripts) = state.widget_scripts.as_ref() {
+        state.pause_slide_lock.exit_on_press(
+            &mut state.widgets,
+            scripts,
+            legaia_engine_menus::menu_slide_lock::MENU_FRAME_DELTA,
+        );
+    }
+}
+
+/// Whether the menu's draws are to leave the text under a confirm window
+/// whole and cut it once every window has its place
+/// (`pause_menu::MenuRects::with_layout_placed`,
+/// `pause_menu::PauseScreenCarry::set_defer_occlusion`), whatever the UI
+/// layout: on the Items screen, whose confirms leave together with the list
+/// under them when a Door is used, and while a closed menu slides off. Cut
+/// at rest, the list slid out with the confirm's shape missing from it.
+pub fn pause_overlap_cut_late(
+    menu: Option<&FieldMenuSession>,
+    sub: Option<&FieldMenuSubsession>,
+) -> bool {
+    matches!(sub, Some(FieldMenuSubsession::Items(_)))
+        || menu.and_then(|m| m.outcome()) == Some(FieldMenuOutcome::Closed)
+}
+
 /// One pause-menu frame of the window-slide input lock: call once per menu
 /// frame, before the root list or the sub-session ticks, and route the pad
 /// only when it answers `true` (every host's pause-menu step does). Retail's

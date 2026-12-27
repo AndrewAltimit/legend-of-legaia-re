@@ -878,8 +878,12 @@ impl World {
         // already drains.
         self.drain_staged_menu_warp();
         // The pause-menu session's post-menu half: the ramp-down to the
-        // travel-art hand-off, then the art itself, on every host.
-        self.tick_pause_session();
+        // travel-art hand-off, then the art itself, on every host. In the
+        // field and on the overworld its node stands behind the player's, so
+        // those arms run it after the settle.
+        if !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap) {
+            self.tick_pause_session();
+        }
         // A minigame the player can enter must be one the player can leave.
         self.poll_minigame_escape();
         match self.mode {
@@ -1043,6 +1047,7 @@ impl World {
                 if let Some(pslot) = self.player_actor_slot {
                     self.step_field_vertical(pslot as usize);
                 }
+                self.tick_pause_session();
                 // The tick's camera leg (`0x801D17DC..0x801D1830`): with
                 // scratchpad bit 22 raised, the zone re-query at the tile the
                 // walk and the settle left, ahead of every record slice.

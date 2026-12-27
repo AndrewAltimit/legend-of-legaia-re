@@ -229,6 +229,19 @@ stages `+2 -> 0x80084628`, `+4 -> 0x80084624`, `+5 -> 0x8008462C`
 (`801d8c88..801d8ccc`), consumes one `0x89` and exits with code
 `_DAT_8007B43C = 5`, the world-map warp. Cancel restores the scroll -> 6.
 
+**Leaving the menu.** Both Doors run the exit's program on their own press
+(`0x801D8B14..0x801D8B1C`, `0x801D8CD8..0x801D8CE0`): every window starts to
+slide off on that frame, one frame earlier than after a cancel on the root list,
+and the exit code is written once they are gone. Port:
+`FieldMenuSession::close_from_sub`, `MenuSlideLock::exit_on_press`. The list and
+the confirm window over it leave together, so the text under the confirm is cut
+only after both have their place for the frame (`pause_overlap_cut_late`).
+
+The travel art that follows is spawned ahead of its opener effect on one actor
+list, so it reads the opener's busy flag a pass late, and it runs behind the
+player's own tick, whose settle pulls the lifted player back by 12 a vsync
+(`World::tick_pause_session`).
+
 **Incense `FUN_801D8D94`** (sub-screen 0xD, class `0x82`). Window 12 Yes / No
 (script `0x801E4CE4`; renderer `FUN_801D1F10`, rect `(76,88,168,54)`), cursor
 seeded Yes. Yes consumes one `0x8A` (`FUN_80042310(0x8A, 1)` at `0x801D8E68`,

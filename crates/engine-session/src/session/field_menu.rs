@@ -635,7 +635,11 @@ impl<S: AudioSink> BootSession<S> {
             SubsessionHandoff::Options(state) => self.options_state = state,
         }
         if let Some(menu) = self.field_menu.as_mut() {
-            let _ = menu.resume(close_menu);
+            if close_menu {
+                menu.close_from_sub();
+            } else {
+                let _ = menu.resume(false);
+            }
         }
     }
 }

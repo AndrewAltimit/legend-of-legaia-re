@@ -56,7 +56,7 @@
     <li><strong>Use</strong> dispatches on the item's effect class from the <a href="../formats/item-effect-table.html">item-effect table</a>. Three items have their own routes:
       <ul class="bullets">
         <li>Door of Light asks for confirmation (default Yes), consumes one, and exits the menu with the dungeon-escape code.</li>
-        <li>Door of Wind shows a destination list built from the 6-byte quick-travel records and exits with the world-map warp.</li>
+        <li>Door of Wind shows a destination list built from the 6-byte quick-travel records and exits with the world-map warp. Both Doors start sliding the menu off on the press itself.</li>
         <li>Incense asks for confirmation, applies encounter suppression, and stays on the screen.</li>
       </ul>
     Any other item opens the party target panel, for the whole party or one member according to the effect's flag. It is applied by the executable's item-effect routine, and each use consumes one.</li>

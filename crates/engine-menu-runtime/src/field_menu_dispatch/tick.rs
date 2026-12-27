@@ -449,6 +449,9 @@ pub fn finish_subsession(finished: FieldMenuSubsession, world: &mut World) -> Fi
     match finished {
         FieldMenuSubsession::Items(s) => {
             out.close_menu = apply_pause_items_outcome(&s, world).is_some();
+            if out.close_menu {
+                super::slide_gate::close_on_press(world);
+            }
             out.art_learned_notice = world.menu.pending_art_notice.take();
         }
         FieldMenuSubsession::Equip {

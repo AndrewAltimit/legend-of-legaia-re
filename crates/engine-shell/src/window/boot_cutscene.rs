@@ -744,10 +744,14 @@ impl PlayWindowApp {
                         }
                         // A title-opened menu has no root screen to return
                         // to: the sub-screen's exit closes it entirely.
-                        // A Door use's exit code closes the whole menu
-                        // (`FinishedSubsession::close_menu`).
+                        // A Door use closes the whole menu once its windows
+                        // have slid off (`FinishedSubsession::close_menu`).
                         if let Some(menu) = self.session.field_menu.as_mut() {
-                            let _ = menu.resume(self.menu_from_title || close_menu);
+                            if close_menu {
+                                menu.close_from_sub();
+                            } else {
+                                let _ = menu.resume(self.menu_from_title);
+                            }
                         }
                     }
                     // Adopt + persist the rebind now that the `self.boot_ui`

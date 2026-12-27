@@ -98,6 +98,12 @@ pub struct PauseSession {
     pub stage: PauseSessionStage,
     /// What the art's resolve reads.
     pub target: PauseTravelTarget,
+    /// The opener's busy flag as the session's last tick left it. The opener
+    /// is spawned behind the art on the same actor list (`FUN_801D5A24`
+    /// spawns on `_DAT_8007C34C`, and `FUN_80020454` links a new node at the
+    /// tail), so on the pass it clears the flag the art has already run and
+    /// reads it a pass later. The port steps the opener first.
+    pub opener_busy: bool,
 }
 
 /// The fade the art's phase exit spawns (`FUN_80024E80` on the stack template
@@ -140,6 +146,7 @@ impl World {
                 counter: exit_code as i32 + wmpa::FLASH_COUNTER_DONE_STEP,
             },
             target,
+            opener_busy: false,
         });
     }
 
@@ -166,6 +173,14 @@ impl World {
     /// run once a game frame, on the tick the actor pass fires, and scale
     /// every rate by that frame's step; the world ticks once a vsync, and a
     /// pass on every tick ran the ramp and the art `frame_step` times fast.
+    ///
+    /// It runs behind the player's own tick. That tick's settle
+    /// (`FUN_801D1BA0`) glides `+0x16` back toward the ground by `12` a vsync,
+    /// and Rula's lift then subtracts its velocity, so the player hangs a
+    /// little off the ground until the lift outruns the glide and the picture
+    /// shows the height the lift left: filmed on `map03`, `-51`, `-54`, `-58`
+    /// from a ground of `-48` on the first three passes, and about `136`
+    /// vsyncs to the art's end.
     pub fn tick_pause_session(&mut self) {
         if !(self.clock.game_tick_live && self.clock.game_tick_fired) {
             return;
@@ -228,11 +243,9 @@ impl World {
             }
             PauseSessionStage::Art(mut actor) => {
                 if let Some(y) = self.player_world_y() {
-                    actor.player_y = self.overworld_lift_footing(y, frame_delta);
+                    actor.player_y = y;
                 }
-                let effect_busy = self.system_flag_test(u16::from(
-                    legaia_engine_field::field_actor_program::FLAG_PLAYER_BUSY,
-                ));
+                let effect_busy = session.opener_busy;
                 let target = session.target.clone();
                 let out = actor.tick(effect_busy, i16::from(frame_delta), || {
                     Some(ta::destination_for(
@@ -247,12 +260,23 @@ impl World {
                     out.lift_player_y,
                     out.restore_player,
                 );
+                session.opener_busy = self.system_flag_test(u16::from(
+                    legaia_engine_field::field_actor_program::FLAG_PLAYER_BUSY,
+                ));
                 if out.spawn_flash {
                     legaia_engine_system::fade::spawn_fade(
                         &mut self.presentation.fade,
                         &travel_fade_template(),
                         ta::FLASH_FADE_ID,
                     );
+                    // The fade's node goes to the tail of the art's own list
+                    // (`FUN_80024E80` spawns on `_DAT_8007C34C`), so the walk
+                    // reaches it on the pass that spawned it. The world tick
+                    // steps its fades ahead of the art.
+                    let step = self.field_fade_vsyncs();
+                    if let Some(f) = self.presentation.fade.as_mut() {
+                        f.step_vsyncs(step);
+                    }
                 }
                 if out.unfound {
                     log::warn!("pause session: travel art found no destination");
@@ -287,50 +311,6 @@ impl World {
                 }
             }
         }
-    }
-
-    /// The player's Y as Rula's lift finds it on the overworld. The player's
-    /// own tick leads the frame, and its settle (`FUN_801D1BA0`) glides `+0x16`
-    /// back toward the ground by `12` a vsync ahead of the lift's subtraction,
-    /// so the player hangs a step off the ground until the lift outruns the
-    /// glide: filmed on `map03`, `136` vsyncs to the art's end where the
-    /// lift alone takes about `100`. The port's overworld walk snaps to its
-    /// footing and has no settle to run; a town's does, in its own tick.
-    ///
-    /// With the port's load pauses skipped the art keeps the shorter lift.
-    // REF: FUN_801D1BA0 (`0x801D1C30..0x801D1C68`), FUN_801EE328
-    fn overworld_lift_footing(&self, y: i16, frame_step: u8) -> i16 {
-        use legaia_engine_field::field_player_clip as clip;
-        if self.mode != legaia_engine_mode::mode::SceneMode::WorldMap
-            || self.toggles.skip_load_holds
-        {
-            return y;
-        }
-        let Some(a) = self
-            .player_actor_slot
-            .and_then(|slot| self.actors.get(slot as usize))
-        else {
-            return y;
-        };
-        let (x, z) = (
-            i32::from(a.move_state.world_x),
-            i32::from(a.move_state.world_z),
-        );
-        clip::settle_head(
-            &clip::SettleInputs {
-                flags: a.move_state.flags & !clip::SETTLE_MIRROR_FLAG,
-                word_9e: clip::SETTLE_GROUNDED,
-                y,
-                mirror: 0,
-                bind_block: false,
-                frame_step: frame_step.max(1),
-                warp_timer: 0,
-                warp_hold: 0,
-                step_delta: (0, 0),
-            },
-            || self.sample_field_floor_height(x, z),
-        )
-        .y
     }
 
     fn player_world_y(&self) -> Option<i16> {
