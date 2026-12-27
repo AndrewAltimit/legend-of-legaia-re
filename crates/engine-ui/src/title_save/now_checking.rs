@@ -171,7 +171,13 @@ fn centred_line(
     y: i32,
 ) -> (Option<(i32, i32)>, i32) {
     let mut prims = CentringPrims::new(font, text);
-    let half = exec_centered_text(&mut prims, 0, center_x as i16, y as i16);
+    let mut half = exec_centered_text(&mut prims, 0, center_x as i16, y as i16);
+    // The PAL routine returns a twelfth of the line's width in pixels (French
+    // `0x801E4B3C..0x801E4B50`), where the NTSC-U one counts bytes; only a
+    // PAL session's font has the second face.
+    if let Some(f) = font.filter(|f| f.has_dialog_face()) {
+        half = f.layout_ascii(text).advance_x as i32 / 12;
+    }
     (prims.pen.map(|(x, y)| (i32::from(x), i32::from(y))), half)
 }
 
@@ -371,6 +377,71 @@ pub const CARD_RESULT_Y: i32 = 0x60;
 /// `0x801DF530`).
 pub const CARD_DAMAGED_Y: i32 = 0x50;
 
+/// Where a card notice's lines and box go.
+///
+/// * One line is centred on `y = banner.line_y`, its box `13 * half` wide and
+///   `0xD` tall. A PAL notice of `n` rows (its `|` breaks) makes that box
+///   `14 * n - 1` tall (French `0x801DF24C..0x801DF298`).
+/// * The damaged-data box (sub-mode `0x13`, `0x801DF4EC..0x801DF548`) is
+///   three lines on `0x50 / 0x60 / 0x70` in a `0x30`-tall box as wide as the
+///   **last** line. The PAL overlays start `8` px higher a row and step `16`
+///   a row, so the block stays centred, in a box `16` a row tall and as wide
+///   as the widest line (French `0x801E00A0..0x801E017C`). They hand the box
+///   the last line's `y`, which hangs it below its own text; here it goes
+///   round the block.
+struct NoticeLayout<'a> {
+    lines: [&'a str; 3],
+    ys: [i32; 3],
+    count: usize,
+    half: i32,
+    height: i32,
+}
+
+impl<'a> NoticeLayout<'a> {
+    fn of(font: Option<&legaia_font::Font>, banner: &CardBannerView<'a>) -> Self {
+        let rows = |s: &str| s.matches('|').count() as i32 + 1;
+        let half = |s: &str| centred_line(font, s, DIALOG_TEXT_CENTER_X, 0).1;
+        let lines = [banner.lines.0, banner.lines.1, banner.note];
+        if banner.note.is_empty() {
+            return Self {
+                lines,
+                ys: [banner.line_y; 3],
+                count: 1,
+                half: half(lines[0]),
+                height: legaia_font::LINE_HEIGHT as i32 * rows(lines[0]) - 1,
+            };
+        }
+        let total: i32 = lines.iter().map(|l| rows(l)).sum();
+        let mut y = CARD_DAMAGED_Y - 8 * (total - 3);
+        let ys = lines.map(|l| {
+            let at = y;
+            y += 0x10 * rows(l);
+            at
+        });
+        let widest = lines.iter().map(|l| half(l)).max().unwrap_or(0);
+        Self {
+            lines,
+            ys,
+            count: 3,
+            half: if total == 3 { half(lines[2]) } else { widest },
+            height: 0x10 * total,
+        }
+    }
+
+    fn lines(&self) -> impl Iterator<Item = (&'a str, i32)> {
+        self.lines.into_iter().zip(self.ys).take(self.count)
+    }
+
+    fn frame(&self) -> Option<(i32, i32, i32, i32)> {
+        messagebox_rect(
+            DIALOG_TEXT_CENTER_X,
+            self.ys[0],
+            13 * self.half,
+            self.height,
+        )
+    }
+}
+
 /// Sprites + text for [`CardBannerView`], at retail's geometry. `block` is
 /// the picked block (the grid cell): the write / read panel carries its
 /// `No.` badge, as `FUN_801E1C1C` mode 4 draws it.
@@ -428,45 +499,21 @@ pub fn card_banner_draws_for(
             stage_origin,
             stage_scale,
         );
-    } else if !banner.note.is_empty() {
-        // The damaged-data box (sub-mode `0x13`, `0x801DF4EC..0x801DF548`):
-        // three lines centred on `0xA0` at `y = 0x50 / 0x60 / 0x70`, in
-        // `FUN_801E36C4(0xA0, 0x50, 13 * n, 0x30)` where `n` is the text
-        // drawer's `(strlen + 1) / 2` return for the **last** line.
-        let x = DIALOG_TEXT_CENTER_X;
-        let mut half = 0;
-        for (i, line) in [banner.lines.0, banner.lines.1, banner.note]
-            .into_iter()
-            .enumerate()
-        {
-            half = emit_centered_text(
+    } else {
+        let notice = NoticeLayout::of(Some(font), banner);
+        for (line, y) in notice.lines() {
+            emit_centered_text(
                 &mut texts,
                 font,
                 line,
-                x,
-                CARD_DAMAGED_Y + 0x10 * i as i32,
+                DIALOG_TEXT_CENTER_X,
+                y,
                 stage_origin,
                 stage_scale,
             );
         }
         if let Some(rects) = rects
-            && let Some(frame) = messagebox_rect(x, CARD_DAMAGED_Y, 13 * half, 0x30)
-        {
-            nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
-        }
-    } else {
-        let x = DIALOG_TEXT_CENTER_X;
-        let half = emit_centered_text(
-            &mut texts,
-            font,
-            banner.lines.0,
-            x,
-            banner.line_y,
-            stage_origin,
-            stage_scale,
-        );
-        if let Some(rects) = rects
-            && let Some(frame) = messagebox_rect(x, banner.line_y, 13 * half, 0xD)
+            && let Some(frame) = notice.frame()
         {
             nine_slice_panel_into(&mut sprites, rects, frame, stage_origin, stage_scale, false);
         }
@@ -595,24 +642,18 @@ pub(crate) fn card_work_tube_frame(banner: &CardBannerView<'_>) -> (i32, i32, i3
 
 /// The frame [`card_banner_draws_for`] boxes for `banner`: the sliding write
 /// / read panel, the damaged-data box or the result line's box.
-pub(crate) fn card_banner_frame(banner: &CardBannerView<'_>) -> Option<(i32, i32, i32, i32)> {
+pub(crate) fn card_banner_frame(
+    font: Option<&legaia_font::Font>,
+    banner: &CardBannerView<'_>,
+) -> Option<(i32, i32, i32, i32)> {
     if banner.work {
         let (y, w, h, _) = CARD_WORK_PANEL;
         let x = CARD_WORK_SLIDE_START_X
             + (NOW_CHECKING_SLIDE_TARGET_X - CARD_WORK_SLIDE_START_X) * i32::from(banner.x_t)
                 / 0x1000;
         messagebox_rect(x, y, w, h)
-    } else if !banner.note.is_empty() {
-        let (_, half) = centred_line(
-            None,
-            banner.note,
-            DIALOG_TEXT_CENTER_X,
-            CARD_DAMAGED_Y + 0x20,
-        );
-        messagebox_rect(DIALOG_TEXT_CENTER_X, CARD_DAMAGED_Y, 13 * half, 0x30)
     } else {
-        let (_, half) = centred_line(None, banner.lines.0, DIALOG_TEXT_CENTER_X, banner.line_y);
-        messagebox_rect(DIALOG_TEXT_CENTER_X, banner.line_y, 13 * half, 0xD)
+        NoticeLayout::of(font, banner).frame()
     }
 }
 

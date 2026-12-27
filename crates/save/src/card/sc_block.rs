@@ -809,15 +809,30 @@ pub const RETAIL_LOCATION_NAME_LEN: usize = 0x24;
 /// (`crate::ext::RETAIL_ENGINE_EXT_OFFSET`) occupies.
 pub const RETAIL_LIVE_STATE_SIZE: usize = 0x1A18;
 
-/// A NUL-terminated printable-ASCII string at `at`, at most `width` bytes.
-/// Stops at the first NUL **or** non-printable byte - a free block's
+/// A byte the menu font draws: ASCII, or a PAL disc's accent cell. Text held
+/// as a `String` carries one `char` per such byte.
+pub(crate) fn is_text_byte(b: u8) -> bool {
+    matches!(b, 0x20..=0x7E | 0x80..=0xBF | 0xD0..=0xFE)
+}
+
+/// [`is_text_byte`]'s byte for `c`, `?` for a character the font has no cell
+/// for.
+pub(crate) fn text_byte(c: char) -> u8 {
+    u8::try_from(u32::from(c))
+        .ok()
+        .filter(|&b| is_text_byte(b))
+        .unwrap_or(b'?')
+}
+
+/// A NUL-terminated string of menu-font bytes at `at`, at most `width` bytes.
+/// Stops at the first NUL **or** byte the font has no cell for - a free block's
 /// leftover bytes never come back as a name. `None` if `at` is out of range.
-fn retail_ascii_field(sc_block: &[u8], at: usize, width: usize) -> Option<String> {
+fn retail_text_field(sc_block: &[u8], at: usize, width: usize) -> Option<String> {
     let field = sc_block.get(at..at + width)?;
     Some(
         field
             .iter()
-            .take_while(|&&b| (0x20..=0x7E).contains(&b))
+            .take_while(|&&b| is_text_byte(b))
             .map(|&b| b as char)
             .collect(),
     )
@@ -826,13 +841,13 @@ fn retail_ascii_field(sc_block: &[u8], at: usize, width: usize) -> Option<String
 /// The CDNAME scene label at [`RETAIL_SCENE_LABEL_OFFSET`], or `None` if the
 /// block is too short. Empty for a block nothing composed there.
 pub fn read_retail_scene_label(sc_block: &[u8]) -> Option<String> {
-    retail_ascii_field(sc_block, RETAIL_SCENE_LABEL_OFFSET, RETAIL_SCENE_LABEL_LEN)
+    retail_text_field(sc_block, RETAIL_SCENE_LABEL_OFFSET, RETAIL_SCENE_LABEL_LEN)
 }
 
 /// The location display name at [`RETAIL_LOCATION_NAME_OFFSET`], or `None`
 /// if the block is too short. Empty for a block nothing composed there.
 pub fn read_retail_location_name(sc_block: &[u8]) -> Option<String> {
-    retail_ascii_field(
+    retail_text_field(
         sc_block,
         RETAIL_LOCATION_NAME_OFFSET,
         RETAIL_LOCATION_NAME_LEN,
@@ -842,7 +857,8 @@ pub fn read_retail_location_name(sc_block: &[u8]) -> Option<String> {
 /// Write the resume point - the CDNAME `scene` label and the `location`
 /// display name - into their retail fields in place, NUL-padding each to its
 /// full width (truncating to `width - 1` so the terminator survives), and
-/// restamp the block checksum. Non-ASCII characters are written as `?`.
+/// restamp the block checksum. Characters the menu font has no
+/// cell for are written as `?`.
 /// `Err` if the block is too small to hold both fields.
 pub fn write_retail_resume(sc_block: &mut [u8], scene: &str, location: &str) -> Result<()> {
     let need = RETAIL_SCENE_LABEL_OFFSET + RETAIL_SCENE_LABEL_LEN;
@@ -853,17 +869,13 @@ pub fn write_retail_resume(sc_block: &mut [u8], scene: &str, location: &str) -> 
         // A field that already reads as this text keeps its bytes: retail
         // copies the banner name with a fixed-width copy, so a real block
         // carries MAN residue after the NUL that a re-save need not wipe.
-        if retail_ascii_field(sc_block, at, width).as_deref() == Some(text) {
+        if retail_text_field(sc_block, at, width).as_deref() == Some(text) {
             return;
         }
         let field = &mut sc_block[at..at + width];
         field.fill(0);
         for (dst, c) in field.iter_mut().zip(text.chars()).take(width - 1) {
-            *dst = if c.is_ascii() && !c.is_ascii_control() {
-                c as u8
-            } else {
-                b'?'
-            };
+            *dst = text_byte(c);
         }
     };
     put(

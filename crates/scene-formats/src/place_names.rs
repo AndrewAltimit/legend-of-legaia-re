@@ -139,25 +139,29 @@ pub struct WorldMapTable {
     pub locations: Vec<WorldMapLocation>,
 }
 
-/// Read a NUL-terminated ASCII string out of `buf`, stopping at the first
-/// NUL or at `max` bytes. `None` when any byte before the terminator is not
-/// printable ASCII - which is how a Shift-JIS scene name (several ending
-/// scenes still carry the untranslated Japanese one) is kept out of the
-/// rename corpus rather than mangled.
-fn read_ascii(buf: &[u8], offset: usize, max: usize) -> Option<String> {
+/// Read a NUL-terminated name out of `buf`, stopping at the first NUL or at
+/// `max` bytes, one `char` per font byte. A PAL disc's names carry accent
+/// cells (`0x80..=0xBF`, `0xD0..=0xFE`). `None` when any other byte
+/// comes before the terminator, or when high bytes make up more than a third
+/// of the name - which is how a Shift-JIS scene name (several ending scenes
+/// still carry the untranslated Japanese one, a high byte in every pair) is
+/// kept out of the rename corpus rather than mangled.
+fn read_name(buf: &[u8], offset: usize, max: usize) -> Option<String> {
     let slice = buf.get(offset..offset + max)?;
     let end = slice.iter().position(|&b| b == 0).unwrap_or(max);
     let text = &slice[..end];
-    if text.iter().any(|&b| !(0x20..0x7F).contains(&b)) {
+    let high = text.iter().filter(|&&b| b >= 0x80).count();
+    let drawn = |b: &u8| matches!(b, 0x20..=0x7E | 0x80..=0xBF | 0xD0..=0xFE);
+    if high * 3 > text.len() || !text.iter().all(drawn) {
         return None;
     }
-    Some(String::from_utf8_lossy(text).into_owned())
+    Some(text.iter().map(|&b| char::from(b)).collect())
 }
 
 /// Locate the scene's display name (section 2) in a decompressed MAN.
 ///
 /// `None` when the MAN doesn't walk, the section is empty, or its body is
-/// not printable ASCII (the untranslated Shift-JIS ending scenes).
+/// no Latin name (the untranslated Shift-JIS ending scenes).
 pub fn scene_name(man: &[u8]) -> Option<SceneName> {
     let parsed = man_section::parse(man).ok()?;
     scene_name_of(&parsed, man)
@@ -170,7 +174,7 @@ pub fn scene_name_of(parsed: &ManFile, man: &[u8]) -> Option<SceneName> {
     if body_len < 2 || section.end_offset() > man.len() {
         return None;
     }
-    let name = read_ascii(man, section.body_offset(), body_len)?;
+    let name = read_name(man, section.body_offset(), body_len)?;
     if name.is_empty() {
         return None;
     }
@@ -208,7 +212,7 @@ pub fn world_map_table_of(parsed: &ManFile, man: &[u8]) -> Option<WorldMapTable>
     let mut locations = Vec::with_capacity(count);
     for index in 0..count {
         let record_offset = base + index * WORLD_MAP_RECORD_STRIDE;
-        let name = read_ascii(
+        let name = read_name(
             man,
             record_offset + WORLD_MAP_NAME_OFFSET,
             WORLD_MAP_NAME_CAPACITY,
@@ -325,6 +329,15 @@ pub fn rewrite_scene_name(man: &[u8], new_name: &str) -> Result<Vec<u8>, PlaceNa
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_accented_name_reads_and_a_shift_jis_one_does_not() {
+        assert_eq!(
+            read_name(b"K\x94nigreich\0", 0, 11).as_deref(),
+            Some("K\u{94}nigreich")
+        );
+        assert_eq!(read_name(b"\x83\x41\x83\x43\x83\x45\0", 0, 7), None);
+    }
 
     /// Build a minimal MAN whose chain carries `scene` in section 2 and
     /// `places` as the section-5 trailer.

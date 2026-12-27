@@ -587,3 +587,49 @@ fn every_shop_has_the_usa_stock() {
     }
     assert_eq!(ours.len(), theirs.len());
 }
+
+/// Every scene the USA disc names has a name here, and the kingdom maps keep
+/// their label tables: an accent in a name does not drop it.
+#[test]
+fn every_place_name_reads() {
+    use legaia_scene_formats::place_names;
+    let Some((pal_vfs, version)) = pal() else {
+        return;
+    };
+    let Some(usa) = disc("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    // (scenes with a name, map labels) by CDNAME scene.
+    let names = |vfs: &DiscVfs| {
+        let cdname = String::from_utf8(vfs.read("CDNAME.TXT").expect("CDNAME.TXT")).unwrap();
+        let index = ProtIndex::from_bytes(vfs.read("PROT.DAT").unwrap(), Some(&cdname))
+            .expect("index")
+            .with_disc_version(disc_version(vfs));
+        let mut out = Vec::new();
+        for scene in index.cdname_scene_names() {
+            let Ok(loaded) = crate::scene::Scene::load(&index, &scene) else {
+                continue;
+            };
+            let Ok(Some(man)) = loaded.field_man_payload(&index) else {
+                continue;
+            };
+            out.push((
+                scene,
+                place_names::scene_name(&man).is_some(),
+                place_names::world_map_table(&man).map_or(0, |t| t.locations.len()),
+            ));
+        }
+        out
+    };
+    let ours = names(&pal_vfs);
+    let theirs = names(&DiscVfs::open(&usa).expect("open the USA image"));
+    assert!(theirs.iter().filter(|n| n.1).count() > 30, "{theirs:?}");
+    for (own, usa) in ours.iter().zip(&theirs) {
+        assert!(
+            own.1 >= usa.1 && own.2 == usa.2,
+            "{version:?}: {own:?} {usa:?}"
+        );
+    }
+    assert_eq!(ours.len(), theirs.len());
+}

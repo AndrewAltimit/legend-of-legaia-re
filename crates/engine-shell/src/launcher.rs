@@ -1439,7 +1439,8 @@ pub fn quick_save_summary(path: &Path) -> Option<(String, String)> {
     let place = if resume.location.is_empty() {
         resume.scene
     } else {
-        resume.location
+        // The launcher draws with a system font.
+        legaia_font::latin::plain_text(&resume.location)
     };
     let age = std::fs::metadata(path)
         .and_then(|m| m.modified())
@@ -1500,13 +1501,13 @@ pub fn list_saves(path: &Path) -> Vec<SaveRow> {
             let location = if resume.location.is_empty() {
                 resume.scene.clone()
             } else {
-                resume.location.clone()
+                legaia_font::latin::plain_text(&resume.location)
             };
             Some(SaveRow {
                 card: path.to_path_buf(),
                 cell,
                 number: card.save_number_of_block(cell + 1),
-                name: leader.name,
+                name: legaia_font::latin::plain_text(&leader.name),
                 level: leader.level,
                 location,
                 play_time_seconds: sf.ext_v2.play_time_seconds,

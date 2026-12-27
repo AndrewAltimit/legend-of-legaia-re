@@ -203,7 +203,7 @@ impl SaveFile {
 
         // Optional LGXC block: the previous scene's label.
         if let Some(scene) = self.ext_v2.previous_scene.as_deref() {
-            let body = ascii_clamped(scene, RESUME_SCENE_MAX_LEN);
+            let body = text_clamped(scene, RESUME_SCENE_MAX_LEN);
             out.extend_from_slice(&SAVE_FILE_EXTC_MAGIC);
             out.extend_from_slice(&(body.len() as u32).to_le_bytes());
             out.extend_from_slice(&body);
@@ -255,8 +255,8 @@ impl SaveFile {
 /// The `LGX5` body: two length-prefixed ASCII strings, each clamped to its
 /// retail field width so the same bytes fit the SC block's fields.
 fn resume_block(resume: &SaveResume) -> Vec<u8> {
-    let scene = ascii_clamped(&resume.scene, RESUME_SCENE_MAX_LEN);
-    let location = ascii_clamped(&resume.location, RESUME_LOCATION_MAX_LEN);
+    let scene = text_clamped(&resume.scene, RESUME_SCENE_MAX_LEN);
+    let location = text_clamped(&resume.location, RESUME_LOCATION_MAX_LEN);
     let mut out = Vec::with_capacity(2 + scene.len() + location.len());
     out.push(scene.len() as u8);
     out.extend_from_slice(&scene);
@@ -265,16 +265,7 @@ fn resume_block(resume: &SaveResume) -> Vec<u8> {
     out
 }
 
-/// A string as printable-ASCII bytes, non-ASCII folded to `?`, cut to `max`.
-fn ascii_clamped(s: &str, max: usize) -> Vec<u8> {
-    s.chars()
-        .map(|c| {
-            if c.is_ascii() && !c.is_ascii_control() {
-                c as u8
-            } else {
-                b'?'
-            }
-        })
-        .take(max)
-        .collect()
+/// A string as menu-font bytes, one a `char`, cut to `max`.
+fn text_clamped(s: &str, max: usize) -> Vec<u8> {
+    s.chars().map(crate::card::text_byte).take(max).collect()
 }
