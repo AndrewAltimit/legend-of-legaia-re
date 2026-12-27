@@ -12,6 +12,18 @@ const INSTALL_BUMP_ENTRIES: [u32; 2] = [915, 928];
 /// PROT 0966 (Evil Seru Magic), whose body seats its creature with no stager.
 const EVIL_SERU_MAGIC_ENTRY: u32 = 966;
 
+/// Whether the module at `entry` seats `record` on a scripted fight alone.
+/// PROT 0931 (Jedo) does its arm 29's eight ring parts (`lbu v0,0x287(v1)` /
+/// `beq` past the calls at `0x801F833C..0x801F8344`): on any other fight the
+/// arm only shatters the row.
+fn scripted_fight_alone(
+    entry: u32,
+    record: &legaia_engine_cast::cast_module_camera::SpawnRecord,
+) -> bool {
+    use legaia_engine_cast::cast_module_camera::SpawnRecord;
+    entry == 931 && matches!(record, SpawnRecord::Module(0x801F_93E0..=0x801F_9518))
+}
+
 impl World {
     /// A host seated the summon creature at actor `slot`: adopt the seat,
     /// place it where the seat installer `FUN_801F19EC` leaves it, and mark
@@ -779,6 +791,11 @@ impl World {
         // a different drift into each glow it seats.
         let mut seats_of: Vec<(u32, usize)> = Vec::new();
         for spawn in spawns {
+            if self.battle_ctx.scripted_fight == 0
+                && scripted_fight_alone(prot_entry, &spawn.record)
+            {
+                continue;
+            }
             let point = match spawn.anchor {
                 legaia_engine_cast::cast_module_camera::SpawnAnchor::ArmPoint => arm_point,
                 anchor => legaia_engine_cast::cast_module_camera::spawn_anchor_point_with(
@@ -993,5 +1010,28 @@ impl World {
         };
         let phase = self.casting.module_phase;
         self.apply_seru_seat_writes(entry, phase);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scripted_fight_alone;
+    use legaia_engine_cast::cast_module_camera::SpawnRecord;
+
+    #[test]
+    fn jedos_ring_parts_are_a_scripted_fights() {
+        for k in 0..8 {
+            let ring = SpawnRecord::Module(0x801F_93E0 + k * 0x2C);
+            assert!(scripted_fight_alone(931, &ring), "part {k}");
+            assert!(!scripted_fight_alone(930, &ring));
+        }
+        assert!(!scripted_fight_alone(
+            931,
+            &SpawnRecord::Module(0x801F_9540)
+        ));
+        assert!(!scripted_fight_alone(
+            931,
+            &SpawnRecord::BattleProto(0x801F_93E0)
+        ));
     }
 }
