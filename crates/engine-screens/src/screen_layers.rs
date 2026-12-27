@@ -356,7 +356,15 @@ fn compose_screen_packets(
     // the scene, in the farthest bucket. The armed subtractive wash shares
     // that bucket and so runs before the scene in retail; a host whose target
     // keeps its frames adds it (`World::cast_armed_wash_prim`).
-    under.extend(world.cast_wash_prims());
+    // Drawn by link, it covers what else that bucket holds.
+    let mut wash = world.cast_wash_prims();
+    if line_walk.is_some() {
+        legaia_render_kernels::cast_colour_wash::linked_last(
+            &mut wash,
+            legaia_engine_world_views::screen_passes::ribbon_link_depth,
+        );
+    }
+    under.extend(wash);
     // PROT 0920's Deadly Rain streaks, additive at their own links.
     under.extend(legaia_render_kernels::cast_rain::rain_line_prims(
         world.module_rain_lines(),

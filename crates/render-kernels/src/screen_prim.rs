@@ -1520,6 +1520,7 @@ pub fn append_geometry_each_cut(
 /// pixel in any order, so the stretch is one run at one place in the sort. A
 /// rain streak's line walk is some hundred one-pixel quads, and a host that
 /// orders every sorted primitive against the others takes the streak as one.
+/// So do a scanline wash's strips, which are opaque and share no pixel.
 ///
 /// `spans` holds each primitive's index and runs, the last of `geo.runs` in
 /// order; a joined stretch keeps its first primitive's index.
@@ -1534,6 +1535,9 @@ pub fn join_plain_sorted(
     let plain = |k: usize| match (&prims[k], prims[k].blend_class()) {
         (ScreenPrim::Flat(_), c @ BlendClass::Semi(1..=3)) => {
             Some((c, prims[k].scene_key()?.to_bits()))
+        }
+        (p, c) if crate::cast_colour_wash::is_scanline_strip(p) => {
+            Some((c, p.scene_key()?.to_bits()))
         }
         _ => None,
     };

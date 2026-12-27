@@ -732,17 +732,16 @@ before the actor walk draws the scene (`FUN_801F2410`,
 scene quad linked there later is therefore painted first and covered, and nothing of it
 shows.
 
-The hosts draw the wash as a far-plane screen layer, under everything, so the same quad
-would draw over it at its own depth. The shared effect-draw list drops such quads from a
-draw-kind-4 node's mesh while the band wash covers the far bucket
-(`effect_draws::drop_far_bucket_quads`, `World::cast_wash_covers_far_bucket`), in clean
-and PSX mode alike, since retail shows none of it either way. Kemaro's arm-17 discs are
-an example ([cast module](../cast-module/notes-summon-creatures.md)): a retail table of
-arm `0x12` rasterised with and without their `32` packets is the same picture.
+The scanline modes link their textured strips in that bucket too, and a clear texel shows
+what is linked there after them: a table of the evolved Songi's Genocidal Cannon has its
+`576` strips at entry `4095` over two backdrop quads of the stage sky.
 
-Not modelled: a mesh part's quads in that bucket (no shipped part is known to reach it).
-The scanline modes link in that bucket too: a table of the evolved Songi's Genocidal
-Cannon has its `576` strips at entry `4095`, linked ahead of two backdrop quads there.
-The strips' clear texels show those quads and their opaque ones cover them. The hosts
-draw the strips under the whole scene, so the quads (colours `0`, `1` and `2` of `31`)
-show through the covered texels as well.
+In a frame drawn by link, both hosts place the wash inside the bucket: behind every nearer
+entry, over the bucket's other quads, and ahead of the scene's blended primitives
+(`cast_colour_wash::linked_last`). In a clean frame the wash is a far-plane layer under the
+whole scene, so a quad of that bucket draws over it at its own depth. The shared effect-draw
+list drops such quads from a draw-kind-4 node's mesh while the band wash covers the bucket
+(`effect_draws::drop_far_bucket_quads`, `World::cast_wash_covers_far_bucket`), in both
+modes. Kemaro's arm-17 discs are an example
+([cast module](../cast-module/notes-summon-creatures.md)): a retail table of arm `0x12`
+rasterised with and without their `32` packets is the same picture.
