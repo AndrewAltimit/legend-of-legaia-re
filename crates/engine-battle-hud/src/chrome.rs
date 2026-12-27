@@ -167,7 +167,15 @@ pub(crate) fn spell_tab_label(
     spell: u8,
 ) -> Option<String> {
     if spell >= SERU_SPELL_FIRST {
-        Some(SERU_SPELL_TAB.to_string())
+        Some(
+            world
+                .menu
+                .text
+                .as_ref()
+                .and_then(|t| t.spell_name(0))
+                .unwrap_or(SERU_SPELL_TAB)
+                .to_string(),
+        )
     } else {
         world
             .tables
@@ -182,7 +190,7 @@ pub(crate) fn spell_tab_label(
 const SERU_SPELL_FIRST: u8 = 0x65;
 
 /// Spell `0`'s name in the spell record table (`*(0x800754D0)`), the label a
-/// Seru spell's target step shows.
+/// Seru spell's target step shows, when no executable was read.
 const SERU_SPELL_TAB: &str = "Magic";
 
 /// The first action state past the item band's panels: the Done band's

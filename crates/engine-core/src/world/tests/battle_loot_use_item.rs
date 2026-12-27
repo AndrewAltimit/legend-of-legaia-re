@@ -60,11 +60,7 @@ fn the_pal_rules_pay_whole_spoils_and_install_raw_stats() {
         RegionRules::default()
     );
     for v in legaia_prot::DiscVersion::ALL {
-        assert_eq!(
-            RegionRules::for_disc(Some(v)) == RegionRules::PAL,
-            v.is_pal(),
-            "{v:?}"
-        );
+        assert_eq!(RegionRules::for_disc(Some(v)).is_pal(), v.is_pal(), "{v:?}");
     }
 
     let spoils = |rules: RegionRules| {

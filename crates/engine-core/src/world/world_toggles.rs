@@ -32,21 +32,38 @@ pub struct RegionRules {
 }
 
 impl RegionRules {
-    /// The French, German, Italian and Spanish executables' rules.
+    /// The PAL executables' shared rules. The battle words are the Spanish
+    /// build's; [`Self::for_disc`] puts each disc's own in.
     pub const PAL: Self = Self {
         spoils: legaia_engine_battle_vm::battle_formulas::SpoilsRule::Pal,
         raw_enemy_stats: true,
-        combo_labels: legaia_engine_battle_vm::battle_value_readout::ComboLabelSet::PAL,
+        combo_labels: legaia_engine_battle_vm::battle_value_readout::ComboLabelSet::SPANISH,
         text_pen_escape: true,
     };
 
     /// The rules of the disc a session opened: [`Self::PAL`] on a 50 Hz
     /// build, the NA rules otherwise (and for a source that names no build).
     pub fn for_disc(version: Option<legaia_prot::DiscVersion>) -> Self {
-        match version {
-            Some(v) if v.is_pal() => Self::PAL,
-            _ => Self::default(),
+        use legaia_engine_battle_vm::battle_value_readout::ComboLabelSet;
+        use legaia_prot::DiscVersion;
+        let Some(v) = version.filter(|v| v.is_pal()) else {
+            return Self::default();
+        };
+        Self {
+            combo_labels: match v {
+                DiscVersion::France => ComboLabelSet::FRENCH,
+                DiscVersion::Germany => ComboLabelSet::GERMAN,
+                DiscVersion::Italy => ComboLabelSet::ITALIAN,
+                DiscVersion::EuropeEnglish => ComboLabelSet::NTSC,
+                _ => ComboLabelSet::SPANISH,
+            },
+            ..Self::PAL
         }
+    }
+
+    /// Whether these are a PAL build's rules.
+    pub fn is_pal(&self) -> bool {
+        self.raw_enemy_stats
     }
 
     /// The six stats the loader installs for `def` in a fight of this class.

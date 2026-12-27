@@ -1232,6 +1232,8 @@ pub const CAPTION_OPEN_SEAT: (i32, i32) = (162, 154);
 /// the text kernel `sprite_x + 16` and `sprite_y + 2` (`0x1C` / `0xAC`,
 /// `0xB2` / `0x9C`).
 pub const CAPTION_TEXT_OFFSET: (i32, i32) = (16, 2);
+/// Rows a caption of more than one line moves up by, a line.
+pub const CAPTION_ROW_LIFT: i32 = 14;
 /// The `0xCE` escape operand whose sprite is the Triangle button: SCUS
 /// escape table `0x80074050` entry `3` names sprite record `0x3A`, the
 /// record `FUN_801D3444` passes `FUN_8002C488` directly.
@@ -1277,6 +1279,11 @@ pub fn arts_list_caption(frame: &ArtsInputFrame<'_>) -> Option<ArtsListCaption> 
 /// The caption's Triangle sprite and text, in surface pixels. `text` is the
 /// line the disc carries for `caption`; `ink` the battle font's label ink.
 /// Without the escape sprites attached to `font` the line draws alone.
+///
+/// A PAL overlay counts the caption's rows and lifts sprite and text by
+/// [`CAPTION_ROW_LIFT`] for each past the first, which keeps the last row on
+/// the seat (German `0x801D4724..0x801D4754`, `0x801D4850..0x801D4880`). The
+/// NTSC-U captions are one row.
 pub fn arts_list_caption_text_draws(
     font: &legaia_font::Font,
     caption: ArtsListCaption,
@@ -1286,7 +1293,13 @@ pub fn arts_list_caption_text_draws(
     stage_scale: u32,
 ) -> Vec<TextDraw> {
     let scale = stage_scale.max(1) as i32;
-    let at = |x: i32, y: i32| (stage_origin.0 + x * scale, stage_origin.1 + y * scale);
+    let lift = text.matches('|').count() as i32 * CAPTION_ROW_LIFT;
+    let at = |x: i32, y: i32| {
+        (
+            stage_origin.0 + x * scale,
+            stage_origin.1 + (y - lift) * scale,
+        )
+    };
     let mut out = Vec::new();
     if let Some(cell) = font.escape_cell(CAPTION_TRIANGLE_ESCAPE) {
         let (gx, gy) = caption.glyph_seat();
@@ -1994,6 +2007,11 @@ mod tests {
             arts_list_caption_text_draws(&bare, ArtsListCaption::NextPage, "Ab", ink, (0, 0), 1);
         assert_eq!(d.len(), 2);
         assert_eq!(d[0].dst.0, 178);
+        // A two-row caption keeps its last row on the seat.
+        let two =
+            arts_list_caption_text_draws(&bare, ArtsListCaption::NextPage, "Ab|A", ink, (0, 0), 1);
+        assert_eq!(two[0].dst.1, d[0].dst.1 - CAPTION_ROW_LIFT);
+        assert_eq!(two[2].dst.1, d[0].dst.1);
     }
 
     /// A chip wider than its body cell tiles the cell from the body's left

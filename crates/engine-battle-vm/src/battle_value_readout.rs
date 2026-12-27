@@ -717,7 +717,7 @@ pub struct ComboLabel {
     pub y: i32,
     /// Drawn width in screen pixels. The rect's own width on the NTSC-U
     /// build; a PAL build's `DAÑO` samples 40 texels into the 56-pixel quad
-    /// the NTSC-U `DAMAGE` fills ([`ComboLabelSet::PAL`]).
+    /// the NTSC-U `DAMAGE` fills ([`ComboLabelSet::SPANISH`]).
     pub w: u32,
     /// Which word the rect carries - the font fallback's text.
     pub word: &'static str,
@@ -738,13 +738,14 @@ impl ComboLabel {
 /// The cluster's build-specific words: where each label sits on the glyph
 /// sheet and how the hit count makes room for a longer one.
 ///
-/// The PAL battle overlays draw the same cluster with other immediates
-/// (Spanish PROT `0898`, the counterparts of `0x801E8264`, `0x801E8ABC..0x801E8B10`,
+/// The PAL battle overlays draw the same cluster with other immediates (PROT
+/// `0898`, the counterparts of `0x801E8264`, `0x801E8ABC..0x801E8B10`,
 /// `0x801E8B98`, `0x801E8BD0`, `0x801E8F28` / `0x801E8F40` and
-/// `0x801E9090..0x801E90B4`): the count word is 72 texels wide (`ACIERTOS`,
-/// `TREFFER`, ...) and starts `0x27` further left, the hit count moves left
-/// with it, `TOTAL` sits at `u = 0x48`, and the damage word is 40 texels
-/// wide but drawn over the NTSC-U `DAMAGE` quad's 56 pixels.
+/// `0x801E9090..0x801E90B4`), and each build has its own: the count word is
+/// longer and starts further left with the hit count ahead of it, `TOTAL`
+/// sits at `u = 0x48`, and the damage word is as wide as the translation
+/// (`SCHADEN` 56 texels, `DANNI` 48, the Spanish word 40). The value row's
+/// quads keep the NTSC-U widths on every build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ComboLabelSet {
     pub hit: (u8, u8, u8, u8),
@@ -769,15 +770,25 @@ impl ComboLabelSet {
         count_right_dx: COMBO_COUNT_RIGHT_X - COMBO_ANCHOR_REST_X,
     };
 
-    /// The French, German, Italian and Spanish battle overlays.
-    pub const PAL: Self = Self {
-        hit: (0x00, 0xF0, 0x47, 0xFF),
-        total: (0x48, 0xF0, 0x77, 0xFF),
-        damage: (0x00, 0xE0, 0x27, 0xEF),
-        hit_dx: 0x41,
-        hit_w: 0x87 - 0x41 + 1,
-        count_right_dx: COMBO_COUNT_RIGHT_X - COMBO_ANCHOR_REST_X - 0x27,
-    };
+    const fn pal(total_u1: u8, damage_u1: u8, hit_u1: u8, hit_dx: i32, count_shift: i32) -> Self {
+        Self {
+            hit: (0x00, 0xF0, hit_u1, 0xFF),
+            total: (0x48, 0xF0, total_u1, 0xFF),
+            damage: (0x00, 0xE0, damage_u1, 0xEF),
+            hit_dx,
+            hit_w: (0x87 - hit_dx + 1) as u32,
+            count_right_dx: COMBO_COUNT_RIGHT_X - COMBO_ANCHOR_REST_X - count_shift,
+        }
+    }
+
+    /// The French battle overlay (`0x801E9404..0x801E94E8`, `0x801E9878`).
+    pub const FRENCH: Self = Self::pal(0x77, 0x37, 0x3F, 0x49, 0x1F);
+    /// The German battle overlay (`0x801E9E14..0x801E9EF8`, `0x801EA288`).
+    pub const GERMAN: Self = Self::pal(0x7F, 0x37, 0x3F, 0x49, 0x1F);
+    /// The Italian battle overlay (`0x801E9BA0..0x801E9C84`, `0x801EA014`).
+    pub const ITALIAN: Self = Self::pal(0x7F, 0x2F, 0x3F, 0x49, 0x1F);
+    /// The Spanish battle overlay (`0x801E9A2C..0x801E9B10`, `0x801E9EA0`).
+    pub const SPANISH: Self = Self::pal(0x77, 0x27, 0x47, 0x41, 0x27);
 }
 
 impl Default for ComboLabelSet {
@@ -789,6 +800,10 @@ impl Default for ComboLabelSet {
 /// The drawn width of the damage word: the NTSC-U `DAMAGE` quad's on every
 /// build.
 const DAMAGE_LABEL_W: u32 = ComboLabel::uv_width(LABEL_DAMAGE);
+
+/// The drawn width of the total word (`x + 0x2F`, `0x801E8A78`): a PAL word
+/// of 56 texels is squeezed into it.
+const TOTAL_LABEL_W: u32 = ComboLabel::uv_width(LABEL_TOTAL);
 
 /// The laid-out cluster: its labels and every digit cell.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -884,7 +899,7 @@ pub fn combo_cluster_in(
                 uv: words.total,
                 x: COMBO_TOTAL_LABEL_SEAT.0 + label_shift + slide,
                 y: COMBO_TOTAL_LABEL_SEAT.1,
-                w: ComboLabel::uv_width(words.total),
+                w: TOTAL_LABEL_W,
                 word: "TOTAL",
             });
             // The count is the full-size 24-px cell, one gap apart like the
