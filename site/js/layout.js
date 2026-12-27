@@ -818,7 +818,7 @@ function buildSidebar(active, depth, zone) {
 
 /* Which sections and groups the reader folded, kept between pages. */
 function savedFolds() {
-  try { return JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}'); } catch (e) { return {}; }
+  try { return JSON.parse(localStorage.getItem('sidebar-collapsed') || '{}') || {}; } catch (e) { return {}; }
 }
 function foldOf(name, otherwise) {
   const saved = savedFolds();

@@ -378,6 +378,8 @@ impl<'a> Canvas<'a> {
     fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
         let k = self.k;
         let (x0, x1) = ((x * k).clamp(0, self.w), ((x + w) * k).clamp(0, self.w));
+        // Nothing to paint in a window narrower than the margins.
+        let x1 = x1.max(x0);
         for row in (y * k).clamp(0, self.h)..((y + h) * k).clamp(0, self.h) {
             let at = |x: i32| ((row * self.w + x) * 4) as usize;
             for px in self.px[at(x0)..at(x1)].as_chunks_mut::<4>().0 {

@@ -100,7 +100,7 @@ impl Header {
 
     /// The most data the next start takes from the file: four full builds.
     fn limit(self) -> u64 {
-        (self.full * 4).max(ALWAYS_ALLOWED)
+        self.full.saturating_mul(4).max(ALWAYS_ALLOWED)
     }
 }
 
