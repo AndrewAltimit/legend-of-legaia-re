@@ -402,6 +402,16 @@ impl<'a> HostView<'a> {
         crate::pack_mode_world::stage_prims(self.world, &self.drawn_frame(None), self.scene_box)
     }
 
+    /// The `(a, b)` depth pair of the view a pack game's pieces are placed
+    /// through ([`legaia_engine_field::overworld_draw_order::depth_affine`]),
+    /// for a host that turns a piece's stored depth back into `w`. `None`
+    /// with no game on stage.
+    pub fn pack_mode_depth_affine(&self) -> Option<(f32, f32)> {
+        self.world.pack_mode_stage()?;
+        let view = self.drawn_frame(None).field_view()?;
+        Some(self.world.field_fx_view(&view).depth_affine())
+    }
+
     /// This frame's overworld sky band (`FUN_801F73E4`) through the gate
     /// [`crate::world_map_sky::sky_band`] and `sky_band_prims`. Each quad is
     /// depth-tested at the far plane, so it fills only what the terrain left

@@ -5,7 +5,7 @@ use legaia_engine_modes::active::{ActiveMode, category_label};
 use legaia_engine_modes::poker::{Phase, PokerView, SeatView, Street};
 
 use super::cards::{CARD_H, CARD_W, card_back, card_slot, pip, playing_card, rank_label};
-use super::{Align, Canvas, LINE, STAGE_H, STAGE_W, footer, ink, log_box, pen};
+use super::{Align, Canvas, LINE, STAGE_H, STAGE_W, footer, ink, log_box, name_wordings, pen};
 
 const TABLE: (i32, i32, i32, i32) = (8, 20, 304, 150);
 
@@ -45,7 +45,7 @@ pub(super) fn draw(c: &mut Canvas, v: &PokerView, mode: &ActiveMode, log: &[Stri
             pen::WHITE
         };
         c.text_in(
-            mode.seat_name(seat),
+            name_wordings("", &mode.seat_name(seat)),
             cx,
             27,
             pw - 6,
@@ -339,7 +339,7 @@ pub(super) fn hud(
         }
         let inner = pw - 8;
         c.text_in(
-            name(seat),
+            name_wordings("", &name(seat)),
             x + 4,
             SEAT_PLATE_Y,
             inner - if button { 8 } else { 0 },

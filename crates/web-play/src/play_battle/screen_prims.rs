@@ -125,6 +125,15 @@ impl LegaiaRuntime {
             self.fx_depth_affine =
                 Some(legaia_engine_field::overworld_draw_order::depth_affine(&vp));
         }
+        // A pack game's pieces carry the depth of its own view. The fog step
+        // that records the field's does not run under a game, so a game
+        // entered before the first field frame had none and drew nothing.
+        if let Some(affine) = self
+            .host_view_at(self.field_pass_box())
+            .and_then(|v| v.pack_mode_depth_affine())
+        {
+            self.fx_depth_affine = Some(affine);
+        }
         self.screen_prims_base = host;
         self.rebuild_screen_geom();
     }

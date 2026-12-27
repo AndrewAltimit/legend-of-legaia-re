@@ -182,7 +182,7 @@ pub(super) fn draw(c: &mut Canvas, mode: &ActiveMode, v: &HuntView, log: &[Strin
         let ink = if a.out { pen::DIM } else { pen::WHITE };
         c.dot(px + 7, y + 7, 2, seat_color(seat));
         let name = name_wordings("", &mode.seat_name(seat));
-        c.text_in(name, px + 13, y, pw - 42, ink, Align::Left);
+        c.text_in(name, px + 12, y, pw - 36, ink, Align::Left);
         c.text_right(a.score.to_string(), px + pw - 4, y, ink);
     }
     if let Some(last) = log.last() {
