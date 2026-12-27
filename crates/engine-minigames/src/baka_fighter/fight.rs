@@ -711,6 +711,13 @@ impl BakaFight {
         self.seated_frame = Some(opens);
     }
 
+    /// Stand the cabinet's blink phase (`DAT_801DC12C`) on a capture's word:
+    /// it runs from the overlay's load and nothing clears it. A harness seat.
+    #[doc(hidden)]
+    pub fn seat_blink(&mut self, phase: i32) {
+        self.cabinet.seat_blink(phase);
+    }
+
     pub fn running_step(&self) -> u32 {
         self.running_step.max(1) as u32
     }

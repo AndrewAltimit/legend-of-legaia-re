@@ -335,7 +335,12 @@ impl MinigameFilm {
     }
 
     /// [`Self::seat_pond`] for the Baka Fighter cabinet.
-    pub(super) fn seat_baka(&self, session: &mut NativeSession, t: u64) -> Option<u16> {
+    pub(super) fn seat_baka(
+        &self,
+        session: &mut NativeSession,
+        mg: &RetailMinigame,
+        t: u64,
+    ) -> Option<u16> {
         let [held, edge, gframe, dt, intro] = &self.baka;
         let i = usize::try_from(t).ok()?.checked_sub(1)?;
         let now = *gframe.get(i)?;
@@ -349,6 +354,7 @@ impl MinigameFilm {
                 }
                 fight.frame_on_step(0, 0, 0, 1);
             }
+            fight.seat_blink(mg.baka_blink);
         }
         let opens = i == 0 || gframe[i - 1] != now;
         let span = gframe[i..].iter().take_while(|&&g| g == now).count();

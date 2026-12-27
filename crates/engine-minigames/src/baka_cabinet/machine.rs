@@ -412,6 +412,11 @@ impl BakaCabinet {
         self.state_timer = 0;
     }
 
+    /// Stand the blink phase on a capture's word.
+    pub(crate) fn seat_blink(&mut self, phase: i32) {
+        self.blink = phase;
+    }
+
     /// `DAT_801DBE94` - the attract card's clock, which is the `t` the intro
     /// title card ([`crate::baka_fighter_chrome::IntroTitle`]) is a function
     /// of. Only the attract arms advance it.

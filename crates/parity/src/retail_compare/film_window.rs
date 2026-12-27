@@ -32,14 +32,9 @@ use super::{RetailMinigame, RetailObs, RunOptions, SeedOrder, resolve_dirs};
 
 /// What is left to do on the seated session: the film's opening seats, which
 /// wait until the window has bound the scene's actors.
-/// A minigame film: its schedule, the state's words, its `rand()` seed and
-/// its scrolled VRAM rects.
-type MinigameSeat = (
-    MinigameFilm,
-    RetailMinigame,
-    Option<u32>,
-    Vec<SeededVramRect>,
-);
+/// A minigame film: its schedule, the state's minigame words and the rest of
+/// what the state holds.
+type MinigameSeat = (MinigameFilm, RetailMinigame, RetailObs);
 
 enum Film {
     Walk(Box<(WalkFilm, RetailObs)>),
@@ -95,16 +90,9 @@ pub(super) fn hand_over_minigame(
     // The hall's light show recolours the palettes its cyclers captured on
     // the way in, which the walk to the door painted.
     session.host.world.ambient.cell_source_seed = retail.cell_sources.clone();
-    if mg.dome_end.is_some() {
-        super::walk_film::seat_parked_hall(session, retail);
-    }
+    session.host.world.seat_cursor_words(&retail.cursor_words);
     hand_over(session, || {
-        Film::Minigame(Box::new((
-            film.clone(),
-            *mg,
-            retail.rand_seed,
-            retail.scroll_rects_now.clone(),
-        )))
+        Film::Minigame(Box::new((film.clone(), *mg, retail.clone())))
     })
 }
 
@@ -302,6 +290,7 @@ impl FilmWindow {
                     let step = u32::from(world.clock.frame_step.max(1));
                     world.seat_play_clock(f.1.play_word.wrapping_sub(step));
                     world.clock.records_play_seconds = f.1.records_play_word / 60;
+                    world.seat_cursor_words(&f.1.cursor_words);
                     // The credit lines' clocks are their spawns' history.
                     world.presentation.fx.seat_sprites(&f.1.sprite_seats);
                     // An ending vignette's photo was grabbed by a record
@@ -322,10 +311,14 @@ impl FilmWindow {
                 drive.before_tick(session, menu, self.t, self.pager)
             }
             Film::Minigame(f) => {
-                let (film, mg, rand_seed, rects) = &**f;
+                let (film, mg, retail) = &**f;
                 if self.t == 0 {
-                    film.stand(session, mg, *rand_seed);
-                    seat_scrolled_rects(session, rects);
+                    // The window has bound the parked hall's clips by now.
+                    if mg.dome_end.is_some() {
+                        super::walk_film::seat_parked_hall(session, retail);
+                    }
+                    film.stand(session, mg, retail.rand_seed);
+                    seat_scrolled_rects(session, &retail.scroll_rects_now);
                     self.t = 1;
                     if let (Some(sub), Ok(mut w)) =
                         (mg.minigame_id(), std::fs::File::create(&film.out))
@@ -335,11 +328,15 @@ impl FilmWindow {
                         write_words(self.words.as_mut(), 1, mg, session);
                     }
                 }
+                // A clip the seat re-bound is on the host's banks a tick later.
+                if self.t == 2 && mg.dome_end.is_some() {
+                    super::walk_film::seat_parked_clips(session, retail);
+                }
                 if let Some(from) = self.field_from {
                     session.host.world.seated_frame = film.field_frame(self.t - from);
                 }
                 film.seat_pond(session, mg, self.t)
-                    .or_else(|| film.seat_baka(session, self.t))
+                    .or_else(|| film.seat_baka(session, mg, self.t))
                     .unwrap_or_else(|| {
                         film.pad_for(&session.host.world, self.t)
                             | self.policy.answer(&session.host.world)
@@ -484,6 +481,15 @@ impl FilmWindow {
             self.offset += self.last.len();
             self.last = words;
         }
+        self.frame_row(width, height);
+    }
+
+    /// The display holds the last frame kept.
+    pub fn hold(&mut self, width: u32, height: u32) {
+        self.frame_row(width, height);
+    }
+
+    fn frame_row(&mut self, width: u32, height: u32) {
         let _ = writeln!(
             self.frames,
             "{},{},{},{width},{height},16",

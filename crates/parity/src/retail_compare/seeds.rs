@@ -382,6 +382,23 @@ pub fn retail_cursor_timers(ram: &[u8]) -> [i32; 4] {
     })
 }
 
+/// The cursor primitive's state per kind as the RAM holds it, for a run that
+/// goes on from the saved instant.
+pub fn retail_cursor_words(ram: &[u8]) -> [legaia_engine_dialog::cursor_sprite::CursorWords; 4] {
+    std::array::from_fn(|kind| {
+        let k = kind as u32;
+        let record = CURSOR_RECORDS + k * 0x18;
+        legaia_engine_dialog::cursor_sprite::CursorWords {
+            frame: game_anchors::u32_at(ram, PAGE_MARK_FRAME - 4 + k * 4) as i32,
+            timer: game_anchors::u32_at(ram, CURSOR_TIMERS + k * 4) as i32,
+            last: (
+                game_anchors::i16_at(ram, record + 4),
+                game_anchors::i16_at(ram, record + 6),
+            ),
+        }
+    })
+}
+
 /// The actor tick that runs a move-VM part (`FUN_80021DF4`).
 pub(super) const PART_TICK: u32 = 0x8002_1DF4;
 

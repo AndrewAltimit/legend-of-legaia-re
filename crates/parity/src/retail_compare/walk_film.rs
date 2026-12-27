@@ -2343,15 +2343,21 @@ pub(super) fn seat_parked_hall(session: &mut NativeSession, retail: &RetailObs) 
     }
     let field = &retail.return_field;
     seat_npc_clip_ids(session, &field.object_clips);
+    seat_parked_clips(session, retail);
     let world = &mut session.host.world;
-    for c in &field.object_clips {
-        world.seed_object_prop_clip(usize::from(c.record), c.clip, c.cursor, c.flags, c.rate);
-    }
     for m in &field.morphs {
         world.seed_field_morph(m.flat, &m.weights, &m.lanes, m.done_mask, m.env);
     }
     if let Some(c) = field.player_clip {
         seat_player_clip(session, c);
+    }
+}
+
+/// The clip cursors of [`seat_parked_hall`].
+pub(super) fn seat_parked_clips(session: &mut NativeSession, retail: &RetailObs) {
+    let world = &mut session.host.world;
+    for c in &retail.return_field.object_clips {
+        world.seed_object_prop_clip(usize::from(c.record), c.clip, c.cursor, c.flags, c.rate);
     }
 }
 

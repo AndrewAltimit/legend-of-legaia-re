@@ -617,6 +617,9 @@ pub struct RetailObs {
     /// handed to a menu or battle state's image child as
     /// `LEGAIA_SEAT_CURSOR_TIMERS`.
     pub cursor_timers: Option<[i32; 4]>,
+    /// The cursor primitive's state as the RAM holds it
+    /// ([`retail_cursor_words`]).
+    pub cursor_words: [legaia_engine_dialog::cursor_sprite::CursorWords; 4],
     /// The play counter on the displayed frame ([`retail_play_counter`]),
     /// handed to a menu or battle state's image child as
     /// `LEGAIA_SEAT_PLAY_CLOCK`.
@@ -1237,6 +1240,7 @@ impl RetailObs {
                 StateClass::Menu | StateClass::Battle | StateClass::Field
             )
             .then(|| retail_cursor_timers(ram)),
+            cursor_words: retail_cursor_words(ram),
             play_counter: matches!(class, StateClass::Menu | StateClass::Battle)
                 .then(|| retail_play_counter(ram)),
             play_word: game_anchors::u32_at(ram, 0x8008_4570),

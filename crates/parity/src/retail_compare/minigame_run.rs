@@ -108,6 +108,9 @@ const BAKA_STATE: u32 = 0x801D_BF44;
 const BAKA_CARD_CLOCK: u32 = 0x801D_BE94;
 /// The player-select cursor (`DAT_801DBF70`).
 const BAKA_SELECT_CURSOR: u32 = 0x801D_BF70;
+/// The cabinet's blink phase, which the "PRESS SELECT TO MENU" prompt and the
+/// lit arrows read.
+const BAKA_BLINK: u32 = 0x801D_C12C;
 /// The player-select state (`0x0B`).
 const BAKA_SELECT: u32 = 0x0B;
 /// Ticks from the attract card's Start to the select screen taking the pad:
@@ -197,6 +200,8 @@ pub struct RetailMinigame {
     /// The player select's three lineup fighters' clip cursors `+0x68`, by
     /// roster (Vahn, Noa, Gala) ([`baka_lineup`]).
     pub baka_lineup: Option<[i32; 3]>,
+    /// The cabinet's blink phase (`DAT_801DC12C`), which no arm clears.
+    pub baka_blink: i32,
     /// The last dome leg's turn count and outcome (`_DAT_80084444` /
     /// `_DAT_80084448`), which the hub's tally rolls its rows from.
     pub dome_leg: (u32, u32),
@@ -534,6 +539,11 @@ impl RetailMinigame {
                 && phase.map(|p| p.0) == Some(BAKA_SELECT))
             .then(|| baka_lineup(ram))
             .flatten(),
+            baka_blink: if minigame == Some(MinigameSubId::BakaFighter) {
+                game_anchors::u32_at(ram, BAKA_BLINK) as i32
+            } else {
+                0
+            },
             slot_cursor: if minigame == Some(MinigameSubId::SlotMachine) {
                 game_anchors::u32_at(ram, SLOT_CURSOR)
             } else {
@@ -1662,6 +1672,7 @@ mod tests {
             slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
+            baka_blink: 0,
             dome_leg: (0, 0),
             dome_round: 0,
             dome_end: None,
@@ -1701,6 +1712,7 @@ mod tests {
             slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
+            baka_blink: 0,
             dome_leg: (0, 0),
             dome_round: 0,
             dome_end: None,
@@ -1731,6 +1743,7 @@ mod tests {
             slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
+            baka_blink: 0,
             dome_leg: (0, 0),
             dome_round: 0,
             dome_end: None,
@@ -1818,6 +1831,7 @@ mod tests {
             slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
+            baka_blink: 0,
             dome_leg: (0, 0),
             dome_round: 7,
             dome_end: Some(end),
@@ -1858,6 +1872,7 @@ mod tests {
             slot_legend: (0, 0),
             baka_cursor: 0,
             baka_lineup: None,
+            baka_blink: 0,
             dome_leg: (0, 0),
             dome_round: 0,
             dome_end: None,
