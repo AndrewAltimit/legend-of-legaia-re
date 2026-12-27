@@ -81,8 +81,8 @@ pub(crate) struct App {
     pub(crate) opening: Option<(PathBuf, bool)>,
     pub(crate) pad: Pad,
     pub(crate) focused: bool,
-    /// When the window opened.
-    pub(crate) opened_at: std::time::Instant,
+    /// Where the pointer was last reported.
+    pub(crate) pointer: Option<(f64, f64)>,
     /// The pointer is on one of the first screen's rows.
     pub(crate) on_row: bool,
 }
@@ -294,7 +294,7 @@ impl App {
             opening: None,
             pad: Pad::new(),
             focused: true,
-            opened_at: std::time::Instant::now(),
+            pointer: None,
             on_row: false,
         }
     }
@@ -417,6 +417,20 @@ impl App {
         if let Err(e) = r.render(target) {
             log::error!("render error: {e:#}");
         }
+    }
+
+    /// The pointer is at `at`: the first screen's selection goes to the row
+    /// under it.
+    fn point_at(&mut self, at: (f64, f64)) {
+        let (Some(h), Some(r), Some(w)) = (&mut self.home, &self.renderer, &self.window) else {
+            return;
+        };
+        self.on_row = h.point(at.0, at.1, r.surface_size(), &self.font);
+        w.set_cursor(if self.on_row {
+            CursorIcon::Pointer
+        } else {
+            CursorIcon::Default
+        });
     }
 
     fn home_key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
@@ -990,7 +1004,6 @@ impl ApplicationHandler for App {
             window.theme().map(|t| t == winit::window::Theme::Dark),
         );
         self.window = Some(window);
-        self.opened_at = std::time::Instant::now();
         self.renderer = Some(renderer);
         self.upload_font();
         // Audio is best-effort: if no device is available the viewer still
@@ -1069,26 +1082,27 @@ impl ApplicationHandler for App {
                 self.home_picture = None;
             }
             WindowEvent::CursorMoved { position, .. } => {
-                if let (Some(h), Some(r), Some(w)) = (&mut self.home, &self.renderer, &self.window)
-                {
-                    // A window that opens under a resting pointer keeps the
-                    // row it starts on.
-                    if self.opened_at.elapsed().as_millis() < 700 {
-                        return;
-                    }
-                    self.on_row = h.point(position.x, position.y, r.surface_size(), &self.font);
-                    w.set_cursor(if self.on_row {
-                        CursorIcon::Pointer
-                    } else {
-                        CursorIcon::Default
-                    });
+                // A window that opens under a resting pointer, or gets the
+                // focus back over one, is told where it is. The selection
+                // moves only when the pointer does.
+                let at = (position.x, position.y);
+                let moved = self.pointer.replace(at).is_some_and(|was| was != at);
+                if moved {
+                    self.point_at(at);
                 }
             }
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
                 button: MouseButton::Left,
                 ..
-            } if self.on_row => {
+            } => {
+                // The pointer may not have moved since the window opened.
+                if let Some(at) = self.pointer {
+                    self.point_at(at);
+                }
+                if !self.on_row {
+                    return;
+                }
                 let act = self.home.as_mut().and_then(Home::press);
                 self.act(event_loop, act);
                 self.on_row = self.home.is_some();
