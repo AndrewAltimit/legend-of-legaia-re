@@ -573,23 +573,31 @@ class TmdRenderer {
     gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     /* And into the ambient-occlusion pre-pass's kind of target
-     * (webgl-ssao.js), which a driver compiles for on its own. */
+     * (webgl-ssao.js), which a driver compiles for on its own: the same
+     * attachments in the same formats as `SsaoPass._ensure`'s, or the
+     * compile lands on the loading screen. */
     if (gl.getExtension('EXT_color_buffer_float')) {
-      const tex = gl.createTexture(), depth = gl.createRenderbuffer(), fbo = gl.createFramebuffer();
+      const tex = gl.createTexture(), word = gl.createTexture();
+      const depth = gl.createRenderbuffer(), fbo = gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1, 1);
+      gl.bindTexture(gl.TEXTURE_2D, word);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, 1, 1);
       gl.bindTexture(gl.TEXTURE_2D, null);
       gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 1, 1);
       gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, word, 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.deleteFramebuffer(fbo);
       gl.deleteRenderbuffer(depth);
       gl.deleteTexture(tex);
+      gl.deleteTexture(word);
     }
     gl.bindVertexArray(null);
     gl.deleteVertexArray(vao);
