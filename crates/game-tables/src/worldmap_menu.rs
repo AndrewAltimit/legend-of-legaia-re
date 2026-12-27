@@ -118,9 +118,9 @@ pub fn read_scus_at(scus: &[u8], ram_addr: u32, len: usize) -> Result<&[u8]> {
     Ok(&scus[file_off..end])
 }
 
-/// Read a NUL-terminated ASCII string from a buffer at the given offset, up
-/// to `max_len` bytes. Non-ASCII or control bytes (< 0x20 except NUL) are
-/// dropped; the returned string is the prefix up to the first NUL.
+/// Read a NUL-terminated string from a buffer at the given offset, up
+/// to `max_len` bytes. Control bytes (< 0x20 except NUL) are
+/// dropped, an accented letter is the `char` of its font byte; the returned string is the prefix up to the first NUL.
 fn read_cstr(buf: &[u8], offset: usize, max_len: usize) -> String {
     let end = (offset + max_len).min(buf.len());
     let slice = &buf[offset..end];
@@ -129,7 +129,7 @@ fn read_cstr(buf: &[u8], offset: usize, max_len: usize) -> String {
         if b == 0 {
             break;
         }
-        if (0x20..0x7F).contains(&b) {
+        if crate::menu_pool::is_glyph(b) {
             out.push(b as char);
         }
     }

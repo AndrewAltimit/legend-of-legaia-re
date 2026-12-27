@@ -237,7 +237,8 @@ impl ExeMap {
 }
 
 /// Read a NUL-terminated MES-style string: strip `0x01` icon escapes and
-/// `0xCE XX` colour controls, keep printable ASCII, trim whitespace.
+/// `0xCE XX` colour controls, keep the glyph bytes (an
+/// accented letter as the `char` of its font byte), trim whitespace.
 fn read_text(scus: &[u8], map: &ExeMap, va: u32) -> Option<String> {
     let start = map.off(va)?;
     let mut out = String::new();
@@ -255,7 +256,7 @@ fn read_text(scus: &[u8], map: &ExeMap, va: u32) -> Option<String> {
             i += 2;
             continue;
         }
-        if (0x20..0x7F).contains(&b) {
+        if crate::menu_pool::is_glyph(b) {
             out.push(b as char);
         }
         i += 1;

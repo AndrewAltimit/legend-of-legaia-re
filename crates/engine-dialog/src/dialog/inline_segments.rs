@@ -56,7 +56,11 @@ pub fn decode_inline_segments(inline: &[u8]) -> Vec<Vec<u8>> {
         let mut glyphs = Vec::new();
         loop {
             match interp.next_event() {
-                Some(MesEvent::Glyph(g)) | Some(MesEvent::SkipTwo(g)) => glyphs.push(g),
+                // A `0x80..=0x9F` byte inside a line is a PAL build's
+                // accented letter (`decode_line`).
+                Some(MesEvent::Glyph(g))
+                | Some(MesEvent::SkipTwo(g))
+                | Some(MesEvent::Control(g)) => glyphs.push(g),
                 Some(MesEvent::WideGlyph(_op, arg)) => glyphs.push(arg),
                 Some(MesEvent::EndOfMessage(_)) | None => break,
                 // Page-break / spacing / substitution stay inside the current

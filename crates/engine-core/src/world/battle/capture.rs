@@ -331,9 +331,21 @@ impl World {
             // builder points at that buffer. The Done band's teardown unloads
             // it through `levelup_banner_element`, which retires the line.
             let spell_name = self.spell_banner_name(spell_id);
-            self.battle.raise_magic_level_banner(
-                legaia_engine_battle::magic_xp::magic_level_increased_message(&spell_name),
-            );
+            use legaia_ui_formats::battle_ui_strings::{BattleUiLabel, named_line};
+            let line = match self.battle.ui_strings.get(BattleUiLabel::MagicLevelTail) {
+                Some(tail) => {
+                    let caster = self
+                        .party
+                        .roster
+                        .members
+                        .get(char_slot)
+                        .map(|m| m.name())
+                        .unwrap_or_default();
+                    named_line("", &spell_name, tail, &caster)
+                }
+                None => legaia_engine_battle::magic_xp::magic_level_increased_message(&spell_name),
+            };
+            self.battle.raise_magic_level_banner(line);
         }
     }
 

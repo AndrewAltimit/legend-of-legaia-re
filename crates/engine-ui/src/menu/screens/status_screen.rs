@@ -247,14 +247,14 @@ fn status_skills_draws(
         y += 0x0E;
         out.extend(label_lines_draws(
             font,
-            row.effect_name.as_bytes(),
+            &legaia_font::text_bytes(row.effect_name),
             (x + 0x20, y),
             crate::menu_ink_color(4),
         ));
         y += 0x0E;
         out.extend(label_lines_draws(
             font,
-            row.description.as_bytes(),
+            &legaia_font::text_bytes(row.description),
             (x + 0x28, y),
             crate::menu_ink_color(7),
         ));
@@ -303,7 +303,7 @@ fn status_magic_draws(
         if let Some(op) = row.icon.filter(|op| font.escape_cell(*op).is_some()) {
             bytes.extend([0xCE, op, b' ']);
         }
-        bytes.extend(row.name.bytes());
+        bytes.extend(legaia_font::text_bytes(row.name));
         text_draws_for(&font.layout(&bytes), pen, ink)
     };
     let level_text = crate::spell_level_text;
@@ -349,7 +349,7 @@ fn status_magic_draws(
         ));
         out.extend(label_lines_draws(
             font,
-            row.description.as_bytes(),
+            &legaia_font::text_bytes(row.description),
             (wx + 0x0C, py + 0x0E),
             white,
         ));
@@ -427,7 +427,7 @@ fn status_moves_draws(
                 // `0xC1 XX`: the character's display name.
                 0xC1 => {
                     let _ = bytes.next();
-                    run.extend(panel.name.bytes());
+                    run.extend(legaia_font::text_bytes(panel.name));
                 }
                 _ => run.push(b),
             }

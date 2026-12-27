@@ -214,7 +214,7 @@ pub fn parse_record(man: &[u8], op_abs: usize, valid: Option<&[bool; 256]>) -> O
         }
         None => count,
     };
-    // Name: a printable ASCII run terminated by 0x00, first char a letter. It
+    // Name: a run of glyph bytes terminated by 0x00, first char a letter. It
     // sits after the FULL declared list (count includes the padding), so the
     // name position is unchanged whether or not the padding is trimmed.
     let name = read_name(man, ids_end)?;
@@ -225,8 +225,9 @@ pub fn parse_record(man: &[u8], op_abs: usize, valid: Option<&[bool; 256]>) -> O
     })
 }
 
-/// Read a shop name string at `start`: printable ASCII (2..=18 chars), first
-/// char alphabetic, terminated by `0x00`. `None` if it isn't shop-name-shaped
+/// Read a shop name string at `start`: glyph bytes (2..=18 of them), the first a
+/// letter, terminated by `0x00`. A PAL build's accented letter comes back as
+/// the `char` of its font byte. `None` if it isn't shop-name-shaped
 /// (this is the key rejector for non-shop `0x49` sub-0 payloads).
 fn read_name(man: &[u8], start: usize) -> Option<String> {
     let mut s = String::new();
@@ -236,17 +237,20 @@ fn read_name(man: &[u8], start: usize) -> Option<String> {
         if b == 0 {
             break;
         }
-        if !(0x20..0x7F).contains(&b) {
+        if !matches!(b, 0x20..=0x7E | 0x80..=0xBF | 0xD0..=0xFE) {
             return None;
         }
-        s.push(b as char);
+        s.push(char::from(b));
         i += 1;
-        if s.len() > 18 {
+        if i - start > 18 {
             return None;
         }
     }
-    let first_alpha = s.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
-    (s.len() >= 2 && first_alpha).then_some(s)
+    let first_alpha = s
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || !c.is_ascii());
+    (i - start >= 2 && first_alpha).then_some(s)
 }
 
 #[cfg(test)]

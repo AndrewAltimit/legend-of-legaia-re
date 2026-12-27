@@ -69,6 +69,9 @@ pub struct WorldToggles {
     /// The build-specific rules ([`RegionRules`]): the NA executable's by
     /// default, the PAL ones when the session opened a PAL disc.
     pub region_rules: RegionRules,
+    /// Disc text folds `oe` to its ligature ([`legaia_font::fold_oe`]): the
+    /// French executable's own rule, set when the session opened that disc.
+    pub oe_ligature: bool,
     /// The session runs the PAL console's 50 Hz vsync (`--pal-50hz`, the
     /// *PAL speed* row on a PAL disc; `crate::options::apply_to_world`, which
     /// both hosts re-assert every tick). The per-vsync limits the PAL overlays
@@ -1620,6 +1623,7 @@ impl WorldToggles {
         Self {
             region_rules: RegionRules::default(),
             pal_50hz: false,
+            oe_ligature: false,
             entry_pulse_enabled: true,
             reduce_flashing: true,
             draw_dither: true,

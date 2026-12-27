@@ -159,6 +159,7 @@ fn block_y(pen_y: i32, i: usize) -> i32 {
 /// PORT: FUN_801D0520 (window-14 party target panel renderer)
 pub fn target_panel_draws_for(
     font: &legaia_font::Font,
+    labels: Option<&legaia_game_tables::menu_pool::MenuPoolLabels>,
     view: &TargetPanelView<'_>,
     pen: (i32, i32),
 ) -> Vec<TextDraw> {
@@ -298,7 +299,7 @@ pub fn target_panel_draws_for(
             let y = yb + dy;
             str_at(
                 &mut out,
-                TARGET_PANEL_STAT_LABELS[stat],
+                crate::menu::window_painters::stat_label(labels, TARGET_PANEL_STAT_LABELS[stat]),
                 wx + 0x1c,
                 y,
                 MENU_TEXT_WHITE,
@@ -448,6 +449,7 @@ mod target_panel_tests {
         let members = [member("Vahn"), member("Noa")];
         let draws = target_panel_draws_for(
             &legaia_font::synthetic_for_tests(),
+            None,
             &view(&members, TargetPanelMode::Plain, TargetPanelCursor::Hidden),
             PEN,
         );
@@ -473,6 +475,7 @@ mod target_panel_tests {
         let members = [m];
         let draws = target_panel_draws_for(
             &legaia_font::synthetic_for_tests(),
+            None,
             &view(&members, TargetPanelMode::Plain, TargetPanelCursor::Hidden),
             PEN,
         );
@@ -499,6 +502,7 @@ mod target_panel_tests {
         let members = [member("Vahn")];
         let draws = target_panel_draws_for(
             &legaia_font::synthetic_for_tests(),
+            None,
             &view(&members, TargetPanelMode::HpMp, TargetPanelCursor::Hidden),
             PEN,
         );
@@ -522,6 +526,7 @@ mod target_panel_tests {
         let members = [m];
         let draws = target_panel_draws_for(
             &legaia_font::synthetic_for_tests(),
+            None,
             &view(&members, TargetPanelMode::Def, TargetPanelCursor::Hidden),
             PEN,
         );
@@ -545,6 +550,7 @@ mod target_panel_tests {
         ] {
             let draws = target_panel_draws_for(
                 &legaia_font::synthetic_for_tests(),
+                None,
                 &view(&members, mode, TargetPanelCursor::Hidden),
                 PEN,
             );

@@ -918,6 +918,15 @@ pub const TARGET_SELECT_SLIDE_DX: i16 = 0x80;
 /// from its rest seat out to `328`, off the 320-wide display.
 pub const TARGET_SELECT_OUT_X: i16 = 328;
 
+/// Which side a whole-side label names: `0` the enemies, `1` the party,
+/// `None` for an actor's name.
+pub fn target_select_whole_side(label: &str) -> Option<usize> {
+    use legaia_engine_battle_vm::battle_commit_log as log;
+    [log::ALL_ENEMIES_LABEL, log::ALL_ALLIES_LABEL]
+        .iter()
+        .position(|l| *l == label)
+}
+
 /// Seats of a target-select plaque that shows a whole side: `(rest x, y,
 /// slide-in x)`, or `None` for an actor's name.
 ///

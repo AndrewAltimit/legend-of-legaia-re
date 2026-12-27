@@ -118,7 +118,7 @@ pub fn expand_item_names(raw: &[u8], item_name: impl Fn(u8) -> Option<String>) -
             && let Some(&id) = raw.get(i + 1)
         {
             if let Some(name) = item_name(id) {
-                out.extend_from_slice(name.as_bytes());
+                out.extend_from_slice(&legaia_font::text_bytes(&name));
             }
             i += 2;
             continue;

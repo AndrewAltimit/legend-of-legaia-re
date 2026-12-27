@@ -140,7 +140,7 @@ fn read_name(scus: &[u8], map: &ExeMap, va: u32) -> Option<String> {
             }
             continue;
         }
-        if (0x20..0x7F).contains(&b) {
+        if crate::menu_pool::is_glyph(b) {
             out.push(b as char);
         }
         i += 1;
@@ -173,7 +173,7 @@ fn read_desc(scus: &[u8], map: &ExeMap, va: u32) -> Option<String> {
             }
             continue;
         }
-        if (0x20..0x7F).contains(&b) {
+        if crate::menu_pool::is_glyph(b) {
             out.push(b as char);
         }
         i += 1;
@@ -288,6 +288,15 @@ pub struct SpellNameTable {
 }
 
 impl SpellNameTable {
+    /// Apply `f` to every name and description.
+    pub fn map_text(&mut self, f: impl Fn(&str) -> String) {
+        for e in &mut self.entries {
+            for s in [&mut e.name, &mut e.desc].into_iter().flatten() {
+                *s = f(s);
+            }
+        }
+    }
+
     /// Parse the spell table out of a `SCUS_942.54` image. `None` if the image
     /// isn't a PSX-EXE or the table is out of range.
     pub fn from_scus(scus: &[u8]) -> Option<Self> {

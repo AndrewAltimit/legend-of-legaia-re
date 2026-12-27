@@ -2182,6 +2182,9 @@ impl World {
         record: &[u8],
     ) -> Option<legaia_engine_dialog::dialog::PanelSubstitutions> {
         let mut map: std::collections::HashMap<(u8, u8), Vec<u8>> = Default::default();
+        if self.toggles.oe_ligature {
+            map.insert(legaia_engine_dialog::dialog::OE_LIGATURE_KEY, Vec::new());
+        }
         for w in record.windows(2) {
             let (esc, arg) = (w[0], w[1]);
             match esc {

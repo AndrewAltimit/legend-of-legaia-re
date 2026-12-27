@@ -110,6 +110,24 @@ fn a_number_escape_prints_the_resolved_script_counter() {
     );
 }
 
+/// The French disc draws `oe` as one glyph, whatever the word; a colour
+/// pair's operand is not a letter.
+#[test]
+fn the_oe_pair_draws_as_one_glyph_when_the_box_asks() {
+    let bytes = [&[0x1F][..], b"coeur \xCFoe OE", &[0x00]].concat();
+    let page = |subs: Option<PanelSubstitutions>| {
+        let mut panel = OwnedDialogPanel::from_inline_dialog(&bytes).expect("a panel");
+        panel.substitutions = subs;
+        for _ in 0..400 {
+            panel.tick();
+        }
+        panel.page_bytes()
+    };
+    let map = std::collections::HashMap::from([(OE_LIGATURE_KEY, Vec::new())]);
+    assert_eq!(page(Some(Arc::new(map))), b"c\x9Cur \xCFoe \x9D".to_vec());
+    assert_eq!(page(None), b"coeur \xCFoe OE".to_vec());
+}
+
 /// `FUN_80034B78` with min-digits `0`: leading zeros suppressed, the units
 /// digit always drawn, so a value at or below zero prints one `0`.
 #[test]

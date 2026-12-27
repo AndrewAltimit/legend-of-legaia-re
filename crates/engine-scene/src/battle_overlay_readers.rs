@@ -33,6 +33,11 @@ pub fn battle_ui_strings_from_prot(index: &crate::scene::ProtIndex) -> BattleUiS
         Ok(loaded) => out.merge_overlay(&loaded, rec.base_va),
         Err(_) => out.merge_overlay(&bytes, OVERLAY_BASE_VA),
     }
+    if let Ok(steal) =
+        index.entry_bytes(legaia_ui_formats::battle_ui_strings::STEAL_MODULE_PROT_INDEX)
+    {
+        out.merge_steal_module(&steal);
+    }
     out
 }
 

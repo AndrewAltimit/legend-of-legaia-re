@@ -235,6 +235,32 @@ pub fn cell_for_char(ch: char) -> Option<&'static LatinCell> {
     LATIN_CELLS.iter().find(|c| c.ch == Some(ch))
 }
 
+/// A disc string (one `char` per font byte, [`crate::text_bytes`]'s form) as
+/// ordinary text: a high byte becomes the letter its cell draws, and one the
+/// layout does not name is dropped. For text that leaves the game's font - a
+/// web page, a log, a native widget.
+pub fn plain_text(disc: &str) -> String {
+    disc.chars()
+        .filter_map(|c| match u8::try_from(u32::from(c)) {
+            Ok(b) if b >= 0x80 => cell_for_byte(b).and_then(|cell| cell.ch),
+            _ => Some(c),
+        })
+        .collect()
+}
+
+/// The inverse of [`plain_text`]: ordinary text as a disc string, each
+/// accented letter as the `char` of its font byte. A letter the layout does
+/// not carry stays as it is.
+pub fn disc_text(plain: &str) -> String {
+    plain
+        .chars()
+        .map(|c| match cell_for_char(c) {
+            Some(cell) if !c.is_ascii() => char::from(cell.byte),
+            _ => c,
+        })
+        .collect()
+}
+
 /// ASCII fold of a byte cell (`0x82` -> `e`).
 pub fn fold_for_byte(byte: u8) -> Option<&'static str> {
     cell_for_byte(byte).map(|c| c.fold)

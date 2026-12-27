@@ -442,7 +442,14 @@ pub fn monster_def_from_record(
     // `[AGL, ATK, UDF, LDF, INT, SPD]`. Every stat below that the live actor
     // carries is taken from here, never from the raw record accessors.
     let bs = rec.battle_stats();
-    let mut def = MonsterDef::new(rec.id, rec.name.clone(), rec.hp, bs[1]);
+    let mut def = MonsterDef::new(
+        rec.id,
+        // The record reader hands back ordinary text; the engine keeps every
+        // name in the form the font lays out.
+        legaia_font::latin::disc_text(&rec.name),
+        rec.hp,
+        bs[1],
+    );
     // The raw block rides along so the battle seed can re-derive the
     // random-encounter profile - the catalog is built before the fight class
     // is known. See `MonsterDef::installed_stats`.

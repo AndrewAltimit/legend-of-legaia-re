@@ -242,7 +242,8 @@ impl LegaiaRuntime {
 
 impl LegaiaRuntime {
     /// Decode the live dialogue box (the field VM's inline-script runner) into
-    /// the JSON the HUD prints. Glyph bytes are ASCII-compatible from `0x20`.
+    /// the JSON the HUD prints. The page prints it as
+    /// ordinary text.
     fn dialog_value(&self) -> serde_json::Value {
         let Some(h) = self.scene_host.host() else {
             return serde_json::Value::Null;
@@ -250,21 +251,21 @@ impl LegaiaRuntime {
         let Some(id) = h.world.dialog.inline.as_ref() else {
             return serde_json::Value::Null;
         };
-        let ascii = |bytes: &[u8]| -> String {
-            bytes
+        // Ordinary text: a PAL build's accent cells as the letters they draw.
+        let plain = |bytes: &[u8]| -> String {
+            legaia_font::numeral_escape_plain(bytes)
                 .iter()
-                .map(|&b| {
-                    if (0x20..=0x7E).contains(&b) {
-                        b as char
-                    } else {
-                        ' '
-                    }
+                .map(|&b| match b {
+                    0x20..=0x7E => b as char,
+                    _ => legaia_font::latin::cell_for_byte(b)
+                        .and_then(|c| c.ch)
+                        .unwrap_or(' '),
                 })
                 .collect::<String>()
                 .trim_end()
                 .to_string()
         };
-        let text = ascii(&legaia_font::numeral_escape_plain(&id.page_bytes()));
+        let text = plain(&id.page_bytes());
         if text.trim().is_empty() {
             return serde_json::Value::Null;
         }
@@ -272,7 +273,7 @@ impl LegaiaRuntime {
             .menu_active()
             .then(|| id.picker())
             .flatten()
-            .map(|_| id.picker_labels().iter().map(|l| ascii(l)).collect())
+            .map(|_| id.picker_labels().iter().map(|l| plain(l)).collect())
             .unwrap_or_default();
         serde_json::json!({
             "text": text,

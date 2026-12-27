@@ -1608,7 +1608,18 @@ impl World {
         let labels = panel.picker_labels();
         let glyphs = labels
             .iter()
-            .map(|l| l.iter().filter(|&&b| b != b' ').count() as u32)
+            .map(|l| {
+                // A `0xCE` / `0xCF` pair is not a letter; a printed counter's
+                // digits are.
+                let l = legaia_font::numeral_escape_plain(l);
+                let (mut n, mut i) = (0u32, 0);
+                while let Some(&b) = l.get(i) {
+                    let pair = matches!(b, 0xCE | 0xCF);
+                    n += u32::from(!pair && b != b' ');
+                    i += 1 + usize::from(pair);
+                }
+                n
+            })
             .sum();
         (labels.len() as u32, glyphs)
     }

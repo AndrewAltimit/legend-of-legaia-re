@@ -1599,7 +1599,12 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.rects.pen(window_ids::ITEMS_LIST),
                 ctx.rects.pen(window_ids::ITEMS_INFO),
             ));
-            texts.extend(crate::target_panel_draws_for(ctx.font, panel, pen));
+            texts.extend(crate::target_panel_draws_for(
+                ctx.font,
+                ctx.rects.table().map(|t| &t.labels),
+                panel,
+                pen,
+            ));
             texts
                 .extend(ctx.tab_title(window_ids::TAB_ITEMS, ctx.label(MenuLabel::Items, "Items")));
             sprites.extend(ctx.window_chrome(&TARGET_SELECT_WINDOWS));
@@ -1644,7 +1649,12 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.rects.pen(window_ids::MAGIC_LIST),
                 ctx.rects.pen(window_ids::MAGIC_INFO),
             ));
-            texts.extend(crate::target_panel_draws_for(ctx.font, panel, pen));
+            texts.extend(crate::target_panel_draws_for(
+                ctx.font,
+                ctx.rects.table().map(|t| &t.labels),
+                panel,
+                pen,
+            ));
             texts
                 .extend(ctx.tab_title(window_ids::TAB_MAGIC, ctx.label(MenuLabel::Magic, "Magic")));
             sprites.extend(ctx.window_chrome(&MAGIC_TARGET_WINDOWS));
@@ -1952,6 +1962,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 second_pass = Some((texts.len(), sprites.len()));
                 texts.extend(crate::equip_second_pass_draws(
                     ctx.font,
+                    ctx.rects.table().map(|t| &t.labels),
                     v.view,
                     ctx.rects.pen(window_ids::EQUIP_LIST),
                     ctx.rects.pen(window_ids::EQUIP_MAIN),

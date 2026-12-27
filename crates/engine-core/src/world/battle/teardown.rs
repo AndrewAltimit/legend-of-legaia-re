@@ -39,8 +39,8 @@ impl World {
                 i += 2;
                 continue;
             }
-            if (0x20..0x7F).contains(&b) {
-                out.push(b as char);
+            if legaia_game_tables::menu_pool::is_glyph(b) {
+                out.push(char::from(b));
             }
             i += 1;
         }

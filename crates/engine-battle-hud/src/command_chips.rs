@@ -408,11 +408,18 @@ pub fn battle_commit_log(world: &legaia_engine_core::world::World) -> Vec<Commit
         let target_badge = target_abs
             .filter(|&abs| abs >= pc)
             .and_then(|abs| crate::plaques::monster_element_badge(world, abs));
+        let side_label = match target {
+            CommitLogTarget::AllEnemies => world.battle.ui_strings.whole_side(true),
+            CommitLogTarget::AllAllies => world.battle.ui_strings.whole_side(false),
+            _ => None,
+        }
+        .map(|l| (l.text.clone(), l.width as u16));
         rows.push(CommitLogRow {
             name: party_member_name(world, slot),
             command,
             command_record,
             target,
+            side_label,
             target_badge,
             slide_x,
             slide_y: [0; 3],

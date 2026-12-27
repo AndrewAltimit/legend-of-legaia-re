@@ -1247,10 +1247,10 @@ pub fn battle_multi_readout_plates(
                 .map(|d| {
                     let opts = legaia_font::MeasureOptions::default();
                     let line = legaia_engine_battle::monster_catalog::battle_name_line(
-                        d.name.as_bytes(),
+                        &legaia_font::text_bytes(&d.name),
                         |t| font.measure(t, &opts).max_px,
                     );
-                    String::from_utf8_lossy(&line).into_owned()
+                    legaia_font::bytes_text(&line)
                 });
             (
                 line.unwrap_or_else(|| monster_name(world, slot)),

@@ -155,6 +155,51 @@ struct DialogFace {
     atlas_y: u32,
 }
 
+/// The dialog font's bytes of a disc string held as text, one `char` per
+/// byte: a `char` up to `U+00FF` is the byte of that value (an accent cell
+/// `0x82` travels as `U+0082`), anything past it goes out as its UTF-8 bytes.
+/// Every place that hands such a string to the byte layout goes through this:
+/// `str::as_bytes` would put a `0xC2` ahead of each accented letter.
+pub fn text_bytes(text: &str) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match u8::try_from(u32::from(c)) {
+            Ok(b) => bytes.push(b),
+            Err(_) => bytes.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
+    bytes
+}
+
+/// The French executable's ligature fold (`0x80036D14..0x80036D5C`): every
+/// `oe` of a disc string draws as `0x9C` and every `OE` as `0x9D`, whatever
+/// the word. Only that build's text goes through it.
+pub fn fold_oe(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let (b, n) = match &bytes[i..] {
+            [b'o', b'e', ..] => (0x9C, 2),
+            [b'O', b'E', ..] => (0x9D, 2),
+            // An escape pair's operand is no letter.
+            [e, arg, ..] if (0xC0..0xD0).contains(e) => {
+                out.push(*e);
+                (*arg, 2)
+            }
+            [b, ..] => (*b, 1),
+            [] => break,
+        };
+        out.push(b);
+        i += n;
+    }
+    out
+}
+
+/// The inverse of [`text_bytes`]: font bytes as text, one `char` each.
+pub fn bytes_text(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| char::from(b)).collect()
+}
+
 /// Ids of the menu sprite cells a host can attach with
 /// [`Font::with_sprite_cells`].
 pub mod sprite_cell_ids {

@@ -235,6 +235,7 @@ fn the_commit_log_lands_every_command_as_retail() {
                 command,
                 command_record: record,
                 target: tgt,
+                side_label: None,
                 target_badge: None,
                 slide_x: 0,
                 slide_y: [0; 3],

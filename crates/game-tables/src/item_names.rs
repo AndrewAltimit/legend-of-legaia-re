@@ -105,15 +105,17 @@ impl ExeMap {
     }
 }
 
-/// The character a string byte draws: printable ASCII as itself, and with
-/// `accents` (a PAL executable) a high byte as the accented letter its font
-/// cell draws (`legaia_font::latin`). Other bytes are dropped. The USA read
-/// keeps `accents` off, so its strings are exactly the printable ASCII.
-fn glyph_char(b: u8, accents: bool) -> Option<char> {
+/// The character a string byte stands for. `plain` gives ordinary text: a
+/// high byte becomes the accented letter its font cell draws
+/// (`legaia_font::latin`). Without it the byte is kept as the `char` of its
+/// own value, the form the font lays out (`legaia_font::text_bytes`). Bytes
+/// that draw no glyph are dropped; the USA strings are printable ASCII and
+/// read the same either way.
+fn glyph_char(b: u8, plain: bool) -> Option<char> {
     match b {
         0x20..=0x7E => Some(b as char),
-        0x80..=0xFF if accents => legaia_font::latin::cell_for_byte(b).and_then(|c| c.ch),
-        _ => None,
+        0x80..=0xFF if plain => legaia_font::latin::cell_for_byte(b).and_then(|c| c.ch),
+        _ => crate::menu_pool::is_glyph(b).then(|| char::from(b)),
     }
 }
 
@@ -129,7 +131,7 @@ pub const DEFAULT_PARTY_NAMES: [&str; 3] = ["Vahn", "Noa", "Gala"];
 /// colour controls, the leading `0x01` icon escape, any other control byte)
 /// and trimming surrounding whitespace. Returns `None` if the pointer is out
 /// of range or the decoded name is empty.
-fn read_name(scus: &[u8], map: &ExeMap, va: u32, accents: bool) -> Option<String> {
+fn read_name(scus: &[u8], map: &ExeMap, va: u32, plain: bool) -> Option<String> {
     let start = map.off(va)?;
     let mut out = String::new();
     let mut i = start;
@@ -156,7 +158,7 @@ fn read_name(scus: &[u8], map: &ExeMap, va: u32, accents: bool) -> Option<String
             i += 2;
             continue;
         }
-        if let Some(c) = glyph_char(b, accents) {
+        if let Some(c) = glyph_char(b, plain) {
             out.push(c);
         }
         i += 1;
@@ -171,7 +173,7 @@ fn read_name(scus: &[u8], map: &ExeMap, va: u32, accents: bool) -> Option<String
 /// resets"; descriptions are the only item-table strings that use it).
 ///
 /// REF: FUN_801d0f1c (description draw at `WY + 0x10`, staged CLUT 7).
-fn read_desc(scus: &[u8], map: &ExeMap, va: u32, accents: bool) -> Option<String> {
+fn read_desc(scus: &[u8], map: &ExeMap, va: u32, plain: bool) -> Option<String> {
     let start = map.off(va)?;
     let mut out = String::new();
     let mut i = start;
@@ -192,7 +194,7 @@ fn read_desc(scus: &[u8], map: &ExeMap, va: u32, accents: bool) -> Option<String
             }
             continue;
         }
-        if let Some(c) = glyph_char(b, accents) {
+        if let Some(c) = glyph_char(b, plain) {
             out.push(c);
         }
         i += 1;
@@ -268,22 +270,26 @@ pub struct ItemNameTable {
 }
 
 impl ItemNameTable {
-    /// Parse the item-name table out of a `SCUS_942.54` image. Returns `None`
-    /// if the image isn't a PSX-EXE or the table address is out of range.
+    /// Parse the item-name table out of a `SCUS_942.54` image (or a PAL
+    /// build's USA-coordinate view). Returns `None` if the image isn't a
+    /// PSX-EXE or the table address is out of range. An accented letter keeps
+    /// its font byte ([`legaia_font::latin::plain_text`] makes it ordinary
+    /// text).
     pub fn from_scus(scus: &[u8]) -> Option<Self> {
         Self::read(scus, TABLE_VA, false)
     }
 
     /// Parse the table out of the boot executable named `exe_name`
     /// (`SCUS_942.54`, or one of the measured PAL builds of
-    /// [`table_va_for_exe`]). The PAL strings keep their accented letters.
+    /// [`table_va_for_exe`]). The PAL strings
+    /// come back as ordinary text, accented letters included.
     /// `None` for a build whose table base is not known.
     pub fn from_exe(exe: &[u8], exe_name: &str) -> Option<Self> {
         let va = table_va_for_exe(exe_name)?;
         Self::read(exe, va, exe_name != USA_EXE)
     }
 
-    fn read(scus: &[u8], table_va: u32, accents: bool) -> Option<Self> {
+    fn read(scus: &[u8], table_va: u32, plain: bool) -> Option<Self> {
         let map = ExeMap::parse(scus)?;
         let mut names = Vec::with_capacity(ITEM_COUNT);
         let mut descs = Vec::with_capacity(ITEM_COUNT);
@@ -291,8 +297,8 @@ impl ItemNameTable {
             let rec = map.off(table_va + (id * RECORD_STRIDE) as u32)?;
             let name_ptr = u32::from_le_bytes(scus.get(rec..rec + 4)?.try_into().ok()?);
             let desc_ptr = u32::from_le_bytes(scus.get(rec + 4..rec + 8)?.try_into().ok()?);
-            names.push(read_name(scus, &map, name_ptr, accents));
-            descs.push(read_desc(scus, &map, desc_ptr, accents));
+            names.push(read_name(scus, &map, name_ptr, plain));
+            descs.push(read_desc(scus, &map, desc_ptr, plain));
         }
         Some(Self { names, descs })
     }
@@ -328,6 +334,13 @@ impl ItemNameTable {
         Self {
             names: map(&self.names),
             descs: map(&self.descs),
+        }
+    }
+
+    /// Apply `f` to every name and description.
+    pub fn map_text(&mut self, f: impl Fn(&str) -> String) {
+        for s in self.names.iter_mut().chain(&mut self.descs).flatten() {
+            *s = f(s);
         }
     }
 

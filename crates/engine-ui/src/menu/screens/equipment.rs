@@ -88,7 +88,7 @@ const LIST_PITCH: i32 = 0x0d;
 
 /// Label drawn on the candidate list's Remove row (retail's class-`0x4000`
 /// payload-`0` entry, whose string comes from the row-name resolver's
-/// verb table rather than from an item record).
+/// verb table rather than from an item record), when no executable was read.
 pub const EQUIP_REMOVE_ROW_LABEL: &str = "Remove";
 
 /// A verb row's name column and a pictogram row's, from the list pen.
@@ -277,7 +277,9 @@ pub fn equip_screen_draws_for_with(
             }
         }
     }
-    out.extend(equip_second_pass_draws(font, view, list_pen, main_pen));
+    out.extend(equip_second_pass_draws(
+        font, labels, view, list_pen, main_pen,
+    ));
     out.extend(equip_list_draws(font, view, list_pen));
     out
 }
@@ -290,6 +292,7 @@ pub fn equip_screen_draws_for_with(
 /// PORT: FUN_801d21c0 (`0x801D23BC..0x801D27F8`)
 pub fn equip_second_pass_draws(
     font: &legaia_font::Font,
+    labels: Option<&legaia_game_tables::menu_pool::MenuPoolLabels>,
     view: &EquipScreenView<'_>,
     list_pen: (i32, i32),
     main_pen: (i32, i32),
@@ -332,7 +335,8 @@ pub fn equip_second_pass_draws(
     let (sx, sy) = view.layout.stat_pen(main_pen, list_pen);
     for (i, sr) in view.stat_compare.iter().take(3).enumerate() {
         let y = sy + i as i32 * LIST_PITCH;
-        str_at(&mut out, sr.label, sx, y, white);
+        let label = crate::menu::window_painters::stat_label(labels, sr.label);
+        str_at(&mut out, label, sx, y, white);
         out.extend(num_field_draws(
             font,
             sr.current.min(999) as u64,
@@ -422,7 +426,9 @@ pub fn equip_list_draws(
             } else {
                 lx + EQUIP_ROW_ICON_NAME_X
             };
-            let name = if c.icon == 0 {
+            // The Remove row carries the disc's word when the executable was
+            // read.
+            let name = if c.icon == 0 && c.name.is_empty() {
                 EQUIP_REMOVE_ROW_LABEL
             } else {
                 c.name
@@ -840,10 +846,7 @@ mod tests {
     fn a_row_with_no_pictogram_is_the_remove_verb_at_the_verb_column() {
         let font = legaia_font::synthetic_for_tests();
         let rows = [
-            EquipCandidateRow {
-                name: "REMOVE-PLACEHOLDER",
-                icon: 0,
-            },
+            EquipCandidateRow { name: "", icon: 0 },
             EquipCandidateRow {
                 name: "Iron Sword",
                 icon: 0x24,
@@ -873,6 +876,27 @@ mod tests {
             on(0).count(),
             font.layout_ascii(EQUIP_REMOVE_ROW_LABEL).glyphs.len(),
             "row 0 draws exactly the Remove label"
+        );
+        let named = [EquipCandidateRow {
+            name: "Ablegen",
+            icon: 0,
+        }];
+        let draws = equip_screen_draws_for_with(
+            &font,
+            None,
+            &view(&slots, &named, EquipDrawPhase::ItemPicker, 1, 0),
+            PARTY,
+            LIST,
+            MAIN,
+        );
+        let y = row_y(0);
+        assert_eq!(
+            draws
+                .iter()
+                .filter(|d| d.dst.0 >= lx && (y..y + PAUSE_LIST_ROW_PITCH).contains(&d.dst.1))
+                .count(),
+            font.layout_ascii("Ablegen").glyphs.len(),
+            "the disc's own word wins"
         );
         assert_eq!(on(0).map(|d| d.dst.0).min(), Some(lx + EQUIP_ROW_NAME_X));
         assert_eq!(

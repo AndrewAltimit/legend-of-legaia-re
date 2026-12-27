@@ -1295,6 +1295,14 @@ pub fn battle_hud_draws_for(
                           name: &str,
                           badge_index: Option<u8>,
                           incoming: bool| {
+            // The whole-side word stands for a preset record; the disc's own
+            // record replaces its text, seats and width.
+            let own = chrome::target_select_whole_side(name).and_then(|k| frame.whole_side[k]);
+            let (usa_width, usa_seat) = (
+                chrome::target_select_preset_width(name),
+                chrome::target_select_preset_seat(name),
+            );
+            let name = own.map_or(name, |l| l.text.as_str());
             let name_w = font.layout_ascii(name).advance_x as i32;
             let badge = badge_index.and_then(|i| frame.badges.and_then(|b| b.element_badge(i)));
             let lead = if badge.is_some() {
@@ -1302,10 +1310,13 @@ pub fn battle_hud_draws_for(
             } else {
                 0
             };
-            let interior = chrome::target_select_preset_width(name).unwrap_or(lead + name_w);
+            let interior = own
+                .map(|l| i32::from(l.width))
+                .or(usa_width)
+                .unwrap_or(lead + name_w);
             // A whole-side label adopts its preset record's seats
             // (`FUN_801D57E8`); an actor's name is measured and seated.
-            let preset = chrome::target_select_preset_seat(name);
+            let preset = own.map(|l| (l.rest.0, l.rest.1, l.start_x)).or(usa_seat);
             let (rest, y, start) = match preset {
                 Some((rest, y, start)) => (rest, y, start),
                 None => {
