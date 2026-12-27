@@ -132,7 +132,8 @@ pub struct FilmWindow {
     /// The tick the field behind a minigame ran its first frame on.
     field_from: Option<u64>,
     passes: std::io::BufWriter<std::fs::File>,
-    /// `cues.csv`: the sound cues the window's own screens ask for.
+    /// `cues.csv`: the sound cues the window's own screens and the world
+    /// ask for.
     cues: std::io::BufWriter<std::fs::File>,
     /// A minigame's own words after each tick, in `minigame-film.py`'s
     /// columns, and its closed-loop pad.
@@ -283,6 +284,7 @@ impl FilmWindow {
                     let d = FilmDrive::open(&f.0, session, &f.1);
                     // The window drains its own clip cues.
                     session.host.headless_clip_banks = None;
+                    session.host.world.open_sfx_ring_tap();
                     // The blinks read the play counter, which a save's play
                     // time keeps to the second only. A state is saved in the
                     // wait behind the pacer, which has counted the frame.
@@ -393,6 +395,32 @@ impl FilmWindow {
         self.stepped = true;
         if let Some(d) = self.drive.as_mut() {
             d.after_tick(session, self.t);
+            self.ring_cues(session);
+        }
+    }
+
+    /// The cues the world pushed into the ring on this tick (a script's, a
+    /// door's, a travel art's), which the session's director drained. The
+    /// state's own ring, seated on the first tick, is not a push.
+    fn ring_cues(&mut self, session: &mut NativeSession) {
+        use legaia_engine_system::sound_state::SfxRingOp as O;
+        let mut ids: Vec<u16> = Vec::new();
+        for op in session.host.world.take_sfx_ring_tap() {
+            match op {
+                O::Push(id) | O::WriteSlot(_, id) if id >= 0 => ids.push(id as u16),
+                // It writes over the slot the last push took, which retail's
+                // ring shows once.
+                O::ReplaceLast(id) if id >= 0 => {
+                    ids.pop();
+                    ids.push(id as u16);
+                }
+                O::PushUnlessSustained { id, .. } if id >= 0 => ids.push(id as u16),
+                O::ArmSlot(_, id, _) if id >= 0 && self.t > 0 => ids.push(id as u16),
+                _ => {}
+            }
+        }
+        for id in ids {
+            self.cue(id);
         }
     }
 
