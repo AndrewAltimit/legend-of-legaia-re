@@ -2977,6 +2977,9 @@ impl World {
         const BRANCH_READ_VSYNCS: u64 = 14;
         const FADE_READ_VSYNCS: u64 = 4;
         self.battle.capture_read_frame_until = None;
+        if self.battle_grounded_in_force() {
+            self.battle.clip_issue_cycles += Self::cast_read_issue_cycles(to);
+        }
         let vsyncs = if to == S::MagicCaptureBranch.as_byte() {
             // A film's recording seats its own hold: the passes that open on
             // `0x6E`, the last of which leaves (a harness seat).
@@ -2999,6 +3002,27 @@ impl World {
             return;
         };
         self.battle.capture_read_until = self.clock.display_frames + vsyncs;
+    }
+
+    /// Cycles the CD commands of the pass that enters `to` hold it for. A cast
+    /// queues its module's read as it leaves for `0x32` (a summon) or `0x6E`
+    /// (the capture band): `CdlSetloc`, `CdlSetmode` and `CdlReadN` through the
+    /// queue `FUN_8003E800`, a side-band slot's own three
+    /// (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`). `0x6E`'s last pass seeks the
+    /// voice file with the read landed (`FUN_8003EAE4`,
+    /// `grounded_cost::SELECTOR_SEEK_CYCLES`). `--cd-trace` recordings of
+    /// Rogue's Flame and of Gimard's summon send them on those passes.
+    /// Charged with the grounded table on alone.
+    ///
+    /// REF: FUN_8003E800, FUN_8003EAE4
+    fn cast_read_issue_cycles(to: u8) -> u64 {
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        use legaia_engine_battle_vm::battle_action::ActionState as S;
+        match S::from_byte(to) {
+            Some(S::SummonInvoke | S::MagicCaptureBranch) => gc::SIDE_BAND_ISSUE_CYCLES,
+            Some(S::MagicCaptureFade) => gc::SELECTOR_SEEK_CYCLES.0,
+            _ => 0,
+        }
     }
 
     /// The clip file the capture band's `0x6E` seeks for the acting seat's

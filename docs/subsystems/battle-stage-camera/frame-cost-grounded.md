@@ -41,6 +41,7 @@ its mean:
 | A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
 | The seek-ahead selector's seek | the pass that sends it, behind a read or behind a seek | the selector's arm |
 | A clip cue's own commands | the pass that cues a clip the drive has to seek to | the shout's or the summon line's cue |
+| A cast's read commands | the pass that leaves for `0x32`, `0x6E` or `0x6F` | the action machine's transition |
 
 A class mean loses a fight on the first two rows. A primitive off the top of the screen leaves the
 test after `25` instructions and one off the right edge after `45` to `63`, so two stages that
@@ -200,6 +201,32 @@ three run `13_932` cycles from the first command to the last acknowledge's retur
 `664.3` hblanks of work and the table at `664.6`. Over the arts films, `40` passes that cue such a
 clip stand `6.5` hblanks over their film's level at the median, and `18` that open a polled stretch
 without one stand level with it. Grade `capture`.
+
+### Commands of a cast's read
+
+A cast queues its module's read on the pass that leaves for `0x32` (a summon) or `0x6E` (an enemy's
+cast): `CdlSetloc`, `CdlSetmode` and `CdlReadN`, the three commands of a side-band slot
+(`grounded_cost::SIDE_BAND_ISSUE_CYCLES`). The last pass of `0x6E` seeks the voice file with the
+read landed (`FUN_8003EAE4`), the selector's three behind a read. `--cd-trace` recordings of
+Rogue's Flame and of Gimard's summon send them on those passes, and
+`World::arm_capture_read_wait` charges them there, with the grounded table on alone. Grade `capture`.
+
+### Audio level changes
+
+Several arms move the live audio level `_DAT_8007B910` a step at a time: the ducks at a cast's
+start, the ramp back in state `0x51`, and Juggernaut's fade. The frame-begin pass `FUN_8001698C`
+compares it with the level it last applied (`0x80016A1C..0x80016A34`) and hands a change to
+`FUN_8002614C`, which sets the volume of every loaded sequence and marks each voice the score owns.
+On the interpreter a frame behind a change costs `1867 + 568 * n` cycles over a quiet one, with `n`
+voices owned; `45` states with `14`, `20` and `21` voices agree within `24` cycles. The first
+vertical blank behind it writes the marked voices, `829` cycles each.
+
+The table does not charge them. With both charged, the two films of spell `0x9A` come a vsync
+closer, but over the film sets the mean drift rises: Seru from `.641` to `.654` vsyncs, summons
+from `1.540` to `1.619`, and the ten level-3 recordings, from which no term was read, from `.673` to
+`.691`. Most films that fall first part from retail in `0x35`, where a duck starts. Which other cost
+of that state is out by as much is open. Grade `disassembly` for the compare, `capture` for the
+cycles.
 
 <a id="a-shouts-window-counts-sectors"></a>
 ### End of a shout's window

@@ -2443,6 +2443,30 @@ fn the_capture_band_polls_hold_for_the_read() {
     assert!(!world.capture_read_pending());
 }
 
+/// The pass that leaves for a cast's module read, and the one that leaves
+/// `0x6E` for the voice seek, wait their CD commands out; no other does.
+#[test]
+fn a_casts_read_charges_the_pass_that_queues_it() {
+    use legaia_engine_battle_loop::grounded_cost as gc;
+    use legaia_engine_battle_vm::battle_action::ActionState as S;
+    for (to, cycles) in [
+        (S::SummonInvoke, gc::SIDE_BAND_ISSUE_CYCLES),
+        (S::MagicCaptureBranch, gc::SIDE_BAND_ISSUE_CYCLES),
+        (S::MagicCaptureFade, gc::SELECTOR_SEEK_CYCLES.0),
+        (S::MagicCapturePhase2, 0),
+    ] {
+        for on in [false, true] {
+            let mut world = World::new();
+            world.toggles.battle_grounded_frame_cost = on;
+            world.toggles.battle_cd_timing =
+                legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
+            world.arm_capture_read_wait(to.as_byte());
+            let want = if on { cycles } else { 0 };
+            assert_eq!(world.battle.clip_issue_cycles, want, "{to:?} {on}");
+        }
+    }
+}
+
 /// A seeded state inside `0x6F` takes what is left of its seek from the
 /// harness seat; a recording drive's seek seat keeps that drive's hold.
 #[test]
