@@ -1,0 +1,43 @@
+# The entrance film set (scripts/ci/motion-films.py): the doors and rides that motion.txt leaves out, scored
+# pixel for pixel like it. A door from each overworld and dungeon with the arrival behind it (place-name plate,
+# exit and entry fades, the mist), the player stood on the door's tile at vsync 20 on both sides; `w_` walks in.
+# `map03_son` in full is the Soren flight. Then the menu's two warps, incense, a lift, the cart and a quiz.
+# Retail's side is cached under captures/film-retail/uncompared/<name>/ and there is no baseline:
+#
+#   scripts/ci/motion-films.py --set scripts/ci/film-sets/entrances.txt \
+#       --retail captures/film-retail/uncompared --out target/entrance-films --cues
+#
+# The pass the player is stood on scores low on both sides of the seat. The line format is motion.txt's.
+#
+# Doors.
+p_vozz_out vozz_field_card_boot walk 700 - poke=20:8000:320
+p_map01_bylon map01_field_door_hop walk 700 - poke=20:11968:8896
+p_map01_dolk2 map01_field_door_hop walk 700 - poke=20:6976:9152
+p_map01_suimon map01_field_door_hop walk 700 - poke=20:7232:7872
+p_map01_jiji map01_field_door_hop walk 700 - poke=20:11712:14016
+p_ropeway_out ropeway_field_route_walk walk 700 - poke=20:3904:1216
+p_ropeway_in ropeway_field_route_walk walk 700 - poke=20:3776:4672
+p_map02_geremi map02_field_door_hop walk 700 - poke=20:7616:3264
+p_map02_stone map02_field_door_hop walk 700 - poke=20:11840:7872
+p_retockin_out retockin_field_route_walk walk 700 - poke=20:3520:7360
+p_map03_nilboa map03_field_door_hop walk 700 - poke=20:11968:8640
+p_map03_station3 map03_field_door_hop walk 700 - poke=20:8768:2240
+p_map03_concnow map03_field_door_hop walk 700 - poke=20:8512:12992
+p_rikuroa_in rikuroa_field_card_walk walk 700 - poke=20:8384:4928
+p_tunnelb_out tunnelb_field_card_boot walk 700 - poke=20:1600:13504
+p_chitei2_out chitei2_field_card_boot walk 700 - poke=20:6592:2368
+p_deene_out deene_field_card_walk walk 700 - poke=20:2368:3008
+door_map03_son map03_field_door_hop walk 1500 - poke=20:5824:10816
+# Doors walked into.
+w_town0c map01_field_door_hop walk 200 40-140:DOWN poke=20:12352:3264
+w_bylon map01_field_door_hop walk 200 40-140:UP poke=20:13760:11200
+# The Door of Light, the Door of Wind and incense from the pause menu.
+conc_menu conc_field_card_boot walk 500 30-33:TRIANGLE,150-153:DOWN,200-203:CIRCLE,300-420:DOWN
+door_light kor_field_route_walk walk 1200 30-33:TRIANGLE,120-123:CROSS,180-183:CROSS,240-243:RIGHT,300-303:CROSS,360-363:CROSS
+door_wind map03_field_door_hop walk 1200 30-33:TRIANGLE,120-123:CROSS,180-183:CROSS,240-243:RIGHT,280-283:DOWN,320-323:CROSS,380-383:DOWN,420-423:CROSS
+incense kor_field_route_walk walk 900 30-33:TRIANGLE,120-123:CROSS,180-183:CROSS,240-243:RIGHT,280-283:DOWN,310-313:DOWN,340-343:CROSS,400-403:CROSS,460-463:CIRCLE,510-513:CIRCLE,560-563:CIRCLE
+# Rides and a quiz.
+quiz_usha doman_mrs_usha_quiz_picker_open walk 900 CROSS@20+20
+lift_ride kor3_field_route_walk walk 1000 60-64:CROSS,275-279:UP,315-319:CROSS poke=5:14400:4928:2048:051B7F7F ram=800857D8:1:16
+cart_castle map03_field_station_cart_castle walk 1200 -
+usha_right doman_mrs_usha_quiz_picker_open walk 900 20-23:DOWN,60-63:CROSS,CROSS@120+20

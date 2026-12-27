@@ -1205,11 +1205,14 @@ scripts/ci/motion-films.py --selftest
 
 `--set FILE` runs another film list, to record and score films that are not in the committed set; it
 is refused with `--check`. [`ending.txt`](../../scripts/ci/film-sets/ending.txt) lists the
-epilogue and the credits' vignettes for it. A film that names a `card=` is recorded against a copy of that library
+epilogue and the credits' vignettes for it.
+[`entrances.txt`](../../scripts/ci/film-sets/entrances.txt) lists the doors, the two warps and the rides
+that `motion.txt` leaves out. A film that names a `card=` is recorded against a copy of that library
 card, so a film may write a save.
 
 `--cues` compares sounds instead of pictures: the cues that retail pushes into its ring, from
-recordings made with `--audio`, with the ones that the window's own screens request (`cues.csv`).
+recordings made with `--audio`, with the ones that the window's own screens and the world request
+(`cues.csv`). The naming screen's cues are not written while it is open.
 [`save-cues.txt`](../../scripts/ci/film-sets/save-cues.txt) is the Save screen's list. It prints a
 report and has no baseline.
 
