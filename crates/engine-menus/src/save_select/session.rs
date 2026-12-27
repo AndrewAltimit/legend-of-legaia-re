@@ -971,7 +971,7 @@ impl SaveSelectSession {
                         // line run before the outcome lands.
                         self.phase = SelectPhase::Committing {
                             slot,
-                            frames_remaining: commit_work_frames(self.mode)
+                            frames_remaining: self.commit_work_frames()
                                 + commit_result_frames(self.mode),
                             // A Load's block was read and parsed for the
                             // grid already; only a Save has bytes to move.
@@ -1125,13 +1125,30 @@ impl SaveSelectSession {
         }
     }
 
+    /// The write / read half's length: the port's short write, or the card's
+    /// own time with retail's waits kept.
+    pub fn commit_work_frames(&self) -> u16 {
+        if self.mode == SaveSelectMode::Save && self.card_waits {
+            CARD_WRITE_FRAMES
+        } else {
+            commit_work_frames(self.mode)
+        }
+    }
+
+    /// The card is being checked or its block is on the way, and the screen
+    /// takes no input: a press sounds nothing.
+    pub fn card_busy(&self) -> bool {
+        matches!(self.phase, SelectPhase::NowChecking { .. })
+            || self.committing_work() == Some(true)
+    }
+
     /// Frames since the beat began (`0` outside it) - the clock the write
     /// panel's slide-in runs on.
     pub fn committing_elapsed(&self) -> u16 {
         match self.phase {
             SelectPhase::Committing {
                 frames_remaining, ..
-            } => (commit_work_frames(self.mode) + commit_result_frames(self.mode))
+            } => (self.commit_work_frames() + commit_result_frames(self.mode))
                 .saturating_sub(frames_remaining),
             _ => 0,
         }

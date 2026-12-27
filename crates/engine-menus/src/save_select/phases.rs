@@ -262,6 +262,14 @@ impl SelectPhase {
 /// synchronous backends answer at once - set long enough to read the line.
 pub const COMMIT_WORK_FRAMES: u16 = 45;
 
+/// The same line with retail's waits kept
+/// ([`SaveSelectSession::open_from_menu`]): how long the card itself takes to
+/// store a block. Off a recording of `save_grid_endgame_card_conc`, whose
+/// overwrite confirms on vsync `90` and drops the panel on `251`, six vsyncs
+/// of it the press and the panel's own first frame. A free block takes about
+/// ten vsyncs more.
+pub const CARD_WRITE_FRAMES: u16 = 155;
+
 /// Frames the **read** line holds: retail's read arm (sub-mode `0x04`,
 /// `0x801DF3CC..0x801DF3FC`) leaves the panel for the checksum verify
 /// (`0x05`) only once the card op is done **and** the progress timer

@@ -236,6 +236,31 @@ fn build_save_uses_save_mode() {
     }
 }
 
+/// Presses over "Now checking" sound nothing; the press that starts the
+/// check does.
+#[test]
+fn the_card_check_silences_the_pad() {
+    use legaia_engine_menus::menu_cues::MenuBlip;
+    use legaia_engine_menus::save_select::{SelectInput, SlotSnapshot};
+    use legaia_engine_system::input::PadButton;
+    let mut session = SaveSelectSession::new(SaveSelectMode::Load, vec![SlotSnapshot::empty(0)]);
+    session.set_card_slots_mode(true);
+    session.set_now_checking_frames(5);
+    let mut sub = FieldMenuSubsession::Save(session);
+    let (cross, right) = (PadButton::Cross.mask(), PadButton::Right.mask());
+    let blip = |sub: &FieldMenuSubsession, pad| pause_frame_blip(pad, false, None, Some(sub));
+    assert_eq!(blip(&sub, cross), Some(MenuBlip::Confirm));
+    if let FieldMenuSubsession::Save(s) = &mut sub {
+        s.tick(SelectInput {
+            cross: true,
+            ..Default::default()
+        });
+        assert!(s.card_busy());
+    }
+    assert_eq!(blip(&sub, cross), None);
+    assert_eq!(blip(&sub, right), None);
+}
+
 /// The Equip row opens on retail's character picker (`0x12`): Down walks
 /// the present party and re-points the screen at the hovered member,
 /// Cross hands the pad to the slot browse, and the browse's cancel comes

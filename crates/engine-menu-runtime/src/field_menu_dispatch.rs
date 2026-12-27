@@ -280,6 +280,11 @@ impl FieldMenuSubsession {
             Self::Status(s) => s.confirm_blip(pressed),
             Self::ListOrder(s) if pressed & PadButton::Cross.mask() != 0 => Some(s.confirm_blip()),
             Self::Config(s) => s.confirm_blip(pressed),
+            // The card's own beats read no pad: a film of the Load screen
+            // presses Right and Cross over "Now checking" and pushes nothing.
+            Self::Save(s) if s.card_busy() => {
+                Some(legaia_engine_menus::menu_cues::MenuBlip::Silent)
+            }
             _ => None,
         }
     }

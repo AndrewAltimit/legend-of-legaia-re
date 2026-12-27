@@ -576,8 +576,9 @@ leaves the panel only once the card op is done **and** `_DAT_801F01D0` reads
 card.
 
 How long a write takes is therefore the memory card's own speed. In a
-PCSX-Redux film the panel is shown for about `150` vsyncs during a save. The
-port shows it for `COMMIT_WORK_FRAMES`, a shorter time of its own choice.
+PCSX-Redux film of an overwrite the panel is shown for `155` vsyncs. The port
+shows it that long when retail's waits are kept (`CARD_WRITE_FRAMES`), and for
+`COMMIT_WORK_FRAMES`, a shorter time of its own choice, when they are skipped.
 
 **The result line.** "Save successful." / "Load successful."
 (`0x801DF920..0x801DF9B0`), or "Unable to save." / "Unable to load data." on a

@@ -691,6 +691,22 @@ fn card_slots_save_confirms_overwrite_from_the_preview() {
     assert_eq!(s.outcome(), Some(SelectOutcome::Saved(0)));
 }
 
+/// With the card's own waits kept a Save's write line stands as long as the
+/// recorded card took; a Load's read and the port's short write keep theirs.
+#[test]
+fn a_kept_card_wait_lengthens_only_the_write() {
+    for (mode, waits, want) in [
+        (SaveSelectMode::Save, true, CARD_WRITE_FRAMES),
+        (SaveSelectMode::Save, false, COMMIT_WORK_FRAMES),
+        (SaveSelectMode::Load, true, COMMIT_LOAD_WORK_FRAMES),
+        (SaveSelectMode::Load, false, COMMIT_LOAD_WORK_FRAMES),
+    ] {
+        let mut s = SaveSelectSession::new(mode, slots(&[true]));
+        s.card_waits = waits;
+        assert_eq!(s.commit_work_frames(), want, "{mode:?} waits={waits}");
+    }
+}
+
 /// Tick a [`SelectPhase::Committing`] session through its whole beat with
 /// no input; the result line flips on for the last stretch.
 fn run_commit_beat(s: &mut SaveSelectSession) {
