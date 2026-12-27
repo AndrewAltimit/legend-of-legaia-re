@@ -19,6 +19,7 @@ use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene_host::scene_host::SceneHost;
 use legaia_engine_system::input::PadButton;
 use legaia_render_kernels::screen_prim::ScreenPrim;
+use legaia_render_kernels::system_patch;
 
 fn extracted_dir() -> Option<PathBuf> {
     if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
@@ -108,7 +109,11 @@ fn a_seated_duel_draws_the_duel_hud() {
     let prims = legaia_engine_screens::minigame_hud::baka_screen_prims(&surface, fight, 0);
     let bars = prims
         .iter()
-        .filter(|p| matches!(p, ScreenPrim::Flat(q) if q.gouraud.is_some()))
+        .filter(|p| {
+            matches!(p, ScreenPrim::Textured(q)
+                if q.gouraud.is_some()
+                    && (q.tpage, q.clut) == (system_patch::TPAGE, system_patch::CLUT))
+        })
         .count();
     let cells = prims
         .iter()

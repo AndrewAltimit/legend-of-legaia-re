@@ -647,7 +647,16 @@ impl BakaDuelScene {
                     };
                     self.place_part(range.clone(), verts.into_iter(), at);
                     let rgb = colour.cue(quad.rgb);
-                    let tsb = impact_tsb(quad.tpage, colour);
+                    // The sprite arm's `GT4` stays one with a single colour
+                    // on its corners, for the instrument that dithers by
+                    // packet kind.
+                    // REF: FUN_8002A5A4
+                    let kind = if quad.gouraud {
+                        legaia_tmd::mesh::TSB_GOURAUD_BIT
+                    } else {
+                        legaia_tmd::mesh::TSB_FLAT_QUAD_BIT
+                    };
+                    let tsb = impact_tsb(quad.tpage, colour) | kind;
                     for (j, i) in range.enumerate() {
                         changed |= set(&mut self.uvs[i], quad.uvs[j]);
                         changed |= set(&mut self.cba_tsb[i], [quad.clut, tsb]);
