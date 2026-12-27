@@ -16,6 +16,9 @@
 // names its directory when `~/.npm/_npx` does not hold one. A bundle built with
 // `web-play-bundle`'s `bench-alloc` feature also reports wasm allocations per frame.
 //
+// `--scene` takes the names of the rows in SCENES below (a fight, a cast, the dance hall) and
+// any scene in the page's own list (`map01`, `jou`). Another name stops the run with both lists.
+//
 // `--reenter` enters each scene a second time, right after the first entry, and reports
 // that too: what a door back into a scene costs. `--entry-profile` samples each scene
 // entry and each battle's first frames and prints time by function, self and inclusive.
@@ -963,8 +966,19 @@ async function main() {
     await stop();
     process.exit(0);
   }
+  /* A name is a row of SCENES or a scene the page lists; the rest are named before anything runs. */
+  const listed = await page.evaluate(() => [...document.querySelectorAll('[data-scene]')].map((b) => b.dataset.scene));
+  const unknown = names.filter((n) => !SCENES[n] && !listed.includes(n));
+  if (unknown.length) {
+    console.error(`frame-bench-web: no scene named ${unknown.join(', ')}.\n`
+      + `  rows of this script: ${Object.keys(SCENES).join(', ')}\n`
+      + `  scenes on the page: ${[...new Set(listed)].sort().join(', ')}`);
+    await browser.close();
+    await stop();
+    process.exit(2);
+  }
   for (const name of names) {
-    const sc = SCENES[name];
+    const sc = SCENES[name] || { scene: name };
     if (profiling()) {
       await cdp.send('Profiler.enable');
       await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
