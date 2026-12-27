@@ -144,6 +144,11 @@ through it, and `BootSession::tick` hands the mode word over as the frame's
 world tick returns (`BootSession::finish_pause_spawn`). The retail-faithful
 load hold (`LOAD_HOLD_OPEN_VSYNCS`) still counts from the spawning pass.
 
+The screen is black for the whole load. `CARD INIT`'s handler `FUN_8002574C` blanks the display
+before it reads the menu overlay from the CD, so the field under the curtain's last level is never
+shown. The port holds the wipe at its closed level from the moment the mode word moves
+(`PauseWipe`), for a shop as well as for the pause menu.
+
 The curtain starts a game frame after the accept. The accept's own walk runs the subsystem actor's
 default handler, the state pick `FUN_801F1F4C`, which raises nothing. At step `2` a run over
 `town01_field_card_boot` (`autorun_pause_wipe_step.lua`) reads the accept's cue at vsync `34`, level

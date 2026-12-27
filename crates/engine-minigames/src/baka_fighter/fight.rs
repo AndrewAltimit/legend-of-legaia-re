@@ -696,6 +696,29 @@ impl BakaFight {
         &self.cabinet_frame
     }
 
+    /// Whether the exit state holds the last picture: nothing is redrawn under
+    /// its fade (`hold_exit_picture`).
+    pub fn picture_held(&self) -> bool {
+        self.exit_hold.is_some()
+    }
+
+    /// The farthest ordering-table bucket drawn undithered this frame, or
+    /// `None`. The gradient wipe and the all-clear fade each link a draw-mode
+    /// packet with the dither bit down at the head of their bucket
+    /// (`SetDrawMode(0, 0, 0x46)` at `0x801D6530..0x801D654C`, and
+    /// `FUN_80024EE4`'s at `0x80024FAC..0x80024FCC`), and no widget nearer
+    /// than it raises the bit again.
+    ///
+    /// REF: FUN_801D6480, FUN_80024EE4
+    pub fn dither_cut(&self) -> Option<u32> {
+        let frame = &self.cabinet_frame;
+        let wipe = frame.wipe.map(|w| w.bucket);
+        let fade = frame
+            .clear_fade
+            .map(|_| crate::baka_cabinet::CLEAR_FADE_BUCKET);
+        wipe.into_iter().chain(fade).max()
+    }
+
     /// The vsyncs the running game frame spans, and the step it runs at
     /// (`DAT_1F800393`).
     pub fn frame_span_vsyncs(&self) -> u64 {

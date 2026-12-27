@@ -123,6 +123,10 @@ pub fn baka_blackout_prim(
 /// semi-transparent `POLY_G4` under blend mode `2` (`B - F`), white along
 /// `y` and black along `y + h`.
 ///
+/// Its draw-mode packet leaves the dither bit down (`SetDrawMode(0, 0, 0x46)`,
+/// `clear a1` / `move a2,a1` / `jal 0x80059010` at `0x801D6530..0x801D654C`),
+/// so the gradient is drawn undithered.
+///
 /// PORT: FUN_801D6480
 pub fn baka_wipe_prim(
     (x, y, w, h): (i32, i32, i32, i32),
@@ -137,7 +141,7 @@ pub fn baka_wipe_prim(
             color: white,
             gouraud: Some([white, white, black, black]),
             semi_transparent: true,
-            abr_mode: 2,
+            abr_mode: 2 | legaia_render_kernels::screen_prim::ABR_DITHER_DOWN,
             ot_index,
             depth: None,
         },

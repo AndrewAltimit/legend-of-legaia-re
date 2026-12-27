@@ -327,6 +327,14 @@ The port holds the encounter session for that window before its first transition
 (`ENCOUNTER_JOLT_VSYNCS`), with the countdown and the entity both still and the field drawing its
 last frame. The CD-read hold is not modelled.
 
+The picture on screen through the window is the one of the pass *before* the store. The pacer
+`FUN_80016B6C` shows the page drawn last (`PutDispEnv` at `0x80017230`) and then draws the current
+pass into the other page (`DrawOTag` at `0x80017288`). The init `FUN_801CE8CC` runs before the next
+flip and copies the page on screen over the one just drawn (`MoveImage` at `0x801CEBC8`), so the
+picture stands still until the style has drawn, and it is the picture the style tears apart. Under
+retail's pacing both hosts keep that frame, show it through the window and hand it to the style
+(`World::intro_picture`). With smooth bodies on, the field is drawn until the style starts.
+
 A fight that starts from a walk stores mode `8` one frame after the roll, and a scripted fight has
 the same lead:
 

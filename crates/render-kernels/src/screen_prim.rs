@@ -1134,7 +1134,8 @@ pub const FLAG_BLENDED_POLY: u32 = 8;
 pub const TPAGE_DITHER_UP: u16 = 1 << 9;
 /// A [`FlatQuad::abr_mode`] bit on a semi-transparent Gouraud quad whose own
 /// draw-mode packet leaves the dither bit clear: the pause wipe's bands
-/// (`0xE100005E`, `FUN_8003479C`). The other blended Gouraud fills on record
+/// (`0xE100005E`, `FUN_8003479C`) and the Baka cabinet's gradient wipe
+/// (`0xE1000046`, `FUN_801D6480`). The other blended Gouraud fills on record
 /// raise it.
 pub const ABR_DITHER_DOWN: u8 = 4;
 /// The ordering-table buckets the 2D chrome links in, behind a draw-mode
@@ -1794,8 +1795,9 @@ fn push_prim(
                 // its own for the blend, and every Gouraud one on record keeps
                 // the dither up there, in the chrome buckets too: the attached
                 // lights (`0xE100023E`), the credits' fade bands
-                // (`0xE1000255`), the dialog fill. The pause wipe's bands
-                // are the exception ([`ABR_DITHER_DOWN`]).
+                // (`0xE1000255`), the dialog fill. The pause wipe's bands and
+                // the Baka cabinet's gradient wipe are the exceptions
+                // ([`ABR_DITHER_DOWN`]).
                 match (q.gouraud.is_some(), q.semi_transparent) {
                     (false, _) => 0,
                     (true, true) if q.abr_mode & ABR_DITHER_DOWN != 0 => {

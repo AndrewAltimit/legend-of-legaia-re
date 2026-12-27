@@ -198,7 +198,7 @@ links a draw mode with the dither bit down (`0xE100004E` on that frame), so reta
 everything nearer undithered, and the beam builder's own packets at `0x400` and `2` do
 the same through arm 3. The port ends the frame's dither at the same point
 ([shading](../shading.md#a-battle-frame-can-lose-its-dither),
-`World::battle_dither_cut`).
+`World::dither_cut`).
 
 A streak ribbon links at the depth its call projected, which can differ from the depth
 the drawn camera gives its anchor. `FUN_801E1D98` links every segment at the entry its

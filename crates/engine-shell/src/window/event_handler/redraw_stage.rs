@@ -661,9 +661,9 @@ impl PlayWindowApp {
         // other frame stages the identity on all three.
         r.set_draw_dither(self.session.host.world.frame_dither());
         // A draw-mode packet part of the way down a battle frame's table
-        // (`World::battle_dither_cut`): the overlay compares entries, the
+        // (`World::dither_cut`): the overlay compares entries, the
         // mesh passes the stretch's far edge as a link depth.
-        r.set_dither_cut(self.session.host.world.battle_dither_cut().map(|through| {
+        r.set_dither_cut(self.session.host.world.dither_cut().map(|through| {
             (
                 through,
                 legaia_engine_screens::battle_fx::battle_link_depth(through + 1),

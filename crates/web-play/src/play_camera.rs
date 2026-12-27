@@ -220,7 +220,7 @@ impl LegaiaRuntime {
             .is_none_or(|h| h.world.frame_dither())
     }
 
-    /// This frame's dither cut (`World::battle_dither_cut`) as the link `w`
+    /// This frame's dither cut (`World::dither_cut`) as the link `w`
     /// past its farthest undithered entry, which the page's mesh pass compares
     /// a primitive's link with (`setDitherCut`): a battle leaf links at its
     /// corners' mean `SZ` over sixteen, and `SZ` is clip `w` in battle units
@@ -228,7 +228,7 @@ impl LegaiaRuntime {
     pub fn play_dither_cut_w(&self) -> f32 {
         self.scene_host
             .host()
-            .and_then(|h| h.world.battle_dither_cut())
+            .and_then(|h| h.world.dither_cut())
             .map_or(0.0, |through| ((through + 1) * 16) as f32)
     }
 

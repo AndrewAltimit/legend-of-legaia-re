@@ -43,6 +43,10 @@ pub struct BannerSpawn {
     pub script: crate::baka_fighter_chrome::BannerScript,
 }
 
+/// The all-clear fade's ordering-table bucket: the first argument of its
+/// `FUN_80024EE4(0xA, 2, level * 0x010101)` (`0x801D1B40..0x801D1B54`).
+pub const CLEAR_FADE_BUCKET: u32 = 0xA;
+
 /// The two-sided gradient wipe: a pair of `FUN_801D6480` quads, 320 wide and
 /// 240 tall, white at one long edge and black at the other, subtracted from
 /// the picture. One comes down from above the screen (`y = clock - 0xF0`, its

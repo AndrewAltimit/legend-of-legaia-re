@@ -162,11 +162,11 @@ impl LegaiaRuntime {
         };
         let widen = self.page_toggles.view_widen;
         // A draw-mode packet part of the way down a battle frame's table
-        // (`World::battle_dither_cut`), as the native overlay staging marks it.
+        // (`World::dither_cut`), as the native overlay staging marks it.
         let cut = self
             .scene_host
             .host()
-            .and_then(|h| h.world.battle_dither_cut())
+            .and_then(|h| h.world.dither_cut())
             .map(|through| DitherCut { through });
         let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
             build_geometry_widened_cut(list, w, h, widen, cut)

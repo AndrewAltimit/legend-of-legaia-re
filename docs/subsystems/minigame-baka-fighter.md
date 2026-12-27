@@ -263,7 +263,7 @@ The exit state `0x1F4` fades to black on its way out: a full-screen subtractive 
 
 The exit draws nothing else, and the last picture stays visible under the fade. The arm's epilogue zeroes `_DAT_8007B6CC` (`0x801D1F80..0x801D1F94`), the frame flip's background-clear gate (`gp+0x3B4`, tested at `0x80016F9C..0x80016FA8`),
 so neither display buffer is cleared or redrawn. Each frame's quad is subtracted from what its own buffer already holds: the levels add up per buffer, over every other frame, and the picture is black in about a dozen vsyncs rather than the 43 frames the level takes to reach `0xFF`.
-Port: `BakaFight` holds the last frame's draws through the state and sums the level per buffer (`cabinet_flow::hold_exit_picture`).
+Port: `BakaFight` holds the last frame's draws through the state and sums the level per buffer (`cabinet_flow::hold_exit_picture`), and `BakaDuelScene::pose` leaves the scene as that frame posed it (`BakaFight::picture_held`). The exit zeroes the match phase, which would otherwise take the fighter out of the picture under the fade.
 
 `BakaFight` runs no rule while `baka_cabinet::front_end` holds; it steps the select camera (`baka_duel::SELECT_CAMERA`) and the lineup clock, and `BakaDuelScene` poses the lineup (`SELECT_LINEUP`, the half depth cue as `SELECT_DIM_KEEP`). Every host enters here: the scene host's mode-24 arm boots the fight with `BakaFight::with_attract`, and the minigames page opens the same cabinet (`baka_start_cabinet`). The port keeps Start as its minigame escape everywhere except the attract card, whose own edge reads it.
 
@@ -969,7 +969,9 @@ One call draws a semi-transparent `POLY_G4` under blend mode `2` (`B - F`), whit
 | `0x96` match lost | `0` to `0xF0`, two a step | `0`, in front of everything |
 | `0x97` "GAME OVER" | held at `0xF0` | `6`, behind the banner |
 
-Port: `CabinetFrame::wipe`, drawn by `baka_strips::baka_wipe_prim`. **Confirmed** (disassembly + capture).
+The quad's draw-mode packet leaves the dither bit down (`SetDrawMode(0, 0, 0x46)`, `clear a1` / `move a2,a1` / `jal 0x80059010` at `0x801D6530..0x801D654C`), so the gradient is drawn undithered, and so is every widget linked nearer than it: "GAME OVER" over the held wipe shows no dither pattern. The all-clear fade links the same kind of packet at bucket `0xA`.
+
+Port: `CabinetFrame::wipe`, drawn by `baka_strips::baka_wipe_prim`; `BakaFight::dither_cut` names the farthest bucket drawn undithered. **Confirmed** (disassembly + capture; `crates/retail-exec/tests/baka_strips.rs` compares the quad and its draw mode with the original routine's).
 
 ### Banner draw hook (`FUN_801D67F0`)
 

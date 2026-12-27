@@ -9,7 +9,7 @@
 use crate::common::{Rng, STACK_TOP, disc, scus_cpu};
 use legaia_engine_minigames::baka_cabinet::cabinet_fade;
 use legaia_engine_ui::baka_strips::{baka_blackout_prim, baka_wipe_prim};
-use legaia_render_kernels::screen_prim::{FlatQuad, ScreenPrim};
+use legaia_render_kernels::screen_prim::{ABR_DITHER_DOWN, FlatQuad, ScreenPrim};
 use psx_retail_exec::{A0, A1, Cpu, Memory, Stop};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -42,7 +42,7 @@ fn rgba(m: &mut Memory, a: u32) -> [u8; 4] {
 
 /// The quad a call linked, in the port's terms: the untextured packet and,
 /// where one was linked behind it at the same bucket, the draw mode whose
-/// blend bits it takes. `AddPrim` puts the later packet in front of the
+/// blend and dither bits it takes. `AddPrim` puts the later packet in front of the
 /// earlier, so the mode word is read first.
 fn quad(m: &mut Memory, linked: &[(u32, u32)]) -> FlatQuad {
     let (ot, p) = linked[0];
@@ -56,7 +56,14 @@ fn quad(m: &mut Memory, linked: &[(u32, u32)]) -> FlatQuad {
             assert_eq!(mode, p + 4 + len * 4, "the mode sits behind the quad");
             let w = m.rd32(mode + 4);
             assert_eq!(w >> 24, 0xE1, "a draw-mode word");
-            (w >> 5) & 3
+            // A Gouraud quad behind a word with the dither bit down.
+            let undithered = gouraud && w & 0x200 == 0;
+            ((w >> 5) & 3)
+                | if undithered {
+                    u32::from(ABR_DITHER_DOWN)
+                } else {
+                    0
+                }
         }
         None => 0,
     };

@@ -422,6 +422,8 @@ pub struct BakaDuelScene {
     /// Each fighter's drop shadow (`FUN_801D6BB8` mode `0`).
     shadows: [Range<usize>; 2],
     walls: Vec<(Range<usize>, StagePlacement)>,
+    /// A frame has been posed since the build.
+    posed: bool,
     /// Sprite-arm quad instances, four vertices each.
     impact_sprites: Vec<Range<usize>>,
     /// Mesh-part instances: `(model, range)`.
@@ -469,6 +471,7 @@ impl BakaDuelScene {
             actor_stage: ActorStage::default(),
             shadows: [0..0, 0..0],
             walls: Vec::new(),
+            posed: false,
             impact_sprites: Vec::new(),
             impact_meshes: Vec::new(),
             attr_generation: 0,
@@ -827,8 +830,13 @@ impl BakaDuelScene {
         }
     }
 
-    /// Pose every dynamic range for this frame of `fight`.
+    /// Pose every dynamic range for this frame of `fight`. The exit state
+    /// draws nothing, so what the frame before it posed stands under the fade.
     pub fn pose(&mut self, assets: &BakaDuelAssets, fight: &BakaFight) {
+        if fight.picture_held() && self.posed {
+            return;
+        }
+        self.posed = true;
         let state = fight.cabinet().state();
         // The epilogue's arena pass as it ran: the state it was entered on,
         // less the scene suppress (`0x801D2090..0x801D20A4`).

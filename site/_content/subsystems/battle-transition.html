@@ -82,6 +82,7 @@
 <section class="doc-section" id="captured-frame">
   <h2>The copied frame</h2>
   <p>Retail copies the displayed framebuffer. Both hosts of the port read back their finished frame on the tick the transition starts. The capture includes the 3D pass with any enabled enhancements (lighting and time of day, ground fog, see-through walls, glow) and the screen layers over it (retail&rsquo;s fog-pool particles, drop shadows, light pools, fades). It excludes the transition&rsquo;s own layer, which is drawn from the capture. With the enhancements off, the capture is the faithful frame.</p>
+  <p>Retail shows the field&rsquo;s last picture, without movement, while the transition loads, and that picture is the one the style breaks up. The port does the same in its retail modes. With smooth movement on, it keeps drawing the field until the style starts.</p>
   <p>Retail draws a 224-row area from VRAM row 4 and copies the display from row 0. Every style&rsquo;s texture coordinates therefore expect drawn row <em>d</em> at <code>v = d + 4</code>, with the rows around the frame cleared to transparent, and the port places its capture the same way. If the frame were placed at <code>v = 0</code>, the shatter would start four rows too high and the tile grid&rsquo;s wrapped last row would show below retail&rsquo;s 224 rows.</p>
 </section>
 

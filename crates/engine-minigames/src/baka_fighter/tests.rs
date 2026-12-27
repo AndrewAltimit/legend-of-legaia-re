@@ -691,12 +691,29 @@ fn the_exit_fades_the_picture_it_left() {
     let mut levels = Vec::new();
     for _ in 0..12 {
         f.tick(1);
+        assert!(f.picture_held(), "nothing is posed again");
         assert!(f.cabinet_frame().draw_arena);
         levels.push(f.cabinet_frame().exit_fade.expect("fading"));
     }
     // The clock times six, in five bits: 0, 8, 16, 24, 24, 32, 40, 48, ...
     assert_eq!(levels[..8], [0, 8, 16, 32, 40, 64, 80, 112]);
     assert_eq!(levels[11], 0xF0);
+}
+
+/// The wipe and the all-clear fade lower the dither bit at their own bucket,
+/// and the farther of the two covers the other.
+#[test]
+fn a_wipe_or_a_clear_fade_undithers_what_is_nearer() {
+    use crate::baka_cabinet::{CLEAR_FADE_BUCKET, CabinetWipe};
+    let mut f = paused_ready_fight();
+    assert_eq!(f.dither_cut(), None);
+    f.cabinet_frame.wipe = Some(CabinetWipe {
+        clock: CabinetWipe::CLOSED,
+        bucket: 6,
+    });
+    assert_eq!(f.dither_cut(), Some(6));
+    f.cabinet_frame.clear_fade = Some(8);
+    assert_eq!(f.dither_cut(), Some(CLEAR_FADE_BUCKET));
 }
 
 /// The walk has read `next` before the opponent's tick spawns anything, and
