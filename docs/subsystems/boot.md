@@ -1150,6 +1150,16 @@ already up (`for_front_end_returned`).
 - The attract hand-off is opt-in per host (`TitleSession::attract_enabled`). The
   native window plays `fmv_id 0` through its MDEC path and the browser play page
   through its movie lane; a page without that lane finishes it at once.
+- The disc reads round the movie hold the screen in the retail-faithful mode only
+  (`TitleSession::set_load_holds`). The card fades to black and stays black for 59
+  vsyncs, then the movie starts. When it ends or is skipped, the movie dispatch clears
+  the frame to white (`0x801CECE8..0x801CEDD0`) and game mode `0x16` holds it for
+  102 vsyncs. The title theme opens on the last of them and the title comes up out of
+  the white *(capture: one film played out, one skipped)*. By default the loads
+  take no time.
+- Retail reads the skip buttons (`_DAT_8007B850 & 0x1F0`) once per movie picture,
+  about every four vsyncs, so a shorter tap can miss. Films show a held Cross ending
+  the movie and a Start press leaving it running *(capture)*.
 
 A cold `TitleSession` opens on row 0. Each host records the running title's
 `row_counter` into `ModeSeat::title_row` every frame and opens every later title

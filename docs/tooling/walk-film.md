@@ -1206,7 +1206,8 @@ scripts/ci/motion-films.py --selftest
 is refused with `--check`. [`ending.txt`](../../scripts/ci/film-sets/ending.txt) lists the
 epilogue and the credits' vignettes for it.
 [`entrances.txt`](../../scripts/ci/film-sets/entrances.txt) lists the doors, the two warps and the rides
-that `motion.txt` leaves out. A film that names a `card=` is recorded against a copy of that library
+that `motion.txt` leaves out. [`title.txt`](../../scripts/ci/film-sets/title.txt) lists the title screen
+left alone ([below](#title-films)). A film that names a `card=` is recorded against a copy of that library
 card, so a film may write a save.
 
 `--cues` compares sounds instead of pictures: the cues that retail pushes into its ring, from
@@ -1217,6 +1218,19 @@ report and has no baseline.
 
 Recordings are kept in `captures/film-retail/motion/<name>/`. The engine needs a build with the
 `oracles` feature; `LEGAIA_ENGINE_BIN` names another binary. `--record` never overwrites a recording.
+
+### Title films
+
+A film of kind `title` starts on a state that stands on the title, so there is no field to seat: the
+engine opens its front end on the menu row and the countdown (`_DAT_801EF16C`) that the state holds
+(`TitleFilm`, `LEGAIA_RC_TITLE_FILM`). The title draws one pass per vsync, and a pass is paired with the
+engine tick of the vsync it opened on.
+
+The demo movie is paired picture by picture, by number. The display is then in 24-bit colour, whose
+screenshot starts 16 rows above the picture, and the recorder reads every second picture as black (those
+in the movie's other buffer), so these are left out. The two movies can end on different vsyncs. The
+frames behind the movie are paired from its end, and `movie_end` reports how many vsyncs later the
+engine's ended.
 
 ### The pass that drew a frame
 

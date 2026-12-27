@@ -77,6 +77,11 @@ pub trait AttractLane {
     /// Whether the movie still owns the screen. Called once per frame while
     /// the attract plays; `false` returns the title to its menu.
     fn running(&mut self) -> bool;
+    /// Whether the disc reads around the movie hold the screen as long as
+    /// retail's (`WorldToggles::skip_load_holds` off).
+    fn load_holds(&self) -> bool {
+        false
+    }
 }
 
 /// Which screen the front end shows.
@@ -110,6 +115,10 @@ pub enum FrontEndStep {
     /// The attract movie ended this step (played out or skipped) and the
     /// title is back on its menu. The host ends the movie's audio.
     AttractEnded,
+    /// CARD INIT's last frame behind the movie, the screen still white: the host
+    /// starts the title theme ([`TitleSession::theme_due`]). Only on a lane
+    /// with [`AttractLane::load_holds`].
+    TitleTheme,
     /// The player confirmed a row. The title stays in place (a host may
     /// keep it as the save-select backdrop) until the host replaces it.
     Picked(TitleOutcome),
@@ -265,6 +274,7 @@ impl FrontEnd {
                 FrontEndStep::TitleOpened(mode)
             }
             FrontEndScreen::Title(title) => {
+                title.set_load_holds(lane.load_holds());
                 if let Some(step) = service_attract(title, edge, lane) {
                     return step;
                 }
@@ -276,6 +286,9 @@ impl FrontEnd {
                 if let Some(fmv_id) = title.attract_pending() {
                     title.mark_attract_started();
                     return FrontEndStep::AttractStart(fmv_id);
+                }
+                if title.theme_due() {
+                    return FrontEndStep::TitleTheme;
                 }
                 match title.outcome() {
                     Some(o) => FrontEndStep::Picked(o),
@@ -641,6 +654,46 @@ mod tests {
         }
         assert_eq!(playing, 5);
         assert!(!fe.title_session().unwrap().attract_playing());
+    }
+
+    /// A lane in the retail-faithful mode: the reads round the movie hold.
+    struct HoldLane(CountLane);
+
+    impl AttractLane for HoldLane {
+        fn request_skip(&mut self) {
+            self.0.request_skip();
+        }
+        fn running(&mut self) -> bool {
+            self.0.running()
+        }
+        fn load_holds(&self) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn a_held_attract_opens_its_theme_once_behind_the_movie() {
+        let mut seat = ModeSeat::new_at_boot();
+        let mut fe = FrontEnd::title(&seat);
+        let mut lane = HoldLane(CountLane {
+            frames: 5,
+            skipped: false,
+        });
+        let steps: Vec<_> = (0..10_000u32)
+            .map(|_| fe.step(&mut seat, 0, 0, &mut lane))
+            .collect();
+        let at = |f: fn(&FrontEndStep) -> bool| steps.iter().position(f);
+        let ended = at(|s| matches!(s, FrontEndStep::AttractEnded)).expect("the movie ends");
+        let theme = at(|s| matches!(s, FrontEndStep::TitleTheme)).expect("the theme opens");
+        assert_eq!(theme - ended, 101);
+        let next = steps[ended..]
+            .iter()
+            .position(|s| matches!(s, FrontEndStep::AttractStart(_)));
+        let end = next.map_or(steps.len(), |n| ended + n);
+        let themes = steps[..end]
+            .iter()
+            .filter(|s| matches!(s, FrontEndStep::TitleTheme));
+        assert_eq!(themes.count(), 1);
     }
 
     #[test]

@@ -149,9 +149,21 @@ impl MovieFrames {
 /// i.e. the `extracted/MOV/*.STR` shape) into video frames + timing, with no
 /// audio (the extract truncates the interleaved Form-2 audio sectors). Mirrors
 /// the historical video-only path so callers without a disc image still play.
-pub fn decode_str_video_only(str_path: &Path) -> Result<(MovieFrames, StrTiming)> {
+///
+/// `segment` narrows the file's sector count to the `(first, count)` a movie
+/// plays ([`fmv_segment_window`]).
+pub fn decode_str_video_only(
+    str_path: &Path,
+    segment: impl FnOnce(u32) -> (u32, u32),
+) -> Result<(MovieFrames, StrTiming)> {
     let data = std::fs::read(str_path).with_context(|| format!("read {}", str_path.display()))?;
-    let timing = analyze_str_timing(&data);
+    let (first, count) = segment((data.len() / VIDEO_USER_DATA) as u32);
+    let data = data
+        .get(first as usize * VIDEO_USER_DATA..)
+        .map_or(&data[..0], |d| {
+            &d[..d.len().min(count as usize * VIDEO_USER_DATA)]
+        });
+    let timing = analyze_str_timing(data);
     let n_sectors = data.len() / VIDEO_USER_DATA;
     let mut asm = StrFrameAssembler::new();
     let mut bits = Vec::new();

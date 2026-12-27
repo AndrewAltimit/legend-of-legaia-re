@@ -39,6 +39,56 @@ type MinigameSeat = (MinigameFilm, RetailMinigame, RetailObs);
 enum Film {
     Walk(Box<(WalkFilm, RetailObs)>),
     Minigame(Box<MinigameSeat>),
+    Title(Box<TitleFilm>),
+}
+
+/// Vsyncs from a pad script's press to the title pass that reads it. The front
+/// end reads the pad on the tick; the film holds retail's latency.
+const PAD_LATENCY: u64 = 2;
+
+/// The title screen of a state saved on it (`_DAT_8007B83C` = `0x17`), on the
+/// window's own front end.
+struct TitleFilm {
+    film: WalkFilm,
+    row: u8,
+    /// `_DAT_801EF16C`.
+    countdown: i32,
+}
+
+impl TitleFilm {
+    /// The menu arm `AttractIdle` of the title tick's sub-mode word.
+    const IDLE: u32 = 0x10;
+
+    /// Read the title's words out of the state `label` names; `None` when the
+    /// film is another kind.
+    fn read(
+        label: &str,
+        manifest: &psx_ram_image::ScenarioManifest,
+        library: &Path,
+    ) -> Result<Option<Self>> {
+        if std::env::var_os("LEGAIA_RC_TITLE_FILM").is_none() {
+            return Ok(None);
+        }
+        let entry = super::enumerate_corpus(manifest, library)
+            .into_iter()
+            .find(|e| e.label == label)
+            .with_context(|| format!("{label}: no state in the library"))?;
+        let ram = psx_pcsx_redux::SaveState::from_path(&entry.path)?
+            .main_ram()
+            .to_vec();
+        let word = |at: usize| {
+            u32::from_le_bytes(ram[at & 0x1F_FFFF..][..4].try_into().expect("four bytes"))
+        };
+        let (mode, sub) = (word(0x8007_B83C) as u16, word(0x801F_0204));
+        if (mode, sub) != (0x17, Self::IDLE) {
+            bail!("{label}: not on the title menu (mode {mode:#x}, sub-mode {sub:#x})");
+        }
+        Ok(Some(Self {
+            film: WalkFilm::from_env().context("no film schedule")?,
+            row: word(0x8007_B820) as u8,
+            countdown: word(0x801E_F16C) as i32,
+        }))
+    }
 }
 
 thread_local! {
@@ -169,11 +219,17 @@ impl FilmWindow {
         let manifest = psx_ram_image::ScenarioManifest::from_path(&manifest)?;
         let library = library.context("no save library")?;
         let extracted = extracted.context("no extracted disc")?;
-        let reports = Self::seat_state(&label, &manifest, &library, &extracted, spare)?;
-        let Some((seated, film)) = SEATED.with(|s| s.borrow_mut().take()) else {
-            bail!("{label}: the seed reached no film ({reports})");
+        let film = if let Some(title) = TitleFilm::read(&label, &manifest, &library)? {
+            // The title runs no scene: the launch's session stands behind it.
+            Film::Title(Box::new(title))
+        } else {
+            let reports = Self::seat_state(&label, &manifest, &library, &extracted, spare)?;
+            let Some((seated, film)) = SEATED.with(|s| s.borrow_mut().take()) else {
+                bail!("{label}: the seed reached no film ({reports})");
+            };
+            *session = seated;
+            film
         };
-        *session = seated;
         // What the window raised on the launch's session.
         session.set_host_drains_queues(true);
         session.set_host_owns_pause_menu(true);
@@ -273,12 +329,40 @@ impl FilmWindow {
         *menu = open;
     }
 
+    /// The title a title film opens on.
+    pub fn front_end(
+        &self,
+        seat: &mut legaia_engine_mode::mode::ModeSeat,
+    ) -> Option<legaia_engine_session::FrontEnd> {
+        let Film::Title(f) = &self.film else {
+            return None;
+        };
+        seat.set_title_row(f.row);
+        let mut fe = legaia_engine_session::FrontEnd::title(seat);
+        // A state is saved in the wait behind the pacer, which has run the
+        // frame, and the window steps the title on tick `0` too.
+        fe.title_session_mut()?.seat_countdown(f.countdown + 1);
+        Some(fe)
+    }
+
+    /// A display refresh under a movie, which holds the ticks: the film's
+    /// clock goes on. Returns the pad held under it.
+    pub fn movie_refresh(&mut self) -> u16 {
+        let pad = match &self.film {
+            Film::Title(f) => f.film.pad_at(self.t.saturating_sub(PAD_LATENCY)),
+            _ => 0,
+        };
+        self.t += 1;
+        pad
+    }
+
     /// The seats ahead of the next step and the pad word it is held under.
     pub fn before_tick(&mut self, session: &mut NativeSession, menu: &mut MenuRuntime) -> u16 {
         if let Some(pad) = self.lead_pad() {
             return pad;
         }
         match &self.film {
+            Film::Title(f) => f.film.pad_at(self.t.saturating_sub(PAD_LATENCY)),
             Film::Walk(f) => {
                 let drive = self.drive.get_or_insert_with(|| {
                     let d = FilmDrive::open(&f.0, session, &f.1);
@@ -494,6 +578,11 @@ impl FilmWindow {
 
     /// Keep the drawn frame as 15-bit words.
     pub fn frame(&mut self, rgba: &[u8], width: u32, height: u32) {
+        self.keep(rgba);
+        self.frame_row(width, height, 16);
+    }
+
+    fn keep(&mut self, rgba: &[u8]) {
         let words: Vec<u8> = rgba
             .as_chunks::<4>()
             .0
@@ -509,18 +598,25 @@ impl FilmWindow {
             self.offset += self.last.len();
             self.last = words;
         }
-        self.frame_row(width, height);
+    }
+
+    /// Keep a movie's picture, which is no pass's: the row says `24`, as the
+    /// recorder's does for the movie's display, the words behind it are 15-bit
+    /// like the rest.
+    pub fn movie_frame(&mut self, rgba: &[u8], width: u32, height: u32) {
+        self.keep(rgba);
+        self.frame_row(width, height, 24);
     }
 
     /// The display holds the last frame kept.
     pub fn hold(&mut self, width: u32, height: u32) {
-        self.frame_row(width, height);
+        self.frame_row(width, height, 16);
     }
 
-    fn frame_row(&mut self, width: u32, height: u32) {
+    fn frame_row(&mut self, width: u32, height: u32, bpp: u32) {
         let _ = writeln!(
             self.frames,
-            "{},{},{},{width},{height},16",
+            "{},{},{},{width},{height},{bpp}",
             self.t.saturating_sub(1),
             self.drawn,
             self.offset
@@ -539,6 +635,7 @@ impl FilmWindow {
             >= match &self.film {
                 Film::Walk(f) => f.0.ticks,
                 Film::Minigame(f) => f.0.ticks,
+                Film::Title(f) => f.film.ticks,
             }
     }
 }

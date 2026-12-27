@@ -1,0 +1,11 @@
+# The title film set (scripts/ci/motion-films.py): the title screen left alone, scored pixel for pixel like
+# motion.txt: the fade to black, the demo movie, the white load behind it and the title coming back up.
+# `att_hold` ends the movie with a held Cross (retail polls the button once a movie picture, so a three-vsync tap
+# can fall between two polls). Retail's side is cached under captures/film-retail/situations/<name>/ and there
+# is no baseline:
+#
+#   scripts/ci/motion-films.py --set scripts/ci/film-sets/title.txt \
+#       --retail captures/film-retail/situations --out target/title-films
+#
+att_hold title_attract title 2300 1500-1530:CROSS
+att_loop title_attract title 7400 -

@@ -154,6 +154,9 @@ pub(super) struct WindowedCutscene {
     /// The player aborted the movie (`fmv_skip_edge_hit`): the next redraw
     /// ends it as a drained one.
     pub(super) skipped: bool,
+    /// Redraws a film has shown the movie for: its clock.
+    #[cfg(feature = "oracles")]
+    pub(super) film_refreshes: u64,
 }
 
 /// Pre-decoded publisher-logos atlas + GPU upload. Created once at boot

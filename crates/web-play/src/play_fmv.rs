@@ -434,7 +434,9 @@ impl LegaiaRuntime {
             {
                 out.set_sequencer_paused(false);
             }
-            if end.restart_title_theme {
+            // Behind a load as long as retail's the front end says when
+            // (`FrontEndStep::TitleTheme`).
+            if end.restart_title_theme && !self.title_load_holds() {
                 let _ = self.play_title_bgm();
             }
         }

@@ -10,6 +10,7 @@ Engine: `legaia-engine play-window` under LEGAIA_DIAG_FILM_WINDOW, the headless 
 play window (`crates/parity/src/retail_compare/film_window.rs`), on retail's recorded frame steps.
 A walking film's pass is paired with the one the other side opened on the same vsync, a minigame's with the
 one on the same frame of the minigame's own words (`minigame-film.py`'s keys); nothing is searched for.
+A `title` film stands on the title screen: its movie's pictures are paired by their number.
 
     python3 scripts/ci/motion-films.py --record              # film retail's side of the films with no recording
     python3 scripts/ci/motion-films.py --propose out.json    # score every film and write the scores
@@ -45,6 +46,9 @@ ROWS = 224
 # was drawn on. A recorder's row is written at the end of its vsync, so a draw on vsync `v + 1` is noted
 # under `v`, and the engine runs that vsync as film tick `v + 1`.
 LEAD = 1
+# The screenshot of a 24-bit display starts this many rows above the display: a movie's picture stands at row 8
+# (`fb_y` of its dispatch slot, which the play loop's display rect opens above) and is read at row 24.
+MOVIE_ROWS_LOW = 16
 # Game mode 2: the frame that left the scene, on screen while the next one loads.
 LOADING = 2
 FIELD_RUN = 3
@@ -101,7 +105,7 @@ def record(film, out, iso):
     if film.get("nocard"):
         env["LEGAIA_MCD1_INSERTED"] = "false"
     lua = "autorun_field_walk_film.lua"
-    if film["kind"] != "walk":
+    if film["kind"] not in ("walk", "title"):
         spec = minigame().SETS[film["kind"]]
         env["LEGAIA_FILM_WORDS"] = ",".join(f"{n}=0x{a:08X}:{k}" for n, a, k in spec["words"])
         env["LEGAIA_FILM_POLICY"] = film.get("policy", "")
@@ -145,7 +149,11 @@ def run_engine(film, retail, out, extra):
                LEGAIA_DIAG_FILM_WINDOW_SCENARIOS=str(REPO / "scripts/scenarios.toml"),
                LEGAIA_SAVES_LIBRARY=str(REPO / "saves/library"), LEGAIA_EXTRACTED_DIR=str(REPO / "extracted"))
     rows = table(film_rows(retail))
-    if film["kind"] == "walk":
+    if film["kind"] == "title":
+        scene = "town01"
+        env.update(LEGAIA_RC_TITLE_FILM="1", LEGAIA_RC_WALK_FILM=film["pad"] or "99990-99991:L2",
+                   LEGAIA_RC_WALK_OUT=str(out / "engine.csv"), LEGAIA_RC_WALK_TICKS=str(film["frames"]))
+    elif film["kind"] == "walk":
         scene = rows[0]["scene"]
         # Retail's own frame steps and rand() words: the pictures are judged apart from the pacing, which
         # walk-film.py and field-cost-films.py score.
@@ -191,12 +199,12 @@ def run_engine(film, retail, out, extra):
                          + (out / "engine.log").read_text()[-1500:])
 
 
-def frame(raw, row):
-    """A kept frame's channels, 0..31, over the compared rows."""
+def frame(raw, row, words=False):
+    """A kept frame's channels, 0..31, over the compared rows. The engine keeps every frame in 15-bit `words`."""
     w, h = row["width"], row["height"]
-    if row["bpp"] == 24:
+    if row["bpp"] == 24 and not words:
         px = np.frombuffer(raw, np.uint8, w * h * 3, row["offset"]).reshape(h, w, 3) >> 3
-        return px[:ROWS].astype(np.int16)
+        return px[MOVIE_ROWS_LOW:][:ROWS].astype(np.int16)
     px = np.frombuffer(raw, "<u2", w * h, row["offset"]).reshape(h, w)[:ROWS]
     return np.stack([px & 31, px >> 5 & 31, px >> 10 & 31], -1).astype(np.int16)
 
@@ -227,6 +235,37 @@ def pairs(film, retail, engine):
                 continue
         both.append((r, by_t.pop(opened + late, None)))
     return [p for p in both if p[1]], sum(p[1] is None for p in both), len(by_t)
+
+
+def title_pairs(retail, engine, drawn, black=lambda row: False):
+    """The frames of a title film, and how many vsyncs later the engine comes out of its movie. A pass's picture
+    stands beside the engine's tick of the vsync the pass opened on (`drawn`, vsync by pass: the title draws one a
+    vsync), and a clear no pass drew by the vsync it is shown on. A movie's pictures pair by their number, the drive
+    timing them on retail's side: the recorder's first is the second, the first standing under a display still in 16
+    bits. It reads every other one, those in the movie's second buffer, as `black`: they are left out."""
+    films = [[i for i, f in enumerate(rows) if f["bpp"] == 24] for rows in (retail, engine)]
+    late = 0
+    if all(films):
+        behind = [rows[at[-1] + 1:] for rows, at in zip((retail, engine), films)]
+        if all(behind):
+            # What the movie leaves is a clear, on the display a vsync behind its draw as a pass's picture is.
+            late = behind[1][0]["vsync"] - (behind[0][0]["vsync"] - 1)
+    both, last = [], None
+    for i, r in enumerate(retail):
+        if r["bpp"] == 24:
+            k = films[0].index(i) + 1
+            if not black(r):
+                both.append((r, engine[films[1][k]] if k < len(films[1]) else None))
+            continue
+        v = drawn.get(r["pass"], 0)
+        if r["pass"] == last or r["vsync"] - v > LOAD:
+            v = r["vsync"]
+        last = r["pass"]
+        if films[0] and i > films[0][-1]:
+            v += late
+        at = [e for e in engine if e["vsync"] <= v]
+        both.append((r, at[-1] if at else None))
+    return [p for p in both if p[1]], sum(p[1] is None for p in both), late
 
 
 def frame_keys(rows, spec):
@@ -299,24 +338,35 @@ def measure(film, retail, out, worst=0):
             by.setdefault(f["pass"], f)
     raw_r = gzip.decompress((retail / "frames.raw.gz").read_bytes())
     raw_e = np.memmap(out / "frames.raw", np.uint8, "r")
-    if film["kind"] == "walk":
+    if film["kind"] == "title":
+        rows_r, rows_e = table(retail / "frames.csv"), table(out / "frames.csv")
+        rf, ef = ({i: f for i, f in enumerate(rows)} for rows in (rows_r, rows_e))
+        both, r_only, late = title_pairs(rows_r, rows_e, {p["pass"]: p["vsync"] for p in rp},
+                                         lambda f: not frame(raw_r, f).any())
+        e_only = 0
+        for by in (rf, ef):
+            for i, f in by.items():
+                f["pass"] = i
+    elif film["kind"] == "walk":
         both, r_only, e_only = pairs(film, rp, ep)
     elif film.get("pair") == "field":
         both, r_only, e_only = field_pairs(rp, ep)
     else:
         both, r_only, e_only = word_pairs(film, rp, ep, table(film_rows(retail)), table(out / "engine.csv"))
     rows, words = [], dict.fromkeys(WORDS, 0)
+    if film["kind"] == "title":
+        words["movie_end"] = late
     for r, e in both:
         for w in WORDS if film["kind"] == "walk" else ():
             words[w] += (r[w] - e[w]) % (4096 if w == "heading" else 1 << 32) != 0
         if r["pass"] in rf and e["pass"] in ef:
-            s = score(frame(raw_r, rf[r["pass"]]), frame(raw_e, ef[e["pass"]]))
+            s = score(frame(raw_r, rf[r["pass"]]), frame(raw_e, ef[e["pass"]], True))
             rows.append(dict(s, rp=r["pass"], ep=e["pass"], vsync=r["vsync"]))
     if not rows:
         raise SystemExit(f"{film['name']}: no pass paired ({len(rp)} retail, {len(ep)} engine)")
     low = sorted(rows, key=lambda s: s["step"])
     for s in low[:worst]:
-        picture(out / f"pass-{s['rp']:05d}.png", frame(raw_r, rf[s["rp"]]), frame(raw_e, ef[s["ep"]]))
+        picture(out / f"pass-{s['rp']:05d}.png", frame(raw_r, rf[s["rp"]]), frame(raw_e, ef[s["ep"]], True))
     with open(out / "scores.csv", "w") as f:
         f.write("retail_pass,engine_pass,vsync,exact,step\n")
         for s in rows:
@@ -374,6 +424,12 @@ def selftest():
     e = [dict(vsync=v) for v in range(20, 23)]
     both, ra, ea = field_pairs(r, e)
     assert [(p["vsync"], q["vsync"]) for p, q in both] == [(10, 20 + LEAD)] and (ra, ea) == (1, 0)
+    # A title film: a pass by its own vsync, a movie's pictures by number, the title behind it by its first frame.
+    show = lambda *rows: [dict(zip(("vsync", "pass", "bpp"), x)) for x in rows]
+    r = show((3, 1, 16), (20, 1, 24), (24, 1, 24), (28, 1, 16), (60, 9, 16))
+    e = show((1, 1, 16), (2, 2, 16), (16, 2, 24), (21, 2, 24), (25, 2, 24), (30, 3, 16), (60, 4, 16))
+    both, ra, late = title_pairs(r, e, {1: 1, 9: 58}, lambda f: f["vsync"] == 24)
+    assert [(x["vsync"], y["vsync"]) for x, y in both] == [(3, 1), (20, 21), (28, 30), (60, 60)] and (ra, late) == (0, 3)
     film = dict(kind="walk")
     r = [dict(vsync=v, mode=3) for v in (1, 3, 5)]
     e = [dict(vsync=2), dict(vsync=6), dict(vsync=7)]
@@ -416,6 +472,8 @@ def main():
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    # The engine runs in the film's own directory, so a relative path would name no recording there.
+    a.retail = a.retail.resolve()
     only = set(filter(None, a.only.split(",")))
     films = [f for f in film_set(a.set) if not only or f["name"] in only]
     if only - {f["name"] for f in films}:

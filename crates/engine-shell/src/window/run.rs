@@ -805,6 +805,14 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
         publisher_logos_atlas_data.is_some(),
         &session.mode_seat,
     );
+    #[cfg(feature = "oracles")]
+    let initial_boot_ui = match film_window
+        .as_ref()
+        .and_then(|f| f.front_end(&mut session.mode_seat))
+    {
+        Some(title) => BootUiState::FrontEnd(title),
+        None => initial_boot_ui,
+    };
 
     // The window, then the loop.
     let mut app = PlayWindowApp::assemble(WindowParts {
