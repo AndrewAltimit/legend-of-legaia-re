@@ -1729,6 +1729,7 @@
     "quest_save",
     "save_compat",
     "spells",
+    "stage_walls",
     "toast"
    ],
    "band": "kernels",
