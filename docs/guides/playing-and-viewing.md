@@ -422,7 +422,7 @@ or random. Every rule starts at the original game's value, unless you set
 another in the launcher, and the cursor starts on *Begin*, so press confirm to
 play the original rules.
 
-![The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch rate Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP from damage 100, Arts power x1; under them the help line Multiplies each Seru's own catch chance. Original: x1, and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
+![The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch rate Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP from damage 100, Arts power x1; under them the help Multiplies each Seru's own chance. No effect when a catch rate is set. Original: x1, and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
 
 - L1 / R1 switch tabs.
 - Up / Down choose a rule and Left / Right change it. Hold to go faster.

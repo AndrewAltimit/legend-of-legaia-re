@@ -90,7 +90,7 @@ class Device:
 
 # The touch controls' centres on a 2400x1080 landscape screen.
 CROSS, START, SELECT, UP, MENU, PLAY, CHOOSE = (
-    (2163, 977), (1360, 1020), (1167, 1020), (363, 715), (1263, 65), (705, 350), (705, 470))
+    (2163, 977), (2282, 188), (118, 188), (236, 716), (118, 293), (777, 349), (777, 469))
 
 
 def main():

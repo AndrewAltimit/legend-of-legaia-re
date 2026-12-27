@@ -317,10 +317,10 @@ pack.
 The [save
 editor](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/save-editor.html)
 opens a memory card or a single save and lets you change the money, the
-fishing and Point Card points, the item counts, and each party member's level, EXP, HP, MP and base stats. It runs in
-the browser and uploads nothing.
+fishing and Point Card points, the item counts, and each party member's level,
+EXP, HP, MP and base stats. It runs in the browser and uploads nothing.
 
-![The save editor with a raw memory card open: Opened memcard1.mcr: 1 Legend of Legaia save; 251 item names read from the disc and kept in this browser; the save's block, Vahn - 0:00:00, selected; then Money (casino coins 0, gold 500), Vahn's level, EXP, HP, MP and base stats as fields, and the start of the item slots, Slot 0: Healing Leaf](../../site/img/guides/save-editor.jpg)
+![The save editor with a raw memory card open: Opened memcard1.mcr: 1 Legend of Legaia save; a button to load item names from your disc; the save's block, Vahn - 0:00:00, selected; then Money (casino coins 0, gold 500), Points (fishing points 0, Point Card points 0) and Vahn's level, EXP, HP, MP and base stats as fields](../../site/img/guides/save-editor.jpg)
 
 A memory card open in the save editor. Choose a save, then change the money,
 each character's numbers and the items.

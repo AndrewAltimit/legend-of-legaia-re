@@ -17,7 +17,7 @@ addition of the port; the original game has none.
    the address as a WebSocket URL (`ws://192.168.1.4:7462/`), the room code
    and a name, and press Join.
 
-![The Multiplayer screen: a menu with Host on port 7462, Host a room focused, Address, Room code, Name, Join and Close, a help box saying that others join at this machine's address and that Enter on a field types into it, and a controls line](../../site/img/desktop/port-multiplayer.jpg)
+![The Multiplayer screen: a menu with Host on port 7462, Host a room focused, Address, Room code, Name, Join and Close, a help box saying to host a room and share its address and code, or to type the host's before joining, and a controls line](../../site/img/desktop/port-multiplayer.jpg)
 
 Both versions remember the last address and your name. Every room has a new
 code. The last line of the desktop screen shows the release you are running,
