@@ -406,6 +406,15 @@ SCENES.monkey_map = { scene: 'map01', ticks: 1800, every: 30, taps: monkey(2, 30
 SCENES.monkey_shop = { scene: 'bylon', ticks: 1200, every: 30, shop: { tick: 30, idx: 0 }, taps: monkey(3, 60, 1190, 17) };
 SCENES.monkey_fight = { card: CARD.late, block: 1, ticks: 1800, every: 30, battle: 30, taps: monkey(4, 240, 1790, 19) };
 SCENES.monkey_menu = { card: CARD.late, block: 4, ticks: 1800, every: 30, taps: [[MENU_AT, 'Start'], ...monkey(5, 120, 1790, 23)] };
+/* The entrance record of the Soren camp, which flies the party there before the scene change, and
+ * the door to Jiji, whose arrival shows the place-name plate. */
+SCENES.soren_flight = { scene: 'map03', viaTown: true, seat: [5824, 10816], record: [2, 13], ticks: 1500, every: 15 };
+SCENES.place_name = { scene: 'map01', seat: [11712, 13856], ticks: 700, every: 5, hold: [[30, 90, 'Up']] };
+/* A Door of Light from the bag, out of the first dungeon. */
+SCENES.door_of_light = { make: { scene: 'kor', rules: [], cheats: [['item', 2, 'Door of Light']] }, ticks: 1100, every: 10, reach: PAUSE_MENU, hold: [PAUSE_PRESS], taps: inMenu([[0, 'Cross'], [60, 'Cross'], [100, 'Down'], [140, 'Cross'], [210, 'Cross'], [270, 'Cross']]) };
+/* A fish hooked, then reeled in without a pause until the line breaks, the gauges up through it. */
+SCENES.fishing_break = { scene: 'town01', ticks: 2400, every: 10, warp: { tick: 20, sub: 0, key: 'L' }, coins: 300, taps: [[200, 'Cross'], [330, 'Cross'], [362, 'Cross']], hold: [...every(470, 860, 65, 0).map(([n]) => [n, n + 25, 'Cross']), [935, 2400, 'Cross']] };
+
 /* An expansion pack's map (`packs/sample`): the native `--expansion DIR --map ID` against the
  * page's library load (`load_expansion` on the `.lxpack` the asset CLI bundles) and its map entry.
  * The pack's own maps, props, NPCs and walls; a walk, then a pause menu over the pack's scene. */
