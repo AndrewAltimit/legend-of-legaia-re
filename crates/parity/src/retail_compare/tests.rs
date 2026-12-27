@@ -647,6 +647,43 @@ fn cell_fx_and_fog_seeds_round_trip_through_their_env_forms() {
     assert!(fog_from_env("1,2,3").is_empty());
 }
 
+/// A placement mid-way through a compass walk gives its operands, the units
+/// spent and its place; a landed leg, a turn and a leg seated for another
+/// actor give nothing.
+#[test]
+fn a_held_walk_reads_its_leg_off_the_actor() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let put = |ram: &mut Vec<u8>, va: u32, b: &[u8]| {
+        let o = (va & 0x1F_FFFF) as usize;
+        ram[o..o + b.len()].copy_from_slice(b);
+    };
+    let (node, seat) = (0x8008_350C_u32, 0x8011_968C_u32);
+    put(&mut ram, 0x8007_C354, &node.to_le_bytes());
+    put(&mut ram, node + 0x0C, &0x8003_BC08_u32.to_le_bytes());
+    put(&mut ram, node + 0x10, &0x400_u32.to_le_bytes());
+    put(&mut ram, node + 0x14, &7332_i16.to_le_bytes());
+    put(&mut ram, node + 0x18, &7360_i16.to_le_bytes());
+    put(&mut ram, node + 0x50, &25_u16.to_le_bytes());
+    put(&mut ram, node + 0x54, &494_u16.to_le_bytes());
+    put(&mut ram, node + 0x94, &seat.to_le_bytes());
+    // `edstati3`: `C1 19 02 D4` on flat 25.
+    put(&mut ram, seat, &[0xC1, 0x19, 0x02, 0xD4]);
+    let walk = RetailHeldWalk {
+        flat: 25,
+        body: (0x02, 0xD4),
+        spent: 494,
+        pos: (7332, 7360),
+    };
+    assert_eq!(retail_held_walks(&ram), [walk]);
+    put(&mut ram, seat, &[0xC1, 0x1A]);
+    assert_eq!(retail_held_walks(&ram), [], "another actor's leg");
+    put(&mut ram, seat, &[0xB8, 0x19]);
+    assert_eq!(retail_held_walks(&ram), [], "a turn");
+    put(&mut ram, seat, &[0xC1, 0x19]);
+    put(&mut ram, node + 0x10, &0_u32.to_le_bytes());
+    assert_eq!(retail_held_walks(&ram), [], "landed");
+}
+
 /// The dance hall's drum scroller (`0x8008041C` in `minigame_dance_retail_ready`)
 /// alternates `dy 2` and `dy 0` two ticks each; a state taken on the tick its
 /// program switched shows the other pair's roll on the tick before.

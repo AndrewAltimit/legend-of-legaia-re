@@ -174,6 +174,7 @@ and step and the frame's cost are copied too and have [their own section](#the-g
 | [Clip cursors](#clip-cursors) | The phase of each actor's animation | `LEGAIA_RC_NO_CLIP_SEAT=1` |
 | [Wanderers and the random seed](#wanderers-and-the-random-seed) | The `rand()` stream | - |
 | [Fog](#fog) | The fog records and their count, which decide how many `rand()` draws are made | `LEGAIA_RC_NO_FOG_WALK=1` (the pending walk) |
+| [Turns and walks](#a-turn-in-progress-at-the-save) | How far an actor's turn or straight walk has gone | `LEGAIA_RC_NO_TURN_SEAT=1`, `LEGAIA_RC_NO_WALK_LEG_SEAT=1` |
 | [Morph envelopes](#morph-envelopes) | The phase of each pulse | `LEGAIA_RC_NO_MORPH_SEAT=1` |
 | [Ambient parts](#ambient-parts) | Each part's program and position | `LEGAIA_RC_NO_PART_VM=1` |
 
@@ -714,6 +715,11 @@ The newest sample alone is not used as the level. The time of one frame includes
 | the newest sample | `LEGAIA_RC_ANCHOR_SAMPLES=1` | - |
 | another rank | `LEGAIA_RC_ANCHOR_RANK=<n>`, for experiments | - |
 
+If every sample of the ring is the clamp, `700`, the state's frames all cost more than the ring can
+show. Such a ring gives no level, and the film keeps the model's own cost.
+On `map01_tree_revival_cutscene` that cost is near `870`; with `700` as the level, the frames after
+the scene change were too cheap and the film reached the next scene five vsyncs late.
+
 No film's step changes because of the anchor: in `doman_field_card_boot` and
 `korout_field_door_hop`, the model's cost stays under the `0x1FE` limit that retail's passes.
 
@@ -952,6 +958,13 @@ If the state was saved during a turn, the film copies how far it has gone (`Reta
 film. `LEGAIA_RC_NO_TURN_SEAT=1` keeps the engine's. Flat `21`'s first draw is then at vsync `101`
 against retail's `103`, a frame early, so the film parts there. If the placement did not move at
 all, the film would agree to `103`, but only because the placement would never draw.
+
+A straight walk that a record gave to an actor (`B7 <id>` / `C1 <id>`) is copied in the same way:
+the units spent, `+0x54`, and the position (`RetailObs::held_walks`, `World::seat_npc_walk_leg`).
+It is copied only onto a walk with the same operands that the engine also has in progress.
+Each frame spends as many units as its step, so a save after one frame of another length stands
+between two of the engine's positions. The giant of `edstati3` is eight actors walking together, and
+at the save they stand at `x 7332` with `494` units spent, where the engine's stood at `7336`.
 
 ## Menus and shops in a film
 

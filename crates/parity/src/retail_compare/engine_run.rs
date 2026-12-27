@@ -710,7 +710,11 @@ fn seed_and_settle_cut(
     // the state's. A harness seat, the image child's too
     // (`LEGAIA_FIELD_FRAME_COST=0`); a walk film raises the model again,
     // anchored on the state's ring (`walk_film`).
-    let field_cost_model = std::mem::take(&mut session.host.world.toggles.field_frame_cost);
+    // A cast has just been entered, so no step is measured for its frames and
+    // they are priced as play's are.
+    let cast = retail.entry_flags.is_some();
+    let field_cost_model = session.host.world.toggles.field_frame_cost;
+    session.host.world.toggles.field_frame_cost = field_cost_model && cast;
     let opts = FieldLiveOpts::default();
     let mut director = RecordingDirector::default();
     let mut save = retail
@@ -767,7 +771,9 @@ fn seed_and_settle_cut(
     session.host.world.reapply_man_load_entry_flags();
     // Retail's measured frame step is load history (`World::seed_frame_step`,
     // `RetailObs::seat_step`).
-    session.host.world.seed_frame_step(retail.seat_step());
+    if !cast {
+        session.host.world.seed_frame_step(retail.seat_step());
+    }
     // The NPC census reads the clips the port's own scripts pick, so its
     // placements bind theirs as a play host's do, on the entry.
     if super::npc_census::enabled() {

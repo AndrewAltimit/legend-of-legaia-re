@@ -103,6 +103,7 @@
     </tbody>
   </table>
   </div>
+  <p>If every sample of the ring is the clamp, <code>700</code>, the state's frames all cost more than the ring can show. Such a ring gives no level, and the film keeps the model's own cost. On <code>map01_tree_revival_cutscene</code> that cost is near <code>870</code>; with <code>700</code> as the level, the frames after the scene change were too cheap and the film reached the next scene five vsyncs late.</p>
   <p>No film's step changes because of the anchor: in <code>doman_field_card_boot</code> and <code>korout_field_door_hop</code>, the model's cost stays under the <code>0x1FE</code> limit that retail's passes.</p>
   <p>The anchor is taken after the camera and the fog pool match the state's. A copied fog pool has no fog sheets yet, so the sheets are counted with a walk over a copy of the pool. When the anchor was taken with an empty sheet list, the <code>45</code> sheets of <code>retona_field_card_boot</code> looked like a rise in cost on the first walk.</p>
   <p>A still keeps the state's measured step the whole time, also in the process that renders the image (<code>LEGAIA_FIELD_FRAME_COST=0</code>). The model is only an estimate for normal play, where no capture gives the cost of a frame.</p>

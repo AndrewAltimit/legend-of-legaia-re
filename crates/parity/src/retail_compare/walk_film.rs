@@ -730,11 +730,9 @@ impl WalkFilm {
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
                 let notes = world.toggles.field_cost_score_notes;
-                anchor_cost = Some(
-                    film_opening_costs()
-                        .and_then(|v| film_anchor_level(&v, notes))
-                        .unwrap_or_else(|| anchor_level(&history, cursor, cost, notes)),
-                );
+                anchor_cost = film_opening_costs()
+                    .and_then(|v| film_anchor_level(&v, notes))
+                    .or_else(|| anchor_level(&history, cursor, cost, notes));
             }
         }
         // A state saved in the frame's prologue still owes that frame's
@@ -956,7 +954,7 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors,emitter_cycles,player_moving,player_locked,hud_members,hud_digits,box_drawn,box_rows,box_glyphs,box_typing,box_hidden_glyphs,box_mark,box_unframed,part_image_moves,static_vm_ops,scroll_parts,scroll_fired_parts,cycler_parts,lights_drawn,crawl_live,morph_weight_actors,player_walk,cycler_vm_ops,p_dec,p_ground,p_actor,p_fog,p_tick,p_saved,p_event"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes,floor_scan,system_ops,system_ext_ops,sprite_skipped,sprite_near,sprite_sheet_parts,sprite_sheets,default_arm_near,tick_actors,sprite_vm_ops,default_arm_vm_ops,plain_parts_vm,static_parts,emitter_parts,tick_path,tick_path_actors,emitter_cycles,player_moving,player_locked,hud_members,hud_digits,box_drawn,box_rows,box_glyphs,box_typing,box_hidden_glyphs,box_mark,box_unframed,part_image_moves,static_vm_ops,scroll_parts,scroll_fired_parts,cycler_parts,lights_drawn,crawl_live,morph_weight_actors,player_walk,cycler_vm_ops,p_dec,p_ground,p_actor,p_fog,p_tick,p_saved,p_event,gpu_table,console_work"
                 )?;
                 Some(w)
             }
@@ -1351,8 +1349,13 @@ impl WalkFilm {
                     legaia_engine_core::world::field_frame_units::derived_field_frame_cycles(&p);
                 writeln!(
                     w,
-                    ",{dec},{ground},{actor},{fog},{tick},{saved},{}",
-                    p.event_cycles
+                    ",{dec},{ground},{actor},{fog},{tick},{saved},{},{},{}",
+                    p.event_cycles,
+                    // On a console's timing: the GPU's wait over the newest
+                    // table and the frame's own work with no interrupt, in
+                    // hblanks.
+                    world.field_table_built,
+                    legaia_engine_core::world::field_frame_units::console_frame_work_x100(&p) / 100,
                 )?;
                 if let Some(d) = features.as_mut()
                     && !world.clock.game_tick_fired
@@ -2425,21 +2428,24 @@ fn seat_npc_clip_ids(session: &mut NativeSession, clips: &[ObjectClipSeed]) {
 ///
 /// A harness seat; `LEGAIA_RC_ANCHOR_SAMPLES=1` takes the newest sample, and
 /// `LEGAIA_RC_ANCHOR_RANK=<n>` another rank under the note term (a probe).
-fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bool) -> i32 {
+///
+/// `None` where every sample reads the clamp `0x2BC`: the pacer stores no
+/// frame's time past it, so the ring holds no level and the model keeps its own.
+fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bool) -> Option<i32> {
     let n: usize = std::env::var("LEGAIA_RC_ANCHOR_SAMPLES")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(ANCHOR_SAMPLES)
         .clamp(1, 16);
     if n == 1 {
-        return newest;
+        return Some(newest);
     }
     let mut v: Vec<i32> = (1..=n)
         .map(|k| i32::from(history[(cursor + 16 - k) & 0xF]))
         .filter(|&c| c > 0 && c < 0x2BC)
         .collect();
     if v.is_empty() {
-        return newest;
+        return None;
     }
     v.sort_unstable();
     let rank = if score_notes {
@@ -2450,7 +2456,7 @@ fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32, score_notes: bo
     } else {
         v.len() / 2
     };
-    v[rank.min(v.len() - 1)]
+    Some(v[rank.min(v.len() - 1)])
 }
 
 /// The film's own opening frames, as its recording measured them
@@ -2638,10 +2644,11 @@ mod tests {
         let history = [
             473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
         ];
-        assert_eq!(super::anchor_level(&history, 13, 485, false), 483);
+        assert_eq!(super::anchor_level(&history, 13, 485, false), Some(483));
         let mut clamped = history;
         clamped[12] = 0x2BC;
-        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC, false), 480);
+        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC, false), Some(480));
+        assert_eq!(super::anchor_level(&[0x2BC; 16], 13, 721, true), None);
     }
 
     /// With the score's note-ons priced, the anchor is the ring's second
@@ -2652,7 +2659,7 @@ mod tests {
         let history = [
             473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
         ];
-        assert_eq!(super::anchor_level(&history, 13, 485, true), 474);
+        assert_eq!(super::anchor_level(&history, 13, 485, true), Some(474));
     }
 
     /// The film's opening frames rank as the ring's newest do: the first

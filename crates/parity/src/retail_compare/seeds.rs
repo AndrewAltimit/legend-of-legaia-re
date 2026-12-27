@@ -2386,6 +2386,63 @@ pub fn retail_held_turns(ram: &[u8]) -> Vec<(u16, u8, u8, u16)> {
         .collect()
 }
 
+/// A placement's compass walk at the save ([`retail_held_walks`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RetailHeldWalk {
+    /// The placement's flat index `+0x50`.
+    pub flat: u16,
+    /// The op's two operand bytes.
+    pub body: (u8, u8),
+    /// The units the kernel has spent on the leg, `+0x54`.
+    pub spent: u16,
+    /// Where the walker stands, `+0x14` / `+0x18`.
+    pub pos: (i16, i16),
+}
+
+/// Every placement mid-way through a compass walk at the save: the halt bit
+/// `+0x10 & 0x400` up and a `37` / `41` seated at `+0x94` for this actor
+/// (`B7 <id>` / `C1 <id>`, or the plain op of its own record). A leg spends
+/// the frame step a tick, so its phase holds every frame of another length
+/// the scene drew before the save, which a seed's own run at one step does
+/// not: the giant of `edstati3` (`C1 19 02 D4` and seven more) stands at
+/// `7332` with `494` spent, between two places a run of whole steps stops at.
+// REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003774C (the 0x37 / 0x41 arm)
+pub fn retail_held_walks(ram: &[u8]) -> Vec<RetailHeldWalk> {
+    let player = game_anchors::player_ptr(ram);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 0x400 != 0)
+        .filter_map(|n| {
+            let op = game_anchors::u32_at(ram, n + 0x94);
+            if !(0x8000_0000..0x8020_0000).contains(&op) {
+                return None;
+            }
+            let code = game_anchors::u8_at(ram, op);
+            let flat = game_anchors::u16_at(ram, n + 0x50);
+            let crossed = code & 0x80 != 0;
+            if !matches!(code & 0x7F, 0x37 | 0x41)
+                || (crossed && u16::from(game_anchors::u8_at(ram, op + 1)) != flat)
+            {
+                return None;
+            }
+            let at = op + if crossed { 2 } else { 1 };
+            Some(RetailHeldWalk {
+                flat,
+                body: (
+                    game_anchors::u8_at(ram, at),
+                    game_anchors::u8_at(ram, at + 1),
+                ),
+                spent: game_anchors::u16_at(ram, n + 0x54),
+                pos: (
+                    game_anchors::i16_at(ram, n + 0x14),
+                    game_anchors::i16_at(ram, n + 0x18),
+                ),
+            })
+        })
+        .collect()
+}
+
 /// The scene control block's touch hold `*(0x801C6EA4) + 0x62`: what is left
 /// of the `0x20` the dialog SM stores as it walks past shown text
 /// (`FUN_80039B7C`, `0x80039C80`), which the player tick drains by the frame

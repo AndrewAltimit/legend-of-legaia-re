@@ -2529,6 +2529,43 @@ impl World {
         true
     }
 
+    /// Capture alignment: put placement `flat`'s compass walk `spent` units
+    /// in at `pos`, as a retail state saved mid-walk holds it. Only a leg the
+    /// port has in flight with the same operands moves; `false` when none
+    /// does.
+    pub fn seat_npc_walk_leg(
+        &mut self,
+        flat: u16,
+        body: (u8, u8),
+        spent: u16,
+        pos: (i16, i16),
+    ) -> bool {
+        let Some(slot) = self
+            .field_vm
+            .channels
+            .iter()
+            .find(|c| !c.object_bind && c.ctx.script_id == flat)
+            .and_then(|c| u8::try_from(c.placement_index).ok())
+        else {
+            return false;
+        };
+        let Some(leg) = self
+            .cutscene
+            .timeline
+            .iter_mut()
+            .chain(self.field_vm.helper_contexts.iter_mut())
+            .flat_map(|tl| tl.npc_glides.iter_mut())
+            .chain(self.npcs.glide_legs.values_mut())
+            .find(|g| g.slot == slot && (g.body0, g.body1) == body)
+        else {
+            return false;
+        };
+        leg.state.op_accum = spent;
+        self.npcs.positions.insert(slot, pos);
+        self.npcs.glide_from.remove(&slot);
+        true
+    }
+
     /// Arm the player leg a talk record's cross-context op on the player
     /// names, when it names one: `C7 F8 <tx> <tz> <mode>` (op `0x47`
     /// walk-to-tile) or `B8 F8 <op0> <op1>` (op `0x38`; a zero budget is the

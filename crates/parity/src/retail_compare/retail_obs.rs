@@ -546,6 +546,9 @@ pub struct RetailObs {
     /// ([`retail_held_turns`]): its flat index, the op's two operands and the
     /// kernel's spent frames.
     pub held_turns: Vec<(u16, u8, u8, u16)>,
+    /// Every placement mid-way through a compass walk at the save
+    /// ([`retail_held_walks`]).
+    pub held_walks: Vec<RetailHeldWalk>,
     /// The placement a talk holds engaged and the pre-talk heading the touch
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
@@ -1081,6 +1084,11 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            held_walks: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_held_walks(ram)
+            } else {
+                Vec::new()
+            },
             talk_facing_save: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_talk_facing_save(ram)
             } else {
@@ -1582,6 +1590,13 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     if std::env::var_os("LEGAIA_RC_NO_TURN_SEAT").is_none() {
         for &(flat, op0, op1, spent) in &retail.held_turns {
             world.seed_npc_turn(flat, op0, op1, spent);
+        }
+    }
+    // A walk in flight on both sides stands where retail's does. A harness
+    // seat; `LEGAIA_RC_NO_WALK_LEG_SEAT=1` keeps the seed's.
+    if std::env::var_os("LEGAIA_RC_NO_WALK_LEG_SEAT").is_none() {
+        for w in &retail.held_walks {
+            world.seat_npc_walk_leg(w.flat, w.body, w.spent, w.pos);
         }
     }
     if let Some((flat, heading)) = retail.talk_facing_save {

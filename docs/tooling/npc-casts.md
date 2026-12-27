@@ -109,6 +109,4 @@ and a cast's random sequence is its own.
 | `nilboa_*`, `nivora_cutscene_delilas_intro` | 39, 40, 49, 50 | Several events, one of them on a flag cleared since (`0x00D`) |
 | `conc2_room_116_68`, `urudre2_room_116_68` | 41, 33 | A mirror image (`4C 86`) that holds the pose it had before the recorder moved the player |
 | `credits_edson_*` | 8 | One heading unit, turning to a walker |
-| cast `izumi` | 11 | Four heading units, turning to the walking player |
-| cast `korout^0017` | 9, 10 | The original starts the record 17 vsyncs later in the entry |
 | cast `geremi^01c7` | 33, 60 | Two entry events at once, which no played story opens together |
