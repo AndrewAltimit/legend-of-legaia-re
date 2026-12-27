@@ -1140,6 +1140,7 @@ impl World {
                 // here for that one pass.
                 // REF: FUN_801D6058, FUN_8003AEB0
                 if actor_tick_fired && !particle_gate_was_up && self.fog.gate {
+                    self.cutscene.element_focus_step = self.snapped_focus_step();
                     let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
                     let mut rng = crate::world::WorldRng::new(self.rng_state);
                     self.tick_cutscene_elements(delta, || rng.step());
