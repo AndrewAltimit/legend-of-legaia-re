@@ -151,8 +151,12 @@ They are depth-tested against the scene with depth writes off, so a wall in fron
 the halo. Their strength is the mood's `glow`: faint at noon, full at night. At retail
 framing a lamp on a cell outside the visible-tile crop keeps shading the cells that draw
 but has no sprites (`field_frame::field_glow_lights`, both hosts), because its geometry
-is not drawn and its halo would float over the clear colour. A glow pass costs one small
-vertex upload and one draw.
+is not drawn and its halo would float over the clear colour. A light that comes mostly
+from a sheet has no sprites either (`mark_sheets`): glowing triangles joined corner to
+corner past `CLUSTER_MAX_EXTENT` two ways are one curtain or one fall of water, not a
+row of lamps. `jagaroom`'s curtains drew a row of pink discs in the dark above the
+walkway. The light still shades what stands beside it, and a beam, long one way only,
+keeps its glow. A glow pass costs one small vertex upload and one draw.
 
 <a id="camera-occlusion-fade-see-through-walls-opt-in-enhancement"></a>
 

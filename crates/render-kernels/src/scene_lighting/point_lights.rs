@@ -2,6 +2,7 @@
 
 use super::*;
 use glam::{Mat4, Vec3};
+use std::collections::HashMap;
 
 // ---------------------------------------------------------------------------
 // Point-light derivation
@@ -66,6 +67,8 @@ pub struct EmitterSample {
     /// drawn colour ([`Self::color`] holds only the hue). A faint additive
     /// sheet casts a faint light; a flame casts a full one.
     pub brightness: f32,
+    /// Part of a glowing surface too wide to be a prop ([`mark_sheets`]).
+    pub sheet: bool,
 }
 
 fn tri_area(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> f32 {
@@ -107,7 +110,63 @@ fn sample_from_tri(pos: [[f32; 3]; 3], color: [u8; 3]) -> Option<EmitterSample> 
         color: rgb,
         weight: area.sqrt() * lum,
         brightness: lum,
+        sheet: false,
     })
+}
+
+/// Flag the samples whose triangle is part of a sheet: glowing triangles
+/// joined corner to corner that reach past [`CLUSTER_MAX_EXTENT`] two ways.
+/// `tris` are all the mesh's glowing textured triangles, each with the place of
+/// its sample in `out`, if it gave one.
+///
+/// A curtain (`jagaroom`'s, 667 by 1330 units) or a fall of water is made of
+/// triangles as small as a lamp's. It lights what stands beside it, and has no
+/// point a halo could stand round: its clusters drew one each, in the dark above the
+/// walkway. A beam is long one way only and keeps its glow.
+fn mark_sheets(
+    positions: &[[f32; 3]],
+    tris: &[([u32; 3], Option<usize>)],
+    out: &mut [EmitterSample],
+) {
+    let corner = |i: u32| {
+        let p = positions.get(i as usize).copied().unwrap_or([0.0; 3]);
+        p.map(|v| v.round() as i32)
+    };
+    fn root(up: &mut [usize], mut at: usize) -> usize {
+        while up[at] != at {
+            up[at] = up[up[at]];
+            at = up[at];
+        }
+        at
+    }
+    // Triangles that share a corner are one surface.
+    let mut up: Vec<usize> = (0..tris.len()).collect();
+    let mut first: HashMap<[i32; 3], usize> = HashMap::new();
+    for (t, (tri, _)) in tris.iter().enumerate() {
+        for &i in tri {
+            let with = *first.entry(corner(i)).or_insert(t);
+            let (a, b) = (root(&mut up, t), root(&mut up, with));
+            up[a] = b;
+        }
+    }
+    let mut boxes: HashMap<usize, [[i32; 3]; 2]> = HashMap::new();
+    for (t, (tri, _)) in tris.iter().enumerate() {
+        let around = (boxes.entry(root(&mut up, t))).or_insert([[i32::MAX; 3], [i32::MIN; 3]]);
+        for &i in tri {
+            for (k, v) in corner(i).into_iter().enumerate() {
+                around[0][k] = around[0][k].min(v);
+                around[1][k] = around[1][k].max(v);
+            }
+        }
+    }
+    for (t, (_, sample)) in tris.iter().enumerate() {
+        let [lo, hi] = boxes[&root(&mut up, t)];
+        let mut reach: [i32; 3] = std::array::from_fn(|k| hi[k] - lo[k]);
+        reach.sort_unstable();
+        if let Some(at) = sample {
+            out[*at].sheet = reach[1] as f32 > CLUSTER_MAX_EXTENT;
+        }
+    }
 }
 
 /// Emitter samples of a textured VRAM mesh (`legaia_tmd::mesh::VramMesh`
@@ -125,6 +184,7 @@ pub fn vram_mesh_emitters(
     texels: Option<(&psx_tim::Vram, &[[u8; 2]])>,
 ) -> Vec<EmitterSample> {
     let mut out = Vec::new();
+    let mut glowing = Vec::new();
     for tri in indices.as_chunks::<3>().0 {
         let i0 = tri[0] as usize;
         if i0 >= cba_tsb.len() || i0 >= colors.len() {
@@ -134,6 +194,7 @@ pub fn vram_mesh_emitters(
         if !textured_prim_glows(cba_tsb[i0][1], c) {
             continue;
         }
+        glowing.push((*tri, None));
         let p = |i: u32| positions.get(i as usize).copied().unwrap_or([0.0; 3]);
         if let Some(mut s) = sample_from_tri([p(tri[0]), p(tri[1]), p(tri[2])], c) {
             if let Some((vram, uvs)) = texels {
@@ -156,9 +217,11 @@ pub fn vram_mesh_emitters(
                     s.brightness = m.min(1.0);
                 }
             }
+            glowing.last_mut().expect("pushed above").1 = Some(out.len());
             out.push(s);
         }
     }
+    mark_sheets(positions, &glowing, &mut out);
     out
 }
 
@@ -203,6 +266,7 @@ pub fn hybrid_mesh_emitters(
     texels: Option<(&psx_tim::Vram, &[[u8; 2]])>,
 ) -> Vec<EmitterSample> {
     let mut out = Vec::new();
+    let mut glowing = Vec::new();
     for tri in indices.as_chunks::<3>().0 {
         let i0 = tri[0] as usize;
         let Some(ct) = cba_tsb.get(i0) else {
@@ -228,10 +292,13 @@ pub fn hybrid_mesh_emitters(
             }
         } else {
             // The textured half goes through the one textured rule (texel
-            // tint included), one prim at a time.
+            // tint included), one prim at a time, and is one surface as a whole.
+            let at = out.len();
             out.extend(vram_mesh_emitters(positions, cba_tsb, colors, tri, texels));
+            glowing.push((*tri, (out.len() > at).then_some(at)));
         }
     }
+    mark_sheets(positions, &glowing, &mut out);
     out
 }
 
@@ -255,6 +322,7 @@ pub fn curated_mesh_sample(hit: &CuratedHit) -> EmitterSample {
         color: hit.entry.light,
         weight: (hit.entry.radius / RADIUS_SCALE).powi(2),
         brightness: 1.0,
+        sheet: false,
     }
 }
 
@@ -274,6 +342,8 @@ struct Cluster {
     color_sum: Vec3,
     brightness_sum: f32,
     weight: f32,
+    /// The share of `weight` that came off a sheet.
+    sheet: f32,
     extent: f32,
 }
 
@@ -305,6 +375,7 @@ pub fn cluster_all_scene_lights(samples: &[EmitterSample]) -> Vec<ScenePointLigh
                 c.color_sum += Vec3::from(s.color) * s.weight;
                 c.brightness_sum += s.brightness * s.weight;
                 c.weight += s.weight;
+                c.sheet += if s.sheet { s.weight } else { 0.0 };
                 c.extent = c.extent.max(d);
                 merged = true;
                 break;
@@ -316,6 +387,7 @@ pub fn cluster_all_scene_lights(samples: &[EmitterSample]) -> Vec<ScenePointLigh
                 color_sum: Vec3::from(s.color) * s.weight,
                 brightness_sum: s.brightness * s.weight,
                 weight: s.weight,
+                sheet: if s.sheet { s.weight } else { 0.0 },
                 extent: 0.0,
             });
         }
@@ -333,7 +405,7 @@ pub fn cluster_all_scene_lights(samples: &[EmitterSample]) -> Vec<ScenePointLigh
                 pos: (c.pos_sum / w - Vec3::Y * LIGHT_LIFT).to_array(),
                 color: color.to_array(),
                 radius: (RADIUS_SCALE * c.weight.sqrt()).clamp(RADIUS_MIN, RADIUS_MAX),
-                halo: true,
+                halo: c.sheet * 2.0 <= c.weight,
             }
         })
         .collect()

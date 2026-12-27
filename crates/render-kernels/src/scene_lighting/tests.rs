@@ -51,6 +51,48 @@ fn big_sheets_are_rejected() {
     assert!(vram_mesh_emitters(&pos, &cba_tsb, &colors, &idx, None).is_empty());
 }
 
+/// A curtain of lamp-sized additive triangles lights the scene and draws no
+/// halo; a beam, long one way only, and a flame beside it do. The merged
+/// stream the page builds answers the same.
+#[test]
+fn a_wide_sheet_of_small_glowing_triangles_draws_no_halo() {
+    let strip = |cols: usize, rows: usize| {
+        let (mut pos, mut idx) = (Vec::new(), Vec::new());
+        for (x, y) in (0..rows).flat_map(|y| (0..cols).map(move |x| (x, y))) {
+            let at = [x as f32 * 128.0, y as f32 * -128.0, 0.0];
+            let b = pos.len() as u32;
+            let (p, i) = flame_quad(at, 64.0);
+            pos.extend(p);
+            idx.extend(i.map(|i| i + b));
+        }
+        (pos, idx)
+    };
+    let lights = |(pos, idx): &(Vec<[f32; 3]>, Vec<u32>)| {
+        let words = vec![[0u16, ADDITIVE]; pos.len()];
+        let colors = vec![[0x80u8; 3]; pos.len()];
+        let flat = vec![255u8; pos.len() * 4];
+        let got = vram_mesh_emitters(pos, &words, &colors, idx, None);
+        let merged = hybrid_mesh_emitters(pos, &words, &colors, &flat, idx, None);
+        assert_eq!(got, merged);
+        cluster_all_scene_lights(&got)
+    };
+    let curtain = lights(&strip(5, 10));
+    assert!(!curtain.is_empty(), "it still lights what is near");
+    assert!(curtain.iter().all(|l| !l.halo), "{curtain:?}");
+    let mood = TimeOfDay::Day.mood_graded("", None);
+    assert!(glow_sprites(&curtain, &mood).is_empty());
+    let beam = lights(&strip(1, 10));
+    assert!(!beam.is_empty() && beam.iter().all(|l| l.halo));
+    // A flame that hangs in front of the curtain without touching it.
+    let (mut pos, mut idx) = strip(5, 10);
+    let b = pos.len() as u32;
+    let (p, i) = flame_quad([256.0, -600.0, 900.0], 16.0);
+    pos.extend(p);
+    idx.extend(i.map(|i| i + b));
+    let both = lights(&(pos, idx));
+    assert_eq!(both.iter().filter(|l| l.halo).count(), 1, "{both:?}");
+}
+
 /// Colour-mesh emitters key off the packed blend word + warm colour.
 #[test]
 fn color_mesh_emitters_gate_on_abe() {
@@ -195,6 +237,7 @@ fn clustering_merges_and_caps() {
             color: [1.0, 0.8, 0.5],
             weight: 10.0,
             brightness: 1.0,
+            sheet: false,
         });
     }
     for i in 0..12 {
@@ -203,6 +246,7 @@ fn clustering_merges_and_caps() {
             color: [1.0, 1.0, 1.0],
             weight: 1.0,
             brightness: 1.0,
+            sheet: false,
         });
     }
     let lights = cluster_scene_lights(&samples);
@@ -222,6 +266,7 @@ fn a_light_is_as_bright_as_its_emitter() {
         color: [1.0, 0.5, 0.0],
         weight,
         brightness,
+        sheet: false,
     };
     let faint = cluster_scene_lights(&[sample(0.0, 0.2, 10.0)]);
     assert!((faint[0].color[0] - 0.2).abs() < 1e-5, "{faint:?}");
@@ -294,6 +339,7 @@ fn wide_clusters_are_dropped() {
             color: [1.0, 0.9, 0.6],
             weight: 100.0 - i as f32,
             brightness: 1.0,
+            sheet: false,
         })
         .collect();
     let lights = cluster_scene_lights(&samples);
