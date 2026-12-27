@@ -25,7 +25,7 @@
 //!
 //! REF: FUN_801F7088, FUN_80043390, FUN_80044798
 
-use legaia_render_kernels::gte::{FieldGteView, GteMat3};
+use legaia_render_kernels::gte::{ClipCorner, EffectTransform, FieldGteView, GteMat3};
 
 /// One decoration primitive: its corners into the mesh's flattened
 /// vertices, its topology and the dispatcher's kind (`flags >> 1`).
@@ -790,6 +790,43 @@ impl PosedGeom {
         verts: &mut Vec<[i16; 3]>,
         scratch: &mut Vec<(i32, i32, i64)>,
     ) -> (i64, [u32; 12]) {
+        let n_prims = self.pose_into(objects, bones, morph, verts);
+        price_prims(
+            verts,
+            &self.rest.prims[..n_prims],
+            t,
+            cued,
+            offtest,
+            far,
+            scratch,
+        )
+    }
+
+    /// The cycles the same objects cost through the clip arm's renderer
+    /// `FUN_8002735C`, its set-up and groups apart ([`clip_prims_cycles`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn clip_price(
+        &self,
+        objects: Option<usize>,
+        bones: &[([i16; 3], [i16; 3])],
+        morph: impl Fn(usize, usize) -> Option<Vec<[i16; 3]>>,
+        t: &DecoTransform,
+        slab: &ClipSlab,
+        verts: &mut Vec<[i16; 3]>,
+    ) -> u32 {
+        let n_prims = self.pose_into(objects, bones, morph, verts);
+        clip_prims_cycles(verts, &self.rest.prims[..n_prims], t, slab)
+    }
+
+    /// Poses the first `objects` objects into `verts`, and how many
+    /// primitives they hold.
+    fn pose_into(
+        &self,
+        objects: Option<usize>,
+        bones: &[([i16; 3], [i16; 3])],
+        morph: impl Fn(usize, usize) -> Option<Vec<[i16; 3]>>,
+        verts: &mut Vec<[i16; 3]>,
+    ) -> usize {
         let objects = objects.unwrap_or(usize::MAX).min(self.object_verts.len());
         let n_verts: usize = self.object_verts[..objects]
             .iter()
@@ -814,16 +851,114 @@ impl PosedGeom {
             }
             at += n;
         }
-        price_prims(
-            verts,
-            &self.rest.prims[..n_prims],
-            t,
-            cued,
-            offtest,
-            far,
-            scratch,
-        )
+        n_prims
     }
+}
+
+/// The slab an object-effect row keeps of a model, in effect space.
+pub struct ClipSlab {
+    pub effect: EffectTransform,
+    pub lo: i32,
+    pub hi: i32,
+}
+
+/// What the clip arm's renderer costs over `prims` posed at `verts`, each by
+/// the path it takes, counted from the disassembly (`2` cycles an
+/// instruction, `1` a data access):
+///
+/// - a primitive turned away (`NCLIP < 0`, `0x8002755C` / `0x8002792C`) is
+///   `76`;
+/// - one that faces the camera is staged (`410` a triangle, `460` a quad,
+///   with its colour arm by the descriptor's kind) and walked by the slab
+///   test `FUN_80027F00`: `101`, `40` a corner, `42` more for a corner
+///   inside, and for one outside `11` a neighbour asked plus the crossing
+///   `FUN_80029724` where the edge meets the slab;
+/// - three corners or more go to the linker `FUN_80027C6C`: `51`, then a
+///   triangle fan at `79` each by its packet's arm and `79` more to link one
+///   inside the depth range.
+///
+/// REF: FUN_8002735C, FUN_80027F00, FUN_80029724, FUN_80027C6C
+fn clip_prims_cycles(
+    verts: &[[i16; 3]],
+    prims: &[DecoPrim],
+    t: &DecoTransform,
+    slab: &ClipSlab,
+) -> u32 {
+    // The descriptor row's shading (`0x8007326C + 8 * row`, byte `3 & 3`):
+    // bit `0` textured, bit `1` Gouraud.
+    const ROW_SHADING: [u8; 6] = [1, 3, 0, 2, 1, 3];
+    const CULLED: u32 = 76;
+    const TRI: u32 = 410;
+    const QUAD: u32 = 460;
+    const TRI_COLOURS: [u32; 4] = [107, 115, 134, 143];
+    const QUAD_COLOURS: [u32; 4] = [107, 159, 189, 210];
+    const FAN: [u32; 4] = [34, 52, 46, 76];
+    let mut total = 0u32;
+    for p in prims {
+        let n = if p.quad { 4 } else { 3 };
+        let Some(c) = p.v[..n]
+            .iter()
+            .map(|&i| verts.get(usize::from(i)).copied())
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let s: [(i32, i32, i64); 3] = std::array::from_fn(|i| t.project(c[i]));
+        let winding = (i64::from(s[1].0) - i64::from(s[0].0))
+            * (i64::from(s[2].1) - i64::from(s[0].1))
+            - (i64::from(s[2].0) - i64::from(s[0].0)) * (i64::from(s[1].1) - i64::from(s[0].1));
+        if winding < 0 {
+            total += CULLED;
+            continue;
+        }
+        let shading = ROW_SHADING[usize::from((p.kind.wrapping_sub(8) >> 1).min(5))];
+        let colours = if p.quad { QUAD_COLOURS } else { TRI_COLOURS };
+        total += if p.quad { QUAD } else { TRI } + colours[usize::from(shading)];
+        // The ring in walk order: `v0, v1, v3, v2` for a quad.
+        let order: &[usize] = if p.quad { &[0, 1, 3, 2] } else { &[0, 1, 2] };
+        let ring: Vec<ClipCorner> = order
+            .iter()
+            .map(|&i| ClipCorner {
+                v: c[i],
+                uv: [0; 2],
+                rgb: [0; 3],
+                y: slab.effect.y(c[i]),
+            })
+            .collect();
+        let crossing =
+            84 + if shading & 1 != 0 { 44 } else { 0 } + 4 + if shading & 2 != 0 { 65 } else { 8 };
+        total += 101;
+        for k in 0..n {
+            let (y, prev, next) = (ring[k].y, ring[(k + n - 1) % n].y, ring[(k + 1) % n].y);
+            total += 40;
+            let mut side = |out: bool, prev_in: bool, next_in: bool| {
+                if out {
+                    total += 22;
+                    total += if prev_in { 25 + crossing } else { 0 };
+                    total += if next_in { 23 + 2 + crossing } else { 0 };
+                }
+            };
+            side(y < slab.lo, slab.lo < prev, slab.lo < next);
+            side(slab.hi < y, prev < slab.hi, next < slab.hi);
+            if (slab.lo..=slab.hi).contains(&y) {
+                total += 42;
+            }
+        }
+        let kept = legaia_render_kernels::gte::clip_ring(&ring, slab.lo, slab.hi, false, false);
+        if kept.len() < 3 {
+            continue;
+        }
+        total += 30 + 6 + 15 + 12 + 9;
+        let depth: Vec<i64> = kept.iter().map(|(_, c)| t.project(c.v).2).collect();
+        for w in depth[1..].windows(2) {
+            let otz = (ZSF3 * (depth[0] + w[0] + w[1])) >> 12;
+            total += 55 + FAN[usize::from(shading)] + 14 + 10;
+            if otz > NEAR_FLOOR {
+                total += 4 + if otz < 0x4000 { 75 } else { 0 };
+            }
+        }
+    }
+    total
 }
 
 #[cfg(test)]

@@ -417,6 +417,13 @@ const CUED_DISPATCH_EXTRA_CYCLES: i64 = 243 - 176;
 ///
 /// [`World::effect_clip_keeps_anchor`]: crate::world::World::effect_clip_keeps_anchor
 const CLIP_OBJECT_CYCLES: i64 = 919 + 1610 + 600;
+/// The arm's own cost on an object whose primitives are priced one by one
+/// (`field_deco_outcomes::clip_prims_cycles`): `FUN_8001C204`, the
+/// renderer's entry and return, and the object loop's shorter way round the
+/// dispatcher; then a primitive group's header (`111` a triangle group,
+/// `130` a quad one).
+pub(super) const CLIP_OBJECT_ARM_CYCLES: u32 = 1_610 + 163 - 9;
+pub(super) const CLIP_GROUP_CYCLES: u32 = 120;
 const CLIP_PRIM_CYCLES: i64 = 462;
 /// A quad through the clip arm: its fourth corner through `FUN_80027F00`'s
 /// two slab tests and the renderer's walk. Fitted with the triangle at
@@ -2010,6 +2017,7 @@ pub fn derived_actor_pass_cycles(f: &FieldFrameFeatures) -> [i64; 4] {
         npc_kinds: none.npc_kinds,
         npc_cued_kinds: none.npc_cued_kinds,
         npc_clip_objects: none.npc_clip_objects,
+        npc_clip_path_cycles: none.npc_clip_path_cycles,
         npc_clip_prims: none.npc_clip_prims,
         npc_shatter_objects: none.npc_shatter_objects,
         npc_shatter_verts: none.npc_shatter_verts,
@@ -2214,6 +2222,9 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
                     )
                     + (f.player_outcome_cycles_x10 / 10) as i64
             }
+            (Some(_), true) if f.player_clip_path_cycles.is_some() => {
+                NPC_CYCLES + n(f.player_clip_path_cycles.unwrap_or(0))
+            }
             (Some(m), true) => {
                 let prims: i64 = m.kinds.iter().map(|&k| i64::from(k)).sum();
                 NPC_CYCLES
@@ -2271,6 +2282,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             &ACTOR_OFFTEST_PRIM_CYCLES,
         )
         + (f.npc_outcome_cycles_x10 / 10) as i64
+        + n(f.npc_clip_path_cycles)
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
         + n(f.npc_clip_quads) * (CLIP_QUAD_CYCLES - CLIP_PRIM_CYCLES)

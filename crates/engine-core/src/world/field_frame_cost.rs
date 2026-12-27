@@ -883,6 +883,9 @@ pub struct FieldFrameFeatures {
     /// dispatcher (`0x8001BC34..0x8001BC64`, `0x8001BD80..0x8001BD88`).
     pub npc_clip_objects: u32,
     pub npc_clip_prims: u32,
+    /// The clip arm's models priced primitive by primitive, their objects'
+    /// own paths included; the pooled counts above leave them out.
+    pub npc_clip_path_cycles: u32,
     /// Of the models: the objects, their vertices, and their triangles and
     /// quads, that a non-zero `+0x7A` (field-VM `43 07`) sends through the
     /// shatter renderer `FUN_80029888` / `FUN_80029DD8` in place of the
@@ -1122,6 +1125,9 @@ pub struct FieldFrameFeatures {
     pub model_path_cycles: u32,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
+    /// The clipped player's objects and primitives priced one by one, as
+    /// [`Self::npc_clip_path_cycles`] is; `None` takes the pooled figures.
+    pub player_clip_path_cycles: Option<u32>,
     /// The field party HUD's panel the player's tick builds this frame
     /// (`FUN_801D0D38`): its members, and the digits of the five numbers
     /// each column prints (level, HP, HP max, MP, MP max). Zero members when
@@ -3302,6 +3308,66 @@ impl World {
             let clipped = self.field_vm.channels.iter().find(|c| {
                 !c.object_bind && c.placement_index == usize::from(slot) && c.ctx.field_42 != 0
             });
+            if let Some(c) = clipped
+                && self.toggles.field_cost_counted_paths
+                && let Some(g) = outcome_gte.as_ref()
+                && let Some(geom) = posed_geom
+                && let Some(row) = i16::try_from(c.ctx.field_42)
+                    .ok()
+                    .and_then(|k| self.object_effect.row(k - 1))
+            {
+                use super::field_frame_units::{CLIP_GROUP_CYCLES, CLIP_OBJECT_ARM_CYCLES};
+                let yaw = (i32::from(self.npcs.heading(slot)) - 0x800) as i16 & 0xFFF;
+                let (pitch, roll) = self.field_npc_tilt(slot).unwrap_or((0, 0));
+                let t = super::field_deco_outcomes::DecoTransform::new(
+                    g,
+                    [x as i32, y as i32, z as i32],
+                    [pitch as u16 & 0xFFF, yaw as u16, roll as u16 & 0xFFF],
+                )
+                .scaled(render_scale)
+                .bent(bend);
+                let slab = super::field_deco_outcomes::ClipSlab {
+                    effect: legaia_render_kernels::gte::EffectTransform::compose(
+                        render_scale,
+                        [row[0], row[1], row[2]],
+                        at,
+                        [pitch, yaw, roll],
+                        ([0; 3], [0; 3]),
+                    ),
+                    lo: i32::from(row[3]),
+                    hi: i32::from(row[4]),
+                };
+                bones.clear();
+                samples.clear();
+                let blend = match self.npcs.clip_players.get(&slot) {
+                    Some(c) => {
+                        c.drawn_pose_into(None, &mut bones);
+                        c.sampler_cycles_into(None, &mut samples);
+                        c.step_gate().0
+                    }
+                    None => false,
+                };
+                let lanes = self.live_morph_lanes(MorphOwner::Placement(slot));
+                f.npc_clip_path_cycles += geom.clip_price(
+                    self.npcs.clip_bones.get(&slot).copied(),
+                    &bones,
+                    |o, n| {
+                        lanes
+                            .as_ref()
+                            .map(|l| self.morph_deltas_for(l, o as u32, n))
+                    },
+                    &t,
+                    &slab,
+                    &mut posed_verts,
+                ) + super::field_frame_units::object_path_cycles(
+                    blend,
+                    &samples,
+                    &bones,
+                    usize::from(m.objects),
+                ) + u32::from(m.objects) * CLIP_OBJECT_ARM_CYCLES
+                    + u32::from(m.groups) * CLIP_GROUP_CYCLES;
+                continue;
+            }
             if let Some(c) = clipped {
                 let prims = m.kinds.iter().map(|&k| u32::from(k)).sum::<u32>();
                 f.npc_clip_objects += u32::from(m.objects);
@@ -3827,6 +3893,56 @@ impl World {
             );
             f.player_outcome_cycles_x10 = c as u64;
             f.player_outcome_kinds = k;
+        }
+        if self.toggles.field_cost_counted_paths
+            && f.player_clipped
+            && !f.player_near_rejected
+            && !f.player_scale0
+            && let Some(g) = outcome_gte.as_ref()
+            && let Some(geom) = player_geom
+            && let Some(mesh) = f.player
+            && let Some(paths) = f.player_object_path_cycles
+            && let Some(row) = i16::try_from(self.field_vm.player_field_42)
+                .ok()
+                .and_then(|k| self.object_effect.row(k - 1))
+            && let Some(actor) = self
+                .player_actor_slot
+                .and_then(|s| self.actors.get(usize::from(s)))
+            && let Some(pose) = actor.pose_frame.as_ref()
+        {
+            use super::field_frame_units::{CLIP_GROUP_CYCLES, CLIP_OBJECT_ARM_CYCLES};
+            let m = &actor.move_state;
+            let yaw = (i32::from(m.render_26) - 0x800) as i16 & 0xFFF;
+            let at = [m.world_x, m.world_y, m.world_z];
+            let t = super::field_deco_outcomes::DecoTransform::new(
+                g,
+                at.map(i32::from),
+                [0, yaw as u16, 0],
+            )
+            .bent(bend);
+            let slab = super::field_deco_outcomes::ClipSlab {
+                effect: legaia_render_kernels::gte::EffectTransform::compose(
+                    m.field_72,
+                    [row[0], row[1], row[2]],
+                    at,
+                    [0, yaw, 0],
+                    ([0; 3], [0; 3]),
+                ),
+                lo: i32::from(row[3]),
+                hi: i32::from(row[4]),
+            };
+            f.player_clip_path_cycles = Some(
+                geom.clip_price(
+                    None,
+                    &pose.bone_outputs,
+                    |_, _| None,
+                    &t,
+                    &slab,
+                    &mut posed_verts,
+                ) + paths
+                    + u32::from(mesh.objects) * CLIP_OBJECT_ARM_CYCLES
+                    + u32::from(mesh.groups) * CLIP_GROUP_CYCLES,
+            );
         }
         f.system_ops = self
             .toggles
