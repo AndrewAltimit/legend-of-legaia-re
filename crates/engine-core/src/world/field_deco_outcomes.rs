@@ -139,7 +139,11 @@ struct LeafPaths {
 }
 
 /// The paths of kind `kind`'s leaf: the opaque handlers
-/// `0x80043658..0x80043F10`, the depth-cued ones `0x800448B0..0x80045584`.
+/// `0x80043658..0x80043F10`, the depth-cued ones `0x800448B0..0x80045584`,
+/// and the light-source ones `0x8004409C..0x80044798`, which both banks
+/// share. The Gouraud light-source leaves (`10` / `11`) take `AVSZ` whatever
+/// the far-corner bit, and kind `11` calls the off-screen test in either
+/// bank (`0x800446B4`).
 /// A triangle the near floor drops runs on past its packet writes
 /// (`0x800454D8..0x80045528`), so it costs twice a back face's `72`.
 fn leaf_paths(cued: bool, kind: u8) -> Option<LeafPaths> {
@@ -151,6 +155,10 @@ fn leaf_paths(cued: bool, kind: u8) -> Option<LeafPaths> {
         far_sort,
     };
     Some(match (cued, kind) {
+        (_, 8) => p(73, 142, 0, 167, 17),
+        (_, 9) => p(88, 124, 0, 202, 23),
+        (_, 10) => p(67, 158, 0, 183, 0),
+        (_, 11) => p(73, 107, 121, 248, 0),
         (false, 12) => p(72, 94, 0, 119, 0),
         (false, 13) => p(96, 115, 0, 140, 0),
         (false, 14) => p(66, 100, 0, 125, 0),
@@ -247,6 +255,12 @@ enum Leaf {
     /// Kind `19`: kept on `>= 0` or the second half's `<= 0`, the off-screen
     /// test under the word's `0x40` bit, then the near test.
     QuadLoose,
+    /// Kind `9`: the first half's `NCLIP >= 0` alone (`0x8004430C`), then
+    /// the near test.
+    QuadFirst,
+    /// Kind `11`: the second half's winding alone, corners `1, 3, 2`
+    /// (`0x80044668`), the near test, then the off-screen test.
+    QuadSecond,
 }
 
 /// The composed transform of one decoration draw: the camera matrix times
@@ -261,6 +275,9 @@ pub struct DecoTransform {
     /// The overworld curvature table's build bias on a kingdom overworld,
     /// whose leaf bank bends every corner.
     bend: Option<i32>,
+    /// The colour word's `0x08000000`: the leaves' winding mask loses its
+    /// sign bit (`0x80043538..0x80043540`), so a back face is kept.
+    double_sided: bool,
 }
 
 impl DecoTransform {
@@ -284,6 +301,7 @@ impl DecoTransform {
             ofx: view.ofx,
             ofy: view.ofy,
             bend: None,
+            double_sided: false,
         }
     }
 
@@ -316,6 +334,12 @@ impl DecoTransform {
     /// curvature table built at `bias` (`None`: the field's banks).
     pub fn bent(mut self, bias: Option<i16>) -> Self {
         self.bend = bias.map(i32::from);
+        self
+    }
+
+    /// The transform of a draw whose colour word's top byte is `mode`.
+    pub fn mode(mut self, mode: u32) -> Self {
+        self.double_sided = mode & 8 != 0;
         self
     }
 
@@ -372,16 +396,16 @@ impl DecoTransform {
     }
 
     /// What the sprite arm's one quad costs in its leaf: the Gouraud one
-    /// (kind `19`) or the flat one (`15`), depth-cued, with the off-screen
-    /// test its word `0xC9` asks for.
-    pub fn sprite_quad_cycles(&self, verts: [[i16; 3]; 4], gouraud: bool) -> u32 {
+    /// (kind `19`) or the flat one (`15`), depth-cued, sorted by its
+    /// far corner (`far`), with the off-screen test its word `0xC9` asks for.
+    pub fn sprite_quad_cycles(&self, verts: [[i16; 3]; 4], gouraud: bool, far: bool) -> u32 {
         let prim = DecoPrim {
             v: [0, 1, 2, 3],
             quad: true,
             kind: if gouraud { 19 } else { 15 },
         };
         let mut scratch = Vec::with_capacity(4);
-        let x10 = price_prims(&verts, &[prim], self, true, true, Some(false), &mut scratch).0;
+        let x10 = price_prims(&verts, &[prim], self, true, true, Some(far), &mut scratch).0;
         (x10 / 10) as u32
     }
 
@@ -472,6 +496,8 @@ pub fn price_prims(
         let leaf = match (p.quad, p.kind) {
             (false, _) => Leaf::Tri,
             (true, 19) => Leaf::QuadLoose,
+            (true, 9) => Leaf::QuadFirst,
+            (true, 11) => Leaf::QuadSecond,
             (true, _) => Leaf::QuadStrict,
         };
         let first = nclip(k[0], k[1], k[2]);
@@ -485,9 +511,13 @@ pub fn price_prims(
             })
         });
         let faced = match leaf {
+            Leaf::QuadStrict if t.double_sided => first != 0,
+            _ if t.double_sided => true,
             Leaf::Tri => first >= 0,
             Leaf::QuadStrict => first > 0 || nclip(k[1], k[2], k[3]) < 0,
             Leaf::QuadLoose => first >= 0 || nclip(k[1], k[2], k[3]) <= 0,
+            Leaf::QuadFirst => first >= 0,
+            Leaf::QuadSecond => nclip(k[1], k[3], k[2]) >= 0,
         };
         let sum: i64 = k.iter().map(|x| x.2).sum();
         let otz = if p.quad {
@@ -495,7 +525,9 @@ pub fn price_prims(
         } else {
             (ZSF3 * sum) >> 12
         };
-        let far_sort = cued && far == Some(true);
+        // The colour word's top byte holds the sort bit whichever bank it
+        // picks, and the light-source leaves are in both.
+        let far_sort = far == Some(true) && if p.kind < 12 { p.kind < 10 } else { cued };
         // The far-corner sort's key is the deepest corner's, over the same
         // shift (`0x800454C4..0x800454D4`, `0x1F8003A4`).
         let near = if far_sort {
@@ -510,12 +542,14 @@ pub fn price_prims(
                 || all(&|x| x.0 <= 0)
                 || all(&|x| x.0 >= 0x140)
         };
-        let tested = cued
-            && match leaf {
-                Leaf::Tri => p.kind != 12,
-                Leaf::QuadStrict => p.kind != 13,
-                Leaf::QuadLoose => offtest || t.bend.is_some(),
-            };
+        let tested = leaf == Leaf::QuadSecond
+            || cued
+                && match leaf {
+                    Leaf::Tri => p.kind > 12,
+                    Leaf::QuadStrict => p.kind != 13,
+                    Leaf::QuadLoose => offtest || t.bend.is_some(),
+                    Leaf::QuadFirst | Leaf::QuadSecond => false,
+                };
         // Which leaves run the test ahead of the near floor.
         let test_first = leaf == Leaf::QuadLoose && t.bend.is_none();
         let o = if !faced {
@@ -549,9 +583,11 @@ pub fn price_prims(
                 return l.wound * 10;
             }
             let first_kept = match leaf {
+                _ if t.double_sided => true,
                 Leaf::Tri => true,
                 Leaf::QuadStrict => first > 0,
                 Leaf::QuadLoose => first >= 0,
+                Leaf::QuadFirst | Leaf::QuadSecond => true,
             };
             let mut c = if first_kept {
                 0
@@ -572,7 +608,9 @@ pub fn price_prims(
             // The test runs ahead of the near floor on the field's loose
             // quad only.
             let at = |i: usize| seen[i];
-            let corners = if p.quad {
+            let corners = if leaf == Leaf::QuadSecond {
+                [at(1), at(3), at(2), at(0)]
+            } else if p.quad {
                 [at(0), at(1), at(2), at(3)]
             } else {
                 [at(2), at(0), at(1), at(2)]
@@ -611,27 +649,6 @@ pub fn price_prims(
 impl DecoGeom {
     /// Every object of `tmd`, its vertices flattened in object order and
     /// each primitive re-based into them.
-    /// [`Self::from_tmd`] with each object's vertices posed at its bone's
-    /// rigid transform `(pos, rot)` (`R = Rz . Ry . Rx`, then `+ pos`), the
-    /// frame-0 pose a bound prop's clip gives it (`FUN_8001B964`'s per-part
-    /// matrices under the actor's); an object past the list stays at rest.
-    pub fn from_tmd_posed(
-        tmd: &legaia_tmd::Tmd,
-        raw: &[u8],
-        bones: &[([i16; 3], [i16; 3])],
-    ) -> Self {
-        let mut out = Self::from_tmd(tmd, raw);
-        let mut at = 0usize;
-        for (i, o) in tmd.objects.iter().enumerate() {
-            let n = o.vertices.len();
-            if let Some(bone) = bones.get(i) {
-                pose_object(&mut out.verts[at..at + n], bone);
-            }
-            at += n;
-        }
-        out
-    }
-
     pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {
         Self::from_objects(&tmd.objects, raw)
     }

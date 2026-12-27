@@ -138,6 +138,8 @@ pub struct AmbientFxState {
     /// host's software VRAM by
     /// [`crate::world::World::apply_vram_rect_copies`].
     pub vram_rect_copies: Vec<legaia_engine_vm::vram_rect_copy::RectCopyCall>,
+    /// Parts the last walk freed, for the frame's price.
+    pub(crate) torn_down: u32,
     /// The latest ambient tick's move-VM framebuffer grabs (render mode 7,
     /// `legaia_engine_vm::vram_grab`), waiting for a host to project them
     /// through its frame's camera ([`crate::world::World::queue_vram_grabs`]).
@@ -249,6 +251,7 @@ impl AmbientFxState {
             tim_reload_due: false,
             vram_rect_copies: Vec::new(),
             vram_grabs: Vec::new(),
+            torn_down: 0,
             grabs_ahead: Vec::new(),
             frame_grab: FrameGrab::default(),
             cell_fx_seed: Vec::new(),

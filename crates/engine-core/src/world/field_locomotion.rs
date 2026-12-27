@@ -227,6 +227,8 @@ pub struct FieldLocomotion {
     /// Whether the camera left a mover standing after its last tick
     /// (`CameraWorld::set_camera_mover_live`).
     pub camera_mover_live: bool,
+    /// How many axes that mover moves, for the frame's price.
+    pub camera_mover_axes: Option<u32>,
     /// The player's `(x, y, z)` as the player's tick left it on the frame's
     /// camera leg (`0x801D17DC`): after the walk and the settle, before any
     /// record slice moves him. `None` on a vsync the tick did not run.
@@ -497,6 +499,7 @@ impl FieldLocomotion {
             player_shake_draws: None,
             mover_shake_draws: None,
             camera_mover_live: false,
+            camera_mover_axes: None,
             player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
             precise_walk_at: None,

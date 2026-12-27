@@ -175,6 +175,14 @@ pub struct CameraMover {
 }
 
 impl CameraMover {
+    /// The axes whose start and end differ: the tick passes over the others
+    /// (`0x801DC348` and its nine like it).
+    ///
+    /// REF: FUN_801DC0BC
+    pub fn moving_axes(&self) -> u32 {
+        self.pairs.iter().filter(|(a, b)| a != b).count() as u32
+    }
+
     /// Arm a glide from `current` toward `targets` over `apply` frames.
     ///
     /// Mirrors `FUN_801DD310`: every axis is re-seeded from the live pose, the

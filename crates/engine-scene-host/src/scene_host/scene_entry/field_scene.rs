@@ -1772,39 +1772,6 @@ pub fn field_cost_table(
             });
         }
     }
-    // A posed placement's mesh at its clip's frame 0, as the animated
-    // renderer draws it; a clip whose bone count disagrees with the mesh
-    // poses nothing (`posed_prop_offsets`), and the raw mesh draws.
-    let bundle = legaia_engine_scene::npc_catalog::scene_anm_bundle(scene);
-    let mut posed_geom_of = std::collections::HashMap::new();
-    for d in placed.iter().filter(|d| d.anim_id != 0) {
-        let Some(t) = res.tmds.get(d.res_tmd) else {
-            continue;
-        };
-        posed_geom_of
-            .entry((d.res_tmd, d.anim_id))
-            .or_insert_with(|| {
-                let bones = bundle.as_ref().and_then(|b| {
-                    field_env::posed_prop_offsets(
-                        b,
-                        d.anim_id,
-                        field_env::PropPoseKey::REST,
-                        t.tmd.objects.len(),
-                    )
-                });
-                Some(match bones {
-                    Some(bones) => {
-                        decoration_geoms.push(
-                        legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd_posed(
-                            &t.tmd, &t.raw, &bones,
-                        ),
-                    );
-                        (decoration_geoms.len() - 1) as u32
-                    }
-                    None => *geom_of.get(&d.res_tmd)?,
-                })
-            });
-    }
     // Each placement's model and the player's, posed each frame at the live
     // clip (`PosedGeom`): their clips are the world's, not a rest key's. A
     // party / savepoint head (model `0xF0 + i`) draws its first live objects;
@@ -1845,6 +1812,10 @@ pub fn field_cost_table(
         v
     };
     let player_posed = posed(true, 0);
+    let placed_posed: Vec<_> = placed
+        .iter()
+        .map(|d| (d.anim_id != 0).then(|| posed(false, d.res_tmd)).flatten())
+        .collect();
     Some(FieldCostTable {
         decoration_geoms,
         posed_geoms,
@@ -1873,9 +1844,12 @@ pub fn field_cost_table(
                 }
             })
             .collect(),
+        prop_clips: legaia_engine_scene::npc_catalog::scene_anm_bundle(scene)
+            .map(std::sync::Arc::new),
         placed: placed
             .iter()
-            .map(|d| {
+            .zip(placed_posed)
+            .map(|(d, posed_geom)| {
                 let [p, v, q, l] = size(d.res_tmd);
                 CostPlaced {
                     x: d.world_x.clamp(-0x8000, 0x7FFF) as i16,
@@ -1884,7 +1858,7 @@ pub fn field_cost_table(
                     radius: d.cull_radius,
                     posed: d.anim_id != 0,
                     near_exempt: d.near_reject_exempt,
-                    facing: d.view_skip != 0,
+                    facing: d.view_skip,
                     window: field_env::placed_window_key(d, binds.as_ref()),
                     object: field_env::placed_object_key(d, binds.as_ref()),
                     bind: binds
@@ -1898,14 +1872,10 @@ pub fn field_cost_table(
                     mesh: mesh(d.res_tmd),
                     angles: [d.rot_x, d.rot_y, d.rot_z],
                     far: d.far_corner_order,
-                    geom: if d.anim_id != 0 {
-                        posed_geom_of
-                            .get(&(d.res_tmd, d.anim_id))
-                            .copied()
-                            .flatten()
-                    } else {
-                        geom_of.get(&d.res_tmd).copied()
-                    },
+                    geom: geom_of.get(&d.res_tmd).copied(),
+                    posed_geom,
+                    anchor: d.anchor,
+                    anim: d.anim_id,
                 }
             })
             .collect(),
@@ -1923,6 +1893,16 @@ pub fn field_cost_table(
         npc_prims_through: npc_prims.3,
         npc_heads: npc_prims.4,
         player: head(0),
+        part_geoms: legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
+            .into_iter()
+            .map(|ti| {
+                res.tmds.get(ti).map_or_else(Default::default, |t| {
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
+                        &t.tmd, &t.raw,
+                    )
+                })
+            })
+            .collect(),
         part_meshes: legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
             .into_iter()
             .map(mesh)

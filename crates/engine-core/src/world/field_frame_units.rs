@@ -177,6 +177,18 @@ pub const ACTOR_OFFTEST_PRIM_CYCLES: [i64; 12] =
 /// A primitive group through the dispatcher: its decode (`71`) and the
 /// leaf's set-up (`40` a triangle group, `46` a quad one).
 const GROUP_CYCLES: i64 = 71 + 43;
+/// A group of kind `kind` over [`GROUP_CYCLES`]' mean: a triangle leaf's
+/// set-up is `40` and a quad leaf's `46`; the light-source leaves' are `44`,
+/// `46`, `46` and `46`, and their decode skips the three far-colour writes
+/// (`0x800435AC..0x800435BC`, `6`).
+pub(super) fn group_extra_cycles(kind: usize) -> i16 {
+    match kind {
+        8 => -5,
+        9..=11 => -3,
+        k if k % 2 == 0 => -3,
+        _ => 3,
+    }
+}
 /// The return pair (`jr ra` and its delay slot) of a leaf, one a group
 /// (`0x80043760`, `0x800438B0` and their siblings), and of the dispatcher
 /// `FUN_80043390`, one a draw (`0x80043650`). [`GROUP_CYCLES`] and the draw
@@ -257,6 +269,9 @@ const DISPATCH_DRAW_CYCLES: i64 = 200;
 /// gate test and save (`0x8001BC44..0x8001BC60`, the stage apart).
 pub const OBJECT_PLAIN_CYCLES: i64 = 429;
 pub const OBJECT_BLEND_CYCLES: i64 = 400;
+/// The object loop's own pass, the frame blender's call and the turns apart
+/// (`0x8001BB14..0x8001BDC8`).
+const OBJECT_LOOP_CYCLES: i64 = 183;
 pub const OBJECT_TURN_CYCLES: [i64; 3] = [135, 125, 141];
 pub const OBJECT_HEAD_CYCLES: i64 = 413;
 pub const OBJECT_MORPH_CYCLES: i64 = 22;
@@ -264,8 +279,17 @@ pub const OBJECT_MORPH_CYCLES: i64 = 22;
 /// What the first `objects` objects of a model posed at `bones` cost by
 /// their path ([`OBJECT_PLAIN_CYCLES`]), dispatcher draws apart. An object
 /// past the pose keeps its rest angles, which no turn reads.
-pub fn object_path_cycles(blend: bool, bones: &[([i16; 3], [i16; 3])], objects: usize) -> u32 {
-    let one = OBJECT_PLAIN_CYCLES + if blend { OBJECT_BLEND_CYCLES } else { 0 };
+///
+/// `samples` is what each bone cost the frame blender
+/// (`legaia_actor_formats::player_anm::sampler_cycles`); a bone past it takes
+/// the profiled mean of `blend`'s arm.
+pub fn object_path_cycles(
+    blend: bool,
+    samples: &[u32],
+    bones: &[([i16; 3], [i16; 3])],
+    objects: usize,
+) -> u32 {
+    let mean = OBJECT_PLAIN_CYCLES + if blend { OBJECT_BLEND_CYCLES } else { 0 };
     (0..objects)
         .map(|i| {
             let turns: i64 = bones.get(i).map_or(0, |(_, r)| {
@@ -275,7 +299,10 @@ pub fn object_path_cycles(blend: bool, bones: &[([i16; 3], [i16; 3])], objects: 
                     .map(|(_, c)| c)
                     .sum()
             });
-            one + turns
+            samples
+                .get(i)
+                .map_or(mean, |&c| OBJECT_LOOP_CYCLES + i64::from(c))
+                + turns
         })
         .sum::<i64>() as u32
 }
@@ -284,8 +311,10 @@ pub fn object_path_cycles(blend: bool, bones: &[([i16; 3], [i16; 3])], objects: 
 /// `0x8001BC1C`): the light matrix `FUN_8001D184` builds, a copy, six turns
 /// and two loads (`1112..1127`, `op_newgame`, `son_doman` and `bylon_mist`'s
 /// sixteen such objects), and the dispatcher's light-colour arm
-/// (`0x800433F4..0x80043484`, `325` against `176`).
-const OBJECT_LIT_CYCLES: i64 = 1117 + 149;
+/// (a depth-cued lit draw is `325` against a depth-cued one's `243`).
+const OBJECT_LIT_CYCLES: i64 = 1117 + DISPATCH_LIT_CYCLES;
+/// The dispatcher's light-colour arm (`0x800433F4..0x80043484`).
+const DISPATCH_LIT_CYCLES: i64 = 82;
 /// A model's entry the draw walk drops at its near reject (`0x8001AE9C`),
 /// and one whose render scale `+0x72` is `0`, which `FUN_8001B964` leaves at
 /// its head for the shadow test (`beq v0,zero,0x8001BE20` at `0x8001B9A0`).
@@ -320,17 +349,49 @@ fn object_unit_cycles(classes: &str) -> Option<f64> {
     Some(c as f64)
 }
 /// A drawn model actor: its list entry's path (`148`) and the model set-up
-/// `FUN_8001B964` runs around its objects (`691..696` on every shadowless
-/// model of `son` `P2`'s film state at vsync `400`).
+/// `FUN_8001B964` runs around its objects, on its straight path
+/// (`0x8001B964..0x8001BB10`, `0x8001BDCC..0x8001BE7C`).
 const NPC_CYCLES: i64 = 148 + MODEL_SETUP_CYCLES;
-const MODEL_SETUP_CYCLES: i64 = 696;
+const MODEL_SETUP_CYCLES: i64 = 680;
+/// What the model set-up's branches add for flag word `flags` (`+0x10`) and
+/// render scale `scale` (`+0x72`): the nearer ordering-table base
+/// (`& 0x80800000`, `0x8001B9C8`), the shadow test's second half where the
+/// opt-out bit answers it (`0x8001BE34..0x8001BE44`; the cast itself is
+/// [`MODEL_SHADOW_CYCLES`]) and the scaled matrix (`0x8001BA80..0x8001BAAC`
+/// and `FUN_8005B4E8`).
+pub(super) fn model_setup_extra_cycles(flags: u32, scale: u16) -> i32 {
+    let near = if flags & 0x8080_0000 != 0 { 5 } else { 0 };
+    let class = legaia_render_kernels::drop_shadow::SHADOW_CLASS_BITS;
+    let opted_out = if flags & class != 0
+        && flags & legaia_render_kernels::drop_shadow::SHADOW_SUPPRESS_BIT != 0
+    {
+        11
+    } else {
+        0
+    };
+    near + opted_out + if scale != 0x1000 { 32 + 159 } else { 0 }
+}
+/// What the static arm adds for a mesh whose first object has normals: the
+/// inverted angles' matrix `FUN_80026988` and its product with the light's
+/// (`0x8001B2F4..0x8001B368`), beside each lit object's light colours in the
+/// dispatcher.
+pub(super) fn static_light_cycles(m: &super::field_frame_cost::MeshCost) -> i32 {
+    let first = if m.first_lit { 71 + 252 + 153 } else { 0 };
+    first + i32::from(m.lit_objects) * DISPATCH_LIT_CYCLES as i32
+}
+/// [`static_light_cycles`] and what a placed mesh's loop pass and dispatcher
+/// draw cost under [`PLACED_MESH_CYCLES`].
+pub(super) fn static_mesh_extra_cycles(m: &super::field_frame_cost::MeshCost) -> i32 {
+    let own = PLACED_MESH_LOOP_CYCLES + PLAIN_DISPATCH_DRAW_CYCLES - PLACED_MESH_CYCLES;
+    static_light_cycles(m) + i32::from(m.objects) * own as i32
+}
 /// The drop shadow a model's flag word asks for (`+0x10 & 0x01020000` with
 /// `0x00200000` clear, `0x8001BE20..0x8001BE4C`), drawn at the end of the
 /// model's own pass: `FUN_8001C394`'s four cells. Every shadowed model of
 /// `concnow_field_door_hop`, `balden2_field_door_hop` and
 /// `koin1_field_route_walk` costs `1772` (`retail-exec actor-units`) where
-/// a shadowless one costs `696`.
-const MODEL_SHADOW_CYCLES: i64 = 1772 - 696;
+/// a shadowless one costs `680`.
+const MODEL_SHADOW_CYCLES: i64 = 1772 - MODEL_SETUP_CYCLES;
 /// A model object's dispatcher draw through the plain set-up (`176`), and
 /// what the depth-cued one adds (`243`, the colour word split and the far
 /// colour loaded, `0x80043498..0x8004351C`).
@@ -389,6 +450,8 @@ const SHATTER_QUAD_CYCLES: i64 = SHATTER_CYCLES[3] as i64;
 const PLACED_CYCLES: i64 = 1202;
 const PLACED_MESH_CYCLES: i64 = PLACED_MESH_OWN_CYCLES + 200;
 const PLACED_MESH_OWN_CYCLES: i64 = 75;
+/// The mesh loop's pass alone (`0x8001B430..0x8001B5D4`).
+const PLACED_MESH_LOOP_CYCLES: i64 = 72;
 /// The field ripple's band emitter `FUN_801D7EA0`: a fixed `224` bands of
 /// two `POLY_FT4` each, `896` linked primitives, `119574` cycles on every
 /// frame of a `ropeway` `P2[31]` retail state (`retail-exec frame-cost
@@ -493,7 +556,25 @@ const DEFAULT_ARM_NEAR_PART_CYCLES: i64 = 233 + 788;
 /// `garmel_zeto_appears_rising`'s eight arcs (`65..95` columns, one packet
 /// each, `17799..24793` cycles) and seven rings, and `rugi` `P2[72]`'s plain
 /// rings, within a few cycles of retail's draw walk.
-const DEFAULT_ARM_COLUMN_PART_CYCLES: i64 = 2260;
+const DEFAULT_ARM_COLUMN_PART_CYCLES: i64 = 2277;
+/// A part whose columns outnumber its packets (an open arc, one packet)
+/// builds in `7` more, and a colour word with the far-corner sort bit
+/// (`0xDA...`) takes each packet's quad through the sort: `23` cycles and
+/// `2` a corner that raises the running maximum.
+pub(super) fn default_arm_column_extra_cycles(packets: u32, columns: u32, far: bool) -> u32 {
+    (if columns > packets { 7 } else { 0 }) + if far { packets * 25 } else { 0 }
+}
+/// A mesh part's dispatcher draws outside its primitives, by the static
+/// arm's mesh loop.
+pub(super) fn mesh_part_draw_cycles(m: &super::field_frame_cost::MeshCost, cued: bool) -> u32 {
+    let one = PLACED_MESH_LOOP_CYCLES
+        + PLAIN_DISPATCH_DRAW_CYCLES
+        + LEAF_RETURN_CYCLES
+        + if cued { CUED_DISPATCH_EXTRA_CYCLES } else { 0 };
+    let groups = i64::from(m.groups) * (GROUP_CYCLES + LEAF_RETURN_CYCLES);
+    let own = i64::from(m.objects) * one + groups + i64::from(m.group_extra);
+    own as u32 + static_light_cycles(m) as u32
+}
 /// The static arm's two matrix branches (`FUN_8001ADA4`), timed per entry on
 /// the interpreter (`retail-exec frame-cost --marks
 /// 8001B1E0,8001B1E8,8001B240,8001B2D4,8001B36C,8001B3A8`) over `uru`
@@ -558,7 +639,9 @@ pub fn onscreen_probe_cycles(points: impl IntoIterator<Item = Option<ProbeMiss>>
 /// marks` reads each stretch the same on every static object of `korb3`,
 /// `uru`, `nilboa`, `conc3` and `vozz`.
 const STATIC_ARM_CYCLES: i32 = 747;
-pub fn placed_static_arm_cycles(probe: (bool, i32), scale: u16, facing: bool) -> u32 {
+///
+/// `facing` is the actor's `+0x52`.
+pub fn placed_static_arm_cycles(probe: (bool, i32), scale: u16, facing: u16) -> u32 {
     let (hit, probe) = probe;
     (STATIC_ARM_CYCLES + probe + if hit { 0 } else { 11 } - if scale == 0 { 11 } else { 0 }
         + if scale != 0x1000 {
@@ -566,11 +649,25 @@ pub fn placed_static_arm_cycles(probe: (bool, i32), scale: u16, facing: bool) ->
         } else {
             0
         }
-        + if facing {
-            STATIC_ARM_FACING_CYCLES as i32
-        } else {
-            0
-        }) as u32
+        + facing_cycles(facing)) as u32
+}
+/// What a camera-relative actor's matrix `FUN_8001CF50` costs over the plain
+/// product, by its `+0x52`: a turn for each of `0x80` / `0x100` / `0x200`
+/// that is down (`0x8001CF88..0x8001CFE8`), or under `0x400` the stored
+/// matrix and no turn (`0x8001D018..0x8001D030`). `0` with `0x780` down.
+pub(super) fn facing_cycles(word: u16) -> i32 {
+    if word & 0x780 == 0 {
+        return 0;
+    }
+    if word & 0x400 != 0 {
+        return 355 - 157;
+    }
+    let turns: i32 = [(0x80, 126), (0x100, 122), (0x200, 134)]
+        .iter()
+        .filter(|(bit, _)| word & bit == 0)
+        .map(|(_, c)| c + 9)
+        .sum();
+    484 - 157 + turns
 }
 /// A list entry whose `+0x10 & 4` box test finds it off screen: the probe
 /// and the walk around it.
@@ -600,6 +697,31 @@ const MODEL_ENTRY_CYCLES: i64 = 123;
 /// pose (`563`, `korb3_field_walk`'s seven such objects), less the
 /// [`PLACED_MESH_OWN_CYCLES`] the mesh count carries.
 const PLACED_POSED_CYCLES: i64 = MODEL_ENTRY_CYCLES + 687 + 563 - PLACED_MESH_OWN_CYCLES;
+/// A placed object the clip arm draws, outside its dispatcher draws'
+/// primitives: a model's entry and set-up around each object's own path
+/// ([`object_path_cycles`]). The mesh count prices each object at
+/// [`PLACED_MESH_CYCLES`], which stands for the static arm's loop, so the
+/// difference to a model's dispatcher draw is taken here.
+///
+/// REF: FUN_8001B964
+pub fn placed_clip_arm_cycles(
+    m: &super::field_frame_cost::MeshCost,
+    blend: bool,
+    samples: &[u32],
+    bones: &[([i16; 3], [i16; 3])],
+) -> u32 {
+    let own = MODEL_ENTRY_CYCLES
+        + MODEL_SETUP_CYCLES
+        + i64::from(object_path_cycles(
+            blend,
+            samples,
+            bones,
+            usize::from(m.objects),
+        ))
+        + i64::from(model_path_cycles(m, -1));
+    let counted = i64::from(m.objects) * (PLACED_MESH_CYCLES - PLAIN_DISPATCH_DRAW_CYCLES);
+    (own - counted).max(0) as u32
+}
 const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
 const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
@@ -994,11 +1116,19 @@ const TICK_CYCLER_PART_VM_CYCLES: i64 = 12;
 const TICK_PLAIN_PART_WAIT_CYCLES: i64 = 838;
 /// A part's tick with its VM entered, less the call: `1016 - 312`.
 const TICK_PLAIN_PART_VM_CYCLES: i64 = 704;
-/// What an op-`0x25` child costs the tick that seats it, past the spawner's
-/// own two passes: the spawning tick's `3515` less its entered tick (`704`)
-/// and those passes, the child's seat and its first run (`1079` cycles of
-/// the call) among it.
-pub const PART_CHILD_SPAWN_CYCLES: u32 = (3_515 - 704 - 2 * 120) as u32;
+/// What seating an op-`0x25` child costs without its first run: the call of
+/// `FUN_80021B04` is `2341` cycles in `uru_p2_34` round a move-VM call of
+/// `1079`, and `1960` in `attack_wall` round one of `722`
+/// (`retail-exec frame-cost --calls`), `1262` and `1238` of its own.
+const PART_CHILD_SEAT_CYCLES: u32 = 1_250;
+
+/// What an op-`0x25` child whose first run dispatched `vm_cycles` adds to
+/// the tick that seats it.
+///
+/// REF: FUN_80021B04
+pub(super) fn part_child_spawn_cycles(vm_cycles: u32) -> u32 {
+    PART_CHILD_SEAT_CYCLES + legaia_engine_vm::move_vm::VM_CALL_CYCLES + vm_cycles
+}
 
 /// A morph-weight actor's tick `FUN_8002174C` (`4C D8`): its own path and
 /// the blend's call (`230` cycles), the rest-pose copy (`38` a vertex,
@@ -1022,41 +1152,81 @@ const MORPH_WEIGHT_COPY_CYCLES: i64 = 38;
 const HUD_PANEL_CYCLES: i64 = 2_501;
 
 /// The dialogue reading box, drawn by the pager's actor tick `FUN_801D84D0`
-/// on every frame a box is up. Measured on the interpreter
-/// (`retail-exec frame-cost --funcs 801D84D0,80036888,8002C69C,8002B994`)
-/// over twenty library states with a box open:
+/// on every frame a box is up, counted by code block on the interpreter
+/// (`retail-exec frame-cost --hist 801D84D0`) over film states of
+/// `attack_wall`, `uru_p2_34`, `urudre2_jette`, `korb3_p2_2` and
+/// `songi_pre`: pages at rest of two and three rows and pages still typing:
 ///
-/// - the skin emitter `FUN_8002C69C` is `6304` cycles on every framed box
-///   (`36` packets);
-/// - the pager's own path is `1625..1715` cycles on a page at rest, `708`
-///   over the idle call the tick passes already carry (`936` inside the
-///   call; [`BOX_PAGER_CYCLES`], the mean over `town01_npc16`, `retock`'s
-///   stay offer and `town01_tetsu`'s prompt);
-/// - the row printer `FUN_80036888` runs once a row and links one packet a
-///   row ahead of its glyphs (`town01_npc16_dialogue_first_page`: two rows,
-///   `45` glyphs, `47` packets). Over the fourteen pages at rest its cycles
-///   fit `845` a row and `232` a packet within `1000` (rms `420`), so
-///   `1077` a row and `232` a glyph; that two-row page is `12367`;
-/// - a row still typing: the pager's own path reads `3603` on every typing
-///   call, `1957` over a page at rest ([`BOX_TYPING_CYCLES`]), and the
-///   printer walks the glyphs the typewriter has not shown without linking
-///   them, `52` cycles each ([`BOX_HIDDEN_GLYPH_CYCLES`]): `town01_npc16`'s
-///   second page, typed under the automatic press (`--poke 80073F00=2`),
-///   runs `1281` over the fit with `23` glyphs hidden and `184` with `3`;
+/// - the skin emitter `FUN_8002C69C` with its nine-patch and links is `6248`
+///   on every framed box (`36` packets), and the pager's own path `381` over
+///   the idle call the tick passes already hold;
+/// - the row printer `FUN_80036888` walks every byte of a row (`77`), prints
+///   a shown one (`93`, `60` of them its placement and its advance) and links
+///   a packet for one that is no blank (`69` more), and passes over one the
+///   typewriter has not shown (`10`): `239`, `170` and `87` a byte in all,
+///   `290` a row, and `250` once any byte is shown;
+/// - a page still typing takes the typewriter `FUN_80036044` once more over
+///   its row, `300` and `52` a byte (`737`, `989` and `1461` cycles at
+///   `9`, `15` and `22`);
 /// - the page mark `FUN_8002B994` is `287..309`.
 ///
-/// A whole three-row page is `26000..31000` cycles, twelve to fourteen
-/// hblanks, which a light scene's frame carries across the `263`-hblank
-/// rung. Frameless text (frame word `1`, the opening's title cards) draws no
-/// skin: the pager branches over the emitter's call, so the box is priced
-/// without [`BOX_SKIN_CYCLES`] ([`FieldFrameFeatures::box_unframed`]).
-const BOX_SKIN_CYCLES: i64 = 6_304;
-const BOX_PAGER_CYCLES: i64 = 708;
-const BOX_ROW_CYCLES: i64 = 1_077;
-const BOX_GLYPH_CYCLES: i64 = 232;
-const BOX_TYPING_CYCLES: i64 = 1_957;
-const BOX_HIDDEN_GLYPH_CYCLES: i64 = 52;
+/// The frame a page's first byte is due draws the row with none shown and
+/// leaves the typewriter for the next (`attack_wall` at vsync `1188`: `9833`
+/// cycles, then `11980`).
+///
+/// A whole three-row page is `20000..23000` cycles, about ten hblanks, which
+/// a light scene's frame carries across the `263`-hblank rung. Frameless
+/// text (frame word `1`, the opening's title cards) draws no skin: the pager
+/// branches over the emitter's call, so the box is priced without
+/// [`BOX_SKIN_CYCLES`] ([`FieldFrameFeatures::box_unframed`]).
+///
+/// REF: FUN_801D84D0, FUN_80036888, FUN_80036044
+const BOX_SKIN_CYCLES: i64 = 6_248;
+const BOX_PAGER_CYCLES: i64 = 381;
+const BOX_ROW_CYCLES: i64 = 290;
+const BOX_SHOWN_CYCLES: i64 = 250;
+const BOX_GLYPH_CYCLES: i64 = 239;
+const BOX_SPACE_CYCLES: i64 = 170;
+const BOX_HIDDEN_GLYPH_CYCLES: i64 = 87;
+const BOX_TYPING_CYCLES: i64 = 300;
+const BOX_TYPING_BYTE_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
+
+/// What the dialogue box adds to the pager's tick.
+fn box_cycles(f: &FieldFrameFeatures) -> i64 {
+    let n = i64::from;
+    if f.box_drawn == 0 {
+        return 0;
+    }
+    let first = f.box_typing && f.box_glyphs <= 1;
+    let (glyphs, hidden) = if first {
+        (0, n(f.box_hidden_glyphs) + n(f.box_glyphs))
+    } else {
+        (n(f.box_glyphs), n(f.box_hidden_glyphs))
+    };
+    let spaces = n(f.box_spaces);
+    (if f.box_unframed { 0 } else { BOX_SKIN_CYCLES })
+        + BOX_PAGER_CYCLES
+        + n(f.box_rows) * BOX_ROW_CYCLES
+        + if glyphs > 0 { BOX_SHOWN_CYCLES } else { 0 }
+        + glyphs * BOX_GLYPH_CYCLES
+        + spaces * BOX_SPACE_CYCLES
+        + if f.box_typing {
+            hidden * BOX_HIDDEN_GLYPH_CYCLES
+        } else {
+            0
+        }
+        + if f.box_typing && !first {
+            BOX_TYPING_CYCLES + (glyphs + spaces + hidden) * BOX_TYPING_BYTE_CYCLES
+        } else {
+            0
+        }
+        + if f.box_mark { BOX_MARK_CYCLES } else { 0 }
+}
+/// The option picker's rows and glyphs, fitted beside its skin over the
+/// library's prompts.
+const PICKER_ROW_CYCLES: i64 = 1_077;
+const PICKER_GLYPH_CYCLES: i64 = 232;
 /// The option picker beside the box: its frame's emitter call (`34` packets
 /// on a two-row picker, `189` cycles each, a border tile more a side for
 /// each row past the second) and the pager's own path around it. Read off
@@ -1065,7 +1235,7 @@ const BOX_MARK_CYCLES: i64 = 290;
 /// path where a page at rest takes `1679`. Its rows go through the box's
 /// row printer ([`BOX_ROW_CYCLES`], [`BOX_GLYPH_CYCLES`]).
 const PICKER_SKIN_CYCLES: i64 = 5_926;
-const PICKER_SKIN_ROW_CYCLES: i64 = BOX_SKIN_CYCLES - PICKER_SKIN_CYCLES;
+const PICKER_SKIN_ROW_CYCLES: i64 = 6_304 - PICKER_SKIN_CYCLES;
 const PICKER_PAGER_CYCLES: i64 = 2_989 - 1_679;
 const HUD_MEMBER_CYCLES: i64 = 6_565;
 
@@ -1258,15 +1428,22 @@ fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
         + f.player
             .filter(|_| !f.player_near_rejected && !f.player_scale0)
             .map_or(0, |m| i64::from(m.objects));
-    // A dispatcher call saves `10` (`FUN_80043390`), a model object's pose
-    // and turns `12` more, a drop shadow `12`, a drawn entry's view transform
-    // `FUN_80026988` `2` and a default-arm build `FUN_80028158` `24`.
-    let actors = objects * 22
+    // A dispatcher call saves `10` (`FUN_80043390`) and `1` more with
+    // normals, a model object `3` (`0x8001BC04..0x8001BC10`) and `8` more on
+    // a blended clip (`FUN_8001BE80`, `FUN_8001D088`), a model's entry
+    // `12`, a drop shadow `12`, a static entry `3` and a default-arm build
+    // `FUN_80028158` `14` and its table reads.
+    let models = n(f.npc_models) + i64::from(f.player.is_some());
+    let actors = objects * 13
+        + n(f.blended_objects) * 8
+        + models * 12
         + n(f.model_shadows) * 12
-        + n(f.placed_draws) * 2
+        + n(f.placed_draws) * 3
         + n(f.placed_objects) * 10
+        + n(f.mesh_part_paths) * 13
         + n(f.sprite_parts) * 2
-        + n(f.default_arm_parts) * 24
+        + n(f.default_arm_parts) * 14
+        + n(f.default_arm_saved_columns)
         + n(f.clut_walkers)
         + n(f.clut_walkers_fired) * 75;
     // The tick handlers: the player's, a script actor's, the system
@@ -1713,6 +1890,43 @@ const SWEEP_SPAWN_CALL_CYCLES: u32 = 1_200;
 /// `FUN_801E76D4` past its mode test (`109`), on every one of the recorded
 /// cutscene states (`retail-exec actor-ticks`).
 const TICK_IDLE_POOLS_CYCLES: i64 = 56 + 109;
+/// The camera mover's tick `FUN_801DC0BC` outside its moving axes, and one
+/// axis on the linear curve: `430`, `489` and `548` cycles with one, two and
+/// three moving (`retail-exec actor-ticks`).
+const CAMERA_MOVER_CYCLES: i64 = 371;
+const CAMERA_MOVER_AXIS_CYCLES: i64 = 59;
+/// One scripted leg stepped by the walk kernel `FUN_8003774C`: a compass walk
+/// along one axis, and a turn (`retail-exec frame-cost --calls`: `409..422`
+/// and `326`).
+const MOTION_WALK_LEG_CYCLES: i64 = 412;
+const MOTION_TURN_LEG_CYCLES: i64 = 326;
+/// The list walk's visit to a halted part (`0x800251E8..0x800252BC`): the one
+/// that raises the mark `0x02000000`, and the one that frees the part
+/// (`retail-exec actor-ticks`: `44` and `316`).
+pub(super) const PART_MARK_CYCLES: u32 = 44;
+pub(super) const PART_FREE_CYCLES: u32 = 316;
+/// What `ops` passes of the move VM at `cycles` in all cost a part's tick
+/// over [`MOVE_VM_PASS_CYCLES`] each. A sprite part's tick prices its entry
+/// as a waiting one, so the call's own path past `0x80022B9C` (`15`) is added
+/// (`genesis_vozz_touch` at vsync `920`: seventeen passes in `1053` cycles,
+/// a tick of `1956` against `888`).
+///
+/// REF: FUN_80023070, FUN_80021DF4
+pub(super) fn part_vm_extra_cycles(sprite: bool, ops: u16, cycles: u32) -> i32 {
+    legaia_engine_vm::move_vm::VM_CALL_CYCLES as i32 + cycles as i32 + if sprite { 15 } else { 0 }
+        - i32::from(ops) * MOVE_VM_PASS_CYCLES as i32
+}
+/// The tick a part halts on, `ops` move-VM passes with the halt's own the
+/// last (`989` cycles on `uru`'s sprite parts, `888` of them the tick around
+/// the call).
+pub(super) fn part_halting_tick_cycles(sprite: bool, ops: u16) -> u32 {
+    let own = if sprite {
+        TICK_SPRITE_PART_WAIT_CYCLES
+    } else {
+        TICK_PLAIN_PART_VM_CYCLES
+    };
+    own as u32 + 101 + (u32::from(ops) - 1) * MOVE_VM_PASS_CYCLES as u32
+}
 /// A spawned record's own actor on list `0`, ticked by `FUN_8003BC08` with no
 /// model and no clip: `508` cycles with the runner on a waiting op, and `259`
 /// while the record is parked on its text (`retail-exec actor-ticks` over
@@ -1804,6 +2018,7 @@ pub fn derived_actor_pass_cycles(f: &FieldFrameFeatures) -> [i64; 4] {
         npc_clip_kept_prims: none.npc_clip_kept_prims,
         npc_clip_quads: none.npc_clip_quads,
         model_shadows: none.model_shadows,
+        actor_extra_cycles: none.actor_extra_cycles,
         ..*f
     });
     let placed = without(FieldFrameFeatures {
@@ -1868,6 +2083,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             n(f.decoration_draws) * DECORATION_DRAW_CYCLES
         }
         + n(f.decoration_groups) * GROUP_CYCLES
+        + i64::from(f.decoration_group_extra)
         // The primitives priced by their leaf outcome
         // (`super::field_deco_outcomes`) at what their path costs, the rest
         // at the kind's pooled mix.
@@ -2007,6 +2223,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         }
         + n(f.mesh_near_parts) * MESH_PART_NEAR_CYCLES
         + n(f.mesh_parts) * MESH_PART_CYCLES
+        + n(f.mesh_part_path_cycles)
         + n(f.mesh_part_groups) * GROUP_CYCLES
         + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
         + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
@@ -2034,6 +2251,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         )
         + (f.placed_outcome_cycles_x10 / 10) as i64
         + n(f.model_path_cycles)
+        + i64::from(f.actor_extra_cycles)
         + n(f.npc_models) * NPC_CYCLES
         + n(f.model_shadows) * MODEL_SHADOW_CYCLES
         + n(f.cued_objects) * CUED_DISPATCH_EXTRA_CYCLES
@@ -2094,6 +2312,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             * DEFAULT_ARM_PART_CYCLES
         + n(f.default_arm_column_parts) * DEFAULT_ARM_COLUMN_PART_CYCLES
         + n(f.default_arm_columns) * DEFAULT_ARM_COLUMN_CYCLES
+        + n(f.default_arm_column_extra_cycles)
         + n(f.default_arm_column_packets) * DEFAULT_ARM_COLUMN_PACKET_CYCLES
         + if f.static_arm_paths {
             n(f.default_arm_column_scaled_parts) * STATIC_ARM_SCALED_CYCLES
@@ -2220,6 +2439,13 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);
     let tick = tick + n(f.floor_scan_cycles);
+    let tick =
+        tick + f.camera_mover_axes.map_or(0, |axes| {
+            CAMERA_MOVER_CYCLES + n(axes) * CAMERA_MOVER_AXIS_CYCLES
+        }) + n(f.motion_legs.0) * MOTION_WALK_LEG_CYCLES
+            + n(f.motion_legs.1) * MOTION_TURN_LEG_CYCLES
+            + n(f.part_halt_cycles)
+            + i64::from(f.part_vm_extra_cycles);
     let tick = tick
         + if f.counted_paths {
             TICK_IDLE_POOLS_CYCLES
@@ -2255,29 +2481,15 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             0
         };
     // The dialogue box, drawn by the pager's actor tick.
-    let tick = tick
-        + if f.box_drawn > 0 {
-            (if f.box_unframed { 0 } else { BOX_SKIN_CYCLES })
-                + BOX_PAGER_CYCLES
-                + n(f.box_rows) * BOX_ROW_CYCLES
-                + n(f.box_glyphs) * BOX_GLYPH_CYCLES
-                + if f.box_typing {
-                    BOX_TYPING_CYCLES + n(f.box_hidden_glyphs) * BOX_HIDDEN_GLYPH_CYCLES
-                } else {
-                    0
-                }
-                + if f.box_mark { BOX_MARK_CYCLES } else { 0 }
-        } else {
-            0
-        };
+    let tick = tick + box_cycles(f);
     // The option picker's own window.
     let tick = tick
         + if f.picker_rows > 0 {
             PICKER_SKIN_CYCLES
                 + (n(f.picker_rows) - 2).max(0) * PICKER_SKIN_ROW_CYCLES
                 + PICKER_PAGER_CYCLES
-                + n(f.picker_rows) * BOX_ROW_CYCLES
-                + n(f.picker_glyphs) * BOX_GLYPH_CYCLES
+                + n(f.picker_rows) * PICKER_ROW_CYCLES
+                + n(f.picker_glyphs) * PICKER_GLYPH_CYCLES
         } else {
             0
         };
@@ -2476,10 +2688,10 @@ mod tests {
         assert_eq!(unit_cycles("actor.object[blend+flip]"), None);
         let bones = [([0; 3], [0x100, 0, 0x1000]), ([5; 3], [1, 2, 3])];
         assert_eq!(
-            object_path_cycles(true, &bones, 3),
+            object_path_cycles(true, &[], &bones, 3),
             3 * (429 + 400) + 135 + 135 + 125 + 141
         );
-        assert_eq!(object_path_cycles(false, &bones, 1), 429 + 135);
+        assert_eq!(object_path_cycles(false, &[], &bones, 1), 429 + 135);
     }
 
     /// The system script prices by its ops: `chitei2`'s `79`, `21` of them
@@ -2659,7 +2871,8 @@ mod tests {
             (d - want).abs() <= CYCLES_PER_HBLANK_X100 / 100,
             "{d} against {want}"
         );
-        assert_eq!(PART_CHILD_SPAWN_CYCLES, 2_571);
+        assert_eq!(part_child_spawn_cycles(722 - 73), 1_972);
+        assert_eq!(part_child_spawn_cycles(1_079 - 73), 2_329);
     }
 
     /// Under the sprite-VM split a sprite part's tick costs its waiting
@@ -3095,7 +3308,7 @@ mod tests {
             verts: 270,
             groups: 41,
             kinds: [0, 0, 0, 0, 21, 12, 197, 96, 3, 1, 43, 7],
-            lit_objects: 0,
+            ..Default::default()
         });
         let drawn = FieldFrameFeatures {
             player,

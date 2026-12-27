@@ -17,6 +17,7 @@ impl Camera {
         self.zone.player_shake_draws = None;
         self.zone.mover_shake_draws = None;
         world.set_camera_mover_live(self.mover.is_some());
+        world.set_camera_mover_axes(self.mover.as_ref().map(|m| m.moving_axes()));
     }
 
     /// Hand a staged shot nobody holds back to the follow ease.

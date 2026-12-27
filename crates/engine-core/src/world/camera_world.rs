@@ -418,6 +418,10 @@ impl CameraWorld for World {
         self.locomotion.camera_mover_live = live;
     }
 
+    fn set_camera_mover_axes(&mut self, axes: Option<u32>) {
+        self.locomotion.camera_mover_axes = axes;
+    }
+
     fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
         self.locomotion.player_shake_draws
     }

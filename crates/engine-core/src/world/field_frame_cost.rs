@@ -45,6 +45,12 @@ pub struct MeshCost {
     /// The objects that carry normals (TMD object `+0xC`): the model draw
     /// builds a light matrix for each (`0x8001BC1C..0x8001BC30`).
     pub lit_objects: u16,
+    /// Whether its first object is one of them: the static arm builds one
+    /// light matrix, off that object (`0x8001B2D4..0x8001B368`).
+    pub first_lit: bool,
+    /// The groups' own decodes and leaf set-ups over the mean group's
+    /// (`field_frame_units::group_extra_cycles`).
+    pub group_extra: i16,
 }
 
 impl MeshCost {
@@ -58,6 +64,7 @@ impl MeshCost {
             objects: clamp16(objects.len() as u32),
             verts: clamp16(objects.iter().map(|o| o.vertices.len() as u32).sum()),
             lit_objects: clamp16(objects.iter().filter(|o| o.header.n_normal != 0).count() as u32),
+            first_lit: objects.first().is_some_and(|o| o.header.n_normal != 0),
             ..Default::default()
         };
         for o in objects {
@@ -68,6 +75,9 @@ impl MeshCost {
             ) {
                 m.groups = m.groups.saturating_add(1);
                 let kind = usize::from(g.header.flags >> 1);
+                m.group_extra = m
+                    .group_extra
+                    .saturating_add(super::field_frame_units::group_extra_cycles(kind));
                 if (8..=19).contains(&kind) {
                     m.kinds[kind - 8] = m.kinds[kind - 8].saturating_add(g.header.count);
                 }
@@ -113,6 +123,8 @@ impl MeshCost {
             groups: scale(self.groups),
             kinds: self.kinds.map(scale),
             lit_objects: self.lit_objects.min(bones as u16),
+            first_lit: self.first_lit,
+            group_extra: (i32::from(self.group_extra) * kept as i32 / total as i32) as i16,
         }
     }
 }
@@ -163,7 +175,7 @@ pub struct CostPlaced {
     pub near_exempt: bool,
     /// The record's camera-facing bits (`+0x12 & 0x380`, actor
     /// `+0x52 & 0x380`): the draw builds its matrix in `FUN_8001CF50`.
-    pub facing: bool,
+    pub facing: u16,
     /// The window sweep's key for a placement it owns (no object bind on the
     /// anchor tile, `field_env::placed_window_key`); `None` for the
     /// scene-init sweep's, whose actor lives for the whole scene.
@@ -186,6 +198,12 @@ pub struct CostPlaced {
     /// [`FieldCostTable::decoration_geoms`] (`None` for none).
     pub angles: [u16; 3],
     pub geom: Option<u32>,
+    /// A clip-posed placement's mesh in [`FieldCostTable::posed_geoms`], its
+    /// anchor tile (the prop bank's key) and its bind's clip, which it poses
+    /// at until the bank drives another.
+    pub posed_geom: Option<u32>,
+    pub anchor: (u8, u8),
+    pub anim: u8,
     /// The record's `+0x12 & 0x800`: the colour word's far-corner sort bit
     /// (`0x10000000`), which also sends its primitives through the
     /// depth-cued leaves.
@@ -225,6 +243,8 @@ pub struct FieldCostTable {
     /// The scene pack's meshes by pack slot (retail `DAT_8007C018[5..]`), the
     /// library a move-VM part's record names (`record[+0] - 5`).
     pub part_meshes: Vec<MeshCost>,
+    /// The same meshes as their leaves walk them.
+    pub part_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
     /// The decoration and placed draws' pack meshes as their leaves walk
     /// them, one per distinct mesh ([`CostCell::geom`], [`CostPlaced::geom`]).
     pub decoration_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
@@ -232,6 +252,8 @@ pub struct FieldCostTable {
     /// clip and morph: each placement's spawn mesh ([`Self::npc_posed`]) and
     /// the player's ([`Self::player_posed`]).
     pub posed_geoms: Vec<super::field_deco_outcomes::PosedGeom>,
+    /// The scene's clips, which the posed placements draw at.
+    pub prop_clips: Option<std::sync::Arc<legaia_actor_formats::player_anm::PlayerAnmBundle>>,
     /// Each placement slot's spawn mesh in [`Self::posed_geoms`], by slot,
     /// `u32::MAX` where the slot has none.
     pub npc_posed: Vec<u32>,
@@ -618,6 +640,7 @@ impl FieldFrameFeatures {
     fn add_placed(&mut self, p: &CostPlaced) {
         self.placed_objects += u32::from(p.mesh.objects);
         self.placed_groups += u32::from(p.mesh.groups);
+        self.actor_extra_cycles += i32::from(p.mesh.group_extra);
         // A cull radius raises the colour word's off-screen-test bit, which
         // sends every primitive through the depth-cued leaves' test.
         let bank = if p.radius != 0 {
@@ -644,6 +667,7 @@ struct PlacedOutcomeView<'a> {
     /// bank.
     bend: Option<i16>,
     turns: std::collections::HashMap<usize, [u16; 3]>,
+    tints: std::collections::HashMap<usize, (u32, u16)>,
     moves: std::collections::HashMap<usize, [i32; 3]>,
     /// The draw keys at a render scale other than `0` and `1.0`, which keep
     /// the pooled figure off [`Self::live`].
@@ -705,6 +729,17 @@ pub struct FieldFrameFeatures {
     /// Spawned records with an actor of their own on the script list, under
     /// the same switch.
     pub record_contexts: u32,
+    /// The axes the standing camera mover moves
+    /// (`CameraMover::moving_axes`), `None` with no mover.
+    pub camera_mover_axes: Option<u32>,
+    /// The scripted legs the walk kernel steps this frame, walks and turns.
+    pub motion_legs: (u32, u32),
+    /// Cycles the parts past their halt cost the tick pass: the tick that
+    /// halted them, the walk that marks them and the walk that frees them.
+    pub part_halt_cycles: u32,
+    /// The move-VM passes of the parts that enter it, priced by opcode, over
+    /// what their count at the mean pass comes to.
+    pub part_vm_extra_cycles: i32,
     /// [`WorldToggles::field_cost_counted_paths`](super::WorldToggles::field_cost_counted_paths)
     /// is on.
     pub counted_paths: bool,
@@ -804,6 +839,14 @@ pub struct FieldFrameFeatures {
     /// dispatcher's depth-cued set-up.
     pub model_shadows: u32,
     pub cued_objects: u32,
+    /// What the actor passes' groups and draws cost over their pooled unit
+    /// ([`MeshCost::group_extra`], the model and static arms' branches), and
+    /// the decoration's groups.
+    pub actor_extra_cycles: i32,
+    /// The model objects posed on a clip with the blend gate, whose angle
+    /// calls the recompiler charges less for (`FUN_8001D088`, three calls an object).
+    pub blended_objects: u32,
+    pub decoration_group_extra: i32,
     pub npc_objects: u32,
     /// Of [`Self::npc_objects`], those priced by their draw's path
     /// ([`WorldToggles::field_cost_object_paths`](super::WorldToggles::field_cost_object_paths)),
@@ -995,6 +1038,12 @@ pub struct FieldFrameFeatures {
     pub default_arm_column_parts: u32,
     pub default_arm_column_packets: u32,
     pub default_arm_columns: u32,
+    /// What those parts cost over their column price: an open arc's build,
+    /// and the far-corner sort of a colour word with `0x10000000`.
+    pub default_arm_column_extra_cycles: u32,
+    /// The table reads of the parts' vertex loops, two a column
+    /// (`0x80028618`, `0x80028648`), one a packet on the other builds.
+    pub default_arm_saved_columns: u32,
     /// Of [`Self::default_arm_column_parts`], under
     /// [`Self::static_arm_paths`]: those drawn at a render scale other than
     /// `0x1000` (`+0x72`), those a camera-relative node (`+0x52 & 0x780`),
@@ -1020,6 +1069,10 @@ pub struct FieldFrameFeatures {
     /// objects, groups and primitives by leaf kind: the walk's case `5`
     /// draws them through the same arm as the placed statics (`0x8001B1A8`).
     pub mesh_parts: u32,
+    /// The parts' draws counted along the static arm instead: what they
+    /// cost, and their objects.
+    pub mesh_part_path_cycles: u32,
+    pub mesh_part_paths: u32,
     pub mesh_part_objects: u32,
     pub mesh_part_groups: u32,
     pub mesh_part_kinds: [u32; 12],
@@ -1091,6 +1144,9 @@ pub struct FieldFrameFeatures {
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
+    /// The blanks among the bytes the page shows: walked and advanced over,
+    /// linking nothing.
+    pub box_spaces: u32,
     /// The option picker the pager draws in a frame of its own beside the
     /// box (`FUN_801D84D0`'s second `FUN_8002C69C` call): its rows, none
     /// with no picker up, and the glyphs they link.
@@ -1369,18 +1425,20 @@ impl World {
 
     /// A part's op `0x25` seated a child on this frame's tick: the spawn and
     /// the child's first run happen inside the op
-    /// ([`super::field_frame_units::PART_CHILD_SPAWN_CYCLES`]), so the
-    /// frame in flight pays them
+    /// ([`super::field_frame_units::part_child_spawn_cycles`]), so they go
+    /// into the price of the frame in flight
     /// ([`WorldToggles::field_cost_plain_part_vm`](super::WorldToggles::field_cost_plain_part_vm)).
     ///
     /// REF: FUN_80021B04, FUN_80023070 (`0x80023900`)
-    pub(in crate::world) fn note_field_part_child_spawned(&mut self) {
+    pub(in crate::world) fn note_field_part_child_spawned(&mut self, child: usize) {
         if !self.toggles.field_frame_cost || !self.toggles.field_cost_plain_part_vm {
             return;
         }
-        self.field_cost_event_cycles = self
-            .field_cost_event_cycles
-            .saturating_add(super::field_frame_units::PART_CHILD_SPAWN_CYCLES);
+        self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(
+            super::field_frame_units::part_child_spawn_cycles(
+                self.ambient.fx.get(child).map_or(0, |p| p.last_vm_cycles),
+            ),
+        );
     }
 
     /// A spawned record's slice ran on to the op at `code`: its dispatch
@@ -1535,7 +1593,7 @@ impl World {
     /// down.
     ///
     /// REF: FUN_801D84D0, FUN_80036888
-    fn field_cost_dialog_box(&self) -> Option<(u32, u32, bool, bool, u32)> {
+    fn field_cost_dialog_box(&self) -> Option<(u32, u32, bool, bool, u32, u32)> {
         if !self.toggles.field_cost_box {
             return None;
         }
@@ -1548,7 +1606,7 @@ impl World {
                 let ramp = self.dialog.pager_rest.box_ramp()?;
                 let panel = self.dialog.closing_box.as_ref()?;
                 if ramp > 0 {
-                    return Some((0, 0, false, false, 0));
+                    return Some((0, 0, false, false, 0, 0));
                 }
                 panel
             }
@@ -1567,6 +1625,7 @@ impl World {
             typing,
             card.is_none() && !folding && panel.advance_icon().is_some(),
             panel.typing_row_hidden_glyphs(),
+            page.iter().filter(|&&b| b == b' ').count() as u32,
         ))
     }
 
@@ -1669,6 +1728,9 @@ impl World {
             None => None,
         };
         let priced = self.field_frame_price_now(true);
+        let mut last = std::mem::take(&mut self.npcs.priced_positions);
+        last.clone_from(&self.npcs.positions);
+        self.npcs.priced_positions = last;
         if let Some((view, globals)) = routed {
             self.npcs.cull_view = view;
             self.npcs.cull_camera = globals;
@@ -2370,6 +2432,7 @@ impl World {
                 scale,
                 p.facing,
             );
+            f.actor_extra_cycles += super::field_frame_units::static_mesh_extra_cycles(&p.mesh);
         }
         if view.live.is_none() && p.object.is_some_and(|k| view.scales.contains(&k)) {
             return;
@@ -2394,10 +2457,16 @@ impl World {
         let scale = word.map_or(0x1000, |w| w.1);
         let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles)
             .scaled(scale)
+            .mode(mode)
             .bent(view.bend);
         let offtest = p.radius != 0 || mode & 0x40 != 0;
         let far = p.far || mode & 0x10 != 0;
-        let cued = offtest || far || mode != 0;
+        // A tint's blend `+0x78` picks the depth-cued set on its own.
+        let tinted = p
+            .object
+            .and_then(|k| view.tints.get(&k))
+            .is_some_and(|t| t.1 != 0);
+        let cued = offtest || far || mode != 0 || tinted;
         if self.toggles.field_cost_counted_paths && cued {
             f.cued_objects += u32::from(p.mesh.objects);
         }
@@ -2409,14 +2478,43 @@ impl World {
             .and_then(|r| self.live_morph_lanes(MorphOwner::Object(r)))
             .map(|l| geom.morphed(|o, n| self.morph_deltas_for(&l, o as u32, n)));
         let geom = morphed.as_ref().unwrap_or(geom);
-        let (c, k) = super::field_deco_outcomes::price_decoration(
-            geom,
-            &t,
-            cued,
-            offtest,
-            self.toggles.field_cost_exact_paths.then_some(far),
-            scratch,
-        );
+        let exact_far = self.toggles.field_cost_exact_paths.then_some(far);
+        let (c, k) = match self.placed_live_pose(p) {
+            // The clip arm: each object at its bone of the clip's live frame
+            // (`FUN_8001B964`), as a model's are.
+            Some((posed, bones, samples, blend)) => {
+                if self.toggles.field_cost_counted_paths {
+                    f.placed_static_draws += 1;
+                    if blend {
+                        f.blended_objects += u32::from(p.mesh.objects);
+                    }
+                    f.placed_static_cycles += super::field_frame_units::placed_clip_arm_cycles(
+                        &p.mesh, blend, &samples, &bones,
+                    );
+                }
+                let lanes = p
+                    .bind
+                    .and_then(|r| self.live_morph_lanes(MorphOwner::Object(r)));
+                posed.price(
+                    cued,
+                    offtest,
+                    exact_far,
+                    None,
+                    &bones,
+                    |o, n| {
+                        lanes
+                            .as_ref()
+                            .map(|l| self.morph_deltas_for(l, o as u32, n))
+                    },
+                    &t,
+                    &mut Vec::new(),
+                    scratch,
+                )
+            }
+            None => super::field_deco_outcomes::price_decoration(
+                geom, &t, cued, offtest, exact_far, scratch,
+            ),
+        };
         f.placed_outcome_cycles_x10 += c as u64;
         // The bank the counts went in under (`FieldFrameFeatures::add_placed`).
         let bank = if p.radius != 0 {
@@ -2427,6 +2525,40 @@ impl World {
         for (a, b) in bank.iter_mut().zip(k) {
             *a += b;
         }
+    }
+
+    /// A clip-posed placement's mesh, its bones at the clip's live cursor
+    /// (the prop bank's, as [`Self::props`] hands the hosts) and the clip's
+    /// blend gate. `None` for a static one, or one whose clip and mesh
+    /// disagree on the part count, which draws unposed.
+    ///
+    /// REF: FUN_8001B964
+    #[allow(clippy::type_complexity)]
+    fn placed_live_pose(
+        &self,
+        p: &CostPlaced,
+    ) -> Option<(
+        &super::field_deco_outcomes::PosedGeom,
+        Vec<([i16; 3], [i16; 3])>,
+        Vec<u32>,
+        bool,
+    )> {
+        use legaia_engine_scene::field_env::{PropPoseKey, posed_prop_offsets};
+        if !p.posed {
+            return None;
+        }
+        let table = self.field_cost_table.as_ref()?;
+        let clips = table.prop_clips.as_deref()?;
+        let posed = table.posed_geoms.get(p.posed_geom? as usize)?;
+        let live = self.props.bank.props.get(&p.anchor).map(|s| &s.anim);
+        let (anim, key) = live.map_or((p.anim, PropPoseKey::REST), |a| (a.anim_id, a.pose_key()));
+        let bones = posed_prop_offsets(clips, anim, key, posed.object_verts.len())?;
+        let record = usize::from(anim) - 1;
+        let blend = clips.record(record).ok()?.blends();
+        let samples = (0..bones.len())
+            .filter_map(|b| clips.sample_cycles(record, key.cursor, key.hold_at_end, b))
+            .collect();
+        Some((posed, bones, samples, blend))
     }
 
     fn field_morph_work(&self, owner: MorphOwner, mesh: &MeshCost) -> [u32; 3] {
@@ -2590,7 +2722,12 @@ impl World {
             morph_weights[1] += (m.rest_pose.len() / 8) as u32;
             morph_weights[2] += deltas.min(0xFFFF);
         }
-        let dialog_box = self.field_cost_dialog_box();
+        // The frame that opens a box draws none: its text op seats the pager's
+        // page behind the pager's own visit to the list, so no row is out yet
+        // (`attack_wall` at vsync `1185` and `uru_p2_34` at `1620` tick the
+        // pager at its idle price). A closing box's fold has no rows either
+        // and is no longer typing.
+        let dialog_box = self.field_cost_dialog_box().filter(|b| b.0 > 0 || !b.2);
         let picker = self.field_cost_picker();
         let crawl = self
             .cutscene
@@ -2616,6 +2753,7 @@ impl World {
             box_mark: dialog_box.is_some_and(|b| b.3),
             box_unframed: dialog_box.is_some() && self.dialog.box_register.frame_skin().is_none(),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
+            box_spaces: dialog_box.map_or(0, |b| b.5),
             picker_rows: picker.0,
             picker_glyphs: picker.1,
             crawl_live: crawl.is_some(),
@@ -2652,6 +2790,7 @@ impl World {
             f.contact_scan_cycles = Some(self.field_contact_scan_cycles());
         }
         let mut live_words = std::mem::take(&mut self.field_cost_scratch.borrow_mut().live_words);
+        let mut samples = std::mem::take(&mut self.field_cost_scratch.borrow_mut().samples);
         let (mut scratch, mut posed_verts, mut bones, mut bound_seen, mut zero_scale, mut scaled) = {
             let mut s = self.field_cost_scratch.borrow_mut();
             (
@@ -2743,6 +2882,7 @@ impl World {
                 f.decoration_quads += u32::from(d.quads);
                 f.decoration_lit += u32::from(d.lit);
                 f.decoration_groups += u32::from(d.mesh.groups);
+                f.decoration_group_extra += i32::from(d.mesh.group_extra);
                 for (k, n) in f.decoration_kinds.iter_mut().zip(d.mesh.kinds) {
                     *k += u32::from(n);
                 }
@@ -2902,6 +3042,7 @@ impl World {
                 gte: g,
                 bend,
                 turns: self.object_draw_turns(),
+                tints: self.object_draw_tints(),
                 moves: self.object_draw_displacements(),
                 scales: &scaled,
                 zero_scales: &zero_scale,
@@ -3070,7 +3211,8 @@ impl World {
             let Some([x, y, z]) = anchor else {
                 continue;
             };
-            if self.field_npc_culled(x as i16, z as i16) {
+            let (cx, cz) = self.npc_cull_position(slot, (x as i16, z as i16));
+            if self.field_npc_culled(cx, cz) {
                 continue;
             }
             // The dispatcher's near reject on the actor's view depth
@@ -3125,8 +3267,9 @@ impl World {
                 f.npc_static_cycles += super::field_frame_units::placed_static_arm_cycles(
                     actor_box_probe(g, at, 0),
                     render_scale,
-                    false,
+                    0,
                 );
+                f.actor_extra_cycles += super::field_frame_units::static_light_cycles(m);
                 f.npc_static_models += 1;
                 f.npc_static_objects += u32::from(m.objects);
             } else {
@@ -3138,6 +3281,12 @@ impl World {
                 .iter()
                 .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
                 .map_or(0, |c| c.ctx.flags);
+            if !static_arm {
+                f.actor_extra_cycles += super::field_frame_units::model_setup_extra_cycles(
+                    flags | super::drop_shadow_render::PLACEMENT_CLASS_BIT,
+                    render_scale,
+                );
+            }
             f.model_shadows += u32::from(
                 !static_arm
                     && legaia_render_kernels::drop_shadow::casts_shadow(
@@ -3190,6 +3339,7 @@ impl World {
             }
             f.npc_objects += u32::from(m.objects);
             f.npc_groups += u32::from(m.groups);
+            f.actor_extra_cycles += i32::from(m.group_extra);
             if self.toggles.field_cost_counted_paths && !static_arm {
                 f.model_path_cycles += super::field_frame_units::model_path_cycles(
                     m,
@@ -3204,9 +3354,14 @@ impl World {
                 && let Some(c) = self.npcs.clip_players.get(&slot)
             {
                 c.drawn_pose_into(None, &mut bones);
+                c.sampler_cycles_into(None, &mut samples);
                 f.npc_path_objects += u32::from(m.objects);
+                if c.step_gate().0 {
+                    f.blended_objects += u32::from(m.objects);
+                }
                 f.npc_object_path_cycles += super::field_frame_units::object_path_cycles(
                     c.step_gate().0,
+                    &samples,
                     &bones,
                     usize::from(m.objects),
                 );
@@ -3258,6 +3413,7 @@ impl World {
                     [pitch, yaw, roll],
                 )
                 .scaled(render_scale)
+                .mode(colour >> 24)
                 .bent(bend);
                 // The mesh as the hosts draw it: cut to its clip's bone
                 // count, each object posed at the live clip (the world's clip
@@ -3335,8 +3491,36 @@ impl World {
                 f.npc_models += 1;
                 f.npc_objects += u32::from(m.objects);
                 f.npc_groups += u32::from(m.groups);
+                f.actor_extra_cycles += i32::from(m.group_extra)
+                    + super::field_frame_units::model_setup_extra_cycles(
+                        a.move_state.flags,
+                        a.move_state.field_72,
+                    );
                 if self.toggles.field_cost_counted_paths {
                     f.model_path_cycles += super::field_frame_units::model_path_cycles(&m, -1);
+                    // The frozen pose goes through the frame blender as the
+                    // source's live one does.
+                    samples.clear();
+                    let blend = match a.clone_of {
+                        Some(crate::world::EasedMoveTarget::Placement(slot)) => {
+                            let clip = self.npcs.clip_players.get(&slot);
+                            if let Some(c) = clip {
+                                c.sampler_cycles_into(Some(a.clone_pose.cursor), &mut samples);
+                            }
+                            clip.is_some_and(|c| c.step_gate().0)
+                        }
+                        _ => true,
+                    };
+                    f.npc_path_objects += u32::from(m.objects);
+                    if blend {
+                        f.blended_objects += u32::from(m.objects);
+                    }
+                    f.npc_object_path_cycles += super::field_frame_units::object_path_cycles(
+                        blend,
+                        &samples,
+                        &a.clone_pose.bones,
+                        usize::from(m.objects),
+                    );
                 }
                 // The clone's fade fraction is its `+0x78` (the tick
                 // `FUN_801D820C` adds the rate to it every frame), which the
@@ -3436,6 +3620,24 @@ impl World {
             .iter()
             .filter(|c| c.is_live() && c.ctx.move_substate == 1)
             .count() as u32;
+        if self.toggles.field_cost_counted_paths {
+            f.camera_mover_axes = self.locomotion.camera_mover_axes;
+            f.motion_legs = self.field_motion_legs();
+            f.part_halt_cycles = self.part_halt_cycles();
+            f.part_vm_extra_cycles = self
+                .ambient
+                .fx
+                .iter()
+                .filter(|p| !p.finished && p.last_vm_ops > 0 && self.part_enters_vm(p))
+                .map(|p| {
+                    super::field_frame_units::part_vm_extra_cycles(
+                        p.state.move_substate == 4,
+                        p.last_vm_ops,
+                        p.last_vm_cycles,
+                    )
+                })
+                .sum();
+        }
         for p in self.ambient.fx.iter().filter(|p| !p.finished) {
             let s = &p.state;
             let enters = self.part_enters_vm(p);
@@ -3496,8 +3698,16 @@ impl World {
                     .as_ref()
                     .is_none_or(|p| p.active_blends());
                 let objects = f.player.map_or(0, |m| usize::from(m.objects));
+                samples.clear();
+                if let Some(p) = self.locomotion.player_anim.as_ref() {
+                    p.active_sampler_cycles_into(&mut samples);
+                }
+                if blends {
+                    f.blended_objects += objects as u32;
+                }
                 Some(super::field_frame_units::object_path_cycles(
                     blends,
+                    &samples,
                     &pose.bone_outputs,
                     objects,
                 ))
@@ -3552,9 +3762,11 @@ impl World {
                     && !f.player_clipped
             })
         {
-            f.model_shadows += u32::from(legaia_render_kernels::drop_shadow::casts_shadow(
-                a.move_state.flags | super::drop_shadow_render::PARTY_CLASS_BIT,
-            ));
+            let flags = a.move_state.flags | super::drop_shadow_render::PARTY_CLASS_BIT;
+            f.actor_extra_cycles +=
+                super::field_frame_units::model_setup_extra_cycles(flags, 0x1000)
+                    + f.player.map_or(0, |m| i32::from(m.group_extra));
+            f.model_shadows += u32::from(legaia_render_kernels::drop_shadow::casts_shadow(flags));
             if f.player_cued {
                 f.cued_objects += f.player.map_or(0, |m| u32::from(m.objects));
             }
@@ -3759,7 +3971,15 @@ impl World {
                                 super::field_frame_units::SPAWNED_PART_RADIUS,
                             );
                             if self.toggles.field_cost_counted_paths {
-                                let leaf = t.sprite_quad_cycles(q.verts, q.gouraud);
+                                let mode = st.field_74 >> 24;
+                                let leaf = t.mode(mode).sprite_quad_cycles(
+                                    q.verts,
+                                    q.gouraud,
+                                    mode & 0x10 != 0,
+                                );
+                                f.actor_extra_cycles +=
+                                    super::field_frame_units::facing_cycles(st.field_52)
+                                        - super::field_frame_units::STATIC_ARM_FACING_CYCLES as i32;
                                 f.sprite_pathed_parts += 1;
                                 f.sprite_path_cycles +=
                                     super::field_frame_units::sprite_path_cycles(probe, leaf);
@@ -3786,9 +4006,8 @@ impl World {
             .iter()
             .filter(|p| !p.finished && p.state.move_substate == 5 && p.state.flags & 0xA == 0)
         {
-            let Some(m) = super::ambient::pack_slot_of_model_sel(p.model_sel)
-                .and_then(|i| table.part_meshes.get(i))
-            else {
+            let pack_slot = super::ambient::pack_slot_of_model_sel(p.model_sel);
+            let Some(m) = pack_slot.and_then(|i| table.part_meshes.get(i)) else {
                 continue;
             };
             // The near reject ahead of the model draw, on the part's origin:
@@ -3802,6 +4021,45 @@ impl World {
                 })
             {
                 f.mesh_near_parts += 1;
+                continue;
+            }
+            // The static arm again, its primitives by their leaves.
+            if self.toggles.field_cost_counted_paths
+                && self.toggles.field_cost_exact_paths
+                && let Some(g) = outcome_gte.as_ref()
+                && let Some(geom) = pack_slot.and_then(|i| table.part_geoms.get(i))
+            {
+                use super::field_deco_outcomes::{DecoTransform, price_decoration};
+                use super::field_frame_units::{
+                    SPAWNED_PART_RADIUS, mesh_part_draw_cycles, placed_static_arm_cycles,
+                };
+                let st = &p.state;
+                let at = [st.world_x, st.world_y, st.world_z];
+                let turn = [st.render_24, st.render_26, st.render_28].map(|a| a as u16);
+                let mode = st.field_74 >> 24;
+                let t = if st.field_52 & 0x780 != 0 {
+                    DecoTransform::facing(g, at.map(i32::from), turn)
+                } else {
+                    DecoTransform::new(g, at.map(i32::from), turn)
+                }
+                .scaled(st.field_72)
+                .mode(mode)
+                .bent(bend);
+                let (c, _) = price_decoration(
+                    geom,
+                    &t,
+                    mode != 0,
+                    mode & 0x40 != 0,
+                    Some(mode & 0x10 != 0),
+                    &mut scratch,
+                );
+                f.mesh_part_path_cycles += placed_static_arm_cycles(
+                    actor_box_probe(g, at, SPAWNED_PART_RADIUS),
+                    st.field_72,
+                    st.field_52,
+                ) + mesh_part_draw_cycles(m, mode != 0)
+                    + (c / 10) as u32;
+                f.mesh_part_paths += u32::from(m.objects);
                 continue;
             }
             f.mesh_parts += 1;
@@ -3869,11 +4127,23 @@ impl World {
                 f.default_arm_column_parts += 1;
                 f.default_arm_column_packets += n;
                 f.default_arm_columns += columns;
+                f.default_arm_column_extra_cycles +=
+                    super::field_frame_units::default_arm_column_extra_cycles(
+                        n,
+                        columns,
+                        p.state.field_74 & 0x1000_0000 != 0,
+                    );
                 if self.toggles.field_cost_static_arm_paths {
                     let st = &p.state;
                     f.static_arm_paths = true;
+                    f.default_arm_saved_columns += 2 * columns;
                     f.default_arm_column_scaled_parts += u32::from(st.field_72 != 0x1000);
-                    f.default_arm_column_facing_parts += u32::from(st.field_52 & 0x780 != 0);
+                    if st.field_52 & 0x780 != 0 {
+                        f.default_arm_column_facing_parts += 1;
+                        f.actor_extra_cycles +=
+                            super::field_frame_units::facing_cycles(st.field_52)
+                                - super::field_frame_units::STATIC_ARM_FACING_CYCLES as i32;
+                    }
                     if let Some(g) = gte.as_ref() {
                         let at = [st.world_x, st.world_y, st.world_z];
                         f.default_arm_column_probe_cycles += actor_box_probe(
@@ -3889,6 +4159,11 @@ impl World {
                             - super::field_frame_units::ONSCREEN_PROBE_RING_CYCLES;
                     }
                 }
+            }
+            if textured || columns == 0 {
+                f.default_arm_saved_columns += n;
+            } else if near {
+                f.default_arm_saved_columns += 2 * columns;
             }
             if near {
                 f.default_arm_near_parts += 1;
@@ -3916,10 +4191,76 @@ impl World {
             zero_scale,
             scaled,
             live_words,
+            samples,
             ground_row,
             sweep,
         };
         Some(f)
+    }
+
+    /// Where the cull tested placement `slot`, now at `at`: its tick
+    /// `FUN_8003BC08` calls `FUN_801D79E8` (`0x8003BC34`) ahead of the walk
+    /// that moves it, so a frame priced after the tick asks for the position
+    /// before the step. An actor `son_doman` walks into the window at vsync
+    /// `2671` draws on the next frame. A move past a tile is a seat a script
+    /// made before the actor's own tick, tested where it landed.
+    ///
+    /// REF: FUN_8003BC08, FUN_801D79E8
+    fn npc_cull_position(&self, slot: u8, at: (i16, i16)) -> (i16, i16) {
+        let near = |a: i16, b: i16| (i32::from(a) - i32::from(b)).abs() <= 0x80;
+        self.npcs
+            .priced_positions
+            .get(&slot)
+            .copied()
+            .filter(|p| self.field_cost_repricing && near(p.0, at.0) && near(p.1, at.1))
+            .unwrap_or(at)
+    }
+
+    /// The scripted legs `FUN_8003774C` steps on their actors' own ticks: the
+    /// compass walks and walks to a tile, and the turns.
+    ///
+    /// REF: FUN_8003774C, FUN_8003BC08
+    fn field_motion_legs(&self) -> (u32, u32) {
+        let n = &self.npcs;
+        let mut walks = n.glide_legs.len() + n.motions.len();
+        let mut turns = n.rotate_legs.len() + n.face_legs.len();
+        for tl in self
+            .cutscene
+            .timeline
+            .iter()
+            .chain(&self.field_vm.helper_contexts)
+        {
+            walks += tl.npc_glides.len() + usize::from(tl.player_glide.is_some());
+            turns += tl.npc_faces.len() + usize::from(tl.player_face.is_some());
+        }
+        (walks as u32, turns as u32)
+    }
+
+    /// What the parts past their halt cost the frame's tick pass. A frame
+    /// priced after its own tick finds the part its tick halted unmarked, the
+    /// one its walk marked with [`HALT_SEEN_FLAG`](super::ambient::HALT_SEEN_FLAG)
+    /// up, and the freed ones gone from the list.
+    ///
+    /// REF: FUN_8002519C, FUN_80021DF4
+    fn part_halt_cycles(&self) -> u32 {
+        use super::field_frame_units as units;
+        let halted = self.ambient.fx.iter().filter(|p| p.finished).map(|p| {
+            let marked = p.state.flags & super::ambient::HALT_SEEN_FLAG != 0;
+            match (marked, self.field_cost_repricing) {
+                (true, true) | (false, false) => units::PART_MARK_CYCLES,
+                (true, false) => units::PART_FREE_CYCLES,
+                (false, true) => units::part_halting_tick_cycles(
+                    p.state.move_substate == 4,
+                    p.last_vm_ops.max(1),
+                ),
+            }
+        });
+        let freed = if self.field_cost_repricing {
+            self.ambient.torn_down * units::PART_FREE_CYCLES
+        } else {
+            0
+        };
+        halted.sum::<u32>() + freed
     }
 
     /// Whether the frame's tick runs part `p`'s move VM: its wait runs out on
@@ -4073,6 +4414,7 @@ impl LiveModelCost {
             lit: sum(&m.kinds[..4], 0, 1),
             mesh: *m,
             geom: None,
+            posed_geom: None,
             ..*p
         }
     }
@@ -4092,6 +4434,7 @@ pub struct FieldCostScratch {
     pub zero_scale: Vec<usize>,
     pub scaled: Vec<usize>,
     pub live_words: Vec<(usize, u16, u32)>,
+    pub samples: Vec<u32>,
     /// A row of the overworld ground's transformed corners.
     pub ground_row: Vec<(i32, i32, i32)>,
     /// The last sweep's totals under the view they were taken in.
@@ -4176,7 +4519,7 @@ mod tests {
         assert_eq!((press.0, press.1, press.3), (1, 2, false));
         for _ in 0..4 {
             w.dialog.step_pager_rest(2);
-            assert_eq!(w.field_cost_dialog_box(), Some((0, 0, false, false, 0)));
+            assert_eq!(w.field_cost_dialog_box(), Some((0, 0, false, false, 0, 0)));
         }
         w.dialog.step_pager_rest(2);
         assert!(w.field_cost_dialog_box().is_none());
@@ -4219,7 +4562,7 @@ mod tests {
                 radius: 0,
                 posed: false,
                 near_exempt: false,
-                facing: false,
+                facing: 0,
                 window: None,
                 object: None,
                 bind: None,
@@ -4239,7 +4582,9 @@ mod tests {
             npc_prims_through: Vec::new(),
             player: None,
             part_meshes: Vec::new(),
+            part_geoms: Vec::new(),
             decoration_geoms: Vec::new(),
+            prop_clips: None,
             posed_geoms: Vec::new(),
             npc_posed: Vec::new(),
             player_posed: None,
@@ -4281,7 +4626,7 @@ mod tests {
                 verts: 30,
                 groups: 4,
                 kinds,
-                lit_objects: 0,
+                ..Default::default()
             }],
             npc_spawns: vec![(4160, 11840)],
             ..FieldCostTable::default()
@@ -4321,7 +4666,7 @@ mod tests {
             verts: 200,
             groups: 40,
             kinds: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 380, 0],
-            lit_objects: 0,
+            ..Default::default()
         };
         let drawn = FieldFrameFeatures {
             player: Some(mesh),
@@ -4380,7 +4725,7 @@ mod tests {
                 verts: 10,
                 groups: 1,
                 kinds,
-                lit_objects: 0,
+                ..Default::default()
             }],
             npc_spawns: vec![(4160, 11840)],
             ..FieldCostTable::default()
@@ -4454,7 +4799,7 @@ mod tests {
             radius: 0,
             posed: false,
             near_exempt: false,
-            facing: false,
+            facing: 0,
             window: None,
             object: None,
             bind: None,
@@ -4500,7 +4845,7 @@ mod tests {
         // `+0x52 & 0x20` exempts it.
         let exempt = CostPlaced {
             near_exempt: true,
-            facing: false,
+            facing: 0,
             ..placed(1408, 0, 960, 91)
         };
         assert!(!placed_near_rejected(&exempt, &g));
