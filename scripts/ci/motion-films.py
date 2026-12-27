@@ -400,7 +400,8 @@ def main():
     ap.add_argument("--only", default="", help="film names, comma separated")
     ap.add_argument("--record", action="store_true", help="film retail's side where no recording stands, and stop")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
-    ap.add_argument("--set", type=Path, default=SET, help="another film list, scored without the baseline")
+    ap.add_argument("--set", type=Path, default=SET, help="another film list; --check needs its --baseline too")
+    ap.add_argument("--baseline", type=Path, default=BASELINE, help="the set's committed baseline")
     ap.add_argument("--retail", type=Path, default=RETAIL, help="the recordings' directory")
     ap.add_argument("--out", type=Path, default=REPO / "captures/motion-films")
     ap.add_argument("--no-engine", action="store_true", help="score the engine frames of the last run (--keep)")
@@ -426,9 +427,9 @@ def main():
             print(f"{f['name']}: {len(table(a.retail / f['name'] / 'passes.csv'))} retail passes", flush=True)
     if a.record:
         return 0
-    if a.check and a.set != SET:
-        raise SystemExit("--check holds the committed set to its baseline: another --set is a measurement")
-    if a.check and not (BASELINE.exists() and a.retail.exists()):
+    if a.check and (a.set != SET) != (a.baseline != BASELINE):
+        raise SystemExit("--check holds a set to its own baseline: pass --set and --baseline together")
+    if a.check and not (a.baseline.exists() and a.retail.exists()):
         print("[skip] motion-films: no committed baseline or no recording on this machine")
         return 0
     scores = {}
@@ -453,7 +454,7 @@ def main():
     if a.propose:
         a.propose.write_text(json.dumps({"films": scores}, indent=1, sort_keys=True) + "\n")
     if a.check:
-        base = json.loads(BASELINE.read_text())["films"]
+        base = json.loads(a.baseline.read_text())["films"]
         bad = problems(scores, {k: v for k, v in base.items() if not only or k in only})
         for b in bad:
             print(f"  {b}")

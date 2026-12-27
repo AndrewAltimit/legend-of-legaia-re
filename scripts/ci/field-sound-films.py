@@ -279,8 +279,8 @@ def main():
     ap.add_argument("--bless", action="store_true", help="write the committed baseline (the better of it and the measurement)")
     ap.add_argument("--play-cost", action="store_true",
                     help="run the frame-cost model on its own price, as play does, instead of anchored on the "
-                         "state's measured frames; the committed baselines hold the anchored runs, so only "
-                         "--propose takes it with them")
+                         "state's measured frames; the cutscene baseline holds this run, the others "
+                         "the anchored one")
     ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()

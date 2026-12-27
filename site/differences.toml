@@ -23,24 +23,6 @@
 
 [[recording]]
 measure = "battle"
-id = "chitei2_cort_shield_mushura_hit_m180"
-title = "Cort behind his Mystic Shield, hit by the Mushura summon"
-known = "The shield's bands of colour are drawn one scroll step away from the original's."
-
-[[recording]]
-measure = "battle"
-id = "chitei2_cort_shield_swordie_hit_m180"
-title = "Cort behind his Mystic Shield, hit by the Swordie summon"
-known = "The shield's bands of colour are one scroll step off, and the message line reads differently."
-
-[[recording]]
-measure = "battle"
-id = "chitei2_cort_shield_theeder_hit_m180"
-title = "Cort behind his Mystic Shield, hit by the Theeder summon"
-known = "The shield's bands of colour are drawn one scroll step away from the original's."
-
-[[recording]]
-measure = "battle"
 id = "gaza2_card_pre_neo_star_slash__A6"
 title = "Gaza's Neo Star Slash"
 
@@ -164,12 +146,6 @@ measure = "stills"
 id = "cort_evolved_ultra_charge_mid_cast"
 title = "Cort's Ultra Charge"
 
-[[recording]]
-measure = "stills"
-id = "koin1_coin_counter_open_retail"
-title = "The casino's coin counter opening"
-known = "The port shows the party's status readout for a moment after the clerk starts to talk. The original has already hidden it."
-
 # --- the largest gaps ---------------------------------------------------------------------------
 
 [[gap]]
@@ -187,18 +163,10 @@ href = "subsystems/cutscene.html"
 link = "How cutscenes work"
 
 [[gap]]
-measure = "battle"
-ids = ["chitei2_cort_shield_mushura_hit_m180", "chitei2_cort_shield_swordie_hit_m180", "chitei2_cort_shield_theeder_hit_m180"]
-title = "Cort's Mystic Shield"
-text = "The shield's moving bands of colour are drawn one step off when a summon hits it."
-href = "tooling/score-distribution.html#battle"
-link = "The recordings"
-
-[[gap]]
 measure = "motion"
 ids = ["baka_payout", "baka_lose"]
 title = "Baka Fighter"
-text = "The recordings of whole duels have pictures that differ for most of their length. No cause has been recorded."
+text = "Most frames of the recorded duels match the original exactly. Those left differ in a small part of the picture, except for a few that differ over most of it."
 href = "tooling/score-distribution.html#motion"
 link = "The recordings"
 

@@ -752,11 +752,10 @@ agrees for `77` of `142` entries and `stone_field_route_walk` for `83` of `100`;
 agree to their end.
 
 The sound films run with the anchor. `field-sound-films.py --play-cost` runs them with the cost of
-normal play. Use it with `--propose` and not with `--check`, because the committed sound baselines
-come from runs with the anchor. For the door and cutscene films, the cost of normal play is closer
-to retail: the rows that are a vsync worse with the anchor reach their baseline without it. The
-field films are the exception, because the widest cue gap of `kor5_raise` is larger with the cost of
-normal play.
+normal play. The cutscene sound baseline comes from such a run, so its check takes the option. The
+field and door sound baselines come from runs with the anchor: use the option there with `--propose`
+and not with `--check`. For the door films too the cost of normal play is closer to retail. For the
+field films it is not, because the widest cue gap of `kor5_raise` grows with it.
 
 The cutscene films run without an anchor, with the same cost as in normal play
 (`LEGAIA_RC_NO_COST_ANCHOR=1`). `cutscene-films.py --state-anchor` uses the state's anchor again.

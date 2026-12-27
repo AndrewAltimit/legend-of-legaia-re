@@ -2,10 +2,11 @@
 # pixel for pixel like it. A door from each overworld and dungeon with the arrival behind it (place-name plate,
 # exit and entry fades, the mist), the player stood on the door's tile at vsync 20 on both sides; `w_` walks in.
 # `map03_son` in full is the Soren flight. Then the menu's two warps, incense, a lift, the cart and a quiz.
-# Retail's side is cached under captures/film-retail/uncompared/<name>/ and there is no baseline:
+# Retail's side is cached under captures/film-retail/uncompared/<name>/ (`--cues` compares the sounds instead):
 #
 #   scripts/ci/motion-films.py --set scripts/ci/film-sets/entrances.txt \
-#       --retail captures/film-retail/uncompared --out target/entrance-films --cues
+#       --baseline scripts/ci/entrance-films-baseline.json \
+#       --retail captures/film-retail/uncompared --out target/entrance-films --check
 #
 # The pass the player is stood on scores low on both sides of the seat. The line format is motion.txt's.
 #
