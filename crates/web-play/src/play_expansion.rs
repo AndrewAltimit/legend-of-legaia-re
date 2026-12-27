@@ -563,6 +563,11 @@ impl LegaiaRuntime {
             .as_ref()
             .map(|s| s.name.clone())
             .unwrap_or_default();
+        // A picked map moves the picker party's Ra-Seru to its place in the
+        // story, as a picked scene does.
+        if seat.is_none() {
+            host.world.fit_picker_ra_seru(&base);
+        }
         let preset = host.world.expansion.map.as_ref().map(|m| m.def.camera);
         self.scene_host.camera_mut().reset_for_scene_entry();
         if let Some(distance) = preset.and_then(camera_distance) {

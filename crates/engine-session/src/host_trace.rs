@@ -72,8 +72,10 @@ pub struct HostTraceFrame {
     /// System flags, the story bitmap, the scratch flag word and the region
     /// mask.
     pub flags: u64,
-    /// Roster records, active party, leader and money.
-    pub party: u64,
+    /// The active party, the leader and the money, then one line a roster
+    /// record: its extra Goods slots and a digest of each 64 bytes, so a
+    /// difference names the record and the run of bytes it is in.
+    pub party: Vec<String>,
     /// The item bag.
     pub bag: u64,
     /// The open dialog request's text id, whether an inline dialogue runner
@@ -237,7 +239,19 @@ pub fn sample<S: AudioSink>(session: &BootSession<S>) -> HostTraceFrame {
     };
     let party = {
         let p = &world.party;
-        debug_digest(&(&p.roster, &p.active_party, p.party_leader_slot, p.money))
+        let head = format!(
+            "active {:?} leader {:?} money {}",
+            p.active_party, p.party_leader_slot, p.money
+        );
+        let records = p.roster.members.iter().enumerate().map(|(i, m)| {
+            let runs: Vec<String> = m
+                .raw
+                .chunks(64)
+                .map(|c| format!("{:04x}", digest(&c) as u16))
+                .collect();
+            format!("record {i}: {:?} {}", m.extra_goods, runs.join(" "))
+        });
+        std::iter::once(head).chain(records).collect()
     };
     HostTraceFrame {
         frames: session.frames,

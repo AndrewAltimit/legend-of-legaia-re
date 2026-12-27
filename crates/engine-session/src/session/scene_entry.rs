@@ -288,6 +288,11 @@ impl<S: AudioSink> BootSession<S> {
             .map(|s| s.name.clone())
             .unwrap_or_default();
         let world = &mut self.host.world;
+        // A second pick in one session keeps the party and moves its Ra-Seru
+        // to the new map's place in the story.
+        if seat.is_none() {
+            world.fit_picker_ra_seru(&base);
+        }
         world.arm_live_loop(&base, &opts.to_live_loop_opts());
         if let Some(distance) = self.host.world.expansion.map.as_ref().and_then(|m| {
             use legaia_engine_camera::camera_distance::CameraDistance;

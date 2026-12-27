@@ -164,7 +164,7 @@ fn digest(rt: &LegaiaRuntime) -> Vec<(&'static str, String)> {
         ("actors", format!("{:?}", t.actors)),
         ("camera", format!("{:?}", t.cam)),
         ("flags", t.flags.to_string()),
-        ("party", t.party.to_string()),
+        ("party", t.party.join("\n")),
         ("bag", t.bag.to_string()),
         ("action context", t.battle.to_string()),
         ("seats", seats.join("\n")),

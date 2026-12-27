@@ -33,6 +33,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use legaia_actor_formats::monster_archive;
+use legaia_engine_battle::spells::SpellOutcome;
 use legaia_engine_cheats::cheats::{PlayerCheat, WorldCheats};
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::expansion_map::tile_centre_world;
@@ -1081,13 +1082,20 @@ fn fight(run: &mut Run, map: &str, boss: &str, level: u8) -> (bool, u32) {
             let round = u32::from(w.expansion.battle.boss_round);
             if round != rounds {
                 rounds = round;
-                let worst = w.actors[..3]
-                    .iter_mut()
-                    .map(|a| &mut a.battle)
-                    .min_by_key(|b| u32::from(b.hp) * 100 / u32::from(b.max_hp.max(1)))
+                let (target, hp, max) = (0u8..3)
+                    .map(|k| {
+                        let b = &w.actors[usize::from(k)].battle;
+                        (k, b.hp, b.max_hp)
+                    })
+                    .min_by_key(|&(_, hp, max)| u32::from(hp) * 100 / u32::from(max.max(1)))
                     .unwrap();
-                if u32::from(worst.hp) * 100 < u32::from(worst.max_hp) * 45 {
-                    worst.hp = worst.max_hp;
+                // Through the item's own outcome: HP alone would leave a
+                // fallen member out of the turn order.
+                if hp == 0 {
+                    w.fold_spell_outcome(SpellOutcome::Revive { target, hp: max });
+                } else if u32::from(hp) * 100 < u32::from(max) * 45 {
+                    let amount = max - hp;
+                    w.fold_spell_outcome(SpellOutcome::Heal { target, amount });
                 }
             }
         } else if seen {
@@ -1122,7 +1130,8 @@ fn fight(run: &mut Run, map: &str, boss: &str, level: u8) -> (bool, u32) {
 }
 
 /// Every keeper can be beaten at the level its quest asks for by a party in
-/// full gear that only attacks and heals, and none falls in a few rounds.
+/// full gear that only attacks and heals, and none falls in a few rounds or
+/// takes an evening.
 #[test]
 fn a_geared_party_that_heals_beats_every_keeper() {
     let mut failures = Vec::new();
@@ -1141,7 +1150,7 @@ fn a_geared_party_that_heals_beats_every_keeper() {
         };
         let (won, rounds) = fight(&mut run, map, boss, level);
         eprintln!("{boss} at level {level}: won {won} in {rounds} rounds");
-        if !won || rounds < 8 {
+        if !won || !(8..=32).contains(&rounds) {
             failures.push(format!("{boss}: won {won} in {rounds} rounds"));
         }
     }
