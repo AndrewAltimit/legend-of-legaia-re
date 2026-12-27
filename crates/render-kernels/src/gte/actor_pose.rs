@@ -324,6 +324,25 @@ impl ActorGtePlace {
         })
     }
 
+    /// [`Self::bones_at`] at render scale `1.0` for a body whose eye-space
+    /// translation is `tr` (its node's stored `+0x2C..+0x34`) and not its
+    /// position's under this view.
+    pub fn bones_at_eye(
+        &self,
+        tr: [i32; 3],
+        angles: [u16; 3],
+        bones: &[([i16; 3], [i16; 3])],
+    ) -> Vec<ActorGteBone> {
+        let [x, y, z] = angles.map(|a| a as i16);
+        let rot = self
+            .gte
+            .rot
+            .mul(&crate::battle_intro::euler_rot_psx((x, y, z)));
+        let mut out = Vec::with_capacity(bones.len());
+        pose_bones_into(&rot, tr, bones, &mut out);
+        out
+    }
+
     /// The eye-space translation of a body at world position `pos` (raw, Y
     /// down): the node's `+0x2C..+0x34` ([`actor_eye_translation`]).
     pub fn eye_translation(&self, pos: [f32; 3]) -> [i32; 3] {

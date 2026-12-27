@@ -112,6 +112,7 @@ impl BakaFight {
     /// PORT: FUN_801d3f44
     pub(super) fn combat_tick(&mut self, slot: usize, frame_step: i32) {
         let other = slot ^ 1;
+        self.disc_at[slot] = self.fighter_position(slot);
         let pad = std::mem::take(&mut self.pad_attack[slot]);
         let live = self.cabinet.state() == crate::baka_cabinet::ST_DUEL;
         if !live || self.f[slot].committed {

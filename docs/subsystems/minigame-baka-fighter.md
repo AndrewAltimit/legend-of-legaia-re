@@ -723,6 +723,8 @@ The floor lies on the emitter's own plane. Each lattice X is loaded as a sign-ex
 
 Port: `BakaDuelScene::push_floor` seats each vertex on that plane. With the battle host's one-unit offset (`battle_backdrop::GRID_PLANE_Y`) the two far tile rows were drawn a scanline too low, and every texel under the glow fan was a neighbour's. On the correct plane the two player-select stills match `.939` and `.932` of retail's pixels; the remaining differences are the fighters' poses and their shadows. Grade `disassembly` + `capture`.
 
+The corners are the grid's own coordinates (`0x801CEC70..0x801CECB8`) under the view's `TR`, which already holds the camera's focus. The field's ground emitter instead subtracts the focus first and uses the eye words. With the focus at `0` the two agree; at `-64`, where the win pose settles, they round a corner a unit apart, which moves some floor corners by a pixel and shades others one level darker. Port: `BakaDuelScene::cue_floor` in PSX mode. *(disassembly + capture: the floor packets of a state saved in the win pose)*
+
 The emitter's per-vertex colour is the `DPCS` depth cue the battle grid uses: `IR0 = SZ >> 2` (`0x801CEEC4..0x801CEF4C`, the `mtc2` unclamped) from the scratch colour word the epilogue stores (`0x801D1FCC`: `0x8007B7B0 = 0xE0E0E0`) toward the GTE's far colour.
 
 The floor fades toward black. The epilogue calls `SetFarColor(0x20, 0x20, 0x20)` (`jal 0x8005B7D8` at `0x801D1FE0`), but the glow disc drawn after it (`jal 0x801D6BB8` at `0x801D20AC`) reaches `FUN_80043390` with the flag word `0x99000000` and `a2 = 1`. That routine loads the word's low three bytes `<< 4` into the far-colour registers (`ctc2` at `0x800434C8..0x800434D0`) and restores only `ZSF3` / `ZSF4` on the way out, so the floor emitter (`jal 0x801CEB84` at `0x801D20D8`) cues toward `0`. Every path that draws the floor draws the glow first (`0x801D2090..0x801D20AC`).
@@ -755,6 +757,8 @@ Both browser export sets flatten the surface through one reader (the `duel_surfa
 
 Retail builds the frame's view twice. The cabinet runs its state's arm, eases the damage push, builds the view (`jal 0x800172C0` at `0x801D2074`) and draws the floor, glow, walls and HUD under it. The rest of the pool then ticks: the combat ticks, which draw the shadow discs and the afterimage's ghosts under that same view, and the camera's glide actor, which moves the globals. The frame driver `FUN_80016444` rebuilds the view (`0x80016670`) before it draws the pooled actors, so the fighters, the lineup and the impact parts are drawn with the moved camera, one glide step ahead of the arena.
 
+A blow moves both fighters `0x20` in the round SM, which the pool runs between the two combat ticks. The player's shadow is drawn before the move and the opponent's after it, so on that frame the player's shadow stands one push behind him. Port: `BakaFight::disc_position`, in the retail-exact placement only. *(disassembly + capture: the disc call's position at `0x801D6BB8`)*
+
 The port latches the cabinet's view (`DuelCamera::latch`, `DuelCamera::view`) and poses the actors with the globals as they are after the glide (`DuelCamera::actor_view`). The duel surface is one buffer under one camera, so it puts an actor's vertices where the arena's camera shows the points the actors' view gives them (`ActorStage`). **Confirmed** (disassembly; the `baka` [picture film](../tooling/walk-film.md#picture-films)).
 
 A struck fighter shows the first frame of its own attack for the one frame of the blow. The clip selector `FUN_800204F8` binds the clip pointer `+0x4C` in the fighter's tick, and the round SM's hit store of `+0x5C` (`0x801D3C70`) follows it, so the draw still reads the old clip. Port: `FighterMotion::drawn_record`.
@@ -785,6 +789,8 @@ The four templates are move-VM records in the overlay's rodata.
 
   The mesh's spikes grow out of it through a vertex morph. Op `0x0A` arms lane 0 on VDF sub-entry `0` at the rate `(0x155 * DAT_1F80037D) >> 3`, and the draw walk stages the summed offsets into the object (`FUN_8001ADA4` through `FUN_8001C604`). The VDF pack is asset type `7` of PROT 1203. Without the morph the spikes are hidden inside the flash.
 
+Op `0x08` ends a part by raising `0x8` in its flags, and the draw walk skips a node with `+0x10 & 0xA` (`0x8001AE54`), so a part draws nothing on the tick that halts it.
+
 The part tick runs at `DAT_1F800393 * DAT_1F80037D`. In the duel the second factor is the rate divisor that the special halves, so a special's impact plays in slow motion like the fighters.
 
 Port: `engine-minigames::baka_fighter_chrome::impact_effect_pair` for the placement; the parts are `engine-minigames::baka_impact_fx` (seat, tick, `FUN_8002A5A4`'s quad build, the colour word), spawned from `BakaFight`'s booking arms and drawn by the duel surface.
@@ -798,13 +804,16 @@ Each pass sets the cursor back another `0x30` (three frames) and draws the actor
 
 `+0x78` is the depth-cue level `FUN_8001B964` hands its colour-blend call with the colour word `+0x74` (`lw a1,0x74(s0); lhu a2,0x78(s0)` at `0x8001BC7C`) and not a yaw. The passes draw two ghosts of the same clip, three and six frames behind the cursor, darkened by a half and by three quarters, and sorted behind the fighter.
 
-The body reads `s5` without ever writing it: the transform call `FUN_8003D344(s5 + 0x14, s5 + 0x2c)` uses the value that the caller left in the register (visible in the disassembly; Ghidra renders it `unaff_s5`). The port takes no such argument.
+The body reads `s5` without ever writing it: the transform call `FUN_8003D344(s5 + 0x14, s5 + 0x2c)` uses the value that the caller left in the register (visible in the disassembly; Ghidra renders it `unaff_s5`), which is `0` in a live round. The call therefore never moves the ghost. `FUN_8001B964` draws it at the eye-space translation in its own `+0x2C..+0x34`, which the frame driver's draw walk stored a frame earlier: last frame's position under last frame's view, turned by this frame's rotation.
+Behind a steady or gliding camera the two agree. On the frame of a blow, and while the focus follows the push, the ghosts trail to one side. With the player at `-200` and `R11 = 23640`, `TRX = 128`, the ghost of the blow's own frame holds `-1027`, where his new `-168` gives `-842`. Port: `BakaFight::ghost_stand`, in the retail-exact placement only. *(disassembly + capture: the GTE registers at `0x801D4BE4`)*
 
 The colour word's mode byte `0x81` makes the ghosts translucent. `FUN_80043390` raises the packets' ABE bit from bit 31 and ORs ABR `1` (`B + F`) into their tpage, so each ghost is the thrower's texture at half, then a quarter, of its weight **added** over the frame - a faint glow that thins with distance from the body, not an opaque dark copy.
 
 A textured packet blends only where its texel has bit 15 set, and the files store the hair's and the jacket's palettes with it clear. The duel's entry routine raises the upload flag `_DAT_8007B998` ahead of its loads (`0x801CF060..0x801CF068`), and `FUN_800198E0` then sets bit 15 on every non-zero palette entry, as it does for the [Muscle Dome's pages](minigame-muscle-dome.md). Port: `muscle_dome::apply_upload_stp` on the duel's TIMs.
 
 **Lifetime.** The afterimage is its own pool actor, run by the pool walk `FUN_8002519C` every frame through `jalr actor[+0x0C]` like the round SM `FUN_801D3468`, so the round SM cannot pause it. The special's last strike decides the round, and the ghosts are still mid-clip then. They keep running through the round-over hold: the nearer ghost runs past the clip end and clears bit 0, the farther one three frames later, and the next frame's empty live mask retires the actor. The impact parts are pool actors too and run out the same way.
+
+The tick sets the clip's clamp bit (`+0x62 |= 8`, `0x801D4AC4..0x801D4AD0`), so a ghost on the clip's last keyframe holds it. Without the bit the sampler `FUN_8001BE80` blends the last keyframe toward the first.
 
 Port: `baka_fighter_chrome::{afterimage_pass, AfterimageActor}`, spawned by `BakaFight` and stepped with the impact parts by `BakaFight::tick_pool_actors` in every duel phase, a decided round included. If it were stepped only while the round is open, the ghosts would stay frozen for the whole hold. Every host draws the ghosts through the duel surface (`BakaDuelScene::push_ghost`): copies of the thrower's mesh under the colour word, the packet colour depth-cued toward black and every prim's TSB taking ABE and ABR `1`.
 

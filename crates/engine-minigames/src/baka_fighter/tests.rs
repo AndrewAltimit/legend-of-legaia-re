@@ -1859,3 +1859,27 @@ fn the_round_banner_clears_the_best_streak_and_the_choice_sheet_ends_slow_motion
     f.frame(0, 0, 0);
     assert_eq!(f.rate_divisor(), STRIKE_RATE_DIVISOR);
 }
+
+/// The round SM pushes both fighters between the two combat ticks: the
+/// player's disc has been drawn by then, the opponent's has not, and the
+/// ghosts stand by the frame before.
+#[test]
+fn a_blow_leaves_the_players_disc_and_ghosts_a_push_behind() {
+    let mut f = striking_fight(16, &[2], &[1, 3]);
+    assert!(f.choose(0, BakaAttack::B)); // B beats A: the player lands it
+    assert!(f.choose(1, BakaAttack::A));
+    for _ in 0..10 {
+        let before = [0, 1].map(|s| f.fighter_position(s)[0]);
+        f.tick(1);
+        if f.last_exchange().is_none() {
+            continue;
+        }
+        let now = [0, 1].map(|s| f.fighter_position(s)[0]);
+        assert_ne!(now, before);
+        assert_eq!(f.disc_position(0)[0], before[0]);
+        assert_eq!(f.disc_position(1)[0], now[1]);
+        assert_eq!(f.ghost_stand().unwrap().at.map(|p| p[0]), before);
+        return;
+    }
+    panic!("the strike lands");
+}

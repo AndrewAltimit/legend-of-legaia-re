@@ -419,6 +419,9 @@ pub struct BakaDuelScene {
     /// The view the pooled actors draw under and what carries it onto the
     /// frame's one camera.
     actor_stage: ActorStage,
+    /// The posed seat's ghosts' eye-space translation
+    /// ([`BakaFight::ghost_stand`]), PSX mode's.
+    ghost_eye: Option<[i32; 3]>,
     /// Each fighter's drop shadow (`FUN_801D6BB8` mode `0`).
     shadows: [Range<usize>; 2],
     walls: Vec<(Range<usize>, StagePlacement)>,
@@ -469,6 +472,7 @@ impl BakaDuelScene {
             glow: 0..0,
             gte: None,
             actor_stage: ActorStage::default(),
+            ghost_eye: None,
             shadows: [0..0, 0..0],
             walls: Vec::new(),
             posed: false,
@@ -1109,17 +1113,16 @@ impl BakaDuelScene {
     ) {
         let mut changed = false;
         // PSX mode: the emitter's own point, whose depth is the cue's `SZ`.
-        let ground = self.gte.map(|g| {
-            let view = camera.view();
-            (
-                g,
-                legaia_render_kernels::gte::GteDrawCamera::from_field_view(&view, 1.0),
-            )
-        });
+        // Its corners are the grid's own coordinates (`0x801CEC70..0x801CECB8`)
+        // under the view's `TR`, not the focus's as the field's ground hands
+        // them.
+        let ground = self
+            .gte
+            .map(|g| (g, g.bones_at([0.0; 3], [0; 3], 1.0, &[([0; 3], [0; 3])])[0]));
         for i in floor {
             let c = match &ground {
-                Some((g, cam)) => {
-                    let e = cam.ground_eye_point(self.base[i].map(|c| c.round() as i16));
+                Some((g, bone)) => {
+                    let e = bone.eye_point(self.base[i].map(|c| c.round() as i16));
                     self.positions[i] = g.world_of_eye(e);
                     floor_cue_colour(e[2].clamp(0, 0xFFFF))
                 }
@@ -1154,7 +1157,14 @@ impl BakaDuelScene {
             if fight.seat_retired(slot) || suppressed {
                 self.collapse(shadow);
             } else {
-                self.place_disc(shadow, fight.fighter_position(slot));
+                // Retail's placement keeps the ticks' order against the round
+                // SM's push; the clean one keeps a disc under its fighter.
+                let at = if self.gte.is_some() {
+                    fight.disc_position(slot)
+                } else {
+                    fight.fighter_position(slot)
+                };
+                self.place_disc(shadow, at);
             }
             let Some(asset) = assets
                 .fighters
@@ -1190,13 +1200,18 @@ impl BakaDuelScene {
             );
             self.tint_fighter(range, fight.fighter_colour(slot));
             let mut drawn = [false; 2];
+            self.ghost_eye = fight.ghost_stand().map(|s| {
+                legaia_render_kernels::gte::ActorGtePlace::new(&s.view).eye_translation(s.at[slot])
+            });
             for (owner, frame) in fight.afterimages() {
                 if *owner != slot {
                     continue;
                 }
                 for pass in frame.passes.iter().filter(|p| p.drawn) {
                     let k = (pass.bit & 1) as usize;
-                    let f = (i32::from(pass.cursor), m.hold);
+                    // Its tick sets the clip's clamp bit (`+0x62 |= 8`,
+                    // `0x801D4AC4..0x801D4AD0`): the last keyframe holds.
+                    let f = (i32::from(pass.cursor), true);
                     let range = self.ghost[slot][k].clone();
                     let rec = asset.first_record + bo::ACTION_SPECIAL;
                     self.pose_range(
@@ -1461,7 +1476,11 @@ impl BakaDuelScene {
                 })
                 .collect();
             if bones.len() == parts {
-                let bones = g.bones_at(origin, [0, yaw as u16, 0], 1.0, &bones);
+                let turn = [0, yaw as u16, 0];
+                let bones = match self.ghost_eye.filter(|_| pass == PosePass::Ghost) {
+                    Some(tr) => g.bones_at_eye(tr, turn, &bones),
+                    None => g.bones_at(origin, turn, 1.0, &bones),
+                };
                 for i in range {
                     let v = self.base[i].map(|c| c.round() as i16);
                     let bone = bones.get(self.object_ids[i] as usize);
