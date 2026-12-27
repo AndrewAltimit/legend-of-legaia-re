@@ -33,6 +33,11 @@ once the delay has expired, texture page `(rec[+0x28] >> 6) + 0x135` with `u = r
 `v = rec[+0x2A]`, corners `(u,v)..(u+8,v+8)`. Pages `0x135..=0x139` are 15bpp pages at
 `(320+64k, 256)` - the captured field frame.
 
+The frame in those pages is `224` rows tall. The init clears `(320, 484, 320, 28)` behind its
+capture (`0x801CECA0`), from drawn row `224` down, so the part of a tile or patch cut from below the
+picture is a hole. The port draws `240` rows and keeps them in the default look; PSX mode clears them
+as the init does (`vram_capture::FIELD_CAPTURE_UNDRAWN`).
+
 At the seeded rest pose the projection (`FUN_8005BAC8`, whose return is `SZ3 >> 2`) maps every
 cell back onto its own patch. The ticks stop at `0x488` for that reason: 40 columns x 29 rows of
 8px cover the 320x240 frame, and the unvisited 3 rows would sample below it.

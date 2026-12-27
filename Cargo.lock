@@ -2206,6 +2206,7 @@ version = "0.1.0"
 dependencies = [
  "legaia-actor-formats",
  "legaia-engine-battle-vm",
+ "legaia-engine-camera",
  "legaia-engine-system",
  "legaia-engine-vm",
  "legaia-overlay-images",

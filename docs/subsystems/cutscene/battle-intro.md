@@ -401,7 +401,10 @@ builder port `effect_default_arm` and the transition's projection, as gouraud qu
 resident patch's modulation (the builder's untextured packets sample page `0x1F`, CLUT `0x7F84`,
 grey `14`). The emitter holds them behind `render-kernels::battle_intro::IntroPartRuntime`,
 steps them in `BattleIntro::tick`, and lands them in the display model with the frame's
-particles. `engine-effects`'s `battle_intro_parts_disc` holds the seven scatter parts to the
+particles. In PSX mode the packets keep their texture: `BattleIntro::land_capture_rgba` stands the
+patch in the captured page (`system_patch::stand`), and each pixel multiplies the texel by the
+colour interpolated there. Interpolating the corners' products instead is a level off on some
+pixels of every ray. `engine-effects`'s `battle_intro_parts_disc` holds the seven scatter parts to the
 logged state after six, twelve and twenty-one ticks and their packets to the film's.
 
 <a id="the-fades-second-argument-is-a-blend-mode-not-a-depth"></a>

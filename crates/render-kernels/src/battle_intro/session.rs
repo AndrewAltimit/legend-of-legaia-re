@@ -533,6 +533,13 @@ impl BattleIntro {
         for rect in capture_rects_for(style) {
             blit(rgba, width, height, page, *rect, opts);
         }
+        if legaia_engine_camera::psx_camera::fixed_point() {
+            let r = crate::vram_capture::FIELD_CAPTURE_UNDRAWN;
+            let zeros = vec![0u8; usize::from(r.w) * usize::from(r.h) * 2];
+            page.write_block(r.x, r.y, r.w, r.h, &zeros);
+            // The starburst's packets sample it.
+            crate::system_patch::stand(page);
+        }
         // The shade page + its row-473 CLUT strip (see `shade_pack`). Entry
         // 0 only: the pack's character-atlas entries are already in the
         // base page via the host's field upload, and its other shared pages
