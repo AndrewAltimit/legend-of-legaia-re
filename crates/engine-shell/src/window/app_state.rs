@@ -899,6 +899,9 @@ pub(super) struct PlayWindowApp {
     /// display holds and the styles sample (`World::intro_picture`): the
     /// readback, and how many times the display's width it covers.
     pub(super) intro_held: Option<(legaia_engine_render::CaptureImage, f32)>,
+    /// The last frame drew the settings panel or the pause notice over the
+    /// picture [`Self::intro_held`] stands for.
+    pub(super) intro_held_covered: bool,
     /// Lazily-cached monster stat archive (PROT 867) bytes, decoded once and
     /// reused for every battle so each transition doesn't re-decompress 16 MB.
     pub(super) monster_archive: Option<std::sync::Arc<Vec<u8>>>,

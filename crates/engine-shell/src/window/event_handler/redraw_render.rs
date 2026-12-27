@@ -595,7 +595,14 @@ impl PlayWindowApp {
         }
         // Decided ahead of the styles' own capture: the frame that takes it is
         // still the field's until the style has drawn.
+        // The settings panel and the pause notice stand over the held picture
+        // for as long as the player likes, so those frames are drawn, and one
+        // more to take them off it again.
+        let covered = self.hotkey_help || self.focus_paused;
+        let uncovered = std::mem::replace(&mut self.intro_held_covered, covered);
         let hold_picture = !keep
+            && !covered
+            && !uncovered
             && self.intro_held.is_some()
             && self.may_hold_frame()
             && match intro_picture {
