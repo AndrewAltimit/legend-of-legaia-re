@@ -260,6 +260,18 @@ fn build_map(
         );
     }
     if let Some(out) = out {
+        // An overlay's `alias` lines are placed by hand: a re-measure over an
+        // existing map keeps them.
+        if let Ok(old) = std::fs::read_to_string(out)
+            .map_err(Into::into)
+            .and_then(|t| BuildMap::parse(&t))
+        {
+            for (idx, m) in &mut map.entries {
+                if let Some(o) = old.entries.get(idx) {
+                    m.aliases = o.aliases.clone();
+                }
+            }
+        }
         std::fs::write(out, map.to_text()).with_context(|| format!("write {}", out.display()))?;
     }
     Ok(())

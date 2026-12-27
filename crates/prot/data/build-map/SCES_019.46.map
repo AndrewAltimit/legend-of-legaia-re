@@ -96,6 +96,10 @@ s 26514 dc 26824
 s 265f8 1a34 26958
 s 28054 e8 283c4
 s 2852c 2d4 2852c
+alias 4dfc 8 4f58
+alias 4f04 8 5070
+alias 25d68 4 18d10
+alias 25d70 4 18d18
 entry 899 25000 25800 801ce818 801cf5b8
 s 170 18 1b4
 s 5ac 148 64c
@@ -167,6 +171,29 @@ s 143e4 5c 14710
 s 144bc 1218 147e4
 s 15748 780 15a68
 s 15f08 a428 16240
+alias 20ac 8 219c
+alias 2168 8 2264
+alias 22d4 8 23e0
+alias 3004 8 3148
+alias 6d44 8 7014
+alias 6d84 8 705c
+alias 6da4 8 707c
+alias 6dc0 8 7098
+alias 740c 8 76f0
+alias e4a8 8 348c
+alias 13dac 4 140ec
+alias 13db4 4 140f4
+alias 13dc4 4 140fc
+alias 13dcc 4 14104
+alias 13de0 4 1410c
+alias 13de8 4 14110
+alias 14350 4 14434
+alias 14358 4 1443c
+alias 14360 8 14444
+alias fed0 4 20b90
+alias ff3c 4 20b94
+alias 10ce8 4 20b9c
+alias 10cfc 4 20ba0
 entry 900 2800 2800 801f69d8 801f7ae8
 s 0 2620 0
 s 26b0 28 2768
@@ -278,6 +305,8 @@ s fcc 9cc fd0
 s 1a88 188 1a88
 s 1c6c 18 1c7c
 s 1c9c 364 1c9c
+alias fc0 4 f60
+alias fc8 4 f64
 entry 942 2000 2000 801f69d8 801f7ae8
 s 0 2000 0
 entry 943 1800 1800 801f69d8 801f7ae8
