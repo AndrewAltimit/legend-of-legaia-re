@@ -146,6 +146,9 @@ const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
 /// The Mods page's question after a first Delete on a removable row
 /// ([`LauncherApp::confirm_remove`]); `Esc` takes it back.
 const REMOVE_AGAIN: &str = "Press Delete again to remove";
+/// What the launcher says after the player answered no to the system
+/// installer's question.
+const UPDATE_DECLINED: &str = "Not updated. Press Update to try again.";
 /// The option list's last row ([`Item::OptReset`]), and the same row armed.
 const OPT_RESET_LABEL: &str = "All options back to default";
 const OPT_RESET_ARMED: &str = "Press again: every option to default";
@@ -3133,6 +3136,14 @@ impl LauncherApp {
             self.focus = Item::Update;
             self.status = None;
         }
+        // Declined at the system's question: the offer stays, and the
+        // download's text does not.
+        if self.update_busy
+            && !busy
+            && let legaia_updater::State::Available(..) = self.updater.state()
+        {
+            self.status = Some(vec![(UPDATE_DECLINED.into(), DIM)]);
+        }
         self.update_busy = busy;
         if let legaia_updater::State::Installed(v) = self.updater.state() {
             self.updater = legaia_updater::Checker::off();
@@ -3244,6 +3255,7 @@ impl LauncherApp {
             Item::Expansion if dir < 0 => self.clear_expansion(),
             Item::Expansion => {
                 self.finder = None;
+                self.status = None;
                 if self.panel == Panel::Mods {
                     self.panel = Panel::Options;
                 } else {
@@ -3262,6 +3274,7 @@ impl LauncherApp {
                 }
             }
             Item::Panel => {
+                self.status = None;
                 self.panel = match self.panel {
                     Panel::Options => {
                         self.rebind = KeyRebindSession::new(Mapping::load_or_default(Path::new(
@@ -3281,6 +3294,7 @@ impl LauncherApp {
             }
             Item::Recent => {
                 self.finder = None;
+                self.status = None;
                 if self.panel == Panel::Recent {
                     self.panel = Panel::Options;
                 } else {
@@ -3511,7 +3525,10 @@ impl LauncherApp {
 
     /// The option list's lines as it is filtered.
     fn shown_lines(&self) -> Vec<Line> {
-        option_lines(&self.shown_rows(), self.find.trim().is_empty())
+        let rows = self.shown_rows();
+        // Nothing changed: there is nothing to put back.
+        let whole = self.find.trim().is_empty() && !rows.is_empty();
+        option_lines(&rows, whole)
     }
 
     fn leave_page(&mut self) {
@@ -4486,7 +4503,7 @@ impl LauncherApp {
             Panel::Options => {
                 v.push(Item::OptFilter);
                 v.extend(self.shown_rows().into_iter().map(Item::Opt));
-                if self.find.trim().is_empty() {
+                if self.shown_lines().contains(&Line::ResetAll) {
                     v.push(Item::OptReset);
                 }
             }
@@ -9135,6 +9152,12 @@ mod tests {
         assert_eq!(app.shown_lines().len(), all);
         assert_eq!(app.focus, Item::Opt(*rows.last().unwrap()));
         assert!(!app.go_back());
+        // With nothing changed there is nothing to put back.
+        app.changed_only = Some(Vec::new());
+        app.find.clear();
+        assert!(app.shown_lines().is_empty());
+        assert!(!app.order().contains(&Item::OptReset));
+        app.changed_only = None;
         // Nothing found leaves the focus on the search itself.
         assert!(app.find_typed(String::new(), "qqq"));
         assert_eq!(app.focus, Item::OptFilter);

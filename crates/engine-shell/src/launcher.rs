@@ -4041,14 +4041,16 @@ mod tests {
             // config_dir, per_user_data_dir, pipeline_cache_dir, the two in
             // card_finder_places and explorer_settings_path; Explorer's two
             // engine folders and its settings file; the asset viewer's crash
-            // report and pipeline cache (main.rs), and its remembered window
-            // (remember.rs).
+            // report and pipeline cache (main.rs), its remembered window
+            // (remember.rs), and the launcher's and Explorer's files it reads
+            // the known discs and the theme from (source.rs).
             [
                 "launch.rs 2",
                 "launcher.rs 6",
                 "main.rs 2",
                 "remember.rs 1",
-                "settings.rs 1"
+                "settings.rs 1",
+                "source.rs 2"
             ],
             "ask portable::dir first, then add the place here"
         );

@@ -246,6 +246,10 @@ class Run:
         d.sh(f"input tap {cancel[1]} {cancel[2]}")
         st = self.update_state("available:", timeout=60)
         self.check("cancelling keeps the offer", st == f"available:{v_new}", st)
+        # The dialog takes a tap while it closes.
+        while self.wait_text(["Cancel"], timeout=1):
+            time.sleep(0.5)
+        time.sleep(1)
         d.screenshot("cancelled")
         self.press_update()
         confirm = self.wait_text(["Update", "Install"], timeout=180)

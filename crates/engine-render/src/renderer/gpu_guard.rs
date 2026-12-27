@@ -373,14 +373,16 @@ pub fn gpu_workaround_notice() -> Option<String> {
     let (_, s) = g.as_ref()?;
     if s.exhausted {
         return Some(
-            "The GPU driver's shader compiler keeps crashing; no workaround is left (please report it)."
+            "The graphics driver keeps crashing the game, and every workaround was tried. Install \
+             any system update, and please report it."
                 .into(),
         );
     }
     (s.level != GuardLevel::Off).then(|| {
         format!(
-            "A GPU-driver workaround is active ({}): an earlier start crashed in the driver.",
-            s.level.describe()
+            "An earlier start ended while preparing the graphics, perhaps a driver crash. \
+             The game now works around it (workaround {} of 2).",
+            s.level as u8
         )
     })
 }
