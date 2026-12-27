@@ -143,12 +143,15 @@ pub enum TargetStepPick {
     Spell(u8),
 }
 
-/// The GPU draw mode each untextured primitive of one battle body blends
-/// under this frame (`engine-scene-host::draw_mode_walk`).
+/// The GPU draw mode each untextured primitive of one battle body, or of one
+/// of its after-image ghosts, blends under this frame
+/// (`engine-scene-host::draw_mode_walk`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BodyDrawModes {
     /// The body's actor slot.
     pub slot: u8,
+    /// Which of the body's ghosts, in the walk's order; `None` for the body.
+    pub ghost: Option<u8>,
     /// `(TMD object, ABR)` per untextured primitive of the objects drawn, in
     /// the TMD's order. `None` for one that links no packet, or that no
     /// textured packet draws ahead of.

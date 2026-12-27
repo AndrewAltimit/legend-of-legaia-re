@@ -497,6 +497,16 @@
             }
             a.blendKey = blendKey;
           }
+          /* The draw mode each untextured primitive finds in the GPU's
+           * register moves with the frame's links, not with the word. */
+          if (a.color && typeof rt.play_battle_actor_color_mode_key === 'function') {
+            const modeKey = rt.play_battle_actor_color_mode_key(i);
+            if (modeKey !== (a.color.modeKey || 0)) {
+              this.renderer.updateSceneMeshCbaTsb(a.color.meshId,
+                rt.play_battle_actor_color_cba_tsb(i));
+              a.color.modeKey = modeKey;
+            }
+          }
         }
         /* The shatter renderer (the body's `+0x1BA` word; FUN_80029888):
          * the engine's shattered object-local corners, posed with the live
@@ -822,6 +832,14 @@
               }
               hideObjects(c.out, c.objectIds, hiddenOf(rt, i, g));
               this.renderer.updateSceneMeshPositions(gc, c.out);
+              if (typeof rt.play_battle_actor_color_mode_key === 'function') {
+                const modeKey = rt.play_battle_actor_color_mode_key(i, g);
+                c.ghostModeKeys = c.ghostModeKeys || [];
+                if (modeKey !== (c.ghostModeKeys[g] || 0)) {
+                  this.renderer.updateSceneMeshCbaTsb(gc, rt.play_battle_actor_ghost_color_cba_tsb(i, g));
+                  c.ghostModeKeys[g] = modeKey;
+                }
+              }
               draws.push(Object.assign({}, draws[draws.length - 1], { meshId: gc }));
             }
           }

@@ -711,7 +711,7 @@ impl PlayWindowApp {
                 plan.apply_body_blend_color_on(&mut mesh, fans);
                 if !fans && clip_sources.is_none() {
                     legaia_engine_world_views::battle_draws::carry_body_draw_modes(
-                        world, ai, tmd, raw, &mut mesh,
+                        world, ai, None, tmd, raw, &mut mesh,
                     );
                 }
             }
@@ -2006,7 +2006,14 @@ impl PlayWindowApp {
         // trio `+0x24..+0x28` and `+0x72` scale over the ghost's position.
         let place = self.battle_actor_place(r);
         let mut gte = Vec::new();
+        // The ghost's place among its body's own.
+        let mut nth = (u8::MAX, 0u8);
         for g in legaia_engine_world_views::battle_draws::battle_ghost_draws(world) {
+            nth = if nth.0 == g.actor_slot {
+                (nth.0, nth.1 + 1)
+            } else {
+                (g.actor_slot, 0)
+            };
             let i = g.actor_slot as usize;
             let Some(actor) = world.actors.get(i) else {
                 continue;
@@ -2124,7 +2131,15 @@ impl PlayWindowApp {
                     )
                 })
                 .flatten()
-                .and_then(|m| {
+                .and_then(|mut m| {
+                    legaia_engine_world_views::battle_draws::carry_body_draw_modes(
+                        world,
+                        i,
+                        Some(nth.1),
+                        tmd,
+                        raw,
+                        &mut m,
+                    );
                     let walk = super::redraw_stage::body_link_walks(tmd, raw).1;
                     r.upload_color_mesh_linked(&m.positions, &m.colors, &m.indices, &m.blend, walk)
                         .inspect_err(|e| log::warn!("ghost colour mesh upload: {e:#}"))

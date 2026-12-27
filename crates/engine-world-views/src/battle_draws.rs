@@ -914,15 +914,17 @@ pub fn battle_body_color_mesh_placed(
     Some(mesh)
 }
 
-/// Give a blending body's untextured half the draw mode each primitive finds
-/// in the GPU's register this frame (`BattleState::body_draw_modes`), over
-/// the one mode its own textured packets carry. Runs after the colour word's
+/// Give a blending body's untextured half, or that of its `ghost`th
+/// after-image, the draw mode each primitive finds in the GPU's register this
+/// frame (`BattleState::body_draw_modes`), over the one mode its own textured
+/// packets carry. Runs after the colour word's
 /// blend, whose ABR reaches a textured page and never an untextured packet.
 /// `mesh` is the unclipped build of `tmd`. Without a walk the half keeps its
 /// body's mode.
 pub fn carry_body_draw_modes(
     world: &World,
     actor_idx: usize,
+    ghost: Option<u8>,
     tmd: &legaia_tmd::Tmd,
     raw: &[u8],
     mesh: &mut legaia_tmd::mesh::ColorMesh,
@@ -931,7 +933,7 @@ pub fn carry_body_draw_modes(
         .battle
         .body_draw_modes
         .iter()
-        .find(|m| usize::from(m.slot) == actor_idx)
+        .find(|m| usize::from(m.slot) == actor_idx && m.ghost == ghost)
     else {
         return;
     };
