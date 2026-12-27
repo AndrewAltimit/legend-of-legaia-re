@@ -148,20 +148,22 @@ The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration
 
 ## Story films
 
-The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `11582` of `144697` vsyncs, and `26` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `288`, so most of it is frame length too. The largest:
+The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `8359` of `144697` vsyncs, and `24` of its `27` films end within four vsyncs of retail (`genesis_vozz_touch` ends `5` late, `juui1_vortex` and `rugi_flyin` `6` early). With retail's steps and `rand()` words seated the same films are off on `284`, so most of it is frame length too. The largest:
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
-| `attack_wall` | `2363` | `1` |
+| `attack_wall` | `1854` | `-1` |
 | `genesis_vozz_touch` | `1677` | `5` |
-| `conc3_ceremony` | `1531` | `1` |
-| `urudre2_jette` | `1123` | `0` |
-| `zeto_defeat` | `1121` | `2` |
-| `credits_edbylon` | `1058` | `-1` |
-| `credits_walkaway` | `689` | `-1` |
+| `zeto_defeat` | `1142` | `2` |
+| `conc3_ceremony` | `1122` | `3` |
+| `credits_walkaway` | `719` | `-1` |
 | `op_newgame` | `549` | `2` |
+| `juui1_vortex` | `472` | `-6` |
+| `rugi_flyin` | `422` | `-6` |
 
-Most of these films leave retail on a frame priced within a few hblanks of `0x1FE` or `0x2D0`, on the wrong side. The difference on the frame that decides is `1` to `4` hblanks in `korb3`, `uru`, `conc3_ceremony` and `credits_edbylon`. With [the counted paths](../engine/derived-frame-cost.md#counted-paths-and-the-recompilers-clock) the main set goes from `1185` vsyncs off to `815` and the story list from `11906` to `11582`. `attack_wall` is different: its frames price within `5` hblanks of retail's on retail's own steps, and in the port's own run its actors are one frame apart from retail's before the first wrong step. Grade `capture`.
+Most of these films leave retail on a frame priced within a few hblanks of `0x1FE` or `0x2D0`, on the wrong side. The deciding frame of `uru` `P2[30]`, `conc3_ceremony`, `credits_edbylon` and `attack_wall` is `1` or `2` hblanks off retail, and `retail-exec` prices the same states within the same margin of the recording. The main set is off on `400` vsyncs. Grade `capture`.
+
+`urudre2_jette` left retail through its random stream. At vsync `2875` one pass raises the particle gate and cuts the camera. Retail's emitter runs behind the system script, so it seats its sheets round the new focus. The port's emitter used the old focus, and its first fog walk aged the new sheets by all the time the gate had been closed. Both orders now follow retail and the film matches it on every vsync. Grade `disassembly` + `capture`.
 
 `op_newgame`'s load of `map01` takes `229` vsyncs on both sides; the two vsyncs it ends late are carried in from the scene before. Grade `capture`.
 
