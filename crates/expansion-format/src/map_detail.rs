@@ -479,6 +479,10 @@ pub struct EmitterDef {
     /// while it is on (a glow's motes), never in the retail-faithful look.
     pub with_lighting: Option<bool>,
     pub seed: u64,
+    /// What takes it off the map: once this holds it is no longer drawn (a
+    /// fire that goes out with its keeper). Empty keeps it for good.
+    #[serde(skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
 }
 
 /// An [`EmitterDef`] with its kind's preset filled in.
@@ -867,6 +871,10 @@ pub struct LampDef {
     /// see at its place: one under water, whose surface would cut the glow.
     #[serde(skip_serializing_if = "is_true")]
     pub halo: bool,
+    /// What takes it off the map: once this holds it is no longer drawn (a
+    /// fire that goes out with its keeper). Empty keeps it for good.
+    #[serde(skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
 }
 
 /// The breath period a light takes when its file names none: four
@@ -886,6 +894,7 @@ impl Default for LampDef {
             breathe: 0.0,
             breathe_period: DEFAULT_BREATHE_PERIOD,
             halo: true,
+            gone: Default::default(),
         }
     }
 }

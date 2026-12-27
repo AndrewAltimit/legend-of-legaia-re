@@ -221,6 +221,7 @@ offset = [0, 150, 0]
 scale = 2.0
 animate = [{ kind = "orbit", radius = 150, period = 360 }, { kind = "spin", period = 120 }, { kind = "bob", amplitude = 16, period = 90 }]
 light = { color = [120, 170, 255], radius = 640, flicker = 0.15, period = 30 }
+gone = { bosses = ["azure_seraph"] }
 
 [[props]]
 id = "echo_2"
@@ -231,6 +232,7 @@ offset = [0, 150, 128]
 scale = 2.0
 animate = [{ kind = "orbit", radius = 150, period = 360, phase = 0.333 }, { kind = "spin", period = 120 }, { kind = "bob", amplitude = 16, period = 90, phase = 0.33 }]
 light = { color = [120, 170, 255], radius = 640, flicker = 0.15, period = 30 }
+gone = { bosses = ["azure_seraph"] }
 
 [[props]]
 id = "echo_3"
@@ -241,6 +243,7 @@ offset = [0, 150, -128]
 scale = 2.0
 animate = [{ kind = "orbit", radius = 150, period = 360, phase = 0.667 }, { kind = "spin", period = 120 }, { kind = "bob", amplitude = 16, period = 90, phase = 0.67 }]
 light = { color = [120, 170, 255], radius = 640, flicker = 0.15, period = 30 }
+gone = { bosses = ["azure_seraph"] }
 
 [[props]]
 id = "heart_ring"
@@ -543,6 +546,7 @@ count = 24
 velocity = [0.0, -0.25, 0.0]
 color = [220, 235, 255]
 seed = 707
+gone = { bosses = ["azure_seraph"] }
 
 [[emitters]]
 kind = "sparkles"
@@ -604,7 +608,7 @@ jitter = 40
 [lighting]
 mood = "night"
 lamps = [
-  { id = "heart", tile = [16, 19], offset = [0, 140, 0], color = [100, 150, 255], radius = 800, flicker = 0.1, period = 45 },
+  { id = "heart", tile = [16, 19], offset = [0, 140, 0], color = [100, 150, 255], radius = 800, flicker = 0.1, period = 45, gone = { bosses = ["azure_seraph"] } },
   # The rest alcove keeps a warm candle: the one safe light on the floor.
   { id = "rest_candle", tile = [25, 3], offset = [0, 90, 0], color = [255, 190, 120], radius = 420, flicker = 0.2, period = 17 },
   # A cold wash round the ring's south arc and over the landing.
@@ -711,6 +715,7 @@ tile = [5, 10]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "shrine_ne"
@@ -719,6 +724,7 @@ tile = [27, 10]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "shrine_sw"
@@ -727,6 +733,7 @@ tile = [5, 28]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "shrine_se"
@@ -735,6 +742,7 @@ tile = [27, 28]
 radius = 640
 inner = 128
 volume = 0.25
+gone = { bosses = ["azure_seraph"] }
 
 [[audio.ambient]]
 id = "stair_braziers"

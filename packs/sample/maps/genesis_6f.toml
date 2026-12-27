@@ -432,6 +432,7 @@ color = [255, 240, 170]
 color_end = [255, 90, 20]
 life = 60
 seed = 601
+gone = { bosses = ["iron_regent"] }
 
 [[emitters]]
 kind = "embers"
@@ -478,7 +479,7 @@ seed = 605
 [lighting]
 mood = "night"
 lamps = [
-  { id = "regent", tile = [17, 32], offset = [0, 140, 0], color = [255, 200, 120], radius = 800, flicker = 0.4, period = 7 },
+  { id = "regent", tile = [17, 32], offset = [0, 140, 0], color = [255, 200, 120], radius = 800, flicker = 0.4, period = 7, gone = { bosses = ["iron_regent"] } },
   { id = "lever", tile = [2, 18], offset = [0, 120, 0], color = [140, 180, 255], radius = 600, flicker = 0.4, period = 9 },
   # Work lamps along the raised walkways, so they read in the dark.
   { id = "track_w", tile = [8, 12], offset = [0, 180, 0], color = [150, 190, 255], radius = 620, flicker = 0.05, period = 50 },

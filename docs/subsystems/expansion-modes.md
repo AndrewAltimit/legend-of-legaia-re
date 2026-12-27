@@ -41,7 +41,7 @@ Prop hunt does not depend on a particular map. Its built-in `Arena` (bounds and 
 
 ## Poker
 
-No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's `chip_value` and `currency` (gold or casino coins) turn the final stack into the currency reward, `(chips - buy_in) * chip_value`.
+No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's `chip_value` and `currency` (gold or casino coins) turn the final stack into the currency reward, `(chips - buy_in) * chip_value`. A player who sits down in the world (a map trigger, a dialogue choice) needs the buy-in in their purse; without it a notice names the price and the table does not open.
 
 - **Blinds.** The seat after the button posts the small blind and the next the big blind. Heads-up, the button posts the small blind, acts first preflop and last afterwards. `blind_double_every` doubles both every N hands.
 - **Betting.** Preflop the current bet is the big blind even when the big blind is all-in for less, and the big blind may still raise. A raise must add at least the last full raise (the big blind at a street's start). An all-in that raises by less is a short raise: every other seat acts again, but a seat that had already acted on the street may only call or fold.
@@ -94,7 +94,7 @@ The wire form is `TradeMsg` (holdings, offer, confirm, cancel, settled, refused)
 | Sell | Owned cards with what the dealer pays; Cross sells one copy |
 | Deck builder | Owned cards with copies in the deck, and the deck's five slots; Cross adds, Square removes the last, Triangle fills with the strongest, Circle keeps a full deck |
 
-Circle goes back one stage and Start leaves from any stage. The header shows the party's gold and how much of the set is complete. `legaia_engine_ui::expansion_modes::card_screen_prims` / `card_screen_texts` draw every stage, and `legaia_engine_screens::expansion_modes` routes them through the same `pack_mode_prims` / `pack_mode_stage_texts` calls as the mode screens, so neither host needs its own code for them. The toasts are drawn through `pack_mode_stage_texts` in every mode: over play one row under the quest toast, itself under the party HUD (a battle drop shows over the results), above the footer inside a mode screen; the card screen marks new cards with its own NEW tags and shows none.
+Circle goes back one stage and Start leaves from any stage. The header shows the party's gold and how much of the set is complete. `legaia_engine_ui::expansion_modes::card_screen_prims` / `card_screen_texts` draw every stage, and `legaia_engine_screens::expansion_modes` routes them through the same `pack_mode_prims` / `pack_mode_stage_texts` calls as the mode screens, so neither host needs its own code for them. The toasts are drawn through `pack_mode_stage_texts` one row under the quest toast, itself under the party HUD, and only over the walked field or overworld; the card screen marks new cards with its own NEW tags.
 
 ### Portraits
 
@@ -397,7 +397,7 @@ The hole and the track come from the session (`StageFrame::course` off `ActiveMo
 
 They are built in code from no disc bytes. `screen_layers::compose_screen_prims` puts them, with the drop shadows, under the seat's HUD, which is `ModeScreen::InWorld`: the hole, par and whose stroke, a compact scorecard, the power meter; or the lap (a sprint's gates passed) and place, what runs on the racer (a hop, a shield's and a slow's seconds left), the running order, the boost gauge and the power-up slot beside it (the one carried, in its colour, with the shield's time under it); and the stage's banner.
 
-The card toasts ("Got card: X") wait while a mode seat is open (`World::pack_mode_holds_toasts`) and show back on the field, so they never lie over a mode's HUD or its results on either host. A lent starter deck is one toast ("Starter deck: 5 cards").
+The pack's notices - quest toasts and card toasts ("Got card: X") - show only over the walked field or overworld. They wait, with their time stopped, during a mode, a table still putting its cards away, a card or item screen, the pause menu, a fight, a dialogue box or a cutscene (`World::expansion_notices_wait`), on both hosts. A lent starter deck is one toast ("Starter deck: 5 cards").
 
 On a pack map the camera stays inside the room: `RoomShell` (`engine-world-views` `pack_mode_world`) shortens the eye's distance to what fits between the outer walls and under the ceiling along the shot's direction.
 

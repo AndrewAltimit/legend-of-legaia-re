@@ -260,7 +260,7 @@ sides = [5, 3, 4, 2]</code></pre>
 
 <section class="doc-section" id="poker">
   <h2>Poker</h2>
-  <p>No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's <code>chip_value</code> and <code>currency</code> (gold or casino coins) turn the final stack into the currency reward, <code>(chips - buy_in) * chip_value</code>.</p>
+  <p>No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's <code>chip_value</code> and <code>currency</code> (gold or casino coins) turn the final stack into the currency reward, <code>(chips - buy_in) * chip_value</code>. A player who sits down in the world (a map trigger, a dialogue choice) needs the buy-in in their purse; without it a notice names the price and the table does not open.</p>
   <details class="disclosure">
     <summary>The table rules: blinds, betting, pots, showdown</summary>
     <div class="disclosure-body">
@@ -361,7 +361,7 @@ sides = [5, 3, 4, 2]</code></pre>
   </div>
   <p>Circle goes back one stage and Start leaves from any stage. The header shows the party's gold and how much of the set is complete.</p>
   <p><code>legaia_engine_ui::expansion_modes::card_screen_prims</code> / <code>card_screen_texts</code> draw every stage. They are called through the same <code>pack_mode_prims</code> / <code>pack_mode_stage_texts</code> functions as the mode screens, so neither host needs its own code for them.</p>
-  <p>Toasts are drawn through <code>pack_mode_stage_texts</code> in every mode, at the top of the stage during play and above the footer inside a mode screen. The card screen shows no toasts, because it marks new cards with NEW tags.</p>
+  <p>Toasts are drawn through <code>pack_mode_stage_texts</code>, only over the walked field or overworld. They wait, with their time stopped, during a game, a menu, a card or item screen, a fight, a dialogue box or a cutscene (<code>World::expansion_notices_wait</code>).</p>
 </section>
 
 <section class="doc-section" id="grid-duel-at-a-table">

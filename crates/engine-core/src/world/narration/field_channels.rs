@@ -57,7 +57,7 @@ impl World {
     // REF: FUN_8003A55C (bind-time prologue pre-run seats/parks the actor)
     ///
     /// On a pack map it also holds the props an open mode seat's table hides
-    /// ([`Self::pack_mode_hidden_prop_records`]): the draws both hosts skip
+    /// ([`Self::expansion_hidden_prop_records`]): the draws both hosts skip
     /// per frame through this one set.
     pub fn hidden_object_records(&self) -> std::collections::HashSet<usize> {
         let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ as u16;
@@ -73,7 +73,7 @@ impl World {
             .map(|c| c.placement_index)
             .chain(self.field_vm.retired_objects.iter().copied())
             .flat_map(|k| self.object_draw_keys(k))
-            .chain(self.pack_mode_hidden_prop_records())
+            .chain(self.expansion_hidden_prop_records())
             .collect()
     }
 

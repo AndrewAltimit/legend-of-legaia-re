@@ -308,6 +308,8 @@ fn gate_covers(g: &str, gate_key: &str, sibling: &str) -> bool {
     match gate_key {
         // `after` decides only when `line_after` replaces `line`.
         "after" => sibling == "line_after",
+        // `gone` ends a thing; it is there from the start.
+        "gone" => false,
         // An NPC's `requires` gates what it says and opens, not whether it
         // stands there (`present` does that) or counts as talked to.
         "requires" if g.ends_with(".npcs[]") => sibling != "id",
@@ -317,7 +319,7 @@ fn gate_covers(g: &str, gate_key: &str, sibling: &str) -> bool {
     }
 }
 
-const GATE_KEYS: &[&str] = &["requires", "prerequisites", "present", "after"];
+const GATE_KEYS: &[&str] = &["requires", "prerequisites", "present", "after", "gone"];
 
 struct Raw {
     path: JsonPath,

@@ -320,6 +320,9 @@ impl World {
                 .and_then(|p| p.maps.keys().position(|k| *k == map.map_id))
                 .unwrap_or(0) as u32;
             for (i, src) in map.def.audio.ambient.iter().enumerate() {
+                if self.expansion_gone(&src.gone) {
+                    continue;
+                }
                 let pos = source_position(&map.def, src);
                 let Some(pan) =
                     ambient_level(pos, listener, azimuth, src.inner, src.radius, src.volume)

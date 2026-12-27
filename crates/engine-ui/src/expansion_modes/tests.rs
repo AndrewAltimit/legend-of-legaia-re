@@ -552,13 +552,6 @@ fn mode_toasts_sit_clear_of_the_in_world_huds_bottom_band() {
             }
         }
     }
-    let lines = [
-        "Got card: Reed Skimmer (new!)",
-        "Got card: Ember Moth (new!)",
-    ];
-    for l in binder::toast_canvas(&lines, false).labels {
-        assert!(l.y + LINE <= MODE_HUD_BOTTOM_BAND, "a toast at row {}", l.y);
-    }
 }
 
 /// The box is opaque and the screens' text draws over every panel: the race's

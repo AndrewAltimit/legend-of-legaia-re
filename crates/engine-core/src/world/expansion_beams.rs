@@ -286,6 +286,9 @@ impl World {
         }
         let mut out = Vec::new();
         for b in &map.def.beams {
+            if self.expansion_gone(&b.gone) {
+                continue;
+            }
             let centre = map.def.tile_centre(b.tile[0], b.tile[1]);
             let floor = self.sample_field_floor_height(centre.0, centre.1);
             out.extend(beam_prims(

@@ -17,8 +17,9 @@ use crate::quest::{ChallengeFailure, QuestNotice};
 pub const TOAST_FRAMES: u16 = 180;
 
 /// How many toasts may wait behind the one on screen; older ones are dropped
-/// first when a burst of notices outruns the display.
-pub const TOAST_BACKLOG: usize = 6;
+/// first when a burst of notices outruns the display. A fight or a game holds
+/// its notices until it is over, so this covers one sitting's worth.
+pub const TOAST_BACKLOG: usize = 12;
 
 /// The line a host shows for `notice`, or `None` for a notice that has no
 /// toast (a reminder, which shows its own dialogue line).

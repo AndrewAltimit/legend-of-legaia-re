@@ -321,6 +321,10 @@ pub struct AmbientSource {
     /// Its level at full volume, `0.0..=1.0`.
     #[serde(default = "unity")]
     pub volume: f32,
+    /// What takes it off the map: once this holds it is no longer heard (a
+    /// fire that goes out with its keeper). Empty keeps it for good.
+    #[serde(default, skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
 }
 
 fn is_zero2(v: &[i16; 2]) -> bool {
@@ -504,6 +508,7 @@ pub(crate) fn check_map_audio(
     }
     for (i, s) in a.ambient.iter().enumerate() {
         let at = format!("audio.ambient[{i}]");
+        s.gone.check(cx, &format!("{at}.gone"));
         check_sound(cx, &format!("{at}.sound"), &s.sound);
         if !on(s.tile[0], s.tile[1]) {
             cx.error(

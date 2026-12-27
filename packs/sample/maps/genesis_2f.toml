@@ -233,6 +233,7 @@ offset = [0, 44, 0]
 scale = 0.36
 animate = [{ kind = "spin", period = 180 }, { kind = "pulse", amount = 0.12, period = 46 }]
 light = { color = [255, 90, 30], radius = 900, height = 60, flicker = 0.45, period = 9 }
+gone = { bosses = ["cinder_warden"] }
 
 [[props]]
 id = "wisp_w"
@@ -243,6 +244,7 @@ offset = [40, 110, 40]
 scale = 0.8
 animate = [{ kind = "orbit", radius = 90, period = 240 }, { kind = "bob", amplitude = 14, period = 70 }, { kind = "spin", period = 90 }]
 light = { color = [255, 140, 60], radius = 420, flicker = 0.3, period = 12 }
+gone = { bosses = ["cinder_warden"] }
 
 [[props]]
 id = "wisp_e"
@@ -253,6 +255,7 @@ offset = [-40, 110, -40]
 scale = 0.8
 animate = [{ kind = "orbit", radius = 90, period = -240, phase = 0.5 }, { kind = "bob", amplitude = 14, period = 70, phase = 0.5 }, { kind = "spin", period = -90 }]
 light = { color = [255, 140, 60], radius = 420, flicker = 0.3, period = 12 }
+gone = { bosses = ["cinder_warden"] }
 
 # Iron braziers (`assets/models/brazier.glb`) at the stair down, the foot of
 # the first flight and either side of the stair up, so the way on reads
@@ -492,6 +495,7 @@ height = [40, 100]
 count = 40
 velocity = [0.0, 1.6, 0.0]
 seed = 201
+gone = { bosses = ["cinder_warden"] }
 
 [[emitters]]
 kind = "embers"
@@ -614,6 +618,7 @@ tile = [18, 32]
 radius = 768
 inner = 160
 volume = 0.85
+gone = { bosses = ["cinder_warden"] }
 
 [[audio.ambient]]
 id = "moat_w"

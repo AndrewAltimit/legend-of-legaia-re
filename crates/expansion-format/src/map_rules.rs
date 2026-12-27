@@ -518,6 +518,7 @@ fn check_props(m: &MapDef, cx: &mut Checker<'_>, base: Option<&str>) {
         }
         check_mesh(cx, &format!("{at}.mesh"), &p.mesh, base);
         check_animators(cx, &format!("{at}.animate"), &p.animate);
+        p.gone.check(cx, &format!("{at}.gone"));
         if !p.line.is_empty() {
             cx.reference("line", &p.line, &format!("{at}.line"));
         }

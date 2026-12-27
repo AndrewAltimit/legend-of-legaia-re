@@ -189,7 +189,7 @@ requires = { flags = ["rest_open"] }
 # The High Table's empty chair, on its south side: sitting down deals in.
 [[triggers]]
 id = "high_table_seat"
-rect = [18, 11, 18, 11]
+rect = [17, 11, 19, 11]
 event = { kind = "mode", mode = "tower-high-table" }
 press = true
 requires = { flags = ["rest_open"] }
@@ -234,7 +234,7 @@ idle = true
 
 [[triggers]]
 id = "high_table_seat_shut"
-rect = [18, 11, 18, 11]
+rect = [17, 11, 19, 11]
 event = { kind = "dialog", line = "rest_shut" }
 press = true
 idle = true

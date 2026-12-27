@@ -64,30 +64,22 @@ pub fn card_screen_strings(v: &CardScreenView<'_>) -> Vec<String> {
     compose(v).labels.into_iter().map(|l| l.text).collect()
 }
 
-/// The card toasts ("Got card: X") as text draws in stage pixels: centred
-/// one row under the quest toast over play (`top`), or - while an
-/// expansion screen owns the frame - stacked upward from just above the
-/// in-world HUDs' bottom band ([`super::MODE_HUD_BOTTOM_BAND`]), so a toast
-/// never lands on a power meter, a boost gauge or a power-up slot.
-pub fn card_toast_texts(font: &legaia_font::Font, lines: &[&str], top: bool) -> Vec<TextDraw> {
-    labels_to_draws(font, &toast_canvas(lines, top).labels)
+/// The card toasts ("Got card: X") as text draws in stage pixels: centred,
+/// from one row under the quest toast.
+pub fn card_toast_texts(font: &legaia_font::Font, lines: &[&str]) -> Vec<TextDraw> {
+    labels_to_draws(font, &toast_canvas(lines).labels)
 }
 
-pub(super) fn toast_canvas(lines: &[&str], top: bool) -> Canvas {
+fn toast_canvas(lines: &[&str]) -> Canvas {
     let mut c = Canvas::default();
+    let top = crate::menu::screens::QUEST_TOAST_Y + LINE;
     for (i, l) in lines.iter().enumerate() {
-        let y = if top {
-            // Under the quest toast's row, itself under the party HUD.
-            crate::menu::screens::QUEST_TOAST_Y + LINE + i as i32 * LINE
-        } else {
-            super::MODE_HUD_BOTTOM_BAND - 2 - (i as i32 + 1) * LINE
-        };
         let pen = if l.starts_with("Lost") {
             pen::RED
         } else {
             pen::GOLD
         };
-        c.text_centre(*l, STAGE_W / 2, y, pen);
+        c.text_centre(*l, STAGE_W / 2, top + i as i32 * LINE, pen);
     }
     c
 }
@@ -815,13 +807,11 @@ mod tests {
     }
 
     #[test]
-    fn toasts_sit_under_the_quest_toast_over_play_and_above_the_footer_in_a_screen() {
-        let c = toast_canvas(&["Got card: A", "Lost card: B"], true);
+    fn card_toasts_sit_under_the_quest_toast() {
+        let c = toast_canvas(&["Got card: A", "Lost card: B"]);
         let top = crate::menu::screens::QUEST_TOAST_Y + LINE;
         assert_eq!((c.labels[0].y, c.labels[1].y), (top, top + LINE));
         assert_eq!(c.labels[1].color, pen::RED);
-        let c = toast_canvas(&["Got card: A"], false);
-        assert_eq!(c.labels[0].y, super::super::MODE_HUD_BOTTOM_BAND - 2 - LINE);
     }
 
     #[test]

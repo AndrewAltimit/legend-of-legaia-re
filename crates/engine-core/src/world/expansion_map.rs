@@ -150,6 +150,7 @@ impl World {
             .lamps
             .iter()
             .enumerate()
+            .filter(|(_, l)| !self.expansion_gone(&l.gone))
             .map(|(i, l)| {
                 let mut lamp = light(
                     i as u32,
@@ -164,8 +165,8 @@ impl World {
                 lamp
             })
             .collect();
-        // A prop a mode table hides takes its light with it.
-        let hidden = self.pack_mode_hidden_prop_records();
+        // A prop that is not drawn takes its light with it.
+        let hidden = self.expansion_hidden_prop_records();
         for (i, p) in def.props.iter().enumerate() {
             let Some(l) = &p.light else {
                 continue;
@@ -409,6 +410,9 @@ impl World {
         let centre = |c: u16, r: u16| def.tile_centre(c, r);
         let mut out = Vec::new();
         for (e, emitter) in def.emitters.iter().enumerate() {
+            if self.expansion_gone(&emitter.gone) {
+                continue;
+            }
             let em = emitter.resolved();
             if em.with_lighting && !enhanced_lighting {
                 continue;

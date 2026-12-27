@@ -445,6 +445,12 @@ pub struct PropDef {
     /// `press` trigger answers. Empty is a prop with nothing to say.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub line: String,
+    /// What takes it off the map: once this holds it is no longer drawn,
+    /// and its light with it (a
+    /// fire that goes out with its keeper). Its
+    /// collision stays. Empty keeps it for good.
+    #[serde(skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
 }
 
 /// Where a prop with a [`PropDef::line`] is examined.

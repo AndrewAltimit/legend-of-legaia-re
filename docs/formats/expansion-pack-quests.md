@@ -222,7 +222,7 @@ The per-tick `Refresh` tests state objectives and prerequisites again. Quests th
 
 The tracker queues `QuestNotice`s for the host (started, objective updated, completed, challenge armed, cleared, failed; `World::take_expansion_notices`) and `Grant`s the `World` applies at once. `QuestRuntime::journal` lists the started quests with each objective's progress and target; the pause menu's Journal is built on it (`legaia_engine_expansion::journal`, [`field-menu.md`](../subsystems/field-menu.md#expansion-pack-journal-engine-extension)).
 
-Each notice is also shown as a **toast** (a short message), which both hosts draw on the banner rows (`legaia_engine_expansion::toast`, `World::expansion_toast`): `Quest started: <title>`, `<title>: 2/3` (or `objective 2/3 done` for a one-step objective), `Quest complete: <title>`, and the challenge outcomes. If an objective completes its quest in the same step, only the completion is shown. For a reminder there is no toast, only its line.
+Each notice is also shown as a **toast** (a short message), which both hosts draw on the banner rows (`legaia_engine_expansion::toast`, `World::expansion_toast`): `Quest started: <title>`, `<title>: 2/3` (or `objective 2/3 done` for a one-step objective), `Quest complete: <title>`, and the challenge outcomes. If an objective completes its quest in the same step, only the completion is shown. For a reminder there is no toast, only its line. A toast waits until the player is back in control on the field or overworld, so it never covers a fight, a menu, a dialogue box or a game.
 
 ## Saves
 

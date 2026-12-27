@@ -815,7 +815,7 @@ knows it, and Brin still wins."""
 [lines.isles_lantern_wenna]
 speaker = "Wenna"
 text = """
-A thousand coins buys a seat.
+A thousand gold buys a seat.
 The lanterns keep the mist off
 the cards."""
 choices = [
@@ -976,7 +976,7 @@ text = "The Ember Stair goes cold"
 text = "The Vault sleeps"
 
 [lines.fallen_iron_regent]
-text = "The Engine is still"
+text = "The Engine has no master"
 
 [lines.fallen_azure_seraph]
 text = "The Sanctum falls silent"

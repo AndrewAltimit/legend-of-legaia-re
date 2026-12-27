@@ -21,7 +21,7 @@
  * "Tiers are corner heights").
  */
 
-import { h, field, grid, freshId, gateBox, listEd } from './expansion-workbench-forms.js';
+import { h, field, grid, freshId, gateBox, GONE, listEd } from './expansion-workbench-forms.js';
 import { propMeshEditor, propDetail, renderDetail, entrancesEd } from './expansion-workbench-detail.js';
 import { restBox, refreshRest } from './expansion-workbench-detail-forms.js';
 import { TERRAIN_TOOL, drawTerrain, renderTerrain, sculptDown, sculptUp } from './expansion-workbench-terrain.js';
@@ -1493,6 +1493,7 @@ function renderSelection(ctx, mctx, side, map) {
     ], p));
     box.append(restBox(mctx, map, o, p));
     box.append(propDetail(mctx, o, p));
+    box.append(gateBox(mctx, o, 'gone', p, GONE));
   } else if (sel.type === 'npcs') {
     box.append(grid(mctx, o, [{ k: 'id', label: 'Id', hint: 'the quest talk key' }, { k: 'label', label: 'Label' }, { k: 'tile', t: 'tuple', n: 2, label: 'Tile' },
       { k: 'facing', t: 'sel', num: true, opts: Array.from({ length: 8 }, (_, i) => [String(i), `sector ${i} (${i * 45} deg)`]), label: 'Facing' }], p));

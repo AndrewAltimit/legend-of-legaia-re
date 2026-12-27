@@ -11,7 +11,7 @@
  * the value it was loaded with, so whatever a modder writes by hand
  * round-trips through the page.
  */
-import { h, grid, listEd, gateBox } from './expansion-workbench-forms.js';
+import { h, grid, listEd, gateBox, GONE } from './expansion-workbench-forms.js';
 import { decorEd, scatterEd, edgesEd, decalsEd, materialsEd, animatorsEd, tileField, surroundEd } from './expansion-workbench-detail-forms.js';
 import { helpLink } from './expansion-workbench-help.js';
 
@@ -164,7 +164,7 @@ function lightingEd(mctx, box, map) {
       { k: 'breathe', t: 'float', label: 'Breathe 0..1', hint: 'a slow, even swell' },
       { k: 'breathe_period', t: 'int', label: 'Breath period (frames)' },
       { k: 'halo', t: 'dbool', label: 'Glow round the lamp', hint: 'off for a lamp under water' },
-    ], p)),
+    ], p), gateBox(mctx, l, 'gone', p, GONE)),
   });
   box.append(sec);
 }
@@ -222,7 +222,7 @@ function emittersEd(mctx, box, map) {
       { k: 'color_end', t: 'otuple', n: 3, names: ['r', 'g', 'b'], label: 'Colour at death' },
       { k: 'additive', t: 'osel', bool: true, opts: [['true', 'additive (glows)'], ['false', 'averaged']], label: 'Blend', none: '(the kind\'s)' },
       { k: 'with_lighting', t: 'osel', bool: true, opts: [['true', 'with enhanced lighting only'], ['false', 'always']], label: 'Drawn', none: '(always)' },
-    ], p)),
+    ], p), gateBox(mctx, e, 'gone', p, GONE)),
   });
   box.append(sec);
 }

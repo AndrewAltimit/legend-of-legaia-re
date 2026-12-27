@@ -229,6 +229,16 @@ impl Canvas {
         self.label(text, x, y, color, Align::Right);
     }
 
+    /// A panel that opens over a list. Labels draw over every panel, so the
+    /// ones on the lines it covers, across `span` (`x`, `w`), come off.
+    pub fn popup(&mut self, (x, y, w, h): (i32, i32, i32, i32), span: (i32, i32)) {
+        self.labels.retain(|l| {
+            let across = l.x >= span.0 && l.x <= span.0 + span.1;
+            !(across && l.y + LINE > y && l.y < y + h)
+        });
+        self.panel(x, y, w, h, [16, 22, 36, 255], ink::HIGHLIGHT);
+    }
+
     /// A label held to a box `w` pixels wide (see [`Label::max_w`]).
     pub fn text_in(
         &mut self,

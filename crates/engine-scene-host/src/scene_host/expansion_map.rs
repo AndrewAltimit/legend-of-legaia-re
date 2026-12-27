@@ -540,9 +540,7 @@ impl SceneHost {
                 }
             }
             MapEvent::Mode { mode } => {
-                if let Err(e) = w.enter_pack_mode(mode) {
-                    log::warn!("expansion: map trigger mode `{mode}`: {e:?}");
-                }
+                w.sit_at_pack_mode(mode);
             }
             MapEvent::Rest { cost, save } => {
                 w.expansion_rest(*cost, *save);

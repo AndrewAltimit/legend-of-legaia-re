@@ -133,6 +133,38 @@ impl World {
         Ok(())
     }
 
+    /// Enter mode instance `id` for a player who sat down at it in the world
+    /// (a map trigger, a dialogue choice): [`Self::enter_pack_mode`], with a
+    /// poker table's buy-in asked of the purse first. A refusal shows as a
+    /// notice and changes nothing.
+    pub fn sit_at_pack_mode(&mut self, id: &str) -> bool {
+        let (_, modes, _) = self.mode_sections();
+        let price = modes.poker.iter().find(|t| t.id == id).map(|t| {
+            let price = i64::from(t.buy_in) * i64::from(t.chip_value);
+            (price, Currency::from(t.currency))
+        });
+        if let Some((price, currency)) = price {
+            let (purse, unit) = match currency {
+                Currency::Gold => (i64::from(self.party.money), "gold"),
+                Currency::Coins => (i64::from(self.minigames.casino_coins), "coins"),
+            };
+            if purse < price {
+                self.expansion
+                    .toasts
+                    .push(format!("A seat costs {price} {unit}. You have {purse}."));
+                return false;
+            }
+        }
+        if let Err(e) = self.enter_pack_mode(id) {
+            log::warn!("expansion: mode `{id}`: {e:?}");
+            self.expansion
+                .toasts
+                .push("This game can't be played right now.".to_string());
+            return false;
+        }
+        true
+    }
+
     /// Put the rules up over `seat`'s session the first time its kind of
     /// game is played.
     pub(in crate::world) fn brief_pack_mode(&mut self, seat: &mut PackModeSeat) {

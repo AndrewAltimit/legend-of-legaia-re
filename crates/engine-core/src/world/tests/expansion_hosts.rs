@@ -634,3 +634,55 @@ fn a_save_made_with_a_pack_set_goes_on_when_the_set_is_reordered() {
     assert_eq!(w.expansion_toast(), None);
     assert_eq!(quests(&w), ["a_quest", "b_quest"]);
 }
+
+/// Quest, item and card notices show over the walked field alone: under a
+/// game or a fight they wait with their time stopped.
+#[test]
+fn a_notice_waits_under_a_game_and_a_fight() {
+    let mut w = field_world(10);
+    w.activate_expansion(challenge_pack()).unwrap();
+    w.expansion.toasts.push("Got it".into());
+    for mode in [SceneMode::Expansion, SceneMode::Battle, SceneMode::Fishing] {
+        w.mode = mode;
+        assert!(w.expansion_notices_wait(), "{mode:?}");
+        assert_eq!(w.expansion_toast(), None, "{mode:?}");
+    }
+    w.mode = SceneMode::Field;
+    assert!(!w.expansion_notices_wait());
+    assert_eq!(w.expansion_toast(), Some("Got it"));
+}
+
+/// Sitting down at a poker table asks the purse for the buy-in.
+#[test]
+fn a_poker_seat_asks_for_its_buy_in() {
+    let mut w = field_world(10);
+    w.activate_expansion(sample_pack()).unwrap();
+    drain_toasts(&mut w);
+    w.party.money = 4_999;
+    assert!(!w.sit_at_pack_mode("tower-high-table"));
+    assert_eq!(w.mode, SceneMode::Field);
+    assert_eq!(
+        drain_toasts(&mut w),
+        ["A seat costs 5000 gold. You have 4999."]
+    );
+    w.party.money = 5_000;
+    assert!(w.sit_at_pack_mode("tower-high-table"));
+    assert_eq!(w.mode, SceneMode::Expansion);
+}
+
+/// What a map names `gone` leaves once its conditions hold, and an empty
+/// table never does.
+#[test]
+fn a_gone_condition_needs_naming_and_holding() {
+    use legaia_expansion_format::quest::Prerequisites;
+    let mut w = field_world(10);
+    w.activate_expansion(challenge_pack()).unwrap();
+    let gone = Prerequisites {
+        flags: vec!["beaten".into()],
+        ..Default::default()
+    };
+    assert!(!w.expansion_gone(&Prerequisites::default()));
+    assert!(!w.expansion_gone(&gone));
+    w.expansion_notify(QuestEvent::FlagSet("beaten".into()));
+    assert!(w.expansion_gone(&gone));
+}

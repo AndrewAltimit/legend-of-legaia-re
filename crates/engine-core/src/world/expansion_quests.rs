@@ -347,17 +347,14 @@ impl World {
         // Toasts count down whether or not a pack is active: the notice that
         // a loaded save names a pack that is not loaded shows without one.
         let frames = self.clock.display_frame_step.max(1);
-        if !self.quest_toast_waits() {
+        if !self.expansion_notices_wait() {
             self.expansion.toasts.tick(frames);
         }
         self.age_net_podium();
         if !self.expansion.is_active() {
             return;
         }
-        // A game in play - at a table, on a course, on its board - holds
-        // its card toasts (a lent starter, a stake) until it is over: they
-        // would lie over its HUD.
-        if !self.pack_mode_holds_toasts() {
+        if !self.expansion_notices_wait() {
             self.expansion.cards.tick_toasts();
         }
         self.tick_expansion_audio();
@@ -412,10 +409,7 @@ impl World {
             let started = match &fight {
                 PackFight::Formation(f) => self.start_expansion_battle(f),
                 PackFight::Boss(b) => self.start_expansion_boss(b),
-                PackFight::Mode(m) => self
-                    .enter_pack_mode(m)
-                    .map_err(|e| log::warn!("expansion: mode `{m}`: {e:?}"))
-                    .is_ok(),
+                PackFight::Mode(m) => self.sit_at_pack_mode(m),
             };
             if !started {
                 log::warn!("expansion: {fight:?} did not start");

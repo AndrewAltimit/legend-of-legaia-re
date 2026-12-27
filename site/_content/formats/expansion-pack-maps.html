@@ -477,6 +477,7 @@ table = "room_1"</code></pre>
       <tr><td><code>min_level</code></td><td data-label="type">int</td><td data-label="default">unset</td><td>A party level, <code>1..=99</code>.</td></tr>
     </tbody>
   </table>
+  <p>Props, lamps, beams, particle emitters and ambient sounds take the opposite: a <code>gone</code> table with the same keys. Once it names a condition and that condition is true, the entry is no longer drawn or heard, and a prop's light goes with it. A keeper's fire that goes out when the keeper falls is <code>gone = { bosses = ["cinder_warden"] }</code>. A prop's collision stays, so a <code>gone</code> prop should stand where nothing else is meant to be walked on.</p>
   <p>A typical use is a boss's challenge line that should not repeat after the fight is won: put <code>bosses_unbeaten</code> on the offer, and add a second trigger on the same tiles with another line and <code>bosses</code>.</p>
   <p>The scene host checks each gate with <code>World::expansion_prerequisites_hold</code> when the player steps (<code>ActiveMap::step_gated</code>).</p>
 

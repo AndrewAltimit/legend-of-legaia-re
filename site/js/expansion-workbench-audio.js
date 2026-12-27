@@ -11,7 +11,7 @@
  * (legaia_expansion_format::audio_clip::probe), so what the page shows is
  * what the engine reads. Fields follow docs/formats/expansion-pack-audio.md.
  */
-import { h, grid, splitEd, listEd } from './expansion-workbench-forms.js';
+import { h, grid, splitEd, listEd, gateBox, GONE } from './expansion-workbench-forms.js';
 
 const MODE_KINDS = ['poker', 'card_duel', 'golf', 'race', 'prop_hunt', 'party_night'];
 
@@ -159,7 +159,7 @@ export function renderMapAudio(ctx, mctx, side, map) {
       { k: 'radius', t: 'int', label: 'Silent at', hint: 'world units; a tile is 128' },
       { k: 'inner', t: 'int', label: 'Full volume within' },
       { k: 'volume', t: 'float', label: 'Volume 0..1' },
-    ], p2)),
+    ], p2), gateBox(mctx, s, 'gone', p2, GONE)),
   });
   side.append(box);
 }

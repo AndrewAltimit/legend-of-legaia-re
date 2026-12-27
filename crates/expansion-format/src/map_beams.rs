@@ -93,6 +93,10 @@ pub struct BeamDef {
     pub motes: u16,
     /// The motes' seed.
     pub seed: u64,
+    /// What takes it off the map: once this holds it is no longer drawn (a
+    /// fire that goes out with its keeper). Empty keeps it for good.
+    #[serde(skip_serializing_if = "crate::quest::Prerequisites::is_empty")]
+    pub gone: crate::quest::Prerequisites,
 }
 
 impl Default for BeamDef {
@@ -114,6 +118,7 @@ impl Default for BeamDef {
             period: 480,
             motes: 10,
             seed: 3,
+            gone: Default::default(),
         }
     }
 }
@@ -240,6 +245,7 @@ impl BeamDef {
 pub(crate) fn check_beams(m: &MapDef, cx: &mut Checker<'_>, grid: Option<&TileGrid>) {
     for (i, b) in m.beams.iter().enumerate() {
         let at = format!("beams[{i}]");
+        b.gone.check(cx, &format!("{at}.gone"));
         let on = grid
             .is_none_or(|g| usize::from(b.tile[0]) < g.width && usize::from(b.tile[1]) < g.height);
         if !on {

@@ -184,7 +184,7 @@ fn compose(v: &ItemScreenView) -> Canvas {
     if let Some((members, cursor)) = &v.members {
         let h = members.len() as i32 * (2 * LINE) + 8;
         let (mx, my) = (LIST_X + 10, LIST_Y + 16);
-        c.panel(mx, my, LIST_W - 20, h, [16, 22, 36, 255], ink::HIGHLIGHT);
+        c.popup((mx, my, LIST_W - 20, h), (LIST_X, LIST_W));
         for (i, m) in members.iter().enumerate() {
             let y = my + 4 + i as i32 * 2 * LINE;
             if i == *cursor {
@@ -198,9 +198,19 @@ fn compose(v: &ItemScreenView) -> Canvas {
     }
     // How many.
     if let Some((qty, total)) = v.quantity {
-        let (w, h) = (170, 34);
-        let (qx, qy) = ((STAGE_W - w) / 2, 92);
-        c.panel(qx, qy, w, h, [16, 22, 36, 255], ink::HIGHLIGHT);
+        // Under the row it is about, or over it near the list's end.
+        let (w, h) = (LIST_W - 20, 2 * LINE + 6);
+        let row = LIST_Y + 4 + (v.cursor - top) as i32 * LINE;
+        let below = row + LINE + 2;
+        let (qx, qy) = (
+            LIST_X + 10,
+            if below + h <= LIST_Y + PANEL_H {
+                below
+            } else {
+                row - h - 2
+            },
+        );
+        c.popup((qx, qy, w, h), (LIST_X, LIST_W));
         c.text(format!("Quantity  < {qty} >"), qx + 8, qy + 3, pen::WHITE);
         c.text(format!("Total {total} G"), qx + 8, qy + 3 + LINE, pen::GOLD);
     }
@@ -279,6 +289,16 @@ mod tests {
         assert!(s.iter().any(|l| l == "Weapon: Chaos Breaker"));
         assert!(!s.iter().any(|l| l == "Have 0"), "the detail gives way");
         assert!(!item_screen_prims(&v).is_empty());
+    }
+
+    #[test]
+    fn the_quantity_box_covers_the_rows_it_opens_over() {
+        let mut v = view();
+        v.quantity = Some((2, 128_000));
+        let s = item_screen_strings(&v);
+        assert!(s.iter().any(|l| l == "Quantity  < 2 >"));
+        assert!(s.iter().any(|l| l == "Vigil Blade"), "its own row stays");
+        assert!(!s.iter().any(|l| l == "Healing Berry" || l == "3000 G"));
     }
 
     #[test]

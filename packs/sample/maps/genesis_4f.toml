@@ -193,6 +193,7 @@ rotation = [90.0, 0.0, 0.0]
 scale = 0.75
 animate = [{ kind = "spin", period = -720 }, { kind = "pulse", amount = 0.08, period = 120 }]
 light = { color = [120, 255, 150], radius = 1300, height = 40, flicker = 0.12, period = 50 }
+gone = { bosses = ["verdant_colossus"] }
 
 [[props]]
 id = "vault_heart"
@@ -203,6 +204,7 @@ offset = [0, 220, 384]
 scale = 2.2
 animate = [{ kind = "spin", period = 400 }, { kind = "bob", amplitude = 18, period = 200 }]
 light = { color = [120, 255, 140], radius = 1000, height = 0, flicker = 0.12, period = 40 }
+gone = { bosses = ["verdant_colossus"] }
 
 [[props]]
 id = "heart_ring_a"
@@ -507,6 +509,7 @@ height = [10, 120]
 count = 30
 color = [140, 255, 150]
 seed = 403
+gone = { bosses = ["verdant_colossus"] }
 
 [[emitters]]
 kind = "sparkles"
@@ -519,7 +522,7 @@ seed = 409
 [lighting]
 mood = "dusk"
 lamps = [
-  { id = "court_glow", tile = [24, 20], offset = [0, 60, 0], color = [90, 220, 120], radius = 900, flicker = 0.15, period = 60 },
+  { id = "court_glow", tile = [24, 20], offset = [0, 60, 0], color = [90, 220, 120], radius = 900, flicker = 0.15, period = 60, gone = { bosses = ["verdant_colossus"] } },
   # A pale shaft over the heart, so the vault is not one green (the beam
   # below, once the engine reads it).
   { id = "heart_shaft", tile = [24, 20], offset = [0, 360, 0], color = [235, 245, 210], radius = 560, flicker = 0.05, period = 90 },
@@ -656,6 +659,7 @@ tile = [24, 20]
 radius = 700
 inner = 160
 volume = 0.35
+gone = { bosses = ["verdant_colossus"] }
 
 # ---------------------------------------------------------------------------
 # Rootlight. In the Root Archive the root's own trunks rise out of the

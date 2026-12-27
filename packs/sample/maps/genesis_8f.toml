@@ -480,6 +480,7 @@ size = [60, 110]
 color = [70, 50, 90]
 color_end = [30, 20, 40]
 seed = 805
+gone = { bosses = ["hollow_sovereign"] }
 
 [[emitters]]
 kind = "embers"

@@ -697,6 +697,9 @@ export function gateBox(ctx, owner, key, path, title) {
   return h('div', { class: 'xw-box', 'data-path': gp }, h('div', { class: 'xw-box-head' }, title), grid(ctx, gate, GATE_FIELDS, gp));
 }
 
+/** Title of a dressing's `gone` gate. */
+export const GONE = 'Gone once this holds (a fire that dies with its keeper)';
+
 export function freshId(prefix, taken) {
   const base = prefix.replace(/[^a-z0-9_]/g, '_') || 'item';
   for (let n = 1; ; n++) {

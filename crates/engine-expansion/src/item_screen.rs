@@ -363,6 +363,7 @@ impl ItemScreen {
                     } else {
                         tabs[0]
                     };
+                    self.message = None;
                     self.stage = Stage::List { cursor: 0 };
                     return ScreenStep::Stay;
                 }
@@ -726,9 +727,9 @@ impl ItemScreen {
             cursor,
             empty: match self.tab {
                 Tab::Buy => "Nothing for sale yet.",
-                Tab::Sell => "You have no pack items to sell.",
-                Tab::Items => "No pack items.",
-                Tab::Gear => "No pack equipment.",
+                Tab::Sell => "You carry nothing it buys.",
+                Tab::Items => "No items.",
+                Tab::Gear => "No equipment.",
             },
             detail,
             quantity,

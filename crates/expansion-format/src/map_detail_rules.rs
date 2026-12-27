@@ -105,6 +105,7 @@ pub(crate) fn check_detail(
     }
     for (i, l) in m.lighting.lamps.iter().enumerate() {
         let at = format!("lighting.lamps[{i}]");
+        l.gone.check(cx, &format!("{at}.gone"));
         if !on(l.tile) {
             cx.error(
                 &format!("{at}.tile"),
@@ -206,6 +207,7 @@ pub(crate) fn check_detail(
     }
     for (i, e) in m.emitters.iter().enumerate() {
         let at = format!("emitters[{i}]");
+        e.gone.check(cx, &format!("{at}.gone"));
         if !on([e.rect[0], e.rect[1]]) || !on([e.rect[2], e.rect[3]]) {
             cx.error(&format!("{at}.rect"), "the rectangle runs off the map");
         }

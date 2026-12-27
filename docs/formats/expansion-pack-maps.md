@@ -626,6 +626,12 @@ line that should not repeat after the fight is won: put `bosses_unbeaten` on the
 and add a second trigger on the same tiles with another line and `bosses`. The scene host
 checks each gate with `World::expansion_prerequisites_hold` when the player steps (`ActiveMap::step_gated`).
 
+Props, lamps, beams, particle emitters and ambient sounds take the opposite: a `gone`
+table of the same shape. Once it names a condition and that condition is true, the entry is
+no longer drawn or heard, and a prop's light goes with it. A keeper's fire that goes out
+when the keeper falls is `gone = { bosses = ["cinder_warden"] }`. A prop's collision stays,
+so a `gone` prop should stand where nothing else is meant to be walked on.
+
 ### Encounter zones
 
 A zone's `table` names a `battle.toml` `[[encounters]]` entry by its `scene`
@@ -1102,7 +1108,9 @@ multiply.
 ```toml
 # Rootlight: a shrub over a Genesis root, breathing green.
 lamps = [{ tile = [12, 9], offset = [0, 40, 0], color = [120, 255, 150], radius = 360, breathe = 0.6, breathe_period = 260 }]
-``` Both hosts read the mood and the lights through the same code
+```
+
+Both hosts read the mood and the lights through the same code
 (`engine-screens::field_frame`). In each frame the lights nearest to the player are used,
 as in a retail scene.
 

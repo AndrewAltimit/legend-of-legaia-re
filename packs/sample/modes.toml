@@ -8,7 +8,7 @@ seats = 4
 buy_in = 1000
 small_blind = 10
 big_blind = 20
-currency = "coins"
+currency = "gold"
 chip_value = 1
 ai_tier = "regular"
 # An evening's game, not a siege: most chips after twenty hands wins.
@@ -31,10 +31,11 @@ hide = ["lantern_table"]
 height = 90
 # Reactions (cheer on a won pot, slump on a lost one) are clips picked
 # from front renders of each NPC's own rig: the islanders throw their arms
-# out (25) or hang their heads (22).
+# out (25) or hang their heads (22). Harl's 22 sinks him behind the table,
+# and a folded seat holds it to the end of the hand, so he has none.
 players = [
   { npc = "lantern_wenna", name = "Wenna", sit = 34, cheer = 35, slump = 53 },
-  { npc = "lantern_harl", name = "Harl", cheer = 25, slump = 22 },
+  { npc = "lantern_harl", name = "Harl", cheer = 25 },
   { npc = "lantern_ysel", name = "Ysel", cheer = 25, slump = 22 },
 ]
 

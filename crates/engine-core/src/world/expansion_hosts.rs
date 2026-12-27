@@ -111,6 +111,15 @@ impl World {
             .prerequisites_hold(&pack.quests, p, &WorldQuestView(self))
     }
 
+    /// Whether a prop, lamp, beam, emitter or ambient sound of the map is
+    /// gone: its `gone` conditions are named and hold.
+    pub(in crate::world) fn expansion_gone(
+        &self,
+        p: &legaia_expansion_format::quest::Prerequisites,
+    ) -> bool {
+        !p.is_empty() && self.expansion_prerequisites_hold(p)
+    }
+
     /// A pack map's rest point (`kind = "rest"`): every roster member's HP
     /// and MP to full for `cost` gold ([`Self::revive_party_full`]), then
     /// with `save` the save screen, opened as a retail save point opens it
@@ -174,19 +183,29 @@ impl World {
         ))
     }
 
-    /// The quest toast on screen, if any. A toast waits, its time
-    /// stopped, while a dialogue box, a game's screen or a cutscene has its row.
+    /// The quest toast on screen, if any. While something else has the
+    /// screen ([`Self::expansion_notices_wait`]) a toast waits, its time
+    /// stopped.
     pub fn expansion_toast(&self) -> Option<&str> {
-        if self.quest_toast_waits() {
+        if self.expansion_notices_wait() {
             return None;
         }
         self.expansion.toasts.current()
     }
 
-    /// Whether something else holds the quest toast's row.
-    pub(in crate::world) fn quest_toast_waits(&self) -> bool {
-        self.dialogue_owns_input()
-            || self.mode == SceneMode::Expansion
+    /// Whether the pack's notices (quest, item, level and card lines) wait:
+    /// they show only over the walked field or overworld, so never over a
+    /// dialogue box, a game's rules, HUD or results, a table still putting
+    /// its cards away, a card or item screen, the pause menu, a fight or a
+    /// cutscene.
+    pub fn expansion_notices_wait(&self) -> bool {
+        !matches!(
+            self.mode,
+            SceneMode::Field | SceneMode::WorldMap | SceneMode::Title
+        ) || self.dialogue_owns_input()
+            || self.table_stage_up()
+            || self.card_screen_open()
+            || self.item_screen_open()
             || self.expansion_cutscene_active()
     }
 
