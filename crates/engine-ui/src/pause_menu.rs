@@ -2856,7 +2856,7 @@ mod clip_to_stage_tests {
         // The layout moved window 3 away (x + 400): nothing cut.
         let mut placed = before.clone();
         placed[0].dst.0 += 400;
-        occlude_placed(
+        let rest = occlude_placed(
             &mut [PlacedList {
                 placed: &mut placed,
                 before: &before,
@@ -2866,10 +2866,11 @@ mod clip_to_stage_tests {
             }],
             &frames,
         );
+        assert!(rest.is_empty());
         assert_eq!(placed[1].dst, (25, 10, 100, 10));
         // Left where it was: window 9's draw keeps its part right of 3.
         let mut placed = before.clone();
-        occlude_placed(
+        let rest = occlude_placed(
             &mut [PlacedList {
                 placed: &mut placed,
                 before: &before,
@@ -2879,11 +2880,37 @@ mod clip_to_stage_tests {
             }],
             &frames,
         );
+        assert!(rest.is_empty());
         assert_eq!(
             (placed[1].dst, placed[1].src),
             ((50, 10, 75, 10), (25, 0, 75, 10))
         );
         assert_eq!(placed[0].dst, (0, 0, 50, 40), "the lower id is never cut");
+    }
+
+    /// A letter under a window's corner shows on two sides of it: both parts
+    /// draw, one in place and one returned.
+    #[test]
+    fn a_draw_under_a_corner_keeps_both_its_parts() {
+        let frames = [(3, (4, 0, 60, 10)), (9, (0, 0, 64, 40))];
+        let before = vec![
+            quad((4, 0, 60, 10), (0, 0, 60, 10)),
+            quad((0, 0, 14, 15), (0, 0, 14, 15)),
+        ];
+        let mut placed = before.clone();
+        let rest = occlude_placed(
+            &mut [PlacedList {
+                placed: &mut placed,
+                before: &before,
+                at: 0,
+                ids: &[Some(3), Some(9)],
+                sprites: false,
+            }],
+            &frames,
+        );
+        assert_eq!(placed[1].dst, (0, 10, 14, 5), "the part below");
+        assert_eq!(rest.len(), 1);
+        assert_eq!((rest[0].dst, rest[0].src), ((0, 0, 4, 10), (0, 0, 4, 10)));
     }
 
     /// A text draw given `UNDER_EVERY_WINDOW` (the Save screen's word coming
@@ -2901,7 +2928,7 @@ mod clip_to_stage_tests {
         ];
         let mut word = word_before.clone();
         let under = [Some(UNDER_EVERY_WINDOW); 2];
-        occlude_placed(
+        let rest = occlude_placed(
             &mut [
                 PlacedList {
                     placed: &mut placed,
@@ -2920,6 +2947,7 @@ mod clip_to_stage_tests {
             ],
             &frames,
         );
+        assert!(rest.is_empty());
         assert_eq!(
             word[0].dst,
             (70, 10, 10, 10),
@@ -2941,7 +2969,7 @@ mod clip_to_stage_tests {
         ];
         let ids = [Some(3), Some(9), None];
         let mut placed = before.clone();
-        occlude_placed(
+        let rest = occlude_placed(
             &mut [PlacedList {
                 placed: &mut placed,
                 before: &before,
@@ -2951,6 +2979,7 @@ mod clip_to_stage_tests {
             }],
             &frames,
         );
+        assert!(rest.is_empty());
         assert_eq!(
             placed.iter().map(|d| d.dst).collect::<Vec<_>>(),
             vec![(0, 10, 100, 10), (0, 20, 8, 8), (40, 0, 20, 40)],
@@ -3686,12 +3715,14 @@ pub struct PlacedList<'a> {
 /// layout and after: the layout moves a window as a whole, by one scale and
 /// offset. `frames` are [`PauseScreenCarry::placed_windows`]'s. A sprite
 /// list ([`PlacedList::sprites`]) is stacked by reordering instead, the
-/// lowest id drawn last. In a text list a draw a cover would split in two
-/// keeps its larger part: the lists are placed in place, so no draw can be
-/// added.
-pub fn occlude_placed(lists: &mut [PlacedList<'_>], frames: &[WindowFrame]) {
+/// lowest id drawn last. A text draw a cover leaves in more than one part (a
+/// letter under a window's corner) keeps its largest in place; the others are
+/// returned, for the host to add to its text list.
+#[must_use]
+pub fn occlude_placed(lists: &mut [PlacedList<'_>], frames: &[WindowFrame]) -> Vec<TextDraw> {
+    let mut rest = Vec::new();
     if frames.is_empty() {
-        return;
+        return rest;
     }
     // Each window's frame where the layout put it, read off the box its
     // draws span before the layout and after: the layout moves a window
@@ -3812,19 +3843,26 @@ pub fn occlude_placed(lists: &mut [PlacedList<'_>], frames: &[WindowFrame]) {
             let Some(d) = l.placed.get_mut(l.at + k) else {
                 continue;
             };
+            let whole = *d;
+            let mut parts = vec![whole];
             for &(_, f) in placed.iter().filter(|(v, _)| *v < id) {
-                let mut parts = Vec::with_capacity(4);
-                clip_quad_outside(*d, f, &mut parts);
-                *d = parts
-                    .into_iter()
-                    .max_by_key(|p| u64::from(p.dst.2) * u64::from(p.dst.3))
-                    .unwrap_or(TextDraw {
-                        dst: (d.dst.0, d.dst.1, 0, 0),
-                        ..*d
-                    });
+                clip_text_under_frame(&mut parts, f);
             }
+            let kept = (0..parts.len()).max_by_key(|&i| {
+                let (_, _, w, h) = parts[i].dst;
+                u64::from(w) * u64::from(h)
+            });
+            *d = kept.map_or(
+                TextDraw {
+                    dst: (whole.dst.0, whole.dst.1, 0, 0),
+                    ..whole
+                },
+                |i| parts.swap_remove(i),
+            );
+            rest.append(&mut parts);
         }
     }
+    rest
 }
 
 #[cfg(test)]

@@ -415,7 +415,7 @@ impl LegaiaRuntime {
             let save_before = save_texts.to_vec();
             let under_all =
                 vec![Some(legaia_engine_ui::pause_menu::UNDER_EVERY_WINDOW); save_texts.len()];
-            legaia_engine_ui::pause_menu::occlude_placed(
+            let parts = legaia_engine_ui::pause_menu::occlude_placed(
                 &mut [
                     legaia_engine_ui::pause_menu::PlacedList {
                         placed: menu_sprites,
@@ -441,6 +441,7 @@ impl LegaiaRuntime {
                 ],
                 frames,
             );
+            texts.extend(parts);
         }
 
         Some(MenuDrawLists {

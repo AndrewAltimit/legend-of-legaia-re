@@ -498,7 +498,7 @@ impl PlayWindowApp {
                 let save_before = save_part.to_vec();
                 let under_all =
                     vec![Some(legaia_engine_ui::pause_menu::UNDER_EVERY_WINDOW); save_part.len()];
-                legaia_engine_ui::pause_menu::occlude_placed(
+                let parts = legaia_engine_ui::pause_menu::occlude_placed(
                     &mut [
                         legaia_engine_ui::pause_menu::PlacedList {
                             placed: &mut menu_chrome,
@@ -524,6 +524,7 @@ impl PlayWindowApp {
                     ],
                     frames,
                 );
+                hud.extend(parts);
             }
         }
         save_chrome_draw_vec.extend(spoils_chrome);
@@ -535,13 +536,14 @@ impl PlayWindowApp {
         // of.
         // The shop family by window, as the pause menu (its windows abut).
         let mut shop_sprites = screens.sprites;
-        self.apply_ui_layout_shop(
+        let parts = self.apply_ui_layout_shop(
             (w, h),
             &mut shop_sprites,
             &mut hud[hud_groups.shop.clone()],
             &screens.windows,
             &screens.stacking,
         );
+        hud.extend(parts);
         save_chrome_draw_vec.extend(shop_sprites);
         // The end-of-game records screen's icons, under its texts.
         save_chrome_draw_vec.extend(legaia_engine_screens::field_screens::field_window_sprites(

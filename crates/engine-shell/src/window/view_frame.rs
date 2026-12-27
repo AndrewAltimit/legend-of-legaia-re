@@ -192,14 +192,14 @@ impl PlayWindowApp {
         texts: &mut [legaia_engine_ui::TextDraw],
         windows: &[legaia_engine_ui::ui_layout::WindowElement],
         stacking: &legaia_engine_ui::shop_screen::ShopStacking,
-    ) {
+    ) -> Vec<legaia_engine_ui::TextDraw> {
         let preset = self.ui_layout();
         if preset == legaia_engine_camera::widescreen::UiLayoutPreset::Original {
-            return;
+            return Vec::new();
         }
         self.sync_pack_ui_layout();
         let frame = self.ui_layout_frame(w, h);
-        stacking.place(preset, &frame, sprites, texts, windows);
+        stacking.place(preset, &frame, sprites, texts, windows)
     }
 
     /// Keep the active expansion pack's `assets/ui_layout.toml` installed

@@ -380,10 +380,11 @@ impl LegaiaRuntime {
         texts: &mut [legaia_engine_ui::TextDraw],
         windows: &[legaia_engine_ui::ui_layout::WindowElement],
         stacking: &legaia_engine_ui::shop_screen::ShopStacking,
-    ) {
-        if let Some((preset, frame)) = self.ui_layout_frame(surface_w, surface_h) {
-            stacking.place(preset, &frame, sprites, texts, windows);
-        }
+    ) -> Vec<legaia_engine_ui::TextDraw> {
+        self.ui_layout_frame(surface_w, surface_h)
+            .map_or_else(Vec::new, |(preset, frame)| {
+                stacking.place(preset, &frame, sprites, texts, windows)
+            })
     }
 
     /// [`Self::apply_ui_layout`] with the elements named, for lists clipped to the stage,
