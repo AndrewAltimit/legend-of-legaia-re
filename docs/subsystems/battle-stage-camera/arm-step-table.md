@@ -313,6 +313,35 @@ under `WorldToggles::battle_summon_own_cost` (on; `LEGAIA_BATTLE_SUMMON_OWN_COST
 table). It is not a general switch: the other modules' effects do work the census does not price
 (over twenty of the Seru casts on their recorded fight the census and the polls read retail's step
 on `.78` of the band's passes against the table's `.99`), and each has to be explained before its
-table can go. A console's and Mednafen's timings keep their own tables, and one enemy cast runs on its
-own cost there ([capture casts](frame-cost-console.md#capture-casts-on-their-own-frames)). Grade `capture` (CD
+table can go. A console's and Mednafen's timings keep their own tables. Grade `capture` (CD
 traces, runner) for the work and the window, `capture` (films) for the steps.
+
+`WorldToggles::battle_summon_band_cost` (off; `LEGAIA_BATTLE_SUMMON_BAND_COST=1` raises it) puts every
+summon's band on its own frames' cost. It is not the default because the summon films drift further
+with it: over `114` Seru and summon films the two sides share the frame step for `.911` of the vsyncs
+instead of `.792`, but the drift goes from `.64` to `1.20` vsyncs. On the play-clock recordings the
+shared steps fall from `.883` to `.843`. Some of what the summons' parts draw is not yet priced as
+retail's.
+
+<a id="enemy-casts-priced-on-their-own-cost"></a>
+## Enemy casts priced on their own cost
+
+An enemy cast's band (action state `0x70`) costs what its frames draw. Retail measures the frame of a
+cast as it measures any other (`FUN_80016B6C`), so a step table read from one recording holds the
+stage, the party and the enemies of that fight, and the same cast in another fight runs other steps.
+
+- **Work.** The frame's census, priced on the [grounded table](frame-cost-grounded.md) on PCSX-Redux's
+  timing and on the [console table](frame-cost-console.md) on the other two. Both hold cycle counts of
+  retail's own routines.
+- **Polls.** While the module's line plays, the CD stop watch leaves the frame a fixed share of the
+  CPU ([share of the polls](frame-cost-cd.md#share-of-the-polls)): the one the arts shouts were
+  measured at on PCSX-Redux, and each other machine's own.
+
+Nothing in it is fitted to the casts. Over the `20,758` cast passes of the recordings it gives
+retail's step on `.946`, and the step table, which was read off the same recordings, on `.936`. It
+gains most on the casts filmed in several fights.
+
+Port: `World::band_on_own_frames`, under `WorldToggles::battle_capture_band_cost` (on;
+`LEGAIA_BATTLE_CAPTURE_BAND_COST=0` restores the table). A cast whose polled price stands on one of
+the ring's thresholds can still run a step over or under retail's for sixteen passes. Grade `capture`
+(runner) for the work, `capture` (CD traces) for the share, `capture` (films) for the steps.

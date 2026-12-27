@@ -231,8 +231,10 @@ passes beside it. PCSX-Redux's timing charges the pass that arrives in `0x0C`, o
 
 ### Capture casts on their own frames
 
-`OWN_COST_CAPTURES` names the enemy casts whose band runs on its own frames' cost on this clock, and
-Glare (`0x3C`) is the only one. The console table prices the census's frame, since the fitted price
+Every enemy cast's band runs on its own frames' cost
+([enemy casts](arm-step-table.md#enemy-casts-priced-on-their-own-cost)). With
+`WorldToggles::battle_capture_band_cost` down, only the casts `OWN_COST_CAPTURES` names do, on this
+clock alone, and Glare (`0x3C`) is the only one named. The console table prices the census's frame, since the fitted price
 stands on strike frames, and the clip's polls stretch it. Arm 1 works about `428` hblanks under its
 line, on the interpreter over `zora_glare_petrify_pre`'s own frames. Mednafen's polls take that to
 `586` and step `3`; a step table read off PCSX-Redux recordings held the arm at `2` on every machine.

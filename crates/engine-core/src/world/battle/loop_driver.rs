@@ -1440,6 +1440,7 @@ impl World {
         self.audio.battle_xa_poll_load = true;
         self.audio.battle_xa_cue_frame = Some(self.battle_frame_id());
         self.audio.battle_xa_poll_wait = None;
+        self.time_funnel_clip(cue.clip, cue.duration_sectors);
         self.stand_voice_seek_head_on_clip(cue.clip);
         self.audio.battle_xa_cues.push(cue);
     }

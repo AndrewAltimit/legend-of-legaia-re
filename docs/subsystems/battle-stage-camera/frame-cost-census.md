@@ -230,10 +230,17 @@ floor clip's `+0x42` first (`0x80048E9C`), then `+0x7A` (`0x80048EAC`), and hand
 the [shatter renderer](../renderer/shatter.md) `FUN_80029888`, which splits and moves every
 primitive itself in `FUN_80029DD8`.
 
-The census prices it on the law the field's shattering models already use
-(`derived_cost::SHATTER_CYCLES`: `4774` an object, `50` a vertex, `855` a triangle, `1625` a
-quad). `WorldToggles::battle_leaf_shatter`, on by default (`LEGAIA_BATTLE_LEAF_SHATTER=0` restores
-the dispatcher's price). Grade `disassembly` for the branch, `capture` (runner) for the cycles.
+The census prices it on what the renderer costs the retail interpreter in a fight
+(`derived_cost::BATTLE_SHATTER_CYCLES`: `1100` cycles an object, `1095` a triangle, `2085` a quad,
+the loop over a primitive's corners included). `WorldToggles::battle_leaf_shatter`, on by default
+(`LEGAIA_BATTLE_LEAF_SHATTER=0` restores the dispatcher's price). Grade `disassembly` for the branch,
+`capture` (runner) for the cycles.
+
+An effect node whose mesh is built each frame (draw kind `4`) takes the same branch (`0x8001BD70`),
+one object of the builder's quads. The shell of ice in Water Crystals is eight such nodes of `736`
+quads in all, `1551184` cycles or `723` hblanks a frame. Counted as dispatcher draws, the whole frame
+was priced at about `600`.
+
 Gimard's case is in the [case notes](frame-cost-case-notes.md#gimard-breaking-up).
 
 <a id="the-derived-table"></a>

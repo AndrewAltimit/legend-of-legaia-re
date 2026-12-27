@@ -1447,11 +1447,20 @@ fn count_effects(
         // tessellating bank, each quad as the sixteen `GT3`s it links.
         let tris = (k.mesh.indices.len() / 3) as u32;
         let links = if k.tessellated { tris } else { tris / 2 };
-        n += links;
         tally_kind4_build(k.builder, tris, k.tessellated, units);
         if k.builder == legaia_engine_effects::effect_ribbon::Kind4Builder::Ring {
             units.effect_build_cycles += k.build_cycles;
         }
+        // A node with its `+0x7A` up hands the mesh it built to the shatter
+        // renderer (`0x8001BD70`), one object of the builder's quads: Water
+        // Crystals' shell is `8` nodes of `736` quads.
+        if k.shattered && world.toggles.battle_leaf_shatter {
+            units.shatter_objects += 1;
+            units.shatter_quads += tris / 2;
+            n += tris;
+            continue;
+        }
+        n += links;
         units.objects += 1;
         units.prims.groups += 1;
         units.prims.evicting_groups += u32::from(!k.tessellated);
@@ -1464,6 +1473,9 @@ fn count_effects(
     // What those nodes' quads cost, each by the way it leaves its leaf, on
     // the nodes the dispatcher does not skip whole (their view-depth floor).
     for k in &fx.kind4 {
+        if k.shattered && world.toggles.battle_leaf_shatter {
+            continue;
+        }
         let faces = if k.single_sided { single } else { Faces::Both };
         let m = *fx_cam * Mat4::from_cols_array(&k.model);
         units.prims.path_cycles += kind4_path_cycles(&k.mesh, &m, faces, k.tessellated);

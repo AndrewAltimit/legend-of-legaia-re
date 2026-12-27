@@ -259,19 +259,32 @@ pub const fn floor_walk_cycles(u: &DerivedUnits) -> u64 {
 /// triangle and a quad (two shards), whether the shards link or not. Read on
 /// a field state (Songi's tree body, `325200` cycles); Gimard breaking up at
 /// the end of his summon (`11` objects, `182` triangles, `87` quads) reads
-/// `388051` in battle, `298307` of it in `FUN_80029DD8`, where this gives
-/// `297k`.
+/// `388051` in battle, `298307` of it in `FUN_80029DD8`.
+///
+/// The field's model reads this split. A battle's bodies and effects are
+/// priced on [`BATTLE_SHATTER_CYCLES`].
 pub const SHATTER_CYCLES: [u32; 4] = [4774, 50, 855, 1625];
+
+/// The shatter renderer in a fight, in cycles: an object, a triangle and a
+/// quad, `FUN_80029DD8` and the loop over the primitive's own corners ahead of
+/// it (`0x80029B24..0x80029D64`) both in. That loop runs once a corner of each
+/// primitive, so no term counts the mesh's vertices. Off the retail
+/// interpreter on Water Crystals' shell (`8` objects of `736` quads in all,
+/// `1551184` cycles; `4` of `512`, `1068336`) and Gimard breaking up (`11`,
+/// `182` triangles, `87` quads, `388051`). Gola Gola breaking up with its two
+/// ghosts (`27` objects, `824` and `352`, `1658831`) and Songi's tree body
+/// (`10`, `100` and `97`, `325200`), left out of it, come within a hundredth.
+///
+/// REF: FUN_80029888, FUN_80029DD8
+pub const BATTLE_SHATTER_CYCLES: [u32; 3] = [1100, 1095, 2085];
 
 /// The cycles of [`DerivedUnits`]'s shattering bodies
 /// ([`DerivedUnits::shatter_objects`]) through the shatter renderer
-/// `FUN_80029888` / `FUN_80029DD8`: the field's own law
-/// ([`SHATTER_CYCLES`]).
+/// `FUN_80029888` / `FUN_80029DD8` ([`BATTLE_SHATTER_CYCLES`]).
 pub const fn shatter_walk_cycles(u: &DerivedUnits) -> u64 {
-    u.shatter_objects as u64 * SHATTER_CYCLES[0] as u64
-        + u.shatter_verts as u64 * SHATTER_CYCLES[1] as u64
-        + u.shatter_tris as u64 * SHATTER_CYCLES[2] as u64
-        + u.shatter_quads as u64 * SHATTER_CYCLES[3] as u64
+    u.shatter_objects as u64 * BATTLE_SHATTER_CYCLES[0] as u64
+        + u.shatter_tris as u64 * BATTLE_SHATTER_CYCLES[1] as u64
+        + u.shatter_quads as u64 * BATTLE_SHATTER_CYCLES[2] as u64
 }
 
 #[cfg(test)]
@@ -286,17 +299,27 @@ mod tests {
         assert_eq!(hblanks(u64::from(VBLANK_IRQ_CYCLES)), 12);
     }
 
-    /// Gimard breaking up at the end of his summon on the retail interpreter:
-    /// `298307` cycles in `FUN_80029DD8`, `388051` in the renderer whole.
+    /// The renderer whole on the retail interpreter, over the five
+    /// shattering bodies and effects [`BATTLE_SHATTER_CYCLES`] names.
     #[test]
     fn a_shattering_body_follows_the_runner() {
-        let prims = DerivedUnits {
-            shatter_tris: 182,
-            shatter_quads: 87,
+        let units = |objects, tris, quads| DerivedUnits {
+            shatter_objects: objects,
+            shatter_tris: tris,
+            shatter_quads: quads,
             ..Default::default()
         };
-        let got = shatter_walk_cycles(&prims) as i64;
-        assert!((got - 298_307).abs() < 2000, "{got}");
+        for (u, retail) in [
+            (units(8, 0, 736), 1_551_184),
+            (units(4, 0, 512), 1_068_336),
+            (units(11, 182, 87), 388_051),
+            (units(27, 824, 352), 1_658_831),
+            (units(10, 100, 97), 325_200),
+        ] {
+            let got = shatter_walk_cycles(&u) as i64;
+            assert!((got - retail).abs() * 80 < retail, "{got} {retail}");
+        }
+        let prims = units(11, 182, 87);
         assert_eq!(shatter_walk_cycles(&DerivedUnits::default()), 0);
         // The frame's units and the grounded table both carry it.
         let base = units_cycles(&DerivedUnits::default());

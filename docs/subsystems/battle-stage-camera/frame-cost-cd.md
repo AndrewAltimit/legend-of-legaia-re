@@ -166,6 +166,20 @@ Port: `WorldToggles::battle_arts_shout_window`, on (`LEGAIA_BATTLE_ARTS_SHOUT_WI
 the cue's span plus the drive word's tail). The scores are in the [case
 notes](frame-cost-case-notes.md#shout-window-on-the-arts-films).
 
+## Clips the cue funnel starts
+
+An item's voice, a Spirit's shout, a Heal's line and a melee sting start through the same player as
+an arts shout (`FUN_8003D53C`), so the drive treats them alike: a seek, the read behind it, and the
+stop watch's `Pause` at the end. The polls open one seek after the cue, part way into the next pass
+or the one after, and stop at the clip's last sector. Before the seek answers the frame costs its own
+work.
+
+Port: `World::time_funnel_clip`, on PCSX-Redux's timing alone, under
+`WorldToggles::battle_funnel_clip_seek` (on; `LEGAIA_BATTLE_FUNNEL_CLIP_SEEK=0` gives the pass behind
+the cue a flat price and the load a fixed tail). A console's timing does not read it. Of the item
+films, `21` keep retail's pace throughout with it and one without. Grade `disassembly` for the shared
+player, `capture` (CD traces of the shouts) for the timing.
+
 <a id="the-polls-share-is-one-law"></a>
 ## Share of the polls
 

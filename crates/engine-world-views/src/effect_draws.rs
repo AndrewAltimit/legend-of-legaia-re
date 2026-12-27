@@ -579,6 +579,9 @@ pub struct FxMeshModel {
     /// The quads go through handler bank 3's split leaf
     /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::tessellated`]).
     pub tessellated: bool,
+    /// The mesh is the shatter renderer's shards
+    /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::shattered`]).
+    pub shattered: bool,
     /// The actor slot whose body casts a ground shadow: the shadow links
     /// straight after it. `None` on a node.
     pub seat: Option<usize>,
@@ -1809,6 +1812,7 @@ fn effect_model_draws_at(
                 }),
                 builder: Some(rb.builder),
                 tessellated: rb.tessellated,
+                shattered: rb.shattered,
                 mesh: rb.mesh,
             }
         })
@@ -1841,6 +1845,7 @@ fn effect_model_draws_at(
             }),
             builder: None,
             tessellated: false,
+            shattered: false,
             mesh: rb.mesh,
         })
         .collect();
@@ -2121,6 +2126,7 @@ mod tests {
             gte: None,
             builder: None,
             tessellated: false,
+            shattered: false,
             seat: None,
             walk,
         };
@@ -2244,6 +2250,7 @@ mod tests {
             gte: None,
             builder: None,
             tessellated: false,
+            shattered: false,
             seat: None,
             walk,
         };
@@ -2336,6 +2343,7 @@ mod tests {
             gte: None,
             builder: None,
             tessellated: false,
+            shattered: false,
             seat: None,
             walk: fx_walk_rank(node),
         };

@@ -19,7 +19,8 @@
 //! - Each NPC, examine point and offer is pressed with Cross from a
 //!   reached sub-cell, its dialogue is paged with Cross (the first option of
 //!   every offer is the fight), and every fight it starts is entered and won
-//!   on auto at a hundredth of the enemies' stats.
+//!   on auto at a hundredth of the enemies' stats, a member under half his
+//!   HP healed.
 //! - Every step settles: the field comes back free (no dialogue, cutscene,
 //!   battle or scene change holding it) within a tick budget, or the test
 //!   names the step that softlocked.
@@ -163,6 +164,15 @@ impl Run {
         if self.s.host.world.mode == SceneMode::Battle {
             for def in self.s.host.world.tables.monster_catalog.by_id.values_mut() {
                 def.swing_class = 0;
+            }
+            // The auto party uses no healing item. A member under half his HP
+            // is healed as a player would heal him, so the damage rolls do
+            // not decide whether the chain plays on.
+            let party = usize::from(self.s.host.world.party.party_count);
+            for a in self.s.host.world.actors.iter_mut().take(party) {
+                if a.battle.hp > 0 && a.battle.hp < a.battle.max_hp / 2 {
+                    a.battle.hp = a.battle.max_hp;
+                }
             }
         }
         self.s.host.world.set_pad(pad);

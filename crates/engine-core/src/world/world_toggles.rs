@@ -509,6 +509,23 @@ pub struct WorldToggles {
     /// step `2` with three seats up and at step `1` with one. On by default;
     /// the session lowers it from `LEGAIA_BATTLE_ARM_STEP_FLOOR=0`.
     pub battle_arm_step_floor: bool,
+    /// On PCSX-Redux's timing, a voice clip the cue funnel starts (an item's,
+    /// a Spirit's, a Heal's, a melee sting's) loads the frame from one seek
+    /// behind its cue to its last sector, as an arts shout does
+    /// (`World::time_funnel_clip`). Off, the pass behind the cue takes a flat
+    /// [`XA_STREAM_ONSET_COST`](legaia_engine_battle_loop::frame_clock::XA_STREAM_ONSET_COST)
+    /// and the load runs a fixed tail past the span.
+    /// `LEGAIA_BATTLE_FUNNEL_CLIP_SEEK=0` lowers it. A console's timing reads
+    /// none of it.
+    pub battle_funnel_clip_seek: bool,
+    /// An enemy cast's band runs on its own frames' cost under the polls of
+    /// the module's line, in place of the steps read off one recording
+    /// (`World::band_on_own_frames`). `LEGAIA_BATTLE_CAPTURE_BAND_COST=0`
+    /// lowers it.
+    pub battle_capture_band_cost: bool,
+    /// [`Self::battle_capture_band_cost`] for a summon's band.
+    /// `LEGAIA_BATTLE_SUMMON_BAND_COST=1` raises it.
+    pub battle_summon_band_cost: bool,
     /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
     /// primitive at its own leaf and path, past what the fitted prices hold
     /// (`frame_clock::leaf_path_work`), in place of the bank-2 term alone.
@@ -1647,6 +1664,9 @@ impl WorldToggles {
             battle_leaf_paths: false,
             battle_summon_own_cost: true,
             battle_arm_step_floor: true,
+            battle_funnel_clip_seek: true,
+            battle_capture_band_cost: true,
+            battle_summon_band_cost: false,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,

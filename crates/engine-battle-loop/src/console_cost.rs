@@ -56,9 +56,11 @@ pub mod milli {
     /// sink that ends `party_battle_vahn_string_pre`, seated off its Mednafen
     /// RAM film.
     pub const FLOOR: u64 = 686;
-    /// The shatter renderer `FUN_80029888`: no film read holds one, so a
-    /// whole pass's ratio.
-    pub const SHATTER: u64 = 926;
+    /// The shatter renderer `FUN_80029888`, over six frames of Gola Gola
+    /// breaking up at the end of its summon (a Mednafen RAM film of
+    /// `gola_gola_summon_mid_cast`, arm 14, `27` renderer calls a frame with
+    /// the two ghosts' in): `642` to `663`.
+    pub const SHATTER: u64 = 648;
     /// `FUN_8002519C` (`1196`) and `FUN_80046A20` (`1289`).
     pub const TICKS: u64 = 1230;
     /// `FUN_8001ADA4` (`1135`), `FUN_800480D8` (`1232`), `FUN_80049348`
