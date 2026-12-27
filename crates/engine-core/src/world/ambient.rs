@@ -56,6 +56,10 @@ use legaia_engine_field::clut_cell_fx::{self, ClutCellFx};
 use legaia_engine_field::vram_scroll::{self, VramScrollFx};
 use legaia_engine_vm::move_vm::{self, ActorState, ActorTickOutcome};
 
+/// The bundle words a part's run keeps readable ahead of its PC: more than any
+/// op but the keyframe lists reads.
+const PART_WORDS_AHEAD: usize = 64;
+
 /// Per-tick opcode budget for one ambient part (the records are small; the
 /// budget only guards a malformed stream).
 const AMBIENT_PART_BUDGET: usize = 512;
@@ -87,14 +91,21 @@ struct VmRun {
 /// run after the parent's whole pass, the picks drew the splash's values and
 /// the second spawn went the other way.
 ///
-/// `buf` is left as the run left it.
+/// `buf` is left as the run left it. It starts as the part's own record and
+/// takes the words behind it as the PC reaches them: retail's PC runs over
+/// the bundle in memory, and a program that falls off its end runs the next
+/// record's words. `map01`'s record `0x3AE` ends on op `0x19` with no halt;
+/// when its loop is spent the PC skips the next record's `0xFFFF` and reads
+/// its header and body as `00 18 0A 09` (a velocity), `05 09 50 25` (a
+/// rotation) and `0E 08` (a scale), which send the part and the beams it
+/// spawns out along a line.
 ///
 /// PORT: FUN_80021DF4 (the move-VM gate + call, `0x80022B94..0x80022BBC`)
 /// REF: FUN_80021B04, FUN_80023070 (op `0x25`, `0x800238D8..0x80023908`)
 fn ambient_actor_tick(
     host: &mut MoveVmHostImpl<'_>,
     state: &mut ActorState,
-    buf: &mut [u16],
+    buf: &mut Vec<u16>,
     record_words: usize,
     run: &mut VmRun,
     depth: usize,
@@ -107,6 +118,19 @@ fn ambient_actor_tick(
     let mut result = StepResult::Pending { opcode: 0xFFFF };
     let mut frame = move_vm::FrameStep::default();
     for _ in 0..AMBIENT_PART_BUDGET {
+        let want = usize::try_from(state.pc).map_or(0, |pc| pc + PART_WORDS_AHEAD);
+        if buf.len() < want {
+            let from = (record_words + buf.len()) * 2;
+            let to = (record_words + want) * 2;
+            let bundle = &host.world.props.stager_bytes;
+            let tail = bundle.get(from..to.min(bundle.len())).unwrap_or(&[]);
+            buf.extend(
+                tail.as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_le_bytes(*c)),
+            );
+        }
         // Every pass of the dispatch loop counts, a skipped word included:
         // each runs the fetch at `0x800230B0`.
         run.ops = run.ops.saturating_add(1);
@@ -2479,6 +2503,26 @@ mod part_vm_seat_tests {
             "each part stands where the state holds it"
         );
         assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
+    }
+
+    /// A program whose last op is a spent loop runs on into the record behind
+    /// it: the `0xFFFF` selector is skipped by the loop op's width, and the
+    /// zero after it is op `0x00` over the next three words.
+    #[test]
+    fn a_program_off_its_records_end_runs_the_next_records_words() {
+        let mut w = World::new();
+        let words: [u16; 11] = [0xFFFF, 0, 0x18, 0, 0x19, 0xFFFF, 0, 3, 4, 5, 8];
+        w.props.stager_bytes = words.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let mut p = part(0);
+        p.buf = words[..5].to_vec();
+        p.state.pc = 2;
+        p.state.wait_timer = -1;
+        w.ambient.fx = vec![p];
+        w.tick_ambient_part(0, 0);
+        let p = &w.ambient.fx[0];
+        let s = &p.state;
+        assert_eq!([s.anim_3c, s.anim_3e, s.anim_40], [24, 32, 40]);
+        assert!(p.finished, "the halt behind them ends the part");
     }
 
     /// A record the seed grew more parts of than the state holds sheds the
