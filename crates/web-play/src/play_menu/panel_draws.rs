@@ -16,14 +16,90 @@ impl LegaiaRuntime {
     /// `sprites` sample the chrome atlas, `texts` the font atlas. `open` is
     /// `false` (and the lists empty) when no menu is up.
     pub fn play_menu_draws_json(&self, surface_w: u32, surface_h: u32) -> String {
+        menu_draws_text(self.play_menu_draws(surface_w, surface_h).as_ref())
+    }
+
+    /// Whether a menu screen fills the picture this frame: the pause menu, or
+    /// a shop-family screen past its curtain. The overlay canvas is opaque
+    /// under either, so the page leaves the scene undrawn, as the native
+    /// window does.
+    pub fn play_screen_covers_scene(&self) -> bool {
+        self.menu_assets.is_some()
+            && self.game_over.is_none()
+            && ((self.play_menu.is_some() && self.pause_menu_spawned()) || self.menu.covers_field())
+    }
+
+    /// Build this frame's menu draw lists and answer their stamp: the same
+    /// non-zero number while they are the ones last built, value for value.
+    /// The page asks [`Self::play_menu_draws_kept`] only when it moves, so a
+    /// menu standing still writes no text and hands none across.
+    pub fn play_menu_draws_stamp(&mut self, surface_w: u32, surface_h: u32) -> u32 {
+        let draws = self.play_menu_draws(surface_w, surface_h);
+        let mut key = crate::play::exact_actors::ExactKey::default();
+        key.words(&[surface_w, surface_h]);
+        if let Some(d) = &draws {
+            let (at, level) = d.darken.map_or((u32::MAX, 0), |(i, l)| (i as u32, l));
+            key.words(&[at, u32::from(level), d.sprites.len() as u32]);
+            key.quads(&d.sprites).quads(&d.texts);
+        }
+        self.menu_draws_kept = draws;
+        self.exact_stamps
+            .stamp(crate::play::exact_actors::EXACT_SLOT_MENU, key)
+    }
+
+    /// The lists [`Self::play_menu_draws_stamp`] kept, in
+    /// [`Self::play_menu_draws_json`]'s shape.
+    pub fn play_menu_draws_kept(&self) -> String {
+        menu_draws_text(self.menu_draws_kept.as_ref())
+    }
+}
+
+/// One frame of the pause menu, in surface pixels.
+pub(crate) struct MenuDrawLists {
+    sprites: Vec<SpriteDraw>,
+    texts: Vec<TextDraw>,
+    /// The save screen's darkening quad: its sprite index and grey.
+    darken: Option<(usize, u8)>,
+}
+
+/// The lists as the page parses them; `None` is a closed menu.
+fn menu_draws_text(draws: Option<&MenuDrawLists>) -> String {
+    #[derive(serde::Serialize)]
+    struct Darken {
+        at: usize,
+        level: u8,
+    }
+    #[derive(serde::Serialize)]
+    struct MenuDraws<'a> {
+        // The page's 2D canvas has no `B - F` composite: it blits the
+        // sprites before `at`, subtracts `level` from every channel of
+        // what is drawn, and blits the rest past the quad itself.
+        darken: Option<Darken>,
+        open: bool,
+        sprites: Vec<QuadText<'a>>,
+        texts: Vec<QuadText<'a>>,
+    }
+    let Some(d) = draws else {
+        return r#"{"open":false,"sprites":[],"texts":[]}"#.to_string();
+    };
+    serde_json::to_string(&MenuDraws {
+        darken: d.darken.map(|(at, level)| Darken { at, level }),
+        open: true,
+        sprites: d.sprites.iter().map(QuadText::from).collect(),
+        texts: d.texts.iter().map(QuadText::from).collect(),
+    })
+    .unwrap_or_default()
+}
+
+impl LegaiaRuntime {
+    /// The two draw lists for the current menu state; `None` when no menu is
+    /// up to draw.
+    fn play_menu_draws(&self, surface_w: u32, surface_h: u32) -> Option<MenuDrawLists> {
         let _rows = crate::play_menu::PsxRows::on(self.page_toggles.psx_render);
-        let (Some(menu), Some(assets)) = (self.play_menu.as_ref(), self.menu_assets.as_ref())
-        else {
-            return r#"{"open":false,"sprites":[],"texts":[]}"#.to_string();
-        };
+        let (menu, assets) = (self.play_menu.as_ref()?, self.menu_assets.as_ref()?);
         // Nothing to draw before the wipe spawns the menu: the field shows.
         if !self.pause_menu_spawned() {
-            return r#"{"open":false,"sprites":[],"texts":[]}"#.to_string();
+            return None;
         }
         let (origin, scale) = stage_transform(surface_w.max(1), surface_h.max(1));
         let mut sprites: Vec<SpriteDraw> = Vec::new();
@@ -367,27 +443,10 @@ impl LegaiaRuntime {
             );
         }
 
-        #[derive(serde::Serialize)]
-        struct Darken<A, L> {
-            at: A,
-            level: L,
-        }
-        #[derive(serde::Serialize)]
-        struct MenuDraws<'a, A, L> {
-            // The page's 2D canvas has no `B - F` composite: it blits the
-            // sprites before `at`, subtracts `level` from every channel of
-            // what is drawn, and blits the rest past the quad itself.
-            darken: Option<Darken<A, L>>,
-            open: bool,
-            sprites: Vec<QuadText<'a>>,
-            texts: Vec<QuadText<'a>>,
-        }
-        serde_json::to_string(&MenuDraws {
-            darken: darken.map(|(at, level)| Darken { at, level }),
-            open: true,
-            sprites: sprites.iter().map(QuadText::from).collect(),
-            texts: texts.iter().map(QuadText::from).collect(),
+        Some(MenuDrawLists {
+            sprites,
+            texts,
+            darken,
         })
-        .unwrap_or_default()
     }
 }

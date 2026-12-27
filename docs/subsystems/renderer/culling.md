@@ -31,6 +31,10 @@ pass has its own test, against each light's view.
 A map with many semi-transparent primitives gains the most: the sample expansion pack's
 village holds 96,000, of which about a tenth are in the picture.
 
+The play page leaves out the same primitives by the same test (`semiPrimsOff` in
+`webgl-tmd.js`) and whole placements by `boxOffScreen`. It sorts only what is left, and
+writes each mesh's sorted indices to the GPU once a frame.
+
 <a id="the-crop-follows-the-framing"></a>
 
 ## Visible-tile crop and framing

@@ -251,34 +251,79 @@ function semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link, atMean
   return otEntry(linkSz, n, link.farCorner && !atMean, link.shift) + link.deeper;
 }
 
+/* The slack on an edge of the picture, as a share of w, a semi prim is judged
+ * by (engine-render's `view_cull::SLACK`): more than a temporal frame's jitter. */
+const SEMI_OFF_SLACK = 0.02;
+
+/* Marks in `out` (1 a prim) each semi prim whose corners all lie outside one
+ * edge of the picture under `mvp`: on no pixel, so a clean frame neither sorts
+ * nor draws it (engine-render's `view_cull`). `rows` is whether the top and
+ * bottom edges may be judged: not where the vertex stage bends the overworld. */
+function semiPrimsOff(out, prims, indices, positions, mvp, rows) {
+  const n = prims.length / 3;
+  for (let k = 0; k < n; k++) {
+    const i = prims[k * 3 + 2];
+    let all = rows ? 31 : 7;
+    for (let c = 0; c < 3 && all; c++) {
+      const v = indices[i + c] * 3;
+      const x = positions[v], y = positions[v + 1], z = positions[v + 2];
+      const w = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+      const cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
+      const edge = w + Math.abs(w) * SEMI_OFF_SLACK;
+      let bits = 0;
+      if (w <= 0) bits |= 1;
+      if (cx > edge) bits |= 2;
+      if (-cx > edge) bits |= 4;
+      if (rows) {
+        const cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+        if (cy > edge) bits |= 8;
+        if (-cy > edge) bits |= 16;
+      }
+      all &= bits;
+    }
+    out[k] = all ? 1 : 0;
+  }
+  return out;
+}
+
 /* Key and sort a mesh's semi prims for this frame's `mvp` (column-major)
  * over `positions`, in f32 as the window keys them; `o.order` holds the
  * prim slots far to near. `plan` is the mesh's primitive-corner plan
  * (`m.primPlan`), or null to key each triangle on its own corners. With
  * `link` (`_linkDraw`, a frame drawn by entry) a prim keys at its entry and
  * ties on its link ordinal (`psx_blend::push_linked_draw_prims`), left in
- * `o.rank`. */
-function orderSemiPrims(o, indices, positions, mvp, plan, link) {
+ * `o.rank`. A prim `off` marks (semiPrimsOff) is left out of the order.
+ * `keysOnly` leaves the slots in `o.order` in mesh order, for a caller that
+ * sorts them with other meshes'. */
+function orderSemiPrims(o, indices, positions, mvp, plan, link, off, keysOnly) {
   const n = o.seq.length;
+  const slots = o.slots || (o.slots = o.order);
+  let live = 0;
   const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
   if (link) {
     const atMean = o.prims.linksAtMean;
     const rank = o.rank || (o.rank = new Uint32Array(n));
     for (let k = 0; k < n; k++) {
+      if (off && off[k]) continue;
       const i = o.prims[k * 3 + 2];
       o.key[k] = semiPrimEntry(indices, i, positions, plan, mx, my, mz, mw, link.of ? link.of(k) : link,
         !!atMean && atMean[k] === 1);
       rank[k] = link.ordinals ? link.ordinals[indices[i]] : 0;
-      o.order[k] = k;
+      slots[live++] = k;
     }
+    o.order = live === n ? slots : slots.subarray(0, live);
+    if (keysOnly) return;
     const key = o.key;
     o.order.sort((p, q) => (key[q] - key[p]) || (rank[q] - rank[p]) || (p - q));
     return;
   }
   for (let k = 0; k < n; k++) {
+    if (off && off[k]) continue;
     o.key[k] = snapDepthKey(semiPrimKey(indices, o.prims[k * 3 + 2], positions, plan, mx, my, mz, mw));
-    o.order[k] = k;
+    slots[live++] = k;
   }
+  o.order = live === n ? slots : slots.subarray(0, live);
+  if (keysOnly) return;
   const key = o.key, seq = o.seq;
   o.order.sort((p, q) => (key[q] - key[p]) || (seq[q] - seq[p]));
 }

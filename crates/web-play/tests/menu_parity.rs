@@ -355,11 +355,18 @@ fn load_screen_walks_the_retail_card_flow_off_an_inserted_card() {
     // Walk the cursor onto the real save in block 3 (= cell 2): the info
     // panel is bound to the focused cell, so its rows appear now.
     let before = rt.play_menu_draws_json(320, 240);
+    // The page's own path: a stamp a frame, the lists only when it moves.
+    let still = rt.play_menu_draws_stamp(320, 240);
+    assert_eq!(rt.play_menu_draws_stamp(320, 240), still);
+    assert_eq!(rt.play_menu_draws_kept(), before);
+    assert!(rt.play_screen_covers_scene(), "the menu fills the picture");
     rt.play_menu_press(RIGHT);
     rt.play_menu_press(RIGHT);
     // The grid draws its cursor ahead of the pad's step, as retail's does.
     rt.play_menu_press(0);
     let after = rt.play_menu_draws_json(320, 240);
+    assert_ne!(rt.play_menu_draws_stamp(320, 240), still);
+    assert_eq!(rt.play_menu_draws_kept(), after);
     assert_ne!(
         before, after,
         "moving the grid cursor must re-draw (cursor + the focused block's info)"

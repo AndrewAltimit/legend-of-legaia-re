@@ -77,6 +77,9 @@ const SCENES = {
   /* By name only: the dance hall, warped to from Rim Elm at frame 20 as host-pair's `dance`
    * is, its record runs, ambient VRAM and bodies on a rhythm of presses. */
   dance: { scene: 'town01', frames: 600, optional: true, warp: { at: 20, sub: 6 }, keys: danceKeys(), keyHold: 4 },
+  /* By name only: the sample expansion pack's village, whose blend pass sorts more
+   * semi-transparent primitives than any map of the disc. */
+  village: { packMap: 'isles_village', frames: 300, pad: [[30, 110, 'ArrowRight'], [120, 200, 'ArrowUp'], [210, 290, 'ArrowLeft']], optional: true },
   /* By name only: a scene whose morphs run every tick, for a change to them. */
   bio_castle: { scene: 'jouina', frames: 300, pad: walk, optional: true },
   /* The overlay's own screens, by name only. Each has to show the screen it is named for,
@@ -185,7 +188,14 @@ async function stepRun(cfg) {
   const rt = window.__playRuntime;
   const sc = cfg.sc;
   if (cfg.counts) B.wrapRuntime(rt);
-  const btn = document.querySelector(`[data-scene="${sc.scene}"]`);
+  if (sc.packMap && !document.querySelector('[data-pack-map]')) {
+    const enable = [...document.querySelectorAll('button')].find((b) => /^enable/i.test(b.textContent.trim()));
+    if (!enable) throw new Error('no Enable button in the pack list');
+    enable.click();
+    const t0 = Date.now();
+    while (!document.querySelector('[data-pack-map]') && Date.now() - t0 < 120000) await new Promise((res) => setTimeout(res, 20));
+  }
+  const btn = document.querySelector(sc.packMap ? `[data-pack-map="${sc.packMap}"]` : `[data-scene="${sc.scene}"]`);
   if (!btn) throw new Error('no scene button ' + sc.scene);
   for (const id of cfg.boxes) {
     const el = document.getElementById(id);
@@ -328,12 +338,16 @@ async function stepRun(cfg) {
         if (colours.size < 4096) colours.add(c);
       }
       let ov = '-';
+      let covered = false;
       const o = view.menuOverlay;
       if (o) {
         const d = o.getContext('2d').getImageData(0, 0, o.width, o.height).data;
         ov = words32(new Uint32Array(d.buffer, d.byteOffset, d.byteLength >> 2), true);
+        /* Under an overlay with no clear pixel the scene's canvas is not seen, and may be left undrawn. */
+        covered = !o.hidden && o.style.visibility !== 'hidden';
+        for (let i = 3; covered && i < d.length; i += 4) covered = d[i] === 255;
       }
-      lines.push(`${cfg.label} ${String(n).padStart(4, '0')} gl=${words32(words, true)} ov=${ov} st=${stringHash(st)} lit=${(lit / seen).toFixed(3)} col=${colours.size}`);
+      lines.push(`${cfg.label} ${String(n).padStart(4, '0')} gl=${covered ? 'covered' : words32(words, true)} ov=${ov} st=${stringHash(st)} lit=${(lit / seen).toFixed(3)} col=${colours.size}`);
       if (cfg.shotEvery && n % cfg.shotEvery === 0) {
         await window.__hashShot(view.canvas.toDataURL('image/png'), n);
         if (sc.screen && o) await window.__hashShot(o.toDataURL('image/png'), `${n}-overlay`);

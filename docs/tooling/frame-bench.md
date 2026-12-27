@@ -207,6 +207,12 @@ for it; the shape holds for a software rasteriser, and a tiler may rank them dif
 armed; otherwise a slow run would read whatever rung the page had stepped to by then, so it is
 off by default. A row says when the page stepped during it.
 
+`--size 3840x2160` opens a browser of that size and draws the picture at it, in the window's
+shape with the default UI layout; without it an automated browser draws 960x720. The
+`pause` row is the pause menu over Rim Elm, and `village` the sample expansion pack's
+village. Each row ends with the machine's load average, because the
+processor times rise with it.
+
 `--entry-profile` samples the disc load, each scene entry and each battle's first
 frames and prints time by function, self and inclusive of callees. A battle row adds its
 three longest frames, each as a call tree, since the table over the window lets many

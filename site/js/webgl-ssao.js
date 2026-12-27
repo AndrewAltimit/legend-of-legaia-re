@@ -14,7 +14,8 @@
  *    face normal, `a` the linear view depth (clip w). Actor draws (the
  *    `noOccl` placements: the player, NPCs, battle bodies) write their depth
  *    with a zero normal, so they occlude the ground around them but take no
- *    AO themselves, and the blur and the upsample leave their texels out;
+ *    AO themselves, and the blur and the upsample leave their texels out.
+ *    The depth goes into an R32F target too, which the AO samples read;
  * 2. AO - the Alchemy estimator over a golden-angle spiral (full resolution
  *    up to a 540-row drawing buffer, half above), times the contact-shadow
  *    march toward enhanced lighting's key light;
@@ -54,7 +55,12 @@ uniform vec4 u_light;
 uniform vec4 u_pass_info;
 uniform highp sampler2D u_gbuf;
 uniform highp sampler2D u_ao;
-out vec4 o_color;
+/* The G-buffer's depths alone, and its words at the pixels the AO texels
+ * stand for, at the AO's size: far samples cost a quarter of the memory, and
+ * neighbours there are neighbours in memory. */
+uniform highp sampler2D u_depth;
+uniform highp sampler2D u_gsmall;
+layout(location = 0) out vec4 o_color;
 
 const float TAU = 6.2831853;
 const float GOLDEN_ANGLE = 2.3999632;
@@ -145,6 +151,10 @@ vec4 gbuf_at(ivec2 px) {
   return texelFetch(u_gbuf, u_view_k.w > 0.5 ? flip_row(px, gbuf_dims()) : px, 0);
 }
 
+float depth_at(ivec2 px) {
+  return texelFetch(u_depth, u_view_k.w > 0.5 ? flip_row(px, gbuf_dims()) : px, 0).r;
+}
+
 ivec2 texel_pixel(ivec2 t) {
   int d = int(u_pass_info.z);
   ivec2 hi = gbuf_dims() - ivec2(1);
@@ -156,6 +166,7 @@ ivec2 texel_pixel(ivec2 t) {
 precision highp float;
 precision highp int;
 ${SSAO_COMMON_GLSL}
+layout(location = 1) out vec4 o_word;
 float contact_shadow(vec3 p, vec3 n, float s) {
   float strength = u_light.w;
   vec3 l = u_light.xyz;
@@ -171,15 +182,16 @@ float contact_shadow(vec3 p, vec3 n, float s) {
     if (q.z <= 0.0) break;
     ivec2 px = ivec2(floor(view_to_px(q)));
     if (any(lessThan(px, ivec2(0))) || any(greaterThan(px, hi))) break;
-    vec4 gq = gbuf_at(px);
-    if (gq.w <= 0.0) continue;
-    hit = max(hit, contact_hit(q.z, gq.w * u_view_k.z) * contact_fade(t));
+    float wq = depth_at(px);
+    if (wq <= 0.0) continue;
+    hit = max(hit, contact_hit(q.z, wq * u_view_k.z) * contact_fade(t));
   }
   return contact_from_hit(hit, ndl, strength);
 }
 void main() {
   ivec2 c = texel_pixel(ivec2(gl_FragCoord.xy));
   vec4 g = gbuf_at(c);
+  o_word = g;
   if (g.w <= 0.0 || ssao_is_actor(g)) { o_color = vec4(1.0); return; }
   vec2 pc = vec2(c) + vec2(0.5);
   vec3 p = ssao_view_pos(pc, g.w);
@@ -194,9 +206,9 @@ void main() {
   for (int i = 0; i < ns; i++) {
     ivec2 q = clamp(ivec2(round(top + sample_offset(i, ns, s) * r)), ivec2(0), hi);
     q = flip_row(q, gbuf_dims());
-    vec4 gq = gbuf_at(q);
-    if (gq.w <= 0.0) continue;
-    vec3 v = ssao_view_pos(vec2(q) + vec2(0.5), gq.w) - p;
+    float wq = depth_at(q);
+    if (wq <= 0.0) continue;
+    vec3 v = ssao_view_pos(vec2(q) + vec2(0.5), wq) - p;
     sum = sum + occlusion_term(v, n, p.z);
   }
   o_color = vec4(max(ao_from_sum(sum, ns) * contact_shadow(p, n, s), u_p1.x));
@@ -208,7 +220,7 @@ precision highp int;
 ${SSAO_COMMON_GLSL}
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
-  vec4 g0 = gbuf_at(texel_pixel(t));
+  vec4 g0 = texelFetch(u_gsmall, t, 0);
   float a0 = texelFetch(u_ao, t, 0).r;
   if (g0.w <= 0.0 || ssao_is_actor(g0)) { o_color = vec4(a0); return; }
   ivec2 axis = ivec2(u_pass_info.xy);
@@ -219,7 +231,7 @@ void main() {
   for (int k = -taps; k <= taps; k++) {
     if (k == 0) continue;
     ivec2 tt = clamp(t + axis * k, ivec2(0), hi);
-    vec4 g = gbuf_at(texel_pixel(tt));
+    vec4 g = texelFetch(u_gsmall, tt, 0);
     /* An actor texel holds no AO: the ground beside a character's feet
      * averages only its own kind. */
     float w = ssao_is_actor(g) ? 0.0 : blur_weight(float(k), g0.w, g.w, g0.xyz, g.xyz);
@@ -247,7 +259,7 @@ float ao_at(ivec2 px, vec4 g) {
     ivec2 t = flip_row(clamp(i0 + o, ivec2(0), hi), ao_dims());
     float bx = o.x == 1 ? fr.x : 1.0 - fr.x;
     float by = o.y == 1 ? fr.y : 1.0 - fr.y;
-    vec4 gt = gbuf_at(texel_pixel(t));
+    vec4 gt = texelFetch(u_gsmall, t, 0);
     float w = (ssao_is_actor(gt) ? 0.0 : bx * by * blur_weight(0.0, g.w, gt.w, g.xyz, gt.xyz))
       + 1e-5 * bx * by;
     sum = sum + texelFetch(u_ao, t, 0).r * w;
@@ -264,12 +276,14 @@ void main() {
 }`;
 
   const UNIFORMS = ['u_view_k', 'u_viewport', 'u_p0', 'u_p1', 'u_p2', 'u_p3',
-    'u_light', 'u_pass_info', 'u_gbuf', 'u_ao'];
+    'u_light', 'u_pass_info', 'u_gbuf', 'u_ao', 'u_depth', 'u_gsmall'];
   /* Texture units the passes bind, clear of the scene program's own (VRAM
    * on 0, the lamp shadow array beside it), so handing the frame back to
    * the scene's blend pass needs no rebinding. */
   const UNIT_GBUF = 6;
   const UNIT_AO = 7;
+  const UNIT_DEPTH = 9;
+  const UNIT_GSMALL = 10;
 
   /* Through `compileProgram` (webgl-math.js), which takes a program
    * `SsaoPass.start` began ahead of the first frame. */
@@ -315,11 +329,15 @@ void main() {
       return tex;
     }
 
-    _fbo(tex, depth) {
+    _fbo(tex, depth, second) {
       const gl = this.gl;
       const fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      if (second) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, second, 0);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      }
       if (depth) {
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
       }
@@ -333,8 +351,8 @@ void main() {
       const gl = this.gl;
       const t = this.targets;
       if (!t) return;
-      for (const f of [t.gbufFbo, t.aFbo, t.bFbo]) gl.deleteFramebuffer(f);
-      for (const x of [t.gbuf, t.a, t.b]) gl.deleteTexture(x);
+      for (const f of [t.gbufFbo, t.aoFbo, t.aFbo, t.bFbo]) gl.deleteFramebuffer(f);
+      for (const x of [t.gbuf, t.word, t.gsmall, t.a, t.b]) gl.deleteTexture(x);
       gl.deleteRenderbuffer(t.depth);
       this.targets = null;
     }
@@ -350,11 +368,14 @@ void main() {
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
       gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       const gbuf = this._tex(w, h, gl.RGBA32F, gl.RGBA, gl.FLOAT);
+      const word = this._tex(w, h, gl.R32F, gl.RED, gl.FLOAT);
+      const gsmall = this._tex(aw, ah, gl.RGBA32F, gl.RGBA, gl.FLOAT);
       const a = this._tex(aw, ah, gl.R8, gl.RED, gl.UNSIGNED_BYTE);
       const b = this._tex(aw, ah, gl.R8, gl.RED, gl.UNSIGNED_BYTE);
       this.targets = {
-        w, h, d, aw, ah, depth, gbuf, a, b,
-        gbufFbo: this._fbo(gbuf, depth),
+        w, h, d, aw, ah, depth, gbuf, word, gsmall, a, b,
+        gbufFbo: this._fbo(gbuf, depth, word),
+        aoFbo: this._fbo(a, null, gsmall),
         aFbo: this._fbo(a, null),
         bFbo: this._fbo(b, null),
       };
@@ -397,6 +418,13 @@ void main() {
       gl.activeTexture(gl.TEXTURE0 + UNIT_AO);
       gl.bindTexture(gl.TEXTURE_2D, aoTex);
       gl.uniform1i(L.u_ao, UNIT_AO);
+      gl.activeTexture(gl.TEXTURE0 + UNIT_DEPTH);
+      gl.bindTexture(gl.TEXTURE_2D, this.targets.word);
+      gl.uniform1i(L.u_depth, UNIT_DEPTH);
+      /* The AO pass writes it, and nothing it runs reads it. */
+      gl.activeTexture(gl.TEXTURE0 + UNIT_GSMALL);
+      gl.bindTexture(gl.TEXTURE_2D, prog === this.ao ? null : this.targets.gsmall);
+      gl.uniform1i(L.u_gsmall, UNIT_GSMALL);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
@@ -417,7 +445,7 @@ void main() {
       gl.disable(gl.BLEND);
       gl.disable(gl.CULL_FACE);
       gl.bindVertexArray(this.vao);
-      this._run(this.ao, frame, [0, 0, d, 0], t.b, t.aFbo, t.aw, t.ah);
+      this._run(this.ao, frame, [0, 0, d, 0], t.b, t.aoFbo, t.aw, t.ah);
       this._run(this.blur, frame, [1, 0, d, 0], t.a, t.bFbo, t.aw, t.ah);
       this._run(this.blur, frame, [0, 1, d, 0], t.b, t.aFbo, t.aw, t.ah);
       if (!debug) {

@@ -351,12 +351,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* Room for a merged run after `m`'s semi tail (its VAO bound): the
-   * element buffer again, the tail's length longer. */
-  _mergeRoom(m) {
-    if (m.mergeAt) return m.mergeAt;
+   * element buffer again, the tail's length longer (`need` indices at least). */
+  _mergeRoom(m, need) {
+    if (m.mergeAt && need <= m.mergeCap) return m.mergeAt;
     const gl = this.gl;
     const full = m.semiTail.indices;
-    const grown = new Uint32Array(full.length + (full.length - m.indexCount));
+    /* A frame's runs go up in one write, so several placements of one mesh
+     * need room for each of them at once. */
+    m.mergeCap = Math.max(need, m.mergeAt ? m.mergeCap * 2 : full.length - m.indexCount);
+    const grown = new Uint32Array(full.length + m.mergeCap);
     grown.set(full, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idxBuf);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, grown, gl.DYNAMIC_DRAW);
@@ -380,7 +383,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
     }
     o.texCount = o.seq.length - untex;
-    o.sorted = new Uint32Array(o.seq.length * 3);
     m.mergeOrder = o;
     return o;
   }
@@ -440,6 +442,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       ? this.psxSnapGrid : null;
     /* A placement's prims on screen, worked out for the first pair that
      * needs them: a forced placement is one prim, its whole box. */
+    const rows = !(this.overworldCurve > 0) && !this.overworldCurveBias;
     const primsOf = (it) => {
       if (it.prims) return it.prims;
       if (it.forced) {
@@ -447,6 +450,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       } else {
         this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
         it.prims = semiPrimRects(it.m.semiTail.prims, it.m.cpuIndices, it.m.cpuPositions, mvp, snap);
+        if (!this.psxMode) {
+          it.prims.off = semiPrimsOff(new Uint8Array(it.prims.bits.length), it.m.semiTail.prims,
+            it.m.cpuIndices, it.m.cpuPositions, mvp, rows);
+        }
       }
       return it.prims;
     };
@@ -597,9 +604,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const o = this._mergeOrder(it.m);
       if (!o) continue;
       const link = this._linkDraw(it.p, it.m);
-      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp, it.m.primPlan, link);
+      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp, it.m.primPlan, link, it.prims.off, true);
       if (link) {
-        for (let k = 0; k < o.seq.length; k++) {
+        for (const k of o.order) {
           key[at] = o.key[k];
           seq[at] = link.base + o.rank[k];
           item[at] = gi;
@@ -610,7 +617,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
       /* The untextured half ranks after every placement's textured half. */
       const UNTEX = 2 ** 48;
-      for (let k = 0; k < o.seq.length; k++) {
+      for (const k of o.order) {
         key[at] = o.key[k];
         seq[at] = (o.seq[k] >= o.texCount ? UNTEX : 0) + rank + o.seq[k];
         item[at] = gi;
@@ -1706,8 +1713,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
            * a mode at a time, Genocidal Cannon's subtractive ground shadow
            * took its amount off the additive rings drawn first, where the
            * window subtracts it from the frame under them. */
-          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, this._clipInto(semiMvp, vp, p, model), m.primPlan,
-            this._linkDraw(p, m));
+          this._clipInto(semiMvp, vp, p, model);
+          const off = this.psxMode ? null : semiPrimsOff(o.off || (o.off = new Uint8Array(o.seq.length)),
+            o.prims, m.cpuIndices, m.cpuPositions, semiMvp, !curved);
+          orderSemiPrims(o, m.cpuIndices, m.cpuPositions, semiMvp, m.primPlan, this._linkDraw(p, m), off);
+          if (!o.order.length) continue;
           /* The tail rewritten in that order, one draw per change of mode. */
           const src = m.cpuIndices, out = o.sorted;
           let at = 0;
@@ -1715,7 +1725,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             const i = o.prims[o.order[j] * 3 + 2];
             out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
           }
-          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, m.indexCount * 4, out);
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, m.indexCount * 4, out, 0, at);
           for (let j = 0; j < o.order.length;) {
             const mode = o.prims[o.order[j] * 3];
             const first = j;
@@ -1797,6 +1807,29 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (c) c.overlays.push(...loose);
         else drawOverlays(loose);
       }
+      /* Every batch's indices, one run a mesh, so a mesh's go up in one write
+       * however many batches its prims fall into. */
+      const runs = new Map();
+      for (const c of batches) {
+        if (!c.prims) continue;
+        let run = runs.get(c.it.m);
+        if (!run) { run = { need: 0, up: false }; runs.set(c.it.m, run); }
+        c.at = run.need;
+        run.need += c.prims.length * 3;
+      }
+      for (const [m, run] of runs) {
+        const o = m.mergeOrder;
+        if (!o.sorted || o.sorted.length < run.need) o.sorted = new Uint32Array(Math.max(run.need, o.seq.length * 3));
+      }
+      for (const c of batches) {
+        if (!c.prims) continue;
+        const src = c.it.m.cpuIndices, o = c.it.m.mergeOrder, out = o.sorted;
+        let at = c.at;
+        for (const k of c.prims) {
+          const i = o.prims[k * 3 + 2];
+          out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
+        }
+      }
       for (const c of batches) {
         if (c.overlays) {
           drawOverlays(c.overlays);
@@ -1809,17 +1842,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           drawForced(it.p, it.m);
           continue;
         }
-        const m = it.m, o = m.mergeOrder;
-        const room = this._mergeRoom(m);
-        const src = m.cpuIndices, out = o.sorted;
-        let at = 0;
-        for (const k of c.prims) {
-          const i = o.prims[k * 3 + 2];
-          out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
+        const run = runs.get(it.m);
+        const room = this._mergeRoom(it.m, run.need);
+        if (!run.up) {
+          run.up = true;
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, room * 4, it.m.mergeOrder.sorted, 0, run.need);
         }
-        gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, room * 4, out, 0, at);
         this._setSemiBlend(c.mode, this.locSemiMode);
-        gl.drawElements(gl.TRIANGLES, at, gl.UNSIGNED_INT, room * 4);
+        gl.drawElements(gl.TRIANGLES, c.prims.length * 3, gl.UNSIGNED_INT, (room + c.at) * 4);
       }
     }
     if (cueOn !== undefined && cueOn !== this.cueParams) {

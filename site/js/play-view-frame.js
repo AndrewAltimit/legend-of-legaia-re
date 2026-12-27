@@ -298,6 +298,18 @@
         this._introKept = null;
       }
       if (introHeld) { skipDraw = true; this._pictureHeld = true; }
+      /* The pause menu and the shop family paint the overlay canvas black
+       * from edge to edge: the scene under it is not drawn, as on the native
+       * window. A screenshot reads the scene's canvas too, so that frame
+       * draws. */
+      if (presenting && this.menuOverlay && !this._shotPending
+          && typeof rt.play_screen_covers_scene === 'function' && rt.play_screen_covers_scene()) {
+        /* A frame with screen primitives over its text layer composes in the
+         * scene's canvas (`_drawScreenPrimsOver`) and draws whole. */
+        this._screenStaged = false;
+        const sp = this._stageScreenPrims(rt);
+        skipDraw = !sp || sp.split === sp.total;
+      }
       this.renderer.clearOcclusionFocus();
       /* The renderer's sticky per-frame state, staged ahead of EVERY draw
        * branch (see `_stageFrameState`). */

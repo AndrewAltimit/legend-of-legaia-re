@@ -1771,7 +1771,10 @@ in vec3 v_world;
 uniform vec4 u_eclip_m;
 uniform vec2 u_eclip_b;
 
-out vec4 o_color;
+layout(location = 0) out vec4 o_color;
+/* The G-buffer word's depth once more, for the passes that read no normal
+ * (webgl-ssao.js). Dropped by every framebuffer with one attachment. */
+layout(location = 1) out float o_depth;
 
 /* The SSAO pre-pass (webgl-ssao.js; 0 = off, the GL default): the scene
  * program draws the opaque scene a second time into the G-buffer, and
@@ -1871,6 +1874,7 @@ float stage_fx_w(float own_w) {
  * pre-pass. */
 void emit(vec4 c) {
   o_color = u_gbuf != 0 ? g_word : c;
+  o_depth = o_color.w;
 }
 
 /* Log-depth write on (LOG_DEPTH_GLSL): 1 on the play page's perspective

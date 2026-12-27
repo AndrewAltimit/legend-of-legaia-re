@@ -185,8 +185,8 @@ exists only to feed the screen-space pass:
    transparent texels and the STP texels a semi prim defers), so the G-buffer covers
    exactly the opaque fragments the frame shows. The depth goes into an `R32Float`
    target as well, because the AO pass reads many pixels far apart and needs only their
-   depth. It borrows the main depth target, which
-   the main pass clears again.
+   depth. The page's scene shader writes the same second target. It borrows the main
+   depth target, which the main pass clears again.
 2. **AO** - per pixel, twelve samples on a golden-angle spiral rotated by
    interleaved gradient noise. It also writes the G-buffer word of the pixel each texel
    stands for into a target of the AO's size, which the blur and the upsample read. The

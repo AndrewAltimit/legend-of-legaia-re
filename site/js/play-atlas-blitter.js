@@ -41,6 +41,10 @@
       const bctx = this.base.getContext('2d');
       bctx.putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
       this.cache = new Map();
+      /* The draw lists blitted so far, and the list each tint last drew in
+       * (`_trim`). */
+      this.lists = 0;
+      this.usedAt = new Map();
       /* The tinted copies with pixels their canvas does not hold yet. */
       this.unput = [];
       /* While the page is entering a scene, not on the first menu's frame. */
@@ -53,7 +57,20 @@
       return (rgba, r, g, b) => rt.psx_tint_atlas(rgba, r, g, b);
     }
     /* Forget the tinted copies (after the runtime's tint mode changed). */
-    invalidate() { this.cache.clear(); this.unput.length = 0; }
+    invalidate() { this.cache.clear(); this.usedAt.clear(); this.unput.length = 0; }
+    /* After a list: past `TINTS_KEPT` copies, the ones longest unused go. A
+     * fade or a pulse asks for a new colour every few frames, and each copy is
+     * the whole sheet. The colours of the list just drawn always stay. */
+    _trim() {
+      const list = this.lists++;
+      if (this.cache.size <= TINTS_KEPT) return;
+      const old = [...this.cache.keys()].filter((k) => this.usedAt.get(k) !== list)
+        .sort((a, b) => (this.usedAt.get(a) || 0) - (this.usedAt.get(b) || 0));
+      for (const k of old.slice(0, this.cache.size - (TINTS_KEPT >> 1))) {
+        this.cache.delete(k);
+        this.usedAt.delete(k);
+      }
+    }
     /* The tint kernel reads one texel and the colour, and an atlas holds few
      * distinct texels, most of them nothing: the kernel sees the palette, not the
      * sheet, and the answer goes only to the texels with any coverage. A transparent
@@ -98,6 +115,7 @@
     /* The copy for tint `col`; `s` joins its pixels, which `_flushTints` puts on the canvas. */
     _tintedRect(col, s) {
       const key = col[0] + ',' + col[1] + ',' + col[2];
+      this.usedAt.set(key, this.lists);
       let e = this.cache.get(key);
       if (!e) {
         const tinted = this.tinter(this.texelPalette, col[0], col[1], col[2]);
@@ -156,6 +174,7 @@
         /* Keyed on the tint as given: an ink is stored on the 5-bit grid, and
          * rounding it to 8 bits first would lose what the kernel reads. */
         const key = col[0] + ',' + col[1] + ',' + col[2];
+        this.usedAt.set(key, this.lists);
         let cv = this.cache.get(key);
         if (cv) return cv;
         const out = this._tintThroughPalette(col);
@@ -168,6 +187,7 @@
       }
       if (r === 255 && g === 255 && b === 255) return this.base;   /* identity multiply */
       const key = (r << 16) | (g << 8) | b;
+      this.usedAt.set(key, this.lists);
       let cv = this.cache.get(key);
       if (cv) return cv;
       cv = document.createElement('canvas');
@@ -207,6 +227,7 @@
           s[0], s[1], s[2], s[3], dst[0], dst[1], dst[2], dst[3]);
       }
       ctx.globalAlpha = 1;
+      this._trim();
     }
     /* A draw list carrying the save screen's subtractive darkening
      * (`darken: {at, level}`, the engine's `SaveScreenDarken`): retail pushes
@@ -242,6 +263,9 @@
       if (font) font.blit(ctx, over);
     }
   }
+
+  /* The tinted copies a sheet keeps: twice what the busiest screen draws. */
+  const TINTS_KEPT = 160;
 
   /* `ui_tint::ALPHA_SUBTRACT_BASE`: a text tint alpha from here to one past
    * it marks a text drawn under the save screen's darkening quad. */
