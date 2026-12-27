@@ -212,6 +212,15 @@ impl MapDisplayGeometry {
                 };
                 let sz = c.map(|i| (eye[i][2] as i32).clamp(0, 0xFFFF));
                 let sides = if quads { 4 } else { 3 };
+                // The leaf's own test (`FUN_80044798`): a cloud past the
+                // screen's edge links no packet.
+                let sxy = c.map(|i| {
+                    let (x, y, _) = super::eye_corner(gte.view.h, eye[i].map(|v| v as i32));
+                    [x, y]
+                });
+                if quads && quad_off_screen(sxy) {
+                    continue;
+                }
                 let entry = ot_entry_sz(&sz[..sides], n.far_corner, OVERWORLD_OT_SHIFT);
                 walk.links.push(PageLink {
                     entry: entry - if n.near_buckets { NEAR_ENTRIES } else { 0 },
