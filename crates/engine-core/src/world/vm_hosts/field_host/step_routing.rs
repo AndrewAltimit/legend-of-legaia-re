@@ -105,6 +105,15 @@ pub(in crate::world) fn field_step_routed(
         let law = crate::world::field_loop::PLAYER_Y_FROM_8E;
         host.world.locomotion.player_8e = player_ctx.field_8e;
         let dropped = bytecode.get(pc + 2) == Some(&0xDA);
+        if player_ctx.flags & law != 0
+            && host
+                .world
+                .actors
+                .get(slot)
+                .is_some_and(|a| a.move_state.flags & law == 0)
+        {
+            host.world.latch_lead_near_buckets();
+        }
         if let Some(a) = host.world.actors.get_mut(slot) {
             let ms = &mut a.move_state;
             ms.flags = (ms.flags & !law) | (player_ctx.flags & law);

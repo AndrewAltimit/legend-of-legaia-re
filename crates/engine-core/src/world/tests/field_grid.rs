@@ -636,3 +636,38 @@ fn a_placed_object_the_sampler_ticks_draws_by_its_cell() {
     assert!(!near(0x0800_8881, 300), "not sampled");
     assert!(!near(0x2802_8881, 300), "a script holds its height");
 }
+
+/// A lead whose height a script holds keeps the near-bucket bit of the last
+/// floor he stood on: the sampler that writes it does not run under
+/// `0x20000000`. `rugi_p2_72_flyin_crossing_displayed` flies Vahn over cells
+/// that would raise it, and his word reads clear.
+#[test]
+fn a_carried_lead_keeps_the_near_bit_of_his_last_floor() {
+    let mut world = World::new();
+    world.player_actor_slot = Some(0);
+    world.terrain.object_cells = vec![0; 128 * 128];
+    // Tile (2, 2) is plain floor; every other cell raises the bit.
+    world.terrain.object_cells[2 * 128 + 2] = 0x1000;
+    let place = |w: &mut World, v: i16| {
+        w.actors[0].move_state.world_x = v;
+        w.actors[0].move_state.world_z = v;
+    };
+    place(&mut world, 300);
+    assert!(!world.lead_near_buckets(300, 300));
+    assert!(world.lead_near_buckets(900, 900));
+
+    assert!(world.field_player_cflag(0x1D, true));
+    place(&mut world, 900);
+    assert!(
+        !world.lead_near_buckets(900, 900),
+        "carried off plain floor"
+    );
+    // Raising a height already held samples nothing.
+    assert!(world.field_player_cflag(0x1D, true));
+    assert!(!world.lead_near_buckets(900, 900));
+
+    assert!(world.field_player_cflag(0x1D, false));
+    assert!(world.lead_near_buckets(900, 900), "back on the floor");
+    assert!(world.field_player_cflag(0x1D, true));
+    assert!(world.lead_near_buckets(300, 300), "and off a near cell");
+}

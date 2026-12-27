@@ -230,6 +230,43 @@ impl World {
         cell & 0x1000 == 0
     }
 
+    /// Whether the lead, drawn at `(x, z)`, links ten buckets nearer.
+    ///
+    /// The bit is the sampler's, and no caller samples the floor under an
+    /// actor whose height a script holds (`+0x10 & 0x20000000`, `0x801E1904..
+    /// 0x801E1940`; the walk's step does not run either). A lead who is
+    /// carried therefore keeps the bit of the last floor he stood on,
+    /// whatever he is carried over ([`Self::latch_lead_near_buckets`]):
+    /// `rugi` `P2[72]` flies Vahn through a wind ring over cells without
+    /// `0x1000`, and retail's word reads `0x282A0C80` all the way.
+    ///
+    /// REF: FUN_80019278, FUN_801D1878
+    pub fn lead_near_buckets(&self, x: i32, z: i32) -> bool {
+        let flags = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map_or(0, |a| a.move_state.flags);
+        if flags & crate::world::field_loop::PLAYER_Y_FROM_8E != 0 {
+            draws_near_buckets(flags)
+        } else {
+            self.player_near_buckets(x, z)
+        }
+    }
+
+    /// Store the near-bucket bit of the lead's own cell on his `+0x10`, as
+    /// the last sample before a script takes his height left it.
+    pub(crate) fn latch_lead_near_buckets(&mut self) {
+        let Some(slot) = self.player_actor_slot.map(usize::from) else {
+            return;
+        };
+        let Some(m) = self.actors.get(slot).map(|a| &a.move_state) else {
+            return;
+        };
+        let flags =
+            self.floor_sampler_sort_flags(m.flags, i32::from(m.world_x), i32::from(m.world_z));
+        self.actors[slot].move_state.flags = flags;
+    }
+
     /// Flat partition-0 record index -> render scale for every **object-bind
     /// channel** whose spawn prologue left `actor[+0x72]` at a non-zero,
     /// non-unit value. Retail's per-actor render dispatcher composes that word

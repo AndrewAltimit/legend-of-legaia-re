@@ -23,6 +23,7 @@ impl<'m> DrawCtx<'_, 'm> {
         let DrawLists {
             color_draws,
             color_clip_marks,
+            color_nclip_marks,
             color_order_marks,
             color_link_rank_marks,
             ..
@@ -38,7 +39,12 @@ impl<'m> DrawCtx<'_, 'm> {
         {
             // A GTE-placed half is world space, so its clip is too.
             let placed = store.posed.player_exact && player_color_posed.is_some();
-            if let Some(c) = effect_clip(
+            if placed && store.posed.player_clipped {
+                color_nclip_marks.push((
+                    color_draws.len(),
+                    legaia_render_kernels::shatter::SHATTER_NCLIP,
+                ));
+            } else if let Some(c) = effect_clip(
                 legaia_engine_field::object_tint::ActorTintKey::Player,
                 &if placed {
                     Mat4::IDENTITY
@@ -53,7 +59,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 .session
                 .host
                 .world
-                .player_near_buckets(m.w_axis.x as i32, m.w_axis.z as i32)
+                .lead_near_buckets(m.w_axis.x as i32, m.w_axis.z as i32)
             {
                 color_order_marks.push((
                     color_draws.len(),
@@ -702,7 +708,13 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
                 // The player's object-effect clip (`CC F8 C2`), off
                 // the battle stage.
-                if !in_battle
+                let table_clipped = !in_battle
+                    && exact_body
+                    && store.posed.player_clipped
+                    && app.session.host.world.player_actor_slot == Some(i as u8);
+                if table_clipped {
+                    nclip_marks.push((draws.len(), legaia_render_kernels::shatter::SHATTER_NCLIP));
+                } else if !in_battle
                     && app.session.host.world.player_actor_slot == Some(i as u8)
                     && let Some(c) = effect_clip(
                         legaia_engine_field::object_tint::ActorTintKey::Player,
@@ -720,7 +732,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         .session
                         .host
                         .world
-                        .player_near_buckets(model.w_axis.x as i32, model.w_axis.z as i32)
+                        .lead_near_buckets(model.w_axis.x as i32, model.w_axis.z as i32)
                 {
                     order_marks.push((
                         draws.len(),

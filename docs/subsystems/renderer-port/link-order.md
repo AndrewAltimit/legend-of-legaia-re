@@ -27,7 +27,13 @@ Retail has no depth buffer, and three rules set the link:
   lower, ten buckets nearer (`FUN_8001ADA4` at `0x8001B204..0x8001B21C`, `FUN_8001B964`
   the same). A prologue's `31 1F` raises the high bit on a placed object or a seated
   prop, and the floor sampler raises `0x800000` on the player each step over a cell
-  without bit `0x1000` (`FUN_80019278` at `0x80019314..0x80019328`).
+  without bit `0x1000` (`FUN_80019278` at `0x80019314..0x80019328`). A lead whose height a
+  script holds (`+0x10 & 0x20000000`) is not sampled and keeps the bit of the last floor he
+  stood on (`World::lead_near_buckets`). On `1041` retail field states the player's bit is his
+  cell's on every one of the `1036` that hold no height; `town0d_mei_closeup`, held, has it
+  clear over a cell that would raise it, and so do the pictures of `rugi` `P2[72]`'s flight
+  at z `10560..10688`.
+  Grade `capture`.
 
 A battle's effect parts never take the last rule. The bit is written by the move VM's
 extension op `0x2F` sub-op `0x15`, which only the field overlay has, by the prologue

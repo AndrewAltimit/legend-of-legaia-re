@@ -776,6 +776,7 @@ impl PlayWindowApp {
         Vec<Option<UploadedVramMesh>>,
         Option<UploadedColorMesh>,
         bool,
+        bool,
         Vec<bool>,
     ) {
         // Keyed by actor slot, not by TMD: two bodies on one TMD (a formation's
@@ -792,6 +793,7 @@ impl PlayWindowApp {
         // mesh at the draw site.
         let mut player_color_posed: Option<UploadedColorMesh> = None;
         let mut player_exact = false;
+        let mut player_clipped = false;
         let exact = self.exact_actor_place(r, true);
         let battle_place = self.battle_actor_place(r);
         // Sized on the first placed body: a frame with none allocates nothing.
@@ -970,6 +972,7 @@ impl PlayWindowApp {
             let tmd = masked.as_deref().unwrap_or(tmd);
             // Under PSX mode the field player's vertices stand where the
             // GTE puts them (`ExactActorPlace`), in world space.
+            let mut player_clip = None;
             let player_place = exact.as_ref().filter(|_| is_field_player).map(|place| {
                 let w = &self.session.host.world;
                 let (pos, heading) = w.field_draw_root(ai).unwrap_or((
@@ -988,6 +991,14 @@ impl PlayWindowApp {
                     w.player_render_scale(),
                     &pose.bone_outputs,
                     player_gte,
+                );
+                // Raised, it draws through the table renderer, which clips it
+                // on the CPU as a battle body's is below.
+                player_clip = legaia_engine_world_views::battle_draws::field_player_table_clip(
+                    w,
+                    pos,
+                    [pitch, yaw, roll],
+                    w.player_render_scale(),
                 );
                 (place, &*player_gte)
             });
@@ -1017,13 +1028,28 @@ impl PlayWindowApp {
             // renderer does (`battle_draws::BattleTableClip`): each corner's
             // object and object-local vertex, for the clip's effect `Y` and
             // the placement of the corners it synthesises.
-            let table_clip = battle_bones.and_then(|_| {
-                table_clip_on_cpu(
-                    &self.session.host.world,
-                    ai,
-                    self.body_draw_plan(ai).as_ref(),
-                )
-            });
+            let table_clip = match player_clip {
+                Some(c) => Some(c),
+                None => battle_bones.and_then(|_| {
+                    table_clip_on_cpu(
+                        &self.session.host.world,
+                        ai,
+                        self.body_draw_plan(ai).as_ref(),
+                    )
+                }),
+            };
+            player_clipped |= player_clip.is_some();
+            let clip_place = TableClipPlace {
+                world: &|o, v| at(o, v),
+                screen: &|o, v| {
+                    let on = match (&player_place, &battle_place, battle_bones) {
+                        (Some((p, bones)), _, _) => bones.get(o).map(|b| (&p.0, b)),
+                        (None, Some(p), Some(bones)) => bones.get(o).map(|b| (p, b)),
+                        _ => None,
+                    };
+                    on.map_or([0; 2], |(p, b)| p.battle_screen_point(b.eye_point(v)))
+                },
+            };
             let corner_log: std::cell::RefCell<Vec<(usize, [i16; 3])>> = Default::default();
             let at_logged = |o: usize, v: [i16; 3]| {
                 if eye_diag.is_some()
@@ -1082,7 +1108,7 @@ impl PlayWindowApp {
             // bodies, whose untextured half `build_battle_body_color_meshes`
             // uploads on the pair's other walk.
             let in_battle = self.session.host.world.mode == SceneMode::Battle;
-            let (vwalk, cwalk) = if in_battle {
+            let (mut vwalk, mut cwalk) = if in_battle {
                 (
                     self.battle_body_link_walks(ai, tmd, raw, channels.as_deref())
                         .0,
@@ -1095,12 +1121,35 @@ impl PlayWindowApp {
             };
             if is_field_player {
                 let cmesh = if player_place.is_some() {
-                    legaia_tmd::mesh::tmd_to_color_mesh_posed_with(
+                    let log: std::cell::RefCell<Vec<(usize, [i16; 3])>> = Default::default();
+                    let logged = |o: usize, v: [i16; 3]| {
+                        if player_clip.is_some() {
+                            log.borrow_mut().push((o, v));
+                        }
+                        at(o, v)
+                    };
+                    let mut m = legaia_tmd::mesh::tmd_to_color_mesh_posed_with(
                         tmd,
                         raw,
                         &pose.bone_outputs,
-                        &at,
-                    )
+                        &logged,
+                    );
+                    let corners = log.into_inner();
+                    if let Some(tc) = player_clip.filter(|_| corners.len() == m.positions.len()) {
+                        let effect: Vec<_> =
+                            pose.bone_outputs.iter().map(|&k| tc.object(k)).collect();
+                        let whole = m.indices.clone();
+                        let sources =
+                            legaia_engine_world_views::battle_draws::table_clip_color_mesh(
+                                &mut m,
+                                &corners,
+                                &effect,
+                                &tc,
+                                &clip_place,
+                            );
+                        cwalk = cwalk.map(|w| w.rebuilt(source_prims(&whole, &sources)));
+                    }
+                    m
                 } else {
                     legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
                 };
@@ -1252,6 +1301,11 @@ impl PlayWindowApp {
             }
             let corners = corner_log.into_inner();
             if let Some(tc) = table_clip.filter(|_| corners.len() == vmesh.positions.len()) {
+                let whole = if vwalk.is_some() {
+                    vmesh.indices.clone()
+                } else {
+                    Vec::new()
+                };
                 static LOGGED: std::sync::atomic::AtomicBool =
                     std::sync::atomic::AtomicBool::new(false);
                 if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
@@ -1263,16 +1317,9 @@ impl PlayWindowApp {
                     &corners,
                     &effect,
                     &tc,
-                    &TableClipPlace {
-                        world: &|o, v| at(o, v),
-                        screen: &|o, v| match (&battle_place, battle_bones) {
-                            (Some(p), Some(b)) => b
-                                .get(o)
-                                .map_or([0; 2], |b| p.battle_screen_point(b.eye_point(v))),
-                            _ => [0; 2],
-                        },
-                    },
+                    &clip_place,
                 );
+                vwalk = vwalk.map(|w| w.rebuilt(source_prims(&whole, &sources)));
                 // A body the slab keeps none of draws nothing, not its rest
                 // mesh: one triangle of no area holds its place.
                 if vmesh.indices.is_empty() {
@@ -1332,6 +1379,7 @@ impl PlayWindowApp {
             posed_overrides,
             player_color_posed,
             player_exact,
+            player_clipped,
             posed_exact,
         )
     }
@@ -2307,6 +2355,12 @@ pub(super) fn table_clip_on_cpu(
             !*SHADER.get_or_init(|| std::env::var_os("LEGAIA_DIAG_TABLE_CLIP_SHADER").is_some())
         })
         .map(|c| c.cued_by(plan, render_flag))
+}
+
+/// The source primitive of each triangle a slab clip built, for the mesh's
+/// places in its body's link walk ([`legaia_engine_render::LinkWalk::rebuilt`]).
+fn source_prims(whole: &[u32], sources: &[u32]) -> impl Iterator<Item = usize> + use<> {
+    legaia_engine_world_views::battle_draws::table_clip_source_prims(whole, sources).into_iter()
 }
 
 /// Mark actor `i` of `n` GTE-placed in a per-slot flag list that starts empty

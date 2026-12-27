@@ -389,6 +389,19 @@ struct LinkWalkPlaces {
 }
 
 impl LinkWalk {
+    /// The walk of a mesh rebuilt from this one's: its `i`-th primitive takes
+    /// the place of the source primitive `from` names (a slab clip's fan
+    /// links every piece where the whole primitive would have linked).
+    pub fn rebuilt(&self, from: impl Iterator<Item = usize>) -> Self {
+        let places = &self.0.places;
+        let last = places.last().copied().unwrap_or(0);
+        Self::placed(
+            from.map(|i| places.get(i).copied().unwrap_or(last))
+                .collect(),
+            self.0.span,
+        )
+    }
+
     /// The `(textured, untextured)` walks of a body whose halves both draw,
     /// the textured one linking first; `None` when either half is empty
     /// (one mesh is its own walk).

@@ -51,6 +51,10 @@ pub(super) struct PosedFrame {
     /// The field player's posed halves stand where the GTE puts them, in
     /// world space (`ExactActorPlace`): drawn through the camera alone.
     pub player_exact: bool,
+    /// Those halves are clipped already, as the table renderer clips a raised
+    /// body (`battle_draws::field_player_table_clip`): no clip and no winding
+    /// test of the draw's own.
+    pub player_clipped: bool,
     /// Each battle body's untextured half this frame, by actor slot
     /// (`build_battle_body_color_meshes`).
     pub battle_color_posed: Vec<Option<UploadedColorMesh>>,
@@ -397,7 +401,7 @@ impl PlayWindowApp {
         // For each active actor with a tmd_binding and a current
         // pose_frame, regenerate and re-upload the posed mesh.
         // posed_overrides[slot] replaces the slot's meshes[tmd_binding] when present.
-        let (posed_overrides, player_color_posed, player_exact, posed_exact) =
+        let (posed_overrides, player_color_posed, player_exact, player_clipped, posed_exact) =
             self.build_posed_actor_overrides(r);
         let (battle_color_posed, battle_color_exact) = self.build_battle_body_color_meshes(r);
         // Arts after-image ghosts: the actor's mesh at rate-scheduled
@@ -514,6 +518,7 @@ impl PlayWindowApp {
             posed_overrides,
             player_color_posed,
             player_exact,
+            player_clipped,
             battle_color_posed,
             battle_color_exact,
             posed_exact,

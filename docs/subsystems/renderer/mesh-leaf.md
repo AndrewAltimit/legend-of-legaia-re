@@ -124,6 +124,13 @@ keeps an actor above the floor plane. The yaw written by `0x1A` (`+4 = 0x400`) t
 slab into a vertical plane, so the actor appears as it steps through a doorway. `rugi`
 and `noaru` place theirs a few units in front of the two NPCs that their scene raises.
 
+In PSX mode the native window clips the raised field player's halves on the CPU in the table
+renderer's integers, as it does a sinking battle body (`battle_draws::field_player_table_clip`),
+and each piece keeps its primitive's place in the body's link order. A fragment discard against
+the plane keeps nearly the same pixels but not the shades: on
+`rugi_p2_72_flyin_crossing_displayed`, Vahn half through the slab, it left `302` differing pixels
+and the clip leaves `46`. The browser page and the raised NPCs still discard. Grade `capture`.
+
 <a id="the-table-renderers-take-the-cue-level-as-it-stands"></a>
 
 ### Depth-cue level
