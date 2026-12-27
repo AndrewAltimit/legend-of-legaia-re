@@ -49,10 +49,10 @@ impl Difficulty {
     /// One line saying what the preset changes, for a rules screen's foot.
     pub fn blurb(self) -> &'static str {
         match self {
-            Difficulty::Easy => "Weaker foes, fewer fights, more EXP and gold.",
+            Difficulty::Easy => "Weaker monsters, fewer fights, more EXP and gold.",
             Difficulty::Normal => "The original game's balance.",
-            Difficulty::Hard => "Tougher, smarter foes; dear shops, weak heals.",
-            Difficulty::Nightmare => "Brutal foes, no escape, half-strength heals.",
+            Difficulty::Hard => "Stronger, smarter monsters, higher prices, weaker healing.",
+            Difficulty::Nightmare => "Much stronger monsters, no escape, healing halved.",
             Difficulty::Custom => "Your own scales: Left/Right sets each one below.",
         }
     }
@@ -241,15 +241,15 @@ impl Knobs {
     pub fn rows(&self) -> [(&'static str, String); 10] {
         let gate = |on: bool| if on { "Yes" } else { "No" }.to_string();
         [
-            ("Foe stats", permille_label(self.enemy_stat_permille)),
-            ("Foe attacks", permille_label(self.enemy_attack_permille)),
+            ("Enemy strength", permille_label(self.enemy_stat_permille)),
+            ("Enemy attacks", permille_label(self.enemy_attack_permille)),
             ("EXP", permille_label(self.exp_permille)),
             ("Gold", permille_label(self.gold_permille)),
             ("Encounters", permille_label(self.encounter_rate_permille)),
             ("Shop prices", permille_label(self.price_permille)),
             ("Healing", permille_label(self.heal_permille)),
             ("AP gain", permille_label(self.ap_gain_permille)),
-            ("Smart foes", gate(self.smart_monsters)),
+            ("Smarter monsters", gate(self.smart_monsters)),
             ("No escape", gate(self.no_escape)),
         ]
     }
@@ -361,12 +361,12 @@ impl PartyRow {
     /// The row's label.
     pub const fn label(self) -> &'static str {
         match self {
-            PartyRow::CatchPct => "Seru catch",
+            PartyRow::CatchPct => "Seru catch rate",
             PartyRow::CatchScale => "Catch scale",
             PartyRow::MagicGrowth => "Magic growth",
             PartyRow::Accessories => "Accessories",
             PartyRow::SpiritAp => "Spirit AP",
-            PartyRow::DamageAp => "AP when hit",
+            PartyRow::DamageAp => "AP from damage",
             PartyRow::ArtsPower => "Arts power",
         }
     }
@@ -378,7 +378,7 @@ impl PartyRow {
                 "The chance to absorb a Seru when you defeat it. Original: each Seru's own, 1 to 80%."
             }
             PartyRow::CatchScale => {
-                "Multiplies each Seru's own chance. No effect when Seru catch is set. Original: x1."
+                "Multiplies each Seru's own chance. No effect when a catch rate is set. Original: x1."
             }
             PartyRow::MagicGrowth => {
                 "How fast Seru magic gains levels when you cast it. Original: x1."
@@ -1126,7 +1126,7 @@ mod tests {
         assert_eq!(permille_label(1350), "x1.35");
         assert_eq!(permille_label(1500), "x1.5");
         let rows = Difficulty::Nightmare.knobs().rows();
-        assert_eq!(rows[0], ("Foe stats", "x1.8".to_string()));
+        assert_eq!(rows[0], ("Enemy strength", "x1.8".to_string()));
         assert_eq!(rows[9], ("No escape", "Yes".to_string()));
     }
 

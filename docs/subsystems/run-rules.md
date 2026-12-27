@@ -73,17 +73,17 @@ The *Party* tab's rows are `PartyRules`, each at the original game's value until
 
 | Row | Values | Original | Reader |
 |---|---|---|---|
-| Seru catch | each Seru's own, or one flat `0..=100%` | each Seru's own, `1..=80%` | `roll_seru_absorb`, through `World::run_catch_pct` |
+| Seru catch rate | each Seru's own, or one flat `0..=100%` | each Seru's own, `1..=80%` | `roll_seru_absorb`, through `World::run_catch_pct` |
 | Catch scale | `x0` to `x5` on each Seru's own chance | `x1` | the same |
 | Magic growth | `x0.1` to `x10` | `x1` | every spell level check, through `World::run_magic_thresholds` |
 | Accessories | `0` to `5` slots for every character | `3` | `World::accessory_slots`, see [below](#accessory-slots) |
 | Spirit AP | `-100..=100` | `32` | the Spirit turn's charge, `World::run_spirit_ap` |
-| AP when hit | `-200..=200` per full HP bar lost | `100` | both damage-to-AP fills, `World::run_damage_ap` |
+| AP from damage | `-200..=200` per full HP bar lost | `100` | both damage-to-AP fills, `World::run_damage_ap` |
 | Arts power | `x0.1` to `x5` | `x1` | a landed party hit on an art clip (`> 0x10`), `World::run_scale_art_hit` |
 
-**Seru catch** is the patcher's `--seru-catch-rate`: one percent in place of the monster record's `+0x3F`, on capturable records only. The scale multiplies each Seru's own chance (one above zero stays at `1%` or more, and caps at `100%`), and is greyed while a flat chance is set. The Ivory Book's `+30` still adds on top, and the roll still takes its one `rand()` draw.
+**Seru catch rate** is the patcher's `--seru-catch-rate`: one percent in place of the monster record's `+0x3F`, on capturable records only. The scale multiplies each Seru's own chance (one above zero stays at `1%` or more, and caps at `100%`), and is greyed while a flat chance is set. The Ivory Book's `+30` still adds on top, and the roll still takes its one `rand()` draw.
 
-**Spirit AP** and **AP when hit** are the patcher's `--spirit-ap` and `--damage-ap`, in its ranges. The difficulty's *AP gain* scale multiplies each unless it drains. **Arts power** scales the whole party's Tactical Arts after the damage roll and under the 9999 cap; the patcher's `--arts-power` edits one art's record instead.
+**Spirit AP** and **AP from damage** are the patcher's `--spirit-ap` and `--damage-ap`, in its ranges. The difficulty's *AP gain* scale multiplies each unless it drains. **Arts power** scales the whole party's Tactical Arts after the damage roll and under the 9999 cap; the patcher's `--arts-power` edits one art's record instead.
 
 **Magic growth** scales how fast a Seru spell levels from being cast. The stored spell experience keeps retail's units and the level thresholds move instead (`threshold / scale`, rounded down, which is the same strict comparison as scaling every cast's worth, with nothing lost to rounding on a one-point heal). Battle casts, the pause menu's heals and a pack's spells all read the scaled table. A cast still raises a spell by one level at most, as `FUN_801E70BC` checks once per summon.
 
@@ -220,7 +220,7 @@ A help window says what the selected row does at its current value (`RulesSetup:
 
 Start on the original game's rules begins at once, so one confirm is still the retail New Game; any other rules open a confirm window first (*Begin with these rules?*, listing each rule that differs, `RulesSetup::confirm_lines`), sized to its content and centred over the rows as the game's choice windows are (`run_rules_screen::list_window_frame`), past five rules in two columns. Cross on the New Game+ row opens the save list (`setup::SetupOverlay::Sources`): every readable save on either card port with its leader, the place it was written and its play time (the launcher's and the Continue screen's summary), and the help names its card and the cycle it would start.
 
-A Boss Rush hides the rows it ignores: the keep switches (it seats its own party, so only the cycle's tougher foes carry) and the randomizer parts it never reads (`RulesSetup::BOSS_RUSH_PARTS`: drops, steals, special attacks, elements, spell costs, gear and weapon skill stay; its fights are scripted, it buys by name, opens no chest, fights the protected story bosses and re-seeds the party's gear). The run tab then lists its record (the best any save on the cards or the session holds) and its stages with their levels, the active pack's bosses after the retail eight, the stages on one three-column grid (each name left, its level right-aligned in its cell).
+A Boss Rush hides the rows it ignores: the keep switches (it seats its own party, so only the cycle's stronger monsters carry) and the randomizer parts it never reads (`RulesSetup::BOSS_RUSH_PARTS`: drops, steals, special attacks, elements, spell costs, gear and weapon skill stay; its fights are scripted, it buys by name, opens no chest, fights the protected story bosses and re-seeds the party's gear). The run tab then lists its record (the best any save on the cards or the session holds) and its stages with their levels, the active pack's bosses after the retail eight, the stages on one three-column grid (each name left, its level right-aligned in its cell).
 
 Left / Right on the seed row rolls a readable seed; Cross opens the seed editor (`setup::SeedEditor`), a letter grid over the rows: the capitals, the dash and the digits, then *Del* and *Done*. Cross types the cell, Circle erases (and leaves an empty grid), Start takes the seed.
 
@@ -246,8 +246,8 @@ Where each [disc patcher](../tooling/randomizer.md) option stands in the port. A
 |---|---|
 | `--encounters`, `--drops`, `--steals`, `--shops`, `--chests`, `--monster-stats` | run rule: the randomizer's parts |
 | `--enemy-stat-scale` (uniform), `--exp-scale`, `--gold-scale`, `--enemy-attack-count` | run rule: the difficulty's knobs; the options rows of the same names |
-| `--seru-catch-rate` | run rule: *Seru catch*; the options row of the same name |
-| `--spirit-ap`, `--damage-ap` | run rules: *Spirit AP*, *AP when hit*; the options rows of the same names |
+| `--seru-catch-rate` | run rule: *Seru catch rate*; the options row of the same name |
+| `--spirit-ap`, `--damage-ap` | run rules: *Spirit AP*, *AP from damage*; the options rows of the same names |
 | `--shiny-seru`, `--flee-exp`, `--equipment-drops` | session tweaks |
 | `--jewel-fix`, `--fortress-encounter-fix` | session tweaks |
 | `--approach-softlock-fix`, `--conkram-freeze-fix` | not applicable: the port cannot reach the defect |

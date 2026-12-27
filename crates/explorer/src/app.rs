@@ -246,6 +246,9 @@ pub(crate) fn unused_name(dir: &Path, name: &str) -> PathBuf {
 /// The width (points) the top bar's right-aligned View and About buttons
 /// need, with their spacing.
 const VIEW_ABOUT_W: f32 = 110.0;
+/// The bar width below which two views go by the first word of their names,
+/// so the bar stays one row at the minimum window width.
+const FULL_NAMES_W: f32 = 830.0;
 /// The bar width from which the first row also carries the app's name.
 const TITLE_ROOM_W: f32 = 860.0;
 /// The room the *Game options* button takes with its long label and the
@@ -1054,6 +1057,13 @@ impl App {
         if row(ui, "Extract", "Unpack everything into folders (Ctrl+4)") {
             self.mode = Mode::Extract;
         }
+        if row(
+            ui,
+            "Randomize",
+            "Make a new game with shuffled items and monsters (Ctrl+5)",
+        ) {
+            self.mode = Mode::Randomize;
+        }
         ui.add_space(12.0);
         for line in [
             "Or search on the left (Ctrl+F) for a place, a character, a monster or a song.",
@@ -1675,10 +1685,16 @@ impl App {
                 );
                 ui.separator();
             }
+            let wide = ui.available_width() >= FULL_NAMES_W;
+            let (actors, media) = if wide {
+                ("Characters & monsters", "Music & movies")
+            } else {
+                ("Characters", "Music")
+            };
             for (mode, label, key) in [
                 (Mode::Browse, "Browse", "Ctrl+1"),
-                (Mode::Actors, "Characters & monsters", "Ctrl+2"),
-                (Mode::Media, "Music & movies", "Ctrl+3"),
+                (Mode::Actors, actors, "Characters & monsters (Ctrl+2)"),
+                (Mode::Media, media, "Music & movies (Ctrl+3)"),
                 (Mode::Extract, "Extract", "Ctrl+4"),
                 (Mode::Randomize, "Randomize", "Ctrl+5"),
             ] {
@@ -1822,7 +1838,7 @@ impl App {
                 let n = self.explorer.classified();
                 if n < lib.entries.len() {
                     ui.spinner();
-                    ui.label(format!("classifying {n}/{}", lib.entries.len()));
+                    ui.label(format!("reading entries: {n} of {}", lib.entries.len()));
                 }
             } else {
                 ui.label("No disc open. Legaia Explorer reads your own Legend of Legaia disc image; no game data is included.");

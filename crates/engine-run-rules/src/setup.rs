@@ -684,7 +684,7 @@ impl RulesSetup {
             SetupRow::NgPlus => match self.rules.ng_plus {
                 _ if self.ng_sources.is_empty() => "There is no save on the memory card to continue from.".into(),
                 Some(n) if self.rules.mode == RunMode::BossRush => format!(
-                    "Cycle {}: a Boss Rush seats its own party, so only the tougher foes carry.",
+                    "Cycle {}: a Boss Rush brings its own party, so only the monsters get stronger.",
                     n.cycle
                 ),
                 None => "Play again with a save's party against stronger monsters. Confirm lists the saves.".into(),
@@ -692,7 +692,7 @@ impl RulesSetup {
                     let from = self.ng_source.and_then(|i| self.ng_sources.get(i));
                     let at = from.map_or_else(String::new, |s| format!(" from {}", s.label));
                     format!(
-                        "Cycle {}{at}: foes grow with the cycle and your levels.",
+                        "Cycle {}{at}: monsters get stronger with each cycle and your levels.",
                         n.cycle
                     )
                 }

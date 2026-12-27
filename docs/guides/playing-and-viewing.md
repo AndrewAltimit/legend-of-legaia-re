@@ -422,7 +422,7 @@ or random. Every rule starts at the original game's value, unless you set
 another in the launcher, and the cursor starts on *Begin*, so press confirm to
 play the original rules.
 
-![The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP when hit 100, Arts power x1; under them the help line Multiplies each Seru's own catch chance. Original: x1, and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
+![The New Game rules screen on its Party tab, between the Run, Difficulty, Start, NG+ and Random tabs: Seru catch rate Each Seru's, Catch scale x1 with arrows either side, Magic growth x1, Accessories 3, Spirit AP 32, AP from damage 100, Arts power x1; under them the help line Multiplies each Seru's own catch chance. Original: x1, and Original rules over the key line](../../site/img/guides/newgame-rules.jpg)
 
 - L1 / R1 switch tabs.
 - Up / Down choose a rule and Left / Right change it. Hold to go faster.
@@ -457,12 +457,12 @@ as they are for the run. With *No enhancements* on, NEW GAME skips this screen.
 
 | Row | What it changes | Range | Original |
 |---|---|---|---|
-| Seru catch | One flat chance that a killing blow absorbs a Seru | 0 to 100% | each Seru's own, 1 to 80% |
+| Seru catch rate | One flat chance that a killing blow absorbs a Seru | 0 to 100% | each Seru's own, 1 to 80% |
 | Catch scale | Multiplies each Seru's own chance; unused with a flat one | x0 to x5 | x1 |
 | Magic growth | How fast Seru magic levels up from casting it | x0.1 to x10 | x1 |
 | Accessories | How many accessories each character can wear | 0 to 5 | 3 |
 | Spirit AP | AP a Spirit turn gives; below 0 it drains | -100 to 100 | 32 |
-| AP when hit | AP gained for losing a full HP bar; below 0 it drains | -200 to 200 | 100 |
+| AP from damage | AP gained for losing a full HP bar; below 0 it drains | -200 to 200 | 100 |
 | Arts power | The damage of the party's Tactical Arts | x0.1 to x5 | x1 |
 
 - A spell still gains at most one level per cast at any *Magic growth* setting.

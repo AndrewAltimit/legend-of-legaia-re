@@ -563,7 +563,10 @@ mod tests {
         assert_eq!(note.as_deref(), Some("The expansion adds EXP x2."));
         let m = setup_menu(&s, &PromptKeys::default(), note.as_deref());
         assert_eq!(m.info.len(), 5);
-        assert_eq!(m.info[0][0], ("Foe stats".to_string(), "x1.35".to_string()));
+        assert_eq!(
+            m.info[0][0],
+            ("Enemy strength".to_string(), "x1.35".to_string())
+        );
         assert_eq!(m.summary, "Hard");
         assert!(m.help.ends_with("EXP x2."), "{}", m.help);
         // Custom lists them as rows instead, each with its arrows.

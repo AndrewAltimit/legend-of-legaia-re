@@ -7740,6 +7740,9 @@ fn help_layout(c: &Canvas, msg: &[Message], report: bool) -> HelpLayout {
 /// the key that restores it, and the original game's value when it has one.
 fn default_note(row: OptionRow) -> String {
     match row.original_value() {
+        Some(orig) if orig == row.default_value() => {
+            format!("Default and original: {orig} (Delete).")
+        }
         Some(orig) => format!(
             "Default: {} (Delete). Original: {orig}.",
             row.default_value()
