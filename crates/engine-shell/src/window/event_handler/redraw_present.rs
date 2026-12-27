@@ -1842,6 +1842,15 @@ impl PlayWindowApp {
                 END_FILM_DONE.store(true, std::sync::atomic::Ordering::Relaxed);
             }
         }
+        // The port arms the next actor's turn on the pass retail's gate runs
+        // on, so that pass reads `Begin` where the recording reads `0x5A`.
+        // Without the gate's row the scorer pairs the round's last `0x5A`
+        // with the first, and every action between the two goes unpaired.
+        let st = if st == 0 && rec.done.is_some() {
+            0x5A
+        } else {
+            st
+        };
         // An end film's state and seat columns from the end signal on, and
         // its `end.csv` row.
         let (st, acting) = if rec.end_film.is_some() && rec.done.is_some() {
