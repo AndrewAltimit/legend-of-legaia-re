@@ -759,6 +759,32 @@ def state_cost_ring(out: Path) -> str | None:
     return ",".join(entries) + f";{cursor}"
 
 
+def recording_cost_ring(out: Path) -> str | None:
+    """The frame-cost ring as the cast began, off the recording's own `cost`
+    column: the entries of the sixteen frames up to the one the cast's first
+    pass ran in. The state's ring ([`state_cost_ring`]) is the one it was saved
+    on, which a cast recorded after an approach or a round played on stands
+    well past: `garmel_approach_m064_hit_m064`'s cast begins `1209` vsyncs
+    later, on step `3` where the state stands on `2`. `None` for a recording
+    with fewer frames ahead of the cast. A harness seat."""
+    cast = int(read_kv(out / "retail" / "done.txt").get("cast", "-1") or -1)
+    frames: dict[int, int] = {}
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            for r in csv.DictReader(f):
+                if int(r["vsync"]) <= cast:
+                    # A frame's last row holds its entry: the counter bump and
+                    # the ring's store sit apart on the first.
+                    frames[int(r["frame"])] = max(int(r["cost"]), 0)
+                elif int(r["frame"]) in frames:
+                    frames[int(r["frame"])] = max(int(r["cost"]), 0)
+    except (OSError, KeyError, ValueError):
+        return None
+    if len(frames) < 16 or max(frames) - sorted(frames)[-16] != 15:
+        return None
+    return ",".join(str(frames[f]) for f in sorted(frames)[-16:]) + ";0"
+
+
 def ring_with_inflight_push(out: Path, seed: str) -> str | None:
     """The gate's cost ring (`LEGAIA_BATTLE_COST_RING`, the still's seat: the
     state's ring) with the push of the frame the state was saved inside.
@@ -2857,7 +2883,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_SEAT_SEED_MP_UNPAID"] = "1"
     if state_creature_restage(out):
         env["LEGAIA_SEAT_CREATURE_RESTAGE"] = "1"
-    ring = state_cost_ring(out)
+    ring = (None if a.physical else recording_cost_ring(out)) or state_cost_ring(out)
     # The state's score, for the blanks' calcs past the film's first tick
     # (`LEGAIA_DIAG_FILM_SCORE_STATE`, `PlayWindowApp::seat_film_score`).
     if (score_state := state_file(out)) and "LEGAIA_DIAG_FILM_SCORE_STATE" not in env:
