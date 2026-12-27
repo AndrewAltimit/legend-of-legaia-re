@@ -599,12 +599,21 @@ impl ActorGtePlace {
     }
 
     /// [`Self::billboard`]'s corners in eye space: the whole `MAC1..3` the
-    /// projector hands `RTPS`, for a draw under [`eye_projection`].
+    /// projector hands `RTPS`, for a draw under [`eye_projection`]. It hands
+    /// them over as halfwords (`lhu` / `sh`, `0x800195D0..0x8001961C`), so a
+    /// centre past `32767` in `Z` comes back behind the eye: a sprite carried
+    /// that far off leaves the picture, where a mesh there still draws.
     pub fn billboard_eye(&self, pos: [f32; 3], half: [f32; 2]) -> [[f32; 3]; 4] {
-        let c = actor_eye_translation(&self.gte, pos.map(|c| c.round() as i32 as i16));
-        let [w, h] = half.map(|c| c as i32);
+        let c = self.billboard_centre(pos);
+        let [w, h] = half.map(|c| c as i16);
         [(-w, -h), (w, -h), (-w, h), (w, h)]
-            .map(|(x, y)| [c[0] + x, c[1] + y, c[2]].map(|v| v as f32))
+            .map(|(x, y)| [c[0].wrapping_add(x), c[1].wrapping_add(y), c[2]].map(f32::from))
+    }
+
+    /// The eye-space centre of an effect-pool quad at `pos`, in the halfwords
+    /// its corners are built from ([`Self::billboard_eye`]).
+    pub fn billboard_centre(&self, pos: [f32; 3]) -> [i16; 3] {
+        actor_eye_translation(&self.gte, pos.map(|c| c.round() as i32 as i16)).map(|c| c as i16)
     }
 
     /// The model matrix a placed mesh draws under where the host's camera
@@ -1107,6 +1116,28 @@ mod tests {
         assert!(
             near > 0,
             "no corner stood nearer than the projection distance"
+        );
+    }
+
+    /// A centre past the halfword's reach lands behind the eye.
+    #[test]
+    fn a_billboard_past_the_halfword_stands_behind_the_eye() {
+        let pose = legaia_engine_camera::projection::BattleCamPose {
+            tr: [0.0, 0.0, 30000.0],
+            ..battle_pose()
+        };
+        let place = ActorGtePlace::battle(&pose);
+        let at = [-4000.0f32, 4000.0]
+            .into_iter()
+            .map(|z| [0.0, 0.0, z])
+            .find(|&p| place.eye_translation(p)[2] > 32767)
+            .expect("one side of the stage stands past the halfword");
+        assert!(place.billboard_centre(at)[2] < 0);
+        assert!(
+            place
+                .billboard_eye(at, [64.0, 64.0])
+                .iter()
+                .all(|c| c[2] < 0.0)
         );
     }
 

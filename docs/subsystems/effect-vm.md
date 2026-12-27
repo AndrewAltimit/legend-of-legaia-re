@@ -222,6 +222,13 @@ half-extents to that already-transformed centre, then resets the rotation
 matrix to identity with `TRX/TRY/TRZ = 0` before the `RTPT`. The camera matrix
 multiplies the centre and never touches the half-extents.
 
+The transformed centre passes through halfwords (`lhu` at `0x800195D0..0x800195D8`,
+`sh` at `0x800195EC..0x8001961C`). A child whose view depth passes `32767` therefore
+comes back with a negative depth, `RTPT` divides by zero, and its corners saturate at
+`Y = 1023`, below the picture: the sparkles the Lippian Flute carries off vanish one by
+one there. PSX mode applies it (`ActorGtePlace::billboard_eye`); a clean frame keeps
+drawing the child.
+
 In battle that matrix carries retail's base matrix `0x8007BF10` = `16384 * I`,
 a **4x uniform scale**. A port that offsets the corners in world space under
 the same scaled MVP applies the 4x to the half-extents as well: a 32-texel
