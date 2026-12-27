@@ -309,15 +309,17 @@ section separates the ones for players from the development diagnostics.
 
 ## Browsing assets with `asset-viewer`
 
-`asset-viewer` shows one texture, mesh or sound bank at a time. It reads the
-`extracted/` folder, so run `legaia-extract` first. It has no `--disc` option.
+`asset-viewer` shows one texture, mesh or sound bank at a time. The archive
+browser reads your disc image directly. The other views read the `extracted/`
+folder, so run `legaia-extract` first for those.
 
 ### Views
 
 | Command | Shows |
 |---|---|
-| `./asset-viewer` | The archive browser on `./extracted` |
-| `./asset-viewer prot extracted/PROT.DAT` | The same, named explicitly |
+| `./asset-viewer "Legend of Legaia (USA).bin"` | The archive browser on a disc image (`.bin` or `.cue`) |
+| `./asset-viewer` | The archive browser on `./extracted`, or a screen to choose a disc |
+| `./asset-viewer prot extracted/PROT.DAT` | The archive browser on an extracted archive |
 | `./asset-viewer tim extracted/tim_scan/<entry>/<tim-file>` | One texture |
 | `./asset-viewer tmd extracted/tmd_scan` | Every 3D mesh in a directory, one at a time |
 | `./asset-viewer vab extracted/PROT/<entry>.BIN --sample 0` | One sample from a sound bank, played |
@@ -350,12 +352,17 @@ extraction writes it, and `font-extract --disc` makes it again.
 | `PgDn` / `PgUp` | Jump 10 |
 | `Home` / `End` | First / last |
 | A number, then `Enter` | Jump to that PROT index. The window title shows what is typed; `Esc` cancels it. |
+| `O` | Open another disc or folder |
+| `H` | Show the keys |
 | `Esc` | Quit |
+
+With a controller, the D-pad steps through the entries and the shoulder
+buttons jump 10. The top button shows the keys, Start opens another disc, and
+the right button quits.
 
 Each entry's format is detected and its first viewable part is shown. The step
 keys skip the entries with nothing to show, which are about two in three. A
-typed
-number opens any entry. Entry names come from the `CDNAME.TXT` beside
+typed number opens any entry. Entry names come from the `CDNAME.TXT` beside
 `PROT.DAT`, or from `--cdname`. `tmd`
 and `stage` use the same keys when you give them a folder, and a typed number
 is the position shown in the title.
@@ -368,11 +375,11 @@ game skips most of the wait.
 ### Starting it with a double-click
 
 Without arguments, `asset-viewer` opens `extracted/PROT.DAT` in the current
-folder or beside the program. If there is none, it explains how to make one
-and suggests `legaia-explorer`. After a double-click this is a dialog, where
-*Choose folder...* selects the extracted folder and *Legaia Explorer* starts
-Explorer. The window opens where it last closed, on the entry it showed;
-`--start 0` on the `prot` command begins at the first.
+folder or beside the program, or the disc it showed last. If there is none, a
+screen offers the disc the game or Legaia Explorer already uses, a disc image
+or an unpacked folder of your choice, and Legaia Explorer. You can also drop a
+disc image on the window. The window opens where it last closed, on the entry
+it showed; `--start 0` on the `prot` command begins at the first.
 
 In `cmd.exe` on Windows the prompt returns while the viewer is open. Use
 `start /wait asset-viewer ...` to wait for it.

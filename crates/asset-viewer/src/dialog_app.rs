@@ -189,7 +189,7 @@ impl DialogApp {
         let k = crate::text::scale(surface);
         let (w, h) = (surface.0 / k as u32, surface.1 / k as u32);
         let white = [1.0, 1.0, 1.0, 1.0];
-        let dim = [0.7, 0.85, 1.0, 1.0];
+        let dim = crate::text::DIM;
         let yellow = [1.0, 0.95, 0.55, 1.0];
 
         // Top-left header.

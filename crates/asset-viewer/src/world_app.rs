@@ -358,10 +358,7 @@ impl ApplicationHandler for WorldApp {
                         let k = crate::text::scale((w, h));
                         let line = font.layout_ascii("Esc: quit");
                         let at = (8, h as i32 / k - 24);
-                        hud = crate::text::enlarge(
-                            text_draws_for(&line, at, [0.7, 0.85, 1.0, 1.0]),
-                            k,
-                        );
+                        hud = crate::text::enlarge(text_draws_for(&line, at, crate::text::DIM), k);
                     }
                     let overlay = self.font_atlas.as_ref().map(|atlas| TextOverlay {
                         atlas,

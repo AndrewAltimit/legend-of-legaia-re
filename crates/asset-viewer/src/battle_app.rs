@@ -414,8 +414,8 @@ impl BattleSceneApp {
 
         let mut out = Vec::new();
         let white = [1.0, 1.0, 1.0, 1.0];
-        let dim = [0.7, 0.85, 1.0, 1.0];
-        let warn = [1.0, 0.6, 0.4, 1.0];
+        let dim = crate::text::DIM;
+        let warn = crate::text::WARN;
 
         let line1 = format!("battle  actors {}", self.actor_count);
         out.extend(text_draws_for(

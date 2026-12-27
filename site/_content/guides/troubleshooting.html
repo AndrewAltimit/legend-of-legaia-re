@@ -78,7 +78,7 @@
   <h2>Notes for one system</h2>
   <h3 id="ts-linux">Linux: file windows and dropping files</h3>
   <p>The file window uses the desktop's file-chooser portal. Without a portal, drop the file on the window or type its path.</p>
-  <p>On Wayland, the launcher and Legaia Explorer use XWayland, because the window library does not support dropping files on Wayland. Without XWayland (<code>DISPLAY</code> is not set), or with <code>LEGAIA_LAUNCHER_WAYLAND=1</code> or <code>LEGAIA_EXPLORER_WAYLAND=1</code>, they use Wayland directly, and you cannot drop files. The game itself uses the desktop's default.</p>
+  <p>On Wayland, the launcher, Legaia Explorer and the asset viewer use XWayland, because the window library does not support dropping files on Wayland. Without XWayland (<code>DISPLAY</code> is not set), or with <code>LEGAIA_LAUNCHER_WAYLAND=1</code>, <code>LEGAIA_EXPLORER_WAYLAND=1</code> or <code>LEGAIA_ASSET_VIEWER_WAYLAND=1</code>, they use Wayland directly, and you cannot drop files. The game itself uses the desktop's default.</p>
 
   <h3 id="ts-windows">Windows: a console window flashes</h3>
   <p>Start <code>Legend of Legaia.exe</code>, which opens <code>command-line-tools\legaia-engine.exe</code> without a console window. <code>legaia-engine.exe</code> is a console program, so a double-click on it shows a console for a moment. Set <code>LEGAIA_KEEP_CONSOLE</code> to keep it open.</p>

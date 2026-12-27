@@ -613,7 +613,7 @@ impl FieldApp {
         }
         let mut out = Vec::new();
         let white = [1.0, 1.0, 1.0, 1.0];
-        let dim = [0.7, 0.85, 1.0, 1.0];
+        let dim = crate::text::DIM;
         let surface = self
             .win
             .renderer()
@@ -664,7 +664,7 @@ impl FieldApp {
                 self.vm_stats.unknown,
             );
             let warn = if self.vm_stats.pending > 0 || self.vm_stats.unknown > 0 {
-                [1.0, 0.6, 0.4, 1.0]
+                crate::text::WARN
             } else {
                 dim
             };
@@ -755,7 +755,7 @@ impl FieldApp {
         out.extend(text_draws_for(
             &layout3,
             (8, (h as i32) - 24),
-            [0.95, 0.95, 0.6, 1.0],
+            crate::text::ACCENT,
         ));
         out.extend(text_draws_for(
             &self
@@ -798,7 +798,7 @@ impl FieldApp {
                 out.extend(text_draws_for(
                     &layout,
                     (pen_x, pen_y + 22),
-                    [0.7, 0.85, 1.0, 1.0],
+                    crate::text::DIM,
                 ));
             }
         }

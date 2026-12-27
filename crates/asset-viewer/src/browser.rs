@@ -3,8 +3,10 @@
 //! navigable sequence of [`Display`]s.
 
 use crate::display::{Display, MeshView, display_for_prot_entry};
-use crate::goto::{BROWSE_KEYS, GotoInput, goto_target};
+use crate::goto::{GotoInput, goto_target};
+use crate::home::{Act, Home};
 use crate::mesh_bounds::mesh_aabb;
+use crate::pad::Pad;
 use crate::remember::{MIN_SIZE, Remembered};
 use crate::scene_files::short_path;
 use crate::stage_view::load_stage_for_view;
@@ -17,13 +19,13 @@ use legaia_engine_render::{
 use legaia_engine_ui::{TextDraw, text_draws_for};
 use legaia_font::Font;
 use legaia_prot::{archive::Archive, cdname};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, KeyEvent, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Window, WindowAttributes, WindowId};
+use winit::window::{CursorIcon, Window, WindowAttributes, WindowId};
 
 pub(crate) struct App {
     pub(crate) window: Option<Arc<Window>>,
@@ -58,17 +60,35 @@ pub(crate) struct App {
     pub(crate) detail: Option<String>,
     /// The window's place and the last entry, saved on closing.
     pub(crate) remembered: Remembered,
-    /// The dialog font from an extracted tree near the paths the viewer was
-    /// given ([`find_font`]): the key help is drawn with it. Without one the
-    /// keys stay in the window title, where a long entry name cut them off.
-    pub(crate) font: Option<Font>,
+    /// The font the help, the notes and the first screen are drawn with: the
+    /// open disc's or extracted tree's dialog font ([`find_font`]), or the
+    /// built-in one until there is a disc.
+    pub(crate) font: Font,
     pub(crate) font_atlas: Option<UploadedFontAtlas>,
     /// The key help over the window: shown at start, closed by any key,
     /// reopened by `H` / `F1`.
     pub(crate) help: bool,
     /// The current display plays a sound and draws nothing (a VAB sample).
     pub(crate) sound_only: bool,
+    /// The first screen, while it is up.
+    pub(crate) home: Option<Home>,
+    /// The first screen's picture, and what it was painted from.
+    pub(crate) home_picture: Option<(HomeKey, UploadedTexture)>,
+    /// The first screen's colours: the theme the launcher's *Menu colours*
+    /// row sets for all the desktop programs.
+    pub(crate) dark: bool,
+    /// A file to open once the frame that says so has been drawn.
+    pub(crate) opening: Option<(PathBuf, bool)>,
+    pub(crate) pad: Pad,
+    pub(crate) focused: bool,
+    /// When the window opened.
+    pub(crate) opened_at: std::time::Instant,
+    /// The pointer is on one of the first screen's rows.
+    pub(crate) on_row: bool,
 }
+
+/// What the first screen's picture depends on.
+type HomeKey = ((u32, u32), String);
 
 /// The dialog font of the first extracted tree found at or above `candidates`
 /// (each an argument path, or `extracted` under the working directory).
@@ -105,14 +125,18 @@ fn help_lines(title: &str, detail: Option<&str>, browsing: bool) -> Vec<(String,
     out.push((String::new(), false));
     if browsing {
         for l in [
-            "N, P, Left / Right arrow, Space: next and previous with something to show",
+            "N / P or Right / Left: next and previous",
             "PgDn / PgUp: ten at a time    Home / End: first and last",
-            "Type a number and Enter: jump to any entry (Backspace, Esc cancel)",
+            "Type a number, then Enter: go to that entry",
+            "Controller: D-pad steps, Start opens another disc",
         ] {
             out.push((l.to_string(), false));
         }
     }
-    out.push(("H or F1: this help    Esc: quit".to_string(), false));
+    out.push((
+        "O: open another disc    H: this help    Esc: quit".to_string(),
+        false,
+    ));
     out.push((String::new(), false));
     out.push(("Any key closes this help.".to_string(), false));
     out
@@ -240,13 +264,189 @@ impl Browser {
 }
 
 impl App {
-    /// The keys named in a browse title: the help's key while the font can
-    /// draw it, else the whole list.
+    pub(crate) fn new(remembered: Remembered) -> Self {
+        Self {
+            window: None,
+            renderer: None,
+            audio: None,
+            texture: None,
+            mesh: None,
+            vram_mesh: None,
+            vram: None,
+            lines: None,
+            mesh_view: None,
+            pending: None,
+            browser: None,
+            mesh_browser: None,
+            stage_browser: None,
+            fatal: None,
+            goto: GotoInput::default(),
+            base_title: String::new(),
+            detail: None,
+            remembered,
+            font: Font::placeholder(),
+            font_atlas: None,
+            help: true,
+            sound_only: false,
+            home: None,
+            home_picture: None,
+            dark: true,
+            opening: None,
+            pad: Pad::new(),
+            focused: true,
+            opened_at: std::time::Instant::now(),
+            on_row: false,
+        }
+    }
+
+    /// A start with no view named: open `file`, or ask for one.
+    pub(crate) fn start_at(&mut self, file: Option<PathBuf>) {
+        match file {
+            Some(f) => self.open_soon(f),
+            None => self.show_home(),
+        }
+    }
+
+    /// The keys named in a browse title: the help's.
     fn keys_hint(&self) -> &'static str {
-        if self.font.is_some() {
-            "H: keys"
-        } else {
-            BROWSE_KEYS
+        "H: keys"
+    }
+
+    /// Open `path` in place of what is shown. What does not open is said on
+    /// the first screen, which has the ways to choose something else.
+    fn open(&mut self, path: &Path) {
+        if let Some(b) = &self.browser {
+            self.remembered.note_entry(&b.path, b.current);
+        }
+        match crate::source::open(path) {
+            Ok(opened) => {
+                let mut b = opened.browser;
+                b.current = self.remembered.entry_of(&b.path);
+                self.browser = Some(b);
+                self.mesh_browser = None;
+                self.stage_browser = None;
+                self.font = opened.font.unwrap_or_else(|| self.font.clone());
+                self.upload_font();
+                self.home = None;
+                self.home_picture = None;
+                self.help = true;
+                self.goto = GotoInput::default();
+                self.show_browser_current();
+            }
+            Err(why) => {
+                self.show_home();
+                if let Some(h) = &mut self.home {
+                    h.say(why, true);
+                }
+            }
+        }
+    }
+
+    /// Put the first screen up, over what is open if anything is.
+    fn show_home(&mut self) {
+        if self.home.is_none() {
+            let open = self.browse_len().is_some() || !self.base_title.is_empty();
+            self.home = Some(Home::new(
+                crate::source::known_discs(),
+                crate::home::has_explorer(),
+                open,
+            ));
+        }
+        if let Some(a) = &self.audio {
+            a.stop();
+        }
+        if let Some(w) = &self.window {
+            w.set_title("Legaia asset viewer");
+        }
+    }
+
+    /// Open `path` after the next frame, which says so: a disc image takes a
+    /// moment to read.
+    fn open_soon(&mut self, path: PathBuf) {
+        self.show_home();
+        if let Some(h) = &mut self.home {
+            let name = path.file_name().map_or_else(
+                || path.display().to_string(),
+                |n| n.to_string_lossy().into(),
+            );
+            h.say(format!("Opening {name}..."), false);
+        }
+        self.opening = Some((path, false));
+    }
+
+    fn act(&mut self, event_loop: &ActiveEventLoop, act: Option<Act>) {
+        match act {
+            None => {}
+            Some(Act::Open(p)) => self.open_soon(p),
+            Some(Act::Back) => {
+                self.home = None;
+                self.home_picture = None;
+                self.refresh_title();
+            }
+            Some(Act::Quit) => event_loop.exit(),
+        }
+    }
+
+    fn upload_font(&mut self) {
+        if let Some(r) = &self.renderer {
+            match r.upload_font(&self.font) {
+                Ok(a) => self.font_atlas = Some(a),
+                Err(e) => log::warn!("font atlas upload failed: {e:#}"),
+            }
+        }
+    }
+
+    /// Paint the first screen when it changed, and draw it.
+    fn draw_home(&mut self) {
+        let (Some(r), Some(h)) = (&self.renderer, &self.home) else {
+            return;
+        };
+        let size = r.surface_size();
+        let key = (size, h.state());
+        if self.home_picture.as_ref().is_none_or(|(k, _)| *k != key) {
+            let px = h.paint(size, &self.font, legaia_app_theme::palette(self.dark));
+            match r.upload_texture(&px, size.0, size.1) {
+                Ok(t) => self.home_picture = Some((key, t)),
+                Err(e) => log::error!("the first screen could not be drawn: {e:#}"),
+            }
+        }
+        let target = match &self.home_picture {
+            Some((_, t)) => RenderTarget::Texture(t),
+            None => RenderTarget::Clear,
+        };
+        if let Err(e) = r.render(target) {
+            log::error!("render error: {e:#}");
+        }
+    }
+
+    fn home_key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
+        let Some(h) = &mut self.home else { return };
+        let act = match code {
+            KeyCode::ArrowUp => {
+                h.step(-1);
+                None
+            }
+            KeyCode::ArrowDown | KeyCode::Tab => {
+                h.step(1);
+                None
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => h.press(),
+            KeyCode::Escape => h.back(),
+            _ => None,
+        };
+        self.act(event_loop, act);
+    }
+
+    /// The first screen's own frame work: a file window's answer, and a file
+    /// whose "Opening" line has been drawn.
+    fn home_frame(&mut self) {
+        if let Some(p) = self.home.as_mut().and_then(Home::picked) {
+            self.open_soon(p);
+        }
+        match self.opening.take() {
+            Some((p, true)) => self.open(&p),
+            Some((p, false)) => self.opening = Some((p, true)),
+            None => {}
         }
     }
 
@@ -289,18 +489,16 @@ impl App {
     /// `lines` (text, strong) in the dialog font, wrapped to the window and
     /// scaled to stay legible on a large one.
     fn text_draws(&self, lines: &[(String, bool)], surface: (u32, u32)) -> Vec<TextDraw> {
-        let Some(font) = &self.font else {
-            return Vec::new();
-        };
+        let font = &self.font;
         let scale = crate::text::scale(surface);
         let max_chars = ((surface.0 as i32 / scale - 32) / 7).max(20) as usize;
         let mut out = Vec::new();
         let mut y = 16;
         for (line, strong) in lines {
             let color = if *strong {
-                [1.0, 0.92, 0.55, 1.0]
+                crate::text::ACCENT
             } else {
-                [0.88, 0.9, 0.95, 1.0]
+                crate::text::INK
             };
             for part in wrap(line, max_chars) {
                 out.extend(text_draws_for(&font.layout_ascii(&part), (16, y), color));
@@ -688,6 +886,58 @@ impl App {
         };
         self.apply(display);
     }
+
+    /// A pressed key, or the controller button that stands for it.
+    fn key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode) {
+        if self.home.is_some() {
+            self.home_key(event_loop, code);
+            return;
+        }
+        match code {
+            KeyCode::KeyH | KeyCode::F1 => self.help = !self.help,
+            // Any key closes the help; one that browses also does its
+            // work, so the first N or number is not lost.
+            code if self.help
+                && self.font_atlas.is_some()
+                && !(browses(code) && self.browse_len().is_some()) =>
+            {
+                self.help = false;
+            }
+            // Esc first cancels a number being typed, then quits.
+            KeyCode::Escape => {
+                if self.goto.cancel() {
+                    self.refresh_title();
+                } else {
+                    event_loop.exit();
+                }
+            }
+            KeyCode::KeyO => self.show_home(),
+            KeyCode::ArrowRight | KeyCode::KeyN | KeyCode::Space => self.step(1),
+            KeyCode::ArrowLeft | KeyCode::KeyP => self.step(-1),
+            KeyCode::PageDown => self.step(10),
+            KeyCode::PageUp => self.step(-10),
+            KeyCode::Home if self.browse_len().is_some() => self.show_at(0),
+            KeyCode::End => {
+                if let Some((n, _)) = self.browse_len().filter(|(n, _)| *n > 0) {
+                    self.show_at(n - 1);
+                }
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter => self.goto_typed(),
+            KeyCode::Backspace => {
+                self.goto.backspace();
+                self.refresh_title();
+            }
+            code => {
+                if let Some(d) = digit_of(code)
+                    && self.browse_len().is_some()
+                {
+                    self.help = false;
+                    self.goto.push(d);
+                    self.refresh_title();
+                }
+            }
+        }
+    }
 }
 
 impl ApplicationHandler for App {
@@ -735,14 +985,14 @@ impl ApplicationHandler for App {
                 return;
             }
         };
-        if let Some(font) = &self.font {
-            match renderer.upload_font(font) {
-                Ok(a) => self.font_atlas = Some(a),
-                Err(e) => log::warn!("font atlas upload failed (help stays in the title): {e:#}"),
-            }
-        }
+        self.dark = legaia_app_theme::resolve_dark(
+            crate::source::theme_dark(),
+            window.theme().map(|t| t == winit::window::Theme::Dark),
+        );
         self.window = Some(window);
+        self.opened_at = std::time::Instant::now();
         self.renderer = Some(renderer);
+        self.upload_font();
         // Audio is best-effort: if no device is available the viewer still
         // renders images.
         match AudioOut::new() {
@@ -806,50 +1056,63 @@ impl ApplicationHandler for App {
                         ..
                     },
                 ..
-            } => match code {
-                KeyCode::KeyH | KeyCode::F1 if self.font.is_some() => self.help = !self.help,
-                // Any key closes the help; one that browses also does its
-                // work, so the first N or number is not lost.
-                code if self.help
-                    && self.font_atlas.is_some()
-                    && !(browses(code) && self.browse_len().is_some()) =>
+            } => {
+                if let Some(h) = &mut self.home {
+                    h.pad = false;
+                }
+                self.key(event_loop, code);
+            }
+            WindowEvent::DroppedFile(path) => self.open_soon(path),
+            WindowEvent::Focused(on) => self.focused = on,
+            WindowEvent::ThemeChanged(t) => {
+                self.dark = crate::source::theme_dark().unwrap_or(t == winit::window::Theme::Dark);
+                self.home_picture = None;
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                if let (Some(h), Some(r), Some(w)) = (&mut self.home, &self.renderer, &self.window)
                 {
-                    self.help = false;
-                }
-                // Esc first cancels a number being typed, then quits.
-                KeyCode::Escape => {
-                    if self.goto.cancel() {
-                        self.refresh_title();
+                    // A window that opens under a resting pointer keeps the
+                    // row it starts on.
+                    if self.opened_at.elapsed().as_millis() < 700 {
+                        return;
+                    }
+                    self.on_row = h.point(position.x, position.y, r.surface_size(), &self.font);
+                    w.set_cursor(if self.on_row {
+                        CursorIcon::Pointer
                     } else {
-                        event_loop.exit();
-                    }
+                        CursorIcon::Default
+                    });
                 }
-                KeyCode::ArrowRight | KeyCode::KeyN | KeyCode::Space => self.step(1),
-                KeyCode::ArrowLeft | KeyCode::KeyP => self.step(-1),
-                KeyCode::PageDown => self.step(10),
-                KeyCode::PageUp => self.step(-10),
-                KeyCode::Home if self.browse_len().is_some() => self.show_at(0),
-                KeyCode::End => {
-                    if let Some((n, _)) = self.browse_len().filter(|(n, _)| *n > 0) {
-                        self.show_at(n - 1);
-                    }
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } if self.on_row => {
+                let act = self.home.as_mut().and_then(Home::press);
+                self.act(event_loop, act);
+                self.on_row = self.home.is_some();
+                if let Some(w) = self.window.as_ref().filter(|_| !self.on_row) {
+                    w.set_cursor(CursorIcon::Default);
                 }
-                KeyCode::Enter | KeyCode::NumpadEnter => self.goto_typed(),
-                KeyCode::Backspace => {
-                    self.goto.backspace();
-                    self.refresh_title();
-                }
-                code => {
-                    if let Some(d) = digit_of(code)
-                        && self.browse_len().is_some()
-                    {
-                        self.help = false;
-                        self.goto.push(d);
-                        self.refresh_title();
-                    }
-                }
-            },
+            }
             WindowEvent::RedrawRequested => {
+                for code in self.pad.pressed() {
+                    if self.focused {
+                        if let Some(h) = &mut self.home {
+                            h.pad = true;
+                        }
+                        self.key(event_loop, code);
+                    }
+                }
+                self.home_frame();
+                if self.home.is_some() {
+                    self.draw_home();
+                    if let Some(w) = &self.window {
+                        w.request_redraw();
+                    }
+                    return;
+                }
                 if let (true, Some(r), Some(atlas)) =
                     (self.help, &self.renderer, self.font_atlas.as_ref())
                 {

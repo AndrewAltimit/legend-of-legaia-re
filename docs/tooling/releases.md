@@ -263,11 +263,11 @@ from a terminal, the console is shared and stays.
 
 `asset-viewer.exe` is a `windows`-subsystem program, so File Explorer never makes
 a console for it. Every one of its subcommands opens a window, its output is not
-used in pipes, and a double-click with no extraction beside it shows a dialog
-(`first_run` in `crates/asset-viewer`). At start it calls
+used in pipes, and a double-click opens its first screen (`home` in
+`crates/asset-viewer`). At start (`terminal`) it calls
 `AttachConsole(ATTACH_PARENT_PROCESS)` and opens `CONOUT$` / `CONIN$` for
 any standard handle that is not already a file or a pipe, so `--help`, the
-printed first-run guide, the log and errors still reach the terminal it was
+log and errors still reach the terminal it was
 typed into, and redirection (`> help.txt`, `| more`) keeps working. The
 drawback is the one described above: `cmd.exe` returns its prompt while the viewer
 runs and does not see its exit code. `start /wait asset-viewer ...` restores

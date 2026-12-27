@@ -197,14 +197,15 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
 
 <section class="doc-section" id="asset-viewer">
   <h2>Browsing assets with <code>asset-viewer</code></h2>
-  <p><code>asset-viewer</code> shows one texture, mesh or sound bank at a time. It reads the <code>extracted/</code> folder, so run <code>legaia-extract</code> first. It has no <code>--disc</code> option.</p>
+  <p><code>asset-viewer</code> shows one texture, mesh or sound bank at a time. The archive browser reads your disc image directly. The other views read the <code>extracted/</code> folder, so run <code>legaia-extract</code> first for those.</p>
   <h3 id="asset-viewer-views">Views</h3>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Command</th><th>Shows</th></tr></thead>
     <tbody>
-      <tr><td><code>./asset-viewer</code></td><td>The archive browser on <code>./extracted</code></td></tr>
-      <tr><td><code>./asset-viewer prot extracted/PROT.DAT</code></td><td>The same, named explicitly</td></tr>
+      <tr><td><code>./asset-viewer "Legend of Legaia (USA).bin"</code></td><td>The archive browser on a disc image (<code>.bin</code> or <code>.cue</code>)</td></tr>
+      <tr><td><code>./asset-viewer</code></td><td>The archive browser on <code>./extracted</code>, or a screen to choose a disc</td></tr>
+      <tr><td><code>./asset-viewer prot extracted/PROT.DAT</code></td><td>The archive browser on an extracted archive</td></tr>
       <tr><td><code>./asset-viewer tim extracted/tim_scan/&lt;entry&gt;/&lt;tim-file&gt;</code></td><td>One texture</td></tr>
       <tr><td><code>./asset-viewer tmd extracted/tmd_scan</code></td><td>Every 3D mesh in a directory, one at a time</td></tr>
       <tr><td><code>./asset-viewer vab extracted/PROT/&lt;entry&gt;.BIN --sample 0</code></td><td>One sample from a sound bank, played</td></tr>
@@ -227,14 +228,17 @@ legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
       <tr><td><kbd>PgDn</kbd> / <kbd>PgUp</kbd></td><td>Jump 10</td></tr>
       <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last</td></tr>
       <tr><td>A number, then <kbd>Enter</kbd></td><td>Jump to that PROT index. The window title shows what is typed; <kbd>Esc</kbd> cancels it.</td></tr>
+      <tr><td><kbd>O</kbd></td><td>Open another disc or folder</td></tr>
+      <tr><td><kbd>H</kbd></td><td>Show the keys</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Quit</td></tr>
     </tbody>
   </table>
   </div>
+  <p>With a controller, the D-pad steps through the entries and the shoulder buttons jump 10. The top button shows the keys, Start opens another disc, and the right button quits.</p>
   <p>Each entry's format is detected and its first viewable part is shown. The step keys skip the entries with nothing to show, which are about two in three. A typed number opens any entry. Entry names come from the <code>CDNAME.TXT</code> beside <code>PROT.DAT</code>, or from <code>--cdname</code>. <code>tmd</code> and <code>stage</code> use the same keys when you give them a folder, and a typed number is the position shown in the title.</p>
   <p>On a graphics driver that builds its shaders slowly, the first <code>field</code>, <code>world</code> or <code>battle-scene</code> demo shows <em>Preparing graphics</em> and a percentage. The viewer shares the game's shader cache, so a machine that has played the game skips most of the wait.</p>
   <h3 id="asset-viewer-double-click">Starting it with a double-click</h3>
-  <p>Without arguments, <code>asset-viewer</code> opens <code>extracted/PROT.DAT</code> in the current folder or beside the program. If there is none, it explains how to make one and suggests <code>legaia-explorer</code>. After a double-click this is a dialog, where <em>Choose folder...</em> selects the extracted folder and <em>Legaia Explorer</em> starts Explorer. The window opens where it last closed, on the entry it showed; <code>--start 0</code> on the <code>prot</code> command begins at the first.</p>
+  <p>Without arguments, <code>asset-viewer</code> opens <code>extracted/PROT.DAT</code> in the current folder or beside the program, or the disc it showed last. If there is none, a screen offers the disc the game or Legaia Explorer already uses, a disc image or an unpacked folder of your choice, and Legaia Explorer. You can also drop a disc image on the window. The window opens where it last closed, on the entry it showed; <code>--start 0</code> on the <code>prot</code> command begins at the first.</p>
   <p>In <code>cmd.exe</code> on Windows the prompt returns while the viewer is open. Use <code>start /wait asset-viewer ...</code> to wait for it.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>

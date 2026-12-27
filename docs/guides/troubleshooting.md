@@ -165,11 +165,11 @@ page assumes the driver's button order and reads the D-pad from the hat.
 The file window uses the desktop's file-chooser portal. Without a portal, drop
 the file on the window or type its path.
 
-On Wayland, the launcher and Legaia Explorer use XWayland, because the window
-library does not support dropping files on Wayland. Without XWayland
-(`DISPLAY` is not set), or with `LEGAIA_LAUNCHER_WAYLAND=1` or
-`LEGAIA_EXPLORER_WAYLAND=1`, they use Wayland directly, and you cannot drop
-files. The game itself uses the desktop's default.
+On Wayland, the launcher, Legaia Explorer and the asset viewer use XWayland,
+because the window library does not support dropping files on Wayland. Without
+XWayland (`DISPLAY` is not set), or with `LEGAIA_LAUNCHER_WAYLAND=1`,
+`LEGAIA_EXPLORER_WAYLAND=1` or `LEGAIA_ASSET_VIEWER_WAYLAND=1`, they use
+Wayland directly, and you cannot drop files. The game itself uses the desktop's default.
 
 ### Windows: a console window flashes
 

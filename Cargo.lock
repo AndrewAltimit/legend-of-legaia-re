@@ -1804,6 +1804,7 @@ dependencies = [
  "clap",
  "dirs",
  "env_logger",
+ "gilrs",
  "glam",
  "legaia-actor-formats",
  "legaia-app-theme",
@@ -1837,6 +1838,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "toml",
  "winit",
 ]
 

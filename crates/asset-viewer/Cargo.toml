@@ -46,10 +46,13 @@ png.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 winit.workspace = true
-# The double-click first-run dialog (`first_run`): a desktop message box
-# and folder picker (xdg-desktop-portal / zenity on Linux, no GTK link),
-# and the release layout to find Legaia Explorer by.
+# The first screen (`home`): the desktop's file window (xdg-desktop-portal /
+# zenity on Linux, no GTK link), and the release layout to find Legaia
+# Explorer by. `toml` reads the game's settings for its disc and theme.
 rfd.workspace = true
+toml.workspace = true
+# The browser takes a controller (`pad`).
+gilrs.workspace = true
 legaia-app-theme.workspace = true
 legaia-release-version.workspace = true
 
