@@ -67,7 +67,7 @@ const RETRY_FRAMES: u32 = 15;
 pub(crate) struct WindowSurface {
     surface: RefCell<Option<wgpu::Surface<'static>>>,
     make: Option<MakeSurface>,
-    /// Frames until [`Self::frame`] tries again after a refusal.
+    /// Frames until [`Self::current`] tries again after a refusal.
     wait: Cell<u32>,
 }
 
@@ -98,7 +98,7 @@ impl WindowSurface {
 
     /// Configure the surface anew. One the driver refuses is dropped and made
     /// again from the window at once; refused again, it is left out until a
-    /// later frame's try ([`Self::frame`]).
+    /// later frame's try ([`Self::current`]).
     pub(crate) fn configure(
         &self,
         instance: &wgpu::Instance,
@@ -144,7 +144,7 @@ impl WindowSurface {
 
     /// The surface for this frame; `None` with no window, or while the driver
     /// refuses it.
-    pub(crate) fn frame(
+    pub(crate) fn current(
         &self,
         instance: &wgpu::Instance,
         device: &wgpu::Device,

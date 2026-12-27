@@ -2539,6 +2539,7 @@
     "npc_catalog",
     "npc_dialog",
     "overlay_loader",
+    "pit_surround",
     "scene",
     "scene_arrivals",
     "scene_assembly",

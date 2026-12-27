@@ -32,7 +32,7 @@ impl Renderer {
         self.mesh_buffers.next_frame();
         let Some(surface) = self
             .surface
-            .frame(&self.instance, &self.device, &self.config)
+            .current(&self.instance, &self.device, &self.config)
         else {
             self.flush_mesh_rewrites();
             return Ok(());

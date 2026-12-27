@@ -161,6 +161,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "draws the frame at a named size and magnifies it to the window, so a 4K frame can be timed on a smaller display; adds nothing to it",
     },
     {
+        "env": "LEGAIA_DIAG_PIPELINE_CACHE_DIR",
+        "additive": False,
+        "note": "read only by a test: names a shader cache folder whose removable files it lists, removing nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_SLOW_CARD",
         "additive": False,
         "note": "every present waits N ms longer, as on a slow graphics card, so Automatic quality acts on a scripted run; what it turns down is the player-facing feature itself",
