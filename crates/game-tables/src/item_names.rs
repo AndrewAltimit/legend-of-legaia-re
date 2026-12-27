@@ -318,7 +318,8 @@ impl ItemNameTable {
     }
 
     /// A copy whose names and descriptions read the way the dialog font
-    /// draws them (`Ra-Seru Meta $3` -> `Ra-Seru Meta Lv3`; see
+    /// draws them (`Ra-Seru Meta $3` -> `Ra-Seru Meta Lv3`, a PAL accent cell
+    /// -> its letter; see
     /// [`legaia_font::cell_text`]). For hosts that show the text in a system
     /// font; anything that re-packs or draws through the font atlas keeps
     /// the raw table.
@@ -326,8 +327,10 @@ impl ItemNameTable {
         let map = |v: &[Option<String>]| {
             v.iter()
                 .map(|s| {
-                    s.as_deref()
-                        .map(|s| legaia_font::cell_text::display_name(s, level_mark))
+                    s.as_deref().map(|s| {
+                        let plain = legaia_font::latin::plain_text(s);
+                        legaia_font::cell_text::display_name(&plain, level_mark)
+                    })
                 })
                 .collect()
         };

@@ -148,8 +148,8 @@ pub fn item_records_json(scus: &[u8]) -> Option<String> {
                 .collect();
             Some(serde_json::json!({
                 "index": idx,
-                "name": rec.name,
-                "description": rec.description,
+                "name": rec.name.as_deref().map(legaia_font::latin::plain_text),
+                "description": rec.description.as_deref().map(legaia_font::latin::plain_text),
                 "party_wide": rec.party_wide(),
                 "boosts": boosts,
             }))
