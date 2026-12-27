@@ -309,6 +309,21 @@ pub fn block_badge_draws_for(
 const BLOCK_BADGE_DIGIT_DX: i32 = 0x16;
 /// The write panel's badge: `No.` at `(x - 0x55, 0x54)` (`0x801E2904`).
 const CARD_WORK_BADGE: (i32, i32) = (-0x55, 0x54);
+/// The PAL overlays seat the badge by the line beside it instead: `No.` at
+/// half the line's width and `0x1A` left of the panel's centre, on the write
+/// panel and the confirm prompt alike (German `0x801E3D20..0x801E3D74` and
+/// `0x801E39D4..`).
+const PAL_BADGE_GAP: i32 = 0x1A;
+
+/// The `No.` label's x offset from the panel centre beside `line`: `usa` on
+/// the NTSC-U build, the PAL rule on a font with the PAL dialog face.
+fn badge_dx(font: &legaia_font::Font, line: &str, usa: i32) -> i32 {
+    if font.has_dialog_face() {
+        -(font.layout_ascii(line).advance_x as i32 / 2) - PAL_BADGE_GAP
+    } else {
+        usa
+    }
+}
 /// The progress tube (record 4) at `(x - 0x34, 0x90)` (`0x801E2BF4` /
 /// `0x801E2BC8`).
 const CARD_WORK_TUBE: (i32, i32) = (-0x34, 0x90);
@@ -475,7 +490,10 @@ pub fn card_banner_draws_for(
                 block_badge_into(
                     &mut sprites,
                     block,
-                    (x + CARD_WORK_BADGE.0, CARD_WORK_BADGE.1),
+                    (
+                        x + badge_dx(font, banner.lines.0, CARD_WORK_BADGE.0),
+                        CARD_WORK_BADGE.1,
+                    ),
                     stage_origin,
                     stage_scale,
                 );
@@ -721,26 +739,23 @@ pub fn confirm_dialog_panel_draws_for(
 /// "Do you wish to save?", whose shorter line leaves the badge closer
 /// (`0x801E25B8` / `0x801E25BC`) - and `No.` `0x16` left of it, both at the
 /// slide `y + 4` (`0x801E262C..0x801E2630`). The prompt choice and the shift
-/// are one branch on retail, so the prompt text selects the shift here.
+/// are one branch on retail, so the prompt text selects the shift here. A
+/// PAL build seats it by the prompt's width ([`badge_dx`]).
 pub fn confirm_dialog_badge_draws_for(
+    font: &legaia_font::Font,
     prompt: &str,
     block: u8,
     slide_y: i32,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
-    let numeral_x = CONFIRM_DIALOG_CENTER_X
-        + if prompt == CONFIRM_PROMPT_FREE_BLOCK {
-            -0x3A
-        } else {
-            -0x5A
-        };
-    block_badge_draws_for(
-        block,
-        (numeral_x - BLOCK_BADGE_DIGIT_DX, slide_y + 4),
-        stage_origin,
-        stage_scale,
-    )
+    let numeral = if prompt == CONFIRM_PROMPT_FREE_BLOCK {
+        -0x3A
+    } else {
+        -0x5A
+    };
+    let label_x = CONFIRM_DIALOG_CENTER_X + badge_dx(font, prompt, numeral - BLOCK_BADGE_DIGIT_DX);
+    block_badge_draws_for(block, (label_x, slide_y + 4), stage_origin, stage_scale)
 }
 
 /// The free-block question - the one confirm whose badge sits `0x20` right.
@@ -767,7 +782,13 @@ pub fn confirm_dialog_text_draws_for(
     // badge sits in, `0x801E24F4..0x801E2508`, the question `strcat`-ed on)
     // and the `No` row's string carries two trailing ones, so the glyphs
     // land two spaces right of a bare centre on the question and one left
-    // on `No`.
+    // on `No`. A PAL build's question has no lead (German `0x801E38E4`): the
+    // badge moves instead. Nor does its `No` row carry the blanks.
+    let (lead, no_trail) = if font.has_dialog_face() {
+        ("", "")
+    } else {
+        (CONFIRM_PROMPT_LEAD, CONFIRM_NO_TRAIL)
+    };
     let mut emit = |lead: &str, text: &str, trail: &str, center_x: i32, y: i32, color| {
         let line = format!("{lead}{text}{trail}");
         if let (Some((left_x, top_y)), _) = centred_line(Some(font), &line, center_x, y) {
@@ -784,7 +805,7 @@ pub fn confirm_dialog_text_draws_for(
         }
     };
     emit(
-        CONFIRM_PROMPT_LEAD,
+        lead,
         prompt,
         "",
         CONFIRM_DIALOG_CENTER_X + CONFIRM_PROMPT_CENTER_DX,
@@ -797,7 +818,7 @@ pub fn confirm_dialog_text_draws_for(
     let option_center_x = CONFIRM_DIALOG_CENTER_X + CONFIRM_OPTION_CENTER_DX;
     for (opt, trail, dy) in [
         (options[0], "", CONFIRM_OPTION_YES_DY),
-        (options[1], CONFIRM_NO_TRAIL, CONFIRM_OPTION_NO_DY),
+        (options[1], no_trail, CONFIRM_OPTION_NO_DY),
     ] {
         emit(
             "",
@@ -1090,11 +1111,14 @@ mod card_work_sprite_tests {
     /// free-block "save?" question, `No.` `0x16` left, both at `y + 4`.
     #[test]
     fn the_confirm_badge_shifts_on_the_free_block_question() {
+        let font = legaia_font::Font::placeholder();
         let y = CONFIRM_DIALOG_SLIDE_TARGET_Y;
-        let over = confirm_dialog_badge_draws_for("Do you wish to overwrite?", 2, y, (0, 0), 1);
+        let over =
+            confirm_dialog_badge_draws_for(&font, "Do you wish to overwrite?", 2, y, (0, 0), 1);
         assert_eq!((over[1].dst.0, over[1].dst.1), (0xA0 - 0x5A, y + 4));
         assert_eq!(over[0].dst.0, 0xA0 - 0x5A - 0x16);
-        let free = confirm_dialog_badge_draws_for(CONFIRM_PROMPT_FREE_BLOCK, 2, y, (0, 0), 1);
+        let free =
+            confirm_dialog_badge_draws_for(&font, CONFIRM_PROMPT_FREE_BLOCK, 2, y, (0, 0), 1);
         assert_eq!(free[1].dst.0, 0xA0 - 0x3A);
     }
 }

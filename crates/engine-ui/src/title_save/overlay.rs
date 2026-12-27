@@ -587,6 +587,7 @@ pub fn save_select_overlay_draws(
             // The badge sits on the prompt bar, so it draws after it.
             if let Some(p) = view.preview.as_ref() {
                 out.sprites.extend(confirm_dialog_badge_draws_for(
+                    font,
                     prompt,
                     p.cell,
                     y,
