@@ -261,3 +261,43 @@ fn the_rules_stand_before_the_first_game_of_a_kind() {
     w.enter_pack_mode("builtin-golf").unwrap();
     assert!(!hash(&w).0, "the second game of the kind starts at once");
 }
+
+/// A game won at a table counts for the quest that asks for it; one lost
+/// does not.
+#[test]
+fn a_won_game_counts_for_its_quest() {
+    use legaia_engine_expansion::quest::QuestStatus;
+    let mut files = legaia_expansion_format::PackFiles::new();
+    let mut put = |path: &str, text: &str| files.insert(path.into(), text.as_bytes().to_vec());
+    put(
+        "pack.toml",
+        "id = \"t\"\nname = \"T\"\nversion = \"1.0.0\"\n",
+    );
+    put(
+        "modes.toml",
+        "[[golf]]\nid = \"links\"\nname = \"Links\"\n[[golf.holes]]\npar = 2\nrows = [\"########\", \"#T....O#\", \"########\"]\nmax_strokes = 4\n",
+    );
+    put(
+        "quests.toml",
+        "[[quests]]\nid = \"q\"\ntitle = \"Q\"\nauto_start = true\nobjectives = [{ kind = \"win_mode\", mode = \"links\" }]\n",
+    );
+    let pack = std::sync::Arc::new(
+        legaia_expansion_format::ExpansionPack::from_files(&files).expect("the pack parses"),
+    );
+    let mut seen = [false; 2];
+    for strike in (5..60).step_by(5) {
+        let mut w = field_world();
+        w.activate_expansion(pack.clone()).unwrap();
+        w.enter_pack_mode("links").unwrap();
+        let (rows, _) = play_out(&mut w, 200_000, |n| match n % 60 {
+            0 => CROSS,
+            m if m == strike => CROSS,
+            _ => 0,
+        });
+        let won = rows.iter().any(|p| p.seat == 0 && p.place == 1);
+        let done = w.expansion.quests.progress.quests["q"].status == QuestStatus::Completed;
+        assert_eq!(won, done, "strike at {strike}");
+        seen[usize::from(won)] = true;
+    }
+    assert_eq!(seen, [true; 2], "one lost and one won");
+}

@@ -295,6 +295,9 @@ impl World {
                 // night scores it.
                 if self.expansion.party.is_none() {
                     self.grant_pack_mode_rewards(&mode_id, &settlement.results.rewards);
+                    if settlement.won {
+                        self.expansion_mode_won(&mode_id);
+                    }
                 }
                 self.expansion.mode_seat = Some(seat);
             }

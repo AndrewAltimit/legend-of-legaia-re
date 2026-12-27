@@ -292,7 +292,7 @@ rows = [
   </table>
   </div>
   <h3 id="rewards">Rewards</h3>
-  <p>When a session finishes, the player gets the session's own rewards. A player who placed first also gets every <code>cards.toml</code> reward rule whose source is that mode's id.</p>
+  <p>When a session finishes, the player gets the session's own rewards. A player who won also gets every <code>cards.toml</code> reward rule whose source is that mode's id, and the win counts for a quest's <code>win_mode</code> objective. Winning is placing first; a drawn duel is not a win.</p>
   <p>Rewards for seat 0 (the player) are given at once:</p>
   <ul class="bullets">
     <li>a currency change in the party gold purse or the casino coin bank (clamped to <code>0..=9,999,999</code>);</li>

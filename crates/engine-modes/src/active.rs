@@ -258,8 +258,11 @@ pub enum ModeView {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Settlement {
     pub results: ModeResults,
-    /// The local seat's place (1 = won).
+    /// The local seat's place.
     pub place: u8,
+    /// Whether that place wins the game: first, and for a duel alone there,
+    /// since a draw takes no prize.
+    pub won: bool,
 }
 
 impl ActiveMode {
@@ -709,7 +712,9 @@ impl ActiveMode {
             .iter()
             .find(|p| p.seat == me)
             .map_or(u8::MAX, |p| p.place);
-        if place == 1 {
+        let firsts = results.placements.iter().filter(|p| p.place == 1);
+        let won = place == 1 && (self.kind() != ModeKind::CardDuel || firsts.count() == 1);
+        if won {
             let source = RewardSource::Mode {
                 id: self.id.clone(),
             };
@@ -722,7 +727,11 @@ impl ActiveMode {
                 });
             }
         }
-        Some(Settlement { results, place })
+        Some(Settlement {
+            results,
+            place,
+            won,
+        })
     }
 
     /// The golf hole in play.
@@ -1096,6 +1105,6 @@ mod tests {
             seat: 0,
             booster: "builtin-booster".into(),
         };
-        assert_eq!(s.place == 1, s.results.rewards.contains(&booster));
+        assert_eq!(s.won, s.results.rewards.contains(&booster));
     }
 }

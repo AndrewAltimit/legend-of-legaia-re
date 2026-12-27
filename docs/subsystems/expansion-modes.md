@@ -294,7 +294,7 @@ The instances are the active pack's `modes.toml` (with its `cards.toml` as the d
 
 ### Rewards
 
-When a session finishes, the player gets the session's own rewards. A player who placed first also gets every `cards.toml` reward rule whose source is that mode's id. Rewards for seat 0 (the player) are given at once: a currency change in the party gold purse or the casino coin bank (clamped to `0..=9,999,999`), boosters and cards in `ExpansionState::pending_card_rewards` until the card economy collects them. Quitting through the quit prompt gives no rewards, and a poker stack is lost.
+When a session finishes, the player gets the session's own rewards. A player who won also gets every `cards.toml` reward rule whose source is that mode's id, and the win counts for a quest's `win_mode` objective. Winning is placing first (`Settlement::won`); a drawn duel is not a win. Rewards for seat 0 (the player) are given at once: a currency change in the party gold purse or the casino coin bank (clamped to `0..=9,999,999`), boosters and cards in `ExpansionState::pending_card_rewards` until the card economy collects them. Quitting through the quit prompt gives no rewards, and a poker stack is lost.
 
 ### Entry
 

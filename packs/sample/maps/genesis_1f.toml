@@ -194,19 +194,18 @@ rect = [23, 10, 23, 10]
 event = { kind = "card_dealer", dealer = "tower" }
 press = true
 
-# The foot of the dais, square in front of the Warden's Stone: stepping up
-# to it is talking to the guide, every time. One tile, so crossing the
-# dais's front edge does not open a conversation.
+# All round the Warden's Stone: the action button there is talking to the
+# guide, from any side.
 [[triggers]]
 id = "warden_stone"
-rect = [7, 6, 7, 8]
+rect = [6, 6, 8, 8]
 event = { kind = "talk", npc = "tower_guide" }
 press = true
 
 # What the stone says when no quest has a line for it, the first open one.
 [[triggers]]
 id = "stone_silent"
-rect = [7, 6, 7, 8]
+rect = [6, 6, 8, 8]
 event = { kind = "dialog", line = "stone_silent" }
 press = true
 idle = true
@@ -214,7 +213,7 @@ requires = { flags = ["breath_released"] }
 
 [[triggers]]
 id = "stone_vigil"
-rect = [7, 6, 7, 8]
+rect = [6, 6, 8, 8]
 event = { kind = "dialog", line = "guide_vigil_active" }
 press = true
 idle = true
@@ -222,7 +221,7 @@ requires = { flags = ["throne_broken"] }
 
 [[triggers]]
 id = "stone_climb"
-rect = [7, 6, 7, 8]
+rect = [6, 6, 8, 8]
 event = { kind = "dialog", line = "guide_climb" }
 press = true
 idle = true
@@ -230,7 +229,7 @@ requires = { flags = ["tower_open"] }
 
 [[triggers]]
 id = "stone_faint"
-rect = [7, 6, 7, 8]
+rect = [6, 6, 8, 8]
 event = { kind = "dialog", line = "guide_faint" }
 press = true
 idle = true
@@ -1114,12 +1113,6 @@ rotation = [0.0, 239.0, 0.0]
 scale = 0.70
 
 # What the player can stop and look at (dialog.toml).
-[[triggers]]
-id = "rootlight_stone"
-rect = [6, 8, 6, 8]
-event = { kind = "dialog", line = "rootlight_stone" }
-press = true
-
 [[triggers]]
 id = "mural_roots"
 rect = [2, 1, 2, 1]

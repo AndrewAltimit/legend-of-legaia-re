@@ -763,11 +763,14 @@ fn picker(
     cursor: usize,
     error: Option<&str>,
 ) {
-    header(c, "Game modes", heading);
+    // Eight rows leave room under the list for what the focused mode is.
+    const ROWS: usize = 8;
+    // A list longer than its panel says where in it the cursor is.
+    let long = entries.len() > ROWS;
+    let place = format!("{heading}  {}/{}", cursor + 1, entries.len());
+    header(c, "Game modes", if long { &place } else { heading });
     let (x, w) = (40, 240);
     let top = 30;
-    // Eleven rows fit between the title bar and the error / hint lines.
-    const ROWS: usize = 11;
     let first = cursor.saturating_sub(ROWS - 1);
     if entries.is_empty() {
         c.text_centre("No modes to play.", STAGE_W / 2, top + 20, pen::DIM);
@@ -804,10 +807,21 @@ fn picker(
             if on { pen::GOLD } else { pen::DIM },
         );
     }
+    // An arrow at each end that has more rows behind it.
+    let bottom = top + shown.max(1) as i32 * 16 + 6;
+    let mid = x + w / 2;
+    for i in 0..4 {
+        if first > 0 {
+            c.rect(mid - 1 - i, top - 6 + i, 2 * i + 2, 1, ink::HIGHLIGHT);
+        }
+        if first + ROWS < entries.len() {
+            c.rect(mid - 1 - i, bottom + 5 - i, 2 * i + 2, 1, ink::HIGHLIGHT);
+        }
+    }
     // What the focused mode is, under the list: the names are a pack's own
     // ("Practice Barn"), and the kind column alone says little.
     if let Some(e) = entries.get(cursor) {
-        let below = top + shown.max(1) as i32 * 16 + 6 + 6;
+        let below = bottom + 8;
         // Clear of the error line's seat; a full list leaves no room.
         let fits = ((STAGE_H - 34 - below) / LINE).clamp(0, 2) as usize;
         for (i, line) in wrap(e.kind.blurb(), (w / 6) as usize)

@@ -690,7 +690,8 @@ text = """
 These are the Lantern Isles. The
 village is up over the dunes.
 
-Tell the elder Maro sent you."""
+Tell Elder Tolva that Maro sent
+you."""
 
 [lines.isles_ferry_active]
 speaker = "Ferrywoman Maro"
@@ -1005,13 +1006,6 @@ inside. The glow swells and
 fades, slow as a sleeper.)
 
 (The islanders call it rootlight.)"""
-
-# The rootlight round the Warden's Stone (1F), thickest in the pack.
-[lines.rootlight_stone]
-text = """
-(Rootlight grows thick here,
-pressed close around the stone,
-as if to keep it warm.)"""
 
 # The Atrium murals (1F): three panels, oldest to newest.
 [lines.mural_roots]
