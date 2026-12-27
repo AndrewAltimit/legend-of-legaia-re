@@ -354,7 +354,9 @@ impl MinigameFilm {
                 }
                 fight.frame_on_step(0, 0, 0, 1);
             }
-            fight.seat_blink(mg.baka_blink);
+            // The word is the state's, and the frames above ran past it.
+            let ran = fight.cabinet().intro_clock() - mg.baka_intro;
+            fight.seat_blink(mg.baka_blink + ran);
         }
         let opens = i == 0 || gframe[i - 1] != now;
         let span = gframe[i..].iter().take_while(|&&g| g == now).count();
