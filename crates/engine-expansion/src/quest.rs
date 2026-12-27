@@ -827,8 +827,9 @@ impl QuestWorld for StaticQuestWorld {
 
 /// The party level each `battle.toml` boss a quest asks for is first met
 /// at: the highest `min_level` along the quest's prerequisite chain, and the
-/// `reach_level` objectives of the quests that chain completes. A boss more
-/// than one quest names takes the lowest. Bosses no quest names are absent.
+/// `reach_level` objectives of the quests that chain completes. The quest's own
+/// `reach_level` counts too, unless it is ordered and asks for the level after
+/// the boss. A boss more than one quest names takes the lowest. Bosses no quest names are absent.
 ///
 /// The pack's own pacing, read from data it already carries - what a Boss
 /// Rush stages its pack bosses at.
@@ -858,9 +859,14 @@ pub fn boss_chain_levels(section: &QuestSection) -> BTreeMap<String, u8> {
     }
     let mut out: BTreeMap<String, u8> = BTreeMap::new();
     for q in &section.quests {
-        for o in &q.objectives {
+        for (i, o) in q.objectives.iter().enumerate() {
             if let Goal::WinBoss { boss: Some(b), .. } = &o.goal {
-                let level = chain(section, q, &mut Vec::new());
+                let with = if q.ordered { i } else { q.objectives.len() };
+                let own = q.objectives[..with].iter().filter_map(|o| match o.goal {
+                    Goal::ReachLevel { level } => Some(level),
+                    _ => None,
+                });
+                let level = own.fold(chain(section, q, &mut Vec::new()), u8::max);
                 out.entry(b.clone())
                     .and_modify(|l| *l = (*l).min(level))
                     .or_insert(level);

@@ -141,25 +141,16 @@ requires = { bosses_unbeaten = ["isles_hive_queen"] }
 # Hermit Ost at his camp, standing by the fire beside his log. The West
 # Voz Forest has no townsfolk, so he is Rim Elm's old man (`town01`
 # placement 37), borrowed with his model and clips. Until the queen falls
-# he warns the party here; once she has, he waits at the head of the grotto
-# stair, so that the news is told where the way goes on.
+# he warns the party; after, his quest lines do the talking.
 [[npcs]]
-id = "isles_hermit_camp"
+id = "isles_hermit"
 label = "Hermit Ost"
 model = { kind = "npc", scene = "town01", index = 37 }
 tile = [74, 37]
 facing = 5
 line = "isles_hermit_hello"
-present = { bosses_unbeaten = ["isles_hive_queen"] }
-
-[[npcs]]
-id = "isles_hermit"
-label = "Hermit Ost"
-model = { kind = "npc", scene = "town01", index = 37 }
-tile = [99, 6]
-facing = 4
-line = "isles_hermit_after"
-present = { bosses = ["isles_hive_queen"] }
+line_after = "isles_hermit_after"
+after = { bosses = ["isles_hive_queen"] }
 
 [[encounters]]
 id = "west_wood"

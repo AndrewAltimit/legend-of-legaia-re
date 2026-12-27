@@ -331,3 +331,38 @@ fn quest_gates_match_the_tuned_levels() {
         );
     }
 }
+
+/// A keeper's challenge on its floor opens at the level the Journal names for
+/// it, and only while the keeper stands.
+#[test]
+fn the_keepers_wake_at_the_level_the_journal_names() {
+    use legaia_expansion_format::quest::Goal;
+    let p = Play::new();
+    let mut seen = 0;
+    for q in &p.pack.quests.quests {
+        let boss = q.objectives.iter().find_map(|o| match &o.goal {
+            Goal::WinBoss { boss: Some(b), .. } => Some(b),
+            _ => None,
+        });
+        let level = q.objectives.iter().find_map(|o| match o.goal {
+            Goal::ReachLevel { level } => Some(level),
+            _ => None,
+        });
+        let (Some(boss), Some(level)) = (boss, level) else {
+            continue;
+        };
+        let gates: Vec<_> = p
+            .pack
+            .maps
+            .values()
+            .flat_map(|m| &m.triggers)
+            .filter(|t| t.requires.bosses_unbeaten.contains(boss))
+            .collect();
+        assert!(!gates.is_empty(), "{boss} is offered nowhere");
+        for t in gates {
+            assert_eq!(t.requires.min_level, Some(level), "{boss}: {}", t.id);
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 5, "the tower's five keepers");
+}

@@ -389,7 +389,7 @@ rewards = { gold = 100000, items = [{ item = 235, count = 1 }], counters = [{ co
 #   isles_ferrywoman  isles_beach    by the sea gate's landing
 #   isles_elder       isles_village  the elder's porch
 #   isles_fisher      isles_village  the jetty
-#   isles_hermit      isles_thornwood  inside the ruins' gate, once the queen falls
+#   isles_hermit      isles_thornwood  the ruins at the path's end
 #   isles_pearl       isles_grotto   the pool at the grotto's heart
 
 [[quests]]
@@ -434,7 +434,7 @@ active_dialog = "isles_elder_thorns_active"
 objectives = [
     { kind = "enter_scene", scene = "isles_thornwood", text = "Follow the Thornwood path to the ruins" },
     { kind = "win_boss", boss = "isles_hive_queen", text = "Defeat the Thornwood Queen" },
-    { kind = "talk", npc = "isles_hermit", text = "Speak with the hermit, inside the gate" },
+    { kind = "talk", npc = "isles_hermit", text = "Tell the hermit at his camp by the fire" },
 ]
 complete_dialog = "isles_hermit_done"
 rewards = { gold = 15000, set_flags = ["isles_gate_open"] }
