@@ -1220,8 +1220,8 @@
       }
       const ranks = rc.ranks;
       const terrainRanks = rc.terrain;
-      const EFFECT_RANK = 1 << 16;
-      const ACTOR_RANK = 2 << 16;
+      const EFFECT_RANK = 1 << 20;
+      const ACTOR_RANK = 2 << 20;
       const npcRanked = typeof rt.play_npc_link_rank === 'function';
       for (const d of draws) {
         if (d.linkRank !== undefined) d.linkClass = d.linkRank;

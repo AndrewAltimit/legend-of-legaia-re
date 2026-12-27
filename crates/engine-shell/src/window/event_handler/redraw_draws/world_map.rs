@@ -35,7 +35,13 @@ impl<'m> DrawCtx<'_, 'm> {
         // OverworldLinkClass`): the lead, the landmarks, the decorations in
         // the sweep's order, the ground last.
         use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
-        let actor_rank = overworld_link_rank(Link::Actor, (0, 0));
+        // A landmark's two halves link as one walk, object by object.
+        let landmark_rank = |key: Option<&legaia_engine_scene::field_view_window::CellKey>| {
+            legaia_engine_field::camera_frame::field_object_link_rank(
+                false,
+                key.map_or((0, 0), |k| k.cell),
+            )
+        };
         // Only a PSX frame links by entry (`Renderer::prim_link_order_active`),
         // so only it marks; room for every terrain draw's mark at once.
         let link_marks = self.r.psx_mode();
@@ -313,7 +319,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     link_rank_marks.push((
                         draws.len(),
                         if i < deco_start {
-                            actor_rank
+                            landmark_rank(app.world_map_terrain_cells.get(i))
                         } else {
                             overworld_link_rank(
                                 Link::Decoration,
@@ -402,14 +408,14 @@ impl<'m> DrawCtx<'_, 'm> {
                     color_link_rank_marks.push((
                         color_draws.len(),
                         if i < color_deco_start {
-                            actor_rank
+                            landmark_rank(app.world_map_terrain_color_cells.get(i)) + 1
                         } else {
                             overworld_link_rank(
                                 Link::Decoration,
                                 app.world_map_terrain_color_cells
                                     .get(i)
                                     .map_or((0, 0), |k| k.cell),
-                            )
+                            ) + 1
                         },
                     ));
                 }
@@ -448,7 +454,7 @@ impl<'m> DrawCtx<'_, 'm> {
             };
             if let Some(mesh) = baked {
                 if link_marks {
-                    link_rank_marks.push((draws.len(), actor_rank));
+                    link_rank_marks.push((draws.len(), landmark_rank(Some(&p.key))));
                 }
                 order_marks.push((draws.len(), record_order(Some(&p.key))));
                 draws.push(SceneDraw {
@@ -461,7 +467,7 @@ impl<'m> DrawCtx<'_, 'm> {
         for p in &store.posed.posed_prop_live_v {
             let mesh = &p.mesh;
             if link_marks {
-                link_rank_marks.push((draws.len(), actor_rank));
+                link_rank_marks.push((draws.len(), landmark_rank(Some(&p.key))));
             }
             order_marks.push((draws.len(), record_order(Some(&p.key))));
             draws.push(SceneDraw {
@@ -474,7 +480,8 @@ impl<'m> DrawCtx<'_, 'm> {
             let mesh_idx = &p.mesh;
             if let Some(mesh) = store.color_meshes.get(*mesh_idx) {
                 if link_marks {
-                    color_link_rank_marks.push((color_draws.len(), actor_rank));
+                    color_link_rank_marks
+                        .push((color_draws.len(), landmark_rank(Some(&p.key)) + 1));
                 }
                 color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
                 color_draws.push(ColorSceneDraw {
@@ -487,7 +494,7 @@ impl<'m> DrawCtx<'_, 'm> {
         for p in &store.posed.posed_prop_live_c {
             let mesh = &p.mesh;
             if link_marks {
-                color_link_rank_marks.push((color_draws.len(), actor_rank));
+                color_link_rank_marks.push((color_draws.len(), landmark_rank(Some(&p.key)) + 1));
             }
             color_order_marks.push((color_draws.len(), record_order(Some(&p.key))));
             color_draws.push(ColorSceneDraw {

@@ -13,6 +13,13 @@ struct EnvMeshPrep {
     cmesh: legaia_tmd::mesh::ColorMesh,
     vmesh: legaia_tmd::mesh::VramMesh,
     lit_vertices: Vec<Option<legaia_tmd::mesh::LitVertex>>,
+    /// The two halves' places in one walk of the model, a dropped primitive
+    /// left out ([`legaia_engine_render::LinkWalk`]); `None` when either is
+    /// empty.
+    walks: Option<(
+        legaia_engine_render::LinkWalk,
+        legaia_engine_render::LinkWalk,
+    )>,
     /// `resolve_hybrid`'s (double-sided pairs, nudged prims).
     hybrid: (usize, usize),
     curated: Option<legaia_render_kernels::scene_lighting::CuratedHit>,
@@ -33,6 +40,16 @@ impl EnvMeshPrep {
         // un-uploaded regions get dropped at mesh-build time (no "flat
         // green CLUT[0]" shells over correctly-textured geometry).
         let (mut vmesh, lit_vertices) = rtmd.build_filtered_vram_mesh_lit_vertices(vram);
+        let walks = if vmesh.indices.is_empty() || cmesh.is_empty() {
+            None
+        } else {
+            let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk_filtered(
+                &rtmd.tmd,
+                &rtmd.raw,
+                |cba, tsb, uvs| vram.prim_has_texture_data(cba, tsb, uvs),
+            );
+            legaia_engine_render::LinkWalk::halves(&t, &c, total)
+        };
         // Coplanar z-fight resolution (`legaia_tmd::mesh::coplanar`): flag
         // double-sided prim pairs for the shaders' per-prim facing discard
         // (retail NCLIP keeps only the camera-facing copy), then nudge
@@ -72,6 +89,7 @@ impl EnvMeshPrep {
             cmesh,
             vmesh,
             lit_vertices,
+            walks,
             hybrid,
             curated,
             color_emitters,
@@ -284,6 +302,7 @@ impl PlayWindowApp {
                 cmesh,
                 vmesh,
                 lit_vertices,
+                walks,
                 hybrid: (ds, nudged),
                 curated,
                 color_emitters,
@@ -295,13 +314,15 @@ impl PlayWindowApp {
                      {nudged} coplanar prims nudged"
                 );
             }
+            let (walk, color_walk) = walks.unzip();
             if !cmesh.is_empty() {
                 tmd_color_emitters[src_i] = color_emitters;
-                match r.upload_color_mesh_blended(
+                match r.upload_color_mesh_linked(
                     &cmesh.positions,
                     &cmesh.colors,
                     &cmesh.indices,
                     &cmesh.blend,
+                    color_walk,
                 ) {
                     Ok(m) => {
                         color_meshes.push(m);
@@ -336,13 +357,15 @@ impl PlayWindowApp {
                     legaia_render_kernels::scene_lighting::curated_mesh_sample(&hit),
                 );
             }
-            match r.upload_vram_mesh(
+            match r.upload_vram_mesh_linked(
                 &vmesh.positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
                 &vmesh.normals,
                 &vmesh.colors,
                 &vmesh.indices,
+                walk,
+                &[],
             ) {
                 Ok(m) => {
                     // The light-source rows: keep the processed mesh so
@@ -475,14 +498,18 @@ impl PlayWindowApp {
                     ..Default::default()
                 };
                 posed_tmds.push((rtmd.tmd.clone(), rtmd.raw.clone()));
+                let (walk, color_walk) =
+                    super::super::event_handler::body_link_walks(&rtmd.tmd, &rtmd.raw);
                 if !vmesh.indices.is_empty() {
-                    match r.upload_vram_mesh(
+                    match r.upload_vram_mesh_linked(
                         &vmesh.positions,
                         &vmesh.uvs,
                         &vmesh.cba_tsb,
                         &vmesh.normals,
                         &vmesh.colors,
                         &vmesh.indices,
+                        walk,
+                        &[],
                     ) {
                         Ok(m) => {
                             // Light-source rows: each prop's draw takes a
@@ -503,11 +530,12 @@ impl PlayWindowApp {
                     }
                 }
                 if !cmesh.is_empty() {
-                    match r.upload_color_mesh_blended(
+                    match r.upload_color_mesh_linked(
                         &cmesh.positions,
                         &cmesh.colors,
                         &cmesh.indices,
                         &cmesh.blend,
+                        color_walk,
                     ) {
                         Ok(m) => {
                             slot.color = Some(color_meshes.len());

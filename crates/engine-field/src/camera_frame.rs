@@ -481,15 +481,25 @@ pub enum OverworldLinkClass {
 /// sweep's order. `FUN_801F69D8`'s cell loop runs rows outer and columns
 /// inner, both ascending (`s3` / `s2` at `0x801F6E28..0x801F6E7C`, the cell
 /// word at `grid + row * 0x100 + col * 2`), so a decoration links after every
-/// cell of a lower row and every lower column of its own.
+/// cell of a lower row and every lower column of its own. Every draw's
+/// untextured half links one rank on from its textured one.
 pub fn overworld_link_rank(class: OverworldLinkClass, cell: (u8, u8)) -> u32 {
-    let (col, row) = cell;
     match class {
         OverworldLinkClass::Decoration => {
-            ((class as u32) << 16) | (u32::from(row) << 8) | u32::from(col)
+            ((class as u32) << LINK_CLASS_SHIFT) | cell_link_rank(cell)
         }
-        _ => (class as u32) << 16,
+        _ => (class as u32) << LINK_CLASS_SHIFT,
     }
+}
+
+/// Where a class starts in a link rank: room for a cell's pair of ranks in
+/// each quarter of the actor lists ([`FIELD_LIST_SPAN`]).
+const LINK_CLASS_SHIFT: u32 = 20;
+
+/// A grid cell's place in a row-by-row sweep, two ranks a cell: its draw's
+/// textured half and its untextured one.
+fn cell_link_rank((col, row): (u8, u8)) -> u32 {
+    (u32::from(row) << 9) | (u32::from(col) << 1)
 }
 
 /// Where a field draw of the actor lists that hold placements and placed
@@ -515,18 +525,19 @@ pub enum FieldListPlace {
     /// A placement still where the spawn loop linked it: its place in
     /// partition order, from `1`.
     Spawned(u32),
-    /// A script-bound placed object, its posed parts and its cells.
-    Object,
+    /// A script-bound placed object, its posed parts and its cells, by its
+    /// grid cell `(col, row)`: the init sweep binds them row by row.
+    Object((u8, u8)),
     /// A placement relinked to the tail: its place among the relinked,
     /// oldest first, from `1`.
     Relinked(u32),
     /// A placed object the window sweep owns
-    /// (`field_env::placed_window_key`).
-    Window,
+    /// (`field_env::placed_window_key`), by its grid cell.
+    Window((u8, u8)),
 }
 
 /// The rank span each quarter of the two lists takes.
-const FIELD_LIST_SPAN: u32 = 0x4000;
+const FIELD_LIST_SPAN: u32 = 0x2_0000;
 
 /// A field actor-list draw's link rank ([`overworld_link_rank`]'s
 /// [`OverworldLinkClass::Actor`] class, ordered inside it by
@@ -543,9 +554,9 @@ pub fn field_list_link_rank(place: FieldListPlace) -> u32 {
     let body = |n: u32| 2 * n.clamp(1, FIELD_LIST_SPAN / 2 - 1) - 1;
     base + match place {
         FieldListPlace::Spawned(n) => body(n),
-        FieldListPlace::Object => FIELD_LIST_SPAN,
-        FieldListPlace::Relinked(n) => FIELD_LIST_SPAN + body(n),
-        FieldListPlace::Window => 2 * FIELD_LIST_SPAN,
+        FieldListPlace::Object(cell) => FIELD_LIST_SPAN + cell_link_rank(cell),
+        FieldListPlace::Relinked(n) => 2 * FIELD_LIST_SPAN + body(n),
+        FieldListPlace::Window(cell) => 3 * FIELD_LIST_SPAN + cell_link_rank(cell),
     }
 }
 
@@ -560,12 +571,13 @@ pub fn field_clone_link_rank(ahead: u32) -> u32 {
 }
 
 /// A placed object's link rank: `window_owned` is whether the window sweep
-/// links it (its draw has a `field_env::placed_window_key`).
-pub fn field_object_link_rank(window_owned: bool) -> u32 {
+/// links it (its draw has a `field_env::placed_window_key`), `cell` its grid
+/// cell. Its untextured half links one on.
+pub fn field_object_link_rank(window_owned: bool, cell: (u8, u8)) -> u32 {
     field_list_link_rank(if window_owned {
-        FieldListPlace::Window
+        FieldListPlace::Window(cell)
     } else {
-        FieldListPlace::Object
+        FieldListPlace::Object(cell)
     })
 }
 
@@ -874,11 +886,14 @@ mod tests {
         use super::{FieldListPlace as P, field_list_link_rank as rank};
         assert!(rank(P::Spawned(1)) < rank(P::Spawned(2)));
         assert_eq!(rank(P::Spawned(2)), rank(P::Spawned(1)) + 2);
-        assert!(rank(P::Spawned(0x7FFF)) + 1 < rank(P::Object));
-        assert!(rank(P::Object) < rank(P::Relinked(1)));
-        assert!(rank(P::Relinked(0x7FFF)) + 1 < rank(P::Window));
+        assert!(rank(P::Spawned(0x7FFF)) + 1 < rank(P::Object((0, 0))));
+        // Two ranks an object, row by row.
+        assert_eq!(rank(P::Object((5, 3))) + 2, rank(P::Object((6, 3))));
+        assert!(rank(P::Object((255, 3))) + 1 < rank(P::Object((0, 4))));
+        assert!(rank(P::Object((255, 255))) + 1 < rank(P::Relinked(1)));
+        assert!(rank(P::Relinked(0x7FFF)) + 1 < rank(P::Window((0, 0))));
         assert!(
-            rank(P::Window)
+            rank(P::Window((255, 255))) + 1
                 < super::overworld_link_rank(super::OverworldLinkClass::Decoration, (0, 0))
         );
     }
@@ -890,7 +905,7 @@ mod tests {
         use super::{FieldListPlace, field_list_link_rank, field_npc_link_rank};
         let tail = [9u8, 6, 7];
         let rank = |s| field_npc_link_rank(&tail, s);
-        let object = field_list_link_rank(FieldListPlace::Object);
+        let object = field_list_link_rank(FieldListPlace::Object((0, 0)));
         assert!(rank(5) < rank(8) && rank(8) < rank(27) && rank(27) < object);
         assert!(object < rank(9) && rank(9) < rank(6) && rank(6) < rank(7));
     }

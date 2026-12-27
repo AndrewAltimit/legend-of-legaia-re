@@ -515,6 +515,15 @@ pub struct MeshCpuCopy {
 }
 
 impl UploadedVramMesh {
+    /// The mesh's half of its body's walk, for a copy of the same
+    /// `index_count` corners under other colours or places to link at; `None`
+    /// for a copy that is not the same primitives.
+    pub fn link_walk_of(&self, index_count: usize) -> Option<LinkWalk> {
+        (self.index_count as usize == index_count)
+            .then(|| self.link_walk.clone())
+            .flatten()
+    }
+
     /// The upload's CPU streams, when the renderer kept them.
     pub fn cpu_copy(&self) -> Option<&MeshCpuCopy> {
         self.cpu.as_deref()
@@ -582,6 +591,13 @@ pub struct UploadedColorMesh {
 }
 
 impl UploadedColorMesh {
+    /// [`UploadedVramMesh::link_walk_of`] of the untextured half.
+    pub fn link_walk_of(&self, index_count: usize) -> Option<LinkWalk> {
+        (self.index_count as usize == index_count)
+            .then(|| self.link_walk.clone())
+            .flatten()
+    }
+
     /// The upload's CPU streams, when the renderer kept them.
     pub fn cpu_copy(&self) -> Option<&MeshCpuCopy> {
         self.cpu.as_deref()

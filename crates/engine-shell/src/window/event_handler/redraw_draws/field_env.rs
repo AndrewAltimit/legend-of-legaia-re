@@ -76,7 +76,7 @@ impl<'m> DrawCtx<'_, 'm> {
         // and ahead of the relinked ones, and a window-owned one, which
         // `push_field_placements` marked itself, behind them all
         // (`FieldListPlace`); a later mark of a draw is the one that counts.
-        let object = legaia_engine_field::camera_frame::field_object_link_rank(false);
+        let object = legaia_engine_field::camera_frame::field_object_link_rank(false, (0, 0));
         // The window's marks are in already, so the objects' go in behind and
         // are turned ahead of them in place: no list is built a frame.
         let window = (
@@ -359,7 +359,7 @@ impl<'m> DrawCtx<'_, 'm> {
                             app.field_terrain_color_cell_keys
                                 .get(di)
                                 .map_or((0, 0), |k| k.cell),
-                        ),
+                        ) + 1,
                     ));
                     color_draws.push(ColorSceneDraw {
                         mesh,
@@ -407,8 +407,9 @@ impl<'m> DrawCtx<'_, 'm> {
             nclip_marks,
             ..
         } = out;
-        // The window sweep's objects are on a list of their own.
-        let window_rank = legaia_engine_field::camera_frame::field_object_link_rank(true);
+        // An object's two halves link as one walk, object by object; the
+        // window sweep's objects are on a list of their own.
+        let object_rank = legaia_engine_field::camera_frame::field_object_link_rank;
         // A wide view continues the sky past its end (`sky_fill`). A PSX-mode
         // frame drawn by entry keeps the authored sky alone.
         let widened = !linked && !self.in_world_map && app.view_widen() > 1.0;
@@ -662,9 +663,15 @@ impl<'m> DrawCtx<'_, 'm> {
                     if let Some(hole) = cell_hole(app.field_placement_cell_keys.get(di)) {
                         occl_fade_marks.push((draws.len(), hole));
                     }
-                    if matches!(app.field_placement_window_keys.get(di), Some(Some(_))) {
-                        link_rank_marks.push((draws.len(), window_rank));
-                    }
+                    link_rank_marks.push((
+                        draws.len(),
+                        object_rank(
+                            matches!(app.field_placement_window_keys.get(di), Some(Some(_))),
+                            app.field_placement_cell_keys
+                                .get(di)
+                                .map_or((0, 0), |k| k.cell),
+                        ),
+                    ));
                     draws.push(SceneDraw {
                         mesh,
                         mvp,
@@ -720,6 +727,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         clip_marks.push((draws.len(), c));
                     }
                     order_marks.push((draws.len(), placed_order(*record, Some(key))));
+                    link_rank_marks.push((draws.len(), object_rank(false, key.cell)));
                     if let Some(hole) = object_hole(*record) {
                         occl_fade_marks.push((draws.len(), hole));
                     }
@@ -744,6 +752,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     clip_marks.push((draws.len(), c));
                 }
                 order_marks.push((draws.len(), placed_order(*record, Some(key))));
+                link_rank_marks.push((draws.len(), object_rank(false, key.cell)));
                 if let Some(hole) = object_hole(*record) {
                     occl_fade_marks.push((draws.len(), hole));
                 }
@@ -835,9 +844,15 @@ impl<'m> DrawCtx<'_, 'm> {
                     if let Some(hole) = cell_hole(app.field_placement_color_cell_keys.get(di)) {
                         color_occl_fade_marks.push((color_draws.len(), hole));
                     }
-                    if matches!(app.field_placement_color_window_keys.get(di), Some(Some(_))) {
-                        color_link_rank_marks.push((color_draws.len(), window_rank));
-                    }
+                    color_link_rank_marks.push((
+                        color_draws.len(),
+                        object_rank(
+                            matches!(app.field_placement_color_window_keys.get(di), Some(Some(_))),
+                            app.field_placement_color_cell_keys
+                                .get(di)
+                                .map_or((0, 0), |k| k.cell),
+                        ) + 1,
+                    ));
                     color_draws.push(ColorSceneDraw {
                         mesh,
                         mvp,
@@ -862,6 +877,8 @@ impl<'m> DrawCtx<'_, 'm> {
                         color_clip_marks.push((color_draws.len(), c));
                     }
                     color_order_marks.push((color_draws.len(), placed_order(*record, Some(key))));
+                    color_link_rank_marks
+                        .push((color_draws.len(), object_rank(false, key.cell) + 1));
                     if let Some(hole) = object_hole(*record) {
                         color_occl_fade_marks.push((color_draws.len(), hole));
                     }
@@ -886,6 +903,7 @@ impl<'m> DrawCtx<'_, 'm> {
                     color_clip_marks.push((color_draws.len(), c));
                 }
                 color_order_marks.push((color_draws.len(), placed_order(*record, Some(key))));
+                color_link_rank_marks.push((color_draws.len(), object_rank(false, key.cell) + 1));
                 if let Some(hole) = object_hole(*record) {
                     color_occl_fade_marks.push((color_draws.len(), hole));
                 }

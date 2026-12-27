@@ -254,7 +254,7 @@ impl LegaiaRuntime {
             .enumerate()
             .map(|(i, d)| {
                 if i < f.decoration_start {
-                    field_object_link_rank(matches!(f.window_keys.get(i), Some(Some(_))))
+                    field_object_link_rank(matches!(f.window_keys.get(i), Some(Some(_))), d.cell)
                 } else {
                     overworld_link_rank(Link::Decoration, d.cell)
                 }
