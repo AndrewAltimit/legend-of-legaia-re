@@ -285,4 +285,9 @@ fn the_player_stays_engaged_until_the_door_item_leaves_the_scene() {
         ticks += 1;
         assert!(ticks < 600, "the art never left");
     }
+    // The scene change taken, the player walks again.
+    w.pending_named_scene_transition = None;
+    field_tick(&mut w);
+    assert_eq!(row(&w), Row::None);
+    assert!(!w.script_context_engages_player());
 }
