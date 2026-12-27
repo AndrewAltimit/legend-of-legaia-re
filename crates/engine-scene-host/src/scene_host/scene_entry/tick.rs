@@ -27,6 +27,9 @@ impl SceneHost {
                 if let Some((n, x, z, d)) = self.world.pending_named_scene_transition.take() {
                     HeldTransition::Named(n, x, z, d)
                 } else if let Some((dest_index, slot)) = self.world.take_world_map_transition() {
+                    if self.play_staged_entrance_record(slot) {
+                        return false;
+                    }
                     self.run_portal_exit_fade(slot);
                     HeldTransition::Portal(dest_index, slot)
                 } else {
@@ -674,6 +677,58 @@ impl SceneHost {
         }
     }
 
+    /// Run the record of the overworld entrance at entity `slot` as a script
+    /// when it plays a scene before its `0x3F`
+    /// ([`legaia_engine_field::man_field_scripts::RecordPathTrace::staged`]).
+    /// Returns `true` when the record has the crossing in hand: its own scene
+    /// change leaves the overworld.
+    ///
+    /// Retail runs every entrance record from the tile's crossing
+    /// (`FUN_801D1EC4` -> `FUN_8003BDE0`). The entity SM keeps the plain ones,
+    /// which run to their `0x3F` inside the crossing pass; `map03`'s P2[13]
+    /// first plays the Soren's take-off, filmed at its door.
+    // REF: FUN_801D1EC4, FUN_8003BDE0
+    fn play_staged_entrance_record(&mut self, slot: u8) -> bool {
+        let Some(
+            legaia_engine_field::world_map_entity_config::WorldMapEntityConfig::OverworldPortal {
+                record,
+                object: false,
+                ..
+            },
+        ) = self.world.world_map.entity_configs.get(usize::from(slot))
+        else {
+            return false;
+        };
+        let record = usize::from(*record);
+        if self.world.cutscene_timeline_active() {
+            return true;
+        }
+        let Some(man) = self.field_man_cache.clone() else {
+            return false;
+        };
+        let Ok(mf) = legaia_scene_formats::man_section::parse(&man) else {
+            return false;
+        };
+        let staged = legaia_engine_field::man_field_scripts::partition2_record_path_trace(
+            &mf,
+            &man,
+            record,
+            &|idx| self.world.system_flag_test(idx),
+        )
+        .is_some_and(|t| t.staged);
+        if !staged || !self.world.install_gated_p2_record(&mf, &man, record) {
+            return false;
+        }
+        if let Some(tl) = self.world.cutscene.timeline.as_mut() {
+            tl.tile_dispatch_spawn = true;
+        }
+        if self.world.clock.game_tick_fired {
+            self.world.step_walk_on_first_slice();
+        }
+        log::info!("world-map: entrance record P2[{record}] plays ahead of its scene change");
+        true
+    }
+
     /// The exit fade of the overworld entrance at entity `slot`, on the
     /// crossing frame.
     ///
@@ -682,8 +737,8 @@ impl SceneHost {
     /// writes, its op-`0x34` sub-0 fade (`34 05 FF FF FF 41 00` on `map01`
     /// `P2[0]` / `P2[5]`) and the scene-change packet. A per-vsync film of a
     /// retail `map01` -> `town0c` crossing has the tween's actor installed at
-    /// `_DAT_8007B62C` on the vsync the player lands on the trigger tile, the
-    /// screen black 33 vsyncs later and MAIN INIT 77 vsyncs after the
+    /// `_DAT_8007B62C` on the vsync the player lands on the trigger tile (its
+    /// first wash is the next pass's), the screen black 33 vsyncs later and MAIN INIT 77 vsyncs after the
     /// crossing (`scripts/pcsx-redux/autorun_entrance_film.lua`). The entity
     /// SM keeps only the `0x3F`, so the fade is read off the record's path
     /// here and run as the field VM's arm would run it.
@@ -728,7 +783,16 @@ impl SceneHost {
         // exit fade is replayed rather than its waits' worth collapsed into
         // one frame.
         if let Some(&(op0, rgb, intensity)) = trace.fades.last() {
+            // The record is the node the crossing just appended, so nothing
+            // stands behind it on the walk and the tween it links takes its
+            // first tick on the next pass: a breakpoint film of a walk from
+            // `map01` into `town0c` spawns the record at vsync `59`
+            // (`0x8003BDF0`), runs the op there (`0x801DFCD4`) and pushes the
+            // first wash at `62` (`0x801DDE24`).
+            // REF: FUN_8002519C, FUN_801DE2B0
+            let nested = std::mem::replace(&mut self.world.field_vm.in_spawned_record_slice, true);
             self.world.run_screen_effect_colour(op0, rgb, intensity);
+            self.world.field_vm.in_spawned_record_slice = nested;
         }
     }
 

@@ -214,13 +214,29 @@ impl World {
     /// times the field view's. Screen positions agree either way; a depth
     /// taken at the field view's `w` would sit six times nearer than the
     /// continent under it in the depth buffer, and pass every test.
+    ///
+    /// A scripted shot on the overworld draws the scene through the plain
+    /// field frame (`FieldCameraFrame::Cutscene`), at `1x`: the six there
+    /// put every sheet behind the ground it lies on, and the mist round the
+    /// Soren's take-off (`map03` P2[13]) went missing.
     pub fn field_fx_view(&self, view: &FieldCameraView) -> FogView {
-        let scale = if self.mode == SceneMode::WorldMap {
+        let scale = if self.mode == SceneMode::WorldMap && !self.scripted_shot_frames_scene() {
             legaia_engine_field::camera_frame::WORLD_MAP_WORLD_SCALE
         } else {
             1.0
         };
         FogView::from_field_view(view).with_depth_scale(scale)
+    }
+
+    /// Whether an op-`0x45` shot frames the scene instead of the follow or
+    /// overworld walk camera: a timeline is up and has staged a camera
+    /// parameter. Both hosts ask it through
+    /// `engine-world-views::camera_view::cutscene_owns_camera`, which says
+    /// why a battle never answers yes.
+    pub fn scripted_shot_frames_scene(&self) -> bool {
+        self.mode != SceneMode::Battle
+            && !self.camera.state.params.is_empty()
+            && (self.cutscene_timeline_active() || self.field_scripts_held_for_battle())
     }
 
     /// The mode this frame's 3D scene draws under: the suspended scene's
@@ -324,5 +340,40 @@ mod battle_return_tests {
         assert!(w.fog.gate);
         assert_eq!(w.fog.cap, 30);
         assert_eq!(w.fog.live, 27);
+    }
+
+    /// The mist takes the walk camera's six-times depth on the overworld and
+    /// the plain depth under a scripted shot there, whose scene is drawn
+    /// through the field frame.
+    #[test]
+    fn a_scripted_overworld_shot_keeps_the_mist_at_field_depth() {
+        let view = FieldCameraView {
+            focus: [0.0; 3],
+            pitch: 0.7,
+            yaw: 0.0,
+            roll: 0.0,
+            h: 368.0,
+            tr_eye: [0.0, 0.0, 1840.0],
+        };
+        let mut w = World::new();
+        w.mode = SceneMode::WorldMap;
+        let scaled = |w: &World| {
+            let plain = FogView::from_field_view(&view).w_at_sz(6000.0);
+            w.field_fx_view(&view).w_at_sz(6000.0) != plain
+        };
+        assert!(scaled(&w), "walking");
+        w.camera
+            .state
+            .params
+            .push(legaia_engine_vm::field::CameraParam { slot: 0, value: 0 });
+        assert!(scaled(&w), "a parameter with no timeline up");
+        w.cutscene.timeline = Some(
+            legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(
+                vec![0x4A, 0xFF, 0x7F],
+                0,
+            ),
+        );
+        assert!(w.scripted_shot_frames_scene());
+        assert!(!scaled(&w), "a scripted shot");
     }
 }

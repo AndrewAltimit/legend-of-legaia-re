@@ -227,6 +227,12 @@ pub struct RecordPathTrace {
     /// its exit fade this way (`34 05 FF FF FF 41 00`) on the crossing frame,
     /// ahead of its `0x3F`.
     pub fades: Vec<(u8, [u8; 3], i16)>,
+    /// The path runs an instruction besides flag operations, jumps, music
+    /// words and colour tweens before it ends: it plays a scene (waits, a
+    /// camera move, a walk) and has to be stepped rather than summed up.
+    /// `map03` P2[13] flies the party off on the Soren for about twenty
+    /// seconds ahead of its change to `son`.
+    pub staged: bool,
 }
 
 impl RecordPathTrace {
@@ -252,6 +258,7 @@ pub fn record_path_trace(
     let mut writes: Vec<(bool, u16)> = Vec::new();
     let mut bgm: Vec<(u16, u8)> = Vec::new();
     let mut fades: Vec<(u8, [u8; 3], i16)> = Vec::new();
+    let mut staged = false;
     let mut pc = pc;
     let end = 'walk: {
         for _ in 0..4096 {
@@ -264,6 +271,7 @@ pub fn record_path_trace(
             };
             let next = pc + insn.size.max(1);
             match insn.info {
+                InsnInfo::Nop | InsnInfo::CFlag { .. } | InsnInfo::GFlag { .. } => pc = next,
                 InsnInfo::Bgm { text_id, sub_op } => {
                     bgm.push((text_id, sub_op));
                     pc = next;
@@ -332,7 +340,10 @@ pub fn record_path_trace(
                 | InsnInfo::BBoxTest { .. }
                 | InsnInfo::InventoryCmp { .. }
                 | InsnInfo::Picker { .. } => break 'walk RecordPathEnd::Undecided,
-                _ => pc = next,
+                _ => {
+                    staged = true;
+                    pc = next;
+                }
             }
         }
         RecordPathEnd::Undecided
@@ -342,6 +353,7 @@ pub fn record_path_trace(
         writes,
         bgm,
         fades,
+        staged,
     }
 }
 

@@ -1251,6 +1251,9 @@ impl World {
         if self.clock.display_frame_step != 1 {
             return;
         }
+        // A last step owed since an earlier vsync is this frame's walk's; one
+        // the count below defers waits for the next.
+        let owed = self.field_vm.glide_lands_next_walk;
         // The mover's clock: a frame that runs past its step credits only
         // the step (`FrameClock::frame_credited`).
         if self.clock.frame_credited {
@@ -1281,13 +1284,19 @@ impl World {
             // and retail's record moves on at `757`, its next mover stepping
             // there behind the dead one. The mover has its last step behind
             // it once its credited frames since the arm reach the glide.
+            //
+            // The other way round, armed on a step-`4` frame and run on at
+            // `3`, the count leads the mover and can run out on an opening
+            // vsync with a step still owed: `map03` `P2[13]`'s `418`-frame
+            // glide has banked `417` there, and retail's camera takes one
+            // more step before the record's next shot starts from it.
             let mover_arrived = self
                 .clock
                 .credited_frames
                 .saturating_sub(self.field_vm.glide_arm_credited)
                 >= u64::from(self.field_vm.glide_apply);
             if was > 0 && *glide == 0 {
-                if !due && self.field_vm.glide_count_trails_mover && !mover_arrived {
+                if self.field_vm.glide_count_trails_mover && !mover_arrived {
                     self.field_vm.glide_lands_next_walk = true;
                 } else {
                     self.field_vm.glide_landed_on_frame = due;
@@ -1295,7 +1304,7 @@ impl World {
                 }
             }
         }
-        if self.field_vm.glide_lands_next_walk && self.clock.script_slice_due() {
+        if owed && self.clock.script_slice_due() {
             self.field_vm.glide_lands_next_walk = false;
             self.field_vm.glide_landed_on_frame = true;
             self.field_vm.dead_mover_slices = 2;

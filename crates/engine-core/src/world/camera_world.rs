@@ -1021,6 +1021,47 @@ mod tests {
         }
     }
 
+    /// A fresh glide armed on a step-`4` frame and run on at `3`: its count
+    /// runs out on an opening vsync with the mover a step short, which the
+    /// next walk takes (`map03` `P2[13]`'s `418`-frame glide).
+    #[test]
+    fn a_count_ahead_of_its_mover_waits_for_the_owed_step() {
+        fn vsync(w: &mut World, step: u8, v: u8) {
+            w.clock.display_frame_step = 1;
+            w.clock.game_tick_live = true;
+            w.clock.frame_step = step;
+            w.clock.game_tick_fired = v == 0;
+            w.clock.count_credited_frame();
+            w.step_spawned_record_contexts();
+        }
+        let mut w = World::default();
+        vsync(&mut w, 4, 0);
+        w.field_vm.in_spawned_record_slice = true;
+        w.arm_camera_glide(7);
+        w.field_vm.in_spawned_record_slice = false;
+        assert_eq!(w.camera.state.glide_frames, 7, "fresh");
+        for v in 1..4 {
+            vsync(&mut w, 4, v);
+        }
+        for v in 0..3 {
+            vsync(&mut w, 3, v);
+        }
+        vsync(&mut w, 3, 0);
+        assert_eq!(w.camera.state.glide_frames, 0, "the count is out");
+        assert!(
+            w.field_vm.glide_lands_next_walk,
+            "6 of the mover's 7 are banked"
+        );
+        assert_eq!(w.field_vm.dead_mover_slices, 0);
+        for v in 1..3 {
+            vsync(&mut w, 3, v);
+            assert!(w.field_vm.glide_lands_next_walk);
+        }
+        vsync(&mut w, 3, 0);
+        assert!(!w.field_vm.glide_lands_next_walk, "taken");
+        assert!(w.field_vm.dead_mover_slices > 0);
+    }
+
     /// A record context walked ahead of the mover finds it live on the frame
     /// its last step lands, so its `4C CD` moves on a frame later; a list-2
     /// record, walked after the mover, moves on at once.

@@ -182,6 +182,32 @@ ticks after the crossing (the hold's countdown, without the disc stream). Pin:
 `overworld_entrance_stops_the_player_and_fades_on_the_crossing`
 (`crates/engine-scene-host/tests/scene_round_trip_disc.rs`).
 
+The record is the node the crossing has just appended to the actor list, so the
+colour tween it starts takes its first tick on the next pass. A breakpoint
+recording of the `town0c` door has the spawn (`0x8003BDF0`) and the op
+(`0x801DFCD4`) on vsync `59` and the first wash (`0x801DDE24`) on `62`
+*(capture)*.
+
+<a id="an-entrance-that-plays-a-scene"></a>
+
+### An entrance that plays a scene
+
+Some entrance records do more than fade before their `0x3F`. `map03` `P2[13]`,
+the door to the Soren camp (`son`), flies the party there: camera moves, the
+Soren growing from nothing (`4C 40`) and rising for `0x2D0` vsyncs (`4C 42`),
+then the scene change. Retail runs it as it runs every entrance record, from the
+crossing (`FUN_801D1EC4`, `FUN_8003BDE0`).
+
+The port's entity SM keeps only the `0x3F`, so `SceneHost::tick` first checks the
+record's path (`RecordPathTrace::staged`: any instruction besides flag
+operations, jumps, music and colour tweens). A staged record is installed as the
+scene timeline and its own `0x3F` leaves the overworld. Three things follow the
+script there as they do in a town: the placements' generic ramps tick
+(`World::tick_npc_heading_ramps`), the scene is drawn through the scripted shot,
+and the ground mist takes that shot's depth scale (`World::field_fx_view`).
+Pin: `the_entrance_to_the_soren_camp_plays_its_flight_first`
+(`crates/engine-scene-host/tests/overworld_portal_branches_disc.rs`).
+
 <a id="talk-to-the-action-button"></a>
 
 ## Talking with the action button

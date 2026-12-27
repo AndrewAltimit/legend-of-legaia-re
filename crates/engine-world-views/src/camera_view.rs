@@ -416,9 +416,7 @@ pub fn pack_cutscene_view(cam: &Camera, world: &World) -> Option<FieldCameraView
 /// which dropped Genocidal Cannon's both-sided draw-kind-4 flares and wash.
 // REF: FUN_801D1344, FUN_801CE8CC
 pub fn cutscene_owns_camera(world: &World) -> bool {
-    world.mode != SceneMode::Battle
-        && !world.camera.state.params.is_empty()
-        && (world.cutscene_timeline_active() || world.field_scripts_held_for_battle())
+    world.scripted_shot_frames_scene()
 }
 
 /// The **op-`0x45` cutscene shot**'s inputs, decoded from the camera state the
