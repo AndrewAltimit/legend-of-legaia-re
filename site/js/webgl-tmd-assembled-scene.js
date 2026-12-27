@@ -91,14 +91,16 @@ function semiUnordered(itA, a, itB, b) {
  * as the snap places them (`tris`, stage pixels; NaN where a corner leaves
  * the GTE's range or the eye's side, which meets everything), so two prims
  * that only share an edge, which no pixel lies inside both of, are told
- * apart from two that overlap. */
-function semiPrimRects(prims, indices, positions, mvp, snap) {
+ * apart from two that overlap. A prim `off` marks (semiPrimsOff) is on no
+ * pixel and takes the empty rectangle. */
+function semiPrimRects(prims, indices, positions, mvp, snap, off) {
   const n = prims.length / 3;
   const rects = new Float32Array(n * 4);
   const bits = new Uint8Array(n);
   const tris = snap ? new Float32Array(n * 6) : null;
   for (let k = 0; k < n; k++) {
     bits[k] = semiModeBit(prims[k * 3]);
+    if (off && off[k]) { semiNoRect(rects, k * 4); continue; }
     const i = prims[k * 3 + 2];
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     let behind = 0;
@@ -133,7 +135,7 @@ function semiPrimRects(prims, indices, positions, mvp, snap) {
     rects[k * 4 + 2] = x1 + 0.01; rects[k * 4 + 3] = y1 + 0.0125;
     semiOnScreen(rects, k * 4);
   }
-  return { rects, bits, tris };
+  return { rects, bits, tris, off };
 }
 
 /* Whether snapped triangle `i` of `ta` and `j` of `tb` have a point inside
@@ -449,11 +451,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         it.prims = { rects: Float32Array.from(it.rect), bits: Uint8Array.of(it.bits) };
       } else {
         this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
-        it.prims = semiPrimRects(it.m.semiTail.prims, it.m.cpuIndices, it.m.cpuPositions, mvp, snap);
-        if (!this.psxMode) {
-          it.prims.off = semiPrimsOff(new Uint8Array(it.prims.bits.length), it.m.semiTail.prims,
-            it.m.cpuIndices, it.m.cpuPositions, mvp, rows);
-        }
+        const { prims } = it.m.semiTail;
+        const off = this.psxMode ? null : semiPrimsOff(new Uint8Array(prims.length / 3), prims,
+          it.m.cpuIndices, it.m.cpuPositions, mvp, rows);
+        it.prims = semiPrimRects(prims, it.m.cpuIndices, it.m.cpuPositions, mvp, snap, off);
       }
       return it.prims;
     };
@@ -568,6 +569,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       this._mergeItem = new Int32Array(cap);
       this._mergePrim = new Int32Array(cap);
       this._mergeOrderIdx = new Uint32Array(cap);
+      this._mergePacked = new Float64Array(cap);
     }
     const key = this._mergeKey, seq = this._mergeSeq, item = this._mergeItem, prim = this._mergePrim;
     const mvp = this._semiMvp;
@@ -628,7 +630,24 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const order = this._mergeOrderIdx.subarray(0, at);
     for (let e = 0; e < at; e++) order[e] = e;
     /* A quad's two triangles share one link, and run in mesh order. */
-    order.sort((p, q) => (key[q] - key[p]) || (seq[q] - seq[p]) || (p - q));
+    const later = (p, q) => (key[q] - key[p]) || (seq[q] - seq[p]) || (p - q);
+    /* The keys are whole numbers, so key and entry pack into one double and
+     * sort without a comparator; only a run of one key is compared. */
+    const packed = this._mergePacked.subarray(0, at);
+    let whole = true;
+    for (let e = 0; e < at && whole; e++) {
+      packed[e] = key[e] * at + e;
+      whole = Number.isInteger(key[e]) && key[e] >= 0 && packed[e] <= Number.MAX_SAFE_INTEGER;
+    }
+    if (!whole) { order.sort(later); return at; }
+    packed.sort();
+    for (let e = 0; e < at; e++) order[e] = packed[at - 1 - e] % at;
+    for (let e = 0; e < at;) {
+      let end = e + 1;
+      while (end < at && key[order[end]] === key[order[e]]) end++;
+      if (end - e > 1) order.subarray(e, end).sort(later);
+      e = end;
+    }
     return at;
   }
 
