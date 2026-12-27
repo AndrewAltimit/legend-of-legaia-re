@@ -47,23 +47,23 @@ pub const BATTLE_NEAR_SZ: f32 = 64.0;
 /// One primitive of a census mesh: its corners into the object's vertices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LinkPrim {
-    v: [u16; 4],
-    quad: bool,
+    pub(crate) v: [u16; 4],
+    pub(crate) quad: bool,
     /// The dispatcher's primitive kind (the group flags `>> 1`), which picks
     /// the leaf and so its cull rules ([`RetailLeaf`]).
-    kind: u8,
+    pub(crate) kind: u8,
     /// What the GPU draws of it once linked ([`LinkedPacket`]).
-    gpu: PrimGpu,
+    pub(crate) gpu: PrimGpu,
 }
 
 /// A census primitive's packet as the GPU prices it: the group's packet
 /// shape and ABE, the prim's page, palette and UVs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct PrimGpu {
-    textured: bool,
+    pub(crate) textured: bool,
     gouraud: bool,
     abe: bool,
-    tsb: u16,
+    pub(crate) tsb: u16,
     cba: u16,
     uv: [[u8; 2]; 4],
 }

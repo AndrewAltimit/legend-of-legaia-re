@@ -1797,10 +1797,29 @@ impl PlayWindowApp {
         // render dispatcher writes every packet kind, and a mesh that is
         // all `F*` / `G*` (the map display's pointer) has nothing on the
         // textured half at all.
+        //
+        // Those of the map display's pointer blend by the mode the packet
+        // before each left in the GPU.
+        let carried = self.session.host.map_pointer_modes(
+            &fx_cam,
+            r.psx_mode()
+                .then(|| self.frame_gte_camera(self.frame_gte_saturation(true, None)))
+                .flatten()
+                .as_ref(),
+            part_cam,
+            &lists,
+            self.field_stager_tmds.len(),
+            &|slot| {
+                self.field_stager_tmds
+                    .get(slot)
+                    .map(|(tmd, raw)| (tmd, raw.as_slice()))
+            },
+        );
         let field_fx_color_draws = lists
             .field_parts
             .iter()
-            .filter_map(|fp| {
+            .enumerate()
+            .filter_map(|(i, fp)| {
                 let (tmd, raw) = self.field_stager_tmds.get(fp.draw.model_index)?;
                 let morphed = world.field_part_tmd(&fp.draw, tmd, raw);
                 let tmd = morphed.as_ref().unwrap_or(tmd);
@@ -1810,6 +1829,11 @@ impl PlayWindowApp {
                 }
                 if !fp.draw.draws_rest_mesh() {
                     fp.draw.apply_render_state_color(&mut cmesh);
+                }
+                if let Some(modes) = carried.get(&i) {
+                    legaia_tmd::mesh::carry_untextured_prim_abrs(&mut cmesh, tmd, raw, |o, n| {
+                        modes.of(o, n)
+                    });
                 }
                 let model = fp
                     .gte

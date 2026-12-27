@@ -56,6 +56,7 @@ impl SceneHost {
             battle_party_forms: None,
             party_form_memo: Default::default(),
             battle_stage_memo: Default::default(),
+            map_display_links: Default::default(),
             battle_link: None,
             battle_link_scratch: Default::default(),
             battle_link_pages: Default::default(),

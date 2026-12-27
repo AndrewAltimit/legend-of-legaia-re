@@ -401,7 +401,7 @@
     <div class="disclosure-body">
   <h3>Player pointer</h3>
   <p>The pointer is a move-VM part that the module attaches to the leader from its spawn record at <code>0x801CF6E8</code>. It is the last mesh of the kingdom pack, rotates at a constant rate, and is drawn by both hosts through the field part pass.</p>
-  <p>Its colour word requests additive blending, but the dispatcher applies a word's blend mode only to textured packets. The pointer's flat red facets have only the semi-transparency bit and use the draw mode left by the rest of the frame, which averages. This gives the dark red seen in retail.</p>
+  <p>Its colour word requests additive blending, but the dispatcher applies a word's blend mode only to textured packets. The pointer's flat red facets have only the semi-transparency bit, and each uses the draw mode left by the packet before it. Most average, which gives the dark red seen in retail; one behind a cloud sheet is added, and one behind a sea shadow is subtracted.</p>
 
   <h3>Developer panel shortcuts</h3>
   <p>The port's developer panel shortcuts (single buttons on Square, L1, L2, R1, R2 and Start) are off unless the dev menu option is enabled on either host. A scene picked by name does not enable them. With them on, L1 whitens the screen and a second press starts the Riremito travel art in place of the map.</p>

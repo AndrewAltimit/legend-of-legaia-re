@@ -322,7 +322,7 @@ Disc tests: `engine-scene-host/tests/map_display_pointer_disc.rs` and the page's
 
 ### Pointer blending
 
-The pointer is drawn averaged with the ground, although its script asks for additive blending (ABR
+The pointer mostly averages with the ground, although its script asks for additive blending (ABR
 `1`). The dispatcher stages the word's two blend fields apart (`0x80043504..0x8004351C`): ABR
 `<< 21` into `0x1F800030`, ABE `<< 25` into `0x1F800034`. The untextured leaves read only the ABE
 word and OR it into the packet's code byte (`lw v0,-0x2e0(t2)` / `or t8,t8,v0` at `0x800449B8` in
@@ -330,13 +330,26 @@ the kind-12 leaf, `0x80044B94` in kind 13); only the textured leaves read the AB
 page halfword. An `F*` / `G*` packet has no page, so it blends on the draw mode the chain last
 set.
 
-Retail's newest ordering table on `world_map_display_map01_retail` confirms it. The pointer is
-`0x22` / `0x2A` packets (flat, semi) whose reds are the mesh's baked face colours one depth-cue
-step down (`94` to `93`, `178` to `177`), with no `E1` among them and the textured packets around
-them leaving ABR `0`. Rasterised in chain order (`scripts/mednafen/ot-raster.py`) they are the
-dark red facets on screen. The port's colour half takes the word's ABE and not its ABR
-(`SummonPartDraw::apply_render_state_color`), so the untextured prims blend on the PSX default
-mode `0`.
+The pointer's sixteen facets are `0x22` / `0x2A` packets (flat, semi) spread over about seventy
+entries of the table, and the map's own packets lie between them. Most follow a tree or a ground
+cell, whose pages carry ABR `0`, and average. The others take the mode of the packet they follow:
+
+| Kingdom | Packet ahead of the facet | Page | Facet |
+|---|---|---|---|
+| Drake | a cloud sheet | `0x26` | added |
+| Sebucus | a light fan | `0x3F` | added |
+| Karisto | a sea shadow | `0x59`, `0x5F` | subtracted |
+
+Drawing recorded tables of the three displays with the emulator's rasteriser gives the recorded
+frames exactly (`scripts/pcsx-redux/ot-soft`).
+
+In PSX mode the port walks the same packets (`draw_mode_walk::map_display`): the effect nodes, the
+landmarks, the decorations and the ground cells of the display's tile window, each at the entry its
+leaf links it on. Each facet takes the mode of the packet drawn before it, and both hosts put that
+mode in the facet's blend word. The carts and signs are not walked, which leaves two facets of
+Sebucus's pointer added where a sign ahead of them makes retail average. Outside PSX mode the
+pointer averages. Grade `disassembly` +
+`capture`.
 
 ### Depth cue without curvature
 

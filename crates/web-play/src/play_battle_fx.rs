@@ -1020,7 +1020,21 @@ impl LegaiaRuntime {
         // Under a GTE draw camera each part keeps its own frame and model
         // ([`BattleFxFrame::parts`]), as the native pass draws it.
         let own_parts = self.frame_gte_camera.is_some();
-        for fp in &lists.field_parts {
+        // The untextured facets of the map display's pointer blend by the mode
+        // the packet before each left in the GPU.
+        let carried = host.map_pointer_modes(
+            &glam::Mat4::from_cols_array(&cull),
+            self.frame_gte_camera.as_ref(),
+            part_cam.as_ref(),
+            &lists,
+            self.field.as_ref().map_or(0, |f| f.env_tmds.len()),
+            &|slot| {
+                let i = *self.field.as_ref()?.env_tmds.get(slot)?;
+                let t = self.res()?.tmds.get(i)?;
+                Some((&t.tmd, t.raw.as_slice()))
+            },
+        );
+        for (i, fp) in lists.field_parts.iter().enumerate() {
             let order = link_order(fp.far_corner, fp.draw.near_buckets);
             let model = mat4_mul(&outer, &fp.model);
             if (!fp.draw.draws_rest_mesh() || fp.gte.is_some())
@@ -1060,6 +1074,11 @@ impl LegaiaRuntime {
                 let mut c = legaia_tmd::mesh::tmd_to_color_mesh(tmd, &rtmd.raw);
                 if !fp.draw.draws_rest_mesh() {
                     fp.draw.apply_render_state_color(&mut c);
+                }
+                if let Some(modes) = carried.get(&i) {
+                    legaia_tmd::mesh::carry_untextured_prim_abrs(&mut c, tmd, &rtmd.raw, |o, n| {
+                        modes.of(o, n)
+                    });
                 }
                 if let Some(g) = &fp.gte {
                     g.apply(&mut c.positions);

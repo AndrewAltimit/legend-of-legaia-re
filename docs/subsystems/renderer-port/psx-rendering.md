@@ -146,11 +146,13 @@ untextured groups follow in that mode
 ([the untextured half](#untextured-half-of-a-battle-body)).
 A weapon trail's `0x3B` bands blend by the carried mode too, as films of the arts show ([weapon trail](../battle-actor-rendering.md#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)).
 
-Every other untextured semi primitive follows an `E1` or a textured primitive at ABR
-`0`: the overworld pointer (`world_map_display_map01_retail`), the screen washes and
-fades. The dispatcher never writes ABR into an untextured packet
-(`apply_render_state_color` in `summon/part_draw.rs`), so the port's mode `0` is the
-register's mode for each of them. No effect part inherits a mode, because no effect
+An after-image ghost's untextured faces blend by it too: they subtract where the packet before them is a ground shadow's.
+
+The overworld map pointer's facets follow whatever the map links around them, so some are added or
+subtracted ([pointer blending](../world-map/map-display.md#pointer-blending)). Every other
+untextured semi primitive of the field and the overworld follows an `E1` of its own, or stands in
+a scene load's half-built table. The dispatcher never writes ABR into an untextured packet
+(`apply_render_state_color` in `summon/part_draw.rs`). No effect part inherits a mode, because no effect
 model of PROT `0871` or `0898..=1100` has an untextured face.
 
 **Other state words.** `E2` (texture window) and `E6` (mask bits) occur in no table. A field table's `E3` / `E4` pair narrows the drawing area and puts it back before any packet draws.

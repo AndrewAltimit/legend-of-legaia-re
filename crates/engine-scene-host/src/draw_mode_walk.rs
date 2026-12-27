@@ -28,6 +28,8 @@
 //!
 //! REF: FUN_800485BC, FUN_80043390, FUN_800480D8
 
+pub mod map_display;
+
 use glam::Mat4;
 use legaia_engine_battle_loop::battle_state::BodyDrawModes;
 use legaia_engine_core::world::World;

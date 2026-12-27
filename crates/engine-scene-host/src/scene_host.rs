@@ -315,6 +315,10 @@ pub struct SceneHost {
     party_form_memo: legaia_engine_battle::battle_party_form::PartyFormMemo,
     /// The last fight's stage resources ([`Self::battle_stage_resources`]).
     battle_stage_memo: std::sync::Mutex<Option<battle_stage::MemoisedStage>>,
+    /// What the kingdom links around the map display's pointer
+    /// ([`Self::map_pointer_modes`]).
+    pub(crate) map_display_links:
+        std::sync::Mutex<Option<crate::draw_mode_walk::map_display::MapDisplayLinks>>,
     /// The fight in progress's census geometry (the stage and each seat's
     /// body), built by [`SceneHost::refresh_battle_link_census`] once per
     /// battle entry serial and per seat identity.
