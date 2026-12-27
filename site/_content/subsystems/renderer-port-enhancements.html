@@ -12,6 +12,7 @@
     <li>A light is as bright as its emitter, so a faint additive sheet gives a faint light and a green glow a green one.</li>
     <li>An emissive primitive ignores the point lights, so that a glow is not lit by the light derived from it.</li>
     <li>A lamp whose cell is outside the visible-tile crop still lights the cells that are drawn, but it has no halo, because the halo would float over the clear colour.</li>
+    <li>A wide glowing sheet, such as a curtain or a fall of water, lights what stands beside it and has no halo.</li>
   </ul>
   <p>The derivation is in the shared kernel, so both hosts light from the same values. Only the wgpu renderer draws per-light shadows.</p>
   <h3 id="ambient-occlusion">Ambient occlusion</h3>
@@ -78,7 +79,7 @@
     <li>The copies draw behind the whole frame, and only beside the ground the camera looks at, so a room elsewhere on the map keeps its black surround.</li>
     <li>A 4:3 view, PSX mode and the overworld draw none of them.</li>
   </ul>
-  <p>A map whose ground ends without such a sheet has nothing to repeat. At 16:9 the banks of <code>suimon</code> end in the scene&rsquo;s grey clear colour, the forests (<code>vell</code>, <code>vozz</code>, <code>retona</code>, <code>deene</code>) in near black at their borders, and a corner of <code>balden</code>&rsquo;s street shows black.</p>
+  <p>Where open ground on the floor grid itself ends, <code>engine-scene::ground_apron</code> carries each row on for up to 24 cells, mirrored about its last cell. It does so in scenes that clear to a colour (the banks of <code>suimon</code>, the forests <code>vell</code>, <code>vozz</code>, <code>retona</code> and <code>deene</code>) and in two that clear to black (<code>opdeene</code>, <code>concend</code>). Ground stops at a clear colour that is a sky, unless the edge of the grid is what cut it off, as beside the western houses of <code>geremi</code>. Rooms and caves keep their black surround, and a corner of <code>balden</code>&rsquo;s street shows black.</p>
   <h3 id="widescreen-psx-mode">Widescreen in PSX mode</h3>
   <p>Under PSX mode a widened frame is a wider stage at the same pixel scale (426 pixels at 16:9), on both hosts. The vertex snap, the pixel centre and the primitive corners the fragment stage rebuilds its UVs and colours from all use that width, and the inset of a pillarboxed shot.</p>
   <p>The GTE's own values stay retail's: the eye-space <code>x</code> read back from the narrowed projection, <code>SX</code> around its centre 160, the register limits and the GPU's polygon-size limit. Every corner is therefore drawn at its 4:3 pixel plus half the added width.</p>

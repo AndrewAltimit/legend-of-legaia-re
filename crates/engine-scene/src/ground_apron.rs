@@ -20,7 +20,10 @@
 //!   its ground's (the forests' `(8, 8, 8)`), where halls and rooms stand in
 //!   plain black, which a wide view keeps. A colour with the blue well over
 //!   the red ([`SKY_BLUE`]) is a sky: the ground ends in it, as the Sky
-//!   Gardens' lawn does behind its wall, and nothing runs on.
+//!   Gardens' lawn does behind its wall, and nothing runs on. Ground that
+//!   ends at the side of the grid itself ([`cut_by_the_grid`]) has no such
+//!   edge of its own: Jeremi's plain stops at column 0 beside its western
+//!   houses, so it runs on whatever the scene clears to.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -57,9 +60,13 @@ pub const SKY_BLUE: u8 = 24;
 
 /// Scenes of open ground that clear to black all the same. `opdeene`, the
 /// opening's first shot, stands on `deene`'s map and sets no clear colour.
-const FORESTS_UNDER_BLACK: [&str; 1] = ["opdeene"];
+/// `concend`'s rock runs under a dome of sky whose foot a wide view sees past.
+const GROUND_UNDER_BLACK: [&str; 2] = ["opdeene", "concend"];
 
 const CELL: f32 = 128.0;
+
+/// The last column of the floor grid.
+const LAST_COLUMN: i32 = 127;
 
 type Cell = (i32, i32);
 
@@ -79,7 +86,7 @@ pub fn extend(hf: &mut WalkHeightfield, scene: &str) {
         let mut sides = GroundApron {
             bounds: laid.bounds,
             cells: piece.iter().map(|c| quads[c] as u32).collect(),
-            under_black: FORESTS_UNDER_BLACK.contains(&scene),
+            under_black: GROUND_UNDER_BLACK.contains(&scene),
             ..Default::default()
         };
         let mut all = sides.clone();
@@ -337,7 +344,8 @@ fn open_pieces(quads: &HashMap<Cell, usize>) -> Vec<Vec<Cell>> {
 /// that of the piece under the camera's focus, on a view `widened` past 4:3 of
 /// a scene that clears to a ground's colour. Under a dark one ([`DARK_CLEAR`]) seen from
 /// above ([`LEAST_DIP`]) it takes the ends and the gaps too; a lighter one keeps
-/// its horizon, and a blue one ([`SKY_BLUE`]) ends the ground. The hosts
+/// its horizon, and a blue one ([`SKY_BLUE`]) ends the ground, unless the grid
+/// is what ends it ([`cut_by_the_grid`]). The hosts
 /// append its [`indices`] to the ground's cropped list.
 pub fn under(
     hf: &WalkHeightfield,
@@ -346,14 +354,18 @@ pub fn under(
     clear_rgb: [u8; 3],
 ) -> Option<usize> {
     let [red, _, blue] = clear_rgb;
-    if !widened || blue.saturating_sub(red) >= SKY_BLUE {
+    if !widened {
         return None;
     }
+    let sky = blue.saturating_sub(red) >= SKY_BLUE;
     let [col, _, row] = camera.focus_world().map(|v| v.div_euclid(CELL as i32));
     let sides = hf.aprons.iter().step_by(2).position(|a| {
         let [x0, z0, x1, z1] = a.bounds;
         (x0..=x1).contains(&col) && (z0..=z1).contains(&row)
     })?;
+    if sky && !cut_by_the_grid(hf.aprons[2 * sides].bounds) {
+        return None;
+    }
     if clear_rgb == [0; 3] && !hf.aprons[2 * sides].under_black {
         return None;
     }
@@ -362,6 +374,12 @@ pub fn under(
     let pitch = camera.0[0] as f32 * std::f32::consts::TAU / 4096.0;
     let dip = pitch - (112.0 / camera.h().max(1) as f32).atan();
     Some(2 * sides + usize::from(dark && dip.tan() >= LEAST_DIP))
+}
+
+/// Whether a piece reaches the first or the last column of the floor grid, so
+/// that the map's size ends it and not an edge the map gave it.
+fn cut_by_the_grid([x0, _, x1, _]: [i32; 4]) -> bool {
+    x0 <= 0 || x1 >= LAST_COLUMN
 }
 
 /// Whether apron `at` is one with the ends and gaps ([`extend`] lays the sides
@@ -520,7 +538,7 @@ mod tests {
         let mut cells = block(0..30, 0..20);
         cells.extend(block(40..70, 0..20));
         let mut hf = grid(cells, |_, _| 0);
-        let mut opening = hf.clone();
+        let bare = hf.clone();
         extend(&mut hf, "");
         let forest = [8, 8, 8];
         let at = &looking(0x180, 45, 3);
@@ -530,11 +548,18 @@ mod tests {
         assert_eq!(under(&hf, true, shallow, forest), Some(2), "a horizon");
         assert_eq!(under(&hf, false, at, forest), None);
         assert_eq!(under(&hf, true, at, [0; 3]), None);
-        extend(&mut opening, "opdeene");
-        assert_eq!(under(&opening, true, at, [0; 3]), Some(3));
-        assert_eq!(under(&opening, false, at, [0; 3]), None);
-        // The credits' garden (`edteien`).
+        for named in ["opdeene", "concend"] {
+            let mut open = bare.clone();
+            extend(&mut open, named);
+            assert_eq!(under(&open, true, at, [0; 3]), Some(3), "{named}");
+            assert_eq!(under(&open, false, at, [0; 3]), None);
+        }
+        // The credits' garden (`edteien`) ends in its sky; Jeremi's plain, cut
+        // off by the grid's first column, does not.
         assert_eq!(under(&hf, true, at, [128, 128, 255]), None);
+        let west = &looking(0x226, 11, 12);
+        assert_eq!(under(&hf, true, west, [128, 128, 255]), Some(0));
+        assert_eq!(under(&hf, false, west, [128, 128, 255]), None);
         assert_eq!(under(&hf, true, &looking(0x180, 35, 0), forest), None);
         assert_eq!(stamp(0, None), 0);
         assert_ne!(stamp(5, Some(0)), stamp(5, Some(1)));

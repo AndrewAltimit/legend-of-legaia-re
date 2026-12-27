@@ -382,9 +382,10 @@ mirrored about its last cell and level with it:
   leave most of their rectangle empty.
 - The scene must clear to a colour. Maps shown to their edge have one near their
   ground's (`(8, 8, 8)` in the forests, `(168, 168, 176)` in `suimon`); rooms and
-  halls clear to black and keep their black surround. `opdeene`, the opening's
-  forest, is `deene`'s map and sets no colour; it is named as open ground
-  (`FORESTS_UNDER_BLACK`).
+  halls clear to black and keep their black surround. Two scenes of open ground clear
+  to black too and are named (`GROUND_UNDER_BLACK`): `opdeene`, the opening's forest,
+  is `deene`'s map and sets no colour, and `concend`'s rock stands under a dome of sky
+  whose foot a wide view sees past.
 - Where that colour is near black (no channel over `16`), the piece also runs on
   for 12 rows past its near and far ends, and the corners and notches of its
   outline are filled, with the one-cell gaps the map leaves under its trees. A
@@ -397,6 +398,10 @@ mirrored about its last cell and level with it:
 - A clear colour with its blue at least 24 over its red is a sky, and the ground ends in
   it. The Sky Gardens (`teien`, `edteien`) are 400 cells of lawn behind a wall; when
   they were extended, the lawn stuck out over the wall as a shelf of grass in the air.
+  A piece that reaches column 0 or 127 of the grid is the exception
+  (`cut_by_the_grid`): the size of the map ends it, so it is extended under a sky as
+  well. `geremi`'s plain stops at column 0 beside its western houses, where the wide
+  view showed a wedge of the clear colour.
 - Only the piece under the camera's focus is continued, a side row stops where it meets
   another piece, and the cells draw in the ground's far bucket, under everything the map
   draws. Past the walk region's box the ground crop takes the neighbouring pieces away,
@@ -410,7 +415,10 @@ mirrored about its last cell and level with it:
 Some scenes are left as authored. `son`'s gaps show its dark blue clear colour between
 the rocks and read as sky; the caves of `retona` and `deene` are surrounded by near
 black and read as darkness; `balden`'s street ends in a small black corner under a black
-clear colour.
+clear colour. In `uru` and `uru2` the cells along the south edge of the grid have clear
+texels, so the grass ends a few steps south of where the party enters, and the *Far* camera
+shows that edge at the bottom of the picture. A row laid from those cells is as empty as
+they are.
 
 Some rooms end just past the old edge as well (`balden2`, `bylon`, `dolk2`, `nilboa2`,
 `rayman`, `retock`, `rugi`, `koin4`, `kor4`). Their authored geometry stops there, so
