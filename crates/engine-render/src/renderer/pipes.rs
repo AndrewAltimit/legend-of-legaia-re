@@ -19,7 +19,8 @@
 //! A host that names a directory gets a `VkPipelineCache` there: every
 //! pipeline is created through it, and its data is written back after the
 //! warm-up and when the renderer is dropped, so a later launch finds the
-//! driver's compiled pipelines. Only Vulkan offers one. The phone app names
+//! driver's compiled pipelines. Only Vulkan offers one. A file belongs to one
+//! set of shaders, and old ones go ([`super::pipeline_store`]). The phone app names
 //! its directory with [`set_pipeline_cache_dir`], which also keeps the
 //! GPU-driver guard's files there (`gpu_guard`); the desktop game names one
 //! with [`set_pipeline_cache_dir_unguarded`], the cache alone: a desktop
@@ -75,6 +76,7 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use super::look::Look;
+use super::pipeline_store::{self as store, write_atomically};
 
 type Build = Box<dyn FnOnce() -> wgpu::RenderPipeline + Send>;
 
@@ -210,23 +212,54 @@ pub fn frames_wait_for_warmup() -> bool {
 /// its own: most often a graphics driver that took the game down with it,
 /// though a power cut or a killed process leaves the same. That start is a
 /// careful one: nothing enters the driver beside a compiling pipeline.
-struct WarmingMark(PathBuf);
+///
+/// The file is locked while its process lives, so a second game started
+/// beside a first one does not take the first's mark for a crash.
+struct WarmingMark {
+    path: PathBuf,
+    /// Holds the lock; the system lets go of it however the process ends.
+    _file: Option<std::fs::File>,
+}
 
 impl WarmingMark {
-    /// Leave the file; whether one stood already.
-    fn set(cache_file: &Path) -> (Self, bool) {
-        let file = cache_file.with_extension("warming");
-        let stood = file.is_file();
-        if let Err(e) = std::fs::write(&file, b"") {
-            log::warn!("pipeline cache: could not write {}: {e}", file.display());
+    /// Leave the file; how many starts in a row never got to the end of
+    /// theirs. `None` for the mark while another process has its own there.
+    fn set(cache_file: &Path) -> (Option<Self>, u32) {
+        use std::io::{Read as _, Seek as _, Write as _};
+        let path = cache_file.with_extension("warming");
+        let mut unfinished = 0;
+        let opened = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .and_then(|mut f| {
+                // A file system without locks: as if there were no other.
+                if let Err(std::fs::TryLockError::WouldBlock) = f.try_lock() {
+                    return Ok(None);
+                }
+                let mut text = String::new();
+                f.read_to_string(&mut text)?;
+                unfinished = text.trim().parse().unwrap_or(0);
+                f.rewind()?;
+                f.write_all(format!("{}\n", unfinished + 1).as_bytes())?;
+                Ok(Some(f))
+            });
+        match opened {
+            Ok(None) => (None, 0),
+            Ok(file) => (Some(Self { path, _file: file }), unfinished),
+            Err(e) => {
+                log::warn!("pipeline cache: could not write {}: {e}", path.display());
+                (None, 0)
+            }
         }
-        (Self(file), stood)
     }
 }
 
 impl Drop for WarmingMark {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        let _ = std::fs::remove_file(&self.path);
     }
 }
 
@@ -386,11 +419,14 @@ pub(crate) fn cache_features(adapter: &wgpu::Adapter) -> wgpu::Features {
 
 /// The pipeline cache and where its data goes.
 struct Cache {
-    cache: wgpu::PipelineCache,
+    /// Made by [`Self::open`], once every shader is declared.
+    cache: OnceLock<wgpu::PipelineCache>,
     file: PathBuf,
     ready: ReadyMark,
     /// The file as this process last read or wrote it.
     seen: Mutex<Option<FileStamp>>,
+    /// What the file holds.
+    stored: Mutex<store::Stored>,
     /// Off on a salted run ([`pipeline_salt`]): nothing is written.
     keep: bool,
 }
@@ -403,12 +439,12 @@ fn file_stamp(path: &Path) -> Option<FileStamp> {
     Some((m.len(), m.modified().ok()))
 }
 
-/// Whether `len` bytes of cache data should stay unwritten: another process
+/// Whether a cache file of `len` bytes should stay unwritten: another process
 /// has written the file since `seen`, and holds more. The launcher's window
 /// has the few pipelines of its own text, and closes after the preparing
 /// process or the game has filled the file.
-fn others_hold_more(seen: Option<FileStamp>, now: Option<FileStamp>, len: usize) -> bool {
-    now.is_some_and(|n| seen != now && n.0 > len as u64)
+fn others_hold_more(seen: Option<FileStamp>, now: Option<FileStamp>, len: u64) -> bool {
+    now.is_some_and(|n| seen != now && n.0 > len)
 }
 
 /// The file a finished warm-up leaves beside the cache: `text` names the
@@ -452,7 +488,7 @@ impl ReadyMark {
     }
 
     fn set(&self) {
-        if let Err(e) = write_atomically(&self.file, self.text.as_bytes()) {
+        if let Err(e) = write_atomically(&self.file, &[self.text.as_bytes()]) {
             log::warn!(
                 "pipeline cache: could not write {}: {e}",
                 self.file.display()
@@ -479,25 +515,49 @@ pub(crate) fn split_needs(needs: &str) -> Option<(wgpu::TextureFormat, &str)> {
 }
 
 impl Cache {
-    fn open(
+    /// The cache for the shaders that hash to `shaders`, not read yet.
+    fn new(
         device: &wgpu::Device,
         info: &wgpu::AdapterInfo,
         format: wgpu::TextureFormat,
         adapter_line: &str,
+        shaders: u64,
     ) -> Option<Cache> {
         let dir = cache_dir()?;
         if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
             return None;
         }
         let key = wgpu::util::pipeline_cache_key(info)?;
-        let file = dir.join(format!("{key}.bin"));
-        let keep = pipeline_salt().is_none();
-        // Taken before the read: a write in between counts as another's.
-        let seen = Mutex::new(file_stamp(&file));
-        let data = keep.then(|| std::fs::read(&file).ok()).flatten();
+        let file = dir.join(store::file_name(&key, shaders));
+        let ready = ReadyMark::new(&file, format, adapter_line);
+        Some(Cache {
+            cache: OnceLock::new(),
+            file,
+            ready,
+            seen: Mutex::new(None),
+            stored: Mutex::default(),
+            keep: pipeline_salt().is_none(),
+        })
+    }
+
+    /// Hand the driver what the file has, or with `from_file` off nothing.
+    fn open(&self, device: &wgpu::Device, from_file: bool) {
+        let before = file_stamp(&self.file);
+        let mut stored = if self.keep && from_file {
+            store::read(&self.file)
+        } else {
+            store::Stored::default()
+        };
+        // Reading sets the file's time; another length is another process's
+        // write in between, which counts as one this process has not seen.
+        let after = file_stamp(&self.file);
+        let same = before.map(|b| b.0) == after.map(|a| a.0);
+        *self.seen.lock().unwrap_or_else(|e| e.into_inner()) = if same { after } else { before };
+        let data = stored.data.take();
         // SAFETY: the data is what `PipelineCache::get_data` wrote for this
-        // adapter key; wgpu checks its header against the adapter and driver,
-        // and `fallback` starts an empty cache when it does not match.
+        // adapter key, whole (`pipeline_store`); wgpu checks its header
+        // against the adapter and driver, and `fallback` starts an empty
+        // cache when it does not match.
         let cache = unsafe {
             device.create_pipeline_cache(&wgpu::PipelineCacheDescriptor {
                 label: Some("legaia pipeline cache"),
@@ -505,19 +565,16 @@ impl Cache {
                 fallback: true,
             })
         };
+        let _ = self.cache.set(cache);
+        *self.stored.lock().unwrap_or_else(|e| e.into_inner()) = stored;
         log::info!(
             "pipeline cache: {} ({} bytes read)",
-            file.display(),
+            self.file.display(),
             data.map_or(0, |d| d.len())
         );
-        let ready = ReadyMark::new(&file, format, adapter_line);
-        Some(Cache {
-            cache,
-            file,
-            ready,
-            seen,
-            keep,
-        })
+        if self.keep {
+            store::tidy(&self.file);
+        }
     }
 
     /// Write the cache back, unless another process has left a fuller one.
@@ -533,17 +590,23 @@ impl Cache {
         }
         let data = {
             let _driver = driver_lock();
-            self.cache.get_data()
+            self.cache.get().and_then(wgpu::PipelineCache::get_data)
         };
         let Some(data) = data else {
             return;
         };
         let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        if !complete && others_hold_more(*seen, file_stamp(&self.file), data.len()) {
+        let mut stored = self.stored.lock().unwrap_or_else(|e| e.into_inner());
+        let now = file_stamp(&self.file);
+        // Every start that compiled nothing.
+        if now.is_some() && now == *seen && stored.has(&data) {
+            return;
+        }
+        if !complete && others_hold_more(*seen, now, store::file_len(data.len())) {
             log::debug!("pipeline cache: another process has written a fuller one");
             return;
         }
-        if let Err(e) = write_atomically(&self.file, &data) {
+        if let Err(e) = stored.write(&self.file, &data, complete) {
             log::warn!(
                 "pipeline cache: could not write {}: {e}",
                 self.file.display()
@@ -654,21 +717,15 @@ impl Drop for BuildMarker {
     }
 }
 
-/// Write through a temporary file in the same directory and rename it over
-/// `path`, so a killed process leaves the old file or the new one.
-fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let n = SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = path.with_extension(format!("tmp{}-{n}", std::process::id()));
-    std::fs::write(&tmp, data)?;
-    std::fs::rename(&tmp, path)
-}
-
 /// The pipelines a renderer declares, the device they are made on and the
 /// cache they go through.
 pub(crate) struct Pipes {
     device: wgpu::Device,
-    cache: Option<Arc<Cache>>,
+    /// Named once every shader is declared ([`Self::finish`]); the pipelines
+    /// look here when they are built.
+    cache: Arc<OnceLock<Option<Arc<Cache>>>>,
+    /// The source of every shader declared, hashed.
+    shaders: std::cell::Cell<store::Hash>,
     declared: Vec<Declared>,
     /// Every module declared, for the warm-up to parse ahead.
     modules: std::cell::RefCell<Vec<Module>>,
@@ -679,13 +736,7 @@ pub(crate) struct Pipes {
 }
 
 impl Pipes {
-    pub(crate) fn new(
-        device: &wgpu::Device,
-        info: &wgpu::AdapterInfo,
-        format: wgpu::TextureFormat,
-        adapter_line: &str,
-    ) -> Pipes {
-        let cache = Cache::open(device, info, format, adapter_line).map(Arc::new);
+    pub(crate) fn new(device: &wgpu::Device, info: &wgpu::AdapterInfo) -> Pipes {
         if serial_for(info.vendor) {
             SERIAL.store(true, Ordering::Relaxed);
         }
@@ -697,7 +748,8 @@ impl Pipes {
         }
         Pipes {
             device: device.clone(),
-            cache,
+            cache: Arc::default(),
+            shaders: std::cell::Cell::new(store::Hash::new()),
             declared: Vec::new(),
             modules: std::cell::RefCell::new(Vec::new()),
             tier: PipelineTier::Scene,
@@ -713,6 +765,9 @@ impl Pipes {
             Some(n) => crate::shaders::salted_source(&source, n),
             None => source,
         };
+        let mut shaders = self.shaders.get();
+        shaders.add(source.as_bytes());
+        self.shaders.set(shaders);
         let module = Module(Arc::new(LazyLock::new(Box::new(move || {
             let t = Instant::now();
             // A one-time build, not a frame's cost (`profile::uncounted`).
@@ -785,7 +840,8 @@ impl Pipes {
             let marker = super::gpu_guard::marker_dir().map(|d| BuildMarker::set(&d, label));
             let driver = driver_lock();
             // A one-time build, not a frame's cost (`profile::uncounted`).
-            let p = crate::profile::uncounted(|| build(&device, cache.as_ref().map(|c| &c.cache)));
+            let cache = cache.get().and_then(Option::as_ref);
+            let p = crate::profile::uncounted(|| build(&device, cache.and_then(|c| c.cache.get())));
             drop(driver);
             drop(marker);
             log::debug!(
@@ -806,26 +862,30 @@ impl Pipes {
 
     /// The mark of the warm-up about to start, and a careful start if the
     /// last one's still stands. The phone app's guard (`gpu_guard`) has its
-    /// own; a salted run is killed on purpose.
-    fn warming_mark(&self) -> Option<WarmingMark> {
+    /// own; a salted run is killed on purpose. Whether the cache file is good
+    /// to read: not after two starts in a row that ended in their warm-up,
+    /// since what the driver is handed may be what ends them.
+    fn warming_mark(cache: Option<&Cache>) -> (Option<WarmingMark>, bool) {
         if std::env::var_os("LEGAIA_DIAG_PIPELINE_CAREFUL").is_some() {
             SERIAL.store(true, Ordering::Relaxed);
             CAREFUL.store(true, Ordering::Relaxed);
         }
-        let c = self.cache.as_ref()?;
-        if !c.keep || guard_dir().is_some() {
-            return None;
-        }
-        let (mark, stood) = WarmingMark::set(&c.file);
-        if stood {
+        let Some(c) = cache.filter(|c| c.keep && guard_dir().is_none()) else {
+            return (None, true);
+        };
+        let (mark, unfinished) = WarmingMark::set(&c.file);
+        if unfinished > 0 {
             log::warn!(
-                "pipelines: the last start ended while its graphics were being prepared; \
-                 this one keeps the driver to one thread at a time"
+                "pipelines: the last {unfinished} start(s) ended while the graphics were being \
+                 prepared; this one keeps the driver to one thread at a time"
             );
             SERIAL.store(true, Ordering::Relaxed);
             CAREFUL.store(true, Ordering::Relaxed);
         }
-        Some(mark)
+        if unfinished > 1 {
+            log::warn!("pipeline cache: starting over after {unfinished} unfinished starts");
+        }
+        (mark, unfinished < 2)
     }
 
     /// What is left after construction: the cache to write back on drop and,
@@ -834,11 +894,29 @@ impl Pipes {
     /// within a tier: each takes the next pipeline not yet taken
     /// ([`Queue::next`]; [`warm_threads`] of them; one, on a driver that takes
     /// them one at a time). `window`: frames are drawn beside them
-    /// ([`WarmingMark`]).
-    pub(crate) fn finish(self, warm: bool, window: bool) -> PipeKeeper {
+    /// ([`WarmingMark`]). `info`, `format` and `adapter_line` name the cache's
+    /// files, with the shaders declared by now.
+    pub(crate) fn finish(
+        self,
+        info: &wgpu::AdapterInfo,
+        format: wgpu::TextureFormat,
+        adapter_line: &str,
+        warm: bool,
+        window: bool,
+    ) -> PipeKeeper {
+        let shaders = self.shaders.get().value();
+        let cache = Cache::new(&self.device, info, format, adapter_line, shaders).map(Arc::new);
         // Held by the threads: gone when the last of them ends, however.
-        let mark = (warm && window).then(|| self.warming_mark()).flatten();
+        let (mark, from_file) = if warm && window {
+            Self::warming_mark(cache.as_deref())
+        } else {
+            (None, true)
+        };
         let mark = Arc::new(mark);
+        if let Some(c) = &cache {
+            c.open(&self.device, from_file);
+        }
+        let _ = self.cache.set(cache.clone());
         let stop = Arc::new(AtomicBool::new(false));
         let pipes = self.declared;
         let look = Arc::new(AtomicU8::new(Look::Clean as u8));
@@ -864,7 +942,7 @@ impl Pipes {
                 let stop_flag = stop.clone();
                 let (modules, next_module) = (modules.clone(), next_module.clone());
                 let (stop, queue, ui_left) = (stop.clone(), queue.clone(), ui_left.clone());
-                let cache = self.cache.clone();
+                let cache = cache.clone();
                 let mark = mark.clone();
                 let spawned = std::thread::Builder::new()
                     .name("legaia-pipelines".into())
@@ -961,7 +1039,7 @@ impl Pipes {
         PipeKeeper {
             stop,
             look,
-            cache: self.cache,
+            cache,
             pipes,
         }
     }
@@ -1156,13 +1234,24 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("legaia-warming-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let cache = dir.join("key.bin");
-        let (crashed, stood) = super::WarmingMark::set(&cache);
-        assert!(!stood);
-        std::mem::forget(crashed);
-        let (next, stood) = super::WarmingMark::set(&cache);
-        assert!(stood);
+        let (crashed, unfinished) = super::WarmingMark::set(&cache);
+        assert_eq!(unfinished, 0);
+        // A second game beside a running one: no mark of its own, no crash.
+        let (second, unfinished) = super::WarmingMark::set(&cache);
+        assert!(second.is_none() && unfinished == 0);
+        // A process that ends takes its lock along and leaves the file.
+        let end = |mark: Option<super::WarmingMark>| {
+            let mut mark = std::mem::ManuallyDrop::new(mark.unwrap());
+            drop(mark._file.take());
+        };
+        end(crashed);
+        let (again, unfinished) = super::WarmingMark::set(&cache);
+        assert_eq!(unfinished, 1);
+        end(again);
+        let (next, unfinished) = super::WarmingMark::set(&cache);
+        assert_eq!(unfinished, 2);
         drop(next);
-        assert!(!super::WarmingMark::set(&cache).1);
+        assert_eq!(super::WarmingMark::set(&cache).1, 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

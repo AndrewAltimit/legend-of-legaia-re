@@ -350,8 +350,10 @@ is for making backups and for changing where the files go.
 
 The game also keeps its compiled shaders in `legaia-engine/pipeline-cache`
 under your cache folder (`~/.cache` on Linux, `%LOCALAPPDATA%` on Windows,
-`~/Library/Caches` on macOS), so a start after the first loads faster. You can
-delete this folder. The next start builds it again.
+`~/Library/Caches` on macOS), so a start after the first loads faster. It takes
+about 7 MB for each version of the game on an NVIDIA card; the files of versions
+you no longer play are removed. You can delete this folder. The next start builds it
+again.
 
 #### Portable mode
 

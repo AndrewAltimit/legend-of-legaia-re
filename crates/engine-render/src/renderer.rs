@@ -34,6 +34,7 @@ mod test_control;
 pub(crate) use gpu_guard::guarded_source;
 pub use gpu_guard::{GuardLevel, gpu_guard_level, gpu_workaround_notice, note_app_suspended};
 mod pipeline_probe;
+mod pipeline_store;
 pub(crate) mod pipes;
 use look::{Look, PerLook, look_source};
 pub use pipeline_probe::{ShaderWorkaround, run_pipeline_probe};
@@ -59,6 +60,8 @@ pub mod temporal_aa;
 mod upload;
 mod uploaded;
 mod window_overlay;
+mod window_surface;
+pub use window_surface::WINDOW_REFUSED;
 
 /// Re-exported for `tests::color_space`; `new_async` calls it via `construct`.
 #[cfg(test)]

@@ -283,7 +283,7 @@
     <dt><code>launcher.toml</code></dt><dd>The chosen disc, the recent discs and cards (<code>recent_discs</code>, <code>card</code>, <code>recent_cards</code>), and the settings that take effect when the game starts.</dd>
     <dt><code>window-placement.toml</code></dt><dd>The position and size of the windows (<code>game_size</code>).</dd>
   </dl>
-  <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. You can delete this folder. The next start builds it again.</p>
+  <p>The game also keeps its compiled shaders in <code>legaia-engine/pipeline-cache</code> under your cache folder (<code>~/.cache</code> on Linux, <code>%LOCALAPPDATA%</code> on Windows, <code>~/Library/Caches</code> on macOS), so a start after the first loads faster. It takes about 7 MB for each version of the game on an NVIDIA card; the files of versions you no longer play are removed. You can delete this folder. The next start builds it again.</p>
   <h4 id="portable-mode">Portable mode</h4>
   <p>To keep everything in the game's own folder, put an empty text file named <code>portable.txt</code> beside <em>Legend of Legaia</em>, then start the game again. The launcher, the game and Legaia Explorer then write only to a <code>portable-data</code> folder there.</p>
   <details class="disclosure">

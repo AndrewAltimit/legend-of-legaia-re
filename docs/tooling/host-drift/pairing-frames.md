@@ -224,6 +224,34 @@ The desktop game keeps a `VkPipelineCache` in the user's cache directory
 (`launcher::pipeline_cache_dir`), and a start after the first finds its
 pipelines there.
 
+A driver's cache only gains entries, so one file for all versions of the game would grow
+with every shader change. The file's name therefore includes a hash of the shaders' source
+(`pipeline_store::file_name`), and a changed shader starts a new file. A file is limited to
+four times the size of its first full build, or 32 MB if that is more, and is built again
+from nothing when a start finds it larger. A header holds the length and a hash of the data,
+so that a file cut short by a power loss is not given to the driver. A start that compiled
+nothing does not write the file.
+
+On a thread of its own, each start removes the files that no start needs
+(`pipeline_store::tidy`): temporary files more than an hour old, whose writer has ended, and
+the caches of other versions and graphics cards. The three used last stay, for up to 60 days
+and up to 64 MB together.
+
+The `.warming` file holds the number of starts in a row that ended during their warm-up. It
+is locked while its process runs, so a second game started beside the first does not count
+the first as a crash. After two such starts, the next one does not read the cache, because
+the cache may be the cause.
+
+## A swapchain the driver refuses
+
+NVIDIA's driver waits about five seconds for the display server and then refuses the
+window's swapchain. This happens on a machine whose cores are all busy. wgpu reports it as a
+validation error (`Surface::configure`, *Invalid surface*), which would end the process. A
+start makes the surface again from the window and asks up to six times
+(`construct::surface::configure_surface`), then ends with a message that says the computer is
+too busy. A running game leaves out the picture and tries again a few times a second
+(`window_surface`).
+
 The launcher fills that cache while it is open, in a separate process
 (`legaia-engine prepare-graphics`, `launcher_window::prepare`), so neither a driver
 fault nor a compile's lock affects its window. *Play* closes the process, which keeps

@@ -18,6 +18,7 @@
 
 use super::construct::{SurfaceParts, configure_surface, device_descriptor};
 use super::temporal_aa::{TemporalUpscaler, UpscaleInputs};
+use super::window_surface::make_surface;
 use super::*;
 use dlss_wgpu::super_resolution::{
     DlssSuperResolution, DlssSuperResolutionExposure, DlssSuperResolutionRenderParameters,
@@ -83,9 +84,8 @@ where
     if !support.super_resolution_supported {
         anyhow::bail!("the Vulkan driver lacks DLSS's instance extensions");
     }
-    let surface = instance
-        .create_surface(window)
-        .context("create wgpu surface")?;
+    let make = make_surface(window);
+    let surface = make(&instance)?;
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -106,13 +106,13 @@ where
             .map_err(|e| anyhow::anyhow!("no DLSS device: {e}"))?;
     let mut parts = configure_surface(
         instance.clone(),
-        surface,
+        (surface, make),
         &adapter,
         device.clone(),
         queue,
-        width,
-        height,
-    );
+        (width, height),
+    )
+    .await?;
     if !support.super_resolution_supported {
         // The device stands; it just cannot run DLSS.
         parts.upscaler_reason = Some(format!("{} has no DLSS (needs an RTX card)", info.name));

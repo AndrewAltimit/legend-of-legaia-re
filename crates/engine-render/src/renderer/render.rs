@@ -29,7 +29,10 @@ impl Renderer {
     /// * `Mesh { mesh, mvp }` - depth-tested 3D mesh draw (Phase 1 TMD viewer).
     pub fn render(&self, target: RenderTarget<'_>) -> Result<()> {
         self.mesh_buffers.next_frame();
-        let Some(surface) = &self.surface else {
+        let Some(surface) = self
+            .surface
+            .frame(&self.instance, &self.device, &self.config)
+        else {
             self.flush_mesh_rewrites();
             return Ok(());
         };
@@ -65,9 +68,10 @@ impl Renderer {
         }) {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            // A hidden or minimised window: nothing to present this frame,
-            // but the meshes re-placed for it land all the same.
-            wgpu::CurrentSurfaceTexture::Occluded => {
+            // A hidden or minimised window, or a display server that did not
+            // answer in time: nothing to present this frame, but the meshes
+            // re-placed for it land all the same.
+            wgpu::CurrentSurfaceTexture::Occluded | wgpu::CurrentSurfaceTexture::Timeout => {
                 self.flush_mesh_rewrites();
                 return Ok(());
             }
@@ -77,12 +81,18 @@ impl Renderer {
             // did not get, or a surface that stays outdated spins the loop.
             wgpu::CurrentSurfaceTexture::Outdated => {
                 self.flush_mesh_rewrites();
-                {
-                    let _driver = super::pipes::driver_lock();
-                    surface.configure(&self.device, &self.config);
-                }
+                drop(surface);
+                self.configure_surface();
                 #[cfg(not(target_arch = "wasm32"))]
                 std::thread::sleep(std::time::Duration::from_millis(16));
+                return Ok(());
+            }
+            // The driver took the surface away: the next frame makes another.
+            wgpu::CurrentSurfaceTexture::Lost => {
+                self.flush_mesh_rewrites();
+                drop(surface);
+                self.surface.lost();
+                log::warn!("window: the graphics driver lost its picture; making it again");
                 return Ok(());
             }
             other => {
