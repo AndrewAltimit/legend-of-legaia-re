@@ -21,7 +21,8 @@
 //!    Normals are flat face normals from the derivatives of the
 //!    reconstructed view position - the TMDs author normals only on their
 //!    lit rows, and the depth tricks that keep retail's draw order
-//!    (`field_far_bucket_depth` and kin) move clip `z`, never `w`;
+//!    (`field_far_bucket_depth` and kin) move clip `z`, never `w`. The
+//!    depth goes into an `R32Float` target too, which the AO samples read;
 //! 2. **AO** - the Alchemy estimator over a golden-angle spiral at full
 //!    resolution up to a 540-row output (the native 320 x 240 target), half
 //!    above it, times the contact-shadow march toward enhanced lighting's
@@ -37,6 +38,7 @@
 //! the frame is the one it always was. The numbers and the per-sample law
 //! are [`legaia_render_kernels::ssao`], which the browser twin shares.
 
+use super::view_cull::Seen;
 use super::*;
 
 pub use legaia_render_kernels::ssao::SsaoParams;
@@ -44,6 +46,20 @@ pub use legaia_render_kernels::ssao::SsaoParams;
 /// The G-buffer's format: view normal + linear depth.
 pub(crate) const GBUF_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+/// The G-buffer's depth on its own, for the passes that read no normal: the AO
+/// samples are far apart, and each then costs a quarter of the memory.
+const DEPTH_WORD_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+
+fn target(
+    format: wgpu::TextureFormat,
+    blend: Option<wgpu::BlendState>,
+) -> Option<wgpu::ColorTargetState> {
+    Some(wgpu::ColorTargetState {
+        format,
+        blend,
+        write_mask: wgpu::ColorWrites::ALL,
+    })
+}
 
 /// The frame block every SSAO stage reads, and its view-position
 /// reconstruction. Shared by the pre-pass entries (at group 3) and the
@@ -88,6 +104,14 @@ fn ssao_view_pos(f: SsaoFrame, px: vec2<f32>, w: f32) -> vec3<f32> {
 }
 "#;
 
+/// What the pre-pass writes: the G-buffer word, and its depth once more.
+const SSAO_GBUFFER_OUT_WGSL: &str = r#"
+struct GBufferOut {
+    @location(0) word: vec4<f32>,
+    @location(1) depth: f32,
+};
+"#;
+
 /// The pre-pass's G-buffer word for one fragment: the face normal from the
 /// derivatives of the reconstructed view position, turned to face the
 /// camera, and the linear depth. Called ahead of any discard so the
@@ -126,7 +150,7 @@ fn ssao_gbuffer_word(frag: vec4<f32>) -> vec4<f32> {
 /// `VRAM_MESH_SHADER_SRC`.
 const SSAO_PREPASS_VRAM_WGSL: &str = r#"
 @fragment
-fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32> {
+fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBufferOut {
     // affine entry
     let front_facing = packet_facing(in, host_facing);
     let uv_dy = dpdy(in.uv_affine);
@@ -162,14 +186,14 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> @loca
         && ((word >> 15u) & 1u) == 1u {
         discard;
     }
-    return g;
+    return GBufferOut(g, g.w);
 }
 "#;
 
 /// The untextured pre-pass entry: the colour mesh's `fs_main` discards.
 const SSAO_PREPASS_COLOR_WGSL: &str = r#"
 @fragment
-fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) vec4<f32> {
+fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBufferOut {
     let front_facing = host_facing != fill_apart_second(in);
     let g = ssao_gbuffer_word(in.clip_pos);
     if effect_clipped(in.world_pos) {
@@ -188,7 +212,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> @loca
         && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
-    return g;
+    return GBufferOut(g, g.w);
 }
 "#;
 
@@ -198,6 +222,11 @@ pub(crate) const SSAO_PASS_WGSL: &str = r#"
 @group(0) @binding(0) var<uniform> f: SsaoFrame;
 @group(0) @binding(1) var t_gbuf: texture_2d<f32>;
 @group(0) @binding(2) var t_ao: texture_2d<f32>;
+// The G-buffer's depths alone.
+@group(0) @binding(3) var t_depth: texture_2d<f32>;
+// The G-buffer words of the pixels the AO texels stand for (`texel_pixel`),
+// at the AO's size: neighbours there are neighbours in memory.
+@group(0) @binding(4) var t_gsmall: texture_2d<f32>;
 
 struct VOut {
     @builtin(position) pos: vec4<f32>,
@@ -300,10 +329,19 @@ fn texel_pixel(t: vec2<i32>) -> vec2<i32> {
     return clamp(t * d + vec2<i32>(d / 2), vec2<i32>(0), gbuf_dims() - vec2<i32>(1));
 }
 
+struct AoOut {
+    @location(0) ao: vec4<f32>,
+    @location(1) word: vec4<f32>,
+};
+
 @fragment
-fn fs_ao(in: VOut) -> @location(0) vec4<f32> {
+fn fs_ao(in: VOut) -> AoOut {
     let c = texel_pixel(vec2<i32>(in.pos.xy));
     let g = textureLoad(t_gbuf, c, 0);
+    return AoOut(ao_texel(in, c, g), g);
+}
+
+fn ao_texel(in: VOut, c: vec2<i32>, g: vec4<f32>) -> vec4<f32> {
     if (g.w <= 0.0 || ssao_is_actor(g)) {
         return vec4<f32>(1.0);
     }
@@ -320,11 +358,11 @@ fn fs_ao(in: VOut) -> @location(0) vec4<f32> {
     var sum = 0.0;
     for (var i = 0u; i < ns; i = i + 1u) {
         let q = clamp(vec2<i32>(round(pc + sample_offset(i, ns, s) * r)), vec2<i32>(0), hi);
-        let gq = textureLoad(t_gbuf, q, 0);
-        if (gq.w <= 0.0) {
+        let wq = textureLoad(t_depth, q, 0).r;
+        if (wq <= 0.0) {
             continue;
         }
-        let v = ssao_view_pos(f, vec2<f32>(q) + vec2<f32>(0.5), gq.w) - p;
+        let v = ssao_view_pos(f, vec2<f32>(q) + vec2<f32>(0.5), wq) - p;
         sum = sum + occlusion_term(v, n, p.z);
     }
     return vec4<f32>(max(ao_from_sum(sum, ns) * contact_shadow(p, n, s), f.p1.x));
@@ -353,11 +391,11 @@ fn contact_shadow(p: vec3<f32>, n: vec3<f32>, s: f32) -> f32 {
         if (any(px < vec2<i32>(0)) || any(px > hi)) {
             break;
         }
-        let gq = textureLoad(t_gbuf, px, 0);
-        if (gq.w <= 0.0) {
+        let wq = textureLoad(t_depth, px, 0).r;
+        if (wq <= 0.0) {
             continue;
         }
-        hit = max(hit, contact_hit(q.z, gq.w * f.view_k.z) * contact_fade(t));
+        hit = max(hit, contact_hit(q.z, wq * f.view_k.z) * contact_fade(t));
     }
     return contact_from_hit(hit, ndl, strength);
 }
@@ -365,7 +403,7 @@ fn contact_shadow(p: vec3<f32>, n: vec3<f32>, s: f32) -> f32 {
 @fragment
 fn fs_blur(in: VOut) -> @location(0) vec4<f32> {
     let t = vec2<i32>(in.pos.xy);
-    let g0 = textureLoad(t_gbuf, texel_pixel(t), 0);
+    let g0 = textureLoad(t_gsmall, t, 0);
     let a0 = textureLoad(t_ao, t, 0).r;
     if (g0.w <= 0.0 || ssao_is_actor(g0)) {
         return vec4<f32>(a0);
@@ -393,7 +431,7 @@ fn fs_blur(in: VOut) -> @location(0) vec4<f32> {
             continue;
         }
         let tt = clamp(t + axis * k, vec2<i32>(0), hi);
-        let g = textureLoad(t_gbuf, texel_pixel(tt), 0);
+        let g = textureLoad(t_gsmall, tt, 0);
         // An actor texel holds no AO: the ground beside a character's feet
         // averages only its own kind.
         let w = select(blur_weight(f32(k), g0.w, g.w, g0.xyz, g.xyz), 0.0, ssao_is_actor(g));
@@ -431,7 +469,7 @@ fn ao_at(px: vec2<i32>, g: vec4<f32>) -> f32 {
         let t = clamp(i0 + o, vec2<i32>(0), hi);
         let bx = select(1.0 - fr.x, fr.x, o.x == 1);
         let by = select(1.0 - fr.y, fr.y, o.y == 1);
-        let gt = textureLoad(t_gbuf, texel_pixel(t), 0);
+        let gt = textureLoad(t_gsmall, t, 0);
         let w = select(bx * by * blur_weight(0.0, g.w, gt.w, g.xyz, gt.xyz), 0.0, ssao_is_actor(gt))
             + 1e-5 * bx * by;
         sum = sum + four[j] * w;
@@ -459,14 +497,14 @@ fn fs_apply(in: VOut) -> @location(0) vec4<f32> {
 /// the pre-pass entry appended (WGSL declarations are order-free).
 pub(crate) fn prepass_vram_source() -> String {
     format!(
-        "{}\n{SSAO_FRAME_WGSL}\n{SSAO_PREPASS_COMMON_WGSL}\n{SSAO_PREPASS_VRAM_WGSL}",
+        "{}\n{SSAO_FRAME_WGSL}\n{SSAO_GBUFFER_OUT_WGSL}\n{SSAO_PREPASS_COMMON_WGSL}\n{SSAO_PREPASS_VRAM_WGSL}",
         compose_scene_lit_shader(VRAM_MESH_SHADER_SRC)
     )
 }
 
 pub(crate) fn prepass_color_source() -> String {
     format!(
-        "{}\n{SSAO_FRAME_WGSL}\n{SSAO_PREPASS_COMMON_WGSL}\n{SSAO_PREPASS_COLOR_WGSL}",
+        "{}\n{SSAO_FRAME_WGSL}\n{SSAO_GBUFFER_OUT_WGSL}\n{SSAO_PREPASS_COMMON_WGSL}\n{SSAO_PREPASS_COLOR_WGSL}",
         compose_scene_lit_shader(COLOR_MESH_SHADER_SRC)
     )
 }
@@ -494,6 +532,8 @@ struct SsaoTargets {
     size: (u32, u32),
     downscale: u32,
     gbuf_view: wgpu::TextureView,
+    depth_word_view: wgpu::TextureView,
+    gsmall_view: wgpu::TextureView,
     a_view: wgpu::TextureView,
     b_view: wgpu::TextureView,
     /// AO (reads the G-buffer), blur into B (reads A), blur into A (reads
@@ -562,6 +602,8 @@ impl SsaoPass {
                 uniform_entry(wgpu::ShaderStages::FRAGMENT),
                 tex_entry(1),
                 tex_entry(2),
+                tex_entry(3),
+                tex_entry(4),
             ],
         });
         let ubufs: [wgpu::Buffer; 4] = std::array::from_fn(|_| {
@@ -611,11 +653,7 @@ impl SsaoPass {
                     fragment: Some(wgpu::FragmentState {
                         module: &module,
                         entry_point: Some("fs_ssao_prepass"),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: GBUF_FORMAT,
-                            blend: None,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
+                        targets: &[target(GBUF_FORMAT, None), target(DEPTH_WORD_FORMAT, None)],
                         compilation_options: Default::default(),
                     }),
                     primitive: wgpu::PrimitiveState {
@@ -659,47 +697,41 @@ impl SsaoPass {
             bind_group_layouts: &[Some(&pass_bgl)],
             immediate_size: 0,
         });
-        let mut full = |entry: &'static str,
-                        format: wgpu::TextureFormat,
-                        blend: Option<wgpu::BlendState>,
-                        depth: bool| {
-            let (pass_layout, module) = (pass_layout.clone(), module.clone());
-            pipes.defer("ssao pass", move |device, cache| {
-                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("ssao pass"),
-                    layout: Some(&pass_layout),
-                    vertex: wgpu::VertexState {
-                        module: &module,
-                        entry_point: Some("vs_main"),
-                        buffers: &[],
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &module,
-                        entry_point: Some(entry),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format,
-                            blend,
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: wgpu::PrimitiveState::default(),
-                    // The apply draw runs inside the main pass, which carries the
-                    // depth attachment: test nothing, write nothing.
-                    depth_stencil: depth.then_some(wgpu::DepthStencilState {
-                        format: DEPTH_FORMAT,
-                        depth_write_enabled: Some(false),
-                        depth_compare: Some(wgpu::CompareFunction::Always),
-                        stencil: wgpu::StencilState::default(),
-                        bias: wgpu::DepthBiasState::default(),
-                    }),
-                    multisample: wgpu::MultisampleState::default(),
-                    multiview_mask: None,
-                    cache,
+        let mut full =
+            |entry: &'static str, targets: Vec<Option<wgpu::ColorTargetState>>, depth: bool| {
+                let (pass_layout, module) = (pass_layout.clone(), module.clone());
+                pipes.defer("ssao pass", move |device, cache| {
+                    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some("ssao pass"),
+                        layout: Some(&pass_layout),
+                        vertex: wgpu::VertexState {
+                            module: &module,
+                            entry_point: Some("vs_main"),
+                            buffers: &[],
+                            compilation_options: Default::default(),
+                        },
+                        fragment: Some(wgpu::FragmentState {
+                            module: &module,
+                            entry_point: Some(entry),
+                            targets: &targets,
+                            compilation_options: Default::default(),
+                        }),
+                        primitive: wgpu::PrimitiveState::default(),
+                        // The apply draw runs inside the main pass, which carries the
+                        // depth attachment: test nothing, write nothing.
+                        depth_stencil: depth.then_some(wgpu::DepthStencilState {
+                            format: DEPTH_FORMAT,
+                            depth_write_enabled: Some(false),
+                            depth_compare: Some(wgpu::CompareFunction::Always),
+                            stencil: wgpu::StencilState::default(),
+                            bias: wgpu::DepthBiasState::default(),
+                        }),
+                        multisample: wgpu::MultisampleState::default(),
+                        multiview_mask: None,
+                        cache,
+                    })
                 })
-            })
-        };
+            };
         // `framebuffer * ao`, alpha kept.
         let multiply = wgpu::BlendState {
             color: wgpu::BlendComponent {
@@ -716,10 +748,14 @@ impl SsaoPass {
         Self {
             prepass_vram,
             prepass_color,
-            ao: full("fs_ao", AO_FORMAT, None, false),
-            blur: full("fs_blur", AO_FORMAT, None, false),
-            apply: full("fs_apply", view_format, Some(multiply), true),
-            apply_debug: full("fs_apply", view_format, None, true),
+            ao: full(
+                "fs_ao",
+                vec![target(AO_FORMAT, None), target(GBUF_FORMAT, None)],
+                false,
+            ),
+            blur: full("fs_blur", vec![target(AO_FORMAT, None)], false),
+            apply: full("fs_apply", vec![target(view_format, Some(multiply))], true),
+            apply_debug: full("fs_apply", vec![target(view_format, None)], true),
             pass_bgl,
             ubufs,
             prepass_bg,
@@ -754,9 +790,11 @@ impl SsaoPass {
         let d = legaia_render_kernels::ssao::ao_downscale(w, h);
         let (aw, ah) = (w.div_ceil(d), h.div_ceil(d));
         let gbuf_view = tex("ssao g-buffer", w, h, GBUF_FORMAT);
+        let depth_word_view = tex("ssao depth words", w, h, DEPTH_WORD_FORMAT);
+        let gsmall_view = tex("ssao g-buffer at ao size", aw, ah, GBUF_FORMAT);
         let a_view = tex("ssao ao a", aw, ah, AO_FORMAT);
         let b_view = tex("ssao ao b", aw, ah, AO_FORMAT);
-        let bg = |ubuf: &wgpu::Buffer, ao: &wgpu::TextureView| {
+        let bg = |ubuf: &wgpu::Buffer, ao: &wgpu::TextureView, small: &wgpu::TextureView| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ssao pass bg"),
                 layout: &self.pass_bgl,
@@ -773,17 +811,28 @@ impl SsaoPass {
                         binding: 2,
                         resource: wgpu::BindingResource::TextureView(ao),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(&depth_word_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::TextureView(small),
+                    },
                 ],
             })
         };
         self.targets = Some(SsaoTargets {
             size: (w, h),
             downscale: d,
-            // The AO pass reads no AO; B is bound only to fill the slot.
-            bg_ao: bg(&self.ubufs[0], &b_view),
-            bg_h: bg(&self.ubufs[1], &a_view),
-            bg_v: bg(&self.ubufs[2], &b_view),
-            bg_apply: bg(&self.ubufs[3], &a_view),
+            // The AO pass reads no AO and writes the small G-buffer; B and
+            // the full one are bound only to fill the slots.
+            bg_ao: bg(&self.ubufs[0], &b_view, &gbuf_view),
+            bg_h: bg(&self.ubufs[1], &a_view, &gsmall_view),
+            bg_v: bg(&self.ubufs[2], &b_view, &gsmall_view),
+            bg_apply: bg(&self.ubufs[3], &a_view, &gsmall_view),
+            depth_word_view,
+            gsmall_view,
             gbuf_view,
             a_view,
             b_view,
@@ -795,19 +844,23 @@ impl SsaoPass {
         label: &'static str,
         pipeline: &wgpu::RenderPipeline,
         bg: &wgpu::BindGroup,
-        target: &wgpu::TextureView,
+        targets: &[&wgpu::TextureView],
     ) {
-        let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some(label),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target,
+        let attach = |view| {
+            Some(wgpu::RenderPassColorAttachment {
+                view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
                     store: wgpu::StoreOp::Store,
                 },
-            })],
+            })
+        };
+        let targets: Vec<_> = targets.iter().copied().map(attach).collect();
+        let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some(label),
+            color_attachments: &targets,
             depth_stencil_attachment: None,
             occlusion_query_set: None,
             multiview_mask: None,
@@ -961,18 +1014,21 @@ impl Renderer {
         let Some(t) = pass.targets.as_ref() else {
             return;
         };
+        let attach = |view| {
+            Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })
+        };
         {
             let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("ssao prepass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &t.gbuf_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
+                color_attachments: &[attach(&t.gbuf_view), attach(&t.depth_word_view)],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
@@ -995,7 +1051,11 @@ impl Renderer {
             rp.set_bind_group(2, &self.scene_lights_bg, &[]);
             rp.set_bind_group(3, &pass.prepass_bg, &[]);
             rp.set_pipeline(pass.prepass_vram.get(self.look()));
+            let view_cull = self.view_cull();
             for (i, draw) in scene.draws.iter().enumerate() {
+                if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                    continue;
+                }
                 rp.set_bind_group(0, bg, &[(i as u32) * stride]);
                 rp.set_vertex_buffer(0, draw.mesh.vertex_buf.slice(..));
                 rp.set_index_buffer(draw.mesh.index_buf.slice(..), wgpu::IndexFormat::Uint32);
@@ -1005,6 +1065,9 @@ impl Renderer {
                 let color_base = scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
                 rp.set_pipeline(pass.prepass_color.get(self.look()));
                 for (i, draw) in scene.color_draws.iter().enumerate() {
+                    if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                        continue;
+                    }
                     rp.set_bind_group(0, bg, &[(color_base + i as u32) * stride]);
                     rp.set_vertex_buffer(0, draw.mesh.vertex_buf.slice(..));
                     rp.set_index_buffer(draw.mesh.index_buf.slice(..), wgpu::IndexFormat::Uint32);
@@ -1015,9 +1078,15 @@ impl Renderer {
         if !full {
             return;
         }
-        SsaoPass::fullscreen(enc, "ssao pass", &pass.ao, &t.bg_ao, &t.a_view);
-        SsaoPass::fullscreen(enc, "ssao blur pass", &pass.blur, &t.bg_h, &t.b_view);
-        SsaoPass::fullscreen(enc, "ssao blur pass", &pass.blur, &t.bg_v, &t.a_view);
+        SsaoPass::fullscreen(
+            enc,
+            "ssao pass",
+            &pass.ao,
+            &t.bg_ao,
+            &[&t.a_view, &t.gsmall_view],
+        );
+        SsaoPass::fullscreen(enc, "ssao blur pass", &pass.blur, &t.bg_h, &[&t.b_view]);
+        SsaoPass::fullscreen(enc, "ssao blur pass", &pass.blur, &t.bg_v, &[&t.a_view]);
     }
 
     /// Draw the apply triangle into the open main pass: the framebuffer

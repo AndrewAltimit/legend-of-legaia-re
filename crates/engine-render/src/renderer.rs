@@ -59,6 +59,7 @@ mod state;
 pub mod temporal_aa;
 mod upload;
 mod uploaded;
+mod view_cull;
 mod window_overlay;
 mod window_surface;
 pub use window_surface::WINDOW_REFUSED;

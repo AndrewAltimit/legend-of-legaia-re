@@ -509,7 +509,20 @@ pub fn push_draw_prims(
     mvp: &glam::Mat4,
     prims: &[SemiPrim],
 ) {
-    for p in prims {
+    push_seen_draw_prims(list, untextured, draw_index, mvp, prims, |_| true);
+}
+
+/// [`push_draw_prims`] of the primitives `seen` keeps. The rest hold their
+/// order, so leaving out one that reaches no pixel changes no picture.
+pub fn push_seen_draw_prims(
+    list: &mut Vec<BlendListEntry>,
+    untextured: bool,
+    draw_index: u32,
+    mvp: &glam::Mat4,
+    prims: &[SemiPrim],
+    seen: impl Fn(&SemiPrim) -> bool,
+) {
+    for p in prims.iter().filter(|p| seen(p)) {
         list.push(BlendListEntry {
             key: snap_depth_key(p.depth_key(mvp)),
             seq: list.len() as u32,

@@ -1,6 +1,7 @@
 //! The per-frame draw path: [`Renderer::render`], scene/text uniform
 //! staging, and the internal text-quad helpers.
 
+use super::view_cull::Seen;
 use super::*;
 
 mod capture;
@@ -624,10 +625,14 @@ impl Renderer {
                     // stays valid across the whole pass.
                     rp.set_bind_group(2, &self.scene_lights_bg, &[]);
                     let stride = self.uniform_offset_alignment;
+                    let view_cull = self.view_cull();
                     for (i, draw) in scene.draws.iter().enumerate() {
                         if stage_fx == Some(i) {
                             rp.set_pipeline(&self.stage_links.fx);
                             self.bind_stage_keys(&mut rp);
+                        }
+                        if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                            continue;
                         }
                         let off = (i as u32) * stride;
                         rp.set_bind_group(0, bg, &[off]);
@@ -655,6 +660,9 @@ impl Renderer {
                             scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
                         rp.set_pipeline(self.scene_color_mesh_pipeline.get(look));
                         for (i, draw) in scene.color_draws.iter().enumerate() {
+                            if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                                continue;
+                            }
                             let off = (color_base + i as u32) * stride;
                             rp.set_bind_group(0, bg, &[off]);
                             rp.set_vertex_buffer(0, draw.mesh.vertex_buf.slice(..));
@@ -773,6 +781,10 @@ impl Renderer {
                             (w * near[1] / (4u32 << near[2] as u32) as f32).floor()
                         };
                         for (i, draw) in scene.draws.iter().enumerate() {
+                            let seen = view_cull.draw(&draw.mvp, &draw.mesh.bounds);
+                            if seen == Seen::Out {
+                                continue;
+                            }
                             if let Some(mode) = forced(draw.cue) {
                                 psx_blend::push_forced_draw(
                                     &mut list,
@@ -801,12 +813,13 @@ impl Renderer {
                                 continue;
                             }
                             let from = list.len();
-                            psx_blend::push_draw_prims(
+                            psx_blend::push_seen_draw_prims(
                                 &mut list,
                                 false,
                                 i as u32,
                                 &draw.mvp,
                                 draw.mesh.semi_prims(),
+                                |p| view_cull.prim(seen, &draw.mvp, &p.corners),
                             );
                             if let Some(shift) = far_buckets
                                 && order_textured
@@ -819,6 +832,10 @@ impl Renderer {
                             }
                         }
                         for (i, draw) in scene.color_draws.iter().enumerate() {
+                            let seen = view_cull.draw(&draw.mvp, &draw.mesh.bounds);
+                            if seen == Seen::Out {
+                                continue;
+                            }
                             if let Some(mode) = forced(draw.cue) {
                                 psx_blend::push_forced_draw(
                                     &mut list,
@@ -846,12 +863,13 @@ impl Renderer {
                                 );
                                 continue;
                             }
-                            psx_blend::push_draw_prims(
+                            psx_blend::push_seen_draw_prims(
                                 &mut list,
                                 true,
                                 i as u32,
                                 &draw.mvp,
                                 draw.mesh.semi_prims(),
+                                |p| view_cull.prim(seen, &draw.mvp, &p.corners),
                             );
                         }
                         // Staged in draw order: a tie draws the earlier

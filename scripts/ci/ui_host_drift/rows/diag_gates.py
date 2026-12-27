@@ -156,6 +156,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "timestamps every render pass and prints the mean GPU time of each at the end of a profiled run; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FRAME_SIZE",
+        "additive": False,
+        "note": "draws the frame at a named size and magnifies it to the window, so a 4K frame can be timed on a smaller display; adds nothing to it",
+    },
+    {
         "env": "LEGAIA_DIAG_SLOW_CARD",
         "additive": False,
         "note": "every present waits N ms longer, as on a slow graphics card, so Automatic quality acts on a scripted run; what it turns down is the player-facing feature itself",

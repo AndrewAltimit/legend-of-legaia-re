@@ -46,6 +46,8 @@ pass) is the largest single cost of a field frame in the default picture, from a
 thirds of it by card and scene; the lamp shadows are a few percent. In Rim Elm under the Mist
 the frame pass itself costs from one and a half times to twice what it does by day. Drawing
 720 lines instead of 1080 takes the whole frame to about a third.
+`LEGAIA_DIAG_FRAME_SIZE=3840x2160` draws the frame at that size in a window of any size, so a
+4K frame can be timed on a smaller display.
 
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
 The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of

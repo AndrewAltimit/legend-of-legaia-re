@@ -17,7 +17,7 @@ The table is ordered by subject rather than alphabetically. A suggested reading 
 | [`engine.md`](engine.md) | The Rust port: what works, crate layering, the hosts, the fidelity and enhancement settings with their defaults, the legal boundary. |
 | [`boot.md`](boot.md) | Boot sequence; PROT TOC into `0x801C70F0`. |
 | [`asset-loader.md`](asset-loader.md) | LBA resolver + sub-asset chain. |
-| [`renderer.md`](renderer.md) | TMD renderer at `FUN_8002735c` (60 GTE ops). The port adds no culling of its own; it applies retail's visible-tile crop (at retail framing), actor cull and per-primitive rejects, with a clip volume that holds the whole scene (`SCENE_FAR`). |
+| [`renderer.md`](renderer.md) | TMD renderer at `FUN_8002735c` (60 GTE ops). The port adds no draw distance or LOD; it applies retail's visible-tile crop (at retail framing), actor cull and per-primitive rejects, with a clip volume that holds the whole scene (`SCENE_FAR`). |
 | [`renderer-port.md`](renderer-port.md) | The port's wgpu renderer pass by pass: PSX-mode rasterisation, the enhancement passes, the screen-space overlay, VRAM capture, the battle HUD and menu pipelines, the frame profiler. |
 | [`browser-host.md`](browser-host.md) | The browser host module by module: what the wasm bundles (`web-play` + `web-minigames` in both, `web-patcher` + `web-expansion` + `web-viewer` in the tool one) export for the play page, the minigames page, the game-modes page, the viewer pages, the ROM patcher and the expansion workbench. |
 | [`shading.md`](shading.md) | How a pixel gets its colour: texel index -> CLUT read from **VRAM** (not the file) -> `texel * colour / 128` -> depth cue -> blend -> dither. No light source. Why exported palettes look wrong. |

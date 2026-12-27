@@ -183,10 +183,14 @@ exists only to feed the screen-space pass:
    at every pixel. The fragment entries (`fs_ssao_prepass`) repeat the opaque entries'
    discards (effect clip, NCLIP, double-sided copies, the occlusion fade's screen door,
    transparent texels and the STP texels a semi prim defers), so the G-buffer covers
-   exactly the opaque fragments the frame shows. It borrows the main depth target, which
+   exactly the opaque fragments the frame shows. The depth goes into an `R32Float`
+   target as well, because the AO pass reads many pixels far apart and needs only their
+   depth. It borrows the main depth target, which
    the main pass clears again.
 2. **AO** - per pixel, twelve samples on a golden-angle spiral rotated by
-   interleaved gradient noise, scored with the Alchemy estimator and faded to zero at
+   interleaved gradient noise. It also writes the G-buffer word of the pixel each texel
+   stands for into a target of the AO's size, which the blur and the upsample read. The
+   samples are scored with the Alchemy estimator and faded to zero at
    the world radius, so a far wall does not put a halo around a silhouette in front of
    it.
 3. **blur** - one horizontal and one vertical pass, each tap weighted by a

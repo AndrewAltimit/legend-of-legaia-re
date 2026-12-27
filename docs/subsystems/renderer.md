@@ -38,7 +38,7 @@ on the following:
 Affine UVs are unconditional, as in retail ([knobs](#rendering-knobs-what-is-faithful-what-is-a-choice)).
 None of these settings affects the simulation.
 
-The port adds no frustum cull, draw distance or LOD. It drops only what retail
+The port adds no draw distance or LOD. It drops only what retail
 drops: cells outside the visible tile window at retail's framing, culled actors,
 and the per-primitive rejects. The clip volume holds the whole scene
 (`SCENE_FAR`) ([culling](#no-distance-culling-every-loaded-body-is-drawn)).

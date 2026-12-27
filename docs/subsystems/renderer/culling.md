@@ -2,8 +2,9 @@
 
 Part of [the renderer](../renderer.md): no distance culling, stub meshes, back-face culling and the near rejects.
 
-The port adds no culling of its own: no frustum cull, no draw-distance heuristic, no
-LOD. The field draw lists (`field_placement_draws`, `field_terrain_draws`, the ground
+The port hides nothing that retail would show: no draw-distance heuristic and no LOD.
+Outside PSX mode it also skips what cannot reach the picture
+([below](#what-the-port-skips-outside-the-picture)). The field draw lists (`field_placement_draws`, `field_terrain_draws`, the ground
 heightfield, the posed props, the NPCs) are resolved once at scene load; a town is a few
 hundred draws of a few thousand triangles. Only retail's own rules remove geometry:
 
@@ -15,6 +16,20 @@ hundred draws of a few thousand triangles. Only retail's own rules remove geomet
 | Placed-object near reject | Field actor draw walk | [below](#the-placed-object-near-reject) |
 | Per-primitive near reject | Every per-prim handler | [below](#the-per-primitive-near-reject) |
 | GPU polygon-size limit | The GPU itself | [the GPU polygon-size limit](limits.md#the-gpu-polygon-size-limit) |
+
+## What the port skips outside the picture
+
+[`renderer::view_cull`](../../../crates/engine-render/src/renderer/view_cull.rs) drops a
+mesh from the ambient-occlusion pre-pass and the frame pass when all eight corners of its
+box lie outside the same edge of the picture, and does the same for each semi-transparent
+primitive, which would otherwise be sorted and drawn on its own. The GPU would clip all of
+it, so the pixels are the same either way. On a frame with the overworld's bend, which moves
+corners up and down, only the left and right edges and the plane behind the camera are
+tested. PSX mode moves corners in its vertex stage, so it submits everything. The shadow
+pass has its own test, against each light's view.
+
+A map with many semi-transparent primitives gains the most: the sample expansion pack's
+village holds 96,000, of which about a tenth are in the picture.
 
 <a id="the-crop-follows-the-framing"></a>
 
