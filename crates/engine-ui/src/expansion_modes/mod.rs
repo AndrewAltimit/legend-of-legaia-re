@@ -20,11 +20,11 @@
 
 mod binder;
 mod cards;
+pub mod chrome;
 mod duel;
 mod golf;
 mod hunt;
 mod items;
-pub mod light;
 pub mod netplay;
 pub mod party;
 mod poker;
@@ -513,7 +513,10 @@ pub(crate) fn compose(screen: &ModeScreen<'_>) -> Canvas {
             entries,
             cursor,
             error,
-        } => picker(&mut c, heading, entries, cursor, error),
+        } => {
+            picker(&mut c, heading, entries, cursor, error);
+            c = c.in_chrome();
+        }
         ModeScreen::Playing {
             mode,
             log,

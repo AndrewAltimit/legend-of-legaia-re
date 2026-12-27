@@ -647,14 +647,16 @@ impl RulesSetup {
     pub fn help(&self) -> String {
         match self.overlay {
             Some(SetupOverlay::Sources { cursor: 0 }) => {
-                return "Start a fresh game, with nothing carried.".into();
+                return "Starts a new game and keeps nothing from a save.".into();
             }
             Some(SetupOverlay::Sources { cursor }) => {
                 let (at, cycle) = self
                     .ng_sources
                     .get(cursor - 1)
                     .map_or(("", 1), |s| (s.label.as_str(), s.cycle.saturating_add(1)));
-                return format!("{at}: starts New Game+ cycle {cycle}. Foes grow with the cycle.");
+                return format!(
+                    "{at}: starts New Game+ cycle {cycle}. Monsters get stronger each cycle."
+                );
             }
             Some(SetupOverlay::Confirm { .. }) => {
                 return "The run's saves keep these rules.".into();
@@ -680,12 +682,12 @@ impl RulesSetup {
             }
             SetupRow::Head(b) => b.help().into(),
             SetupRow::NgPlus => match self.rules.ng_plus {
-                _ if self.ng_sources.is_empty() => "No save on a card to carry from.".into(),
+                _ if self.ng_sources.is_empty() => "There is no save on the memory card to continue from.".into(),
                 Some(n) if self.rules.mode == RunMode::BossRush => format!(
                     "Cycle {}: a Boss Rush seats its own party, so only the tougher foes carry.",
                     n.cycle
                 ),
-                None => "Replay a save's party; foes scale up. Confirm lists the saves.".into(),
+                None => "Play again with a save's party against stronger monsters. Confirm lists the saves.".into(),
                 Some(n) => {
                     let from = self.ng_source.and_then(|i| self.ng_sources.get(i));
                     let at = from.map_or_else(String::new, |s| format!(" from {}", s.label));

@@ -1664,7 +1664,9 @@ pub(super) fn panel_help(help: &str, reason: Option<&str>) -> String {
 /// A run's own row's help: the launcher's, with what the value is to the run
 /// (`note`) in place of what it is to a new game.
 fn run_row_help(help: &str, note: &str) -> String {
-    let help = help.split(" For new games.").next().unwrap_or(help);
+    let help = help
+        .strip_suffix(crate::launcher::NEW_GAMES)
+        .map_or(help, str::trim_end);
     format!("{help} {note}")
 }
 
@@ -1896,13 +1898,13 @@ mod tests {
         for row in SETTINGS_ROWS {
             assert_eq!(
                 row.run_setting().is_some(),
-                row.help().contains("For new games."),
+                row.help().ends_with(crate::launcher::NEW_GAMES),
                 "{row:?}"
             );
         }
         assert_eq!(
             run_row_help(OptionRow::ExpRate.help(), "This run."),
-            "Multiplies the experience every monster gives; 1x is the original. This run."
+            "Multiplies the experience from every monster. This run."
         );
     }
 

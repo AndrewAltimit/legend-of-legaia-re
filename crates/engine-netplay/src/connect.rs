@@ -9,9 +9,9 @@
 
 use legaia_engine_system::pad::PadButton;
 use legaia_engine_ui::expansion_modes::netplay::NetMenuRow;
-use legaia_engine_ui::prompt_words::prompt_words;
+use legaia_engine_ui::prompt_words::{ARROWS, prompt_words};
 use legaia_netplay::DEFAULT_PORT;
-use legaia_netplay::protocol::{MAX_NAME_LEN, RoomCode};
+use legaia_netplay::protocol::{MAX_NAME_LEN, ROOM_CODE_ALPHABET, RoomCode};
 
 /// A typed field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,6 +21,9 @@ pub enum Field {
     Room,
     Name,
 }
+
+/// Characters of a value a row holds beside its label.
+const VALUE_CHARS: usize = 14;
 
 /// The menu's rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,13 +103,28 @@ impl ConnectMenu {
         self.cursor
     }
 
-    /// One frame of pad edges. Ignored while a field is being typed (the
-    /// host routes keys to [`Self::type_text`] then).
+    /// One frame of pad edges. While a field is being typed the host routes
+    /// the keyboard to [`Self::type_text`], so these edges are a
+    /// controller's, and it types with them ([`Self::pad_type`]).
     pub fn step(&mut self, pressed: u16) -> Option<ConnectAction> {
+        let hit = |b: PadButton| pressed & b.mask() != 0;
         if self.editing.is_some() {
+            if hit(PadButton::Cross) || hit(PadButton::Start) {
+                self.commit();
+            } else if hit(PadButton::Circle) {
+                self.cancel_edit();
+            } else if hit(PadButton::Left) {
+                self.backspace();
+            } else if hit(PadButton::Right) {
+                self.pad_type(0);
+            } else if hit(PadButton::Up) {
+                self.pad_type(1);
+            } else if hit(PadButton::Down) {
+                self.pad_type(-1);
+            }
             return None;
         }
-        let hit = |b: PadButton| pressed & b.mask() != 0;
+        self.notice = self.notice.take().filter(|_| pressed == 0);
         let rows = self.rows();
         self.cursor = self.cursor.min(rows.len() - 1);
         if hit(PadButton::Circle) || hit(PadButton::Triangle) {
@@ -157,11 +175,11 @@ impl ConnectMenu {
 
     fn join(&mut self) -> Option<ConnectAction> {
         if self.address.trim().is_empty() {
-            self.notice = Some("Type the host's address first".into());
+            self.notice = Some("Type the host's address in Address first".into());
             return None;
         }
         let Some(room) = RoomCode::parse(&self.room) else {
-            self.notice = Some("A room code is six letters and digits".into());
+            self.notice = Some("Type the host's six-character code in Room code".into());
             return None;
         };
         let addr = match self.address.trim() {
@@ -173,6 +191,42 @@ impl ConnectMenu {
             room,
             name: self.player_name(),
         })
+    }
+
+    /// Typing with a controller: `0` adds a character, `1` and `-1` change
+    /// the last one to the next or the previous the field takes.
+    fn pad_type(&mut self, dir: i32) {
+        let Some((field, v)) = self.editing.as_mut() else {
+            return;
+        };
+        let set: Vec<char> = match field {
+            Field::Port => "0123456789".chars().collect(),
+            Field::Address => "0123456789.:-abcdefghijklmnopqrstuvwxyz".chars().collect(),
+            Field::Room => ROOM_CODE_ALPHABET.iter().map(|&b| b as char).collect(),
+            Field::Name => ('A'..='Z')
+                .chain('a'..='z')
+                .chain('0'..='9')
+                .chain([' '])
+                .collect(),
+        };
+        let last = if dir == 0 { None } else { v.pop() };
+        let next = match last {
+            None => set[0],
+            Some(c) => {
+                let at = set.iter().position(|&s| s == c).unwrap_or(0) as i32;
+                set[(at + dir).rem_euclid(set.len() as i32) as usize]
+            }
+        };
+        self.type_text(&next.to_string());
+    }
+
+    /// The footer while a field is typed, for the device used last.
+    pub fn typing_keys(&self) -> &'static str {
+        if prompt_words(ARROWS) == ARROWS {
+            "Enter done  Esc cancel"
+        } else {
+            "Up/Down change  Right add  Left delete  Cross done"
+        }
     }
 
     /// Typed characters into the field being edited.
@@ -211,7 +265,7 @@ impl ConnectMenu {
         match field {
             Field::Port => match v.parse::<u16>() {
                 Ok(p) if p > 0 => self.port = p,
-                _ => self.notice = Some("A port is a number from 1 to 65535".into()),
+                _ => self.notice = Some("Port not changed: use a number from 1 to 65535".into()),
             },
             Field::Address => self.address = v,
             Field::Room => self.room = v,
@@ -231,21 +285,33 @@ impl ConnectMenu {
             value,
             enabled: true,
         };
-        let show = |v: &str, empty: &str| {
-            Some(if v.is_empty() {
-                empty.to_string()
+        // The field being typed shows its text where it will stand. A long
+        // value keeps its end, which is the part being typed.
+        let show = |f: Field, v: &str| {
+            let typed = self.editing.as_ref().filter(|(e, _)| *e == f);
+            let v = match typed {
+                Some((_, t)) => format!("{t}_"),
+                None if v.is_empty() => "type...".to_string(),
+                None => v.to_string(),
+            };
+            let n = v.chars().count();
+            Some(if n > VALUE_CHARS {
+                format!(
+                    "..{}",
+                    v.chars().skip(n + 2 - VALUE_CHARS).collect::<String>()
+                )
             } else {
-                v.to_string()
+                v
             })
         };
         self.rows()
             .into_iter()
             .map(|r| match r {
-                Row::HostPort => row("Host on port", Some(self.port.to_string())),
+                Row::HostPort => row("Host on port", show(Field::Port, &self.port.to_string())),
                 Row::Host => row("Host a room", None),
-                Row::Address => row("Address", show(&self.address, "type...")),
-                Row::Room => row("Room code", show(&self.room, "type...")),
-                Row::Name => row("Name", show(&self.name, "type...")),
+                Row::Address => row("Address", show(Field::Address, &self.address)),
+                Row::Room => row("Room code", show(Field::Room, &self.room)),
+                Row::Name => row("Name", show(Field::Name, &self.name)),
                 Row::Join => row("Join", None),
                 Row::Close => row("Close", None),
             })
@@ -256,11 +322,11 @@ impl ConnectMenu {
     pub fn hints(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.can_host {
-            out.push("Host: others join at this machine's address.".to_string());
+            out.push("Host a room: then share its address and code.".to_string());
         }
-        out.push("Join: the host's address and room code.".to_string());
+        out.push("Join: type the host's address and code first.".to_string());
         out.push(prompt_words(
-            "Cross on a field types; Enter keeps the text.",
+            "Cross starts typing in a field. Enter ends it.",
         ));
         if let Some(v) = &self.release {
             out.push(format!("Version {v}"));
@@ -275,6 +341,56 @@ mod tests {
 
     fn press(m: &mut ConnectMenu, b: PadButton) -> Option<ConnectAction> {
         m.step(b.mask())
+    }
+
+    /// A player with a controller alone can fill every field in, and leave
+    /// one again.
+    #[test]
+    fn a_controller_types_a_field() {
+        let mut m = ConnectMenu::new(true, "");
+        press(&mut m, PadButton::Down);
+        press(&mut m, PadButton::Cross);
+        assert!(m.editing.is_some());
+        press(&mut m, PadButton::Right);
+        press(&mut m, PadButton::Up);
+        press(&mut m, PadButton::Right);
+        press(&mut m, PadButton::Down);
+        press(&mut m, PadButton::Cross);
+        assert_eq!(m.address, "1z");
+        press(&mut m, PadButton::Cross);
+        press(&mut m, PadButton::Left);
+        press(&mut m, PadButton::Circle);
+        assert_eq!((m.address.as_str(), m.editing.is_none()), ("1z", true));
+        // A full code keeps its six characters.
+        press(&mut m, PadButton::Down);
+        press(&mut m, PadButton::Cross);
+        for _ in 0..8 {
+            press(&mut m, PadButton::Right);
+        }
+        press(&mut m, PadButton::Up);
+        press(&mut m, PadButton::Start);
+        assert!(RoomCode::parse(&m.room).is_some(), "{}", m.room);
+    }
+
+    #[test]
+    fn a_long_value_keeps_its_end_and_a_typed_one_shows_in_its_row() {
+        let mut m = ConnectMenu::new(false, "");
+        m.address = "legaia.example.org:7462".into();
+        let shown = |m: &ConnectMenu| m.menu_rows()[0].value.clone().unwrap();
+        assert_eq!(shown(&m), "..ple.org:7462");
+        press(&mut m, PadButton::Cross);
+        m.type_text("1");
+        assert_eq!(shown(&m), "..e.org:74621_");
+    }
+
+    /// A hint that wraps pushes the first one off the screen's five lines.
+    #[test]
+    fn every_hint_fits_one_line() {
+        let mut m = ConnectMenu::new(true, "Noa");
+        m.release = Some("1.29.0".to_string());
+        for h in m.hints() {
+            assert!(h.len() <= 48, "{h}");
+        }
     }
 
     #[test]

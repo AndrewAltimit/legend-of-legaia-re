@@ -601,7 +601,7 @@ fn compose(card: &PartyCard) -> Canvas {
             );
         }
     }
-    c
+    c.in_chrome()
 }
 
 /// A player's name on the podium; the reader's own says so.

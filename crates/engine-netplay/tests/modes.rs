@@ -196,11 +196,20 @@ fn a_desync_is_caught_and_sends_everyone_back_to_the_lobby() {
     for p in &room.peers {
         assert!(p.world.expansion.mode_seat.is_none(), "the seat is closed");
     }
-    let noted = |i: usize| room.peers[i].net.chat.iter().any(|l| l.contains("Desync"));
+    let noted = |i: usize| {
+        room.peers[i]
+            .net
+            .chat
+            .iter()
+            .any(|l| l.contains("stopped matching"))
+    };
     assert!(noted(0) || noted(1), "the desync is reported");
     let n = room.peers[0].net.notice.clone().unwrap_or_default()
         + &room.peers[1].net.notice.clone().unwrap_or_default();
-    assert!(n.contains("Desync") || n.contains("ended the game"), "{n}");
+    assert!(
+        n.contains("stopped matching") || n.contains("ended the game"),
+        "{n}"
+    );
     // The room can start again.
     room.start("builtin-golf");
 }

@@ -26,23 +26,23 @@ impl PlayWindowApp {
     }
 
     /// The Multiplayer screen's and the game-mode picker's labels in the
-    /// light palette, in stage pixels: empty on a dark chrome, where the HUD
+    /// light theme, in stage pixels: empty on a dark chrome, where the HUD
     /// pass draws them as the page does. They ride the chrome pass, under
     /// the `F12` panel and the notice lines.
     fn light_menu_texts(&self) -> Vec<TextDraw> {
-        use legaia_engine_ui::expansion_modes::light::light_texts;
+        use legaia_engine_ui::expansion_modes::chrome::recolour_texts;
         let mut out = Vec::new();
         if let Some(light) = self.light_mode_picker() {
             let mut t = legaia_engine_screens::expansion_modes::pack_mode_stage_texts(
                 &self.session.host.world,
                 &self.font,
             );
-            light_texts(&mut t, &light);
+            recolour_texts(&mut t, &light);
             out.extend(t);
         }
         if let Some(light) = self.light_multiplayer_screen() {
             let mut t = self.netplay_stage_texts();
-            light_texts(&mut t, &light);
+            recolour_texts(&mut t, &light);
             out.extend(t);
         }
         out

@@ -731,7 +731,7 @@ const FIRST_RUN_HELP: &str = "Pick your disc image (.bin or .cue), translated or
 /// relocation map: the help box's short form of
 /// [`legaia_prot::DiscVersion::support_note`].
 const EXPERIMENTAL_DISC_NOTE: &str =
-    "Experimental: the disc's own language and battle rewards, at the USA disc's pace.";
+    "Experimental: plays in the disc's own language, at the USA disc's speed.";
 
 /// The colour legend the first run's *Choose disc* help ends on, in the ink
 /// it names: the option list marks a value the original game does not have
@@ -1764,7 +1764,10 @@ impl LauncherApp {
                             self.packs = find_packs();
                         }
                         Ok(None) => {}
-                        Err(e) => msg.push((format!("Playing it from where it is: {e}"), DIM)),
+                        Err(e) => msg.push((
+                            format!("Not installed, so it plays from where it is: {e}"),
+                            DIM,
+                        )),
                     }
                 }
                 if info.warnings > 0 {
@@ -1810,10 +1813,7 @@ impl LauncherApp {
     fn clear_expansion(&mut self) {
         if !self.settings.enabled_packs().is_empty() {
             self.apply_pack_set(Vec::new());
-            self.status = Some(vec![(
-                "No expansion pack: the game as it shipped.".into(),
-                DIM,
-            )]);
+            self.status = Some(vec![("No expansion pack is on.".into(), DIM)]);
             if self.panel == Panel::Mods {
                 self.build_recent();
             }
@@ -2240,10 +2240,7 @@ impl LauncherApp {
             .map(|r| r.order.clone());
         lines.push(RecentLine::Heading("Expansion packs on"));
         if enabled.is_empty() {
-            row(
-                RecentEntry::note("None: the game as it shipped."),
-                &mut lines,
-            );
+            row(RecentEntry::note("None: play without a pack."), &mut lines);
         }
         for (i, path) in enabled.iter().enumerate() {
             let info = launcher::inspect_expansion(path);

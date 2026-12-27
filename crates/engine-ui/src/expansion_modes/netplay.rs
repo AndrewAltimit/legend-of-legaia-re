@@ -50,6 +50,8 @@ pub struct NetScreen<'a> {
     pub chat: &'a [String],
     /// A chat line being typed.
     pub draft: Option<&'a str>,
+    /// The footer while [`Self::draft`] is typed.
+    pub draft_keys: &'a str,
     /// The last error or notice (a desync, a refused join).
     pub notice: Option<&'a str>,
 }
@@ -106,7 +108,7 @@ fn compose_hunt(h: &NetHuntHud<'_>) -> Canvas {
     let mut c = Canvas::default();
     let (x, y, w) = (STAGE_W - 150, NET_PANEL_TOP, 146);
     let lines = 4 + i32::from(h.last.is_some());
-    c.panel(x, y, w, lines * 12 + 6, [10, 14, 24, 200], ink::HIGHLIGHT);
+    c.panel(x, y, w, lines * 12 + 6, GLASS, ink::HIGHLIGHT);
     let rows = [
         (format!("Prop hunt - round {}", h.round + 1), pen::GOLD),
         (format!("{} {}s", h.phase, h.seconds), pen::WHITE),
@@ -118,7 +120,7 @@ fn compose_hunt(h: &NetHuntHud<'_>) -> Canvas {
         c.text_in(text, x + 4, y + 1 + 12 * i as i32, w - 8, ink_, Align::Left);
     }
     footer(&mut c, h.hint);
-    c
+    c.in_chrome()
 }
 
 /// Quick reactions ("* Noa cheers") floating over a networked game: a
@@ -142,6 +144,9 @@ pub fn net_reaction_strings(reactions: &[(String, u32)]) -> Vec<String> {
         .collect()
 }
 
+/// The plate of a panel over the field, translucent.
+const GLASS: [u8; 4] = [15, 17, 21, 200];
+
 /// Frames a quick reaction floats.
 pub const REACTION_FRAMES: u32 = 150;
 
@@ -160,10 +165,10 @@ fn compose_reactions(reactions: &[(String, u32)]) -> Canvas {
         } else {
             210
         };
-        c.panel(x, y, w, 15, [40, 26, 74, alpha], [228, 76, 160, 255]);
+        c.panel(x, y, w, 15, [15, 17, 21, alpha], ink::HIGHLIGHT);
         c.text(text.clone(), x + 4, y, pen::GOLD);
     }
-    c
+    c.in_chrome()
 }
 
 /// The room screen's flat prims, in stage pixels.
@@ -220,6 +225,9 @@ fn player_state(p: &NetPlayerRow) -> &'static str {
         _ => "Not ready",
     }
 }
+
+/// The footer while a chat line is typed.
+pub const CHAT_KEYS: &str = "Enter send  Esc cancel";
 
 /// The players box's line before anyone is in a room.
 const NO_PLAYERS: &str = "Not in a room yet";
@@ -283,7 +291,7 @@ fn compose_screen(s: &NetScreen<'_>) -> Canvas {
                 v.clone(),
                 mx + mw - 6,
                 ry,
-                if on { pen::GOLD } else { pen::DIM },
+                if on { pen::WHITE } else { pen::DIM },
             );
         }
     }
@@ -292,8 +300,15 @@ fn compose_screen(s: &NetScreen<'_>) -> Canvas {
     // (the seven rows before a room) takes a line from the chat rather than
     // losing its last row under the chat's panel.
     let columns_end = y + 2 + ph.max(mh);
-    // A notice has a line of its own between the columns and the chat.
-    let notice_h = if s.notice.is_some() { LINE + 2 } else { 0 };
+    // A notice has lines of its own between the columns and the chat.
+    let notice: Vec<String> = s
+        .notice
+        .map(|n| wrap(n, SCREEN_CHAT_CHARS).into_iter().take(2).collect())
+        .unwrap_or_default();
+    let notice_h = match notice.len() as i32 {
+        0 => 0,
+        n => n * LINE + 2,
+    };
     let rows = screen_chat_rows(columns_end + notice_h);
     let cy = STAGE_H - 17 - (rows as i32 + 1) * LINE - 6;
     c.panel(
@@ -315,18 +330,23 @@ fn compose_screen(s: &NetScreen<'_>) -> Canvas {
         None => String::new(),
     };
     c.text(draft, 10, cy + 1 + rows as i32 * LINE, pen::GOLD);
-    if let Some(n) = s.notice {
-        c.text_centre(n, STAGE_W / 2, cy - LINE - 1, pen::RED);
+    for (i, n) in notice.iter().rev().enumerate() {
+        c.text_centre(
+            n.clone(),
+            STAGE_W / 2,
+            cy - (i as i32 + 1) * LINE - 1,
+            pen::RED,
+        );
     }
     footer(
         &mut c,
         if s.draft.is_some() {
-            "Enter send  Esc cancel"
+            s.draft_keys
         } else {
             "Arrows change  Cross use  Circle close"
         },
     );
-    c
+    c.in_chrome()
 }
 
 /// Chat lines the room screen shows under columns that end at stage row
@@ -380,7 +400,7 @@ fn compose_panel(p: &NetPanel<'_>) -> Canvas {
     let lines = p.players.len() + chat.len() + notice.len() + 1;
     let (w, x, y) = (128, STAGE_W - 132, NET_PANEL_TOP);
     let h = lines as i32 * 12 + 6;
-    c.panel(x, y, w, h, [10, 14, 24, 200], ink::PANEL_EDGE);
+    c.panel(x, y, w, h, GLASS, ink::PANEL_EDGE);
     c.text(clip(p.title, PANEL_CHARS), x + 4, y + 1, pen::GOLD);
     let mut ry = y + 1 + 12;
     for pl in p.players {
@@ -403,7 +423,7 @@ fn compose_panel(p: &NetPanel<'_>) -> Canvas {
         c.text(n, x + 4, ry, pen::RED);
         ry += 12;
     }
-    c
+    c.in_chrome()
 }
 
 #[cfg(test)]
@@ -446,6 +466,7 @@ mod tests {
             cursor: 0,
             chat: &chat,
             draft: Some("hel"),
+            draft_keys: CHAT_KEYS,
             notice: Some("Desync at frame 120"),
         };
         let strings = net_screen_strings(&s);
@@ -497,6 +518,7 @@ mod tests {
             cursor: 0,
             chat: &hints,
             draft: None,
+            draft_keys: CHAT_KEYS,
             notice: None,
         };
         let c = compose_screen(&s);
@@ -539,12 +561,13 @@ mod tests {
             cursor: 1,
             chat: &[],
             draft: None,
-            notice: Some("Everyone seated must be ready first"),
+            draft_keys: CHAT_KEYS,
+            notice: Some("Every player must choose Ready first"),
         });
         let y = c
             .labels
             .iter()
-            .find(|l| l.text.starts_with("Everyone"))
+            .find(|l| l.text.starts_with("Every player"))
             .expect("the notice is drawn")
             .y;
         // No panel's frame runs through the notice's line.

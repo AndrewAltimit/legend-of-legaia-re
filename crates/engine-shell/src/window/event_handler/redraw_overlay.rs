@@ -850,9 +850,9 @@ impl PlayWindowApp {
         // The game-mode picker follows a light window chrome, as the
         // Multiplayer screen below does (`light_mode_picker`).
         if let Some(light) = self.light_mode_picker() {
-            use legaia_engine_ui::expansion_modes::light::light_prims;
-            light_prims(&mut under, &light);
-            light_prims(&mut over, &light);
+            use legaia_engine_ui::expansion_modes::chrome::recolour_prims;
+            recolour_prims(&mut under, &light);
+            recolour_prims(&mut over, &light);
         }
         // The Multiplayer screen, when it owns the frame, is opaque and covers
         // the stage: the scene's own layers have nothing to show under it,

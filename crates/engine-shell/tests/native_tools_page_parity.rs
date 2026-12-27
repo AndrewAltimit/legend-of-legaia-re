@@ -329,10 +329,7 @@ fn a_dropped_pack_loads_mid_session_and_its_maps_are_on_the_scenes_page() {
     w.display_frame(0, 30);
     if w.session().host.world.expansion_cutscene_active() {
         w.drop_file(&links);
-        assert_eq!(
-            w.notice(),
-            Some("Pack not loaded: wait for the scene to settle")
-        );
+        assert_eq!(w.notice(), Some("Pack not loaded: try again in a moment"));
     }
     // A map the player stands on with nothing playing: the first of the
     // pack's maps that arrives quiet.
@@ -352,7 +349,7 @@ fn a_dropped_pack_loads_mid_session_and_its_maps_are_on_the_scenes_page() {
     w.drop_file(&links);
     assert_eq!(
         w.notice(),
-        Some("Pack not loaded: walk off this pack's map first")
+        Some("Pack not loaded: leave this pack's map first")
     );
     assert_eq!(
         w.session()

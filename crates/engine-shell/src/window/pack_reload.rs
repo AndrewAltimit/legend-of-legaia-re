@@ -170,7 +170,7 @@ impl PlayWindowApp {
     /// Returns the notice line's text.
     pub(in crate::window) fn switch_expansion_pack(&mut self, path: &Path) -> String {
         let Some(pack_path) = crate::launcher::expansion_pack_path(path) else {
-            return format!("Not an expansion pack: {}", file_label(path));
+            return format!("{} is not an expansion pack", file_label(path));
         };
         let situation = self.quick_save_situation();
         if let Some(why) = legaia_engine_session::quick_save::dropped_save_refusal(&situation) {
@@ -188,12 +188,12 @@ impl PlayWindowApp {
         };
         let seat = self.session.host.expansion_reload_seat();
         if matches!(seat, ExpansionReloadSeat::Busy { .. }) {
-            return "Pack not loaded: wait for the scene to settle".to_string();
+            return "Pack not loaded: try again in a moment".to_string();
         }
         if let ExpansionReloadSeat::Field { map, .. } = seat {
             let carries = launch.load().is_ok_and(|p| p.maps.contains_key(&map));
             if !carries {
-                return "Pack not loaded: walk off this pack's map first".to_string();
+                return "Pack not loaded: leave this pack's map first".to_string();
             }
         }
         let outcome = self.activate_launch(&launch);
@@ -202,7 +202,7 @@ impl PlayWindowApp {
             self.pack_reload = Some(PackReload::new(launch));
             self.scenes_page.pack_maps_changed();
             self.tools_page.forget_packs();
-            return format!("Pack loaded: {pack} (its maps: Scenes page)");
+            return format!("Pack loaded: {pack}. Its maps are on the Scenes page");
         }
         pack_reload_notice(&outcome)
     }
@@ -217,7 +217,7 @@ impl PlayWindowApp {
     /// notice line's text.
     pub(in crate::window) fn disable_expansion_pack(&mut self) -> String {
         if self.session.host.world.expansion.pack.is_none() {
-            return "No pack is playing: the game as it shipped.".to_string();
+            return "No expansion pack is on.".to_string();
         }
         let situation = self.quick_save_situation();
         if let Some(why) = legaia_engine_session::quick_save::dropped_save_refusal(&situation) {
@@ -229,10 +229,10 @@ impl PlayWindowApp {
         match self.session.host.expansion_reload_seat() {
             ExpansionReloadSeat::OffPack => {}
             ExpansionReloadSeat::Busy { .. } => {
-                return "Pack not turned off: wait for the scene to settle".to_string();
+                return "Pack not turned off: try again in a moment".to_string();
             }
             ExpansionReloadSeat::Field { .. } => {
-                return "Pack not turned off: walk off this pack's map first".to_string();
+                return "Pack not turned off: leave this pack's map first".to_string();
             }
         }
         if let Some(why) = party_change(self.boot_party.as_ref(), &Default::default()) {
@@ -243,7 +243,7 @@ impl PlayWindowApp {
         self.pack_reload = None;
         self.scenes_page.pack_maps_changed();
         self.tools_page.forget_packs();
-        "Pack off: the game as it shipped. The pack's progress stays in your saves.".to_string()
+        "Pack off. Your progress in it stays in your saves.".to_string()
     }
 
     /// The one path a pack goes in by while the game runs (`End`, a watched
@@ -319,7 +319,7 @@ fn party_change(
             .unwrap_or_else(|| "the original party".into())
     };
     Some(format!(
-        "the party changes ({} -> {}); quit and start again to play it",
+        "the party changes from {} to {}. Quit and start the game again",
         line(booted),
         line(next)
     ))

@@ -6,7 +6,7 @@
 use legaia_engine_core::world::World;
 use legaia_engine_ui::TextDraw;
 use legaia_engine_ui::expansion_modes::netplay::{
-    NetHuntHud, NetPanel, NetScreen, net_hunt_prims, net_hunt_strings, net_hunt_texts,
+    CHAT_KEYS, NetHuntHud, NetPanel, NetScreen, net_hunt_prims, net_hunt_strings, net_hunt_texts,
     net_panel_prims, net_panel_strings, net_panel_texts, net_screen_prims, net_screen_strings,
     net_screen_texts,
 };
@@ -97,6 +97,7 @@ fn with_overlay<R>(
                 cursor: net.cursor(),
                 chat: &net.chat,
                 draft: net.draft.as_deref(),
+                draft_keys: CHAT_KEYS,
                 notice: net.notice.as_deref(),
             })
         }
@@ -195,6 +196,7 @@ fn with_connect<R>(menu: &crate::connect::ConnectMenu, f: impl FnOnce(&NetScreen
         cursor: menu.cursor(),
         chat: &hints,
         draft: menu.editing.as_ref().map(|(_, v)| v.as_str()),
+        draft_keys: menu.typing_keys(),
         notice: menu.notice.as_deref(),
     })
 }

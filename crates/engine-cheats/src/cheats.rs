@@ -624,7 +624,8 @@ impl WorldCheats for World {
             }
             PlayerCheat::MaxAp => match self.cheat_max_ap() {
                 0 => "no party members".to_string(),
-                n => format!("AP full for {n} member(s)."),
+                1 => "AP filled for 1 member.".to_string(),
+                n => format!("AP filled for {n} members."),
             },
             PlayerCheat::GrantSeru(level) => {
                 let got = self.cheat_grant_seru(*level);
@@ -848,19 +849,21 @@ pub enum CheatControl {
 /// with no hover text (the window's `F12` Cheats page).
 pub fn cheat_help(key: &str) -> &'static str {
     match key {
-        "level" => "Every party member to this level, with each one's own retail growth.",
-        "restore" => "HP and MP refilled and the fallen revived, in battle too.",
-        "max-ap" => "Every member's AP (Spirit) gauge full.",
-        "seru" => "Every Seru spell learned, at this level.",
-        "arts" => "Every art in each member's list learned.",
-        "max-items" => "Every held item and usable consumable to 99.",
-        "gold" => "The gold purse set to this amount.",
-        "coins" => "The casino coin bank set to this amount.",
-        "fishing" => "The points the fishing prize counters take, set to this amount.",
-        "item" => "Pick an item with Left / Right; each press adds one.",
-        "encounters" => "Random encounters off; story and boss fights still happen.",
+        "level" => "Sets every party member to this level, with the stats they would have at it.",
+        "restore" => "Fills HP and MP and revives fallen members, also in battle.",
+        "max-ap" => "Fills every member's AP.",
+        "seru" => "Teaches every member every Seru spell, at this spell level.",
+        "arts" => "Teaches every member all of their arts.",
+        "max-items" => "Sets every item you have, and every item you can use, to 99.",
+        "gold" => "Sets your gold to this amount.",
+        "coins" => "Sets your casino coins to this amount.",
+        "fishing" => {
+            "Sets your fishing points to this amount. Spend them at the fishing prize counters."
+        }
+        "item" => "Left / Right chooses an item. Each press adds one.",
+        "encounters" => "No random battles. Story and boss battles still happen.",
         "noclip" => "Walk through walls, people and props. Doors still open.",
-        "travel" => "With a pack: the Journal's Travel page lists every map.",
+        "travel" => "With an expansion pack, the Journal's Travel page lists every map.",
         _ => "",
     }
 }
@@ -1118,7 +1121,7 @@ mod tests {
         );
         assert_eq!(
             w.apply_cheat(&PlayerCheat::MaxAp, None),
-            "AP full for 3 member(s)."
+            "AP filled for 3 members."
         );
         let mut hurt = w.party.roster.members[1].hp_mp_sp();
         hurt.hp_cur = 1;
