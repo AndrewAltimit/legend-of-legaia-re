@@ -747,6 +747,10 @@ Played from `korb3_field_walk` with the walk film's own script and pad (recordin
 same frame. The state's ring has `438..447`. With this anchor, `korb3_p2_2` is `7` above the level
 of its recording, and the CD read of `korb3`'s BGM swap goes past the `0x1FE` limit.
 
+The [rand films](#the-rand-ratchet) run without an anchor too. With it, `korout_field_door_hop`
+agrees for `77` of `142` entries and `stone_field_route_walk` for `83` of `100`; without it both
+agree to their end.
+
 The sound films run with the anchor. `field-sound-films.py --play-cost` runs them with the cost of
 normal play. Use it with `--propose` and not with `--check`, because the committed sound baselines
 come from runs with the anchor. For the door and cutscene films, the cost of normal play is closer
@@ -811,10 +815,7 @@ counts none, because retail's slot is silent then. Two films show this:
 With `field_cost_counted_paths` (on) the shadow is seated on the state's sequence itself and
 follows the slot through parks, latches, commits and replays, so neither rule above applies.
 
-`LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the state's score to the film's end. With the second-lowest
-sample as anchor, counting the notes improves or keeps the result of every film on the `rand()`
-ratchet: `korout_field_door_hop` has `142` of `142` (`83` without it), and `kor4_field_route_walk`
-(`98` of `98`) and `doman_field_card_boot` (`118` of `139`) stay where they are.
+`LEGAIA_RC_NO_SCORE_HANDOVER=1` keeps the state's score to the film's end.
 
 ### Party HUD countdown
 
