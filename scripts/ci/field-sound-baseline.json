@@ -134,7 +134,7 @@
       "cues": {
         "retail": 2,
         "paired": 2,
-        "widest": 8,
+        "widest": 0,
         "engine_only": 0
       },
       "heard": {
@@ -158,7 +158,7 @@
       "cuekey": {
         "retail": 2,
         "paired": 2,
-        "widest": 8,
+        "widest": 0,
         "engine_only": 0
       },
       "score": {
@@ -203,7 +203,7 @@
       "score": {
         "retail": 91,
         "paired": 91,
-        "widest": 0,
+        "widest": 1,
         "engine_only": 0
       }
     },
@@ -587,7 +587,7 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 1,
+        "widest": 0,
         "engine_only": 0
       },
       "cuekey": {
@@ -686,7 +686,7 @@
       "cues": {
         "retail": 1,
         "paired": 1,
-        "widest": 1,
+        "widest": 0,
         "engine_only": 0
       },
       "heard": {

@@ -1,0 +1,32 @@
+{
+ "films": {
+  "att_hold": {
+   "engine_alone": 0,
+   "exact": 0.9827,
+   "identical": 1671,
+   "passes": 1703,
+   "recording": "23c551257071bb5c",
+   "retail_alone": 0,
+   "step": 1.0,
+   "words_off": {},
+   "worst": 1.0,
+   "worst_pass": 0,
+   "worst_vsync": 1
+  },
+  "att_loop": {
+   "engine_alone": 0,
+   "exact": 0.9885,
+   "identical": 2525,
+   "passes": 2557,
+   "recording": "b616a476beae72a1",
+   "retail_alone": 0,
+   "step": 1.0,
+   "words_off": {
+    "movie_end": 4
+   },
+   "worst": 1.0,
+   "worst_pass": 0,
+   "worst_vsync": 1
+  }
+ }
+}

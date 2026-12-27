@@ -61,6 +61,9 @@
     "balden_orb_v2_pre_jewel_beam": {
       "battle_track": 1.0
     },
+    "balden_orb_v2_pre_white_shield": {
+      "battle_track": 1.0
+    },
     "balden_room_103_94": {
       "playing": 1.0,
       "seq_vol": 1.0,
@@ -562,6 +565,12 @@
     "battle_garmel_approach_m075_0806_displayed": {
       "battle_track": 1.0
     },
+    "battle_garmel_approach_m076_08080909": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_approach_m076_0b0a": {
+      "battle_track": 1.0
+    },
     "battle_garmel_approach_noa_vs_55": {
       "battle_track": 1.0
     },
@@ -617,6 +626,9 @@
       "battle_track": 1.0
     },
     "battle_garmel_party_noa_frost_breath_open": {
+      "battle_track": 1.0
+    },
+    "battle_garmel_party_noa_frost_breath_open_displayed": {
       "battle_track": 1.0
     },
     "battle_garmel_party_noa_lizard_tail_mid": {
@@ -737,6 +749,9 @@
       "battle_track": 1.0
     },
     "battle_jou_aluru_v3_strike": {
+      "battle_track": 1.0
+    },
+    "battle_jou_approach_m149_06": {
       "battle_track": 1.0
     },
     "battle_jou_approach_m158_07080707": {
@@ -871,6 +886,9 @@
     "battle_jou_party_gala_chain_mid": {
       "battle_track": 1.0
     },
+    "battle_jou_party_gala_chain_mid_displayed": {
+      "battle_track": 1.0
+    },
     "battle_jou_party_gala_chain_open": {
       "battle_track": 1.0
     },
@@ -926,6 +944,9 @@
       "battle_track": 1.0
     },
     "battle_jou_party_noa_chain_mid": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_chain_mid_displayed": {
       "battle_track": 1.0
     },
     "battle_jou_party_noa_dolphin_attack_open": {
@@ -1432,6 +1453,9 @@
     "battle_map03_acid_slime_strike": {
       "battle_track": 1.0
     },
+    "battle_map03_approach_m036_04": {
+      "battle_track": 1.0
+    },
     "battle_map03_dark_ogre_strike": {
       "battle_track": 1.0
     },
@@ -1514,6 +1538,21 @@
       "battle_track": 1.0
     },
     "battle_nilboa_amethyst_strike": {
+      "battle_track": 1.0
+    },
+    "battle_nilboa_approach_m162_070908070908": {
+      "battle_track": 1.0
+    },
+    "battle_nilboa_approach_m163_090709": {
+      "battle_track": 1.0
+    },
+    "battle_nilboa_approach_m164_0a0a0809070a08": {
+      "battle_track": 1.0
+    },
+    "battle_nilboa_approach_m182_05": {
+      "battle_track": 1.0
+    },
+    "battle_nilboa_approach_m182_06": {
       "battle_track": 1.0
     },
     "battle_nilboa_che_delilas_strike": {
@@ -1712,6 +1751,9 @@
       "battle_track": 1.0
     },
     "battle_rikuroa2_vera_strike": {
+      "battle_track": 1.0
+    },
+    "battle_rikuroa2_vera_strike_displayed": {
       "battle_track": 1.0
     },
     "battle_rikuroa_approach_m046_06": {
@@ -2044,6 +2086,9 @@
     "battle_teien_approach_m077_0808_displayed": {
       "battle_track": 1.0
     },
+    "battle_teien_approach_m077_09": {
+      "battle_track": 1.0
+    },
     "battle_teien_berserker_spore_gas_mid_cast": {
       "battle_track": 1.0
     },
@@ -2131,6 +2176,9 @@
     "battle_town0d_tetsu_approach_m175_070908070a0a090908": {
       "battle_track": 1.0
     },
+    "battle_town0d_tetsu_approach_m175_080b0b09070708": {
+      "battle_track": 1.0
+    },
     "battle_tunnela_mad_bird_power_up_mid_cast": {
       "battle_track": 1.0
     },
@@ -2189,6 +2237,9 @@
       "battle_track": 1.0
     },
     "battle_tunnelb_warman_strike": {
+      "battle_track": 1.0
+    },
+    "battle_tunnelc_approach_m139_08": {
       "battle_track": 1.0
     },
     "battle_tunnelc_freed_strike": {
@@ -2374,6 +2425,12 @@
       "tempo": 1.0,
       "track": 1.0
     },
+    "bubu2_sorcerer_pre_void_accessories": {
+      "battle_track": 1.0
+    },
+    "bubu2_sorcerer_pre_white_shield": {
+      "battle_track": 1.0
+    },
     "bylon_field_door_hop": {
       "playing": 1.0,
       "seq_vol": 1.0,
@@ -2523,6 +2580,9 @@
       "battle_track": 1.0
     },
     "chitei2_cort_pre_mystic_shield": {
+      "battle_track": 1.0
+    },
+    "chitei2_cort_shielded_pre_party_cast": {
       "battle_track": 1.0
     },
     "chitei2_field_card_boot": {
@@ -2908,6 +2968,12 @@
       "track": 1.0
     },
     "conc3_ceremony_nebular_box": {
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
+    "conc3_ceremony_nebular_box_displayed": {
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -3359,73 +3425,87 @@
     },
     "concnow_room_102_120": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_108_68": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_112_82": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_116_33": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_116_69": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_119_117": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_29_64": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_30_104": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_59_82": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_68_100": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_76_101": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_92_121": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_97_98": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "concnow_room_arrival": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "cort_evolved_card_battle_init": {
       "battle_track": 1.0
@@ -3554,6 +3634,9 @@
       "track": 1.0
     },
     "deene_garnet_pre_heal": {
+      "battle_track": 1.0
+    },
+    "deene_garnet_pre_white_shield": {
       "battle_track": 1.0
     },
     "deene_ironman_pre_jagged_earth": {
@@ -3790,11 +3873,17 @@
     "deroa_spoon_v2_pre_hyper_heal": {
       "battle_track": 1.0
     },
+    "deroa_spoon_v2_pre_white_shield": {
+      "battle_track": 1.0
+    },
     "dohaty_field_card_walk": {
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
+    },
+    "dohaty_gola_gola_pre_rolling_flare": {
+      "battle_track": 1.0
     },
     "dohaty_nova_v2_pre_scythe_wind": {
       "battle_track": 1.0
@@ -4160,8 +4249,9 @@
     },
     "doman_room_56_59": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "doman_room_64_119": {
       "ambient": 1.0,
@@ -4578,8 +4668,9 @@
     },
     "geremi_room_83_29": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "geremi_room_86_121": {
       "playing": 1.0,
@@ -4649,6 +4740,9 @@
       "tempo": 1.0,
       "track": 1.0
     },
+    "jagaroom_van_saryu_pre_jugger_power": {
+      "battle_track": 1.0
+    },
     "jedo_summon_mid_cast": {
       "battle_track": 1.0
     },
@@ -4710,10 +4804,16 @@
     "jou_gala_heavens_drop_strike_h6": {
       "battle_track": 1.0
     },
+    "jou_lamia_pre_terror_scream": {
+      "battle_track": 1.0
+    },
     "jou_nova_v3_pre_scythe_wind": {
       "battle_track": 1.0
     },
     "jou_orb_v3_pre_grand_beam": {
+      "battle_track": 1.0
+    },
+    "jou_orb_v3_pre_white_shield": {
       "battle_track": 1.0
     },
     "jou_room_31_53": {
@@ -5027,6 +5127,12 @@
       "tempo": 1.0,
       "track": 1.0
     },
+    "koin1_coin_counter_open_retail": {
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
     "koin1_field_route_walk": {
       "playing": 1.0,
       "seq_vol": 1.0,
@@ -5041,13 +5147,15 @@
     },
     "koin1_room_61_102": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "koin1_room_64_64": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "koin1b_field_route_walk": {
       "playing": 1.0,
@@ -5249,7 +5357,7 @@
     },
     "kor5_p2_5_pre_raise": {
       "playing": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "kor5_post_436_organic": {
       "playing": 1.0,
@@ -5356,6 +5464,9 @@
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
+    },
+    "korb2_mage_pre_white_shield": {
+      "battle_track": 1.0
     },
     "korb2_room_35_116": {
       "playing": 1.0,
@@ -5488,6 +5599,12 @@
       "tempo": 1.0,
       "track": 1.0
     },
+    "map02_oak_slime_pre_divide": {
+      "battle_track": 1.0
+    },
+    "map03_dark_ogre_pre_power_charge": {
+      "battle_track": 1.0
+    },
     "map03_field_door_hop": {
       "playing": 1.0,
       "seq_vol": 1.0,
@@ -5499,6 +5616,9 @@
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
+    },
+    "map03_grude_pre_power_up": {
+      "battle_track": 1.0
     },
     "mei_house_door_pcsx": {
       "playing": 1.0,
@@ -5805,6 +5925,10 @@
       "playing": 1.0,
       "track": 1.0
     },
+    "minigame_muscle_dome_retail_interval": {
+      "playing": 1.0,
+      "track": 1.0
+    },
     "minigame_muscle_dome_retail_red_piura_vahn_strike": {
       "battle_track": 1.0
     },
@@ -5861,6 +5985,18 @@
     },
     "mushura_summon_mid_cast": {
       "battle_track": 1.0
+    },
+    "name_entry_open_pcsx": {
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
+    "name_entry_rising_pcsx": {
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
     },
     "name_input_ui": {
       "playing": 1.0,
@@ -6394,9 +6530,10 @@
       "battle_track": 1.0
     },
     "opstati_room_arrival": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "orb_summon_mid_cast": {
       "battle_track": 1.0
@@ -6768,69 +6905,85 @@
       "track": 1.0
     },
     "retockin_room_105_27": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_105_37": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_105_7": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_13_48": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_13_56": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_28_45": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_28_59": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_43_48": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_43_56": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_60_41": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_60_55": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_72_20": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retockin_room_72_6": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
+    },
+    "retockin_skull_knight_pre_curse": {
+      "battle_track": 1.0
     },
     "retona_field_card_boot": {
       "playing": 1.0,
@@ -6912,8 +7065,9 @@
     },
     "retona_room_62_70": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "retona_room_65_55": {
       "playing": 1.0,
@@ -7328,6 +7482,12 @@
     "rugi_berserker_3_pre_spore_gas": {
       "battle_track": 1.0
     },
+    "rugi_berserker_v2_pre_stone_circle": {
+      "battle_track": 1.0
+    },
+    "rugi_berserker_v3_pre_stone_circle": {
+      "battle_track": 1.0
+    },
     "rugi_caruban_2_pre_fire_breath": {
       "battle_track": 1.0
     },
@@ -7344,6 +7504,12 @@
       "track": 1.0
     },
     "rugi_p2_72_flyin_crossing": {
+      "playing": 1.0,
+      "seq_vol": 1.0,
+      "tempo": 1.0,
+      "track": 1.0
+    },
+    "rugi_p2_72_flyin_crossing_displayed": {
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -7465,9 +7631,10 @@
       "track": 1.0
     },
     "son_room_arrival": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "station3_field_door_hop": {
       "playing": 1.0,
@@ -7482,19 +7649,22 @@
       "track": 1.0
     },
     "station_room_101_113": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "station_room_117_86": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "station_room_52_100": {
-      "playing": 0.0,
+      "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "stone_field_door_hop": {
       "playing": 1.0,
@@ -7772,7 +7942,13 @@
     "taiku_thermo_pre_void_accessories": {
       "battle_track": 1.0
     },
+    "taiku_thermo_pre_white_shield": {
+      "battle_track": 1.0
+    },
     "taiku_topaz_pre_hyper_heal": {
+      "battle_track": 1.0
+    },
+    "taiku_topaz_pre_white_shield": {
       "battle_track": 1.0
     },
     "teien_berserker_pre_spore_gas": {
@@ -7999,8 +8175,9 @@
     },
     "town0c_room_32_83": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "town0c_room_36_23": {
       "ambient": 1.0,
@@ -8571,8 +8748,9 @@
     },
     "uru_room_119_91": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "uru_room_125_122": {
       "playing": 1.0,
@@ -8588,8 +8766,9 @@
     },
     "uru_room_31_90": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "uru_room_63_121": {
       "playing": 1.0,
@@ -8605,8 +8784,9 @@
     },
     "uru_room_83_4": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "uru_room_94_54": {
       "playing": 1.0,
@@ -8736,168 +8916,201 @@
     },
     "urudre2_room_102_120": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_105_102": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_105_110": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_107_40": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_107_68": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_116_68": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_117_40": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_12_104": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_12_114": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_14_78": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_19_25": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_20_95": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_22_37": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_25_105": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_32_64": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_34_78": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_36_94": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_38_37": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_40_102": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_41_25": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_52_93": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_63_115": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_66_21": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_68_100": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_71_116": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_77_101": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_81_24": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_86_65": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_88_109": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_90_29": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_92_121": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_97_98": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre2_room_arrival": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_dojo_floor": {
       "playing": 1.0,
@@ -8925,88 +9138,105 @@
     },
     "urudre3_room_115_98": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_118_115": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_119_82": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_14_82": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_23_108": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_23_116": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_33_108": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_33_116": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_34_40": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_55_40": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_81_69": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_82_47": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_90_38": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_90_89": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_94_63": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_98_47": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_room_arrival": {
       "playing": 1.0,
+      "seq_vol": 1.0,
       "tempo": 1.0,
-      "track": 0.0
+      "track": 1.0
     },
     "urudre3_songi_dialog_black": {
       "playing": 1.0,

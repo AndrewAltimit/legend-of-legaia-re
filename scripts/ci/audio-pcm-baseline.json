@@ -5,40 +5,60 @@
       "cast_core_level": -0.0052,
       "cast_corr": 0.9986,
       "cast_level": 0.0052,
+      "piece_cast_at_offset": 0.9993,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9993
+      "piece_cast_core_shift": 0.0769,
+      "piece_cast_corr": 0.9993,
+      "piece_cast_shift": 0.0113
     },
     "barra_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0003,
       "cast_corr": 0.9983,
       "cast_level": 0.0017,
+      "piece_cast_at_offset": 0.9976,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9976
+      "piece_cast_core_shift": 0.0317,
+      "piece_cast_corr": 0.9976,
+      "piece_cast_shift": 0.145
     },
     "battle_gimard_tail_fire_a": {
       "cast_core_corr": 0.984,
       "cast_core_level": 0.004,
       "cast_corr": 0.9919,
       "cast_level": -0.1044,
+      "piece_cast_at_offset": 0.6847,
+      "piece_cast_core_at_offset": 0.9805,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.6847
+      "piece_cast_core_shift": 0.0014,
+      "piece_cast_corr": 0.6847,
+      "piece_cast_shift": 0.0
     },
     "battle_gimard_tail_fire_b": {
       "cast_core_corr": 0.9845,
       "cast_core_level": -0.0003,
       "cast_corr": 0.9989,
       "cast_level": 0.0006,
+      "piece_cast_at_offset": 0.5008,
+      "piece_cast_core_at_offset": 0.9644,
       "piece_cast_core_corr": 0.9997,
-      "piece_cast_corr": 0.5008
+      "piece_cast_core_shift": 0.0014,
+      "piece_cast_corr": 0.5008,
+      "piece_cast_shift": 0.0
     },
     "battle_melee_hit_spark": {
       "cast_core_corr": 0.9979,
       "cast_core_level": -0.0013,
       "cast_corr": 0.999,
       "cast_level": -0.0772,
+      "piece_cast_at_offset": 0.2344,
+      "piece_cast_core_at_offset": 0.9994,
       "piece_cast_core_corr": 0.9996,
+      "piece_cast_core_shift": 0.0009,
       "piece_cast_corr": 0.717,
+      "piece_cast_shift": 0.4989,
       "xa_corr": 0.999,
       "xa_level": -0.1326
     },
@@ -47,32 +67,48 @@
       "cast_core_level": -0.0051,
       "cast_corr": 0.9997,
       "cast_level": -0.0043,
+      "piece_cast_at_offset": 0.9996,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9996
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_corr": 0.9996,
+      "piece_cast_shift": 0.0
     },
     "cort_evil_seru_magic_mid_cast": {
       "cast_core_corr": 0.9999,
       "cast_core_level": -0.011,
       "cast_corr": 0.9972,
       "cast_level": -0.0011,
+      "piece_cast_at_offset": 0.9936,
+      "piece_cast_core_at_offset": 0.9999,
       "piece_cast_core_corr": 0.9999,
-      "piece_cast_corr": 0.9936
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_corr": 0.9936,
+      "piece_cast_shift": 0.0063
     },
     "cort_evolved_final_crisis_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0003,
       "cast_corr": 0.9973,
       "cast_level": 0.0018,
+      "piece_cast_at_offset": 0.9958,
+      "piece_cast_core_at_offset": 0.0888,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9958
+      "piece_cast_core_shift": 1.8328,
+      "piece_cast_corr": 0.9958,
+      "piece_cast_shift": 0.1337
     },
     "cort_evolved_ultra_charge_mid_cast": {
       "cast_core_corr": 0.9999,
       "cast_core_level": -0.0009,
       "cast_corr": 0.994,
       "cast_level": -0.0014,
+      "piece_cast_at_offset": 0.9939,
+      "piece_cast_core_at_offset": 0.9999,
       "piece_cast_core_corr": 0.9999,
-      "piece_cast_corr": 0.9939
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_corr": 0.9939,
+      "piece_cast_shift": 0.0
     },
     "cort_guilty_cross_mid_cast": {
       "cast_core_corr": 0.9999,
@@ -83,26 +119,42 @@
       "cast_level": 0.0062,
       "cast_steps_corr": 0.9815,
       "cast_steps_level": -0.0037,
+      "piece_cast_at_offset": 0.9706,
+      "piece_cast_core_at_offset": 0.9999,
       "piece_cast_core_corr": 0.9999,
+      "piece_cast_core_shift": 0.0044,
+      "piece_cast_core_steps_at_offset": 0.9999,
       "piece_cast_core_steps_corr": 0.9999,
+      "piece_cast_core_steps_shift": 0.1996,
       "piece_cast_corr": 0.9706,
-      "piece_cast_steps_corr": 0.9706
+      "piece_cast_shift": 0.0044,
+      "piece_cast_steps_at_offset": 0.9706,
+      "piece_cast_steps_corr": 0.9706,
+      "piece_cast_steps_shift": 0.1991
     },
     "cort_mystic_circle_mid_cast": {
       "cast_core_corr": 0.9993,
-      "cast_core_level": 0.0181,
+      "cast_core_level": 0.0143,
       "cast_corr": 0.9909,
       "cast_level": 0.0245,
+      "piece_cast_at_offset": 0.9908,
+      "piece_cast_core_at_offset": 0.9992,
       "piece_cast_core_corr": 0.9993,
-      "piece_cast_corr": 0.9908
+      "piece_cast_core_shift": 0.1152,
+      "piece_cast_corr": 0.9908,
+      "piece_cast_shift": 0.1175
     },
     "cort_mystic_shield_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0005,
       "cast_corr": 0.9984,
       "cast_level": 0.0029,
+      "piece_cast_at_offset": 0.9981,
+      "piece_cast_core_at_offset": -0.0054,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9981
+      "piece_cast_core_shift": 1.3443,
+      "piece_cast_corr": 0.9981,
+      "piece_cast_shift": 0.0
     },
     "door_warp_rim_elm_to_mei_house": {
       "mix_lag": 0.15,
@@ -141,28 +193,44 @@
       "cast_core_level": -0.1462,
       "cast_core_steps_corr": 0.9974,
       "cast_core_steps_level": 0.0008,
-      "cast_corr": 0.7964,
-      "cast_level": -0.0486,
+      "cast_corr": 0.7155,
+      "cast_level": -0.0326,
       "cast_steps_corr": 0.9918,
       "cast_steps_level": -0.0027,
+      "piece_cast_at_offset": 0.0181,
+      "piece_cast_core_at_offset": 0.0181,
       "piece_cast_core_corr": 0.9929,
+      "piece_cast_core_shift": 2.2507,
+      "piece_cast_core_steps_at_offset": 0.9697,
       "piece_cast_core_steps_corr": 0.9974,
+      "piece_cast_core_steps_shift": 0.383,
       "piece_cast_corr": 0.9927,
-      "piece_cast_steps_corr": 0.9944
+      "piece_cast_shift": 2.2507,
+      "piece_cast_steps_at_offset": 0.9685,
+      "piece_cast_steps_corr": 0.9944,
+      "piece_cast_steps_shift": 0.383
     },
     "freed_summon_mid_cast": {
       "cast_core_corr": 1.0,
-      "cast_core_level": 0.1089,
+      "cast_core_level": 0.0725,
       "cast_core_steps_corr": 1.0,
       "cast_core_steps_level": 0.0626,
       "cast_corr": 0.9938,
-      "cast_level": 0.1128,
+      "cast_level": 0.0935,
       "cast_steps_corr": 0.9938,
-      "cast_steps_level": 0.071,
+      "cast_steps_level": 0.0675,
+      "piece_cast_at_offset": 0.9908,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
+      "piece_cast_core_shift": 0.1539,
+      "piece_cast_core_steps_at_offset": 1.0,
       "piece_cast_core_steps_corr": 1.0,
+      "piece_cast_core_steps_shift": 0.2255,
       "piece_cast_corr": 0.9908,
-      "piece_cast_steps_corr": 0.9925
+      "piece_cast_shift": 0.0902,
+      "piece_cast_steps_at_offset": 0.9908,
+      "piece_cast_steps_corr": 0.9925,
+      "piece_cast_steps_shift": 0.2592
     },
     "gi_delilas_blazing_slash_mid_cast": {
       "cast_core_corr": 1.0,
@@ -173,66 +241,102 @@
       "cast_level": -0.018,
       "cast_steps_corr": 0.9959,
       "cast_steps_level": -0.0128,
+      "piece_cast_at_offset": 0.9962,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_core_steps_at_offset": 0.0426,
       "piece_cast_core_steps_corr": 1.0,
+      "piece_cast_core_steps_shift": 1.7104,
       "piece_cast_corr": 0.9962,
-      "piece_cast_steps_corr": 0.9956
+      "piece_cast_shift": 0.0,
+      "piece_cast_steps_at_offset": 0.9956,
+      "piece_cast_steps_corr": 0.9956,
+      "piece_cast_steps_shift": 0.1319
     },
     "gilium_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0143,
-      "cast_corr": 0.9971,
-      "cast_level": 0.0047,
+      "cast_corr": 0.9978,
+      "cast_level": 0.0037,
+      "piece_cast_at_offset": 0.9963,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9963
+      "piece_cast_core_shift": 0.0616,
+      "piece_cast_corr": 0.9963,
+      "piece_cast_shift": 0.0291
     },
     "gizam_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0017,
       "cast_corr": 0.9981,
-      "cast_level": 0.0234,
+      "cast_level": 0.0004,
+      "piece_cast_at_offset": 0.9977,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9979
+      "piece_cast_core_shift": 0.4437,
+      "piece_cast_corr": 0.9979,
+      "piece_cast_shift": 0.4289
     },
     "gola_gola_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0025,
       "cast_corr": 0.9988,
       "cast_level": -0.0178,
+      "piece_cast_at_offset": 0.9967,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9967
+      "piece_cast_core_shift": 0.0797,
+      "piece_cast_corr": 0.9967,
+      "piece_cast_shift": 0.1435
     },
     "horn_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0004,
       "cast_corr": 0.9995,
       "cast_level": 0.0039,
+      "piece_cast_at_offset": 0.9995,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9995
+      "piece_cast_core_shift": 0.009,
+      "piece_cast_corr": 0.9995,
+      "piece_cast_shift": 0.009
     },
     "iota_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.017,
       "cast_corr": 0.9944,
       "cast_level": -0.0224,
+      "piece_cast_at_offset": 0.983,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9844
+      "piece_cast_core_shift": 0.2812,
+      "piece_cast_corr": 0.9844,
+      "piece_cast_shift": 0.1876
     },
     "jedo_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0003,
       "cast_corr": 0.9994,
       "cast_level": 0.0005,
+      "piece_cast_at_offset": 0.9994,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9994
+      "piece_cast_core_shift": 0.0465,
+      "piece_cast_corr": 0.9994,
+      "piece_cast_shift": 0.0263
     },
     "juggernaut_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0003,
       "cast_corr": 0.9995,
-      "cast_level": 0.0007,
+      "cast_level": -0.0006,
+      "piece_cast_at_offset": 0.9995,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9995
+      "piece_cast_core_shift": 0.0591,
+      "piece_cast_corr": 0.9995,
+      "piece_cast_shift": 0.0591
     },
     "karisto_overworld_resident": {
       "track_corr": 0.9982,
@@ -260,8 +364,12 @@
       "cast_core_level": -0.0103,
       "cast_corr": 0.9989,
       "cast_level": -0.0055,
+      "piece_cast_at_offset": 0.9988,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9988
+      "piece_cast_core_shift": 0.0004,
+      "piece_cast_corr": 0.9988,
+      "piece_cast_shift": 0.0
     },
     "mei_house_inside": {
       "core_corr": 1.0,
@@ -294,9 +402,13 @@
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0005,
       "cast_corr": 0.9995,
-      "cast_level": 0.0009,
+      "cast_level": -0.0002,
+      "piece_cast_at_offset": 0.9995,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9995
+      "piece_cast_core_shift": 0.0761,
+      "piece_cast_corr": 0.9995,
+      "piece_cast_shift": 0.0046
     },
     "minigame_baka_fighter": {
       "mix_lag": 0.1,
@@ -305,7 +417,7 @@
       "track_level": 0.0
     },
     "minigame_fishing": {
-      "mix_lag": 0.15,
+      "mix_lag": 0.1,
       "mix_within": 1.0,
       "track_corr": 0.9998,
       "track_level": 0.0011
@@ -323,16 +435,24 @@
       "cast_core_level": -0.0007,
       "cast_corr": 0.9999,
       "cast_level": -0.0007,
+      "piece_cast_at_offset": 0.9999,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9999
+      "piece_cast_core_shift": 0.0425,
+      "piece_cast_corr": 0.9999,
+      "piece_cast_shift": 0.0657
     },
     "mushura_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0006,
       "cast_corr": 0.9967,
       "cast_level": -0.0001,
+      "piece_cast_at_offset": 0.9956,
+      "piece_cast_core_at_offset": 0.9999,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9956
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_corr": 0.9956,
+      "piece_cast_shift": 0.0
     },
     "name_input_ui": {
       "track_corr": 0.9993,
@@ -349,8 +469,12 @@
       "cast_core_level": -0.0003,
       "cast_corr": 0.9883,
       "cast_level": -0.0498,
+      "piece_cast_at_offset": 0.9865,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9865
+      "piece_cast_core_shift": 0.1009,
+      "piece_cast_corr": 0.9865,
+      "piece_cast_shift": 0.1475
     },
     "noa_levelup_banner": {
       "mix_lag": 0.35,
@@ -376,19 +500,27 @@
     },
     "nova_summon_mid_cast": {
       "cast_core_corr": 1.0,
-      "cast_core_level": -0.0352,
+      "cast_core_level": -0.0343,
       "cast_corr": 0.9997,
       "cast_level": 0.0465,
+      "piece_cast_at_offset": 0.9997,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9997
+      "piece_cast_core_shift": 0.064,
+      "piece_cast_corr": 0.9997,
+      "piece_cast_shift": 0.0582
     },
     "orb_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0003,
       "cast_corr": 0.9953,
       "cast_level": -0.0039,
+      "piece_cast_at_offset": 0.9961,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9961
+      "piece_cast_core_shift": 0.0021,
+      "piece_cast_corr": 0.9961,
+      "piece_cast_shift": 0.006
     },
     "overworld_battle_bg_angle_a": {
       "track_corr": 0.9996,
@@ -399,16 +531,24 @@
       "cast_core_level": -0.0006,
       "cast_corr": 0.9983,
       "cast_level": -0.0015,
+      "piece_cast_at_offset": 0.9984,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9984
+      "piece_cast_core_shift": 0.0433,
+      "piece_cast_corr": 0.9984,
+      "piece_cast_shift": 0.0063
     },
     "palma_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0005,
       "cast_corr": 0.9996,
-      "cast_level": -0.006,
+      "cast_level": 0.0018,
+      "piece_cast_at_offset": 0.9996,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9996
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_corr": 0.9996,
+      "piece_cast_shift": 0.0022
     },
     "party_battle_gala_string_pre": {
       "cast_core_corr": 0.2018,
@@ -419,10 +559,18 @@
       "cast_level": 1.0859,
       "cast_steps_corr": 0.994,
       "cast_steps_level": -0.0408,
+      "piece_cast_at_offset": 0.1545,
+      "piece_cast_core_at_offset": 0.1554,
       "piece_cast_core_corr": 0.2019,
+      "piece_cast_core_shift": 0.5779,
+      "piece_cast_core_steps_at_offset": 0.9652,
       "piece_cast_core_steps_corr": 0.9859,
+      "piece_cast_core_steps_shift": 0.0003,
       "piece_cast_corr": 0.2016,
-      "piece_cast_steps_corr": 0.9517
+      "piece_cast_shift": 0.5776,
+      "piece_cast_steps_at_offset": 0.9517,
+      "piece_cast_steps_corr": 0.9517,
+      "piece_cast_steps_shift": 0.0003
     },
     "party_battle_gobu_gobu": {
       "track_corr": 0.9998,
@@ -437,24 +585,40 @@
       "cast_level": -0.0694,
       "cast_steps_corr": 0.9993,
       "cast_steps_level": -0.0018,
+      "piece_cast_at_offset": 0.0072,
+      "piece_cast_core_at_offset": 0.0071,
       "piece_cast_core_corr": 1.0,
+      "piece_cast_core_shift": 1.9128,
+      "piece_cast_core_steps_at_offset": 1.0,
       "piece_cast_core_steps_corr": 1.0,
+      "piece_cast_core_steps_shift": 0.0,
       "piece_cast_corr": 0.999,
-      "piece_cast_steps_corr": 0.999
+      "piece_cast_shift": 1.9128,
+      "piece_cast_steps_at_offset": 0.999,
+      "piece_cast_steps_corr": 0.999,
+      "piece_cast_steps_shift": 0.0
     },
     "party_battle_noa_string_pre": {
       "cast_core_corr": 0.2921,
       "cast_core_level": 0.0038,
       "cast_core_steps_corr": 0.9574,
       "cast_core_steps_level": 0.0048,
-      "cast_corr": 0.5951,
+      "cast_corr": 0.5963,
       "cast_level": 0.0014,
       "cast_steps_corr": 0.932,
       "cast_steps_level": -0.0264,
+      "piece_cast_at_offset": 0.0086,
+      "piece_cast_core_at_offset": 0.0285,
       "piece_cast_core_corr": 0.3331,
+      "piece_cast_core_shift": 2.5278,
+      "piece_cast_core_steps_at_offset": 0.8628,
       "piece_cast_core_steps_corr": 0.9574,
+      "piece_cast_core_steps_shift": 0.0016,
       "piece_cast_corr": 0.3237,
-      "piece_cast_steps_corr": 0.8146
+      "piece_cast_shift": 2.526,
+      "piece_cast_steps_at_offset": 0.7191,
+      "piece_cast_steps_corr": 0.8146,
+      "piece_cast_steps_shift": 0.0016
     },
     "party_battle_vahn_healing_leaf_pre": {
       "cast_core_corr": 0.9999,
@@ -465,24 +629,40 @@
       "cast_level": -0.0035,
       "cast_steps_corr": 0.9941,
       "cast_steps_level": -0.004,
+      "piece_cast_at_offset": 0.0602,
+      "piece_cast_core_at_offset": 0.0411,
       "piece_cast_core_corr": 1.0,
+      "piece_cast_core_shift": 3.9974,
+      "piece_cast_core_steps_at_offset": 1.0,
       "piece_cast_core_steps_corr": 1.0,
+      "piece_cast_core_steps_shift": 0.0,
       "piece_cast_corr": 0.9746,
-      "piece_cast_steps_corr": 0.9775
+      "piece_cast_shift": 0.4241,
+      "piece_cast_steps_at_offset": 0.9775,
+      "piece_cast_steps_corr": 0.9775,
+      "piece_cast_steps_shift": 0.0
     },
     "party_battle_vahn_hyper_elbow_pre": {
-      "cast_core_corr": 0.9845,
+      "cast_core_corr": 0.861,
       "cast_core_level": 0.0251,
       "cast_core_steps_corr": 0.9835,
       "cast_core_steps_level": -0.044,
-      "cast_corr": 0.7031,
-      "cast_level": -0.039,
+      "cast_corr": 0.8107,
+      "cast_level": -0.0158,
       "cast_steps_corr": 0.9563,
       "cast_steps_level": -0.0032,
+      "piece_cast_at_offset": 0.0413,
+      "piece_cast_core_at_offset": 0.0159,
       "piece_cast_core_corr": 0.9907,
+      "piece_cast_core_shift": 1.3756,
+      "piece_cast_core_steps_at_offset": 0.0169,
       "piece_cast_core_steps_corr": 0.9835,
+      "piece_cast_core_steps_shift": 1.4656,
       "piece_cast_corr": 0.5777,
-      "piece_cast_steps_corr": 0.8609
+      "piece_cast_shift": 1.8056,
+      "piece_cast_steps_at_offset": 0.3252,
+      "piece_cast_steps_corr": 0.8609,
+      "piece_cast_steps_shift": 0.2338
     },
     "party_battle_vahn_string_pre": {
       "cast_core_corr": 0.9901,
@@ -495,13 +675,21 @@
       "cast_steps_level": 0.002,
       "mix_lag": 0.1,
       "mix_within": 1.0,
+      "piece_cast_at_offset": 0.8689,
+      "piece_cast_core_at_offset": 0.9538,
       "piece_cast_core_corr": 0.9904,
+      "piece_cast_core_shift": 0.1262,
+      "piece_cast_core_steps_at_offset": 0.9601,
       "piece_cast_core_steps_corr": 0.9904,
+      "piece_cast_core_steps_shift": 0.0008,
       "piece_cast_corr": 0.874,
-      "piece_cast_steps_corr": 0.9708
+      "piece_cast_shift": 0.2511,
+      "piece_cast_steps_at_offset": 0.9533,
+      "piece_cast_steps_corr": 0.9708,
+      "piece_cast_steps_shift": 0.0008
     },
     "player_steal_skeleton_banner": {
-      "mix_lag": 0.15,
+      "mix_lag": 0.1,
       "mix_within": 1.0,
       "track_corr": 0.9993,
       "track_level": 0.0005
@@ -515,27 +703,39 @@
       "cast_level": -0.0087,
       "cast_steps_corr": 0.9909,
       "cast_steps_level": -0.0087,
+      "piece_cast_at_offset": 0.9483,
+      "piece_cast_core_at_offset": 0.9501,
       "piece_cast_core_corr": 0.9901,
+      "piece_cast_core_shift": 0.0042,
+      "piece_cast_core_steps_at_offset": 0.9501,
       "piece_cast_core_steps_corr": 0.9901,
+      "piece_cast_core_steps_shift": 0.0042,
       "piece_cast_corr": 0.988,
-      "piece_cast_steps_corr": 0.988
+      "piece_cast_shift": 0.0042,
+      "piece_cast_steps_at_offset": 0.9483,
+      "piece_cast_steps_corr": 0.988,
+      "piece_cast_steps_shift": 0.0042
     },
     "puera_summon_mid_cast": {
       "cast_core_corr": 1.0,
-      "cast_core_level": 0.0073,
+      "cast_core_level": -0.007,
       "cast_corr": 0.9889,
-      "cast_level": 0.0425,
+      "cast_level": 0.0178,
+      "piece_cast_at_offset": 0.9802,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9802
+      "piece_cast_core_shift": 0.152,
+      "piece_cast_corr": 0.9802,
+      "piece_cast_shift": 0.1259
     },
     "rim_elm_gimard_seru_capture_after": {
-      "mix_lag": 0.1,
+      "mix_lag": 0.05,
       "mix_within": 0.913,
       "track_corr": 0.9955,
       "track_level": 0.1014
     },
     "rim_elm_zoom_intro": {
-      "mix_lag": 0.1,
+      "mix_lag": 0.05,
       "mix_within": 1.0
     },
     "rimelm_npc_press_tetsu": {
@@ -563,10 +763,14 @@
     "slippery_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.001,
-      "cast_corr": 0.9973,
-      "cast_level": 0.0033,
+      "cast_corr": 0.9975,
+      "cast_level": -0.0789,
+      "piece_cast_at_offset": 0.9966,
+      "piece_cast_core_at_offset": 0.0515,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9966
+      "piece_cast_core_shift": 1.2214,
+      "piece_cast_corr": 0.9966,
+      "piece_cast_shift": 0.2706
     },
     "swordie_summon_mid_cast": {
       "cast_core_corr": 1.0,
@@ -577,10 +781,18 @@
       "cast_level": 0.0001,
       "cast_steps_corr": 0.9983,
       "cast_steps_level": -0.0117,
+      "piece_cast_at_offset": 0.9973,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
+      "piece_cast_core_shift": 0.7253,
+      "piece_cast_core_steps_at_offset": 1.0,
       "piece_cast_core_steps_corr": 1.0,
+      "piece_cast_core_steps_shift": 0.511,
       "piece_cast_corr": 0.9973,
-      "piece_cast_steps_corr": 0.9977
+      "piece_cast_shift": 0.2879,
+      "piece_cast_steps_at_offset": 0.9973,
+      "piece_cast_steps_corr": 0.9977,
+      "piece_cast_steps_shift": 0.3533
     },
     "terra_party_battle": {
       "track_corr": 0.9992,
@@ -595,18 +807,30 @@
       "cast_level": 0.1602,
       "cast_steps_corr": 0.9978,
       "cast_steps_level": 0.1602,
+      "piece_cast_at_offset": 0.847,
+      "piece_cast_core_at_offset": 0.1375,
       "piece_cast_core_corr": 0.9977,
+      "piece_cast_core_shift": 0.9995,
+      "piece_cast_core_steps_at_offset": 0.1375,
       "piece_cast_core_steps_corr": 0.9977,
+      "piece_cast_core_steps_shift": 0.9995,
       "piece_cast_corr": 0.9814,
-      "piece_cast_steps_corr": 0.9814
+      "piece_cast_shift": 1.0008,
+      "piece_cast_steps_at_offset": 0.847,
+      "piece_cast_steps_corr": 0.9814,
+      "piece_cast_steps_shift": 1.0008
     },
     "terra_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0003,
       "cast_corr": 0.9995,
       "cast_level": -0.0006,
+      "piece_cast_at_offset": 0.9995,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9995
+      "piece_cast_core_shift": 0.0396,
+      "piece_cast_corr": 0.9995,
+      "piece_cast_shift": 0.0221
     },
     "tetsu_spar_tetsu_attack_pre": {
       "cast_core_corr": 0.9823,
@@ -617,10 +841,18 @@
       "cast_level": -0.0014,
       "cast_steps_corr": 0.9768,
       "cast_steps_level": -0.0014,
+      "piece_cast_at_offset": 0.9619,
+      "piece_cast_core_at_offset": 0.9822,
       "piece_cast_core_corr": 0.9822,
+      "piece_cast_core_shift": 0.0005,
+      "piece_cast_core_steps_at_offset": 0.9822,
       "piece_cast_core_steps_corr": 0.9822,
+      "piece_cast_core_steps_shift": 0.0005,
       "piece_cast_corr": 0.971,
-      "piece_cast_steps_corr": 0.971
+      "piece_cast_shift": 0.0005,
+      "piece_cast_steps_at_offset": 0.9619,
+      "piece_cast_steps_corr": 0.971,
+      "piece_cast_steps_shift": 0.0005
     },
     "tetsu_spar_vahn_string_pre": {
       "cast_core_corr": 0.9733,
@@ -631,24 +863,40 @@
       "cast_level": -0.0228,
       "cast_steps_corr": 0.9713,
       "cast_steps_level": -0.0228,
+      "piece_cast_at_offset": 0.9402,
+      "piece_cast_core_at_offset": 0.921,
       "piece_cast_core_corr": 0.9733,
+      "piece_cast_core_shift": 0.0014,
+      "piece_cast_core_steps_at_offset": 0.921,
       "piece_cast_core_steps_corr": 0.9733,
+      "piece_cast_core_steps_shift": 0.0014,
       "piece_cast_corr": 0.9809,
-      "piece_cast_steps_corr": 0.9809
+      "piece_cast_shift": 0.001,
+      "piece_cast_steps_at_offset": 0.9402,
+      "piece_cast_steps_corr": 0.9809,
+      "piece_cast_steps_shift": 0.001
     },
     "theeder_summon_mid_cast": {
       "cast_core_corr": 0.9958,
-      "cast_core_level": -0.0322,
+      "cast_core_level": 0.3442,
       "cast_core_steps_corr": 0.9958,
       "cast_core_steps_level": -0.071,
       "cast_corr": 0.9682,
-      "cast_level": 0.0191,
-      "cast_steps_corr": 0.9682,
-      "cast_steps_level": 0.0023,
+      "cast_level": 0.2848,
+      "cast_steps_corr": 0.9684,
+      "cast_steps_level": 0.0008,
+      "piece_cast_at_offset": 0.8045,
+      "piece_cast_core_at_offset": 0.9947,
       "piece_cast_core_corr": 0.9998,
+      "piece_cast_core_shift": 0.4643,
+      "piece_cast_core_steps_at_offset": 0.9947,
       "piece_cast_core_steps_corr": 0.9998,
+      "piece_cast_core_steps_shift": 0.5387,
       "piece_cast_corr": 0.9058,
-      "piece_cast_steps_corr": 0.9058
+      "piece_cast_shift": 0.4258,
+      "piece_cast_steps_at_offset": 0.8045,
+      "piece_cast_steps_corr": 0.9058,
+      "piece_cast_steps_shift": 0.5294
     },
     "title_screen_new_game": {
       "core_corr": 1.0,
@@ -693,49 +941,73 @@
     },
     "vera_summon_mid_cast": {
       "cast_core_corr": 1.0,
-      "cast_core_level": -0.0015,
+      "cast_core_level": -0.0009,
       "cast_corr": 0.9974,
-      "cast_level": -0.0023,
+      "cast_level": -0.0016,
+      "piece_cast_at_offset": 0.9971,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9971
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_corr": 0.9971,
+      "piece_cast_shift": 0.0
     },
     "viguro_summon_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": 0.0159,
       "cast_corr": 0.9877,
-      "cast_level": -0.0442,
+      "cast_level": -0.0031,
+      "piece_cast_at_offset": 0.9847,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
-      "piece_cast_corr": 0.9847
+      "piece_cast_core_shift": 0.3088,
+      "piece_cast_corr": 0.9847,
+      "piece_cast_shift": 0.1342
     },
     "zenoir_summon_mid_cast": {
-      "cast_core_corr": 0.9998,
-      "cast_core_level": -0.0421,
+      "cast_core_corr": 0.2161,
+      "cast_core_level": -0.0028,
       "cast_core_steps_corr": 0.9998,
       "cast_core_steps_level": -0.0421,
-      "cast_corr": 0.9988,
+      "cast_corr": 0.453,
       "cast_level": -0.0287,
       "cast_steps_corr": 0.9988,
       "cast_steps_level": -0.0283,
+      "piece_cast_at_offset": 0.0343,
+      "piece_cast_core_at_offset": 0.0439,
       "piece_cast_core_corr": 0.9998,
+      "piece_cast_core_shift": 1.9328,
+      "piece_cast_core_steps_at_offset": 0.9998,
       "piece_cast_core_steps_corr": 0.9998,
+      "piece_cast_core_steps_shift": 0.469,
       "piece_cast_corr": 0.9983,
-      "piece_cast_steps_corr": 0.9983
+      "piece_cast_shift": 1.8926,
+      "piece_cast_steps_at_offset": 0.9983,
+      "piece_cast_steps_corr": 0.9983,
+      "piece_cast_steps_shift": 0.4669
     },
     "zeto_big_wave_mid_cast": {
       "cast_core_corr": 0.9993,
-      "cast_core_level": -0.0434,
-      "cast_corr": 0.9866,
+      "cast_core_level": 0.0145,
+      "cast_corr": 0.981,
       "cast_level": 0.0028,
+      "piece_cast_at_offset": 0.9723,
+      "piece_cast_core_at_offset": 0.9993,
       "piece_cast_core_corr": 0.9993,
-      "piece_cast_corr": 0.9825
+      "piece_cast_core_shift": 0.0547,
+      "piece_cast_corr": 0.9825,
+      "piece_cast_shift": 0.1077
     },
     "zeto_call_wave_mid_cast": {
       "cast_core_corr": 1.0,
       "cast_core_level": -0.0007,
       "cast_corr": 0.9994,
       "cast_level": 0.0057,
+      "piece_cast_at_offset": 0.9994,
+      "piece_cast_core_at_offset": 1.0,
       "piece_cast_core_corr": 1.0,
+      "piece_cast_core_shift": 0.0,
       "piece_cast_corr": 0.9994,
+      "piece_cast_shift": 0.0,
       "place_corr": 0.9995,
       "place_level": 5.0795
     },
@@ -750,8 +1022,12 @@
       "cast_core_level": -0.0046,
       "cast_corr": 0.9475,
       "cast_level": -0.013,
+      "piece_cast_at_offset": 0.8218,
+      "piece_cast_core_at_offset": 0.9972,
       "piece_cast_core_corr": 0.9972,
-      "piece_cast_corr": 0.8218
+      "piece_cast_core_shift": 0.0,
+      "piece_cast_corr": 0.8218,
+      "piece_cast_shift": 0.0035
     }
   }
 }
