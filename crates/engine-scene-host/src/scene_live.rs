@@ -197,6 +197,9 @@ impl LiveScene {
     ) -> Result<(), String> {
         // The scene picker's free-roam staging, the one rule both play hosts
         // apply to a picker entry.
+        // A player's session runs on this timing, and it paces the frames the
+        // scene's clips and cyclers step on.
+        legaia_engine_core::world::play_cd_timing().apply(&mut host.world.toggles);
         host.world.stage_picker_entry(name, false);
         // ...and its seat: where the disc's doors land the party. The scene's
         // NPCs face and walk relative to the player, so a preview seated
