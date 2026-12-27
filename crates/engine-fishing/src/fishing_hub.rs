@@ -546,8 +546,9 @@ impl HubLine {
     }
 }
 
-/// Text bytes as a display string, for hosts without the dialog font: printable
-/// ASCII kept, the two-byte `0xCE` / `0xCF` escapes dropped with their operand,
+/// Text bytes as a display string, for hosts without the dialog font: glyph
+/// bytes kept, one `char` each (`legaia_font::latin::plain_text` turns the
+/// accent cells into letters), the two-byte `0xCE` / `0xCF` escapes dropped with their operand,
 /// anything else dropped.
 pub fn hub_text_lossy(bytes: &[u8]) -> String {
     let mut s = String::new();
@@ -557,7 +558,7 @@ pub fn hub_text_lossy(bytes: &[u8]) -> String {
         i += 1;
         match b {
             0xCE | 0xCF => i += 1,
-            0x20..=0x7E => s.push(b as char),
+            _ if legaia_game_tables::menu_pool::is_glyph(b) => s.push(char::from(b)),
             _ => {}
         }
     }
@@ -904,5 +905,6 @@ mod tests {
     fn the_lossy_text_drops_escapes_with_their_operand() {
         assert_eq!(hub_text_lossy(b"Next \xCE\x01"), "Next");
         assert_eq!(hub_text_lossy(b"a\xCF\x05b"), "ab");
+        assert_eq!(hub_text_lossy(b"M\x82dium"), "M\u{82}dium");
     }
 }

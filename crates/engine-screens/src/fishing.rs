@@ -96,7 +96,7 @@ pub fn fishing_hud_items(world: &World, banners: &[HudDraw], side: i32) -> Vec<H
             .minigames
             .fishing_captions
             .as_ref()
-            .map_or(0, |t| t.species_name(r.species).len());
+            .map_or(0, |t| t.species_name(r.species).chars().count());
         items.extend(legaia_engine_ui::catch_result_draws(
             r.ramp,
             r.strength,

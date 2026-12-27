@@ -111,15 +111,16 @@ impl FishingSpecies {
     }
 
     /// Resolve the `+0x00` name pointer to the in-overlay C-string. Returns
-    /// `None` if the pointer falls outside the overlay or is not NUL-terminated
-    /// printable ASCII.
-    pub fn name<'a>(&self, overlay: &'a [u8]) -> Option<&'a str> {
+    /// `None` if the pointer falls outside the overlay or is not a NUL-terminated
+    /// run of font glyphs. One `char` a font byte, an accented letter included.
+    pub fn name(&self, overlay: &[u8]) -> Option<String> {
         resolve_name(overlay, self.name_ptr_va)
     }
 }
 
-/// Resolve an in-overlay VA to its NUL-terminated ASCII string.
-pub fn resolve_name(overlay: &[u8], va: u32) -> Option<&str> {
+/// Resolve an in-overlay VA to its NUL-terminated string of font glyphs, one
+/// `char` a byte.
+pub fn resolve_name(overlay: &[u8], va: u32) -> Option<String> {
     if va < FISHING_OVERLAY_BASE_VA {
         return None;
     }
@@ -127,10 +128,14 @@ pub fn resolve_name(overlay: &[u8], va: u32) -> Option<&str> {
     let rest = overlay.get(off..)?;
     let end = rest.iter().position(|&b| b == 0)?;
     let s = &rest[..end];
-    if s.is_empty() || !s.iter().all(|&b| (0x20..0x7f).contains(&b)) {
+    if s.is_empty()
+        || !s
+            .iter()
+            .all(|&b| matches!(b, 0x20..=0x7E | 0x80..=0xBF | 0xD0..=0xFE))
+    {
         return None;
     }
-    std::str::from_utf8(s).ok()
+    Some(s.iter().map(|&b| char::from(b)).collect())
 }
 
 /// Parse the [`SPECIES_COUNT`] species records out of the as-loaded fishing
@@ -491,7 +496,10 @@ mod tests {
         let mut ov = vec![0u8; 0x40];
         ov[0x20..0x28].copy_from_slice(b"Lippian\0");
         let va = FISHING_OVERLAY_BASE_VA + 0x20;
-        assert_eq!(resolve_name(&ov, va), Some("Lippian"));
+        assert_eq!(resolve_name(&ov, va).as_deref(), Some("Lippian"));
+        // A European disc's accented letter is one font byte.
+        ov[0x21] = 0x82;
+        assert_eq!(resolve_name(&ov, va).as_deref(), Some("L\u{82}ppian"));
         // out-of-range / below-base pointers reject.
         assert_eq!(resolve_name(&ov, 0x1000), None);
         assert_eq!(resolve_name(&ov, FISHING_OVERLAY_BASE_VA + 0x1000), None);

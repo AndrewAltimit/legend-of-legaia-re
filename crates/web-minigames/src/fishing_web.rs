@@ -83,7 +83,7 @@ impl LegaiaMinigames {
             .as_ref()
             .and_then(|s| s.get(id))
             .and_then(|sp| self.fishing_overlay.as_deref().and_then(|o| sp.name(o)))
-            .map(jstr)
+            .map(|n| jstr(&legaia_font::latin::plain_text(&n)))
             .unwrap_or_else(|| "null".to_string())
     }
 
@@ -120,7 +120,7 @@ impl LegaiaMinigames {
             .map(|sp| {
                 let name = overlay
                     .and_then(|o| sp.name(o))
-                    .map(jstr)
+                    .map(|n| jstr(&legaia_font::latin::plain_text(&n)))
                     .unwrap_or_else(|| "null".to_string());
                 format!(
                     r#"{{"index":{},"name":{},"score":{},"pull":{},"strike_gate":{}}}"#,
@@ -236,7 +236,7 @@ fn hud_draw_json(
                 Some(t) => out.push(format!(
                     r#"{{"t":"cap","k":{},"txt":{},"x":{x},"y":{y}}}"#,
                     jstr(&k),
-                    jstr(&t)
+                    jstr(&legaia_font::latin::plain_text(&t))
                 )),
                 None => out.push(format!(r#"{{"t":"cap","k":{},"x":{x},"y":{y}}}"#, jstr(&k))),
             }
@@ -836,7 +836,7 @@ impl LegaiaMinigames {
             let name_len = self
                 .fishing_captions
                 .as_ref()
-                .map_or(0, |t| t.species_name(r.species).len());
+                .map_or(0, |t| t.species_name(r.species).chars().count());
             draws.extend(ui_fishing::catch_result_draws(
                 r.ramp,
                 r.strength,
@@ -927,7 +927,7 @@ impl LegaiaMinigames {
             .hub_lines(&text, |id| {
                 let name = names
                     .and_then(|t| t.name(id as u8))
-                    .map(|n| n.as_bytes().to_vec())
+                    .map(legaia_font::text_bytes)
                     .unwrap_or_else(|| format!("item {id:#04x}").into_bytes());
                 (name, MINIGAMES_TACKLE_HELD)
             })
@@ -935,7 +935,9 @@ impl LegaiaMinigames {
             .map(|l| {
                 format!(
                     r#"{{"t":{},"x":{},"y":{},"m":{}}}"#,
-                    jstr(&legaia_engine_fishing::fishing_hub::hub_text_lossy(&l.text)),
+                    jstr(&legaia_font::latin::plain_text(
+                        &legaia_engine_fishing::fishing_hub::hub_text_lossy(&l.text)
+                    )),
                     l.x,
                     l.y,
                     l.marked
