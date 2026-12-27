@@ -73,13 +73,14 @@ machine. The port can run on three timings:
 
 | Timing | Used by | CPU and CD drive |
 |---|---|---|
-| Console | Play, in the desktop window and in the browser | CPU costs use the R3000's clock as Mednafen models it. The drive answers a command at the average psx-spx gives for hardware, so a voice line slows a battle by about a ninth. |
+| Console | Play, in the desktop window and in the browser | CPU costs use the R3000's clock as Mednafen models it, in battles and in field scenes, and a field frame also waits for the GPU. The drive answers a command at the average psx-spx gives for hardware, so a voice line slows a battle by about a ninth. |
 | PCSX-Redux | The films, the still comparisons and the test harnesses, because the recordings they are scored against come from that emulator | Two cycles an instruction. The drive answers much faster, so the game polls it more often, and a voiced frame costs about three times its own work. |
 | Mednafen | Comparisons with a Mednafen capture | The R3000's clock, with that emulator's own drive. |
 
 A score or a step count on this page is on PCSX-Redux's timing unless it names
-another. A player does not see those frame lengths: casts and arts with voice lines run faster in play. The two share the port's count of a frame's work, so a fix to
-that count reaches both. No recording from real hardware exists yet, which is
+another. A player does not see those frame lengths: casts and arts with voice lines run faster in play, and so
+do the overworld and the heavier field scenes. The two share the port's count of a frame's work, so a fix to
+that count reaches both. The console timing agrees with Mednafen's recordings. No recording from real hardware exists yet, which is
 [one of the threads](#battle--rendering). The toggles are in [frame-cost
 settings](../subsystems/engine/knobs-frame-cost.md), and the machines are
 compared in [emulator timing](../tooling/emulator-timing.md).

@@ -858,7 +858,11 @@ per-phase price of each frame (`PondPacer`,
 ## Limits
 
 - PCSX-Redux states only; a Mednafen state carries no register file this
-  reader takes.
+  reader takes. Its memory does run: `--frame-image` seats a Mednafen frame's RAM and
+  scratchpad on a PCSX-Redux state's registers, for a field frame as for a battle's
+  (`battle-cost --mode console` reads the pacer's own window on either).
+- `frame-cost` and `field-units` total a routine on the clock the run is priced on, so
+  `--console-clock` and `--recompiler-clock` print that clock's cycles a routine.
 - Frames are cut at the per-frame handler `0x80025EEC`, which twelve of the mode table's per-frame
   modes share, the field and the battle among them. The world map (`0x80025F2C`) and the menu
   (`0x80025F74`) have handlers of their own.

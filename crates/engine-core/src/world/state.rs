@@ -155,6 +155,11 @@ pub struct World {
     /// re-centres its scripts ran (`World::note_field_recentre`) and the BGM
     /// swap's install (`World::tick_bgm_swap`).
     pub field_cost_event_cycles: u32,
+    /// The GPU's wait over the table the field frame in flight is linking,
+    /// and over the one before it, which the frame waits out, in hblanks
+    /// ([`WorldToggles::field_console_frame_cost`]).
+    pub field_table_built: u16,
+    pub field_table_wait: u16,
     /// What the newest field price was made of, for a film to set beside
     /// retail's passes. Nothing in the game reads it.
     pub field_cost_last_priced: Option<super::field_frame_cost::FieldFrameFeatures>,
@@ -683,6 +688,8 @@ impl World {
             field_cost_open_xa_left: 0,
             field_cost_xa_left_open: None,
             field_cost_event_cycles: 0,
+            field_table_built: 0,
+            field_table_wait: 0,
             field_cost_last_priced: None,
             field_cost_vsync_wait: false,
             field_cost_hud_drawn: false,

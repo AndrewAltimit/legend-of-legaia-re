@@ -67,7 +67,8 @@ The engine prices a field frame under a clip's read at its work over the polls' 
 (`World::field_xa_polled_cost`), behind `WorldToggles::field_frame_span_law`, on the machine
 `WorldToggles::field_cd_timing` names.
 
-- Play runs a console's timing (`PLAY_FIELD_CD_TIMING`, `console_poll_cost`).
+- Play runs a console's timing (`PLAY_FIELD_CD_TIMING`, `console_poll_cost`), its frames priced on a
+  console's CPU ([on a console's clock](../engine/derived-frame-cost.md#on-a-consoles-clock)).
 - The harnesses, films and comparison children run PCSX-Redux's, as the recordings do
   (`field_xa_loaded_frame_cost` with the drive word held for the read tail;
   `LEGAIA_FIELD_CD_TIMING=pcsx-redux` in play).

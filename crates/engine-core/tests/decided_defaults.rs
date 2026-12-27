@@ -50,6 +50,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("field_cost_other_measured", t.field_cost_other_measured),
         ("field_cost_counted_paths", t.field_cost_counted_paths),
         ("field_cost_recompiler_core", t.field_cost_recompiler_core),
+        ("field_console_frame_cost", t.field_console_frame_cost),
         ("field_cost_plain_part_vm", t.field_cost_plain_part_vm),
         ("field_cost_default_arm_vm", t.field_cost_default_arm_vm),
         ("field_cost_overworld_paths", t.field_cost_overworld_paths),

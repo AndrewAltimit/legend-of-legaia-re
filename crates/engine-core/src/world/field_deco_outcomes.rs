@@ -34,6 +34,101 @@ pub struct DecoPrim {
     pub v: [u16; 4],
     pub quad: bool,
     pub kind: u8,
+    /// Its texture coordinates and texture page, for the GPU's texel
+    /// fetches ([`gpu_packet_units`]); zeros on an untextured one.
+    pub uv: [[u8; 2]; 4],
+    pub page: u16,
+}
+
+/// What a run of primitives costs ([`price_prims`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PrimPrice {
+    /// Cycles on PCSX-Redux's clock, x 10.
+    pub x10: i64,
+    /// A console's cycles over [`Self::x10`], x 10
+    /// ([`super::field_console::prim_permille`]).
+    pub console_delta_x10: i64,
+    /// What the linked packets keep Mednafen's GPU, in half CPU cycles
+    /// ([`gpu_packet_units`]); `0` unless the transform asks for it
+    /// ([`DecoTransform::timed`]).
+    pub gpu_units: u64,
+    /// The primitives priced, by kind.
+    pub kinds: [u32; 12],
+}
+
+/// The field's drawing area in the projection's own coordinates: the `224`
+/// lines its display shows (the clip words of every captured field table).
+const FIELD_CLIP: legaia_engine_system::gpu_draw_cost::mednafen::Clip = [0, 4, 319, 227];
+
+/// What one linked packet keeps the GPU, on Mednafen's rules
+/// (`gpu_draw_cost::mednafen`): the longer of its DMA and its drawing, in
+/// half CPU cycles.
+///
+/// The texel fetches are estimated off the texture's gradients rather than
+/// walked through the texture cache: a pixel misses as often as it leaves
+/// the four-halfword block and the row the pixels beside it read.
+pub fn gpu_packet_units(
+    xy: [(i32, i32); 4],
+    quad: bool,
+    kind: u8,
+    uv: [[u8; 2]; 4],
+    page: u16,
+) -> u64 {
+    use legaia_engine_system::gpu_draw_cost::PolyKind;
+    use legaia_engine_system::gpu_draw_cost::mednafen as med;
+    // The descriptor row's shading (`0x8007326C + 8 * row`, byte `3 & 3`).
+    let textured = !(12..=15).contains(&kind);
+    let shaded = matches!(kind, 10 | 11 | 14 | 15 | 18 | 19);
+    let kind = PolyKind {
+        quad,
+        shaded,
+        textured,
+        semi: false,
+    };
+    let texels_a_block = match (page >> 7) & 3 {
+        0 => 16.0,
+        1 => 8.0,
+        _ => 4.0,
+    };
+    let tri = |i: [usize; 3], second: bool| {
+        let c = i.map(|i| ([xy[i].0, xy[i].1], uv[i]));
+        let [x0, y0, x1, y1] = FIELD_CLIP;
+        let inside = c
+            .iter()
+            .all(|(p, _)| (x0..=x1).contains(&p[0]) && (y0..=y1).contains(&p[1]));
+        let units = if inside {
+            // No edge clips it: its spans add up to its area.
+            let p = c.map(|(p, _)| p.map(i64::from));
+            let twice = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1])
+                - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
+            twice.unsigned_abs() / if shaded || textured { 1 } else { 2 }
+        } else {
+            med::triangle_units(c, kind, FIELD_CLIP, None)
+        };
+        let misses = if textured && units > 0 {
+            let d = |a: usize, k: usize| f64::from(c[a].0[k] - c[0].0[k]);
+            let t = |a: usize, k: usize| f64::from(c[a].1[k]) - f64::from(c[0].1[k]);
+            let den = d(1, 0) * d(2, 1) - d(2, 0) * d(1, 1);
+            if den == 0.0 {
+                0
+            } else {
+                let dx = |k| ((t(1, k) * d(2, 1) - t(2, k) * d(1, 1)) / den).abs();
+                let dy = |k| ((t(2, k) * d(1, 0) - t(1, k) * d(2, 0)) / den).abs();
+                let across = (dx(0) / texels_a_block + dx(1)).min(1.0);
+                let down = (dy(1) + dy(0) / texels_a_block).min(1.0);
+                // Two units a pixel, four a miss.
+                (units as f64 / 2.0 * across * down * 4.0) as u64
+            }
+        } else {
+            0
+        };
+        med::setup_units(kind, second) + units + misses
+    };
+    let mut draw = med::COMMAND_UNITS + tri([0, 1, 2], false);
+    if quad {
+        draw += tri([1, 2, 3], true);
+    }
+    draw.max(2 * (med::NODE_HEADER_CYCLES + kind.words()))
 }
 
 /// A pack mesh's primitives as the decoration pass's leaves walk them, its
@@ -278,6 +373,8 @@ pub struct DecoTransform {
     /// The colour word's `0x08000000`: the leaves' winding mask loses its
     /// sign bit (`0x80043538..0x80043540`), so a back face is kept.
     double_sided: bool,
+    /// Whether [`price_prims`] times the packets on the GPU as well.
+    timed: bool,
 }
 
 impl DecoTransform {
@@ -302,6 +399,7 @@ impl DecoTransform {
             ofy: view.ofy,
             bend: None,
             double_sided: false,
+            timed: false,
         }
     }
 
@@ -340,6 +438,12 @@ impl DecoTransform {
     /// The transform of a draw whose colour word's top byte is `mode`.
     pub fn mode(mut self, mode: u32) -> Self {
         self.double_sided = mode & 8 != 0;
+        self
+    }
+
+    /// The transform of a draw whose packets the GPU's time counts too.
+    pub fn timed(mut self, on: bool) -> Self {
+        self.timed = on;
         self
     }
 
@@ -398,15 +502,16 @@ impl DecoTransform {
     /// What the sprite arm's one quad costs in its leaf: the Gouraud one
     /// (kind `19`) or the flat one (`15`), depth-cued, sorted by its
     /// far corner (`far`), with the off-screen test its word `0xC9` asks for.
-    pub fn sprite_quad_cycles(&self, verts: [[i16; 3]; 4], gouraud: bool, far: bool) -> u32 {
+    pub fn sprite_quad_price(&self, verts: [[i16; 3]; 4], gouraud: bool, far: bool) -> PrimPrice {
         let prim = DecoPrim {
             v: [0, 1, 2, 3],
             quad: true,
             kind: if gouraud { 19 } else { 15 },
+            uv: [[0; 2]; 4],
+            page: 0,
         };
         let mut scratch = Vec::with_capacity(4);
-        let x10 = price_prims(&verts, &[prim], self, true, true, Some(far), &mut scratch).0;
-        (x10 / 10) as u32
+        price_prims(&verts, &[prim], self, true, true, Some(far), &mut scratch)
     }
 
     /// `RTPS` of an object-local vertex: the screen pair and `SZ`.
@@ -441,7 +546,7 @@ pub fn price_decoration(
     offtest: bool,
     far: Option<bool>,
     scratch: &mut Vec<(i32, i32, i64)>,
-) -> (i64, [u32; 12]) {
+) -> PrimPrice {
     price_prims(&geom.verts, &geom.prims, t, cued, offtest, far, scratch)
 }
 
@@ -456,7 +561,7 @@ pub fn price_prims(
     offtest: bool,
     far: Option<bool>,
     scratch: &mut Vec<(i32, i32, i64)>,
-) -> (i64, [u32; 12]) {
+) -> PrimPrice {
     scratch.clear();
     scratch.extend(verts.iter().map(|&v| t.project(v)));
     let c = &scratch[..];
@@ -477,8 +582,7 @@ pub fn price_prims(
         );
         (ax * by + bx * cy + cx * ay - ax * cy - bx * ay - cx * by) as i32
     };
-    let mut cycles = 0i64;
-    let mut kinds = [0u32; 12];
+    let mut out = PrimPrice::default();
     for p in prims {
         let n = if p.quad { 4 } else { 3 };
         let mut k = [(0i32, 0i32, 0i64); 4];
@@ -639,11 +743,21 @@ pub fn price_prims(
             c * 10
         });
         if let Some(v) = exact.or_else(|| outcome_cycles_x10(cued, p.kind, o)) {
-            cycles += v;
-            kinds[usize::from(p.kind - 8)] += 1;
+            use super::field_console::{Fate, prim_permille};
+            let fate = match o {
+                Outcome::Rejected => Fate::Rejected,
+                Outcome::RejectedOff => Fate::OffScreen,
+                Outcome::Linked | Outcome::LinkedOff => Fate::Linked,
+            };
+            out.x10 += v;
+            out.console_delta_x10 += v * (prim_permille(cued, p.kind, fate) - 1000) / 1000;
+            out.kinds[usize::from(p.kind - 8)] += 1;
+        }
+        if t.timed && matches!(o, Outcome::Linked | Outcome::LinkedOff) {
+            out.gpu_units += gpu_packet_units(seen, p.quad, p.kind, p.uv, p.page);
         }
     }
-    (cycles, kinds)
+    out
 }
 
 impl DecoGeom {
@@ -677,10 +791,15 @@ impl DecoGeom {
                         continue;
                     }
                     let at = |i: usize| (base + usize::from(idx[i.min(idx.len() - 1)])) as u16;
+                    let uvs = &p.uvs[..];
+                    let uv =
+                        |i: usize| uvs.get(i.min(idx.len() - 1)).map_or([0; 2], |t| [t.0, t.1]);
                     out.prims.push(DecoPrim {
                         v: [at(0), at(1), at(2), at(3)],
                         quad: idx.len() == 4,
                         kind,
+                        uv: [uv(0), uv(1), uv(2), uv(3)],
+                        page: p.tsb,
                     });
                 }
             }
@@ -789,7 +908,7 @@ impl PosedGeom {
         t: &DecoTransform,
         verts: &mut Vec<[i16; 3]>,
         scratch: &mut Vec<(i32, i32, i64)>,
-    ) -> (i64, [u32; 12]) {
+    ) -> PrimPrice {
         let n_prims = self.pose_into(objects, bones, morph, verts);
         price_prims(
             verts,
@@ -990,6 +1109,8 @@ mod tests {
                 v: order,
                 quad: true,
                 kind: 17,
+                uv: [[0; 2]; 4],
+                page: 0,
             }],
             object_verts: vec![4],
         }
@@ -1001,7 +1122,7 @@ mod tests {
     fn a_morphed_quad_is_priced_on_its_staged_vertices() {
         let mut scratch = Vec::new();
         let t = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]);
-        let mut price = |g: &DecoGeom| price_decoration(g, &t, true, true, None, &mut scratch).0;
+        let mut price = |g: &DecoGeom| price_decoration(g, &t, true, true, None, &mut scratch).x10;
         let rest = quad(false);
         let turned = rest.morphed(|object, n| {
             assert_eq!((object, n), (0, 4));
@@ -1017,17 +1138,22 @@ mod tests {
         let mut scratch = Vec::new();
         let at = |z: i32| DecoTransform::new(&view(), [0, 0, z], [0, 0, 0]);
         // On screen, facing: linked through the tested cued leaf.
-        let (c, k) = price_decoration(&quad(true), &at(400), true, true, None, &mut scratch);
+        let PrimPrice {
+            x10: c, kinds: k, ..
+        } = price_decoration(&quad(true), &at(400), true, true, None, &mut scratch);
         assert_eq!((c, k[17 - 8]), (3022, 1));
         // Back-facing: rejected before the test.
-        let (c, _) = price_decoration(&quad(false), &at(400), true, true, None, &mut scratch);
+        let PrimPrice { x10: c, .. } =
+            price_decoration(&quad(false), &at(400), true, true, None, &mut scratch);
         assert_eq!(c, 966);
         // The opaque bank runs no test.
-        let (c, _) = price_decoration(&quad(true), &at(400), false, false, None, &mut scratch);
+        let PrimPrice { x10: c, .. } =
+            price_decoration(&quad(true), &at(400), false, false, None, &mut scratch);
         assert_eq!(c, 1672);
         // Wholly off to the side: the test drops it.
         let side = DecoTransform::new(&view(), [600, 0, 400], [0, 0, 0]);
-        let (c, _) = price_decoration(&quad(true), &side, true, true, None, &mut scratch);
+        let PrimPrice { x10: c, .. } =
+            price_decoration(&quad(true), &side, true, true, None, &mut scratch);
         assert_eq!(c, 2165);
     }
 
@@ -1039,7 +1165,7 @@ mod tests {
         let paths = overworld_leaf_paths(17).unwrap();
         let at = |x: i32| DecoTransform::new(&view(), [x, 0, 400], [0, 0, 0]).bent(Some(0));
         let mut price = |g: &DecoGeom, t: &DecoTransform| {
-            price_decoration(g, t, false, false, None, &mut scratch).0
+            price_decoration(g, t, false, false, None, &mut scratch).x10
         };
         let back = price(&quad(false), &at(0));
         assert_eq!(back, 10 * paths.wound);
@@ -1063,7 +1189,8 @@ mod tests {
             let mut g = quad(front);
             g.prims[0].kind = 19;
             let flat = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]).scaled(0);
-            let (zero, _) = price_decoration(&g, &flat, true, true, Some(false), &mut scratch);
+            let PrimPrice { x10: zero, .. } =
+                price_decoration(&g, &flat, true, true, Some(false), &mut scratch);
             // The interpreter's `20676` cycles over the object's `64` quads.
             assert!((3150..3300).contains(&zero), "{front}: {zero}");
         }
@@ -1072,7 +1199,8 @@ mod tests {
         back.prims[0].kind = 19;
         back.verts.iter_mut().for_each(|v| v[2] = 0);
         let whole = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]);
-        let (c, _) = price_decoration(&back, &whole, true, true, Some(false), &mut scratch);
+        let PrimPrice { x10: c, .. } =
+            price_decoration(&back, &whole, true, true, Some(false), &mut scratch);
         assert!(c < 1000, "{c}");
     }
 
@@ -1084,7 +1212,7 @@ mod tests {
         let mut scratch = Vec::new();
         let at = |z: i32| DecoTransform::new(&view(), [0, 0, z], [0, 0, 0]);
         let mut price = |g: &DecoGeom, t: &DecoTransform, far| {
-            price_decoration(g, t, true, true, Some(far), &mut scratch).0 / 10
+            price_decoration(g, t, true, true, Some(far), &mut scratch).x10 / 10
         };
         // On screen, every edge left at its first corner: `84` of test.
         assert_eq!(price(&quad(true), &at(400), false), 211 + 84);
@@ -1144,7 +1272,9 @@ mod tests {
             ),
             rest
         );
-        let (c, k) = g.price(
+        let PrimPrice {
+            x10: c, kinds: k, ..
+        } = g.price(
             true,
             true,
             None,
@@ -1157,7 +1287,7 @@ mod tests {
         );
         assert_eq!((c, k[17 - 8]), (3022, 1));
         let turned = [([0, 0, 0], [0, 0x800, 0])];
-        let (c, _) = g.price(
+        let PrimPrice { x10: c, .. } = g.price(
             true,
             true,
             None,
@@ -1170,7 +1300,7 @@ mod tests {
         );
         assert_eq!(c, 966 + 3022);
         let away = |o: usize, n: usize| (o == 1).then(|| vec![[500, 0, 0]; n]);
-        let (c, _) = g.price(
+        let PrimPrice { x10: c, .. } = g.price(
             true,
             true,
             None,
@@ -1184,7 +1314,9 @@ mod tests {
         assert_eq!(c, 3022 + 2165);
         // Untinted, the opaque leaves run no off-screen test: the pushed
         // object links as the other does.
-        let (c, k) = g.price(
+        let PrimPrice {
+            x10: c, kinds: k, ..
+        } = g.price(
             false,
             true,
             None,

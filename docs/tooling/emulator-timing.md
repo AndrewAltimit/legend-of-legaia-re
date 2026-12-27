@@ -243,6 +243,10 @@ GPU-cost frame steps in place of DuckStation's, and `WorldToggles::field_gpu_cos
 (`LEGAIA_FIELD_GPU_COST=1`) gives the field the same `max(cpu, gpu of the previous table)`
 the battle step has. All three are off by default and touch nothing while off.
 
+Play's field frames wait for the GPU by another route, on by default: the field price times each
+packet it links on these rules, with no table from the host
+([on a console's clock](../subsystems/engine/derived-frame-cost.md#on-a-consoles-clock)).
+
 <a id="where-the-two-cpus-part"></a>
 
 ## Differences between the two CPUs

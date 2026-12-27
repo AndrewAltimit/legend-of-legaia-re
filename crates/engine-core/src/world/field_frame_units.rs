@@ -145,6 +145,7 @@ pub const VBLANK_INTERRUPT_CYCLES: u32 = 24_900;
 /// the profiled states (mean `2.3`).
 pub const OTHER_INTERRUPT_CYCLES_PER_VSYNC: u32 = 5_000;
 
+use super::field_console as fc;
 use super::field_frame_cost::{
     COST_PER_CYCLER_CALL, COST_PER_CYCLER_TEXEL, COST_PER_CYCLER_ZERO_TEXEL,
     COST_SAVED_PER_CYCLER_GREY_TEXEL, FIELD_FRAME_COST_MAX, FieldFrameFeatures,
@@ -1284,11 +1285,11 @@ const OVERWORLD_GROUND_CELL_CYCLES: i64 = 300;
 /// order - every corner under the screen, left of it, right of it, the first
 /// new corner nearer than `0x40`, both windings of the bent corners - and the
 /// cell that passes them links under the depth cue past `0x5000` and the
-/// deepest corner's bucket.
+/// deepest corner's bucket. The flag is whether the cell links its quad.
 pub(super) fn overworld_ground_cell_cycles(
     prev: [(i32, i32, i32); 2],
     new: [(i32, i32, i32); 2],
-) -> i64 {
+) -> (i64, bool) {
     /// The loop's head, the transform and the first edge's first corner.
     const HEAD: i64 = 170;
     /// The step to the next column.
@@ -1307,12 +1308,12 @@ pub(super) fn overworld_ground_cell_cycles(
         let held = c.iter().take_while(outside).count() as i64;
         cycles += set_up + 4 * held;
         if held == 4 {
-            return cycles + TAIL;
+            return (cycles + TAIL, false);
         }
     }
     cycles += 10;
     if new[0].2 < 0x40 {
-        return cycles + TAIL;
+        return (cycles + TAIL, false);
     }
     let nclip = |a: (i32, i32, i32), b: (i32, i32, i32), d: (i32, i32, i32)| {
         i64::from(a.0) * i64::from(b.1 - d.1)
@@ -1325,7 +1326,7 @@ pub(super) fn overworld_ground_cell_cycles(
     } else {
         cycles += 25;
         if nclip(new[0], prev[0], prev[1]) < 0 {
-            return cycles + 4 + TAIL;
+            return (cycles + 4 + TAIL, false);
         }
     }
     // The packet: the cue's clamp and each corner past the deepest so far.
@@ -1337,7 +1338,7 @@ pub(super) fn overworld_ground_cell_cycles(
             cycles += 2;
         }
     }
-    cycles + TAIL
+    (cycles + TAIL, true)
 }
 /// A row of it: the first two corners' transform (`0x801F8A48..0x801F8B24`)
 /// and the row's step (`0x801F8E78..0x801F8E8C`), then the emitter's own
@@ -1372,6 +1373,28 @@ const OVERWORLD_PRIM_CYCLES: i64 = 224;
 /// prices and `244` a primitive.
 const OVERWORLD_ACTOR_PRIM_CYCLES: i64 = 244;
 
+/// Which CPU a field frame is priced on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CostClock {
+    /// PCSX-Redux's interpreter: two cycles an instruction, one an access.
+    #[default]
+    Interpreter,
+    /// PCSX-Redux's recompiler ([`recompiler_saved_cycles`]).
+    Recompiler,
+    /// The R3000 as Mednafen models it ([`super::field_console`]).
+    Console,
+}
+
+impl CostClock {
+    /// Where a frame's time starts in its vsync ([`VSYNC_RETURN_OFFSET_X100`]).
+    pub fn vsync_return_offset_x100(self) -> i64 {
+        match self {
+            Self::Console => fc::VSYNC_RETURN_OFFSET_X100,
+            _ => VSYNC_RETURN_OFFSET_X100,
+        }
+    }
+}
+
 /// The interrupts a field frame's time takes on PCSX-Redux, in hblanks x
 /// 100, by the vblanks the time spans: none, one, two. A vblank lands in
 /// the frame's time whole or not at all, so the time steps by the
@@ -1392,16 +1415,16 @@ const VBLANK_HANDLER_X100: i64 = 1100;
 /// the first does; the rest is the DMA completions'.
 const RECOMPILER_INTERRUPT_X100: [i64; 3] = [260, 1420, 2580];
 
-/// The interrupt time by the vblanks a frame's time spans, on either clock.
-fn interrupt_by_vblanks_x100(n: i64, recompiler: bool) -> i64 {
-    let table = if recompiler {
-        &RECOMPILER_INTERRUPT_X100
-    } else {
-        &FRAME_INTERRUPT_X100
+/// The interrupt time by the vblanks a frame's time spans, on each clock.
+fn interrupt_by_vblanks_x100(n: i64, clock: CostClock) -> i64 {
+    let (table, handler) = match clock {
+        CostClock::Recompiler => (&RECOMPILER_INTERRUPT_X100, VBLANK_HANDLER_X100),
+        CostClock::Interpreter => (&FRAME_INTERRUPT_X100, VBLANK_HANDLER_X100),
+        CostClock::Console => (&fc::INTERRUPT_X100, fc::VBLANK_X100),
     };
     match n {
         0..=2 => table[n as usize],
-        _ => table[2] + (n - 2) * VBLANK_HANDLER_X100,
+        _ => table[2] + (n - 2) * handler,
     }
 }
 
@@ -1473,8 +1496,8 @@ fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
 /// (interrupts in) is `total_x100`: [`frame_interrupt_x100`] read the other
 /// way, by the vblanks the time spans. What a priced frame's own work is,
 /// interrupts out, is `total - frame_interrupt_in_x100(total)`.
-pub fn frame_interrupt_in_x100(total_x100: i64, recompiler: bool) -> i64 {
-    interrupt_by_vblanks_x100((total_x100 / (263 * 100)).clamp(0, 8), recompiler)
+pub fn frame_interrupt_in_x100(total_x100: i64, clock: CostClock) -> i64 {
+    interrupt_by_vblanks_x100((total_x100 / (263 * 100)).clamp(0, 8), clock)
 }
 
 /// The score calc's price of one note-on, on PCSX-Redux's scale: the
@@ -1734,10 +1757,10 @@ pub const VSYNC_RETURN_OFFSET_X100: i64 = VBLANK_HANDLER_X100;
 /// solved upward from none. With `from_return` the time counts from the
 /// `VSync` return [`VSYNC_RETURN_OFFSET_X100`] into the vsync, so each
 /// vblank lands that much sooner in the work.
-pub fn frame_interrupt_x100(work_x100: i64, from_return: bool, recompiler: bool) -> i64 {
-    let irq = |n: i64| interrupt_by_vblanks_x100(n, recompiler);
+pub fn frame_interrupt_x100(work_x100: i64, from_return: bool, clock: CostClock) -> i64 {
+    let irq = |n: i64| interrupt_by_vblanks_x100(n, clock);
     let offset = if from_return {
-        VSYNC_RETURN_OFFSET_X100
+        clock.vsync_return_offset_x100()
     } else {
         0
     };
@@ -1750,8 +1773,8 @@ pub fn frame_interrupt_x100(work_x100: i64, from_return: bool, recompiler: bool)
 
 /// The vblanks a priced frame's time `cost` (hblanks) spans, counted from
 /// its `VSync` return.
-pub fn vblanks_spanned(cost: i32) -> u16 {
-    let from_edge = i64::from(cost) * 100 + VSYNC_RETURN_OFFSET_X100;
+pub fn vblanks_spanned(cost: i32, clock: CostClock) -> u16 {
+    let from_edge = i64::from(cost) * 100 + clock.vsync_return_offset_x100();
     (from_edge / (263 * 100)).clamp(0, 8) as u16
 }
 
@@ -1759,10 +1782,10 @@ pub fn vblanks_spanned(cost: i32) -> u16 {
 /// held `delay_x100` past the quiet return: each further vblank it now
 /// reaches adds that vblank's interrupt ([`frame_interrupt_x100`]'s step),
 /// which can reach the next. The settled cost and count.
-pub fn settle_vblanks(mut x100: i64, n: u16, delay_x100: i64, recompiler: bool) -> (i64, u16) {
-    let mut n = n.max(vblanks_spanned((x100 / 100) as i32));
-    let irq = |n: u16| interrupt_by_vblanks_x100(i64::from(n), recompiler);
-    let start = VSYNC_RETURN_OFFSET_X100 + delay_x100;
+pub fn settle_vblanks(mut x100: i64, n: u16, delay_x100: i64, clock: CostClock) -> (i64, u16) {
+    let mut n = n.max(vblanks_spanned((x100 / 100) as i32, clock));
+    let irq = |n: u16| interrupt_by_vblanks_x100(i64::from(n), clock);
+    let start = clock.vsync_return_offset_x100() + delay_x100;
     while n < 8 && x100 + start >= 263 * 100 * (i64::from(n) + 1) {
         x100 += irq(n + 1) - irq(n);
         n += 1;
@@ -1981,6 +2004,17 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     derived_field_frame_split(f).0
 }
 
+/// The frame's work on a console's CPU with no interrupt taken, in hblanks x
+/// 100, whatever clock `f` is priced on. The primitives' share stands only
+/// where `f` was built on a console's timing.
+pub fn console_frame_work_x100(f: &FieldFrameFeatures) -> i64 {
+    derived_field_frame_split(&FieldFrameFeatures {
+        console: true,
+        ..*f
+    })
+    .3
+}
+
 /// The price's passes in cycles on the interpreter's clock, in the order of
 /// [`derived_field_frame_parts`], and last the cycles PCSX-Redux's recompiler
 /// leaves off them ([`recompiler_saved_cycles`]): the figures a comparison with
@@ -2056,7 +2090,7 @@ pub fn derived_actor_pass_cycles(f: &FieldFrameFeatures) -> [i64; 4] {
 
 /// [`derived_field_frame_parts`], the whole frame's time in hblanks x 100 and
 /// [`derived_field_frame_cycles`].
-fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]) {
+fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6], i64) {
     // On a kingdom overworld every mesh primitive the actor passes and the
     // sweep draw goes through PROT 0901's leaf bank.
     let kinds = |k: &[u32; 12], w: &[i64; 12]| -> i64 {
@@ -2067,10 +2101,18 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         }
     };
     let n = |v: u32| i64::from(v);
+    // Each term goes in twice: at its cycles on PCSX-Redux's clock, which is
+    // what `k` hands back, and at its class's share of them on a console's
+    // (`field_console`).
+    let console = std::cell::Cell::new(0i64);
+    let k = |cycles: i64, permille: i64| {
+        console.set(console.get() + cycles * permille);
+        cycles
+    };
     // The dispatcher's and the leaves' returns, by draws and groups.
     let returns = |draws: u32, groups: u32| {
         if f.counted_paths && !f.overworld {
-            (n(draws) + n(groups)) * LEAF_RETURN_CYCLES
+            k((n(draws) + n(groups)) * LEAF_RETURN_CYCLES, 1000)
         } else {
             0
         }
@@ -2078,30 +2120,20 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     let outside = n(f.decoration_loop_cells)
         .saturating_sub(n(f.decoration_box_cells))
         .max(0);
-    let decoration = 1622
-        + n(f.decoration_rows) * 24
-        // A drawn cell's path (`503`) is the whole iteration, its box test
-        // among it: the box's other cells take the `99` one.
-        + (n(f.decoration_box_cells) - n(f.decoration_draws)).max(0) * 99
-        + f.decoration_outside_cycles.map_or(outside * 54, i64::from)
-        + n(f.decoration_drop_cycles)
-        + if f.decoration_draw_cycles > 0 && f.tick_path_cycles.is_some() {
-            n(f.decoration_draw_cycles)
-        } else {
-            n(f.decoration_draws) * DECORATION_DRAW_CYCLES
-        }
-        + n(f.decoration_groups) * GROUP_CYCLES
-        + i64::from(f.decoration_group_extra)
-        // The primitives priced by their leaf outcome
-        // (`super::field_deco_outcomes`) at what their path costs, the rest
-        // at the kind's pooled mix.
-        + kinds(
-            &std::array::from_fn(|i| {
-                f.decoration_kinds[i].saturating_sub(f.decoration_outcome_kinds[i])
-            }),
-            &DECORATION_PRIM_CYCLES,
-        )
-        + (f.decoration_outcome_cycles_x10 / 10) as i64;
+    // The sweep's loop, its cells by the test that ends them, and what the
+    // drawn ones cost: the same on the field and the overworld.
+    let loop_cells = |fixed: i64, boxed: i64| {
+        k(fixed, fc::SWEEP_CALL)
+            + k(n(f.decoration_rows) * 24, fc::SWEEP_ROW)
+            + k(boxed * 99, fc::SWEEP_BOX_CELL)
+            + k(
+                f.decoration_outside_cycles.map_or(outside * 54, i64::from),
+                fc::SWEEP_OUTSIDE_CELL,
+            )
+    };
+    // A drawn cell's path (`503`) is the whole iteration, its box test
+    // among it: the box's other cells take the `99` one.
+    let undrawn = (n(f.decoration_box_cells) - n(f.decoration_draws)).max(0);
     // A kingdom overworld's sweep (`FUN_801F69D8`, PROT 0901): the field
     // pass's loop, every cell of the span on its `99`-cycle test and a drawn
     // cell `363` more, and its draws through the dispatcher into PROT 0901's
@@ -2115,44 +2147,91 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             .zip(&f.decoration_outcome_kinds)
             .map(|(a, b)| n(a.saturating_sub(*b)))
             .sum();
-        OVERWORLD_SWEEP_FIXED_CYCLES
-            + n(f.decoration_rows) * 24
-            + (n(f.decoration_box_cells) - n(f.decoration_draws)).max(0) * 99
-            + f.decoration_outside_cycles.map_or(outside * 54, i64::from)
-            + n(f.decoration_drop_cycles)
-            + n(f.decoration_draw_cycles)
-            + n(f.decoration_draws) * OVERWORLD_CELL_CUE_CYCLES
-            + n(f.decoration_groups) * (GROUP_CYCLES + OVERWORLD_GROUP_EXTRA_CYCLES)
-            + rest * OVERWORLD_PRIM_CYCLES
-            + (f.decoration_outcome_cycles_x10 / 10) as i64
+        loop_cells(OVERWORLD_SWEEP_FIXED_CYCLES, undrawn)
+            + k(n(f.decoration_drop_cycles), fc::SWEEP_DROPPED_CELL)
+            + k(
+                n(f.decoration_draw_cycles) + n(f.decoration_draws) * OVERWORLD_CELL_CUE_CYCLES,
+                fc::SWEEP_DRAWN_CELL,
+            )
+            + k(
+                n(f.decoration_groups) * (GROUP_CYCLES + OVERWORLD_GROUP_EXTRA_CYCLES),
+                fc::SWEEP_GROUP,
+            )
+            + k(rest * OVERWORLD_PRIM_CYCLES, fc::OVERWORLD_PRIM)
+            + k((f.decoration_outcome_cycles_x10 / 10) as i64, 1000)
     } else if f.overworld {
-        790 + n(f.decoration_rows) * 24
-            + n(f.decoration_box_cells) * 99
-            + outside * 54
-            + n(f.decoration_draws) * (OVERWORLD_DRAWN_CELL_CYCLES + OVERWORLD_DRAW_CYCLES)
-            + n(f.decoration_prims) * OVERWORLD_PRIM_CYCLES
+        loop_cells(790, n(f.decoration_box_cells))
+            + k(
+                n(f.decoration_draws) * (OVERWORLD_DRAWN_CELL_CYCLES + OVERWORLD_DRAW_CYCLES),
+                fc::SWEEP_DRAWN_CELL,
+            )
+            + k(
+                n(f.decoration_prims) * OVERWORLD_PRIM_CYCLES,
+                fc::OVERWORLD_PRIM,
+            )
     } else {
-        decoration
+        loop_cells(1622, undrawn)
+            + k(n(f.decoration_drop_cycles), fc::SWEEP_DROPPED_CELL)
+            + k(
+                if f.decoration_draw_cycles > 0 && f.tick_path_cycles.is_some() {
+                    n(f.decoration_draw_cycles)
+                } else {
+                    n(f.decoration_draws) * DECORATION_DRAW_CYCLES
+                },
+                fc::SWEEP_DRAWN_CELL,
+            )
+            + k(
+                n(f.decoration_groups) * GROUP_CYCLES + i64::from(f.decoration_group_extra),
+                fc::SWEEP_GROUP,
+            )
+            // The primitives priced by their leaf outcome
+            // (`super::field_deco_outcomes`) at what their path costs, the rest
+            // at the kind's pooled mix.
+            + k(
+                kinds(
+                    &std::array::from_fn(|i| {
+                        f.decoration_kinds[i].saturating_sub(f.decoration_outcome_kinds[i])
+                    }),
+                    &DECORATION_PRIM_CYCLES,
+                ),
+                fc::POOLED_PRIM,
+            )
+            + k((f.decoration_outcome_cycles_x10 / 10) as i64, 1000)
     } + returns(f.decoration_draws, f.decoration_groups);
-    let ground = 129
-        + n(f.ground_rows) * 24
-        + (n(f.ground_window_cells) - n(f.ground_cells)).max(0) * 35
-        + n(f.ground_far_cells) * GROUND_FAR_CELL_CYCLES
-        + n(f.ground_sorted_cells) * GROUND_SORTED_CELL_CYCLES
-        + n(f.ground_sort_moves) * GROUND_SORT_MOVE_CYCLES
-        + (n(f.ground_cells) - n(f.ground_far_cells) - n(f.ground_sorted_cells)).max(0)
-            * GROUND_WALK_CELL_CYCLES;
+    let ground = k(129, fc::GROUND_CALL)
+        + k(n(f.ground_rows) * 24, fc::GROUND_ROW)
+        + k(
+            (n(f.ground_window_cells) - n(f.ground_cells)).max(0) * 35,
+            fc::GROUND_EMPTY_CELL,
+        )
+        + k(
+            n(f.ground_far_cells) * GROUND_FAR_CELL_CYCLES,
+            fc::GROUND_FAR_CELL,
+        )
+        + k(
+            n(f.ground_sorted_cells) * GROUND_SORTED_CELL_CYCLES
+                + n(f.ground_sort_moves) * GROUND_SORT_MOVE_CYCLES,
+            fc::GROUND_SORTED_CELL,
+        )
+        + k(
+            (n(f.ground_cells) - n(f.ground_far_cells) - n(f.ground_sorted_cells)).max(0)
+                * GROUND_WALK_CELL_CYCLES,
+            fc::GROUND_WALK_CELL,
+        );
     // A kingdom overworld's ground (`FUN_801F89B8`): a cell of the window
     // costs its two corners' `RTPT` and the link or the early drop that
     // follows.
     let ground = ground
-        + if f.overworld_ground_cycles > 0 {
-            OVERWORLD_GROUND_FIXED_CYCLES
-                + n(f.overworld_ground_rows) * OVERWORLD_GROUND_ROW_CYCLES
-                + n(f.overworld_ground_cycles)
-        } else {
-            n(f.overworld_ground_cells) * OVERWORLD_GROUND_CELL_CYCLES
-        };
+        + k(
+            if f.overworld_ground_cycles > 0 {
+                OVERWORLD_GROUND_FIXED_CYCLES
+                    + n(f.overworld_ground_rows) * OVERWORLD_GROUND_ROW_CYCLES
+                    + n(f.overworld_ground_cycles)
+            } else {
+                n(f.overworld_ground_cells) * OVERWORLD_GROUND_CELL_CYCLES
+            },
+            fc::OVERWORLD_GROUND,
+        );
     // The actor passes' groups take the overworld bank's pick too.
     let overworld_groups = if f.overworld_paths {
         n(f.npc_groups)
@@ -2164,134 +2243,200 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     } else {
         0
     };
-    let actors = 5 * 120
+    let actors = k(5 * 120, fc::PASS_CALL)
         + returns(f.npc_path_objects + f.npc_static_objects, f.npc_groups)
         + returns(f.placed_objects, f.placed_groups)
-        + overworld_groups * OVERWORLD_GROUP_EXTRA_CYCLES
-        + n(f.clut_walkers) * CLUT_WALK_CYCLES
-        + n(f.clut_walkers_fired)
-            * (CLUT_WALK_COPY_CYCLES
-                + if f.counted_paths {
-                    GPU_TRANSFER_WAIT_CYCLES
-                } else {
-                    0
-                })
+        + k(overworld_groups * OVERWORLD_GROUP_EXTRA_CYCLES, fc::GROUP)
+        + k(n(f.clut_walkers) * CLUT_WALK_CYCLES, fc::TEXEL_LOOP)
+        + k(
+            n(f.clut_walkers_fired)
+                * (CLUT_WALK_COPY_CYCLES
+                    + if f.counted_paths {
+                        GPU_TRANSFER_WAIT_CYCLES
+                    } else {
+                        0
+                    }),
+            1000,
+        )
         + match f.list_dropped {
             // The entries by what the walk does with them: a drawn one's
             // stands in its own price.
             Some(dropped) => {
-                n(dropped) * LIST_DROPPED_CYCLES
-                    + n(f.parts) * LIST_ENTRY_CYCLES
-                    + LIST_SYSTEM_ENTRIES * LIST_SYSTEM_CYCLES
-                    + n(f.list_probe_cycles)
-                    - (n(f.npc_models) + 1) * (NPC_CYCLES - MODEL_ENTRY_CYCLES - MODEL_SETUP_CYCLES)
+                k(
+                    n(dropped) * LIST_DROPPED_CYCLES
+                        + n(f.parts) * LIST_ENTRY_CYCLES
+                        + LIST_SYSTEM_ENTRIES * LIST_SYSTEM_CYCLES,
+                    fc::LIST_ENTRY,
+                ) + k(n(f.list_probe_cycles), 1000)
+                    - k(
+                        (n(f.npc_models) + 1)
+                            * (NPC_CYCLES - MODEL_ENTRY_CYCLES - MODEL_SETUP_CYCLES),
+                        fc::MODEL,
+                    )
             }
             None => {
-                (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES)
-                    * LIST_ENTRY_CYCLES
+                k(
+                    (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES,
+                    fc::LIST_ENTRY,
+                )
             }
         }
         + match (f.player, f.player_clipped) {
             // Its list entry is among the fixed ones.
             _ if f.player_near_rejected || f.player_scale0 => 0,
-            (None, false) => PLAYER_CYCLES,
+            (None, false) => k(PLAYER_CYCLES, 1000),
             (None, true) => {
-                NPC_CYCLES
-                    + PLAYER_OBJECTS * CLIP_OBJECT_CYCLES
-                    + PLAYER_PRIMS * clip_prim(f.player_clip_kept)
+                k(NPC_CYCLES, fc::MODEL)
+                    + k(
+                        PLAYER_OBJECTS * CLIP_OBJECT_CYCLES
+                            + PLAYER_PRIMS * clip_prim(f.player_clip_kept),
+                        fc::CLIP_ARM,
+                    )
             }
             (Some(m), false) => {
-                let k: [u32; 12] = m.kinds.map(u32::from);
-                NPC_CYCLES
+                let by_kind: [u32; 12] = m.kinds.map(u32::from);
+                k(NPC_CYCLES, fc::MODEL)
                     + match f.player_object_path_cycles {
-                        Some(c) => i64::from(m.objects) * PLAIN_DISPATCH_DRAW_CYCLES + i64::from(c),
-                        None => i64::from(m.objects) * NPC_OBJECT_CYCLES,
+                        Some(c) => {
+                            k(
+                                i64::from(m.objects) * PLAIN_DISPATCH_DRAW_CYCLES,
+                                fc::DISPATCH,
+                            ) + k(i64::from(c), fc::MODEL_OBJECT)
+                        }
+                        None => k(i64::from(m.objects) * NPC_OBJECT_CYCLES, fc::MODEL_OBJECT),
                     }
-                    + i64::from(m.groups) * GROUP_CYCLES
+                    + k(i64::from(m.groups) * GROUP_CYCLES, fc::GROUP)
                     + returns(u32::from(m.objects), u32::from(m.groups))
                     // The primitives priced by their leaf outcome at the
                     // player's live pose, the rest at the pooled mix of the
                     // leaf bank they take.
-                    + kinds(
-                        &std::array::from_fn(|i| k[i].saturating_sub(f.player_outcome_kinds[i])),
-                        if f.player_cued {
-                            &ACTOR_OFFTEST_PRIM_CYCLES
-                        } else {
-                            &ACTOR_PRIM_CYCLES
-                        },
+                    + k(
+                        kinds(
+                            &std::array::from_fn(|i| {
+                                by_kind[i].saturating_sub(f.player_outcome_kinds[i])
+                            }),
+                            if f.player_cued {
+                                &ACTOR_OFFTEST_PRIM_CYCLES
+                            } else {
+                                &ACTOR_PRIM_CYCLES
+                            },
+                        ),
+                        fc::POOLED_PRIM,
                     )
-                    + (f.player_outcome_cycles_x10 / 10) as i64
+                    + k((f.player_outcome_cycles_x10 / 10) as i64, 1000)
             }
             (Some(_), true) if f.player_clip_path_cycles.is_some() => {
-                NPC_CYCLES + n(f.player_clip_path_cycles.unwrap_or(0))
+                k(NPC_CYCLES, fc::MODEL)
+                    + k(n(f.player_clip_path_cycles.unwrap_or(0)), fc::CLIP_ARM)
             }
             (Some(m), true) => {
                 let prims: i64 = m.kinds.iter().map(|&k| i64::from(k)).sum();
-                NPC_CYCLES
-                    + i64::from(m.objects) * CLIP_OBJECT_CYCLES
-                    + prims * clip_prim(f.player_clip_kept)
+                k(NPC_CYCLES, fc::MODEL)
+                    + k(
+                        i64::from(m.objects) * CLIP_OBJECT_CYCLES
+                            + prims * clip_prim(f.player_clip_kept),
+                        fc::CLIP_ARM,
+                    )
             }
         }
-        + n(f.mesh_near_parts) * MESH_PART_NEAR_CYCLES
-        + n(f.mesh_parts) * MESH_PART_CYCLES
-        + n(f.mesh_part_path_cycles)
-        + n(f.mesh_part_groups) * GROUP_CYCLES
-        + kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
-        + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES)
-        + n(f.placed_draws).saturating_sub(n(f.placed_static_draws))
-            * if f.list_dropped.is_some() {
-                PLACED_POSED_CYCLES
-            } else {
-                PLACED_CYCLES
-            }
-        + n(f.placed_static_cycles)
-        + n(f.placed_objects) * PLACED_MESH_CYCLES
-        + n(f.placed_groups) * GROUP_CYCLES
+        + k(
+            n(f.mesh_near_parts) * MESH_PART_NEAR_CYCLES + n(f.mesh_parts) * MESH_PART_CYCLES,
+            fc::PLACED,
+        )
+        // Its primitives' own difference is in `console_path_delta_x10`.
+        + k(n(f.mesh_part_path_cycles), 1000)
+        + k(n(f.mesh_part_groups) * GROUP_CYCLES, fc::GROUP)
+        + k(
+            kinds(&f.mesh_part_kinds, &ACTOR_PRIM_CYCLES)
+                + kinds(&f.mesh_part_cued_kinds, &ACTOR_OFFTEST_PRIM_CYCLES),
+            fc::POOLED_PRIM,
+        )
+        + k(
+            n(f.placed_draws).saturating_sub(n(f.placed_static_draws))
+                * if f.list_dropped.is_some() {
+                    PLACED_POSED_CYCLES
+                } else {
+                    PLACED_CYCLES
+                },
+            fc::PLACED,
+        )
+        + k(n(f.placed_static_cycles), fc::PLACED)
+        + k(
+            n(f.placed_objects) * PLACED_MESH_OWN_CYCLES,
+            fc::PLACED_MESH,
+        )
+        + k(
+            n(f.placed_objects) * (PLACED_MESH_CYCLES - PLACED_MESH_OWN_CYCLES),
+            fc::DISPATCH,
+        )
+        + k(n(f.placed_groups) * GROUP_CYCLES, fc::GROUP)
         // The primitives priced by their leaf outcome
         // (`World::price_placed_outcomes`) at what their path costs, the
         // rest at the kind's pooled mix.
-        + kinds(
-            &std::array::from_fn(|i| f.placed_kinds[i].saturating_sub(f.placed_outcome_kinds[i])),
-            &ACTOR_PRIM_CYCLES,
+        + k(
+            kinds(
+                &std::array::from_fn(|i| {
+                    f.placed_kinds[i].saturating_sub(f.placed_outcome_kinds[i])
+                }),
+                &ACTOR_PRIM_CYCLES,
+            ) + kinds(
+                &std::array::from_fn(|i| {
+                    f.placed_offtest_kinds[i].saturating_sub(f.placed_offtest_outcome_kinds[i])
+                }),
+                &ACTOR_OFFTEST_PRIM_CYCLES,
+            ),
+            fc::POOLED_PRIM,
         )
-        + kinds(
-            &std::array::from_fn(|i| {
-                f.placed_offtest_kinds[i].saturating_sub(f.placed_offtest_outcome_kinds[i])
-            }),
-            &ACTOR_OFFTEST_PRIM_CYCLES,
+        + k((f.placed_outcome_cycles_x10 / 10) as i64, 1000)
+        + k(n(f.model_path_cycles), fc::MODEL)
+        + k(i64::from(f.actor_extra_cycles), 1000)
+        + k(n(f.npc_models) * NPC_CYCLES, fc::MODEL)
+        + k(n(f.model_shadows) * MODEL_SHADOW_CYCLES, 1000)
+        + k(n(f.cued_objects) * CUED_DISPATCH_EXTRA_CYCLES, fc::DISPATCH)
+        + k(n(f.npc_static_cycles), fc::PLACED)
+        + k(
+            n(f.npc_static_objects) * PLACED_MESH_OWN_CYCLES,
+            fc::PLACED_MESH,
         )
-        + (f.placed_outcome_cycles_x10 / 10) as i64
-        + n(f.model_path_cycles)
-        + i64::from(f.actor_extra_cycles)
-        + n(f.npc_models) * NPC_CYCLES
-        + n(f.model_shadows) * MODEL_SHADOW_CYCLES
-        + n(f.cued_objects) * CUED_DISPATCH_EXTRA_CYCLES
-        + n(f.npc_static_cycles)
-        + n(f.npc_static_objects) * (PLACED_MESH_OWN_CYCLES + PLAIN_DISPATCH_DRAW_CYCLES)
-        + (n(f.npc_objects) - n(f.npc_path_objects) - n(f.npc_static_objects)).max(0)
-            * NPC_OBJECT_CYCLES
-        + n(f.npc_path_objects) * PLAIN_DISPATCH_DRAW_CYCLES
-        + n(f.npc_object_path_cycles)
-        + n(f.npc_groups) * GROUP_CYCLES
-        + kinds(
-            &std::array::from_fn(|i| f.npc_kinds[i].saturating_sub(f.npc_plain_outcome_kinds[i])),
-            &ACTOR_PRIM_CYCLES,
+        + k(
+            (n(f.npc_static_objects) + n(f.npc_path_objects)) * PLAIN_DISPATCH_DRAW_CYCLES,
+            fc::DISPATCH,
         )
-        + kinds(
-            &std::array::from_fn(|i| f.npc_cued_kinds[i].saturating_sub(f.npc_cued_outcome_kinds[i])),
-            &ACTOR_OFFTEST_PRIM_CYCLES,
+        + k(
+            (n(f.npc_objects) - n(f.npc_path_objects) - n(f.npc_static_objects)).max(0)
+                * NPC_OBJECT_CYCLES
+                + n(f.npc_object_path_cycles),
+            fc::MODEL_OBJECT,
         )
-        + (f.npc_outcome_cycles_x10 / 10) as i64
-        + n(f.npc_clip_path_cycles)
-        + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
-        + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
-        + n(f.npc_clip_quads) * (CLIP_QUAD_CYCLES - CLIP_PRIM_CYCLES)
-        + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
-        + n(f.npc_shatter_objects) * SHATTER_OBJECT_CYCLES
-        + n(f.npc_shatter_verts) * SHATTER_VERTEX_CYCLES
-        + n(f.npc_shatter_tris) * SHATTER_TRI_CYCLES
-        + n(f.npc_shatter_quads) * SHATTER_QUAD_CYCLES
-        + if !f.sprite_split {
+        + k(n(f.npc_groups) * GROUP_CYCLES, fc::GROUP)
+        + k(
+            kinds(
+                &std::array::from_fn(|i| {
+                    f.npc_kinds[i].saturating_sub(f.npc_plain_outcome_kinds[i])
+                }),
+                &ACTOR_PRIM_CYCLES,
+            ) + kinds(
+                &std::array::from_fn(|i| {
+                    f.npc_cued_kinds[i].saturating_sub(f.npc_cued_outcome_kinds[i])
+                }),
+                &ACTOR_OFFTEST_PRIM_CYCLES,
+            ),
+            fc::POOLED_PRIM,
+        )
+        + k((f.npc_outcome_cycles_x10 / 10) as i64, 1000)
+        + k(
+            n(f.npc_clip_path_cycles)
+                + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
+                + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
+                + n(f.npc_clip_quads) * (CLIP_QUAD_CYCLES - CLIP_PRIM_CYCLES)
+                + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
+                + n(f.npc_shatter_objects) * SHATTER_OBJECT_CYCLES
+                + n(f.npc_shatter_verts) * SHATTER_VERTEX_CYCLES
+                + n(f.npc_shatter_tris) * SHATTER_TRI_CYCLES
+                + n(f.npc_shatter_quads) * SHATTER_QUAD_CYCLES,
+            fc::CLIP_ARM,
+        )
+        + k(if !f.sprite_split {
             n(f.sprite_parts)
                 .saturating_sub(n(f.default_arm_parts))
                 .saturating_sub(n(f.sprite_skipped_parts))
@@ -2317,10 +2462,10 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
                     * SPRITE_PART_NEAR_CYCLES
                 + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
                 + n(f.sprite_sheets) * SHEET_CYCLES
-        }
+        }, fc::PART)
         // The drawn parts at their whole price, the near-rejected ones at
         // their builds.
-        + (n(f.default_arm_parts) - n(f.default_arm_near_parts) - n(f.default_arm_column_parts))
+        + k((n(f.default_arm_parts) - n(f.default_arm_near_parts) - n(f.default_arm_column_parts))
             * DEFAULT_ARM_PART_CYCLES
         + n(f.default_arm_column_parts) * DEFAULT_ARM_COLUMN_PART_CYCLES
         + n(f.default_arm_columns) * DEFAULT_ARM_COLUMN_CYCLES
@@ -2352,121 +2497,160 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         } else {
             0
         }
-        + n(f.morph_call_cycles)
-        + n(f.morph_copied) * MORPH_COPY_CYCLES
-        + n(f.morph_vertices) * MORPH_VERTEX_CYCLES;
+        , fc::DEFAULT_ARM)
+        + k(n(f.morph_call_cycles), 1000)
+        + k(n(f.morph_copied) * MORPH_COPY_CYCLES, fc::MORPH_COPY)
+        + k(n(f.morph_vertices) * MORPH_VERTEX_CYCLES, fc::MORPH_VERTEX);
     let fog = n(f.fog_walked) * FOG_RECORD_CYCLES
         + n(f.fog_kept) * (FOG_KEPT_CYCLES + if f.overworld { FOG_BEND_CYCLES } else { 0 })
         + (2 * n(f.fog_walked) - n(f.fog_kept)).max(0) * FOG_CULLED_CYCLES;
-    let fog = f.fog_walk_cycles.map_or(fog, i64::from);
-    let tick = if let (true, Some(scan)) = (f.player_locked, f.contact_scan_cycles) {
-        TICK_PLAYER_LOCKED_PATH_CYCLES
-            + i64::from(scan)
-            + if f.floor_scan_cycles > 0 {
-                TICK_PLAYER_STAIR_CYCLES
+    let fog = k(f.fog_walk_cycles.map_or(fog, i64::from), fc::FOG);
+    let tick = k(
+        if let (true, Some(scan)) = (f.player_locked, f.contact_scan_cycles) {
+            TICK_PLAYER_LOCKED_PATH_CYCLES
+                + i64::from(scan)
+                + if f.floor_scan_cycles > 0 {
+                    TICK_PLAYER_STAIR_CYCLES
+                } else {
+                    0
+                }
+        } else if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
+            TICK_PLAYER_LOCKED_CYCLES + n(actors) * TICK_PLAYER_LOCKED_ACTOR_CYCLES
+        } else if let (Some(_), walk) = (f.tick_path_cycles, f.player_walk_cycles) {
+            TICK_PLAYER_STILL_CYCLES + i64::from(walk.unwrap_or(0))
+        } else if f.player_moving {
+            TICK_PLAYER_MOVING_CYCLES
+        } else {
+            TICK_PLAYER_STILL_CYCLES
+        },
+        fc::TICK_PLAYER,
+    ) + k(
+        if let Some((paths, _)) = f.tick_path_cycles {
+            // The two paths the sum holds stand for the means they replace.
+            n(paths) + TICK_SYSTEM_CYCLES - TICK_EMITTER_MEAN_CYCLES - TICK_PAGER_MEAN_CYCLES
+        } else {
+            n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
+                + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
+                + TICK_SYSTEM_CYCLES
+                - if f.box_drawn > 0 {
+                    TICK_PAGER_MEAN_CYCLES - TICK_PAGER_IDLE_CYCLES
+                } else {
+                    0
+                }
+        },
+        fc::TICK_ACTOR,
+    ) + k(
+        f.system_ops.map_or(0, |(ops, addressed)| {
+            if f.player_locked && f.tick_path_cycles.is_some() {
+                SYSTEM_TICK_LOCKED_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
+            } else {
+                SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
+                    + n(ops) * SYSTEM_OP_CYCLES
+                    + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
+            }
+        }),
+        fc::TICK_ACTOR,
+    ) + k(
+        if f.sprite_vm_split {
+            n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
+                + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
+        } else {
+            n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
+        } + if f.default_arm_vm_split {
+            n(f.default_arm_parts) * TICK_SPRITE_PART_WAIT_CYCLES
+                + n(f.default_arm_vm_ops) * MOVE_VM_PASS_CYCLES
+        } else {
+            n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
+        },
+        fc::TICK_PART,
+    ) + k(n(f.part_image_moves) * MOVE_IMAGE_CYCLES, 1000)
+        + k(
+            n(f.lights_hidden) * LIGHT_HIDDEN_CYCLES
+                + n(f.lights_drawn) * LIGHT_CYCLES
+                + n(f.lights_scripted) * LIGHT_SCRIPT_CYCLES
+                + n(f.lights_filled) * LIGHT_SIDE_FILL_CYCLES
+                + i64::from(f.name_entry) * NAME_ENTRY_CYCLES,
+            fc::TICK_LIGHT,
+        )
+        + k(
+            if f.tick_path_cycles.is_some() {
+                n(f.static_parts) * TICK_STATIC_PART_WAIT_CYCLES
+                    + n(f.static_vm_ops) * MOVE_VM_PASS_CYCLES
+            } else {
+                n(f.static_parts) * TICK_STATIC_PART_CYCLES
+            } + if f.tick_path_cycles.is_some() {
+                n(f.cycler_parts) * TICK_CYCLER_PART_WAIT_CYCLES
+                    + n(f.cycler_vm_parts) * TICK_CYCLER_PART_VM_CYCLES
+                    + n(f.cycler_vm_ops) * MOVE_VM_PASS_CYCLES
+            } else {
+                n(f.cycler_parts) * TICK_PART_CYCLES
+            } + if f.scroll_fire_split {
+                n(f.scroll_parts).saturating_sub(n(f.scroll_fired_parts))
+                    * TICK_SCROLL_PART_WAIT_CYCLES
+                    + n(f.scroll_fired_parts) * TICK_SCROLL_PART_FIRE_CYCLES
+            } else {
+                n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES
+            } + n(f.emitter_parts) * TICK_EMITTER_PART_CYCLES,
+            fc::TICK_WAITING_PART,
+        )
+        + k(
+            if f.tick_path_cycles.is_some() {
+                n(f.cycler_dma_uploads) * GPU_TRANSFER_WAIT_CYCLES
             } else {
                 0
-            }
-    } else if let (true, Some((_, actors))) = (f.player_locked, f.tick_path_cycles) {
-        TICK_PLAYER_LOCKED_CYCLES + n(actors) * TICK_PLAYER_LOCKED_ACTOR_CYCLES
-    } else if let (Some(_), walk) = (f.tick_path_cycles, f.player_walk_cycles) {
-        TICK_PLAYER_STILL_CYCLES + i64::from(walk.unwrap_or(0))
-    } else if f.player_moving {
-        TICK_PLAYER_MOVING_CYCLES
-    } else {
-        TICK_PLAYER_STILL_CYCLES
-    } + if let Some((paths, _)) = f.tick_path_cycles {
-        // The two paths the sum holds stand for the means they replace.
-        n(paths) + TICK_SYSTEM_CYCLES - TICK_EMITTER_MEAN_CYCLES - TICK_PAGER_MEAN_CYCLES
-    } else {
-        n(f.tick_actors).saturating_sub(n(f.tick_model_actors)) * TICK_ACTOR_CYCLES
-            + n(f.tick_model_actors) * TICK_MODEL_ACTOR_CYCLES
-            + TICK_SYSTEM_CYCLES
-            - if f.box_drawn > 0 {
-                TICK_PAGER_MEAN_CYCLES - TICK_PAGER_IDLE_CYCLES
-            } else {
-                0
-            }
-    } + f.system_ops.map_or(0, |(ops, addressed)| {
-        if f.player_locked && f.tick_path_cycles.is_some() {
-            SYSTEM_TICK_LOCKED_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
-        } else {
-            SYSTEM_TICK_CYCLES - TICK_SYSTEM_SCRIPT_CYCLES
-                + n(ops) * SYSTEM_OP_CYCLES
-                + n(addressed) * SYSTEM_ADDRESSED_OP_CYCLES
-        }
-    }) + if f.sprite_vm_split {
-        n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
-            + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
-    } else {
-        n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
-    } + if f.default_arm_vm_split {
-        n(f.default_arm_parts) * TICK_SPRITE_PART_WAIT_CYCLES
-            + n(f.default_arm_vm_ops) * MOVE_VM_PASS_CYCLES
-    } else {
-        n(f.default_arm_parts) * TICK_DEFAULT_ARM_PART_CYCLES
-    } + n(f.part_image_moves) * MOVE_IMAGE_CYCLES
-        + n(f.lights_hidden) * LIGHT_HIDDEN_CYCLES
-        + n(f.lights_drawn) * LIGHT_CYCLES
-        + n(f.lights_scripted) * LIGHT_SCRIPT_CYCLES
-        + n(f.lights_filled) * LIGHT_SIDE_FILL_CYCLES
-        + i64::from(f.name_entry) * NAME_ENTRY_CYCLES
-        + if f.tick_path_cycles.is_some() {
-            n(f.static_parts) * TICK_STATIC_PART_WAIT_CYCLES
-                + n(f.static_vm_ops) * MOVE_VM_PASS_CYCLES
-        } else {
-            n(f.static_parts) * TICK_STATIC_PART_CYCLES
-        }
-        + if f.tick_path_cycles.is_some() {
-            n(f.cycler_parts) * TICK_CYCLER_PART_WAIT_CYCLES
-                + n(f.cycler_vm_parts) * TICK_CYCLER_PART_VM_CYCLES
-                + n(f.cycler_vm_ops) * MOVE_VM_PASS_CYCLES
-                + n(f.cycler_dma_uploads) * GPU_TRANSFER_WAIT_CYCLES
-        } else {
-            n(f.cycler_parts) * TICK_PART_CYCLES
-        }
-        + if f.scroll_fire_split {
-            n(f.scroll_parts).saturating_sub(n(f.scroll_fired_parts)) * TICK_SCROLL_PART_WAIT_CYCLES
-                + n(f.scroll_fired_parts) * TICK_SCROLL_PART_FIRE_CYCLES
-        } else {
-            n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES
-        }
-        + n(f.emitter_parts) * TICK_EMITTER_PART_CYCLES
-        + {
-            let plain = n(f.parts)
-                .saturating_sub(n(f.sprite_parts))
-                .saturating_sub(n(f.static_parts))
-                .saturating_sub(n(f.cycler_parts))
-                .saturating_sub(n(f.scroll_parts))
-                .saturating_sub(n(f.emitter_parts));
-            if f.plain_vm_split {
-                (plain - n(f.plain_vm_parts)).max(0) * TICK_PLAIN_PART_WAIT_CYCLES
-                    + n(f.plain_vm_parts) * TICK_PLAIN_PART_VM_CYCLES
-                    + n(f.plain_vm_ops) * MOVE_VM_PASS_CYCLES
-            } else {
-                plain * TICK_PLAIN_PART_CYCLES
-            }
-        };
+            },
+            1000,
+        )
+        + k(
+            {
+                let plain = n(f.parts)
+                    .saturating_sub(n(f.sprite_parts))
+                    .saturating_sub(n(f.static_parts))
+                    .saturating_sub(n(f.cycler_parts))
+                    .saturating_sub(n(f.scroll_parts))
+                    .saturating_sub(n(f.emitter_parts));
+                if f.plain_vm_split {
+                    (plain - n(f.plain_vm_parts)).max(0) * TICK_PLAIN_PART_WAIT_CYCLES
+                        + n(f.plain_vm_parts) * TICK_PLAIN_PART_VM_CYCLES
+                        + n(f.plain_vm_ops) * MOVE_VM_PASS_CYCLES
+                } else {
+                    plain * TICK_PLAIN_PART_CYCLES
+                }
+            },
+            fc::TICK_WAITING_PART,
+        );
     // The frame's mid-scene camera re-centres, whose sweep the field VM runs
     // inside the tick pass.
-    let tick = tick + n(f.event_cycles);
-    let tick = tick + n(f.floor_scan_cycles);
+    let tick = tick + k(n(f.event_cycles), fc::EVENT);
+    let tick = tick + k(n(f.floor_scan_cycles), 1000);
     let tick =
-        tick + f.camera_mover_axes.map_or(0, |axes| {
-            CAMERA_MOVER_CYCLES + n(axes) * CAMERA_MOVER_AXIS_CYCLES
-        }) + n(f.motion_legs.0) * MOTION_WALK_LEG_CYCLES
-            + n(f.motion_legs.1) * MOTION_TURN_LEG_CYCLES
-            + n(f.part_halt_cycles)
-            + i64::from(f.part_vm_extra_cycles);
+        tick + k(
+            f.camera_mover_axes.map_or(0, |axes| {
+                CAMERA_MOVER_CYCLES + n(axes) * CAMERA_MOVER_AXIS_CYCLES
+            }),
+            fc::TICK_CAMERA_MOVER,
+        ) + k(
+            n(f.motion_legs.0) * MOTION_WALK_LEG_CYCLES
+                + n(f.motion_legs.1) * MOTION_TURN_LEG_CYCLES
+                + n(f.part_halt_cycles)
+                + i64::from(f.part_vm_extra_cycles),
+            fc::TICK_PART,
+        );
     let tick = tick
         + if f.counted_paths {
-            TICK_IDLE_POOLS_CYCLES
+            k(TICK_IDLE_POOLS_CYCLES, fc::TICK_IDLE_POOLS)
         } else {
             0
         };
-    let tick = tick + n(f.record_contexts) * RECORD_CONTEXT_CYCLES
-        - if f.record_contexts > 0 && f.box_drawn > 0 {
-            RECORD_CONTEXT_CYCLES - RECORD_CONTEXT_TEXT_CYCLES
+    let tick =
+        tick + k(
+            n(f.record_contexts) * RECORD_CONTEXT_CYCLES,
+            fc::TICK_RECORD,
+        ) - if f.record_contexts > 0 && f.box_drawn > 0 {
+            k(
+                RECORD_CONTEXT_CYCLES - RECORD_CONTEXT_TEXT_CYCLES,
+                fc::TICK_RECORD,
+            )
         } else {
             0
         };
@@ -2474,45 +2658,57 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     // handler outside the actor and render passes.
     let tick = tick
         + if f.ripple_bands {
-            RIPPLE_BANDS_CYCLES
+            k(RIPPLE_BANDS_CYCLES, 1000)
         } else {
             0
         };
     // The morph-weight actors' apply pass.
     let tick = tick
-        + n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES
-        + n(f.morph_weight_rest_vertices) * MORPH_WEIGHT_COPY_CYCLES
-        + n(f.morph_weight_deltas) * MORPH_VERTEX_CYCLES;
+        + k(
+            n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES
+                + n(f.morph_weight_rest_vertices) * MORPH_WEIGHT_COPY_CYCLES
+                + n(f.morph_weight_deltas) * MORPH_VERTEX_CYCLES,
+            fc::MORPH_WEIGHT,
+        );
     // The party HUD's panel, built inside the player's tick.
     let tick = tick
         + if f.hud_members > 0 {
-            HUD_PANEL_CYCLES
-                + n(f.hud_members) * HUD_MEMBER_CYCLES
-                + n(f.hud_digits) * HUD_DIGIT_CYCLES
+            k(
+                HUD_PANEL_CYCLES
+                    + n(f.hud_members) * HUD_MEMBER_CYCLES
+                    + n(f.hud_digits) * HUD_DIGIT_CYCLES,
+                fc::BOX,
+            )
         } else {
             0
         };
     // The dialogue box, drawn by the pager's actor tick.
-    let tick = tick + box_cycles(f);
+    let tick = tick + k(box_cycles(f), fc::BOX);
     // The option picker's own window.
     let tick = tick
         + if f.picker_rows > 0 {
-            PICKER_SKIN_CYCLES
-                + (n(f.picker_rows) - 2).max(0) * PICKER_SKIN_ROW_CYCLES
-                + PICKER_PAGER_CYCLES
-                + n(f.picker_rows) * PICKER_ROW_CYCLES
-                + n(f.picker_glyphs) * PICKER_GLYPH_CYCLES
+            k(
+                PICKER_SKIN_CYCLES
+                    + (n(f.picker_rows) - 2).max(0) * PICKER_SKIN_ROW_CYCLES
+                    + PICKER_PAGER_CYCLES
+                    + n(f.picker_rows) * PICKER_ROW_CYCLES
+                    + n(f.picker_glyphs) * PICKER_GLYPH_CYCLES,
+                fc::BOX,
+            )
         } else {
             0
         };
     // The narration crawl's roller.
     let tick = tick
         + if f.crawl_live {
-            CRAWL_PASS_CYCLES
-                + n(f.crawl_lines) * CRAWL_LINE_CYCLES
-                + n(f.crawl_line_bytes) * CRAWL_LINE_BYTE_CYCLES
-                + n(f.crawl_retired_pages) * CRAWL_RETIRED_PAGE_CYCLES
-                + n(f.crawl_retired_bytes) * CRAWL_RETIRED_BYTE_CYCLES
+            k(
+                CRAWL_PASS_CYCLES
+                    + n(f.crawl_lines) * CRAWL_LINE_CYCLES
+                    + n(f.crawl_line_bytes) * CRAWL_LINE_BYTE_CYCLES
+                    + n(f.crawl_retired_pages) * CRAWL_RETIRED_PAGE_CYCLES
+                    + n(f.crawl_retired_bytes) * CRAWL_RETIRED_BYTE_CYCLES,
+                fc::CRAWL,
+            )
         } else {
             0
         };
@@ -2528,18 +2724,25 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         (true, false) => OTHER_MEASURED_X100,
         _ => OTHER_HBLANKS * 100,
     };
-    let saved = if f.recompiler {
+    let saved = if f.recompiler && !f.console {
         recompiler_saved_cycles(f)
     } else {
         0
     };
-    let work_x100 =
-        (cycles - saved) * 10_000 / CYCLES_PER_HBLANK_X100 + (ticked >> 10) * 100 + other_x100;
+    let clock = f.clock();
+    let work_x100 = if clock == CostClock::Console {
+        let cycles = console.get() / 1000 + f.console_path_delta_x10 / 10;
+        cycles * 10_000 / CYCLES_PER_HBLANK_X100
+            + (ticked >> 10) * fc::TEXEL_LOOP / 10
+            + fc::OTHER_X100
+    } else {
+        (cycles - saved) * 10_000 / CYCLES_PER_HBLANK_X100 + (ticked >> 10) * 100 + other_x100
+    };
     // Each 263 hblanks of work takes one vblank interrupt and the vsync's
     // others.
     let irq = i64::from(VBLANK_INTERRUPT_CYCLES + OTHER_INTERRUPT_CYCLES_PER_VSYNC);
     let total_x100 = if f.irq_by_vblank {
-        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return, f.recompiler)
+        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return, clock)
     } else {
         work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100)
     };
@@ -2568,7 +2771,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         tick + uploads,
         recompiler_saved_cycles(f),
     ];
-    (parts, total_x100, split)
+    (parts, total_x100, split, work_x100)
 }
 
 #[cfg(test)]
@@ -2593,14 +2796,14 @@ mod tests {
     #[test]
     fn a_held_start_takes_the_vblank_it_reaches() {
         // The frame's edge from the return is at `515`.
-        assert_eq!(vblanks_spanned(507), 1);
-        assert_eq!(vblanks_spanned(516), 2);
+        assert_eq!(vblanks_spanned(507, CostClock::Interpreter), 1);
+        assert_eq!(vblanks_spanned(516, CostClock::Interpreter), 2);
         assert_eq!(
-            settle_vblanks(50_700, 1, 0, false),
+            settle_vblanks(50_700, 1, 0, CostClock::Interpreter),
             (50_700, 1),
             "a quiet start"
         );
-        let (x100, n) = settle_vblanks(50_800, 1, 800, false);
+        let (x100, n) = settle_vblanks(50_800, 1, 800, CostClock::Interpreter);
         let cost = x100 / 100;
         assert_eq!(n, 2);
         assert_eq!(
@@ -2608,7 +2811,10 @@ mod tests {
             508 + (FRAME_INTERRUPT_X100[2] - FRAME_INTERRUPT_X100[1]) / 100
         );
         // A frame whose price already took the vblank pays it once.
-        assert_eq!(settle_vblanks(x100, 2, 800, false), (x100, 2));
+        assert_eq!(
+            settle_vblanks(x100, 2, 800, CostClock::Interpreter),
+            (x100, 2)
+        );
     }
 
     /// The hundredths a price carries decide a frame at the edge: truncated
@@ -2617,8 +2823,14 @@ mod tests {
     fn the_hundredths_carry_a_frame_over_the_edge() {
         let edge = 263 * 100 * 2 - VSYNC_RETURN_OFFSET_X100;
         let delay = 790;
-        assert_eq!(settle_vblanks(edge - delay - 1, 1, delay, false).1, 1);
-        assert_eq!(settle_vblanks(edge - delay, 1, delay, false).1, 2);
+        assert_eq!(
+            settle_vblanks(edge - delay - 1, 1, delay, CostClock::Interpreter).1,
+            1
+        );
+        assert_eq!(
+            settle_vblanks(edge - delay, 1, delay, CostClock::Interpreter).1,
+            2
+        );
     }
 
     /// `FUN_8001C604` walks every blend lane's records on each object: its
@@ -3359,29 +3571,62 @@ mod tests {
     /// each boundary.
     #[test]
     fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
-        assert_eq!(frame_interrupt_x100(200 * 100, false, false), 215);
+        assert_eq!(
+            frame_interrupt_x100(200 * 100, false, CostClock::Interpreter),
+            215
+        );
         // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
-        assert_eq!(frame_interrupt_x100(260 * 100, false, false), 215);
-        assert_eq!(frame_interrupt_x100(261 * 100, false, false), 1376);
-        assert_eq!(frame_interrupt_x100(480 * 100, false, false), 1376);
-        assert_eq!(frame_interrupt_x100(662 * 100, false, false), 2262);
-        assert_eq!(frame_interrupt_x100(780 * 100, false, false), 2262 + 1100);
+        assert_eq!(
+            frame_interrupt_x100(260 * 100, false, CostClock::Interpreter),
+            215
+        );
+        assert_eq!(
+            frame_interrupt_x100(261 * 100, false, CostClock::Interpreter),
+            1376
+        );
+        assert_eq!(
+            frame_interrupt_x100(480 * 100, false, CostClock::Interpreter),
+            1376
+        );
+        assert_eq!(
+            frame_interrupt_x100(662 * 100, false, CostClock::Interpreter),
+            2262
+        );
+        assert_eq!(
+            frame_interrupt_x100(780 * 100, false, CostClock::Interpreter),
+            2262 + 1100
+        );
         // From the `VSync` return the first vblank lands `11` hblanks
         // sooner: `249 + 2.2` stays inside it, `250 + 2.2` crosses, and so
         // on past each rung (`nilboa` `P2[11]`'s box frames, about `257` of
         // work, run `269..286` on retail).
-        assert_eq!(frame_interrupt_x100(249 * 100, true, false), 215);
-        assert_eq!(frame_interrupt_x100(250 * 100, true, false), 1376);
-        assert_eq!(frame_interrupt_x100(257 * 100, true, false), 1376);
-        assert_eq!(frame_interrupt_x100(500 * 100, true, false), 1376);
-        assert_eq!(frame_interrupt_x100(504 * 100, true, false), 2262);
+        assert_eq!(
+            frame_interrupt_x100(249 * 100, true, CostClock::Interpreter),
+            215
+        );
+        assert_eq!(
+            frame_interrupt_x100(250 * 100, true, CostClock::Interpreter),
+            1376
+        );
+        assert_eq!(
+            frame_interrupt_x100(257 * 100, true, CostClock::Interpreter),
+            1376
+        );
+        assert_eq!(
+            frame_interrupt_x100(500 * 100, true, CostClock::Interpreter),
+            1376
+        );
+        assert_eq!(
+            frame_interrupt_x100(504 * 100, true, CostClock::Interpreter),
+            2262
+        );
     }
 
     /// On the recompiler's clock the second vblank costs what the first does,
     /// and only the loads it leaves off come out of the work.
     #[test]
     fn the_recompiler_clock_charges_a_vblank_alike() {
-        let at = |n| interrupt_by_vblanks_x100(n, true);
+        let at = |n| interrupt_by_vblanks_x100(n, CostClock::Recompiler);
         assert_eq!((at(1) - at(0), at(2) - at(1)), (1160, 1160));
         let f = FieldFrameFeatures {
             decoration_draws: 40,

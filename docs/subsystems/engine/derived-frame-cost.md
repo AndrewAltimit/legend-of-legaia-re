@@ -248,6 +248,51 @@ The three depend on each other. The older price was right on average because its
 
 Over `5634` recorded frames of `90` cutscene films, the median difference from retail is under `0.1` hblank in the decoration, ground, actor and fog passes and `-0.3` in the tick passes. On retail's own frame lengths and random words, `65.8%` of the frames price within one hblank of retail's ring and `87.7%` within three. One known part of the tick pass's difference is a script context that waits on an op: it runs `FUN_8003774C` first (`132` to `1009` cycles), which the model does not price. Grade `capture`.
 
+## On a console's clock
+
+Play prices its field, cutscene and overworld frames on a console's CPU, not on PCSX-Redux's (`WorldToggles::field_console_frame_cost`, on; `LEGAIA_FIELD_CONSOLE_FRAME_COST=0` lowers it). The switch is read only on a console's or Mednafen's field timing (`WorldToggles::field_cd_timing`). The recordings and the harnesses run PCSX-Redux's timing and keep its price to the cycle.
+
+The console has no one factor against PCSX-Redux. Whole frames of retail's code read `0.71` to `1.09` of PCSX-Redux's cycles, because the R3000 runs a warm loop at about half of PCSX-Redux's price and pays for instruction-cache misses in a routine that runs once. So each class of work carries its own share (`world::field_console`), read off retail's code run on both clocks (`retail-exec field-units` and `actor-ticks`, with and without `--console-clock`, over `171` states):
+
+| Work | Console over PCSX-Redux |
+|---|---|
+| A sweep cell with nothing to draw, in the box and outside it | `0.53`, `0.45` |
+| A ground cell | `0.60` to `0.66` |
+| The overworld's ground emitter | `0.57` |
+| The fog walk | `0.67` |
+| A drawn cell's own path | `1.09` |
+| A model's entry and set-up | `1.13` |
+| A linked primitive, by kind | `0.71` to `1.11`, the light-source kinds `0.81` to `1.22` |
+| A back face, by kind | `0.99` to `1.37` |
+| The player's tick, a script actor's tick | `1.04`, `1.02` |
+
+A frame's interrupts are `4.5`, `21` and `35.5` hblanks for zero, one and two vblanks: Mednafen's stored CPU word less the console clock's work on the same frame. One-off work (a re-centre, a score install) is not measured on this clock and keeps PCSX-Redux's price.
+
+The frame also waits for the GPU. `FUN_800173BC` stores the larger of the CPU's time and the time after `DrawSync(0)` (`0x800174D8`), so a frame lasts at least as long as the GPU needs for the table the frame before it linked. The model already projects every primitive it prices, so it times each linked packet on Mednafen's GPU rules as it goes ([emulator timing](../../tooling/emulator-timing.md#gpu-psxgpucpp-gpu_polygoncpp-gpu_spritecpp-gpu_linecpp-gpu_commoninc)), clipped to the field's `320 x 224` drawing area, with the ground's quads, the fog sheets, the clear and the `2048` empty buckets. Text, the HUD and the shadows are left out, and the texel fetches are estimated from the texture's gradients. Both hosts take it, since it needs no copy of the drawn meshes.
+
+Against Mednafen, over `25` saved field, cutscene and overworld scenes, thirty-six vsyncs each:
+
+| | Price against Mednafen's stored entry | Scenes on Mednafen's frame step |
+|---|---|---|
+| PCSX-Redux's clock | rms `93.8` hblanks | `17` of `25` |
+| The console's clock | rms `9.6` hblanks | `25` of `25` |
+
+The scenes that change are the overworlds, the opening's shot of Rim Elm and the heavier cutscenes. An overworld walk runs at step `2` (`400` and `426` hblanks on Mednafen) where PCSX-Redux's clock holds it at `3`. The New Game opening, played for `9000` vsyncs, shows both halves: `opstati` runs at step `4` on its GPU wait (about `745` hblanks over `625` of CPU work) and `opurud` at `3`. Grade `capture`, on Mednafen's model of the hardware. No recording from a real console confirms it.
+
+The interrupt figures come from those same 25 scenes. Seven longer recordings, about `6000` vsyncs
+each, were used in no measurement, and test the price on scenes it was not read from. The share of
+vsyncs at step `3`:
+
+| Scene | Mednafen | Console's clock | PCSX-Redux's clock |
+|---|---:|---:|---:|
+| `map01`, the credits' walk away from Rim Elm | `98%` | `100%` | `1%`, `99%` at step `4` |
+| `edretoin`, full screen | `80%` | `87%` | `64%`, `24%` at step `4` |
+| `edretoin`, after the Biron vignette | `45%` | `44%` | `34%`, `10%` at step `4` |
+| `edteien`, after the walk away | `26%` | `31%` | `42%` |
+| `edteien`, after the full-screen vignette | `5%` | `13%` | `33%` |
+
+## Work not priced
+
 These terms are measured and not priced:
 
 | Term | Retail | Where it shows |

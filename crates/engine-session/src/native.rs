@@ -780,6 +780,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_RECOMPILER_CORE",
             &mut toggles.field_cost_recompiler_core,
         ),
+        // A console's CPU and GPU over a field frame on its timing
+        // (`WorldToggles::field_console_frame_cost`).
+        (
+            "LEGAIA_FIELD_CONSOLE_FRAME_COST",
+            &mut toggles.field_console_frame_cost,
+        ),
         // A field frame's length counted from the `VSync` return
         // (`WorldToggles::field_cost_wall_from_return`).
         (

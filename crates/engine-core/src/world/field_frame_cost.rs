@@ -631,6 +631,24 @@ fn facing_cell_turn(
 }
 
 impl FieldFrameFeatures {
+    /// The CPU the frame is priced on.
+    pub fn clock(&self) -> super::field_frame_units::CostClock {
+        use super::field_frame_units::CostClock;
+        match (self.console, self.recompiler) {
+            (true, _) => CostClock::Console,
+            (false, true) => CostClock::Recompiler,
+            (false, false) => CostClock::Interpreter,
+        }
+    }
+
+    /// Note a run of primitives' console share and GPU time, and hand back
+    /// its cycles on PCSX-Redux's clock, x 10.
+    fn take_path(&mut self, price: &super::field_deco_outcomes::PrimPrice) -> u64 {
+        self.console_path_delta_x10 += price.console_delta_x10;
+        self.gpu_units += price.gpu_units;
+        price.x10 as u64
+    }
+
     fn add_morph(&mut self, [cycles, copied, verts]: [u32; 3]) {
         self.morph_call_cycles += cycles;
         self.morph_copied += copied;
@@ -1200,6 +1218,15 @@ pub struct FieldFrameFeatures {
     /// Price the frame on the recompiler's clock
     /// ([`WorldToggles::field_cost_recompiler_core`](super::WorldToggles::field_cost_recompiler_core)).
     pub recompiler: bool,
+    /// Price the frame on a console's CPU
+    /// ([`WorldToggles::field_console_frame_cost`](super::WorldToggles::field_console_frame_cost)).
+    pub console: bool,
+    /// What a console's CPU takes over PCSX-Redux's for the primitives priced
+    /// by their leaf path, x 10
+    /// ([`PrimPrice::console_delta_x10`](super::field_deco_outcomes::PrimPrice)).
+    pub console_path_delta_x10: i64,
+    /// What the frame's packets keep the GPU, in half CPU cycles.
+    pub gpu_units: u64,
     /// A CD data read streams through the frame
     /// ([`WorldToggles::field_cost_cd_sectors`](super::WorldToggles::field_cost_cd_sectors)):
     /// its sector interrupts land in the frame's time.
@@ -1276,6 +1303,8 @@ impl World {
         self.field_cost_scratch.get_mut().sweep = None;
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
+        self.field_table_built = 0;
+        self.field_table_wait = 0;
         // A re-price owed to the departing scene's last frame is not the
         // new scene's.
         self.field_cost_reprice_due = false;
@@ -1683,8 +1712,25 @@ impl World {
         self.field_cost_xa_loaded =
             self.field_cost_xa_left_open.is_some() || self.field_xa_reading();
         let priced = self.field_xa_polled_cost(cost).clamp(0, 0x7FFF);
+        // On a console the entry is read behind `DrawSync(0)`
+        // (`0x800174D8`): a frame lasts until the GPU is done with the table
+        // the frame before it linked.
+        if self.toggles.field_console_clock() {
+            if !reprice {
+                self.field_table_wait = std::mem::take(&mut self.field_table_built);
+            }
+            self.field_table_built = field_table_hblanks(f.gpu_units);
+        } else {
+            self.field_table_wait = 0;
+        }
+        let gpu_bound = priced < i32::from(self.field_table_wait);
+        let priced = priced.max(i32::from(self.field_table_wait));
+        if gpu_bound {
+            self.field_cost_exact_x100 = i64::from(priced) * 100;
+        }
         self.field_cost_xa_left_open = None;
-        self.field_cost_vblanks = super::field_frame_units::vblanks_spanned(priced);
+        self.field_cost_vblanks =
+            super::field_frame_units::vblanks_spanned(priced, self.field_cost_clock());
         Some(priced)
     }
 
@@ -1874,6 +1920,7 @@ impl World {
             || !self.toggles.derived_frame_cost
             || !self.toggles.field_cost_score_notes
             || !self.field_frame_priced_mode()
+            || self.field_frame_gpu_bound()
         {
             return;
         }
@@ -1882,7 +1929,10 @@ impl World {
         };
         let spans = if self.score_vblanks_settle() {
             self.field_cost_vblanks
-                .max(super::field_frame_units::vblanks_spanned(cost))
+                .max(super::field_frame_units::vblanks_spanned(
+                    cost,
+                    self.field_cost_clock(),
+                ))
                 >= u16::from(k)
         } else {
             i64::from(cost) >= 263 * i64::from(k)
@@ -1963,6 +2013,7 @@ impl World {
             || !self.field_cost_priced
             || self.field_cost_xa_loaded
             || !self.field_frame_priced_mode()
+            || self.field_frame_gpu_bound()
         {
             return;
         }
@@ -1974,12 +2025,18 @@ impl World {
             x100,
             self.field_cost_vblanks,
             self.field_cost_open_delay_x100,
-            self.toggles.field_cost_recompiler_core,
+            self.field_cost_clock(),
         );
         self.field_cost_vblanks = n;
         if settled != x100 {
             self.revise_frame_in_flight(settled);
         }
+    }
+
+    /// Whether the frame in flight lasts as long as the GPU's wait: work that
+    /// lands in it runs inside that wait.
+    fn field_frame_gpu_bound(&self) -> bool {
+        self.field_table_wait > 0 && self.clock.frame_cost == Some(i32::from(self.field_table_wait))
     }
 
     /// Set the frame in flight's time to `cost`: its length and its ring
@@ -2031,7 +2088,22 @@ impl World {
         if self.field_cost_xa_loaded {
             return 0;
         }
-        super::field_frame_units::VSYNC_RETURN_OFFSET_X100
+        self.field_cost_clock().vsync_return_offset_x100()
+    }
+
+    /// The CPU this session's field frames are priced on: a console's on a
+    /// console's or Mednafen's timing
+    /// ([`WorldToggles::field_console_frame_cost`](super::WorldToggles::field_console_frame_cost)),
+    /// else one of PCSX-Redux's two cores.
+    pub(in crate::world) fn field_cost_clock(&self) -> super::field_frame_units::CostClock {
+        use super::field_frame_units::CostClock;
+        if self.toggles.field_console_clock() {
+            CostClock::Console
+        } else if self.toggles.field_cost_recompiler_core {
+            CostClock::Recompiler
+        } else {
+            CostClock::Interpreter
+        }
     }
 
     /// The frame in flight's price in hblanks x 100. The ring samples whole
@@ -2464,7 +2536,8 @@ impl World {
         let t = super::field_deco_outcomes::DecoTransform::new(view.gte, pos, angles)
             .scaled(scale)
             .mode(mode)
-            .bent(view.bend);
+            .bent(view.bend)
+            .timed(f.console);
         let offtest = p.radius != 0 || mode & 0x40 != 0;
         let far = p.far || mode & 0x10 != 0;
         // A tint's blend `+0x78` picks the depth-cued set on its own.
@@ -2485,7 +2558,7 @@ impl World {
             .map(|l| geom.morphed(|o, n| self.morph_deltas_for(&l, o as u32, n)));
         let geom = morphed.as_ref().unwrap_or(geom);
         let exact_far = self.toggles.field_cost_exact_paths.then_some(far);
-        let (c, k) = match self.placed_live_pose(p) {
+        let price = match self.placed_live_pose(p) {
             // The clip arm: each object at its bone of the clip's live frame
             // (`FUN_8001B964`), as a model's are.
             Some((posed, bones, samples, blend)) => {
@@ -2521,14 +2594,14 @@ impl World {
                 geom, &t, cued, offtest, exact_far, scratch,
             ),
         };
-        f.placed_outcome_cycles_x10 += c as u64;
+        f.placed_outcome_cycles_x10 += f.take_path(&price);
         // The bank the counts went in under (`FieldFrameFeatures::add_placed`).
         let bank = if p.radius != 0 {
             &mut f.placed_offtest_outcome_kinds
         } else {
             &mut f.placed_outcome_kinds
         };
-        for (a, b) in bank.iter_mut().zip(k) {
+        for (a, b) in bank.iter_mut().zip(price.kinds) {
             *a += b;
         }
     }
@@ -2774,6 +2847,7 @@ impl World {
             irq_from_return: self.toggles.field_cost_vsync_return,
             other_measured: self.toggles.field_cost_other_measured,
             recompiler: self.toggles.field_cost_recompiler_core,
+            console: self.field_cost_clock() == super::field_frame_units::CostClock::Console,
             cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             scroll_fire_split: self.toggles.field_cost_scroll_fire,
@@ -2827,6 +2901,8 @@ impl World {
         if let Some(s) = &held_sweep {
             f.decoration_outcome_cycles_x10 = s.outcome_cycles_x10;
             f.decoration_outcome_kinds = s.outcome_kinds;
+            f.console_path_delta_x10 = s.console_delta_x10;
+            f.gpu_units = s.gpu_units;
         }
         // The camera a facing cell's matrix is rebuilt off, and that matrix by
         // the turns the cell leaves out.
@@ -2853,8 +2929,9 @@ impl World {
                         }
                         None => DecoTransform::new(g, d.pos, d.angles),
                     }
-                    .bent(bend);
-                    let (c, k) = super::field_deco_outcomes::price_decoration(
+                    .bent(bend)
+                    .timed(f.console);
+                    let price = super::field_deco_outcomes::price_decoration(
                         geom,
                         &t,
                         d.cued,
@@ -2862,8 +2939,8 @@ impl World {
                         self.toggles.field_cost_exact_paths.then_some(d.far),
                         &mut scratch,
                     );
-                    f.decoration_outcome_cycles_x10 += c as u64;
-                    for (a, b) in f.decoration_outcome_kinds.iter_mut().zip(k) {
+                    f.decoration_outcome_cycles_x10 += f.take_path(&price);
+                    for (a, b) in f.decoration_outcome_kinds.iter_mut().zip(price.kinds) {
                         *a += b;
                     }
                 }
@@ -2966,7 +3043,15 @@ impl World {
                     for (col, top) in (c0 + 1..).zip(&mut ground_row[1..]) {
                         let low = corner(col, row);
                         let new = [std::mem::replace(top, low), low];
-                        cycles += super::field_frame_units::overworld_ground_cell_cycles(prev, new);
+                        let (cell, linked) =
+                            super::field_frame_units::overworld_ground_cell_cycles(prev, new);
+                        cycles += cell;
+                        if f.console && linked {
+                            f.gpu_units += ground_quad_units(
+                                [prev[0], new[0], prev[1], new[1]]
+                                    .map(|c| (c.0 as i16, c.1 as i16)),
+                            );
+                        }
                         prev = new;
                     }
                 }
@@ -2979,6 +3064,8 @@ impl World {
                 outcome_cycles_x10: f.decoration_outcome_cycles_x10,
                 outcome_kinds: f.decoration_outcome_kinds,
                 ground_cycles: f.overworld_ground_cycles,
+                console_delta_x10: f.console_path_delta_x10,
+                gpu_units: f.gpu_units,
             })
         });
         if !table.ground.is_empty() {
@@ -3005,12 +3092,21 @@ impl World {
                     let Some(g) = gte.as_ref() else {
                         continue;
                     };
-                    let depth = |dc: i32, dr: i32| {
+                    let corner = |dc: i32, dr: i32| {
                         let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
                         let y = table.ground_height(col + dc, row + dr, lut);
-                        g.rtps([at(col + dc), y, at(r0 + j + dr)]).sz
+                        g.rtps([at(col + dc), y, at(r0 + j + dr)])
                     };
+                    let depth = |dc: i32, dr: i32| corner(dc, dr).sz;
                     let third = depth(0, 1);
+                    if f.console && third >= 0x40 {
+                        f.gpu_units += ground_quad_units([
+                            corner(0, 0).sxy,
+                            corner(1, 0).sxy,
+                            corner(0, 1).sxy,
+                            corner(1, 1).sxy,
+                        ]);
+                    }
                     if third < 0x40 {
                         f.ground_far_cells += 1;
                     } else if table.ground_sorted_at(col, row) {
@@ -3485,7 +3581,8 @@ impl World {
                 )
                 .scaled(render_scale)
                 .mode(colour >> 24)
-                .bent(bend);
+                .bent(bend)
+                .timed(f.console);
                 // The mesh as the hosts draw it: cut to its clip's bone
                 // count, each object posed at the live clip (the world's clip
                 // player, `World::run_field_npc_clips`), its vertices moved
@@ -3501,7 +3598,7 @@ impl World {
                 // top byte the dispatcher stored at `0x800433D8`; `andi
                 // v1,v1,0x40` at `0x800456EC`); the other cued leaves test
                 // every kept primitive.
-                let (c, k) = geom.price(
+                let price = geom.price(
                     cued,
                     colour & 0x4000_0000 != 0,
                     (self.toggles.field_cost_exact_paths || bend.is_some())
@@ -3517,13 +3614,13 @@ impl World {
                     &mut posed_verts,
                     &mut scratch,
                 );
-                f.npc_outcome_cycles_x10 += c as u64;
+                f.npc_outcome_cycles_x10 += f.take_path(&price);
                 let priced = if cued {
                     &mut f.npc_cued_outcome_kinds
                 } else {
                     &mut f.npc_plain_outcome_kinds
                 };
-                for (a, b) in priced.iter_mut().zip(k) {
+                for (a, b) in priced.iter_mut().zip(price.kinds) {
                     *a += b;
                 }
             }
@@ -3637,8 +3734,9 @@ impl World {
                         at.map(i32::from),
                         pose.at.map_or([0; 3], |p| [p.pitch, p.yaw, p.roll]),
                     )
-                    .bent(bend);
-                    let (c, k) = geom.price(
+                    .bent(bend)
+                    .timed(f.console);
+                    let price = geom.price(
                         cued,
                         false,
                         self.toggles.field_cost_exact_paths.then_some(false),
@@ -3654,13 +3752,13 @@ impl World {
                         &mut posed_verts,
                         &mut scratch,
                     );
-                    f.npc_outcome_cycles_x10 += c as u64;
+                    f.npc_outcome_cycles_x10 += f.take_path(&price);
                     let priced = if cued {
                         &mut f.npc_cued_outcome_kinds
                     } else {
                         &mut f.npc_plain_outcome_kinds
                     };
-                    for (a, b) in priced.iter_mut().zip(k) {
+                    for (a, b) in priced.iter_mut().zip(price.kinds) {
                         *a += b;
                     }
                 }
@@ -3884,8 +3982,9 @@ impl World {
                 ],
                 [0, yaw, 0],
             )
-            .bent(bend);
-            let (c, k) = geom.price(
+            .bent(bend)
+            .timed(f.console);
+            let price = geom.price(
                 f.player_cued,
                 f.player_cued,
                 self.toggles.field_cost_exact_paths.then_some(false),
@@ -3896,8 +3995,8 @@ impl World {
                 &mut posed_verts,
                 &mut scratch,
             );
-            f.player_outcome_cycles_x10 = c as u64;
-            f.player_outcome_kinds = k;
+            f.player_outcome_cycles_x10 = f.take_path(&price);
+            f.player_outcome_kinds = price.kinds;
         }
         if self.toggles.field_cost_counted_paths
             && f.player_clipped
@@ -3974,6 +4073,22 @@ impl World {
                 .toggles
                 .field_cost_counted_paths
                 .then_some(self.fog.walk_cycles);
+            if f.console {
+                f.gpu_units += self
+                    .fog
+                    .quads
+                    .iter()
+                    .map(|q| {
+                        super::field_deco_outcomes::gpu_packet_units(
+                            q.xy.map(|(x, y)| (i32::from(x), i32::from(y))),
+                            true,
+                            17,
+                            q.uv.map(|(u, v)| [u, v]),
+                            q.tpage,
+                        )
+                    })
+                    .sum::<u64>();
+            }
         }
         f.fog_quads = if fog_walks {
             self.fog.quads.len() as u32
@@ -4093,7 +4208,7 @@ impl World {
                             );
                             if self.toggles.field_cost_counted_paths {
                                 let mode = st.field_74 >> 24;
-                                let leaf = t.mode(mode).sprite_quad_cycles(
+                                let leaf = t.mode(mode).timed(f.console).sprite_quad_price(
                                     q.verts,
                                     q.gouraud,
                                     mode & 0x10 != 0,
@@ -4103,7 +4218,10 @@ impl World {
                                         - super::field_frame_units::STATIC_ARM_FACING_CYCLES as i32;
                                 f.sprite_pathed_parts += 1;
                                 f.sprite_path_cycles +=
-                                    super::field_frame_units::sprite_path_cycles(probe, leaf);
+                                    super::field_frame_units::sprite_path_cycles(
+                                        probe,
+                                        (f.take_path(&leaf) / 10) as u32,
+                                    );
                             } else {
                                 // A probe that misses costs about what the
                                 // dropped quad saves, so such a part stays
@@ -4165,8 +4283,9 @@ impl World {
                 }
                 .scaled(st.field_72)
                 .mode(mode)
-                .bent(bend);
-                let (c, _) = price_decoration(
+                .bent(bend)
+                .timed(f.console);
+                let price = price_decoration(
                     geom,
                     &t,
                     mode != 0,
@@ -4179,7 +4298,7 @@ impl World {
                     st.field_72,
                     st.field_52,
                 ) + mesh_part_draw_cycles(m, mode != 0)
-                    + (c / 10) as u32;
+                    + (f.take_path(&price) / 10) as u32;
                 f.mesh_part_paths += u32::from(m.objects);
                 continue;
             }
@@ -4572,6 +4691,36 @@ pub struct SweepCost {
     outcome_cycles_x10: u64,
     outcome_kinds: [u32; 12],
     ground_cycles: u32,
+    console_delta_x10: i64,
+    gpu_units: u64,
+}
+
+/// What a ground cell's quad keeps the GPU, in half CPU cycles: a flat
+/// textured packet over a `32`-texel tile.
+fn ground_quad_units(xy: [(i16, i16); 4]) -> u64 {
+    const TILE: [[u8; 2]; 4] = [[0, 0], [31, 0], [0, 31], [31, 31]];
+    super::field_deco_outcomes::gpu_packet_units(
+        xy.map(|(x, y)| (i32::from(x), i32::from(y))),
+        true,
+        17,
+        TILE,
+        0,
+    )
+}
+
+/// What a field frame's table keeps Mednafen's GPU past its model and ground
+/// packets, in half CPU cycles: the `2048` empty bucket headers, and the
+/// `320 x 224` clear sprite the table opens with.
+const FIELD_TABLE_UNITS: u64 = 2 * 2048 * 10 + 18 + 320 * 224;
+
+/// The GPU's wait over a table whose packets take `units` half CPU cycles, in
+/// hblanks.
+fn field_table_hblanks(units: u64) -> u16 {
+    use legaia_engine_system::gpu_draw_cost::mednafen::HBLANK_CPU_CYCLES;
+    let cycles = (units + FIELD_TABLE_UNITS) as f64 / 2.0;
+    (cycles / HBLANK_CPU_CYCLES)
+        .round()
+        .clamp(0.0, 0x7FFF as f64) as u16
 }
 
 /// What [`SweepCost`] is taken under.
@@ -4608,10 +4757,15 @@ pub const FIELD_XA_CD_HBLANKS_PER_VSYNC: u32 = 184;
 /// `5` vsyncs where retail's run `4` (`829..879` hblanks); the law prices them
 /// `872`.
 pub fn field_xa_loaded_frame_cost(work: u16, recompiler: bool) -> u16 {
+    use super::field_frame_units::CostClock;
+    let clock = if recompiler {
+        CostClock::Recompiler
+    } else {
+        CostClock::Interpreter
+    };
     let total_x100 = i64::from(work) * 100;
-    let own_x100 = (total_x100
-        - super::field_frame_units::frame_interrupt_in_x100(total_x100, recompiler))
-    .max(0);
+    let own_x100 =
+        (total_x100 - super::field_frame_units::frame_interrupt_in_x100(total_x100, clock)).max(0);
     let free = i64::from(263 - FIELD_XA_CD_HBLANKS_PER_VSYNC);
     let c = (own_x100 * 263 + free * 50) / (free * 100);
     c.clamp(0, i64::from(u16::MAX)) as u16

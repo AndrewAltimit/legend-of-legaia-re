@@ -307,6 +307,15 @@ pub struct WorldToggles {
     /// reads it. `LEGAIA_BATTLE_GPU_CENSUS_BODIES=0` on a native session
     /// prices the host's drawn body meshes instead.
     pub battle_gpu_census_bodies: bool,
+    /// On by default: on a console's or Mednafen's field timing
+    /// ([`Self::field_cd_timing`] not PCSX-Redux), a field, cutscene or
+    /// overworld frame's work runs on the R3000's own clock
+    /// (`world::field_console`), and the frame waits out the table the GPU
+    /// drew for the frame before it, priced on Mednafen's rules off the
+    /// primitives the model already walks. Off, those timings read the price
+    /// PCSX-Redux's clock makes. PCSX-Redux's timing never reads it.
+    /// `LEGAIA_FIELD_CONSOLE_FRAME_COST=0` on a native session.
+    pub field_console_frame_cost: bool,
     /// Opt-in, off by default: a field or cutscene frame's cost is the larger
     /// of the field model's price ([`Self::field_frame_cost`]) and the
     /// modelled GPU wait over the table the host drew last
@@ -1636,6 +1645,7 @@ impl WorldToggles {
             battle_console_twin_cost: false,
             battle_summon_opening_census: true,
             battle_gpu_census_bodies: true,
+            field_console_frame_cost: true,
             field_gpu_cost_step: false,
             battle_me_decode_cost: true,
             battle_arts_shout_cd: false,
@@ -1784,6 +1794,12 @@ impl WorldToggles {
     /// hosts leave it to [`Self::battle_gpu_cost_step`].
     pub fn battle_mednafen_gpu_wait(&self) -> bool {
         self.battle_console_frame_cost && self.battle_cd_timing == super::CdTiming::Mednafen
+    }
+
+    /// Whether a field frame is priced on a console's CPU and waits out a
+    /// console's GPU ([`Self::field_console_frame_cost`]).
+    pub fn field_console_clock(&self) -> bool {
+        self.field_console_frame_cost && self.field_cd_timing != super::CdTiming::PcsxRedux
     }
 
     /// Pin every fidelity toggle to retail's behaviour: no entry pulse, no
