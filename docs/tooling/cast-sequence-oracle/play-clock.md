@@ -64,12 +64,12 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 | `party_battle_noa_string_pre` | party strike | `.760` | `.825` | `.771` | `+1` | `5` |
 | `party_battle_vahn_string_pre` | party strike, battle end | `.875` | `.875` | `.811` | `0` | `3` |
 | `party_battle_vahn_hyper_elbow_pre` | art, voiced | `.636` | `.614` | `.818` | `+4` | `265` |
-| `evil_medallion_rage_battle` | five-strike string | `.945` | `.942` | `.945` | `-1` | `11` |
+| `evil_medallion_rage_battle` | five-strike string | `.927` | `.942` | `.927` | `-1` | `11` |
 | `player_steal_skeleton_pre` | string, voiced | `.719` | `.719` | `1.000` | `0` | `5` |
 | `party_battle_vahn_healing_leaf_pre` | item, voiced | `.058` | `.368` | `.987` | - | `40` |
-| `zora_glare_petrify_pre` | enemy cast, voiced | `.978` | `.978` | `.991` | `-1` | `0` |
+| `zora_glare_petrify_pre` | enemy cast, voiced | `.991` | `.978` | `.991` | `-1` | `0` |
 | `theeder_summon_mid_cast` | Seru summon | `.915` | `.915` | `.915` | `0` | `0` |
-| `nighto_summon_mid_cast` | Seru summon | `.927` | `.927` | `.927` | - | `0` |
+| `nighto_summon_mid_cast` | Seru summon | `.927` | `.927` | `.931` | - | `0` |
 | `party_battle_gobu_gobu_strike_pre` | enemy strike, full party | `1.000` | `1.000` | `.810` | `0` | `21` |
 | `tetsu_spar_tetsu_attack_pre` | enemy strike, lone member | `.990` | `.990` | `.990` | `+2` | `0` |
 | `tetsu_spar_vahn_string_pre` | string, then Tetsu's | `.993` | `.993` | `.993` | `+1` | `0` |
@@ -81,10 +81,10 @@ run on the randomizer disc their menu state was saved on, whose arts table is sh
 | `battle_gimard_tail_fire_a` | enemy cast | `.974` | `.974` | `.974` | - | `0` |
 | `gizam_summon_mid_cast` | Seru summon | `.962` | `.962` | `.962` | - | `0` |
 | `orb_summon_mid_cast` | Seru summon | `.964` | `.964` | `.964` | - | `0` |
-| `swordie_summon_mid_cast` | Seru summon | `.619` | `.619` | `.471` | - | `0` |
-| `vera_summon_mid_cast` | Seru summon | `.905` | `.905` | `.905` | - | `0` |
-| `viguro_summon_mid_cast` | Seru summon | `.956` | `.956` | `.956` | - | `0` |
-| `zenoir_summon_mid_cast` | Seru summon | `.898` | `.898` | `.868` | - | `0` |
+| `swordie_summon_mid_cast` | Seru summon | `.619` | `.619` | `.693` | - | `0` |
+| `vera_summon_mid_cast` | Seru summon | `.968` | `.905` | `.971` | - | `0` |
+| `viguro_summon_mid_cast` | Seru summon | `.956` | `.956` | `.499` | - | `0` |
+| `zenoir_summon_mid_cast` | Seru summon | `.902` | `.898` | `.966` | - | `0` |
 
 `noa_levelup_fight_pre` opens inside a Done band on another `rand()` word than the recording, so its
 hits are its own and its score moves with any change of a pass count. Gala's string rolls retail's
@@ -135,14 +135,28 @@ two machines. Mystic Circle's arm `4`, Big Wave's arms `7` and `8` and Mushura's
 stand on a threshold. A console's smaller poll share puts many of their passes under it, and their
 console score falls while their Mednafen score holds or rises. No recording from hardware settles which step a console runs.
 
-An arm's own work is a floor under its recorded step (`WorldToggles::battle_arm_step_floor`), and
-under a module's voice line the floor is raised by the share the CD polls take. Mednafen's rows were
-read off frames that already held the polls, so on that timing the floor counts them twice. Swordie,
-Puera, Palma and Zenoir then run some frames a step too long and lose `.12` to `.32` of their steps.
-With the polls left out of the floor on Mednafen timing those four score `.786`, `.948`, `.893` and
-`.989`, but Gola Gola's cast then ends `46` vsyncs off the recording's length and its last cues `36`
-vsyncs early. The floor keeps the polls until a frame's length and its step are priced apart. The
-choice does not reach console timing, the one a player gets.
+On Mednafen timing a summon no longer takes these rows by default. Its band runs on [its own frames'
+cost](../../subsystems/battle-stage-camera/arm-step-table.md#a-summon-on-its-own-cost), which holds the
+polls once and gives a frame's length and its step from one price. The rows had counted them twice:
+they were read off frames that already held the polls, and an arm's own work, stretched by the polls,
+stood under them as a floor. The table above keeps the rows' scores as they were with that floor.
+
+| Mednafen timing | Rows | Own frames' cost |
+|---|---:|---:|
+| Mean over the `23` summons | `.878` | `.893` |
+| Mean over all `45` recordings | `.886` | `.894` |
+| Gola Gola, length on the port for `1369` | `1363` | `1368` |
+| Zenoir | `.830` | `.966` |
+| Palma | `.791` | `.904` |
+| Puera | `.794` | `.810` |
+| Swordie | `.786` | `.693` |
+
+The console column keeps the rows ([why](../../subsystems/battle-stage-camera/arm-step-table.md#a-summon-on-its-own-cost)).
+
+Most of the console column's low scores are the two machines and not the port. Healing Leaf reads
+`.987` on Mednafen timing and `.058` on a console's, Spirit `.935` and `.308`, Big Wave `.975` and
+`.372`, Mystic Circle `.895` and `.462`. The same frames run through both columns, and only the share
+of the CPU the CD polls take differs.
 
 The two "one step" columns were measured before the present frame prices, and
 `player_steal_skeleton_pre` in the table above has not been measured since.
