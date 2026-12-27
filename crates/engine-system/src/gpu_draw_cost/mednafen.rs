@@ -214,12 +214,8 @@ pub fn triangle_units(
         if ya == yb {
             continue;
         }
-        let rows: Box<dyn Iterator<Item = i32>> = if dec {
-            Box::new((ya..yb).rev())
-        } else {
-            Box::new(ya..yb)
-        };
-        for y in rows {
+        for k in 0..yb - ya {
+            let y = if dec { yb - 1 - k } else { ya + k };
             let (stop, pass) = if dec {
                 (y < cy0, y > cy1)
             } else {
