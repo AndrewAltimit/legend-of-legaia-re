@@ -3047,6 +3047,15 @@ expected_active_scene = "rugi"
 topics = ["field", "rugi", "cutscene", "clip arm", "frame cost", "film"]
 
 [[scenarios]]
+label = "rugi_p2_72_flyin_crossing_displayed"
+backup_fingerprint = "501a57629b46aa505acd076a3e141ee566b1ee8ac45d24e3ae90126ab107b9a3"
+description = "rugi P2[72], the party flying into Rogue's Tower raised, recaptured with its displayed-frame sidecar: rugi_p2_72_flyin_crossing's own run and moment (Vahn's anchor at z 10880). RETAIL disc, pad only, no pokes: juui1_vortex_exit_flash run on into rugi under autorun_field_walk_film.lua (LEGAIA_PAGE_AFTER=8), saved 800 vsyncs in. LEGAIA_DISPLAYED_SIDECAR=1, interpreter, headless, a scratch path to the retail image."
+phase = "field"
+expected_game_mode = 0x03
+expected_active_scene = "rugi"
+topics = ["field", "rugi", "cutscene", "clip arm", "frame cost", "film"]
+
+[[scenarios]]
 slot = 255
 label = "retock_pre_entry_card_boot"
 backup_fingerprint = "eb14d449287e8a73f2ea13c87c489e60c6b8fce6e98c891b84a2d56532d9716c"
@@ -5118,6 +5127,15 @@ phase = "battle"
 expected_game_mode = 0x15
 expected_active_scene = "rikuroa2"
 topics = ["battle", "enemy attack", "Vera", "rikuroa2", "harvest"]
+
+[[scenarios]]
+label = "battle_rikuroa2_vera_strike_displayed"
+backup_fingerprint = "3328daac3a7f7a0f1f251516649821cfa60adc76a118ab7c090afb0336cb0112"
+description = "rikuroa2 battle, formation [0x1C, 0x2E]: Vera (seat 3, monster id 28) mid physical attack (category 3, action state 0x1E), captured with its displayed-frame sidecar. RETAIL disc: rikuroa2_field_door_hop played forward by autorun_battle_harvest.lua, LEGAIA_WANT=28+46 (the MAN region rows point at the formation), party HP restored and monster HP cut at round prompts (LEGAIA_TOUGH=2, which also raises each seat to 9999 HP, shown on the HUD, LEGAIA_WOUND=1), LEGAIA_HOLD=1: vsync 606 of the run. The action is the AI's own. LEGAIA_DISPLAYED_SIDECAR=1, interpreter, headless, a scratch path to the retail image."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa2"
+topics = ["battle", "enemy attack", "Vera", "rikuroa2", "harvest", "displayed sidecar"]
 
 [[scenarios]]
 label = "battle_rikuroa2_pump_bat_strike"

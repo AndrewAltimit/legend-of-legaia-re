@@ -688,7 +688,8 @@ fn the_strike_loops_first_arm_chased_the_walks_heading() {
     put16(&mut ram, target + 0x3C, 60);
     put16(&mut ram, target + 0x40, (-5i16) as u16);
     let h = camera_align::walk_heading(&ram, ctx).expect("second pass");
-    assert_eq!(h.displayed, 1836);
+    // `FUN_80019B28`'s truncated arctan: `0x800 - 211`, not the rounded `1836`.
+    assert_eq!(h.displayed, 1837);
     let shift = h.end_shift;
     assert_eq!(shift, -112);
 
@@ -761,7 +762,7 @@ fn a_locked_walk_nearest_on_slot_three_chased_the_walks_heading() {
     put16(&mut ram, target + 0x3C, 19);
     put16(&mut ram, target + 0x40, (-27i16) as u16);
     let h = camera_align::walk_heading(&ram, ctx).expect("locked walk, slot 3");
-    assert_eq!(h.displayed, 2483);
+    assert_eq!(h.displayed, 2482);
     assert_eq!(h.end_shift, -67);
 
     let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
@@ -799,7 +800,7 @@ fn a_locked_walk_nearest_on_slot_three_chased_the_walks_heading() {
         put32(&mut ram, record(k), 0x800A_DFD8);
     }
     let h = camera_align::walk_heading(&ram, ctx).expect("swing committed on the RAM's pass");
-    assert_eq!(h.displayed, 2483);
+    assert_eq!(h.displayed, 2482);
     // ... but not when the record changed by slot `2`.
     put32(&mut ram, record(2), 0x800B_21E4);
     assert!(camera_align::walk_heading(&ram, ctx).is_none());
