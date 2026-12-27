@@ -201,11 +201,24 @@ mod tests {
             "the startup band must draw nothing"
         );
 
-        // One tick leaves the startup band; now it draws.
-        let _ = rt.tick_frame();
-        let open: serde_json::Value =
-            serde_json::from_str(&rt.play_dialog_draws_json(960, 720)).unwrap();
-        assert_eq!(open["open"], serde_json::json!(true));
+        // The handler's first pass only leaves the startup band and draws
+        // nothing (`0x801DA890`); the next one draws.
+        let mut passes = Vec::new();
+        let mut open = startup;
+        for _ in 0..16 {
+            let _ = rt.tick_frame();
+            open = serde_json::from_str(&rt.play_dialog_draws_json(960, 720)).unwrap();
+            let host = rt.scene_host.host().expect("scene host");
+            let timer = host.world.cutscene.text_balloon.as_ref().unwrap().timer;
+            passes.push((timer, open["open"].as_bool().unwrap()));
+            if timer > 1 {
+                break;
+            }
+        }
+        let (last, before) = passes.split_last().expect("ticked");
+        assert!(before.iter().any(|p| p.0 == 1), "{passes:?}");
+        assert!(before.iter().all(|p| !p.1), "{passes:?}");
+        assert!(last.1, "the first drawn pass: {passes:?}");
         let texts = open["texts"].as_array().expect("texts");
         assert!(!texts.is_empty(), "the balloon line must emit glyph quads");
         assert!(
