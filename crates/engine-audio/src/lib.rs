@@ -508,24 +508,25 @@ impl StreamResampler {
     }
 
     /// Run the score on through `f` with nothing else on the mix: the CD-XA
-    /// stream and the cue voices are lifted out ahead of it and put back
-    /// behind it where they stood, a cue on a voice the score has taken since
-    /// excepted. A harness seat of the score's position plays minutes of it
+    /// stream is lifted out ahead of it and put back behind it, and the cue
+    /// voices are put back where they stood, a cue on a voice the score has
+    /// taken since excepted. The cues hold their voices meanwhile, so a placed
+    /// emitter's loop still has its own at the end. A harness seat of the score's position plays minutes of it
     /// through [`Self::next_frame`], which would play a sounding voice line
     /// out as well; no play path calls it.
     pub fn with_score_alone<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
         let (xa, awaited) = (self.xa.take(), self.xa_awaited.take());
         let mut cues = Vec::new();
-        for (i, v) in self.spu.voices.iter_mut().enumerate() {
+        for (i, v) in self.spu.voices.iter().enumerate() {
             if v.bus == spu::VoiceBus::Sfx && !v.is_off() {
                 cues.push((i, v.clone()));
-                v.cut();
             }
         }
         let out = f(self);
         (self.xa, self.xa_awaited) = (xa, awaited);
         for (i, v) in cues {
-            if self.spu.voices[i].is_off() {
+            let now = &self.spu.voices[i];
+            if now.is_off() || now.bus == spu::VoiceBus::Sfx {
                 self.spu.voices[i] = v;
             }
         }
@@ -1185,6 +1186,22 @@ mod tests {
         assert_eq!(out[16], 4096);
         // pcm[27] = 0x1B00 -> top nibble = 1 -> sample = 4096 (truncation).
         assert_eq!(out[27], 4096);
+    }
+
+    /// Seeking the score leaves a sounding cue on its voice throughout, so
+    /// the score cannot take it, and stands it where it was afterwards.
+    #[test]
+    fn a_score_seek_holds_the_sounding_cue_voices() {
+        let mut core = StreamResampler::new(44_100);
+        let v = &mut core.spu.voices[16];
+        v.bus = spu::VoiceBus::Sfx;
+        v.adsr.phase = spu::adsr::Phase::Sustain;
+        v.adsr.level = 0x4000;
+        core.with_score_alone(|core| {
+            assert!(!core.spu.voices[16].is_off(), "the voice is held");
+            core.spu.voices[16].adsr.level = 0x10;
+        });
+        assert_eq!(core.spu.voices[16].adsr.level, 0x4000);
     }
 
     /// Empty input produces a valid (silent + terminator) stream.
