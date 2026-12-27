@@ -10,7 +10,7 @@
 # 6 dark, 7 neutral.
 #
 # Stats are tuned for the floor's party level *before* the pack's enemy
-# scaling (progression.toml: +1% per party level past 50, at most x1.5),
+# scaling (progression.toml: +0.5% per party level past 50, at most x1.25),
 # and before the battle loader's own boost (a random encounter installs
 # both defences x7/4, a boss formation ATK x5/4 and both defences x2).
 # The README works the numbers through.
