@@ -171,13 +171,6 @@ href = "tooling/score-distribution.html#motion"
 link = "The recordings"
 
 [[gap]]
-measure = "tracks"
-title = "The wrong music in some places"
-text = "In {n} of {of} saved places, the port picks another track than the one the original was playing, or plays music where the original was silent. No cause has been recorded for most of them."
-href = "tooling/score-distribution.html#tracks"
-link = "The list"
-
-[[gap]]
 measure = "casts"
 title = "Some townspeople stand or face differently"
 text = "In {n} of {of} scenes, at least one person or object is in another place, faces another way or is hidden. Some were moved by an earlier event that the comparison does not replay."

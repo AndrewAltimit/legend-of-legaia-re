@@ -1511,7 +1511,9 @@ def main() -> int:
         return 0
     rounded = {k: {c: round(v, 4) for c, v in r.items()} for k, r in results.items()}
     if a.propose:
-        Path(a.propose).write_text(json.dumps({"states": rounded}, indent=2, sort_keys=True) + "\n")
+        # Where a piece's own search landed is a reading, not a score to hold.
+        held = {n: {k: v for k, v in r.items() if not k.endswith(("_at_offset", "_shift"))} for n, r in rounded.items()}
+        Path(a.propose).write_text(json.dumps({"states": held}, indent=2, sort_keys=True) + "\n")
         print(f"[propose] wrote {a.propose}")
     if a.check:
         if not BASELINE.exists():
