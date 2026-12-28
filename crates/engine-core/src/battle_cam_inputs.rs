@@ -1053,6 +1053,9 @@ impl World {
             self.battle.camera_frame_height,
             self.battle.round_flow.phase,
         ) = world_was;
+        // That gate's pass is the one stood here; the replay's own finished
+        // seat takes no second one behind it.
+        self.battle.turn_gate_seat = None;
     }
 
     /// Step the phase-scripted battle camera one tick through the shared
