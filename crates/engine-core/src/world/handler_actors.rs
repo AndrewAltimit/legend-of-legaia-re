@@ -349,8 +349,16 @@ impl World {
         // `man_load_actor_reset`). Its body is the dispatcher `FUN_801F159C`
         // in `crate::field_submode_screen`, which retires the actor itself
         // when a screen hands back - hence before the retire sweep below.
+        //
+        // The driver returns before its handler unless the pager's state word
+        // reads free, `1`, `4` or `7` (`0x801F15AC..0x801F15C8`), so a screen
+        // armed behind a page's press opens once the box has folded shut
+        // (state `0xA`). `doman`'s password panel starts its slide ten vsyncs
+        // after the record reaches its `49 02` on the retail film.
         self.field_vm.submode_screen.retired_this_pass = false;
-        self.tick_submode_screen(frame_delta);
+        if self.dialog.pager_rest.box_ramp().is_none() {
+            self.tick_submode_screen(frame_delta);
+        }
         // The scripted-scene programs the MAN loader resumed
         // (`FUN_801D4A60`); a closer retires itself, so before the sweep. A
         // field pass steps them behind its scripts

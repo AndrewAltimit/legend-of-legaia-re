@@ -92,6 +92,22 @@ mod tests {
         assert_eq!(code_from_operand(&OPERAND[1..]), [1, 0, 2, 3, 1]);
     }
 
+    /// The driver returns before its handler while the pager folds a box
+    /// shut (`0x801F15AC..0x801F15C8`), so the panel opens behind it.
+    #[test]
+    fn the_panel_waits_for_the_box_to_fold_shut() {
+        let mut w = world_with_lock();
+        w.dialog.pager_rest.collapse();
+        w.tick_handler_actors(2);
+        assert!(w.field_vm.submode_screen.installed_windows.is_empty());
+        while w.dialog.pager_rest.box_ramp().is_some() {
+            w.dialog.step_pager_rest(2);
+        }
+        w.tick_handler_actors(2);
+        let s = &w.field_vm.submode_screen;
+        assert!(s.installed_windows.contains(&CODE_LOCK_RECORD));
+    }
+
     #[test]
     fn phase_zero_installs_record_twelve() {
         let mut w = world_with_lock();

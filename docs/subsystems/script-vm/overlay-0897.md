@@ -72,7 +72,7 @@ The STATE_RESUME "Done writer (field-overlay `FUN_801F159C`-class)" named above 
   current-member byte `_DAT_8007B469` it re-resolves has one reader, the
   equipment sub-draw `FUN_801E5B4C`, whose only caller `FUN_801F16C0` stores the
   entry's code before every call, so the re-resolve is never observed.
-- **Resume / close** `FUN_801F159C(actor)`: active only while submode state `DAT_801F2734 ∈ {1,4,7}`; re-arms via `FUN_801F1278` when a pad flag is set, dispatches the per-frame handler `PTR_FUN_801F33B4[actor+0x50]`, and on confirm (`_DAT_801C6EA4+0x3E == 0`) sets the actor yield bit (`+0x10 |= 8`), releases the pad latch, and drops the field/tile-board busy flag (`_DAT_8007B450` / `_DAT_8007C364+0x10 &= ~0x80000`).
+- **Resume / close** `FUN_801F159C(actor)`: active only while the pager's state `DAT_801F2734 ∈ {1,4,7}` (a screen opened behind a page's press waits for the box to fold shut); re-arms via `FUN_801F1278` when a pad flag is set, dispatches the per-frame handler `PTR_FUN_801F33B4[actor+0x50]`, and on confirm (`_DAT_801C6EA4+0x3E == 0`) sets the actor yield bit (`+0x10 |= 8`), releases the pad latch, and drops the field/tile-board busy flag (`_DAT_8007B450` / `_DAT_8007C364+0x10 &= ~0x80000`).
 
 <a id="which-screen-a-sub-op-opens-the-table-at-0x801f33a4"></a>
 
