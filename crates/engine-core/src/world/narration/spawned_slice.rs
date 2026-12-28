@@ -56,6 +56,7 @@ impl World {
         self.cutscene.in_timeline = modal;
         self.field_vm.in_spawned_record_slice = true;
         self.field_vm.emitter_behind_stepping = tl.ahead_of_emitter;
+        self.field_vm.first_slice_stepping = first_slice;
         self.field_vm.widget_behind_stepping =
             self.field_vm.widget_behind(tl.installed_tick, self.frame);
         let mut channels = std::mem::take(&mut self.field_vm.channels);
@@ -1126,6 +1127,18 @@ impl World {
                         }
                         if let Some(s) = slot {
                             if let Some((_, ci)) = target {
+                                // An actor nothing has moved yet walks from
+                                // where its context was seated, as the compass
+                                // walk below does: `deroa`'s moving block
+                                // (flat 15) stands on its spawn seat until
+                                // a record's `C7 0F 3A 66 31`, and without the
+                                // seat it stood on the far tile at once and
+                                // the record never waited for it.
+                                // REF: FUN_8003774C (case 0x47)
+                                host.world.npcs.positions.entry(s).or_insert((
+                                    channels[ci].ctx.world_x as i16,
+                                    channels[ci].ctx.world_z as i16,
+                                ));
                                 channels[ci].ctx.world_x = tx as u16;
                                 channels[ci].ctx.world_z = tz as u16;
                             }
@@ -1149,6 +1162,7 @@ impl World {
                                     // at `0x80037BEC`).
                                     m.state.approach = b2 >> 4;
                                 }
+                                host.world.step_npc_motion_armed_behind_walk(s);
                                 // The record runs on past the walk (`li s7,4`
                                 // in the delay slot at `0x801DF030`), the
                                 // player's as well as an NPC's.

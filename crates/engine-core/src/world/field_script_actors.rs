@@ -389,7 +389,14 @@ impl World {
         let Some(watcher) = spawn.emitter else {
             return false;
         };
-        let fresh = self.arc_pair_waits_a_frame();
+        // A pair armed behind this frame's walk of the helpers (a walk-on
+        // record's first slice, which the scene host runs after the world
+        // tick) is past the walk's end already: its first visit is the next
+        // frame's, and holding it back there cost a second frame. `jouind`
+        // flat `36` in its first slice arcs the player (`C3 F8 0A 2B 44 64 00 1E 00
+        // 4B 00`), and retail's player leaves the ledge one pass later.
+        let walked = self.script_actors.arcs_walked_tick == Some(self.clock.sim_ticks);
+        let fresh = !walked && self.arc_pair_waits_a_frame();
         self.script_actors.arcs.push(FieldScriptArc {
             actor,
             arc: spawn.arc,

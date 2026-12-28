@@ -669,6 +669,10 @@ impl WalkFilm {
             session
                 .host
                 .world
+                .seat_ambient_sheet_words(&retail.whole_parts);
+            session
+                .host
+                .world
                 .seat_ambient_part_keyframes(&retail.part_keyframes);
             if std::env::var_os("LEGAIA_RC_PART_DIAG").is_some() {
                 eprintln!(

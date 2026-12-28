@@ -321,6 +321,24 @@ pub struct ZoneFollow {
     /// stands on screen and only the pair the step drew is kept, to come
     /// back out on the next frame (`deroa` `P2[9]`'s shot at vsync `42`).
     pub(super) script_eye_written: [bool; 2],
+    /// Focus X / Z a script snap wrote this frame. A carried player's focus
+    /// pin and its clamp are the player tick's, ahead of the record that
+    /// snaps, so the snap's focus stands: `tower` `P0[4]`'s rapid elevator
+    /// stages its passing floor with `45 07 .. 00 00` in the slice that
+    /// lowers the let-through (`2F 10`), and retail's focus is the staged
+    /// `(-1410, -5544)` on that pass.
+    pub(super) script_focus_written: [bool; 2],
+    /// The parameter block as the player tick found it, on a frame a record's
+    /// op-`0x45` LOAD replaced it. The tick's ease runs ahead of the record
+    /// slice, so it composes from the block the player came with: `kor5`
+    /// `P2[1]` (`46 .. / 45 40 ..`) runs on the pass Vahn steps onto its band
+    /// (vsync `27`), and retail's pitch goes on to `415` there and turns back
+    /// a pass later.
+    // REF: FUN_801D1344, FUN_801DB510, FUN_801DBC20
+    pub(super) block_at_player_tick: Option<crate::camera_zone::CameraZoneConfig>,
+    /// The `H` the GTE still holds on a pass the follow ease moved
+    /// `_DAT_8007B6F4` ([`Camera::gte_h`]).
+    pub(super) h_before_ease: Option<i32>,
     /// The focus pair (`_DAT_80089118` / `_DAT_80089120`) this follow
     /// camera left at the end of its previous tick. A mode-5 fixed shot
     /// eases its focus from here - retail's `FUN_801DB510` pins the focus
@@ -414,6 +432,9 @@ impl Default for ZoneFollow {
             mover_shake_draws: None,
             player_shake_draws: None,
             script_eye_written: [false; 2],
+            script_focus_written: [false; 2],
+            block_at_player_tick: None,
+            h_before_ease: None,
             focus_held: None,
             ease_credit: 0,
             pass_credited: 0,

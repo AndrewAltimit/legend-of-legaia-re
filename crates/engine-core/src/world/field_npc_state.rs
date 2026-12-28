@@ -470,6 +470,9 @@ pub struct FieldNpcState {
     /// The frame's ambient streams wait behind the walk-on dispatch
     /// ([`crate::world::World::run_owed_field_npc_ambient`]).
     pub(crate) ambient_owed: bool,
+    /// The simulation tick the walk-to-tile legs last stepped on
+    /// ([`crate::world::World::tick_field_npc_motions`]).
+    pub(crate) motions_walked_tick: Option<u32>,
     /// The anim-control word `+0x62` and the rate `+0x6A` an `A2` poke's own
     /// consumer call saw (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
     /// bind at the cue drain: the bind's step runs under it, ahead of the
@@ -624,6 +627,7 @@ impl FieldNpcState {
             walk_on_spawn_tiles: Vec::new(),
             walk_on_last_tile: None,
             ambient_owed: false,
+            motions_walked_tick: None,
             poke_flags: std::collections::BTreeMap::new(),
             clip_bones: std::collections::HashMap::new(),
             node_objects: std::collections::HashMap::new(),

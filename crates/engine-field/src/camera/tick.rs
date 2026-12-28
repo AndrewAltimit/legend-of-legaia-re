@@ -139,6 +139,9 @@ impl Camera {
         // ([`Self::ease_ahead_of_spawn_slice`]) and took the tick's shake
         // step with it.
         let spawn_eased = std::mem::take(&mut self.zone.spawn_eased);
+        if frame_open && !spawn_eased {
+            self.zone.h_before_ease = None;
+        }
         if frame_open
             && !spawn_eased
             && self.mover.is_some()
@@ -157,6 +160,9 @@ impl Camera {
                 dt
             };
             let arrived = mv.tick(dt);
+            if dt > 0 {
+                self.zone.h_before_ease = None;
+            }
             // A mover the walk did not reach this vsync stores nothing.
             if dt > 0 {
                 match self.zone.mover_shake_draws.take() {
@@ -508,6 +514,22 @@ impl Camera {
             && !self.zone.script_snapped
     }
 
+    /// The frame a step posted a touch on an object whose record opens on a
+    /// camera beat. The object ticks behind the player in the same walk, so
+    /// his ease ran first, as ahead of a walk-on record: `tower`'s rapid
+    /// elevator (`P0[4]`) opens on the step that touches it, and its
+    /// `45 07 .. 64 00` glide starts from focus Z `-9010`, the step's landing,
+    /// not from the `-9008` of the pass before.
+    fn touch_frame<W: CameraWorld + ?Sized>(&self, world: &W) -> bool {
+        !world.cutscene_timeline_active()
+            && world.field_player_movement_locked()
+            && !world.field_player_locked_at_walk_gate()
+            && !self.zone.script_snapped
+            && world
+                .player_pos_at_player_tick()
+                .is_some_and(|p| Some(p) != self.zone.prev_player)
+    }
+
     /// Run the spawn frame's follow ease ([`Self::walk_on_spawn_frame`]) as
     /// the record's first camera beat routes, so the beat stages from the
     /// pose the ease left: the player tick's pass runs ahead of the record's
@@ -528,7 +550,7 @@ impl Camera {
             || self.mode != CameraMode::Follow
             || world.scene_mode() == legaia_engine_mode::mode::SceneMode::Menu
             || !zone_camera_scene(world)
-            || !self.walk_on_spawn_frame(world)
+            || !(self.walk_on_spawn_frame(world) || self.touch_frame(world))
         {
             return;
         }
@@ -592,6 +614,20 @@ impl Camera {
         );
         self.globals.0[6] = clamped[0];
         self.globals.0[8] = clamped[1];
+    }
+
+    /// The projection distance the GTE draws this frame with.
+    ///
+    /// The main loop loads `H` from `_DAT_8007B6F4` ahead of the mode handler
+    /// (`0x80016170..0x80016174`), and so do the camera's snap
+    /// (`0x801DB998`), a script's commit (`0x801DE170`) and a glide's tick
+    /// (`0x801DD230`). The follow ease `FUN_801DB510` moves the word and
+    /// loads nothing, so a pass it eased `H` on is drawn with the angles it
+    /// eased to and the `H` of the pass before.
+    ///
+    /// REF: FUN_80015E90, FUN_8003D254, FUN_801DB510
+    pub fn gte_h(&self) -> i32 {
+        self.zone.h_before_ease.unwrap_or(self.globals.h())
     }
 
     fn held_shake_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W, skip: bool) {

@@ -268,7 +268,7 @@ impl LegaiaRuntime {
             camera_frame::prim_gpu_span_h(
                 mode,
                 retail_camera,
-                self.scene_host.camera().globals.0[9] as f32,
+                self.scene_host.camera().gte_h() as f32,
             ),
             camera_frame::prim_link_scale(mode, retail_camera, curve_scale),
         );
@@ -300,7 +300,7 @@ impl LegaiaRuntime {
             camera_frame::gte_saturation(
                 mode,
                 retail_camera,
-                self.scene_host.camera().globals.0[9] as f32,
+                self.scene_host.camera().gte_h() as f32,
                 curve_scale,
                 match mode {
                     SceneMode::Fishing => {
@@ -657,7 +657,7 @@ impl LegaiaRuntime {
         let gte = camera_frame::gte_saturation(
             world.mode,
             true,
-            self.scene_host.camera().globals.0[9] as f32,
+            self.scene_host.camera().gte_h() as f32,
             1.0,
             None,
         );
@@ -681,7 +681,7 @@ impl LegaiaRuntime {
     /// than against a pinned constant: a scene's entry beat may glide slot
     /// `9` (town01's names `500`), so the value is a per-frame output.
     pub fn play_camera_gte_h(&self) -> f32 {
-        match self.scene_host.camera().globals.h() {
+        match self.scene_host.camera().gte_h() {
             0 => camera_frame::FIELD_H,
             v => v as f32,
         }

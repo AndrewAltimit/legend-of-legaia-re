@@ -185,6 +185,15 @@ impl World {
     /// Whether a node other than a live camera mover or another record is
     /// linked on list `0` behind the record contexts.
     fn node_linked_behind_records(&self) -> bool {
+        // A record on its first slice was linked at the tail on this very
+        // walk, so every node linked before it stands ahead of it: `nilboa`
+        // flat `81`, spawned as the fade of the record ahead
+        // of it retires, snaps the camera and arms a `592`-frame glide in
+        // one slice, and retail's camera first moves a pass later.
+        // REF: FUN_80020DE0, FUN_80020454
+        if self.field_vm.first_slice_stepping && !self.field_vm.emitter_behind_stepping {
+            return false;
+        }
         if self.field_vm.dead_mover_slices > 0 {
             return true;
         }
@@ -1031,6 +1040,19 @@ mod tests {
         }
     }
 
+    /// A record on its first slice was linked at the tail on this walk: a
+    /// node linked before it stands ahead of it, and a glide it arms waits.
+    #[test]
+    fn a_first_slices_glide_waits_whatever_was_linked_before() {
+        for (first, waits) in [(true, true), (false, false)] {
+            let mut w = World::default();
+            w.field_vm.in_spawned_record_slice = true;
+            w.field_vm.dead_pool_slices = 1;
+            w.field_vm.first_slice_stepping = first;
+            assert_eq!(w.record_spawn_waits_a_walk(), waits);
+        }
+    }
+
     /// A fresh glide armed on a step-`4` frame and run on at `3`: its count
     /// runs out on an opening vsync with the mover a step short, which the
     /// next walk takes (`map03` `P2[13]`'s `418`-frame glide).
@@ -1137,6 +1159,69 @@ mod tests {
         }];
         c.route_camera_events(&mut w);
         assert_eq!(c.zone.config.mode, 0x1A);
+    }
+
+    /// A record that loads another shot on the pass the player walks: the
+    /// ease of that pass is the player tick's, so it still runs on the block
+    /// he came with and turns to the new one a pass later. The GTE draws an
+    /// eased pass with the `H` of the pass before it.
+    #[test]
+    fn a_block_a_record_loads_reaches_the_ease_a_pass_later() {
+        use legaia_engine_field::field_regions::ZONE_RECORD_STRIDE;
+        let shot = |pitch: i16, h: i16| {
+            let mut rec = [0u8; ZONE_RECORD_STRIDE];
+            rec[0] = 1;
+            rec[1..5].copy_from_slice(&[0, 0, 0x7F, 0x7F]);
+            rec[5..10].copy_from_slice(&[0x10, 0x10, 0x30, 0x00, 0x20]);
+            rec[12..14].copy_from_slice(&pitch.to_le_bytes());
+            rec[14..16].copy_from_slice(&0x3000i16.to_le_bytes());
+            rec[16..18].copy_from_slice(&h.to_le_bytes());
+            rec
+        };
+        let mut w = World {
+            mode: SceneMode::Field,
+            ..World::default()
+        };
+        w.spawn_actor(0);
+        w.player_actor_slot = Some(0);
+        w.actors[0].move_state.world_x = 0x1040;
+        w.actors[0].move_state.world_z = 0x2040;
+        let mut zone_table = vec![1u8];
+        zone_table.extend_from_slice(&shot(450, 512));
+        w.load_field_region_tables(&[], &zone_table);
+        let mut c = Camera::default();
+        c.reset_globals_for_scene_entry();
+        w.tick();
+        c.tick(&w);
+        assert_eq!((c.globals.h(), c.gte_h()), (512, 512), "a snap loads H");
+
+        // A pass of the main loop: the ease runs on credited frames alone.
+        fn pass(w: &mut World, c: &mut Camera, step: i16, load: Option<Vec<u8>>) {
+            w.actors[0].move_state.world_x += step;
+            let credited = w.credited_frames();
+            while w.credited_frames() == credited {
+                w.tick();
+            }
+            if let Some(payload) = load {
+                w.pending_field_events = vec![FieldEvent::CameraLoad { payload }];
+            }
+            c.route_camera_events(w);
+            c.tick(w);
+        }
+        pass(&mut w, &mut c, 8, Some(shot(800, 1024).to_vec()));
+        assert_eq!(c.zone.config.h, 1024, "the block is the record's");
+        assert_eq!((c.globals.angles()[0], c.globals.h()), (450, 512));
+
+        pass(&mut w, &mut c, 8, None);
+        assert_eq!(c.zone.config.h, 1024, "the block stands");
+        assert!(c.globals.angles()[0] > 450);
+        let eased = c.globals.h();
+        assert!(eased > 512);
+        assert_eq!(c.gte_h(), 512, "drawn with the pass before's H");
+
+        // The player stands: nothing eases, and the frame loads the word.
+        pass(&mut w, &mut c, 0, None);
+        assert_eq!((c.globals.h(), c.gte_h()), (eased, eased));
     }
 
     /// A terrain-bearing field world drives the zone camera: the globals

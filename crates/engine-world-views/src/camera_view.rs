@@ -314,8 +314,10 @@ pub(crate) fn follow_view_with_knobs(
         // reset leaves it `0`, so a scene that never staged an `H` falls back
         // to the field default. Reading the pin unconditionally dropped an
         // op-`0x45` slot-`9` beat on the floor.
+        // The stored pose draws with what the GTE holds ([`Camera::gte_h`]).
         h: match cam.globals.h() {
             0 => FIELD_H,
+            _ if lead.is_stored() => cam.gte_h() as f32,
             v => v as f32 + d[9],
         },
         tr_eye,

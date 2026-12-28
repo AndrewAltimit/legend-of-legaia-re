@@ -325,6 +325,9 @@ pub struct FieldVmState {
     pub ambient_emitter_linked: bool,
     /// The record executing now stands ahead of the emitter.
     pub emitter_behind_stepping: bool,
+    /// The record executing now runs its first slice: its node was linked at
+    /// the tail of list `0` on this walk, behind everything linked earlier.
+    pub first_slice_stepping: bool,
     /// The world tick a record's narration roller was linked on
     /// (`FUN_80037174`, on list `0`'s tail), while it is up.
     pub roller_linked_tick: Option<u64>,
@@ -488,6 +491,7 @@ impl FieldVmState {
             load_record_spawns: Vec::new(),
             ambient_emitter_linked: true,
             emitter_behind_stepping: false,
+            first_slice_stepping: false,
             roller_linked_tick: None,
             widget_linked_tick: None,
             widget_linked_before: None,

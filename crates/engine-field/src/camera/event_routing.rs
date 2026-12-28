@@ -62,6 +62,8 @@ impl Camera {
         self.zone.pending_at.extend(at);
         self.zone.script_snapped = false;
         self.zone.script_eye_written = [false; 2];
+        self.zone.script_focus_written = [false; 2];
+        self.zone.block_at_player_tick = None;
         // The player tick's per-frame zone re-query leads the frame, so its
         // block (and visible-tile window) lands before the frame's script
         // events: a record's Configure, op `0x46` or LOAD overwrites it, as
@@ -177,9 +179,14 @@ impl Camera {
                     let after_walk = apply_trigger != 0 && world.take_glide_arm_after_walk();
                     if apply_trigger == 0 {
                         self.globals = target;
+                        self.zone.h_before_ease = None;
                         self.mover = None;
                         for (axis, written) in self.zone.script_eye_written.iter_mut().enumerate() {
                             *written |= params.iter().any(|p| usize::from(p.slot) == 3 + axis);
+                        }
+                        for (axis, written) in self.zone.script_focus_written.iter_mut().enumerate()
+                        {
+                            *written |= params.iter().any(|p| usize::from(p.slot) == 6 + 2 * axis);
                         }
                     } else {
                         // A fresh mover linked behind the walk's last node
@@ -218,6 +225,8 @@ impl Camera {
                     if let Ok(rec) = <[u8; crate::field_regions::ZONE_RECORD_STRIDE]>::try_from(
                         payload.as_slice(),
                     ) {
+                        let block = self.zone.config;
+                        self.zone.block_at_player_tick.get_or_insert(block);
                         self.zone.load_record(&rec);
                     }
                     applied += 1;

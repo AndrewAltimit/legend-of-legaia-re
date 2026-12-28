@@ -922,6 +922,43 @@ impl World {
         stood
     }
 
+    /// Put a retail state's own words on the live sprite sheets
+    /// ([`AmbientPartSeed`]), record by record in list order, behind
+    /// [`Self::seat_ambient_part_vm`]. A flipbook sheet's program adds one
+    /// cell to its texture and palette words a turn, so a sheet put on the
+    /// state's program over the engine's own words runs past the end of its
+    /// strip: `deene`'s waterfall mist drew the cliff texture behind it.
+    /// Returns how many were seated.
+    pub fn seat_ambient_sheet_words(&mut self, seeds: &[AmbientPartSeed]) -> usize {
+        let mut used: std::collections::HashMap<usize, usize> = Default::default();
+        let mut seated = 0;
+        for seed in seeds {
+            let word = |off: usize| seed.words.get(off / 2).copied().unwrap_or(0);
+            if word(0x56) != 4 || word(0x9E) & 0x4000 == 0 {
+                continue;
+            }
+            let off = seed.record_off as usize;
+            let n = used.entry(off).or_insert(0);
+            let part = self
+                .ambient
+                .fx
+                .iter_mut()
+                .filter(|p| {
+                    !p.finished
+                        && p.record_off == off
+                        && p.state.move_substate == 4
+                        && p.state.field_9e & 0x4000 != 0
+                })
+                .nth(*n);
+            *n += 1;
+            if let Some(part) = part {
+                part.state.load_actor_words(word);
+                seated += 1;
+            }
+        }
+        seated
+    }
+
     /// Rebase seeds whose `record_off` holds the record's absolute address
     /// onto the scene's stager bundle: the base most of them agree on, each
     /// address less the offset of a record the engine runs a live part of,
@@ -2558,6 +2595,33 @@ mod part_vm_seat_tests {
             "each part stands where the state holds it"
         );
         assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
+    }
+
+    /// A flipbook sheet turns by adding to its cell, so it takes the state's
+    /// cell with the state's program; another kind of part keeps its words.
+    #[test]
+    fn a_states_sheets_stand_on_its_own_cells() {
+        let words = |kind: u16, cell: u16| {
+            let mut words = vec![0u16; 0xD8 / 2];
+            (words[0x56 / 2], words[0x9E / 2], words[0xA8 / 2]) = (kind, 0x4000, cell);
+            AmbientPartSeed {
+                record_off: 0x40,
+                words,
+            }
+        };
+        let mut sheet = part(0x40);
+        (sheet.state.move_substate, sheet.state.field_9e) = (4, 0x4000);
+        let mut w = World::new();
+        w.ambient.fx = vec![part(0x40), sheet.clone(), sheet];
+        let seeds = [words(3, 7), words(4, 80), words(4, 120)];
+        assert_eq!(w.seat_ambient_sheet_words(&seeds), 2);
+        let cells: Vec<u16> = w
+            .ambient
+            .fx
+            .iter()
+            .map(|p| p.state.actor_u16(0xA8))
+            .collect();
+        assert_eq!(cells, [0, 80, 120]);
     }
 
     /// A program whose last op is a spent loop runs on into the record behind

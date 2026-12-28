@@ -113,6 +113,8 @@ impl World {
         }
         let meta = self.props.bank.clip_meta(clip);
         let late = self.slice_after_prop_tick();
+        let op_steps = self.clock.game_tick_live;
+        let step = u16::from(self.clock.frame_step.max(1));
         // The move write a re-stage's hold waits on.
         if let Some(anchor) = self.object_key_anchor(usize::from(key)) {
             self.props.bank.restaged.remove(&anchor);
@@ -131,6 +133,17 @@ impl World {
             p.anim.flags = flags;
             if rate != 0 {
                 p.anim.rate = rate;
+            }
+            // The op's own consumer call (`jal 0x800204F8` at `0x801DEAB4`)
+            // steps the clip it just bound, and the object's own tick steps
+            // it again. `chitei2`'s transport switch (flat `32`) pokes its
+            // own lever (`A2 20 07`): retail's cursor reads `8`, two of the
+            // clip's `4` a pass, on that pass. A touched object's record
+            // runs behind the port's clip tick, so there the second step is
+            // the next pass's, as the end latch its `2D 08` waits on is.
+            // REF: FUN_801DE840 (0x801DEAAC..0x801DEAB4), FUN_800204F8
+            if op_steps {
+                p.anim.tick_scaled(step);
             }
             if late {
                 self.props.late_ticks.push(key);
@@ -687,7 +700,7 @@ impl World {
     /// [`Self::step_prop_interaction`], with `posted_now` set for the slice
     /// of the tick that posted the touch: it runs off the game-frame grid
     /// ([`Self::tick_prop_interactions`]).
-    fn step_prop_interaction_slice(&mut self, posted_now: bool) {
+    pub(crate) fn step_prop_interaction_slice(&mut self, posted_now: bool) {
         use legaia_engine_system::input::PadButton;
         let is_prop_run = self
             .dialog
@@ -738,13 +751,30 @@ impl World {
                 }
             }
         }
+        // A walk to a tile (`C7 F8`) is the same kernel's leg, on the same
+        // grid and with the same landing.
+        // REF: FUN_801DE840 (0x801DF034..0x801DF044), FUN_8003774C (case 0x47)
+        if let Some(mut walk) = id.player_walk.take() {
+            if grid == 0 {
+                id.player_walk = Some(walk);
+            } else {
+                walk.frames += 1;
+                let arrived =
+                    self.step_player_walk_leg(walk.target, walk.speed, grid, walk.approach);
+                if !arrived && walk.frames < WALK_PARK_TIMEOUT {
+                    id.player_walk = Some(walk);
+                } else {
+                    leg_landed = true;
+                }
+            }
+        }
         // The player's face-at turn a `CC F8 85|8E|8F` acquire started runs
         // from the player's actor tick, box or no box (the talk runner's
         // `InlineDialogue::face_ramp`).
         // REF: FUN_8003774C (the 0x4C arm), FUN_8003BC08
         self.step_talk_face_ramp(&mut id);
         if id.done {
-            if id.player_glide.is_none() {
+            if id.player_glide.is_none() && id.player_walk.is_none() {
                 self.finish_prop_interaction(&mut id, anchor);
             } else {
                 self.dialog.inline = Some(id);
@@ -868,7 +898,7 @@ impl World {
                     }
                 }
             }
-            if id.done && id.player_glide.is_none() {
+            if id.done && id.player_glide.is_none() && id.player_walk.is_none() {
                 self.finish_prop_interaction(&mut id, anchor);
                 return;
             }
@@ -883,19 +913,6 @@ impl World {
             // waits for the next one.
             // REF: FUN_80039B7C (0x80039C5C..0x80039C8C, 0x80039D64..0x80039E14)
             if !(dismissed && !id.done && id.panel.is_none()) {
-                self.dialog.inline = Some(id);
-                return;
-            }
-        }
-
-        // A player walk the record armed: the record stays parked on its
-        // `C7 F8` until the player lands, then resumes past the op.
-        // REF: FUN_801DE840 (0x801DF034..0x801DF044), FUN_8003774C (case 0x47)
-        if let Some(mut walk) = id.player_walk.take() {
-            walk.frames += 1;
-            let arrived = self.step_player_walk_leg(walk.target, walk.speed, 1, walk.approach);
-            if !arrived && walk.frames < WALK_PARK_TIMEOUT {
-                id.player_walk = Some(walk);
                 self.dialog.inline = Some(id);
                 return;
             }
@@ -1022,7 +1039,7 @@ impl World {
                     if b & 0x7F == 0x22
                         && let Some(&move_id) = id.bytecode.get(id.pc + 2)
                     {
-                        host.world.bind_player_script_clip(move_id);
+                        host.world.poke_player_clip_behind_tick(move_id);
                     }
                     let hint = host.world.player_clip_frames_hint();
                     player_ctx.local_flags = host.world.props.bank.player_clip(hint).flags;
@@ -1056,7 +1073,7 @@ impl World {
                 // after the last leg landed a pass early.
                 // REF: FUN_801DE840 (0x801DE90C..0x801DE944, 0x801DE8E0..0x801DE904), FUN_8003BC08
                 if player_target
-                    && (id.player_glide.is_some() || leg_landed)
+                    && (id.player_glide.is_some() || id.player_walk.is_some() || leg_landed)
                     && !(b == 0xB2 && id.bytecode.get(id.pc + 2) == Some(&0x0A))
                 {
                     break;
@@ -1144,14 +1161,30 @@ impl World {
                         let decode = |b: u8| -> i16 {
                             i16::from(b & 0x7F) * 0x80 + 0x40 + if b & 0x80 != 0 { 0x40 } else { 0 }
                         };
-                        id.player_walk =
-                            Some(legaia_engine_field::inline_dialogue::PropPlayerWalk {
-                                target: (decode(b0), decode(b1)),
-                                speed: crate::world::field_npc_walk_step_speed(0x80, b2 & 7),
-                                approach: b2 >> 4,
-                                frames: 0,
-                            });
-                        break;
+                        let walk = legaia_engine_field::inline_dialogue::PropPlayerWalk {
+                            target: (decode(b0), decode(b1)),
+                            speed: crate::world::field_npc_walk_step_speed(0x80, b2 & 7),
+                            approach: b2 >> 4,
+                            frames: 0,
+                        };
+                        // The kernel takes the first step behind the slice
+                        // that armed the leg, and the record runs on past the
+                        // op (`li s7,4` at `0x801DF030`): `tower`'s rapid
+                        // elevator walks the player `16` units on the pass
+                        // its `C7 F8 0E 47 32` runs.
+                        let grid = host.world.clock.script_frame_delta();
+                        if grid == 0
+                            || !host.world.step_player_walk_leg(
+                                walk.target,
+                                walk.speed,
+                                grid,
+                                walk.approach,
+                            )
+                        {
+                            id.player_walk = Some(walk);
+                        } else {
+                            leg_landed = true;
+                        }
                     }
                     continue;
                 }
@@ -1307,6 +1340,17 @@ impl World {
                                     id.bytecode.get(id.pc + 1),
                                     Some(&(0x50 | 0x81 | 0x8C))
                                 )));
+                    // So does the record's clip poke, plain or naming its own
+                    // object: `chitei2`'s switch (flat `32`) winds its lever
+                    // with `A2 20 05` / `A2 20 07`.
+                    // REF: FUN_801DE840 (0x801DE9A8..0x801DEAB4)
+                    let own_actor_op = own_actor_op
+                        || (!player_target
+                            && b & 0x7F == 0x22
+                            && vm::field::peek_extended(&id.bytecode, id.pc).is_none_or(|t| {
+                                own_record.is_some()
+                                    && host.world.cross_context_object_prop(t) == own_record
+                            }));
                     if own_actor_op {
                         host.world.field_vm.executing_object =
                             own_record.and_then(|k| u16::try_from(k).ok());
@@ -1413,7 +1457,7 @@ impl World {
         } else {
             id.park_frames = 0;
         }
-        if id.done && id.player_glide.is_none() {
+        if id.done && id.player_glide.is_none() && id.player_walk.is_none() {
             self.restore_owed_player_scale(&id.bytecode, id.pc, &id.visited);
             self.finish_prop_interaction(&mut id, anchor);
         } else {
@@ -2066,6 +2110,38 @@ impl World {
         {
             clip.rate = rate;
         }
+    }
+
+    /// A touched record's `A2 F8 <id>` poke on the player: the bind, and the
+    /// step the op's own consumer call takes.
+    ///
+    /// The op (`jal 0x800204F8` at `0x801DEAB4`) re-points the clip and steps
+    /// it, and the player's tick ran ahead of the touched record in the
+    /// frame's walk: the poked clip takes this frame's step at the op.
+    /// `retock`'s innkeeper nods the player with `A2 F8 04` and retail's
+    /// cursor reads `16` (rate `8`, step `2`) on the op's frame, so the
+    /// `AD F8 08` spin behind it releases seven frames later, not eight;
+    /// `chitei2`'s transport switch (flat `32`) plays the same clip the same
+    /// way.
+    ///
+    /// REF: FUN_801DE840 (0x801DEAAC..0x801DEAB4), FUN_800204F8
+    pub(crate) fn poke_player_clip_behind_tick(&mut self, move_id: u8) {
+        let target = legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET;
+        let was = self.props.bank.actor_clip(target).map(|a| a.anim_id);
+        self.bind_player_script_clip(move_id);
+        let grid = self.clock.script_frame_delta();
+        if self.clock.game_tick_live
+            && grid > 0
+            && was != Some(move_id)
+            && let Some(a) = self.props.bank.actor_clip_mut(target)
+        {
+            a.tick_scaled(grid);
+        }
+        // The drawn clip takes the same consumer call, as a spawned record's
+        // poke does (`World::step_spawned_slice`).
+        self.clear_player_clip_end_latch();
+        let pick = self.field_player_script_clip(move_id);
+        self.seat_player_poked_party_clip(&pick);
     }
 
     pub(crate) fn bind_player_script_clip(&mut self, move_id: u8) {
@@ -2957,6 +3033,14 @@ mod tests {
         w.poke_object_prop_words(0, (at, at & !ANIM_REVERSE), (12, 12));
         w.tick_late_started_props();
         assert_eq!(door(&w).cursor, 5 * 16 + 3);
+
+        // A re-point (`A2 <id> <clip>`) steps the clip in the op's own
+        // consumer call.
+        w.props.late_slice = false;
+        w.clock.game_tick_live = true;
+        let clip = door(&w).anim_id;
+        w.play_object_prop_clip(0, clip, ANIM_CLAMP, 12);
+        assert_eq!(door(&w).cursor, 12);
 
         // The other record's prop stayed parked.
         let other = w.props.bank.props[&(2, 2)].anim;

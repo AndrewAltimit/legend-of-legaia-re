@@ -641,9 +641,8 @@ pub enum WalkTouchEvent {
     /// `legaia_engine_minigame_scenes::minigame_state::MinigameState::pending_warp`.
     Warp { sub_id: u8 },
     /// The script teleports the **player** (cross-context `0x23 | 0x80` into
-    /// the [`PLAYER_CHANNEL`]): walking into the placement snaps the player to
-    /// `(world_x, world_z)` - the cave-guard throw-back / intra-scene door
-    /// mechanism.
+    /// the [`PLAYER_CHANNEL`]): a contact that posts snaps the player to
+    /// `(world_x, world_z)` - the intra-scene door mechanism.
     ///
     /// `facing` is the arrival heading the record's own **cross-context
     /// `0x38 | 0x80` CAM_CFG** into the same [`PLAYER_CHANNEL`] writes just

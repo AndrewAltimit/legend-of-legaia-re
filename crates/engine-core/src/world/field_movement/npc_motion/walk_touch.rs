@@ -131,6 +131,24 @@ impl World {
             return; // still inside the same contact - already posted
         }
         self.props.active_walk_touch = Some(touch_slot);
+        // A partner of the touch class blocks the step and posts nothing: the
+        // controller calls the post on result bit `4` alone, and the actor
+        // probe answers `1` for `+0x10 & 0x40020000`. Every placement is
+        // seated with `0x20000`, so a clerk or a cabinet walked into waits
+        // for the button until its own script drops the bit (`koin1` flat 21,
+        // the tournament clerk behind his counter). A boss stager's beat is
+        // the port's own seat for the record and keeps its contact.
+        // REF: FUN_801CFC40, FUN_801D01B0 (0x801D0750)
+        if touch_slot < Self::TRIGGER_WALK_TOUCH_SLOT_BASE
+            && !self.props.boss_stagers.contains_key(&touch_slot)
+            && self
+                .channel_view()
+                .iter()
+                .find(|c| !c.object_bind && c.placement_index == usize::from(touch_slot))
+                .is_some_and(|c| c.ctx.flags & 0x4002_0000 != 0)
+        {
+            return;
+        }
         // Post through the same dispatch path the button-gated interact uses.
         self.trigger_field_interact(0, touch_slot);
         // A `.MAP` object bind is a placed actor with its own context, and

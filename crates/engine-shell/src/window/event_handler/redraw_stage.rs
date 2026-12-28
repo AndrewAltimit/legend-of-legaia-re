@@ -770,7 +770,7 @@ impl PlayWindowApp {
             legaia_engine_field::camera_frame::prim_gpu_span_h(
                 self.session.frame_draw_mode(),
                 retail_camera,
-                self.session.camera.globals.0[9] as f32,
+                self.session.camera.gte_h() as f32,
             ),
             legaia_engine_field::camera_frame::prim_link_scale(
                 self.session.frame_draw_mode(),
@@ -821,7 +821,7 @@ impl PlayWindowApp {
         legaia_engine_field::camera_frame::gte_saturation(
             self.session.frame_draw_mode(),
             retail_camera,
-            self.session.camera.globals.0[9] as f32,
+            self.session.camera.gte_h() as f32,
             self.overworld_curve_scale(cutscene_cam),
             self.stage_view()
                 .map(|v| v.h)

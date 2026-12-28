@@ -50,12 +50,12 @@ pub struct FieldPropState {
     /// [`crate::world::World::step_prop_interaction`].
     pub proxy_talk: Option<u8>,
     /// Per-placement walk-touch events, keyed by placement `slot`: the
-    /// placements whose script fires on body contact (door warps, player
-    /// throw-back teleports - [`legaia_engine_field::man_field_scripts::placement_walk_touch_event`]),
+    /// placements whose script holds a warp or a player teleport ([`legaia_engine_field::man_field_scripts::placement_walk_touch_event`]),
     /// with the placement's spawn position as the contact-box centre. The
     /// locomotion's per-step touch dispatch (`Self::check_field_walk_touch`)
-    /// posts these without a button press - retail's `FUN_801d5b5c` auto
-    /// event post on the static-entity collision arm.
+    /// posts these without a button press while the actor's live flags are
+    /// off the touch class - retail's `FUN_801d5b5c` auto event post on the
+    /// static-entity collision arm.
     pub walk_touch: std::collections::BTreeMap<u8, ((i16, i16), WalkTouchEvent)>,
     /// For each `.MAP`-object door bind ([`crate::world::World::install_trigger_walk_touch_with_records`]),
     /// the **flat** MAN record index the object's script is. A door record is a
