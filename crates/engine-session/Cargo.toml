@@ -74,6 +74,8 @@ party-override = ["dep:legaia-delilas-party", "dep:legaia-disc-patch", "dep:sha2
 legaia-engine-core = { workspace = true, features = ["test-drivers"] }
 legaia-engine-battle-menus.workspace = true
 legaia-engine-cheats.workspace = true
+# `key_hint`: a place-name plate for the walking line to wait on.
+legaia-engine-dialog.workspace = true
 # `art_end_jitter_disc`: the value readout's layout, as both hosts run it.
 legaia-engine-screens.workspace = true
 # `battle_side_slides_disc`: the UI layout the hosts place those screens by.

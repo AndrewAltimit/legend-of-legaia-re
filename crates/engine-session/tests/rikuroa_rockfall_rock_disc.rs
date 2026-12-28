@@ -101,7 +101,7 @@ fn the_second_rockfall_draws_its_rock_across_the_path() {
         let scene = s.host.scene.as_ref().expect("rikuroa loaded");
         let res = s.host.resources.as_ref().expect("scene resources");
         let env = legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res);
-        res.tmds[env[ROCK_SLOT]].tmd.clone()
+        (*res.tmds[env[ROCK_SLOT]].tmd).clone()
     };
     let lists = effect_model_draws(w, None, |_| None);
     let rock = lists

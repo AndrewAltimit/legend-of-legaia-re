@@ -27,7 +27,9 @@ pub enum KeyHint {
     /// A held Select would skip the New Game opening
     /// ([`World::prologue_skip_ready`]).
     SkipOpening,
-    /// The player walks free: the menu button would open the pause menu.
+    /// The player walks free: the menu button would open the pause menu. A
+    /// place's name stands at the picture's foot where the line goes, so the
+    /// line waits until the name has gone.
     Walk,
 }
 
@@ -48,6 +50,7 @@ pub fn key_hint(world: &World) -> KeyHint {
         KeyHint::SkipOpening
     } else if matches!(world.mode, SceneMode::Field | SceneMode::WorldMap)
         && world.field_menu_open_allowed()
+        && world.cutscene.text_balloon.is_none()
     {
         KeyHint::Walk
     } else {
@@ -129,6 +132,18 @@ mod tests {
         assert!(c.shows(0, true));
         assert!(c.shows(3_600_000, true));
         assert_eq!(c.left_ms, WALK_HINT_MS - WALK_HINT_STEP_CAP_MS);
+    }
+
+    #[test]
+    fn the_walk_line_waits_for_the_place_name() {
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        assert_eq!(key_hint(&w), KeyHint::Walk);
+        w.cutscene.text_balloon =
+            Some(legaia_engine_dialog::text_balloon::TextBalloon::spawn(b"x"));
+        assert_eq!(key_hint(&w), KeyHint::None);
+        w.cutscene.text_balloon = None;
+        assert_eq!(key_hint(&w), KeyHint::Walk);
     }
 
     #[test]

@@ -2660,6 +2660,7 @@ dependencies = [
  "legaia-engine-camera",
  "legaia-engine-cheats",
  "legaia-engine-core",
+ "legaia-engine-dialog",
  "legaia-engine-effects",
  "legaia-engine-expansion",
  "legaia-engine-field",
