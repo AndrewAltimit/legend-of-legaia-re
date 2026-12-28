@@ -271,7 +271,7 @@ impl FilmWindow {
             fog: std::env::var_os("LEGAIA_DIAG_FILM_WINDOW_FOG")
                 .map(|_| -> Result<_> {
                     let mut w = file("fog.csv")?;
-                    writeln!(w, "pass,records")?;
+                    writeln!(w, "pass,live,cap,box,view,offset,curve,records")?;
                     Ok(w)
                 })
                 .transpose()?,
@@ -543,8 +543,8 @@ impl FilmWindow {
             let _ = writeln!(self.passes, "{},{},{row}", self.drawn, self.t);
             let _ = self.passes.flush();
             if let Some(w) = self.fog.as_mut() {
-                let mut recs: Vec<_> = session.host.world.fog.records.iter().collect();
-                recs.retain(|r| r.alive);
+                let pool = &session.host.world.fog;
+                let mut recs: Vec<_> = pool.records.iter().filter(|r| r.alive).collect();
                 recs.sort_by_key(|r| r.slot);
                 let recs: Vec<String> = recs
                     .iter()
@@ -553,7 +553,20 @@ impl FilmWindow {
                         format!("{}:{}:{}:{}:{}:{y}", r.slot, r.age, r.rate, r.x, r.z)
                     })
                     .collect();
-                let _ = writeln!(w, "{},{}", self.drawn, recs.join(" "));
+                let b = world.terrain.region_attributes.box_bytes.map(|b| b as i8);
+                let tiles = |[a, b, c, d]: [i8; 4]| format!("{a}:{b}:{c}:{d}");
+                let _ = writeln!(
+                    w,
+                    "{},{},{},{},{},{},{},{}",
+                    self.drawn,
+                    pool.live,
+                    pool.cap,
+                    tiles(b),
+                    tiles(pool.view_window.unwrap_or_default()),
+                    world.camera.offset_ease,
+                    pool.curve_bias,
+                    recs.join(" ")
+                );
                 let _ = w.flush();
             }
         }

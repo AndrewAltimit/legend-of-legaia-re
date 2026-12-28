@@ -52,6 +52,8 @@ pub(super) struct WalkFilm {
     opens: Vec<u32>,
     /// The game mode each of those passes ran in.
     open_modes: Vec<u32>,
+    /// The vsyncs the first frame behind each load opened on ([`arrivals`]).
+    arrivals: Vec<u64>,
     /// The recording's frame time (`frame_cost`), one a vsync: the pad a
     /// frame reads is the one its work ended behind, and a frame that ends
     /// a few hblanks either side of a vblank reads one vsync's or the next's.
@@ -62,6 +64,9 @@ pub(super) struct WalkFilm {
 
 /// Game mode `8`, the battle init the encounter's frame stores.
 const BATTLE_INIT_MODE: u32 = 8;
+
+/// Game mode `2`, the field init a scene load runs under.
+const LOADING_MODE: u32 = 2;
 
 /// Column `name` of a talk recording (`autorun_field_talk_sweep.lua`'s
 /// `<flat>.p.csv`), row `n` being vsync `n + 1`; empty without the file.
@@ -191,6 +196,16 @@ fn recorded_frames(ring: &[u32], cost: &[u32], step: &[u32]) -> Vec<Option<Seate
 /// that opened there, done inside the vsync.
 fn longer_step_on(steps: &[u32], t: usize) -> bool {
     t >= 2 && steps.get(t - 1).is_some_and(|s| *s > steps[t - 2])
+}
+
+/// The vsyncs the mode word leaves [`LOADING_MODE`] on: row `i` is vsync
+/// `i + 1`.
+fn arrivals(mode: &[u32]) -> Vec<u64> {
+    mode.windows(2)
+        .enumerate()
+        .filter(|(_, w)| w[0] == LOADING_MODE && w[1] != LOADING_MODE)
+        .map(|(i, _)| i as u64 + 2)
+        .collect()
 }
 
 /// The vsyncs on which a recording leaves the movie mode (`0x1A`), each with
@@ -372,11 +387,23 @@ impl WalkFilm {
             },
             movie_ends: movie_ends(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
             opens: retail_column("LEGAIA_SEAT_WALK_OPENS", "vsync", 10),
+            arrivals: arrivals(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
             costs: retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
             open_modes: retail_column("LEGAIA_SEAT_WALK_OPENS", "mode", 10),
             ticks,
             out,
         })
+    }
+
+    /// The vsync the first frame behind a load opened on, for the load whose
+    /// first draw is on vsync `draw`: the mode word leaves [`LOADING_MODE`] as
+    /// that frame starts. How long the frame lasts is the load's own cost and
+    /// not the step word, which still holds the frame before the load.
+    fn arrival_ahead_of(&self, draw: u64) -> Option<u64> {
+        self.arrivals
+            .iter()
+            .copied()
+            .find(|&v| v <= draw && v + LOAD_VSYNCS > draw)
     }
 
     /// The pad word in force on engine tick `t`.
@@ -573,8 +600,8 @@ impl WalkFilm {
         // The floor ladder's oscillators where the state holds them: a rung's
         // phase is time since the scene's install (`bubu1`'s sea and jetties).
         if let Some(w) = retail.view_window {
-            let view = session.host.world.npcs.cull_view.as_mut();
-            session.camera.seat_unset_view_window(view, w);
+            let views = session.host.world.npcs.published_views_mut();
+            session.camera.seat_unset_view_window(views, w);
         }
         if let Some(ladder) = retail.floor_ladder {
             session.host.world.seed_floor_rungs(ladder);
@@ -1850,7 +1877,11 @@ impl FilmDrive {
                 .map(|w| i64::from(w[1]))
                 .next();
             if let Some(draw) = first {
-                self.load_shift = draw + 1 - i64::from(world.clock.frame_step) - t as i64;
+                let opened = self
+                    .film
+                    .arrival_ahead_of(draw as u64)
+                    .map_or(draw + 1 - i64::from(world.clock.frame_step), |v| v as i64);
+                self.load_shift = opened - t as i64;
             }
         }
         t.saturating_add_signed(self.load_shift)
@@ -2020,6 +2051,16 @@ impl FilmDrive {
                 session.camera.globals.0[6] = -i32::from(x);
                 session.camera.globals.0[8] = -i32::from(z);
             }
+            // Retail's player tick pins the focus on him ahead of the emitter;
+            // the port's emitter reads the view the last tick published.
+            let stood = world.fog_player_world_pos();
+            if let Some(v) = world.npcs.cull_view.as_mut() {
+                for (f, was, now) in [(0, stood[0], x), (1, stood[2], z)] {
+                    if v.focus_stored[f] == -was {
+                        v.focus_stored[f] = -i32::from(now);
+                    }
+                }
+            }
             if let Some(a) = world
                 .player_actor_slot
                 .and_then(|s| world.actors.get_mut(usize::from(s)))
@@ -2061,7 +2102,12 @@ impl FilmDrive {
         let mut from = next.checked_sub(1).map_or(0, |i| u64::from(opens[i]) + 1);
         if u64::from(end) + 1 - from > LOAD_VSYNCS {
             // The frame behind a load ([`Self::recorded_vsync`]).
-            from = u64::from(end) + 1 - u64::from(session.host.world.clock.frame_step.max(1));
+            from = self
+                .film
+                .arrival_ahead_of(u64::from(end))
+                .unwrap_or_else(|| {
+                    u64::from(end) + 1 - u64::from(session.host.world.clock.frame_step.max(1))
+                });
             if t < from {
                 return;
             }
