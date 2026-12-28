@@ -49,6 +49,7 @@
 .audio-list .ai-name { color: var(--text); font-weight: 500; }
 .audio-list .ai-name .st-id { color: var(--text-muted); font-weight: 400; margin-left: 0.4rem; }
 .audio-list .ai-sub { color: var(--text-muted); font-size: 0.75rem; }
+.audio-list .ai-silent { grid-column: 1 / -1; justify-self: end; color: var(--text); }
 .audio-list li.is-unplayable { opacity: 0.5; }
 .audio-list li.is-unplayable .ai-idx { color: var(--text-muted); }
 .st-tag {
@@ -341,7 +342,7 @@
   // the tab row. Turning it off also stops whatever is playing.
   if (window.LegaiaSound) {
     LegaiaSound.attach(document.querySelector('.audio-tabs'));
-    LegaiaSound.onChange((on) => { if (!on) { stopBgm(); stopOneShot(); } });
+    LegaiaSound.onChange((on) => { if (on) dropSilentNote(); else { stopBgm(); stopOneShot(); } });
   }
 
   // ---------------- Tab switching ----------------
@@ -377,6 +378,29 @@
     stopBgm();
     stopOneShot();
     return turn;
+  }
+
+  /* A Play while the page's sound is off: the row says so, with the way to
+   * turn it on and play. The sound switch is at the top of a long list. */
+  let silentNote = null;
+  function dropSilentNote() {
+    if (silentNote) silentNote.remove();
+    silentNote = null;
+  }
+  function soundIsOff(btn) {
+    dropSilentNote();
+    if (!window.LegaiaSound || LegaiaSound.isSoundOn()) return false;
+    const note = silentNote = document.createElement('span');
+    note.className = 'ai-silent';
+    note.setAttribute('role', 'status');
+    note.textContent = 'Sound is off on this site. ';
+    const on = document.createElement('button');
+    on.type = 'button';
+    on.textContent = 'Turn it on and play';
+    on.addEventListener('click', () => { LegaiaSound.setSoundOn(true); btn.click(); });
+    note.appendChild(on);
+    btn.closest('li').appendChild(note);
+    return true;
   }
 
   /** Stop any one-shot preview currently playing. */
@@ -657,7 +681,7 @@
         }, 10);
       });
       btn.addEventListener('click', async () => {
-        if (window.LegaiaSound && !LegaiaSound.isSoundOn()) return;  /* sound toggle is off */
+        if (soundIsOff(btn)) return;
         const prot = parseInt(li.dataset.prot, 10);
         const vab  = parseInt(li.dataset.vab, 10);
         const seq  = parseInt(li.dataset.seq, 10);
@@ -786,6 +810,7 @@
       const wavBtn  = li.querySelector('[data-act="wav"]');
 
       playBtn.addEventListener('click', () => {
+        soundIsOff(playBtn);         /* the movie still plays, without sound */
         const orig = playBtn.textContent;
         playBtn.textContent = 'decoding…';
         playBtn.disabled = true;
@@ -968,6 +993,7 @@
       const wavName = `${name.replace(/\//g, '_').replace(/\.[^.]+$/, '')}_ch${m ? m.ch_no : idx}.wav`;
 
       playBtn.addEventListener('click', () => {
+        if (soundIsOff(playBtn)) return;
         const orig = playBtn.textContent;
         playBtn.textContent = 'decoding…';
         playBtn.disabled = true;
