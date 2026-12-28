@@ -25,6 +25,11 @@ const STORE = 'thumbs';
 // A turn of the queue: this long at most, then back to the page.
 const BUDGET_MS = 6;
 const REST_MS = 12;
+/* While the preview builds a map, the queue waits (it shares the page's
+ * thread and the GPU with it), at most this long, looking again every
+ * HOLD_LOOK_MS. */
+const HOLD_MS = 8000;
+const HOLD_LOOK_MS = 60;
 // The tile's background, and the mean brightness a dark model is raised to.
 const BACK = [0.2, 0.22, 0.25];
 const EXPOSE = 0.42;
@@ -173,7 +178,8 @@ function idb() {
 
 /**
  * The picture service. `env`: `{ ask(scene) -> Promise<ArrayBuffer>, discKey()
- * -> string }`. `ask` is the worker's `scene_meshes` (or the page's own).
+ * -> string, busy() -> bool }`. `ask` is the worker's `scene_meshes` (or the
+ * page's own); `busy` is whether the preview is building a map.
  */
 export function createThumbs(env) {
   const T = {
@@ -198,6 +204,7 @@ export function createThumbs(env) {
     T.r.clearColor = [BACK[0], BACK[1], BACK[2], 1];
     T.out = document.createElement('canvas');
     T.out.width = T.out.height = THUMB;
+    T.flat = T.out.getContext('2d', { willReadFrequently: true });
     return T.r;
   }
 
@@ -222,9 +229,37 @@ export function createThumbs(env) {
     if (w) for (const img of w.tiles) { img.src = url; img.classList.add('is-ready'); }
   }
 
-  /* Draw one object into the shared context; the copy out runs in this task,
-   * while the drawing buffer is still valid. */
-  function draw(w, data) {
+  /* The drawn picture's bytes, once the GPU has them: read into a buffer
+   * and fetched when its fence has passed, so the page never waits for it. */
+  async function readBack(gl) {
+    const pbo = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, THUMB * THUMB * 4, gl.STREAM_READ);
+    gl.readPixels(0, 0, THUMB, THUMB, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    try {
+      for (;;) {
+        await new Promise((res) => { setTimeout(res, 4); });
+        if (gl.isContextLost() || !fence) throw new Error('the picture context was lost');
+        const st = gl.clientWaitSync(fence, 0, 0);
+        if (st === gl.WAIT_FAILED) throw new Error('the picture was not read back');
+        if (st !== gl.TIMEOUT_EXPIRED) break;
+      }
+      const raw = new Uint8Array(THUMB * THUMB * 4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, raw);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      return raw;
+    } finally {
+      gl.deleteSync(fence);
+      gl.deleteBuffer(pbo);
+    }
+  }
+
+  /* Draw one object into the shared context and keep its picture. */
+  async function draw(w, data) {
     const m = data.meshes[w.object];
     const box = m && meshBox(m);
     if (!box) { T.failed.add(w.key); noPicture(w); return; }
@@ -233,16 +268,15 @@ export function createThumbs(env) {
     r.uploadMesh(m.positions, m.uvs, m.cbaTsb, m.indices, m.flat.length ? liftBlack(m.flat) : null);
     r.mvpOverride = thumbMvp(m, -0.6, 0.5);
     r.render(0, 0, 1, 0, 0, box.center, box.radius);
-    // Read back while the drawing buffer is valid, exposed, right way up.
-    const gl = r.gl;
-    const raw = new Uint8Array(THUMB * THUMB * 4);
-    gl.readPixels(0, 0, THUMB, THUMB, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+    /* The read is asked for in this task, while the drawing buffer is valid;
+     * exposed and the right way up when it comes. */
+    const raw = await readBack(r.gl);
     const img = new ImageData(THUMB, THUMB);
     for (let y = 0; y < THUMB; y++) {
       img.data.set(raw.subarray((THUMB - 1 - y) * THUMB * 4, (THUMB - y) * THUMB * 4), y * THUMB * 4);
     }
     exposePixels(img.data);
-    T.out.getContext('2d').putImageData(img, 0, 0);
+    T.flat.putImageData(img, 0, 0);
     const key = w.key;
     T.out.toBlob((blob) => {
       if (!blob) { noPicture(w); return; }
@@ -270,6 +304,12 @@ export function createThumbs(env) {
   }
   async function turn() {
     T.timer = null;
+    if (env.busy && env.busy()) {
+      if (!T.heldAt) T.heldAt = performance.now();
+      if (performance.now() - T.heldAt < HOLD_MS) { T.timer = setTimeout(turn, HOLD_LOOK_MS); return; }
+    } else {
+      T.heldAt = 0;
+    }
     T.busy = true;
     const t0 = performance.now();
     while (performance.now() - t0 < BUDGET_MS) {
@@ -281,7 +321,7 @@ export function createThumbs(env) {
         // page nothing.
         const q = scene(w.scene);
         const data = q.ready || (q.ready = await q);
-        draw(w, data);
+        await draw(w, data);
       } catch (e) {
         // No picture (no WebGL2, a scene that does not assemble): the tile
         // keeps its name and still places.

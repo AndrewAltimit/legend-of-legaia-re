@@ -269,7 +269,8 @@ const ctx = {
     else if (k === 'area') goArea(n);
     else if (k === 'tab') stepTab(n);
   },
-  thumbs: () => S.thumbs || (S.thumbs = createThumbs({ ask: askSceneMeshes, discKey: () => (S.wb && S.wb.disc_key ? S.wb.disc_key() : '') })),
+  thumbs: () => S.thumbs || (S.thumbs = createThumbs({ ask: askSceneMeshes, discKey: () => (S.wb && S.wb.disc_key ? S.wb.disc_key() : ''),
+    busy: () => { const s = S.preview && S.preview.state(); return !!s && s.open && (s.building || s.dirty); } })),
   meshCatalog: () => {
     if (!S.meshCat && S.wb && S.wb.mesh_catalog) { try { S.meshCat = JSON.parse(S.wb.mesh_catalog()); } catch (e) { S.meshCat = []; } }
     return S.meshCat || [];
