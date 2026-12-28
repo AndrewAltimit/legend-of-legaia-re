@@ -120,6 +120,9 @@ struct VsOut {
 const QUAD_C_STAGED: u32 = 0x100u;
 // Bit of the same word: the primitive's halves are drawn apart (`pcsx_halves_apart`).
 const QUAD_HALVES_APART: u32 = 0x200u;
+// `wound.x` bit: the quad's lone corners `v0` and `v3` are one vertex, so none of
+// its vertices carries the last corner's weight (`prim_corner_weight`).
+const QUAD_LONE_CORNERS_ONE: u32 = 0x400u;
 
 // `z = a * w + b` of `m`'s depth row over its `w` row, read the way
 // `legaia_engine_field::overworld_draw_order::depth_affine` reads it: the
@@ -507,6 +510,9 @@ fn vs_main(
     let dropped = out.wound.x == WOUND_DROPPED;
     if apart {
         out.wound.x = out.wound.x | QUAD_HALVES_APART;
+        if prim_c0.w > 3.5 && all(prim_c0.xyz == prim_c3) {
+            out.wound.x = out.wound.x | QUAD_LONE_CORNERS_ONE;
+        }
     }
     if dropped || (ground && overworld_ground_dropped(flat_a, flat_b)) {
         gone = 1.0;
@@ -668,14 +674,14 @@ fn apart_second(in: VsOut) -> bool {
 // halves both blend one pixel: an average keeps half of whichever came last. A
 // half drawn apart offers the whole packet's pixels and its texel is read from
 // the packet's corners (`quad_split_known`), so either host triangle can draw
-// either half. Not where the lone corners stand on one point: a vertex finds its
-// corner by its place (`pcsx_half_corner`), so no fragment carries the last
-// corner's weight there and both host triangles stand for one half
-// (`apart_second`), the first. A blended quad of that shape is therefore not
-// exact: its second half's colour never lands.
+// either half. Not where the lone corners are one vertex: a vertex finds its
+// corner by its place, so no fragment carries the last corner's weight there and
+// both host triangles stand for one half (`apart_second`), the first. A blended
+// quad of that shape is therefore not exact: its second half's colour never
+// lands. Two corners that only share a screen point keep their own weights.
 fn apart_swapped(in: VsOut) -> bool {
     return (in.wound.x & QUAD_HALVES_APART) != 0u && (in.cba_tsb.y & 0x8000u) != 0u
-        && !(in.quad_x.x == in.quad_x.w && in.quad_y.x == in.quad_y.w)
+        && (in.wound.x & QUAD_LONE_CORNERS_ONE) == 0u
         && quad_split_known(in) && quad_folded(in.quad_x, in.quad_y, in.prim_n);
 }
 
