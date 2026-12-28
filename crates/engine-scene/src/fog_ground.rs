@@ -19,7 +19,7 @@
 
 use crate::field_env::EnvDraw;
 use crate::mesh_memo::{ContentKey, MeshMemo, PackedTris};
-use crate::scene_resources::SceneResources;
+use crate::scene_resources::{ResolvedTmd, SceneResources};
 use legaia_render_kernels::fog_volume::{FogGround, FogGroundBuilder, FogGroundSource};
 use legaia_scene_formats::field_objects::WalkHeightfield;
 
@@ -55,6 +55,18 @@ impl FogSurfaces {
         placement_scales: &[f32],
         res: &SceneResources,
     ) -> Self {
+        let tmd = |i: usize| res.tmds.get(i);
+        Self::collect_from(terrain, placements, placement_scales, tmd, &res.vram)
+    }
+
+    /// [`Self::collect`] with each draw's mesh from `tmd`.
+    fn collect_from<'a>(
+        terrain: &[EnvDraw],
+        placements: &[EnvDraw],
+        placement_scales: &[f32],
+        tmd: impl Fn(usize) -> Option<&'a ResolvedTmd>,
+        vram: &psx_tim::Vram,
+    ) -> Self {
         use std::collections::HashMap;
         use std::sync::Arc;
         SPLIT_MEMO.begin_build();
@@ -73,10 +85,10 @@ impl FogSurfaces {
             let split = match cache.entry(d.res_tmd) {
                 std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
                 std::collections::hash_map::Entry::Vacant(e) => {
-                    let Some(rt) = res.tmds.get(d.res_tmd) else {
+                    let Some(rt) = tmd(d.res_tmd) else {
                         continue;
                     };
-                    e.insert(kept_split(rt, res))
+                    e.insert(kept_split(rt, vram))
                 }
             };
             let place = d.placer();
@@ -101,13 +113,10 @@ type Split = (PackedTris, PackedTris);
 static SPLIT_MEMO: MeshMemo<Split> = MeshMemo::new(64 << 20);
 
 /// `rt`'s [`split_mesh`], kept by content.
-pub(crate) fn kept_split(
-    rt: &crate::scene_resources::ResolvedTmd,
-    res: &SceneResources,
-) -> std::sync::Arc<Split> {
-    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
+fn kept_split(rt: &ResolvedTmd, vram: &psx_tim::Vram) -> std::sync::Arc<Split> {
+    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, vram);
     SPLIT_MEMO.get_or(key, || {
-        let (positions, solid, see) = split_mesh(&rt.tmd, &rt.raw, res);
+        let (positions, solid, see) = split_mesh(&rt.tmd, &rt.raw, vram);
         let pack = |tris: &[u32]| PackedTris::new(&positions, tris);
         let s = (pack(&solid), pack(&see));
         let bytes = s.0.bytes() + s.1.bytes();
@@ -120,9 +129,8 @@ pub(crate) fn kept_split(
 fn split_mesh(
     tmd: &legaia_tmd::Tmd,
     raw: &[u8],
-    res: &SceneResources,
+    vram: &psx_tim::Vram,
 ) -> (Vec<[f32; 3]>, Vec<u32>, Vec<u32>) {
-    let vram = &res.vram;
     let semi = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT;
     let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(tmd, raw, |cba, tsb, uvs| {
         vram.prim_has_texture_data(cba, tsb, uvs)
@@ -210,11 +218,21 @@ pub fn source_for_scene(
     if crate::scene::is_world_map_scene(&scene.name) {
         return None;
     }
-    let surfaces = FogSurfaces::collect(terrain, placements, placement_scales, res);
+    // What [`FogSurfaces::collect`] reads, owned: the bank is off by default,
+    // and a scene it never lies on should not pay for its surfaces.
+    let (terrain, placements) = (terrain.to_vec(), placements.to_vec());
+    let placement_scales = placement_scales.to_vec();
+    let tmds: std::collections::HashMap<usize, ResolvedTmd> = (terrain.iter().chain(&placements))
+        .filter_map(|d| Some((d.res_tmd, res.tmds.get(d.res_tmd)?.clone())))
+        .collect();
+    let vram = res.vram.clone();
     let ground = scene.walk_heightfield(index).ok().flatten();
     let grid = scene.field_collision_grid(index).ok().flatten();
     let lut = scene.field_floor_height_lut(index).ok().flatten();
     Some(FogGroundSource::new(move || {
+        let tmd = |i: usize| tmds.get(&i);
+        let surfaces =
+            FogSurfaces::collect_from(&terrain, &placements, &placement_scales, tmd, &vram);
         build(
             &surfaces,
             ground.as_ref(),

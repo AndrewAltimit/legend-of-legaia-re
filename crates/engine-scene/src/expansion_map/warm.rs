@@ -2,8 +2,8 @@
 //!
 //! Past the entry itself, a play host spends the longest part of a first
 //! visit on what it derives from the map's static draws: the occlusion
-//! fade's occluders, the coplanar pass's plane summaries and lifts, and the
-//! fog bank's surfaces. Each is memoised by content ([`crate::mesh_memo`]),
+//! fade's occluders and the coplanar pass's plane summaries and lifts (the fog
+//! bank's surfaces wait until the bank is on). Each is memoised by content ([`crate::mesh_memo`]),
 //! so the preload can derive them, off the frame or between frames, ahead of the entry and the
 //! host's own build finds them made. Nothing here is handed over: a host
 //! whose draws or VRAM differ simply misses the memo and derives its own.
@@ -39,7 +39,6 @@ pub struct WarmJob {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Product {
     Occluders,
-    Fog,
     Planes,
 }
 
@@ -51,15 +50,12 @@ impl WarmJob {
         let _ = crate::scene::underlay_field_texture_pool(index, &mut res.vram);
         let (terrain, placed, _) = static_draws(index, scene, &res);
         let draws = coplanar_draws::emission_order(&terrain, &placed);
-        let fog = !crate::scene::is_world_map_scene(&scene.name);
         let mut meshes = Vec::new();
         // The steps come off the end: a mesh's products one after another.
-        for product in [Product::Planes, Product::Fog, Product::Occluders] {
+        for product in [Product::Planes, Product::Occluders] {
             let mut seen = std::collections::HashSet::new();
             meshes.extend(
                 (draws.iter())
-                    // The fog bank leaves an animated draw out.
-                    .filter(|d| product != Product::Fog || (fog && d.anim_id == 0))
                     .filter(|d| seen.insert(d.res_tmd))
                     .map(|d| (product, *d)),
             );
@@ -118,11 +114,6 @@ impl WarmJob {
             Product::Occluders => {
                 if let Some(rt) = self.res.tmds.get(d.res_tmd) {
                     crate::field_occlusion::occluder_mesh(rt, &self.res);
-                }
-            }
-            Product::Fog => {
-                if let Some(rt) = self.res.tmds.get(d.res_tmd) {
-                    crate::fog_ground::kept_split(rt, &self.res);
                 }
             }
             Product::Planes => {
