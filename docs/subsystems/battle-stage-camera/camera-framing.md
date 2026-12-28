@@ -59,7 +59,8 @@ flowchart TD
     S -- "strike 0x1E..0x20" --> C78["Case 7 two-shot or case 8"]
     S -- "done 0x50 0x51, gate 0x5A" --> DN["Category fork: 6, 8 or orbit"]
     S -- "0x52 0xFD" --> C8["Case 8"]
-    S -- "run 0x64..0x67" --> C9
+    S -- "party run's seed, 0x6B" --> C9
+    S -- "monster flight 0x68 0x69" --> C6
     C6 --> T["Shared tail"]
     C78 --> T
     C8 --> T
@@ -73,6 +74,22 @@ flowchart TD
     AC -- "no" --> W["FUN_8002149C walks the step table"]
     PA --> W
 ```
+
+### A run
+
+A Run's seed skips case 6 (`0x801E2D3C`). The party arm calls case `9` on that pass instead
+(`0x801E2DA0..0x801E2DD8`), over its `0xE` frames, and neither `0x64` nor `0x65` calls a framing
+case. The walker therefore keeps the seed's increments, `ceil(gap / 0xE)` a vsync times each
+pass's step, until every lane lands on the group framing.
+
+A monster's flight frames nothing on its seed. `0x68` adds `0x780` or `0x800` to the yaw counter
+`ctx[+0x6DA]` and arms case `6` on the heading the monster stood on (`0x801E5AA8..0x801E5AD8`);
+the takedown `FUN_801E7824` zeroes that heading next, so the case `6` of every `0x69` pass turns
+to the new one. The hold `0x6A` arms nothing, and the shot stands while the monster runs out of
+it. The pass that leaves `0x6A` and every pass of `0x6B` arm case `9` and turn the yaw by
+`-2 * step` (`0x801E5BD4..0x801E5C38`).
+
+Port: `BattleCamera::set_phase_on_state`, `FLIGHT_HOLD_STATE`, `FLIGHT_END_STATE`.
 
 ### Between two actors of a round
 

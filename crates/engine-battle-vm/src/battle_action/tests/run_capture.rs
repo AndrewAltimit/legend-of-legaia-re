@@ -154,6 +154,11 @@ fn capture_start_takedown_removes_the_monster() {
     assert_eq!(a.hp_display, Some(0));
     assert_eq!(a.liveness, 0, "+0x14C zeroed");
     assert_eq!(a.facing_angle, 0, "+0x46 zeroed");
+    assert_eq!(
+        a.strike_arm_facing,
+        Some(0x800),
+        "the framing call reads the heading ahead of the zero"
+    );
     assert_eq!(a.flag_bits.0, 0x03, "+0x1DC incremented by 1");
     assert_eq!(a.active_target, 8, "+0x1DD = 8");
     assert!(

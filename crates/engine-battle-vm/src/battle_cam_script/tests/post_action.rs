@@ -447,6 +447,7 @@ fn a_real_turn_films_its_done_tail_and_holds_it_for_the_next_actor() {
                     action_state: state,
                     chain_exit_pass: false,
                     return_exit_pass: false,
+                    seed_arms_nothing: false,
                     active_commits: 0,
                     active_installs: 0,
                     swing_reseed: (0, 0),

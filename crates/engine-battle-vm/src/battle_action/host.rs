@@ -210,6 +210,11 @@ pub trait BattleActionHost {
     /// REF: FUN_801F0348
     fn camera_frame_height(&mut self, _height: i16) {}
 
+    /// A state arm's own add to the camera's yaw counter `ctx[+0x6DA]`,
+    /// ahead of the framing call of the same pass: a monster's flight steps
+    /// it `0x780` or `0x800` (`0x801E5AA8..0x801E5ACC`). Default no-op.
+    fn camera_yaw_add(&mut self, _add: i16) {}
+
     /// Receives the framing style `ctx[+0xD]` a state stores ahead of a call
     /// that frames inside the same pass. The capture band's `0x70` pins it to
     /// `1` in the delay slot of its module call (`0x801E50CC`), and the

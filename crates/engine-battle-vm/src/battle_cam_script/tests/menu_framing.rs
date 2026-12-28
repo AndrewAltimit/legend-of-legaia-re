@@ -500,3 +500,103 @@ fn a_far_framing_arm_stands_its_frames_left_short() {
     assert_eq!(p.pitch, walked_pitch);
     assert_eq!(p.yaw, yaw, "the orbit owns the yaw");
 }
+
+/// The camera a party Run's seed glides from `pose`, one pass per entry of
+/// `steps`: `(pitch, TR y, TR z)` after each.
+fn run_seed_walk(pose: BattleCamPose, steps: &[u8]) -> Vec<(f32, f32, f32)> {
+    let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+    cam.set_pass_granular(true);
+    cam.set_formation(Some(traced_formation()));
+    cam.pose = pose;
+    let run = DoneBandInputs {
+        category: DONE_CATEGORY_RUN,
+        ..DoneBandInputs::default()
+    };
+    let mut frames = 0;
+    let mut out = Vec::new();
+    for (i, &step) in steps.iter().enumerate() {
+        let state = if i == 0 { 0x0C } else { 0x65 };
+        cam.observe_action_state(state);
+        cam.set_phase_on_state(phase_for_state(false, false, state, run), state);
+        cam.set_frame_step(step);
+        frames += u64::from(step);
+        cam.advance_to(frames);
+        out.push((cam.pose.pitch, cam.pose.tr[1], cam.pose.tr[2]));
+    }
+    out
+}
+
+/// A party Run frames the group on its seed pass, by one tween: `ceil(gap /
+/// 0xE)` a vsync, fixed at the arm and scaled by each pass's step, so a pass
+/// that widens to `3` mid-walk covers half as much again
+/// (`battle_map03_speed_wolf_strike`'s refused run reads pitch `114`, `100`,
+/// `79`, `58`, `37`, `32`).
+#[test]
+fn a_party_run_walks_one_fixed_tween_from_its_seed() {
+    let from = BattleCamPose {
+        pitch: 128.0,
+        yaw: 3263.0,
+        tr: [0.0, 768.0, 2457.0],
+        focus: [36.0, 0.0, -358.0],
+        roll: 0.0,
+    };
+    let walk = run_seed_walk(from, &[2, 2, 3, 3, 3, 3]);
+    let pitch: Vec<f32> = walk.iter().map(|p| p.0).collect();
+    assert_eq!(pitch, [114.0, 100.0, 79.0, 58.0, 37.0, 32.0]);
+    let try_: Vec<f32> = walk.iter().map(|p| p.1).collect();
+    assert_eq!(try_, [842.0, 916.0, 1027.0, 1138.0, 1249.0, 1280.0]);
+}
+
+/// A monster's flight: nothing on the seed, the hold `0x6A` walks the last
+/// case-`6` tween on without turning, and `0x6B` goes back to the group.
+#[test]
+fn a_monsters_flight_holds_its_shot_then_frames_the_group() {
+    let run = DoneBandInputs {
+        category: DONE_CATEGORY_RUN,
+        ..DoneBandInputs::default()
+    };
+    let phase = |s| phase_for_state(false, false, s, run);
+    assert_eq!(phase(0x68), BattleCamPhase::Action);
+    assert_eq!(phase(0x69), BattleCamPhase::Action);
+    assert_eq!(phase(FLIGHT_HOLD_STATE), BattleCamPhase::Action);
+    assert_eq!(phase(FLIGHT_END_STATE), BattleCamPhase::Menu);
+
+    let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+    cam.set_pass_granular(true);
+    cam.set_formation(Some(traced_formation()));
+    let mut frames = 0;
+    let mut pass = |cam: &mut BattleCamera, state: u8| {
+        cam.observe_action_state(state);
+        cam.set_phase_on_state(phase(state), state);
+        cam.set_frame_step(3);
+        frames += 3;
+        cam.advance_to(frames);
+    };
+    for state in [0x68, 0x69, 0x69] {
+        pass(&mut cam, state);
+    }
+    // The endpoint the last armed pass left, however the body moves on.
+    for _ in 0..40 {
+        pass(&mut cam, FLIGHT_HOLD_STATE);
+    }
+    let held = cam.pose();
+    cam.set_actor(BattleCamActor {
+        world: [900.0, 0.0, 900.0],
+        ..BattleCamActor::default()
+    });
+    pass(&mut cam, FLIGHT_HOLD_STATE);
+    assert_eq!(cam.pose(), held, "the hold neither follows nor turns");
+    pass(&mut cam, FLIGHT_END_STATE);
+    assert_eq!(
+        cam.pose().yaw,
+        (held.yaw - 6.0).rem_euclid(4096.0),
+        "the end orbits by two a vsync"
+    );
+    for _ in 0..40 {
+        pass(&mut cam, FLIGHT_END_STATE);
+    }
+    assert_eq!(
+        cam.pose().tr,
+        menu_framing(Some(traced_formation()), 0.0).tr
+    );
+}

@@ -75,6 +75,16 @@ fn spirit_band_group(world: &World) -> Option<script::GroupFraming> {
         })
 }
 
+/// The pass that leaves a monster's flight hold `0x6A` frames the group
+/// itself (`FUN_801D5854(0, 9)` at `0x801E5BDC`, past the exit test), as every
+/// pass of `0x6B` after it does, so it frames as `0x6B`.
+///
+/// REF: FUN_801E295C
+fn flight_exit_state(world: &World) -> Option<u8> {
+    (world.battle.sm_ran_state == Some(0x6A) && world.battle_ctx.action_state == 0x6B)
+        .then_some(script::FLIGHT_END_STATE)
+}
+
 /// The acting seat of the pass the camera frames. The camera frames the state
 /// the SM's last pass ran (`World::battle_camera_state`), and a pass that ends
 /// an actor's turn - the Done band `0x50..=0x52` or the gate `0x5A` - frames
@@ -136,7 +146,7 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
     let phase_state = if world.battle.round_flow.phase
         == legaia_engine_battle_loop::round_flow::RoundPhase::Execute
     {
-        world.battle_camera_state()
+        flight_exit_state(world).unwrap_or_else(|| world.battle_camera_state())
     } else {
         0xFF
     };
@@ -200,9 +210,10 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
     // So do the approach states: `0x14` (`0x801E3060` before `0x801E3088`)
     // frames the heading the attacker stood idle on, and the poll `0x19`
     // (`0x801E3560` before `0x801E3588`) the walk's, its arrival pass, which
-    // stores `0x1E`, included.
+    // stores `0x1E`, included. A monster's flight `0x68` frames its own heading
+    // (`0x801E5AD4`) ahead of the takedown that zeroes it (`0x801E5AE0`).
     let acting = match (acting, world.battle_camera_state()) {
-        (Some(mut a), 0x14..=0x19 | 0x1E | 0x1F) => {
+        (Some(mut a), 0x14..=0x19 | 0x1E | 0x1F | 0x68) => {
             if let Some(f) = world
                 .actors
                 .get(usize::from(acting_seat))
@@ -263,11 +274,17 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
         attack: battle_attack_channels(world, world.battle_ctx.active_actor),
         // The yaw counter `ctx[+0x6DA]` is re-seeded on the action SM's
         // state edges (`BattleCamera::observe_action_state`).
-        action_state: world.battle_camera_state(),
+        action_state: flight_exit_state(world).unwrap_or_else(|| world.battle_camera_state()),
         chain_exit_pass: world.battle.sm_ran_state == Some(0x2A)
             && world.battle_ctx.action_state == 0x2B,
         return_exit_pass: world.battle.sm_ran_state == Some(0x20)
             && world.battle_ctx.action_state == 0x50,
+        seed_arms_nothing: world.battle_camera_state() == 0x0C
+            && acting_seat >= world.party.party_count
+            && world
+                .actors
+                .get(usize::from(acting_seat))
+                .is_some_and(|a| a.battle.action_category == script::DONE_CATEGORY_RUN),
         active_commits: world.battle_ctx.active_clip_commits,
         active_installs: world.battle_ctx.active_clip_installs,
         camera_option: world.toggles.battle_camera as u8,

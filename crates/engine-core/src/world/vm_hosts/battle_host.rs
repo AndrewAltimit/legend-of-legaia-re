@@ -483,6 +483,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         // module prints outlives the band.
         self.world.casting.module_caption = None;
     }
+    fn camera_yaw_add(&mut self, add: i16) {
+        if let Some(cam) = self.world.battle.camera.as_mut() {
+            let yaw = cam.action_yaw_in_pass() + i32::from(add);
+            cam.store_action_yaw_in_pass(yaw);
+        }
+    }
     fn camera_frame_height(&mut self, height: i16) {
         self.world.battle.camera_frame_height = height;
         self.world

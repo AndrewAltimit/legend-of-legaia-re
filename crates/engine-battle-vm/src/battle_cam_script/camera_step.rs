@@ -1450,6 +1450,33 @@ impl BattleCamera {
         self.menu_glide_from = Some((from, MENU_GLIDE_FRAMES));
     }
 
+    /// Case `9` as a party Run's action seed calls it (`jal 0x801D5854`,
+    /// `a1 = 9`, `0x801E2DA0..0x801E2DD8`): one tween from the live pose over
+    /// `a3 = 0xE` frames. Neither `0x64` nor `0x65` calls a framing case, so
+    /// the walker `FUN_8002149C` carries this table's increments, `ceil(gap /
+    /// 0xE)` a vsync times the pass's step, to the endpoint. Yaw is passed
+    /// straight through and stays the band's orbit.
+    ///
+    /// REF: FUN_801D5854 (case 9), FUN_801D829C, FUN_8002149C
+    fn arm_run_framing(&mut self) {
+        let mut from = self.pose;
+        let mut g = Glide::linear(
+            &mut from,
+            self.menu_pose(),
+            menu_raw_z(self.formation),
+            MENU_GLIDE_FRAMES,
+            false,
+        );
+        g.steps_left = None;
+        g.per_vsync = true;
+        self.pose = from;
+        self.glides.clear();
+        self.glides.push_back(g);
+        self.menu_glide_from = Some((from, MENU_GLIDE_FRAMES));
+        self.framing_held = false;
+        self.phase = BattleCamPhase::Menu;
+    }
+
     /// Observe the live battle phase; a change arms the measured glide.
     /// [`Self::set_phase`] with the action SM's state: between two actors of
     /// a round the action framing stands ([`FRAMING_HOLD_STATES`]), so the far
@@ -1461,6 +1488,13 @@ impl BattleCamera {
         // ([`Self::observe_return_exit_pass`]): the post-strike framing
         // stands for it, whatever the target's state now reads.
         if self.return_exit_pass {
+            return;
+        }
+        if phase == BattleCamPhase::Menu && action_state == ACTION_SEED_STATE {
+            // Once: a host can hand the seed's pass over on several ticks.
+            if self.steps_in_state == 0 {
+                self.arm_run_framing();
+            }
             return;
         }
         let held = phase == BattleCamPhase::Menu
@@ -2090,6 +2124,13 @@ impl BattleCamera {
             self.step_module_shot();
             return;
         }
+        // A pass that arms nothing turns nothing either: the walker steps the
+        // tween the pass before it armed (the return's exit `0x801E5590` ->
+        // `0x801E5F64`, a monster Run's seed).
+        if self.return_exit_pass {
+            self.step_front_glide();
+            return;
+        }
         // Yaw: the idle orbit owns it in the Menu phase unless the active
         // glide segment glides it (submenu enter / the exit swing).
         let yaw_gliding = self.glides.front().is_some_and(|g| g.yaw_glides);
@@ -2114,12 +2155,6 @@ impl BattleCamera {
             self.pose.yaw = (self.pose.yaw - orbit).rem_euclid(4096.0);
         }
         // A setup state arms nothing: the last tween walks on to its endpoint.
-        // Nor does the return's exit pass (`0x801E5590` -> `0x801E5F64`): the
-        // walker steps the tween the last held pass armed.
-        if self.return_exit_pass {
-            self.step_front_glide();
-            return;
-        }
         if self.framing_held {
             self.step_front_glide();
             return;
@@ -2131,7 +2166,31 @@ impl BattleCamera {
         }
         // `0x38` calls no framing case (`0x801E4EB8..0x801E4EF8`): the walker
         // steps the tween `0x37` armed.
-        if self.phase == BattleCamPhase::Action && self.last_action_state == SUMMON_DONE_STATE {
+        // Nor does a monster's flight hold.
+        if self.phase == BattleCamPhase::Action
+            && matches!(
+                self.last_action_state,
+                SUMMON_DONE_STATE | FLIGHT_HOLD_STATE
+            )
+        {
+            self.step_front_glide();
+            return;
+        }
+        // The end of a monster's flight arms case 9 again on every pass, a
+        // chase over its `0xE` frames.
+        if self.phase == BattleCamPhase::Menu && self.last_action_state == FLIGHT_END_STATE {
+            let mut from = self.pose;
+            let mut g = Glide::chase(
+                &mut from,
+                self.menu_pose(),
+                menu_raw_z(self.formation),
+                MENU_GLIDE_FRAMES,
+                f32::from(self.frame_step),
+            );
+            g.yaw_glides = false;
+            self.pose = from;
+            self.glides.clear();
+            self.glides.push_back(g);
             self.step_front_glide();
             return;
         }
@@ -2266,6 +2325,11 @@ impl BattleCamera {
         if self.pass_granular && g.chase_step > 0.0 && g.chase_step != step {
             for r in &mut g.rate {
                 *r *= step / g.chase_step;
+            }
+        }
+        if g.per_vsync {
+            for r in &mut g.rate {
+                *r *= step;
             }
         }
         let done = match g.steps_left {

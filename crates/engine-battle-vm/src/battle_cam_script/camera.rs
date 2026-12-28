@@ -587,6 +587,9 @@ pub struct BattleCamInputs {
     /// The action SM's newest pass ran the return `0x20` and stored `0x50`
     /// ([`BattleCamera::observe_return_exit_pass`]).
     pub return_exit_pass: bool,
+    /// The newest pass is the action seed of a monster's Run, which calls no
+    /// framing case (`0x801E2D3C`, `0x801E2DE8`): the last tween walks on.
+    pub seed_arms_nothing: bool,
     pub active_commits: u32,
     /// The active actor's clip-**install** count
     /// (`BattleActionCtx::active_clip_installs`): the commits that change the
@@ -723,7 +726,7 @@ pub fn drive_on_stream(
     cam.set_action_framing(inputs.action);
     cam.observe_action_state(inputs.action_state);
     cam.observe_chain_exit_pass(inputs.chain_exit_pass);
-    cam.observe_return_exit_pass(inputs.return_exit_pass);
+    cam.observe_return_exit_pass(inputs.return_exit_pass || inputs.seed_arms_nothing);
     cam.set_results_sequencer(inputs.results_sequencer);
     cam.set_results_yaw_held(inputs.results_yaw_held);
     cam.observe_active_commits(inputs.active_commits);

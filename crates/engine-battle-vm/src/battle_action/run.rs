@@ -198,7 +198,14 @@ pub(super) fn capture_start<H: BattleActionHost + ?Sized>(
     // side, whatever variant the seed rolled; the case-6 call below reads it.
     ctx.camera_variant = 0;
     let r = host.rng();
-    ctx.combo_timer = ctx.combo_timer.wrapping_add(0x780 + (r % 2) as i16 * 0x80);
+    let add = 0x780 + (r % 2) as i16 * 0x80;
+    ctx.combo_timer = ctx.combo_timer.wrapping_add(add);
+    host.camera_yaw_add(add);
+    // The framing call (`0x801E5AD4`) reads the heading ahead of the
+    // takedown's zero (`0x801E5AE0`); the next pass's reads the zero.
+    if let Some(a) = host.actor_mut(slot) {
+        a.strike_arm_facing = Some(a.facing_angle);
+    }
     host.pose(slot, Pose::Idle);
     // REF: FUN_801E7824 - the state-0x68 arm removes the captured monster
     // between the pose write and the battle-order recompute.
