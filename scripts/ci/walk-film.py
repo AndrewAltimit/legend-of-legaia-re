@@ -128,7 +128,7 @@ def main():
         if poke_behind(out / "walk_film.csv", a.poke):
             env["LEGAIA_RC_WALK_POKE_BEHIND"] = "1"
         if a.page:
-            env["LEGAIA_RC_WALK_PAGE"] = str(a.page)
+            env["LEGAIA_RC_WALK_PAGE"] = f"{a.page}:panels"
         if a.run:
             env["LEGAIA_RC_WALK_RUN"] = "1"
         if a.audio:

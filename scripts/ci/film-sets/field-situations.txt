@@ -30,6 +30,8 @@ lift_tower tower_room_arrival walk 460 80-160:UP poke=60:1216:9600:2048:00007F7F
 lift_rapid tower_room_arrival walk 640 80-160:UP poke=60:1856:8960:2048:00007F7F
 lift_kor kor_room_15_51 walk 420 - page=40 poke=20:1856:7104
 lift_ropeway ropeway2_field_door_hop walk 520 - poke=20:960:12352:2048:00007F7F
+# The ropeway tower's elevator button: its record tests the held pad, so it opens on a push at the wall.
+elevator_button balden_field_route_walk walk 1000 25-140:UP page=60 poke=20:1472:15040:2048:00007F7F
 # Levers, switches and other things to examine.
 lever_taiku taiku_field_card_walk walk 760 40-43:CROSS page=40 poke=20:12480:2880:2048:00007F7F
 lever_jiji jiji_field_door_hop walk 760 44-47:CROSS page=40 poke=20:10304:4832:2048:42007F7F
@@ -51,3 +53,16 @@ walk_attack town0b_field_door_hop walk 420 5-90:LEFT,100-190:DOWN,200-300:RIGHT,
 walk_ice nilboa_field_door_hop walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
 walk_casino koin1_field_route_walk walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
 walk_roof kor5_field_card_boot walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+# A flying train: the one that brings the party to a station, and a ride from one station to the next.
+train_arrive map03_field_door_hop walk 2400 - page=40 poke=20:8768:2240 ram=800857D5:1:72
+train_ride ropeway_field_route_walk walk 2700 440-443:CROSS page=40 poke=20:3904:4928,420:6208:13248:2048 ram=800857C9:1:1,800857E4:1:129
+# The password lock at Dr. Usha's, with the right buttons and with five wrong ones.
+code_lock doman_field_card_boot walk 2700 44-47:CROSS,1732-1735:TRIANGLE,1742-1745:CIRCLE,1752-1755:SQUARE page=40 poke=20:5248:10496:2048:00007F7F ram=800857C5:1:252,800857C6:1:16
+code_lock_wrong doman_field_card_boot walk 2700 44-47:CROSS page=40 poke=20:5248:10496:2048:00007F7F ram=800857C5:1:252,800857C6:1:16
+# Fights on the first overworld and in a cave.
+fight_map01 map01_field_door_hop walk 170 5-300:LEFT ram=8007B5FC:2:20
+fight_cave cave01_attached_light walk 170 5-90:DOWN,91-300:RIGHT ram=8007B5FC:2:20
+# The pond by Buma, thawed, and each member's status and Seru screens.
+fishing_buma map03_field_door_hop walk 1300 60-63:CROSS page=40 poke=20:12800:6976:2048 ram=800857C7:1:128
+menu_status_members menu_root_conc_retail walk 1000 20-23:DOWN,45-48:DOWN,70-73:DOWN,100-103:CROSS,160-163:DOWN,220-223:RIGHT,280-283:RIGHT,340-343:RIGHT,400-403:R1,460-463:LEFT,520-523:LEFT,580-583:CROSS,620-690:DOWN,720-723:CIRCLE,760-763:R1,820-823:RIGHT,880-883:L1,940-943:CIRCLE
+menu_magic_members menu_root_conc_retail walk 760 20-23:DOWN,50-53:CROSS,110-113:DOWN,140-143:CROSS,190-260:DOWN,280-283:R1,320-323:L1,350-353:CROSS,410-413:CROSS,460-463:CIRCLE,500-503:CIRCLE,540-543:DOWN,570-573:CROSS,620-623:CROSS,680-683:CIRCLE

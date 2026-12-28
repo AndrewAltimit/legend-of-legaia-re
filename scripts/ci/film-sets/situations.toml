@@ -56,13 +56,13 @@ name = "the ropeway lift"
 shown_by = ["ropeway2:120"]
 [[situation]]
 name = "the ropeway's elevator button"
-shown_by = ["balden:96@90"]
+shown_by = ["film:elevator_button", "balden:96@90"]
 [[situation]]
 name = "a flying train arriving"
-shown_by = ["station3:54@30"]
+shown_by = ["film:train_arrive", "station3:54@30"]
 [[situation]]
 name = "a flying train leaving"
-shown_by = ["station:85", "station:86"]
+shown_by = ["film:train_ride", "station:85", "station:86"]
 [[situation]]
 name = "the plant's transport"
 shown_by = ["chitei2:86"]
@@ -97,7 +97,7 @@ name = "a healing spring"
 shown_by = ["izumi:4"]
 [[situation]]
 name = "the number lock"
-shown_by = ["film:code-lock", "doman:18@400"]
+shown_by = ["film:code_lock", "film:code_lock_wrong", "doman:18@400"]
 [[situation]]
 name = "the incense"
 shown_by = ["film:incense"]
@@ -204,7 +204,7 @@ name = "the magic screen"
 shown_by = ["film:menu_magic"]
 [[situation]]
 name = "each character's status and Seru screens"
-shown_by = ["film:menu_status_noa", "film:menu_status_gala"]
+shown_by = ["film:menu_status_members", "film:menu_magic_members"]
 [[situation]]
 name = "the fishing spot by Vidna"
 shown_by = ["film:fishing"]

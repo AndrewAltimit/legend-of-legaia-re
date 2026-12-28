@@ -29,6 +29,8 @@ pub(super) struct WalkFilm {
     poke_behind: bool,
     /// `LEGAIA_RC_WALK_PAGE=<n>[:panels]`: [`Pager`]'s wait.
     page_after: Option<u32>,
+    /// `:panels`: the hand confirms a parked panel too, talk poke or not.
+    page_panels: bool,
     /// `LEGAIA_SEAT_WALK_RAND=<csv>`: a recording's `rng` word, one a vsync
     /// ([`retail_column`]). The film's word is set to it ahead of every
     /// tick, so a wanderer draws what retail's drew and a difference that
@@ -251,6 +253,10 @@ fn movie_spans(mode: &[u32]) -> Vec<(usize, usize)> {
 /// press period, or never lands on a frame at all; this one follows the box.
 struct Pager {
     after: u32,
+    /// Vsyncs [`Self::state`] is read behind the probe's: `1` for a hand that
+    /// reads the tick before. It shortens the first wait on a state and none
+    /// of the repeats behind it.
+    late: u32,
     state: u16,
     stood: u32,
 }
@@ -268,7 +274,7 @@ impl Pager {
     /// no box up).
     fn press(&mut self, state: u16) -> bool {
         if state != self.state {
-            (self.state, self.stood) = (state, 0);
+            (self.state, self.stood) = (state, self.late);
         }
         if !matches!(state, 0x12 | 0x14 | 0x16 | 0x18 | 0x19 | PARKED_PANEL) {
             return false;
@@ -380,15 +386,19 @@ impl WalkFilm {
             .split(',')
             .filter_map(Poke::parse)
             .collect();
-        let page_after = std::env::var("LEGAIA_RC_WALK_PAGE")
-            .ok()
-            .and_then(|n| n.parse().ok());
+        let page = std::env::var("LEGAIA_RC_WALK_PAGE").unwrap_or_default();
+        let (page, page_panels) = match page.strip_suffix(":panels") {
+            Some(n) => (n, true),
+            None => (page.as_str(), false),
+        };
+        let page_after = page.parse().ok();
         Some(Self {
             spans,
             pad_rows,
             pokes,
             poke_behind: std::env::var_os("LEGAIA_RC_WALK_POKE_BEHIND").is_some(),
             page_after,
+            page_panels,
             rand: {
                 let mut rand = retail_column("LEGAIA_SEAT_WALK_RAND", "rng", 16);
                 let modes = retail_column("LEGAIA_SEAT_WALK_RAND", "mode", 10);
@@ -1951,10 +1961,12 @@ impl FilmDrive {
         // The probe's hand reads the state of the vsync it presses on; this
         // one reads the tick before, so it waits one less.
         // The talk recorder pages boxes only: a panel a record opens (a coin
-        // counter, a shop) stays up on both sides.
-        let boxes_only = film.pokes.iter().any(|p| p.talk.is_some());
+        // counter, a shop) stays up on both sides. A walk film that pokes a
+        // heading says so with `:panels`: its recorder confirms them.
+        let boxes_only = !film.page_panels && film.pokes.iter().any(|p| p.talk.is_some());
         let hand = film.page_after.map(|after| Pager {
-            after: after.saturating_sub(1),
+            after,
+            late: u32::from(after > 0),
             state: 1,
             stood: 0,
         });
@@ -2691,6 +2703,21 @@ const MOVIE_SLIP: usize = 120;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_late_hand_repeats_on_the_probes_period() {
+        let mut hand = super::Pager {
+            after: 3,
+            late: 1,
+            state: 1,
+            stood: 0,
+        };
+        let pressed: Vec<usize> = (0..20)
+            .filter(|_| hand.press(super::PARKED_PANEL))
+            .collect();
+        // The first press one call early, the next a whole period on.
+        assert_eq!(pressed, [2, 3, 4, 5, 9, 10, 11, 12, 16, 17, 18, 19]);
+    }
+
     #[test]
     fn a_recording_dates_its_movies_by_the_mode_word() {
         assert_eq!(super::movie_ends(&[3, 26, 26, 2, 2, 3, 26, 2]), [(4, 6)]);

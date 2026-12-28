@@ -95,7 +95,7 @@ def record(film, out, iso):
     tmp.mkdir()
     env = dict(os.environ, LEGAIA_FILM_FRAMES="1", LEGAIA_PAD_SCRIPT=film["pad"], TMPDIR=str(tmp),
                LEGAIA_PCSX_PROFILE_DIR=str(out / ".pcsx-profile"),
-               LEGAIA_POKE=":".join(film.get("poke", "").split(":")[:4]),
+               LEGAIA_POKE=",".join(":".join(p.split(":")[:4]) for p in film.get("poke", "").split(",")),
                LEGAIA_PAGE_AFTER=film.get("page", "0"),
                LEGAIA_RAM_POKE=",".join(f"1:{p}" for p in film.get("ram", "").split(",") if p))
     if film.get("card"):
@@ -163,7 +163,7 @@ def run_engine(film, retail, out, extra):
                    LEGAIA_SEAT_WALK_STEP=str(film_rows(retail)), LEGAIA_SEAT_WALK_RAND=str(film_rows(retail)),
                    LEGAIA_SEAT_WALK_OPENS=str(retail / "passes.csv"))
         if film.get("page"):
-            env["LEGAIA_RC_WALK_PAGE"] = film["page"]
+            env["LEGAIA_RC_WALK_PAGE"] = film["page"] + ":panels"
         if film.get("ram"):
             env["LEGAIA_SEAT_WALK_RAM"] = film["ram"]
     else:
