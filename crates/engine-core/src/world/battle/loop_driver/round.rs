@@ -392,8 +392,36 @@ impl World {
         if self.parked_turn_pick().is_none() && !self.any_living_initiative_key() {
             self.reseed_initiative();
         }
+        self.battle.seeded_seat = Some(self.round_opening_seat(run_round));
         self.battle_ctx.action_state = ActionState::EndOfAction.as_byte();
         self.cycle_battle_turn();
+        // The gate `0x5A` on the last round's final actor ran before that
+        // round ended (`0x801E67E8`); `0xFE` stores `ctx[+0x07] = 0`, so this
+        // round opens on state `0x00` with no gate pass.
+        self.battle.turn_gate_seat = None;
+    }
+
+    /// The seat `ctx[+0x13]` names as a round's execution opens. The round
+    /// start's sweep stores `0xFF` there and steps the member cursor onto the
+    /// first member able to act (`FUN_801D88CC`, `0x801D88E8` and `jal
+    /// 0x801D32BC` at `0x801D8910`), and each ring opened steps it on
+    /// (`0x801D336C`), so the byte is the last member to commit; a back
+    /// attack and a Run open no ring past the first.
+    ///
+    /// REF: FUN_801D88CC, FUN_801D32BC
+    fn round_opening_seat(&self, run_round: bool) -> u8 {
+        let flow = &self.battle.round_flow;
+        if !run_round && flow.pending.iter().any(Option::is_some) {
+            return flow.cursor;
+        }
+        (0..self.party.party_count.clamp(1, 3))
+            .find(|&s| {
+                self.actors
+                    .get(usize::from(s))
+                    .is_some_and(|a| a.battle.hp != 0)
+                    && self.raw_status_word(s) & NO_COMMAND_STATUS_BITS == 0
+            })
+            .unwrap_or(0)
     }
 
     /// Consume an [`InflightCastSeed`]: close the command surfaces, enter the

@@ -1688,10 +1688,11 @@ pub struct BattleState {
     /// run. The turn's seed `0x0C` stores the picked seat there
     /// (`0x801E2C50..0x801E2C5C`), so over the states ahead of it the word
     /// still names the seat that acted last, where the port's
-    /// `BattleActionCtx::active_actor` has moved on at the pick. `None`
-    /// before a fight's first action.
+    /// `BattleActionCtx::active_actor` has moved on at the pick. A round's
+    /// first wait reads the member cursor's own store instead: the last
+    /// member to commit (`0x801D336C`). `None` before a fight's first round.
     ///
-    /// REF: FUN_801E295C
+    /// REF: FUN_801E295C, FUN_801D32BC
     pub seeded_seat: Option<u8>,
     /// The acting actor's target as the SM's last pass left it, ahead of
     /// that pass's anim tick: `(acting seat, on knockdown / get-up, on the

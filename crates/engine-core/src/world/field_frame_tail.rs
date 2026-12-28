@@ -1415,6 +1415,88 @@ mod tests {
         assert!(w.npcs.prologue_steps.is_empty());
     }
 
+    /// A prologue that seats a clip and then draws a random phase (`4C 51`
+    /// ahead of `4C C0`) stands on the drawn frame: the op's step went into
+    /// `+0x68` first and the draw overwrites it (`0x801E2670`). The draw also
+    /// spends the step, so the villager's next clip starts at frame `0`.
+    #[test]
+    fn a_prologues_random_phase_replaces_the_seats_step() {
+        let scene = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 20); 3]);
+        let player = |i| FieldClipPlayer::from_record(&scene, i).unwrap();
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.clock.game_tick_live = true;
+        w.clock.frame_step = 3;
+        let draw = {
+            let mut probe = World::new();
+            probe.rng_state = w.rng_state;
+            probe.next_rand()
+        };
+        w.seat_npc_run_anim(4, 3);
+        w.note_prologue_seat_step(4, 3, 0, 0);
+        assert!(w.randomize_npc_clip_phase(4));
+        w.bind_npc_clip_cursor(4, 3, &player(2));
+        let c = w.npcs.clip_cursors[&4];
+        assert_eq!(c.cursor, ((draw % u32::from(c.frames)) << 4) as i16);
+        assert!(w.npcs.prologue_steps.is_empty() && w.npcs.phase_draws.is_empty());
+        w.bind_npc_clip_cursor(4, 2, &player(1));
+        assert_eq!(w.npcs.clip_cursors[&4].cursor, 0, "nothing is left over");
+    }
+
+    /// The other order draws on the clip that stood before (`4C C0`, then
+    /// `4C 51`): the seat restarts its own clip at `0` and steps it, so the
+    /// draw is lost and the step stands. Two seats in one prologue leave the
+    /// second one's step, on the second clip only.
+    #[test]
+    fn a_prologues_later_seat_restarts_the_clip_and_steps_it() {
+        let scene = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 20); 3]);
+        let player = |i| FieldClipPlayer::from_record(&scene, i).unwrap();
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.clock.game_tick_live = true;
+        w.clock.frame_step = 2;
+        w.draw_placement_spawn_phase(4, 2);
+        w.note_prologue_seat_step(4, 2, 0, 0);
+        w.note_prologue_seat_step(4, 3, 0, 0);
+        w.bind_npc_clip_cursor(4, 3, &player(2));
+        let step = player(2).step() as i16;
+        assert_eq!(w.npcs.clip_cursors[&4].cursor, 2 * step);
+        assert!(w.npcs.prologue_steps.is_empty() && w.npcs.phase_draws.is_empty());
+        // Once the clip plays, a seat of the same clip binds nothing and an
+        // earlier record of the slot goes with it.
+        w.note_prologue_seat_step(4, 2, 0, 0);
+        w.note_prologue_seat_step(4, 3, 0, 0);
+        assert!(w.npcs.prologue_steps.is_empty());
+        // Clip `0` is no clip, and with no game tick there is no init frame.
+        w.note_prologue_seat_step(4, 0, 0, 0);
+        w.clock.game_tick_live = false;
+        w.note_prologue_seat_step(4, 2, 0, 0);
+        assert!(w.npcs.prologue_steps.is_empty());
+    }
+
+    /// A clip poked on a frame that runs takes its two steps at the drain. A
+    /// prologue's record left on the slot is not a third.
+    #[test]
+    fn a_prologue_step_is_not_taken_beside_a_pokes_own() {
+        let loco = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 20); 3]);
+        let cursor_after = |noted: bool| {
+            let mut w = World::new();
+            w.mode = SceneMode::Field;
+            w.clock.game_tick_live = true;
+            w.clock.frame_step = 2;
+            w.clock.game_tick_fired = true;
+            let party = legaia_engine_field::field_player_clip::PARTY_BANK_FLAG;
+            w.field_vm.channels.push(party_channel(3, party));
+            if noted {
+                w.note_prologue_seat_step(3, 2, 0, 0);
+            }
+            w.seat_npc_run_anim(3, 2);
+            let _ = w.drain_field_anim_cues(None, Some(&loco), |_| Some(true));
+            (w.npcs.clip_cursors[&3].cursor, w.npcs.prologue_steps.len())
+        };
+        assert_eq!(cursor_after(true), cursor_after(false));
+    }
+
     /// A prologue's `22` ends in the same consumer call as its `4C 51`
     /// (`0x801DEAB4`), so its clip lands one step in as well; outside the
     /// pre-run the op leaves nothing behind.
