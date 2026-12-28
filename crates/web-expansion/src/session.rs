@@ -83,6 +83,8 @@ pub struct Core {
     /// [`Self::open_disc_owned`] until [`Self::take_disc_parts`] hands them
     /// to a second session (the page's validation worker).
     disc_parts: Option<Vec<u8>>,
+    /// The files of the last bundle exported, for the next.
+    written: std::cell::RefCell<bundle::WrittenFiles>,
 }
 
 /// One length-prefixed blob of the session encodings (`u32::MAX` for none).
@@ -549,7 +551,7 @@ impl Core {
                 first.message
             );
         }
-        bundle::write_bundle(&files)
+        bundle::write_bundle_again(&files, &mut self.written.borrow_mut())
     }
 
     // --- Sharing -----------------------------------------------------------------
