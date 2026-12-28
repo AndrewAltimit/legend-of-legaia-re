@@ -145,6 +145,8 @@ impl PlayWindowApp {
             && self.startup_hint.armed()
             && !self.hotkey_help
             && !self.multiplayer_screen_up()
+            // The title keeps the world the player left behind it.
+            && !self.boot_ui.is_active()
             && rows.is_empty()
             && legaia_engine_session::key_hint::key_hint(&self.session.host.world)
                 == legaia_engine_session::key_hint::KeyHint::Walk;
@@ -174,7 +176,11 @@ impl PlayWindowApp {
         // the press would work, as the play page's status line does. Timed
         // chrome: a capture shows it only under `--screenshot-chrome`.
         let skip_line;
-        if timed && !self.hotkey_help && self.session.host.world.prologue_skip_ready() {
+        if timed
+            && !self.hotkey_help
+            && !self.boot_ui.is_active()
+            && self.session.host.world.prologue_skip_ready()
+        {
             let select = self
                 .mapping
                 .prompt_label("Select", self.last_pad)
