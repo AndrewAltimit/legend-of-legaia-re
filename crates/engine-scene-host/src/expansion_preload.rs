@@ -128,11 +128,49 @@ impl PreparedMap {
 /// The derivation, ahead of `map`'s entry, of what the hosts build from its
 /// static draws ([`legaia_engine_scene::expansion_map::warm`]). `None` for a
 /// map whose resource build failed.
-fn warm_job(index: &ProtIndex, map: &PreparedMap) -> Option<WarmJob> {
+fn warm_job(index: &ProtIndex, map: &PreparedMap) -> Option<MapWarmJob> {
     let mut scene = Scene::load(index, &map.base_name).ok()?;
     scene.overrides = Some(map.overrides.clone());
     let res = (**map.build.as_ref()?).clone();
-    Some(WarmJob::new(index, &scene, res))
+    let job = WarmJob::new(index, &scene, res);
+    Some(MapWarmJob {
+        geoms: job.meshes(),
+        job,
+    })
+}
+
+/// Bytes of mesh a step of [`MapWarmJob::step`] walks for the cost table.
+const STEP_GEOM_BYTES: usize = 64 * 1024;
+
+/// [`WarmJob`] and what the entry's frame-cost table derives from the same
+/// meshes ([`legaia_engine_core::world::field_deco_outcomes::DecoGeom`]).
+struct MapWarmJob {
+    /// The meshes still to walk for the cost table.
+    geoms: Vec<usize>,
+    job: WarmJob,
+}
+
+impl MapWarmJob {
+    /// Derive a few milliseconds' worth. `true` while more is left.
+    fn step(&mut self) -> bool {
+        if self.geoms.is_empty() {
+            return self.job.step();
+        }
+        legaia_engine_scene::mesh_memo::warming(|| {
+            let mut bytes = 0;
+            while bytes < STEP_GEOM_BYTES
+                && let Some(i) = self.geoms.pop()
+            {
+                if let Some(t) = self.job.resources().tmds.get(i) {
+                    bytes += t.raw.len();
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::shared(
+                        &t.tmd, &t.raw,
+                    );
+                }
+            }
+        });
+        true
+    }
 }
 
 /// The maps `def`'s exits lead to, in exit order, each once.
@@ -474,13 +512,90 @@ pub struct MapPreloader {
     warming: VecDeque<(String, Warming)>,
 }
 
-/// A prepared map's [`WarmJob`], made on its first step.
+/// A prepared map's [`MapWarmJob`], made on its first step.
 enum Warming {
     Queued(Arc<PreparedMap>),
-    Running(Box<WarmJob>),
+    Running(Box<MapWarmJob>),
+}
+
+impl Warming {
+    /// Take one step. `None` once nothing is left.
+    fn step(self, index: &ProtIndex) -> Option<Self> {
+        match self {
+            Self::Queued(map) => warm_job(index, &map).map(|job| Self::Running(Box::new(job))),
+            Self::Running(mut job) => job.step().then_some(Self::Running(job)),
+        }
+    }
+}
+
+/// A new version of the running pack, its map prepared a slice at a time
+/// while the version before it stays on screen
+/// ([`crate::scene_host::SceneHost::stage_expansion_reload`]). Nothing the
+/// running map reads changes until the version is activated
+/// ([`MapPreloader::adopt`]).
+pub struct StagedReload {
+    pack: Arc<ExpansionPack>,
+    job: Option<PrepareJob>,
+    ready: Option<Arc<PreparedMap>>,
+    warming: Option<Warming>,
+}
+
+impl StagedReload {
+    /// The pack staged.
+    pub fn pack(&self) -> &Arc<ExpansionPack> {
+        &self.pack
+    }
+
+    /// Run the next step. `true` while more is left. A map that cannot be
+    /// prepared is left to its entry, which says why.
+    pub fn step(&mut self, index: &ProtIndex) -> bool {
+        if let Some(job) = self.job.as_mut() {
+            match job.step(index, &self.pack) {
+                Ok(None) => return true,
+                Ok(Some(done)) => {
+                    let done = Arc::new(done);
+                    self.warming = Some(Warming::Queued(done.clone()));
+                    self.ready = Some(done);
+                }
+                Err(e) => log::warn!("expansion: preparing map '{}' failed: {e:#}", job.map_id()),
+            }
+            self.job = None;
+        } else {
+            self.warming = self.warming.take().and_then(|w| w.step(index));
+        }
+        self.warming.is_some()
+    }
 }
 
 impl MapPreloader {
+    /// Stage `pack` for a reload that enters `map_id` again; a map the cache
+    /// already holds as `pack` defines it needs no preparation.
+    pub fn stage(&self, pack: Arc<ExpansionPack>, map_id: Option<&str>) -> StagedReload {
+        let kept = |id: &str| {
+            self.ready.iter().any(|p| p.map_id == id)
+                && self.pack.as_ref().is_some_and(|old| {
+                    old.maps.get(id) == pack.maps.get(id) && old.assets == pack.assets
+                })
+        };
+        let job = map_id
+            .filter(|id| pack.maps.contains_key(*id) && !kept(id))
+            .map(PrepareJob::new);
+        StagedReload {
+            pack,
+            job,
+            ready: None,
+            warming: None,
+        }
+    }
+
+    /// Make a staged version the cache's own, its prepared map with it.
+    pub fn adopt(&mut self, staged: StagedReload) {
+        self.sync_pack(&staged.pack);
+        if let Some(map) = staged.ready {
+            self.insert(map);
+        }
+    }
+
     /// Forget everything prepared or preparing (a worker still running
     /// finishes into a dropped channel).
     pub fn clear(&mut self) {
@@ -695,15 +810,11 @@ impl MapPreloader {
     }
 
     fn step_warming_at(&mut self, i: usize, index: &ProtIndex) {
-        let more = match self.warming.remove(i) {
-            None => return,
-            Some((id, Warming::Queued(map))) => {
-                warm_job(index, &map).map(|job| (id, Box::new(job)))
-            }
-            Some((id, Warming::Running(mut job))) => job.step().then_some((id, job)),
+        let Some((id, w)) = self.warming.remove(i) else {
+            return;
         };
-        if let Some((id, job)) = more {
-            self.warming.insert(i, (id, Warming::Running(job)));
+        if let Some(w) = w.step(index) {
+            self.warming.insert(i, (id, w));
         }
     }
 

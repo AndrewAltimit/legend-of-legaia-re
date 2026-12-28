@@ -291,9 +291,9 @@ impl SceneResources {
         }
 
         // Pass 2: collect prim targets from every TMD - the union is
-        // what the targeted upload aims for.
+        // what the targeted upload aims for; a full upload aims at nothing.
         let mut needs = Vec::new();
-        for rtmd in &tmds {
+        for rtmd in tmds.iter().filter(|_| !options.upload_all_tims) {
             needs.extend(legaia_tmd::vram_targeted::collect_prim_targets(
                 &rtmd.tmd, &rtmd.raw,
             ));

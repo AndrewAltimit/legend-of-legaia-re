@@ -117,6 +117,29 @@ impl SceneHost {
         self.expansion_preload.step(&index, &pack)
     }
 
+    /// Stage a new version of the active pack for a reload in place: `map_id`
+    /// (the map the player is on) is prepared from it by
+    /// [`crate::expansion_preload::StagedReload::step`] while the running
+    /// version plays on. [`Self::adopt_expansion_reload`] activates it.
+    pub fn stage_expansion_reload(
+        &self,
+        pack: Arc<ExpansionPack>,
+        map_id: Option<&str>,
+    ) -> crate::expansion_preload::StagedReload {
+        self.expansion_preload.stage(pack, map_id)
+    }
+
+    /// Activate a staged version ([`Self::activate_expansion_pack`]), what it
+    /// prepared kept for the entry that follows.
+    pub fn adopt_expansion_reload(
+        &mut self,
+        staged: crate::expansion_preload::StagedReload,
+    ) -> Result<()> {
+        self.activate_expansion_pack(staged.pack().clone())?;
+        self.expansion_preload.adopt(staged);
+        Ok(())
+    }
+
     /// Run a slice of pack map `map_id`'s preparation ahead of its entry
     /// ([`crate::expansion_preload::MapPreloader::step_map`]). `true` while
     /// more is left.

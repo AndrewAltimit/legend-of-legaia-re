@@ -351,6 +351,15 @@ pub fn field_resources(index: &ProtIndex, scene: &Scene) -> Result<SceneResource
     Ok(res)
 }
 
+/// [`field_resources`], kept by the index for the next time where they are the
+/// disc's alone.
+fn disc_resources(index: &ProtIndex, scene: &Scene) -> Result<std::sync::Arc<SceneResources>> {
+    match scene.overrides {
+        Some(_) => Ok(std::sync::Arc::new(field_resources(index, scene)?)),
+        None => index.field_resources(&scene.name, || field_resources(index, scene)),
+    }
+}
+
 /// The VRAM a map's base scene runs with, for allocation: its field build
 /// over the resident texture pool the hosts layer under it (the effect
 /// textures and the field character atlas).
@@ -385,7 +394,7 @@ pub fn resolve_mesh_library(
     base: &Scene,
     base_entry: Option<u32>,
 ) -> Result<MeshLibrary> {
-    let res = field_resources(index, base).context("the base scene's resources")?;
+    let res = disc_resources(index, base).context("the base scene's resources")?;
     let base_raw = geometry_pack(base, &res);
     let base_vram = occupancy_vram(index, &res);
     let mut alloc = VramAlloc::from_vram(&base_vram);
@@ -502,7 +511,7 @@ pub fn resolve_mesh_library(
     for (scene_name, meshes) in by_scene {
         let src =
             Scene::load(index, &scene_name).with_context(|| format!("scene `{scene_name}`"))?;
-        let src_res = field_resources(index, &src)
+        let src_res = disc_resources(index, &src)
             .with_context(|| format!("scene `{scene_name}`'s resources"))?;
         let pack = geometry_pack(&src, &src_res);
         let mut raws = Vec::with_capacity(meshes.len());
@@ -610,7 +619,7 @@ pub fn borrow_terrain_cells(
     for name in scenes {
         let src = Scene::load(index, &name).with_context(|| format!("scene `{name}`"))?;
         let res =
-            field_resources(index, &src).with_context(|| format!("scene `{name}`'s resources"))?;
+            disc_resources(index, &src).with_context(|| format!("scene `{name}`'s resources"))?;
         // (page bits, tile) -> (new page bits, new tile); clut -> clut.
         let mut cells: BTreeMap<(u16, u8), (u16, u8)> = BTreeMap::new();
         let mut cluts: BTreeMap<(u16, u16), u16> = BTreeMap::new();

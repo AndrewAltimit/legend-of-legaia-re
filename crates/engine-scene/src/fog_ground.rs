@@ -76,18 +76,11 @@ impl FogSurfaces {
                     let Some(rt) = res.tmds.get(d.res_tmd) else {
                         continue;
                     };
-                    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
-                    e.insert(SPLIT_MEMO.get_or(key, || {
-                        let (positions, solid, see) = split_mesh(&rt.tmd, &rt.raw, res);
-                        let pack = |tris: &[u32]| PackedTris::new(&positions, tris);
-                        let s = (pack(&solid), pack(&see));
-                        let bytes = s.0.bytes() + s.1.bytes();
-                        (s, bytes)
-                    }))
+                    e.insert(kept_split(rt, res))
                 }
             };
-            let xf =
-                |v: [f32; 3]| d.place_point([v[0] * scale, v[1] * scale, v[2] * scale], [0.0; 3]);
+            let place = d.placer();
+            let xf = |v: [f32; 3]| place([v[0] * scale, v[1] * scale, v[2] * scale]);
             out.solid.extend(split.0.iter().map(|t| t.map(xf)));
             out.see_through.extend(split.1.iter().map(|t| t.map(xf)));
         }
@@ -106,6 +99,21 @@ type Split = (PackedTris, PackedTris);
 /// Each mesh's [`split_mesh`], by its bytes and the VRAM it was gated
 /// against ([`crate::mesh_memo`]).
 static SPLIT_MEMO: MeshMemo<Split> = MeshMemo::new(64 << 20);
+
+/// `rt`'s [`split_mesh`], kept by content.
+pub(crate) fn kept_split(
+    rt: &crate::scene_resources::ResolvedTmd,
+    res: &SceneResources,
+) -> std::sync::Arc<Split> {
+    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
+    SPLIT_MEMO.get_or(key, || {
+        let (positions, solid, see) = split_mesh(&rt.tmd, &rt.raw, res);
+        let pack = |tris: &[u32]| PackedTris::new(&positions, tris);
+        let s = (pack(&solid), pack(&see));
+        let bytes = s.0.bytes() + s.1.bytes();
+        (s, bytes)
+    })
+}
 
 /// One mesh's textured and untextured halves as one position stream, its
 /// drawn triangles split into opaque and semi-transparent index lists.

@@ -73,6 +73,21 @@ impl WarmJob {
         }
     }
 
+    /// The meshes the static draws use, each once, as indices into
+    /// [`Self::resources`].
+    pub fn meshes(&self) -> Vec<usize> {
+        let mut seen = std::collections::HashSet::new();
+        (self.draws.iter())
+            .map(|d| d.res_tmd)
+            .filter(|t| seen.insert(*t))
+            .collect()
+    }
+
+    /// The resource build the products are derived from.
+    pub fn resources(&self) -> &SceneResources {
+        &self.res
+    }
+
     /// Derive the next few meshes' products, or a part of the lifts. `true`
     /// while more is left.
     pub fn step(&mut self) -> bool {
@@ -101,10 +116,14 @@ impl WarmJob {
     fn derive(&mut self, product: Product, d: EnvDraw) {
         match product {
             Product::Occluders => {
-                crate::field_occlusion::FieldOccluders::build(&[&[d]], &self.res);
+                if let Some(rt) = self.res.tmds.get(d.res_tmd) {
+                    crate::field_occlusion::occluder_mesh(rt, &self.res);
+                }
             }
             Product::Fog => {
-                crate::fog_ground::FogSurfaces::collect(&[d], &[], &[], &self.res);
+                if let Some(rt) = self.res.tmds.get(d.res_tmd) {
+                    crate::fog_ground::kept_split(rt, &self.res);
+                }
             }
             Product::Planes => {
                 (self.planes).extend(coplanar_draws::draw_plane_summaries(&[d], &self.res));

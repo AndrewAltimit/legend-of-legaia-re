@@ -326,6 +326,20 @@ struct DrawRange {
 /// gated against ([`crate::mesh_memo`]).
 static OCCLUDER_MEMO: MeshMemo<PackedTris> = MeshMemo::new(64 << 20);
 
+/// `rt`'s occluder triangles, kept by content.
+pub(crate) fn occluder_mesh(
+    rt: &crate::scene_resources::ResolvedTmd,
+    res: &SceneResources,
+) -> std::sync::Arc<PackedTris> {
+    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
+    OCCLUDER_MEMO.get_or(key, || {
+        let (positions, indices) = occluder_triangles(rt, &res.vram);
+        let t = PackedTris::new(&positions, &indices);
+        let bytes = t.bytes();
+        (t, bytes)
+    })
+}
+
 /// One mesh's occluder triangles in object space (both halves, the
 /// filters [`FieldOccluders::build`] lists applied): positions and the
 /// kept triangles' indices.
@@ -445,16 +459,9 @@ impl FieldOccluders {
         let mut out = Self::default();
         for (list, draws) in draw_lists.iter().enumerate() {
             for d in *draws {
-                let mesh = cache.entry(d.res_tmd).or_insert_with(|| {
-                    let rt = res.tmds.get(d.res_tmd)?;
-                    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
-                    Some(OCCLUDER_MEMO.get_or(key, || {
-                        let (positions, indices) = occluder_triangles(rt, &res.vram);
-                        let t = PackedTris::new(&positions, &indices);
-                        let bytes = t.bytes();
-                        (t, bytes)
-                    }))
-                });
+                let mesh = cache
+                    .entry(d.res_tmd)
+                    .or_insert_with(|| Some(occluder_mesh(res.tmds.get(d.res_tmd)?, res)));
                 if let Some(m) = mesh {
                     out.add_tris_bound(m.iter(), d, list, binds);
                 }
@@ -518,7 +525,7 @@ impl FieldOccluders {
         // The draw's own placement (`Rx * Ry * Rz` then the world position,
         // `EnvDraw::place_point`), so a tilted placement occludes where it is
         // drawn rather than where a yaw-only bake would stand it.
-        let xf = |v: [f32; 3]| -> [f32; 3] { d.place_point(v, [0.0; 3]) };
+        let xf = d.placer();
         let arms = d.anim_id == 0;
         let start = self.tris.len();
         let mut lo = [f32::INFINITY; 3];

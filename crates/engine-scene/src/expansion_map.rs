@@ -1585,6 +1585,7 @@ fn write_decorations(
     }
     // The distinct meshes the decorations place, each read once.
     let mut bake_cache = tmd_ops::BakeCache::default();
+    tmd_ops::begin_bakes();
     for (key, list) in &groups {
         // The anchor: the cell's decorated tile nearest the cell's centre.
         let anchor = if let Some(&t) = anchors.get(key) {
@@ -1667,7 +1668,7 @@ fn write_decorations(
                 frame,
             });
         }
-        let baked = tmd_ops::bake_cached(&parts, &mut bake_cache)
+        let baked = tmd_ops::bake_kept(&parts, &mut bake_cache)
             .with_context(|| format!("decorations of tile {anchor:?}"))?;
         drop(parts);
         let mesh = added.index(baked, "a decoration")?;

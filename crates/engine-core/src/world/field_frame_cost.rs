@@ -247,7 +247,7 @@ pub struct FieldCostTable {
     pub part_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
     /// The decoration and placed draws' pack meshes as their leaves walk
     /// them, one per distinct mesh ([`CostCell::geom`], [`CostPlaced::geom`]).
-    pub decoration_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
+    pub decoration_geoms: Vec<std::sync::Arc<super::field_deco_outcomes::DecoGeom>>,
     /// The field models as the leaves walk them, posed each frame at the live
     /// clip and morph: each placement's spawn mesh ([`Self::npc_posed`]) and
     /// the player's ([`Self::player_posed`]).
@@ -3101,7 +3101,7 @@ impl World {
                     outcome_gte.as_ref().filter(|_| {
                         held_sweep.is_none() && (d.view_skip == 0 || facing_cells.is_some())
                     }),
-                    table.decoration_geoms.get(d.geom as usize),
+                    table.decoration_geoms.get(d.geom as usize).map(|g| &**g),
                 ) {
                     use super::field_deco_outcomes::DecoTransform;
                     let t = match facing_cells.filter(|_| d.view_skip != 0) {
@@ -3438,10 +3438,11 @@ impl World {
                 continue;
             } else {
                 f.add_placed(p);
-                if let Some((g, geom)) = placed_outcomes.as_ref().zip(
-                    live_geom
-                        .or_else(|| p.geom.and_then(|i| table.decoration_geoms.get(i as usize))),
-                ) {
+                if let Some((g, geom)) = placed_outcomes.as_ref().zip(live_geom.or_else(|| {
+                    p.geom
+                        .and_then(|i| table.decoration_geoms.get(i as usize))
+                        .map(|g| &**g)
+                })) {
                     self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
                 }
                 if let Some(r) = p.bind {

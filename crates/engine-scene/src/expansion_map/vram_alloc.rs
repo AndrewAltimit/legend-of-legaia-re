@@ -40,28 +40,32 @@ pub struct Rect {
     pub h: u16,
 }
 
-/// A halfword-granular occupancy map with a summed-area table for O(1)
-/// "is this rectangle free" queries.
+/// 64-halfword words a VRAM row takes.
+const ROW_WORDS: usize = VRAM_WIDTH / 64;
+
+/// A halfword-granular occupancy map, a bit a halfword.
 pub struct VramAlloc {
-    used: Vec<bool>,
-    sat: Vec<u32>,
-    dirty: bool,
+    used: Vec<[u64; ROW_WORDS]>,
+}
+
+/// The bits of words `x0..x1` (not empty) that fall in each word they touch.
+fn row_bits(x0: usize, x1: usize) -> impl Iterator<Item = (usize, u64)> + Clone {
+    (x0 / 64..=(x1 - 1) / 64).map(move |k| {
+        let (lo, hi) = (x0.max(k * 64) - k * 64, x1.min(k * 64 + 64) - k * 64);
+        (k, (u64::MAX >> (64 - (hi - lo))) << lo)
+    })
 }
 
 impl VramAlloc {
     /// Everything `vram` has written, plus [`RESERVED`].
     pub fn from_vram(vram: &Vram) -> Self {
-        let mut used = vec![false; VRAM_WIDTH * VRAM_HEIGHT];
-        for y in 0..VRAM_HEIGHT {
+        let mut used = vec![[0u64; ROW_WORDS]; VRAM_HEIGHT];
+        for (y, row) in used.iter_mut().enumerate() {
             for x in 0..VRAM_WIDTH {
-                used[y * VRAM_WIDTH + x] = vram.is_written(x, y);
+                row[x / 64] |= u64::from(vram.is_written(x, y)) << (x % 64);
             }
         }
-        let mut a = Self {
-            used,
-            sat: Vec::new(),
-            dirty: true,
-        };
+        let mut a = Self { used };
         for &(x, y, w, h) in RESERVED {
             a.mark(Rect { x, y, w, h });
         }
@@ -75,40 +79,33 @@ impl VramAlloc {
 
     /// Claim `r`.
     pub fn mark(&mut self, r: Rect) {
-        for y in r.y..(r.y + r.h).min(VRAM_HEIGHT as u16) {
-            for x in r.x..(r.x + r.w).min(VRAM_WIDTH as u16) {
-                self.used[usize::from(y) * VRAM_WIDTH + usize::from(x)] = true;
+        let (x0, y0) = (usize::from(r.x), usize::from(r.y));
+        let x1 = (x0 + usize::from(r.w)).min(VRAM_WIDTH);
+        let y1 = (y0 + usize::from(r.h)).min(VRAM_HEIGHT);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        for row in &mut self.used[y0..y1] {
+            for (k, bits) in row_bits(x0, x1) {
+                row[k] |= bits;
             }
         }
-        self.dirty = true;
-    }
-
-    fn rebuild(&mut self) {
-        let w = VRAM_WIDTH + 1;
-        self.sat = vec![0; w * (VRAM_HEIGHT + 1)];
-        for y in 0..VRAM_HEIGHT {
-            let mut row = 0u32;
-            for x in 0..VRAM_WIDTH {
-                row += u32::from(self.used[y * VRAM_WIDTH + x]);
-                self.sat[(y + 1) * w + x + 1] = self.sat[y * w + x + 1] + row;
-            }
-        }
-        self.dirty = false;
     }
 
     /// Whether every halfword of `r` is free.
-    pub fn is_free(&mut self, r: Rect) -> bool {
+    pub fn is_free(&self, r: Rect) -> bool {
         let (x0, y0) = (usize::from(r.x), usize::from(r.y));
         let (x1, y1) = (x0 + usize::from(r.w), y0 + usize::from(r.h));
         if x1 > VRAM_WIDTH || y1 > VRAM_HEIGHT {
             return false;
         }
-        if self.dirty {
-            self.rebuild();
+        if x0 == x1 {
+            return true;
         }
-        let w = VRAM_WIDTH + 1;
-        let s = |x: usize, y: usize| self.sat[y * w + x];
-        s(x1, y1) + s(x0, y0) == s(x0, y1) + s(x1, y0)
+        let bits = row_bits(x0, x1);
+        self.used[y0..y1]
+            .iter()
+            .all(|row| bits.clone().all(|(k, bits)| row[k] & bits == 0))
     }
 
     /// A free `w x h` texture rectangle for a page of `depth` bits per texel
@@ -226,6 +223,46 @@ mod tests {
         let overlap =
             r.x < r2.x + r2.w && r2.x < r.x + r.w && r.y < r2.y + r2.h && r2.y < r.y + r.h;
         assert!(!overlap);
+    }
+
+    /// The occupancy words answer as a plain list of halfwords does.
+    #[test]
+    fn a_rectangle_is_free_when_none_of_its_halfwords_is_taken() {
+        let mut state = 7u64;
+        let mut rnd = |n: u16| {
+            state = state.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(11);
+            ((state >> 40) % u64::from(n)) as u16
+        };
+        let mut a = VramAlloc::empty();
+        let mut used: Vec<bool> = (0..VRAM_WIDTH * VRAM_HEIGHT)
+            .map(|k| {
+                let (x, y) = ((k % VRAM_WIDTH) as u16, (k / VRAM_WIDTH) as u16);
+                RESERVED
+                    .iter()
+                    .any(|&(rx, ry, w, h)| x >= rx && x < rx + w && y >= ry && y < ry + h)
+            })
+            .collect();
+        let mut free = 0;
+        for _ in 0..4000 {
+            let r = Rect {
+                x: rnd(1024),
+                y: rnd(512),
+                w: rnd(140),
+                h: rnd(20),
+            };
+            let (x1, y1) = (usize::from(r.x + r.w), usize::from(r.y + r.h));
+            let cells = (usize::from(r.y)..y1.min(VRAM_HEIGHT)).flat_map(|y| {
+                (usize::from(r.x)..x1.min(VRAM_WIDTH)).map(move |x| y * VRAM_WIDTH + x)
+            });
+            let want = x1 <= VRAM_WIDTH && y1 <= VRAM_HEIGHT && cells.clone().all(|k| !used[k]);
+            assert_eq!(a.is_free(r), want, "{r:?}");
+            free += usize::from(want);
+            if r.w < 40 && rnd(6) == 0 {
+                a.mark(r);
+                cells.for_each(|k| used[k] = true);
+            }
+        }
+        assert!(free > 200, "{free}");
     }
 
     #[test]

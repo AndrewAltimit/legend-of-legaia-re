@@ -760,7 +760,29 @@ pub fn price_prims(
     out
 }
 
+/// Each mesh's [`DecoGeom`] by its bytes ([`legaia_engine_scene::mesh_memo`]):
+/// a scene built again from mostly the same meshes walks each once.
+static GEOM_MEMO: legaia_engine_scene::mesh_memo::MeshMemo<DecoGeom> =
+    legaia_engine_scene::mesh_memo::MeshMemo::new(32 << 20);
+
 impl DecoGeom {
+    /// Start a scene build for [`Self::shared`]'s memo.
+    pub fn begin_build() {
+        GEOM_MEMO.begin_build();
+    }
+
+    /// [`Self::from_tmd`], kept by the mesh's bytes across scene builds.
+    pub fn shared(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> std::sync::Arc<Self> {
+        let key = legaia_engine_scene::mesh_memo::ContentKey::of_bytes(raw);
+        GEOM_MEMO.get_or(key, || {
+            let g = Self::from_tmd(tmd, raw);
+            let bytes = g.verts.len() * std::mem::size_of::<[i16; 3]>()
+                + g.prims.len() * std::mem::size_of::<DecoPrim>()
+                + g.object_verts.len() * 4;
+            (g, bytes)
+        })
+    }
+
     /// Every object of `tmd`, its vertices flattened in object order and
     /// each primitive re-based into them.
     pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {

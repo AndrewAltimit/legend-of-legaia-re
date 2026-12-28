@@ -1768,13 +1768,14 @@ pub fn field_cost_table(
     };
     let (ground_tiers, ground_sorted) = FieldCostTable::ground_tiers_from_map(&map);
     // One leaf-walk geometry per distinct decoration or placed mesh.
+    legaia_engine_core::world::field_deco_outcomes::DecoGeom::begin_build();
     let mut geom_of = std::collections::HashMap::new();
     let mut decoration_geoms = Vec::new();
     for d in terrain.iter().chain(&placed) {
         if let Some(t) = res.tmds.get(d.res_tmd) {
             geom_of.entry(d.res_tmd).or_insert_with(|| {
                 decoration_geoms.push(
-                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::shared(
                         &t.tmd, &t.raw,
                     ),
                 );

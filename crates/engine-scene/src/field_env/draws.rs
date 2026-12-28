@@ -144,6 +144,22 @@ impl EnvDraw {
         ]
     }
 
+    /// [`Self::place_point`] with no lift, for a caller placing many points of
+    /// this draw: the rotation's sines are taken once.
+    pub fn placer(&self) -> impl Fn([f32; 3]) -> [f32; 3] + Copy + use<> {
+        let turn = EulerTurn::new([self.rot_x, self.rot_y, self.rot_z]);
+        let at = [
+            self.world_x as f32,
+            self.world_y as f32,
+            self.world_z as f32,
+        ];
+        move |p| {
+            let [x, y, z] = turn.apply(p);
+            // The unlifted sum as `place_point` takes it, `-0.0` included.
+            [x + at[0] + 0.0, y + at[1] + 0.0, z + at[2] + 0.0]
+        }
+    }
+
     /// The rotation half of [`Self::place_point`]: `Rx * Ry * Rz` applied to
     /// a direction (a normal, an extent corner), no translation.
     // REF: FUN_80026988
@@ -158,8 +174,9 @@ impl EnvDraw {
 pub fn draw_reach(d: &EnvDraw, tmd: &legaia_tmd::Tmd) -> crate::field_view_window::MeshReach {
     let mut lo = [f32::INFINITY; 2];
     let mut hi = [f32::NEG_INFINITY; 2];
+    let place = d.placer();
     for v in tmd.objects.iter().flat_map(|o| &o.vertices) {
-        let w = d.place_point([f32::from(v.x), f32::from(v.y), f32::from(v.z)], [0.0; 3]);
+        let w = place([f32::from(v.x), f32::from(v.y), f32::from(v.z)]);
         for (k, a) in [0, 2].into_iter().enumerate() {
             lo[k] = lo[k].min(w[a]);
             hi[k] = hi[k].max(w[a]);

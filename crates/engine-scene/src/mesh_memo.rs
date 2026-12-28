@@ -152,14 +152,16 @@ impl ContentKey {
 
     /// The key of two keys together (a mesh and the VRAM it samples).
     pub fn pair(a: Self, b: Self) -> Self {
-        let mut w = [0u8; 48];
-        for (i, v) in [a.0, a.1, a.2 as u64, b.0, b.1, b.2 as u64]
-            .into_iter()
-            .enumerate()
-        {
-            w[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
+        Self::of(&[&[a.to_bytes(), b.to_bytes()].concat()])
+    }
+
+    /// The key as bytes, to key something made from what it names.
+    pub fn to_bytes(&self) -> [u8; 24] {
+        let mut w = [0u8; 24];
+        for (at, v) in (w.as_chunks_mut::<8>().0.iter_mut()).zip([self.0, self.1, self.2 as u64]) {
+            at.copy_from_slice(&v.to_le_bytes());
         }
-        Self::of(&[&w])
+        w
     }
 }
 
@@ -280,13 +282,17 @@ impl<V> MeshMemo<V> {
         });
     }
 
-    /// The product for `key`, if kept (marked as used by this build).
+    /// The product for `key`, if kept (marked as used by this build, or
+    /// inside [`warming`] as wanted by a build to come).
     pub fn get(&self, key: &ContentKey) -> Option<Arc<V>> {
         self.with(|m| {
             let build = m.build;
             m.map.get_mut(key).map(|e| {
-                if WARMING.get() == 0 {
-                    e.build = build;
+                match WARMING.get() {
+                    0 => e.build = build,
+                    // The next build would drop it before it asks.
+                    warm if e.build < build => e.build = warm,
+                    _ => {}
                 }
                 e.value.clone()
             })
