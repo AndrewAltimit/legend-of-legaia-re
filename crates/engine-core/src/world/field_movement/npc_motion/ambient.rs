@@ -1128,9 +1128,28 @@ impl World {
             && !self.script_context_engages_player()
     }
 
-    /// The streams [`Self::walk_on_spawn_due`] held for the walk-on dispatch:
-    /// the scene host runs them behind it, and a tick no host followed runs
-    /// them at the head of the next.
+    /// Whether the scene host runs the first slice of a record this pass
+    /// spawned (op `0x44`) behind this tick.
+    ///
+    /// Its node joins list `_DAT_8007C34C`, so the walk runs the slice ahead
+    /// of every placement's stream, as a walk-on's
+    /// ([`Self::walk_on_spawn_due`]): `map03` `P2[18]` seats the station
+    /// carts and sets the flag their streams pick a variant by, and retail's
+    /// carts pull out on that pass. A spawner that stands last on the list
+    /// leaves its record for the next walk.
+    // REF: FUN_8003BDE0, FUN_8002519C, FUN_80038158
+    pub(crate) fn record_spawn_due(&self) -> bool {
+        let vm = &self.field_vm;
+        self.clock.game_tick_fired
+            && vm
+                .pending_record_spawns
+                .iter()
+                .any(|r| !vm.late_record_spawns.contains(r))
+    }
+
+    /// The streams [`Self::walk_on_spawn_due`] or [`Self::record_spawn_due`]
+    /// held for the host's record: the scene host runs them behind it, and a
+    /// tick no host followed runs them at the head of the next.
     pub fn run_owed_field_npc_ambient(&mut self) {
         if std::mem::take(&mut self.npcs.ambient_owed) {
             self.tick_field_npc_ambient();

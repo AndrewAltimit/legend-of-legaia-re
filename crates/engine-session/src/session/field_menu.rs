@@ -297,8 +297,12 @@ impl<S: AudioSink> BootSession<S> {
     /// hosts) calls it on those frames until the menu has spawned.
     pub fn step_pause_wipe(&mut self) {
         let step = self.host.world.clock.frame_step;
-        self.pause_wipe.tick(step);
-        self.step_pause_release(step);
+        // Over a running field the lifting ramp steps with the field's own
+        // passes, behind the tick ([`Self::finish_pause_pass`]).
+        if !self.ramp_steps_with_field() {
+            self.pause_wipe.tick(step);
+            self.step_pause_release(step);
+        }
         self.hand_over_spawned_menu(step.max(1) + 1);
         // The load hold: the field is stopped and its last frame stands under
         // the curtain, drawn by the field's rules (`World::draw_mode`), until
@@ -366,7 +370,8 @@ impl<S: AudioSink> BootSession<S> {
     }
 
     /// One vsync of a closed pause session: the ramp's end starts the
-    /// teardown frame, whose end drops the engaged bit the press raised.
+    /// teardown frame, whose end drops the engaged bit the press raised. Over
+    /// a field paced in game frames [`Self::finish_pause_pass`] does this.
     fn step_pause_release(&mut self, step: u8) {
         self.pause_release = match self.pause_release {
             Some(PauseRelease::Ramp)
@@ -378,17 +383,53 @@ impl<S: AudioSink> BootSession<S> {
                 Some(PauseRelease::Teardown(left - 1))
             }
             Some(PauseRelease::Teardown(_)) => {
-                let world = &mut self.host.world;
-                if let Some(a) = world
-                    .player_actor_slot
-                    .and_then(|s| world.actors.get_mut(usize::from(s)))
-                {
-                    a.move_state.flags &= !PAUSE_ENGAGED_BIT;
-                }
+                self.drop_pause_engagement();
                 None
             }
             other => other,
         };
+    }
+
+    /// Whether the closed menu's session runs as a node of a field that is
+    /// back and paced in game frames.
+    fn ramp_steps_with_field(&self) -> bool {
+        let world = &self.host.world;
+        world.clock.game_tick_live
+            && matches!(world.mode, SceneMode::Field | SceneMode::WorldMap)
+            && self.field_menu.is_none()
+            && !self.pause_wipe.reloading()
+    }
+
+    /// The closed menu's session on a field pass, behind the world tick.
+    ///
+    /// Its node stands behind the player's in the actor walk. The field's
+    /// first pass back draws the full level and each one behind it lowers it
+    /// by the step it opened on. The pass after the one that spends the level
+    /// drops the engaged bit, which the player's tick has read up by then: the pad
+    /// moves him from the next pass on. A retail film over `conc` with Down
+    /// held across the return keeps him standing for `15` passes of the
+    /// field's own, and one over `map03`, whose first pass back opens on a
+    /// step of `2` and the rest on `3`, takes `30` off on the second.
+    // REF: FUN_801ED308 (phase 4), FUN_801D1344 (`0x801D1694`)
+    pub(super) fn finish_pause_pass(&mut self) {
+        if !self.ramp_steps_with_field() || !self.host.world.clock.game_tick_fired {
+            return;
+        }
+        if self.pause_wipe != legaia_engine_system::pause_wipe::PauseWipe::Idle {
+            self.pause_wipe.lift(self.host.world.clock.frame_step);
+        } else if self.pause_release.take().is_some() {
+            self.drop_pause_engagement();
+        }
+    }
+
+    fn drop_pause_engagement(&mut self) {
+        let world = &mut self.host.world;
+        if let Some(a) = world
+            .player_actor_slot
+            .and_then(|s| world.actors.get_mut(usize::from(s)))
+        {
+            a.move_state.flags &= !PAUSE_ENGAGED_BIT;
+        }
     }
 
     /// Whether the open pause menu reads the pad on its next frame: it has

@@ -50,9 +50,15 @@ pub struct CutsceneState {
     /// What this pass's walk adds to the focus the element channel reads
     /// (`World::follow_focus_step`).
     pub(crate) element_focus_step: [i32; 2],
-    /// The overworld's element pass is owed this tick, behind the player's
-    /// walk (`World::step_owed_element_pass`).
+    /// The element pass is owed this tick, behind the player's walk and the
+    /// system script (`World::step_owed_element_pass`).
     pub(crate) element_pass_owed: bool,
+    /// The timer nodes' pass is owed this tick, behind the scripts
+    /// (`World::step_owed_timer_pass`).
+    pub(crate) timer_pass_owed: bool,
+    /// Whether this tick's pass still owes the scripted-scene programs their
+    /// step ([`crate::world::World::step_owed_program_pass`]).
+    pub(crate) program_pass_owed: bool,
     /// Active opening-cutscene narration presenter, or `None` when no cutscene
     /// narration is playing. Installed by [`crate::world::World::open_cutscene_narration`]
     /// (the `opdeene` opening prologue) with the inline subtitle pages decoded
@@ -199,6 +205,8 @@ impl CutsceneState {
             element_frame: Default::default(),
             element_focus_step: [0; 2],
             element_pass_owed: false,
+            timer_pass_owed: false,
+            program_pass_owed: false,
             pending_fmv_trigger: None,
             active_fmv: None,
             return_mode: None,

@@ -169,7 +169,6 @@ impl World {
             Some(slot) => self.step_field_vertical(usize::from(slot)),
             None => self.field_settle_clip_tail(),
         }
-        self.tick_pause_session();
         self.tick_field_system_channel_clip_reset();
         self.tick_player_scale_ramp();
         self.npcs.looks.tick(self.ramp_pool_step());

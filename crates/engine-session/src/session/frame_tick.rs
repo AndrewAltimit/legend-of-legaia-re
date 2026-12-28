@@ -517,6 +517,7 @@ impl<S: AudioSink> BootSession<S> {
         );
         let event = self.host.tick()?;
         self.finish_pause_spawn();
+        self.finish_pause_pass();
         if let Some(bgm) = self.bgm.as_mut() {
             // SceneHost::route_bgm_events drains the world's pending BGM
             // events and dispatches into the director.

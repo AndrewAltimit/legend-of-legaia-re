@@ -163,7 +163,11 @@ field tick skips the pad controller (`0x801D1694`): no walk, no talk and no
 menu accept. The same `rikuroa` run reads the bit up for `30` vsyncs from the
 field's return at step `2`, and a Triangle pressed on the return's first vsync
 opens nothing. The port keeps the bit up through `PauseWipe::Closing` and one
-game frame after it (`BootSession::pause_session_holds_player`), and both
+game frame after it (`BootSession::pause_session_holds_player`). The session's
+node is behind the player's in the actor walk. The first field pass draws the
+full level, each later pass lowers it by its own step, and the pass that clears
+the bit comes too late for the player's tick on that pass: over `conc`, with
+Down held, he stands for `15` field passes (`BootSession::finish_pause_pass`). Both
 hosts' pad accept (`BootSession::claim_tick`, and the headless `tick`) waits
 for it. The page's own menu button (`play_menu_open`) is not a pad press and
 is not held.

@@ -278,7 +278,32 @@ impl World {
         }
     }
 
+    /// The bars, eased moves and floor oscillators of a retail-paced pass,
+    /// each stepped by the frame's step byte.
+    ///
+    /// Their nodes stand on list `0` behind the player's, the system
+    /// channel's and the records', and a spawner links a new one at the tail:
+    /// the player settles onto the rungs of the pass before, and a node a
+    /// script makes takes its first step on the pass that made it. The step
+    /// byte is the last frame's length, so an arrival's first pass steps the
+    /// departing scene's (`concnow` opens with its four rungs three steps
+    /// along).
+    ///
+    /// REF: FUN_8002519C, FUN_801DA930, FUN_801DDE34
+    pub(crate) fn step_owed_timer_pass(&mut self) {
+        if std::mem::take(&mut self.cutscene.timer_pass_owed) {
+            self.step_timer_nodes(self.clock.frame_step.max(1));
+        }
+    }
+
+    /// One vsync of the timer nodes and of the pools beside them.
     pub fn tick_field_timer_actors(&mut self, frame_delta: u8) {
+        self.step_timer_nodes(frame_delta);
+        self.tick_ladder_pools();
+    }
+
+    /// The bars, the eased moves and the floor oscillators.
+    fn step_timer_nodes(&mut self, frame_delta: u8) {
         // The bar envelope. It retires itself at phase 3, and the published
         // height is what both hosts' screen-prim pass reads.
         if let Some(bars) = self.presentation.cinematic_bars.as_mut() {
@@ -336,7 +361,12 @@ impl World {
             bobs.append(&mut self.terrain.floor_tier_bobs);
             self.terrain.floor_tier_bobs = bobs;
         }
+    }
 
+    /// The ramp pool's rungs and camera offsets, and a pack map's living
+    /// ground. The pool's node stands ahead of the system channel's, so these
+    /// run ahead of the frame's scripts whichever walk is on.
+    pub(crate) fn tick_ladder_pools(&mut self) {
         // Move-VM sub-op `0x29` ramps on the same ladder, through the SCUS
         // property-ramp pool (`FUN_80036D80`). A rung past the LUT is
         // retail writing off the end of the array, which the port declines.

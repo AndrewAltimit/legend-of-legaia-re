@@ -678,6 +678,8 @@ impl World {
             // The handlers scale by `DAT_1F800393`, the step this frame opened
             // on: a frame before it that overran its own step moves none of
             // them further.
+            self.cutscene.program_pass_owed =
+                matches!(self.mode, SceneMode::Field | SceneMode::WorldMap);
             self.tick_handler_actors(self.clock.frame_step.max(1));
             self.tick_actors();
             // Actor-VM glides (op 0x09 `MotionAt` -> `start_motion`): one
@@ -816,10 +818,22 @@ impl World {
         // same gate for the same reason: all three are `+0x0C` handlers on
         // that one effect-actor list.
         self.cutscene.element_pass_owed = false;
+        self.cutscene.timer_pass_owed = false;
         self.cutscene.element_focus_step = [0; 2];
         if walks_lists {
             let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
-            self.tick_field_timer_actors(delta);
+            // Under the retail walk they step once a pass, behind the player
+            // and the scripts ([`Self::step_owed_timer_pass`]); between passes
+            // retail's frame stands.
+            let held = !self.toggles.smooth_walk
+                && self.clock.game_tick_live
+                && (self.mode == SceneMode::Field || on_foot);
+            self.cutscene.timer_pass_owed = held && actor_tick_fired;
+            if held {
+                self.tick_ladder_pools();
+            } else {
+                self.tick_field_timer_actors(delta);
+            }
             // The element channel rides the same gate for the same reason -
             // the ambient emitter is a `+0x0C` handler on that one
             // effect-actor list, and its own template
@@ -887,8 +901,8 @@ impl World {
         self.drain_staged_menu_warp();
         // The pause-menu session's post-menu half: the ramp-down to the
         // travel-art hand-off, then the art itself, on every host. In the
-        // field and on the overworld its node stands behind the player's, so
-        // those arms run it after the settle.
+        // field and on the overworld its node stands at the tail of list
+        // `0`, behind the ambient emitter's, so those arms run it there.
         if !matches!(self.mode, SceneMode::Field | SceneMode::WorldMap) {
             self.tick_pause_session();
         }
@@ -1055,7 +1069,6 @@ impl World {
                 if let Some(pslot) = self.player_actor_slot {
                     self.step_field_vertical(pslot as usize);
                 }
-                self.tick_pause_session();
                 // The tick's camera leg (`0x801D17DC..0x801D1830`): with
                 // scratchpad bit 22 raised, the zone re-query at the tile the
                 // walk and the settle left, ahead of every record slice.
@@ -1134,7 +1147,7 @@ impl World {
                 if !scripts_held && !install_ran {
                     self.step_field_frame_slice();
                 }
-                self.bank_part_walk_for_new_parts(actor_tick_fired);
+                self.step_owed_timer_pass();
                 // On the pass a script raises the particle gate `_DAT_8007B854`
                 // (`4C 30`) the emitter already draws: the installer
                 // `FUN_8003AEB0` clears the word on every entry
@@ -1146,6 +1159,12 @@ impl World {
                 self.cutscene.element_pass_owed |=
                     actor_tick_fired && !particle_gate_was_up && self.fog.gate;
                 self.step_owed_element_pass(before_walk);
+                // The opener of a travel art or a scene's closer, then the
+                // pause session: nodes at the tail of the emitter's list. The
+                // parts they seat are ahead of the part walk.
+                self.step_owed_program_pass();
+                self.tick_pause_session();
+                self.bank_part_walk_for_new_parts(actor_tick_fired);
                 // A placement the system script engaged (`B1 <id> 08`) runs
                 // its interaction once the frame is free.
                 self.drain_placement_engagements();
@@ -1260,7 +1279,7 @@ impl World {
                     // runs that record's first slice ahead of the streams
                     // (`World::walk_on_spawn_due`): the streams wait for the
                     // host's dispatch.
-                    if self.walk_on_spawn_due() {
+                    if self.walk_on_spawn_due() || self.record_spawn_due() {
                         self.npcs.ambient_owed = true;
                     } else {
                         self.tick_field_npc_ambient();
@@ -1385,6 +1404,10 @@ impl World {
                 self.cutscene.element_pass_owed |=
                     actor_tick_fired && !particle_gate_was_up && self.fog.gate;
                 self.step_owed_element_pass(before_walk);
+                self.step_owed_timer_pass();
+                // As in the field arm.
+                self.step_owed_program_pass();
+                self.tick_pause_session();
                 self.bank_part_walk_for_new_parts(actor_tick_fired);
                 // The op-`0x43` scripted arcs a world-map record starts fly on
                 // the same field-overlay pool actors as the field's (arc
@@ -1426,8 +1449,14 @@ impl World {
                 // REF: FUN_8003BC08, FUN_80038158
                 if actor_tick_fired && !self.battle_intro_owns_frame() {
                     self.run_banked_ambient_part_ticks();
-                    self.tick_field_npc_ambient();
-                    self.tick_field_npc_heights();
+                    // Behind a record the scene host runs its first slice of,
+                    // as in the field arm.
+                    if self.record_spawn_due() {
+                        self.npcs.ambient_owed = true;
+                    } else {
+                        self.tick_field_npc_ambient();
+                        self.tick_field_npc_heights();
+                    }
                 }
                 // The per-actor anim tick: the overworld's MAN actors play
                 // the kingdom bundle's slot-4 clips through `FUN_800204F8`

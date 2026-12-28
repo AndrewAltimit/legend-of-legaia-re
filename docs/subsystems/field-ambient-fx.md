@@ -1136,8 +1136,14 @@ The emitter already runs on the pass when a script sets the gate. The MAN instal
 scene's script sets it on its first pass, and the emitter's handler comes after the
 scripts in the list walk. The first pass after an arrival therefore already draws:
 `doman_arrival_from_korb2` reaches mode `3` on vsync `298` and draws the emitter's `72`
-and two bursts there. The port's element pass runs before its script slices, so on the
-pass when the gate is set it runs once more after them.
+and two bursts there. The port also runs its element pass after the system script's slice
+(`World::step_owed_element_pass`).
+
+Nodes linked later run behind the emitter. The opener of a Door of Wind or a Door of
+Light (`FUN_801D4A60`, spawned by `FUN_801D5A24`) and the pause session that starts it
+are at the tail of the same list, so the opener's sparks take the `rand()` words that
+the emitter leaves (`World::step_owed_program_pass`). A recording of every `rand()` caller
+over `map03` has the emitter's draws first on each pass (grade: capture).
 
 On that pass the pool's live count is still the previous scene's. Only the render walk
 writes the word `_DAT_8007BCA8`; neither the init nor the installer stores it. The

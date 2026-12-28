@@ -606,7 +606,7 @@ mod tests {
         // the wipe down and torn down.
         assert!(s.pause_session_holds_player());
         while s.pause_session_holds_player() {
-            s.step_pause_wipe();
+            s.tick().expect("tick");
         }
         // With the hold skipped (the enhanced default) there is no such frame.
         s.host.world.mode = SceneMode::Field;

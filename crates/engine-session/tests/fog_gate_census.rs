@@ -363,9 +363,9 @@ fn vell_fog_density_tracks_the_retail_poll() {
     );
 }
 
-/// The render step projects through the shot the host drew while a timeline
-/// owns the camera, and through the follow frame once it does not: a stale
-/// shot never outlives its record.
+/// The render step projects through the camera's own globals of the frame it
+/// draws, with a timeline owning the camera and without one: no view of an
+/// earlier frame is kept.
 #[test]
 fn the_fog_step_follows_the_hosts_scripted_shot() {
     let Some(extracted) = gated() else { return };
@@ -381,8 +381,7 @@ fn the_fog_step_follows_the_hosts_scripted_shot() {
         .expect("enter field scene");
     session.host.world.set_pad(0);
     let _ = session.tick();
-    // The camera's globals are the shot's, and no record owns them: the
-    // follow frame stands.
+    // No record owns the camera.
     session.camera.globals.0 = [300, 200, 0, 0, 10, 9000, -100, 0, -200, 400];
     session.host.world.fog.pending_dt = 90;
     let _ = session.step_field_fog([0.0, 0.0]);
@@ -391,7 +390,8 @@ fn the_fog_step_follows_the_hosts_scripted_shot() {
     assert_eq!(session.host.world.fog.pending_dt, 0);
     session.host.world.fog.gate = true;
     let _ = session.step_field_fog([0.0, 0.0]);
-    let follow = session.host.world.fog.depth_view;
+    let follow = session.host.world.fog.depth_view.expect("a view");
+    assert_eq!(follow.focus, [100.0, 0.0, 200.0]);
     // A record that staged a camera slot owns the frame.
     session.host.world.cutscene.timeline = Some(
         legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(vec![0x4A, 0xFF, 0x7F], 0),
@@ -402,7 +402,6 @@ fn the_fog_step_follows_the_hosts_scripted_shot() {
     }];
     let _ = session.step_field_fog([0.0, 0.0]);
     let shot = session.host.world.fog.depth_view.expect("a shot's view");
-    assert_ne!(Some(shot), follow);
     assert_eq!(shot.focus, [100.0, 0.0, 200.0]);
     assert_eq!(shot.h, 400.0);
     // The camera's next step moves the sheets on the same frame.

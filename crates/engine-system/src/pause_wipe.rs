@@ -173,6 +173,21 @@ impl PauseWipe {
         };
     }
 
+    /// One pass of phase `4` on a frame `frame_step` vsyncs long, for a host
+    /// that steps the lifting ramp with the field's own passes. The first
+    /// pass draws the level as it stands (`vsyncs` `0`).
+    pub fn lift(&mut self, frame_step: u8) {
+        if let PauseWipe::Closing { level, vsyncs } = *self {
+            let step = if vsyncs == 0 { 0 } else { frame_step.max(1) };
+            let level = level - PAUSE_WIPE_STEP * i32::from(step);
+            *self = if level < 1 {
+                PauseWipe::Idle
+            } else {
+                PauseWipe::Closing { level, vsyncs: 1 }
+            };
+        }
+    }
+
     /// Whether the closing hold is still running.
     pub fn reloading(&self) -> bool {
         matches!(self, PauseWipe::Reloading { .. })
@@ -401,6 +416,24 @@ mod tests {
                 vsyncs: 0
             }
         );
+    }
+
+    /// Stepped with the field's passes, the ramp draws its level once as it
+    /// stands and then loses the pass's own step.
+    #[test]
+    fn a_ramp_over_the_field_lifts_by_each_passs_step() {
+        let mut w = PauseWipe::Closing {
+            level: 60,
+            vsyncs: 0,
+        };
+        w.lift(2);
+        assert_eq!(w.curtain_level(), Some(60));
+        w.lift(3);
+        assert_eq!(w.curtain_level(), Some((60 - 3 * PAUSE_WIPE_STEP) as u8));
+        for _ in 0..4 {
+            w.lift(3);
+        }
+        assert_eq!(w, PauseWipe::Idle);
     }
 
     /// A close before the menu spawned lifts from the current level.
