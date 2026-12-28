@@ -152,6 +152,17 @@ impl World {
         self.bgm_swap_drive_pass();
     }
 
+    /// Run the score's volume fade `vsyncs` vblanks on. The score calc steps
+    /// it from the vblank handler, so it runs on through a field init, where
+    /// no game frame does: `op_newgame`'s fade starts `72` vsyncs ahead of a
+    /// load and is over `19` vsyncs into it (`walk_film.csv`'s `f_flags`, bit
+    /// `0x20`), while the release it belongs to stands at `74` of its `90`.
+    ///
+    /// REF: FUN_80062F98, FUN_80062004
+    pub fn run_score_fade(&mut self, vsyncs: u16) {
+        self.audio.bgm_fade_vsyncs = self.audio.bgm_fade_vsyncs.saturating_sub(vsyncs);
+    }
+
     /// Disarm the timed release, as the BGM slot's stop `FUN_800266E0`
     /// (`sw zero,0x808(gp)` at `0x800266F4`, before its active test) and
     /// re-attach `FUN_80026478` (`0x800264A0`) both do: the deadline is a

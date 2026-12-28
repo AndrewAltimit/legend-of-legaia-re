@@ -358,8 +358,11 @@ pub struct RetailObs {
     /// Vsyncs left on a field CD-XA one-shot's read at the save: `0` with the
     /// drive word `0x8007BC20` clear, else the sectors from the head the
     /// stop watch last polled (`gp+0x970`, stored at `0x8003D9DC`) to the
-    /// clip's end (`gp+0x974`) at the drive's double speed, plus the vsync
-    /// the stop `FUN_8003EE00` takes to clear the word. `None` for a seek's
+    /// clip's end (`gp+0x974`) at the drive's double speed, what the polls
+    /// put the head behind that clock over them
+    /// ([`legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs`]'s
+    /// share a vsync), and the vsync the stop `FUN_8003EE00` takes to clear
+    /// the word. `None` for a seek's
     /// `1` ([`Self::xa_seek_parked`]).
     pub xa_drive_left: Option<u16>,
     /// The drive word reads `1`: a seek-ahead parked the head and no clip
@@ -909,7 +912,10 @@ impl RetailObs {
                 2 => {
                     let cur = game_anchors::u32_at(ram, 0x8007_BC88) as i32;
                     let end = game_anchors::u32_at(ram, 0x8007_BC8C) as i32;
-                    Some((((end - cur).max(0) * 2 / 5) + 1).min(0x7FFF) as u16)
+                    let span = ((end - cur).max(0) * 2 / 5).min(0x7000) as u16;
+                    // The part of the read's tail that grows with it.
+                    use legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs as tail;
+                    Some(span + (tail(span) - tail(0)) + 1)
                 }
                 _ => None,
             },
@@ -1573,6 +1579,8 @@ pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
         .host
         .world
         .seat_battle_prestage(stage, loader, settle, member, section, read_left);
+    let sectors = retail.cd_read_sectors.min(0xFFFF) as u16;
+    session.host.world.seat_battle_prestage_sectors(sectors);
 }
 
 pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {

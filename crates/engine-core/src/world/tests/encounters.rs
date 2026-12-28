@@ -1119,6 +1119,20 @@ fn the_bgm_op_sub_5_arms_the_timed_sound_release() {
 }
 
 #[test]
+fn a_score_fade_runs_on_through_a_load() {
+    let mut world = World::new();
+    world.arm_sound_release(90);
+    assert_eq!(world.audio.bgm_fade_vsyncs, 91);
+    // A load's vsyncs step the fade and leave the release's count alone.
+    let elapsed = world.audio.sound_release.elapsed;
+    world.run_score_fade(60);
+    assert_eq!(world.audio.bgm_fade_vsyncs, 31);
+    assert_eq!(world.audio.sound_release.elapsed, elapsed);
+    world.run_score_fade(60);
+    assert_eq!(world.audio.bgm_fade_vsyncs, 0);
+}
+
+#[test]
 fn the_sfx_cue_delay_lands_on_the_slot_the_enqueue_parked() {
     // Two enqueues park slots 0 then 1; the op-0x36 sub-4 delay writes slot 1.
     let mut world = World::new();

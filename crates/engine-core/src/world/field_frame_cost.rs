@@ -1231,6 +1231,10 @@ pub struct FieldFrameFeatures {
     /// ([`WorldToggles::field_cost_cd_sectors`](super::WorldToggles::field_cost_cd_sectors)):
     /// its sector interrupts land in the frame's time.
     pub cd_sector_stream: bool,
+    /// The battle pre-stage's read as the frame opened: its sectors and the
+    /// vsyncs since its issue
+    /// ([`field_frame_units::prestage_read_irq_x100`](super::field_frame_units::prestage_read_irq_x100)).
+    pub prestage_read: Option<(u16, i32)>,
 }
 
 /// The swap poller's stage-6 pass on PCSX-Redux's scale, the re-attach
@@ -1284,8 +1288,9 @@ impl World {
     /// A CD data read streams sectors this frame: the BGM swap poller's
     /// payload read (stage `3`, [`BgmSwapPoller::reading`]). Each sector
     /// raises a data-ready interrupt ([`field_frame_units::CD_SECTOR_IRQ_CYCLES`]).
-    /// The side-band slot's read and the battle pre-stage's are not
-    /// profiled, and stay out.
+    /// The side-band slot's read is not profiled and stays out. The battle
+    /// pre-stage's is priced by its own schedule
+    /// ([`field_frame_units::prestage_read_irq_x100`](super::field_frame_units::prestage_read_irq_x100)).
     ///
     /// [`BgmSwapPoller::reading`]: legaia_engine_system::sound_state::BgmSwapPoller::reading
     ///
@@ -2922,6 +2927,9 @@ impl World {
             recompiler: self.toggles.field_cost_recompiler_core,
             console: self.field_cost_clock() == super::field_frame_units::CostClock::Console,
             cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
+            prestage_read: self
+                .field_prestage_read(self.field_cost_repricing)
+                .filter(|_| self.toggles.field_cost_cd_sectors),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             scroll_fire_split: self.toggles.field_cost_scroll_fire,
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {

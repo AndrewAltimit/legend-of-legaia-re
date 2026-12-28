@@ -440,11 +440,7 @@ impl World {
         if !in_field || !self.toggles.field_battle_prestage {
             return;
         }
-        if self.dialog.mode_switch.target == 0 {
-            self.rearm_battle_prestage();
-        } else {
-            self.park_battle_prestage();
-        }
+        self.rearm_battle_prestage();
     }
 
     /// One vsync of the modelled drive (run by `World::tick`).

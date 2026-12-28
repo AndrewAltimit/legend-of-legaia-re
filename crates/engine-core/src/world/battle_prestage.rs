@@ -71,6 +71,10 @@ pub struct BattlePrestage {
     pub section: u8,
     /// Vsyncs the pre-stage's read in flight still runs.
     pub read_left: u16,
+    /// Sectors of the pre-stage's last read, `0` with none since the entry.
+    pub read_sectors: u16,
+    /// Vsyncs since the frame that issued it.
+    pub read_age: i32,
     /// Where the field's last read left the drive's head (`0`: the party's
     /// battle files, where the machine ends). Read only on a drive that
     /// takes time to seek ([`World::field_read_vsyncs`]).
@@ -201,6 +205,7 @@ impl World {
         p.member = 0;
         p.section = 0;
         p.read_left = 0;
+        p.read_sectors = 0;
         // The init's last read is the scene's own block.
         p.head_lba = legaia_engine_battle_vm::battle_cd_drive::FIELD_HEAD_LBA;
     }
@@ -236,9 +241,18 @@ impl World {
         self.audio.battle_prestage.loader = 0;
     }
 
-    /// Re-arm the whole machine (`_DAT_8007BA98 = 0`, `DAT_8007B648 = 0`):
-    /// a track swap or side-band load landing.
+    /// Re-arm the whole machine (`_DAT_8007BA98 = 0`, `DAT_8007B648 = 0`)
+    /// as a track swap or a side-band load lands or a voice line stops. With
+    /// the staged mode switch settled on a target (`_DAT_8007BA3C`, op
+    /// `4C 53`) all three park the loader instead: `town0b`'s attack scene
+    /// swaps its track under the switch and reads no battle file.
+    ///
+    /// REF: FUN_800243F0 (`0x800247D0..0x800247FC`, `0x80024AB8..0x80024ADC`), FUN_8003EE00
     pub fn rearm_battle_prestage(&mut self) {
+        if self.dialog.mode_switch.target != 0 {
+            self.park_battle_prestage();
+            return;
+        }
         let p = &mut self.audio.battle_prestage;
         p.stage = 0;
         p.loader = 0;
@@ -286,6 +300,31 @@ impl World {
         p.member = member;
         p.section = section;
         p.read_left = read_left;
+        p.read_sectors = 0;
+    }
+
+    /// A harness seat beside [`Self::seat_battle_prestage`]: the sectors the
+    /// read in flight asked for, whose data the drive is part way through.
+    pub fn seat_battle_prestage_sectors(&mut self, sectors: u16) {
+        let p = &mut self.audio.battle_prestage;
+        if p.read_left > 0 {
+            p.read_sectors = sectors;
+            p.read_age = i32::from(prestage_read_vsyncs(sectors)) - i32::from(p.read_left);
+        }
+    }
+
+    /// The pre-stage's last read as the frame in flight met it, for the
+    /// frame-cost model: its sectors and its age in vsyncs as the frame
+    /// opened. `reprice` asks a vsync on. `None` with no read, once it is
+    /// over, or on a drive that seeks, whose interrupts are not measured.
+    pub(crate) fn field_prestage_read(&self, reprice: bool) -> Option<(u16, i32)> {
+        let p = &self.audio.battle_prestage;
+        let age = p.read_age - i32::from(reprice);
+        (self.battle_prestage_waits()
+            && !self.field_drive_seeks()
+            && p.read_sectors > 0
+            && age <= i32::from(prestage_read_vsyncs(p.read_sectors)))
+        .then_some((p.read_sectors, age))
     }
 
     /// The battle party table `DAT_8007BD10` as roster ids: the present
@@ -311,6 +350,8 @@ impl World {
     fn battle_prestage_issue(&mut self, to: u32, sectors: u16) {
         let pcsx = prestage_read_vsyncs(sectors);
         self.audio.battle_prestage.read_left = self.field_read_vsyncs(to, sectors, pcsx);
+        self.audio.battle_prestage.read_sectors = sectors;
+        self.audio.battle_prestage.read_age = 0;
     }
 
     fn battle_prestage_section_sectors(&self, member: u8, section: u8) -> u16 {
@@ -407,6 +448,7 @@ impl World {
         }
         let p = &mut self.audio.battle_prestage;
         p.read_left = p.read_left.saturating_sub(vsyncs);
+        p.read_age = p.read_age.saturating_add(i32::from(vsyncs));
     }
 
     /// The swap poller's pre-stage block on this tick's game frame. The
@@ -452,6 +494,13 @@ impl World {
         let p = &mut self.audio.battle_prestage;
         if p.settle < 2 {
             p.settle += 1;
+            return;
+        }
+        // A side-band bank over slot 6 (the latch `_DAT_8007BA88`) keeps the
+        // loader parked (`0x80024B8C..0x80024BA8`): `vozz`'s Genesis tree
+        // scene plays under one and reads no battle file.
+        if self.audio.sfx_forced_bank.is_some_and(|b| b.slot == 6) {
+            p.loader = LOADER_PARKED;
             return;
         }
         if p.loader == LOADER_PARKED {
@@ -556,6 +605,32 @@ mod tests {
         assert_eq!(gaps[0], 20, "the head a frame after the effect's poll");
         assert_eq!(gaps[1], 28, "the head's time, then three frames of walk");
         assert_eq!(w.audio.battle_prestage.loader, LOADER_PARKED);
+    }
+
+    /// A track swap landing under the settled mode switch parks the loader
+    /// where it otherwise restarts it (`0x800247D0..0x800247FC`).
+    #[test]
+    fn a_landing_swap_parks_the_loader_under_the_mode_switch() {
+        let mut w = world();
+        w.seat_battle_prestage(2, 9, 2, 0, 3, 0);
+        w.rearm_battle_prestage();
+        let p = &w.audio.battle_prestage;
+        assert_eq!((p.stage, p.loader), (0, 0));
+        w.dialog.mode_switch.target = 1;
+        w.rearm_battle_prestage();
+        assert_eq!(w.audio.battle_prestage.loader, LOADER_PARKED);
+    }
+
+    /// A side-band bank over slot `6` keeps the loader parked and its reads
+    /// off the drive (`0x80024B8C..0x80024BA8`).
+    #[test]
+    fn a_side_band_bank_over_slot_6_parks_the_loader() {
+        let mut w = world();
+        w.seat_battle_prestage(0, 0, 2, 0, 0, 0);
+        w.audio.sfx_forced_bank = crate::world::side_band_bank_for_request(3000);
+        w.tick_battle_prestage();
+        assert_eq!(w.audio.battle_prestage.loader, LOADER_PARKED);
+        assert_eq!(w.audio.battle_prestage.read_left, 0);
     }
 
     /// In the retail-faithful load holds the mode switch's stage `1` waits

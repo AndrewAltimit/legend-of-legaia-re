@@ -908,6 +908,7 @@ impl SceneHost {
                 .display_frame_step
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
+            self.world.run_score_fade(dt);
             self.step_battle_return_bgm();
             let latched = self.world.audio.credits_latch;
             // The entry script's install slice runs inside the init, and the

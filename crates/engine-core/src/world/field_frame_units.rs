@@ -1815,6 +1815,63 @@ pub fn cd_sector_irq_x100(total_x100: i64) -> i64 {
     total_x100 * CD_SECTOR_IRQ_CYCLES / (period - CD_SECTOR_IRQ_CYCLES)
 }
 
+/// What the interrupts of a battle pre-stage read of `sectors` add to a
+/// frame of `total_x100` hblanks x 100 that opens `age` vsyncs after the
+/// frame that issued it, on PCSX-Redux's drive.
+///
+/// The loader's pass `4` hblanks into its frame issues the read
+/// (`FUN_8003E800`). The drive answers the three commands within `8`
+/// hblanks, and the first sector's data-ready interrupt comes
+/// [`PRESTAGE_FIRST_SECTOR_CYCLES`] on. The others come a sector time apart
+/// up to the read's end
+/// ([`PRESTAGE_READ_FIRST_CYCLES`](super::battle_prestage::PRESTAGE_READ_FIRST_CYCLES)),
+/// the last with the `CdlPause` it sends and that command's two answers. A
+/// cycle-stamped PCSX-Redux profile (`autorun_field_frame_profile.lua`) of
+/// `rugi` `P2[72]` from its film's vsync `280` reads eighteen such reads of
+/// `3` to `16` sectors on this schedule.
+///
+/// REF: FUN_800243F0, FUN_80052770, FUN_8003E800, FUN_8005DAB0, FUN_8003EF14
+pub fn prestage_read_irq_x100(total_x100: i64, sectors: u16, age: i32) -> i64 {
+    use super::battle_prestage::PRESTAGE_READ_FIRST_CYCLES;
+    use legaia_engine_field::scene_transition_actor::{READ_SECTOR_CYCLES, VSYNC_CYCLES};
+    if sectors == 0 || age < 0 {
+        return 0;
+    }
+    let n = i64::from(sectors);
+    let end = PRESTAGE_READ_FIRST_CYCLES as i64 + (n - 1) * READ_SECTOR_CYCLES as i64;
+    let opens = i64::from(age) * VSYNC_CYCLES as i64 - PRESTAGE_ISSUE_CYCLES;
+    let mut length = total_x100 * CYCLES_PER_HBLANK_X100 / 10_000;
+    let mut added = 0;
+    let mut land = |at: i64, cycles: i64| {
+        if (opens..opens + length).contains(&at) {
+            added += cycles;
+            length += cycles;
+        }
+    };
+    land(0, PRESTAGE_COMMAND_IRQ_CYCLES);
+    land(PRESTAGE_FIRST_SECTOR_CYCLES, CD_SECTOR_IRQ_CYCLES);
+    for left in (1..n - 1).rev() {
+        let at = end - PRESTAGE_PAUSE_CYCLES - left * READ_SECTOR_CYCLES as i64;
+        land(at, CD_SECTOR_IRQ_CYCLES);
+    }
+    land(end - PRESTAGE_PAUSE_CYCLES, PRESTAGE_LAST_SECTOR_IRQ_CYCLES);
+    added * 10_000 / CYCLES_PER_HBLANK_X100
+}
+
+/// How far into its frame the loader's pass issues a read.
+const PRESTAGE_ISSUE_CYCLES: i64 = 4 * CYCLES_PER_HBLANK_X100 / 100;
+/// The three command answers behind an issue (`4274`, `3621` and `2888`
+/// cycles) less the interrupt of the frame's own DMA they are taken with
+/// (`2592`).
+const PRESTAGE_COMMAND_IRQ_CYCLES: i64 = 4_274 + 3_621 + 2_888 - 2_592;
+/// From the issue to the first sector's interrupt.
+const PRESTAGE_FIRST_SECTOR_CYCLES: i64 = 217 * CYCLES_PER_HBLANK_X100 / 100;
+/// The last sector's interrupt, which sends the pause, and the pause's two
+/// answers.
+const PRESTAGE_LAST_SECTOR_IRQ_CYCLES: i64 = 4_500 + 2_773 + 2_870;
+/// From the last sector's interrupt to the read's end.
+const PRESTAGE_PAUSE_CYCLES: i64 = 6 * CYCLES_PER_HBLANK_X100 / 100;
+
 /// Fitted, not derived: the frame driver's work outside the priced passes
 /// and the pacer's measure past it (`2..6` hblanks over the ten states).
 const OTHER_HBLANKS: i64 = 4;
@@ -2751,6 +2808,10 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     } else {
         total_x100
     };
+    let total_x100 = total_x100
+        + f.prestage_read.map_or(0, |(sectors, age)| {
+            prestage_read_irq_x100(total_x100, sectors, age)
+        });
     let total_x100 = total_x100.clamp(0, FIELD_FRAME_COST_MAX * 100);
     let hb = |c: i64| (c * 100 / CYCLES_PER_HBLANK_X100) as i32;
     let parts = [
@@ -3441,6 +3502,21 @@ mod tests {
         // `11596..11718`, beside a sprite part's tick.
         let tick = TICK_SPRITE_PART_CYCLES as i32;
         assert!((9_000..=12_500).contains(&(one - tick)), "{one}");
+    }
+
+    /// `rugi` `P2[72]`'s eight-sector read, a frame every three vsyncs.
+    #[test]
+    fn a_pre_stage_read_prices_the_interrupts_a_frame_spans() {
+        let at = |age| prestage_read_irq_x100(700 * 100, 8, age) * CYCLES_PER_HBLANK_X100 / 10_000;
+        let near = |a: i64, b: i64| assert!((a - b).abs() < 25, "{a} {b}");
+        // The issuing frame: the commands and the first sector.
+        near(at(0), 8_191 + 3_771);
+        // The head's travel: nothing.
+        near(at(3), 0);
+        // Two frames across the other seven sectors and the pause; one
+        // sector lands in the wait between them, which no frame pays for.
+        near(at(10) + at(13), 5 * 3_771 + 10_143);
+        near(at(16), 0);
     }
 
     /// `koin1b` `P2[5]`'s BGM swap read: a sector interrupt of `3771`

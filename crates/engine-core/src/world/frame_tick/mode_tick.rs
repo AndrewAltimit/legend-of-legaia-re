@@ -569,8 +569,8 @@ impl World {
             None
         };
         if self.clock.display_frame_step == 1 {
-            // The score's volume fade runs a step a vblank, held frame or not.
-            self.audio.bgm_fade_vsyncs = self.audio.bgm_fade_vsyncs.saturating_sub(1);
+            // Held frame or not.
+            self.run_score_fade(1);
         }
         if let Some(step) = release_step {
             // The teardown gates (`record[+8]` active, `_DAT_8007B868`) live
