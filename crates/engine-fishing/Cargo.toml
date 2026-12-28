@@ -18,6 +18,7 @@ legaia-scene-formats.workspace = true
 legaia-tmd.workspace = true
 legaia-game-tables.workspace = true
 legaia-minigame-formats.workspace = true
+legaia-overlay-images.workspace = true
 
 [[test]]
 name = "integration"

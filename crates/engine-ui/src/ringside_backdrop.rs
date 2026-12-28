@@ -249,6 +249,7 @@ pub fn first_visit_hub_draw(
     levels: &FirstVisitLevels,
     course: i32,
     round: i32,
+    seats: crate::muscle_dome_hud::CourseCardSeats,
 ) -> FirstVisitDraw {
     use crate::muscle_dome_hud as hud;
     let mut out = FirstVisitDraw::default();
@@ -273,7 +274,7 @@ pub fn first_visit_hub_draw(
     if let Some(level) = levels.course_card {
         emit.extend(emit_order(hud::hub_screen_quads(
             table,
-            &hud::course_card_draws(course),
+            &hud::course_card_draws(course, seats),
             level,
         )));
     }
@@ -503,7 +504,7 @@ mod tests {
             title_scale: Some(0x1000),
             ..Default::default()
         };
-        let d = first_visit_hub_draw(&mut t, &levels, 1, 1);
+        let d = first_visit_hub_draw(&mut t, &levels, 1, 1, Default::default());
         assert_eq!(d.tiles.len(), 6);
         assert!(d.shade.is_some());
         assert_eq!(
@@ -533,7 +534,7 @@ mod tests {
             round_card: Some(0x40),
             ..Default::default()
         };
-        let d = first_visit_hub_draw(&mut t, &levels, 0, 3);
+        let d = first_visit_hub_draw(&mut t, &levels, 0, 3, Default::default());
         assert!(d.tiles.is_empty());
         assert!(d.shade.is_none());
         assert!(!d.hud.is_empty());

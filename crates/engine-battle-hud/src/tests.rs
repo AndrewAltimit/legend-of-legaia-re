@@ -810,7 +810,11 @@ fn a_finishers_label_keeps_the_fixed_measure_on_retails_law() {
         w.toggles.centre_finisher_label = true;
         assert_eq!(battle_move_name_measured_as(&w), None);
         w.toggles.centre_finisher_label = false;
-        assert_eq!(battle_move_name_measured_as(&w), measured, "{byte:#04x}");
+        assert_eq!(
+            battle_move_name_measured_as(&w).as_deref(),
+            measured,
+            "{byte:#04x}"
+        );
     }
 }
 

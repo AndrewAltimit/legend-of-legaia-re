@@ -98,6 +98,11 @@ pub fn battle_spell_menu_model(
         cursor: (!menu.spells.is_empty()).then_some(cursor as usize),
         description,
         level_mp,
+        tab_labels: world
+            .menu
+            .text
+            .as_ref()
+            .and_then(|t| t.spell_tab_labels.clone()),
     })
 }
 

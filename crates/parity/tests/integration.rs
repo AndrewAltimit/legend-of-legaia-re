@@ -65,6 +65,7 @@ mod mode_trace_e3;
 mod monster_drop_randomizer_runtime_e2e;
 mod opening_progression_oracle;
 mod overworld_draw_order_retail_capture_disc;
+mod pal_tables_disc;
 mod pcm_oracle;
 mod point_card_strike_real;
 mod prologue_sepia_retail_capture;

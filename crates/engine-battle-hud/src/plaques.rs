@@ -221,9 +221,7 @@ fn committed_art_byte(
 /// `0x8004BBB8..0x8004BC38`). `None` where the label is centred on its own
 /// width, which the port does for every name unless
 /// `WorldToggles::centre_finisher_label` is off.
-pub fn battle_move_name_measured_as(
-    world: &legaia_engine_core::world::World,
-) -> Option<&'static str> {
+pub fn battle_move_name_measured_as(world: &legaia_engine_core::world::World) -> Option<String> {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
     let a = world.battle_ctx.active_actor;
     if world.toggles.centre_finisher_label || usize::from(a) >= party_count(world) {
@@ -240,7 +238,11 @@ pub fn battle_move_name_measured_as(
     let art = legaia_art::ActionConstant::from_byte(b)?;
     (world.expansion_pack_art_name(a, b).is_none()
         && !legaia_art::tables::art_in_name_table(character, art))
-    .then_some(legaia_art::tables::UNLISTED_ART_LABEL_MEASURE)
+    .then(|| {
+        world
+            .unlisted_art_label_measure()
+            .unwrap_or_else(|| legaia_art::tables::UNLISTED_ART_LABEL_MEASURE.to_string())
+    })
 }
 
 /// The name label retail draws under the action (placement records 76 /
@@ -322,10 +324,13 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
             return None;
         }
         let (character, b) = committed_art_byte(world, a)?;
-        world.expansion_pack_art_name(a, b).or_else(|| {
-            let art = legaia_art::ActionConstant::from_byte(b)?;
-            legaia_art::tables::art_display_name(character, art).map(str::to_string)
-        })
+        world
+            .expansion_pack_art_name(a, b)
+            .or_else(|| world.battle_art_label(character, b))
+            .or_else(|| {
+                let art = legaia_art::ActionConstant::from_byte(b)?;
+                legaia_art::tables::art_display_name(character, art).map(str::to_string)
+            })
     } else if runs_a_spell(&actor.battle) {
         // PROT 0954's arm 9 re-opens the label on the landed outcome's name
         // (`FUN_801D8DE8(0x4C, 0)` at `0x801F7CD4`, the string at

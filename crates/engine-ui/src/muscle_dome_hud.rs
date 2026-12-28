@@ -568,7 +568,8 @@ pub const COURSE_CARD_LABEL_RECORD: i32 = 8;
 pub const COURSE_NAME_RECORD_BASE: i32 = 5;
 
 /// The **course card**: the course-name strip (record `5 + course`) at
-/// `(8, 0x78)` and record [`COURSE_CARD_LABEL_RECORD`] at `(0xB8, 0x7B)`,
+/// `(8, 0x78)` and record [`COURSE_CARD_LABEL_RECORD`] at `(0xB8, 0x7B)` on
+/// the NTSC-U disc ([`CourseCardSeats`]),
 /// each drawn as variant 1 at its seat, then variant 2 at the same seat and
 /// variant 2 again `(+8, +8)` off it - six corner-anchored draws at scale
 /// `0x1000`, in retail emit order. The level is the caller's
@@ -583,7 +584,8 @@ pub const COURSE_NAME_RECORD_BASE: i32 = 5;
 /// PORT: FUN_801d042c (PROT 0977; hub arms 4 and 5 call it, `0x801CFB78`
 /// and `0x801CFBBC`). Drawn by both play hosts through
 /// `ringside_backdrop::first_visit_hub_draw`.
-pub fn course_card_draws(course: i32) -> Vec<HubDraw> {
+pub fn course_card_draws(course: i32, seats: CourseCardSeats) -> Vec<HubDraw> {
+    let ((nx, ny), (lx, ly)) = (seats.name, seats.label);
     let name = course.wrapping_add(COURSE_NAME_RECORD_BASE);
     let label = COURSE_CARD_LABEL_RECORD;
     let seat = |sel: i32, x: i16, y: i16, call_site: u32| HubDraw {
@@ -595,13 +597,49 @@ pub fn course_card_draws(course: i32) -> Vec<HubDraw> {
         call_site,
     };
     vec![
-        seat(name | 0x400, 8, 0x78, 0x801D_0464),
-        seat(name | 0x800, 8, 0x78, 0x801D_0484),
-        seat(name | 0x800, 0x10, 0x80, 0x801D_04A4),
-        seat(label | 0x400, 0xB8, 0x7B, 0x801D_04BC),
-        seat(label | 0x800, 0xB8, 0x7B, 0x801D_04D4),
-        seat(label | 0x800, 0xC0, 0x83, 0x801D_04EC),
+        seat(name | 0x400, nx, ny, 0x801D_0464),
+        seat(name | 0x800, nx, ny, 0x801D_0484),
+        seat(name | 0x800, nx + 8, ny + 8, 0x801D_04A4),
+        seat(label | 0x400, lx, ly, 0x801D_04BC),
+        seat(label | 0x800, lx, ly, 0x801D_04D4),
+        seat(label | 0x800, lx + 8, ly + 8, 0x801D_04EC),
     ]
+}
+
+/// Where the course card's two strips sit: [`Default`] is the NTSC-U
+/// disc's, and the Spanish one, whose names are wider, moves both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CourseCardSeats {
+    /// The course-name strip's corner.
+    pub name: (i16, i16),
+    /// Record [`COURSE_CARD_LABEL_RECORD`]'s corner.
+    pub label: (i16, i16),
+}
+
+impl Default for CourseCardSeats {
+    fn default() -> Self {
+        Self {
+            name: (8, 0x78),
+            label: (0xB8, 0x7B),
+        }
+    }
+}
+
+impl CourseCardSeats {
+    /// The seats `FUN_801D042C` loads in `overlay_0977`: the `li a0` / `li
+    /// a1` of the first draw of each strip. A PAL overlay's relocation map
+    /// lays its own instructions there.
+    pub fn from_overlay(overlay_0977: &[u8]) -> Self {
+        let d = Self::default();
+        let at = |va, usa: i16| {
+            legaia_overlay_images::string_refs::addiu_constant(overlay_0977, 0x801C_E818, va)
+                .map_or(usa, |v| v as i16)
+        };
+        Self {
+            name: (at(0x801D_0430, d.name.0), at(0x801D_044C, d.name.1)),
+            label: (at(0x801D_04AC, d.label.0), at(0x801D_04B0, d.label.1)),
+        }
+    }
 }
 
 /// Brightness both [`HUB_TITLE_ART`] draws are issued at.

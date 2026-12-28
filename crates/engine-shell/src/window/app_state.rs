@@ -243,6 +243,8 @@ pub(super) struct MuscleHubAssets {
     /// Pristine parsed sprite table, cloned per frame - the retail emitters
     /// write their variant back into the shared records.
     pub(super) table: Vec<legaia_engine_ui::muscle_dome_hud::HudSprite>,
+    /// Where the course card's strips sit on this disc.
+    pub(super) seats: legaia_engine_ui::muscle_dome_hud::CourseCardSeats,
     /// GPU-resident atlas (vertically stacked `(sheet, sub-palette)` blocks).
     pub(super) atlas: legaia_engine_render::UploadedSpriteAtlas,
     /// `(still variant, atlas y offset)` of each ringside still baked into

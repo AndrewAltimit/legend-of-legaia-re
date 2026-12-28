@@ -8,8 +8,8 @@ use crate::common::{Rng, disc};
 use crate::menu_painters::{Ev, cstr, hands, pictos, rect, rig, same_text};
 use legaia_engine_ui::menu::window_painters::{ChoiceFlags, PainterSprite, list_hand_marks};
 use legaia_engine_ui::{
-    SaveMenuAtlasRects, SpriteDraw, StatusSatelliteView, TextDraw, status_satellite_draws_for_with,
-    status_satellite_icon_sprites_for,
+    STATUS_PAGER_RIGHT_DX, SaveMenuAtlasRects, SpriteDraw, StatusSatelliteView, TextDraw,
+    status_satellite_draws_for_with, status_satellite_icon_sprites_for,
 };
 use legaia_game_tables::menu_pool::MenuPoolLabels;
 
@@ -187,6 +187,7 @@ fn the_status_satellites_match() {
             pens.0,
             pens.1,
             pens.2,
+            STATUS_PAGER_RIGHT_DX,
             (0, 0),
             1,
         );

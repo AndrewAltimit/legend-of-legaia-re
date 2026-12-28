@@ -65,11 +65,16 @@ pub const OPTIONS_INK_GOLD: [f32; 4] = crate::MENU_TEXT_GOLD;
 /// Retail menu ink 5 (the teal Dual Shock sub-row labels), `(66, 222, 222)`.
 pub const OPTIONS_INK_TEAL: [f32; 4] = crate::MENU_TEXT_TEAL;
 
+/// The value column of the USA disc's settings rows. A PAL disc's own is
+/// `legaia_game_tables::menu_pool::MenuPoolLabels::options_value_dx`.
+pub const OPTIONS_VALUE_DX: i32 = 140;
+
 /// Build [`TextDraw`]s for the options screen.
 ///
 /// Retail geometry (row renderer `FUN_801d2910`, hosted by the id-48
 /// window renderer `FUN_801dcef0`, content rect `(24,40,256,148)`):
-/// cursor arrow at `x-10`, labels at `x+8`, values at `x+140`; per-row
+/// cursor arrow at `x-10`, labels at `x+8`, values at `x+value_dx`
+/// ([`OPTIONS_VALUE_DX`] on the USA disc); per-row
 /// pitch from the layout table (14 px, 20 px on separator rows). Labels
 /// draw in ink 7 (white) or ink 5 (teal), values in ink 6 (gold). While
 /// the value popup is open (cursor word bit `0x1000`) the retail renderer
@@ -91,9 +96,10 @@ pub fn options_draws_for(
     popup: Option<&OptionsPopupDraw<'_>>,
     leaving: bool,
     pen: (i32, i32),
+    value_dx: i32,
 ) -> Vec<TextDraw> {
     let edited = popup.is_some_and(|p| !p.left) || leaving;
-    let mut out = options_row_draws_for(font, rows, cursor, edited, pen);
+    let mut out = options_row_draws_for(font, rows, cursor, edited, pen, value_dx);
     if let Some(p) = popup {
         // The popup (window 47) is a window of its own, drawn over the
         // settings window, so its opaque body hides the row text under it.
@@ -138,6 +144,7 @@ pub fn options_row_draws_for(
     cursor: u8,
     edited: bool,
     pen: (i32, i32),
+    value_dx: i32,
 ) -> Vec<TextDraw> {
     let dim = |_: [f32; 4]| crate::menu_ink_color(0);
 
@@ -165,7 +172,7 @@ pub fn options_row_draws_for(
         if let Some(value) = row.value {
             out.extend(text_draws_for(
                 &font.layout_ascii(value),
-                (pen.0 + 140, y),
+                (pen.0 + value_dx, y),
                 if dimmed {
                     dim(OPTIONS_INK_GOLD)
                 } else {
@@ -631,7 +638,7 @@ mod options_window_fit_tests {
         let r = rows(11);
         let extra = options_window_extra_height(&r);
         assert_eq!(extra, 14);
-        let draws = options_draws_for(&font, &r, 10, None, false, (WIN.0, WIN.1));
+        let draws = options_draws_for(&font, &r, 10, None, false, (WIN.0, WIN.1), OPTIONS_VALUE_DX);
         assert!(!draws.is_empty());
         let bad: Vec<_> = draws
             .iter()

@@ -67,6 +67,8 @@ pub(crate) struct MuscleUi {
     /// Pristine parse of the PROT 0977 sprite table; the emitters write
     /// variants back, so every frame runs over a copy.
     sprite_table: Option<Vec<HudSprite>>,
+    /// Where the course card's strips sit on this disc.
+    seats: hud::CourseCardSeats,
     /// The hub pages' palette STP classes (whether a semi packet blends).
     palette_stp: legaia_engine_ui::ringside_backdrop::HubPaletteStp,
     /// This frame's hub screen primitives, built by
@@ -116,6 +118,10 @@ impl LegaiaRuntime {
                 Some(rounds.get(n)?.monster_id as u16)
             });
         ui.sprite_table = raw.as_deref().map(hud::parse_sprite_table);
+        ui.seats = raw
+            .as_deref()
+            .map(hud::CourseCardSeats::from_overlay)
+            .unwrap_or_default();
         if let Some((t0, t1)) = self.muscle_hub_tims() {
             self.minigame_ui.muscle.palette_stp =
                 legaia_engine_ui::ringside_backdrop::HubPaletteStp::from_tims(&t0, &t1);
@@ -163,7 +169,12 @@ impl LegaiaRuntime {
         let (Some(table), Some(host)) = (ui.sprite_table.as_ref(), self.scene_host.host()) else {
             return Vec::new();
         };
-        legaia_engine_screens::minigame_hud::muscle_hub_sprites(&host.world, table, &ui.palette_stp)
+        legaia_engine_screens::minigame_hud::muscle_hub_sprites(
+            &host.world,
+            table,
+            ui.seats,
+            &ui.palette_stp,
+        )
     }
 
     /// The ringside still variant the hub draws this frame, if any.

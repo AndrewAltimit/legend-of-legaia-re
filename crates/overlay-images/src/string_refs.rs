@@ -64,6 +64,14 @@ impl StrRef {
     }
 }
 
+/// The constant an `addiu rT, rS, imm` at `va` adds in `image`, whose byte 0
+/// sits at `base_va`: a pen offset the draw code carries, which a PAL build
+/// moves where its words are longer. `None` when another instruction is there.
+pub fn addiu_constant(image: &[u8], base_va: u32, va: u32) -> Option<i32> {
+    let w = StrRef::Word(va).address(image, base_va)?;
+    (w >> 26 == 0x09).then_some(i32::from(w as u16 as i16))
+}
+
 /// The site `table` (sorted by retail VA) names for `retail_va`.
 pub fn lookup(table: &[(u32, StrRef)], retail_va: u32) -> Option<StrRef> {
     table
@@ -109,6 +117,17 @@ mod tests {
         let mut img = vec![0u8; 0x1000];
         put(&mut img, 0x8001_0100, 0x8001_0A24);
         assert_eq!(resolve(&table, &img, BASE, 0x8001_0800), 0x8001_0A24);
+    }
+
+    #[test]
+    fn a_pen_offset_reads_off_its_instruction() {
+        let mut img = vec![0u8; 0x20];
+        put(&mut img, 0x8001_0010, 0x2687_00A8); // addiu a3,s4,0xA8
+        put(&mut img, 0x8001_0014, 0x2646_FFEA); // addiu a2,s2,-0x16
+        assert_eq!(addiu_constant(&img, BASE, 0x8001_0010), Some(0xA8));
+        assert_eq!(addiu_constant(&img, BASE, 0x8001_0014), Some(-0x16));
+        assert_eq!(addiu_constant(&img, BASE, 0x8001_0018), None);
+        assert_eq!(addiu_constant(&img, BASE, 0x8001_0020), None);
     }
 
     #[test]

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn a_won_round_raises_you_win_split_about_the_centre_with_its_line() {
     let mut c = BakaChrome::default();
-    c.raise_result(RoundResult::Win);
+    c.raise_result(RoundResult::Win, true);
     let f = c.step(&ChromeTick {
         pool_delta: 30 * 4,
         ..Default::default()
@@ -42,7 +42,7 @@ fn a_won_round_raises_you_win_split_about_the_centre_with_its_line() {
 #[test]
 fn the_round_banner_takes_the_screen_from_the_result() {
     let mut c = BakaChrome::default();
-    c.raise_result(RoundResult::Lose);
+    c.raise_result(RoundResult::Lose, true);
     c.step(&ChromeTick::default());
     assert!(!c.result_sprites().is_empty());
     let f = c.round_banner_step(0, 1);
@@ -116,15 +116,15 @@ fn the_game_over_word_stands_until_the_cabinet_retires_it() {
 #[test]
 fn draw_and_perfect_stand_alone_at_the_centre_and_lose_splits() {
     assert_eq!(
-        result_banner_spawns(RoundResult::Draw),
+        result_banner_spawns(RoundResult::Draw, true),
         vec![(0x0A, 0xA0, 0x78)]
     );
     assert_eq!(
-        result_banner_spawns(RoundResult::Perfect),
+        result_banner_spawns(RoundResult::Perfect, true),
         vec![(0x11, 0xA0, 0x78)]
     );
     assert_eq!(
-        result_banner_spawns(RoundResult::Lose),
+        result_banner_spawns(RoundResult::Lose, true),
         vec![(0x09, 0xD0, 0x78), (0x07, 0x70, 0x78)]
     );
     assert_eq!(result_xa(RoundResult::Lose).chan, 3);
@@ -697,4 +697,15 @@ fn glyph_u_wraps_like_the_byte_store() {
     assert_eq!(glyph_u(1), 24);
     assert_eq!(glyph_u(10), 240);
     assert_eq!(glyph_u(11), 8);
+}
+
+/// A disc whose WIN cell holds the whole phrase spawns it alone, centred.
+#[test]
+fn a_whole_phrase_result_stands_alone() {
+    for (r, id) in [
+        (RoundResult::Win, RESULT_WIN_SPRITE),
+        (RoundResult::Lose, RESULT_LOSE_SPRITE),
+    ] {
+        assert_eq!(result_banner_spawns(r, false), vec![(id, 0xA0, 0x78)]);
+    }
 }

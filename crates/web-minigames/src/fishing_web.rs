@@ -828,6 +828,11 @@ impl LegaiaMinigames {
                 depth: c.depth,
                 tension: c.tension,
                 gauges_visible: c.gauges_visible,
+                pens: self
+                    .fishing_captions
+                    .as_ref()
+                    .map(|t| t.pens)
+                    .unwrap_or_default(),
             }));
         }
         // A landed catch's result plate (`FUN_801D5298`), as both play hosts

@@ -315,6 +315,8 @@ pub struct BakaCabinet {
     pub(super) perfect_matches: i32,
     /// The "NEXT GAME / PAY OUT" sheet the last tick drew, if it drew one.
     pub(super) sheet: Option<[SheetCell; 5]>,
+    /// The screens' seats on this disc.
+    pub seats: legaia_minigame_formats::baka_opponents::BakaSeats,
     /// The parsed action tables, when a host installed them: the only thing
     /// the developer dump state has to dump.
     pub(super) action_tables: Vec<BakaActionSet>,
@@ -367,6 +369,7 @@ impl BakaCabinet {
             max_streak: 0,
             perfect_matches: 0,
             sheet: None,
+            seats: Default::default(),
             action_tables: Vec::new(),
         }
     }
@@ -379,10 +382,14 @@ impl BakaCabinet {
     }
 
     /// Back to the boot state ([`Self::new`]), keeping the installed action
-    /// tables.
+    /// tables and the disc's seats.
     pub fn reboot(&mut self) {
         let tables = std::mem::take(&mut self.action_tables);
-        *self = Self::new().with_action_tables(tables);
+        let seats = self.seats;
+        *self = Self {
+            seats,
+            ..Self::new().with_action_tables(tables)
+        };
     }
 
     /// Drop the cabinet straight into the duel, the way a host that owns the

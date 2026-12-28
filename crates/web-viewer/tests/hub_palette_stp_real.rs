@@ -93,7 +93,7 @@ fn hub_clut_stp_is_the_uploads_and_variant_two_passes_subtract() {
     for course in 0..3 {
         screens.push(hud::hub_screen_quads(
             &mut table.clone(),
-            &hud::course_card_draws(course),
+            &hud::course_card_draws(course, Default::default()),
             0x80,
         ));
     }

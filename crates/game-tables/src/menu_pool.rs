@@ -298,7 +298,24 @@ impl MenuLabel {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MenuPoolLabels {
     labels: std::collections::HashMap<MenuLabel, String>,
+    options_value: Option<i32>,
+    pager_right: Option<i32>,
+    /// The status page's Goods column.
+    goods_column: Option<i32>,
 }
+
+/// The instruction that seats the Options rows' value column
+/// (`addiu a3,s4,0x94` in `FUN_801D2910`, whose `s4` stands 8 px left of the
+/// window's content).
+const OPTIONS_VALUE_PEN_VA: u32 = 0x801D_2AF0;
+/// The instruction that seats the status pager's right triangle
+/// (`addiu a2,s2,0x34` in `FUN_801D30A4`, whose `s2` is the label's pen).
+const PAGER_RIGHT_PEN_VA: u32 = 0x801D_31B8;
+/// The instruction that seats the status page's Goods column
+/// (`addiu s5,s7,0x6a` in `FUN_801D33D8`).
+const GOODS_COLUMN_PEN_VA: u32 = 0x801D_3CF0;
+/// The Goods column on the NTSC-U disc and on three PAL ones.
+const GOODS_COLUMN_DX: i32 = 0x6A;
 
 impl MenuPoolLabels {
     /// Read every label. A label whose VA lies outside the image, or whose
@@ -311,7 +328,36 @@ impl MenuPoolLabels {
                 labels.insert(label, s);
             }
         }
-        Self { labels }
+        let constant = |va| {
+            legaia_overlay_images::string_refs::addiu_constant(overlay, MENU_OVERLAY_BASE_VA, va)
+        };
+        Self {
+            labels,
+            options_value: constant(OPTIONS_VALUE_PEN_VA),
+            pager_right: constant(PAGER_RIGHT_PEN_VA),
+            goods_column: constant(GOODS_COLUMN_PEN_VA),
+        }
+    }
+
+    /// The Options screen's value column, from the window's content origin:
+    /// `140` on the USA disc, further right on the PAL discs with longer row
+    /// names.
+    pub fn options_value_dx(&self) -> i32 {
+        self.options_value.unwrap_or(0x94) - 8
+    }
+
+    /// The status pager's right triangle, from the label's pen: `0x34` on the
+    /// USA disc, `0x40` on the PAL ones, whose box is wider.
+    pub fn pager_right_dx(&self) -> i32 {
+        self.pager_right.unwrap_or(0x34)
+    }
+
+    /// Whether the status page stands its six stats in one column and all
+    /// seven equipment rows in another beside it, as the Italian overlay
+    /// does for its longer item names: its one equipment column opens left
+    /// of the others' Goods column.
+    pub fn status_stacked(&self) -> bool {
+        self.goods_column.is_some_and(|x| x < GOODS_COLUMN_DX)
     }
 
     /// The label's text, `@` lead included, or `None` without the overlay.

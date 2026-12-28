@@ -73,6 +73,8 @@
 //! `PROT.DAT` (disc-gated `baka_opponents_real`). No Sony bytes are committed -
 //! the values decode from the user's disc.
 
+use legaia_overlay_images::string_refs::{self, StrRef};
+
 /// CDNAME / PROT index of the Baka Fighter overlay (`data\OTHER5`).
 pub const BAKA_OVERLAY_PROT_INDEX: usize = 976;
 
@@ -96,6 +98,38 @@ pub const PAUSE_TITLE_VA: u32 = 0x801C_E9D4;
 pub const PAUSE_QUIT_VA: u32 = 0x801C_E9DC;
 /// State `0xBF`'s third row.
 pub const PAUSE_HOW_TO_VA: u32 = 0x801C_E9E4;
+/// The `lui` / `addiu` pair that loads each of the four rows: a PAL disc
+/// keeps its longer words elsewhere.
+pub const PAUSE_ROW_REFS: [(u32, StrRef); 4] = [
+    (
+        PAUSE_CONTINUE_VA,
+        StrRef::Pair {
+            lui: 0x801D_1374,
+            lo: 0x801D_1378,
+        },
+    ),
+    (
+        PAUSE_TITLE_VA,
+        StrRef::Pair {
+            lui: 0x801D_13A4,
+            lo: 0x801D_13A8,
+        },
+    ),
+    (
+        PAUSE_QUIT_VA,
+        StrRef::Pair {
+            lui: 0x801D_150C,
+            lo: 0x801D_1510,
+        },
+    ),
+    (
+        PAUSE_HOW_TO_VA,
+        StrRef::Pair {
+            lui: 0x801D_152C,
+            lo: 0x801D_1530,
+        },
+    ),
+];
 /// The "How to Play" panel's pointer table (`FUN_801D6CBC`).
 pub const HELP_POINTER_TABLE_VA: u32 = 0x801D_7134;
 /// Its eleven lines; the last is a deliberate blank.
@@ -142,11 +176,15 @@ pub fn parse_pause_text(overlay: &[u8]) -> Option<BakaPauseText> {
             dialog_string_at(overlay, va)
         })
         .collect::<Option<Vec<_>>>()?;
+    let row = |va| {
+        let va = string_refs::resolve(&PAUSE_ROW_REFS, overlay, BAKA_OVERLAY_BASE_VA, va);
+        dialog_string_at(overlay, va)
+    };
     let text = BakaPauseText {
-        continue_row: dialog_string_at(overlay, PAUSE_CONTINUE_VA)?,
-        title_row: dialog_string_at(overlay, PAUSE_TITLE_VA)?,
-        quit_row: dialog_string_at(overlay, PAUSE_QUIT_VA)?,
-        how_to_row: dialog_string_at(overlay, PAUSE_HOW_TO_VA)?,
+        continue_row: row(PAUSE_CONTINUE_VA)?,
+        title_row: row(PAUSE_TITLE_VA)?,
+        quit_row: row(PAUSE_QUIT_VA)?,
+        how_to_row: row(PAUSE_HOW_TO_VA)?,
         help,
     };
     // A mis-based image reads bytes, not text: every row has to say something.
@@ -840,6 +878,69 @@ impl BakaBlitRect {
     /// The rect's fixed size - the same `(w, h)` for every record.
     pub const fn size(&self) -> (u16, u16) {
         (BLIT_RECT_W, BLIT_RECT_H)
+    }
+}
+
+/// Where the overlay's draw code seats the pieces a PAL build moves for its
+/// longer words. [`Default`] is the NTSC-U disc's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BakaSeats {
+    /// Where each side's combo digits start (`FUN_801D2AFC`, `li a2`).
+    pub combo_x: [i16; 2],
+    /// The width less one of the "HIT!" cell beside them, on the screen and
+    /// on the art page: `0x1F`, or `0x3F` for a PAL word.
+    pub hit_span: u8,
+    /// The tally's label seats (`FUN_801D239C`): the match bonus, combo and
+    /// vital rows, then the coin row's two cells and the total coins'.
+    pub tally: [i32; 7],
+    /// The "NEXT GAME / PAY OUT" sheet's left arrow, right arrow and two
+    /// labels (`0x801D0C38..0x801D0C8C`).
+    pub sheet: [i32; 4],
+    /// Whether a won or lost round's banner is "YOU" and a second word
+    /// (`FUN_801D3468`), or one cell with the whole phrase.
+    pub result_two_words: bool,
+}
+
+impl Default for BakaSeats {
+    fn default() -> Self {
+        Self {
+            combo_x: [0x30, 0x100],
+            hit_span: 0x1F,
+            tally: [0x60, 0x5E, 0x5B, 0x58, 0x88, 0x5D, 0x88],
+            sheet: [0x94, 0xAC, 0x4C, 0x100],
+            result_two_words: true,
+        }
+    }
+}
+
+impl BakaSeats {
+    /// Read the seats off the `li` instructions of the as-loaded overlay.
+    /// The PAL build holds the "HIT!" span in a `li` of its own, which its
+    /// relocation map lays over the NTSC-U `0x801D2F38`.
+    pub fn from_overlay(overlay: &[u8]) -> Self {
+        const TALLY: [u32; 7] = [
+            0x801D_23DC,
+            0x801D_2414,
+            0x801D_2440,
+            0x801D_246C,
+            0x801D_2498,
+            0x801D_24C0,
+            0x801D_24E8,
+        ];
+        const SHEET: [u32; 4] = [0x801D_0C38, 0x801D_0C54, 0x801D_0C74, 0x801D_0C8C];
+        let d = Self::default();
+        let at = |va| string_refs::addiu_constant(overlay, BAKA_OVERLAY_BASE_VA, va);
+        Self {
+            combo_x: [
+                d.combo_x[0],
+                at(0x801D_2E3C).map_or(d.combo_x[1], |v| v as i16),
+            ],
+            hit_span: at(0x801D_2F38).map_or(d.hit_span, |v| v as u8),
+            tally: std::array::from_fn(|i| at(TALLY[i]).unwrap_or(d.tally[i])),
+            sheet: std::array::from_fn(|i| at(SHEET[i]).unwrap_or(d.sheet[i])),
+            // The shift that parts the two words.
+            result_two_words: at(0x801D_3910).is_some(),
+        }
     }
 }
 

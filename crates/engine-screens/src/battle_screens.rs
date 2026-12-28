@@ -1819,6 +1819,7 @@ fn timed_fight_strip_text(world: &World, font: &legaia_font::Font) -> Option<Vec
         font,
         &legaia_engine_ui::TimedFightStripView {
             label: &strip.label,
+            pens: strip.pens,
             turns_left: strip.turns_left,
             hp_left: strip.hp_left,
         },
@@ -1858,6 +1859,7 @@ fn with_battle_result_windows<T: Default>(
         subject: banner.subject,
         slide: banner.slide,
         victory: world.tables.victory_text.as_ref(),
+        figures: banner.figures,
     };
     let windows = legaia_engine_ui::battle_spoils_windows(&view);
     f(&windows, Some(&view), origin, scale)

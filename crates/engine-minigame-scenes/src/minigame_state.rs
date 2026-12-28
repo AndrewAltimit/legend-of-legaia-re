@@ -560,6 +560,8 @@ pub struct FishingCaptionText {
     /// plate draws (`FUN_801D5298` -> `FUN_801D73B8`). Empty until
     /// [`Self::with_species_names`] resolves them.
     pub species_names: Vec<String>,
+    /// The catch HUD's columns on this disc.
+    pub pens: legaia_minigame_formats::fishing_captions::CatchHudPens,
 }
 
 impl FishingCaptionText {
@@ -580,6 +582,7 @@ impl FishingCaptionText {
             lures_left: glyphs(&raw.lures_left),
             suffix: glyphs(&raw.suffix),
             species_names: Vec::new(),
+            pens: raw.pens,
         }
     }
 

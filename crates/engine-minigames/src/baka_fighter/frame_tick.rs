@@ -597,7 +597,8 @@ impl BakaFight {
         ) else {
             return;
         };
-        self.chrome.raise_result(result);
+        self.chrome
+            .raise_result(result, self.cabinet.seats.result_two_words);
         self.result_latch = true;
     }
 

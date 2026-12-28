@@ -692,6 +692,7 @@ fn status_page_draws(
         skills: snap.skills.len(),
         hand_row: list.and_then(|l| window_row(l.cursor, l.scroll)),
         latched_row: list.and_then(|l| l.latched.and_then(|r| window_row(r, l.scroll))),
+        stacked: ctx.rects.table().is_some_and(|t| t.labels.status_stacked()),
     };
     pause_screen_draws(
         ctx,

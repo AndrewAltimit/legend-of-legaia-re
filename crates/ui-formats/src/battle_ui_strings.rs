@@ -441,7 +441,12 @@ pub struct BattleUiStrings {
     labels: std::collections::BTreeMap<BattleUiLabel, String>,
     raseru: Vec<String>,
     whole_side: [Option<WholeSideLabel>; 2],
+    timed_strip_pens: Option<[i32; 2]>,
 }
+
+/// The instructions of `FUN_801D0748` that seat the timed fight's two numbers
+/// (`li a3,0x68` and `li a3,0xD2`).
+const TIMED_STRIP_PEN_VAS: [u32; 2] = [0x801D_0FE4, 0x801D_100C];
 
 /// Base of the battle placement records in `SCUS_942.54`, `0x18` bytes each.
 const PLACEMENT_RECORDS_VA: u32 = 0x8007_6C10;
@@ -526,6 +531,10 @@ impl BattleUiStrings {
                 self.labels.insert(label, s);
             }
         }
+        let pen = |va| string_refs::addiu_constant(bytes, base_va, va);
+        self.timed_strip_pens = pen(TIMED_STRIP_PEN_VAS[0])
+            .zip(pen(TIMED_STRIP_PEN_VAS[1]))
+            .map(|(a, b)| [a, b]);
         // The Ra-Seru command labels are one 10-byte-stride run, not separate
         // pointers - index 0 is the empty slot, 4 the `-` placeholder.
         self.raseru.clear();
@@ -554,6 +563,9 @@ impl BattleUiStrings {
         for (label, text) in &other.labels {
             self.labels.insert(*label, text.clone());
         }
+        if other.timed_strip_pens.is_some() {
+            self.timed_strip_pens = other.timed_strip_pens;
+        }
         if !other.raseru.is_empty() {
             self.raseru = other.raseru.clone();
         }
@@ -564,6 +576,12 @@ impl BattleUiStrings {
         let mut out = Self::from_scus(scus);
         out.merge_overlay(overlay_0898, base_va);
         out
+    }
+
+    /// The timed fight strip's two number columns, `0x68` and `0xD2` on every
+    /// disc but the Spanish one, whose words are longer.
+    pub fn timed_strip_pens(&self) -> [i32; 2] {
+        self.timed_strip_pens.unwrap_or([0x68, 0xD2])
     }
 
     /// One label, if this image carried it.

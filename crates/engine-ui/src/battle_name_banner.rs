@@ -73,7 +73,7 @@ pub const BANNER_CENTER_X: i32 = 0xA0;
 /// measured name on [`BANNER_CENTER_X`]; a module line takes its module's
 /// own constant (`0xA6` / `0xAC` for ten spell names) or a typed-in X
 /// (`engine-cast::cast_module_camera::module_caption_pen`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LabelPen {
     /// `centre - width / 2`.
     Centred(i32),
@@ -81,7 +81,7 @@ pub enum LabelPen {
     At(i32),
     /// Centred on the width of another string: a finisher's label on retail's
     /// law (`legaia_art::tables::UNLISTED_ART_LABEL_MEASURE`).
-    MeasuredAs(&'static str),
+    MeasuredAs(String),
 }
 
 impl Default for LabelPen {

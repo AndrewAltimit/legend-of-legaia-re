@@ -298,6 +298,7 @@ pub struct MuscleHubQuads {
 pub fn muscle_hub_quads(
     world: &legaia_engine_core::world::World,
     table: &[legaia_engine_ui::muscle_dome_hud::HudSprite],
+    seats: legaia_engine_ui::muscle_dome_hud::CourseCardSeats,
 ) -> MuscleHubQuads {
     use legaia_engine_ui::muscle_dome_hud as hud;
     use legaia_engine_ui::ringside_backdrop as rb;
@@ -325,7 +326,7 @@ pub fn muscle_hub_quads(
                 .muscle_contest
                 .as_ref()
                 .map_or((0, 1), |c| (c.course() as i32, c.round() as i32 + 1));
-            let d = rb::first_visit_hub_draw(&mut table, &levels, course, round);
+            let d = rb::first_visit_hub_draw(&mut table, &levels, course, round, seats);
             quads.extend(d.tiles);
             shade = d.shade.map(|sh| (quads.len(), sh));
             quads.extend(d.hud);
@@ -460,6 +461,7 @@ pub enum HubDither {
 pub fn muscle_hub_sprites(
     world: &legaia_engine_core::world::World,
     table: &[legaia_engine_ui::muscle_dome_hud::HudSprite],
+    seats: legaia_engine_ui::muscle_dome_hud::CourseCardSeats,
     stp: &legaia_engine_ui::ringside_backdrop::HubPaletteStp,
 ) -> Vec<HubSprite> {
     use legaia_engine_ui::ringside_backdrop as rb;
@@ -467,7 +469,7 @@ pub fn muscle_hub_sprites(
         quads,
         shade,
         in_dome,
-    } = muscle_hub_quads(world, table);
+    } = muscle_hub_quads(world, table, seats);
     let mut out = Vec::new();
     let still = world.minigames.muscle_hub.reentry.as_ref().and_then(|h| {
         let level = h.frame().backdrop;

@@ -50,6 +50,35 @@ pub struct ItemDetailTables {
     pub templates: [Vec<u8>; 8],
     /// ATK, UDF, INT, LDF.
     pub stat_labels: [String; 4],
+    /// The stat line's pens off the printer's code, `None` where it was not
+    /// read ([`DetailPens`]).
+    pub pens: Option<DetailPens>,
+}
+
+/// The stat line's label and value offsets that a PAL build moves for its
+/// three-letter names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DetailPens {
+    /// The left pair's label (`addiu a3,s4,0xC`, `0x80033B04`).
+    pub left_label: i32,
+    /// The left pair's value (`addiu s3,s4,0x34`, `0x80033B18`).
+    pub left_value: i32,
+    /// The right pair's label (`addiu a3,s4,0x50`, `0x800339C8`).
+    pub right_label: i32,
+    /// The INT label beside a helmet's UDF (`addiu a3,s4,0x56`,
+    /// `0x80033C30`).
+    pub int_label: i32,
+}
+
+impl Default for DetailPens {
+    fn default() -> Self {
+        Self {
+            left_label: 0x0C,
+            left_value: 0x34,
+            right_label: 0x50,
+            int_label: 0x56,
+        }
+    }
 }
 
 /// One label / value pair of the stat line, offsets from the printer's pen.
@@ -134,19 +163,20 @@ pub fn item_detail_line(t: &ItemDetailTables, id: u8) -> ItemDetailLine {
         value,
     };
     // `0x800339B0..`: weapon prints one pair to the right, the rest two.
+    let p = t.pens.unwrap_or_default();
     let stats = match class {
-        0 => vec![stat(LABEL_ATK, 0x50, 0x78, equip[1])],
+        0 => vec![stat(LABEL_ATK, p.right_label, 0x78, equip[1])],
         1 => vec![
-            stat(LABEL_UDF, 0x0C, 0x34, equip[2]),
-            stat(LABEL_INT, 0x56, 0x78, equip[0]),
+            stat(LABEL_UDF, p.left_label, p.left_value, equip[2]),
+            stat(LABEL_INT, p.int_label, 0x78, equip[0]),
         ],
         3 => vec![
-            stat(LABEL_ATK, 0x0C, 0x34, equip[1]),
-            stat(LABEL_LDF, 0x50, 0x78, equip[3]),
+            stat(LABEL_ATK, p.left_label, p.left_value, equip[1]),
+            stat(LABEL_LDF, p.right_label, 0x78, equip[3]),
         ],
         _ => vec![
-            stat(LABEL_UDF, 0x0C, 0x34, equip[2]),
-            stat(LABEL_LDF, 0x50, 0x78, equip[3]),
+            stat(LABEL_UDF, p.left_label, p.left_value, equip[2]),
+            stat(LABEL_LDF, p.right_label, 0x78, equip[3]),
         ],
     };
     ItemDetailLine { text, stats }
@@ -234,6 +264,21 @@ impl ItemDetailTables {
                 .map(char::from)
                 .collect();
         }
+        let pen = |va: u32| {
+            legaia_overlay_images::string_refs::addiu_constant(
+                scus.get(exe_off(scus, va)?..)?,
+                va,
+                va,
+            )
+        };
+        t.pens = (|| {
+            Some(DetailPens {
+                left_label: pen(0x8003_3B04)?,
+                left_value: pen(0x8003_3B18)?,
+                right_label: pen(0x8003_39C8)?,
+                int_label: pen(0x8003_3C30)?,
+            })
+        })();
         Some(t)
     }
 }

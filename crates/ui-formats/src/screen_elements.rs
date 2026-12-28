@@ -49,6 +49,8 @@
 //! plaque parks at `y = -24` (above the screen) and lives at `y = 14`, while a
 //! parked command chip stores the reverse.
 
+use legaia_overlay_images::string_refs::StrRef;
+
 /// RAM address of the table's record 0.
 pub const TABLE_VA: u32 = 0x8007_6C10;
 /// Bytes per record.
@@ -124,12 +126,27 @@ pub fn payload_string(scus: &[u8], index: usize) -> Option<Vec<u8>> {
 /// third line, under `... won the battle!` and the `Gained ...` row.
 pub const DROP_LINE_PTR_VA: u32 = 0x8007_B69C;
 
+/// The instruction of `FUN_8004E568` that loads the word at
+/// [`DROP_LINE_PTR_VA`].
+const DROP_LINE_LOAD_VA: u32 = 0x8004_F5C8;
+
 /// The drop line template [`DROP_LINE_PTR_VA`] points at, raw MES bytes
 /// (escape operands kept, as in [`payload_string`]).
+///
+/// The German build has no such word: its code forms the address with a
+/// `lui` / `addiu` pair, which its map lays over the load of the word
+/// (`lw a0,0x384(gp)`, [`DROP_LINE_LOAD_VA`]).
 pub fn drop_line_template(scus: &[u8]) -> Option<Vec<u8>> {
     let map = ExeMap::parse(scus)?;
-    let o = map.off(DROP_LINE_PTR_VA)?;
-    let va = u32::from_le_bytes(scus.get(o..o + 4)?.try_into().ok()?);
+    let head = map.off(DROP_LINE_PTR_VA)?;
+    let base = DROP_LINE_PTR_VA.checked_sub(head as u32)?;
+    let pair = StrRef::Pair {
+        lui: DROP_LINE_LOAD_VA,
+        lo: DROP_LINE_LOAD_VA + 4,
+    };
+    let va = pair
+        .address(scus, base)
+        .or_else(|| StrRef::Word(DROP_LINE_PTR_VA).address(scus, base))?;
     mes_string_at(scus, &map, va)
 }
 

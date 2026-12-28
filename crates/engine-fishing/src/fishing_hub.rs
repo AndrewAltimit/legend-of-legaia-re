@@ -39,6 +39,7 @@
 //! carries a string.
 
 use crate::fishing::{FishingMenu, RodLureSelect, help_panel_layout};
+use legaia_overlay_images::string_refs::{self, StrRef};
 
 /// Load base of the fishing overlay (PROT 0972), slot A.
 pub const FISHING_OVERLAY_BASE: u32 = 0x801C_E818;
@@ -113,6 +114,9 @@ pub struct FishingHubText {
     /// label, the confirm's question, Yes, No, and the prize list's points
     /// label); empty when the image does not hold them.
     pub prize: [Vec<u8>; 5],
+    /// The width the menu's panel is drawn at (`li a2` at `0x801D05F4`): a
+    /// PAL build's is wider than [`MENU_PANEL`]'s, which `None` stands for.
+    pub menu_width: Option<i16>,
 }
 
 /// The exchange's strings: the quantity picker's label (`addiu
@@ -135,6 +139,111 @@ pub const MENU_PANEL: (i16, i16, i16, i16) = (0xA0, 0x50, 0x68, 0x50);
 /// The tackle list's panel, `FUN_801D74B0(s1 + 0x20, 0x48, 0x8F, 0x60)` with
 /// `s1 = 0xB0` (`0x801D1388..0x801D1398`).
 pub const TACKLE_PANEL: (i16, i16, i16, i16) = (0xD0, 0x48, 0x8F, 0x60);
+
+/// The `lui` / `addiu` pair that loads each string above, by retail VA. The
+/// four PAL discs keep the strings elsewhere; their code names the place
+/// ([`legaia_overlay_images::string_refs`]).
+pub const TEXT_REFS: [(u32, StrRef); 13] = [
+    (
+        0x801C_EBBC,
+        StrRef::Pair {
+            lui: 0x801D_0098,
+            lo: 0x801D_009C,
+        },
+    ),
+    (
+        0x801C_EF04,
+        StrRef::Pair {
+            lui: 0x801D_052C,
+            lo: 0x801D_0534,
+        },
+    ),
+    (
+        0x801C_EF18,
+        StrRef::Pair {
+            lui: 0x801D_0550,
+            lo: 0x801D_0554,
+        },
+    ),
+    (
+        0x801C_EF24,
+        StrRef::Pair {
+            lui: 0x801D_0570,
+            lo: 0x801D_0574,
+        },
+    ),
+    (
+        0x801C_EF34,
+        StrRef::Pair {
+            lui: 0x801D_0590,
+            lo: 0x801D_0594,
+        },
+    ),
+    (
+        0x801C_EF44,
+        StrRef::Pair {
+            lui: 0x801D_05B0,
+            lo: 0x801D_05B4,
+        },
+    ),
+    (
+        0x801C_EF6C,
+        StrRef::Pair {
+            lui: 0x801D_072C,
+            lo: 0x801D_0730,
+        },
+    ),
+    (
+        0x801C_EF7C,
+        StrRef::Pair {
+            lui: 0x801D_075C,
+            lo: 0x801D_0760,
+        },
+    ),
+    (
+        0x801C_EF80,
+        StrRef::Pair {
+            lui: 0x801D_077C,
+            lo: 0x801D_0780,
+        },
+    ),
+    (
+        0x801C_EF88,
+        StrRef::Pair {
+            lui: 0x801D_0B74,
+            lo: 0x801D_0B78,
+        },
+    ),
+    (
+        0x801C_EF9C,
+        StrRef::Pair {
+            lui: 0x801D_0E78,
+            lo: 0x801D_0E7C,
+        },
+    ),
+    (
+        0x801C_F048,
+        StrRef::Pair {
+            lui: 0x801D_731C,
+            lo: 0x801D_7324,
+        },
+    ),
+    (
+        0x801C_F050,
+        StrRef::Pair {
+            lui: 0x801D_7370,
+            lo: 0x801D_7374,
+        },
+    ),
+];
+
+/// The string retail keeps at `va`, where `image` keeps it.
+fn text_at(image: &[u8], va: u32) -> Option<Vec<u8>> {
+    c_string_at(
+        image,
+        string_refs::resolve(&TEXT_REFS, image, FISHING_OVERLAY_BASE, va),
+    )
+}
 
 /// The NUL-terminated string at `va` in an image loaded at
 /// [`FISHING_OVERLAY_BASE`], or `None` when `va` is outside the image or the
@@ -171,7 +280,7 @@ impl FishingHubText {
     pub fn from_overlay(image: &[u8]) -> Option<Self> {
         let menu_rows = MENU_ROW_VAS
             .iter()
-            .map(|&va| c_string_at(image, va))
+            .map(|&va| text_at(image, va))
             .collect::<Option<Vec<_>>>()?;
         if menu_rows.iter().any(Vec::is_empty) {
             return None;
@@ -186,15 +295,17 @@ impl FishingHubText {
             }
         }
         let footers = [
-            c_string_at(image, HELP_FOOTER_VAS[0])?,
-            c_string_at(image, HELP_FOOTER_VAS[1])?,
+            text_at(image, HELP_FOOTER_VAS[0])?,
+            text_at(image, HELP_FOOTER_VAS[1])?,
         ];
         Some(Self {
             menu_rows,
             help,
             footers,
-            no_lure: c_string_at(image, NO_LURE_LINE_VA).unwrap_or_default(),
-            prize: PRIZE_TEXT_VAS.map(|va| c_string_at(image, va).unwrap_or_default()),
+            no_lure: text_at(image, NO_LURE_LINE_VA).unwrap_or_default(),
+            prize: PRIZE_TEXT_VAS.map(|va| text_at(image, va).unwrap_or_default()),
+            menu_width: string_refs::addiu_constant(image, FISHING_OVERLAY_BASE, 0x801D_05F4)
+                .map(|w| w as i16),
         })
     }
 }
@@ -395,9 +506,11 @@ impl FishingHub {
                 out.push(HubLine::cursor(x, y));
             }
         };
+        let (px, py, pw, ph) = MENU_PANEL;
+        let menu_panel = (px, py, text.menu_width.unwrap_or(pw), ph);
         let menu_layer = |layers: &mut Vec<HubLayer>, out: &mut Vec<HubLine>| {
             layers.push(HubLayer {
-                panel: Some(MENU_PANEL),
+                panel: Some(menu_panel),
                 frame: None,
                 lines: std::mem::take(out),
             });

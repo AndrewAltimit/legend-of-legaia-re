@@ -177,7 +177,14 @@ const SKILLS_COMPACT_EFFECT_X: i32 = 0x7C;
 /// (four armaments, then the Goods), off the window's pen: the armaments
 /// stack on the left, retail's three Goods beside the lower three. A fourth
 /// takes the free row above them; five close up to stand in the same band.
-fn equip_grid_cell(slot: usize, rows: usize) -> (i32, i32) {
+fn equip_grid_cell(slot: usize, rows: usize, stacked: bool) -> (i32, i32) {
+    if stacked {
+        // The Italian overlay's one column beside the stats
+        // (`0x801D4B74..0x801D4DEC`): retail's seven rows, and room for no
+        // more at that pitch above the experience rows.
+        let step = if rows <= 7 { 0x0d } else { 0x5b / rows as i32 };
+        return (0x62, 0x42 + slot as i32 * step);
+    }
     if slot < 4 {
         return (0, 0x6d + slot as i32 * 0x0d);
     }
@@ -717,6 +724,7 @@ pub fn status_screen_draws_for_with(
         str_at(&mut out, &ap, wx + 0x40, wy + 0x2d, dim);
     }
 
+    let stacked = labels.is_some_and(|l| l.status_stacked());
     // Derived-stat 3x2 grid: rows at WY+0x42/+0x4f/+0x5c. Left column
     // label +0 / live value (3-digit field) +0x28 / "(" +0x40 / growth
     // (3-digit field) +0x48 / ")" +0x60; right column shifts the same
@@ -725,8 +733,12 @@ pub fn status_screen_draws_for_with(
     // `stat_rows` order: left column rows 0..3, right column rows 3..6
     // (ATK/UDF/LDF | SPD/INT/AGL).
     for (i, sr) in panel.stat_rows.iter().take(6).enumerate() {
-        let row_y = wy + 0x42 + (i % 3) as i32 * 0x0d;
-        let (lx, vx, px) = if i < 3 {
+        // The Italian overlay's rows run down one column, 0x10 closer to
+        // their labels (`0x801D47E4..0x801D4B6C`).
+        let row_y = wy + 0x42 + if stacked { i } else { i % 3 } as i32 * 0x0d;
+        let (lx, vx, px) = if stacked {
+            (wx, wx + 0x18, wx + 0x30)
+        } else if i < 3 {
             (wx, wx + 0x28, wx + 0x40)
         } else {
             (wx + 0x74, wx + 0x9c, wx + 0xb4)
@@ -754,7 +766,7 @@ pub fn status_screen_draws_for_with(
     // position.
     let rows = panel.equip_rows.len();
     for (slot, (label, item)) in panel.equip_rows.iter().enumerate() {
-        let (dx, dy) = equip_grid_cell(slot, rows);
+        let (dx, dy) = equip_grid_cell(slot, rows, stacked);
         let (icon_x, y) = (wx + dx, wy + dy);
         let _ = label;
         if label_icons {
@@ -883,7 +895,7 @@ pub fn status_icon_sprites_for(
     .take(rows)
     .enumerate()
     {
-        let (dx, dy) = equip_grid_cell(slot, rows);
+        let (dx, dy) = equip_grid_cell(slot, rows, page_view.stacked);
         push(src, wx + dx, wy + dy);
     }
 
@@ -915,6 +927,9 @@ pub struct StatusIconPage {
     /// The Magic list's latched row within the window, marked by a second
     /// hand three pixels up (`0x801D42BC`).
     pub latched_row: Option<usize>,
+    /// The Condition page stands its equipment in one column
+    /// (`MenuPoolLabels::status_stacked`).
+    pub stacked: bool,
 }
 
 impl Default for StatusIconPage {
@@ -926,6 +941,7 @@ impl Default for StatusIconPage {
             skills: 0,
             hand_row: None,
             latched_row: None,
+            stacked: false,
         }
     }
 }
@@ -1234,6 +1250,10 @@ pub fn status_satellite_draws_for_with(
     out
 }
 
+/// The status pager's right triangle past the label's pen on the USA disc
+/// (`legaia_game_tables::menu_pool::MenuPoolLabels::pager_right_dx`).
+pub const STATUS_PAGER_RIGHT_DX: i32 = 0x34;
+
 /// Build the status-screen satellite-window UI-icon [`SpriteDraw`]s from
 /// the system-UI atlas: the party-list pointing-hand cursor, the
 /// "Condition" pager triangles, the summary window's LV label and the
@@ -1258,6 +1278,7 @@ pub fn status_satellite_icon_sprites_for(
     list_pen: (i32, i32),
     condition_pen: (i32, i32),
     summary_pen: (i32, i32),
+    pager_right_dx: i32,
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
@@ -1284,8 +1305,8 @@ pub fn status_satellite_icon_sprites_for(
         list_pen.0 - 0x0c,
         list_pen.1 + cursor as i32 * LIST_PITCH,
     );
-    // Pager triangles (FUN_801D30A4: kinds 2/3 at WX-0x10 / WX+0x3A,
-    // both at WY-2).
+    // Pager triangles (FUN_801D30A4: kinds 2/3 at WX-0x10 / WX+0x3A, the
+    // right one `pager_right_dx` past the label's pen, both at WY-2).
     push(
         rects.pager_left,
         condition_pen.0 - 0x10,
@@ -1293,7 +1314,7 @@ pub fn status_satellite_icon_sprites_for(
     );
     push(
         rects.pager_right,
-        condition_pen.0 + 0x3a,
+        condition_pen.0 + 6 + pager_right_dx,
         condition_pen.1 - 2,
     );
     // Summary LV label icon (ICO code 0x0a at (+0x1c, +0xf)).
@@ -1320,7 +1341,7 @@ mod goods_rows_tests {
         const INK: i32 = 11;
         for goods in 0..=5usize {
             let rows = 4 + goods;
-            let cells: Vec<_> = (0..rows).map(|s| equip_grid_cell(s, rows)).collect();
+            let cells: Vec<_> = (0..rows).map(|s| equip_grid_cell(s, rows, false)).collect();
             for c in &cells {
                 assert!(c.1 >= 0x5c + INK && c.1 + INK <= 0xa5, "{goods}: {c:?}");
             }
@@ -1338,7 +1359,9 @@ mod goods_rows_tests {
             }
         }
         assert_eq!(
-            (4..7).map(|s| equip_grid_cell(s, 7)).collect::<Vec<_>>(),
+            (4..7)
+                .map(|s| equip_grid_cell(s, 7, false))
+                .collect::<Vec<_>>(),
             [(0x6a, 0x7a), (0x6a, 0x87), (0x6a, 0x94)]
         );
         assert_eq!(skills_rows(3), (0x13, 0x3B, None));

@@ -257,13 +257,17 @@ pub fn result_xa(r: RoundResult) -> XaCue {
 /// shift it right by [`RESULT_WORD_SHIFT`] (stored in the delay slot of the
 /// next spawn's `jal`), then spawn "YOU" and shift it left by the same: WIN /
 /// LOSE at `0xD0`, YOU at `0x70`. DRAW and PERFECT!! stand alone at the
-/// centre.
+/// centre. The German and Spanish overlays spawn WIN and LOSE alone too, since
+/// those cells hold the whole phrase and the "YOU" one another word: `two_words`
+/// is false there (`BakaSeats::result_two_words`).
 ///
 /// PORT: FUN_801d3468 (`0x801D3864..0x801D39F0`, the round-result banner tail)
-pub fn result_banner_spawns(r: RoundResult) -> Vec<(u16, i16, i16)> {
+pub fn result_banner_spawns(r: RoundResult, two_words: bool) -> Vec<(u16, i16, i16)> {
     let c = crate::baka_fighter::center_effect_spawn(0);
     let (x, y) = (c.x, c.y);
     match r {
+        RoundResult::Win if !two_words => vec![(RESULT_WIN_SPRITE, x, y)],
+        RoundResult::Lose if !two_words => vec![(RESULT_LOSE_SPRITE, x, y)],
         RoundResult::Win => vec![
             (RESULT_WIN_SPRITE, x + RESULT_WORD_SHIFT, y),
             (RESULT_YOU_SPRITE, x - RESULT_WORD_SHIFT, y),

@@ -577,6 +577,7 @@ fn consumer_renders_every_catch_hud_item_including_the_gauges() {
         depth: 0x400,
         tension: 0x600,
         gauges_visible: true,
+        pens: Default::default(),
     });
     for item in &items {
         let one = fishing_hud_draws_for(&font, &[*item], &caps, &atlas, (0, 0));

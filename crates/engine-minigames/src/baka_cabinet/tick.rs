@@ -695,7 +695,7 @@ impl BakaCabinet {
                 f.cues.push(crate::baka_fighter::BAKA_CUE_CURSOR);
             }
             // The sheet, on the cursor this frame left (`0x801D0C10..0x801D0D24`).
-            self.sheet = Some(choice_sheet(self.menu_cursor, self.blink));
+            self.sheet = Some(choice_sheet(self.menu_cursor, self.blink, self.seats.sheet));
             // Its two bands (`0x801D0D44..0x801D0D74`).
             f.blackouts = vec![([0, 0, 0x140, 0x3C], 0x14), ([0, 0xB4, 0x140, 0x3C], 0x14)];
             if edge & CABINET_CONFIRM != 0 {

@@ -692,6 +692,7 @@ impl BakaFight {
     /// accumulate. Without them every [`baka_round_score`] lookup misses and
     /// the rows stay empty.
     pub fn with_score_tables(mut self, tables: BakaScoreTables) -> Self {
+        self.cabinet.seats = tables.seats;
         self.score_tables = Some(tables);
         self
     }

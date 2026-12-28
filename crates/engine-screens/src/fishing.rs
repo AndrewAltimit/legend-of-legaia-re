@@ -88,6 +88,12 @@ pub fn fishing_hud_items(world: &World, banners: &[HudDraw], side: i32) -> Vec<H
                 depth: c.depth,
                 tension: c.tension,
                 gauges_visible: c.gauges_visible,
+                pens: world
+                    .minigames
+                    .fishing_captions
+                    .as_ref()
+                    .map(|t| t.pens)
+                    .unwrap_or_default(),
             },
         ));
     }

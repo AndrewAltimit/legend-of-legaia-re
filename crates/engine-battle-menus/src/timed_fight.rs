@@ -95,6 +95,8 @@ pub fn hp_left_percent(hp: u16, max_hp: u16) -> u32 {
 pub struct TimedFightStrip {
     /// The format string off the user's PROT 0898 (the two field labels).
     pub label: String,
+    /// The two numbers' columns inside the strip, off the same image.
+    pub pens: [i32; 2],
     /// `4 - ctx[+0x28A]`, floored.
     pub turns_left: u32,
     /// The first monster seat's HP percentage.

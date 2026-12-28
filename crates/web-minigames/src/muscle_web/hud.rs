@@ -534,7 +534,13 @@ impl LegaiaMinigames {
             course_card: f.course_card,
             round_card: f.round_card,
         };
-        let d = rb::first_visit_hub_draw(&mut table, &levels, course, round);
+        let d = rb::first_visit_hub_draw(
+            &mut table,
+            &levels,
+            course,
+            round,
+            hud::CourseCardSeats::from_overlay(raw),
+        );
         let stp = self
             .hud_hub_tims()
             .map(|(t0, t1)| rb::HubPaletteStp::from_tims(&t0, &t1))

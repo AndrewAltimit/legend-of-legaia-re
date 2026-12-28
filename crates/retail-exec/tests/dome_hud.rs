@@ -252,7 +252,11 @@ fn the_round_banner_and_the_course_card_match() {
         cpu.mem.wr32(CARD_LEVEL, brightness as u32);
         let mut port_table = table(&mut cpu);
         call(&mut cpu, COURSE_CARD, &[], &[]);
-        let q = hub_screen_quads(&mut port_table, &course_card_draws(course), brightness);
+        let q = hub_screen_quads(
+            &mut port_table,
+            &course_card_draws(course, Default::default()),
+            brightness,
+        );
         same(
             &mut cpu,
             &q,
