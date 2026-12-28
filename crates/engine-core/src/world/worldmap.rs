@@ -142,9 +142,7 @@ impl World {
         // Move the player first, then auto-engage any portal the player just
         // walked onto (sets its SM to Transitioning), so the entity SM step
         // below fires the portal's transition the *same* tick.
-        let before_walk = self.fog_player_world_pos();
         self.step_world_map_locomotion();
-        self.step_owed_element_pass(before_walk);
         self.auto_engage_world_map_portals();
         // The overworld runs the field overlay's walk tick too (the frame
         // driver `FUN_801D1344` calls `FUN_801D0B90` right before the

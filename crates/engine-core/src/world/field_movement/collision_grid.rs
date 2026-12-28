@@ -177,7 +177,7 @@ impl World {
         let tz = (wz as i32 - 0x40) >> 7;
         let table =
             legaia_engine_field::field_regions::RegionTable::parse(&self.terrain.map_region_block);
-        let world_map_mode = self.mode == SceneMode::WorldMap;
+        let world_map_mode = self.region_box_is_full_map();
         let (mask, attrs) = legaia_engine_field::field_regions::refresh_region_attributes(
             table.as_ref(),
             tx,

@@ -345,7 +345,7 @@ pub fn field_prim_link_order_under(
 /// - the world is not in [`SceneMode::Field`]: the kingdom overworld is drawn
 ///   by the PROT 0901 library, not by the pair this module ports, and the
 ///   other modes draw no `.MAP` cells;
-/// - no camera view is published yet ([`legaia_engine_core::world::FieldNpcState::cull_view`]
+/// - no camera view is published yet ([`legaia_engine_core::world::FieldNpcState::draw_view`]
 ///   is `None` until the zone follow camera composes);
 /// - the focus tile lies outside the region box. Retail latches the box at
 ///   the camera's own re-centre tile (`FUN_80017DD4`), so the two agree by
@@ -429,7 +429,7 @@ fn field_cells_grown_by(
     if world.expansion_cutscene_camera().is_some() {
         return None;
     }
-    let view = world.npcs.cull_view.as_ref()?;
+    let view = world.npcs.draw_view()?;
     let [r0, r1, r2, r3] = view.attr_box.map(i32::from);
     let (tx, tz) = (
         view.focus_stored[0].wrapping_neg() >> 7,
@@ -509,7 +509,7 @@ pub fn ground_view_cells_under(
     {
         return None;
     }
-    let view = world.npcs.cull_view.as_ref()?;
+    let view = world.npcs.draw_view()?;
     // A wider or pulled-back view needs more of the sides and of the
     // foreground, not more horizon: the far edge `EB` stays retail's, so the
     // continent still ends where retail's does.

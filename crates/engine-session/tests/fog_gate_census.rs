@@ -381,16 +381,9 @@ fn the_fog_step_follows_the_hosts_scripted_shot() {
         .expect("enter field scene");
     session.host.world.set_pad(0);
     let _ = session.tick();
-    let shot = legaia_engine_camera::psx_camera::FieldCameraView {
-        focus: [100.0, 0.0, 200.0],
-        pitch: 0.5,
-        yaw: 0.25,
-        roll: 0.0,
-        h: 400.0,
-        tr_eye: [0.0, 10.0, 900.0],
-    };
-    session.field_fog_shot = Some(shot);
-    // No record: the shot is stale and the follow frame stands.
+    // The camera's globals are the shot's, and no record owns them: the
+    // follow frame stands.
+    session.camera.globals.0 = [300, 200, 0, 0, 10, 9000, -100, 0, -200, 400];
     session.host.world.fog.pending_dt = 90;
     let _ = session.step_field_fog([0.0, 0.0]);
     // A closed gate still spends the passes' steps: the first walk after a
@@ -398,7 +391,7 @@ fn the_fog_step_follows_the_hosts_scripted_shot() {
     assert_eq!(session.host.world.fog.pending_dt, 0);
     session.host.world.fog.gate = true;
     let _ = session.step_field_fog([0.0, 0.0]);
-    assert_ne!(session.host.world.fog.depth_view, Some(shot));
+    let follow = session.host.world.fog.depth_view;
     // A record that staged a camera slot owns the frame.
     session.host.world.cutscene.timeline = Some(
         legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(vec![0x4A, 0xFF, 0x7F], 0),
@@ -408,5 +401,13 @@ fn the_fog_step_follows_the_hosts_scripted_shot() {
         value: 300,
     }];
     let _ = session.step_field_fog([0.0, 0.0]);
-    assert_eq!(session.host.world.fog.depth_view, Some(shot));
+    let shot = session.host.world.fog.depth_view.expect("a shot's view");
+    assert_ne!(Some(shot), follow);
+    assert_eq!(shot.focus, [100.0, 0.0, 200.0]);
+    assert_eq!(shot.h, 400.0);
+    // The camera's next step moves the sheets on the same frame.
+    session.camera.globals.0[6] = -140;
+    let _ = session.step_field_fog([0.0, 0.0]);
+    let moved = session.host.world.fog.depth_view.expect("a shot's view");
+    assert_eq!(moved.focus, [140.0, 0.0, 200.0]);
 }

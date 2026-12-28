@@ -141,14 +141,7 @@ impl World {
         self.camera.zone_requery_tile = None;
         self.locomotion.player_pos_at_tick = None;
         let outcome = self.tick_modes();
-        // The player's `+0x1E` / `+0x20` for the next pass's offset ease:
-        // the footing as this pass's records left it.
-        if matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
-            && self.clock.game_tick_fired
-            && let Some(top) = self.player_footing_yz()
-        {
-            self.camera.ease_prev_yz = Some(top);
-        }
+        self.keep_ease_footing();
         // The script runner's release: a conversation that showed a box and
         // has just let the player go leaves the pad hold
         // (`World::tick_script_release_hold`). Field-run modes only - the
@@ -822,7 +815,7 @@ impl World {
         // `0x801F2840` eased moves, `0x801F27EC` floor-ladder rungs) ride the
         // same gate for the same reason: all three are `+0x0C` handlers on
         // that one effect-actor list.
-        let mut element_pass = false;
+        self.cutscene.element_pass_owed = false;
         self.cutscene.element_focus_step = [0; 2];
         if walks_lists {
             let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
@@ -841,10 +834,11 @@ impl World {
             // emitter's node is gone for the whole transition.
             // REF: FUN_801CE8CC, FUN_8001E1B4
             // In the field and on the overworld it runs behind the player's
-            // tick instead (the two arms below).
-            element_pass = actor_tick_fired && !self.battle_intro_owns_frame();
-            self.cutscene.element_pass_owed = element_pass && on_foot;
-            if element_pass && self.mode != SceneMode::Field && !on_foot {
+            // tick and the system script instead (the two arms below).
+            let element_pass = actor_tick_fired && !self.battle_intro_owns_frame();
+            let behind_scripts = self.mode == SceneMode::Field || on_foot;
+            self.cutscene.element_pass_owed = element_pass && behind_scripts;
+            if element_pass && !behind_scripts {
                 let mut rng = crate::world::WorldRng::new(self.rng_state);
                 self.tick_cutscene_elements(delta, || rng.step());
                 self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:660");
@@ -1097,20 +1091,6 @@ impl World {
                 if actor_tick_fired && self.field_lists_walk() {
                     self.tick_camera_offset_ease();
                 }
-                // The ambient emitter's node stands behind the player's: it
-                // centres its bursts on the focus his tick just pinned. Run
-                // ahead of him it took the pass before's, a tile out on each
-                // pass that carries him over a tile line, and the spawner
-                // seated a sheet a tile away or refused one retail's took.
-                // REF: FUN_801D6058, FUN_801D1344
-                if element_pass {
-                    self.cutscene.element_focus_step = self.follow_focus_step(before_walk);
-                    let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
-                    let mut rng = crate::world::WorldRng::new(self.rng_state);
-                    self.tick_cutscene_elements(delta, || rng.step());
-                    self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:elements");
-                    self.rng_state = rng.state();
-                }
                 // Motion detection: diff every tracked actor's position
                 // against the last tick's, so a body a script or a leg moved
                 // (since the last tick) reads as moving for the clip pick.
@@ -1130,6 +1110,13 @@ impl World {
                 // The entry script's install slice precedes a record spawned
                 // at scene entry (`Self::step_install_slice_ahead_of_records`).
                 let install_ran = !scripts_held && self.step_install_slice_ahead_of_records();
+                // The emitter's node stands behind the system channel's and
+                // ahead of the record contexts'
+                // ([`Self::step_owed_element_pass`]). With no record up it
+                // waits for the system slice below.
+                if scripts_held || install_ran || self.record_contexts_live() {
+                    self.step_owed_element_pass(before_walk);
+                }
                 // Retail-frame paced (see `step_spawned_record_contexts`).
                 if !scripts_held {
                     self.step_spawned_record_contexts();
@@ -1148,24 +1135,17 @@ impl World {
                     self.step_field_frame_slice();
                 }
                 self.bank_part_walk_for_new_parts(actor_tick_fired);
-                // The emitter's handler runs behind the scripts in the list
-                // walk, so on the pass a script raises the particle gate
-                // `_DAT_8007B854` (`4C 30`) the emitter already draws: the
-                // installer `FUN_8003AEB0` clears the word on every entry
+                // On the pass a script raises the particle gate `_DAT_8007B854`
+                // (`4C 30`) the emitter already draws: the installer
+                // `FUN_8003AEB0` clears the word on every entry
                 // (`0x8003B690`), and `doman`'s first pass after an arrival
                 // draws the emitter's `72` and its bursts on the vsync the
-                // scene opens on. The element pass above ran ahead of the
-                // scripts with the gate down and drew nothing, so it runs
-                // here for that one pass.
+                // scene opens on. A pass that ran ahead of a record found the
+                // gate down and drew nothing, so it runs here.
                 // REF: FUN_801D6058, FUN_8003AEB0
-                if actor_tick_fired && !particle_gate_was_up && self.fog.gate {
-                    self.cutscene.element_focus_step = self.snapped_focus_step();
-                    let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
-                    let mut rng = crate::world::WorldRng::new(self.rng_state);
-                    self.tick_cutscene_elements(delta, || rng.step());
-                    self.diag_rand_span(self.rng_state, rng.state(), "mode_tick:gate-raise");
-                    self.rng_state = rng.state();
-                }
+                self.cutscene.element_pass_owed |=
+                    actor_tick_fired && !particle_gate_was_up && self.fog.gate;
+                self.step_owed_element_pass(before_walk);
                 // A placement the system script engaged (`B1 <id> 08`) runs
                 // its interaction once the frame is free.
                 self.drain_placement_engagements();
@@ -1358,6 +1338,8 @@ impl World {
                 // script's `0x4C` dialog poll and the talk-to probe in
                 // `tick_world_map` share it.
                 self.dialog.input_consumed = false;
+                let particle_gate_was_up = self.fog.gate;
+                let before_walk = self.fog_player_world_pos();
                 let install_ran = self.step_install_slice_ahead_of_records();
                 // Clock a committed overworld encounter's field-to-battle
                 // transition (the intro overlay rides this phase) and open
@@ -1372,10 +1354,10 @@ impl World {
                     return None;
                 }
                 // The player's node heads the actor list, so his tick runs
-                // ahead of the emitter's, of the system channel's (the
-                // encounter roll, then the scripts) and of the placements',
-                // as in the field arm: each draws `rand()` in that order.
-                // REF: FUN_801D1344, FUN_801D6058, FUN_801DA51C
+                // ahead of the system channel's (the encounter roll, then the
+                // scripts), of the emitter's and of the placements', as in the
+                // field arm: each draws `rand()` in that order.
+                // REF: FUN_801D1344, FUN_801DA51C, FUN_801D6058
                 self.tick_world_map();
                 // The vertical-offset ease heads the system channel's tick,
                 // as in the field arm: it reads the footing the player's tick
@@ -1385,6 +1367,9 @@ impl World {
                 // REF: FUN_801DA51C, FUN_801DA390
                 if actor_tick_fired && self.mode == SceneMode::WorldMap && self.field_lists_walk() {
                     self.tick_camera_offset_ease();
+                }
+                if install_ran || self.record_contexts_live() {
+                    self.step_owed_element_pass(before_walk);
                 }
                 self.step_spawned_record_contexts();
                 // The scene system script (ctx `0xFB`, MAN `P1[0]`). The
@@ -1397,6 +1382,9 @@ impl World {
                 if !install_ran {
                     self.step_field_frame_slice();
                 }
+                self.cutscene.element_pass_owed |=
+                    actor_tick_fired && !particle_gate_was_up && self.fog.gate;
+                self.step_owed_element_pass(before_walk);
                 self.bank_part_walk_for_new_parts(actor_tick_fired);
                 // The op-`0x43` scripted arcs a world-map record starts fly on
                 // the same field-overlay pool actors as the field's (arc

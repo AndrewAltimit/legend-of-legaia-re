@@ -215,6 +215,20 @@ impl World {
         Some((a.move_state.world_y, a.move_state.world_z))
     }
 
+    /// The player's `+0x1E` / `+0x20` for the next pass's offset ease: the
+    /// footing as this pass's records left it.
+    pub(crate) fn keep_ease_footing(&mut self) {
+        if matches!(
+            self.mode,
+            legaia_engine_mode::mode::SceneMode::Field
+                | legaia_engine_mode::mode::SceneMode::WorldMap
+        ) && self.clock.game_tick_fired
+            && let Some(top) = self.player_footing_yz()
+        {
+            self.camera.ease_prev_yz = Some(top);
+        }
+    }
+
     pub fn tick_camera_offset_ease(&mut self) {
         let (y, z) = match self
             .player_actor_slot
@@ -230,7 +244,11 @@ impl World {
                 return;
             }
         };
-        let (prev_y, prev_z) = self.camera.ease_prev_yz.unwrap_or((y, z));
+        // The player a field entry allocates stands at height `0` until his
+        // first settle, so an arrival on raised ground opens with a step off
+        // the gap: `concnow`, floor `-256`, reads `12` on its first pass and
+        // `map01`, floor `-48`, `3`. A fight's return is the same entry.
+        let (prev_y, prev_z) = self.camera.ease_prev_yz.unwrap_or((0, z));
         self.camera.offset_ease = legaia_engine_field::camera_ease::ease_camera_offset(
             legaia_engine_field::camera_ease::CameraEaseInput {
                 pad: self.flags.story_flags,

@@ -1535,6 +1535,9 @@ impl World {
                 self.tick_npc_clip_slot(slot, grid);
             }
         }
+        // A move the slice made is this pass's own: the offset ease copies
+        // the footing at the head of the next, so it reads him settled.
+        self.keep_ease_footing();
     }
 
     // REF: FUN_8003BDE0

@@ -527,6 +527,28 @@ pub struct FieldNpcState {
 pub const SPAWN_HEADING: i16 = 0x800;
 
 impl FieldNpcState {
+    /// The view a frame's ground, scenery and placements are cropped to: the
+    /// one the camera's own tick left ([`Self::frame_view`]). Retail moves the
+    /// camera at the head of the frame (`FUN_801DB510`) and walks the draw
+    /// window behind it, so a player set down somewhere else shows the ground
+    /// there on the same frame. [`Self::cull_view`] is a tick older and
+    /// answers only before the first publish.
+    pub fn draw_view(&self) -> Option<&legaia_engine_field::camera::FieldCullView> {
+        match &self.frame_view {
+            Some((view, _)) => view.as_ref(),
+            None => self.cull_view.as_ref(),
+        }
+    }
+
+    /// Both published views ([`Self::cull_view`], [`Self::frame_view`]), for a
+    /// capture seat that corrects them in place.
+    pub fn published_views_mut(
+        &mut self,
+    ) -> impl Iterator<Item = &mut legaia_engine_field::camera::FieldCullView> {
+        let frame = self.frame_view.as_mut().and_then(|(view, _)| view.as_mut());
+        self.cull_view.iter_mut().chain(frame)
+    }
+
     /// The live heading of placement `slot`, the spawn default
     /// ([`SPAWN_HEADING`]) when nothing has written one.
     pub fn heading(&self, slot: u8) -> i16 {

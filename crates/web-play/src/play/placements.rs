@@ -496,7 +496,11 @@ impl LegaiaRuntime {
         let Some(cells) = self.ground_view_cells_now(debug_camera) else {
             return 0;
         };
-        let Some(view) = self.scene_host.host().and_then(|h| h.world.npcs.cull_view) else {
+        let Some(view) = self
+            .scene_host
+            .host()
+            .and_then(|h| h.world.npcs.draw_view().copied())
+        else {
             return 0;
         };
         let mut h: u32 = cells.stamp();

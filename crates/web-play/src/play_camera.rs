@@ -92,25 +92,7 @@ impl LegaiaRuntime {
         // and the overworld walk arm's player position; a pinned `[0, 0]`
         // framed the world origin instead of the map.
         let aabb = self.scene_aabb();
-        let scripted = self.cutscene_owns_frame();
         let cutscene = self.frame_cutscene_view(aabb);
-        let target = self
-            .host_view_at(aabb)
-            .expect("checked above")
-            .scripted_target();
-        let (host, camera) = self.scene_host.host_cam().expect("checked above");
-        let lead = legaia_engine_world_views::camera_view::camera_present_lead(&host.world, camera);
-        // The fog pool's next render step projects through this shot
-        // (`BootSession::step_field_fog`). It is simulation, so it takes the
-        // shot as the camera stored it, never the draw's lead.
-        let fog_shot = if lead.is_stored() {
-            cutscene
-        } else {
-            scripted.then(|| legaia_engine_field::frame_step::scripted_view(camera, target))
-        };
-        if let Some(session) = self.scene_host.session_mut() {
-            session.field_fog_shot = fog_shot;
-        }
         let (host, camera) = self.scene_host.host_cam().expect("checked above");
         legaia_engine_world_views::screen_passes::HostView::new(&host.world, camera, aabb)
             .presented()

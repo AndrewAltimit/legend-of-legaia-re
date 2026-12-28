@@ -200,7 +200,6 @@ impl<S: AudioSink> BootSession<S> {
             score_blank_seat: None,
             cast_pace: Default::default(),
             frames: 0,
-            field_fog_shot: None,
             starting_party,
             starting_inventory,
             equip_modifier_table,

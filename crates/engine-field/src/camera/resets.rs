@@ -59,9 +59,9 @@ impl Camera {
     /// from the default in its Z pair alone, and inside it, is left out: the
     /// decoration pass steps those two bytes inward while it draws. `published` is the cull view this
     /// frame already handed the world, which its crop reads.
-    pub fn seat_unset_view_window(
+    pub fn seat_unset_view_window<'v>(
         &mut self,
-        published: Option<&mut FieldCullView>,
+        published: impl IntoIterator<Item = &'v mut FieldCullView>,
         window: [i8; 4],
     ) {
         let (x0, z0, x1, z1) =
@@ -70,7 +70,7 @@ impl Camera {
         let stepped = (window[0], window[2]) == (x0, x1) && window[1] >= z0 && window[3] <= z1;
         if unset && !stepped {
             self.zone.view_window = window;
-            if let Some(v) = published {
+            for v in published {
                 v.window = window;
             }
         }
