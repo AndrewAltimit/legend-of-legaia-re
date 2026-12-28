@@ -181,6 +181,7 @@ impl World {
                     ),
                     request: now,
                     seed: now,
+                    sounding: None,
                     issue: None,
                     starts: [Some(now), None],
                     summon: false,

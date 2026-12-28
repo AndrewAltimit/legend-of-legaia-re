@@ -402,6 +402,15 @@ pub fn mednafen_pause_cycles(sector: u32) -> u64 {
     1_124_584 + u64::from(sector) * 42_596 / (75 * 60)
 }
 
+/// Mednafen's cycles from a clip's `CdlSetloc` to the answer of the `Pause`
+/// past its end sector, the head at `from`: how long the drive word
+/// `0x8007BC20` stays up for a clip of `span` vsyncs in the file at `to`.
+pub fn mednafen_clip_word_cycles(from: u32, to: u32, span: u32) -> u64 {
+    mednafen_clip_open_cycles(from, to)
+        + mednafen_clip_load_cycles(span)
+        + mednafen_pause_cycles(to + (span * 5).div_ceil(2))
+}
+
 /// Vsyncs from issuing a seek from `from` to `to` to the command's completion.
 pub fn seek_vsyncs(from: u32, to: u32) -> u32 {
     let cycles = physical_seek_cycles(from, to);
@@ -690,6 +699,16 @@ mod tests {
     /// opening of the pass whose `CdlSetloc` sits `83` hblanks in (the commit
     /// and its `"ME"` decode), each within a tenth of a vsync on the frame's
     /// clock, the constant standing `53` samples ahead of it for the cues'.
+    /// The attacker's grunt over a blocked strike, `XA30.XA` from the parked
+    /// `XA1.XA`: two step recordings hold the drive word from vsync `1157.3`
+    /// to `1236.2` and from `1705.3` to `1784.2`.
+    #[test]
+    fn a_grunt_holds_the_drive_word_past_its_pause() {
+        let cycles = mednafen_clip_word_cycles(XA_FILE_LBA[0], XA_FILE_LBA[29], 0x26);
+        let vsyncs = cycles as f64 / CONSOLE_VSYNC_CYCLES as f64;
+        assert!((vsyncs - 78.9).abs() < 0.5, "{vsyncs}");
+    }
+
     #[test]
     fn a_shout_sounds_where_mednafen_reads_its_channel() {
         let spu = |cycles: f64| cycles * 44_100.0 / CPU_HZ as f64;

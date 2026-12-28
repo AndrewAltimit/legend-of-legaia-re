@@ -973,6 +973,9 @@ impl Default for CastFxState {
 pub struct SidebandTurnPasses {
     /// Slots still to land, this one included.
     pub slots_left: u8,
+    /// Whether a CD-XA clip held the drive word `0x8007BC20` at the start of
+    /// the last pass stepped.
+    pub sounding: Option<bool>,
     /// The start tick of the pass that requested the slot being read.
     pub request: u64,
     /// The start tick of a summon invoke's own pass.

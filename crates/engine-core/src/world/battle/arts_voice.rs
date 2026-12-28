@@ -245,6 +245,32 @@ impl World {
         self.audio.battle_xa_retail_left = window;
     }
 
+    /// The vsyncs the clip just started holds the drive word `0x8007BC20` on a
+    /// drive that takes time to seek: from the `CdlSetloc` of `FUN_8003D53C`
+    /// through the seek in from where the head stands, the clip's sectors and
+    /// the `Pause` past its end sector, whose answer lets `FUN_8003EE00` clear
+    /// the word (`0x8003EE2C`). The side-band applier restarts its stream
+    /// while the word is up (`0x801F12D0..0x801F1300`). A blocked strike's
+    /// `38`-vsync grunt holds it `79` vsyncs on two Mednafen step recordings
+    /// (`overworld_battle_bg_angle_a`, `minigame_muscle_dome`), and the Done
+    /// band behind it lasts `134` and `138` against `82` with no clip.
+    ///
+    /// REF: FUN_8003D53C, FUN_8003D764, FUN_8003EE00
+    pub(in crate::world) fn hold_seeking_drive_word(&mut self, clip: u32) {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let Some(to) = cd::clip_lba(clip) else {
+            return;
+        };
+        if self.toggles.battle_cd_timing == CdTiming::PcsxRedux {
+            return;
+        }
+        let from = self.battle.voice_seek_drive.lba;
+        let span = u32::from(self.audio.battle_xa_busy_frames);
+        let held = cd::mednafen_clip_word_cycles(from, to, span).div_ceil(cd::CONSOLE_VSYNC_CYCLES);
+        self.audio.battle_xa_busy_frames = held.min(u64::from(u16::MAX)) as u16;
+    }
+
     /// Time a summon module's line on PCSX-Redux's drive, as
     /// [`Self::time_arts_voice_seek`] times a shout: the player
     /// `FUN_8003D53C` seeks `clip`'s file from the cue's pass, sends its

@@ -1237,7 +1237,9 @@ impl World {
     ///
     /// PORT: FUN_801F12D0 (the turn seed's stage walk, on passes)
     fn step_sideband_passes(&mut self, now: u64) {
-        let xa_busy = self.audio.battle_xa_busy_frames != 0;
+        let sounding = self.audio.battle_xa_busy_frames != 0;
+        let seeks = self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
         let loading = self.battle.loader_walk.is_some();
         let base = self.battle_ctx.summon_frame_idx;
         // Over `5378` recorded passes under a read, every one the rule names
@@ -1258,6 +1260,14 @@ impl World {
             // transfer SM saw on the pass before it.
             let older = st.starts[1];
             st.starts = [Some(now), st.starts[0]];
+            // That applier read the drive word at its own pass's start.
+            // PCSX-Redux's windows are timed against the pass behind it.
+            let before = st.sounding.replace(sounding);
+            let xa_busy = if seeks {
+                before.unwrap_or(sounding)
+            } else {
+                sounding
+            };
             if loading {
                 // The loader has not reached its call of the applier
                 // (`jal 0x801F17F8` at `0x80052750`).
@@ -1368,6 +1378,7 @@ impl World {
         self.casting.sideband_turn_passes = Some(
             legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
                 slots_left: ba::sideband_slot_count(base),
+                sounding: None,
                 request: at,
                 seed: at,
                 issue: None,
@@ -1464,6 +1475,7 @@ impl World {
         self.audio.battle_xa_cue_frame = Some(self.battle_frame_id());
         self.audio.battle_xa_poll_wait = None;
         self.time_funnel_clip(cue.clip, cue.duration_sectors);
+        self.hold_seeking_drive_word(cue.clip);
         self.stand_voice_seek_head_on_clip(cue.clip);
         self.audio.battle_xa_cues.push(cue);
     }
@@ -1792,6 +1804,7 @@ mod sideband_hold_tests {
             w.casting.sideband_turn_passes = Some(
                 legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
                     slots_left: 1,
+                    sounding: None,
                     request: 99,
                     seed: 99,
                     issue: Some(100),
