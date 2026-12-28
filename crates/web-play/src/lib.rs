@@ -53,6 +53,7 @@ pub mod play_loading;
 pub mod play_menu;
 pub mod play_minigame_arena;
 pub mod play_minigame_slots;
+pub mod play_minigame_wallet;
 pub mod play_minigames;
 pub mod play_name_entry;
 pub mod play_netplay;
@@ -75,6 +76,7 @@ pub mod resume;
 pub mod runtime;
 pub mod session_save;
 
+pub use legaia_web_minigames::disc_files;
 use wasm_bindgen::prelude::*;
 
 /// Log a line to the browser console.

@@ -4307,6 +4307,8 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
      * casino coins, and with `tackle=1` a rod and lures. */
     coins: embedQuery.has('coins') ? parseInt(embedQuery.get('coins'), 10) : null,
     tackle: embedQuery.get('tackle') === '1',
+    /* A save's fishing record, `play_mg_set_fishing_record`'s seven numbers. */
+    fishing: embedQuery.has('fishing') ? embedQuery.get('fishing').split(',').map(Number) : null,
   } : null;
   /* `?cast=<spell id>[&target=<seat>][&scene=<label>][&embed=1]`: open a
    * battle straight off the disc load and cast that spell in it. `?art=<arrows>
@@ -4428,6 +4430,9 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
         /* The Light Lure and the Old Rod, by item id. */
         if (req.tackle) { rt.cheat_apply('item', 99, '0x9d'); rt.cheat_apply('item', 1, '0xa0'); }
       }
+      if (req.fishing && req.fishing.length === 7 && req.fishing.every(Number.isFinite)) {
+        rt.play_mg_set_fishing_record(...req.fishing);
+      }
       /* `lead`: the roster record the legs seat (retail's is always Vahn). */
       if (req.lead != null && typeof rt.play_mg_set_muscle_fighter === 'function'
           && !rt.play_mg_set_muscle_fighter(req.lead)) {
@@ -4444,6 +4449,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       } else {
         rt.play_mg_debug_warp(req.sub);
       }
+      window.__playMinigameUp = true;      /* the purse is dealt: a page that frames this one may read it */
     } catch (e) { console.warn('minigame launch', e); }
     canvas.focus();
   }

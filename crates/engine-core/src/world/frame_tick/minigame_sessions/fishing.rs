@@ -47,10 +47,7 @@ impl World {
 
     /// Bank a session's persistent words back into the world - retail keeps
     /// them in the live save window, so they outlast the overlay.
-    pub(in crate::world::frame_tick) fn bank_fishing_persist(
-        &mut self,
-        p: legaia_engine_fishing::fishing::FishingPersist,
-    ) {
+    pub fn bank_fishing_persist(&mut self, p: legaia_engine_fishing::fishing::FishingPersist) {
         let m = &mut self.minigames;
         m.fishing_lure = p.lure;
         m.fishing_rod = p.rod.max(0) as u32;
