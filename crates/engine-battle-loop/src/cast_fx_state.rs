@@ -126,6 +126,9 @@ pub struct CastFxState {
     /// issued yet: `FUN_8004DA00` sends it once the side-band applier stage
     /// `ctx[+0x276]` has dropped back to `0`, so it waits out the token.
     pub selector_seek: Option<u32>,
+    /// The selector's seek has gone out in this cast: its latch
+    /// `0x8007BDB0` holds the clip, which PROT 0903's seek arm tests.
+    pub selector_seek_sent: bool,
     /// The world's tick runs the drive's vsyncs (`World::tick_cast_drive`),
     /// so no pass of the module runs one, however many a tick makes. Down for a
     /// module stepped without the world's tick.
@@ -809,6 +812,7 @@ impl CastFxState {
             drive_arms: None,
             drive_ticked_at: 0,
             selector_seek: None,
+            selector_seek_sent: false,
             drive_vsync_done: false,
             drive_held_vsyncs: 0,
             pcsx_seek: None,

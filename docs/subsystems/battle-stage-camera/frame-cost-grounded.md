@@ -219,6 +219,13 @@ parked already sends its `CdlReadS` on the cue's own pass
 (`grounded_cost::summon_line_read_hblanks`). Grade `capture` (`--cd-trace` recordings of the
 summons).
 
+Gimard's module (PROT `0903`) sends no second seek. Its arm 2 sends its own only while the
+selector's latch `0x8007BDB0` reads `-1` (`0x801F6CD4..0x801F6CDC`) and leaves once the latch holds
+clip `7`, so a selector that has already sought the file leaves it nothing to do
+(`World::module_seek_stands_down`). The other summon modules test the side-band stage alone. This
+holds on every timing. Grade `disassembly`, with a `--cd-trace` recording of the Gaza fight that
+shows one seek.
+
 ### Commands of a cast's read
 
 A cast queues its module's read on the pass that leaves for `0x32` (a summon) or `0x6E` (an enemy's
@@ -414,13 +421,16 @@ that work lands on the next priced one. Every figure is the interpreter's (`reta
 
 ## Film scores
 
-On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half.
-Filmed plain, no set scores lower with it, but [`20` of `850`
-films](frame-cost-case-notes.md#films-that-fall-with-the-table) fall past `.01` and the battle-end
-gate reads [`25` rows under its baseline](frame-cost-case-notes.md#battle-end-films) and `8` over
-it, so the table stays opt-in. The scores and what parts each film are in the [case
-notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames
-stand on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
+On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half. On the
+port's own pace no set of films drifts more with it than with the default price: over all `823`
+films the mean drift is `1.173` vsyncs against `1.561`, and `362` films keep time throughout against
+`339` ([pace on the film sets](frame-cost-case-notes.md#pace-on-the-film-sets)).
+
+It stays opt-in for two reasons. `38` films drift more with it, and the cause of the ones under a
+shout is not traced. The battle-end gate also reads [rows under its
+baseline](frame-cost-case-notes.md#battle-end-films). The image scores are in the [case
+notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames stand
+on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
 
 <a id="the-three-strikes-against-the-runner"></a>
 ## Corrections from three strikes

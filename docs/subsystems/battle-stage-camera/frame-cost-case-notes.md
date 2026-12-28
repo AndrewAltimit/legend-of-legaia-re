@@ -1462,13 +1462,14 @@ at single passes:
 | Film | Rows | The pass that parts it |
 |---|---:|---|
 | `garmel` (two ends) | `4` | pass `71` prices `719`, retail runs `720` or more |
-| `ropeway_noa_javelin_kill` | `9` | the killed monster's sink starts a pass late, and three passes hold step `4` for it |
-| `gaza2_s81_kill` | `10` | pass `66` prices `240`, retail reads `241`, on the rung of step `2` |
-| `rugi_flee` | `1` | pass `76` prices `507` for `511`, on `0x1FF` |
+| `ropeway_noa_javelin_kill` | `15` | the killed monster's sink starts a pass late, and three passes hold step `4` for it |
+| `map01_gobu_wipe` | `2` | the results hold runs a vsync longer than retail's `267`; not traced |
 
 - **Garmel.** The `rand()` word differs through the end gate and the stream hold. Every hold runs retail's vsyncs.
 - **The ropeway.** The victim's clip is seated half a pass off, so its fourth cue fires on pass `44` for retail's `43`. That is a phase in the seating and not a price. The results hold then parts by a vsync from retail's `255`, with the streamer's read frames priced `504` to `509` where retail's reach `540`.
-- **Gaza.** One hblank on pass `66` turns a step, and the `rand()` stream parts at pass `82`. The end then plays under another camera.
+
+The gate reads `12` rows over their baseline with the table on, `gaza2_s81_kill` and `rugi_flee` among
+them, and none under with the default price.
 
 The streamer's own work on what it read is not priced: it differs by scene, and the
 [results streamer](frame-cost-grounded.md#effect-of-a-single-pass) entry has its measurements.
@@ -1485,9 +1486,54 @@ Moves run at once: Hyper Elbow's two-ghost frames link `35_300..35_600` words, t
 where the third seat's calls land, and the interpreter and the recording run both of its moves at
 once where the table queues one.
 
+### Pace on the film sets
+
+`film-pace.py` compares when each frame starts on a film with when it starts on its recording. The
+table below gives two means for each set, in vsyncs: the drift of the clock, and in brackets the
+drift of the game compared frame by frame. Films in time never leave the recording. Both prices run
+on the same engine, and each film's polls take the share of [the core that recorded
+it](frame-cost-grounded.md#polls-share-of-the-time). Grade `capture`.
+
+| Set | Films | Default price | Grounded table | In time |
+|---|---:|---:|---:|---|
+| Party arts | `71` | `1.818` (`.205`) | `1.188` (`.048`) | `4`, `4` |
+| Enemy casts | `193` | `3.271` (`.350`) | `2.111` (`.228`) | `19`, `20` |
+| Monster strikes | `172` | `.150` (`.131`) | `.066` (`.064`) | `140`, `149` |
+| Item uses | `25` | `2.086` (`.139`) | `1.540` (`.113`) | `0`, `0` |
+| Party strings | `238` | `.147` (`.081`) | `.052` (`.005`) | `176`, `189` |
+| Seru casts | `73` | `2.132` (`.485`) | `2.132` (`.485`) | `0`, `0` |
+| Summons | `51` | `5.015` (`1.332`) | `5.015` (`1.332`) | `0`, `0` |
+| All | `823` | `1.561` (`.280`) | `1.173` (`.202`) | `339`, `362` |
+
+The Seru casts and the summons read the same because their bands are priced by the table with either
+setting. With the table, `122` films drift less and `38` drift more. Four films leave their
+recording's time and `27` come into it.
+
+The films that drift more by a quarter of a vsync or over are listed below by the first kind of pass
+that parts them.
+
+- **On a rung.** The two entries stand on either side of a ring threshold. Caruban's Fire Breath
+  reads `721` to `725` against `700` to `719` (`rugi_caruban_2`, `rugi_caruban_3`,
+  `rikuroa_caruban_pre_fire_breath__25`), Gizam's strike `719` against `720` or more, High Gomboo's
+  strike `716` against `720` or more, and `tunnelc_xain_strike_2` reads `510` on both sides of the
+  rung. `doman_party_vahn_3412_vs_93_48` runs four vsyncs where retail runs three on a pass of `732`.
+- **Under a shout.** The polled frames of Heaven's Drop, Fire Blow, Acrobatic Blitz, PK Combo,
+  Ironhead, Explosive Fist, Rolling Combo, Maximum Blow, Super Tempest, Love You, Hurricane Kick,
+  Black Rain first part a vsync or two short. The first such frame ends `8` to `14` hblanks from a
+  vsync's edge on PK Combo, Fire Blow and Heaven's Drop, and `111` from one on Acrobatic Blitz. All
+  twelve err the same way, so a small cost under a shout is probably missing from the table. Which
+  one is not traced.
+- **Not traced.** Frost Breath, `retona_party_vahn_2143_vs_33_68`, `item_healing_fruit`, `uru2_nurga_heal` (two
+  polled passes end a clip's window early), `kor_shade_pre_fatal_decision__5F` and
+  `noaru_slippery_v2_pre_poisonous_breath__67`.
+
+One hblank can decide a summon. On `sA0` retail's entry of `241` raises the step to `2` three passes
+ahead of the module's seek. The port reads `240`, stays on step `1`, and the seek then waits `592`
+hblanks behind the selector's in place of `339`.
+
 ### Films that fall with the table
 
-Of the battle sets' `850` films, `20` score more than `.01` under the fitted price with the table on. They are the fourteen fights below; the others are films of the same fights with the voice. Each row gives the pass that parts each from retail's steps, with retail's entry and the grounded table's (hblanks). The ring clamps an entry of `720` or more. Grade `capture`.
+The image scores of this section and the next are taken without the recording core's poll share, the audio level's cost and the later blanks' score calcs. Of the battle sets' `850` films, `19` then score more than `.01` under the fitted price with the table on. They are the thirteen fights below; the others are films of the same fights with the voice. Each row gives the pass that parts each from retail's steps, with retail's entry and the grounded table's (hblanks). The ring clamps an entry of `720` or more. Grade `capture`.
 
 | Film | Fitted | Grounded | Retail | Table | Threshold |
 |---|---:|---:|---|---|---|
@@ -1504,15 +1550,14 @@ Of the battle sets' `850` films, `20` score more than `.01` under the fitted pri
 | Aluru's cannon (`korb2`) | `.9837` | `.9716` | over `720` | `640` | `0x2D1` |
 | Sonic Javelin, voiced (`ropeway_noa`) | `1.0000` | `.9813` | not traced | | |
 | The spikefish flute, voiced | `.9606` | `.9393` | not traced | | |
-| Gimard's kill (`gaza2_s81`) | `.9748` | `.9645` | `513` | `532` | `0x1FF` |
 
 - **Tough Love** reads `1.0000` on both prices. Its deciding pass stores `520` hblanks where the interpreter's run of the same pass reads `506`: a score burst of `13.6` lands on the blank the pass opens on, holds its start, and lets the pass reach a second blank ([the opening blank](frame-cost-grounded.md#the-opening-blanks-calc)). With `LEGAIA_BATTLE_SCORE_OPENING_BLANK=0` the film reads `.9598`.
 - **Green Slime's strike, `map01_party_gala_2143_vs_31_43` and `map01_approach_m031_05`** fell only because the replay reached the gate on another frame step than the recording's. With the gate frame opened on the recording's step (`World::seat_gate_frame`) all three read `.9948` or more with the table on.
-- **The battle ends.** The battle-end gate reads `25` rows under its baseline with the table on, on five films: both of Garmel's (the end gate's `rand()` word), `ropeway_noa_javelin_kill` (its `0x20` passes price `712` to `735` against `701` to `719`), Gimard's kill, and `rugi_flee` (its exit fade, `528` to `542` against `503` to `520`).
+- **The battle ends.** The battle-end gate reads `21` rows under its baseline with the table on, on four films: both of Garmel's (the end gate's `rand()` word), `ropeway_noa_javelin_kill` (its `0x20` passes price `712` to `735` against `701` to `719`) and `map01_gobu_wipe` ([the films](#battle-end-films)).
 - **Fissure.** The table's pass holds a score burst of `16.7` hblanks.
 - **Aluru's cannon.** The film opens inside a voice line, and retail's frames stay long for two passes after the port's polls end. With the line's remaining span seated from the recording, the film parts two passes later and scores `.9727`.
-- **Call Wave on all.** Retail's frame stays long for one pass after the module arm's fixed table hands over. Not traced.
-- **Plasma Strike.** The capture module's arm is priced from its fixed table (`721`), which the grounded table leaves in use.
+- **Call Wave on all.** Retail's frame stays long for one pass after the module's arm ends. Not traced.
+- **Plasma Strike.** The film was scored with the capture module's arm on its fixed table (`721`). The arm is now priced by its own frames ([enemy casts](arm-step-table.md#enemy-casts-priced-on-their-own-cost)).
 - **Rogue's Flame.** State `0x6E` runs step `2` and `10` vsyncs where retail runs step `3` and `15`. Not traced.
 
 ### Grounded table on the film sets
@@ -1549,9 +1594,9 @@ The arts row is filmed with the opening blank's score charged, as the table pric
 The films that fall are in [their own table](#films-that-fall-with-the-table).
 
 The battle-end films split. The two `garmel` ends read `.997` against `.986`, the three `gimard`
-ends `1.000` against `.992` and the ropeway kill `.995` for both, and `gaza2_s81_kill` falls to
-`.964` from `.975`. `battle-end-films.py --gate` reads `25` rows under its baseline and `8` over
-it, where the fitted line reads none under and `2` over ([what parts them](#battle-end-films)).
+ends `1.000` against `.992` and the ropeway kill `.995` for both. `battle-end-films.py --gate` reads
+`21` rows under its baseline and `12` over it, where the default price reads none under and `3` over
+([what parts them](#battle-end-films)).
 
 ### Three strikes against the runner
 

@@ -63,6 +63,7 @@ impl World {
             ..cd::CdDrive::at(cd::SIDE_BAND_LBA)
         };
         self.casting.selector_seek = None;
+        self.casting.selector_seek_sent = false;
         self.casting.pcsx_seek = None;
         self.casting.drive_hold_cycles = 0;
         let body = legaia_engine_cast::cast_module_ticks::capture_tick_body(
@@ -114,6 +115,7 @@ impl World {
             && let Some(lba) = self.casting.selector_seek.take()
         {
             self.casting.drive.seek(lba);
+            self.casting.selector_seek_sent = true;
         }
     }
 
@@ -160,6 +162,7 @@ impl World {
             let at = self.pcsx_pass_cycles(cd::PCSX_SELECTOR_SEEK_CYCLES);
             self.casting.pcsx_seek = Some(cd::PcsxSeek::sent(self.casting.pcsx_seek, lba, at));
             self.casting.drive.lba = lba;
+            self.casting.selector_seek_sent = true;
             if self.battle.selector_seek_cycles == 0 {
                 self.battle.selector_seek_cycles =
                     legaia_engine_battle_loop::grounded_cost::SELECTOR_SEEK_CYCLES.0;
@@ -226,9 +229,20 @@ impl World {
             && self.module_seek_ready()
             && let Some(lba) = legaia_engine_battle_vm::battle_cd_drive::clip_lba(a.slot)
         {
-            self.send_module_seek(lba);
+            if !self.module_seek_stands_down() {
+                self.send_module_seek(lba);
+            }
             self.casting.drive_arms = Some((a, true));
         }
+    }
+
+    /// Whether the resident module leaves the seek to the selector. PROT
+    /// 0903's arm 2 sends its own only while the selector's latch
+    /// `0x8007BDB0` reads `-1` (`lw v1,-0x4250(s0)` / `bne` at
+    /// `0x801F6CD4..0x801F6CDC`), and leaves once the latch holds clip `7`.
+    /// The other summon modules test the side-band stage alone.
+    fn module_seek_stands_down(&self) -> bool {
+        self.casting.module_running_entry == Some(903) && self.casting.selector_seek_sent
     }
 
     /// Whether the resident module's seek call sits at its seek arm's way out
@@ -282,6 +296,7 @@ impl World {
                     && self.casting.module_phase == a.seek_arm
                     && !self.casting.drive.ready()
                     && !self.module_seek_on_arm_exit()
+                    && !self.module_seek_stands_down()
             })
     }
 
@@ -667,6 +682,21 @@ mod tests {
             w.casting.drive.tick();
         }
         assert!(!w.module_drive_holds(3));
+    }
+
+    /// PROT 0903 leaves the seek to a selector that has sent its own; every
+    /// other module sends a second one.
+    #[test]
+    fn gimards_seek_stands_down_behind_the_selectors() {
+        for (entry, selector_sent, sends) in
+            [(903, true, false), (903, false, true), (904, true, true)]
+        {
+            let mut w = armed(entry);
+            w.casting.selector_seek_sent = selector_sent;
+            w.step_module_drive(2);
+            assert_eq!(w.casting.drive_arms.map(|(_, issued)| issued), Some(true));
+            assert_eq!(!w.casting.drive.idle(), sends, "{entry} {selector_sent}");
+        }
     }
 
     /// The drive takes one vsync a world tick, not one a module pass.
