@@ -521,14 +521,34 @@ impl World {
                 continue;
             }
             self.note_cue_slice(i);
-            // This slice's tail copies the seat's heading into its node.
+            fresh[i] = self.actors[i].battle_clip_commits
+                != self.battle.anim_slice_commits.get(i).copied().unwrap_or(0);
+            // A seat past the party with a zero colour word does not tick at
+            // all (`lw v0,0x74(s5)`, the low 24 bits, `beq v0,zero,0x800480B0`
+            // at `0x800474D4..0x800474E0`): no advance, no commit, no clip
+            // cue. A row parked under the hide holds its clip with no sound
+            // (Palma's flinch), and a creature hidden on its seat holds its
+            // first frames until a module shows it (Terra's arms 3..6).
+            // The test heads the tick, so a finished clip's natural end waits
+            // behind it too: a corpse lifted out of black (Cort's form change
+            // clears `+0x21C`) draws one lit pass before the end's commit
+            // puts it back into the fade (`0x8004B66C`).
+            // PORT: FUN_80047430 (`0x800474D4..0x800474E0`, the zero-colour skip)
+            if self.battle_node_tick_skipped(i) {
+                // The pass's root motion is skipped with it
+                // (`BattleState::anim_slice_skipped`).
+                if let Some(s) = self.battle.anim_slice_skipped.get_mut(i) {
+                    *s = true;
+                }
+                continue;
+            }
+            // This slice's tail copies the seat's heading into its node
+            // (`0x80048084..0x800480A0`), which the skip above jumps.
             if only.is_none()
                 && let Some(h) = self.battle.node_yaw_hold.get_mut(i)
             {
                 *h = None;
             }
-            fresh[i] = self.actors[i].battle_clip_commits
-                != self.battle.anim_slice_commits.get(i).copied().unwrap_or(0);
             // Hit-reaction chaining first: a finished reaction clip takes the
             // natural-end path and the next commit's reaction arms - the
             // `FUN_8004AD80` clip-tag ladder's staged entry (get-up behind a
@@ -551,21 +571,6 @@ impl World {
             // PORT: FUN_80047430 (`0x80047638..0x800476D4`, the frozen idle)
             if self.battle_seat_frozen_idle(i) {
                 self.finish_battle_node_slice(i, commit_after, hits, &mut foreign);
-                continue;
-            }
-            // A seat past the party with a zero colour word does not tick at
-            // all (`lw v0,0x74(s5)`, the low 24 bits, `beq v0,zero,0x800480B0`
-            // at `0x800474D4..0x800474E0`): no advance, no commit, no clip
-            // cue. A row parked under the hide holds its clip with no sound
-            // (Palma's flinch), and a creature hidden on its seat holds its
-            // first frames until a module shows it (Terra's arms 3..6).
-            // PORT: FUN_80047430 (`0x800474D4..0x800474E0`, the zero-colour skip)
-            if self.battle_node_tick_skipped(i) {
-                // The pass's root motion is skipped with it
-                // (`BattleState::anim_slice_skipped`).
-                if let Some(s) = self.battle.anim_slice_skipped.get_mut(i) {
-                    *s = true;
-                }
                 continue;
             }
             // A module's bump the skip held (`CastFxState::module_bump_deferred`)

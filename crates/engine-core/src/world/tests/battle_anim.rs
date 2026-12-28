@@ -3265,3 +3265,32 @@ fn a_loops_end_commits_a_byte_staged_under_the_gated_cut() {
     world.tick_battle_animations();
     assert_eq!(world.actors[0].battle.current_anim, 0x0C);
 }
+
+/// The zero-colour skip heads the node tick (`0x800474D4..0x800474E0`): a
+/// finished clip's natural end and the heading's copy into the node wait
+/// behind it.
+#[test]
+fn a_node_drawn_black_holds_its_natural_end_and_its_heading() {
+    let mut world = staged_anim_test_world();
+    world.actors[0].battle_monster_id = Some(1);
+    world.actors[0].battle.queued_anim = 0x0C;
+    world.commit_staged_battle_anim(0);
+    world.actors[0].battle_animation.as_mut().unwrap().step = 1;
+    world.tick_battle_animations();
+    world.actors[0].battle.queued_anim = 0;
+    world.actors[0].battle_animation.as_mut().unwrap().step = 2048;
+    assert_eq!(world.actors[0].battle.current_anim, 0x0C, "in flight");
+    world.battle.node_yaw_hold = vec![Some(0x400)];
+    world.actors[0].battle_node_colour_zero = Some(true);
+    world.tick_battle_animations();
+    assert_eq!(world.actors[0].battle.current_anim, 0x0C, "no commit");
+    assert_eq!(world.battle_node_yaw(0), Some(0x400));
+    world.actors[0].battle_node_colour_zero = Some(false);
+    world.tick_battle_animations();
+    world.tick_battle_animations();
+    assert_eq!(world.actors[0].battle.current_anim, 0);
+    assert_eq!(
+        world.battle_node_yaw(0),
+        Some(world.actors[0].battle.facing_angle)
+    );
+}
