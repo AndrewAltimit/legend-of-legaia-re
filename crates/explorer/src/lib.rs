@@ -12,6 +12,7 @@ pub mod actors;
 pub mod analyze;
 pub mod app;
 pub mod arts;
+pub mod disc_check;
 pub mod export;
 pub mod extract_job;
 pub mod file_browser;

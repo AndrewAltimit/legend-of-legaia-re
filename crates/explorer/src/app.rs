@@ -1,6 +1,7 @@
 //! The egui front end over [`Explorer`].
 
 mod actors_ui;
+mod check_ui;
 mod media_ui;
 mod place_ui;
 mod randomize_ui;
@@ -343,6 +344,10 @@ pub(crate) fn clear_on_escape(ui: &egui::Ui, field: &egui::Response, text: &mut 
 /// frame has such a key and it moves. A nothing-selected list starts at its
 /// top. Rows beyond `last` do not exist.
 pub(crate) fn list_step(ui: &egui::Ui, cur: Option<usize>, last: usize) -> Option<usize> {
+    // An open menu has the arrow keys.
+    if egui::Popup::is_any_open(ui.ctx()) {
+        return None;
+    }
     let to = ui.input(|i| {
         if i.key_pressed(egui::Key::ArrowDown) {
             Some(cur.map_or(0, |c| (c + 1).min(last)))
@@ -403,6 +408,8 @@ struct ModelView {
     /// The scene-cache key the view last drew with (`None` = entry VRAM).
     drawn_with: Option<String>,
     view: Viewport,
+    /// Drawn once: the shading is the player's from then on.
+    dark_seen: bool,
 }
 
 /// A scene VRAM build: in flight on a worker, or done.
@@ -460,6 +467,8 @@ pub struct App {
     actors: actors_ui::ActorsState,
     media: media_ui::MediaState,
     randomizer: randomize_ui::RandomizeState,
+    /// The open disc being read for damage ([`check_ui`]).
+    checking: Option<crate::disc_check::DiscCheck>,
     /// The library [`Self::actors`] and [`Self::media`] list from
     /// ([`Self::forget_old_disc`]).
     listed_disc: Option<std::sync::Arc<crate::Library>>,
@@ -699,6 +708,7 @@ impl App {
             job: None,
             log_warnings_only: false,
             randomizer: randomize_ui::RandomizeState::new(engine.as_deref()),
+            checking: None,
             engine,
             game: None,
             game_is_launcher: false,
@@ -1730,6 +1740,18 @@ impl App {
                     action = Some(2);
                     ui.close();
                 }
+                if self.can_check_disc()
+                    && ui
+                        .button("Check this disc for damage")
+                        .on_hover_text(
+                            "Reads the whole disc image and compares every part with the disc's \
+                             own checksums. It takes a few seconds.",
+                        )
+                        .clicked()
+                {
+                    action = Some(3);
+                    ui.close();
+                }
                 ui.separator();
                 if self.explorer.settings.recent.is_empty() {
                     ui.label(RichText::new("Discs and folders you open are listed here.").weak());
@@ -1750,6 +1772,7 @@ impl App {
                     self.path_row = true;
                     self.path_focus = true;
                 }
+                Some(3) => self.start_check(),
                 _ => {}
             }
             if let Some(p) = picked {
@@ -1859,6 +1882,7 @@ impl App {
             _ => {}
         }
         self.asking_row(ui);
+        self.check_row(ui);
         if let Some(job) = &self.export_job {
             ui.horizontal(|ui| {
                 ui.spinner();
@@ -1866,6 +1890,8 @@ impl App {
             });
         }
         if let Some(e) = &self.explorer.error {
+            // What the system said, in plain words and with what to do.
+            let shown = legaia_app_theme::io_text::explain(e);
             // A banner that wraps, with its buttons first so a long message
             // (a path, a log tail) can never push them off the window.
             let red = ui.visuals().error_fg_color;
@@ -1891,7 +1917,7 @@ impl App {
                             ("Copy", "Copy this message to the clipboard")
                         };
                         if ui.small_button(label).on_hover_text(hint).clicked() {
-                            ui.ctx().copy_text(report.unwrap_or_else(|| e.clone()));
+                            ui.ctx().copy_text(report.unwrap_or_else(|| shown.clone()));
                         }
                         if report_is_game
                             && let Some(log) = &self.error_log
@@ -1908,7 +1934,7 @@ impl App {
                         // the horizontal row, every line past the first
                         // spilled out of the frame and off the panel.
                         ui.vertical(|ui| {
-                            ui.add(egui::Label::new(RichText::new(e).color(red)).wrap());
+                            ui.add(egui::Label::new(RichText::new(&shown).color(red)).wrap());
                         });
                     });
                 });
@@ -3319,6 +3345,7 @@ impl App {
                 source,
                 drawn_with: None,
                 view: Viewport::new(Shading::Textured),
+                dark_seen: false,
             });
         }
         // One row at the minimum window width: the mesh picker, the shading
@@ -3513,23 +3540,42 @@ impl App {
             mv.view.version += 1;
         }
         let dark = model.dark_baked_share();
-        if mv.view.shading == Shading::Textured && dark >= legaia_tmd::mesh::MOSTLY_DARK_SHARE {
+        let dark = (dark >= legaia_tmd::mesh::MOSTLY_DARK_SHARE).then_some(dark);
+        if dark.is_some() && !mv.dark_seen {
+            // A black blot shows nothing: such a model opens as its shape.
+            mv.view.shading = Shading::Lit;
+        }
+        mv.dark_seen = true;
+        if let Some(dark) = dark
+            && mv.view.shading != Shading::Wireframe
+        {
+            let lit = mv.view.shading == Shading::Lit;
             // One line, the explanation on hover: as a paragraph it took
             // five rows from the view at the minimum window size.
             ui.horizontal(|ui| {
                 // The button first: the truncated line takes what is left.
-                if ui
-                    .small_button("Show the shape")
-                    .on_hover_text("Show the bare shape under a fixed light")
-                    .clicked()
-                {
-                    mv.view.shading = Shading::Lit;
+                let (button, hint, to) = if lit {
+                    (
+                        "Show its own colours",
+                        "Show the model as the disc colours it",
+                        Shading::Textured,
+                    )
+                } else {
+                    (
+                        "Show the shape",
+                        "Show the bare shape under a fixed light",
+                        Shading::Lit,
+                    )
+                };
+                if ui.small_button(button).on_hover_text(hint).clicked() {
+                    mv.view.shading = to;
                 }
                 ui.add(
                     egui::Label::new(
                         RichText::new(format!(
-                            "{:.0}% of this model is coloured nearly black on the disc.",
-                            dark * 100.0
+                            "{:.0}% of this model is coloured nearly black on the disc{}.",
+                            dark * 100.0,
+                            if lit { ", so its shape is shown" } else { "" }
                         ))
                         .color(crate::theme::warn(ui)),
                     )
@@ -4357,6 +4403,7 @@ impl eframe::App for App {
         self.poll_game(ctx);
         self.poll_export(ctx);
         self.poll_randomize(ctx);
+        self.poll_check(ctx);
         // A sound that has played out stops reading as playing.
         self.player.poll();
         self.forget_old_disc();
@@ -4683,7 +4730,11 @@ fn pad_menu_button<R>(
     }
     let open = r.inner.is_some();
     ui.ctx().data_mut(|d| d.insert_temp(key, open));
-    if open && !was_open && r.response.has_focus() {
+    // One the mouse opened has nothing focused until an arrow key asks.
+    let arrow =
+        ui.input(|i| i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp));
+    let asked = was_open && arrow && ui.memory(|m| m.focused()).is_none();
+    if open && (asked || !was_open && r.response.has_focus()) {
         ui.ctx().data_mut(|d| {
             d.insert_temp(key.with("first"), true);
             d.insert_temp(key.with("keys"), true);
@@ -5529,6 +5580,19 @@ mod layout_tests {
             frame(&[egui::Key::F24]);
         }
         assert_eq!(focused(), button.get(), "Esc hands the focus back");
+
+        // Opened by the mouse: nothing is focused until an arrow key.
+        ctx.memory_mut(|m| m.surrender_focus(button.get().unwrap()));
+        egui::Popup::open_id(
+            &ctx,
+            egui::Popup::default_response_id(&ctx.read_response(button.get().unwrap()).unwrap()),
+        );
+        frame(&[egui::Key::F24]);
+        frame(&[egui::Key::F24]);
+        assert_eq!(focused(), None);
+        frame(&[egui::Key::ArrowDown]);
+        frame(&[egui::Key::F24]);
+        assert_eq!(focused(), first.get(), "an arrow key enters the menu");
     }
 
     /// Ctrl+F goes to the search field; Down leaves it for the list and

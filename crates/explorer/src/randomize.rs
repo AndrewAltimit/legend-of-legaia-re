@@ -235,6 +235,60 @@ impl Choices {
         c == Choices::default()
     }
 
+    /// The choices whose [`Self::flags`] are `flags`. A flag this version
+    /// does not have is refused: leaving it out would make another game.
+    pub fn from_flags<'a>(flags: impl IntoIterator<Item = &'a str>) -> Result<Self, String> {
+        let given: std::collections::BTreeSet<&str> = flags.into_iter().collect();
+        let mut c = Choices::default();
+        for flag in &given {
+            let (name, value) = flag.split_once('=').unwrap_or((flag, ""));
+            let mix = Mix::ALL.into_iter().find(|m| m.flag() == value);
+            let number = value.parse::<u8>().ok();
+            match (name, mix, number) {
+                ("--drops", Some(m), _) => c.drops = m,
+                ("--chests", Some(m), _) => c.chests = m,
+                ("--shops", Some(m), _) => c.shops = m,
+                ("--casino", Some(m), _) => c.casino = m,
+                ("--steals", Some(m), _) => c.steals = m,
+                ("--encounters", Some(m), _) => c.encounters = m,
+                ("--monster-stats", Some(m), _) => c.monster_stats = m,
+                ("--move-power", Some(m), _) => c.move_power = m,
+                ("--element-affinity", Some(m), _) => c.elements = m,
+                ("--arts", Some(m), _) => c.arts = m,
+                ("--spell-cost", Some(m), _) => c.spell_cost = m,
+                ("--equip-bonus", Some(m), _) => c.equip_bonus = m,
+                ("--doors", Some(m), _) => c.doors = m,
+                ("--encounter-scope", ..) => {
+                    let scope = Scope::ALL.into_iter().find(|s| s.flag() == value);
+                    c.scope = scope.unwrap_or_default();
+                }
+                ("--starting-items", _, Some(n)) => c.start_items = n,
+                ("--starting-level", _, Some(n)) => c.start_level = n,
+                _ => {}
+            }
+        }
+        c.house_doors = given.contains("--house-doors=shuffle");
+        c.equipment_drops = given.contains("--equipment-drops");
+        c.weapon_specialty = given.contains("--weapon-specialty");
+        c.flee_exp = given.contains("--flee-exp");
+        c.enemy_ally = given.contains("--enemy-ally");
+        c.seru_trade = given.contains("--seru-trade");
+        c.delilas_challenge = given.contains("--delilas-challenge");
+        c.unused_content = given.contains("--unused-enemies");
+        c.fixes = given.contains("--jewel-fix");
+        c.travel_kit = given.contains("--door-of-wind=10");
+        // Whatever these choices do not say back was not understood.
+        let said = c.flags();
+        match given.iter().find(|f| !said.iter().any(|s| s == *f)) {
+            None if said.len() == given.len() => Ok(c),
+            Some(odd) => Err(format!(
+                "This seed uses {odd}, which this version of Legaia Explorer does not have. Use \
+                 the same version as your friend, or ask for the patch file."
+            )),
+            None => Err("Part of the line is missing. Copy it again, all of it.".into()),
+        }
+    }
+
     /// The `legaia-patcher randomize` flags for these choices.
     pub fn flags(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -311,6 +365,53 @@ impl Choices {
         }
         out
     }
+}
+
+/// What starts a [`recipe`].
+const RECIPE_HEAD: &str = "Legend of Legaia randomizer: seed ";
+/// What stands before the flags in the recipe of a player's own mix.
+const RECIPE_FLAGS: &str = "legaia-patcher randomize ";
+
+/// What a seed and its choices are, as a line to send to a friend, who
+/// pastes it ([`read_recipe`]).
+pub fn recipe(seed: &str, c: &Choices) -> String {
+    let seed = seed.trim();
+    match Preset::of(c) {
+        Some(p) => format!("{RECIPE_HEAD}{seed}, {}", p.name()),
+        None => format!("{RECIPE_HEAD}{seed}, {RECIPE_FLAGS}{}", c.flags().join(" ")),
+    }
+}
+
+/// Whether `text` is, or holds, a [`recipe`].
+pub fn is_recipe(text: &str) -> bool {
+    text.contains(RECIPE_HEAD)
+}
+
+/// The seed and the choices of a [`recipe`] somewhere in `text` (a chat
+/// message may stand around it), or why it cannot be used.
+pub fn read_recipe(text: &str) -> Result<(String, Choices), String> {
+    const NOT_ONE: &str = "That is not a seed with its choices. Ask your friend to press \
+                           \"Copy seed and choices\" and to send you the whole line.";
+    let at = text.find(RECIPE_HEAD).ok_or(NOT_ONE)? + RECIPE_HEAD.len();
+    let line = text[at..].lines().next().unwrap_or_default().trim();
+    // The seed can be any text, so what follows it is looked for first.
+    let (seed, choices) = if let Some(i) = line.rfind(&format!(", {RECIPE_FLAGS}")) {
+        let flags = &line[i + 2 + RECIPE_FLAGS.len()..];
+        (&line[..i], Choices::from_flags(flags.split_whitespace())?)
+    } else {
+        Preset::ALL
+            .into_iter()
+            .filter_map(|p| {
+                let i = line.rfind(&format!(", {}", p.name()))?;
+                Some((&line[..i], p.choices()))
+            })
+            .max_by_key(|(seed, _)| seed.len())
+            .ok_or(NOT_ONE)?
+    };
+    if seed.trim().is_empty() {
+        return Err(NOT_ONE.into());
+    }
+    Ok((seed.trim().to_string(), choices))
 }
 
 /// A new seed: eight digits, short enough to read out to a friend.
@@ -537,6 +638,43 @@ pub fn patched_dir() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pasted_recipe_gives_the_same_game() {
+        let mine = Choices {
+            shops: Mix::Random,
+            encounters: Mix::Off,
+            scope: Scope::Scene,
+            start_level: 3,
+            house_doors: true,
+            ..Preset::Balanced.choices()
+        };
+        let all = Preset::ALL.map(Preset::choices);
+        for c in all.iter().chain([&mine]) {
+            assert_eq!(
+                Choices::from_flags(c.flags().iter().map(String::as_str)).as_ref(),
+                Ok(c)
+            );
+            for seed in ["12345678", "two, words, Balanced"] {
+                let sent = format!("try this!\n{}\nsee you", recipe(seed, c));
+                assert!(is_recipe(&sent));
+                assert_eq!(read_recipe(&sent), Ok((seed.to_string(), c.clone())));
+            }
+        }
+    }
+
+    #[test]
+    fn a_recipe_that_cannot_be_read_whole_is_refused() {
+        assert!(read_recipe("12345678").unwrap_err().contains("whole line"));
+        let from = |flags: &str| {
+            read_recipe(&format!("{RECIPE_HEAD}1, {RECIPE_FLAGS}{flags}")).unwrap_err()
+        };
+        assert!(from("--drops=shuffle --new-thing").contains("--new-thing"));
+        assert!(from("--drops=sideways").contains("--drops=sideways"));
+        // `--delilas-challenge` always comes with its items.
+        assert!(from("--delilas-challenge").contains("missing"));
+        assert!(!is_recipe("12345678"));
+    }
 
     /// The value of `key` in `body`, a JS object literal's text.
     fn js<'a>(body: &'a str, key: &str) -> Option<&'a str> {

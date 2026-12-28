@@ -9,17 +9,14 @@ use crate::randomize::{
 /// The narrowest view that lays the choices out in two columns.
 const TWO_COLUMNS_W: f32 = 900.0;
 
-/// A made patch, for the bar's *Play it* and *Copy seed and choices*.
-struct Ready {
-    patch: PathBuf,
-    recipe: String,
-}
-
 pub(super) struct RandomizeState {
     seed: String,
     job: Option<Job>,
-    ready: Option<Ready>,
+    /// The made patch, for the bar's *Play it*.
+    ready: Option<PathBuf>,
     patcher: Option<PathBuf>,
+    /// *Paste a friend's seed* asked for the clipboard: a paste soon after is it.
+    pasting: Option<std::time::Instant>,
 }
 
 impl RandomizeState {
@@ -29,22 +26,12 @@ impl RandomizeState {
             job: None,
             ready: None,
             patcher: randomize::find_patcher(engine),
+            pasting: None,
         }
     }
 
     pub(super) fn busy(&self) -> bool {
         self.job.is_some()
-    }
-}
-
-/// What a seed and its choices are, for a friend to repeat them.
-fn recipe(seed: &str, c: &Choices) -> String {
-    match Preset::of(c) {
-        Some(p) => format!("Legend of Legaia randomizer: seed {seed}, {}", p.name()),
-        None => format!(
-            "Legend of Legaia randomizer: seed {seed}, legaia-patcher randomize {}",
-            c.flags().join(" ")
-        ),
     }
 }
 
@@ -345,6 +332,57 @@ impl App {
                 self.randomizer.seed = randomize::new_seed();
                 changed = true;
             }
+            if ui
+                .add_enabled(
+                    !c.is_original() && !self.randomizer.seed.trim().is_empty(),
+                    egui::Button::new("Copy seed and choices"),
+                )
+                .on_hover_text("One line for a friend who wants to play the same game.")
+                .clicked()
+            {
+                ui.ctx()
+                    .copy_text(randomize::recipe(&self.randomizer.seed, c));
+                self.explorer.status =
+                    Some("Copied. Your friend presses \"Paste a friend's seed\" here.".into());
+                self.last_written = None;
+            }
+            if ui
+                .button("Paste a friend's seed")
+                .on_hover_text(
+                    "Takes the line your friend copied with \"Copy seed and choices\", so you \
+                     both play the same game.",
+                )
+                .clicked()
+            {
+                self.randomizer.pasting = Some(std::time::Instant::now());
+                ui.ctx()
+                    .send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+            }
+            // The button's paste, or a whole line pasted into the seed box.
+            let pasted = ui.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Paste(t) => Some(t.clone()),
+                    _ => None,
+                })
+            });
+            let asked = |at: std::time::Instant| at.elapsed() < std::time::Duration::from_secs(2);
+            if let Some(text) = pasted
+                && (self.randomizer.pasting.take().is_some_and(asked)
+                    || randomize::is_recipe(&text))
+            {
+                changed = true;
+                match randomize::read_recipe(&text) {
+                    Ok((seed, choices)) => {
+                        self.randomizer.seed = seed;
+                        *c = choices;
+                        self.explorer.error = None;
+                        self.explorer.status =
+                            Some("Your friend's seed and choices are set.".into());
+                        self.last_written = None;
+                    }
+                    Err(why) => self.explorer.error = Some(why),
+                }
+            }
             if changed {
                 self.randomizer.ready = None;
             }
@@ -424,16 +462,11 @@ impl App {
                 None
             }
         });
-        let ready = self
-            .randomizer
-            .ready
-            .as_ref()
-            .map(|r| (r.patch.clone(), r.recipe.clone()));
-        let (mut make, mut play, mut folder, mut show, mut copy) =
-            (false, false, false, false, false);
+        let ready = self.randomizer.ready.clone();
+        let (mut make, mut play, mut folder, mut show) = (false, false, false, false);
         let dir = self.export_dir();
         ui.horizontal_wrapped(|ui| {
-            if let Some((patch, _)) = &ready {
+            if let Some(patch) = &ready {
                 // Why the game cannot start: the engine is not there, or one runs.
                 let why = self.play_blocked();
                 play = ui
@@ -446,10 +479,6 @@ impl App {
                 show = ui
                     .button("Show the file")
                     .on_hover_text(patch.display().to_string())
-                    .clicked();
-                copy = ui
-                    .button("Copy seed and choices")
-                    .on_hover_text("For a friend who wants to play the same game.")
                     .clicked();
             } else {
                 make = ui
@@ -465,7 +494,7 @@ impl App {
             }
         });
         match (&ready, &blocked) {
-            (Some((patch, _)), _) => {
+            (Some(patch), _) => {
                 let name = patch
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -493,16 +522,11 @@ impl App {
         if make {
             self.start_randomize(c);
         }
-        if play && let Some((patch, _)) = &ready {
+        if play && let Some(patch) = &ready {
             self.play_patch(patch);
         }
-        if show && let Some(d) = ready.as_ref().and_then(|(p, _)| p.parent()) {
+        if show && let Some(d) = ready.as_ref().and_then(|p| p.parent()) {
             self.show_folder(d);
-        }
-        if copy && let Some((_, recipe)) = &ready {
-            ui.ctx().copy_text(recipe.clone());
-            self.explorer.status = Some("Seed and choices copied.".into());
-            self.last_written = None;
         }
         if folder {
             self.pick_export_folder();
@@ -547,20 +571,13 @@ impl App {
         self.randomizer.job = None;
         match made {
             Made::Done(patch) => {
-                let recipe = self
-                    .explorer
-                    .settings
-                    .randomize
-                    .as_ref()
-                    .map(|c| recipe(&seed, c))
-                    .unwrap_or_default();
                 if self.mode != Mode::Randomize {
                     self.explorer.status = Some(format!(
                         "The randomized game for seed {seed} is ready in Randomize."
                     ));
                     self.last_written = patch.parent().map(Path::to_path_buf);
                 }
-                self.randomizer.ready = Some(Ready { patch, recipe });
+                self.randomizer.ready = Some(patch);
             }
             Made::Stopped => {
                 self.explorer.status = Some("Stopped. Nothing was written.".into());

@@ -2541,7 +2541,7 @@ fn problem_names(word: &str, row: OptionRow) -> bool {
 /// Where the launcher keeps what `query` asks for, when it is not among the
 /// settings: the keys, the languages and the saves have pages of their own.
 pub fn page_for(query: &str) -> Option<&'static str> {
-    const PAGES: [(&[&str], &str); 3] = [
+    const PAGES: [(&[&str], &str); 4] = [
         (
             &[
                 "keyboard", "keys", "buttons", "bindings", "rebind", "remap", "controls",
@@ -2568,6 +2568,10 @@ pub fn page_for(query: &str) -> Option<&'static str> {
         (
             &["saves", "savegame", "continue", "discs", "iso", "memory"],
             "Your saves, discs and memory cards are on the Recent page.",
+        ),
+        (
+            &["damaged", "verify", "check", "corrupt", "checksum"],
+            "The Recent page checks your disc for damage.",
         ),
     ];
     let query = query.trim().to_lowercase();
@@ -2975,7 +2979,7 @@ impl OptionRow {
     pub fn help(self) -> &'static str {
         match self {
             Self::Preset => {
-                "Enhanced: this port's improvements. Original: No enhancements and PlayStation pixel look, both on. Delete goes back to Enhanced."
+                "Enhanced: a sharper, wider picture with better light. Original: the picture and speed of the PlayStation game. Delete goes back to Enhanced."
             }
             Self::Picture => {
                 "Sets all the picture filters at once. Crisp turns them off. Smooth, Scanlines, CRT and LCD turn some on."

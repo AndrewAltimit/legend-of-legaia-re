@@ -8,37 +8,6 @@ use psx_iso::raw::{RawDisc, USER_DATA_SIZE};
 use psx_iso::region;
 use sha2::{Digest, Sha256};
 
-/// Known-good SHA-256 hashes for supported disc images.
-///
-/// The .bin hashes here are full-image SHA-256 for Mode2/2352 dumps. Different
-/// dumping tools / settings may produce different hashes for the same disc;
-/// canonical per-track verification belongs to the Redump project. These
-/// hashes are recorded against the project author's dump as a sanity check.
-const KNOWN_HASHES: &[(&str, &str)] = &[
-    (
-        "Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin",
-        "e6120a5d70716dd2f026a2da32d0171d52651971b52c4347a68541299f75258c",
-    ),
-    // The PAL builds the engine plays through a relocation map
-    // (experimental): docs/reference/pal-builds.md.
-    (
-        "Legend of Legaia (France) - SCES-01944 - Mode2/2352 .bin (experimental)",
-        "13e2971e518ecad0d01447cf70b810017e181a8f268bea681453dc57beb0c307",
-    ),
-    (
-        "Legend of Legaia (Germany) - SCES-01945 - Mode2/2352 .bin (experimental)",
-        "56a798ad58fa86def09e257d7f2fb8a16376a4f0d83b36779ff2aecd988f9931",
-    ),
-    (
-        "Legend of Legaia (Italy) - SCES-01946 - Mode2/2352 .bin (experimental)",
-        "7780f9c23fc4415c11aff7d177b292cdfa54e9b1064311ffeed700de6bfabdc1",
-    ),
-    (
-        "Legend of Legaia (Spain) - SCES-01947 - Mode2/2352 .bin (experimental)",
-        "a2023b98e3605f0d69968b54c81956590f781edfb775fe868a8e5310a22c26da",
-    ),
-];
-
 #[derive(Parser)]
 #[command(
     name = "disc-extract",
@@ -160,6 +129,7 @@ fn verify(bin: &Path, expected: Option<&str>) -> Result<()> {
     }
 
     println!();
+    damage(bin)?;
     if let Some(want) = expected {
         let want = want.trim().to_lowercase();
         if want == hash {
@@ -171,13 +141,7 @@ fn verify(bin: &Path, expected: Option<&str>) -> Result<()> {
             bail!("SHA-256 mismatch")
         }
     } else {
-        let mut matched = None;
-        for (label, h) in KNOWN_HASHES {
-            if h.eq_ignore_ascii_case(&hash) {
-                matched = Some(*label);
-                break;
-            }
-        }
+        let matched = psx_iso::check::known_copy(&hash);
         match matched {
             Some(label) => {
                 println!("[ok] matches: {}", label);
@@ -191,6 +155,21 @@ fn verify(bin: &Path, expected: Option<&str>) -> Result<()> {
             }
         }
     }
+}
+
+/// Every sector against its stored checksum.
+fn damage(bin: &Path) -> Result<()> {
+    let bin = psx_iso::raw::resolve_disc_path(bin)?;
+    let never = std::sync::atomic::AtomicBool::new(false);
+    let Some(c) = psx_iso::check::check_image(&bin, |_| {}, &never)? else {
+        return Ok(());
+    };
+    if c.bad == 0 {
+        println!("[ok] all {} sectors match their checksums", c.sectors);
+    } else {
+        println!("[damaged] {}", c.verdict(false).what);
+    }
+    Ok(())
 }
 
 fn sha256_file(path: &Path) -> Result<String> {

@@ -10,7 +10,6 @@
 //! Each step is a thin loop over the per-format library crates; no format is
 //! decoded here.
 
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -389,30 +388,33 @@ fn step_tim_catalog(prot: &Path, out: &Path) -> Result<(usize, usize)> {
     Ok((raw.len(), deep.len()))
 }
 
-/// SHA-256 the image and report the region from `SYSTEM.CNF`.
+/// Read the whole image: its SHA-256, whether it is a known copy, and every
+/// sector against its own checksum ([`psx_iso::check`]); then the region from
+/// `SYSTEM.CNF`. A damaged image is a warning: what is whole still extracts.
 pub fn verify(bin: &Path, r: &dyn Reporter) -> Result<()> {
-    use sha2::{Digest, Sha256};
-    let mut file = std::fs::File::open(bin)?;
-    let total = file.metadata().map(|m| m.len() as usize).unwrap_or(0);
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 1024 * 1024];
-    let mut done = 0usize;
-    loop {
-        check(r)?;
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-        done += n;
-        r.progress(done, total);
-    }
-    let hash = hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let read = psx_iso::check::check_image(
+        bin,
+        |percent| {
+            r.progress(percent.into(), 100);
+            if r.cancelled() {
+                stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        },
+        &stop,
+    )?;
+    let Some(read) = read else {
+        return Err(Cancelled.into());
+    };
+    let verdict = read.verdict(false);
+    let hash = &read.sha256;
     r.log(&format!("verify: sha256 = {}", hash));
+    let line = format!("{} {}", verdict.what, verdict.more);
+    if verdict.good {
+        r.log(&format!("verify: {line}"));
+    } else {
+        r.warn(&line);
+    }
     if let Some(d) = disc_region(bin) {
         r.log(&format!(
             "verify: region = {} (executable={}, prefix={})",
