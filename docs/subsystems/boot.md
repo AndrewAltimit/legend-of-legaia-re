@@ -1146,7 +1146,10 @@ already up (`for_front_end_returned`).
 - In the countdown's last 16 frames the arm skips the pad, and the tail shades the
   card by the count (`backdrop_shade`) while `_DAT_8007B910` takes `16 * count` as
   the audio level (`0x801DDCA8`), so card and theme fade out together.
-  `TitleSession::card_shade` and `music_level`.
+  `TitleSession::card_shade` and `music_level`. The arm that starts the movie clears
+  both frame buffers (`0x801DDD3C..0x801DDD60`) before the pictures of the last counts
+  are shown, so the last shade on the display is count `2`'s
+  (`ATTRACT_CLEARED_BELOW`).
 - The attract hand-off is opt-in per host (`TitleSession::attract_enabled`). The
   native window plays `fmv_id 0` through its MDEC path and the browser play page
   through its movie lane; a page without that lane finishes it at once.
