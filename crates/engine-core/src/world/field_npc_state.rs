@@ -370,6 +370,11 @@ pub struct FieldNpcState {
     /// takes two steps on the poke frame
     /// ([`crate::world::World::drain_field_anim_cues`]).
     pub poked_cues: std::collections::BTreeSet<u8>,
+    /// The clip a placement's install slice bound by an op (`22`, `4C 51`),
+    /// per slot, until the hosts bind it, with the control word and the rate
+    /// the op saw: its consumer call steps the clip under those as it binds
+    /// it ([`crate::world::World::bind_npc_clip_cursor`]).
+    pub(crate) install_binds: std::collections::BTreeMap<u8, (u8, u16, i16)>,
     /// Each field actor's op-`0x4B` VDF morph lanes and ramp envelope, keyed
     /// by owner (a placement slot or a bound object's flat record), in the
     /// retail actor layout (`+0x6C` count, `+0xA0` weights, `+0xB0`
@@ -617,6 +622,7 @@ impl FieldNpcState {
             animate: false,
             anim_cues: std::collections::HashMap::new(),
             poked_cues: std::collections::BTreeSet::new(),
+            install_binds: std::collections::BTreeMap::new(),
             morphs: std::collections::BTreeMap::new(),
             object_pack_slots: std::collections::BTreeMap::new(),
             morph_dirty: std::collections::BTreeSet::new(),

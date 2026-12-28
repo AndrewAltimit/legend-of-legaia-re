@@ -309,6 +309,13 @@ impl World {
                     .clip_cursors
                     .get(&slot)
                     .map(|c| (c.anim_id, c.frames));
+                // A poke's own step is taken below when a frame ran.
+                if poked.contains(&slot)
+                    && self.clock.script_frame_delta() > 0
+                    && self.field_npc_clips_advance()
+                {
+                    self.npcs.install_binds.remove(&slot);
+                }
                 self.bind_npc_clip_cursor(slot, base_id, &r.player);
                 let now = self
                     .npcs
@@ -468,6 +475,16 @@ impl World {
             self.npcs.clip_rate_live.remove(&slot);
         }
         self.seat_npc_phase_draw(slot);
+        // An install slice's op stepped the clip as it bound it, before the
+        // scene's first pass steps it again. A later op's word waits for that
+        // pass: a chest's `22 17` steps its lid and the `4C 35` behind it
+        // puts it back shut.
+        if let Some((id, flags, rate)) = self.npcs.install_binds.remove(&slot)
+            && id == anim_id
+        {
+            let step = u16::from(self.clock.frame_step.max(1));
+            self.tick_npc_clip_slot_under(slot, step, flags, rate);
+        }
     }
 
     /// Op `4C C0` on NPC `slot` (arm `0x801E260C`): when the actor has a
@@ -1497,6 +1514,24 @@ mod tests {
         let _ = w.drain_field_anim_cues(None, Some(&loco), |_| Some(true));
         let c = w.npcs.clip_cursors[&3];
         assert_eq!((c.anim_id, c.cursor), (3, 0), "between frames: unstepped");
+    }
+
+    /// A clip an install slice bound (`22`, `4C 51`) starts one step in when
+    /// the host binds it; a header clip starts at its first frame. `station`'s
+    /// villagers read one step over the whole load on the retail film.
+    #[test]
+    fn an_install_slices_clip_starts_one_step_in() {
+        let loco = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 4); 3]);
+        let player = FieldClipPlayer::from_record(&loco, 1).unwrap();
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.clock.frame_step = 2;
+        w.npcs.install_binds.insert(3, (2, 0, 0));
+        w.bind_npc_clip_cursor(3, 2, &player);
+        w.bind_npc_clip_cursor(4, 2, &player);
+        assert_eq!(w.npcs.clip_cursors[&3].cursor, 2 * player.step() as i16);
+        assert_eq!(w.npcs.clip_cursors[&4].cursor, 0);
+        assert!(w.npcs.install_binds.is_empty(), "the bind spends the mark");
     }
 
     /// A script's poke of a host-bound clip takes two steps at the drain (the

@@ -677,6 +677,7 @@ impl World {
                 self.draw_placement_spawn_phases(&man_file, &man);
             }
         }
+        self.npcs.install_binds.clear();
         self.field_vm.entry_prerun = true;
         self.step_field_channel_prologues(None);
         self.field_vm.entry_prerun = false;

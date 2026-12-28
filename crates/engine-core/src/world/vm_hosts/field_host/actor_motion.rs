@@ -502,6 +502,12 @@ impl FieldHostImpl<'_> {
             // restarts even when it is the one playing.
             self.restart_run_clip(ctx, slot, move_id, true);
             self.world.seat_npc_run_anim(slot, move_id);
+            if self.world.field_vm.entry_prerun && !self.world.field_vm.respawn_rerun {
+                self.world
+                    .npcs
+                    .install_binds
+                    .insert(slot, (move_id, ctx.local_flags, ctx.field_6a));
+            }
             if move_id != 0 {
                 self.world
                     .npcs
@@ -662,6 +668,10 @@ impl FieldHostImpl<'_> {
                     self.bind_run_clip(ctx, slot, move_id);
                 } else {
                     self.restart_run_clip(ctx, slot, move_id, false);
+                    self.world
+                        .npcs
+                        .install_binds
+                        .insert(slot, (move_id, ctx.local_flags, ctx.field_6a));
                     if move_id == 0 {
                         self.world.stop_npc_move(slot);
                     }
