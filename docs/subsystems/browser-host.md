@@ -378,8 +378,12 @@ arbitrary file) is refused in words and leaves the picker usable; on a
 touch-only device the pad is up, its D-pad walks the lead and lets go, START
 opens the pause menu and the first touch has brought sound up; a controller
 on the standard mapping walks by D-pad and by stick and opens and closes the
-menu on Start; the Fullscreen button presents the 4:3 picture at the screen's
-height with the keyboard still on the canvas.
+menu on Start; the Fullscreen button fills the screen with the picture, with the
+keyboard still on the canvas. The checks hide `navigator.webdriver`, so the page
+they drive is the one a visitor gets.
+
+A disc or a patch picked during a game ends that game: the page disposes the old
+view before it takes the new disc, so no scene runs on the disc before it.
 
 ## The key hint on the picture
 
@@ -1771,11 +1775,23 @@ Per game: `<g>_start` / a step or input method
 `muscle_contest_json`), so the browser walks the same ladder the native
 window does off the same `DomeContest` kernel. `load_disc` returns a status object naming which games'
 overlays resolved, so a disc that can't feed one game still plays the
-others. `dance_state_json` deliberately surfaces **both** halves of retail's
+others. A French, German, Italian or Spanish image is read through the build map
+(`build_map::usa_prot_dat` and `disc_files::executable`), as the viewer pages read it,
+so the parsers keep their USA addresses. The dome's monsters keep their recorded
+stats on those four, whose executables apply no battle boost. `dance_state_json` deliberately surfaces **both** halves of retail's
 split chart lookup - `judged` (what the hit judge matches, the step to
 press) and `displayed` (the display half's held-sequence substitution); see
 `docs/subsystems/minigame-dance.md`. Disc-gated oracle:
 `crates/web-minigames/tests/minigames_wasm_api.rs`.
+
+The page can also play each game in the engine, in a framed play page. That game
+starts from the page's session: the coins, and the record the pond keeps
+(`play_mg_set_fishing_record`). While it runs, the page reads the engine's purse
+(`play_mg_wallet_json`: coins, fishing points and the pond's record) four times a
+second, shows the change in a strip under the picture, and puts the coins into the
+session. A button there writes the pond's record into the browser's copy of the
+loaded save. Without a loaded save
+the coins wait for the next one. *Export* in the save bar writes the coins to the card.
 
 `fishing_web.rs` and `muscle_web.rs` are the fishing / Muscle
 Dome shells. Fishing drives [`legaia_engine_fishing::fishing::PondSession`] -

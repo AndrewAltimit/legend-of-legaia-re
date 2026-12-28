@@ -52,9 +52,10 @@ The text encoding, the accent cells and the way to transfer an official translat
 | Fishing, slot machine, Baka Fighter, Muscle Dome, dance: menus, rules, HUD | yes | yes | yes | yes |
 | An inn stay, the staff roll | yes | yes | yes | yes |
 | Chests, the story played from end to end | not verified | not verified | not verified | not verified |
-| Legaia Explorer, asset viewer | read through the map | same | same | Explorer launched and looked at |
+| Legaia Explorer | read through the map | same | same | launched and looked at |
+| Browser asset pages: viewer, characters, NPCs, bestiary, magic, arts, shops, media, minigames | yes | yes | yes | yes |
 | Browser play page: pause menu, magic page, shop, a battle's menus, the five minigames | yes | yes, and the overworld | yes | yes, and the title and opening narration |
-| Patcher, randomizer, translation import, disc patches | USA only | USA only | USA only | USA only |
+| Patcher, randomizer, translation import and workbench, disc patches | USA only | USA only | USA only | USA only |
 | 50 Hz timing (*PAL speed* row, `--pal-50hz`; off by default) | yes | yes | yes | yes, ticks and music timed |
 
 "Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
@@ -304,5 +305,5 @@ A string from the disc is held as one character per font byte, so an accent cell
 - **The x-tab's typing pace.** The pen escape (above) types as two units of the typewriter; the PAL glyph count's rule for it is not traced. Its drawn place is not compared with a retail recording.
 - **Battle chrome.** Only the Spanish battle was set beside a retail one. The Italian round prompt's second chip reads `Esegui` because the disc does: the Italian executable's chip pool holds `Auto`, `Comando`, `Tutti`, `PM`, `Attacca`, `Oggetto`, `Esegui`, `Inizia` in the slots where the NTSC-U one holds `Auto`, `Command`, `All`, `MP`, `Attack`, `Item`, `Run`, `Begin`, and its options screen renders the Field Move `Run` as `Esegui` too; the escape the confirm names is the battle overlay's `Fuggi`, as the Spanish one's is `Escapar`.
 - **RAM addresses.** A reader that recognises a routine by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match on a PAL disc. Mapping the cells needs pairs measured from aligned instructions on both builds, which the map does not carry yet.
-- **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc, and the play page's pack and patch tools are untested on one.
+- **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc, and the play page's pack and patch tools are untested on one. The ROM patcher and the translation workbench pages name the release of a PAL disc and say that only the USA one can be changed.
 - **Europe-English.** No image was available to measure. It needs one `build-map` run and a row in `BuildMap::for_version`.

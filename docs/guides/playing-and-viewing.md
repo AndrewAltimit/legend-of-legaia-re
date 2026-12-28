@@ -81,8 +81,8 @@ keyboard key and a button on your own controller.
   panel](playing-and-viewing-options.md#the-f12-panel), as `F12` does. With L1
   and R1 also held, it is the original game's soft reset.
 
-A line at the bottom of the picture names the useful keys for the first twelve
-seconds, on the title, while you can skip the opening, when you first walk and
+A line at the bottom of the picture names the useful keys: on the title, while
+you can skip the opening, for eight seconds when you first walk in a game, and
 when a long cast begins. It shows the keys you have set, or the buttons of
 your controller if you used that last.
 
