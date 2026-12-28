@@ -835,14 +835,25 @@ The frame reports its cost once a second (`frameMs`, the CPU time of one
 page frame, its worst, and the display rate) beside the last build's time.
 Closing the preview removes the frame, and with it the second engine and its
 copy of the disc. The frame runs on the workbench's own main thread (a
-same-origin frame shares its parent's), so it limits its own work: its loop stops on a tab without the preview, while the dock is scrolled out
-of view and through a painter stroke; it draws at most every other display
-frame, and one that cost more than a display frame is followed by up to
-three idle ones (the sim clock is wall time, so the world keeps its speed);
-and its canvas draws at the size the frame shows rather than the play
-page's 960 x 720. A rebuild waits for a pause in the editing that grows with
-the last build's time (450 ms at least, 5 s at most), and with **Auto**
-cleared only **Reload** rebuilds.
+same-origin frame shares its parent's), so it limits its own work: its loop
+stops on a tab without the preview, while the dock is scrolled out of view and
+through a painter stroke. It draws at most every other display frame, and one
+that cost more than a display frame is followed by up to three idle ones (the
+sim clock is wall time, so the world keeps its speed). While the pointer drags
+or the wheel turns in the frame, a frame that fits a display frame is followed
+by the next one. The canvas draws at the size the frame shows rather than the
+play page's 960 x 720. A rebuild waits for a pause in the editing that grows
+with the last rebuild of the same map (450 ms at least, 1.5 s at most), and
+with **Auto** cleared only **Reload** rebuilds.
+
+**Opening a map.** A change of map is sent at once and built in slices of
+about 30 ms (`expansionMapSlices` in `play-app.js`, `envMeshSlices` in
+`play-view-scene-build.js`): the map's preparation, the entry, then its meshes.
+The entry itself is one slice. The editor answers between slices, the last
+map's picture stays up, and the status line says how far the build is
+(`xw-progress`). Messages that arrive meanwhile wait for the map
+(`play-expansion-live.js`), and a later build replaces an earlier one that has
+not started. Nothing of this touches the pack, which stays in the workbench.
 
 ### Editing in 3D
 
@@ -1025,6 +1036,31 @@ hand-off slot below and a play tab opens as
 The opened tab is `play.html?expansion=1&lib=<id>&map=<id>`: the bundle went
 into the pack library first (below). With **Live** ticked every edit goes to
 the open play tab as it is made.
+
+**What a rebuild keeps.** A rebuild runs the whole map entry, and the passes
+that cost most take what the last two builds made when their input is the same
+(`MeshMemo`, `crates/engine-scene/src/mesh_memo.rs`). Every key is the content
+the result is made from, so a kept result equals a fresh one:
+
+| Kept | Key |
+|---|---|
+| A terrain tile's mesh | The corner heights, paints and blend palettes it reads |
+| A mesh's uploaded arrays, occluder triangles, fog split and lamp samples | Its bytes, and the VRAM texels and palettes it samples |
+| The pairs of the coplanar pass | The draws; the search runs again only for planes near a draw that changed |
+
+A moved prop, NPC, spawn or lamp does not rebuild. An animated prop's model is
+composed by the engine each frame, so its move goes to the engine's placement
+too (`expansion_move_prop_draw`).
+
+**What a frame draws.** The standing placements' blended prims share one vertex
+buffer (`webgl-tmd-blend-pool.js`) and one sorted index list, so the frame draws
+them in runs of one blend mode instead of one call for each prim and placement.
+PSX rasterisation keeps the separate draws.
+
+[`workbench-work-web.mjs`](../../scripts/ci/workbench-work-web.mjs) holds this
+by counts on Thornwood: draw calls and bytes a frame, meshes sent for one
+repainted tile, slices a map opens in. It needs the disc and a built bundle,
+and is a gate of `full-gate.py`.
 
 ### Native hot reload
 

@@ -1280,7 +1280,10 @@ prim by its primitive's mean corner `w` every frame (`semiPrimKey`: a split quad
 equal key later-submitted first (`orderSemiPrims`, the mirror of
 `psx_blend::sort_blend_list`), as the window's scene pass and retail's
 ordering table do; `renderAssembled` still blends a draw's prims by mode
-bucket. Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
+bucket. In a clean frame the prims of placements that overlap and stand still
+are drawn from one pooled vertex buffer and one sorted index list
+(`webgl-tmd-blend-pool.js`), so a pack map with blended ground over every tile
+does not cost a draw for each run of prims. Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
 `crates/web-viewer/tests/field_scene_blend.rs`.
 
 Two site pages drive it through the shared `site/js/field-scene-view.js`
