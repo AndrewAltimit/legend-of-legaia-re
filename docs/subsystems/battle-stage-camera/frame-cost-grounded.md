@@ -35,7 +35,8 @@ its mean:
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
-| A blank's score calc | the notes and events the score keys in that blank | the session's shadow sequencer, three vblanks ahead |
+| A blank's score calc | the notes and events the score keys in that blank | the session's shadow sequencer, fifteen vblanks ahead |
+| A changed audio level | the frame that applies it and the next blank's voice writes | the cast band's level, the voices the score owns |
 | The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects, behind the driver's own cycles | the census, the party seats |
 | A clip's polls | a fixed share of the time from the read's opening to the `Pause` | the clip's window |
 | A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
@@ -274,16 +275,25 @@ reaches adds its handler where it lands, `252` hblanks in, `514`, then every `26
 eleven. The frame's own interrupts add their time once. A frame that ends ahead of its first blank
 pays for none.
 
-The share is `.688` of the time that is left. `--cd-trace` recordings of two arts, an enemy cast and
-two summons give it twice:
+The share is `.684` of the time that is left. It is measured on the films, which run on
+PCSX-Redux's recompiler. A film records how many vsyncs each frame spans, and the table supplies the
+frame's work. Over `57029` frames of `358` films polled from end to end, `.684` puts as many frames a
+vsync long as short. The enemy casts, the summons and the Seru casts each give `.684` alone, and the
+items `.682`.
 
-- **From one poll.** An answer is dispatched `4460` cycles behind its command, `1838` of them the
+The polls take more on the interpreter, which `--cd-trace` needs for its breakpoints:
+
+- **One poll.** An answer is dispatched `4460` cycles behind its command, `1838` of them the
   exception's entry. The callback sends the next command `756` or `956` cycles in and returns after
-  `1480` or `1680`. A poll therefore comes round every `5316` cycles on average, the same on all five
-  recordings.
-- **From the frames' lengths.** Over the `415` frames polled from end to end, `.688` puts the
-  table's work closest on the recorded length: `16` hblanks rms, with each recording's own median
-  between `.687` and `.691`.
+  `1480` or `1680`. A poll therefore comes round every `5316` cycles on average, on all five
+  recordings read.
+- **The frames' lengths.** Over the `415` frames of those recordings polled from end to end, `.688`
+  puts the table's work closest on the recorded length, at `16` hblanks rms.
+
+A traced film therefore runs longer than the same film untraced. Fury Boost's frames in state `0x40`
+last five vsyncs on the trace and four on the film, and the two recordings of
+`teien_berserker_pre_stone_circle__B9` stand `13.8` vsyncs apart on average, where an untraced
+second recording stands `1.2` from the first. A trace gives a frame's parts, not a film's pace.
 
 What is left is the blanks' own spread. One that lands inside a poll's handler skips the kernel's
 pad exchange and lasts about `4` hblanks in place of `11.6`. A polled frame whose length stands

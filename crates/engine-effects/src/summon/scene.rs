@@ -726,7 +726,11 @@ impl SummonScene {
                     single_sided: false,
                     tessellated: false,
                     near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
-                    off_screen_test: false,
+                    // The packets go through the prim dispatcher under the
+                    // node's own word (`FUN_8001ADA4` case 4), whose kind-19
+                    // leaf reads the bit at `0x800456EC`.
+                    off_screen_test: legaia_render_kernels::sprite_arm::ColourWord::of(s)
+                        .quads_off_screen,
                     far_corner: false,
                     object_effect_kind: s.field_42,
                     object_effect_scale: f32::from(s.field_72) / 4096.0,

@@ -700,16 +700,16 @@ pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
 /// the frame. A blank's handler and the frame's own interrupts run with the
 /// CD's masked, so none of their time goes to a poll ([`polled_hblanks`]).
 ///
-/// Read off the `--cd-trace` recordings of two arts, an enemy cast and two
-/// summons. A command's answer is dispatched `4460` cycles behind it and the
-/// callback sends the next `756` or `956` into its own `1480` or `1680`, so a
-/// poll comes round every `5316` cycles whatever the clip. Over their `415`
-/// frames polled from end to end, the blanks' handlers taken whole, `.688`
-/// puts the frame's own work closest on its length to the cycle: `16`
-/// hblanks rms, and each recording's own median between `.687` and `.691`.
+/// Measured on the films' own machine, PCSX-Redux's recompiler: over `57029`
+/// frames of `358` films polled from end to end, `.684` puts as many frames a
+/// vsync long as short, and the enemy casts, the summons and the Seru casts
+/// each give that figure alone. The `--cd-trace` recordings run on the
+/// interpreter, whose polls take more: a poll comes round every `5316`
+/// cycles there and `.688` fits the recorded lengths, so a traced film runs
+/// longer than the same film untraced.
 ///
 /// REF: FUN_8003D764, FUN_8005DAB0
-pub const CLIP_POLL_SHARE_MILLI: u64 = 688;
+pub const CLIP_POLL_SHARE_MILLI: u64 = 684;
 
 /// Hblanks into its pass that a party seat's anim commit sends a shout's
 /// `CdlSetloc`, the commit's `"ME"` decode left out: the seats tick in turn.

@@ -128,6 +128,11 @@ fn a_ribbon_node_keeps_its_emitter_words_and_draws() {
         12 * 6 * 6,
         "six GT4 packets a step"
     );
+    // The leaf's screen test follows bit 0x40 of the node's own word.
+    scene.parts[0].state.field_74 = 0x8900_0000;
+    assert!(!scene.ribbon_draws()[0].off_screen_test);
+    scene.parts[0].state.field_74 = 0xC900_0000;
+    assert!(scene.ribbon_draws()[0].off_screen_test);
 }
 
 #[test]
