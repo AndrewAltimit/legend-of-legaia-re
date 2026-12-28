@@ -358,11 +358,24 @@ impl World {
             })
     }
 
-    /// Whether a record's context runs beside the system script. The port steps
-    /// those ahead of the system channel, where retail's list walk has them
-    /// behind the emitter.
-    pub(crate) fn record_contexts_live(&self) -> bool {
-        self.cutscene_timeline_active() || !self.field_vm.helper_contexts.is_empty()
+    /// Whether a record's context stands behind the emitter's node. The port
+    /// steps the records ahead of the system channel, so the emitter's pass
+    /// then goes ahead of them. A record the load's install slice spawned
+    /// ([`CutsceneTimeline::ahead_of_emitter`]) was linked before the field
+    /// init seats the emitter, and its camera cuts are in the globals the
+    /// emitter reads on the same pass: `station3`'s arrival record cuts at
+    /// vsync `2153` of its film and retail's three puffs of that pass stand
+    /// about the new focus.
+    ///
+    /// [`CutsceneTimeline::ahead_of_emitter`]: legaia_engine_field::cutscene_timeline::CutsceneTimeline::ahead_of_emitter
+    ///
+    /// REF: FUN_801D6704, FUN_8003AEB0, FUN_801D6058
+    pub(crate) fn records_behind_emitter_live(&self) -> bool {
+        self.cutscene
+            .timeline
+            .iter()
+            .chain(&self.field_vm.helper_contexts)
+            .any(|tl| !tl.is_done() && !tl.ahead_of_emitter)
     }
 
     /// The element pass, where the tick owes one, on the inputs the nodes ahead
@@ -594,6 +607,23 @@ mod tests {
         // A scripted shot's focus is not his to carry.
         w.npcs.cull_view.as_mut().unwrap().focus_stored = [-400, -500];
         assert_eq!(w.follow_focus_step([9000, 0, 13960]), [0, 0]);
+    }
+
+    /// Only a record spawned behind the emitter's node sends its pass ahead of
+    /// the records: one the load spawned runs first.
+    #[test]
+    fn a_record_the_load_spawned_runs_ahead_of_the_emitter() {
+        use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+        let mut w = world();
+        assert!(!w.records_behind_emitter_live());
+        let mut tl = CutsceneTimeline::new(vec![0x21], 0);
+        tl.ahead_of_emitter = true;
+        w.field_vm.helper_contexts.push(tl);
+        assert!(!w.records_behind_emitter_live());
+        w.field_vm
+            .helper_contexts
+            .push(CutsceneTimeline::new(vec![0x21], 0));
+        assert!(w.records_behind_emitter_live());
     }
 
     /// The focus a snap of this pass leaves is the emitter's; a glide's and

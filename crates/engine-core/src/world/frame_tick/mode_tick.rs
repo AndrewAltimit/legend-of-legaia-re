@@ -1118,10 +1118,10 @@ impl World {
                 // at scene entry (`Self::step_install_slice_ahead_of_records`).
                 let install_ran = !scripts_held && self.step_install_slice_ahead_of_records();
                 // The emitter's node stands behind the system channel's and
-                // ahead of the record contexts'
-                // ([`Self::step_owed_element_pass`]). With no record up it
+                // ahead of the contexts of records spawned since
+                // ([`Self::step_owed_element_pass`]). With none of those up it
                 // waits for the system slice below.
-                if scripts_held || install_ran || self.record_contexts_live() {
+                if scripts_held || install_ran || self.records_behind_emitter_live() {
                     self.step_owed_element_pass(before_walk);
                 }
                 // Retail-frame paced (see `step_spawned_record_contexts`).
@@ -1406,7 +1406,7 @@ impl World {
                 if actor_tick_fired && self.mode == SceneMode::WorldMap && self.field_lists_walk() {
                     self.tick_camera_offset_ease();
                 }
-                if install_ran || self.record_contexts_live() {
+                if install_ran || self.records_behind_emitter_live() {
                     self.step_owed_element_pass(before_walk);
                 }
                 self.step_spawned_record_contexts();
