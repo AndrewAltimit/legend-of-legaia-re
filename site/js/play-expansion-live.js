@@ -318,10 +318,15 @@
     function moveInPlace(rt, v, m) {
       if (!rt || !v || !v.staticDraws) return { ok: false, why: 'no map' };
       const picks = [];
+      const own = typeof rt.expansion_move_prop_draw === 'function';
       for (const p of m.props || []) {
-        const hits = v.staticDraws.filter((d) => d.placeIdx !== undefined
+        const at = own && Number.isInteger(p.i) ? rt.expansion_prop_placement(p.i) : -1;
+        const hits = v.staticDraws.filter((d) => d.placeIdx !== undefined && (at < 0 || d.placeIdx === at)
           && Math.abs(d.baseX - p.from[0]) <= 2 && Math.abs(d.baseZ - p.from[1]) <= 2);
-        if (hits.length !== 1 || hits[0].model || hits[0].liveModel) return { ok: false, why: `prop at ${p.from} has ${hits.length} draw(s)` };
+        /* An animated prop's model is the engine's, composed each frame from
+         * the placement moved below; a model the page baked is not. */
+        const baked = hits.length === 1 && (hits[0].liveModel ? at < 0 || !!hits[0].bakedModel : !!hits[0].model);
+        if (hits.length !== 1 || baked) return { ok: false, why: `prop at ${p.from} has ${hits.length} draw(s)` };
         picks.push([hits[0], p]);
       }
       const has = (f) => typeof rt[f] === 'function';
@@ -330,8 +335,12 @@
       const collision = has('expansion_place_prop');
       for (const [d, p] of picks) {
         const dx = p.to[0] - p.from[0], dz = p.to[1] - p.from[1];
+        /* The engine's own draw goes first, from where its definition still
+         * has the prop, and says how far the floor rose under it. */
+        const rise = own && p.tile ? rt.expansion_move_prop_draw(p.i, p.tile[0], p.tile[1], (p.offset && p.offset[0]) || 0, (p.offset && p.offset[2]) || 0, p.yaw || 0) : undefined;
+        const dy = rise === undefined ? p.dy : rise;
         d.x += dx; d.z += dz; d.baseX += dx; d.baseZ += dz;
-        if (p.dy) { d.y += p.dy; if (d.baseY !== undefined) d.baseY += p.dy; }
+        if (dy) { d.y += dy; if (d.baseY !== undefined) d.baseY += dy; }
         if (p.turn) d.rotY -= p.turn * Math.PI / 180;
         if (collision && p.tile && !rt.expansion_place_prop(p.i, p.tile[0], p.tile[1], (p.offset && p.offset[0]) || 0, (p.offset && p.offset[2]) || 0, p.yaw || 0)) {
           return { ok: false, why: `prop ${p.i} refused`, partial: true };

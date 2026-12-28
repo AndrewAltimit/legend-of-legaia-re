@@ -791,7 +791,7 @@ fn put_record(
 type GroundTexture = (u8, u8, u16);
 
 /// Degrees to the PSX 12-bit angle (`4096` = a full turn).
-fn psx_angle(deg: f32) -> u16 {
+pub fn psx_angle(deg: f32) -> u16 {
     ((deg / 360.0 * 4096.0).round() as i32).rem_euclid(4096) as u16
 }
 

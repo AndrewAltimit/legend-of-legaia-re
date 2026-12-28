@@ -112,6 +112,68 @@ impl LegaiaRuntime {
         self.expansion_place_prop_core(i, col, row, ox, oz, yaw)
     }
 
+    /// The placement that draws prop `i` of the active map (the index the
+    /// `field_placement_*` lists share), `-1` with none or more than one.
+    /// Two props on one spot are told apart by it.
+    pub fn expansion_prop_placement(&self, i: u32) -> i32 {
+        self.prop_placement(i)
+            .and_then(|p| i32::try_from(p).ok())
+            .unwrap_or(-1)
+    }
+
+    /// Move the draw of prop `i` from where the map's definition has it to
+    /// map-local tile `(col, row)` with offset `(ox, oz)`, turned to `yaw`
+    /// degrees, and answer how far it rose, world units: the floor under its
+    /// new origin less the floor under its old one, as the build measures
+    /// them. An animated prop's model is composed from this draw each frame
+    /// ([`Self::field_placement_live_models`]). The coplanar lift stays the
+    /// one the last build gave it, as the page's own draw keeps it. `None`
+    /// without one placement for the prop or off the map. Called ahead of
+    /// [`Self::expansion_place_prop`], which moves the definition.
+    pub fn expansion_move_prop_draw(
+        &mut self,
+        i: u32,
+        col: u32,
+        row: u32,
+        ox: i32,
+        oz: i32,
+        yaw: f32,
+    ) -> Option<i32> {
+        let placement = self.prop_placement(i)?;
+        let active = self.scene_host.host()?.world.expansion.map.as_ref()?;
+        let (col, row) = (u16::try_from(col).ok()?, u16::try_from(row).ok()?);
+        if usize::from(col) >= active.grid.width || usize::from(row) >= active.grid.height {
+            return None;
+        }
+        let def = &active.def;
+        let old = def.props.get(i as usize)?;
+        let ladder = def.floor_ladder().unwrap_or_default();
+        let stand = |tile: [u16; 2], ox: i32, oz: i32| {
+            let (cx, cz) = def.tile_centre(tile[0], tile[1]);
+            let (x, z) = (cx + ox, cz + oz);
+            let floor = if active.has_terrain() {
+                active.terrain_floor_at(x, z).unwrap_or(0)
+            } else {
+                let corners = active.grid.corners(&ladder, tile[0].into(), tile[1].into());
+                corners.floor_at(ox as f32, oz as f32).round() as i32
+            };
+            [x, floor, z]
+        };
+        let from = stand(old.tile, old.offset[0].into(), old.offset[2].into());
+        let to = stand([col, row], ox, oz);
+        let f = self.field.as_mut()?;
+        let d = &mut f.placements[placement];
+        let lift = f.coplanar_offsets.get(d).copied();
+        d.world_x += to[0] - from[0];
+        d.world_y -= to[1] - from[1];
+        d.world_z += to[2] - from[2];
+        d.rot_y = legaia_engine_scene::expansion_map::psx_angle(yaw);
+        if let Some(lift) = lift {
+            f.coplanar_offsets.insert(*d, lift);
+        }
+        Some(to[1] - from[1])
+    }
+
     /// Move lamp `i` of the active map's lighting to map-local tile
     /// `(col, row)` at `offset` (world units, `y` up), without rebuilding:
     /// the light is read from the definition every frame. `false` off a
@@ -380,6 +442,14 @@ impl LegaiaRuntime {
             .headings
             .insert(slot, (i16::from(facing) * 0x200 + 0x800) & 0x0FFF);
         true
+    }
+
+    fn prop_placement(&self, i: u32) -> Option<usize> {
+        let record = legaia_engine_scene::expansion_map::PROP_RECORD_BASE + i as usize;
+        let f = self.field.as_ref()?;
+        let mut at = f.placement_keys.iter().enumerate();
+        let (p, _) = at.find(|(_, k)| **k == Some(record))?;
+        at.all(|(_, k)| *k != Some(record)).then_some(p)
     }
 
     /// Body of [`Self::expansion_place_prop`].
@@ -983,6 +1053,71 @@ mod tests {
         }
         assert!(checked > 0, "the sample pack has a map with a solid prop");
         assert!(!rt.expansion_place_prop_core(9999, 0, 0, 0, 0, 0.0));
+    }
+
+    /// Disc-gated: every prop's draw, moved and turned in place, stands where
+    /// a rebuild with the edited definition puts it, the animated ones with
+    /// it, and props that share a tile's spot are each moved by index.
+    #[test]
+    fn prop_draws_moved_in_place_match_a_rebuild() {
+        let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        let bytes = std::fs::read(disc).expect("read the disc");
+        let files = sample_pack_files();
+        let pack = legaia_expansion_format::ExpansionPack::from_files(&files).unwrap();
+        let mut rt = LegaiaRuntime::new();
+        assert!(rt.load_disc(bytes, String::new()).is_ok());
+        let (mut still, mut animated) = (0, 0);
+        for map in ["genesis_1f", "genesis_3f", "isles_village"] {
+            let _ = rt.load_expansion_core(&bundle(&files));
+            rt.enter_expansion_map_core(map, "").expect("enter");
+            let mut edited = pack.clone();
+            let props = &mut edited.maps.get_mut(map).unwrap().props;
+            for (i, p) in props.iter_mut().enumerate() {
+                // The page rebuilds for a tilted prop's turn.
+                let turn = if p.rotation[0] == 0.0 && p.rotation[2] == 0.0 {
+                    90.0
+                } else {
+                    0.0
+                };
+                let [c, r] = p.tile.map(u32::from);
+                let (ox, oz) = (i32::from(p.offset[0]) + 24, i32::from(p.offset[2]) - 16);
+                let yaw = p.rotation[1] + turn;
+                if rt
+                    .expansion_move_prop_draw(i as u32, c, r, ox, oz, yaw)
+                    .is_none()
+                {
+                    continue;
+                }
+                p.offset[0] += 24;
+                p.offset[2] -= 16;
+                p.rotation[1] += turn;
+                if p.animate.is_empty() {
+                    still += 1
+                } else {
+                    animated += 1
+                }
+            }
+            let stand = |rt: &LegaiaRuntime| -> Vec<_> {
+                let f = rt.field.as_ref().unwrap();
+                (0..pack.maps[map].props.len() as u32)
+                    .filter_map(|i| rt.prop_placement(i))
+                    .map(|p| &f.placements[p])
+                    .map(|d| (d.res_tmd, [d.world_x, d.world_y, d.world_z], d.rot_y))
+                    .collect()
+            };
+            let moved = stand(&rt);
+            let r = rt.reload_expansion_core(&bundle(&edited.to_files().unwrap()));
+            assert_eq!(r["ok"], true, "{r}");
+            assert_eq!(moved, stand(&rt), "{map}: props in place == rebuilt");
+        }
+        assert!(
+            still > 0 && animated > 0,
+            "{still} still, {animated} animated"
+        );
+        assert_eq!(rt.expansion_move_prop_draw(9999, 1, 0, 1, 0, 0.0), None);
     }
 
     /// Disc-gated, ignored (a measurement, not a check): what a hot reload
