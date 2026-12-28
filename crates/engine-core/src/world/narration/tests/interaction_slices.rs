@@ -998,3 +998,42 @@ fn a_records_own_actor_waits_for_the_players_turn_it_armed() {
     assert_eq!(passes(&[0x25]), 0);
     assert_eq!(passes(&[0xAC, 0x40, 0x07]), 6);
 }
+
+/// A talk's `C7 <id> <tx> <tz> <mode>` moves the target on the arming pass
+/// when it stands behind the talker in the actor walk, and on the next one
+/// when the walk has already gone past it.
+#[test]
+fn a_talks_walk_takes_its_first_step_behind_the_talker() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let mut w = World::new();
+    w.clock.game_tick_live = true;
+    w.clock.game_tick_fired = true;
+    w.clock.frame_step = 2;
+    let channel = |slot: usize, id: u16| FieldChannel {
+        placement_index: slot,
+        ctx: FieldCtx {
+            script_id: id,
+            world_x: 0x840,
+            world_z: 0x840,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    };
+    w.field_vm.channels = vec![channel(2, 0x20), channel(6, 0x60)];
+    w.npcs.positions.insert(2, (0x840, 0x840));
+    w.npcs.positions.insert(6, (0x840, 0x840));
+    // The placements have walked this frame; the talk of slot 4 steps.
+    w.tick_field_npc_motions();
+    w.dialog.stepping_inline = true;
+    w.dialog.stepping_inline_npc = Some(4);
+    for id in [0x20, 0x60] {
+        let op = [0xC7, id, 0x14, 0x10, 0x33];
+        assert_eq!(w.run_placement_motion_op(&op, 0), Some(5));
+    }
+    assert_eq!(w.npcs.positions[&2], (0x840, 0x840), "ahead of the talker");
+    assert!(w.npcs.positions[&6].0 > 0x840, "behind the talker");
+}

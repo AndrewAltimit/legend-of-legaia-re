@@ -2199,6 +2199,14 @@ impl World {
                         m.state.speed = crate::world::field_npc_walk_step_speed(0x80, b2 & 7);
                         m.state.approach = b2 >> 4;
                     }
+                    // The placements behind the caller in the actor walk tick
+                    // after it, so the leg's first step falls on this pass:
+                    // `doman` `P2[27]` walks Noa and Gala back to Vahn
+                    // (`C7 1F` / `C7 20 29 51 33`), both a step along on the
+                    // pass that arms them in the retail film.
+                    if !self.passed_by_talker(slot) {
+                        self.step_npc_motion_armed_behind_walk(slot);
+                    }
                 } else {
                     self.npcs.positions.insert(slot, (tx, tz));
                 }
