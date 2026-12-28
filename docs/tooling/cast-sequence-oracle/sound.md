@@ -193,9 +193,16 @@ playing. Two differences at a film's start come from that and not from the port:
 The recordings in `captures/film-retail/battle-voices` cover the battle sets this way: strikes, arts,
 Seru spells, enemy specials, deaths and battle ends. On retail's steps and random words every cue
 key-on in them pairs on its vsync, at retail's levels, pitch, envelope and reverb send. Two kinds of
-row do not measure the cues: a `--run-away` film opens part-way into its recording, and the
-scorer pairs from the recording's start; and a film of a battle's end can stop before its recording
-does, so the score's last notes have no partner.
+row do not measure the port:
+
+- A `--run-away` film opens part-way into its recording, and the scorer pairs from the recording's
+  start.
+- A film that runs to the end of its battle shows level differences, missing and extra notes at the
+  music's fade. A retail pass that lasts longer than its frame step gets no extra ticks in a film on
+  retail's steps, so the port's battle ends earlier on the score's clock. From action state `0x5A`
+  the two sides agree within two vsyncs: `jou_gala_ironhead_kill` reaches state `0xE8` after `407`
+  vsyncs in retail and `405` in the port, starts the fade `138` vsyncs later on both sides and the
+  field's track `268` and `270` vsyncs later.
 
 A `--camera-only` run scores the voices and the cues too (`sound.json`), so a recording with few
 frames (`LEGAIA_DIAG_CAST_SEQ_EVERY`) is enough for the sound.

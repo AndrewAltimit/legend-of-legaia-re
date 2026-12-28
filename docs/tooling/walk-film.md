@@ -445,6 +445,10 @@ Two periods are left out of the pairing:
 - **The load of the field init** (all in game mode `2`). The script's first run stores the word and
   the side-band request, and the poller's pairs become different and equal again, all during one
   black screen. Only the close, the attach and the first key are paired there, on both sides.
+  A cue id that stands in retail's ring during the load is still reported as `missing`, but it is
+  silent: `map03_concnow`'s `0x205` (vsync `211`) and `jouind_p2_4`'s `0x20C` (`2754`) stay in the
+  ring until the field starts, `cv` is zero for the whole load, and the slot is empty on the first
+  field vsync. What pushes them is not traced.
 - **The fight**, for a film that continues into one. The film is scored up to the vsync on which
   retail leaves the field's modes (`2`, `3`, the menu overlay's `0x17`), because the battle's own
   cues use another queue.
