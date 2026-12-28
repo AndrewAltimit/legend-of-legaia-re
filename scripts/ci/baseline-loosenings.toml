@@ -4039,3 +4039,10 @@ changes = [
   ["films/map01_gobu_wipe/states/return_load/rand", 1, 0],
   ["films/map01_gobu_wipe/states/title/rand", 1, 0],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A picked attacker already in reach stands still over the pre-action wait, as retail's back-off does (it asks ctx[+0x13], which the seed state 0x0C stores). The port plays this fight from its start on its own rolls to a matching moment, and now meets it at vsync 7086 in place of 8901, with the walking monster at another spot."
+changes = [
+  ["states/battle_taiku_approach_m112_06_displayed/camera", 0.997, 0.995],
+]
