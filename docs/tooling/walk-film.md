@@ -431,6 +431,9 @@ Other pairing rules:
   records are never cleared, so there is no edge, and the engine's key-ons are counted as extra. In
   `uru_p2_31`, voices `22` and `23` are still sounding from `1514` when cue `0x205` comes on vsync
   `1678`; an exec watch on `FUN_80065034` and `FUN_8006B854` shows retail keying both.
+  `noaru_p2_31`'s `25` extra keys are the same case: cue `0x207` sounds fifteen times between vsyncs
+  `6756` and `7290` on voices `22` and `23`, and a census of `FUN_80065034` over that span
+  (`autorun_keyon_census.lua`) counts retail's `30` calls on the vsyncs the engine keys them.
 - The cue column is read for sixteen vsyncs after the end of the field, because the battle-start cue
   comes there.
 
