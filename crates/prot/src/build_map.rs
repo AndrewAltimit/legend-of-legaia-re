@@ -1192,6 +1192,36 @@ mod tests {
         assert_eq!(to(0x40), Some((USA + 0x200 + 0x40, true)));
         assert_eq!(to(0xFC), Some((USA + 0x9C, false)));
         assert_eq!(to(0x1C0), Some((USA + 0x180, false)));
+
+        // A text ends on its zero: a run that stops short of the zero cuts it,
+        // one that holds the zero does not. One letter is no text.
+        let cut = |text: &[u8], len: u32| {
+            let mut own = vec![0u8; 0x200];
+            own[0x40..0x40 + text.len()].copy_from_slice(text);
+            let segs = vec![run(0x40, len, 0x40)];
+            BlobMap { segs, ..m.clone() }.cuts_string(&own, 0x40)
+        };
+        assert!(cut(b"Oui", 3));
+        assert!(!cut(b"Oui", 4));
+        assert!(!cut(b"O", 1));
+        assert!(!cut(b"Ou\x05i", 2), "a control byte is no text");
+
+        // An address both a run and an alias place reads as the alias.
+        let mut both = m.clone();
+        both.aliases.push(run(0x190, 4, 0xF0));
+        assert_eq!(both.to_usa(0xF0), Some(0x190));
+
+        // An executable's own pointer is held to the rule; an overlay's
+        // pointer into the executable has no trailing copy to go to.
+        let mut map = BuildMap::default();
+        map.exe.other_len = 0x200;
+        map.exe.usa_len = 0x200;
+        map.exe.segs = vec![run(0x20, 5, 0x40)];
+        let none = BlobMap::default();
+        let exe = |idx| map.translate(idx, &none, &own, EXE_LOAD_VA + 0x40);
+        let laid = Some((EXE_LOAD_VA + 0x20, false));
+        assert_eq!(exe(897), laid);
+        assert_ne!(exe(EXE_TEXT), laid);
     }
 
     /// A data pointer follows the build's own bytes into the trailing copy.
@@ -1254,17 +1284,18 @@ mod tests {
             b[e.byte_offset as usize..][..e.size_bytes as usize].to_vec()
         };
         let mut map = BuildMap::default();
-        for (idx, grow) in [(40u32, 0x1000u32), (90, 0)] {
+        // One longer than its sectors, one shorter, one as long.
+        for (idx, usa_len) in [(40u32, 0x2000u32), (50, 0x800), (90, 0x800)] {
             let len = (sectors(idx as usize) * 0x800) as u32;
             let segs = vec![Seg {
                 usa: 0,
-                len: len - 0x100,
+                len: len.min(usa_len) - 0x100,
                 other: 0x100,
             }];
             map.entries.insert(
                 idx,
                 BlobMap {
-                    usa_len: len + grow,
+                    usa_len,
                     other_len: len,
                     segs,
                     ..Default::default()
@@ -1278,7 +1309,9 @@ mod tests {
         for (e, v) in list.iter().zip(&seen) {
             assert_eq!(e.index, v.index);
             let was = own(&prot, e);
-            let want = map.usa_view_of_entry(e.index, &was).unwrap_or(was);
+            let sectors = was.len();
+            let mut want = map.usa_view_of_entry(e.index, &was).unwrap_or(was);
+            want.resize(want.len().max(sectors), 0);
             assert_eq!(own(&view, v), want, "entry {}", e.index);
         }
         assert_eq!(view[0x800..0x1000], prot[0x800..0x1000]);

@@ -682,6 +682,54 @@ mod tests {
     use super::{build_hybrid_pack_mesh, draw_rotation_quat, merge_hybrid_halves};
     use crate::field_env::{EnvDraw, FloorAnchor};
 
+    /// The page builds no mesh for a model this turns away, so it has to let
+    /// through every size some arm of [`super::sky_shell`] accepts, on either
+    /// level axis and however the vertices are shared between objects.
+    #[test]
+    fn a_model_as_wide_as_the_narrowest_sky_is_built() {
+        use legaia_tmd::{Header, Object, ObjectHeader, Tmd, Vector};
+        let tmd = |points: &[[i16; 3]]| Tmd {
+            header: Header {
+                id: 0x8000_0002,
+                flags: 0,
+                nobj: points.len() as u32,
+                flist_bit_set: false,
+            },
+            objects: points
+                .iter()
+                .map(|&[x, y, z]| Object {
+                    header: ObjectHeader {
+                        vert_top: 0,
+                        n_vert: 1,
+                        normal_top: 0,
+                        n_normal: 0,
+                        prim_top: 0,
+                        n_primitive: 0,
+                        scale: 0,
+                    },
+                    vertices: vec![Vector { x, y, z, _pad: 0 }],
+                    normals: Vec::new(),
+                    primitives_byte_offset: 0,
+                    primitives_byte_size: 0,
+                    claimed_n_primitive: 0,
+                    primitives_psx_walk: None,
+                })
+                .collect(),
+        };
+        let sky = |points: &[[i16; 3]]| super::may_be_sky(&tmd(points));
+        let mesh = |x: f32| legaia_tmd::mesh::VramMesh {
+            positions: vec![[0.0; 3], [x, -1200.0, 0.0]],
+            ..Default::default()
+        };
+        assert!(super::sky_shell(&mesh(1900.0)).is_some());
+        assert!(sky(&[[-950, 0, 0], [950, -1200, 0]]));
+        assert!(sky(&[[0, 0, -950], [0, -1200, 950]]));
+        assert!(!sky(&[[-950, 0, 0], [949, -1200, 0]]));
+        assert!(!sky(&[[0, 0, 0], [0, -4000, 0]]), "height alone is none");
+        assert!(!sky(&[]));
+        assert!(sky(&[[i16::MIN, 0, 0], [i16::MAX, 0, 0]]));
+    }
+
     fn draw(rot_x: u16, rot_y: u16, rot_z: u16) -> EnvDraw {
         EnvDraw {
             env_slot: 0,

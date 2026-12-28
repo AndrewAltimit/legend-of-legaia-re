@@ -974,6 +974,56 @@ mod hub_sprite_tests {
         }
     }
 
+    /// On the PSX picture a quad is cut into runs that cover each shown pixel
+    /// once, inside one row, with the texel and colour the packet's own
+    /// triangles give that pixel.
+    #[test]
+    fn packet_runs_carry_every_shown_pixel_once() {
+        use legaia_render_kernels::screen_prim_raster::upright_quad_values;
+        // 32 texels over 40 pixels, lit left to right, hanging off the left.
+        let q = legaia_engine_ui::muscle_dome_hud::HudQuad {
+            xy: [(-6, 10), (34, 10), (-6, 18), (34, 18)],
+            uv: [(8, 16), (40, 16), (8, 24), (40, 24)],
+            rgb: [[16, 128, 0], [32, 128, 0], [16, 128, 0], [32, 128, 0]],
+            tpage: 5,
+            clut: 0,
+            semi_transparent: false,
+        };
+        let xy = q.xy.map(|(x, y)| (i32::from(x), i32::from(y)));
+        let of = |f: fn(&(u8, u8)) -> u8| q.uv.each_ref().map(|t| i32::from(f(t)));
+        let red = q.rgb.map(|c| i32::from(c[0]));
+        for pcsx in [false, true] {
+            let sprite = |dst, src, color| HubSprite {
+                color,
+                ..page_sprite(dst, src)
+            };
+            let runs = packet_runs(&q, pcsx, (6..40, 0..8), sprite);
+            let mut seen = std::collections::BTreeSet::new();
+            for r in &runs {
+                assert_eq!((r.dst.2, r.dst.3), (r.src.2, 1), "one texel a pixel");
+                for i in 0..r.dst.2 as i32 {
+                    let at = (r.dst.0 + i, r.dst.1);
+                    assert!(seen.insert(at), "{at:?} twice");
+                    let want = upright_quad_values(
+                        xy,
+                        [of(|t| t.0), of(|t| t.1), red, red, red],
+                        at,
+                        pcsx,
+                    );
+                    let got = [r.src.0 as i32 + i, r.src.1 as i32, i32::from(r.color[0])];
+                    assert_eq!(got, want[..3], "{at:?}");
+                }
+            }
+            let shown = (10..18).flat_map(|y| (0..34).map(move |x| (x, y)));
+            assert!(seen.into_iter().eq({
+                let mut all: Vec<_> = shown.collect();
+                all.sort_unstable();
+                all
+            }));
+            assert!(runs.len() < 34 * 8, "pixels share runs");
+        }
+    }
+
     /// A packet's `[x0, x1)` and its inclusive texel ends: a wall tile is 128
     /// pixels over texels `0..=127`, stepped 127 / 128 a pixel.
     #[test]

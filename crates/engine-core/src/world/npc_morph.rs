@@ -958,4 +958,117 @@ mod tests {
         w.tick_npc_morphs_scaled(2);
         assert_eq!(weight(&w, 3), weight(&w, 4));
     }
+
+    /// A slice behind the tick that sets or clears an envelope bit, or turns
+    /// the envelope on or off, leaves the morph as if it had run ahead of the
+    /// tick, wherever in its cycle the envelope stands.
+    #[test]
+    fn a_late_steer_lands_where_an_early_one_does() {
+        use legaia_engine_field::field_channels::FieldChannel;
+        const OWNER: MorphOwner = MorphOwner::Object(3);
+        let rate = [204u16.to_le_bytes(), 300u16.to_le_bytes()].concat();
+        let world = |start: u16, phase: u32| {
+            let mut w = World::default();
+            w.field_vm.channels.push(FieldChannel {
+                placement_index: 3,
+                ctx: legaia_engine_vm::field::FieldCtx {
+                    script_id: 3,
+                    flags: STATUS_FLAG_ENVELOPE_ACTIVE,
+                    local_flags: start,
+                    ..Default::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: false,
+                object_bind: true,
+            });
+            w.arm_field_morph(OWNER, 1, 0, &rate);
+            for _ in 0..phase {
+                w.tick_npc_morphs_scaled(2);
+            }
+            w
+        };
+        let state = |w: &World| {
+            let st = &w.npcs.morphs[&OWNER];
+            let ctx = &w.field_vm.channels[0].ctx;
+            (lane_weights(st), st.field_7c, ctx.local_flags, ctx.flags)
+        };
+        let (mut steered, mut turned) = (0, 0);
+        for (start, phase) in (0..64u16).flat_map(|s| (0..40).map(move |p| (s << 10, p))) {
+            let word = |w: &World| w.field_vm.channels[0].ctx.local_flags;
+            let mut ticked = world(start, phase);
+            let at = word(&ticked);
+            ticked.tick_npc_morphs_scaled(2);
+            let own = at ^ word(&ticked);
+            turned += u32::from(own != 0);
+            for bit in (10..16).map(|b| 1u16 << b) {
+                // A bit the tick moved itself reads the same either way.
+                if own & bit != 0 {
+                    continue;
+                }
+                let mut early = world(start, phase);
+                early.field_vm.channels[0].ctx.local_flags ^= bit;
+                early.tick_npc_morphs_scaled(2);
+                let mut late = world(start, phase);
+                late.tick_npc_morphs_scaled(2);
+                let before = late.morph_words();
+                late.field_vm.channels[0].ctx.local_flags ^= bit;
+                late.step_morphs_behind_slice(&before, 2);
+                assert_eq!(
+                    state(&late),
+                    state(&early),
+                    "{start:#x} phase {phase} bit {bit:#x}"
+                );
+                steered += 1;
+            }
+            let mut early = world(start, phase);
+            early.field_vm.channels[0].ctx.flags &= !STATUS_FLAG_ENVELOPE_ACTIVE;
+            early.tick_npc_morphs_scaled(2);
+            let mut late = world(start, phase);
+            late.tick_npc_morphs_scaled(2);
+            let before = late.morph_words();
+            late.field_vm.channels[0].ctx.flags &= !STATUS_FLAG_ENVELOPE_ACTIVE;
+            late.step_morphs_behind_slice(&before, 2);
+            assert_eq!(state(&late), state(&early), "{start:#x} phase {phase} gate");
+        }
+        assert!(steered > 200 && turned > 1, "{steered} {turned}");
+    }
+
+    /// Lanes a late slice arms - on a new owner, or over ones the tick has
+    /// stepped - start from zero and take the frame's step.
+    #[test]
+    fn lanes_a_late_slice_arms_take_the_frames_step() {
+        use legaia_engine_field::field_channels::FieldChannel;
+        let rate = [204u16.to_le_bytes(), 204u16.to_le_bytes()].concat();
+        let mut w = World::default();
+        for rec in [3u16, 4] {
+            w.field_vm.channels.push(FieldChannel {
+                placement_index: usize::from(rec),
+                ctx: legaia_engine_vm::field::FieldCtx {
+                    script_id: rec,
+                    flags: STATUS_FLAG_ENVELOPE_ACTIVE,
+                    ..Default::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: false,
+                object_bind: true,
+            });
+        }
+        let weight = |w: &World, rec: u16| {
+            vdf_morph::keyframe_weight(&w.npcs.morphs[&MorphOwner::Object(rec)], 0)
+        };
+        w.arm_field_morph(MorphOwner::Object(3), 1, 0, &rate);
+        w.tick_npc_morphs_scaled(2);
+        let first = weight(&w, 3);
+        assert_ne!(first, 0);
+        w.tick_npc_morphs_scaled(2);
+        assert!(weight(&w, 3) > first);
+        let before = w.morph_words();
+        for rec in [3, 4] {
+            w.arm_field_morph(MorphOwner::Object(rec), 1, 0, &rate);
+        }
+        w.step_morphs_behind_slice(&before, 2);
+        assert_eq!([weight(&w, 3), weight(&w, 4)], [first; 2]);
+    }
 }

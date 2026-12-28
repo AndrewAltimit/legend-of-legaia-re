@@ -1579,4 +1579,64 @@ mod tests {
         w.actors[3].battle.render_color = 0x0010_1010;
         assert!(!gone(&w));
     }
+
+    /// The passes that hand the camera something other than the state they
+    /// leave behind: the exits of the wait `0x0A` and of a monster's flight
+    /// hold `0x6A`, and the seed of a monster that runs.
+    #[test]
+    fn a_leaving_pass_frames_as_retails_pass_did() {
+        let mut w = World::new();
+        while w.actors.len() < 8 {
+            w.actors.push(Default::default());
+        }
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle.round_flow.phase = legaia_engine_battle_loop::round_flow::RoundPhase::Execute;
+        w.battle_ctx.active_actor = 4;
+        w.actors[4].battle.action_category = script::DONE_CATEGORY_RUN;
+        let mut at = |ran: u8, now: u8| {
+            w.battle.sm_ran_state = Some(ran);
+            w.battle.sm_ran_actor = Some(4);
+            w.battle_ctx.action_state = now;
+            battle_cam_inputs(&w)
+        };
+        assert!(!at(0x0A, 0x0A).wait_exit_pass);
+        assert!(at(0x0A, 0x0B).wait_exit_pass);
+        assert!(!at(0x0B, 0x0C).wait_exit_pass);
+
+        let hold = at(0x6A, 0x6A);
+        assert_ne!(hold.action_state, script::FLIGHT_END_STATE);
+        assert_eq!(hold.phase, script::BattleCamPhase::Action);
+        let exit = at(0x6A, 0x6B);
+        assert_eq!(exit.action_state, script::FLIGHT_END_STATE);
+        assert_eq!(exit.phase, script::BattleCamPhase::Menu);
+
+        assert!(at(0x0C, 0x68).seed_arms_nothing);
+        assert!(!at(0x68, 0x68).seed_arms_nothing);
+        w.actors[4].battle.action_category = 3;
+        assert!(!battle_cam_inputs(&w).seed_arms_nothing);
+    }
+
+    /// A summon module that wrote its caster's target `+0x1DD` on the way out
+    /// has the states behind it frame that seat; an attack never reads it.
+    #[test]
+    fn a_modules_own_target_frames_the_summons_exit_alone() {
+        let mut w = World::new();
+        while w.actors.len() < 8 {
+            w.actors.push(Default::default());
+        }
+        for (i, a) in w.actors.iter_mut().enumerate() {
+            a.move_state.world_x = 100 * i as i16;
+        }
+        w.actors[0].battle.active_target = 3;
+        w.casting.module_exit_target = Some(5);
+        let mut x = |state: u8| {
+            w.battle_ctx.action_state = state;
+            battle_post_action_target(&w, 0).unwrap().world[0]
+        };
+        assert_eq!(
+            [0x35, 0x36, 0x37, 0x38, 0x20].map(&mut x),
+            [300.0, 500.0, 500.0, 500.0, 300.0]
+        );
+    }
 }

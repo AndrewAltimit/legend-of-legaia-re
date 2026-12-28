@@ -5738,6 +5738,30 @@ mod tests {
         assert_eq!(w.pass_blank_score()[0], Some(11));
     }
 
+    /// The voices a level change marked are written by the next blank. Behind a
+    /// pass of one vsync that is the blank the next pass opens on; a longer
+    /// pass has taken it already.
+    #[test]
+    fn a_level_change_is_written_in_the_opening_blank_behind_a_short_pass() {
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        let opening = |vsyncs: u64, change: bool| {
+            let mut w = World::new();
+            w.audio.levels.configured_level = 215;
+            w.score_voices = 20;
+            w.note_level_change();
+            if change {
+                w.battle.audio_level_live = Some(150);
+            }
+            w.note_level_change();
+            w.battle.frame_start_ticks = [Some(100 + vsyncs), Some(100), None];
+            w.note_level_change();
+            w.battle.pass_open_level_cycles
+        };
+        assert_eq!(opening(1, true), 20 * gc::LEVEL_CHANGE_BLANK_CYCLES);
+        assert_eq!(opening(2, true), 0);
+        assert_eq!(opening(1, false), 0);
+    }
+
     /// A turn pick's slot read stands against the pass being priced by the
     /// pass that issued it: nothing while the read is not issued, the issue
     /// on its own pass, and the second sector the drive's wait past it.
@@ -6153,6 +6177,27 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The cycles a module's `CdlSetloc` waited behind the selector's seek are
+    /// part of the pass that sent it, once.
+    #[test]
+    fn a_held_seek_command_is_paid_by_its_own_pass() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_cd_timing =
+            legaia_engine_cast::cast_module_frame_step::CdTiming::PcsxRedux;
+        w.battle_ctx.action_state = 0x33;
+        w.note_linked_polys(900);
+        let mut push = |held: u64| {
+            w.casting.drive_hold_cycles = held;
+            w.push_frame_cost(None);
+            assert_eq!(w.casting.drive_hold_cycles, 0);
+            w.battle.push_diag.0
+        };
+        let quiet = push(0);
+        assert_eq!(push(2146 * 40 + 1), quiet + 41);
+        assert_eq!(push(0), quiet);
     }
 
     /// The console twin prices a census frame on the grounded table's console

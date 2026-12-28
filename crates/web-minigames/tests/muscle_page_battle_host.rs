@@ -21,11 +21,20 @@ fn repo(rel: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
 }
 
+/// `text` up to and with the first `end`: a whole element or function, however
+/// long the page makes it.
+fn through<'a>(text: &'a str, end: &str) -> &'a str {
+    let at = text
+        .find(end)
+        .unwrap_or_else(|| panic!("no {end:?} after the start"));
+    &text[..at + end.len()]
+}
+
 #[test]
 fn the_contest_defaults_to_the_battle_host() {
     let page = repo("site/_content/minigames.html");
     let sel = page.find("id=\"muscle-host\"").expect("the host picker");
-    let body = &page[sel..sel + 600];
+    let body = through(&page[sel..], "</select>");
     let battle = body
         .find("value=\"battle\" selected")
         .expect("battle is the default");
@@ -40,7 +49,7 @@ fn the_contest_defaults_to_the_battle_host() {
     let start = page
         .find("function muscleBattleStart()")
         .expect("the launcher");
-    let launch = &page[start..start + 700];
+    let launch = through(&page[start..], "\n  }\n");
     assert!(
         launch.contains("minigame: '5'"),
         "launches the arena sub-id"
@@ -83,7 +92,7 @@ fn the_play_page_opens_a_minigame_off_its_query() {
 fn the_other_games_take_the_engine_host_only_when_picked() {
     let page = repo("site/_content/minigames.html");
     let sel = page.find("id=\"mg-host\"").expect("the host picker");
-    let body = &page[sel..sel + 700];
+    let body = through(&page[sel..], "</select>");
     let own = body
         .find("value=\"page\" selected")
         .expect("this page is the default");

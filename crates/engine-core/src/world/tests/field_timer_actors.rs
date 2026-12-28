@@ -477,3 +477,81 @@ fn a_field_clone_fades_at_a_constant_rate() {
         assert_eq!(world.actors[slot].physics.focal_envelope, n * 356);
     }
 }
+
+/// On the retail walk the bars step once a game pass, by the pass's length,
+/// and stand between two passes.
+#[test]
+fn on_the_retail_walk_the_bars_step_once_a_pass() {
+    let mut world = field_world();
+    world.toggles.smooth_walk = false;
+    world.clock.game_tick_live = true;
+    world.clock.frame_step = 2;
+    world.load_field_script(vec![0x43, 0x0C, 0x10, 0x08, 0x10]);
+    let mut moved = Vec::new();
+    let mut heights = Vec::new();
+    for tick in 0..60 {
+        let was = world.presentation.cinematic_bar;
+        let _ = world.tick();
+        let is = world.presentation.cinematic_bar;
+        if is != was {
+            moved.push(tick);
+            heights.push(is);
+        }
+    }
+    let full = legaia_engine_field::field_actor_timers::SHUTTER_FULL_BAR;
+    let closing: Vec<i16> = (1..8).map(|n| n * 2 * full / 16).collect();
+    assert_eq!(heights[..7], closing, "two ticks a pass");
+    assert!(moved.windows(2).all(|w| w[1] - w[0] >= 2), "{moved:?}");
+    assert_eq!(heights.last(), Some(&0));
+}
+
+/// The camera's offset ease measures the player's drop from the footing the
+/// pass before left. A fresh arrival has none and stands at height `0`: floor
+/// `-256` (`concnow`) opens with a step of `12` and floor `-48` (`map01`)
+/// with `3`.
+#[test]
+fn an_arrival_on_raised_ground_opens_with_a_step_of_the_offset_ease() {
+    let mut world = field_world();
+    world.install_field_player(0);
+    let slot = usize::from(world.player_actor_slot.unwrap());
+    world.actors[slot].active = true;
+    for (floor, step) in [(-256, 12), (-48, 3)] {
+        world.actors[slot].move_state.world_y = floor;
+        world.camera.ease_prev_yz = None;
+        world.camera.offset_ease = 0;
+        world.tick_camera_offset_ease();
+        assert_eq!(world.camera.offset_ease.unsigned_abs(), step, "{floor}");
+    }
+    // The field's copy is the pass tail's, on a pass and nowhere else.
+    assert_eq!(world.camera.ease_prev_yz, None);
+    world.clock.game_tick_fired = false;
+    world.keep_ease_footing();
+    assert_eq!(world.camera.ease_prev_yz, None);
+    world.clock.game_tick_fired = true;
+    world.keep_ease_footing();
+    assert_eq!(world.camera.ease_prev_yz, world.player_footing_yz());
+    world.mode = SceneMode::Battle;
+    world.actors[slot].move_state.world_y = 0;
+    world.keep_ease_footing();
+    assert_eq!(world.camera.ease_prev_yz.unwrap().0, -48);
+}
+
+/// The party readout compares the player with where a game pass found him: a
+/// display tick between two passes leaves the note alone.
+#[test]
+fn the_readouts_note_is_taken_on_a_pass() {
+    let mut world = field_world();
+    world.install_field_player(0);
+    let slot = usize::from(world.player_actor_slot.unwrap());
+    let mut note = |live: bool, fired: bool, x: i16| {
+        world.clock.game_tick_live = live;
+        world.clock.game_tick_fired = fired;
+        world.actors[slot].move_state.world_x = x;
+        world.keep_readout_pos();
+        world.locomotion.player_pos_at_readout.unwrap().0
+    };
+    assert_eq!(note(true, true, 10), 10);
+    assert_eq!(note(true, false, 20), 10);
+    assert_eq!(note(true, true, 30), 30);
+    assert_eq!(note(false, false, 40), 40);
+}

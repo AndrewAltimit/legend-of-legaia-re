@@ -497,6 +497,8 @@ mod tests {
         assert_eq!(w.tick_voice_seek_selector(), Some(0));
         assert_eq!(103 + held_vsyncs(&mut w), 122);
         assert_eq!(w.battle.sideband_dropped_in, None);
+        let head = w.battle.voice_seek_drive.lba;
+        assert_eq!(Some(head), cd::clip_lba(0), "the head stands on the clip");
     }
 
     /// A later round's menu stands on the byte the last round left, and the

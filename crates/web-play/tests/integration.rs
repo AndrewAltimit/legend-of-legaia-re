@@ -46,6 +46,7 @@ mod new_game_flow_parity;
 mod occlusion_fade_page;
 mod overworld_placed_actors_page;
 mod page_compose_ladder;
+mod page_disc_cache;
 mod page_kept_game;
 mod page_pad_taps;
 mod page_settings_pad;

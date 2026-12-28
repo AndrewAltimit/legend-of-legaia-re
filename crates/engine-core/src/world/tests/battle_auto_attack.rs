@@ -120,7 +120,51 @@ fn a_flagged_string_waits_for_the_seed_to_build_its_queue() {
     assert_eq!(world.actors[0].battle.params[..3], [0x0D, 0x0C, 0]);
 
     // A string armed for another seat is not this one's.
-    world.battle.auto_combo.seed_string = Some((1, Vec::new()));
+    let armed = world.actors[0].battle.params;
+    world.battle.auto_combo.seed_string = Some((1, vec![legaia_art::Command::Up]));
     world.build_auto_seed_queue(0);
     assert!(world.battle.auto_combo.seed_string.is_none());
+    assert_eq!(world.actors[0].battle.params, armed);
+}
+
+/// An art the pool arm spelled is paid for out of Spirit when the seed builds
+/// it, as one entered by hand is: Vahn's Somersault, three arrows past
+/// ordinal `3`, is `6 x 3`. A gauge one
+/// short refuses it.
+#[test]
+fn an_auto_strings_known_art_is_paid_for_on_the_seed() {
+    use legaia_art::Command::{Down, Up};
+    const SOMERSAULT: u8 = 0x27;
+    let recoil = |gauge: u16| {
+        let mut world = party_world(1);
+        world.load_party(legaia_save::Party::zeroed(1));
+        world.actors[0].battle.spirit_gauge = gauge;
+        let action = legaia_art::ActionConstant::from_byte(SOMERSAULT).unwrap();
+        world.set_art_record(
+            legaia_art::Character::Vahn,
+            action,
+            legaia_art::ArtRecord {
+                action,
+                commands: vec![Up, Down, Up],
+                anim_index: 0,
+                anim_extra: vec![],
+                name: None,
+                power: vec![legaia_art::power::PowerByte::from_byte(0x16); 2],
+                dmg_timing: vec![],
+                effect_cues: Default::default(),
+                hit_cues: vec![],
+                identifier: 0,
+                anim_speed: 0,
+                enemy_effect: legaia_art::EnemyEffect::None,
+                repeat_frames: Default::default(),
+                background: 0,
+                runtime_address: None,
+            },
+        );
+        world.party.tactical_arts.mark_known(0, SOMERSAULT);
+        world.battle.auto_combo.seed_string = Some((0, vec![Up, Down, Up]));
+        world.build_auto_seed_queue(0);
+        world.actors[0].battle.action_recoil
+    };
+    assert_eq!((recoil(18), recoil(17)), (18, 0));
 }

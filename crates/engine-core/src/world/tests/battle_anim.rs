@@ -1457,6 +1457,9 @@ fn the_pass_that_ends_an_action_still_ghosts_a_near_body() {
         world.battle.seeded_seat = Some(2);
         world.battle.sm_ran_state = Some(if gate.is_some() { 0x51 } else { 0x5A });
         world.battle.turn_gate_seat = gate;
+        // The armed actor aims at the body; the word is not his yet.
+        world.actors[0].battle.active_target = 3;
+        world.actors[0].battle.action_category = 3;
         world.actors[3].battle_monster_id = Some(1);
         world.actors[3].move_state.world_x = 0;
         world.actors[3].move_state.world_z = -960;
@@ -3315,4 +3318,41 @@ fn the_pass_that_spends_a_corpses_colour_still_sinks_it() {
     world.battle.defeat_sink_frame = None;
     world.tick_battle_defeat_sink();
     assert!(!world.actors[0].battle.floor_clip, "drawn black: rests");
+}
+
+/// The pass a stage module cuts the camera on is tested against the pose the
+/// walker stood on, for that one pass; the module's own camera decides the
+/// passes after it.
+/// REF: FUN_8004DC68
+#[test]
+fn a_modules_cut_is_tested_on_the_pose_before_it() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    let mut world = World::new();
+    world.enter_battle(3, 1);
+    world.toggles.battle_sm_frame_cadence = false;
+    world.battle.round_flow.phase = RoundPhase::Execute;
+    world.battle_ctx.action_state = 0x1E;
+    world.battle_ctx.active_actor = 0;
+    world.actors[0].battle.active_target = 3;
+    world.actors[1].battle.max_hp = 10;
+    world.actors[1].move_state.world_x = 0;
+    world.actors[1].move_state.world_z = -960;
+    use legaia_engine_battle_vm::battle_cam_script::{BattleCamPhase, BattleCamera};
+    world.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+    let before = world.battle_cam_pose();
+    let ghost_bits = |world: &mut World| {
+        world.tick_battle_camera_ghost();
+        world.actors[1].battle.flag_word & 0x8300_0000
+    };
+    let walker = ghost_bits(&mut world);
+    world.battle.stage_camera = Some(legaia_engine_battle::battle_stage_module::StageCamera {
+        pitch: 0,
+        yaw: 0,
+        tr: [0, 1280, 4915],
+        focus: [0, 0, 8000],
+    });
+    assert_ne!(world.battle_cam_pose(), before);
+    world.battle.stage_camera_cut = true;
+    assert_eq!(ghost_bits(&mut world), walker, "the cut's own pass");
+    assert_ne!(ghost_bits(&mut world), walker, "the pass after it");
 }

@@ -1640,4 +1640,127 @@ mod tests {
         anim.select_scene_record(None);
         assert_eq!(anim.tick().bone_outputs.len(), 2);
     }
+
+    /// Op `4C C0` on the player seats a whole frame of the clip that is
+    /// playing, whichever bank it came from, and the next tick runs on from it.
+    #[test]
+    fn a_drawn_phase_lands_on_the_clip_that_is_playing() {
+        let party = synth_anm_bundle(&[(2, 3), (2, 2)]);
+        let clip = |r| FieldClipPlayer::from_record(&party, r).unwrap();
+        let cursor = |a: &FieldPlayerAnim| a.playing_clip().2;
+        // The motion pair: two idle frames, three walk frames.
+        let mut anim = FieldPlayerAnim::new(clip(1), clip(0));
+        let pose = anim.seat_phase(5);
+        assert_eq!((cursor(&anim), pose.bone_outputs[0].0[0]), (16, 110));
+        anim.moved_this_frame = true;
+        anim.pad_drove_this_frame = true;
+        anim.tick();
+        let pose = anim.seat_phase(5);
+        assert_eq!((cursor(&anim), pose.bone_outputs[0].0[0]), (32, 20));
+        // A party-bank slot of four frames.
+        let bank = synth_anm_bundle(&[(2, 4); 7]);
+        let mut anim = FieldPlayerAnim::from_locomotion_bank(&bank, 0).unwrap();
+        anim.seat_bank_clip(2, 0, false).unwrap();
+        let pose = anim.seat_phase(7);
+        assert_eq!((cursor(&anim), pose.bone_outputs[0].0[0]), (48, 230));
+        // A scene record outranks the slot under it.
+        let scene = synth_anm_bundle(&[(2, 2), (2, 5)]);
+        anim.select_scene_record(Some(1));
+        anim.resolve_scene_clip(&scene);
+        anim.tick_scaled(0, 1);
+        anim.seat_phase(9);
+        let (source, _, at, frames) = anim.playing_clip();
+        assert_eq!((source, at, frames), ("scene", 64, 5));
+    }
+
+    /// Clip `0` on the player stops him on the pose he has: no tick steps it,
+    /// time that passes while he stands is not owed, and the next pick of a
+    /// clip starts the player again. A new scene's reset forgets the stop.
+    #[test]
+    fn a_stopped_player_holds_his_pose_and_owes_nothing() {
+        let bank = synth_anm_bundle(&[(2, 9); 7]);
+        let mut anim = FieldPlayerAnim::from_locomotion_bank(&bank, 0).unwrap();
+        anim.seat_bank_clip(2, 32, false).unwrap();
+        let held = anim.tick_scaled(0, 1).0.bone_outputs;
+        let at = anim.playing_clip().2;
+        anim.set_stopped(true);
+        for _ in 0..5 {
+            anim.moved_this_frame = true;
+            assert_eq!(anim.tick_scaled(0, 3).0.bone_outputs, held);
+        }
+        assert_eq!(anim.playing_clip().2, at);
+        assert!(!anim.moved_this_frame, "the walk under it is spent");
+        anim.set_stopped(false);
+        anim.tick_scaled(0, 1);
+        let step = anim.playing_step().unwrap() as usize;
+        assert_eq!(anim.playing_clip().2 as usize, at as usize + step);
+
+        // The frame a scene pick waited for its clip is not made up behind a
+        // stop, and a spawn stands no stopped body.
+        let scene = synth_anm_bundle(&[(2, 9), (2, 9)]);
+        let picked = |stop: bool| {
+            let mut anim = anim.clone();
+            anim.select_scene_record(Some(1));
+            anim.tick_scaled(0, 3);
+            anim.resolve_scene_clip(&scene);
+            if stop {
+                anim.set_stopped(true);
+                anim.tick_scaled(0, 3);
+                anim.set_stopped(false);
+            }
+            anim.tick_scaled(0, 1);
+            anim.playing_clip().2 as usize
+        };
+        assert_eq!((picked(false), picked(true)), (4 * step, step));
+        anim.set_stopped(true);
+        anim.respawn();
+        anim.tick_scaled(0, 1);
+        anim.tick_scaled(0, 1);
+        assert_eq!(anim.playing_clip().2 as usize, 2 * step);
+    }
+
+    /// A script that walks a standing player covers his idle with the walk and
+    /// the idle runs on underneath, so he comes back to it where it stands by
+    /// then. Any other pick behind the walk starts from its first frame.
+    #[test]
+    fn the_idle_runs_on_under_a_script_walk() {
+        use legaia_actor_formats::character_pack::LOCOMOTION_IDLE_SLOT;
+        const OTHER: usize = 3;
+        let bank = synth_anm_bundle(&[(2, 20); 7]);
+        let behind_walk = |walk: u32, pick: usize| {
+            let mut anim = FieldPlayerAnim::from_locomotion_bank(&bank, 0).unwrap();
+            for slot in [OTHER, LOCOMOTION_IDLE_SLOT] {
+                anim.select_retail_slot(Some(slot));
+                for _ in 0..4 {
+                    anim.tick_scaled(0, 1);
+                }
+            }
+            for _ in 0..walk {
+                anim.moved_this_frame = true;
+                anim.tick_scaled(0, 1);
+                assert_eq!(anim.playing_clip().0, "walk");
+            }
+            anim.end_script_walk();
+            anim.select_retail_slot(Some(pick));
+            anim.tick_scaled(0, 1);
+            let (source, slot, at, _) = anim.playing_clip();
+            assert_eq!((source, slot), ("bank", pick));
+            at / anim.playing_step().unwrap()
+        };
+        assert_eq!(behind_walk(0, LOCOMOTION_IDLE_SLOT), 5);
+        assert_eq!(behind_walk(6, LOCOMOTION_IDLE_SLOT), 11);
+        assert_eq!(behind_walk(6, OTHER), 1);
+    }
+
+    /// Clips installed between two game frames pose the pick's first frame, on
+    /// a pick other than the idle too, and take no step.
+    #[test]
+    fn a_pick_installed_between_frames_stands_on_its_first_frame() {
+        let bank = synth_anm_bundle(&[(2, 4); 7]);
+        let mut anim = FieldPlayerAnim::from_locomotion_bank(&bank, 0).unwrap();
+        anim.select_retail_slot(Some(2));
+        let tag = |p: &PoseFrame| p.bone_outputs[0].0[0];
+        assert_eq!(tag(&anim.tick_scaled(0, 0).0), 200);
+        assert_eq!(anim.playing_clip().2, 0);
+    }
 }

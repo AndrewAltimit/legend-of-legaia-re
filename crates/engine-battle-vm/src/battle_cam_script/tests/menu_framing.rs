@@ -547,6 +547,30 @@ fn a_party_run_walks_one_fixed_tween_from_its_seed() {
     assert_eq!(try_, [842.0, 916.0, 1027.0, 1138.0, 1249.0, 1280.0]);
 }
 
+/// A host whose display ticks faster than the battle's passes hands the seed's
+/// pass over more than once; the tween is armed by the first and walks on.
+#[test]
+fn a_run_seed_handed_over_twice_arms_one_tween() {
+    let seeded = |ticks: u32| {
+        let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+        cam.set_pass_granular(true);
+        cam.set_formation(Some(traced_formation()));
+        cam.pose.tr = [0.0, 768.0, 2457.0];
+        let mut frames = 0;
+        for _ in 0..ticks {
+            cam.observe_action_state(ACTION_SEED_STATE);
+            cam.set_phase_on_state(BattleCamPhase::Menu, ACTION_SEED_STATE);
+            cam.set_frame_step(1);
+            frames += 1;
+            cam.advance_to(frames);
+        }
+        cam.pose.tr[1]
+    };
+    let step = seeded(1) - 768.0;
+    assert!(step > 0.0);
+    assert_eq!(seeded(6), 768.0 + 6.0 * step);
+}
+
 /// A monster's flight: nothing on the seed, the hold `0x6A` walks the last
 /// case-`6` tween on without turning, and `0x6B` goes back to the group.
 #[test]
@@ -592,9 +616,31 @@ fn a_monsters_flight_holds_its_shot_then_frames_the_group() {
         (held.yaw - 6.0).rem_euclid(4096.0),
         "the end orbits by two a vsync"
     );
-    for _ in 0..40 {
+    // Case 9 is armed again on every pass, so the step is the gap that is left
+    // over `0xE`: a tween armed once would have landed on the fifth pass.
+    let to = menu_framing(Some(traced_formation()), 0.0);
+    let gap = |cam: &BattleCamera| {
+        let p = cam.pose();
+        (p.pitch - to.pitch).abs() + (p.tr[2] - to.tr[2]).abs()
+    };
+    let mut last = gap(&cam);
+    for n in 0..4 {
+        pass(&mut cam, FLIGHT_END_STATE);
+        let left = gap(&cam);
+        assert!(
+            left < last && left > last / 2.0,
+            "pass {n}: {last} -> {left}"
+        );
+        last = left;
+    }
+    for _ in 4..40 {
         pass(&mut cam, FLIGHT_END_STATE);
     }
+    assert_eq!(
+        cam.pose().yaw,
+        (held.yaw - 6.0 * 41.0).rem_euclid(4096.0),
+        "the chase leaves the orbit its yaw"
+    );
     assert_eq!(
         cam.pose().tr,
         menu_framing(Some(traced_formation()), 0.0).tr

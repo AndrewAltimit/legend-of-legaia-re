@@ -3521,4 +3521,33 @@ mod tests {
         assert_eq!((c.world_x, c.world_z), (0x20 * 128 + 64, 0x18 * 128 + 64));
         assert_eq!(c.field_8e, 7);
     }
+
+    /// A record that ends behind its `C7 F8` walk keeps the interaction until
+    /// the player stands on the tile.
+    #[test]
+    fn a_prop_record_ends_once_its_walk_has_landed() {
+        let record = vec![
+            0x00, 0x00, // header
+            0xC7, 0xF8, 0x12, 0x10, 0x33, // walk to tile (0x12, 0x10)
+            0x21,
+        ];
+        let (mut w, anchor) = door_world(record, 0, 0);
+        w.clock.frame_step = 1;
+        let slot = usize::from(w.player_actor_slot.unwrap());
+        w.actors[slot].move_state.world_x = 0x10 * 0x80 + 0x40;
+        w.actors[slot].move_state.world_z = 0x10 * 0x80 + 0x40;
+        let target = 0x12 * 0x80 + 0x40;
+        assert!(w.start_prop_interaction(anchor));
+        let mut held = 0;
+        for _ in 0..200 {
+            w.step_prop_interaction();
+            if w.dialog.inline.is_none() {
+                break;
+            }
+            held += 1;
+        }
+        assert!(w.dialog.inline.is_none(), "the record ends");
+        assert!(held > 2, "it waits for the walk: {held}");
+        assert_eq!(w.actors[slot].move_state.world_x, target);
+    }
 }

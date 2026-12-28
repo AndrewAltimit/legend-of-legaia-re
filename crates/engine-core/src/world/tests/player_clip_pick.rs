@@ -610,3 +610,71 @@ fn the_player_pin_is_noted_once_a_game_frame() {
     w.note_player_pin();
     assert_eq!(x(&w), [Some(100), Some(140)]);
 }
+
+/// Op `4C C0` on the player draws one random word and seats the clip he plays
+/// on that frame. A scene clip the same script named has not bound yet, so the
+/// frame waits for it; a player who plays no clip draws nothing.
+#[test]
+fn a_random_phase_on_the_player_lands_on_the_clip_he_is_given() {
+    let mut w = world_with_bank();
+    let slot = usize::from(w.player_actor_slot.unwrap());
+    let cursor = |w: &World| {
+        let (source, _, cursor, _) = w.locomotion.player_anim.as_ref().unwrap().playing_clip();
+        (source, cursor)
+    };
+    w.locomotion
+        .player_anim
+        .as_mut()
+        .unwrap()
+        .seat_bank_clip(3, 0, false);
+    w.locomotion.player_clip = 0;
+    let rng = w.rng_state;
+    assert!(!w.randomize_player_clip_phase());
+    assert_eq!((w.rng_state, cursor(&w)), (rng, ("bank", 0)));
+
+    // The word the op will draw, off a copy of the generator.
+    let drawn = |w: &mut World| {
+        let was = w.rng_state;
+        let word = w.next_rand();
+        w.rng_state = was;
+        word
+    };
+    w.rng_state = 0x1234_5678;
+    while drawn(&mut w) % 6 == 0 {
+        w.next_rand();
+    }
+    w.locomotion.player_clip = 4;
+    let word = drawn(&mut w);
+    assert!(w.randomize_player_clip_phase());
+    assert_eq!(cursor(&w), ("bank", (word % 6) << 4));
+    let pose = w.actors[slot].pose_frame.as_ref().unwrap();
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    assert_eq!(pose.bone_outputs, anim.seat_phase(word).bone_outputs);
+
+    // A seat still queued for the frame tail: the draw waits beside it.
+    let stood = cursor(&w);
+    w.locomotion.player_move_cues.push(5);
+    let word = drawn(&mut w);
+    assert!(w.randomize_player_clip_phase());
+    assert_eq!(cursor(&w), stood);
+    assert_eq!(w.locomotion.player_phase_draw.take(), Some(word));
+    w.locomotion.player_move_cues.clear();
+
+    // A scene record named by the script, resolved in the frame tail.
+    let scene = synth_anm_bundle(&[(2, 7), (2, 7)]);
+    w.locomotion
+        .player_anim
+        .as_mut()
+        .unwrap()
+        .select_scene_record(Some(1));
+    while drawn(&mut w) % 7 == 0 {
+        w.next_rand();
+    }
+    let word = drawn(&mut w);
+    let before = cursor(&w);
+    assert!(w.randomize_player_clip_phase());
+    assert_eq!(cursor(&w), before, "the old clip keeps its frame");
+    w.drain_field_anim_cues(Some(&scene), None, |_| None);
+    assert_eq!(cursor(&w), ("scene", (word % 7) << 4));
+    assert_eq!(w.locomotion.player_phase_draw, None, "the draw is spent");
+}
