@@ -960,6 +960,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "pack-modes",
+            "wasm",
+            "node scripts/ci/pack-modes-web.mjs",
+            needs=("wasm-freshness",),
+            locks=("display",),
+            cpu=3,
+            scope=True,
+            read_log=tail_detail(r"^pack modes: .*$"),
+        )
+    )
+    p.add(
+        Gate(
             "cost-ratchet",
             "wasm",
             "python3 scripts/ci/cost-ratchet.py --check",

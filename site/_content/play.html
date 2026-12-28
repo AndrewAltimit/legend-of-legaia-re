@@ -2710,27 +2710,21 @@ div.play-vis-head { cursor: default; }
     };
     let hasScene = false;
     try { hasScene = JSON.parse(runtime.play_pack_modes_json()).modes.length > 0; } catch (e) { hasScene = false; }
-    if (hasScene && view) { showStage(); seat(); return; }
-    if (map) expansionEnterMap(map, '');
-    else if (scene) enter(scene);
-    let tries = 0;
-    const wait = setInterval(() => {
-      let up = false;
-      try { up = JSON.parse(runtime.play_pack_modes_json()).modes.some(m => m.id === id); } catch (e) { up = false; }
-      if (up) { clearInterval(wait); seat(); } else if (++tries > 240) {
-        clearInterval(wait);
-        statusEl.textContent = 'The game mode did not start: its map never finished loading.';
-      }
-    }, 250);
+    if (hasScene && view && !loading) { showStage(); seat(); return; }
+    /* The pack's games are listed as soon as it is on, before the map is in,
+     * and an entry clears the seat: seat the game once the entry is over. */
+    if (map) whenEntered(expansionEnterMap(map, ''), seat);
+    else if (scene) whenEntered(enter(scene), seat);
+    else statusEl.textContent = 'This game names no map to be played on. Enter a scene first.';
   }
 
   /* Enter map `id` of the active pack through the page's ordinary entry. */
   function expansionEnterMap(id, spawn) {
-    if (!runtime || !id) return;
+    if (!runtime || !id) return Promise.resolve(false);
     supersedeStarts();
     const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
     const name = (m && m.name) || id;
-    enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), {
+    return enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), {
       place: (m && m.name) || '',
       steps: (v) => v.expansionMapSteps(id, spawn || ''),
       stepCount: 5,
