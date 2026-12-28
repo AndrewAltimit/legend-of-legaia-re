@@ -147,13 +147,16 @@ pub fn seq_chunk_offset(stream: &[u8]) -> Option<usize> {
 /// bytes. Profiles of three second-slot installs
 /// (`autorun_field_frame_profile.lua`, `uru`'s `2055`, `taiku`'s `2075` and
 /// `korb3`'s `2082`) read the call at `17629`, `13237` and `17970` cycles less
-/// its interrupts, bodies of `74768`, `46032` and `76496` bytes. The release
+/// its interrupt, bodies of `74768`, `46032` and `76496` bytes. The release
 /// `FUN_8001FF58` and the SEQ open `FUN_80026410` are `355` and `950` cycles
 /// there and on `kor5`'s swap to its next track, and each chunk the walk
 /// steps costs its header read and dispatch. The law prices those three
 /// installs at `67905`, `57152` and `61009` cycles against `68908`, `57348`
 /// and `62081`, and `kor5`'s and `garmel`'s swaps at `241936` and `231064`
-/// against `242339` and `231661`.
+/// against `242339` and `231661`, all less the interrupt that ends the
+/// transfer. The DMA raises it inside the spin, `5362` cycles in the
+/// exception handler on a track's install (`garmel`) and on a bank's
+/// (`taiku`'s `2075`) alike, and the frame pays it with the call.
 ///
 /// REF: FUN_8001A8B0, FUN_8002630C, FUN_80069390, FUN_8001FF58, FUN_80026410
 pub fn install_cycles(stream: &[u8]) -> u32 {
@@ -161,6 +164,7 @@ pub fn install_cycles(stream: &[u8]) -> u32 {
     const COPY_CALL: u32 = 12;
     const VAB_OPEN: u32 = 7_455;
     const TRANSFER_BYTES_PER_CYCLE: u32 = 8;
+    const TRANSFER_END_IRQ: u32 = 5_362;
     const SEQ_RELEASE: u32 = 355;
     const SEQ_OPEN: u32 = 950;
     const CHUNK: u32 = 80;
@@ -176,7 +180,8 @@ pub fn install_cycles(stream: &[u8]) -> u32 {
             self.cycles += CHUNK + COPY_CALL + COPY_BYTE * data.len() as u32;
         }
         fn vab_upload(&mut self, _id: i8, data: &[u8], _budget: Option<usize>) {
-            self.cycles += CHUNK + VAB_OPEN + data.len() as u32 / TRANSFER_BYTES_PER_CYCLE;
+            self.cycles +=
+                CHUNK + VAB_OPEN + data.len() as u32 / TRANSFER_BYTES_PER_CYCLE + TRANSFER_END_IRQ;
         }
         fn seq_install(&mut self, _record: SeqRecord, _id: i8, data: &[u8]) {
             self.cycles += CHUNK + COPY_CALL + COPY_BYTE * data.len() as u32 + SEQ_OPEN;

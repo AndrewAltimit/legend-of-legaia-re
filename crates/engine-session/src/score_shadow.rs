@@ -204,7 +204,13 @@ impl ScoreShadow {
         let replays = world.audio.bgm_replays();
         let replayed = replays != self.replays;
         self.replays = replays;
-        let replay = (self.paused && !paused) || replayed;
+        // The other ops that lower the pause bit (a start, a commit) call no
+        // replay: the held score stays silent until an install. The commit
+        // of `town01`'s attack record lowers it at vsync `1072`, two game
+        // frames ahead of the re-attach that plays the battle track.
+        let by_slot = world.toggles.field_cost_counted_paths;
+        let lowered = self.paused && !paused;
+        let replay = replayed || (lowered && !by_slot);
         // A stop of the slot's occupant (the timed release's expiry, a
         // commit's release of the held score) silences it until the next
         // start installs: `korb3` `P2[2]`'s release fades and stops its score
@@ -214,7 +220,7 @@ impl ScoreShadow {
             self.stops = stops;
             self.stopped = true;
         }
-        let by_slot = world.toggles.field_cost_counted_paths;
+        self.stopped |= by_slot && lowered && !replayed;
         let closes = world.audio.bgm_slot_closes();
         self.stopped |= by_slot && closes != self.closes;
         self.closes = closes;
@@ -251,6 +257,13 @@ impl ScoreShadow {
         self.keyed = [0, self.keyed[0]];
         self.last = 0;
         self.paused = paused;
+        // Either start runs `FUN_80026478`, whose volume sets flag every
+        // record a score has keyed: the calc behind it flushes them all.
+        let reattached = if by_slot && (started || kept) {
+            self.voices()
+        } else {
+            0
+        };
         // The world installs a swapped score on a game frame, and this step
         // reads it on the vsync behind: the vblank that opens it is the
         // first whose calc `FUN_80062F98` finds the slot playing, so it
@@ -286,6 +299,7 @@ impl ScoreShadow {
                     programs: seq.vsync_programs(),
                     controls: seq.vsync_controls(),
                     extra_layers: seq.vsync_extra_layers(),
+                    reattached: 0,
                 },
                 seq.owned_voices(),
             ));
@@ -293,7 +307,10 @@ impl ScoreShadow {
         let (note_ons, events, owned) = self.ahead.pop_front().unwrap_or_default();
         self.owned |= owned;
         self.clocks.pop_front();
-        self.events = events;
+        self.events = ScoreEvents {
+            reattached,
+            ..events
+        };
         self.keyed[0] = note_ons + events.extra_layers;
         self.last = note_ons;
         note_ons

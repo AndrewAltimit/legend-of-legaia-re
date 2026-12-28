@@ -2072,7 +2072,12 @@ impl FilmDrive {
                 .note_score_vsync_events(Default::default());
         }
         if let Some(ram) = self.score_ram.take() {
-            super::score_seat::seat_shadow(&mut session.score_shadow, &session.host, &ram);
+            let shadow = &mut session.score_shadow;
+            // With no score to stand on, the records the last one keyed are
+            // still its sequence's: the next start's volume sets walk them.
+            if !super::score_seat::seat_shadow(shadow, &session.host, &ram) {
+                shadow.seat_owned_voices(super::score_seat::owned_voices(&ram));
+            }
         }
         if t < 8
             && let Some(cd) = self.depart_seat

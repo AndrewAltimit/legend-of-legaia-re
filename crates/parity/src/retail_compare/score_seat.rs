@@ -92,7 +92,7 @@ pub(super) fn seat_shadow(
 /// did.
 ///
 /// REF: FUN_80067E9C, FUN_80065FE8
-fn owned_voices(ram: &[u8]) -> u32 {
+pub(super) fn owned_voices(ram: &[u8]) -> u32 {
     const RECORDS: usize = 0x1C_DB50;
     const FIELD_SEQUENCE: u16 = 1;
     (0..24)
@@ -138,6 +138,7 @@ pub fn score_blank_cycles_after(host: &SceneHost, ram: &[u8], ahead: usize) -> O
                 programs: s.vsync_programs(),
                 controls: s.vsync_controls(),
                 extra_layers: s.vsync_extra_layers(),
+                reattached: 0,
             },
         )
     };

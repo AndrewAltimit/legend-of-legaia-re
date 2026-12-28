@@ -1307,12 +1307,25 @@ pub const SIDE_BAND_KICK_PASS_CYCLES: u32 = 15_134 - 248;
 pub const BGM_STAGE4_PASS_CYCLES: u32 = 8_591 - 248;
 
 /// [`BGM_STAGE6_PASS_CYCLES`]'s re-attach, which a paused slot (sound-flag
-/// bit 1, `0x8002479C`) skips.
+/// bit 1, `0x8002479C`) skips. `ropeway`'s score owned
+/// [`BGM_REATTACH_VOICES`] records.
 pub const BGM_REATTACH_CYCLES: u32 = 22_879;
+/// The voice records the measured re-attach walked: `FUN_80067E9C` reads
+/// `10489` cycles, `1605` and `554` a record
+/// ([`super::field_frame_units::score_fade_step_cycles`]).
+const BGM_REATTACH_VOICES: u32 = 16;
 
-/// Op `0x35` sub-op `4`'s replay call (`FUN_80026478`), measured on `bubu2`
-/// `P2[2]`'s replay (see [`World::note_field_bgm_replayed`]).
-pub const BGM_REPLAY_CYCLES: u32 = 25_066;
+/// The call that starts or replays the slot's score (`FUN_80026478`) with
+/// `voices` records keyed by a score: it sets the volume twice, and each set
+/// walks the records (`FUN_80067E9C`). Films' states read `24842` cycles at
+/// `18` records (`kor5` `P2[5]`), `25066` on `bubu2` `P2[2]`'s replay and
+/// `28254` at `21` (`garmel`'s rising Zeto).
+///
+/// REF: FUN_80026478, FUN_80062A0C, FUN_80067E9C
+pub fn bgm_reattach_cycles(voices: u32) -> u32 {
+    const WALKS: u32 = 2 * 554;
+    BGM_REATTACH_CYCLES - BGM_REATTACH_VOICES * WALKS + voices * WALKS
+}
 
 /// The score calc's cycles over a quiet vblank for each vblank a battle
 /// frame can reach ([`World::note_score_blank_cycles`]).
@@ -1472,13 +1485,11 @@ impl World {
         }
         // Stage 6, the frame after, re-attaches the slot (`FUN_80026478`).
         if std::mem::take(&mut self.audio.bgm_reattach_price_due) {
-            self.field_cost_event_cycles =
-                self.field_cost_event_cycles
-                    .saturating_add(if self.audio.bgm_script_paused {
-                        BGM_STAGE6_PASS_CYCLES - BGM_REATTACH_CYCLES
-                    } else {
-                        BGM_STAGE6_PASS_CYCLES
-                    });
+            let mut cycles = BGM_STAGE6_PASS_CYCLES - BGM_REATTACH_CYCLES;
+            if !self.audio.bgm_script_paused {
+                cycles += bgm_reattach_cycles(u32::from(self.score_voices));
+            }
+            self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
         }
         self.price_poller_pass();
         if let Some(cost) = self.field_frame_price_now(false) {
@@ -1540,9 +1551,9 @@ impl World {
     /// replay `FUN_80026478` runs inside the op. `retail-exec frame-cost
     /// --funcs 80026478 --calls` on `bubu2` `P2[2]`'s walk-film state at
     /// vsync `5106` (`captures/film-retail/_w82-s5b/bubu2_p2_2`) reads the
-    /// one call at `25066` cycles; the swap's stage-6 re-attach, the same
-    /// routine, reads [`BGM_REATTACH_CYCLES`] on `ropeway`'s score
-    /// ([`WorldToggles::field_cost_bgm_reattach`](super::WorldToggles::field_cost_bgm_reattach)).
+    /// one call at `25066` cycles; the swap's stage-6 re-attach is the same
+    /// routine ([`bgm_reattach_cycles`],
+    /// [`WorldToggles::field_cost_bgm_reattach`](super::WorldToggles::field_cost_bgm_reattach)).
     ///
     /// REF: FUN_80026478
     pub(in crate::world) fn note_field_bgm_replayed(&mut self) {
@@ -1551,7 +1562,7 @@ impl World {
         }
         self.field_cost_event_cycles = self
             .field_cost_event_cycles
-            .saturating_add(BGM_REPLAY_CYCLES);
+            .saturating_add(bgm_reattach_cycles(u32::from(self.score_voices)));
     }
 
     /// A part's op `0x25` seated a child on this frame's tick: the spawn and
@@ -5852,6 +5863,16 @@ mod tests {
         assert_eq!(w.clock.pass_wait, Some(wall + 1));
         w.price_field_frame();
         assert!(!w.field_cost_vsync_wait, "the next frame opens without it");
+    }
+
+    /// The re-attach walks the records a score has keyed, twice: retail's
+    /// calls read `24842`, `25066` and `28254` cycles.
+    #[test]
+    fn a_reattach_is_priced_by_the_records_it_walks() {
+        for (voices, cycles) in [(16, 22_410), (18, 24_842), (18, 25_066), (21, 28_254)] {
+            let c = bgm_reattach_cycles(voices);
+            assert!(c.abs_diff(cycles) <= 500, "{voices}: {c} for {cycles}");
+        }
     }
 
     /// The pass that installs a track pays for it, and a track installed with

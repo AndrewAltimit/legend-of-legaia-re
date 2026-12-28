@@ -1563,6 +1563,19 @@ pub const SCORE_CONTROL_CYCLES: i64 = 586;
 /// `3844` for the seven one-tone ones (`3321..3999`), `3058` a tone more.
 pub const SCORE_EXTRA_LAYER_CYCLES: i64 = 3_058;
 
+/// What a voice record the score owns adds to the first calc behind a start
+/// or a replay. `FUN_80026478` sets the sequence's volume twice, each walk
+/// (`FUN_80067E9C`) flags every record the sequence owns, whichever track
+/// keyed it, and the next calc's flush `FUN_80065BAC` writes each flagged
+/// voice's attributes. `retail-exec frame-cost --recompiler-clock --interrupts
+/// --calls` on the frame that re-attaches the slot reads that flush at
+/// `21600` cycles for `16` records (`ropeway` `P2[31]`), `22585` for `18`
+/// (`kor5` `P2[5]`) and `25885` for `21` (`garmel`'s rising Zeto), against
+/// `5925..6085` with none flagged: `945` a record.
+///
+/// REF: FUN_80026478, FUN_80067E9C, FUN_80065BAC
+pub const SCORE_REATTACH_FLUSH_CYCLES: i64 = 945;
+
 /// The score calc's events of one vblank besides its note-ons, as the host's
 /// sequencer counts them (`Sequencer::vsync_mixes` and the rest).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1579,6 +1592,9 @@ pub struct ScoreEvents {
     pub controls: u32,
     /// Tones keyed past each note-on's first ([`SCORE_EXTRA_LAYER_CYCLES`]).
     pub extra_layers: u32,
+    /// Voice records a start or replay of the score re-levelled ahead of
+    /// this calc ([`SCORE_REATTACH_FLUSH_CYCLES`]).
+    pub reattached: u32,
 }
 
 /// The calc's cycles for a vblank's events besides its note-ons.
@@ -1588,7 +1604,8 @@ pub fn score_event_cycles(ev: ScoreEvents) -> u32 {
         + i64::from(ev.note_offs) * SCORE_NOTE_OFF_CYCLES
         + i64::from(ev.programs) * SCORE_PROGRAM_CYCLES
         + i64::from(ev.controls) * SCORE_CONTROL_CYCLES
-        + i64::from(ev.extra_layers) * SCORE_EXTRA_LAYER_CYCLES)
+        + i64::from(ev.extra_layers) * SCORE_EXTRA_LAYER_CYCLES
+        + i64::from(ev.reattached) * SCORE_REATTACH_FLUSH_CYCLES)
         .clamp(0, i64::from(u32::MAX)) as u32
 }
 
@@ -3524,6 +3541,17 @@ mod tests {
         assert!((770..=800).contains(&add), "{add}");
     }
 
+    /// The flush behind a re-attach on `kor5` `P2[5]`, eighteen records:
+    /// `16500` cycles over one with none flagged.
+    #[test]
+    fn a_reattached_score_flushes_its_records() {
+        let c = score_event_cycles(ScoreEvents {
+            reattached: 18,
+            ..Default::default()
+        });
+        assert!((16_000..=17_500).contains(&c), "{c}");
+    }
+
     /// The same burst's events besides its note-ons: sixteen volume / pan
     /// changes, three bends, two note-offs, eight program changes, two other
     /// controls and a second tone: `56.5k` cycles, the `56.6k` their decodes
@@ -3538,6 +3566,7 @@ mod tests {
             programs: 8,
             controls: 2,
             extra_layers: 1,
+            reattached: 0,
         });
         assert!((56_300..=56_700).contains(&c), "{c}");
     }
