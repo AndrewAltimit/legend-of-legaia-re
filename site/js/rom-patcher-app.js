@@ -282,7 +282,11 @@ function init() {
   if (fileInput && window.RomCache) {
     fileInput.addEventListener('change', () => {
       const f = fileInput.files && fileInput.files[0];
-      if (f && !adoptingCached) window.RomCache.put(f).catch(() => {});
+      if (!f || adoptingCached) return;
+      // Only a disc becomes the site's disc: a wrong file leaves the cached one.
+      window.RomCache.problem(f).then((why) => {
+        if (!why && fileInput.files && fileInput.files[0] === f) window.RomCache.put(f).catch(() => {});
+      });
     });
   }
   const seedInput = $('rom-seed');

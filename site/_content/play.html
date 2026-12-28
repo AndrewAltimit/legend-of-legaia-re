@@ -736,6 +736,16 @@ div.play-vis-head { cursor: default; }
 }
 .play-save-status.is-error { color: #d84b4b; }
 .play-card-note.is-error { color: #d84b4b; }
+/* What a control answered, while the Saves panel that keeps the line is shut
+ * or scrolled away (`saveMsg`). */
+.play-toast {
+  position: fixed; z-index: 70; left: 50%; bottom: 1.2rem; transform: translateX(-50%);
+  max-width: min(34rem, calc(100vw - 2rem)); padding: 0.55rem 0.9rem; border-radius: 6px;
+  background: var(--bg-raised); border: 1px solid var(--accent); color: var(--text);
+  font-size: 0.8rem; line-height: 1.45; pointer-events: none;
+}
+.play-toast.is-error { border-color: #d84b4b; }
+.play-embedded .play-toast { display: none; }
 /* The installed-packs list (js/play-pack-library.js). */
 .play-lib { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.45rem; }
 .play-lib.is-drop { outline: 1px dashed var(--accent); outline-offset: 3px; }
@@ -998,6 +1008,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
         <!-- What the Fullscreen button presents: the picture, and the
              minigame status strip under it. -->
         <div class="play-screen" id="play-screen">
+      <div class="play-toast" id="play-toast" role="status" hidden></div>
           <div class="play-canvas-wrap">
             <canvas id="play-canvas" class="play-canvas" width="960" height="720" tabindex="0"></canvas>
             <canvas id="play-menu-canvas" class="play-menu-overlay" width="960" height="720"></canvas>
@@ -2348,6 +2359,14 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   let carryPack = null;
 
   async function load(file) {
+    /* A wrong file picked over a running game leaves the game alone. */
+    if (runtime) {
+      const problem = await discFileProblem(file).catch(() => '');
+      if (problem) {
+        statusEl.textContent = `${file.name} was not loaded. ${problem}`;
+        return { rejected: true };
+      }
+    }
     carryPack = baseDisc && expansionBytes && lastExpansionInfo && lastExpansionInfo.ok
       ? { bytes: expansionBytes, name: (lastExpansionInfo.pack && lastExpansionInfo.pack.name) || 'the pack' }
       : null;
@@ -2387,6 +2406,16 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     fileInput.addEventListener(type, () => { if (!wasm) LegaiaWasm.load().catch(() => {}); }, { once: true });
   }
 
+  /* What the file is, in the desktop programs' words (`disc_file_problem`);
+   * empty for a disc the page may try. */
+  async function discFileProblem(file) {
+    if (!wasm) wasm = await LegaiaWasm.load();
+    const blob = file instanceof Blob ? file : file.blob;
+    if (!(blob instanceof Blob)) return '';
+    const head = await blob.slice(0, wasm.disc_problem_head_len()).arrayBuffer();
+    return wasm.disc_file_problem(file.name || '', new Uint8Array(head), blob.size);
+  }
+
   async function loadDisc(file) {
     statusEl.textContent = 'Loading the engine…';
     /* Beside the read, for the start that follows it (`bootNewGameTitle`). */
@@ -2399,14 +2428,9 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       const wasmLoad = wasm ? null : LegaiaWasm.load();
       if (wasmLoad) wasmLoad.catch(() => {});
       if (disc) disc.close();
-      /* What the file is, in the desktop programs' words (`disc_file_problem`);
-       * ahead of a whole read for a file with no PROT.DAT to find. */
+      /* Ahead of a whole read for a file with no PROT.DAT to find. */
       const checkFile = async () => {
-        if (!wasm) wasm = await wasmLoad;
-        const blob = file instanceof Blob ? file : file.blob;
-        if (!(blob instanceof Blob)) return;
-        const head = await blob.slice(0, wasm.disc_problem_head_len()).arrayBuffer();
-        const problem = wasm.disc_file_problem(file.name || '', new Uint8Array(head), blob.size);
+        const problem = await discFileProblem(file);
         if (problem) throw Object.assign(new Error(problem), { discProblem: true });
       };
       disc = window.__playDisc = await LegaiaPlayDisc.open(file, prog, `Reading ${file.name}`, checkFile);
@@ -3053,7 +3077,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     /* A save imported from the bar while the boot title is still up replaces
      * that New Game. (The title's own Continue finishes the title first, so
      * nothing is live by the time it lands here.) */
-    if (cancelBootTitle) supersedeStarts();
+    if (cancelBootTitle || !document.getElementById('play-preparing').hidden) supersedeStarts();
     let place = '';
     try { place = typeof runtime.play_parked_place === 'function' ? runtime.play_parked_place() : ''; } catch (e) { place = ''; }
     whenEntered(enterWith('the saved scene', (v) => {
@@ -4252,6 +4276,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   /* ---------------- saves: export / import / resume ---------------- */
 
   const saveStatusEl  = document.getElementById('save-status');
+  const toastEl       = document.getElementById('play-toast');
   const saveExportBtn = document.getElementById('save-export');
   const saveImportEl  = document.getElementById('save-import');
   const savesStripEl  = document.getElementById('play-saves-strip');
@@ -4278,6 +4303,10 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     /* The dance's floor (`play_mg_dance_floor`: 0 qualifier, 1 finals, 2
      * how-to, 3 free play); without it the door warp's own floor. */
     floor: embedQuery.has('floor') ? parseInt(embedQuery.get('floor'), 10) : null,
+    /* What a new game has none of and the counters refuse to play without:
+     * casino coins, and with `tackle=1` a rod and lures. */
+    coins: embedQuery.has('coins') ? parseInt(embedQuery.get('coins'), 10) : null,
+    tackle: embedQuery.get('tackle') === '1',
   } : null;
   /* `?cast=<spell id>[&target=<seat>][&scene=<label>][&embed=1]`: open a
    * battle straight off the disc load and cast that spell in it. `?art=<arrows>
@@ -4394,6 +4423,11 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       if (req.level && typeof rt.cheat_apply === 'function') {
         rt.cheat_apply('level', Math.max(1, Math.min(99, req.level)), '');
       }
+      if (typeof rt.cheat_apply === 'function') {
+        if (req.coins > 0) rt.cheat_apply('coins', req.coins, '');
+        /* The Light Lure and the Old Rod, by item id. */
+        if (req.tackle) { rt.cheat_apply('item', 99, '0x9d'); rt.cheat_apply('item', 1, '0xa0'); }
+      }
       /* `lead`: the roster record the legs seat (retail's is always Vahn). */
       if (req.lead != null && typeof rt.play_mg_set_muscle_fighter === 'function'
           && !rt.play_mg_set_muscle_fighter(req.lead)) {
@@ -4417,12 +4451,25 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   function saveMsg(msg, isError) {
     saveStatusEl.textContent = msg;
     saveStatusEl.classList.toggle('is-error', !!isError);
+    const r = saveStatusEl.getBoundingClientRect();
+    toast(r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight ? '' : msg, isError);
+  }
+  let toastTimer = 0;
+  function toast(msg, isError) {
+    clearTimeout(toastTimer);
+    toastEl.hidden = !msg;
+    toastEl.textContent = msg;
+    toastEl.classList.toggle('is-error', !!isError);
+    if (msg) toastTimer = setTimeout(() => { toastEl.hidden = true; }, 6000);
   }
 
   function setSaveUi(enabled) {
     saveExportBtn.disabled = !enabled;
     saveImportEl.disabled = !enabled;
-    if (enabled) saveMsg('Export the running session, or import a .lgsf / memory-card save.');
+    if (enabled) {
+      saveStatusEl.textContent = 'Export the running session, or import a .lgsf / memory-card save.';
+      saveStatusEl.classList.remove('is-error');
+    }
   }
 
   function downloadBytes(bytes, filename) {
@@ -4984,7 +5031,8 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     if (free !== -1) insertCard(free, id);
   }
 
-  saveExportBtn.addEventListener('click', exportSession);
+  /* The second click of a double click asks for no second file. */
+  saveExportBtn.addEventListener('click', (e) => { if (e.detail < 2) exportSession(); });
   saveImportEl.addEventListener('change', async () => {
     const f = saveImportEl.files && saveImportEl.files[0];
     if (!f) return;
@@ -6945,7 +6993,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   window.__playLoad = load;
   window.__playEnter = enter;
 
-  RomCache.attach(fileInput, { onLoad: load });
+  RomCache.attach(fileInput, { onLoad: load, check: false });
   LegaiaPlayReport.install(document.getElementById('play-copy-report'));
 })();
 </script>

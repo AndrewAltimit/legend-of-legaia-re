@@ -1480,7 +1480,10 @@ function init() {
   setupInfoTips();
   const fileInput = $('xw-file');
   if (window.RomCache) {
-    window.RomCache.attach(fileInput, { onLoad: (f) => openDisc(f) });
+    window.RomCache.attach(fileInput, {
+      onLoad: (f) => openDisc(f),
+      onRefused: (f, why) => setStatus(`${f.name} can't be used. ${why}`, 'err'),
+    });
   } else {
     fileInput.addEventListener('change', () => {
       const f = fileInput.files && fileInput.files[0];

@@ -236,8 +236,12 @@
     const frame = $('gm-3d-frame');
     const where = m.map ? { map: m.map } : { scene: m.scene };
     const q = new URLSearchParams({ embed: '1', expansion: '1', lib: playLib(), ...where, mode: m.id });
-    frame.src = 'play.html?' + q.toString();
     frame.hidden = false;
+    window.LegaiaUtil.frameGo(frame, 'play.html?' + q.toString()).then((disc) => {
+      if (disc || frame.hidden) return;
+      leave3d();
+      $('gm-disc-status').textContent = 'This browser is not keeping the disc, so the game cannot read it. Choose the file again, or free some browser storage.';
+    });
     $('gm-3d-bar').hidden = false;
     $('gm-3d-now').innerHTML = `Playing <b>${esc(m.name)}</b> in 3D. Click the picture for the keys; Start asks to leave.`;
     document.querySelectorAll('#gm-3d-cards .gm-card').forEach((c) => c.classList.toggle('is-live', c.dataset.id === id));
@@ -248,7 +252,7 @@
   /* Closing the frame frees its engine and its copy of the disc. */
   function leave3d() {
     const frame = $('gm-3d-frame');
-    if (frame.getAttribute('src')) frame.removeAttribute('src');
+    window.LegaiaUtil.frameGo(frame, '');
     frame.hidden = true;
     $('gm-3d-bar').hidden = true;
     document.querySelectorAll('#gm-3d-cards .gm-card').forEach((c) => c.classList.remove('is-live'));
@@ -256,6 +260,13 @@
 
   function wireDisc() {
     $('gm-3d-leave').addEventListener('click', leave3d);
+    /* Forget: the games have no disc to run from. */
+    window.addEventListener('legaia-disc-cache', (e) => {
+      if (e.detail || !discReady) return;
+      discReady = false;
+      $('gm-disc-status').textContent = 'No disc loaded. Choose the .bin image of your disc to play the games in 3D.';
+      list3d();
+    });
     if (!window.RomCache) return;
     window.RomCache.attach($('gm-file'), {
       onLoad: (src) => {

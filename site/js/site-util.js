@@ -280,6 +280,29 @@
     }
   }
 
+  /* Show `url` in an iframe, or empty it with ''. Setting `src` again adds a
+   * step to the browser's history, and Back then walked through the games a
+   * page had opened instead of leaving the page. `frame.dataset.at` is what
+   * the frame was last sent to. A page opened here reads the site's cached
+   * disc, so it waits for a disc just picked to be stored; the promise says
+   * whether there is one. */
+  function frameGo(frame, url) {
+    if (!url) {
+      if (frame.dataset.at) frame.contentWindow.location.replace('about:blank');
+      frame.dataset.at = '';
+      return Promise.resolve(false);
+    }
+    frame.dataset.at = url;
+    var cache = window.RomCache;
+    var stored = cache ? cache.whenStored().then(cache.meta) : Promise.resolve(null);
+    return stored.catch(function () { return null; }).then(function (disc) {
+      if (frame.dataset.at === url) {
+        frame.contentWindow.location.replace(new URL(url, document.baseURI).href);
+      }
+      return !!disc;
+    });
+  }
+
   window.escapeHtml = escapeHtml;
   window.LegaiaUtil = {
     escapeHtml: escapeHtml,
@@ -289,5 +312,6 @@
     modulatedSprite: modulatedSprite,
     subtractShade: subtractShade,
     installMethods: installMethods,
+    frameGo: frameGo,
   };
 })();

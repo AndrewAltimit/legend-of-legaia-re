@@ -1122,14 +1122,15 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const floorOn = active === 'dance' && engineHosted(active);
     if (floorEl) { floorEl.hidden = !floorOn; $('mg-engine-floor-label').hidden = !floorOn; }
     if (active === 'dance' && floorEl) q.floor = String(floorEl.value);
+    /* The engine starts a new game, whose purse and tackle box are empty. */
+    if (active === 'slot' && on) q.coins = String(slotStartBalance());
+    if (active === 'fishing') q.tackle = '1';
     const want = on ? 'play.html?' + new URLSearchParams(q) : '';
     frame.hidden = !on;
     if (!on) {
-      if (frame.getAttribute('src')) frame.removeAttribute('src');
-      frame.dataset.want = '';
-    } else if (frame.dataset.want !== want) {
-      frame.dataset.want = want;
-      frame.src = want;
+      LegaiaUtil.frameGo(frame, '');
+    } else if (frame.dataset.at !== want) {
+      LegaiaUtil.frameGo(frame, want);
       frame.addEventListener('load', () => { try { frame.focus(); } catch (e) {} }, { once: true });
     }
     /* The page's own panel steps aside while the engine hosts its game. */
@@ -1147,10 +1148,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       b.classList.toggle('is-active', b.dataset.game === game));
     document.querySelectorAll('.mg-panel').forEach(p =>
       p.classList.toggle('is-active', p.dataset.game === game));
+    /* Leaving the dome tab closes the arena's embedded runtime, whichever
+     * host the next game has. */
+    if (game !== 'muscle' && typeof muscleBattleStop === 'function') muscleBattleStop();
     engineHostSync();
     if (engineHosted(game)) return;
-    /* Leaving the dome tab closes the arena's embedded runtime. */
-    if (game !== 'muscle' && typeof muscleBattleStop === 'function') muscleBattleStop();
     if (game === 'muscle' && api && typeof muscleHost === 'function'
         && muscleHost() === 'battle') muscleReset();
     /* Leaving the dance stops its BGM loop. */
@@ -2931,7 +2933,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   }
   function muscleBattleStop() {
     const frame = $('muscle-battle');
-    if (frame && frame.getAttribute('src')) frame.removeAttribute('src');
+    if (frame) LegaiaUtil.frameGo(frame, '');
   }
   /* Open the contest in the play page's runtime: the koin1 course menu's
    * pick and the party level go in the query, and the frame's own disc
@@ -2944,7 +2946,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       minigame: '5', course: String(o.course), level: String(o.level),
       lead: String(o.char), embed: '1',
     });
-    frame.src = 'play.html?' + q.toString();
+    LegaiaUtil.frameGo(frame, 'play.html?' + q.toString());
     frame.addEventListener('load', () => { try { frame.focus(); } catch (e) {} }, { once: true });
   }
 
@@ -3089,6 +3091,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         return;
       }
       api = new mod.LegaiaMinigames();
+      window.__mgApi = api;   /* for the page's checks */
       /* Adopt the engine's keyboard layout (`Mapping::web_default` through
        * `pad_bindings_json`) - the free function lives on the module
        * namespace, so this needs no runtime. Every control below is named as

@@ -14,8 +14,11 @@
  *   get()            -> Promise<{name,size,blob}|null>
  *   meta()           -> Promise<{name,size,savedAt}|null>   (no blob handle)
  *   clear()          -> Promise<void>
+ *   whenStored()     -> Promise<void>   the puts this page has started are over
  *   resolve(input)   -> Promise<source|null>          picked file, else cache
  *   attach(input,opts) wire a file <input> to the cache (see below)
+ *   problem(source)  -> Promise<string>  why the file is no disc of the game,
+ *                       '' when it looks like one (`disc_image_problem`)
  *
  * A committed put() or clear() fires `legaia-disc-cache` on `window`, with
  * `detail` = the new {name,size,savedAt} or null. The top-bar disc chip
@@ -26,8 +29,15 @@
  * handlers that do `f.name / f.size / await f.arrayBuffer()` work
  * unchanged whether the bytes came from a fresh pick or the cache.
  *
- * attach(input, { onLoad, autoLoad }):
- *   - on `change`, caches the picked file then calls onLoad(file).
+ * attach(input, { onLoad, autoLoad, check, uncached, onRefused }):
+ *   - on `change`, asks what the file is, caches it, then calls onLoad(file).
+ *     A file that is no disc of the game goes no further: the disc in the
+ *     cache stays, and a line under the input says what is wrong (or
+ *     `onRefused(file, problem)` does). `uncached`, a RegExp on the file name,
+ *     passes a page's other files to onLoad without making them the site's disc.
+ *     A cached file is asked too, and one that fails leaves the cache.
+ *   - `check: false` is for a page whose onLoad does the asking (the play
+ *     page): the pick is cached once onLoad has taken it.
  *   - on init, if a disc is already cached, renders a small chip next to
  *     the input ("Auto-loaded cached disc: NAME (SIZE)  [Forget]") and,
  *     unless autoLoad === false, calls onLoad(cachedSource) so the page
@@ -35,7 +45,7 @@
  *     (so a button-driven loader can pull the disc via resolve()).
  *   - an onLoad whose promise resolves to `{ rejected: true }` found the file is
  *     no disc it can use: it leaves the cache, so the next visit does not fail
- *     on it again with nothing picked.
+ *     on it again with nothing picked. The disc that was in before it is put back.
  *
  * One disc, one delivery. `attach` has two mouths - the cached-disc auto-load
  * and the input's own `change` - and they are not exclusive: a returning
@@ -91,8 +101,19 @@
     } catch (e) { /* no CustomEvent: the chip catches up on the next load */ }
   }
 
+  /* The puts under way. A disc is hundreds of megabytes: a page opened in a
+   * frame straight after the pick would find the cache still empty. */
+  var storing = Promise.resolve();
+  function whenStored() { return storing; }
+
   function put(file) {
     if (!hasIdb) return Promise.resolve();
+    var done = write(file);
+    storing = Promise.all([storing, done]).then(function () {}, function () {});
+    return done;
+  }
+
+  function write(file) {
     var rec = {
       name: file.name || 'disc.bin',
       size: file.size,
@@ -155,6 +176,22 @@
     return get().then(function (rec) { return rec ? sourceFromRecord(rec) : null; });
   }
 
+  /* What is wrong with a picked file, by its first sectors and its length.
+   * A module that will not load gives no verdict: the page's own reader says. */
+  function problem(src) {
+    var blob = src instanceof Blob ? src : src && src.blob;
+    if (!(blob instanceof Blob) || !window.LegaiaWasm) return Promise.resolve('');
+    return window.LegaiaWasm.load().then(function (mod) {
+      if (typeof mod.disc_image_problem !== 'function') return '';
+      return blob.slice(0, mod.disc_problem_head_len()).arrayBuffer().then(function (head) {
+        return mod.disc_image_problem(src.name || '', new Uint8Array(head), blob.size);
+      });
+    }).catch(function (e) {
+      console.warn('RomCache: could not check the file -', e);
+      return '';
+    });
+  }
+
   // ---------------- UI chip ----------------
 
   function ensureStyle() {
@@ -173,6 +210,8 @@
       '.rom-cache-chip button{cursor:pointer;border:1px solid var(--border,#334);',
       'background:transparent;color:inherit;border-radius:4px;padding:.1rem .5rem;',
       'font:inherit;flex:0 0 auto;white-space:nowrap;}',
+      '.rom-cache-note{margin:.5rem 0;font-size:.9rem;color:var(--text-muted,#9aa);}',
+      '.rom-cache-note.is-bad{color:#d84b4b;}',
       '.rom-cache-chip button:hover{background:rgba(200,90,90,.18);color:#fff;}',
     ].join('');
     document.head.appendChild(s);
@@ -226,7 +265,9 @@
     opts = opts || {};
     var onLoad = opts.onLoad || function () {};
     var autoLoad = opts.autoLoad !== false;
+    var checks = opts.check !== false;
     var chip = makeChip(input);
+    var note = null;
 
     /* Which disc has been handed to `onLoad`, and the delivery still running.
      * See the header note: without these, the auto-load and the pick both
@@ -236,9 +277,12 @@
 
     function keyOf(src) { return (src.name || '') + '\u0000' + src.size; }
 
-    function deliver(src) {
+    /* `taken(rejected)` runs once `onLoad` has finished with the disc. */
+    function deliver(src, taken) {
       var key = keyOf(src);
-      if (key === delivered) return;   /* same disc - the page already has it */
+      taken = taken || function () {};
+      if (key === delivered) { taken(false); return; }   /* same disc - the page already has it */
+      var before = delivered;
       delivered = key;
       /* A different disc while one is still loading: let the running delivery
        * finish first, so "last picked wins" is true rather than "last to
@@ -250,20 +294,21 @@
         } catch (e) {
           console.warn('RomCache: load handler threw -', e);
           if (delivered === key) delivered = null;   /* let a retry through */
+          taken(false);
           return;
         }
-        if (!r || typeof r.then !== 'function') return;
+        if (!r || typeof r.then !== 'function') { taken(false); return; }
         inFlight = r;
-        var settle = function (failed) {
-          return function () {
-            if (inFlight === r) inFlight = null;
-            if (failed && delivered === key) delivered = null;
-          };
-        };
         r.then(function (v) {
-          settle(false)();
-          if (v && v.rejected) reject(key);
-        }, settle(true));
+          var rejected = !!(v && v.rejected);
+          if (inFlight === r) inFlight = null;
+          if (rejected && delivered === key) delivered = before;
+          taken(rejected);
+        }, function () {
+          if (inFlight === r) inFlight = null;
+          if (delivered === key) delivered = null;
+          taken(false);
+        });
       };
       if (inFlight) inFlight.then(start, start);
       else start();
@@ -286,36 +331,95 @@
      * otherwise neither cache it nor update the top-bar chip. */
     function forgotten() { try { input.value = ''; } catch (e) { /* read-only */ } }
 
-    /* The page refused the disc it was handed. The pick's own put may still be
-     * running, and landing after the clear would cache the file after all. */
-    var caching = Promise.resolve();
-    function reject(key) {
-      caching.then(clear).catch(function () {}).then(function () {
-        chip.style.display = 'none';
-        forgotten();
-        if (window.DiscInfo && window.DiscInfo.clearFor) window.DiscInfo.clearFor(input);
-        if (delivered === key) delivered = null;
-      });
+    function say(text, bad) {
+      if (!note) {
+        note = document.createElement('p');
+        note.className = 'rom-cache-note';
+        note.setAttribute('role', 'alert');
+        chip.insertAdjacentElement('beforebegin', note);
+      }
+      note.textContent = text;
+      note.classList.toggle('is-bad', !!bad);
+      note.hidden = !text;
     }
 
-    input.addEventListener('change', function () {
-      var f = input.files && input.files[0];
-      if (!f) return;
-      caching = put(f).then(function () {
+    function refuse(src, why) {
+      forgotten();
+      if (opts.onRefused) { say(''); opts.onRefused(src, why); return; }
+      say((src.name || 'That file') + " can't be used. " + why
+        + (delivered ? ' The disc you had loaded is still in.' : ''), true);
+    }
+
+    function store(f) {
+      return put(f).then(function () {
         renderChip(chip, { name: f.name, size: f.size }, false, forgotten);
       }).catch(function (e) {
         console.warn('RomCache: could not cache disc -', e);
       });
-      notifyInfo(f);
-      deliver(f);
+    }
+
+    /* The page refused the disc it was handed: put back what was in before.
+     * `caching` is the put of the refused file, or null when it had none. */
+    function putBack(caching, before) {
+      Promise.resolve(caching).then(function () {
+        if (!caching && before && before.blob) return undefined;
+        return before && before.blob ? store(sourceOfRecord(before)) : clear();
+      }).catch(function () {}).then(function () {
+        forgotten();
+        if (window.DiscInfo && window.DiscInfo.clearFor) window.DiscInfo.clearFor(input);
+        if (before && before.blob) notifyInfo(sourceFromRecord(before));
+        else chip.style.display = 'none';
+      });
+    }
+    /* A record back in the form it was picked in: `put` reads a File. */
+    function sourceOfRecord(rec) {
+      return rec.blob instanceof File && rec.blob.name === rec.name
+        ? rec.blob : new File([rec.blob], rec.name, { type: rec.type || '' });
+    }
+
+    /* The last file picked: a slower check of an earlier one is dropped. */
+    var picks = 0;
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      var mine = ++picks;
+      if (opts.uncached && opts.uncached.test(f.name)) { say(''); deliver(f); return; }
+      if (!checks) {
+        notifyInfo(f);
+        var had = hasIdb ? getRecord().catch(function () { return null; }) : Promise.resolve(null);
+        had.then(function (before) {
+          deliver(f, function (rejected) {
+            if (rejected) putBack(null, before);
+            else if (mine === picks) store(f);
+          });
+        });
+        return;
+      }
+      say('Checking ' + f.name + '…');
+      problem(f).then(function (why) {
+        if (mine !== picks) return;
+        if (why) { refuse(f, why); return; }
+        say('');
+        var had = hasIdb ? getRecord().catch(function () { return null; }) : Promise.resolve(null);
+        had.then(function (before) {
+          var caching = store(f);
+          notifyInfo(f);
+          deliver(f, function (rejected) { if (rejected) putBack(caching, before); });
+        });
+      });
     });
 
     if (!hasIdb) return;
     get().then(function (rec) {
-      if (!rec || !rec.blob) return;
-      renderChip(chip, rec, autoLoad, forgotten);
-      notifyInfo(sourceFromRecord(rec));
-      if (autoLoad) deliver(sourceFromRecord(rec));
+      if (!rec || !rec.blob || picks) return;
+      var src = sourceFromRecord(rec);
+      return (checks ? problem(src) : Promise.resolve('')).then(function (why) {
+        if (picks) return;
+        if (why) { return clear().then(function () { refuse(src, why); }); }
+        renderChip(chip, rec, autoLoad, forgotten);
+        notifyInfo(src);
+        if (autoLoad) deliver(src, function (rejected) { if (rejected) putBack(null, null); });
+      });
     }).catch(function (e) {
       console.warn('RomCache: cache read failed -', e);
     });
@@ -326,7 +430,9 @@
     get: get,
     meta: meta,
     clear: clear,
+    whenStored: whenStored,
     resolve: resolve,
+    problem: problem,
     attach: attach,
   };
 })();

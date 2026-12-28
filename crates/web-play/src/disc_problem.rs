@@ -29,10 +29,23 @@ pub fn disc_file_problem(name: &str, head: &[u8], file_len: f64) -> String {
     problem(name, head, file_len as u64).unwrap_or_default()
 }
 
+/// [`image_problem`] for the pages that only read a disc's files: any release
+/// passes. `js/rom-cache.js` asks before a file becomes the site's disc.
+#[wasm_bindgen]
+pub fn disc_image_problem(name: &str, head: &[u8], file_len: f64) -> String {
+    image_problem(name, head, file_len as u64).unwrap_or_default()
+}
+
+/// Why the page cannot play the file `name`: no whole disc of the game
+/// ([`image_problem`]), or a release the port does not run.
+pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
+    image_problem(name, head, file_len).or_else(|| release_problem(head))
+}
+
 /// What is wrong with the file `name`, from its first bytes and its length.
 /// `None` when it looks like a whole raw dump with a `PROT.DAT`, or is a bare
-/// `PROT.DAT`, which the page also takes.
-pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
+/// `PROT.DAT`, which the pages also take.
+pub fn image_problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
     let lower = name.to_ascii_lowercase();
     if lower == "prot.dat" {
         return None;
@@ -73,6 +86,11 @@ pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
                 .into(),
         );
     }
+    None
+}
+
+/// The release on the disc, named, when the port does not run it.
+fn release_problem(head: &[u8]) -> Option<String> {
     // The page runs the USA disc, and the French, German, Italian and
     // Spanish ones through their relocation maps (experimental, as on the
     // desktop engine). Another build is named for what it is. A patched USA
@@ -112,8 +130,10 @@ mod tests {
         assert!(page.contains("wasm.disc_file_problem("));
         assert!(page.contains("disc_problem_head_len()"));
         assert!(page.contains("return { rejected: refused }"));
+        assert!(page.contains("check: false"));
         let cache = include_str!("../../../site/js/rom-cache.js");
         assert!(cache.contains("v.rejected"));
+        assert!(cache.contains("mod.disc_image_problem("));
     }
 
     #[test]
@@ -173,6 +193,9 @@ mod tests {
         };
         assert_eq!(renamed(b"SCES_019.47"), None);
         let p = renamed(b"SCES_017.52").unwrap();
+        // The viewers read any release.
+        let head = &bytes[..disc_problem_head_len()];
+        assert_eq!(image_problem("disc.bin", head, bytes.len() as u64), None);
         assert!(p.contains("SCES_017.52"), "{p}");
         assert!(p.ends_with(legaia_prot::PLAYABLE_RELEASES), "{p}");
     }

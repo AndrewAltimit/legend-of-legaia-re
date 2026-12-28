@@ -1456,6 +1456,18 @@ function peekDiscMeta() {
   });
 }
 
+/* What is wrong with a picked file, '' when it looks like the game's disc
+ * (js/rom-cache.js `problem`; a page without that script asks the same). */
+function discProblem(file) {
+  if (window.RomCache && window.RomCache.problem) return window.RomCache.problem(file);
+  if (!window.LegaiaWasm) return Promise.resolve('');
+  return window.LegaiaWasm.load().then(function (mod) {
+    return file.slice(0, mod.disc_problem_head_len()).arrayBuffer().then(function (head) {
+      return mod.disc_image_problem(file.name || '', new Uint8Array(head), file.size);
+    });
+  }).catch(function () { return ''; });
+}
+
 function storeDisc(file) {
   if (window.RomCache && window.RomCache.put) return window.RomCache.put(file);
   return new Promise(function (resolve, reject) {
@@ -1508,7 +1520,7 @@ function wireDiscChip() {
       const line = slot.querySelector('.slot-line');
       const browse = slot.querySelector('.browse');
       if (meta && meta.name) {
-        if (line) line.innerHTML = '<b>' + meta.name + '</b> is in the drive.' +
+        if (line) line.innerHTML = '<b>' + window.escapeHtml(meta.name) + '</b> is in the drive.' +
           '<span class="sub">It is kept in this browser and every page below uses it. Nothing is uploaded.</span>';
         if (browse) browse.textContent = 'Swap disc';
         /* Identity card (js/disc-info.js, home page only): what the cached
@@ -1538,10 +1550,21 @@ function wireDiscChip() {
   input.addEventListener('change', function () {
     const f = input.files && input.files[0];
     if (!f) return;
-    txt.textContent = 'Caching…';
-    storeDisc(f).then(function () {
-      /* Reload so the page's own RomCache.attach auto-load path picks it up. */
-      window.location.reload();
+    const before = txt.textContent;
+    txt.textContent = 'Checking…';
+    discProblem(f).then(function (why) {
+      if (why) {
+        /* The disc that was in stays in. */
+        txt.textContent = before;
+        input.value = '';
+        window.alert((f.name || 'That file') + " can't be used. " + why);
+        return undefined;
+      }
+      txt.textContent = 'Caching…';
+      return storeDisc(f).then(function () {
+        /* Reload so the page's own RomCache.attach auto-load path picks it up. */
+        window.location.reload();
+      });
     }).catch(function (e) {
       console.warn('disc chip: cache failed -', e);
       render(null);

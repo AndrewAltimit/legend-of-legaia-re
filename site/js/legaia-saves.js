@@ -196,9 +196,21 @@
     }
   }
 
+  /* The id a save of exactly these bytes is already stored under: the same
+   * file added twice stays one entry. The quick save's slot is written over,
+   * so it is never the answer. */
+  function storedAs(kind, packed) {
+    var idx = listSessions();
+    for (var i = 0; i < idx.length; i++) {
+      if (idx[i].kind === kind && /^\w+-\d+$/.test(idx[i].id) && readRaw(SLOT_PREFIX + idx[i].id) === packed) return idx[i].id;
+    }
+    return null;
+  }
+
   function putSession(meta, bytes) {
     var kind = meta.kind === 'card' ? 'card' : 'lgsf';
-    var id = meta.id || (kind + '-' + Date.now());
+    var packed = b64encode(bytes);
+    var id = meta.id || storedAs(kind, packed) || (kind + '-' + Date.now());
     var entry = {
       id: id,
       kind: kind,
@@ -217,7 +229,7 @@
      * list is read before them, so a rebuilt index never counts this slot. */
     var idx = listSessions().filter(function (s) { return s.id !== id; });
     var before = readRaw(SLOT_PREFIX + id);
-    if (writeRaw(SLOT_PREFIX + id, b64encode(bytes)) === null) return null;
+    if (writeRaw(SLOT_PREFIX + id, packed) === null) return null;
     idx.unshift(entry);
     if (writeRaw(INDEX_KEY, JSON.stringify(idx)) === null) {
       /* An overwrite that could not finish leaves the save it was replacing. */

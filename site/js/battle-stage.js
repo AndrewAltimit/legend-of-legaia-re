@@ -120,22 +120,19 @@
       if (this.booted && w && typeof w.__playLaunch === 'function') {
         try { w.__playLaunch(this.current); return; } catch (e) { console.warn('battle-stage', e); }
       }
-      if (this.frame.hasAttribute('src') && !this.booted) return;
+      if (this.frame.dataset.at && !this.booted) return;
       this._boot();
     }
 
     _boot() {
-      /* No cached disc: the frame would show its own disc picker. */
-      if (window.RomCache && window.RomCache.meta) {
-        window.RomCache.meta().then((m) => {
-          if (!m && !this.booted) this._fallBack('The disc is not in this browser\'s cache, so the battle engine cannot read it.');
-        }).catch(() => {});
-      }
       const q = new URLSearchParams(Object.assign({}, this.current, { embed: '1' }));
       this.booted = false;
       this.bootStart = performance.now();
       this.frame.hidden = false;
-      this.frame.src = 'play.html?' + q.toString();
+      window.LegaiaUtil.frameGo(this.frame, 'play.html?' + q.toString()).then((disc) => {
+        /* No cached disc: the frame would wait for one of its own. */
+        if (!disc && !this.booted) this._fallBack('The disc is not in this browser\'s cache, so the battle engine cannot read it.');
+      });
       clearInterval(this._poll);
       this._poll = setInterval(() => this._pollBoot(), BOOT_POLL_MS);
     }
@@ -173,8 +170,8 @@
     _frameQuery() {
       const out = {};
       try {
-        new URL(this.frame.src).searchParams.forEach((v, k) => { if (k !== 'embed') out[k] = v; });
-      } catch (e) { /* no src */ }
+        new URL(this.frame.dataset.at, document.baseURI).searchParams.forEach((v, k) => { if (k !== 'embed') out[k] = v; });
+      } catch (e) { /* nothing open */ }
       return out;
     }
 
@@ -183,7 +180,7 @@
       clearTimeout(this._debounce);
       clearInterval(this._poll);
       this.booted = false;
-      this.frame.removeAttribute('src');
+      window.LegaiaUtil.frameGo(this.frame, '');
       this.frame.hidden = true;
     }
 

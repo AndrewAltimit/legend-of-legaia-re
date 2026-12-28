@@ -75,6 +75,10 @@ impl LegaiaRuntime {
         let Some(w) = self.scene_host.host().map(|h| &h.world) else {
             return 0;
         };
+        // The Multiplayer screen names its own keys along the same edge.
+        if (self.netplay.as_ref()).is_some_and(legaia_engine_netplay::screens::room_screen_up) {
+            return 0;
+        }
         let hint = key_hint(w);
         let walks = hint == KeyHint::Walk;
         let shows = self
