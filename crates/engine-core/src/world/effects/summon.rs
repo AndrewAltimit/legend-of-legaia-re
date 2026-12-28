@@ -176,8 +176,9 @@ impl World {
         // caller's step): the caller `0x801F916C` has two nodes behind it,
         // so the walk reaches the bowl on the calling frame and it draws one
         // step down its ramp (`+0x78 = 0xF00`) on the frame the caller
-        // retires. The stage byte arm 0 writes, and arm 1's halts and fade,
-        // stay with the module's tick, whose context they write.
+        // retires. Arm 1's halts land on the calling frame as well. The
+        // stage byte arm 0 writes and arm 1's fade stay with the module's
+        // tick, whose context they write.
         //
         // PROT 0927's spawn arms seat on the caller's frame the same way; its
         // fades, shake word and row sweep stay queued for the module's tick
@@ -202,6 +203,16 @@ impl World {
                 966 => (calls, Vec::new()),
                 _ => (calls.clone(), calls),
             };
+            // PROT 0923's arm 1 halts its three parts inside the caller's step
+            // too (`0x801F8C08..0x801F8C54`): they have ticked on this walk
+            // and the frame's draw walk drops them.
+            if entry == 923 && later.iter().any(|(arm, _)| *arm == 1) {
+                for slot in ticks::GILIUM_STAGER_HALTS {
+                    self.casting.kill_parked_module_part(
+                        legaia_overlay_images::cast_presentation::HandleSlot::Abs(slot),
+                    );
+                }
+            }
             self.casting.module_stager_calls = later;
             let mut seated = false;
             for (arm, caller) in &now {

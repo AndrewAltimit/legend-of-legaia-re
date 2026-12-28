@@ -156,14 +156,9 @@ impl World {
             923 => {
                 for (call_arm, caller) in std::mem::take(&mut self.casting.module_stager_calls) {
                     ticks::gilium_stager(&mut ctx, call_arm);
-                    // Arm 1 halts arm 8's last three parts and spawns its
-                    // grey flash fade.
+                    // Arm 1 spawns its grey flash fade; its halts ran on the
+                    // calling frame (`World::run_summon_part_stager_calls`).
                     if call_arm == 1 {
-                        for slot in ticks::GILIUM_STAGER_HALTS {
-                            self.casting.kill_parked_module_part(
-                                legaia_overlay_images::cast_presentation::HandleSlot::Abs(slot),
-                            );
-                        }
                         let mut fade = None;
                         legaia_engine_system::fade::spawn_fade(
                             &mut fade,
