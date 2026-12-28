@@ -41,3 +41,24 @@ slippery_kills_first --spell 0x92 --state battle_rugi_party_noa_1243_vs_148_150_
 antidote_by_toxic_gala --item 0x7E --state battle_menu_rugi_barra_retail --caster 2 --target 2 --frames 9000 --retail-from captures/film-retail/uncovered-battle/antidote_by_toxic_gala/retail
 palma_full_party --spell 0x9A --state battle_vozz_party_vahn_2143_vs_52_23_23 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/palma_full_party/retail
 thunder_storm_row_with_gala_down --spell 0x77 --state battle_jou_party_vahn_3412_vs_161_161_161 --caster 4 --target 8 --monster-pick --frames 12000 --retail-from captures/film-retail/uncovered-battle/thunder_storm_row_with_gala_down/retail
+# Several actions in a row, a run, a counterattack, a pre-emptive round, a status on
+# either side, a boss's change of form, a Seru that falls without being absorbed. Those with `--battle-end` go on to the results.
+vahn_then_monster --physical --state battle_vozz_party_vahn_2143_vs_52_23_23 --tail 700 --actions 4 --retail-from captures/film-retail/uncovered-battle/vahn_then_monster/retail
+noa_then_monster --physical --state battle_garmel_party_noa_1243_vs_64_55 --tail 700 --actions 4 --retail-from captures/film-retail/uncovered-battle/noa_then_monster/retail
+gala_then_monster --physical --state battle_garmel_party_gala_2143_vs_64_55 --tail 700 --actions 4 --retail-from captures/film-retail/uncovered-battle/gala_then_monster/retail
+monster_then_party --physical --state battle_taiku_puera_strike --tail 700 --actions 4 --strike-deal --pin-seed 0x12345678 --retail-from captures/film-retail/uncovered-battle/monster_then_party/retail
+run_refused --run --cast-ram captures/film-retail/uncovered-battle/run_refused_cast_ram/retail --state battle_map01_frog_strike --caster 255 --target 3 --frames 9000 --tail 400 --retail-from captures/film-retail/uncovered-battle/run_refused/retail
+run_refused_wolf --run --cast-ram captures/film-retail/uncovered-battle/run_refused_wolf_cast_ram/retail --state battle_map03_speed_wolf_strike --caster 255 --target 3 --frames 9000 --tail 400 --retail-from captures/film-retail/uncovered-battle/run_refused_wolf/retail
+run_granted_party --run --cast-ram captures/film-retail/uncovered-battle/run_granted_party_cast_ram/retail --state battle_taiku_mushura_v2_strike --caster 255 --target 3 --frames 9000 --tail 400 --retail-from captures/film-retail/uncovered-battle/run_granted_party/retail
+monster_runs_one_of_three --run --state battle_jou_party_vahn_2143_vs_158_158_158 --caster 5 --monster-pick --target 0 --frames 9000 --tail 400 --retail-from captures/film-retail/uncovered-battle/monster_runs_one_of_three/retail
+hells_rat_steal_then_party --physical --state battle_retona_hells_rat_steal_mid_cast --tail 1500 --actions 4 --retail-from captures/film-retail/uncovered-battle/hells_rat_steal_then_party/retail
+counter_dark_ogre --physical --state map01_counter_pick_dark_ogre --tail 700 --actions 3 --retail-from captures/film-retail/uncovered-battle/counter_dark_ogre/retail
+preemptive_noa_then_gala --physical --state map01_preemptive_noa_approach --tail 700 --actions 3 --battle-end 300 --retail-from captures/film-retail/uncovered-battle/preemptive_noa_then_gala/retail
+venom_dark_ogre_strike --physical --state map01_venom_dark_ogre_approach --tail 700 --actions 3 --retail-from captures/film-retail/uncovered-battle/venom_dark_ogre_strike/retail
+gala_on_venom_dark_ogre --physical --state map01_gala_approach_on_venom_dark_ogre --tail 700 --actions 4 --retail-from captures/film-retail/uncovered-battle/gala_on_venom_dark_ogre/retail
+venom_gimard_tail_flare --spell 0x61 --state map01_gimard_v3_venom_cast --caster 3 --target 8 --tail 700 --actions 3 --retail-from captures/film-retail/uncovered-battle/venom_gimard_tail_flare/retail
+preemptive_gala_item --item 0x77 --state map01_preemptive_noa_approach --caster 2 --target 0 --tail 700 --actions 3 --battle-end 300 --retail-from captures/film-retail/uncovered-battle/preemptive_gala_item/retail
+preemptive_gala_spirit --spirit --state map01_preemptive_noa_approach --caster 2 --tail 700 --actions 3 --battle-end 300 --retail-from captures/film-retail/uncovered-battle/preemptive_gala_spirit/retail
+cort_changes_form --physical --state map01_noa_approach_on_cort --monster-hp 1 --tail 1500 --actions 4 --retail-from captures/film-retail/uncovered-battle/cort_changes_form/retail
+preemptive_gala_theeder_end --spell 0x82 --state map01_preemptive_noa_approach --caster 2 --target 4 --learned 5 --tail 700 --battle-end 300 --actions 3 --retail-from captures/film-retail/uncovered-battle/preemptive_gala_theeder_end/retail
+seru_falls_unabsorbed --physical --state battle_vell_party_vahn_2143_vs_49_28 --monster-hp 1 --tail 700 --actions 2 --retail-from captures/film-retail/uncovered-battle/seru_falls_unabsorbed/retail
