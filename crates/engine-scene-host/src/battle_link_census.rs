@@ -123,6 +123,23 @@ impl LinkMesh {
             .any(|p| !p.gpu.textured)
     }
 
+    /// The mesh at `tmd`'s corners: a part whose morph lanes are armed hands
+    /// the dispatcher the vertices `FUN_8001C604` staged, not its mesh at
+    /// rest.
+    ///
+    /// REF: FUN_8001C604
+    fn at_corners_of(&self, tmd: &legaia_tmd::Tmd) -> Self {
+        let mut out = self.clone();
+        for (o, m) in out.objects.iter_mut().zip(&tmd.objects) {
+            if o.verts.len() == m.vertices.len() {
+                for (v, w) in o.verts.iter_mut().zip(&m.vertices) {
+                    *v = [w.x, w.y, w.z].map(f32::from);
+                }
+            }
+        }
+        out
+    }
+
     /// Every object of `tmd`, textured and untextured primitives alike (the
     /// dispatcher links both kinds).
     pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {
@@ -1399,7 +1416,9 @@ fn part_probe(actor_cam: &Mat4, at: [i16; 3]) -> Option<u32> {
 /// The live move-VM parts' nodes in the actor render's list walk, each by
 /// its path (`legaia_engine_effects::part_cost::NodePath`).
 fn part_walk_cycles(world: &World, actor_cam: &Mat4) -> u32 {
-    use legaia_engine_effects::part_cost::{NODE_HIDDEN_CYCLES, NodePath};
+    use legaia_engine_effects::part_cost::{
+        NODE_HIDDEN_CYCLES, NODE_NEAR_CYCLES, NODE_NEAR_DEPTH, NodePath,
+    };
     world
         .battle_live_part_states()
         .map(|p| {
@@ -1408,11 +1427,20 @@ fn part_walk_cycles(world: &World, actor_cam: &Mat4) -> u32 {
             if s.flags & 0xA != 0 || !(kind4 || p.holds_mesh()) {
                 return NODE_HIDDEN_CYCLES;
             }
+            let at = [s.world_x, s.world_y, s.world_z];
+            let eye = *actor_cam
+                * Vec3::from(legaia_engine_battle::battle_afterimage::placement_pos(
+                    at.map(f32::from),
+                ))
+                .extend(1.0);
+            if s.field_72 != 0 && eye.w < NODE_NEAR_DEPTH && s.field_52 & 0x20 == 0 {
+                return NODE_NEAR_CYCLES;
+            }
             NodePath {
                 kind4,
                 scaled: s.field_72 != 0x1000,
                 placement: s.field_52,
-                probe: part_probe(actor_cam, [s.world_x, s.world_y, s.world_z]),
+                probe: part_probe(actor_cam, at),
             }
             .cycles()
         })
@@ -1479,6 +1507,10 @@ fn count_effects(
         let Some((_, mesh)) = geom.parts.get(&p.draw.model_index) else {
             continue;
         };
+        let morphed = world
+            .morphed_part_tmd(&p.draw)
+            .map(|g| mesh.at_corners_of(&g.tmd));
+        let mesh = morphed.as_ref().unwrap_or(mesh);
         let m = *fx_cam * Mat4::from_cols_array(&p.model);
         // A part with its `+0x42` raised leaves the prim dispatcher for the
         // model loop's far arm (`0x8001B454`): the table renderer
