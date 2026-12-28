@@ -57,7 +57,12 @@ fn the_play_page_opens_a_minigame_off_its_query() {
     let at = play
         .find("function startPendingMinigame()")
         .expect("the query launch");
-    let body = &play[at..at + 1400];
+    let open = at
+        + play[at..]
+            .find("function openPendingMinigame(req)")
+            .expect("what it runs on the casino floor");
+    let end = open + play[open..].find("\n  }\n").expect("its last line");
+    let body = &play[at..end];
     assert!(body.contains("enter('koin1')"), "from the casino floor");
     assert!(
         body.contains("play_mg_choose_muscle_course"),
