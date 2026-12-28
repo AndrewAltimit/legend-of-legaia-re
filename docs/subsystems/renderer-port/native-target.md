@@ -447,6 +447,31 @@ per pixel reads the same texel under every rule; a scaled one, such as a fog she
 reads its emulator's. With the console's bias there, every fog sheet on a PCSX-Redux
 state was half a texel off its capture.
 
+A scaled quad drawn by the 15-bit frame's own packets, such as the Muscle Dome hub's
+shrinking banner, takes the texel and colour of the triangle that draws the pixel, by the
+rule in force (`Sprite2d` quads under `set_psx_mode`). The host's sampler would read it
+off the whole quad instead, half a texel from the capture on one of the two triangles.
+
+The two rasterisers also draw the halves of a Gouraud quad in opposite orders. The
+console draws `v0 v1 v2` and then `v1 v2 v3`. PCSX-Redux draws `v1 v3 v2` first and
+`v0 v1 v2` over it (`drawPoly4TGEx8` and its siblings in `gpu/soft/soft.cc`). The order
+shows only where a quad is folded, so that both halves cover a pixel, and is blended: the
+averaging blend keeps more of whichever half is drawn last. Under the PCSX-Redux rule the
+port swaps the halves of such a quad, for a mesh (`vram_mesh.rs`) and for a screen
+primitive. Two corners that project onto one pixel do not make the quad a triangle: only
+corners that are the same vertex do. Every other mode keeps the console's order. Grade
+`emulator source` + `capture`.
+
+### Corners inside their eye unit
+
+The GTE rounds a corner's eye coordinates to whole units before the divide. For a body
+posed on the CPU the port computes those units, stores the matching world position as
+`f32`, and the vertex stage transforms it back and floors it. A position that stood
+exactly on a unit's edge could come back a fraction low, floor one unit short and land a
+pixel off. `ActorGtePlace::world` therefore aims at the middle of the unit, which every
+rounding error of the round trip stays inside. This applies in PSX mode under either
+raster rule.
+
 The Gouraud colour is rounded as the UV is: the console's interpolators start
 half a unit up for both. Drawn from its own packets, `keikoku_chest_pre`'s frame
 matches on `.945` of its pixels with a truncated colour and `.995` with a rounded

@@ -565,6 +565,14 @@ Each fades in over two hall frames, holds, and fades out over fifteen. Port: `da
 
 The hall (the raised stage, the yellow / black checkered floor, the portrait banners, the spotlight cones, the smoke columns, the speaker and lamp fixtures) is the field geometry of the `other7` scene module. The block is a full scene (65-mesh environment pack, `.MAP` placed-object and terrain-tile layers, walk-ground heightfield), and the qualifier spawn coordinates land mid-stage in its placement frame. Its texture pages are the `(512..832, 0/256)` rects of [PROT 1230](#the-art-pack-prot-1230).
 
+### Hall corners in PSX mode
+
+In PSX mode the hall takes three rules of retail's draw walks, on the native window and on the browser page:
+
+- each object of a posed prop transforms its corners through its own `RT` and `TR`, as a posed field prop does;
+- a double-sided pair whose two halves face opposite ways is drawn twice, because retail's quad leaves [link a quad when either half faces the eye](renderer/dispatch.md#winding-test). The additive spotlight beams have such quads and are too dark without the second copy. A battle backdrop's reversed copies are the port's own, one packet in retail, and stay drawn once;
+- the walk ground's cells use their emitter's registers. The clean frame draws them `0.4` units lower to avoid z-fighting; PSX mode does not.
+
 ### Hall shading
 
 <a id="how-the-hall-is-shaded"></a>

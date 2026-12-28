@@ -141,14 +141,16 @@ The seated films hold no missing element. What differed was a few pixels a frame
 
 The first two and the last two are corrected in the port. The others are the comparison's and the recording's own, and no player sees them. Grade `disassembly` + `capture`.
 
-`s86`, `s94`, `s99`, `s9C`, `sA0`, both Genocidal Cannon films, `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake` are identical to retail on every compared frame. The last two needed an untextured face to [carry the mode of the packet before it](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body). What is left is one or two drawn frames a film, each held for several vsyncs, none corrected:
+`s86`, `s94`, `s99`, `s9C`, `sA0`, both Genocidal Cannon films, `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake` are identical to retail on every compared frame. So are `s95`, `s9F` and `jou_noa_triple_lizard_open`. `geremi_kabuki_rat_steal` and `map03_scale_lizard_earthquake` needed an untextured face to [carry the mode of the packet before it](../renderer-port/psx-rendering.md#untextured-half-of-a-battle-body). 
 
-| Film | Compared frames | Largest difference |
-|---|---:|---|
-| `s95` | 2 of 1184 | 288 pixels, one colour step |
-| `s9F` | 4 of 1425 | 4 pixels |
-| `jou_noa_triple_lizard_open` | 4 of 503 | 5 pixels, on the edge of a weapon trail's bands |
+The last three films had these causes, all corrected:
 
-Their causes are undetermined, but for the last: those bands draw as screen primitives and do not follow the emulator's walk. Grade `capture`.
+| Film | What differed | Cause |
+|---|---|---|
+| `jou_noa_triple_lizard_open` | 5 pixels on the edge of a weapon trail's bands | A folded band covers them with both halves, and the emulator [draws the halves in the opposite order](../renderer-port/native-target.md) |
+| `s9F` | 4 pixels beside a sliver of a body | A corner came back [one eye unit short](../renderer-port/native-target.md#corners-inside-their-eye-unit) from the vertex stage |
+| `s95` | A ring of 288 pixels, one colour step too bright, in the near-white flash | Three ray fans drawn one pass too long: [the stager's arm 1 halts them](notes-summon-spawns.md) on the pass that calls it |
+
+Grade `disassembly` + `capture`.
 
 `tunnelc_xain_strike__5C` is the recording's own case: it kept no RAM image at its cast begin. Its sibling film that did is identical on every frame.

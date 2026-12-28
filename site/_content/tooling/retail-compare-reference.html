@@ -325,6 +325,9 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   </ul>
   <p><code>party</code> and <code>inventory</code> are seeded directly from the retail window, so they check only the seeding and what the settle window changes (an entry script that grants or takes an item, a heal). <code>flags</code> does the same for the flag bank. A miss there is a bit that the engine&rsquo;s entry scripts wrote during the settle window, or a bit that is lost when the save is written and read back.</p>
 
+  <h3 id="the-camera-channel">The camera channel</h3>
+  <p>The channel compares the headless probe&rsquo;s own camera with the camera words in the state&rsquo;s RAM. It does not describe the picture, which is drawn from the camera recorded beside the state, so the pixels can match exactly while <code>camera</code> is below 1. A low value means that the probe stopped at another point of a camera move: an approach shot whose bodies are a pass or two behind, a setup that still holds the previous action&rsquo;s closing shot, or an ease in flight. A film of the same state (<code>film-strict.py</code>) shows whether the engine&rsquo;s camera itself differs.</p>
+
   <h3 id="the-facing-channel">The facing channel</h3>
   <p>The channel compares headings: the player&rsquo;s, and each <a href="../reference/glossary.html#t-placement">placement</a>&rsquo;s. A heading that depends on the player&rsquo;s earlier input or on a random pick says nothing about the port, so several kinds are left out.</p>
 

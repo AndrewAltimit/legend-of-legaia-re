@@ -692,6 +692,8 @@ Retail draws the line as **one** GPU packet a frame, built at the tail of the lu
 
 **The fish end** is the lure actor's `+0x14 / +0x18` with its height zeroed (`sh zero,0x3a(sp)` at `0x801D3A90`), projected by `RTPS` (`FUN_8003D368`) through the scene camera. The polar helper call just before it (`0x801D3AA0`, radius `0x100`) writes two stack words that nothing reads, so it does not offset the point. The unclipped projection is kept at `0x801D9198`.
 
+The lure's tick runs after the lead's, and the last view built before it is the sky strip's. In PSX mode the port projects the fish end through those camera globals with the GTE's rounding, not through the drawn frame's camera.
+
 The rod end of the line is a vertex of the rod model. `0x801D9194` is written by the rod actor (`0x801D1FB4`), which projects `+0x128` into the staged vertex array of its model's object 0: vertex 37. The cast lock spawns the rod actor from the template at `0x801D8FDC` with its model word set to `_DAT_8007B6F8 + _DAT_80084454 + 0x19` (`0x801CFC34..0x801CFC4C`) - scene models `0x19..0x1B` of the venue bundle, one per rod. All three are the same 42-vertex shaft; vertex 37 is the centre of its last ring, on the axis at the far end.
 
 The rod actor is posed in **view space**:
@@ -746,6 +748,10 @@ The dispatcher loads `ZSF3 = 0x555 >> s` and `ZSF4 = 0x400 >> s` with `s` the sc
 
 Port: `fishing_actors::rod_faces` (per-vertex projection, both culls, the two averages, the cutoff and the bucket) over `RodMesh::prims`, with the pose that the rod actor records each tick (`RodActor::pose`), reached through `PondSession::rod_faces`. The native window and the browser play page wrap each face with `engine-ui::fishing::rod::fishing_rod_prim` and submit them ahead of the line in the same screen-prim pass. The minigames page fills the faces `fishing_rod_json` returns in the same draw order, each face in its corners' mean colour (its canvas has no per-vertex colour, so Gouraud quads lose their gradient there).
 
+### Pond records in PSX mode
+
+Each placed record of the pond's map loads its own `RT` and `TR` before its mesh is drawn, and the translation is rounded down to whole units once per record. Baking the map in world space folds that rounding into each corner separately and moves some corners a pixel. In PSX mode the port therefore places every record through its own registers; the clean frame keeps the world-space bake.
+
 ### Shore party and venue camera
 
 <a id="the-shore-party-and-the-venue-camera"></a>
@@ -764,6 +770,8 @@ Each body is posed at its clip cursor `+0x68`: the three clips carry the blend b
 
 **The lead's tick** (`FUN_801d2278`) writes `TR.y = 0x400 - 6 * (+0x16)`, decrements the timer `DAT_801d9060` by the frame step, and once it has gone negative (`bgez` at `0x801D22EC`, so a dwell of `n` holds for `n + 1` single-step frames) rolls a dwell of `rand() % 200 + 0x78` and a point out in the water (BIOS `rand`): an offset of an on-stack copy of the actor's `+0x14..+0x18` trio, `x` plus a jitter and `z + 0x400` plus a jitter, `y` kept (`0x801D22A4..0x801D23C8`). It spawns a ripple there (`FUN_80021B04(sp+0x10, sp+0x18, record, 0x1000)`, `0x801D23FC`), with record `0x801D8ED8` on `rand() & 1` and `0x801D8F44` otherwise, rotated by `(0, rand() & 0xFFF, 0)`, the roll's first draw.
 Both records are move-buffer parts (`[i16 model_sel = 0][u16 0][bytecode]`) whose bytecode makes the part a render-mode-4 default-arm node (op `0x13`): what draws is the procedural ring `FUN_80028158` builds ([`effect_default_arm`](../../crates/engine-effects/src/effect_default_arm.rs)), and the program ends the part. Nothing writes the position back, so the lead does not move. In the idle state (`DAT_801d926c == 0xc`) the D-pad (`0x8000` / `0x2000`) turns his facing `+0x26` in `0x40` steps clamped `0x700..0x900`, and the camera yaw and focus follow him. In every other state (the fades, the hub, the point exchange) he and the camera do not move, but the ripples continue; the port gates the pad on `PondSession::aims_the_lead`.
+
+**The rings' clock.** A ring part ticks once a game frame on that frame's step, as every part does (`FUN_80021DF4`), not once a vsync. The lure's ring is seated after the parts have ticked, so on the frame it appears it has only the run of its own seat behind it. *(disassembly)*
 
 **The camera** the same state reads: angles `(0, 0, 0)`, `TR.x = 0` and `TR.z = 0x974` from `FUN_801d78c0`; `TR.y = 0x400 - 6 * y = 0x700`, yaw `-((facing + 0x800) & 0xFFF)` and the focus `(-x, 0, -z)` from `FUN_801d2278`; and `H = 0x140`, which the setup stores at `0x801CF764` in place of the field's `0x200`. Under the field's 6x world scale this gives a level camera behind the party, with the lead's head just below the centre of the frame and all three members visible from the waist up.
 
