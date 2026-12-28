@@ -25,6 +25,7 @@
 use crate::field_env::EnvDraw;
 use crate::mesh_memo::{ContentKey, MeshMemo};
 use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 
 /// World-units offset per coplanar rank. Larger than the intra-mesh prim
 /// nudge (`0.5`) so a lifted *draw* also clears its own mesh's already-nudged
@@ -450,11 +451,223 @@ pub fn coplanar_draw_offsets(
     };
     OFFSETS_MEMO.begin_build();
     let lifts = OFFSETS_MEMO.get_or(key, || {
-        let o = offsets_walk(draws, planes_of, PairWalk::Grouped);
+        let world = world_planes(draws, planes_of);
+        let mut last = LAST_WALK.lock().unwrap_or_else(PoisonError::into_inner);
+        let hits = (last.as_ref())
+            .and_then(|l| l.hits_after_edit(draws, planes_of, &world))
+            .unwrap_or_else(|| grouped_pair_hits(&world, draws, RANGE_ENTRIES));
+        let o = lifts_of_hits(draws, &world, &hits);
+        *last = Some(LastWalk::new(draws, planes_of, &world, hits));
         let bytes = lifts_bytes(&o);
         (o, bytes)
     });
     (*lifts).clone()
+}
+
+/// The pairs of the last draw list walked, for the next one: a map rebuilt
+/// after an edit is mostly the same draws, and two draws that both stand as
+/// they did record the pairs they did.
+static LAST_WALK: Mutex<Option<LastWalk>> = Mutex::new(None);
+
+struct LastWalk {
+    /// Each draw, the key of its mesh's planes and its first world plane.
+    draws: Vec<(EnvDraw, Option<ContentKey>, u32)>,
+    planes: usize,
+    hits: Vec<PairHit>,
+}
+
+/// The walk is made afresh when more than one draw in this many changed.
+const EDIT_SHARE: usize = 8;
+
+impl LastWalk {
+    fn new(
+        draws: &[EnvDraw],
+        planes_of: &HashMap<usize, MeshPlanes>,
+        world: &[WorldPlane],
+        hits: Vec<PairHit>,
+    ) -> Self {
+        let first = first_planes(draws.len(), world);
+        let draws = (draws.iter().zip(first))
+            .map(|(d, at)| (*d, planes_of.get(&d.res_tmd).and_then(|m| m.key), at))
+            .collect();
+        Self {
+            draws,
+            planes: world.len(),
+            hits,
+        }
+    }
+
+    /// The pairs of `world`, the planes of `draws`: this walk's between draws
+    /// it had, and a search round each draw it had not. `None` when too much
+    /// changed for that to pay.
+    ///
+    /// Exact: a pair's record is a function of its two planes, the two draws
+    /// and which comes first ([`classify_pair`], [`pair_key`]), and the draws
+    /// matched here keep their order.
+    fn hits_after_edit(
+        &self,
+        draws: &[EnvDraw],
+        planes_of: &HashMap<usize, MeshPlanes>,
+        world: &[WorldPlane],
+    ) -> Option<Vec<PairHit>> {
+        let mut at: HashMap<(EnvDraw, Option<ContentKey>), Vec<u32>> = HashMap::new();
+        for (i, (d, k, _)) in self.draws.iter().enumerate().rev() {
+            at.entry((*d, *k)).or_default().push(i as u32);
+        }
+        // Each draw's place in this walk, rising; a draw out of order counts
+        // as changed.
+        let mut next = 0u32;
+        let mut now_at = vec![u32::MAX; self.draws.len()];
+        let mut changed = Vec::new();
+        for (i, d) in draws.iter().enumerate() {
+            let key = planes_of.get(&d.res_tmd).and_then(|m| m.key);
+            let old = at.get_mut(&(*d, key)).and_then(|v| {
+                while v.last().is_some_and(|&o| o < next) {
+                    v.pop();
+                }
+                // One a long way on would strand every draw between.
+                v.pop_if(|o| (*o - next) as usize <= draws.len() / EDIT_SHARE)
+            });
+            match old {
+                Some(o) => {
+                    now_at[o as usize] = i as u32;
+                    next = o + 1;
+                }
+                None => changed.push(i),
+            }
+        }
+        if changed.len() * EDIT_SHARE > draws.len() {
+            return None;
+        }
+        let first = first_planes(draws.len(), world);
+        // Where each of this walk's planes is in `world`.
+        let mut moved: Vec<Option<u32>> = Vec::with_capacity(self.planes);
+        for (o, &(_, _, start)) in self.draws.iter().enumerate() {
+            let end = (self.draws.get(o + 1)).map_or(self.planes as u32, |d| d.2);
+            let to = (now_at[o] != u32::MAX).then(|| first[now_at[o] as usize]);
+            moved.extend((0..end - start).map(|p| to.map(|t| t + p)));
+        }
+        let mut hits: Vec<PairHit> = (self.hits.iter())
+            .filter_map(|h| {
+                let (i, j) = (moved[h.i as usize]?, moved[h.j as usize]?);
+                Some(PairHit { i, j, ..*h })
+            })
+            .collect();
+        search_round(&changed, draws, world, &first, &mut hits);
+        hits.sort_unstable();
+        Some(hits)
+    }
+}
+
+/// Where each draw's planes start in `world`.
+fn first_planes(draws: usize, world: &[WorldPlane]) -> Vec<u32> {
+    let mut first = vec![0u32; draws + 1];
+    for w in world {
+        first[w.draw + 1] += 1;
+    }
+    for i in 0..draws {
+        first[i + 1] += first[i];
+    }
+    first.pop();
+    first
+}
+
+/// Record every pair with a plane of a `changed` draw (rising).
+fn search_round(
+    changed: &[usize],
+    draws: &[EnvDraw],
+    world: &[WorldPlane],
+    first: &[u32],
+    hits: &mut Vec<PairHit>,
+) {
+    let planes = |d: usize| {
+        let end = first.get(d + 1).map_or(world.len(), |&e| e as usize);
+        first[d] as usize..end
+    };
+    let near =
+        |alo: f32, ahi: f32, blo: f32, bhi: f32| alo - SLIDE_REACH < bhi && blo - SLIDE_REACH < ahi;
+    let boxes: Vec<([f32; 3], [f32; 3])> = (0..draws.len())
+        .map(|d| {
+            let mut b = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
+            for w in &world[planes(d)] {
+                for ax in 0..3 {
+                    b.0[ax] = b.0[ax].min(w.lo[ax]);
+                    b.1[ax] = b.1[ax].max(w.hi[ax]);
+                }
+            }
+            b
+        })
+        .collect();
+    for &c in changed {
+        for d in 0..draws.len() {
+            // Two changed draws meet once, from the later one.
+            if d == c || (d > c && changed.binary_search(&d).is_ok()) {
+                continue;
+            }
+            // A recorded pair is within reach on its two in-plane axes at
+            // least ([`classify_pair`]), and so are the draws' boxes.
+            let (a, b) = (&boxes[c], &boxes[d]);
+            let axes = (0..3).filter(|&ax| near(a.0[ax], a.1[ax], b.0[ax], b.1[ax]));
+            if axes.count() < 2 {
+                continue;
+            }
+            for p in planes(c) {
+                let w = &world[p];
+                let axes = (0..3).filter(|&ax| near(w.lo[ax], w.hi[ax], b.0[ax], b.1[ax]));
+                if axes.count() < 2 {
+                    continue;
+                }
+                for q in planes(d) {
+                    let v = &world[q];
+                    if dot(w.n, v.n) < 0.9995 {
+                        continue;
+                    }
+                    let (i, j) = (p.min(q), p.max(q));
+                    if let Some(abutment) = classify_pair(world, draws, i, j)
+                        && let Some(key) = pair_key(&world[i], &world[j])
+                    {
+                        hits.push(PairHit {
+                            key,
+                            i: i as u32,
+                            j: j as u32,
+                            abutment,
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The first bucket that holds both planes: the lowest normal key they share
+/// with their distance quanta along it at most 2 apart, at the higher
+/// quantum less 1 ([`PairSearch`]). `None` when no bucket does.
+fn pair_key(a: &WorldPlane, b: &WorldPlane) -> Option<u64> {
+    let mut of_b = [(0i32, 0i32, 0i32); 27];
+    let mut n = 0;
+    near_normals(b, |k| {
+        of_b[n] = k;
+        n += 1;
+    });
+    let mut best: Option<u64> = None;
+    near_normals(a, |k| {
+        if !of_b.contains(&k) {
+            return;
+        }
+        let (Some(da), Some(db)) = (key_distance(a, k), key_distance(b, k)) else {
+            return;
+        };
+        // The quanta as the packed key holds them.
+        const D_MASK: u64 = (1 << D_BITS) - 1;
+        let packed = |d| (bucket_key(k, d) & D_MASK) as i64;
+        let (da, db) = (packed(da), packed(db));
+        if (da - db).abs() <= 2 {
+            let normal = bucket_key(k, 0) & !D_MASK;
+            let key = normal | (da.max(db) - 1).clamp(0, D_MASK as i64) as u64;
+            best = Some(best.map_or(key, |b| b.min(key)));
+        }
+    });
+    best
 }
 
 /// What a kept lift map counts against [`OFFSETS_MEMO`]'s budget.
@@ -1579,6 +1792,46 @@ mod tests {
             offsets_walk(&draws, &planes_of, PairWalk::Grouped),
             offsets_walk(&draws, &planes_of, PairWalk::Full)
         );
+
+        // The walk after an edit: draws moved, turned, dropped, added, put
+        // out of order and doubled, each list taken from the one before.
+        let mut last = LastWalk::new(&draws, &planes_of, &world, full);
+        for round in 0..40 {
+            for _ in 0..1 + rnd(12) {
+                let at = rnd(draws.len() as u32) as usize;
+                match rnd(6) {
+                    0 => draws[at].world_x += rnd(80) as i32 - 40,
+                    1 => draws[at].rot_y = (rnd(12) * 64) as u16,
+                    2 => {
+                        draws.remove(at);
+                    }
+                    3 => {
+                        let mut d = draws[at];
+                        d.world_z += rnd(3) as i32;
+                        draws.insert(rnd(draws.len() as u32) as usize, d);
+                    }
+                    4 => {
+                        let other = rnd(draws.len() as u32) as usize;
+                        draws.swap(at, other);
+                    }
+                    _ => draws[at].res_tmd = rnd(3) as usize,
+                }
+            }
+            let world = world_planes(&draws, &planes_of);
+            let after = last
+                .hits_after_edit(&draws, &planes_of, &world)
+                .expect("a small edit reuses the last walk");
+            assert_eq!(
+                after,
+                bucket_pair_hits(&world, &draws, false),
+                "round {round}"
+            );
+            last = LastWalk::new(&draws, &planes_of, &world, after);
+        }
+        let few = &draws[..40];
+        let world = world_planes(few, &planes_of);
+        let from_all = last.hits_after_edit(few, &planes_of, &world);
+        assert!(from_all.is_none_or(|h| h == bucket_pair_hits(&world, few, false)));
     }
 
     /// Disc-gated (an `extracted/` tree): on every field scene the grouped
