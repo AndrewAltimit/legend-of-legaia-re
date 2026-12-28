@@ -32,7 +32,7 @@ lift_kor kor_room_15_51 walk 420 - page=40 poke=20:1856:7104
 lift_ropeway ropeway2_field_door_hop walk 520 - poke=20:960:12352:2048:00007F7F
 # Levers, switches and other things to examine.
 lever_taiku taiku_field_card_walk walk 760 40-43:CROSS page=40 poke=20:12480:2880:2048:00007F7F
-lever_jiji jiji_field_door_hop walk 760 44-47:CROSS page=40 poke=20:10304:4832:2048:00007F7F
+lever_jiji jiji_field_door_hop walk 760 44-47:CROSS page=40 poke=20:10304:4832:2048:42007F7F
 transport_switch chitei2_field_card_boot walk 500 44-47:CROSS page=40 poke=20:2368:2656:2048:00007F7F
 stone_statue stone_field_route_walk walk 500 44-47:CROSS page=40 poke=20:8000:8032:2048:00007F7F
 snowball nilboa_field_door_hop walk 500 44-47:CROSS page=40 poke=20:6080:14304:2048:00007F7F
