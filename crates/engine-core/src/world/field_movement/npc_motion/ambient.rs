@@ -992,26 +992,34 @@ impl World {
                 .filter(|&s| self.actor_list_key(s) < at)
                 .collect();
         }
+        // The channels still in spawn order: up to the first one linked back
+        // at the tail. The streams' own order shows that link only where it
+        // steps down: `town0b`'s relinked walkers ascend, and its door
+        // (flat `1`) ends its record ahead of flat `84`, which steps on that
+        // pass.
+        let spawn_ordered = || {
+            let relinked = order
+                .iter()
+                .position(|s| self.npcs.tail_relinks.contains(s))
+                .unwrap_or(order.len());
+            order
+                .windows(2)
+                .position(|w| w[1] < w[0])
+                .map_or(relinked, |at| relinked.min(at + 1))
+        };
         let ahead = match owner {
             // An owner with no stream of its own has no entry here: it sits
             // where the spawn loop put it, among the channels still in spawn
             // order, behind the ones with a lower slot.
             Some(Owner::Placement(slot)) => {
                 order.iter().position(|&s| s == slot).unwrap_or_else(|| {
-                    let spawn_ordered = order
-                        .windows(2)
-                        .position(|w| w[1] < w[0])
-                        .map_or(order.len(), |at| at + 1);
-                    order[..spawn_ordered]
+                    order[..spawn_ordered()]
                         .iter()
                         .take_while(|&&s| s < slot)
                         .count()
                 })
             }
-            Some(Owner::Object) => order
-                .windows(2)
-                .position(|w| w[1] < w[0])
-                .map_or(order.len(), |at| at + 1),
+            Some(Owner::Object) => spawn_ordered(),
             None => 0,
         };
         order[..ahead].iter().copied().collect()
@@ -1955,6 +1963,16 @@ mod release_hold_tests {
         let mut w = world_with_order(&[1, 2, 3]);
         w.npcs.ambient_engage_owner = Some(AmbientEngageOwner::Object);
         assert_eq!(w.ambient_engage_release_held(false).len(), 3);
+    }
+
+    #[test]
+    fn a_relinked_channel_is_behind_an_object_though_the_streams_ascend() {
+        // `town0b`: 59 and up were seated to the tail, behind the door.
+        let mut w = world_with_order(&[39, 50, 59, 84]);
+        w.npcs.tail_relinks = vec![58, 48, 59, 84];
+        w.npcs.ambient_engage_owner = Some(AmbientEngageOwner::Object);
+        let held = w.ambient_engage_release_held(false);
+        assert_eq!(held.into_iter().collect::<Vec<_>>(), vec![39, 50]);
     }
 
     #[test]
