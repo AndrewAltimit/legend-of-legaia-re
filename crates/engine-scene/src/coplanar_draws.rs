@@ -505,7 +505,7 @@ impl LastWalk {
 
     /// What is left to find of the pairs of `world`, the planes of `draws`:
     /// the pairs between draws this walk had are its own. `None` when too much
-    /// changed for that to pay.
+    /// changed for that to pay. [`EditSearch::sift`] is still to run.
     ///
     /// Exact: a pair's record is a function of its two planes, the two draws
     /// and which comes first ([`classify_pair`], [`PairSearch`]), and the draws
@@ -568,7 +568,7 @@ impl LastWalk {
                 Some(PairHit { i, j, ..*h })
             })
             .collect();
-        Some(EditSearch::new(&changed, draws, world, &first, kept))
+        Some(EditSearch::new(&changed, world, &first, kept))
     }
 
     /// [`Self::after_edit`], searched.
@@ -578,7 +578,8 @@ impl LastWalk {
         planes_of: &HashMap<usize, MeshPlanes>,
         world: &[WorldPlane],
     ) -> Option<Vec<PairHit>> {
-        let edit = self.after_edit(draws, planes_of, world)?;
+        let mut edit = self.after_edit(draws, planes_of, world)?;
+        edit.sift(draws, world, usize::MAX);
         let mut search = edit.search();
         for range in key_ranges(&edit.planes, RANGE_ENTRIES) {
             search.search(&edit.planes, draws, range);
@@ -711,17 +712,16 @@ struct EditSearch {
     planes: Vec<WorldPlane>,
     fresh: Vec<bool>,
     at: Vec<u32>,
+    /// The changed draws, their planes, and how much of the list
+    /// [`Self::sift`] has been through.
+    is_changed: Vec<bool>,
+    sought: PlaneIndex,
+    sifted: usize,
 }
 
 impl EditSearch {
-    fn new(
-        changed: &[usize],
-        draws: &[EnvDraw],
-        world: &[WorldPlane],
-        first: &[u32],
-        kept: Vec<PairHit>,
-    ) -> Self {
-        let mut is_changed = vec![false; draws.len()];
+    fn new(changed: &[usize], world: &[WorldPlane], first: &[u32], kept: Vec<PairHit>) -> Self {
+        let mut is_changed = vec![false; first.len()];
         for &c in changed {
             is_changed[c] = true;
         }
@@ -732,26 +732,37 @@ impl EditSearch {
             }),
             world,
         );
-        let (mut planes, mut fresh, mut at) = (Vec::new(), Vec::new(), Vec::new());
-        for (i, w) in world.iter().enumerate() {
-            let is_fresh = is_changed[w.draw];
+        Self {
+            kept,
+            planes: Vec::new(),
+            fresh: Vec::new(),
+            at: Vec::new(),
+            is_changed,
+            sought,
+            sifted: 0,
+        }
+    }
+
+    /// Pick the planes to search out of the next `count` of `world`. `true`
+    /// while some are left.
+    fn sift(&mut self, draws: &[EnvDraw], world: &[WorldPlane], count: usize) -> bool {
+        let end = self.sifted.saturating_add(count).min(world.len());
+        for i in self.sifted..end {
+            let w = &world[i];
+            let is_fresh = self.is_changed[w.draw];
             // The search only adds the bucket such a pair is met at.
             if is_fresh
-                || sought.any_near(w, |p| {
+                || self.sought.any_near(w, |p| {
                     classify_pair(world, draws, i.min(p), i.max(p)).is_some()
                 })
             {
-                planes.push(*w);
-                fresh.push(is_fresh);
-                at.push(i as u32);
+                self.planes.push(*w);
+                self.fresh.push(is_fresh);
+                self.at.push(i as u32);
             }
         }
-        Self {
-            kept,
-            planes,
-            fresh,
-            at,
-        }
+        self.sifted = end;
+        end < world.len()
     }
 
     /// The search to run over [`Self::planes`].
@@ -782,6 +793,8 @@ fn lifts_bytes(o: &HashMap<EnvDraw, [f32; 3]>) -> usize {
 
 /// Entries of a [`LiftJob`] step's [`KeyRange`]: a few milliseconds' worth.
 const JOB_ENTRIES: u32 = 1 << 17;
+/// Planes a [`LiftJob`] step sifts ([`EditSearch::sift`]), as long a step.
+const JOB_PLANES: usize = 1 << 13;
 
 /// [`coplanar_draw_offsets`] run in steps, its lifts left in the memo for the
 /// build that asks for them.
@@ -789,8 +802,9 @@ pub struct LiftJob {
     key: ContentKey,
     draws: Vec<EnvDraw>,
     world: Vec<WorldPlane>,
-    /// The ranges left, the next one last.
-    ranges: Vec<KeyRange>,
+    /// The ranges left, the next one last; `None` until an edit's planes are
+    /// sifted.
+    ranges: Option<Vec<KeyRange>>,
     search: PairSearch,
     /// The part to search when an edit left the rest as it was.
     edit: Option<EditSearch>,
@@ -810,15 +824,13 @@ impl LiftJob {
         let world = world_planes(&draws, planes_of);
         let edit =
             (lock_last_walk().as_ref()).and_then(|l| l.after_edit(&draws, planes_of, &world));
-        let mut ranges = key_ranges(edit.as_ref().map_or(&world, |e| &e.planes), JOB_ENTRIES);
-        ranges.reverse();
         let walk = LastWalk::new(&draws, planes_of, &world, Vec::new());
         Some(Self {
             key,
             draws,
             world,
-            ranges,
-            search: edit.as_ref().map(EditSearch::search).unwrap_or_default(),
+            ranges: None,
+            search: PairSearch::default(),
             edit,
             walk,
         })
@@ -827,7 +839,20 @@ impl LiftJob {
     /// Search one range, or keep the lifts of the pairs found. `true` while
     /// more is left.
     pub fn step(&mut self) -> bool {
-        if let Some(range) = self.ranges.pop() {
+        let Some(ranges) = self.ranges.as_mut() else {
+            if let Some(edit) = self.edit.as_mut() {
+                if edit.sift(&self.draws, &self.world, JOB_PLANES) {
+                    return true;
+                }
+                self.search = edit.search();
+            }
+            let planes = self.edit.as_ref().map_or(&self.world, |e| &e.planes);
+            let mut ranges = key_ranges(planes, JOB_ENTRIES);
+            ranges.reverse();
+            self.ranges = Some(ranges);
+            return true;
+        };
+        if let Some(range) = ranges.pop() {
             let planes = self.edit.as_ref().map_or(&self.world, |e| &e.planes);
             self.search.search(planes, &self.draws, range);
             return true;

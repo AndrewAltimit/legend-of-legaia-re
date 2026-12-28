@@ -12,7 +12,12 @@
 //     the standing blended prims have left their pooled buffer;
 //   - the repainted tile sends more than a few meshes to the GPU: the rebuild has stopped
 //     keeping the meshes it did not change;
-//   - the map opens in fewer slices than the limit: the build holds the editor's thread;
+//   - a camera that stands still goes on uploading index lists: the blend order it had is
+//     not kept;
+//   - the map opens, or the repainted tile is rebuilt, in fewer slices than the limit: the
+//     build holds the editor's thread;
+//   - one painted tile fills more than a few cells of the 2D painter;
+//   - the page reads a picture back from the GPU in place, which waits for it;
 //   - the maps next door are prepared while the editor camera is on;
 //   - moved props, animated ones among them, rebuild the map;
 //   - the undone edit leaves the pack other than it was.
@@ -44,8 +49,10 @@ const LIMITS = {
   'draw calls a frame': 3500,
   'MB uploaded a frame': 8,
   'meshes uploaded by one repainted tile': 24,
+  'painter fills for one repainted tile': 200,
 };
 const MIN_SLICES = 12;
+const MIN_EDIT_SLICES = 4;
 
 const srv = await serveSite(site);
 const browser = await launchChromium();
@@ -59,14 +66,21 @@ try {
   // The page under test is the visitor's, not the one an automated browser gets.
   await ctx.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true });
-    const C = window.__work = { draws: 0, bytes: 0, slices: 0 };
+    const C = window.__work = { draws: 0, bytes: 0, index: 0, reads: 0, fills: 0, slices: 0 };
     const gl = WebGL2RenderingContext.prototype;
     const count = (name, f) => {
       const inner = gl[name];
       gl[name] = function (...a) { f(a); return inner.apply(this, a); };
     };
     for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) count(n, () => { C.draws++; });
-    count('bufferData', (a) => { C.bytes += (a[1] && a[1].byteLength) || 0; });
+    count('bufferData', (a) => {
+      C.bytes += (a[1] && a[1].byteLength) || 0;
+      if (a[0] === gl.ELEMENT_ARRAY_BUFFER) C.index += (a[1] && a[1].byteLength) || 0;
+    });
+    // Into an array, the read waits for the GPU; into a buffer it does not.
+    count('readPixels', (a) => { if (ArrayBuffer.isView(a[6])) C.reads++; });
+    const fill = CanvasRenderingContext2D.prototype.fillRect;
+    CanvasRenderingContext2D.prototype.fillRect = function (...a) { C.fills++; return fill.apply(this, a); };
     count('bufferSubData', (a) => { C.bytes += (a[2] && a[2].byteLength) || 0; });
     window.addEventListener('message', (e) => { if (e.data && e.data.type === 'xw-progress') C.slices++; });
   });
@@ -99,6 +113,9 @@ try {
     W.preload = null;
     const rt = Object.getPrototypeOf(v.rt);
     const set = rt.expansion_set_preload;
+    const step = rt.step_expansion_reload;
+    W.steps = 0;
+    if (step) rt.step_expansion_reload = function (...a) { W.steps++; return step.apply(this, a); };
     if (set) rt.expansion_set_preload = function (on) { W.preload = on; return set.call(this, on); };
   });
   await page.evaluate(() => { window.__work.slices = 0; });
@@ -120,12 +137,21 @@ try {
       if (i) { draws = Math.max(draws, W.draws - d); bytes = Math.max(bytes, W.bytes - b); }
       await new Promise((r) => setTimeout(r, 0));
     }
+    // The camera at rest: the frames after the first two find their order kept.
+    let still = 0;
+    for (let i = 0; i < 12; i++) {
+      const x = W.index;
+      v.drawHeldFrame();
+      if (i >= 6) still += W.index - x;
+      await new Promise((r) => setTimeout(r, 0));
+    }
     v.start();
-    return { draws, mb: +(bytes / 1e6).toFixed(2) };
+    return { draws, mb: +(bytes / 1e6).toFixed(2), still };
   });
   const under = (name, got) => check(name, got, got <= LIMITS[name] && got > 0, `at most ${LIMITS[name]}`);
   under('draw calls a frame', cam.draws);
   under('MB uploaded a frame', cam.mb);
+  check('index bytes uploaded by a still camera', cam.still, cam.still < 100000, 'under 100000');
 
   const packJson = () => page.evaluate(() => JSON.stringify(window.__xwState.pack));
   const before = await packJson();
@@ -134,7 +160,8 @@ try {
     await page.evaluate(f);
     await settled(MAP, n);
   };
-  await frame.evaluate(() => { window.__work.meshes = 0; });
+  await frame.evaluate(() => { window.__work.meshes = 0; window.__work.steps = 0; });
+  await page.evaluate(() => { window.__work.fills = 0; });
   await edit(() => {
     const S = window.__xwState;
     const m = S.pack.maps[S.preview.state().map];
@@ -147,6 +174,9 @@ try {
     window.__xwCtx.changed(true);
   });
   under('meshes uploaded by one repainted tile', await frame.evaluate(() => window.__work.meshes));
+  under('painter fills for one repainted tile', await page.evaluate(() => window.__work.fills));
+  const steps = await frame.evaluate(() => window.__work.steps);
+  check('slices the repainted tile was rebuilt in', steps, steps >= MIN_EDIT_SLICES, `at least ${MIN_EDIT_SLICES}`);
   await edit(() => window.__xwCtx.undo());
   check('the pack after the undo', (await packJson()) === before ? 'as it was' : 'changed', (await packJson()) === before, 'as it was');
   // A dropped prop, with the defaults its form and the drag write into it.
@@ -169,6 +199,8 @@ try {
   check('props moved in place', moves.got, moves.got === moves.want && moves.got > 0, `all ${moves.want}`);
   const again = (await builds()) - built;
   check('rebuilds for the moved props', again, again === 0, 'none');
+  const reads = await page.evaluate(() => window.__work.reads);
+  check('pictures the page read back in place', reads, reads === 0, 'none');
   // Test play turns it on; coming back to the editor turns it off.
   const mode = (m) => page.evaluate((m) => {
     const f = document.querySelector('.xw-3d-frame');
