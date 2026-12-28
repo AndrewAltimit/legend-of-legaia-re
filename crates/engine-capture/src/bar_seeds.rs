@@ -399,6 +399,9 @@ pub fn seat_monster_states(
         a.battle_element = Some(s.element);
         world.battle.steal.stolen[m] = s.stolen;
         world.battle.steal.took[m] = s.took;
+        if s.stolen != 0 {
+            world.battle.monster_ai_state.dat[m] = i32::from(s.stolen);
+        }
     }
 }
 
