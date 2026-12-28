@@ -4104,7 +4104,7 @@ impl App {
                     for (skip, label, hover) in [
                         (
                             &mut s.skip_verify,
-                            "Check the disc image against the known dumps",
+                            "Check the disc image for damage",
                             "Says whether your copy of the disc is complete and unchanged.",
                         ),
                         (

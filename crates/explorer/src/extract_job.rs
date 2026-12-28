@@ -224,7 +224,9 @@ impl ExtractJob {
                 let line = match &outcome {
                     Outcome::Done(_) => "finished".to_string(),
                     Outcome::Cancelled => "cancelled - files written so far are kept".to_string(),
-                    Outcome::Failed(e) => format!("FAILED: {e}"),
+                    Outcome::Failed(e) => {
+                        format!("FAILED: {}", legaia_app_theme::io_text::explain(e))
+                    }
                 };
                 worker.push(line);
                 *worker.took.lock().unwrap_or_else(|e| e.into_inner()) = Some(started.elapsed());
