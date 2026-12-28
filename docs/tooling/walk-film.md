@@ -317,7 +317,10 @@ retail's, and the first spawn after a record faded out would find a full pool wh
 room.
 
 `LEGAIA_RC_WALK_FOG=1` writes `engine.fog.csv`: the live count and every record's
-`slot:age:rate:x:z:y`, for each tick.
+`slot:age:rate:x:z:y`, for each tick. A film with frames (`LEGAIA_DIAG_FILM_WINDOW_FOG=1`, and
+`LEGAIA_FILM_FOG=1` for the recorder) writes `fog.csv` on both sides with one row per pass:
+`pass,live,cap,box,view,offset,curve,records`. Compare the view first: if it differs, the records
+are drawn from another camera.
 
 ### Morph envelopes
 
@@ -1299,6 +1302,10 @@ opens.
 After a poke, the camera and the ambient effects are still those of the old place until the scene
 moves them, so the field pixels differ while the windows can be compared. For such a film, look at
 the frames around a menu window and not only at the film's mean score.
+
+A film that passes through a scene load opens the new scene on the vsync when retail's mode word
+names the field, not on the vsync of its first drawn pass. The film's first pass there therefore
+has the footing, the fog count and the frame step that the load leaves behind.
 
 ### Pairing and score
 

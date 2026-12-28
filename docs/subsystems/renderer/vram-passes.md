@@ -91,10 +91,10 @@ The records come from the ambient emitter's spawner `FUN_801D629C`
 ([`field-ambient-fx.md`](../field-ambient-fx.md#the-fog-pool-spawner-records-render-pass)).
 
 The pass uses the frame's own matrices, so the sheets move with a scripted shot. The
-port steps the fog once per tick but moves the shot once per redraw. While a record owns
-the camera, `BootSession::step_field_fog` therefore projects through the shot the host
-last drew (`field_fog_shot`), one frame old. A headless driver does not interpolate the
-shot and keeps the follow frame.
+port resolves the view from the session camera's globals at the end of the tick
+(`BootSession::step_field_fog`), with or without a record in charge of the camera, so
+the sheets and the ground take the same shot. The host's interpolated camera is not
+used: the pass is simulation.
 
 The pass runs once per **game frame**, not once per VSync, and its `dt` is
 the frame step (grade: disassembly). The per-frame mode handler
@@ -113,7 +113,7 @@ and what that adds to the half-width is always zero. The draws on the world
 
 Port: `engine-field::fog_particles` is the pool and the pass's arithmetic,
 `World::fog_render_step` is the render pass's step, which both hosts call once
-per sim tick through `BootSession::step_field_fog` with the follow camera. One
+per sim tick through `BootSession::step_field_fog` with the tick's own camera. One
 `World::tick` is one vsync, and a `dt` (the frame step) is added only on the
 tick the actor pass runs on. On a tick between passes the step does nothing and
 keeps the last pass's quads, just as retail's screen keeps the last frame.
