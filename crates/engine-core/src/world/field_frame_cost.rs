@@ -1480,19 +1480,30 @@ impl World {
         );
     }
 
-    /// A spawned record's slice ran on to the op at `code`: its dispatch
-    /// goes into the price of the frame in flight.
+    /// A spawned record's slice reached the op at `code`: its dispatch goes
+    /// into the price of the frame in flight.
     ///
     /// The runner's loop and the dispatcher's own path cost about the same
-    /// whatever the op, and an op addressed to another actor (`0x80` up)
-    /// first walks the script-actor list from its head for the target's id
-    /// (`FUN_8003C83C`, `18` cycles an actor passed): placements in record
-    /// order, then the bound objects. `kor5` `P2[5]`'s raise runs sixteen
-    /// such ops on one frame, `16547` cycles over the frame before it, `9952`
-    /// of them in the walk, which carries the frame past the `0x2D0` rung.
+    /// whatever the op; the slice's `first` op is in the record actor's own
+    /// tick, priced as a script context's. An op
+    /// addressed to another actor (`0x80` up), the first one too, walks the
+    /// script-actor list from its head for the target's id (`FUN_8003C83C`,
+    /// `18` cycles an actor passed, [`Self::actors_ahead_of`]). `kor5`
+    /// `P2[5]`'s raise runs sixteen such ops on one frame, `16547` cycles
+    /// over the frame before it, `9952` of them in the walk, which carries
+    /// the frame past the `0x2D0` rung; `town01`'s attack record runs seven
+    /// at targets near the list's tail, `88` actors a walk.
+    ///
+    /// `channels` is the scene's channel set, which the runner holds out of
+    /// the world while a slice runs.
     ///
     // REF: FUN_801DE840, FUN_80039B7C, FUN_8003C83C
-    pub(in crate::world) fn note_record_op(&mut self, code: &[u8]) {
+    pub(in crate::world) fn note_record_op(
+        &mut self,
+        channels: &[legaia_engine_field::field_channels::FieldChannel],
+        code: &[u8],
+        first: bool,
+    ) {
         use super::field_frame_units as u;
         if !self.toggles.field_frame_cost || !self.toggles.field_cost_exact_paths {
             return;
@@ -1500,19 +1511,59 @@ impl World {
         let Some(&op) = code.first() else {
             return;
         };
-        let mut cycles = u::RECORD_OP_CYCLES;
+        let mut cycles = if first { 0 } else { u::RECORD_OP_CYCLES };
         if op & 0x80 != 0
             && let Some(&target) = code.get(1)
             && target < 0xF8
         {
-            let channels = &self.field_vm.channels;
-            let passed = channels
-                .iter()
-                .position(|c| c.ctx.script_id == u16::from(target))
-                .unwrap_or(channels.len());
-            cycles += u::ACTOR_FIND_CYCLES + passed as u32 * u::ACTOR_FIND_STEP_CYCLES;
+            cycles += u::ACTOR_FIND_CYCLES
+                + self.actors_ahead_of(channels, target) * u::ACTOR_FIND_STEP_CYCLES;
         }
         self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
+    }
+
+    /// How many nodes of the script-actor list `_DAT_8007C354` stand ahead
+    /// of the one with script id `target`, all of them when none has it.
+    ///
+    /// The list holds the placements the spawn loop linked, then the bound
+    /// objects, then the placements a seat linked back at the tail, oldest
+    /// first ([`FieldNpcState::tail_relinks`](super::FieldNpcState::tail_relinks)).
+    /// A node whose retire bit is up is off the list by the next walk.
+    ///
+    // REF: FUN_8003C83C, FUN_80020454, FUN_801D81E0
+    fn actors_ahead_of(
+        &self,
+        channels: &[legaia_engine_field::field_channels::FieldChannel],
+        target: u8,
+    ) -> u32 {
+        use legaia_engine_field::field_channels::{CONTEXT_RETIRE_BIT, FieldChannel};
+        let relinks = &self.npcs.tail_relinks;
+        let relink = |c: &FieldChannel| {
+            let slot = u8::try_from(c.placement_index)
+                .ok()
+                .filter(|_| !c.object_bind);
+            slot.and_then(|s| relinks.iter().position(|&r| r == s))
+        };
+        let live = |c: &&FieldChannel| c.ctx.flags & CONTEXT_RETIRE_BIT == 0;
+        let is_target = |c: &FieldChannel| c.ctx.script_id == u16::from(target);
+        let mut ahead = 0;
+        for objects in [false, true] {
+            for c in channels.iter().filter(live) {
+                if c.object_bind == objects && relink(c).is_none() {
+                    if is_target(c) {
+                        return ahead;
+                    }
+                    ahead += 1;
+                }
+            }
+        }
+        let mut tail: Vec<(usize, bool)> = channels
+            .iter()
+            .filter(live)
+            .filter_map(|c| relink(c).map(|at| (at, is_target(c))))
+            .collect();
+        tail.sort_unstable();
+        ahead + tail.iter().position(|&(_, hit)| hit).unwrap_or(tail.len()) as u32
     }
 
     /// The frame in flight's scripts closed a sound source through
@@ -2046,6 +2097,13 @@ impl World {
         if settled != x100 {
             self.revise_frame_in_flight(settled);
         }
+    }
+
+    /// The frame in flight's opening hold in hblanks x 100
+    /// ([`Self::delay_frame_for_opening_score`]) and the vblanks its time
+    /// spans, for the walk film's cost rows.
+    pub fn field_frame_hold(&self) -> (i64, u16) {
+        (self.field_cost_open_delay_x100, self.field_cost_vblanks)
     }
 
     /// Whether the frame in flight lasts as long as the GPU's wait: work that
