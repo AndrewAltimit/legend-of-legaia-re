@@ -170,7 +170,11 @@ its `0x3F` in that same pass. A per-vsync film of a `map01` -> `town0c` crossing
 | `~76` | The countdown goes negative and MAIN INIT runs (game mode `2`) |
 
 The player does not move again after the crossing. The parked record keeps the engaged
-bit set, and `FUN_801D01B0` ignores the held d-pad on every frame while it is.
+bit set, and `FUN_801D01B0` ignores the held d-pad on every frame while it is. He stands
+idle from the crossing pass on: the settle calls the walk-on dispatcher `FUN_801D1EC4`
+just ahead of its clip tail (`0x801D1D80`), and in a scene that allows saving a hit writes
+the idle clip base and the party-bank bit (`0x801D218C..0x801D21BC`). The port makes the
+write in `World::field_walk_on_clip_reset`.
 
 The port follows the same timeline. The crossing tick's SM step raises the transition. On that
 tick `SceneHost::tick` parks it behind the streaming actor and runs the record's exit fade (the

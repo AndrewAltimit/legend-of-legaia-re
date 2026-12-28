@@ -1336,6 +1336,12 @@ impl World {
         {
             to_engage.push(idx);
         }
+        if !to_engage.is_empty() {
+            // The hit stands the player idle ahead of this pass's clip tail:
+            // the walk-on dispatcher is the call in front of it
+            // (`0x801D1D80`), and so is an object's touch post.
+            self.field_walk_on_clip_reset();
+        }
         for idx in to_engage {
             self.engage_world_map_entity(idx);
         }

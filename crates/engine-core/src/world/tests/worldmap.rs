@@ -555,6 +555,9 @@ fn world_map_walking_onto_minigame_door_auto_engages() {
         (448, 448),
     )]);
 
+    // A kingdom map allows saving, which arms the walk-on arm's clip write.
+    world.party.scene_save_allowed = true;
+
     // Player starts two tiles to the -X side, on the same row as the door.
     world.actors[0].move_state.world_x = 448 - 256;
     world.actors[0].move_state.world_z = 448;
@@ -574,6 +577,11 @@ fn world_map_walking_onto_minigame_door_auto_engages() {
     assert!(
         armed,
         "walking onto the door tile auto-arms its minigame warp"
+    );
+    assert_eq!(
+        world.locomotion.clip_base,
+        legaia_engine_field::field_player_clip::BASE_IDLE,
+        "the crossing pass stands him idle"
     );
 }
 
