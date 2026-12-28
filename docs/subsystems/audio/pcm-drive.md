@@ -87,6 +87,24 @@ PCSX-Redux's holds up to its gate, which its seeds depend on ([capture band's
 reads](../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads)). On another
 drive's battle timing it takes that drive's from the gate on.
 
+### A line in another file
+
+`0x6E` parks the head on the monster's own voice file, but `20` of the `43` pairs of a monster and
+a capture-class special play the special's line from another one: Earthquake (`0x4A`) queued on a
+Gobu Gobu goes from `XA9` to `XA20`, and Gizam, Nova, Medusa and Cort have such a special of their
+own. The module has no seek arm, so the drive travels once the head cue plays, and the line sounds
+behind that seek. The Mednafen recording of the Earthquake sends the seek on vsync `64` and reads
+on `92`.
+
+The port times it with the arts shout's law (`World::time_capture_line`: the logical seek from the
+parked file, then the first sector), which gives `27.5` vsyncs there. On PCSX-Redux's timing the
+line starts at once. Grade `disassembly` for the parked file, `capture` for the travel. Pinned by
+`cast_voice_head_cue_disc::a_special_in_another_file_waits_for_the_seek`.
+
+A special queued on a monster that does not own it is a usable recording only while the game runs.
+Megaton Press (`0x7A`) on a Gobu Gobu stops the game at vsync `336` and `0x2D` stops it at `576`:
+the frame counter and the sequencer stand still, and the CD plays the voice file on by itself.
+
 ### Seating a seek in flight
 
 A state saved inside such a seek gives the child what the seek has left. With an idle drive the

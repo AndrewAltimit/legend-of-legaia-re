@@ -88,8 +88,9 @@ pub struct AudioState {
     /// XA mixing path ([`crate::world::World::drain_battle_xa_cues`]).
     pub battle_xa_cues: Vec<legaia_engine_system::sound_state::XaVoiceClip>,
     /// The clip file a cast module's head seek parked the drive on
-    /// (`FUN_8003EAE4(0, slot)`), `None` outside one. A clip in another file
-    /// takes the seek before it sounds.
+    /// (`FUN_8003EAE4(0, slot)`), or state `0x6E`'s for a module that seeks
+    /// nothing itself (the acting monster's voice file). `None` outside a
+    /// cast. A clip in another file takes the seek before it sounds.
     pub xa_parked_clip: Option<u32>,
     /// CPU cycles from the opening of the pass that raised the last clip of
     /// [`Self::battle_xa_cues`] to its file's first sector at the CD input,

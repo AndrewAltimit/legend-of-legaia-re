@@ -487,3 +487,38 @@ fn a_summon_module_seeks_its_file_then_waits_on_the_drive() {
     }
     assert_eq!(arms(946), None);
 }
+
+/// A special whose line lies outside its monster's own voice file sounds
+/// behind the drive's travel to it: Earthquake (`0x4A`, `XA20`) off a Gobu Gobu
+/// (`XA9`), `28` vsyncs on the Mednafen recording. PCSX-Redux seeks at once.
+#[cfg(feature = "test-drivers")]
+#[test]
+fn a_special_in_another_file_waits_for_the_seek() {
+    use legaia_engine_core::world::CdTiming;
+    let Some(dir) = extracted_dir() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    for (timing, waits) in [(CdTiming::Mednafen, true), (CdTiming::PcsxRedux, false)] {
+        let mut w = battle_world(&dir);
+        w.toggles.battle_cd_timing = timing;
+        let scus = std::fs::read(dir.join("SCUS_942.54")).expect("read SCUS");
+        w.menu.text = Some(legaia_engine_menus::pause_screens::MenuTextTables {
+            spell_names: legaia_game_tables::spell_names::SpellNameTable::from_scus(&scus),
+            ..Default::default()
+        });
+        w.tables.scus = Some(scus.into());
+        w.battle_ctx.active_actor = 3;
+        w.actors[3].battle_monster_id = Some(4); // Gobu Gobu
+        w.drive_arm_capture_cast_module(0x4A);
+        w.raise_cast_voice_on_arm(MAX_ARM);
+        let xa = w.drain_battle_xa_cues();
+        assert_eq!(xa.len(), 1, "{xa:?}");
+        let start = w.audio.battle_xa_start_cycles;
+        assert_eq!(start.is_some(), waits, "{timing:?}: {start:?}");
+        if let Some(cycles) = start {
+            // 564,480 cycles a vsync, near enough.
+            assert!((26..=30).contains(&(cycles / 564_480)), "{cycles}");
+        }
+    }
+}

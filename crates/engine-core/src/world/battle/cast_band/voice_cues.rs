@@ -26,8 +26,18 @@ impl World {
         let Some(module) = pool.module(entry) else {
             return;
         };
-        self.audio.xa_parked_clip =
-            legaia_engine_battle_vm::battle_cast_cue::module_head_seek(&module.bytes);
+        // A capture-band module seeks nothing itself: state `0x6E` has parked
+        // the head on the acting monster's own voice file, which is not always
+        // the file the special's line lies in.
+        self.audio.xa_parked_clip = legaia_engine_battle_vm::battle_cast_cue::module_head_seek(
+            &module.bytes,
+        )
+        .or_else(|| {
+            self.battle_drive_seeks()
+                .then(|| self.monster_voice_clip(self.battle_ctx.active_actor))
+                .flatten()
+                .map(u32::from)
+        });
         self.arm_module_drive(&module.bytes, spell_id);
         // PROT 0924 draws its kill roll on arm 0, ahead of the cue's arm.
         if entry == legaia_engine_cast::cast_module_ticks::ULTIMATE_RAVE_ENTRY {
@@ -547,6 +557,9 @@ impl World {
                 let span = req.duration_sectors.min(u16::MAX as u32) as u16;
                 self.time_summon_line(req.clip_slot, span);
             }
+            if self.casting.drive_arms.is_none() && self.battle_drive_seeks() {
+                self.time_capture_line(req.clip_slot);
+            }
             self.audio
                 .battle_xa_cues
                 .push(legaia_engine_system::sound_state::XaVoiceClip {
@@ -554,6 +567,32 @@ impl World {
                     channel: req.channel,
                     duration_sectors: req.duration_sectors,
                 });
+        }
+    }
+
+    /// Whether the fight's drive takes time to seek: PCSX-Redux's does not.
+    fn battle_drive_seeks(&self) -> bool {
+        !matches!(
+            self.toggles.battle_cd_timing,
+            legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        )
+    }
+
+    /// Time a capture-band line whose file is not the one state `0x6E` parked
+    /// the head on: the drive travels to it before the line sounds. Earthquake
+    /// queued on a Gobu Gobu (`XA9` to `XA20`) sends its seek on vsync `64` of
+    /// the Mednafen recording and reads on `92`; this law gives `27.5` vsyncs.
+    /// Twenty monsters hold such a special, Gizam, Nova, Medusa and Cort
+    /// among them.
+    fn time_capture_line(&mut self, clip: u32) {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let Some(parked) = self.audio.xa_parked_clip.filter(|&p| p != clip) else {
+            return;
+        };
+        if let (Some(from), Some(to)) = (cd::clip_lba(parked), cd::clip_lba(clip)) {
+            self.audio.battle_xa_start_cycles = Some(
+                cd::mednafen_clip_open_cycles(from, to) + cd::MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES,
+            );
         }
     }
 
