@@ -138,6 +138,9 @@ pub struct FieldRender {
     /// [`LegaiaRuntime::field_mesh_key`]: taken on the first ask after a
     /// rebuild and dropped by the next tick, which may animate the VRAM.
     pub mesh_key_vram: Option<legaia_engine_scene::mesh_memo::ContentKey>,
+    /// The key asked for each mesh whose samples are not kept, by TMD index;
+    /// dropped with [`Self::mesh_key_vram`].
+    pub mesh_keys: std::collections::HashMap<usize, legaia_engine_scene::mesh_memo::ContentKey>,
     /// Per-draw mesh reach past its cell (`field_env::draw_reach`), parallel
     /// to [`Self::placements`] and [`Self::terrain`]: the widescreen column
     /// guard's margin (`CellKey::reach`), the native window's `cell_keys`.
@@ -421,6 +424,7 @@ pub fn build_field_render(
         legaia_engine_scene::coplanar_draws::coplanar_draw_offsets(&combined, &planes);
     let placement_reach = field_env::draw_reaches(&placements, res);
     let terrain_reach = field_env::draw_reaches(&terrain, res);
+    field_mesh::begin_emitters_build();
     FieldRender {
         env_tmds,
         pack_count,
@@ -442,6 +446,7 @@ pub fn build_field_render(
         placement_scales,
         decoration_start,
         mesh_key_vram: None,
+        mesh_keys: Default::default(),
         placement_reach,
         terrain_reach,
     }

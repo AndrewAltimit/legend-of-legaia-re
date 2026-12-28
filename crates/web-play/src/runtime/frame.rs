@@ -21,6 +21,7 @@ impl LegaiaRuntime {
         // (`field_mesh_key`) take it afresh.
         if let Some(f) = self.field.as_mut() {
             f.mesh_key_vram = None;
+            f.mesh_keys.clear();
         }
         // The same for a score hand-off armed alongside it: with no entry to
         // run it, it runs now, over the scene still open.

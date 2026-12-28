@@ -2,6 +2,18 @@
 //! lit, morphed) and the mesh buffers the page uploads.
 
 use super::*;
+use legaia_engine_scene::mesh_memo::MeshMemo;
+
+/// The emitter samples of the meshes the page was handed, by
+/// [`LegaiaRuntime::field_mesh_key`]'s key: the lights of a scene built
+/// again come from the meshes kept as well as the new ones.
+static EMITTERS_MEMO: MeshMemo<Vec<legaia_render_kernels::scene_lighting::EmitterSample>> =
+    MeshMemo::new(8 << 20);
+
+/// Start a scene build for [`EMITTERS_MEMO`].
+pub(crate) fn begin_emitters_build() {
+    EMITTERS_MEMO.begin_build();
+}
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
@@ -140,7 +152,19 @@ impl LegaiaRuntime {
             .mesh_key_vram
             .get_or_insert_with(|| ContentKey::of_vram(&res.vram));
         let nudge = [u8::from(legaia_tmd::mesh::coplanar_nudge())];
-        ContentKey::pair(ContentKey::of(&[&rt.raw, &nudge]), vram).to_hex()
+        let key = ContentKey::pair(ContentKey::of(&[&rt.raw, &nudge]), vram);
+        // A page that keeps the mesh never asks for it, so the light set
+        // takes the samples of the build that made it.
+        let res_idx = f.env_tmds[slot as usize];
+        match EMITTERS_MEMO.get(&key) {
+            Some(em) => {
+                f.emitters.insert((res_idx, 0), (*em).clone());
+            }
+            None => {
+                f.mesh_keys.insert(res_idx, key);
+            }
+        }
+        key.to_hex()
     }
 
     /// The env slots of the scene's sky meshes, placed objects and terrain
@@ -290,6 +314,12 @@ impl LegaiaRuntime {
             (mesh, flat, emitters)
         };
         if let Some(f) = self.field.as_mut() {
+            if anim == 0
+                && let Some(key) = f.mesh_keys.remove(&res_idx)
+            {
+                let bytes = std::mem::size_of_val(&built.2[..]) + 64;
+                EMITTERS_MEMO.put(key, std::sync::Arc::new(built.2.clone()), bytes);
+            }
             f.emitters.insert((res_idx, anim), built.2);
             f.cur = Some(((s, anim), built.0, built.1));
         }
@@ -429,6 +459,19 @@ impl LegaiaRuntime {
             return false;
         };
         res.tmds.get(res_idx).is_some_and(|rtmd| {
+            // Only a light-source group's corners are lit rows, and most
+            // meshes hold none: the headers answer for them.
+            let may_be = rtmd.tmd.objects.iter().any(|o| {
+                legaia_tmd::legaia_prims::group_headers_lenient_iter(
+                    &rtmd.raw,
+                    o.primitives_byte_offset,
+                    o.primitives_byte_size,
+                )
+                .any(|g| (0x10..=0x17).contains(&g.flags))
+            });
+            if !may_be {
+                return false;
+            }
             let (_, lit) = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram);
             legaia_engine_field::field_lit_mesh::has_lit_rows(&lit)
         })
