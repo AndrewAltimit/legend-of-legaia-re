@@ -1322,8 +1322,8 @@ def state_turns(out: Path) -> str | None:
     several actions (`LEGAIA_DIAG_FILM_TURNS`): the round counter
     `ctx[+0x28A]`, each pool seat's live AGL `+0x154`, and the command of each
     party member still to act (its key `+0x16C` unspent), as category `+0x1DE`,
-    target `+0x1DD` and queue `+0x1DF..+0x1EE`, and each member's AP
-    `+0x170`. A harness seat."""
+    target `+0x1DD`, queue `+0x1DF..+0x1EE` and Auto flag `ctx[+0x266 + seat]`,
+    and each member's AP `+0x170`. A harness seat."""
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return None
@@ -1338,7 +1338,8 @@ def state_turns(out: Path) -> str | None:
         if seat < 3:
             o = a - RAM_BASE
             ap.append(str(ram_u32(ram, a + 0x170) & 0xFFFF) if live else "0")
-            commands.append(f"{ram[o + 0x1DE]}:{ram[o + 0x1DD]}:{ram[o + 0x1DF:o + 0x1EF].hex()}"
+            auto = ":a" if ram[ctx - RAM_BASE + 0x266 + seat] else ""
+            commands.append(f"{ram[o + 0x1DE]}:{ram[o + 0x1DD]}:{ram[o + 0x1DF:o + 0x1EF].hex()}{auto}"
                             if live and ram_u32(ram, a + 0x16C) & 0xFFFF else "-")
     return f"{ram[ctx - RAM_BASE + 0x28A]};{','.join(agl)};{','.join(commands)};{','.join(ap)}"
 

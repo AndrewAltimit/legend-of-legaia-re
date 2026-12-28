@@ -67,7 +67,8 @@ pub struct BarSeed {
 /// The status-word bits a seed carries over: the ailments the engine tracks
 /// as [`legaia_engine_battle_vm::status_effects::StatusKind`]s. The AI-delegation
 /// group `0x380` is left out - it is Rage's equipment passive or a charm, not
-/// an ailment the tracker models as one.
+/// an ailment the tracker models as one. A confused monster's goes with its seed
+/// and stands at a film's gate alone ([`reseat_bar_status`]).
 pub fn seedable_status_bits(word: u16) -> u16 {
     use legaia_engine_battle_vm::status_effects::display_flags as f;
     word & (f::AILMENT_MASK & !f::CONFUSE_MASK)
@@ -141,13 +142,17 @@ pub struct StateTurns {
     /// Each party seat's command still to play: category `+0x1DE`, pool target
     /// `+0x1DD` and queue `+0x1DF..`. `None` for a seat whose turn is spent.
     pub commands: [Option<(u8, u8, [u8; 16])>; 3],
+    /// Each party seat's Auto flag `ctx[+0x266 + seat]`, which has the queue
+    /// builder draw for every art of the string.
+    pub auto: [bool; 3],
     /// Each party seat's AP `+0x170`, a committed Spirit's charge included.
     pub ap: [u16; 3],
 }
 
 /// Parse `<round>;<agl0>,..,<agl6>;<cmd0>,<cmd1>,<cmd2>;<ap0>,<ap1>,<ap2>`
 /// (`LEGAIA_DIAG_FILM_TURNS`), a command `<category>:<target>:<32 hex digits>`
-/// or `-`.
+/// or `-`,
+/// with `:a` behind one an Auto pick built.
 pub fn parse_state_turns(v: &str) -> Option<StateTurns> {
     let mut f = v.split(';');
     let round = f.next()?.trim().parse().ok()?;
@@ -157,7 +162,8 @@ pub fn parse_state_turns(v: &str) -> Option<StateTurns> {
         .map_while(|s| s.trim().parse().ok())
         .collect();
     let mut commands = [None; 3];
-    for (cmd, held) in f.next()?.split(',').zip(commands.iter_mut()) {
+    let mut auto = [false; 3];
+    for ((cmd, held), auto) in f.next()?.split(',').zip(&mut commands).zip(&mut auto) {
         let mut c = cmd.trim().split(':');
         let (Some(cat), Some(target), Some(hex)) = (c.next(), c.next(), c.next()) else {
             continue;
@@ -166,6 +172,7 @@ pub fn parse_state_turns(v: &str) -> Option<StateTurns> {
         for (i, b) in queue.iter_mut().enumerate() {
             *b = u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()?;
         }
+        *auto = c.next() == Some("a");
         *held = Some((cat.parse().ok()?, target.parse().ok()?, queue));
     }
     let ap: Vec<u16> = f
@@ -178,6 +185,7 @@ pub fn parse_state_turns(v: &str) -> Option<StateTurns> {
         round,
         agl: agl.try_into().ok()?,
         commands,
+        auto,
     })
 }
 
@@ -213,6 +221,7 @@ pub fn seat_state_turns(world: &mut legaia_engine_core::world::World, turns: &St
             3 => {
                 let len = queue.iter().position(|&b| b == 0).unwrap_or(queue.len());
                 world.battle.auto_combo.queues[seat] = Some(queue[..len].to_vec());
+                world.battle.auto_combo.flags[seat] = turns.auto[seat];
                 Some(Pending::Attack { target })
             }
             4 => Some(Pending::Spirit),
@@ -267,6 +276,12 @@ pub fn reseat_bar_status(world: &mut legaia_engine_core::world::World, seeds: &[
                 world.battle.status_effects.strip(s.slot, kind);
                 world.actors[usize::from(s.slot)].battle.field_flags &= !bit;
             }
+        }
+        // A monster's delegation group (Nighto's Confuse): the tint and the
+        // seed's retarget read it.
+        if s.slot >= world.party.party_count {
+            let flags = &mut world.actors[usize::from(s.slot)].battle.field_flags;
+            *flags = *flags & !f::CONFUSE_GROUP | s.status & f::CONFUSE_GROUP;
         }
     }
 }

@@ -93,9 +93,30 @@ impl World {
                             self.seed_basic_attack_queue(actor, target);
                         }
                     } else {
-                        let (queue, actions, marks) =
-                            self.build_arts_action_queue(actor, &commands);
-                        self.charge_art_spirit(actor, &actions);
+                        // On an Auto seat the learn check draws once per art,
+                        // on the seed's pass and ahead of its camera roll
+                        // (`World::build_auto_seed_queue`).
+                        let draws = auto.is_some()
+                            && self.battle.auto_combo.flags.get(usize::from(actor)) == Some(&true);
+                        let (queue, marks) = if draws {
+                            let mut raw =
+                                [0u8; legaia_engine_battle_vm::battle_action::ACTION_QUEUE_CAP];
+                            for (dst, c) in raw.iter_mut().zip(&commands) {
+                                *dst = c.as_action().as_byte();
+                            }
+                            let (built, ..) = self.walk_arts_string(actor, &commands, false);
+                            self.battle.queue_build = Some(built.walk);
+                            self.battle.auto_combo.seed_string = Some((actor, commands));
+                            (
+                                raw,
+                                [0; legaia_engine_battle_vm::battle_action::ACTION_QUEUE_CAP],
+                            )
+                        } else {
+                            let (queue, actions, marks) =
+                                self.build_arts_action_queue(actor, &commands);
+                            self.charge_art_spirit(actor, &actions);
+                            (queue, marks)
+                        };
                         let party_count = self.party.party_count.clamp(1, 3);
                         let (row, slot) = if target >= party_count {
                             (

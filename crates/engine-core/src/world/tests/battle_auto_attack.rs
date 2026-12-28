@@ -103,3 +103,24 @@ fn an_unflagged_attack_builds_no_pool_queue() {
     world.run_auto_attack_pool_arms();
     assert!(world.battle.auto_combo.queues[0].is_none());
 }
+
+/// A flagged string's learn check draws on the action's seed pass, not when
+/// the turn is armed.
+#[test]
+fn a_flagged_string_waits_for_the_seed_to_build_its_queue() {
+    let mut world = party_world(1);
+    world.battle.auto_combo.flags[0] = true;
+    world.battle.auto_combo.queues[0] = Some(vec![0x0D, 0x0C]);
+    let rng = world.rng_state;
+    world.dispatch_pending_party_action(0, PendingPartyAction::Attack { target: 1 });
+    assert_eq!(world.rng_state, rng, "arming draws nothing");
+    assert!(world.battle.auto_combo.seed_string.is_some());
+    world.build_auto_seed_queue(0);
+    assert!(world.battle.auto_combo.seed_string.is_none());
+    assert_eq!(world.actors[0].battle.params[..3], [0x0D, 0x0C, 0]);
+
+    // A string armed for another seat is not this one's.
+    world.battle.auto_combo.seed_string = Some((1, Vec::new()));
+    world.build_auto_seed_queue(0);
+    assert!(world.battle.auto_combo.seed_string.is_none());
+}

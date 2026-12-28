@@ -35,6 +35,10 @@ pub struct AutoComboState {
     /// The queue the round-start pool arm built per seat, played by the
     /// seat's dispatch.
     pub queues: [Option<Vec<u8>>; 3],
+    /// The raw string of an Auto seat whose turn is armed and whose seed pass
+    /// `0x0C` has not run: the queue builder draws for it there
+    /// (`jal 0x801EED1C` at `0x801E2C7C`).
+    pub seed_string: Option<(u8, Vec<legaia_art::Command>)>,
 }
 
 impl BattleState {

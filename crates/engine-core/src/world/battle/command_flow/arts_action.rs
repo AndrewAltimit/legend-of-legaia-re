@@ -104,97 +104,12 @@ impl World {
     ) {
         use legaia_art::ActionConstant;
         use legaia_engine_battle_vm::battle_action::ACTION_QUEUE_CAP;
+        let (mut built, owed, commands) = self.walk_arts_string(caster, commands, true);
+        let commands = &commands[..];
         let roster = self.party_roster_slot(caster as usize) as u8;
         let character = self.caster_character(roster);
         let miracle_armed = self.miracle_marker_armed_for(roster);
-        // The character's art bank in walk order, record `0x1B` first (the
-        // builder's inner loop starts at `s3 = 0xB`, `0x801EF2EC`): every
-        // group takes its arm by its ordinal - the Miracle Art and the three
-        // Hyper Arts the special one (`sltiu a1,a0,0x4` at `0x801EF330`),
-        // gated on the slot's `+0x25F` Ra-Seru marker, the rest the normal
-        // rewrite.
-        let bank = self.art_bank_rows(character);
-        let records = legaia_art::bank_view(&bank);
-        // A rotted limb's swings leave the string before the walk reads it
-        // (`0x801EEF44..0x801EF0A8`): status may have landed since the entry.
-        let status = self.raw_status_word(caster);
-        let commands: Vec<legaia_art::Command> = commands
-            .iter()
-            .copied()
-            .filter(|&c| !legaia_engine_battle::arts_command_input::rot_blocks(status, c))
-            .collect();
-        let commands = &commands[..];
-        let mut q = [0u8; legaia_art::QUEUE_LEN];
-        for (dst, c) in q.iter_mut().zip(commands) {
-            *dst = c.as_action().as_byte();
-        }
-        // The gate of the walk, in the builder's order. Spirit first: the run's
-        // price against the gauge as earlier runs have left it
-        // (`0x801EF40C..0x801EF41C`); the walk debits as it goes and the tail
-        // restores it (`0x801EF988`), so only the accumulator `+0x224`, a byte,
-        // leaves the builder. Then the learn check (`jal 0x801EFBFC`), whose `0`
-        // drops the run and whose `1` / `2` name the starter
-        // (`addiu v1,t3,0x18` at `0x801EF6F0`).
-        let halved = self.character_ability_bits_word1(roster)
-            & legaia_engine_battle::ap_gauge::AP_USED_DOWN_BIT
-            != 0;
-        let gauge = self
-            .actors
-            .get(usize::from(caster))
-            .map_or(0, |a| a.battle.spirit_gauge);
-        let mut spirit = gauge;
-        let mut owed = 0u8;
-        let groups = legaia_art::bank_group_starts(&records);
-        let miracle_row = legaia_engine_battle_vm::battle_action::miracle_row_for(character);
-        let mut built = legaia_art::tokenize_bank_gated(
-            &records,
-            q,
-            [0u32; legaia_art::QUEUE_LEN],
-            miracle_armed,
-            Some(&miracle_row),
-            |ordinal, len| {
-                let cost = legaia_engine_battle::ap_gauge::art_spirit_cost(
-                    usize::from(ordinal),
-                    len.min(0xFF) as u8,
-                    halved,
-                );
-                if (spirit as i16) < cost as i16 {
-                    return legaia_art::ArtRun::Refuse;
-                }
-                let id = 0x1B + groups.get(usize::from(ordinal)).copied().unwrap_or(0);
-                let starter = match self.learn_art_on_record(roster, caster, id) {
-                    Some(legaia_engine_battle_vm::battle_action::ArtUseCheck::Known) => {
-                        self.party.tactical_arts.mark_known(roster, id);
-                        ActionConstant::RegularStarter.as_byte()
-                    }
-                    Some(legaia_engine_battle_vm::battle_action::ArtUseCheck::Learned) => {
-                        self.notify_art_used(roster, id);
-                        ActionConstant::SpecialStarter.as_byte()
-                    }
-                    Some(_) => return legaia_art::ArtRun::Drop,
-                    // No character record behind the roster slot: the tracker
-                    // alone decides, as before the record was read.
-                    None => {
-                        let known = self.party.tactical_arts.is_learned(roster, id);
-                        self.notify_art_used(roster, id);
-                        if !known && self.party.tactical_arts.is_learned(roster, id) {
-                            ActionConstant::SpecialStarter.as_byte()
-                        } else {
-                            ActionConstant::RegularStarter.as_byte()
-                        }
-                    }
-                };
-                spirit = spirit.wrapping_sub(cost);
-                owed = owed.wrapping_add(cost as u8);
-                legaia_art::ArtRun::Take { starter }
-            },
-        );
         self.battle.queue_build = Some(built.walk);
-        // The Miracle arm owes four more under AP Used Down
-        // (`0x801EF4F8..0x801EF52C`), through both words.
-        if built.miracle_matched && halved {
-            owed = owed.wrapping_add(4);
-        }
         self.battle.art_turn_spirit = owed;
         // The per-seat Miracle mark the starter commit's banner and voice read:
         // cleared at the builder's head (`0x801EED90`), raised by the Miracle
@@ -259,6 +174,137 @@ impl World {
             .filter(|a| a.is_art())
             .collect();
         (bytes, actions, marks)
+    }
+
+    /// The builder's walk over an entered string, with the Spirit its arts owe
+    /// and the string the Rot limbs leave. `commit` runs the learn check for
+    /// real; without it nothing is drawn or written and an art counts when the
+    /// record already knows it, which is what the walk's cost needs ahead of
+    /// an Auto seat's seed pass ([`Self::build_auto_seed_queue`]).
+    ///
+    /// PORT: FUN_801EED1C (`0x801EEF44..0x801EF9A0`)
+    pub(super) fn walk_arts_string(
+        &mut self,
+        caster: u8,
+        commands: &[legaia_art::Command],
+        commit: bool,
+    ) -> (legaia_art::BankTokens, u8, Vec<legaia_art::Command>) {
+        use legaia_art::ActionConstant;
+        let roster = self.party_roster_slot(caster as usize) as u8;
+        let character = self.caster_character(roster);
+        let miracle_armed = self.miracle_marker_armed_for(roster);
+        // The character's art bank in walk order, record `0x1B` first (the
+        // builder's inner loop starts at `s3 = 0xB`, `0x801EF2EC`): every
+        // group takes its arm by its ordinal - the Miracle Art and the three
+        // Hyper Arts the special one (`sltiu a1,a0,0x4` at `0x801EF330`),
+        // gated on the slot's `+0x25F` Ra-Seru marker, the rest the normal
+        // rewrite.
+        let bank = self.art_bank_rows(character);
+        let records = legaia_art::bank_view(&bank);
+        // A rotted limb's swings leave the string before the walk reads it
+        // (`0x801EEF44..0x801EF0A8`): status may have landed since the entry.
+        let status = self.raw_status_word(caster);
+        let commands: Vec<legaia_art::Command> = commands
+            .iter()
+            .copied()
+            .filter(|&c| !legaia_engine_battle::arts_command_input::rot_blocks(status, c))
+            .collect();
+        let mut q = [0u8; legaia_art::QUEUE_LEN];
+        for (dst, c) in q.iter_mut().zip(&commands) {
+            *dst = c.as_action().as_byte();
+        }
+        // The gate of the walk, in the builder's order. Spirit first: the run's
+        // price against the gauge as earlier runs have left it
+        // (`0x801EF40C..0x801EF41C`); the walk debits as it goes and the tail
+        // restores it (`0x801EF988`), so only the accumulator `+0x224`, a byte,
+        // leaves the builder. Then the learn check (`jal 0x801EFBFC`), whose `0`
+        // drops the run and whose `1` / `2` name the starter
+        // (`addiu v1,t3,0x18` at `0x801EF6F0`).
+        let halved = self.character_ability_bits_word1(roster)
+            & legaia_engine_battle::ap_gauge::AP_USED_DOWN_BIT
+            != 0;
+        let gauge = self
+            .actors
+            .get(usize::from(caster))
+            .map_or(0, |a| a.battle.spirit_gauge);
+        let mut spirit = gauge;
+        let mut owed = 0u8;
+        let groups = legaia_art::bank_group_starts(&records);
+        let miracle_row = legaia_engine_battle_vm::battle_action::miracle_row_for(character);
+        let built = legaia_art::tokenize_bank_gated(
+            &records,
+            q,
+            [0u32; legaia_art::QUEUE_LEN],
+            miracle_armed,
+            Some(&miracle_row),
+            |ordinal, len| {
+                let cost = legaia_engine_battle::ap_gauge::art_spirit_cost(
+                    usize::from(ordinal),
+                    len.min(0xFF) as u8,
+                    halved,
+                );
+                if (spirit as i16) < cost as i16 {
+                    return legaia_art::ArtRun::Refuse;
+                }
+                let id = 0x1B + groups.get(usize::from(ordinal)).copied().unwrap_or(0);
+                if !commit {
+                    let known = self.knows_art(roster, id);
+                    spirit = spirit.wrapping_sub(if known { cost } else { 0 });
+                    return if known {
+                        let starter = ActionConstant::RegularStarter.as_byte();
+                        legaia_art::ArtRun::Take { starter }
+                    } else {
+                        legaia_art::ArtRun::Drop
+                    };
+                }
+                let starter = match self.learn_art_on_record(roster, caster, id) {
+                    Some(legaia_engine_battle_vm::battle_action::ArtUseCheck::Known) => {
+                        self.party.tactical_arts.mark_known(roster, id);
+                        ActionConstant::RegularStarter.as_byte()
+                    }
+                    Some(legaia_engine_battle_vm::battle_action::ArtUseCheck::Learned) => {
+                        self.notify_art_used(roster, id);
+                        ActionConstant::SpecialStarter.as_byte()
+                    }
+                    Some(_) => return legaia_art::ArtRun::Drop,
+                    // No character record behind the roster slot: the tracker
+                    // alone decides, as before the record was read.
+                    None => {
+                        let known = self.party.tactical_arts.is_learned(roster, id);
+                        self.notify_art_used(roster, id);
+                        if !known && self.party.tactical_arts.is_learned(roster, id) {
+                            ActionConstant::SpecialStarter.as_byte()
+                        } else {
+                            ActionConstant::RegularStarter.as_byte()
+                        }
+                    }
+                };
+                spirit = spirit.wrapping_sub(cost);
+                owed = owed.wrapping_add(cost as u8);
+                legaia_art::ArtRun::Take { starter }
+            },
+        );
+        // The Miracle arm owes four more under AP Used Down
+        // (`0x801EF4F8..0x801EF52C`), through both words.
+        if built.miracle_matched && halved {
+            owed = owed.wrapping_add(4);
+        }
+        (built, owed, commands)
+    }
+
+    /// Whether the record lists the art, without the learn check's draw.
+    fn knows_art(&self, roster: u8, art_byte: u8) -> bool {
+        let id = art_byte.wrapping_sub(ART_RECORD_ID_BIAS);
+        match self.party.roster.members.get(usize::from(roster)) {
+            Some(rec) => {
+                let list = rec.displayed_skills();
+                list.ids
+                    .iter()
+                    .take(usize::from(list.count))
+                    .any(|&k| k == id)
+            }
+            None => self.party.tactical_arts.is_learned(roster, art_byte),
+        }
     }
 
     /// Commit an entered Tactical-Arts string (`sequence` = the direction
@@ -377,6 +423,33 @@ impl World {
             // The walk adds to the byte (`sb v0,0x224(v1)` at `0x801EF4B4`): a
             // price an action never paid, its member felled mid-string, stays owed.
             a.battle.action_recoil = a.battle.action_recoil.wrapping_add(owed);
+        }
+    }
+
+    /// The seed's queue builder over an Auto seat's raw string
+    /// ([`legaia_engine_battle_loop::auto_combo::AutoComboState::seed_string`]):
+    /// the learn check of [`Self::learn_art_on_record`] draws one word per art
+    /// here, ahead of the seed's camera roll at `0x801E2D04`. A string armed
+    /// for another seat is dropped.
+    ///
+    /// REF: FUN_801E295C (`jal 0x801EED1C` at `0x801E2C7C`)
+    pub(in crate::world) fn build_auto_seed_queue(&mut self, caster: u8) {
+        let Some((seat, commands)) = self.battle.auto_combo.seed_string.take() else {
+            return;
+        };
+        if seat != caster {
+            return;
+        }
+        // The walk may be paid for already, by the pass that armed the seed.
+        let owed = self.battle.queue_build.is_some();
+        let (queue, actions, marks) = self.build_arts_action_queue(caster, &commands);
+        self.battle.queue_build = self.battle.queue_build.filter(|_| owed);
+        self.charge_art_spirit(caster, &actions);
+        if let Some(a) = self.actors.get_mut(usize::from(caster)) {
+            let n = queue.len().min(a.battle.params.len().saturating_sub(1));
+            a.battle.params[..n].copy_from_slice(&queue[..n]);
+            a.battle.params[n] = 0;
+            a.battle.starter_marks = Some(marks);
         }
     }
 

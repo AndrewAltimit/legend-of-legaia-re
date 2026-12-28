@@ -419,6 +419,8 @@ fn a_one_swing_stream_lands_its_swing_once() {
     for (i, b) in w.actors[slot].battle.params.iter_mut().enumerate() {
         *b = if i == 0 { first } else { 0 };
     }
+    // The Auto string behind it would be built again on the seed pass.
+    w.battle.auto_combo.seed_string = None;
     assert_eq!(queued_swings(&w, slot), vec![first]);
     let target = w.actors[slot].battle.active_target as usize;
 

@@ -303,7 +303,7 @@ fn the_states_turns_land_on_their_seats() {
         world.actors.push(Default::default());
     }
     let turns = parse_state_turns(
-        "1;190,215,0,76,72,0,0;3:4:0d0c0f0e000000000000000000000000,4:3:00000000000000001000000000000000,-;12,82,0",
+        "1;190,215,0,76,72,0,0;3:4:0d0c0f0e000000000000000000000000:a,4:3:00000000000000001000000000000000,-;12,82,0",
     )
     .unwrap();
     seat_state_turns(&mut world, &turns);
@@ -322,6 +322,27 @@ fn the_states_turns_land_on_their_seats() {
     assert_eq!(
         world.battle.take_auto_attack_queue(0),
         Some(vec![0x0D, 0x0C, 0x0F, 0x0E])
+    );
+    assert_eq!(world.battle.auto_combo.flags, [true, false, false]);
+}
+
+/// A confused monster keeps its delegation group at a film's gate; a party
+/// seat's comes from its own Rage passive.
+#[test]
+fn a_confused_monsters_group_stands_at_the_gate() {
+    use legaia_engine_battle_vm::status_effects::display_flags::CONFUSE_GROUP;
+    let mut world = legaia_engine_core::world::World::new();
+    world.party.party_count = 1;
+    while world.actors.len() < 2 {
+        world.actors.push(Default::default());
+    }
+    let seeds = bar_seeds_from_env("0:10:0:0:0:0:s380,1:10:0:0:0:0:s380");
+    assert_eq!(seeds.len(), 2);
+    reseat_bar_status(&mut world, &seeds);
+    assert_eq!(world.actors[0].battle.field_flags & CONFUSE_GROUP, 0);
+    assert_eq!(
+        world.actors[1].battle.field_flags & CONFUSE_GROUP,
+        CONFUSE_GROUP
     );
 }
 

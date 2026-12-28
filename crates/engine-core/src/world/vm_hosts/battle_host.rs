@@ -504,6 +504,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         self.world
             .pending_battle_events
             .push(BattleEvent::PartySetup { actor_slot });
+        self.world.build_auto_seed_queue(actor_slot);
     }
     fn monster_setup(&mut self, actor_slot: u8) {
         self.world
