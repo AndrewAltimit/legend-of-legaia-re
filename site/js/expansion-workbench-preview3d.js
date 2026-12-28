@@ -45,6 +45,8 @@ const LAYERS = [
   ['npcs', 'NPCs'], ['spawns', 'Spawns'], ['props', 'Props'], ['collision', 'Collision'],
 ];
 const RELOAD_MS = 450;
+// The longest pause waited for, on a map that is slow to build.
+const RELOAD_MAX_MS = 1500;
 // The pause after an edit before the preview decides how to show it.
 const DECIDE_MS = 30;
 const VIEWS = [
@@ -812,10 +814,10 @@ export function createPreview3d(env) {
       return;
     }
     if (!P.auto && P.sent) return;
-    // The last hot reload's time (a first entry builds more and says
-    // nothing about the next edit).
+    // The time this map's last edit took to build: opening a map builds
+    // all of it, which says nothing about the next edit.
     const last = P.reloadMs || 0;
-    P.timer = setTimeout(flush, Math.max(RELOAD_MS, Math.min(5000, last * 1.5)) - DECIDE_MS);
+    P.timer = setTimeout(flush, Math.max(RELOAD_MS, Math.min(RELOAD_MAX_MS, last * 0.75)) - DECIDE_MS);
   }
 
   function sendOverlay() {
@@ -836,7 +838,7 @@ export function createPreview3d(env) {
     } else if (m.type === 'xw-loaded') {
       const ms = Math.round(performance.now() - (P.t0 || performance.now()));
       P.builds = (P.builds || 0) + 1;
-      if (m.ok && P.lastKind === 'xw-reload') P.reloadMs = ms;
+      if (m.ok) P.reloadMs = P.lastKind === 'xw-reload' && P.last && P.last.map === m.map ? ms : 0;
       P.last = { ok: m.ok, ms, engineMs: m.engineMs, map: m.map, n: P.builds };
       if (m.busy) {
         // A fight, a screen or a cutscene owns the frame: try again shortly.
