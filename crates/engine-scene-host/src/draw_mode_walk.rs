@@ -479,8 +479,18 @@ pub fn frame_draw_modes(
             Faces::Both
         };
         let k = f32::from(p.draw.scale) / 4096.0;
-        for o in &mesh.objects {
-            let scaled: Vec<_> = o.verts.iter().map(|v| v.map(|c| c * k)).collect();
+        // A part whose morph lanes are armed links its morphed corners: a hit
+        // star's rays reach far nearer and farther than the mesh at rest.
+        let morphed = world.morphed_part_tmd(&p.draw).map(|g| g.tmd);
+        for (oi, o) in mesh.objects.iter().enumerate() {
+            let scaled: Vec<_> = match morphed.as_ref().and_then(|t| t.objects.get(oi)) {
+                Some(m) if m.vertices.len() == o.verts.len() => m
+                    .vertices
+                    .iter()
+                    .map(|v| [v.x, v.y, v.z].map(|c| f32::from(c) * k))
+                    .collect(),
+                _ => o.verts.iter().map(|v| v.map(|c| c * k)).collect(),
+            };
             let corners: Vec<_> = gte
                 .eye_points(&scaled)
                 .into_iter()
