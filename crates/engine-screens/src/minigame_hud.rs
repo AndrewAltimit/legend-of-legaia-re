@@ -540,6 +540,20 @@ fn hub_quad_sprites(
     if px1 <= px0 || py1 <= py0 {
         return Vec::new();
     }
+    // The 15-bit frame takes each pixel's texel and colour from the packet's own
+    // triangles, by the interpolator of the GPU it stands for.
+    let pcsx = legaia_render_kernels::ui_tint::truncated_rows();
+    if pcsx || legaia_render_kernels::ui_tint::fill_rows() {
+        let sprite = |dst, src, color| HubSprite {
+            source,
+            dst,
+            src,
+            color,
+            abr,
+            dither,
+        };
+        return packet_runs(q, pcsx, (px0..px1, py0..py1), sprite);
+    }
     let columns = axis_runs(u0, u1, dw, px0..px1);
     // PSX texture modulation is `texel * c / 128`, with `c` the Gouraud
     // colour of the row: the per-vertex colours are a vertical two-stop
@@ -578,6 +592,50 @@ fn hub_quad_sprites(
                 abr,
                 dither,
             });
+        }
+    }
+    out
+}
+
+/// The pixels `shown` (columns and rows from the quad's corner) of a hub quad as
+/// one-row runs over which the texel steps one a pixel at one colour, each
+/// pixel's values those of the packet's triangle that draws it
+/// (`screen_prim_raster::upright_quad_values`).
+fn packet_runs(
+    q: &legaia_engine_ui::muscle_dome_hud::HudQuad,
+    pcsx: bool,
+    shown: (std::ops::Range<i32>, std::ops::Range<i32>),
+    sprite: impl Fn((i32, i32, u32, u32), (u32, u32, u32, u32), [u8; 3]) -> HubSprite,
+) -> Vec<HubSprite> {
+    let xy = q.xy.map(|(x, y)| (i32::from(x), i32::from(y)));
+    let values = [
+        q.uv.map(|t| i32::from(t.0)),
+        q.uv.map(|t| i32::from(t.1)),
+        q.rgb.map(|c| i32::from(c[0])),
+        q.rgb.map(|c| i32::from(c[1])),
+        q.rgb.map(|c| i32::from(c[2])),
+    ];
+    let mut out: Vec<HubSprite> = Vec::new();
+    for row in shown.1 {
+        let y = xy[0].1 + row;
+        let from = out.len();
+        for column in shown.0.clone() {
+            let x = xy[0].0 + column;
+            let [u, v, r, g, b] = legaia_render_kernels::screen_prim_raster::upright_quad_values(
+                xy,
+                values,
+                (x, y),
+                pcsx,
+            );
+            let (u, v) = ((u & 255) as u32, (v & 255) as u32);
+            let color = [r, g, b].map(|c| c.clamp(0, 255) as u8);
+            match out[from..].last_mut() {
+                Some(s) if s.color == color && s.src.1 == v && s.src.0 + s.src.2 == u => {
+                    s.dst.2 += 1;
+                    s.src.2 += 1;
+                }
+                _ => out.push(sprite((x, y, 1, 1), (u, v, 1, 1), color)),
+            }
         }
     }
     out
