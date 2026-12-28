@@ -154,8 +154,8 @@ The table charges each blank a frame reaches its own calc
 keyed and the other events it decodes, at the field model's prices ([a frame's
 interrupts](../engine/frame-cost-terms.md#a-frames-interrupts),
 `field_frame_units::score_vblank_cycles`), in place of the `0.9` hblanks of calc the handler's
-mean holds. A pass is priced as it opens, ahead of the blanks its time will span, so the session's
-shadow sequencer runs three vblanks ahead of the world and hands the calcs over
+mean holds. A blank with no count keeps the mean. A pass is priced as it opens, ahead of the blanks its time will span, so the session's
+shadow sequencer runs fifteen vblanks ahead of the world and hands the calcs over
 (`ScoreShadow::blank_cycles`, `World::note_score_blank_cycles`); what a step of it returns is
 unchanged.
 
@@ -202,6 +202,22 @@ three run `13_932` cycles from the first command to the last acknowledge's retur
 clip stand `6.5` hblanks over their film's level at the median, and `18` that open a polled stretch
 without one stand level with it. Grade `capture`.
 
+### Seek ahead of a summon's line
+
+A summon module parks the drive on its line's file with a `CdlSetloc` of its own, on the pass its
+seek arm runs. PCSX-Redux answers a `CdlSeekL` to another sector after `1_811_520` cycles and one
+to the parked sector after `6_175`, and the next command waits until the answer is in. On the
+summons with a side-band read (`0x9A` to `0x9D`, `0x9F` and `0xA0`) the selector has sent its seek
+one or two passes before, so the module's command waits it out inside the pass: `592` to `594`
+hblanks one vsync behind it, `337` to `339` two vsyncs behind. That entry holds the step for sixteen
+passes.
+
+The port runs both seeks on one clock (`battle_cd_drive::PcsxSeek`,
+`WorldToggles::battle_pcsx_cast_drive`, on; `LEGAIA_BATTLE_PCSX_CAST_DRIVE=0`). A line whose file is
+parked already sends its `CdlReadS` on the cue's own pass
+(`grounded_cost::summon_line_read_hblanks`). Grade `capture` (`--cd-trace` recordings of the
+summons).
+
 ### Commands of a cast's read
 
 A cast queues its module's read on the pass that leaves for `0x32` (a summon) or `0x6E` (an enemy's
@@ -221,11 +237,11 @@ On the interpreter a frame behind a change costs `1867 + 568 * n` cycles over a 
 voices owned; `45` states with `14`, `20` and `21` voices agree within `24` cycles. The first
 vertical blank behind it writes the marked voices, `829` cycles each.
 
-The table does not charge them. With both charged, the two films of spell `0x9A` come a vsync
-closer, but over the film sets the mean drift rises: Seru from `.641` to `.654` vsyncs, summons
-from `1.540` to `1.619`, and the ten level-3 recordings, from which no term was read, from `.673` to
-`.691`. Most films that fall first part from retail in `0x35`, where a duck starts. Which other cost
-of that state is out by as much is open. Grade `disassembly` for the compare, `capture` for the
+The setter compares the halved level, so an arm that moves the level by one a pass at step `1` pays
+every second pass, and retail's entries in state `0x35` alternate by `6` to `8` hblanks. The port
+charges both costs on PCSX-Redux's timing (`WorldToggles::battle_level_change_cost`, on;
+`LEGAIA_BATTLE_LEVEL_CHANGE_COST=0`; `World::note_level_change`), with the voices the session's
+shadow sequencer has seen the score key. Grade `disassembly` for the compare, `capture` for the
 cycles.
 
 <a id="a-shouts-window-counts-sectors"></a>
@@ -253,21 +269,26 @@ where the clip's read opens to where its `Pause` lands. It needs no ratio over a
 
 Interrupt handlers are not stretched. The kernel runs a handler with the other interrupts masked, so
 the CD's answer waits until it returns and no poll takes time from it. Each vertical blank the frame
-reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`. The frame's own
-interrupts add their time once. A frame that ends ahead of its first blank pays for none.
+reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`, with
+[the score's calc](#score-calc) of that blank. A full party's frame under a clip reaches ten or
+eleven. The frame's own interrupts add their time once. A frame that ends ahead of its first blank
+pays for none.
 
-The share is `.684` of the time that is left. It is read off `483` polled states of the Seru casts
-seated in the interpreter, whose work is retail's own:
+The share is `.688` of the time that is left. `--cd-trace` recordings of two arts, an enemy cast and
+two summons give it twice:
 
-| Law | Entries under the clamp, median error | Longer frames on retail's vsync count |
-|---|---:|---:|
-| Handlers kept whole, share `.684` | `4.1` hblanks of `114` | `306` of `369` |
-| Handlers stretched, the best share for each column | `6.8` | `296` |
-| Handlers stretched, share `.658` | `11.7` | `252` |
+- **From one poll.** An answer is dispatched `4460` cycles behind its command, `1838` of them the
+  exception's entry. The callback sends the next command `756` or `956` cycles in and returns after
+  `1480` or `1680`. A poll therefore comes round every `5316` cycles on average, the same on all five
+  recordings.
+- **From the frames' lengths.** Over the `415` frames polled from end to end, `.688` puts the
+  table's work closest on the recorded length: `16` hblanks rms, with each recording's own median
+  between `.687` and `.691`.
 
-The enemy casts had no part in the reading and agree with it. Over their `193` films the casts whose
-game clock matches the recording throughout go from `90` to `106`, and the mean drift from `.42` to
-`.36` vsyncs. Grade `capture` (runner and films).
+What is left is the blanks' own spread. One that lands inside a poll's handler skips the kernel's
+pad exchange and lasts about `4` hblanks in place of `11.6`. A polled frame whose length stands
+within some `16` hblanks of a vsync's edge can therefore run a vsync longer or shorter than the
+table says. Grade `capture`.
 
 A shout's read opens behind its commit's `"ME"` decode: the `CdlSetloc` goes out `17`, `20` or `27`
 hblanks into the pass by the party seat, plus the decode, and the clip's load opens `7` hblanks
@@ -334,6 +355,18 @@ Terms the recordings show and the table does not hold:
   which differs by scene. On the ropeway those frames (`526..533`) hold the ring on step `3`
   through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
   `257` vsyncs for retail's `255`.
+
+<a id="the-table-renderers-fan"></a>
+## Fan of the table renderer
+
+A body under the floor clip, and a part whose `+0x42` is raised, draw through `FUN_8002735C`. Its fan
+`FUN_80027C6C` runs `AVSZ3` over each triangle it emits and leaves ahead of the packet's link where
+the depth is at or under the near floor `0x10` or at `0x4000` and up (`0x80027E50`, `0x80027E58`).
+Such a triangle costs `79` cycles less (`derived_cost::TABLE_FAN_UNLINKED_CYCLES`). On the
+interpreter a triangle's fan reads `270` or `191` cycles and a quad's `504`, `425` or `346`. On a
+state of summon `0x9E`, `815` of the `1414` triangles a frame emits stand outside the window, `30`
+hblanks in all. Grade
+`disassembly` for the test, `capture` (runner) for the cycles.
 
 <a id="a-parts-paths"></a>
 ## Paths of a part

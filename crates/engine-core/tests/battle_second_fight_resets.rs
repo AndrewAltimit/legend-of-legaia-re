@@ -116,6 +116,8 @@ const MAY_DIFFER: &[(&str, &str)] = &[
         "pass_open_score_cycles",
         "the opening blank's own score calc",
     ),
+    // The driver's last applied level is no fight's own (`gp+0x3D4`).
+    ("audio_level_applied", "the level the last frame applied"),
     ("anim_pass_frame", "frame id"),
     ("defeat_sink_frame", "frame id"),
     // The world's one rand stream has moved on: the camera's draws, the

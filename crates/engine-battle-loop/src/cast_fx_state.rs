@@ -134,6 +134,12 @@ pub struct CastFxState {
     /// pass closed (`World::cast_drive_blocks_frame`): that pass's frame ran
     /// over them, and its cost carries them.
     pub drive_held_vsyncs: u8,
+    /// The cast's last seek on PCSX-Redux's drive
+    /// (`WorldToggles::battle_pcsx_cast_drive`).
+    pub pcsx_seek: Option<legaia_engine_battle_vm::battle_cd_drive::PcsxSeek>,
+    /// CPU cycles the pass being priced has waited inside a module's
+    /// `CdlSetloc` for the seek before it.
+    pub drive_hold_cycles: u64,
     /// The head cue's call sits behind its arm's own gate as well as the
     /// drive poll (`battle_cast_cue::head_cue_waits_arm_gate`): it lands on
     /// the pass the arm's hold lets through.
@@ -800,6 +806,8 @@ impl CastFxState {
             selector_seek: None,
             drive_vsync_done: false,
             drive_held_vsyncs: 0,
+            pcsx_seek: None,
+            drive_hold_cycles: 0,
             module_voice_gated: false,
             module_ctx_278: 0,
             module_skips_fold: false,

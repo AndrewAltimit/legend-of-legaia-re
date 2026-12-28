@@ -261,9 +261,10 @@ impl World {
         // The grounded table holds retail's own cost of both on every pass (the
         // opening's within `25` hblanks), where the measured rows are one
         // fight's steps and leave the ring a rung out for sixteen passes.
-        let grounded_open_tail = self.battle_grounded_in_force()
-            && self.battle.linked_polys.is_some()
-            && self.battle.derived_units.is_some();
+        let grounded_open_tail = self.band_on_grounded_table()
+            || (self.battle_grounded_in_force()
+                && self.battle.linked_polys.is_some()
+                && self.battle.derived_units.is_some());
         let summon_tail = summon_tail && !grounded_open_tail;
         let opening_priced = opening
             && (grounded_open_tail || (console_clock && self.toggles.battle_summon_opening_census));
@@ -917,7 +918,12 @@ impl World {
                 };
                 (loaded, cpu, cost, span)
             };
+        // A module's `CdlSetloc` that waited for the selector's seek ran inside
+        // this pass, and the driver's entry counts it.
+        let drive_hold = std::mem::take(&mut self.casting.drive_hold_cycles).div_ceil(2146);
+        let drive_hold = u16::try_from(drive_hold).unwrap_or(u16::MAX);
         let (loaded, cpu, cost, span) = price(poly, work, work_line);
+        let cost = cost.saturating_add(drive_hold);
         self.battle.frame_cpu_cost = cpu;
         self.battle.waited_table_cost = self.battle.drawn_table_cost;
         if let Some(u) = self.battle.derived_units {
@@ -1213,7 +1219,10 @@ impl World {
         } else {
             0
         };
-        seek + end_read + self.battle.clip_issue_cycles
+        let level = self.battle.level_change_voices.map_or(0, |n| {
+            gc::LEVEL_CHANGE_CYCLES.0 + u64::from(n) * gc::LEVEL_CHANGE_CYCLES.1
+        });
+        seek + end_read + self.battle.clip_issue_cycles + level
     }
 
     /// The score calc of each vertical blank the pass being priced can
@@ -1223,14 +1232,23 @@ impl World {
     /// handed a count over and with `WorldToggles::battle_score_blank_cost`
     /// lowered. A console's clock prices the same calcs at its own rate
     /// (`console_cost::SCORE_CALC_MILLI`).
-    fn pass_blank_score(&self) -> [Option<u32>; 4] {
-        let mut out = [None; 4];
+    fn pass_blank_score(&self) -> legaia_engine_battle_loop::grounded_cost::BlankScore {
+        use legaia_engine_battle_loop::{frame_clock::CdTiming, grounded_cost as gc};
+        let mut out = [None; gc::SCORED_BLANKS];
         if !self.toggles.battle_score_blank_cost {
             return out;
         }
         if let Some(open) = self.battle.pass_open_score_tick {
             for (n, slot) in out.iter_mut().enumerate() {
                 *slot = self.score_blank_cycles_at(open + 1 + n as u64);
+            }
+            // The blank behind a level change writes the voices it marked.
+            if let (Some(first), Some(n), CdTiming::PcsxRedux) = (
+                out[0].as_mut(),
+                self.battle.level_change_voices,
+                self.toggles.battle_cd_timing,
+            ) {
+                *first += u32::from(n) * gc::LEVEL_CHANGE_BLANK_CYCLES;
             }
         }
         out
@@ -1255,6 +1273,31 @@ impl World {
         self.battle.pass_open_score_tick = Some(self.score_tick);
         self.battle.pass_open_score_cycles =
             self.score_blank_cycles_at(self.score_tick).unwrap_or(0);
+        self.note_level_change();
+    }
+
+    /// The frame-begin pass's compare of the live audio level with the one it
+    /// last applied. The setter compares the halved level again, so a level
+    /// that moves by one marks the voices every second time.
+    ///
+    /// REF: FUN_8001698C (`0x80016A1C..0x80016A38`), FUN_8002614C
+    fn note_level_change(&mut self) {
+        let rest = self.audio.levels.configured_level;
+        let level = self.battle.audio_level_live.unwrap_or(rest) >> 1;
+        let applied = self.battle.audio_level_applied.replace(level);
+        // The voices a one-vsync pass marked are written by the blank this
+        // pass opens on, ahead of its start.
+        let [now, before, _] = self.battle.frame_start_ticks;
+        let one_vsync = matches!((now, before), (Some(a), Some(b)) if a == b + 1);
+        self.battle.pass_open_level_cycles = match self.battle.level_change_voices {
+            Some(n) if one_vsync => {
+                u32::from(n) * legaia_engine_battle_loop::grounded_cost::LEVEL_CHANGE_BLANK_CYCLES
+            }
+            _ => 0,
+        };
+        self.battle.level_change_voices = (applied.is_some_and(|a| a != level)
+            && self.toggles.battle_level_change_cost)
+            .then_some(self.score_voices);
     }
 
     /// Where the side-band slot the stage walk is timing stands against the
@@ -1609,6 +1652,14 @@ impl World {
                 self.toggles.battle_summon_band_cost
                     && (self.toggles.battle_cd_timing != CdTiming::Console
                         || self.toggles.battle_summon_band_console)
+            }
+            // The close-up ahead of the arms and the two states behind them,
+            // where the measured rows are one fight's: PCSX-Redux's timing
+            // alone, the consoles' opening having its own rule
+            // (`WorldToggles::battle_summon_opening_census`).
+            Some(S::SummonFadeIn | S::SummonActorFreeze | S::SummonVerifyAlive | S::SummonDone) => {
+                self.toggles.battle_summon_band_cost
+                    && self.toggles.battle_cd_timing == CdTiming::PcsxRedux
             }
             _ => false,
         };
@@ -5552,6 +5603,13 @@ mod tests {
         assert!(after.abs_diff(own) <= 2, "{after} against {own}");
     }
 
+    /// A host's hand-over of four counted blanks and quiet ones behind them.
+    fn four_blanks(first: [u32; 4]) -> crate::world::ScoreBlanks {
+        let mut out = [0; crate::world::SCORED_BLANKS];
+        out[..4].copy_from_slice(&first);
+        out
+    }
+
     /// A pass reads the score calcs of the blanks its time will span off
     /// what the host handed over, whether its push comes before the next
     /// tick takes the hand-over or after, on every timing, and reads none
@@ -5564,27 +5622,70 @@ mod tests {
         w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
         w.score_tick = 40;
         w.battle.pass_open_score_tick = Some(40);
-        assert_eq!(w.pass_blank_score(), [None; 4], "no host count");
+        assert_eq!(w.pass_blank_score()[..4], [None; 4], "no host count");
         // Handed over behind tick 40: the vblanks that open ticks 41..=44.
-        w.note_score_blank_cycles([11, 22, 33, 44]);
+        w.note_score_blank_cycles(four_blanks([11, 22, 33, 44]));
         assert_eq!(
-            w.pass_blank_score(),
+            w.pass_blank_score()[..4],
             [Some(11), Some(22), Some(33), Some(44)]
         );
         // The next tick takes it; the pass still reads the same blanks.
         w.score_tick = 41;
         w.score_blanks = w.score_blanks_pending.take().map(|c| (41, c));
         assert_eq!(
-            w.pass_blank_score(),
+            w.pass_blank_score()[..4],
             [Some(11), Some(22), Some(33), Some(44)]
         );
         // A pass that opened a tick later reads from its own first blank.
         w.battle.pass_open_score_tick = Some(41);
-        assert_eq!(w.pass_blank_score(), [Some(22), Some(33), Some(44), None]);
+        assert_eq!(
+            w.pass_blank_score()[..4],
+            [Some(22), Some(33), Some(44), Some(0)]
+        );
+        assert_eq!(
+            w.pass_blank_score().last(),
+            Some(&None),
+            "past the hand-over"
+        );
         w.toggles.battle_cd_timing = CdTiming::Console;
-        assert_eq!(w.pass_blank_score(), [Some(22), Some(33), Some(44), None]);
+        assert_eq!(
+            w.pass_blank_score()[..4],
+            [Some(22), Some(33), Some(44), Some(0)]
+        );
         w.toggles.battle_score_blank_cost = false;
-        assert_eq!(w.pass_blank_score(), [None; 4]);
+        assert_eq!(w.pass_blank_score()[..4], [None; 4]);
+    }
+
+    /// The setter compares the halved level, so a duck of one a pass is
+    /// applied on every second one, and only that pass and its first blank
+    /// pay for it.
+    #[test]
+    fn a_duck_of_one_is_applied_every_second_pass() {
+        use legaia_engine_battle_loop::{frame_clock::CdTiming, grounded_cost as gc};
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+        w.audio.levels.configured_level = 215;
+        w.score_voices = 20;
+        w.note_level_change();
+        let mut applied = Vec::new();
+        for _ in 0..6 {
+            w.ramp_audio_level(75, 1, false);
+            w.note_level_change();
+            applied.push(w.pass_cd_command_cycles());
+        }
+        let one = gc::LEVEL_CHANGE_CYCLES.0 + 20 * gc::LEVEL_CHANGE_CYCLES.1;
+        assert_eq!(applied, [0, one, 0, one, 0, one]);
+        w.score_tick = 40;
+        w.battle.pass_open_score_tick = Some(40);
+        w.note_score_blank_cycles(four_blanks([11, 22, 33, 44]));
+        assert_eq!(
+            w.pass_blank_score()[0],
+            Some(11 + 20 * gc::LEVEL_CHANGE_BLANK_CYCLES)
+        );
+        w.toggles.battle_cd_timing = CdTiming::Mednafen;
+        assert_eq!(w.pass_cd_command_cycles(), 0);
+        assert_eq!(w.pass_blank_score()[0], Some(11));
     }
 
     /// A turn pick's slot read stands against the pass being priced by the
@@ -5965,16 +6066,18 @@ mod tests {
     }
 
     /// The grounded table prices a summon's opening and tail states off their
-    /// own census, where the default keeps the states' measured rows.
+    /// own census, whatever prices the fight; with the band's own cost down
+    /// the default keeps the states' measured rows.
     #[test]
     fn the_grounded_table_prices_a_summons_opening_and_tail() {
         use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
         use legaia_engine_cast::cast_module_frame_step::CdTiming;
-        let price = |state: u8, grounded: bool, path_cycles: u32| {
+        let price = |state: u8, grounded: bool, band: bool, path_cycles: u32| {
             let mut w = World::new();
             w.mode = legaia_engine_mode::mode::SceneMode::Battle;
             w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
             w.toggles.battle_grounded_frame_cost = grounded;
+            w.toggles.battle_summon_band_cost = band;
             w.party.party_count = 3;
             w.battle_ctx.action_state = state;
             w.note_linked_polys(900);
@@ -5990,11 +6093,15 @@ mod tests {
             w.battle.push_diag.0
         };
         for state in [0x33, 0x34, 0x37, 0x38] {
-            assert_eq!(price(state, false, 100_000), price(state, false, 400_000));
-            assert!(
-                price(state, true, 100_000) + 100 < price(state, true, 400_000),
-                "{state:#x}"
-            );
+            let steady = price(state, false, false, 100_000);
+            assert_eq!(steady, price(state, false, false, 400_000));
+            for (grounded, band) in [(true, false), (false, true)] {
+                assert!(
+                    price(state, grounded, band, 100_000) + 100
+                        < price(state, grounded, band, 400_000),
+                    "{state:#x}"
+                );
+            }
         }
     }
 

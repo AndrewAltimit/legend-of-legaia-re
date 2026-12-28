@@ -446,6 +446,17 @@ pub struct WorldToggles {
     /// timing only. The native session lowers it from
     /// `LEGAIA_BATTLE_SELECTOR_SEEK_COST=0`.
     pub battle_selector_seek_cost: bool,
+    /// On by default, read by the grounded table and the cast bands it prices:
+    /// a frame that opens on a changed audio level pays for its apply
+    /// (`grounded_cost::LEVEL_CHANGE_CYCLES`). PCSX-Redux's timing only. The
+    /// native session lowers it from `LEGAIA_BATTLE_LEVEL_CHANGE_COST=0`.
+    pub battle_level_change_cost: bool,
+    /// On by default: a summon's drive on PCSX-Redux's timing answers a seek
+    /// after that machine's own count of cycles, and a module's seek sent
+    /// while the selector's runs holds its pass for the rest of it
+    /// (`battle_cd_drive::PcsxSeek`). The native session lowers it from
+    /// `LEGAIA_BATTLE_PCSX_CAST_DRIVE=0`.
+    pub battle_pcsx_cast_drive: bool,
     /// On by default: the battle census decides each primitive by the
     /// dispatcher leaves' own rules on the GTE's integer corners (the winding
     /// test with its zero kept, the near floor on `OTZ`, the off-screen test
@@ -1686,6 +1697,8 @@ impl WorldToggles {
             battle_score_blank_cost: true,
             battle_score_opening_blank: true,
             battle_selector_seek_cost: true,
+            battle_level_change_cost: true,
+            battle_pcsx_cast_drive: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_shatter: true,

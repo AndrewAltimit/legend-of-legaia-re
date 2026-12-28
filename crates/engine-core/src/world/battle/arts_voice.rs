@@ -245,25 +245,30 @@ impl World {
         self.audio.battle_xa_retail_left = window;
     }
 
-    /// Time a summon module's line on PCSX-Redux's drive: the player
-    /// `FUN_8003D53C` sends `CdlSetloc`, `CdlSetmode` and the seek from the
-    /// cue's pass and its `CdlReadS` once the seek answers
-    /// ([`ARTS_SHOUT_SEEK_POLL_HBLANKS`](legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_SEEK_POLL_HBLANKS)),
-    /// and the stop watch `FUN_8003D764` polls from there to the `Pause` past
-    /// the clip's end sector, as it does for an arts shout. Two fights'
-    /// `--cd-trace` recordings of Gimard's `686`-vsync line read `186211` to
-    /// `186311` hblanks from `CdlReadS` to `Pause`; the sector law gives
-    /// `186394`.
+    /// Time a summon module's line on PCSX-Redux's drive, as
+    /// [`Self::time_arts_voice_seek`] times a shout: the player
+    /// `FUN_8003D53C` seeks `clip`'s file from the cue's pass, sends its
+    /// `CdlReadS` once the seek answers, and the stop watch `FUN_8003D764`
+    /// polls from there to the `Pause` past the clip's end sector. Most
+    /// modules park the drive on that file with an arm of their own
+    /// (`module_drive_arms`), so the polls load the cue's own pass; where the
+    /// module parked another file the seek runs through the next passes. Two
+    /// fights' `--cd-trace` recordings of Gimard's `686`-vsync line read
+    /// `186211` to `186311` hblanks from `CdlReadS` to `Pause`; the sector law
+    /// gives `186394`.
     ///
     /// REF: FUN_8003D53C, FUN_8003D764
-    pub(in crate::world) fn time_summon_line(&mut self, span: u16) {
-        use legaia_engine_battle_loop::frame_clock as fc;
-        let wait = fc::ARTS_SHOUT_SEEK_POLL_HBLANKS;
-        if self.battle_grounded_in_force() {
-            self.battle.clip_issue_cycles =
-                legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
+    pub(in crate::world) fn time_summon_line(&mut self, clip: u32, span: u16) {
+        use legaia_engine_battle_loop::{frame_clock as fc, grounded_cost as gc};
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let parked = cd::clip_lba(clip) == Some(self.casting.drive.lba);
+        let wait = gc::summon_line_read_hblanks(parked);
+        // The band's frames are the grounded table's whatever prices the fight.
+        if !parked {
+            self.battle.clip_issue_cycles = gc::CLIP_SEEK_ISSUE_CYCLES;
         }
-        let h = fc::arts_shout_sector_window_hblanks(wait, span);
+        let read = wait + gc::SHOUT_READ_BEHIND_SEEK_HBLANKS;
+        let h = fc::arts_shout_sector_window_hblanks(read, span);
         let vsyncs = h.div_ceil(fc::HBLANKS_PER_VSYNC);
         self.audio.battle_xa_frame_load = true;
         self.audio.battle_xa_poll_wait = Some(wait);

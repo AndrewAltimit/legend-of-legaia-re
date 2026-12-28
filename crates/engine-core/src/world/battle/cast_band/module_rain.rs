@@ -96,9 +96,12 @@ impl World {
             .step(rain.budget, rate, facing, rain.colour, &cam, || {
                 self.next_rand()
             });
-        let cycles = u64::from(rain.frame.cycles)
-            + rain.frame.splashes.len() as u64 * RAIN_SPLASH_SEAT_CYCLES;
-        self.battle.uncounted_cycles += cycles;
+        // The splashes' seats stand in the parts' own work
+        // (`part_cost::SEAT_CYCLES`), which the grounded table prices; the
+        // console's rate was read over the whole call, seats in.
+        let walk = u64::from(rain.frame.cycles);
+        let cycles = walk + rain.frame.splashes.len() as u64 * RAIN_SPLASH_SEAT_CYCLES;
+        self.battle.uncounted_cycles += walk;
         self.battle.uncounted_console_cycles +=
             cycles * legaia_engine_battle_loop::console_cost::RAIN_MILLI / 1000;
         // The splashes are read off the frame just made, so the state goes

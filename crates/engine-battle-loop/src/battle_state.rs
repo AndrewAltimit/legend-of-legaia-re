@@ -1274,6 +1274,18 @@ pub struct BattleState {
     /// Cycles the commands of a clip cued this pass block it for
     /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`), until the push takes them.
     pub clip_issue_cycles: u64,
+    /// The live audio level `_DAT_8007B910` as this fight's arms have moved
+    /// it, `None` at rest on the configured one, and the halved level the
+    /// frame-begin pass last applied (`grounded_cost::LEVEL_CHANGE_CYCLES`).
+    pub audio_level_live: Option<i32>,
+    pub audio_level_applied: Option<i32>,
+    /// The voices the score owned where the pass in progress opened on a
+    /// changed level.
+    pub level_change_voices: Option<u8>,
+    /// What the blank the pass in progress opened on spent writing the voices
+    /// the pass before marked, cycles
+    /// (`grounded_cost::LEVEL_CHANGE_BLANK_CYCLES`).
+    pub pass_open_level_cycles: u32,
     /// The pass whose own selector sends the seek has paid for it ahead of
     /// the port's arm (`World::charge_selector_seek_ahead`), which then
     /// charges no other.
@@ -2603,6 +2615,10 @@ impl BattleState {
             uncounted_console_cycles: 0,
             selector_seek_cycles: 0,
             clip_issue_cycles: 0,
+            audio_level_live: None,
+            audio_level_applied: None,
+            level_change_voices: None,
+            pass_open_level_cycles: 0,
             selector_seek_charged: false,
             leadin_seek_unparked: false,
             selector_seek_after_read: false,

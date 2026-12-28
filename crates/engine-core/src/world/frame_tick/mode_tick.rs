@@ -166,6 +166,7 @@ impl World {
         self.land_mule_opening_cut();
         self.tick_battle_anim_pass();
         self.close_sideband_summon_pass();
+        self.close_pcsx_selector_pass();
         // The frame this pass opened is priced with its node ticks behind it
         // (`World::close_pass_frame_cost`); under the host's census, once the
         // census has counted this tick (`World::close_pass_after_census`).

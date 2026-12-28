@@ -1255,11 +1255,7 @@ impl World {
             // transfer SM saw on the pass before it.
             let older = st.starts[1];
             st.starts = [Some(now), st.starts[0]];
-            if let Some(vsyncs) = stage_seat.filter(|_| st.summon) {
-                if now - st.seed >= u64::from(vsyncs) {
-                    st.slots_left = 0;
-                }
-            } else if loading {
+            if loading {
                 // The loader has not reached its call of the applier
                 // (`jal 0x801F17F8` at `0x80052750`).
                 st.request = now;
@@ -1304,6 +1300,15 @@ impl World {
                     st.lba += legaia_engine_battle_vm::battle_action::SIDEBAND_SLOT_SECTORS;
                     st.head = st.head.map(|_| st.lba);
                 }
+            }
+            // A film's own stage names the pass it falls on; the walk above
+            // still times the slots, whose sectors the frame cost counts.
+            if let Some(vsyncs) = stage_seat.filter(|_| st.summon) {
+                st.slots_left = if now - st.seed >= u64::from(vsyncs) {
+                    0
+                } else {
+                    st.slots_left.max(1)
+                };
             }
         }
         if st.slots_left == 0 {

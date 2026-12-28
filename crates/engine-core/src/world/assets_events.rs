@@ -328,6 +328,14 @@ impl World {
     /// One pass's store into the live audio level
     /// ([`BattleEvent::RampAudioLevel`](legaia_engine_battle::battle_events::BattleEvent::RampAudioLevel)).
     pub(crate) fn ramp_audio_level(&mut self, pct: u8, by: u8, up: bool) {
+        let rest = self.audio.levels.configured_level;
+        let live = self.battle.audio_level_live.unwrap_or(rest);
+        let bound = rest * i32::from(pct.min(100)) / 100;
+        self.battle.audio_level_live = Some(if up {
+            (live + i32::from(by)).min(bound)
+        } else {
+            (live - i32::from(by)).max(bound)
+        });
         self.pending_battle_events
             .push(legaia_engine_battle::battle_events::BattleEvent::RampAudioLevel { pct, by, up });
     }

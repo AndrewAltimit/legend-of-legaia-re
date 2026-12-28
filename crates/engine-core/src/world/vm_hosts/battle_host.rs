@@ -1029,6 +1029,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     }
 
     fn rest_audio_level(&mut self) {
+        self.world.battle.audio_level_live = None;
         self.world
             .pending_battle_events
             .push(BattleEvent::RestAudioLevel);

@@ -243,7 +243,7 @@ const fn score_tenths(calc: u64) -> u64 {
 /// that keys nothing; `score` holds each blank's calc over a quiet one, in
 /// PCSX-Redux cycles ([`GroundedWorld::blank_score`]), and a blank with no
 /// count takes the score's mean.
-pub fn with_blanks(mut tenths: u64, score: &[Option<u32>; 4]) -> u64 {
+pub fn with_blanks(mut tenths: u64, score: &gc::BlankScore) -> u64 {
     let mut blank = FIRST_VBLANK_TENTHS;
     let mut notes = score.iter();
     while tenths >= blank {
@@ -367,7 +367,7 @@ pub fn rescale(price: u16, u: &DerivedUnits, w: &GroundedWorld) -> u16 {
     // A fitted price holds the handler's mean calc and not the blank's own,
     // so its side of the ratio does too and the notes stay in the answer.
     let mean = GroundedWorld {
-        blank_score: [None; 4],
+        blank_score: [None; gc::SCORED_BLANKS],
         ..w
     };
     let pcsx = u64::from(gc::frame_terms(u, &mean).hblanks()).max(1);
@@ -513,13 +513,14 @@ mod tests {
     /// A burst of ten PCSX-Redux hblanks on the blank a frame reaches.
     #[test]
     fn a_blank_pays_its_own_notes() {
-        let quiet = [Some(0); 4];
-        let burst = [Some(0), Some(21_463), Some(0), Some(0)];
+        let quiet = [Some(0); gc::SCORED_BLANKS];
+        let mut burst = [Some(0); gc::SCORED_BLANKS];
+        burst[1] = Some(21_463);
         assert_eq!(with_blanks(4000, &burst), 4177);
         assert_eq!(with_blanks(4950, &burst), 4950 + 354 + 121);
         assert_eq!(with_blanks(4950, &quiet), 4950 + 354);
         // A blank no host counts takes the score's mean.
-        let mean = with_blanks(4000, &[None; 4]);
+        let mean = with_blanks(4000, &[None; gc::SCORED_BLANKS]);
         assert_eq!(mean, 4177 + VBLANK_SCORE_MEAN_TENTHS);
     }
 

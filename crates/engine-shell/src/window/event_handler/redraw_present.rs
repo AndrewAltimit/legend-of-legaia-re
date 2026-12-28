@@ -3233,6 +3233,9 @@ impl PlayWindowApp {
             .ok()
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
+        if let Some(owned) = legaia_parity::retail_compare::score_voices_of_state(path) {
+            self.session.score_shadow.seat_owned_voices(owned);
+        }
         let world = &mut self.session.host.world;
         // The state's first calc is the vblank behind the recording's first
         // row: the gate pass stands in the state's own frame and the pass

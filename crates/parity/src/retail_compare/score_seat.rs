@@ -180,3 +180,14 @@ pub fn score_blank_cycles_after_state(
     let st = psx_mednafen::SaveState::from_path(sstate).ok()?;
     score_blank_cycles_after(host, st.main_ram().ok()?, ahead)
 }
+
+/// The voices the score owns in a state file's main RAM ([`owned_voices`]),
+/// PCSX-Redux's or Mednafen's: what a level change marks until the replay's
+/// own score has keyed as many.
+pub fn score_voices_of_state(sstate: &std::path::Path) -> Option<u32> {
+    if let Ok(st) = psx_pcsx_redux::SaveState::from_path(sstate) {
+        return Some(owned_voices(st.main_ram()));
+    }
+    let st = psx_mednafen::SaveState::from_path(sstate).ok()?;
+    Some(owned_voices(st.main_ram().ok()?))
+}

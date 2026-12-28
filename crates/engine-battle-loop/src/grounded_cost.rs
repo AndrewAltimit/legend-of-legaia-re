@@ -518,6 +518,20 @@ pub const SELECTOR_SEEK_CYCLES: (u64, u64) = (16_890, 9_533);
 /// REF: FUN_8003D53C, FUN_8003D764
 pub const CLIP_SEEK_ISSUE_CYCLES: u64 = 13_930;
 
+/// What a battle frame pays to apply a changed audio level: the frame-begin
+/// pass `FUN_8001698C` hands the halved level to `FUN_8002614C`, which sets
+/// the volume of each loaded sequence (`FUN_80064890`) and marks every voice
+/// the score owns. The first is the call's own, the second each voice's;
+/// `45` interpreter states with `14`, `20` and `21` voices agree within `24`
+/// cycles.
+///
+/// REF: FUN_8001698C, FUN_8002614C
+pub const LEVEL_CHANGE_CYCLES: (u64, u64) = (1_867, 568);
+
+/// What the first vertical blank behind a level change pays to write one
+/// marked voice.
+pub const LEVEL_CHANGE_BLANK_CYCLES: u32 = 829;
+
 /// One sector of a side-band slot's read as the frame it lands in pays for
 /// it: the data-ready interrupt through the response dispatcher
 /// `FUN_8005DAB0` into the read poller `FUN_8003EF14`, `3771` cycles on the
@@ -686,15 +700,16 @@ pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
 /// the frame. A blank's handler and the frame's own interrupts run with the
 /// CD's masked, so none of their time goes to a poll ([`polled_hblanks`]).
 ///
-/// Read off `483` states of the Seru casts seated in the interpreter, whose
-/// work is retail's own to the cycle: it puts the `114` entries under the
-/// clamp within `4` hblanks at the median and `306` of the `369` longer
-/// frames on retail's vsync count. With the handlers stretched as the work is,
-/// no share does better than `7` and `296`. The enemy casts' films, which had
-/// no part in it, agree.
+/// Read off the `--cd-trace` recordings of two arts, an enemy cast and two
+/// summons. A command's answer is dispatched `4460` cycles behind it and the
+/// callback sends the next `756` or `956` into its own `1480` or `1680`, so a
+/// poll comes round every `5316` cycles whatever the clip. Over their `415`
+/// frames polled from end to end, the blanks' handlers taken whole, `.688`
+/// puts the frame's own work closest on its length to the cycle: `16`
+/// hblanks rms, and each recording's own median between `.687` and `.691`.
 ///
 /// REF: FUN_8003D764, FUN_8005DAB0
-pub const CLIP_POLL_SHARE_MILLI: u64 = 684;
+pub const CLIP_POLL_SHARE_MILLI: u64 = 688;
 
 /// Hblanks into its pass that a party seat's anim commit sends a shout's
 /// `CdlSetloc`, the commit's `"ME"` decode left out: the seats tick in turn.
@@ -711,6 +726,25 @@ pub const SHOUT_READ_HBLANKS: (u32, u32) = (7, 849);
 /// The `CdlReadS` behind that answer, the mode and filter commands between
 /// them: what the clip's window counts from.
 pub const SHOUT_READ_BEHIND_SEEK_HBLANKS: u32 = 7;
+
+/// Hblanks into its pass that a summon module's cue sends its line's
+/// `CdlSetloc`: the module runs in the frame driver, ahead of the seats'
+/// ticks. `15.4` and `15.3` on the `--cd-trace` recordings of two lines.
+pub const SUMMON_LINE_SETLOC_HBLANKS: u32 = 15;
+
+/// Where a summon module's line opens its polls, in hblanks of the cue's
+/// pass: [`SHOUT_READ_HBLANKS`] behind its `CdlSetloc`, by whether the
+/// module's seek arm left the drive on the line's file.
+///
+/// REF: FUN_8003D53C
+pub const fn summon_line_read_hblanks(parked: bool) -> u32 {
+    SUMMON_LINE_SETLOC_HBLANKS
+        + if parked {
+            SHOUT_READ_HBLANKS.0
+        } else {
+            SHOUT_READ_HBLANKS.1
+        }
+}
 
 /// The arts queue builder `FUN_801EED1C` on the pass that seeds a party
 /// member's attack: the call, a group of the bank it opens, an arrow it turns
@@ -774,7 +808,7 @@ pub fn polled_hblanks(
     wait: u32,
     left: u32,
     open_score: u32,
-    score: &[Option<u32>; 4],
+    score: &BlankScore,
 ) -> u16 {
     let share = 1000 - CLIP_POLL_SHARE_MILLI;
     let wait = cycles_of(u64::from(wait));
@@ -816,9 +850,13 @@ pub fn polled_hblanks(
             VBLANK_IRQ_CYCLES.0
         } else {
             VBLANK_IRQ_CYCLES.1
-        } - VBLANK_SCORE_MEAN_CYCLES;
-        let calc = score.get(n as usize).copied().flatten().unwrap_or(0);
-        wall = at.max(wall) + handler + u64::from(calc);
+        };
+        // A blank with no count keeps the handler's mean.
+        let handler = match score.get(n as usize).copied().flatten() {
+            Some(calc) => handler - VBLANK_SCORE_MEAN_CYCLES + u64::from(calc),
+            None => handler,
+        };
+        wall = at.max(wall) + handler;
     }
     dc::hblanks(wall).min(u64::from(u16::MAX)) as u16
 }
@@ -844,10 +882,17 @@ const fn cycles_of(hblanks: u64) -> u64 {
 /// calcs are known ([`GroundedWorld::blank_score`]) pays those in its place.
 pub const VBLANK_SCORE_MEAN_CYCLES: u64 = 1_937;
 
+/// The vertical blanks past its own a frame can carry a score count for. A
+/// full party's frame under a clip's polls runs eleven or twelve vsyncs.
+pub const SCORED_BLANKS: usize = 16;
+/// The score's calc of each blank a frame can reach, in cycles over a quiet
+/// one ([`GroundedWorld::blank_score`]).
+pub type BlankScore = [Option<u32>; SCORED_BLANKS];
+
 /// `work` cycles with the interrupts the frame takes: its own, and a blank's
 /// each time the running total reaches one.
 pub fn with_interrupts(work: u64) -> u64 {
-    with_scored_interrupts(work, 0, &[None; 4])
+    with_scored_interrupts(work, 0, &[None; SCORED_BLANKS])
 }
 
 /// [`with_interrupts`] with the score's calc of each blank the frame can
@@ -867,7 +912,7 @@ pub fn with_interrupts(work: u64) -> u64 {
 /// wait), so the blanks after it land `open` cycles earlier in the window.
 ///
 /// REF: FUN_80062F98, FUN_80016B6C, FUN_8005FB84
-pub fn with_scored_interrupts(work: u64, open: u32, score: &[Option<u32>; 4]) -> u64 {
+pub fn with_scored_interrupts(work: u64, open: u32, score: &BlankScore) -> u64 {
     let mut total = work + FRAME_IRQ_CYCLES;
     let mut n = 0;
     loop {
@@ -1007,7 +1052,7 @@ pub struct GroundedWorld {
     /// The score calc of each vertical blank the frame can reach, in cycles
     /// over a quiet one, where the host hands the counts over
     /// ([`with_scored_interrupts`]).
-    pub blank_score: [Option<u32>; 4],
+    pub blank_score: BlankScore,
     /// The same for the vertical blank the frame opened on, `0` where no
     /// count was handed over: it brings the frame's own blanks forward.
     pub open_score: u32,
@@ -1356,32 +1401,43 @@ mod tests {
             irq: 0,
         };
         let open = of(600);
-        let at = |wait, left| polled_hblanks(open, wait, left, 0, &[None; 4]);
+        let at = |wait, left| polled_hblanks(open, wait, left, 0, &[None; SCORED_BLANKS]);
         let bare = at(0, 0);
-        assert!((622..625).contains(&bare), "{bare}");
+        assert!((624..627).contains(&bare), "{bare}");
         let full = at(0, 10_000);
-        assert!((1974..1982).contains(&full), "{full}");
+        assert!((2009..2013).contains(&full), "{full}");
         let half = at(0, 1000);
         assert!(bare < half && half < full, "{half}");
-        // `1000` hblanks of polls hold three handlers and run `305` of work
-        // in the rest, and leave some `295`, which a fourth stretches.
-        assert!((1303..1320).contains(&half), "{half}");
+        // `1000` hblanks of polls hold three handlers and run `300` of work
+        // in the rest, and leave some `300`, which two more lengthen.
+        assert!((1323..1328).contains(&half), "{half}");
         // Work that ends ahead of the first blank pays for none.
-        let short = polled_hblanks(of(63), 0, 10_000, 0, &[None; 4]);
-        assert!((198..201).contains(&short), "{short}");
+        let short = polled_hblanks(of(63), 0, 10_000, 0, &[None; SCORED_BLANKS]);
+        assert!((201..204).contains(&short), "{short}");
+        // Every blank a long frame reaches pays for its own calc, and one
+        // with no count for the mean.
+        let mut late = [Some(0); SCORED_BLANKS];
+        let quiet = polled_hblanks(open, 0, 10_000, 0, &late);
+        assert!((full - quiet).abs_diff(7) <= 1, "{full} {quiet}");
+        late[6] = Some(cycles_of(20) as u32);
+        assert!(polled_hblanks(open, 0, 10_000, 0, &late).abs_diff(quiet + 20) <= 1);
         // A frame's own interrupts are not stretched either.
         let kept = OpenCycles {
             irq: cycles_of(8),
             ..of(63)
         };
-        assert_eq!(polled_hblanks(kept, 0, 10_000, 0, &[None; 4]), short + 8);
+        assert_eq!(
+            polled_hblanks(kept, 0, 10_000, 0, &[None; SCORED_BLANKS]),
+            short + 8
+        );
         assert_eq!(at(700, 10_000), bare, "done ahead of the polls");
-        let mut loud = [Some(0); 4];
+        let mut loud = [Some(0); SCORED_BLANKS];
         loud[0] = Some(21_463);
-        assert_eq!(polled_hblanks(open, 0, 0, 0, &loud), bare + 10);
+        let hushed = polled_hblanks(open, 0, 0, 0, &[Some(0); SCORED_BLANKS]);
+        assert_eq!(polled_hblanks(open, 0, 0, 0, &loud), hushed + 10);
         // Under the polls the same calc lasts what it lasts without them: no
         // poll is answered inside the handler.
-        assert_eq!(polled_hblanks(open, 0, 10_000, 0, &loud), full + 10);
+        assert_eq!(polled_hblanks(open, 0, 10_000, 0, &loud), quiet + 10);
     }
 
     /// Each leaf's shortest paths, as `--mode primhist` reads them.
@@ -1575,17 +1631,18 @@ mod tests {
         let one = cycles_of(300);
         let mean = Some(VBLANK_SCORE_MEAN_CYCLES as u32);
         assert_eq!(
-            with_scored_interrupts(one, 0, &[mean; 4]),
+            with_scored_interrupts(one, 0, &[mean; SCORED_BLANKS]),
             with_interrupts(one)
         );
         assert_eq!(
-            with_scored_interrupts(one, 0, &[Some(0); 4]),
+            with_scored_interrupts(one, 0, &[Some(0); SCORED_BLANKS]),
             with_interrupts(one) - VBLANK_SCORE_MEAN_CYCLES
         );
         // Ten hblanks short of the second blank with a quiet first one, and
         // a sixteen-hblank burst on it: the second blank's handler lands too.
         let near = cycles_of(VBLANK_HBLANKS.1 - 10) - FRAME_IRQ_CYCLES - VBLANK_IRQ_CYCLES.0;
-        let burst = [Some(cycles_of(16) as u32), None, None, None];
+        let mut burst = [None; SCORED_BLANKS];
+        burst[0] = Some(cycles_of(16) as u32);
         assert_eq!(
             with_scored_interrupts(near, 0, &burst),
             with_interrupts(near) - VBLANK_SCORE_MEAN_CYCLES + cycles_of(16) + VBLANK_IRQ_CYCLES.1
@@ -1596,7 +1653,7 @@ mod tests {
     /// few hblanks short of a blank reaches it.
     #[test]
     fn a_burst_on_the_opening_blank_brings_the_next_one_forward() {
-        let quiet = [Some(0); 4];
+        let quiet = [Some(0); SCORED_BLANKS];
         let near = cycles_of(VBLANK_HBLANKS.1 - 4) - FRAME_IRQ_CYCLES - VBLANK_IRQ_CYCLES.0
             + VBLANK_SCORE_MEAN_CYCLES;
         let at = |hblanks: u64| with_scored_interrupts(near, cycles_of(hblanks) as u32, &quiet);

@@ -296,6 +296,16 @@ pub fn table_prim_cycles(quad: bool, cued: bool, kept: [bool; 4]) -> u32 {
     load + clip + emit
 }
 
+/// What a fan triangle of [`table_prim_cycles`] saves where its depth keeps
+/// it out of the ordering table: `FUN_80027C6C` runs `AVSZ3` over the
+/// triangle and leaves ahead of the packet's link with `OTZ` at or under the
+/// near floor or at `0x4000` and up (`0x80027E50`, `0x80027E58`). On the
+/// interpreter a cued fan's spans read `270` and `191` for a triangle, `504`,
+/// `425` and `346` for a quad.
+///
+/// REF: FUN_80027C6C
+pub const TABLE_FAN_UNLINKED_CYCLES: u32 = 79;
+
 /// An object of the shatter renderer in a fight, outside its primitives: the
 /// prologue, each primitive group, and the scale a shrinking word takes there.
 ///

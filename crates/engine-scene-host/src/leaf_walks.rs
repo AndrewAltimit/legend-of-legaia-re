@@ -87,10 +87,49 @@ pub(crate) fn table_object(
         cycles += if nclip([at(0).0, at(1).0, at(2).0]) < 0 {
             dc::TABLE_CULLED_CYCLES
         } else {
+            // The packet's corners run in a Z; the clip walks the ring.
+            let ring = if p.quad { [0, 1, 3, 2] } else { [0, 1, 2, 0] };
+            let ring: [(i32, bool); 4] = ring.map(|i| (at(i).0.2, at(i).1));
             dc::table_prim_cycles(p.quad, p.cued(), kept)
+                - dc::TABLE_FAN_UNLINKED_CYCLES * unlinked_fan(&ring[..n])
         };
     }
     units.table_walk_cycles += cycles;
+}
+
+/// How many triangles of the fan `FUN_80027C6C` draws over a clipped ring
+/// miss the depth window: `ring` is each corner's `SZ` and whether the slab
+/// keeps it. A corner the clip cuts in stands midway along its edge here,
+/// where retail puts it on the bound.
+///
+/// REF: FUN_80027F00, FUN_80027C6C
+fn unlinked_fan(ring: &[(i32, bool)]) -> u32 {
+    let sz = |z: i32| z.clamp(0, 0xFFFF);
+    let mut out = [0i32; 8];
+    let mut len = 0;
+    for (i, &(z, kept)) in ring.iter().enumerate() {
+        let (next, next_kept) = ring[(i + 1) % ring.len()];
+        if kept {
+            out[len] = sz(z);
+            len += 1;
+        }
+        if kept != next_kept {
+            out[len] = (sz(z) + sz(next)) / 2;
+            len += 1;
+        }
+    }
+    (2..len)
+        .filter(|&i| !fan_in_depth_window([out[0], out[i - 1], out[i]]))
+        .count() as u32
+}
+
+/// `AVSZ3` under the GTE's resting `ZSF3` against the near floor in scratch
+/// `0x1F80037E` and the far bound (`slt` at `0x80027E4C`, `slti` at
+/// `0x80027E54`).
+fn fan_in_depth_window(sz: [i32; 3]) -> bool {
+    let sum: i64 = sz.iter().map(|&z| i64::from(z)).sum();
+    let otz = (legaia_render_kernels::shatter::SHATTER_ZSF3 * sum) >> 12;
+    otz > i64::from(legaia_render_kernels::prim_near_reject::NEAR_OTZ) && otz < 0x4000
 }
 
 /// The table renderer over a built node's one object of `quads` quads, each
@@ -179,4 +218,25 @@ pub(crate) fn shatter_node(quads: u32, units: &mut DerivedUnits) {
     };
     units.shatter_path_cycles +=
         shatter_object_cycles(1, false) + quads * dc::shatter_prim_cycles(true, &[on, on]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fan's triangles by depth: in the window, at the near floor
+    /// (`OTZ` `0x10`, a mean `SZ` of `64`), and a quad with one corner cut.
+    #[test]
+    fn a_fan_links_inside_the_depth_window() {
+        let ring = |z: [i32; 4]| z.map(|z| (z, true));
+        assert_eq!(unlinked_fan(&ring([900; 4])), 0);
+        assert_eq!(unlinked_fan(&ring([0; 4])), 2);
+        assert_eq!(unlinked_fan(&ring([64, 64, 64, 900])), 1);
+        assert_eq!(unlinked_fan(&ring([900; 4])[..3]), 0);
+        assert_eq!(unlinked_fan(&[(0, false); 4]), 0);
+        // One corner out: two crossings, five corners, three triangles.
+        let mut cut = ring([0; 4]);
+        cut[2].1 = false;
+        assert_eq!(unlinked_fan(&cut), 3);
+    }
 }

@@ -73,7 +73,9 @@ pub mod resident_disc;
 mod retail_obs;
 mod save_flags;
 mod score_seat;
-pub use score_seat::{score_blank_cycles_after, score_blank_cycles_after_state};
+pub use score_seat::{
+    score_blank_cycles_after, score_blank_cycles_after_state, score_voices_of_state,
+};
 mod cycler_trace;
 mod scripted_seats;
 mod sheet_cell;

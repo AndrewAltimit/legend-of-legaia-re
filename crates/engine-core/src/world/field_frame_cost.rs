@@ -1276,6 +1276,10 @@ pub const BGM_REATTACH_CYCLES: u32 = 22_879;
 /// `P2[2]`'s replay (see [`World::note_field_bgm_replayed`]).
 pub const BGM_REPLAY_CYCLES: u32 = 25_066;
 
+/// The score calc's cycles over a quiet vblank for each vblank a battle
+/// frame can reach ([`World::note_score_blank_cycles`]).
+pub type ScoreBlanks = [u32; super::SCORED_BLANKS];
+
 impl World {
     /// A CD data read streams sectors this frame: the BGM swap poller's
     /// payload read (stage `3`, [`BgmSwapPoller::reading`]). Each sector
@@ -1865,7 +1869,7 @@ impl World {
     }
 
     /// The score calc's cycles over a quiet vblank for the vblank that opens
-    /// the vsync about to tick and the three behind it
+    /// the vsync about to tick and the ones behind it
     /// ([`super::field_frame_units::score_vblank_cycles`]). A host whose
     /// sequencer runs ahead of the world hands them over once a vsync beside
     /// [`Self::note_score_vsync`] (`ScoreShadow::blank_cycles`); the battle
@@ -1874,7 +1878,7 @@ impl World {
     /// is priced as it opens.
     ///
     /// REF: FUN_80062F98
-    pub fn note_score_blank_cycles(&mut self, cycles: [u32; 4]) {
+    pub fn note_score_blank_cycles(&mut self, cycles: super::ScoreBlanks) {
         self.score_blanks_pending = Some(cycles);
     }
 
@@ -1882,7 +1886,7 @@ impl World {
     /// world tick `tick` (`World::score_tick`), where a
     /// host handed it over.
     pub(in crate::world) fn score_blank_cycles_at(&self, tick: u64) -> Option<u32> {
-        let at = |base: u64, c: &[u32; 4]| {
+        let at = |base: u64, c: &super::ScoreBlanks| {
             tick.checked_sub(base)
                 .and_then(|i| c.get(usize::try_from(i).ok()?).copied())
         };

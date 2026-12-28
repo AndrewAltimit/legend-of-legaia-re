@@ -84,7 +84,7 @@ pub struct ScoreShadow {
 }
 
 /// Vblanks the shadow's sequencer runs ahead of the world.
-const AHEAD: usize = 3;
+const AHEAD: usize = legaia_engine_core::world::SCORED_BLANKS - 1;
 
 /// Where the shadow's own SPU keeps a track's samples: all of sound RAM past
 /// the capture buffers.
@@ -300,14 +300,14 @@ impl ScoreShadow {
     }
 
     /// The score calc's cycles over a quiet vblank for the vblank the last
-    /// [`Self::step`] counted and the three behind it
+    /// [`Self::step`] counted and the [`AHEAD`] behind it
     /// (`field_frame_units::score_vblank_cycles`, `World::note_score_blank_cycles`):
     /// each one's own note-ons and events, and the flush of the tones the
     /// vblank before it keyed. A score that is paused, stopped or replayed
     /// from a stop reads quiet.
-    pub fn blank_cycles(&self) -> [u32; 4] {
+    pub fn blank_cycles(&self) -> legaia_engine_core::world::ScoreBlanks {
         use legaia_engine_core::world::field_frame_units::score_vblank_cycles;
-        let mut out = [0; 4];
+        let mut out = [0; AHEAD + 1];
         let mut flushed = self.keyed[1];
         let calcs = std::iter::once((self.last, self.events))
             .chain(self.ahead.iter().map(|&(n, ev, _)| (n, ev)));
@@ -330,6 +330,12 @@ impl ScoreShadow {
     /// on retail; the shadow does not see those, two to four a scene.
     pub fn voices(&self) -> u32 {
         self.owned.count_ones()
+    }
+
+    /// Add `owned` to the voices a score has keyed: what a retail state's
+    /// records held before the replay's score ran. A harness seat.
+    pub fn seat_owned_voices(&mut self, owned: u32) {
+        self.owned |= owned;
     }
 
     /// The track the shadow plays.

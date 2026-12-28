@@ -8,7 +8,9 @@ impl<S: AudioSink> BootSession<S> {
     /// The seated score's calcs for the vblank that opens the next world
     /// tick and the three behind it ([`Self::score_blank_seat`]): `None`
     /// with no seat, `Some(None)` where the next tick lies outside it.
-    pub fn score_blank_seat_cycles(&self) -> Option<Option<[u32; 4]>> {
+    pub fn score_blank_seat_cycles(
+        &self,
+    ) -> Option<Option<legaia_engine_core::world::ScoreBlanks>> {
         let (first, calcs) = self.score_blank_seat.as_ref()?;
         let next = self.host.world.score_tick + 1;
         let at = |j: u64| {
@@ -16,14 +18,7 @@ impl<S: AudioSink> BootSession<S> {
                 .checked_sub(*first)
                 .and_then(|i| calcs.get(usize::try_from(i).ok()?).copied())
         };
-        Some(at(0).map(|c0| {
-            [
-                c0,
-                at(1).unwrap_or(0),
-                at(2).unwrap_or(0),
-                at(3).unwrap_or(0),
-            ]
-        }))
+        Some(at(0).map(|_| std::array::from_fn(|j| at(j as u64).unwrap_or(0))))
     }
 
     /// The controller rumble the frame's last tick left

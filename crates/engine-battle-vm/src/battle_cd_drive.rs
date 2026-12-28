@@ -411,6 +411,77 @@ pub fn seek_vsyncs(from: u32, to: u32) -> u32 {
     v as u32 + LOGICAL_SEEK_VSYNCS
 }
 
+/// CPU cycles from a `CdlSeekL` to its answer on PCSX-Redux where the head
+/// stands on another sector, whatever the distance: `1_811_513` and
+/// `1_811_524` on two summons' recordings (`cast-sequence.py --cd-trace`),
+/// the `CdlSetmode` that waits on it read as the end.
+pub const PCSX_SEEK_ANSWER_CYCLES: u64 = 1_811_520;
+
+/// The same where the head stands on the sector already: `6_175`.
+pub const PCSX_PARKED_SEEK_CYCLES: u64 = 6_175;
+
+/// CPU cycles from a `CdlSeekL` to the library sending the next command, which
+/// `CdControl` holds until the drive has answered: `1_817_573` and
+/// `1_817_662` on Horn's and Mule's recordings.
+pub const PCSX_SEEK_HOLD_CYCLES: u64 = 1_817_600;
+
+/// CPU cycles into its pass that a summon module's arm reaches the drive: its
+/// `FUN_8003F2B8(1)` poll, or the `CdlSetloc` of its seek (`7.3` to `8.3`
+/// hblanks on seven recordings, `13.5` on an eighth).
+pub const PCSX_MODULE_COMMAND_CYCLES: u64 = 17_000;
+
+/// CPU cycles from that `CdlSetloc` to the arm's `CdlSeekL`.
+pub const PCSX_MODULE_SEEK_ISSUE_CYCLES: u64 = 11_800;
+
+/// CPU cycles into its pass that the battle seek-ahead selector sends its
+/// `CdlSeekL` (`FUN_8004DA00`, behind the modules): `24.6` to `28.3` hblanks
+/// on eight recordings.
+pub const PCSX_SELECTOR_SEEK_CYCLES: u64 = 56_000;
+
+/// The last `CdlSeekL` of a cast on PCSX-Redux, timed in CPU cycles.
+///
+/// REF: FUN_8003EAE4, FUN_8003F2B8, FUN_8004DA00
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PcsxSeek {
+    /// The sector it stands the head on.
+    pub lba: u32,
+    /// When it went out, in cycles of the world's vsync clock.
+    pub sent: u64,
+    /// Whether the head stood there already.
+    pub parked: bool,
+}
+
+impl PcsxSeek {
+    /// A seek sent at `at` behind `last`.
+    pub fn sent(last: Option<Self>, lba: u32, at: u64) -> Self {
+        Self {
+            lba,
+            sent: at,
+            parked: last.is_some_and(|s| s.lba == lba),
+        }
+    }
+
+    /// `CdSync(1)` at `now`: the seek still runs.
+    pub fn busy(&self, now: u64) -> bool {
+        let takes = if self.parked {
+            PCSX_PARKED_SEEK_CYCLES
+        } else {
+            PCSX_SEEK_ANSWER_CYCLES
+        };
+        now < self.sent + takes
+    }
+
+    /// Cycles a command issued at `now` waits for this seek.
+    pub fn holds(&self, now: u64) -> u64 {
+        let takes = if self.parked {
+            PCSX_PARKED_SEEK_CYCLES
+        } else {
+            PCSX_SEEK_HOLD_CYCLES
+        };
+        (self.sent + takes).saturating_sub(now)
+    }
+}
+
 /// The drive as a cast sees it: where the head is bound and how many vsyncs
 /// the commands already issued still take. A seek issued while one runs
 /// starts when it ends (the module's `CdlSetloc` waits on the drive).
@@ -492,6 +563,28 @@ impl CdDrive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Horn's module seeks on the pass behind the selector's and Mule's two
+    /// vsyncs behind it: their recordings hold the `CdlSetloc` for `592.2` and
+    /// `339.1` hblanks, and the poll after them finds the drive done.
+    #[test]
+    fn a_seek_holds_the_command_behind_it() {
+        let hb = |cycles: u64| cycles as f64 / 2146.3;
+        let selector = PcsxSeek::sent(None, 1, PCSX_SELECTOR_SEEK_CYCLES);
+        for (vsyncs, recorded) in [(1u64, 592.2), (2, 339.1)] {
+            let at = vsyncs * PCSX_VSYNC_CYCLES + PCSX_MODULE_COMMAND_CYCLES;
+            let held = selector.holds(at);
+            assert!((hb(held) - recorded).abs() < 11.0, "{}", hb(held));
+            let own = PcsxSeek::sent(Some(selector), 2, at + held);
+            assert!(own.busy(at + held + 3 * PCSX_VSYNC_CYCLES));
+            assert!(!own.busy(at + held + 4 * PCSX_VSYNC_CYCLES));
+        }
+        // Five vsyncs on, nothing is left to wait for; a seek to the sector
+        // the head stands on answers at once.
+        assert_eq!(selector.holds(5 * PCSX_VSYNC_CYCLES), 0);
+        let same = PcsxSeek::sent(Some(selector), 1, 5 * PCSX_VSYNC_CYCLES);
+        assert!(same.parked && !same.busy(6 * PCSX_VSYNC_CYCLES));
+    }
 
     /// Frame-stepped Mednafen reads, command to the pause's end:
     /// `rim_elm_gimard_seru_capture_after`'s results and return (the first

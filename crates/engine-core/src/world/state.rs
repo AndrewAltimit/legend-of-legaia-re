@@ -197,10 +197,10 @@ pub struct World {
     /// The score calc's cycles over a quiet vblank for the vblank that opens
     /// the vsync about to tick and the three after it
     /// (`World::note_score_blank_cycles`), taken as the tick starts.
-    pub score_blanks_pending: Option<[u32; 4]>,
+    pub score_blanks_pending: Option<super::ScoreBlanks>,
     /// [`Self::score_blanks_pending`] as the tick in progress took it, with
     /// the [`Self::score_tick`] its first entry's vblank opened.
-    pub score_blanks: Option<(u64, [u32; 4])>,
+    pub score_blanks: Option<(u64, super::ScoreBlanks)>,
     /// The score calc's cycles for the channel volume / pan changes and
     /// pitch bends of the vblank that opens the next vsync
     /// (`World::note_score_vsync_events`), taken as the tick starts.

@@ -63,6 +63,8 @@ impl World {
             ..cd::CdDrive::at(cd::SIDE_BAND_LBA)
         };
         self.casting.selector_seek = None;
+        self.casting.pcsx_seek = None;
+        self.casting.drive_hold_cycles = 0;
         let body = legaia_engine_cast::cast_module_ticks::capture_tick_body(
             self.cast_module_for(spell_id).unwrap_or(0),
             spell_id,
@@ -102,6 +104,9 @@ impl World {
 
     fn drive_vsync(&mut self) {
         self.casting.drive.tick();
+        if self.pcsx_cast_drive() {
+            return;
+        }
         let invoking = self.battle_ctx.action_state
             == legaia_engine_battle_vm::battle_action::ActionState::SummonInvoke.as_byte();
         if !invoking
@@ -110,6 +115,93 @@ impl World {
         {
             self.casting.drive.seek(lba);
         }
+    }
+
+    /// Whether the cast's drive is PCSX-Redux's, timed in its own cycles
+    /// ([`legaia_engine_battle_vm::battle_cd_drive::PcsxSeek`]). A module
+    /// stepped without the world's tick has no pass clock to time one on.
+    fn pcsx_cast_drive(&self) -> bool {
+        self.toggles.battle_pcsx_cast_drive
+            && self.casting.drive_vsync_done
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.casting.drive_arms.is_some()
+    }
+
+    /// CPU cycles of PCSX-Redux's vsync clock at `offset` into the running
+    /// battle pass.
+    fn pcsx_pass_cycles(&self, offset: u64) -> u64 {
+        let opened = self.battle.frame_start_ticks[0].unwrap_or(self.clock.display_frames);
+        // The handler of the blank a pass opens on holds its start back.
+        let held = u64::from(self.battle.pass_open_score_cycles)
+            + u64::from(self.battle.pass_open_level_cycles);
+        opened * legaia_engine_battle_vm::battle_cd_drive::PCSX_VSYNC_CYCLES + held + offset
+    }
+
+    /// The seek-ahead selector's turn at the end of a pass on PCSX-Redux's
+    /// drive: `FUN_8004DA00` runs behind the side-band applier, so its seek
+    /// goes out on the pass whose applier drops the stage, and a module's seek
+    /// on the next pass finds it running.
+    ///
+    /// REF: FUN_8004DA00
+    pub(in crate::world) fn close_pcsx_selector_pass(&mut self) {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if self.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || self.casting.selector_seek.is_none()
+            || self.battle_ctx.menu_open != 0
+            || self.battle_ctx.action_state
+                == legaia_engine_battle_vm::battle_action::ActionState::SummonInvoke.as_byte()
+            || !self.pcsx_cast_drive()
+            || !self.battle_sm_pass_due_next_tick()
+        {
+            return;
+        }
+        if let Some(lba) = self.casting.selector_seek.take() {
+            let at = self.pcsx_pass_cycles(cd::PCSX_SELECTOR_SEEK_CYCLES);
+            self.casting.pcsx_seek = Some(cd::PcsxSeek::sent(self.casting.pcsx_seek, lba, at));
+            self.casting.drive.lba = lba;
+            if self.battle.selector_seek_cycles == 0 {
+                self.battle.selector_seek_cycles =
+                    legaia_engine_battle_loop::grounded_cost::SELECTOR_SEEK_CYCLES.0;
+                // The selector's own step arms on the next vsync, and this is
+                // the pass that pays (`World::tick_voice_seek_selector`).
+                self.battle.selector_seek_charged = true;
+            }
+        }
+    }
+
+    /// A module's seek to `lba` goes out. On PCSX-Redux's drive its
+    /// `CdlSetloc` holds the pass until the seek before it has answered.
+    ///
+    /// REF: FUN_8003EAE4
+    fn send_module_seek(&mut self, lba: u32) {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if !self.pcsx_cast_drive() {
+            self.casting.drive.seek_when_ready(lba);
+            return;
+        }
+        let at = self.pcsx_pass_cycles(cd::PCSX_MODULE_COMMAND_CYCLES);
+        let held = self.casting.pcsx_seek.map_or(0, |s| s.holds(at));
+        self.casting.drive_hold_cycles += held;
+        // The same three commands a clip's player sends.
+        self.battle.clip_issue_cycles +=
+            legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
+        self.casting.pcsx_seek = Some(cd::PcsxSeek::sent(
+            self.casting.pcsx_seek,
+            lba,
+            at + held + cd::PCSX_MODULE_SEEK_ISSUE_CYCLES,
+        ));
+        self.casting.drive.lba = lba;
+    }
+
+    /// The poll arm's `FUN_8003F2B8(1)`.
+    fn module_drive_poll_busy(&self) -> bool {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if !self.pcsx_cast_drive() {
+            return self.casting.drive.poll_busy();
+        }
+        let now = self.pcsx_pass_cycles(cd::PCSX_MODULE_COMMAND_CYCLES);
+        self.casting.pcsx_seek.is_some_and(|s| s.busy(now))
     }
 
     /// The module's pass on `arm` with its drive: the seek arm polls the
@@ -134,7 +226,7 @@ impl World {
             && self.module_seek_ready()
             && let Some(lba) = legaia_engine_battle_vm::battle_cd_drive::clip_lba(a.slot)
         {
-            self.casting.drive.seek_when_ready(lba);
+            self.send_module_seek(lba);
             self.casting.drive_arms = Some((a, true));
         }
     }
@@ -161,7 +253,7 @@ impl World {
             && self.module_seek_on_arm_exit()
             && let Some(lba) = legaia_engine_battle_vm::battle_cd_drive::clip_lba(a.slot)
         {
-            self.casting.drive.seek_when_ready(lba);
+            self.send_module_seek(lba);
             self.casting.drive_arms = Some((a, true));
         }
     }
@@ -171,7 +263,7 @@ impl World {
     fn module_seek_ready(&self) -> bool {
         self.battle_ctx.menu_open == 0
             && self.casting.selector_seek.is_none()
-            && self.casting.drive.ready()
+            && (self.pcsx_cast_drive() || self.casting.drive.ready())
     }
 
     /// Whether retail's game loop is held inside the seek arm's `CdlSetloc`
@@ -184,6 +276,7 @@ impl World {
         self.mode == legaia_engine_mode::mode::SceneMode::Battle
             && self.casting.drive_ticked_at + 1 >= self.clock.display_frames
             && self.battle_ctx.menu_open == 0
+            && !self.pcsx_cast_drive()
             && self.casting.drive_arms.is_some_and(|(a, issued)| {
                 !issued
                     && self.casting.module_phase == a.seek_arm
@@ -229,7 +322,7 @@ impl World {
             return false;
         };
         (arm == a.seek_arm && !issued && !self.module_seek_on_arm_exit())
-            || (arm == a.poll_arm && issued && self.casting.drive.poll_busy())
+            || (arm == a.poll_arm && issued && self.module_drive_poll_busy())
     }
 
     /// The module's pass on `arm` makes the head cue's call once `arm` has
@@ -426,7 +519,8 @@ impl World {
             if self.casting.drive_arms.is_some() && self.battle.summon_own_cost {
                 // The clip's own span: the busy word holds the read tail by
                 // now.
-                self.time_summon_line(req.duration_sectors.min(u16::MAX as u32) as u16);
+                let span = req.duration_sectors.min(u16::MAX as u32) as u16;
+                self.time_summon_line(req.clip_slot, span);
             }
             self.audio
                 .battle_xa_cues
