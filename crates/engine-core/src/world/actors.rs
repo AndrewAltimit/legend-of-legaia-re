@@ -475,13 +475,8 @@ impl World {
     /// actor tick. The `4C 40` scale tweens land in the context's `+0x72`,
     /// the render scale both hosts draw the NPC at.
     pub(crate) fn tick_npc_heading_ramps(&mut self) {
-        // The ops install held (`RampScheduler::install_held`), as this runs
-        // after the scripts; a tick between two game frames releases them.
         let speed = self.ramp_pool_step();
         if speed == 0 {
-            self.npcs.face_ramps.release_held();
-            self.npcs.slot_ramps.release_held();
-            self.npcs.heading_ramps.release_held();
             return;
         }
         if self.npcs.face_ramps.active() != 0 {
@@ -538,23 +533,37 @@ impl World {
     /// Every port of that one pool steps by it (the rumble words, the NPC and
     /// player angle / scale / height tweens, the look angles, the object
     /// tweens and tints, the floor-ladder rungs, the camera offsets, the
-    /// field ripple); a script's install takes no step on its own frame
-    /// (`RampScheduler::install_held`).
+    /// field ripple). [`Self::tick_ramp_pool`] runs ahead of the scripts, so a
+    /// script's install takes no step on its own frame.
     ///
     /// REF: FUN_80036D80, FUN_8002519C
     pub(crate) fn ramp_pool_step(&self) -> u8 {
         self.clock.script_frame_delta().min(u16::from(u8::MAX)) as u8
     }
 
+    /// One visit of the ramp ticker to the tweens a script starts on an
+    /// actor: the player's, the placements', the look angles, the placed
+    /// objects' and the character tints.
+    ///
+    /// The ticker stands on list `0` behind the player's node, so a visit
+    /// comes after his tick (his Y shows the `+0x8E` of the frame before) and
+    /// ahead of every record: a tween a script installs takes no step on that
+    /// frame, and its start value is the word this visit just stored. `doman`
+    /// `P2[1]` restarts the player's height tween from `72` on the frame the
+    /// running one leaves `74` behind.
+    ///
+    /// REF: FUN_80036D80, FUN_8002519C, FUN_8003C5F0
+    pub(crate) fn tick_ramp_pool(&mut self) {
+        self.tick_player_scale_ramp();
+        self.tick_npc_heading_ramps();
+        self.npcs.looks.tick(self.ramp_pool_step());
+        self.tick_object_ramps();
+        self.tick_actor_tints();
+    }
+
     pub(crate) fn tick_player_scale_ramp(&mut self) {
-        // The pool's step; the op installs held
-        // (`RampScheduler::install_held`), as this runs after the scripts. A
-        // tick between two game frames releases the held installs: they
-        // step on the next frame's visit.
         let speed = self.ramp_pool_step();
         if speed == 0 {
-            self.locomotion.player_slot_ramps.release_held();
-            self.locomotion.player_scale_ramps.release_held();
             return;
         }
         if self.locomotion.player_slot_ramps.active() != 0 {

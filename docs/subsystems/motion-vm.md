@@ -1080,17 +1080,20 @@ films' player heights. A cycle-stamped recording of `noaru`
 `P2[31]` shows the order itself: on each of its `C3 12 07 ..` face tweens the
 actor walk enters the ticker (`ra 0x800252BC`) and then, inside the same
 walk, the record's op enters the installer (`ra 0x801DF7A4`), and the ticker
-next runs on the following game frame. A port whose scheduler ticks after the
-scripts in one world tick installs through `RampScheduler::install_held`,
-which passes the slot over on the next tick (the player's tweens, the NPCs'
-`4C 48` heading, `43 07` face and slot tweens, the look angles). A tick between two game frames releases it instead
-(`RampScheduler::release_held`), so an install from a runner whose passes
-fall a vsync off the pool's, such as the touched record's inline runner,
-steps on the next frame's visit too. A port that
-ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
-plainly and gets the same frame without this. A tween's length in vsyncs is the same
+next runs on the following game frame. The port ticks the script-started tweens
+ahead of the scripts too (`World::tick_ramp_pool`), so an install needs no
+special case, and a tween's start value is the word the ticker has just
+stored: `doman`'s `P2[1]` restarts the player's height from `72` on the frame
+its running tween leaves `74` behind. A tween's length in vsyncs is the same
 either way. The shared clock makes its values change on game frames, as in retail, and
 not on the vsyncs between them.
+
+**Two tweens on one word.** The installer looks for a free slot and never for
+one that already drives the destination, so an older tween stays in the pool
+beside a newer one. The ticker visits them in install order and the newer value
+shows. When the newer tween ends first, the older one shows again: in the
+`doman` lift film the player's height goes back from `-42` to the `-39`, `-37`
+and `-35` of the tween before it.
 
 #### `FUN_80037018` is not a slot of this pool
 

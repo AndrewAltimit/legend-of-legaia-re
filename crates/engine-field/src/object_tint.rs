@@ -19,6 +19,8 @@ pub enum ObjectRampSlot {
     Pitch24,
     /// `+0x28` - the Z Euler angle (`4C 44`).
     Roll28,
+    /// `+0x26` - the heading (`4C 48`).
+    Heading26,
     /// `+0x72` - the render scale (`4C 40`).
     Scale72,
     /// `+0x6A` - the clip rate (`4C 41`).

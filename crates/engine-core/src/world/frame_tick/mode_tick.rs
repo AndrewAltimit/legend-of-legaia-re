@@ -1118,6 +1118,9 @@ impl World {
                 if !self.battle_intro_owns_frame() {
                     self.tick_field_player_anim();
                 }
+                // The property ramps: a list-0 node behind the player's, ahead
+                // of every script.
+                self.tick_ramp_pool();
                 // A committed battle suspends every field script context
                 // until the fight returns (`Self::field_scripts_held_for_battle`).
                 let scripts_held = self.field_scripts_held_for_battle();
@@ -1214,11 +1217,6 @@ impl World {
                 // per-tick store of the idle clip base lands after the settle
                 // has read the base.
                 self.tick_field_system_channel_clip_reset();
-                // The player's scale / tilt ramps, the NPC heading ramps and
-                // the look rotations.
-                self.tick_player_scale_ramp();
-                self.tick_npc_heading_ramps();
-                self.npcs.looks.tick(self.ramp_pool_step());
                 if actor_tick_fired && !intro_owns_walk {
                     // The camera mover closes record list `0`.
                     self.draw_mover_shake_pair();
@@ -1456,13 +1454,6 @@ impl World {
                 if self.clock.display_frame_step == 1 {
                     self.tick_field_npc_motions();
                 }
-                // The generic ramps a script starts on a placement (`4C 40` ..
-                // `4C 48`, `FUN_80036D80`) are actors of the one list walk, on
-                // the overworld as in a town: `map03` P2[13] grows the Soren
-                // from nothing (`CC 2A 40 D8 09 78 00`) and lifts it for
-                // `0x2D0` vsyncs (`CC 2A 42 2E 04 D0 02`).
-                // REF: FUN_80036D80, FUN_8002519C
-                self.tick_npc_heading_ramps();
                 // The same driver's scripted-motion half (`FUN_80038158`,
                 // `jal` at `0x8003BD98`): each placed actor's tail-section-1
                 // stream, its variant re-selected every tick on a story

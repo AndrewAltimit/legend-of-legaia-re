@@ -170,10 +170,12 @@ impl World {
             None => self.field_settle_clip_tail(),
         }
         self.tick_field_system_channel_clip_reset();
-        self.tick_player_scale_ramp();
-        self.npcs.looks.tick(self.ramp_pool_step());
         self.detect_field_actor_motion();
         self.tick_field_player_anim();
+        // As in the field arm: `map03` P2[13] grows the Soren from nothing
+        // (`CC 2A 40 D8 09 78 00`) and lifts it for `0x2D0` vsyncs
+        // (`CC 2A 42 2E 04 D0 02`).
+        self.tick_ramp_pool();
 
         if !self.world_map.entities.is_empty() {
             // Take the entity list out so the SM's host bridge can borrow the
