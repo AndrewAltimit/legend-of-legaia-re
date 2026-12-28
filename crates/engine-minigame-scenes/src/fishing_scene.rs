@@ -37,6 +37,7 @@ use crate::venue_link::{VenueLink, VenueRunSpan};
 use legaia_actor_formats::player_anm::{BoneTransform, PlayerAnmBundle, blend_bone_transform};
 use legaia_actor_formats::{character_pack, field_char_textures};
 use legaia_engine_camera::psx_camera::FieldCameraView;
+use legaia_render_kernels::gte::{ActorGtePlace, GteDrawCamera, GteMat3, GtePlacement, mvmva};
 use legaia_scene_formats::field_objects::FLAG_PLACED;
 use legaia_tmd::mesh::VramMesh;
 
@@ -74,6 +75,8 @@ pub struct FishingSceneAssets {
     ground: Option<(usize, legaia_scene_formats::field_objects::WalkHeightfield)>,
     /// The map cells that stand on the water's tiers.
     afloat: Vec<AfloatCell>,
+    /// The map's records, for PSX mode's per-record registers.
+    records: Vec<MapRecord>,
     bodies: Vec<Body>,
     /// The ten landed-fish bodies ([`crate::fishing_catch`]).
     catch: crate::fishing_catch::CatchBodies,
@@ -224,7 +227,7 @@ impl FishingSceneAssets {
         )
         .ok()?;
         let anm = legaia_engine_scene::npc_catalog::scene_anm_bundle(&scene);
-        let (env, env_flat, ground, afloat) =
+        let (env, env_flat, ground, afloat, records) =
             bake_env(index, &scene, &res, anm.as_ref(), venue, cell_cue_far);
         if env.indices.is_empty() {
             return None;
@@ -314,6 +317,7 @@ impl FishingSceneAssets {
             env_flat,
             ground,
             afloat,
+            records,
             bodies,
             catch,
             vram,
@@ -353,6 +357,67 @@ impl AfloatCell {
     }
 }
 
+/// One record of the baked map as retail's walks draw it: its own GTE
+/// registers over its object-local corners.
+///
+/// Retail loads `RT` / `TR` per record, a placed object's under the camera's
+/// `TR` (`FUN_8001ADA4`), a cell's under the eye words (`FUN_801F7088`), and
+/// `MVMVA` floors each translation to whole units. The bake holds world
+/// points, which cannot carry a floor of their own, so a corner in ten stood
+/// a row or a column off.
+///
+/// REF: FUN_8001ADA4, FUN_801F7088
+struct MapRecord {
+    placement: GtePlacement,
+    rot: GteMat3,
+    at: [i32; 3],
+    /// First vertex in the baked map.
+    base: usize,
+    local: Vec<[i16; 3]>,
+}
+
+impl MapRecord {
+    /// `None` for a record the bake keeps: one turned to the camera, or a
+    /// posed one, whose corners stand between units.
+    fn new(
+        draw: &legaia_engine_scene::field_env::EnvDraw,
+        placement: GtePlacement,
+        base: usize,
+        local: &[[f32; 3]],
+    ) -> Option<Self> {
+        if draw.view_skip != 0 {
+            return None;
+        }
+        let local = local
+            .iter()
+            .map(|p| {
+                p.iter()
+                    .all(|c| c.fract() == 0.0)
+                    .then(|| p.map(|c| c as i16))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let turn = [draw.rot_x, draw.rot_y, draw.rot_z].map(|a| a as i16);
+        Some(Self {
+            placement,
+            rot: legaia_render_kernels::battle_intro::euler_rot_psx((turn[0], turn[1], turn[2])),
+            at: [draw.world_x, draw.world_y, draw.world_z].map(|c| c as i32),
+            base,
+            local,
+        })
+    }
+
+    /// The record's corners under the frame's camera, `rise` units down from
+    /// where it was baked, as world points on the GTE's own eye points.
+    fn place(&self, cam: &GteDrawCamera, gte: &ActorGtePlace, rise: i32, out: &mut [[f32; 3]]) {
+        let [x, y, z] = self.at;
+        let at = [x as i16, (y + rise) as i16, z as i16];
+        let (rt, tr) = cam.placed_registers(&self.rot, at, self.placement);
+        for (o, &v) in out[self.base..].iter_mut().zip(&self.local) {
+            *o = gte.world_of_eye(mvmva(&rt, tr, v));
+        }
+    }
+}
+
 #[allow(clippy::type_complexity)]
 fn bake_env(
     index: &ProtIndex,
@@ -366,6 +431,7 @@ fn bake_env(
     Vec<u8>,
     Option<(usize, legaia_scene_formats::field_objects::WalkHeightfield)>,
     Vec<AfloatCell>,
+    Vec<MapRecord>,
 ) {
     use legaia_engine_scene::field_env;
     let env_tmds = field_env::env_pack_tmd_indices(scene, res);
@@ -433,6 +499,7 @@ fn bake_env(
     let mut out = empty_mesh();
     let mut flat_out = Vec::new();
     let mut afloat = Vec::new();
+    let mut records = Vec::new();
     let mut built: HashMap<(usize, u8), (VramMesh, Vec<u8>)> = HashMap::new();
     for (i, draw) in placements.iter().chain(terrain.iter()).enumerate() {
         let Some(rtmd) = res.tmds.get(draw.res_tmd) else {
@@ -465,6 +532,17 @@ fn bake_env(
                 corners,
             });
         }
+        let placement = if i < placements.len() {
+            GtePlacement::Actor
+        } else {
+            GtePlacement::Cell
+        };
+        records.extend(MapRecord::new(
+            draw,
+            placement,
+            out.positions.len(),
+            &mesh.positions,
+        ));
         let mut placed = mesh.clone();
         for p in &mut placed.positions {
             *p = draw.place_point(*p, lift);
@@ -516,7 +594,7 @@ fn bake_env(
         out.indices.extend(hf.indices.iter().map(|i| i + base));
         ground = Some((base as usize, hf));
     }
-    (out, flat_out, ground, afloat)
+    (out, flat_out, ground, afloat, records)
 }
 
 /// The pond ground's drawn positions under the venue's live floor-height
@@ -1104,8 +1182,8 @@ impl FishingSurface {
         };
         scene.camera = camera;
         // PSX mode poses the party as the GTE does, under this frame's camera.
-        let gte = legaia_engine_camera::psx_camera::fixed_point()
-            .then(|| legaia_render_kernels::gte::ActorGtePlace::new(&camera));
+        let gte =
+            legaia_engine_camera::psx_camera::fixed_point().then(|| ActorGtePlace::new(&camera));
         for (range, b, keys, at, facing) in posed {
             let out = &mut scene.positions[range];
             match (&gte, keys.as_ref()) {
@@ -1142,6 +1220,23 @@ impl FishingSurface {
                 .zip(baked)
             {
                 p[1] = b[1] + rise as f32;
+            }
+        }
+        if let Some(gte) = &gte {
+            let cam = GteDrawCamera::from_field_view(
+                &camera,
+                legaia_engine_field::camera::CUTSCENE_WORLD_SCALE,
+            );
+            let map = &mut scene.positions[scene.env_base..];
+            for record in &assets.records {
+                let rise = assets
+                    .afloat
+                    .iter()
+                    .find(|c| c.base == record.base)
+                    .map_or(0, |c| {
+                        c.floor(&mg.fishing_venue.floor_ladder) - c.floor(&rest)
+                    });
+                record.place(&cam, gte, rise, map);
             }
         }
         // The landed fish: the lifted body through the close-up, the
@@ -1211,6 +1306,41 @@ mod tests {
         assert_eq!(at(false, 8)[..3], [0, 0, 0]);
         assert_eq!(at(true, 24)[..3], [8, -16, 0]);
         assert!(sample_keys(&[], true, 0).is_none());
+    }
+
+    /// Every corner of a record lands on the pixel its own registers give,
+    /// drawn as a world point through the frame's camera.
+    #[test]
+    fn a_map_record_lands_on_its_own_registers() {
+        let view = venue_camera_view(4736, -128, 10752, 0x7C0);
+        let gte = ActorGtePlace::new(&view);
+        let cam = GteDrawCamera::from_field_view(&view, 6.0);
+        let local: Vec<[i16; 3]> = (0..40)
+            .map(|i| [i * 13 - 250, i * -7, 90 - i * 11])
+            .collect();
+        for placement in [GtePlacement::Actor, GtePlacement::Cell] {
+            let record = MapRecord {
+                placement,
+                rot: legaia_render_kernels::battle_intro::euler_rot_psx((0, 700, 0)),
+                at: [4500, -40, 9001],
+                base: 1,
+                local: local.clone(),
+            };
+            let mut out = vec![[0.0; 3]; local.len() + 1];
+            record.place(&cam, &gte, 5, &mut out);
+            let (rt, tr) = cam.placed_registers(&record.rot, [4500, -35, 9001], placement);
+            let (rot, cam_tr) = gte.gte_registers();
+            for (p, v) in out[1..].iter().zip(&local) {
+                let want = mvmva(&rt, tr, *v);
+                let got: [i32; 3] = std::array::from_fn(|r| {
+                    let e: f64 = (0..3)
+                        .map(|c| f64::from(rot[r][c]) / 4096.0 * f64::from(p[c]))
+                        .sum();
+                    (e + f64::from(cam_tr[r]) + 1.0 / 64.0).floor() as i32
+                });
+                assert_eq!(got, want);
+            }
+        }
     }
 
     /// Buma's reed cell: tiers `3 0 1 0` under the ladder of the
