@@ -662,6 +662,75 @@ impl LegaiaRuntime {
         )
     }
 
+    /// The placement draws whose object the op-`43 07` deformation is
+    /// breaking up this frame (`World::object_shatters`, the native window's
+    /// `PosedFrame::object_shattered`); empty while none is. The page asks
+    /// [`Self::field_object_shatter`] for each one's shards.
+    pub fn field_object_shatter_draws(&self) -> Vec<u32> {
+        let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let shatters = h.world.object_shatters();
+        if shatters.is_empty() {
+            return Vec::new();
+        }
+        let hit = |k: &Option<usize>| k.is_some_and(|k| shatters.contains_key(&k));
+        (f.placement_keys.iter().enumerate())
+            .filter(|(_, k)| hit(k))
+            .map(|(i, _)| i as u32)
+            .collect()
+    }
+
+    /// Placement draw `place_idx`'s shattered object-local corners, one per
+    /// index of its mesh; empty while it is whole. Selects the mesh the
+    /// object draws now, so the `field_mesh_*` readers then describe it, with
+    /// [`Self::field_mesh_shard_cba_tsb`] for its texture pages.
+    pub fn field_object_shatter(&mut self, place_idx: u32) -> Vec<f32> {
+        use legaia_render_kernels::shatter::{SweepFrame, shatter_local_triangles};
+        let i = place_idx as usize;
+        let picked = self.field.as_ref().zip(self.scene_host.host());
+        let Some((slot, input)) = picked.and_then(|(f, h)| {
+            let key = f.placement_keys.get(i).copied().flatten()?;
+            let input = *h.world.object_shatters().get(&key)?;
+            let models = h.world.object_live_models();
+            let swaps = field_env::placed_model_swaps(&f.placement_records, models);
+            let swapped = swaps.get(i).copied().flatten();
+            Some((swapped.unwrap_or(f.placements.get(i)?.env_slot), input))
+        }) else {
+            return Vec::new();
+        };
+        if self.field_mesh_posed(slot as u32, 0).is_err() {
+            return Vec::new();
+        }
+        let Some((_, m, _)) = self.field_cur() else {
+            return Vec::new();
+        };
+        // Every object measures along its own axes here, so the triangles
+        // need no object apart from another.
+        let ids = vec![0; m.positions.len()];
+        shatter_local_triangles(&m.positions, &m.indices, &ids, &input, |_| {
+            SweepFrame::MODEL
+        })
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// The selected mesh's CLUT / texture-page words as a shard of placement
+    /// draw `place_idx`'s object takes them (`shatter::shard_tpage`).
+    pub fn field_mesh_shard_cba_tsb(&self, place_idx: u32) -> Vec<u16> {
+        let word = (self.field.as_ref())
+            .and_then(|f| f.placement_keys.get(place_idx as usize).copied().flatten())
+            .zip(self.scene_host.host())
+            .and_then(|(k, h)| h.world.object_draw_tints().get(&k).copied())
+            .map_or(0, |(word, _)| word);
+        (self.field_cur().map(|(_, m, _)| m.cba_tsb.iter()))
+            .into_iter()
+            .flatten()
+            .flat_map(|&[cba, tsb]| [cba, legaia_render_kernels::shatter::shard_tpage(tsb, word)])
+            .collect()
+    }
+
     pub fn field_mesh_uvs(&self) -> Vec<u8> {
         let Some((_, m, _)) = self.field_cur() else {
             return Vec::new();

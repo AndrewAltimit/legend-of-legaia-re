@@ -29,6 +29,8 @@ pub enum ObjectRampSlot {
     TintColour,
     /// `+0x78` - the tint blend (`4C 81`, scheduler type 2).
     TintBlend,
+    /// `+0x7A` - the shatter level (`43 07`, scheduler type 2).
+    Shatter7A,
 }
 
 /// One live tween on an object-bind actor, keyed by the actor's flat record

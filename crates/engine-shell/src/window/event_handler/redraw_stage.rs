@@ -78,6 +78,9 @@ pub(super) struct PosedFrame {
     /// 07` deformation is running (`World::field_npc_shatter`), keyed by
     /// placement slot; drawn in place of the posed or rest halves.
     pub npc_shattered: std::collections::HashMap<u8, NpcPosedHalves>,
+    /// The same for the placed objects (`World::object_shatters`), keyed by
+    /// the draw's object key.
+    pub object_shattered: std::collections::HashMap<usize, NpcPosedHalves>,
     /// The other netplay players in this scene: posed leader meshes and
     /// their model matrices.
     pub remote_avatars: Vec<(UploadedVramMesh, Option<UploadedColorMesh>, Mat4)>,
@@ -523,6 +526,7 @@ impl PlayWindowApp {
         let npc_frames = self.pose_npc_clips();
         self.pose_field_clones();
         let npc_shattered = self.shatter_npc_meshes();
+        let object_shattered = self.shatter_object_meshes();
         PosedFrame {
             posed_overrides,
             player_color_posed,
@@ -538,6 +542,7 @@ impl PlayWindowApp {
             posed_prop_live_c,
             npc_frames,
             npc_shattered,
+            object_shattered,
             remote_avatars,
             remote_props,
         }
@@ -588,7 +593,8 @@ impl PlayWindowApp {
             let (vlocal, voids) = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw);
             let (clocal, coids) = legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw);
             use legaia_render_kernels::shatter::{
-                FieldShardPlace, SweepFrame, shatter_color_mesh, shatter_vram_mesh,
+                FieldShardPlace, SweepFrame, set_shard_tpages, shatter_color_mesh,
+                shatter_vram_mesh,
             };
             // The sweep and the depth window measure through the retail
             // camera, on a clean frame too, as the browser page's do
@@ -615,31 +621,84 @@ impl PlayWindowApp {
                 let mesh = (&clocal.positions[..], &clocal.indices[..], &coids[..]);
                 p.window(&mut cmesh.positions, mesh, &input);
             }
-            let vm = (!vmesh.indices.is_empty())
-                .then(|| {
-                    r.upload_vram_mesh(
-                        &vmesh.positions,
-                        &vmesh.uvs,
-                        &vmesh.cba_tsb,
-                        &vmesh.normals,
-                        &vmesh.colors,
-                        &vmesh.indices,
-                    )
-                    .ok()
-                })
-                .flatten();
-            let cm = (!cmesh.is_empty())
-                .then(|| {
-                    r.upload_color_mesh_blended(
-                        &cmesh.positions,
-                        &cmesh.colors,
-                        &cmesh.indices,
-                        &cmesh.blend,
-                    )
-                    .ok()
-                })
-                .flatten();
-            out.insert(d.slot, (vm, cm));
+            let word = w.field_npc_draw_tint(usize::from(d.slot));
+            set_shard_tpages(&mut vmesh, word.map_or(0, |(word, _)| word));
+            out.insert(d.slot, upload_shards(r, &vmesh, &cmesh));
+        }
+        out
+    }
+
+    /// The placed objects the op-`43 07` deformation is breaking up this
+    /// frame (`World::object_shatters`): the model each draws now, through
+    /// the same kernel as [`Self::shatter_npc_meshes`]. The sweep flags would
+    /// measure along the object's own axes and no shard meets the depth
+    /// window: every object the disc breaks up carries flag word `0`, `4`,
+    /// `6` or `7` and stands well past the window's near floor.
+    fn shatter_object_meshes(&self) -> std::collections::HashMap<usize, NpcPosedHalves> {
+        use legaia_render_kernels::shatter::{
+            SweepFrame, set_shard_tpages, shatter_color_mesh, shatter_vram_mesh,
+        };
+        let mut out = std::collections::HashMap::new();
+        let w = &self.session.host.world;
+        let shatters = w.object_shatters();
+        if shatters.is_empty() {
+            return out;
+        }
+        let r = self
+            .win
+            .renderer
+            .as_ref()
+            .expect("render gate: renderer present");
+        let models = w.object_live_models();
+        let tints = w.object_draw_tints();
+        type Lists<'a> = (
+            &'a [(usize, glam::Mat4)],
+            &'a [Option<usize>],
+            &'a [legaia_engine_scene::field_view_window::CellKey],
+            &'a [Option<usize>],
+        );
+        let lists: [Lists<'_>; 2] = [
+            (
+                &self.field_placement_draws,
+                &self.field_placement_records,
+                &self.field_placement_cell_keys,
+                &self.field_pack_mesh_idx,
+            ),
+            (
+                &self.field_placement_color_draws,
+                &self.field_placement_color_records,
+                &self.field_placement_color_cell_keys,
+                &self.field_pack_color_meshes,
+            ),
+        ];
+        for (draws, records, cells, pack) in lists {
+            let swaps = legaia_engine_scene::field_env::placed_model_swaps(records, models);
+            for (di, (mesh_idx, _)) in draws.iter().enumerate() {
+                let Some(key) = legaia_engine_scene::field_env::placed_object_key_of(
+                    records.get(di).copied().flatten(),
+                    cells.get(di).map_or((0, 0), |k| k.cell),
+                ) else {
+                    continue;
+                };
+                let Some(input) = shatters.get(&key) else {
+                    continue;
+                };
+                if out.contains_key(&key) {
+                    continue;
+                }
+                let slot = (swaps.get(di).copied().flatten())
+                    .or_else(|| pack.iter().position(|m| *m == Some(*mesh_idx)));
+                let Some((tmd, raw)) = slot.and_then(|s| self.field_stager_tmds.get(s)) else {
+                    continue;
+                };
+                let (vlocal, voids) = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw);
+                let (clocal, coids) = legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw);
+                let model = |_| SweepFrame::MODEL;
+                let mut vmesh = shatter_vram_mesh(&vlocal, &voids, input, &[], true, model);
+                set_shard_tpages(&mut vmesh, tints.get(&key).map_or(0, |t| t.0));
+                let cmesh = shatter_color_mesh(&clocal, &coids, input, &[], true, model);
+                out.insert(key, upload_shards(r, &vmesh, &cmesh));
+            }
         }
         out
     }
@@ -1840,4 +1899,37 @@ fn upload_color_half(
 ) -> Option<UploadedColorMesh> {
     r.upload_color_mesh_blended(&m.positions, &m.colors, &m.indices, &m.blend)
         .ok()
+}
+
+/// Upload a broken-up body's two halves, a half with no shard as `None`.
+fn upload_shards(
+    r: &legaia_engine_render::Renderer,
+    vmesh: &legaia_tmd::mesh::VramMesh,
+    cmesh: &legaia_tmd::mesh::ColorMesh,
+) -> NpcPosedHalves {
+    let textured = (!vmesh.indices.is_empty())
+        .then(|| {
+            r.upload_vram_mesh(
+                &vmesh.positions,
+                &vmesh.uvs,
+                &vmesh.cba_tsb,
+                &vmesh.normals,
+                &vmesh.colors,
+                &vmesh.indices,
+            )
+            .ok()
+        })
+        .flatten();
+    let color = (!cmesh.is_empty())
+        .then(|| {
+            r.upload_color_mesh_blended(
+                &cmesh.positions,
+                &cmesh.colors,
+                &cmesh.indices,
+                &cmesh.blend,
+            )
+            .ok()
+        })
+        .flatten();
+    (textured, color)
 }

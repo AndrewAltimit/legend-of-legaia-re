@@ -44,6 +44,9 @@ pub struct FieldCtx {
     pub anim_count: u8,
     /// `+0x6D` - face/body rotation index (op 0x43 sub-7).
     pub face_rotation: u8,
+    /// `+0x7A` - the shatter level op 0x43 sub-7 ramps and sub-8 clears
+    /// (`0..=0x1000`). A host fills it for a placed object's context.
+    pub field_7a: i16,
     /// `+0x72` - generic per-actor scalar slot. Written / ramped by
     /// op 0x4C outer-nibble-4 sub-0.
     pub field_72: u16,

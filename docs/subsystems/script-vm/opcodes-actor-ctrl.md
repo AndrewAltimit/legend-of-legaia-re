@@ -305,8 +305,11 @@ shipped flag words are `1`, `4`, `5`, `6`, `7` and `0xC`.
 Port: `World::npcs.face_rows` / `faces` / `face_ramps`, read back as
 `World::field_npc_shatter`, which both hosts pass to the shatter kernel
 (`legaia_render_kernels::shatter`) to break the NPC's mesh into its
-triangles; the draw pose is untouched. Placements only; a player target writes
-the row and draws undeformed. The sweep's view frame is not modelled
+triangles; the draw pose is untouched. A placed object keeps the level on its own
+context (`FieldCtx::field_7a`, read back as `World::object_shatters`), so a record
+that names one (`C3 05 07 ..`) breaks up that object: `rugi`'s warp pads lose their
+light this way after a landing, and `noaru`, `taiku`, `jou`, `conc3` and `vozz` use
+it on scenery. A player target writes the row and draws undeformed. The sweep's view frame is not modelled
 ([`renderer.md`](../renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
 The battle reads the same row table: the Jette hook writes row `2` there.
 

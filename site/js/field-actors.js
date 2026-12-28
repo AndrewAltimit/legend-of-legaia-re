@@ -154,6 +154,7 @@
       mesh_positions: f('mesh_positions'),
       mesh_uvs: f('mesh_uvs'),
       mesh_cba_tsb: f('mesh_cba_tsb'),
+      mesh_shard_cba_tsb: f('mesh_shard_cba_tsb'),
       mesh_indices: f('mesh_indices'),
       mesh_object_ids: f('mesh_object_ids'),
       mesh_flat_rgba: f('mesh_flat_rgba'),
@@ -404,7 +405,8 @@
           if (!n.shard || n.shard.out.length !== sp.length) {
             /* `shatter` left this entry's mesh selected. */
             n.shard = shardMesh(renderer, n.meshId + SHARD_MESH_OFFSET, a.mesh_indices(),
-              a.mesh_uvs(), a.mesh_cba_tsb(), a.mesh_flat_rgba(), a.mesh_object_ids());
+              a.mesh_uvs(), a.mesh_shard_cba_tsb ? a.mesh_shard_cba_tsb(n.i) : a.mesh_cba_tsb(),
+              a.mesh_flat_rgba(), a.mesh_object_ids());
           }
           let bones = null, parts = 0, f0 = 0;
           if (clipStates && a.live_bones) {

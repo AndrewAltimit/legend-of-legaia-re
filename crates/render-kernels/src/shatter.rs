@@ -482,6 +482,30 @@ pub fn shatter_vram_mesh(
     }
 }
 
+/// The texture page a shard of a body with draw word `word` (`+0x74`) is
+/// drawn through. The shatter path keeps the primitive's page and depth and
+/// drops its blend mode (`andi v0,v0,0x19f` at `0x8002A3F4` / `0x8002A4C0`);
+/// the mode it ORs in is the draw word's own, `(word >> 24 & 3) << 5` when
+/// bit 31 is up, else `0` (`0x80029A14..0x80029AB0`). So a glow authored
+/// additive draws half and half once it breaks up.
+///
+/// REF: FUN_80029888, FUN_80029DD8
+pub fn shard_tpage(tsb: u16, word: u32) -> u16 {
+    let mode = if word & 0x8000_0000 != 0 {
+        ((word >> 24) & 3) as u16
+    } else {
+        0
+    };
+    (tsb & !0x60) | (mode << 5)
+}
+
+/// [`shard_tpage`] over a shattered mesh.
+pub fn set_shard_tpages(mesh: &mut legaia_tmd::mesh::VramMesh, word: u32) {
+    for [_, tsb] in &mut mesh.cba_tsb {
+        *tsb = shard_tpage(*tsb, word);
+    }
+}
+
 /// The sweep frame of an object whose GTE state the host holds whole: its
 /// rotation `M` and translation `T` as `FUN_8001B964` / `FUN_80048A08` load
 /// them, and the node's view translation `+0x2C..+0x34`. The measure is then
@@ -705,6 +729,16 @@ mod tests {
     use super::*;
 
     const TRI: [[i16; 3]; 3] = [[300, 0, 0], [0, 300, 0], [0, 0, 300]];
+
+    /// `rugi`'s warp ring: page `0x2A` is additive (mode 1) drawn whole and
+    /// mode 0 in shards; a draw word with bit 31 up names the mode itself.
+    #[test]
+    fn a_shard_takes_its_blend_mode_from_the_draw_word() {
+        assert_eq!(shard_tpage(0x002A, 0x00FF_FFFF), 0x000A);
+        assert_eq!(shard_tpage(0x019F, 0), 0x019F);
+        assert_eq!(shard_tpage(0x002A, 0x8200_0000), 0x004A);
+        assert_eq!(shard_tpage(0x002A, 0x0200_0000), 0x000A);
+    }
 
     /// `OTZ = 0x155 * sum >> 12` must reach `0xA1`: a shard whose mean depth
     /// is under about `645` is skipped, where the dispatcher keeps anything

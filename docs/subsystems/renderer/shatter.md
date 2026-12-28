@@ -123,6 +123,16 @@ screen on the frame its `+0x7A` ramp began. On its own row the front climbs the 
 from below and its first shards stay on the sphere's rim, as in retail's table
 (`summon_body_writes::apply_palma_writes`, `capture_spawn_pokes`).
 
+## Blend mode of a shard
+
+A shard keeps its primitive's texture page and depth and loses its blend mode:
+`FUN_80029DD8` masks the page word with `0x19F` (`0x8002A3F4`, `0x8002A4C0`). The mode it
+adds back is the actor's draw word's, `(+0x74 >> 24 & 3) << 5` when bit 31 is up, and `0`
+otherwise (`0x80029A14..0x80029AB0`). The additive light on `rugi`'s warp pads therefore
+turns half transparent on the pass it breaks up. Port: `shatter::shard_tpage`, applied to
+field characters and placed objects. Battle bodies and effect parts still keep the
+primitive's own mode. Grade `disassembly` + `capture` (`warp_vortex`).
+
 ## Port
 
 `legaia_render_kernels::shatter` (`crates/render-kernels/src/shatter.rs`):

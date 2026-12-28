@@ -84,6 +84,7 @@ impl World {
                     // 24-bit read does.
                     ObjectRampSlot::TintColour => c.ctx.field_74 = v as u32 & 0x00FF_FFFF,
                     ObjectRampSlot::TintBlend => c.ctx.field_78 = v as u16,
+                    ObjectRampSlot::Shatter7A => c.ctx.field_7a = v as i16,
                 }
             }
             !done
@@ -464,6 +465,29 @@ impl World {
             .collect()
     }
 
+    /// Object key ([`Self::object_draw_keys`]) -> op-`43 07` deformation of
+    /// every placed object whose `+0x7A` is non-zero: the object draw
+    /// (`FUN_8001B964`) hands it to the shatter renderer `FUN_80029888`, as a
+    /// placement's ([`Self::field_npc_shatter`]). `rugi`'s warp pads break
+    /// their light up this way once the player has landed (`C3 05 07 01 07
+    /// ..`, twenty vsyncs). Both hosts swap the draw's mesh for its shards.
+    // REF: FUN_8001B964, FUN_80029888
+    pub fn object_shatters(
+        &self,
+    ) -> std::collections::HashMap<usize, legaia_render_kernels::shatter::ShatterInput> {
+        self.field_vm
+            .channels
+            .iter()
+            .filter(|c| c.object_bind && c.ctx.field_7a != 0)
+            .filter_map(|c| {
+                let row = self.shatter_row(c.ctx.face_rotation);
+                let input = legaia_render_kernels::shatter::ShatterInput::new(c.ctx.field_7a, row)?;
+                Some((c.placement_index, input))
+            })
+            .flat_map(|(k, s)| self.object_draw_keys(k).map(move |k| (k, s)))
+            .collect()
+    }
+
     /// Object key ([`Self::object_draw_keys`]) of every object whose colour
     /// word a script has written: op `4C 81` and its ramps store the 24-bit
     /// colour over the whole word, so the flag bits the spawner put in its top
@@ -586,6 +610,46 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `rugi`'s warp record breaks the landing pad's light up with `C3 05 07
+    /// 01 07 00 00 00 ..` over twenty vsyncs: the level climbs on the pad's
+    /// own words, not on the record's, and a `C3 05 08` puts it back whole.
+    #[test]
+    fn a_shatter_aimed_at_an_object_breaks_that_object_up() {
+        use legaia_engine_vm::field::FieldActorHost;
+        let mut w = World::new();
+        w.field_vm.channels = vec![legaia_engine_field::field_channels::FieldChannel {
+            placement_index: 5,
+            ctx: Default::default(),
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: true,
+        }];
+        w.field_vm.executing_object = Some(5);
+        let mut ctx = w.field_vm.channels[0].ctx.clone();
+        ctx.face_rotation = 1;
+        crate::world::FieldHostImpl { world: &mut w }
+            .actor_face_rotation_setup(&mut ctx, 1, 7, [0; 4], 20);
+        w.field_vm.channels[0].ctx = ctx;
+        w.field_vm.executing_object = None;
+        assert!(w.object_shatters().is_empty(), "whole until the ramp steps");
+        for _ in 0..10 {
+            w.tick_ramp_pool();
+        }
+        let s = w.object_shatters()[&5];
+        assert_eq!(s.word, 7 << 16 | 0x800, "half way at ten of twenty");
+        for _ in 0..10 {
+            w.tick_ramp_pool();
+        }
+        assert_eq!(w.object_shatters()[&5].word & 0xFFFF, 0x1000);
+        assert!(w.field_vm.object_slot_ramps.is_empty());
+        w.field_vm.executing_object = Some(5);
+        let mut ctx = w.field_vm.channels[0].ctx.clone();
+        crate::world::FieldHostImpl { world: &mut w }.actor_face_reset(&mut ctx);
+        w.field_vm.channels[0].ctx = ctx;
+        assert!(w.object_shatters().is_empty());
+    }
 
     #[test]
     fn immediate_tint_writes_both_words() {

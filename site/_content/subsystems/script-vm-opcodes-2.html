@@ -272,7 +272,8 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   <dl class="rpe">
     <dt class="rpe-port">Port</dt>
     <dd><code>World::npcs.face_rows</code> / <code>faces</code> / <code>face_ramps</code>, read back as <code>World::field_npc_shatter</code>, which both hosts pass to the shatter kernel (<code>legaia_render_kernels::shatter</code>) to break the NPC&rsquo;s mesh into its triangles. The pose is not changed.</dd>
-    <dd>This works only for placements. With the player as target, the row is written but the player is drawn undeformed. The sweep&rsquo;s view frame is not modelled (<a href="renderer.html#shatter">renderer</a>).</dd>
+    <dd>A placed object keeps the level on its own context and is read back as <code>World::object_shatters</code>, so a record that names one (<code>C3 05 07 ..</code>) breaks up that object. <code>rugi</code>&rsquo;s warp pads lose their light this way after a landing.</dd>
+    <dd>With the player as target, the row is written but the player is drawn undeformed. The sweep&rsquo;s view frame is not modelled (<a href="renderer.html#shatter">renderer</a>).</dd>
     <dt class="rpe-retail">Retail</dt>
     <dd>The battle reads the same row table: the Jette hook writes row <code>2</code> there.</dd>
   </dl>

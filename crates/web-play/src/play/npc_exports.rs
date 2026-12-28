@@ -96,6 +96,14 @@ impl LegaiaRuntime {
             .shatter(h, banks, i, place.as_ref().map(|(p, _)| p))
     }
 
+    /// The selected mesh's CLUT / texture-page words for catalog entry `i`'s
+    /// shards (`FieldActors::mesh_shard_cba_tsb`).
+    pub fn play_npc_mesh_shard_cba_tsb(&self, i: u32) -> Vec<u16> {
+        (self.scene_host.host())
+            .map(|h| self.actors.mesh_shard_cba_tsb(h, i))
+            .unwrap_or_default()
+    }
+
     /// The live model id the scripted-motion VM's op `0x0E` re-bound catalog
     /// entry `i`'s actor to, or `-1` while it still draws its spawn mesh. The
     /// page re-uploads the mesh when the answer moves.

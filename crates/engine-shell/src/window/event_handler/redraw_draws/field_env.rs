@@ -405,6 +405,7 @@ impl<'m> DrawCtx<'_, 'm> {
             link_rank_marks,
             color_link_rank_marks,
             nclip_marks,
+            color_nclip_marks,
             ..
         } = out;
         // An object's two halves link as one walk, object by object; the
@@ -625,7 +626,15 @@ impl<'m> DrawCtx<'_, 'm> {
                         .get(&m)
                         .or_else(|| store.meshes.get(m))
                 });
-                let mesh = own_morph
+                // An object the op-`43 07` deformation is breaking up draws
+                // its shards, both sides (`PosedFrame::object_shattered`).
+                let shards = record.and_then(|k| store.posed.object_shattered.get(&k));
+                if shards.is_some_and(|s| s.0.is_none()) {
+                    continue;
+                }
+                let mesh = shards
+                    .and_then(|s| s.0.as_ref())
+                    .or(own_morph)
                     .or(swapped)
                     .or_else(|| store.field_morph_live.get(mesh_idx))
                     .or_else(|| {
@@ -653,6 +662,10 @@ impl<'m> DrawCtx<'_, 'm> {
                     c * m
                 };
                 if let Some(mesh) = mesh {
+                    if shards.is_some() {
+                        nclip_marks
+                            .push((draws.len(), legaia_render_kernels::shatter::SHATTER_NCLIP));
+                    }
                     if let Some(c) = object_key(record).and_then(|k| effect_clip(k, model)) {
                         clip_marks.push((draws.len(), c));
                     }
@@ -830,10 +843,22 @@ impl<'m> DrawCtx<'_, 'm> {
                     .and_then(|r| u16::try_from(r).ok())
                     .and_then(|r| store.field_morph_color_obj.get(&(r, color_idx)))
                     .and_then(|sig| store.field_morph_color_sig.get(&(color_idx, *sig)));
-                let mesh = own_morph
+                let shards = record.and_then(|k| store.posed.object_shattered.get(&k));
+                if shards.is_some_and(|s| s.1.is_none()) {
+                    continue;
+                }
+                let mesh = shards
+                    .and_then(|s| s.1.as_ref())
+                    .or(own_morph)
                     .or_else(|| store.field_morph_color_live.get(&color_idx))
                     .or_else(|| store.color_meshes.get(color_idx));
                 if let Some(mesh) = mesh {
+                    if shards.is_some() {
+                        color_nclip_marks.push((
+                            color_draws.len(),
+                            legaia_render_kernels::shatter::SHATTER_NCLIP,
+                        ));
+                    }
                     if let Some(c) = object_key(record).and_then(|k| effect_clip(k, model)) {
                         color_clip_marks.push((color_draws.len(), c));
                     }

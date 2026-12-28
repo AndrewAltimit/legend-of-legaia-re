@@ -2015,8 +2015,9 @@ fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
 /// The object-bind channel a prop run's op at `pc` steps on, when the op
 /// writes actor words that only the channel carries: an extended op naming a
 /// placed object that [`is_object_word_op`] leaves out, an arc jump (`43`
-/// sub `0` / `1` / `A` / `B`) with it, or a plain nibble-4
-/// slot write (`4C 40`, `42` .. `44`, `48`) on the record's own object.
+/// sub `0` / `1` / `A` / `B`) or the shatter (`43` sub `7` / `8`) with it, or
+/// a plain nibble-4 slot write (`4C 40`, `42` .. `44`, `48`) or shatter on the
+/// record's own object (`vozz`'s `P0[1]` breaks itself up).
 ///
 /// REF: FUN_801DE840 (0x801DE894..0x801DE8B4), FUN_8003C83C
 fn object_channel_for_word_op(
@@ -2030,8 +2031,9 @@ fn object_channel_for_word_op(
     let &b = bytecode.get(pc)?;
     if b & 0x80 == 0 {
         let own = own_record?;
-        let slot_write =
-            b == 0x4C && matches!(bytecode.get(pc + 1), Some(0x40 | 0x42..=0x44 | 0x48));
+        let sub = bytecode.get(pc + 1);
+        let slot_write = (b == 0x4C && matches!(sub, Some(0x40 | 0x42..=0x44 | 0x48)))
+            || (b == 0x43 && matches!(sub, Some(7 | 8)));
         return slot_write
             .then(|| {
                 channels
@@ -2043,7 +2045,7 @@ fn object_channel_for_word_op(
     let routed = !is_object_word_op(bytecode, pc)
         && (crate::world::is_resolved_actor_word_op(bytecode, pc)
             || (b == 0xCC && bytecode.get(pc + 2) == Some(&0x51))
-            || (b == 0xC3 && matches!(bytecode.get(pc + 2), Some(0 | 1 | 0xA | 0xB))));
+            || (b == 0xC3 && matches!(bytecode.get(pc + 2), Some(0 | 1 | 7 | 8 | 0xA | 0xB))));
     if player_target || !routed {
         return None;
     }
