@@ -47,16 +47,20 @@ OUTCOMES = {
     "a monster runs or is taken": 0x68,
     "the party is wiped out": 0xEA,
     "a win reaches the results": 0xE2,
+    "a boss changes form": 0xFC,
 }
+# Outcomes no action state names: read off the RAM and the HP, or off the film's line.
+NOT_ABSORBED, LEVEL_UP = "a Seru falls and is not absorbed", "a win brings a level-up"
 # The states an action begins on: strike seed, cast, item, Spirit.
 OPENS = (0x14, 0x28, 0x3C, 0x46, 0x64, 0x68)
 ACTOR_TABLE, CTX_PTR = 0x801C9370, 0x8007BD24
+MONSTER_RECORDS, PARTY_IDS, CHAR_RECORDS, CHAR_STRIDE = 0x801C9348, 0x8007BD10, 0x80084708, 0x414
 CATEGORY = {0: STRING, 1: ITEM, 2: CAST, 3: STRING, 4: SPIRIT}
 
 
 def items() -> dict[tuple[str, str], str]:
     out = {(a, s): f"{a}: {s}" for s, acts in SITUATIONS.items() for a in acts}
-    return out | {("outcome", s): s for s in OUTCOMES}
+    return out | {("outcome", s): s for s in (*OUTCOMES, NOT_ABSORBED, LEVEL_UP)}
 
 
 def _kv(path: Path) -> dict[str, str]:
@@ -73,6 +77,20 @@ def seats(ram: bytes | None, u32) -> dict[int, dict[str, int]]:
                 out[slot] = {"status": u32(ram, p + 0x16C) >> 16, "category": u32(ram, p + 0x1DC) >> 16 & 0xFF,
                              "block": u32(ram, p + 0x1F0) >> 24}
     return out
+
+
+def absorbable(ram: bytes | None, u32, seat: int, foe: int) -> bool:
+    """Whether party seat `seat`'s killing blow on `foe` can absorb a Seru: the monster's
+    record names one (`+0x3E`), the member holds its Ra-Seru (`ctx[+0x25F + seat]`) and its
+    spell list (`+0x13C`) lacks the Seru. FUN_801EC3E4, `0x801EE1C0..0x801EE2E8`."""
+    def u8(a: int) -> int:
+        return u32(ram, a & ~3) >> 8 * (a & 3) & 0xFF
+    rec, ctx = (u32(ram, MONSTER_RECORDS + 4 * (foe - 3)), u32(ram, CTX_PTR)) if ram else (0, 0)
+    if not 0x80000000 <= rec < 0x80200000 - 0x40 or not ctx:
+        return False
+    seru, member = u8(rec + 0x3E), CHAR_RECORDS + CHAR_STRIDE * (u8(PARTY_IDS + seat) - 1)
+    known = {u8(member + 0x13D + i) for i in range(u8(member + 0x13C))}
+    return bool(seru) and u8(ctx + 0x25F + seat) != 0 and seru + 0x80 not in known
 
 
 def of_recording(rec: Path, party_len: int, monster_ids: list[int], ram: bytes | None, u32, category: int | None = None) -> set[tuple[str, str]]:
@@ -92,24 +110,59 @@ def of_recording(rec: Path, party_len: int, monster_ids: list[int], ram: bytes |
                 got.add(("outcome", name))
         elif st in states:
             got.add(("outcome", name))
-    # The action is over on the pass after its Done band; an end film goes on past it.
-    act, seen_done = [], False
+    at_begin = seats(ram, u32)
+    ctx = u32(ram, CTX_PTR) if ram else 0
+    advantage = u32(ram, ctx + 0x290) >> 8 & 0xFF if ctx else 0
+    clips = []
+    if (rec / "seats.csv").is_file():
+        with open(rec / "seats.csv", newline="") as f:
+            clips = [(int(r["vsync"]), [int(r[f"s{i}clip"] or 0) for i in range(7)]) for r in csv.DictReader(f)]
+    turns = actions(span)
+    for n, act in enumerate(turns):
+        if n and not any(r["st7"] in (0x50, 0x51, 0x52) for r in act):
+            continue  # the recording's end cuts it off
+        seat = int(done.get("caster", -1)) if n == 0 else -1
+        if not 0 <= seat < 7:
+            seat = act[0]["acting"]
+        string = seat < 3 and (category if n == 0 and category is not None else at_begin.get(seat, {}).get("category", 0)) in (0, 3)
+        fell = [i for i in range(3, 7) if act[0][f"hp{i}"] and any(r[f"hp{i}"] == 0 for r in act)]
+        if string and 0x52 not in {r["st7"] for r in act} and any(absorbable(ram, u32, seat, i) for i in fell):
+            got.add(("outcome", NOT_ABSORBED))
+        got |= of_action(act, seat, category if n == 0 else None, any(t[0]["acting"] != seat for t in turns[n + 1:n + 2]),
+                         at_begin, advantage, clips, party_len, monster_ids)
+    return got
+
+
+def actions(span: list[dict[str, int]]) -> list[list[dict[str, int]]]:
+    """The actions a recording holds, each from its opening state to the pass after its
+    Done band (an end film goes on past it). The first opens with the span."""
+    turns: list[list[dict[str, int]]] = [[]]
+    seen_done = over = False
     for r in span:
+        if over:
+            if r["st7"] not in OPENS[:4]:
+                continue
+            turns.append([])
+            seen_done = over = False
         seen_done |= r["st7"] in (0x50, 0x51, 0x52)
         if seen_done and r["st7"] not in (0x50, 0x51, 0x52, 0x5A):
-            break
-        act.append(r)
-    after = span[len(act):]
-    seat = int(done.get("caster", -1))
-    if not 0 <= seat < 7:
-        seat = act[0]["acting"]
-    at_begin = seats(ram, u32)
+            over = True
+        else:
+            turns[-1].append(r)
+    return turns
+
+
+def of_action(act: list[dict[str, int]], seat: int, category: int | None, followed: bool, at_begin: dict[int, dict[str, int]],
+              advantage: int, seat_clips: list[tuple[int, list[int]]], party_len: int, monster_ids: list[int]) -> set[tuple[str, str]]:
+    """The items one action shows. A later action of a recording has no RAM of its own: its
+    status words, stances and commands are read from the round's opening image, where the
+    whole round is already committed."""
     if seat < 3:
         kind = CATEGORY.get(category or at_begin.get(seat, {}).get("category", 0))
     else:
         kind = SPECIAL if any(0x28 <= r["st7"] <= 0x38 or 0x6E <= r["st7"] <= 0x71 for r in act) else STRIKE
     if kind is None:
-        return got
+        return set()
     hp0 = {i: act[0][f"hp{i}"] for i in range(7)}
     party, foes = [i for i in range(party_len) if hp0[i]], [i for i in range(3, 7) if hp0[i] and i - 3 < len(monster_ids)]
     ids = [monster_ids[i - 3] for i in foes]
@@ -117,15 +170,12 @@ def of_recording(rec: Path, party_len: int, monster_ids: list[int], ram: bytes |
     lost = [i for i in others if any(r[f"hp{i}"] < hp0[i] for r in act)]
     fell = [i for i in others if any(r[f"hp{i}"] == 0 for r in act)]
     clips: dict[int, set[int]] = {i: set() for i in others}
-    if (rec / "seats.csv").is_file():
-        with open(rec / "seats.csv", newline="") as f:
-            for r in csv.DictReader(f):
-                if act[0]["vsync"] <= int(r["vsync"]) <= act[-1]["vsync"]:
-                    for i in others:
-                        clips[i].add(int(r[f"s{i}clip"] or 0))
-    ctx = u32(ram, CTX_PTR) if ram else 0
-    advantage = u32(ram, ctx + 0x290) >> 8 & 0xFF if ctx else 0
-    acting = [r["acting"] for r in act if r["st7"] == 0x1E]
+    for vsync, row in seat_clips:
+        if act[0]["vsync"] <= vsync <= act[-1]["vsync"]:
+            for i in others:
+                clips[i].add(row[i])
+    # The swap falls between the strike loop and its recovery (`0x1E`, then `0x1F`).
+    acting = [r["acting"] for r in act if 0x1E <= r["st7"] <= 0x20]
     shows = {
         "a lone party member": party_len == 1,
         "a full party of three standing": len(party) == 3,
@@ -143,7 +193,6 @@ def of_recording(rec: Path, party_len: int, monster_ids: list[int], ram: bytes |
         "a back attack": advantage == 1,
         "a pre-emptive strike": advantage == 2,
         "a counterattack": len(set(acting)) > 1,
-        "another actor's action follows": any(r["st7"] in OPENS[:4] and r["acting"] != seat for r in after),
+        "another actor's action follows": followed,
     }
-    got |= {(kind, s) for s, yes in shows.items() if yes and kind in SITUATIONS[s]}
-    return got
+    return {(kind, s) for s, yes in shows.items() if yes and kind in SITUATIONS[s]}

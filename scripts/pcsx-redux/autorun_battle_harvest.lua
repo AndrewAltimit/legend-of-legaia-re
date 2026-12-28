@@ -85,6 +85,9 @@
 --   LEGAIA_PARTY_SPD  N = at each round prompt write every party member's SPD
 --                    `+0x164` to N, so the monsters act while the party still
 --                    holds its turns (Terror Scream's interrupt arm)
+--   LEGAIA_STATUS  `;`-separated `<seat>:<word>` pairs in hex (`3:1`): at each
+--                    round prompt write that status word +0x16E on a living
+--                    seat (say so in the state's description)
 --   LEGAIA_WANT_CASTS  `;`-separated `<monster id>:<spell id>` pairs, the spell in
 --                    hex (`84:60`). Only those casts are saved, each once, and
 --                    the run ends with the last pair
@@ -107,6 +110,12 @@
 --                    pairs. Only an attack whose string holds a wanted swing is
 --                    saved, each pair once, and no other capture is taken; the
 --                    run ends with the last pair
+--   LEGAIA_WANT_COND  with LEGAIA_APPROACH: save only an attack that shows this
+--                    situation: `counter` (the pick rolled a counterattack,
+--                    0x801F6970), `actor_status` / `target_status` (a status
+--                    word +0x16E on the attacker / a living opponent),
+--                    `back` / `preemptive` (the round's advantage
+--                    ctx[+0x291] 1 / 2). Read-only.
 --   LEGAIA_ROUND_COUNTER  write this into the round counter ctx[+0x28A] at the
 --                    first round prompt: a boss script past the rounds a fight
 --                    normally lasts (say so in the state's description)
@@ -227,7 +236,27 @@ P.HOLDS = {}
 for h in string.gmatch(probe.getenv("LEGAIA_PARTY_HOLDS", "6,30,60"), "[^,]+") do
     P.HOLDS[#P.HOLDS + 1] = tonumber(h)
 end
-P.APPROACH = { hold = probe.getenv_num("LEGAIA_APPROACH", 0) }
+P.APPROACH = { hold = probe.getenv_num("LEGAIA_APPROACH", 0), cond = probe.getenv("LEGAIA_WANT_COND", "") }
+-- Whether seat `seat`'s attack shows LEGAIA_WANT_COND.
+function P.APPROACH.shows(cp, seat)
+    local cond = P.APPROACH.cond
+    local function word(s)
+        local a = probe.read_u32(0x801C9370 + s * 4)
+        if a < 0x80000000 or a >= 0x80200000 or (probe.read_u16(a + 0x14C) or 0) == 0 then return 0 end
+        return probe.read_u16(a + 0x16E) or 0
+    end
+    if cond == "counter" then return probe.read_u8(0x801F6970) ~= 0 end
+    if cond == "back" then return probe.read_u8(cp + 0x291) == 1 end
+    if cond == "preemptive" then return probe.read_u8(cp + 0x291) == 2 end
+    if cond == "actor_status" then return word(seat) ~= 0 end
+    if cond == "target_status" then
+        for s = seat < 3 and 3 or 0, seat < 3 and 6 or 2 do
+            if word(s) ~= 0 then return true end
+        end
+        return false
+    end
+    return true
+end
 P.SWINGS, P.swings_left = {}, 0
 for m, e in string.gmatch(os.getenv("LEGAIA_WANT_SWINGS") or "", "(%d+):(%d+)") do
     P.SWINGS[tonumber(m) * 256 + tonumber(e)] = true
@@ -425,6 +454,16 @@ local function round_pokes(round)
             elseif round == WOUND or (WOUND_EVERY and WOUND > 0 and round > WOUND) then
                 probe.write_u16(a + 0x14C, math.max(1, math.floor(probe.read_u16(a + 0x14E) / P.WOUND_DIV)))
             end
+        end
+    end
+end
+
+-- LEGAIA_STATUS: the status words written at a round prompt.
+function P.status_pokes()
+    for s, w in string.gmatch(os.getenv("LEGAIA_STATUS") or "", "(%d):(%x+)") do
+        local a = seat_actor(tonumber(s))
+        if a ~= nil and (probe.read_u16(a + 0x14C) or 0) > 0 then
+            probe.write_u16(a + 0x16E, tonumber(w, 16))
         end
     end
 end
@@ -776,6 +815,7 @@ probe.run({
             if flow == 0x1E then
                 rounds = rounds + 1
                 round_pokes(rounds)
+                P.status_pokes()
                 if P.ROUND_COUNTER >= 0 then
                     logf("round counter %d -> %d", probe.read_u8(cp + 0x28A) or -1, P.ROUND_COUNTER)
                     probe.write_u8(cp + 0x28A, P.ROUND_COUNTER)
@@ -819,7 +859,10 @@ probe.run({
                             if P.SWINGS[w] then wanted[w] = true end
                         end
                         if P.WANT_SWINGS then logf("string %s vsync=%d", key, vsync) end
-                        if (not P.WANT_SWINGS or next(wanted) ~= nil) and (per_key[key] or 0) < PER_KEY
+                        if P.APPROACH.cond ~= "" then
+                            logf("approach %s seat=%d target=%d vsync=%d", key, seat, target, vsync)
+                        end
+                        if P.APPROACH.shows(cp, seat) and (not P.WANT_SWINGS or next(wanted) ~= nil) and (per_key[key] or 0) < PER_KEY
                             and save_checkpoint(string.format("%s_%s_%s_v%d", PREFIX, key, scene_name(), vsync), vsync) then
                             per_key[key] = (per_key[key] or 0) + 1
                             caps = caps + 1

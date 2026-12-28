@@ -252,6 +252,7 @@ def read_films():
     ap.add_argument("--spirit", action="store_true")
     ap.add_argument("--caster", type=int, default=255)
     ap.add_argument("--learned", type=int, default=0)
+    ap.add_argument("--level-up", default="")
     for stem in ACTION_FILM_SETS:
         path = FILM_SETS / f"{stem}.txt"
         if not path.exists():
@@ -666,6 +667,8 @@ def build(census: dict, baseline: dict) -> dict:
                 film.recording, len(b["party"]), b["monster_ids"],
                 images[1 if kept and len(images) > 1 else 0] if images else None, cs.ram_u32,
                 2 if film.spell is not None else 1 if film.item is not None else 4 if film.spirit else None)
+            if film.level_up:
+                shown.add(("outcome", film_situations.LEVEL_UP))
             for key in shown:
                 sit.cover(key, film.state, False, film=name)
             if (film_situations.CAST, "a full party of three standing") in shown:
