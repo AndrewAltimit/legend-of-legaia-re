@@ -704,6 +704,9 @@ pub struct ActorFacing {
     /// The stream's first heading op, for the `LEGAIA_RC_FACING_DUMP`
     /// diagnostic (a wander `0x18` is `rand()` history, a ramp `0x04` time).
     pub ambient_op: Option<u8>,
+    /// The flat index a script keeps the actor turned to
+    /// (`npc_census::retail_watch`), [`u16::MAX`] for none.
+    pub watch: u16,
 }
 
 /// The Field HP Display option (`_DAT_800845C4`), which picks the readout's

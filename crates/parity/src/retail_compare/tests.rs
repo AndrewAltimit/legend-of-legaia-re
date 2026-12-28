@@ -1641,3 +1641,18 @@ fn the_fog_roll_back_undoes_the_players_box() {
     put32(&mut ram, 0x8007_B850, 0x1000);
     assert_eq!(ages(&ram), [1000 - 40, 1000 - 8]);
 }
+
+/// `jiji` stores `(-9, -5, 9, 12)` and its corner's decoration pass steps two
+/// edges: a state saved anywhere in the pass is still on that window. The
+/// rooms of `retockin` are past what the pass reaches from the entry's.
+#[test]
+fn a_view_window_saved_mid_draw_is_still_the_entrys() {
+    use super::engine_run::window_between;
+    let (stored, stepped) = ([-9, -5, 9, 12], [-8, -3, 9, 12]);
+    assert!(window_between(stored, stored, stepped));
+    assert!(window_between(stepped, stored, stepped));
+    assert!(window_between([-9, -4, 9, 12], stored, stepped));
+    assert!(!window_between([-9, -5, 9, 17], stored, stepped));
+    let (stored, stepped) = ([-15, -8, 10, 20], [-13, -8, 10, 20]);
+    assert!(!window_between([-8, -6, 6, 10], stored, stepped));
+}

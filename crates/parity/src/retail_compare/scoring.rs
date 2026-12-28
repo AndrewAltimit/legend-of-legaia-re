@@ -227,6 +227,25 @@ pub(crate) fn inventory_score(
 /// position miss, not a facing one: its heading is not scored.
 pub(super) const FACING_SEAT_RADIUS: f64 = 96.0;
 
+/// The heading `a` should hold in the engine where it watches a wanderer
+/// ([`super::ActorFacing::watch`]) that has walked elsewhere there: the
+/// bearing of the engine's wanderer from where the engine stands `a`. `None`
+/// where it watches nobody, or retail's own heading is not on its walker (the
+/// face op runs a pass ahead of the walker's step, so one step of slack).
+fn watched_bearing(retail: &RetailObs, engine: &EngineObs, a: &super::ActorFacing) -> Option<i16> {
+    const STEP_SLACK: f64 = 16.0;
+    let of = |flat| retail.actor_facings.iter().find(|t| t.flat == flat);
+    let target = of(a.watch).filter(|t| t.ambient)?;
+    let bearing = |from, to| super::scripted_seats::face_at_heading(from, to).map(|h| h as i16);
+    let held = bearing((a.x, a.z), (target.x, target.z))?;
+    if angle_delta(held, a.facing) > STEP_SLACK {
+        return None;
+    }
+    let &(_, x, z) = engine.npc_facings.get(&a.flat)?;
+    let &(_, tx, tz) = engine.npc_facings.get(&a.watch)?;
+    bearing((x, z), (tx, tz))
+}
+
 /// The facing channel: the player's heading and every placement the engine
 /// holds near its retail position, each wrapped-angle delta on its own
 /// falloff (an eighth turn and more scores zero). Mismatches beyond a
@@ -301,8 +320,11 @@ pub(crate) fn facing_score(retail: &RetailObs, engine: &EngineObs) -> Option<(f6
             ambient += 1;
             continue;
         }
-        parts.push(part(a.facing, e));
-        if angle_delta(a.facing, e) > 256.0 {
+        // A script keeps it turned to somebody a stream walks: each side is
+        // held to the bearing of its own walker.
+        let want = watched_bearing(retail, engine, a).unwrap_or(a.facing);
+        parts.push(part(want, e));
+        if angle_delta(want, e) > 256.0 {
             miss.push(format!(
                 "flat {}{} at ({}, {}) model {} r={:#05x} e={:#05x}",
                 a.flat,

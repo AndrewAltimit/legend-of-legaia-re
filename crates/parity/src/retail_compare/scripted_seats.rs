@@ -586,6 +586,7 @@ mod tests {
             flags: 0,
             ambient,
             ambient_op: None,
+            watch: u16::MAX,
         };
         let seats = scripted_seats(
             &beats,
@@ -615,6 +616,7 @@ mod tests {
             flags: 0,
             ambient,
             ambient_op: None,
+            watch: u16::MAX,
         };
         let seats = scripted_heading_seats(
             &beats,
@@ -654,6 +656,7 @@ mod tests {
             flags: 0,
             ambient: false,
             ambient_op: None,
+            watch: u16::MAX,
         };
         let seats = scripted_seats(
             &beats,

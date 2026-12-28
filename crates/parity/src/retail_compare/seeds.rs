@@ -224,6 +224,7 @@ pub fn retail_actor_facings(ram: &[u8]) -> Vec<ActorFacing> {
                 flags: game_anchors::u32_at(ram, n + 0x10),
                 ambient: retail_ambient_heading(ram, n),
                 ambient_op: retail_stream_heading_op(ram, n),
+                watch: super::npc_census::retail_watch(ram, n),
             })
         })
         .collect()
