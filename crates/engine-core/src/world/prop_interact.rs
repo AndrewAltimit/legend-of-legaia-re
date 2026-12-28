@@ -1291,12 +1291,14 @@ impl World {
                     .then(|| npc_word_op_slot(host.world, &id.bytecode, id.pc))
                     .flatten();
                 // The object's other words - its height, scale, tilt or
-                // heading (`CC <id> 40..48`), its seat (`CC <id> 51`) - run on
-                // its bind channel, whose words its draw reads, as a talk's
-                // do. The record's own object is reached by the plain op as
-                // well. `taiku`'s lever (flat `7`) raises the hall's platform
-                // with `CC 06 42 ..`; stepped on the lever's own context, the
-                // tween was lost and the platform stayed under the floor.
+                // heading (`CC <id> 40..48`), its seat (`CC <id> 51`), its arc
+                // jump (`C3 <id> 0A`) - run on its bind channel, whose words
+                // its draw reads, as a talk's do. The record's own object is
+                // reached by the plain op as well. `taiku`'s lever (flat `7`)
+                // raises the hall's platform with `CC 06 42 ..`; stepped on
+                // the lever's own context, the tween was lost and the platform
+                // stayed under the floor. `nilboa`'s giant snowball throws
+                // itself over the edge with `C3 0A 0A ..`.
                 // REF: FUN_801DE840 (0x801DE894..0x801DE8B4), FUN_8003C83C
                 let object_channel = (npc_target.is_none() && object_target.is_none())
                     .then(|| {
@@ -1309,6 +1311,23 @@ impl World {
                         )
                     })
                     .flatten();
+                // An op naming an object still in the air waits at the same
+                // halted-target early-out; `B2 <id> 0A` drops the halt.
+                // REF: FUN_801DE840 (0x801DE90C..0x801DE944)
+                let flying = other_target
+                    .then(|| vm::field::peek_extended(&id.bytecode, id.pc))
+                    .flatten()
+                    .and_then(|t| host.world.cross_context_object_prop(t))
+                    .and_then(|key| u16::try_from(key).ok())
+                    .map(legaia_engine_field::field_script_actor_state::ScriptActorRef::Object)
+                    .filter(|&a| host.world.script_arc_halts(a));
+                if let Some(actor) = flying {
+                    if b != 0xB2 || id.bytecode.get(id.pc + 2) != Some(&0x0A) {
+                        parked = true;
+                        break;
+                    }
+                    host.world.clear_script_arc_halt(actor);
+                }
                 let step = if let Some(slot) = npc_target {
                     step_npc_word_op(&mut host, &mut id, slot)
                 } else if let Some(ci) = object_channel {
@@ -1995,7 +2014,8 @@ fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
 
 /// The object-bind channel a prop run's op at `pc` steps on, when the op
 /// writes actor words that only the channel carries: an extended op naming a
-/// placed object that [`is_object_word_op`] leaves out, or a plain nibble-4
+/// placed object that [`is_object_word_op`] leaves out, an arc jump (`43`
+/// sub `0` / `1` / `A` / `B`) with it, or a plain nibble-4
 /// slot write (`4C 40`, `42` .. `44`, `48`) on the record's own object.
 ///
 /// REF: FUN_801DE840 (0x801DE894..0x801DE8B4), FUN_8003C83C
@@ -2022,7 +2042,8 @@ fn object_channel_for_word_op(
     }
     let routed = !is_object_word_op(bytecode, pc)
         && (crate::world::is_resolved_actor_word_op(bytecode, pc)
-            || (b == 0xCC && bytecode.get(pc + 2) == Some(&0x51)));
+            || (b == 0xCC && bytecode.get(pc + 2) == Some(&0x51))
+            || (b == 0xC3 && matches!(bytecode.get(pc + 2), Some(0 | 1 | 0xA | 0xB))));
     if player_target || !routed {
         return None;
     }
@@ -3402,5 +3423,47 @@ mod tests {
         }
         assert_eq!(heights(&w), (32, 64));
         assert_eq!(w.field_vm.channels[1].ctx.field_26, 0x400);
+    }
+
+    /// `nilboa`'s giant snowball throws itself over the edge with
+    /// `C3 0A 0A ..`: the arc flies the placed object, its height word
+    /// follows, and an op naming it waits for the landing.
+    #[test]
+    fn a_prop_record_arcs_its_own_object() {
+        // `C3 00 0A x z y(FF9C) frames 8 apex 0`, then a height write on it.
+        let record = vec![
+            0x00, 0x00, // header
+            0xC3, 0x00, 0x0A, 0x20, 0x18, 0x9C, 0xFF, 0x08, 0x00, 0x00, 0x00, //
+            0xCC, 0x00, 0x42, 0x07, 0x00, 0x00, 0x00, //
+            0x21,
+        ];
+        let (mut w, anchor) = door_world(record, 0, 0);
+        w.clock.frame_step = 1;
+        assert!(w.start_prop_interaction(anchor));
+        w.step_prop_interaction();
+        assert!(w.script_arc_live(
+            legaia_engine_field::field_script_actor_state::ScriptActorRef::Object(0)
+        ));
+        let from = w.field_vm.channels[0].ctx.world_x;
+        let mut moved = false;
+        for _ in 0..12 {
+            if !w.script_arc_live(
+                legaia_engine_field::field_script_actor_state::ScriptActorRef::Object(0),
+            ) {
+                break;
+            }
+            assert_ne!(w.field_vm.channels[0].ctx.field_8e, 7, "waits");
+            w.tick_field_script_arcs();
+            w.step_prop_interaction();
+            moved |= w.field_vm.channels[0].ctx.world_x != from;
+        }
+        assert!(moved);
+        assert!(!w.script_arc_live(
+            legaia_engine_field::field_script_actor_state::ScriptActorRef::Object(0)
+        ));
+        w.step_prop_interaction();
+        let c = &w.field_vm.channels[0].ctx;
+        assert_eq!((c.world_x, c.world_z), (0x20 * 128 + 64, 0x18 * 128 + 64));
+        assert_eq!(c.field_8e, 7);
     }
 }

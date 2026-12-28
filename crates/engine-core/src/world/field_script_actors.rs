@@ -179,6 +179,9 @@ impl World {
         if ext == Some(0xF8) {
             return self.player_actor_slot.map(|_| ScriptActorRef::Player);
         }
+        if let Some(key) = self.field_vm.executing_object {
+            return Some(ScriptActorRef::Object(key));
+        }
         // The talk runner steps a talker's own op with no channel marked
         // executing: no target byte, or a target byte naming the talker.
         let talker = self
@@ -189,6 +192,15 @@ impl World {
             .executing_channel
             .or(talker)
             .map(ScriptActorRef::Npc)
+    }
+
+    /// The context of placed object `key`'s bind channel.
+    fn object_bind_ctx(&mut self, key: u16) -> Option<&mut legaia_engine_vm::field::FieldCtx> {
+        self.field_vm
+            .channels
+            .iter_mut()
+            .find(|c| c.object_bind && c.placement_index == usize::from(key))
+            .map(|c| &mut c.ctx)
     }
 
     /// A script actor's live `+0x14..+0x18`, raw retail Y-down.
@@ -219,6 +231,18 @@ impl World {
                     }
                 };
                 Some((x, self.field_npc_render_y(slot, x, z) as i16, z))
+            }
+            ScriptActorRef::Object(key) => {
+                let chans = if self.field_vm.channels.is_empty() {
+                    &self.field_vm.stepping_view
+                } else {
+                    &self.field_vm.channels
+                };
+                let c = &chans
+                    .iter()
+                    .find(|c| c.object_bind && c.placement_index == usize::from(key))?
+                    .ctx;
+                Some((c.world_x as i16, c.world_y as i16, c.world_z as i16))
             }
         }
     }
@@ -624,6 +648,16 @@ impl World {
                         ch.ctx.world_y = y as u16;
                     }
                 }
+                ScriptActorRef::Object(key) => {
+                    if let Some(c) = self.object_bind_ctx(key) {
+                        c.world_x = x as u16;
+                        c.world_y = y as u16;
+                        c.world_z = z as u16;
+                        if let Some(held) = tick.held_height(false) {
+                            c.field_8e = held;
+                        }
+                    }
+                }
             }
             let watch = hop_arc::release_watcher_tick(&a.watcher, tick.arrived);
             if tick.arrived
@@ -637,6 +671,11 @@ impl World {
             if let Some(mask) = watch.release_mask {
                 self.script_actors.follow_landed |= watch.camera_follow;
                 self.field_vm.dead_arc_slices = 2;
+                if let ScriptActorRef::Object(key) = a.actor
+                    && let Some(c) = self.object_bind_ctx(key)
+                {
+                    c.flags &= !mask;
+                }
                 if let Some(slot) = a.release_channel {
                     for ch in self
                         .field_vm
@@ -735,7 +774,7 @@ impl World {
         };
         let hidden = match parent {
             ScriptActorRef::Player => false,
-            ScriptActorRef::Npc(_) => {
+            ScriptActorRef::Npc(_) | ScriptActorRef::Object(_) => {
                 let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ;
                 (pos.0 == hide && pos.2 == hide) || self.field_npc_culled(pos.0, pos.2)
             }
