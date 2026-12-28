@@ -1797,7 +1797,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
        * the same way, across the groups too: each run of them is a program
        * switch, and a frame's shadows mostly touch nothing of each other's. */
       const batches = [];
+      this._heldDrawn = null;
       for (const group of groups || []) {
+        const key = batches.length ? null : this._heldKey(group, vp);
+        const held = key && this._heldBatches(group, key);
+        if (held) { batches.push(...held); continue; }
+        /* The pooled entries are about to be listed anew over the held ones. */
+        if (!key && group.some((it) => it.slot)) this._held = null;
         const { ids, n } = this._semiEntries(group, vp);
         const item = this._mergeItem, prim = this._mergePrim;
         for (let e = 0; e < n; e++) {
@@ -1820,7 +1826,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
               if (it.overlay ? c.overlays : (c.it === it && c.mode === mode && c.prims)) { at = b; break; }
               /* Two groups share no pixel that their order shows in. */
               if (c.group !== group && !c.overlays) continue;
-              if (semiUnordered(it, bit, c.it, c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
+              if (semiUnordered(it, bit, c.it, c.bit)) continue;
+              this._batchBox(c);
+              if (x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
               /* The batch's box meets the entry's; its prims decide, the
                * snapped triangles where there are some. A batch with no prim
                * list (a forced mesh's whole range) is a bar, and so is one
@@ -1844,6 +1852,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             if (y1 > c.y1) c.y1 = y1;
           }
         }
+        if (key) this._holdBatches(group, batches);
       }
       /* The ones that meet no blend at all go with any run there is. */
       if (loose.length) {
@@ -1875,7 +1884,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
         }
       }
+      /* The pooled state the last draw staged; null after any other draw. */
+      let pooled = null;
+      const endPooled = () => {
+        if (pooled) gl.uniform1i(this.locInstanced, 0);
+        pooled = null;
+      };
       for (const c of batches) {
+        if (!c.spans) endPooled();
         if (c.overlays) {
           drawOverlays(c.overlays);
           continue;
@@ -1884,13 +1900,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           /* The state every pooled placement of the batch shares, from one
            * of them; its vertices carry the rest. */
           const { own } = c;
-          stagePlacement(own.p, own.m);
-          stageMesh(own.m);
-          gl.bindVertexArray(this._pool.vao);
-          gl.uniform1i(this.locInstanced, 2);
+          if (own !== pooled) {
+            stagePlacement(own.p, own.m);
+            stageMesh(own.m);
+            gl.bindVertexArray(this._pool.vao);
+            if (!pooled) gl.uniform1i(this.locInstanced, 2);
+            pooled = own;
+          }
           this._setSemiBlend(c.mode, this.locSemiMode);
           gl.drawElements(gl.TRIANGLES, c.count * 3, gl.UNSIGNED_INT, c.at * 4);
-          gl.uniform1i(this.locInstanced, 0);
           continue;
         }
         const it = c.it;
@@ -1909,6 +1927,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         this._setSemiBlend(c.mode, this.locSemiMode);
         gl.drawElements(gl.TRIANGLES, c.prims.length * 3, gl.UNSIGNED_INT, (room + c.at) * 4);
       }
+      endPooled();
     }
     if (cueOn !== undefined && cueOn !== this.cueParams) {
       this._setCue(this.cueParams);

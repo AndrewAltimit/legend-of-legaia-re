@@ -36,7 +36,7 @@ const POOL_KEY_END = 1 << (2 * POOL_KEY_BITS);
 const POOL_LONE = 0x80000000;
 /* A pooled batch of more prims than this is taken to meet whatever its
  * rectangle meets: a draw more costs less than the tests. */
-const POOL_SHORT_BATCH = 64;
+const POOL_SHORT_BATCH = 16;
 
 /* What the pool needs of a mesh, worked out once per upload: the vertices its
  * blended prims use as copies `[from, to, count]`, each prim's three indices
@@ -96,6 +96,22 @@ function semiCorners(o, indices, positions, plan) {
   return { slot, xyz, quad, untex: n - o.texCount, of: positions };
 }
 
+/* The positions of each blended prim's three corners, nine a prim. */
+function rectCorners(prims, indices, positions) {
+  const n = prims.length / 3;
+  const out = new Float32Array(n * 9);
+  for (let k = 0; k < n; k++) {
+    const i = prims[k * 3 + 2];
+    for (let c = 0; c < 3; c++) {
+      const v = indices[i + c] * 3;
+      out[k * 9 + c * 3] = positions[v];
+      out[k * 9 + c * 3 + 1] = positions[v + 1];
+      out[k * 9 + c * 3 + 2] = positions[v + 2];
+    }
+  }
+  return out;
+}
+
 /* `semiPrimKey` snapped (`snapDepthKey`) for the prims `from..to` of
  * `corners`, with `first` + the prim's slot, onto the end (`at`) of `key` and
  * `ids`: the same f32 steps, a key never negative, so the snap is a plain
@@ -151,6 +167,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     m.streamMark = this._streamMarks = (this._streamMarks || 0) + 1;
     m.poolPlan = null;
     m.semiCorners = null;
+    m.rectCorners = null;
   }
 
   /* Whether this frame's blends may draw from the pool. */
@@ -263,6 +280,14 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* Where the placement draws: its lift taken out of its translation and
      * its depth word beside it, as `_liftedModel` and `_stageDepthLift`. */
     const model = this._liftedModel(it.p, this._placementModel(it.p, it.m));
+    /* A member whose box is off the screen, lifted or not, is on no pixel:
+     * the order leaves its prims out. */
+    it.unseen = it.rect[0] > it.rect[2];
+    if (it.unseen && it.p.lift) {
+      const mvp = this._clipInto(this._unseenMvp || (this._unseenMvp = new Float32Array(16)), this._semiVp, it.p, model);
+      const box = semiScreenRect(this._unseenBox || (this._unseenBox = new Float64Array(4)), mvp, it.m.aabb);
+      it.unseen = box[0] > box[2];
+    }
     const at = slot.at, lift = Math.fround(it.p.lift ? (it.p.liftDepth || 0) : 0);
     if (at[0] === model[12] && at[1] === model[13] && at[2] === model[14] && at[3] === lift) return;
     at[0] = model[12]; at[1] = model[13]; at[2] = model[14]; at[3] = lift;
@@ -375,6 +400,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     let end = e;
     if (at) {
+      for (const c of bars) this._batchBox(c);
       const stamp = this._barStamp = (this._barStamp || 0) + 1;
       for (; end < n && ids[end] < POOL_LONE && tag[ids[end]] === want; end++) {
         if (!bars.length) continue;
@@ -389,7 +415,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     if (end === e) {
       at = { it: head.it, tag: want, own: head.own, ids, spans: [], count: 0, at: 0, group, mode: want & 3, bit,
-        prims: null, overlays: null, x0: 2, y0: 2, x1: -2, y1: -2 };
+        prims: null, overlays: null, x0: 2, y0: 2, x1: -2, y1: -2, boxSpan: 0, boxEnd: 0 };
       batches.push(at);
       while (end < n && ids[end] < POOL_LONE && tag[ids[end]] === want) end++;
     }
@@ -397,19 +423,32 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (spans.length && spans[spans.length - 1] === e) spans[spans.length - 1] = end;
     else spans.push(e, end);
     at.count += end - e;
-    /* A short batch's rectangle is its prims'; a long one's is all the
-     * pooled placements' at once. */
-    if (at.count <= POOL_SHORT_BATCH) {
-      for (let x = e; x < end; x++) {
-        const { it, first } = slots[slotOf[ids[x]]];
-        const r = this._primRect(it, ids[x] - first);
-        at.x0 = Math.min(at.x0, r[0]); at.y0 = Math.min(at.y0, r[1]);
-        at.x1 = Math.max(at.x1, r[2]); at.y1 = Math.max(at.y1, r[3]);
+    return end;
+  }
+
+  /* Bring a pooled batch's rectangle up to the prims it holds, for a test
+   * against it: most batches are never tested. A short batch's rectangle is
+   * its prims'; a long one's is all the pooled placements' at once. */
+  _batchBox(c) {
+    const { spans } = c;
+    if (!spans || c.boxEnd === spans[spans.length - 1]) return;
+    if (c.count <= POOL_SHORT_BATCH) {
+      const { slots, slotOf } = this._pool;
+      for (let s = c.boxSpan; s < spans.length; s += 2) {
+        for (let x = Math.max(c.boxEnd, spans[s]); x < spans[s + 1]; x++) {
+          const { it, first } = slots[slotOf[c.ids[x]]];
+          const r = this._primRect(it, c.ids[x] - first);
+          if (r[0] < c.x0) c.x0 = r[0];
+          if (r[1] < c.y0) c.y0 = r[1];
+          if (r[2] > c.x1) c.x1 = r[2];
+          if (r[3] > c.y1) c.y1 = r[3];
+        }
       }
     } else {
-      [at.x0, at.y0, at.x1, at.y1] = this._poolRect(group);
+      [c.x0, c.y0, c.x1, c.y1] = this._poolRect(c.group);
     }
-    return end;
+    c.boxSpan = spans.length - 2;
+    c.boxEnd = spans[spans.length - 1];
   }
 
   /* Whether prim `k` of pooled member `it` may share a pixel with one of the
@@ -457,19 +496,23 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   _primRect(it, k) {
     const { m } = it;
     if (!it.mvp) it.mvp = this._clipInto(new Float32Array(16), this._semiVp, it.p, this._placementModel(it.p, m));
-    const out = this._primRectOut || (this._primRectOut = new Float32Array(4));
+    const out = this._primRectOut || (this._primRectOut = new Float64Array(4));
     const { mvp } = it;
-    const positions = m.cpuPositions, indices = m.cpuIndices;
-    const i = m.semiTail.prims[k * 3 + 2];
+    let at = m.rectCorners;
+    if (!at || at.of !== m.cpuPositions) {
+      at = m.rectCorners = rectCorners(m.semiTail.prims, m.cpuIndices, m.cpuPositions);
+      at.of = m.cpuPositions;
+    }
+    const m0 = mvp[0], m1 = mvp[1], m3 = mvp[3], m4 = mvp[4], m5 = mvp[5], m7 = mvp[7];
+    const m8 = mvp[8], m9 = mvp[9], m11 = mvp[11], m12 = mvp[12], m13 = mvp[13], m15 = mvp[15];
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     let behind = 0;
-    for (let c = 0; c < 3; c++) {
-      const v = indices[i + c] * 3;
-      const x = positions[v], y = positions[v + 1], z = positions[v + 2];
-      const w = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+    for (let v = k * 9, end = v + 9; v < end; v += 3) {
+      const x = at[v], y = at[v + 1], z = at[v + 2];
+      const w = m3 * x + m7 * y + m11 * z + m15;
       if (!(w > 1e-3)) { behind++; continue; }
-      const nx = (mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12]) / w;
-      const ny = (mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13]) / w;
+      const nx = (m0 * x + m4 * y + m8 * z + m12) / w;
+      const ny = (m1 * x + m5 * y + m9 * z + m13) / w;
       if (nx < x0) x0 = nx;
       if (nx > x1) x1 = nx;
       if (ny < y0) y0 = ny;
@@ -480,7 +523,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       out[0] = -1e9; out[1] = -1e9; out[2] = 1e9; out[3] = 1e9;
       return out;
     }
-    out[0] = x0 - 0.01; out[1] = y0 - 0.0125; out[2] = x1 + 0.01; out[3] = y1 + 0.0125;
+    /* Rounded to f32, as `semiPrimRects` keeps them. */
+    const f = Math.fround;
+    out[0] = f(x0 - 0.01); out[1] = f(y0 - 0.0125); out[2] = f(x1 + 0.01); out[3] = f(y1 + 0.0125);
     return semiOnScreen(out, 0);
   }
 
@@ -507,6 +552,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let need = 0;
     for (const c of batches) if (c.spans) { c.at = need; need += c.count * 3; }
     if (!need) return;
+    /* A standing view's list is in the buffer already (`_heldBatches`). */
+    if (pool.sent && pool.sent === this._heldDrawn) {
+      this.gl.bindVertexArray(pool.vao);
+      return;
+    }
+    pool.sent = this._heldDrawn;
     if (!pool.out || pool.out.length < need) pool.out = new Uint32Array(Math.max(need, pool.tri.length));
     const { out, tri } = pool;
     let at = 0;
@@ -523,6 +574,62 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const gl = this.gl;
     gl.bindVertexArray(pool.vao);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, out.subarray(0, need), gl.STREAM_DRAW);
+  }
+
+  /* Everything the order and the batches of a group of pooled members and
+   * screen primitives follow from, by value: each member's seat, draw state,
+   * rank and clip matrix, each screen primitive's key and rectangle. Null for
+   * a group with any other member, which may be posed anew every frame. */
+  _heldKey(group, vp) {
+    if (this._linkTotal || !group.some((it) => it.slot)) return null;
+    const refs = [this._pool.buf], words = new Float64Array(group.length * 18);
+    let at = 0;
+    for (const it of group) {
+      if (it.slot) {
+        if (!it.mvp) it.mvp = this._clipInto(new Float32Array(16), vp, it.p, this._placementModel(it.p, it.m));
+        refs.push(it.slot, it.slot.own);
+        words.set(it.mvp, at);
+        words[at + 16] = it.p._semiRank || 0;
+        words[at + 17] = it.prims && it.prims.off ? 1 : 0;
+      } else if (it.overlay) {
+        refs.push(null, null);
+        words.set(it.overlay.rect, at);
+        words[at + 4] = it.overlay.sortKey;
+        words[at + 5] = it.overlay.sortSeq;
+      } else {
+        return null;
+      }
+      at += 18;
+    }
+    return { refs, words, batches: null };
+  }
+
+  /* The batches of the frame's first merged group, when it stands as it stood
+   * in the last frame: the camera is still, and so is all it holds. `key` is
+   * its `_heldKey`. Returns null when they are to be made; `_holdBatches`
+   * then keeps them from the second equal frame on, so a moving camera pays
+   * for no copy. */
+  _heldBatches(group, key) {
+    const was = this._held;
+    this._heldDrawn = null;
+    this._held = key;
+    if (!key || !was || was.refs.length !== key.refs.length) return null;
+    for (let i = 0; i < key.refs.length; i++) if (was.refs[i] !== key.refs[i]) return null;
+    for (let i = 0; i < key.words.length; i++) if (was.words[i] !== key.words[i]) return null;
+    this._held = this._heldDrawn = was;
+    if (!was.batches) return null;
+    return was.batches.map(({ c, gi, lays }) => ({
+      ...c, it: group[gi], group, spans: c.spans && c.spans.slice(), overlays: lays && lays.map((i) => group[i].overlay),
+    }));
+  }
+  _holdBatches(group, batches) {
+    const held = this._heldDrawn;
+    if (!held) return;
+    const at = new Map();
+    group.forEach((it, i) => { at.set(it, i); if (it.overlay) at.set(it.overlay, i); });
+    held.batches = batches.map((c) => ({
+      c: { ...c, spans: c.spans && c.spans.slice() }, gi: at.get(c.it), lays: c.overlays && c.overlays.map((o) => at.get(o)),
+    }));
   }
 
   /* A merged group's entries in the frame's order, as ids: a pooled prim's
@@ -578,6 +685,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const mvp = this._semiMvp;
     for (const half of [1, 0]) {
       for (const { it, gi } of rest) {
+        if (it.slot && it.unseen) continue;
         const { m } = it;
         if (it.forced && half) continue;
         const o = it.forced ? null : this._mergeOrder(m);
