@@ -177,7 +177,7 @@ struct PrepOut {
 };
 
 // Prep: the internal rect's colour, its motion and its depth, at the
-// internal size from the origin. `t_aux` is the SSAO G-buffer (w = linear
+// internal size from the origin. `t_aux` is the SSAO pre-pass depth (r = linear
 // depth); with no motion source it is never read.
 @fragment
 fn fs_prep(in: VOut) -> PrepOut {
@@ -187,7 +187,7 @@ fn fs_prep(in: VOut) -> PrepOut {
     out.color = vec4<f32>(textureLoad(t_color, src, 0).rgb, 1.0);
     var w = 0.0;
     if (tu.jitter.w > 0.5) {
-        w = textureLoad(t_aux, src, 0).w;
+        w = textureLoad(t_aux, src, 0).r;
     }
     out.motion = vec4<f32>(taa_motion(p + 0.5, w), w, 0.0);
     out.depth = vec4<f32>(upscaler_depth(w), 0.0, 0.0, 0.0);
@@ -962,7 +962,7 @@ impl Renderer {
         let Some(frame) = self.temporal_frame.get() else {
             return;
         };
-        let gbuf = self.ssao_gbuf_view();
+        let gbuf = self.ssao_depth_view();
         let cam = self.ssao_camera.get();
         let mut guard = self.temporal.borrow_mut();
         let t = &mut *guard;
