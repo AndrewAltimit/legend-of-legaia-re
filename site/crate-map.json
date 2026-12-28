@@ -2781,6 +2781,7 @@
    "dev_deps": [
     "engine-battle-menus",
     "engine-cheats",
+    "engine-dialog",
     "engine-minigames",
     "engine-screens",
     "engine-ui",

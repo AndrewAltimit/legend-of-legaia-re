@@ -1698,13 +1698,9 @@ impl World {
     /// pass's, a step behind him ([`super::World::follow_focus_step`]).
     // REF: FUN_801DB510, FUN_801DE084, FUN_80021DF4
     fn emitter_focus(&self) -> (i32, i32) {
-        let cut = self.snapped_focus_step();
-        let walk = self.cutscene.element_focus_step;
-        let [x, z] = [0, 1].map(|i| {
-            let step = if cut[i] != 0 { cut[i] } else { walk[i] };
-            self.camera.focus_stored[i] + step
-        });
-        (x, z)
+        let step = self.with_snapped_focus(self.cutscene.element_focus_step);
+        let [x, z] = self.camera.focus_stored;
+        (x + step[0], z + step[1])
     }
 
     /// The live ambient parts that are `0x4000` sprite-arm nodes (move-VM

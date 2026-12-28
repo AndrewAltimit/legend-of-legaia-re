@@ -48,7 +48,14 @@ fn settle(rt: &mut LegaiaRuntime) {
         + usize::from(legaia_engine_menus::shop::SHOP_SLIDE_FRAMES)
         + 2;
     for _ in 0..frames {
-        rt.play_shop_input(0);
+        // The field runs on until the opening curtain has shut, as the page
+        // steps it: the curtain counts the field's own passes.
+        if rt.play_shop_is_open() && !rt.debug_menu_runtime().suspends_field() {
+            rt.tick_frame().expect("tick_frame");
+            rt.play_shop_after_tick(0);
+        } else {
+            rt.play_shop_input(0);
+        }
     }
 }
 

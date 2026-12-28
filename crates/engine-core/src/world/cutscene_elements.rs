@@ -239,17 +239,23 @@ impl World {
         })
     }
 
-    /// [`Self::follow_focus_step`] with the camera snaps of this pass on it (op
-    /// `0x45` with a zero trigger, which `FUN_801DE084` writes straight into
-    /// the globals): how far the stored focus stands off the last published
-    /// view's. The emitter's node stands behind the system channel's, so it
-    /// centres on the focus the snap left: `urudre2_jette` raises the particle
-    /// gate and cuts from `(-14144, -9792)` to `(-3904, -4032)` in one pass,
-    /// and retail's emitter seats its eleven sheets about the second.
+    /// [`Self::follow_focus_step`] with the camera snaps of this pass on it
+    /// ([`Self::with_snapped_focus`]): how far the stored focus stands off the
+    /// last published view's.
+    fn element_focus_step(&self, before: [i32; 3]) -> [i32; 2] {
+        self.with_snapped_focus(self.follow_focus_step(before))
+    }
+
+    /// `step` with the camera snaps of this pass so far on it (op `0x45` with
+    /// a zero trigger, which `FUN_801DE084` writes straight into the globals).
+    /// The emitter's node stands behind the system channel's, so it centres on
+    /// the focus the snap left: `urudre2_jette` raises the particle gate and
+    /// cuts from `(-14144, -9792)` to `(-3904, -4032)` in one pass, and
+    /// retail's emitter seats its eleven sheets about the second. The parts
+    /// walk behind the records too, and read their cuts as well.
     ///
     /// REF: FUN_801DE084, FUN_801D6058
-    fn element_focus_step(&self, before: [i32; 3]) -> [i32; 2] {
-        let mut step = self.follow_focus_step(before);
+    pub(crate) fn with_snapped_focus(&self, mut step: [i32; 2]) -> [i32; 2] {
         let Some(view) = self.npcs.cull_view.as_ref() else {
             return step;
         };
