@@ -1408,10 +1408,13 @@ fn gt4_half_edge_on(in: VsOut) -> bool {
 // both copies: the quad leaves link a packet on either half, and each copy has
 // one that faces the eye (`quad_folded`). The dance hall's light beams, seen
 // near edge-on, are such pairs. The clean frame keeps one copy, as its
-// per-pixel depth cannot order two coincident ones.
+// per-pixel depth cannot order two coincident ones. So does a battle frame
+// (`sz_per_w` 1): its backdrop's reversed twins are one packet, which the port
+// uploads twice.
 fn pair_copy_hidden(in: VsOut, front_facing: bool) -> bool {
     return (in.cba_tsb.x & 0x8000u) != 0u && front_facing
-        && !(u.psx_params.z >= 0.5 && quad_folded(in.quad_x, in.quad_y, in.prim_n));
+        && !(u.psx_params.z >= 0.5 && gte_sat_params().x > 1.5
+            && quad_folded(in.quad_x, in.quad_y, in.prim_n));
 }
 
 // Whether the fragment's packet is a `POLY_FT4` the PCSX-Redux instrument

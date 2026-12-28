@@ -1688,6 +1688,8 @@ uniform int u_occl_allow;
 /* PSX rasterisation word, shared with the vertex stage (see there):
  * xy = framebuffer size, w = 15-bit dither on. */
 uniform vec4 u_psx;
+/* The frame's GTE registers, shared with the vertex stage: x = SZ per w. */
+uniform vec4 u_gte_sat;
 /* The frame's dither cut (setDitherCut; engine-render's set_dither_cut): a
  * draw-mode packet that lowered the dither bit part of the way down a battle
  * frame's table, as the link w of the entry past it. A primitive linked
@@ -2603,10 +2605,11 @@ void main() {
    * this view's parity (see u_pair_front). The CLUT decode below masks the
    * flag bit out ((cba >> 6) & 511 covers CBA bits 6..14 only). */
   /* PSX mode shows both copies of a pair whose halves face opposite ways:
-   * retail links a quad on either half (engine-render's pair_copy_hidden). */
+   * retail links a quad on either half (engine-render's pair_copy_hidden).
+   * Not in a battle (u_gte_sat.x 1), whose backdrop twins are one packet. */
   if ((cba & 0x8000u) != 0u && u_pair_front < 2
       && frontFacing() != (u_pair_front != 0)
-      && !(u_psx.z >= 0.5 && quadFolded())) discard;
+      && !(u_psx.z >= 0.5 && u_gte_sat.x > 1.5 && quadFolded())) discard;
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
