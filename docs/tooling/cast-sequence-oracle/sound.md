@@ -190,6 +190,13 @@ playing. Two differences at a film's start come from that and not from the port:
   last three notes take voices `2`, `3` and `4` back from the first three, and the key-on write holds
   ten. The engine has room for all thirteen, so it reads as three extra notes.
 
+The recordings in `captures/film-retail/battle-voices` cover the battle sets this way: strikes, arts,
+Seru spells, enemy specials, deaths and battle ends. On retail's steps and random words every cue
+key-on in them pairs on its vsync, at retail's levels, pitch, envelope and reverb send. Two kinds of
+row do not measure the cues: a `--run-away` film opens part-way into its recording, and the
+scorer pairs from the recording's start; and a film of a battle's end can stop before its recording
+does, so the score's last notes have no partner.
+
 A `--camera-only` run scores the voices and the cues too (`sound.json`), so a recording with few
 frames (`LEGAIA_DIAG_CAST_SEQ_EVERY`) is enough for the sound.
 

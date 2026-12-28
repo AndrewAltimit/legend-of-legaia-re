@@ -237,6 +237,7 @@
   <p>The port ages the records only on the game pass, by the frame step. On a vsync between passes it does nothing and keeps the last frame's sheets. Ageing them every vsync would free a faded record too early, and the next spawner would then create a burst that retail does not.</p>
   <p>A stager part is a node of the actor lists, ticked by <code>FUN_80021DF4</code> on the frame driver's actor pass; a retail breakpoint logs its ticks and its move-VM <code>rand()</code> draws on pass vsyncs only, and the port counts a part tick each time its actor pool runs.</p>
   <p>Inside the pass the parts tick before the placements. The frame driver <code>FUN_80016444</code> walks the parts&rsquo; list ahead of the placements&rsquo;, so when a part&rsquo;s random operand and a wanderer&rsquo;s pick land on one pass, the part draws first. The port runs the part ticks in the world tick just ahead of the placements&rsquo; streams and leaves only their VRAM writes to the frame tail.</p>
+  <p>When the player steps on a tile whose script creates parts, those parts are ticked in the same pass. The port runs that walk behind the tile&rsquo;s script and ahead of the placements&rsquo; draws, so the parts&rsquo; sounds start on the pass he crosses the tile. A placed emitter&rsquo;s loudness is measured from the camera position of its own pass.</p>
     </div>
   </details>
   <details class="disclosure">

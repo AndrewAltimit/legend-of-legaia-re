@@ -61,6 +61,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     <li><strong>The fight</strong>, for a film that continues into one. The film is scored up to the vsync on which retail leaves the field's modes (<code>2</code>, <code>3</code>, the menu overlay's <code>0x17</code>), because the battle's own cues use another queue.</li>
   </ul>
   <p>In a film that presses Cross repeatedly to page the dialogue, the cues also depend on the timing of the dialogue. If a box closes a few vsyncs sooner in the engine, it takes an earlier press, and the offset of every later cue changes by the interval between presses. In such a film, look at the order and number of cues first, and then at the offsets relative to the last box.</p>
+  <p>An emitter's first vsyncs often read as one sounding row, one silent row and then the loop. The start is dated on the first of these rows, which is the key-on.</p>
   <a id="music-set"></a>
   <h3 id="score-position-and-emitter-levels">Score position and emitter levels</h3>
   <p>Two checks compare values instead of edges:</p>

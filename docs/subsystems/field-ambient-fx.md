@@ -254,6 +254,16 @@ flag a part raises releases such a record's `4C C5` wait on the pass that raised
 the talk at the Genesis tree, does both: on retail's RAM at vsyncs `583` and `820` of its film each part
 it spawned has run exactly as many passes as the port's (grade: capture).
 
+A walk-on record is a list-`0` context as well, so the parts it seats take the walk of the pass
+on which the player crosses its tile. The port runs that part walk behind the crossing's record
+(`World::run_owed_field_npc_ambient`) and ahead of the placements' draws. If the parts waited a
+pass, their cues would sound one pass late and the random stream would part from retail's there.
+In `nilboa` `P2[1]` and `P2[2]` it did, at vsync `133` of the film (grade: capture).
+
+A placed emitter's level is worked out from the camera focus that its own pass sees. The port
+takes the stored focus with the step the camera is about to make on that pass
+(`World::emitter_focus`), since its camera moves after the emitters run.
+
 The slot is freed one walk after the part stops. The code for a halted actor tests bit
 `0x02000000`. While it is **clear**, the code skips the teardown and sets it
 (`0x800251F4` `and`/`beq` against `lui s3, 0x200`), so the first walk that sees a halted

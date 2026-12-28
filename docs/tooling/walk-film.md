@@ -425,6 +425,9 @@ Other pairing rules:
   with the engine's attach would hide a frame.
 - During one cue, a cue-slot record can be cleared for a vsync and set again. A bit that was set
   within the last three rows therefore counts as the same key-on.
+- An emitter's first vsync often reads as one sounding row, one silent row and then the loop,
+  because the record is cleared once behind the key-on. The start is dated on the first of these
+  rows, the key-on itself, and not on the row where the loop settles.
 - If the engine has no ring push for a retail cue, the cue is paired with the scheduler's key-on for
   that id.
 - Retail's `cuekey` does not show a cue whose voices are still sounding from the last one. Their
