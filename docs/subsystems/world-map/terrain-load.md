@@ -207,6 +207,16 @@ credits walk (`map01` `P2[40]`) is an example: it runs `A3 08 60 17` and `CC 08 
 state `ending_vignette_rimelm_walkaway` holds the landmark on model `32` (`+0x64 = 37` over a bank
 base of `5`).
 
+### The height of a landmark
+
+`FUN_8003BC08` puts a placed object on the floor under it when its flags carry `0x20200`
+or when the scene allows saving (`lbu` of `0x8007B6A8` at `0x8003BC80`). The three
+kingdom maps allow it, so on them every landmark stands on the floor once it has been in
+view, and the record's own `y_off` is not used. `map02`'s windmills have a `y_off` of `-16`
+and stand at their tile's `-24`. The port lists these records in
+`World::object_floor_follow_records`, and both play hosts read the list. The
+`export-glb` assembly has no world to ask and still adds the `y_off`.
+
 ### Posed landmarks
 
 A landmark whose bind names an animation clip is drawn posed at its clip frame. The init

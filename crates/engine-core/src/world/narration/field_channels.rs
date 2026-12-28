@@ -350,16 +350,24 @@ impl World {
     /// `y_off` `2080`) draws at the `-480` floor tier in every retail capture,
     /// which puts the cliff ring across the top of the frame.
     ///
+    /// In a scene that allows saving, as every kingdom map does, the class bits
+    /// are not asked for (`lbu 0x8007B6A8` at `0x8003BC80`): every landmark
+    /// stands on the floor once it has been in view. `map02`'s windmills
+    /// (`y_off` `-16`) stand at their tile's `-24` in retail's memory.
+    ///
     /// The `0x2000` glide variant converges on the same floor and is listed
     /// too; the `0x20000000` law (`-(+0x8E)`) is
     /// [`Self::object_draw_displacements`]' business.
     // REF: FUN_8003BC08 (height arm, 0x8003BC44..0x8003BCF4), FUN_80019278
     pub fn object_floor_follow_records(&self) -> std::collections::HashSet<usize> {
+        let all = self.party.scene_save_allowed;
         self.field_vm
             .channels
             .iter()
             .filter(|c| {
-                c.object_bind && c.ctx.flags & 0x2000_0000 == 0 && c.ctx.flags & 0x0002_0200 != 0
+                c.object_bind
+                    && c.ctx.flags & 0x2000_0000 == 0
+                    && (all || c.ctx.flags & 0x0002_0200 != 0)
             })
             .flat_map(|c| self.object_draw_keys(c.placement_index))
             .collect()

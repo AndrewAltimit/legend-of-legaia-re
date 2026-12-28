@@ -109,7 +109,8 @@ impl PlayWindowApp {
         let binds = scene
             .field_object_binds(&self.session.host.index)
             .ok()
-            .flatten();
+            .flatten()
+            .unwrap_or_default();
         let deco = match scene.walk_decoration_placements(&self.session.host.index) {
             Ok(Some(t)) => t,
             _ => Vec::new(),
@@ -142,7 +143,7 @@ impl PlayWindowApp {
                 false,
                 None,
                 None,
-                binds.as_ref(),
+                Some(&binds),
             );
             // Each landmark's own actor (`field_env::placed_object_key_of`).
             let keys =

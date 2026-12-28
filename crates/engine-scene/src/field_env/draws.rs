@@ -297,8 +297,8 @@ pub fn resolve_env_draws(
 /// [`lay_cell_meshes`] made: no PROT entry's.
 pub const CELL_MESH_ENTRY: u32 = u32::MAX;
 
-/// Lay a copy of every mesh a field map's grid cells draw that holds more than
-/// one object, cut to its first, past the end of `res.tmds`.
+/// Lay a copy of every mesh a map's grid cells draw that holds more than one
+/// object, cut to its first, past the end of `res.tmds`.
 ///
 /// The cell sweep makes one draw a cell, of the entry at the model's `+0xC`:
 /// its first object (`addiu s4, v0, 0xC` at `0x801F7818`, the one
@@ -307,12 +307,22 @@ pub const CELL_MESH_ENTRY: u32 = u32::MAX;
 /// fence at `(87, 109)` shows one of its two halves. The copy's `offset` is the
 /// index of the mesh it was cut from. An expansion map's cells draw whole.
 ///
-/// REF: FUN_801F7088, FUN_80043390
+/// The overworld's sweep hands over the same entry (`addiu s5, v0, 0xC` at
+/// `0x801F7178`, `jal 0x80043390` at `0x801F7254`): a `map03` mountain that is
+/// a landmark on one tile and a decoration on another shows its haze on the
+/// landmark alone.
+///
+/// REF: FUN_801F7088, FUN_801F69D8, FUN_80043390
 pub fn lay_cell_meshes(scene: &Scene, index: &ProtIndex, res: &mut SceneResources) {
-    if scene.overrides.is_some() || crate::scene::is_world_map_scene(&scene.name) {
+    if scene.overrides.is_some() {
         return;
     }
-    let Ok(Some(cells)) = scene.field_terrain_tiles(index) else {
+    let cells = if crate::scene::is_world_map_scene(&scene.name) {
+        scene.walk_decoration_placements(index)
+    } else {
+        scene.field_terrain_tiles(index)
+    };
+    let Ok(Some(cells)) = cells else {
         return;
     };
     let placed = legaia_scene_formats::field_objects::FLAG_PLACED;
@@ -336,7 +346,7 @@ pub fn lay_cell_meshes(scene: &Scene, index: &ProtIndex, res: &mut SceneResource
     }
 }
 
-/// Point a field map's cell draws at the copies [`lay_cell_meshes`] laid.
+/// Point a map's cell draws at the copies [`lay_cell_meshes`] laid.
 pub fn draw_first_objects(cells: &mut [EnvDraw], res: &SceneResources) {
     let laid = |t: &(usize, &crate::scene_resources::ResolvedTmd)| t.1.entry_idx == CELL_MESH_ENTRY;
     let cut: HashMap<usize, usize> = (res.tmds.iter().enumerate())

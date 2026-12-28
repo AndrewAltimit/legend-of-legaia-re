@@ -217,6 +217,7 @@ pub fn assemble_field_scene_with(
     // heightfield; field/town scenes draw the placed objects + the bulk
     // terrain-tile layer (mirrors the play-window's resolve_field_* /
     // resolve_world_map_* split in `engine-shell`).
+    let mut landmarks = 0;
     let (placement_records, terrain_records) = if is_world_map {
         // The walk `.MAP` carries the placed-flag landmarks (`FUN_8003A55C`,
         // flags & 0x4) AND a **decoration** layer - walk-visible cells with a
@@ -238,6 +239,7 @@ pub fn assemble_field_scene_with(
             let hidden = hidden_records(&scene, index);
             field_env::retain_visible_landmark_placements(&mut tiles, &binds, &hidden);
         }
+        landmarks = tiles.len();
         if let Ok(Some(deco)) = scene.walk_decoration_placements(index) {
             tiles.extend(deco);
         }
@@ -285,6 +287,12 @@ pub fn assemble_field_scene_with(
     // shell on `map03`), as the play hosts draw it.
     if is_world_map && let Ok(Some(wm_binds)) = scene.field_object_binds(index) {
         field_env::pose_bound_landmarks(&mut placements, &wm_binds);
+    }
+    if is_world_map {
+        // The decorations follow the landmarks.
+        let landmarks = &placement_records[..landmarks];
+        let (own, _) = field_env::resolve_placed_env_draws(&env_tmds, landmarks, floor_lut, None);
+        field_env::draw_first_objects(&mut placements[own.len()..], &res);
     }
     // Story-hidden placed objects: the `.MAP` table says where an object CAN
     // stand, its bind record's spawn prologue says whether it currently DOES

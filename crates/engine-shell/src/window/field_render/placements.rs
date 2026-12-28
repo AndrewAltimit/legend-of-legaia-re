@@ -218,10 +218,18 @@ impl PlayWindowApp {
                 .ok()
                 .flatten()
                 .unwrap_or_default();
-            if let Ok(Some(deco)) = scene.walk_decoration_placements(index) {
-                tiles.extend(deco);
+            let (mut d, _) = field_env::resolve_env_draws(&env_tmds, &tiles, floor_lut);
+            if let Some(binds) = scene.field_object_binds(index).ok().flatten() {
+                self.follow_floor_placed_draws(&mut d, &binds);
             }
-            let (d, _) = field_env::resolve_env_draws(&env_tmds, &tiles, floor_lut);
+            draws.extend(d);
+            tiles = scene
+                .walk_decoration_placements(index)
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            let (mut d, _) = field_env::resolve_env_draws(&env_tmds, &tiles, floor_lut);
+            field_env::draw_first_objects(&mut d, res);
             draws.extend(d);
         } else {
             if let Ok(Some(tiles)) = scene.field_terrain_tiles(index) {
@@ -445,15 +453,15 @@ impl PlayWindowApp {
         let (mut env_draws, dropped) = legaia_engine_scene::field_env::resolve_placed_env_draws(
             &env_tmds, placements, floor_lut, binds,
         );
-        // The field's grid cells, which come without binds.
-        if posed.is_none() {
+        // A map's grid cells, which come without binds of either kind.
+        if posed.is_none() && record_binds.is_none() {
             legaia_engine_scene::field_env::draw_first_objects(&mut env_draws, res);
         }
         // A record whose prologue parks its actor at the hide box still gets a
         // draw here: the per-frame pass skips it while it stands there
         // (`World::hidden_object_records`), and a script can seat it later
         // (`son`'s sky, `CC 05 51 08 10 05 00` on a `23 7F 7F` record).
-        if let Some(binds) = binds {
+        if let Some(binds) = binds.or(record_binds) {
             self.follow_floor_placed_draws(&mut env_draws, binds);
         }
         // Render scale: a bind record's prologue can leave the actor's

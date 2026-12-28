@@ -300,6 +300,11 @@ pub fn build_field_render(
     if is_world_map && let Ok(Some(wm_binds)) = scene.field_object_binds(index) {
         let end = decoration_start.min(placements.len());
         field_env::pose_bound_landmarks(&mut placements[..end], &wm_binds);
+        field_env::follow_floor_placed_draws(&mut placements[..end], &wm_binds, floor_follow);
+    }
+    if is_world_map {
+        let end = decoration_start.min(placements.len());
+        field_env::draw_first_objects(&mut placements[end..], res);
     }
     // A record whose prologue parks its actor at the hide box still gets a
     // draw: `field_placement_parked` hides it per frame while it stands there,
