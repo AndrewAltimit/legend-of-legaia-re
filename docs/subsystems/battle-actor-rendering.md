@@ -232,7 +232,7 @@ Every path through `FUN_8004AD80` converges at `0x8004BDD8`: the new entry is in
 | `7` | - | `+0x1DA = 8` |
 | `8` | - | `+0x1DC` bit `0x8` set (the latch that stops root motion, `0x80047D20`) |
 
-`+0x1DA` is what the natural-end path commits next. `FUN_80047430` (`0x80047B30..0x80047B58`) replaces it with `0` when `+0x1DC` bit `0x4` is set, masks `+0x1DC &= 0xF8` (bit `0x8` survives) and calls the commit.
+`+0x1DA` is what the natural-end path commits next. `FUN_80047430` (`0x80047B30..0x80047B58`) replaces it with `0` when `+0x1DC` bit `0x4` is set, masks `+0x1DC &= 0xF8` (bit `0x8` survives) and calls the commit. It tests neither stage bit, so a clip staged under bit `1` on the pass a loop ends starts on that pass and does not wait for the gate frame of the next cycle. A win pose does this when the results open on the last pass of the idle.
 
 ```mermaid
 stateDiagram-v2

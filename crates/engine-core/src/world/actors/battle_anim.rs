@@ -926,10 +926,13 @@ impl World {
                 // twice: back off the arrival, then forward onto the edge
                 // again, and Warman struck from `(138, 333)` where retail's
                 // one walk back and the swing's root step leave `(136, 325)`.
-                let hands_over = (self.summon_seat_waits_for_cycle(i)
-                    || self.loop_cut_locked(i)
-                    || self.bare_stage_waits_for_cycle(i))
-                    && self.actors[i].battle.queued_anim != self.actors[i].battle.current_anim;
+                //
+                // The end commits whatever byte `+0x1DA` holds, under any
+                // stage bits (`0x80047B48..0x80047B58` tests none): a win
+                // pose staged under bit 1 on the pass the idle ends goes in
+                // there, not at the next cycle's gate frame.
+                let hands_over =
+                    self.actors[i].battle.queued_anim != self.actors[i].battle.current_anim;
                 if !hands_over {
                     // The re-installed entry's solo byte (`0x8004BE18`), ahead
                     // of the camera reset: a looping clip that carries it dims
@@ -944,8 +947,7 @@ impl World {
                     self.commit_solo_handoff(solo);
                     self.note_active_clip_commit(i);
                 }
-                // The natural-end commit installs whatever `+0x1DA` holds:
-                // a byte staged over the summon creature's loop waits here
+                // A byte staged over the summon creature's loop waits here
                 // ([`Self::summon_seat_waits_for_cycle`]).
                 // So does a byte whose bit-0 cut the loop's `+0x76` lock
                 // refused ([`Self::loop_cut_locked`]).

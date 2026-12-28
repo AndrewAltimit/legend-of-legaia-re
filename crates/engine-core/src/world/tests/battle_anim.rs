@@ -3241,3 +3241,27 @@ fn a_walk_over_an_idle_pool_still_leaves_its_deal() {
     world.tick_battle_anim_pass();
     assert!(world.battle.walker_mirror_deal.is_none());
 }
+
+/// The natural end commits whatever byte is staged, under any stage bits
+/// (`0x80047B48..0x80047B58`): a clip staged under bit 1 on the pass the
+/// idle loop ends starts there, though the loop's first keyframe is short of
+/// the bit's gate frame.
+#[test]
+fn a_loops_end_commits_a_byte_staged_under_the_gated_cut() {
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    let mut world = staged_anim_test_world();
+    world.apply_battle_pose(0, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
+    world.actors[0].battle.queued_anim = 0x0C;
+    world.actors[0]
+        .battle
+        .flag_bits
+        .set(ActorFlags::ADVANCE_DONE);
+    // Short of the gate frame, inside the cycle: the idle keeps playing.
+    world.actors[0].battle_animation.as_mut().unwrap().step = 1;
+    world.tick_battle_animations();
+    assert_ne!(world.actors[0].battle.current_anim, 0x0C, "gated");
+    // The cycle ends: the byte goes in.
+    world.actors[0].battle_animation.as_mut().unwrap().step = 2048;
+    world.tick_battle_animations();
+    assert_eq!(world.actors[0].battle.current_anim, 0x0C);
+}
