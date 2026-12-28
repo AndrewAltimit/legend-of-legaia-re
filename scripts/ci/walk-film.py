@@ -216,8 +216,13 @@ def music_events(rows, key, retail, until=None):
     ev, prev, await_key, recent = [], None, False, {}
     # A placed emitter's loop: any of voices 16..21 sounding on the cue side
     # (the field's one-shots roll over 22 and 23), debounced like a cue key.
+    # Retail's record drops for the vsync behind its key-on: a hole of one row
+    # between two sounding ones is not an end, as `cuekey` counts it.
     amb, amb_run = None, 0
-    for r in rows:
+    loop = [bool(mask(r["cv"]) & 0x3F0000) for r in rows]
+    if retail:
+        loop = [on or (0 < i < len(loop) - 1 and loop[i - 1] and loop[i + 1]) for i, on in enumerate(loop)]
+    for r, now in zip(rows, loop):
         v = r[key]
         if until is not None and v >= until:
             break
@@ -232,7 +237,6 @@ def music_events(rows, key, retail, until=None):
             cur = dict(word=r["word"], apart=bool(r["swap"]), track=r["track"], open=r["track"] != -1,
                        play=r["track"] != -1 and r["playing"] == 1,
                        mv=mask(r["mv"]), cv=mask(r["cv"]), side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
-        now = bool(mask(r["cv"]) & 0x3F0000)
         if amb is None:
             amb = now
         elif now != amb:
