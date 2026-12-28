@@ -1342,6 +1342,8 @@ pub(super) struct PlayWindowApp {
     /// Latest cursor X (window pixels), fed by `CursorMoved` so a drag that
     /// starts before any motion has an anchor.
     pub(super) cursor_x: f64,
+    /// Whether the pointer shows over the picture.
+    pub(super) idle_cursor: super::idle_cursor::IdleCursor,
     /// Latest cursor Y, the pitch half of [`Self::cursor_x`]'s anchor.
     pub(super) cursor_y: f64,
     /// Field party-status HUD driver (`FUN_801D0D38`): the idle countdown and

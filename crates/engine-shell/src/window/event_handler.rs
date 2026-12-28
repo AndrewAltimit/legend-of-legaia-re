@@ -256,6 +256,20 @@ impl ApplicationHandler for PlayWindowApp {
         {
             return;
         }
+        let mouse_used = match &event {
+            // A window that opens or resizes under a resting pointer reports
+            // it again at the same place.
+            WindowEvent::CursorMoved { position, .. } => {
+                (position.x, position.y) != (self.cursor_x, self.cursor_y)
+            }
+            WindowEvent::MouseInput { .. }
+            | WindowEvent::MouseWheel { .. }
+            | WindowEvent::Focused(_) => true,
+            _ => false,
+        };
+        if mouse_used {
+            self.idle_cursor.wake(std::time::Instant::now());
+        }
         match event {
             WindowEvent::CloseRequested => {
                 // A game in progress asks first, as `Esc` does and as the
@@ -406,6 +420,7 @@ impl ApplicationHandler for PlayWindowApp {
             }
             WindowEvent::RedrawRequested => {
                 self.name_prompt_buttons();
+                self.step_idle_cursor();
                 let began = std::time::Instant::now();
                 let trace = self.stall_trace_begin();
                 self.handle_redraw();

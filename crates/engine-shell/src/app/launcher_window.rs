@@ -2712,6 +2712,9 @@ impl LauncherApp {
             if let Some(i) = self.controllers.iter().position(|n| n == name) {
                 self.controllers.remove(i);
             }
+            if self.controllers.is_empty() {
+                self.pad_last = None;
+            }
             self.win.request_redraw();
         }
         if let Some((_, glyphs)) = poll.capture {

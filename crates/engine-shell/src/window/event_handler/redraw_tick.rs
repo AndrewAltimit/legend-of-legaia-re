@@ -188,6 +188,10 @@ impl PlayWindowApp {
         gp.set_mapping(&self.mapping.gamepad);
         gp.set_dead_zone(self.options_state.stick_dead_zone_fraction());
         let poll = gp.poll();
+        // The last one pulled: the prompts go back to the keys.
+        if !poll.disconnected.is_empty() && gp.connected_names().is_empty() {
+            self.last_pad = None;
+        }
         // A press is a Key Config capture (taken by the screen only while it
         // waits) and makes the controller the input prompts name.
         if let Some((name, glyphs)) = poll.capture {
@@ -267,7 +271,7 @@ impl PlayWindowApp {
         } = self.pad_taps.take_frame(key_pad | self.gamepad_held);
         // The controller's way to the settings panel; the frame it opens on
         // already belongs to the panel, so Start never reaches the pause menu.
-        if !self.hotkey_help
+        let opens = !self.hotkey_help
             && !self.scripted_run()
             && self.win.renderer.is_some()
             && self.netplay.is_none()
@@ -275,8 +279,8 @@ impl PlayWindowApp {
             && crate::window::settings_panel::settings_chord(
                 first_tick_pad,
                 first_tick_pad & !self.prev_pad,
-            )
-        {
+            );
+        if opens {
             self.open_panel();
         }
         // The settings panel holds the game still and reads the pad itself.
@@ -290,7 +294,11 @@ impl PlayWindowApp {
                 self.started_at.elapsed().as_millis() as u64,
             );
             let edge = (first_tick_pad & !self.prev_pad) | repeat;
-            self.panel_pad_edge(edge);
+            // The Start that opened the panel is spent: read again, it would
+            // close it on the same frame.
+            if !opens {
+                self.panel_pad_edge(edge);
+            }
             self.prev_pad = held_pad;
         }
         // *Pause when not focused* holds the world as the panel does, and
