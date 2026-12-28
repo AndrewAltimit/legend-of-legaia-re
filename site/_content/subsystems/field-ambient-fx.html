@@ -243,7 +243,7 @@
   <details class="disclosure">
     <summary>The first frame in a new scene</summary>
     <div class="disclosure-body">
-  <p>The scene installer clears the gate on every entry, the scene&rsquo;s script raises it on its first pass, and the emitter runs after the scripts, so it already runs on that pass.</p>
+  <p>The scene installer clears the gate on every entry, the scene&rsquo;s script raises it on its first pass, and the emitter runs after the scripts, so it already runs on that pass. A script that the load itself started also runs before the emitter, so a camera cut it makes moves the particles on the same pass.</p>
   <p>The pool&rsquo;s live count <code>_DAT_8007BCA8</code> is written only by the render walk, so on that first pass the spawner still sees the count from the previous scene. On arrival in <code>doman</code> from the world map it reads <code>30</code> against a cap of <code>24</code> and creates nothing until the walk after the pass sets the count to zero.</p>
     </div>
   </details>

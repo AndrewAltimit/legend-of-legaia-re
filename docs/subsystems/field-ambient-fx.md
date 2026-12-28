@@ -1157,6 +1157,14 @@ scripts in the list walk. The first pass after an arrival therefore already draw
 and two bursts there. The port also runs its element pass after the system script's slice
 (`World::step_owed_element_pass`).
 
+The same order holds for a record that the load itself spawned (an op `0x44` in the scene
+script's install slice). The load links it before the field init spawns the emitter, so it
+runs first, and a camera cut it makes is in the globals that the emitter reads on that
+pass. `station3`'s arrival record cuts at vsync `2153` of its film, and retail's three
+puffs of that pass are around the new focus. A record that a script or a tile spawns after
+the load runs behind the emitter. The port runs the emitter ahead of the records only when
+such a later one is live (`World::records_behind_emitter_live`; grade: capture).
+
 Nodes linked later run behind the emitter. The opener of a Door of Wind or a Door of
 Light (`FUN_801D4A60`, spawned by `FUN_801D5A24`) and the pause session that starts it
 are at the tail of the same list, so the opener's sparks take the `rand()` words that

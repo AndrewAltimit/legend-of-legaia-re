@@ -10,11 +10,10 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `593` of `194607` vsyncs, `312` of them behind one frame of `ropeway_p2_31`, on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
+Over the set the camera is off on `282` of `194607` vsyncs, on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
 
 | Film | Camera off | Where it differs |
 |---|---|---|
-| `ropeway` `P2[31]` | `312` | one frame at vsync `3459`; [next step](#next-step) |
 | `korb3` `P2[2]` | `185` | vsyncs `672..750`; [below](#korb3-on-its-own-anchor) |
 | `uru` `P2[30]` | `84` | [frames near a rung](#frames-that-decide-the-uru-films) |
 
@@ -139,11 +138,11 @@ The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration
 
 ## Story films
 
-The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `5540` of `144697` vsyncs, and `26` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `18`, so most of it is frame length too. The largest, on PCSX-Redux's recompiler clock:
+The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `5469` of `144697` vsyncs, and `26` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `18`, so most of it is frame length too. The largest, on PCSX-Redux's recompiler clock:
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
-| `genesis_vozz_touch` | `1605` | `-4` |
+| `genesis_vozz_touch` | `1534` | `-4` |
 | `conc3_ceremony` | `1248` | `1` |
 | `credits_walkaway` | `737` | `-1` |
 | `attack_wall` | `579` | `0` |
@@ -154,7 +153,16 @@ The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scene
 
 Most of these films leave retail on a frame priced within `1` or `2` hblanks of `0x1FE` or `0x2D0`, on the wrong side: retail stores `721` where the model prices `719`. `retail-exec` prices the same states within the same margin of the recording, so no pass is known to be missing there. A camera that is one mover step behind on a slow glide counts as off on every vsync of it: the whole of `attack_wall`'s count but a few vsyncs is one glide in `town0b` that runs one step of the camera mover behind. Grade `capture`.
 
-Three loads end off retail's vsync in a free run: `map01`'s in `genesis_vozz_touch` ends four early, and `town0b`'s behind the movie in `attack_wall` and `urudre3`'s end two late. With retail's steps seated every scripted departure leaves the old scene on retail's vsync. Grade `capture`.
+The two sets have `28` loads behind a door or a scripted departure. In a free run `21` end on retail's vsync, six end one off and `map01`'s in `genesis_vozz_touch` ends five early. With retail's steps seated all `28` begin on retail's vsync, `23` end on it and the other five end one off, so what `genesis_vozz_touch` loses it loses in the frames before the load. Grade `capture`.
+
+The seated run cannot show the length of a load behind a movie, because the harness ends that load on the recording's own vsync. Two free runs measure one. Grade `capture`:
+
+| Load behind a movie | Port | Retail |
+|---|---|---|
+| `town0b` (`attack_wall`) | `341` | `339` |
+| `map01` (`zeto_defeat`) | `389` | `391` |
+
+The two errors have opposite signs, so no constant removes both. `zeto_defeat`'s load ends on retail's vsync only because its movie ends two late.
 
 ### What the camera count does not show
 
@@ -163,7 +171,7 @@ Three loads end off retail's vsync in a free run: `map01`'s in `genesis_vozz_tou
 
 `urudre2_jette` left retail through its random stream. At vsync `2875` one pass raises the particle gate and cuts the camera. Retail's emitter runs behind the system script, so it seats its sheets round the new focus. The port's emitter used the old focus, and its first fog walk aged the new sheets by all the time the gate had been closed. Both orders now follow retail and the film matches it on every vsync. Grade `disassembly` + `capture`.
 
-`op_newgame`'s load of `map01` takes `229` vsyncs on both sides, and the film ends on retail's vsync. Grade `capture`.
+`op_newgame`'s load of `map01` takes `230` vsyncs against retail's `229`, and the film ends on retail's vsync. Grade `capture`.
 
 ## Explanations ruled out
 
@@ -176,6 +184,6 @@ Questions the films have answered are in the settled register ([scripts](../../r
 
 In this order:
 
-1. `ropeway_p2_31`'s frame at vsync `3459`, which takes four vsyncs where retail's takes three. The scene draws the ripple's bands there, and the frame's price depends on the pass they step on; the cause is not traced.
-2. The three loads that end off retail's vsync in a free run.
+1. The first frame of each film above that ends on another vsync than retail's. `genesis_vozz_touch` parts on a frame that takes a second vblank by less than a hblank, `conc3_ceremony` on one that prices `720` where retail stores more, `attack_wall` on its load behind the movie, and the credits films on frames of exactly `0x2D0` hblanks that the port prices up to `8` over. `juui1_vortex`, `rugi_flyin`, `zeto_defeat` and `zeto_pre` part on a frame of `8` to `10` vsyncs that no threshold decides. A cycle trace of each frame is needed, not another mean price.
+2. The two loads behind a movie: which of their reads takes the two vsyncs.
 3. `uru`'s emitter beat: the parts' ticks and the spawning tick. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.

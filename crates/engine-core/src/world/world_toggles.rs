@@ -864,9 +864,10 @@ pub struct WorldToggles {
     /// default.
     pub field_cost_score_opening: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the sector
-    /// interrupts of a CD data read streaming through it (the BGM swap's
-    /// payload read): one data-ready interrupt a
-    /// double-speed sector (`World::field_cd_read_streaming`). A timing
+    /// interrupts of a CD data read streaming through it (the swap poller's
+    /// payload read, either slot's): one data-ready interrupt a
+    /// double-speed sector (`World::field_cd_read_streaming`, or the read's
+    /// own schedule on PCSX-Redux's drive). A timing
     /// model, so [`Self::pin_retail`] leaves it alone; the native session
     /// takes `LEGAIA_FIELD_COST_CD_SECTORS=0` / `=1` over the default.
     pub field_cost_cd_sectors: bool,
@@ -887,7 +888,7 @@ pub struct WorldToggles {
     /// burst. On by default; the native session takes
     /// `LEGAIA_FIELD_COST_CLONES=0` / `=1` over the default.
     pub field_cost_clones: bool,
-    /// Under [`Self::derived_frame_cost`], price a placement model whose
+    /// Under [`Self::derived_frame_cost`], price a placement model or placed object whose
     /// `+0x7A` is raised (field-VM `43 07`) through the shatter renderer
     /// `FUN_80029888` / `FUN_80029DD8` (`FUN_8001B964` at `0x8001BD70`)
     /// rather than the dispatcher: about five times a plain draw's work.
@@ -975,7 +976,8 @@ pub struct WorldToggles {
     pub field_cost_scroll_fire: bool,
     /// Under the field frame-cost model, price the swap poller's stage-6
     /// pass (the re-attach `FUN_80026478`) on the frame after a track's
-    /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]). On by
+    /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]), by the
+    /// voices a score has keyed. On by
     /// default; the native session takes `LEGAIA_FIELD_COST_BGM_REATTACH=0`.
     pub field_cost_bgm_reattach: bool,
     /// Under the field frame-cost model, price each live `4C 61` CLUT
