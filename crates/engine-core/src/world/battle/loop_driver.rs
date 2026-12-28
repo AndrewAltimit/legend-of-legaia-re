@@ -839,9 +839,10 @@ impl World {
         // ticks between passes run the per-vsync passes above and below.
         let sm_pass = self.battle_sm_pass_due();
         self.battle.sm_pressed |= self.input.retail_pad().pressed as u16;
-        let boss_transition = sm_pass
-            && self.battle_ctx.action_state == ActionState::DoneCleanup.as_byte()
-            && self.run_boss_transition_arm();
+        // `World::step_battle` parks the state, ahead of the pass's step.
+        if sm_pass && self.battle_ctx.action_state == ActionState::DoneCleanup.as_byte() {
+            self.run_boss_transition_arm();
+        }
 
         // The menu SM's gate on the pass grid: every pass runs it, ahead of
         // the action SM (`FUN_80046A20`, `0x80047014` / `0x80047048`).
@@ -889,9 +890,6 @@ impl World {
         } else {
             StepOutcome::Stay
         };
-        if boss_transition {
-            self.battle_ctx.action_state = ActionState::IdleHold.as_byte();
-        }
 
         // Cast band: fold the owed outcome at retail's seam (the frame the
         // band leaves `0x29`; the summon route folds in its stager).

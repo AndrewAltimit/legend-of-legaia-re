@@ -262,9 +262,7 @@ impl World {
                 // `0x801F72B4..0x801F72C0`: phase 3, the teardown staging.
                 self.battle.sideband.phase = self.battle.sideband.phase.wrapping_add(1);
                 // `FUN_80024E80(0x801C9070, 0)` at `0x801F72F4`.
-                self.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
-                    &COMPLETION_FADE,
-                ));
+                self.spawn_battle_pass_fade(&COMPLETION_FADE, 0);
                 // `FUN_800355F0` at `0x801F7374`: the floating-element list
                 // (the sign-off box with it) is drained.
                 self.battle.tutorial_boxes.clear();
@@ -461,6 +459,7 @@ impl World {
         if step == 0 {
             return;
         }
+        self.battle.stage_camera_cut |= v.phase == 0;
         let mut st = self.battle.form_transition;
         let effects = {
             let mut rand = || self.next_rand() as u16;
@@ -473,7 +472,20 @@ impl World {
         self.casting.module_ctx_278 = v.ctx_278;
         self.battle.stage_camera = Some(v.camera);
         for (seat, idx) in v.seats.iter().zip(slots) {
-            let Some(a) = idx.and_then(|i| self.actors.get_mut(i)) else {
+            // The seat's node tick is skipped on this pass, and its copy of
+            // the heading with it (`0x80048084..0x800480A0`): the fallen boss
+            // draws one pass centre stage as he lay. The place needs no such
+            // hold: the after-image walk ends on a copy of its own
+            // (`0x80049570..0x8004958C`).
+            if let Some(i) = idx
+                && self.battle_node_tick_skipped(i)
+                && let Some(yaw) = self.battle_node_yaw(i)
+            {
+                let n = self.actors.len();
+                self.battle.node_yaw_hold.resize(n, None);
+                self.battle.node_yaw_hold[i].get_or_insert(yaw);
+            }
+            let Some((idx, a)) = idx.and_then(|i| Some((i, self.actors.get_mut(i)?))) else {
                 continue;
             };
             a.move_state.world_x = seat.x;
@@ -487,16 +499,21 @@ impl World {
                 a.battle.liveness = u16::from(seat.hp != 0);
             }
             a.battle.queued_anim = seat.queued_anim;
+            let bumped = a.battle.flag_bits.0 != seat.flags;
             a.battle.flag_bits.0 = seat.flags;
             a.battle.active_target = seat.target;
             a.battle.render_flag = seat.render_flag;
             a.battle.capture_state = seat.capture_state;
-            if let Some((sx, sz)) = a.battle.seat.as_mut() {
-                // The seat anchor follows the live pair, as battle setup
-                // keeps them (`+0x3C` / `+0x40`).
-                *sx = seat.x;
-                *sz = seat.z;
+            // The bump's commit is the anim tick's, which skips a seat whose
+            // node colour last latched zero (`0x800474D4..0x800474E0`): the
+            // fallen boss, black when the module shows him, holds his
+            // knockdown for the first pass and stands idle from the second.
+            if bumped && idx < 8 && a.battle_node_colour_zero == Some(true) {
+                self.casting.module_bump_deferred |= 1 << idx;
             }
+            // The module stores the live pair alone (`+0x34` / `+0x38`). The
+            // display pair `+0x3C` / `+0x40` stays the last draw's, and the
+            // light rays spawn on it (`addiu a0,s1,0x3c` at `0x801F6CFC`).
         }
         let boss = slots[3].unwrap_or(0);
         for e in effects {
@@ -511,9 +528,7 @@ impl World {
             // (969, `0x801F6A70`): ids past `0x100`, so the dispatcher's
             // CD-XA arm - clip `0x21`, channels `2` / `3` - not an SFX row.
             StageEffect::Cue(id) => self.dispatch_battle_cue(id),
-            StageEffect::Fade(t) => {
-                self.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(&t));
-            }
+            StageEffect::Fade(t) => self.spawn_battle_pass_fade(&t, t.mode[2]),
             StageEffect::Banner => {
                 // `**0x801C9348`: the first enemy record's name.
                 self.battle.stage_banner = self
@@ -588,6 +603,10 @@ impl World {
                 }
             }
             StageEffect::KillSpawns => self.retire_stage_spawns(),
+            StageEffect::BlankBackdrop => {
+                self.battle.backdrop_cue =
+                    legaia_engine_battle_vm::battle_ground_grid::BACKDROP_CUE_FULL;
+            }
             // The element list goes, the magic-level caption with it; the
             // rest of the HUD is derived per frame.
             StageEffect::HudReset => {
@@ -808,5 +827,37 @@ mod tests {
         );
         w.set_pad(0);
         assert!(!w.battle_sideband_inputs(None).pad_edge, "released");
+    }
+    /// The form change's first pass on a boss the fade left black: the module
+    /// stores the live pair alone, and the seat's skipped node tick keeps its
+    /// clip's commit and its heading one pass back. The ghost pass still
+    /// reads the camera the module replaced.
+    #[test]
+    fn the_form_change_moves_the_live_pair_and_leaves_a_black_node_as_it_lay() {
+        let mut w = World::new();
+        while w.actors.len() < 8 {
+            w.actors.push(Actor::default());
+        }
+        w.party.party_count = 3;
+        let boss = w.retail_table_actor(3).unwrap();
+        let a = &mut w.actors[boss];
+        a.active = true;
+        a.battle_monster_id = Some(1);
+        a.battle.seat = Some((40, 70));
+        a.battle.facing_angle = 0x123;
+        a.move_state.world_x = 40;
+        a.move_state.world_z = 70;
+        a.battle_node_colour_zero = Some(true);
+        w.battle.stage_id = legaia_engine_battle::battle_sideband::STAGE_FORM_TRANSITION;
+        w.battle_ctx.active_actor = boss as u8;
+        assert_ne!(w.battle.pass_step(), 0);
+        w.run_form_transition_module();
+        let a = &w.actors[boss];
+        assert_ne!((a.move_state.world_x, a.move_state.world_z), (40, 70));
+        assert_eq!(a.battle.seat, Some((40, 70)));
+        assert_ne!(a.battle.facing_angle, 0x123);
+        assert_eq!(w.battle_node_yaw(boss), Some(0x123));
+        assert_ne!(w.casting.module_bump_deferred & 1 << boss, 0);
+        assert!(w.battle.stage_camera_cut);
     }
 }

@@ -466,6 +466,14 @@ impl World {
         // step.
         if pre_state == legaia_engine_battle_vm::battle_action::ActionState::DoneCleanup.as_byte() {
             self.pick_at_action_end();
+            // The sweep's form-change arm ran at the state's head: the SM
+            // stands on `0xFD` and the advance to `0x51` does not run
+            // (`World::run_boss_transition_arm`).
+            if self.battle.stage_id == legaia_engine_battle::battle_sideband::STAGE_FORM_TRANSITION
+            {
+                self.battle_ctx.action_state =
+                    legaia_engine_battle_vm::battle_action::ActionState::IdleHold.as_byte();
+            }
         }
         // The third: the Spikefish flute's flee (`World::spikefish_outcome`)
         // stores the run band's wait state and its countdown from inside

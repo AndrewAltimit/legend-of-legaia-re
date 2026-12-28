@@ -917,6 +917,13 @@ data band (`0x801F73F8`, stepped by the scratchpad frame-delta byte
 | end of `2` | Blanks all four leading actor slots (`+0x04 = 0`, `+0x21C = 0xFF`) and sets both model records' `+0x78 = 0x1000`. |
 | `3` | Waits out the countdown and calls `FUN_8003ED04(0)`. |
 
+The module's first pass meets a boss the defeat fade has drained to black, and the frame it draws is a mix of the old and the new:
+
+- The module writes the live place `+0x34` / `+0x38` and leaves the display pair `+0x3C` / `+0x40`, which is the last draw's. The light rays spawn on the display pair (`addiu a0,s1,0x3c` at `0x801F6CFC`).
+- The boss's node tick is [skipped](battle-actor-rendering.md#hidden-seats), so his heading and his clip change one pass after his place.
+- The camera request goes through `FUN_801D829C`, which the camera walker lands later in the pass. The camera-ghost pass `FUN_8004DC68` runs before that and still tests the boss against the old camera.
+- At the end of phase `2` the word `+0x78 = 0x1000` (`0x801F6EE4..0x801F6EF8`) makes both backdrop copies draw black.
+
 ### Arena change at the arrival
 
 <a id="the-arrival-re-dresses-the-arena"></a>

@@ -692,8 +692,11 @@ pub fn battle_post_action_target(
         // Retail's node test reads the low 24 bits of the colour word `+0x4`
         // (`0x801D6AA8..0x801D6AC0`): a body the defeat fade (`+0x21C = 2`)
         // has walked to black reads gone. The engine's resting word `0` is
-        // the neutral colour, so only the fade's zero counts.
-        node_gone: t.battle.render_flag == vm_formulas::STATE_DEFEAT_FADE
+        // the neutral colour, so only a fade's zero counts: the fade's own, or
+        // the one it leaves behind its cleared flag, whose blend still stands
+        // (Cort's form change clears `+0x21C` on the pass that frames him).
+        node_gone: (t.battle.render_flag == vm_formulas::STATE_DEFEAT_FADE
+            || t.battle.render_blend != 0)
             && t.battle.render_color & 0x00FF_FFFF == 0,
         // `0x8007BD0D == 0` is folded into the latch: its one writer raises
         // it only for a lone-monster formation.
@@ -1554,5 +1557,26 @@ mod tests {
             BattleCamPhase::Menu,
             "the commit confirm is the far framing (case 9)"
         );
+    }
+
+    /// A body's node reads gone under the fade's zero, and under the zero the
+    /// fade leaves behind its cleared flag; the resting word `0` is neutral.
+    #[test]
+    fn a_body_left_black_by_the_fade_reads_gone_behind_its_flag() {
+        let mut w = World::new();
+        while w.actors.len() < 8 {
+            w.actors.push(Default::default());
+        }
+        w.actors[0].battle.active_target = 3;
+        let gone = |w: &World| battle_post_action_target(w, 0).unwrap().node_gone;
+        assert!(!gone(&w));
+        w.actors[3].battle.render_flag = vm_formulas::STATE_DEFEAT_FADE;
+        assert!(gone(&w));
+        w.actors[3].battle.render_flag = 0;
+        assert!(!gone(&w));
+        w.actors[3].battle.render_blend = 0x1000;
+        assert!(gone(&w));
+        w.actors[3].battle.render_color = 0x0010_1010;
+        assert!(!gone(&w));
     }
 }

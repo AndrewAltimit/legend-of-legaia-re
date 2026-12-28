@@ -1059,6 +1059,10 @@ pub struct BattleState {
     /// (`World::tick_battle_camera_ghost`): once a pass, as the controller
     /// node runs it.
     pub ghost_pass_frame: Option<u64>,
+    /// A stage module took the camera over on this pass. It asks for its
+    /// framing through `FUN_801D829C` and the walker lands it behind the
+    /// ghost pass, which still reads the phase-scripted camera's pose.
+    pub stage_camera_cut: bool,
     /// A successful escape is staged, which raises the survived bit
     /// `0x8007BD60 & 0x80`: every seat past the party is off the stage
     /// (`FUN_80047430`, `0x80047484..0x800474C0`).
@@ -2621,6 +2625,7 @@ impl BattleState {
             backdrop_slot_1_yaw: 0,
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
+            stage_camera_cut: false,
             stage_fled: false,
             flee_halted: 0,
             separation_frame: None,
