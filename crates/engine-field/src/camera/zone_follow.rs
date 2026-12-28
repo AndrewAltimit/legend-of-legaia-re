@@ -418,7 +418,17 @@ impl Camera {
             zone.attrs.box_bytes,
             zone.view_window,
             world.scene_save_allowed(),
-            world.script_focus_override(),
+            // The ease's clamp is the player tick's: an override a script
+            // stages or drops behind it counts from the next pass. `uru`'s
+            // room-turn record (flat `60`) ends on the pass that hands the
+            // focus back, and retail holds the old room for that pass's
+            // successor before the shot slides to the new room's edge. A
+            // snap's clamp is the script's own.
+            if snapped {
+                world.script_focus_override()
+            } else {
+                world.script_focus_override_at_player_tick()
+            },
         );
         if snapped {
             zone.arrival_unclamped = arrived;
