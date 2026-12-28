@@ -296,6 +296,26 @@ function init() {
       });
     });
   }
+  /* Another release is named as soon as it is picked: every edit here is
+   * placed by the USA release's program. */
+  if (fileInput && window.DiscInfo) {
+    fileInput.addEventListener('change', async () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      const info = await window.DiscInfo.identify({
+        name: f.name, size: f.size,
+        read: (off, len) => f.slice(off, off + len).arrayBuffer().then((ab) => new Uint8Array(ab)),
+      }).catch(() => null);
+      if (!info || !info.serial || info.serial === 'SCUS-94254' || fileInput.files[0] !== f) return;
+      const where = info.build ? `the ${info.build.locale.split(',')[0]} release (${info.serial})` : info.serial;
+      const note = document.createElement('p');
+      note.className = 'rom-status rom-status-err';
+      note.setAttribute('role', 'alert');
+      note.textContent = `This disc is ${where}. The patcher changes only the USA release (SCUS-94254).`;
+      fileInput.insertAdjacentElement('afterend', note);
+      fileInput.addEventListener('change', () => note.remove(), { once: true });
+    });
+  }
   const seedInput = $('rom-seed');
   const startingItemsSel = $('rom-starting-items');
   const startingLevelSel = $('rom-starting-level');

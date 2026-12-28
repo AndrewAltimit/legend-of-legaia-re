@@ -237,6 +237,9 @@ impl Core {
     /// the name planner and the font.
     pub fn open(image: Vec<u8>) -> anyhow::Result<Self> {
         let patcher = DiscPatcher::open(image)?;
+        if let Some(problem) = crate::usa_disc_problem(patcher.image()) {
+            anyhow::bail!(problem);
+        }
         let scus = patcher
             .read_named_file("SCUS_942.54")
             .ok_or_else(|| anyhow::anyhow!("SCUS_942.54 not found in disc image"))?;
