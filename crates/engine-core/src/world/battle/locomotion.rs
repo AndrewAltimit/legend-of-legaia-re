@@ -498,8 +498,25 @@ impl World {
             state,
             ActionState::AttackWindup | ActionState::AttackAdvance | ActionState::AttackShortStep
         );
-        if active < self.actors.len() {
-            self.drive_in_range_backoff(active, dt);
+        // The back-off asks `ctx[+0x13]`, which names the last seat to act
+        // until the seed state has run: a picked attacker already in reach
+        // stands still over the pre-action wait.
+        let unseeded = self.battle.round_flow.phase
+            == legaia_engine_battle_loop::round_flow::RoundPhase::Execute
+            && matches!(
+                state,
+                ActionState::Begin
+                    | ActionState::PreActionWait
+                    | ActionState::QueuedFromMenu
+                    | ActionState::ActionSeed
+            );
+        if !unseeded {
+            self.battle.seeded_seat = Some(self.battle_ctx.active_actor);
+        }
+        if let Some(seat) = self.battle.seeded_seat.map(usize::from)
+            && seat < self.actors.len()
+        {
+            self.drive_in_range_backoff(seat, dt);
         }
         if approaching && active < self.actors.len() {
             self.drive_attack_approach(active, dt);
@@ -1968,6 +1985,40 @@ mod tests {
             tz_other - 100,
             "a non-Attack category stands still"
         );
+    }
+
+    /// The seat the back-off asks for is `ctx[+0x13]`, which the seed state
+    /// `0x0C` stores: a picked attacker inside its reach stands still over
+    /// the pre-action wait and steps back from the pass behind the seed.
+    #[test]
+    fn a_picked_attacker_stands_still_until_its_seed_runs() {
+        let mut w = battle_world();
+        w.actors[0].battle.active_target = 1;
+        w.actors[0].battle.action_category = 3;
+        w.actors[1].battle.active_target = 0;
+        w.actors[1].battle.action_category = 0;
+        w.actors[1].battle.liveness = 1;
+        w.battle.round_flow.phase = legaia_engine_battle_loop::round_flow::RoundPhase::Execute;
+        w.battle_ctx.active_actor = 1;
+        w.battle_ctx.action_state = ActionState::DoneCleanup.as_byte();
+        w.tick_battle_locomotion();
+        let tz = w.actors[1].move_state.world_z;
+        w.actors[0].move_state.world_x = w.actors[1].move_state.world_x;
+        w.actors[0].move_state.world_z = tz - 100;
+        w.actors[0].battle.facing_angle = 0;
+        w.battle_ctx.active_actor = 0;
+        for state in [
+            ActionState::Begin,
+            ActionState::PreActionWait,
+            ActionState::ActionSeed,
+        ] {
+            w.battle_ctx.action_state = state.as_byte();
+            w.tick_battle_locomotion_dt(2);
+            assert_eq!(w.actors[0].move_state.world_z, tz - 100, "{state:?}");
+        }
+        w.battle_ctx.action_state = ActionState::AttackFace.as_byte();
+        w.tick_battle_locomotion_dt(2);
+        assert!(w.actors[0].move_state.world_z < tz - 100);
     }
 
     /// `FUN_8004AD80`'s strike-loop tail: a commit by the acting actor in

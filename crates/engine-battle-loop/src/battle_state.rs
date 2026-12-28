@@ -1672,6 +1672,14 @@ pub struct BattleState {
     /// actor's turn (the Done band, the gate `0x5A`) frames that actor, and
     /// the host may arm the next one before the camera steps on the pass.
     pub sm_ran_actor: Option<u8>,
+    /// The seat retail's `ctx[+0x13]` names once the pass's action SM has
+    /// run. The turn's seed `0x0C` stores the picked seat there
+    /// (`0x801E2C50..0x801E2C5C`), so over the states ahead of it the word
+    /// still names the seat that acted last, where the port's
+    /// `BattleActionCtx::active_actor` has moved on at the pick.
+    ///
+    /// REF: FUN_801E295C
+    pub seeded_seat: Option<u8>,
     /// The acting actor's target as the SM's last pass left it, ahead of
     /// that pass's anim tick: `(acting seat, on knockdown / get-up, on the
     /// death clip 7 / 8)`, the clip tests the post-strike arms hand `FUN_801D5854` case
@@ -2724,6 +2732,7 @@ impl BattleState {
             sm_ran_frame_height: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
+            seeded_seat: None,
             defeat_sink_frame: None,
             formation_second_cleared: false,
             vram_loads: Default::default(),
