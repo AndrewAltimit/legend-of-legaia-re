@@ -932,7 +932,10 @@ impl PlayWindowApp {
             };
             // An end film's presses, counted from the battle-end anchors the
             // recorder marked (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`).
-            let end_pad = super::redraw_present::end_film_pad(self.tick_no);
+            let end_pad = super::redraw_present::end_film_pad(
+                self.tick_no,
+                self.session.host.world.mode == SceneMode::Battle,
+            );
             if let Some(seed) = super::redraw_present::end_film_rand_seat() {
                 let world = &mut self.session.host.world;
                 eprintln!(

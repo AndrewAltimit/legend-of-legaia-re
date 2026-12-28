@@ -135,6 +135,11 @@ would measure the draw and not the port
   that as the rebuild would leave them (`seat_pin::rebuilt_order`), so a capture with the
   swapped order still finds its row.
 
+A capture saved over the command menu also holds the round's initiative keys, and the strike of
+the monster that acts first when the highest key is a monster's. The headless comparison and the
+image child take both from the capture (`RetailBattle::engine_init_keys`,
+`legaia_engine_capture::bar_seeds`), so the round opens on retail's order and its first swing.
+
 <a id="the-stream-at-the-entry"></a>
 
 ## Random stream at the entry

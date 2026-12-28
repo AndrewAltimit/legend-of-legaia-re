@@ -1048,6 +1048,10 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
             env["LEGAIA_DIAG_AUDIO_WAV_FROM_TICK"] = args[j]
             if pad:
                 args += ["--pad-script", shifted_pad(pad, int(args[j]))]
+        if mix_seconds and pad and "LEGAIA_BATTLE_DRIVE" in env:
+            # A driven state's tick is known only as its gate is met, so its presses count from there,
+            # up to the fight's end: the field behind it is not the one the state stood in.
+            env["LEGAIA_DIAG_CAST_SEQ_END_PRESSES"] = gate_presses(pad)
         args[j] = "40000"
     if "--extracted-root" in args:
         j = args.index("--extracted-root")
@@ -1167,6 +1171,17 @@ def shifted_pad(pad: str, by: int) -> str:
         span, _, button = item.partition(":")
         a, _, b = span.partition("-")
         out.append(f"{int(a) + by}-{int(b) - 1 + by}:{button.title()}")
+    return ",".join(out)
+
+
+def gate_presses(pad: str) -> str:
+    """A film's pad script as presses counted from the recorder's gate
+    (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`)."""
+    out = []
+    for item in filter(None, pad.split(",")):
+        span, _, button = item.partition(":")
+        a, _, b = span.partition("-")
+        out.append(f"g+{a}:{button.title()}:{int(b) - int(a)}")
     return ",".join(out)
 
 

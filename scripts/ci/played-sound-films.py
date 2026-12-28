@@ -243,10 +243,16 @@ def replay_tracks(rows: list[dict]) -> tuple[str, str]:
     # Past the action machine's last state the word is another mode's.
     end = next((i for i, b in enumerate(band) if 0x90 < b < 0xFE), len(band))
     passes = passes[:end]
-    # Between two turns of a round the port shows no 0x5A pass, and behind the first round its byte
-    # rests on 0x5A through the command menu where retail's reads 0xFF.
-    passes = [p for i, p in enumerate(passes)
-              if band[i] != 0x5A or i + 1 >= len(passes) or band[i + 1] in (0x5A, 0xFF)]
+    # Between two turns of a round the port's byte reads 0 where retail's reads 0x5A, on the pass that
+    # deals the next fighter's action, and behind the first round it rests on 0x5A through the command
+    # menu where retail's reads 0xFF.
+    turns = {id(p) for i, p in enumerate(passes)
+             if band[i] == 0x5A and i + 1 < len(passes) and band[i + 1] not in (0x5A, 0xFF)}
+    # Retail's menu closes on one pass and the next, state 0x00, deals the round's queues; the port deals
+    # them on the closing pass, so the word of the pass ahead of retail's last one goes unplayed.
+    unplayed = {id(passes[i - 1]) for i in range(2, len(passes))
+                if passes[i][0]["st7"] == "255" == passes[i - 1][0]["st7"]
+                and i + 1 < len(passes) and passes[i + 1][0]["st7"] != "255"}
     for p in passes:
         if p[0]["st7"] in ("254", "255"):
             p[0]["st7"] = "90"
@@ -256,10 +262,12 @@ def replay_tracks(rows: list[dict]) -> tuple[str, str]:
     def key(r):
         return f"{r['st7']} {r['phase'] if int(r['st7']) in (0x35, 0x36, 0x70) else 0}"
 
-    steps = [f"{key(p[0])} {p[0]['step']} {q[0]['newest']}" for p, q in zip(passes, passes[1:])]
+    steps = [f"{key(p[0])} {p[0]['step']} {q[0]['newest']}" for p, q in zip(passes, passes[1:])
+             if id(p) not in turns]
     first = passes[0][0]["rand"]
     skip = 1 + (len(passes) > 1 and passes[1][0]["rand"] == first)
-    words = [f"{key(p[0])} {p[0]['rand']}" for p in passes[skip:]]
+    words = [f"{'turn' if id(p) in turns else key(p[0])} {p[0]['rand']}" for p in passes[skip:]
+             if id(p) not in unplayed]
     # The port's menu runs another number of passes: hold the word the round's start opened on.
     if menu := [i for i, w in enumerate(words) if w.startswith("0 0 ")]:
         words[menu[-1] + 1:menu[-1] + 1] = [words[menu[-1]]] * 120
@@ -377,7 +385,7 @@ def self_test():
     # The menu byte, a turn change's lone 0x5A pass and the mode behind the fight.
     fight = [{"frame": i, "st7": b, "phase": 0, "step": 2, "newest": 9, "rand": i}
              for i, b in enumerate(["0", "12", "90", "10", "90", "255", "10", "200"])]
-    ok &= [w[:-2] for w in replay_tracks(fight)[1].split("\n")[2:-1]] == ["12 0", "10 0", "90 0", "90 0", "10 0"]
+    ok &= [w[:-2] for w in replay_tracks(fight)[1].split("\n")[2:-1]] == ["12 0", "turn", "10 0", "90 0", "90 0", "10 0"]
     ok &= pad_spans("1-4:A,B@10+20", 40) == "1-4:A,10-13:B,30-33:B"
     print("self-test ok" if ok else f"self-test failed: {same} {quiet} {loud} {failures} {rises}")
     return 0 if ok else 1

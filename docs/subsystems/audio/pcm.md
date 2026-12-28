@@ -261,6 +261,10 @@ scripts/ci/played-sound-films.py --only party_fight --replay captures/film-retai
 
 `party_fight` replayed this way agrees in every second of its `120`, within `0.05` dB of level. What the film shows on its own rolls is therefore the rolls, and not the sound.
 
+Two passes of a round do not exist on both sides, and the replay accounts for each. Between two turns retail's action byte reads `0x5A` for the pass that deals the next fighter's action, where the port's reads `0`; its word is a `turn` line in the track. At a round's start retail's menu closes on one pass and state `0x00` deals the Auto queues on the next. The port deals them on the closing pass, one `rand()` earlier in the stream, so the replay leaves one word out. The odds are the same either way.
+
+A film that starts from a driven battle state (`gimard_capture`, `levelup`) counts its presses from the state's instant (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`, anchor `g`), and they stop when the fight ends. The field behind a seeded fight does not hold the player where the recording does.
+
 ### One battle action
 
 `scripts/ci/film-sets/played-battle.txt` scores fights an action at a time: Seru summons, the Ra-Seru, enemy casts, arts strings, an item, Spirit, a steal, a fight's last blow and a level-up. Each line is a saved state inside the action, and its retail side is the hands-off recording `audio-pcm.py --capture` made of it.

@@ -2270,6 +2270,12 @@ pub struct RetailRandTrack {
     /// The word the film's first pass opens on, whatever key it opens under
     /// (an [`Self::OPENING`] line).
     opening: Option<u32>,
+    /// The words of the passes between two turns of a round
+    /// ([`Self::TURN`] lines), last first.
+    turns: Vec<u32>,
+    /// Whether a pass has opened under an action's key: `0` ahead of that is
+    /// the command menu's.
+    acted: bool,
 }
 
 impl RetailRandTrack {
@@ -2277,6 +2283,10 @@ impl RetailRandTrack {
     pub const EVERY_PASS: &'static str = "every-pass";
     /// The head of the line that holds the first pass's word.
     pub const OPENING: &'static str = "opening";
+    /// The head of a line that holds the word of a turn change: the pass
+    /// that deals the next fighter's action, where retail's action byte reads
+    /// `0x5A` and the port's `0`.
+    pub const TURN: &'static str = "turn";
 
     /// Parse `state phase word` lines, one retail frame each, in film order.
     pub fn parse(text: &str) -> Self {
@@ -2285,6 +2295,10 @@ impl RetailRandTrack {
             track.every_pass |= line.trim() == Self::EVERY_PASS;
             if let Some(word) = line.trim().strip_prefix(Self::OPENING) {
                 track.opening = word.trim().parse().ok();
+                continue;
+            }
+            if let Some(word) = line.trim().strip_prefix(Self::TURN) {
+                track.turns.extend(word.trim().parse::<u32>().ok());
                 continue;
             }
             let f: Vec<u32> = line
@@ -2297,6 +2311,7 @@ impl RetailRandTrack {
                 track.words.entry((state, phase)).or_default().push(word);
             }
         }
+        track.turns.reverse();
         track
     }
 
@@ -2347,7 +2362,14 @@ impl RetailRandTrack {
             if !self.armed {
                 return None;
             }
-            return self.opening.take().or_else(|| self.next_word(state, phase));
+            self.acted |= state != 0;
+            if let Some(word) = self.opening.take() {
+                return Some(word);
+            }
+            if state == 0 && self.acted && !self.turns.is_empty() {
+                return self.turns.pop();
+            }
+            return self.next_word(state, phase);
         }
         if band && !self.in_band {
             self.restart();
@@ -2827,6 +2849,16 @@ mod tests {
         assert_eq!(t.pass_word(0x51, 0, false), None);
         assert_eq!(t.pass_word(112, 4, true), Some(10));
         assert_eq!(t.pass_word(112, 4, true), Some(11));
+    }
+
+    /// Behind the first action `0` is a turn change, not the menu.
+    #[test]
+    fn a_turn_change_takes_its_own_word() {
+        let mut t =
+            RetailRandTrack::parse("every-pass\n0 0 1\n0 0 1\n0 0 1\n10 0 2\nturn 7\nturn 8\n");
+        t.arm();
+        let got: Vec<_> = [0, 0, 10, 0, 0].map(|s| t.pass_word(s, 0, false)).into();
+        assert_eq!(got, [1, 1, 2, 7, 8].map(Some));
     }
 
     #[test]

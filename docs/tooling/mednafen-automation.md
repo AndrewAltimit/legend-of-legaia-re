@@ -343,7 +343,8 @@ off them, each frame cut on the count `VSync` stores as it returns (`0x800797D4`
 on the frame counter's rows: the frame's step, its raw time and, where it ran past its step,
 `over=n` ([a frame's length](../subsystems/audio/pcm-drive.md#a-frames-length-is-timed-off-vsyncs-return)).
 The images are Sony-derived and stay in a gitignored folder. `--ram-from ROW` starts them at a later
-row, for a film whose arm of interest stands far in.
+row, for a film whose arm of interest stands far in. `--pad SCRIPT` plays buttons while it steps, in
+`play-record.py`'s grammar, so a fight can be stepped under the presses its sound was recorded with.
 
 ```bash
 scripts/mednafen/frame-cost-film.py evil_medallion_rage_battle --frames 700 --out rage.csv --ram-out img
