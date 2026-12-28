@@ -263,11 +263,12 @@ pub struct FieldNpcState {
     pub(crate) flags_ahead_of_talker: Option<(u8, Vec<u8>)>,
     pub(crate) glide_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::cutscene_timeline::TimelineNpcGlide>,
-    /// Slots of [`Self::glide_legs`] a record that ended this tick handed
-    /// over ([`crate::world::World::hand_npc_glides_to_kernel`]): the
+    /// Slots whose leg ([`Self::glide_legs`], [`Self::rotate_legs`],
+    /// [`Self::face_legs`]) a record that ended this tick handed over
+    /// ([`crate::world::World::hand_npc_legs_to_kernel`]): the
     /// record's own frame already stepped them, so the field tick that
     /// follows in the same world tick leaves them for the next game frame.
-    pub(crate) glide_legs_handed: std::collections::BTreeSet<u8>,
+    pub(crate) legs_handed: std::collections::BTreeSet<u8>,
     /// **Live per-slot model id**, keyed by placement `slot`: what the
     /// scripted-motion VM's op `0x0E` re-bound this actor's mesh to, in the
     /// raw operand space both model-pool consumers share (`< 0xF0` = the
@@ -601,7 +602,7 @@ impl FieldNpcState {
             talk_passed_at: None,
             flags_ahead_of_talker: None,
             glide_legs: std::collections::BTreeMap::new(),
-            glide_legs_handed: std::collections::BTreeSet::new(),
+            legs_handed: std::collections::BTreeSet::new(),
             models: std::collections::BTreeMap::new(),
             ambient: std::collections::BTreeMap::new(),
             ambient_order: Vec::new(),

@@ -2798,7 +2798,7 @@ impl World {
     pub(crate) fn tick_field_npc_face_legs(&mut self) {
         // Legs a record that ended this tick handed over have had this
         // frame's step on the record's own frame.
-        let handed = std::mem::take(&mut self.npcs.glide_legs_handed);
+        let handed = std::mem::take(&mut self.npcs.legs_handed);
         // On the game-frame grid: a vsync between two game frames moves no
         // leg, and a game frame spends the frame step.
         let grid = self.clock.script_frame_delta();
@@ -2810,7 +2810,7 @@ impl World {
         // REF: FUN_8003774C (case 0x38)
         let own = self.own_talk_turn_slot();
         for (slot, mut leg) in std::mem::take(&mut self.npcs.rotate_legs) {
-            if own == Some(slot) {
+            if own == Some(slot) || handed.contains(&slot) {
                 self.npcs.rotate_legs.insert(slot, leg);
                 continue;
             }
@@ -2855,7 +2855,7 @@ impl World {
                 let Some(mut ramp) = faces.remove(&slot) else {
                     continue;
                 };
-                if own == Some(slot) {
+                if own == Some(slot) || handed.contains(&slot) {
                     self.npcs.face_legs.insert(slot, ramp);
                     continue;
                 }

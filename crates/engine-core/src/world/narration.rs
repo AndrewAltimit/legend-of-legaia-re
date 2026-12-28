@@ -1471,26 +1471,47 @@ impl World {
         }
     }
 
-    /// A record that ends with an NPC compass walk (`C1 <id> b0 b1`) still
-    /// in flight: the leg is the target's, not the record's. The arm seats
-    /// the op on the target's `+0x94` and raises its `0x400`, and the walk
-    /// kernel steps it from the target's own tick until it lands, whatever
-    /// the record that armed it does next. The port's leg lives on the
-    /// record, so a record that ends here (a door record's `3F` and its
-    /// `26 FF FF` park, a frame cap) hands its legs to the placement walk
-    /// the field tick steps ([`crate::world::FieldNpcState::glide_legs`]).
-    /// `juui1`'s vortex exit (`P2[0]`) glides flats `9..=11` on toward the
-    /// player under its closing flash and `3F` to `rugi`: dropped with the
-    /// record, the three stood still four passes short of retail's.
+    /// A record that ends with an NPC leg still in flight - a compass walk
+    /// (`C1 <id> b0 b1`), a turn (`B8 <id> op0 op1`) or a face-at (`CC <id>
+    /// 85 ..`): the leg is the target's, not the record's. The arm seats the
+    /// op on the target's `+0x94` and raises its `0x400`, and the walk kernel
+    /// steps it from the target's own tick until it lands, whatever the
+    /// record that armed it does next. The port's leg lives on the record,
+    /// so a record that ends here (a door record's `3F` and its `26 FF FF`
+    /// park, a frame cap) hands its legs to the placement legs the field
+    /// tick steps ([`Self::tick_field_npc_face_legs`]). `juui1`'s vortex exit
+    /// (`P2[0]`) glides flats `9..=11` on toward the player under its closing
+    /// flash and `3F` to `rugi`: dropped with the record, the three stood
+    /// still four passes short of retail's. `conc`'s night guard (flat `45`)
+    /// is told `B8 2D 84 0A` by the last op ahead of its record's `21`, and
+    /// turns for five passes after the record is gone.
     ///
-    /// REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003BC08, FUN_8003774C (the 0x37 / 0x41 arm)
-    pub(crate) fn hand_npc_glides_to_kernel(
+    /// The player's own turn has no placement to take it and lands here.
+    ///
+    /// REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003BC08, FUN_8003774C (cases 0x37 / 0x41, 0x38, 0x4C)
+    pub(crate) fn hand_npc_legs_to_kernel(
         &mut self,
         tl: &mut legaia_engine_field::cutscene_timeline::CutsceneTimeline,
     ) {
         for glide in std::mem::take(&mut tl.npc_glides) {
-            self.npcs.glide_legs_handed.insert(glide.slot);
+            self.npcs.legs_handed.insert(glide.slot);
             self.npcs.glide_legs.insert(glide.slot, glide);
+        }
+        for face in std::mem::take(&mut tl.npc_faces) {
+            self.npcs.legs_handed.insert(face.slot);
+            self.npcs.face_legs.insert(face.slot, face.ramp);
+        }
+        for turn in std::mem::take(&mut tl.npc_facings) {
+            if let Some(slot) = turn.slot {
+                self.npcs.legs_handed.insert(slot);
+                self.npcs.rotate_legs.insert(slot, turn);
+            } else if let Some(h) =
+                legaia_engine_field::man_field_scripts::facing_index_to_engine_heading(
+                    turn.program[1] & 0xF,
+                )
+            {
+                self.set_timeline_facing(None, h);
+            }
         }
     }
 
@@ -2143,30 +2164,10 @@ impl World {
             tl.done = true;
             self.note_capped_timeline(&tl, true);
         }
-        // A record that ends while an NPC turn it armed is still ramping:
-        // retail's turn belongs to the NPC's own walk kernel and finishes
-        // without the record, so land it on its compass entry here rather
-        // than leave the actor frozen mid-ramp.
         Self::hold_finished_record_for_walk(&mut tl);
         if tl.done {
             self.land_player_walk_past_record(&mut tl);
-            self.hand_npc_glides_to_kernel(&mut tl);
-            for mut face in std::mem::take(&mut tl.npc_faces) {
-                for _ in 0..WALK_PARK_TIMEOUT {
-                    if self.step_npc_face_leg(face.slot, &mut face.ramp) {
-                        break;
-                    }
-                }
-            }
-            for fw in std::mem::take(&mut tl.npc_facings) {
-                if let Some(h) =
-                    legaia_engine_field::man_field_scripts::facing_index_to_engine_heading(
-                        fw.program[1] & 0xF,
-                    )
-                {
-                    self.set_timeline_facing(fw.slot, h);
-                }
-            }
+            self.hand_npc_legs_to_kernel(&mut tl);
         }
         if tl.arms_prologue_handoff {
             // Safety net: if the record terminated without executing its
@@ -2405,7 +2406,7 @@ impl World {
         }
         for tl in contexts.iter_mut().filter(|tl| tl.done) {
             self.land_player_walk_past_record(tl);
-            self.hand_npc_glides_to_kernel(tl);
+            self.hand_npc_legs_to_kernel(tl);
         }
         contexts.retain(|tl| !tl.done);
         self.field_vm.helper_contexts = contexts;

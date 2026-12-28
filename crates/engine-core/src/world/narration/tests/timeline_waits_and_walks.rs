@@ -408,6 +408,48 @@ fn an_npc_compass_walk_runs_on_past_the_record_that_armed_it() {
     assert!(w.npcs.glide_legs.is_empty(), "the leg landed");
 }
 
+/// A turn outlives its record the same way: `conc`'s night guard is told
+/// `B8 2D 84 0A` by the last op ahead of the record's `21`, and retail reads
+/// his heading `205` further on each of the five passes after it
+/// (`0x8003774C`, case `0x38`: ten vsyncs from `1024` to `2048`). Landed with
+/// the record, he faced the player on the pass it ended.
+#[test]
+fn an_npc_turn_runs_on_past_the_record_that_armed_it() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_field::man_field_scripts::facing_index_to_engine_heading;
+    use legaia_engine_vm::field::FieldCtx;
+    let bc = vec![0xB8, 0x40, 0x84, 0x0A, 0x21, 0x26, 0xFF, 0xFF];
+    let mut w = World::new();
+    w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+    w.field_vm.channels = vec![FieldChannel {
+        placement_index: 4,
+        ctx: FieldCtx {
+            script_id: 0x40,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    w.npcs.positions.insert(4, (0x29C0, 0x1940));
+    let from = facing_index_to_engine_heading(2).unwrap();
+    let to = facing_index_to_engine_heading(4).unwrap();
+    w.npcs.headings.insert(4, from);
+    let mut seen = Vec::new();
+    for _ in 0..12 {
+        w.step_cutscene_timeline();
+        w.tick_field_npc_motions();
+        seen.push(w.npcs.headings[&4] & 0xFFF);
+    }
+    assert!(w.cutscene.timeline.is_none(), "the record ended mid-turn");
+    let landed = seen.iter().position(|&h| h == to & 0xFFF);
+    // The tick clock is down here, so the arming tick takes no step.
+    assert_eq!(landed, Some(10), "ten vsyncs of turn, one a tick: {seen:?}");
+    assert!(w.npcs.rotate_legs.is_empty(), "the turn landed");
+}
+
 /// The `AD F8 08` spin after a scene-bank clip poke holds for the clip's
 /// end-latch length (the `FUN_800204F8` latch): two ticks a frame for an
 /// ungated record, four for a gated divisor-4 one, then steps past.

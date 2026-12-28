@@ -680,7 +680,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
 
   <h4 id="yield-outlives">Lifetime of a walk</h4>
   <p>The walk belongs to the target. Its <code>+0x94</code> and <code>0x400</code> drive the kernel from the target's own tick (<code>FUN_8003BC08</code>), independently of the calling record.</p>
-  <p>In the port, a record that ends before its NPC walks do passes them to <code>FieldNpcState::glide_legs</code> (<code>World::hand_npc_glides_to_kernel</code>), which the field tick steps from the next game frame.</p>
+  <p>In the port, a record that ends before its NPC walks do passes them to the placement legs of <code>FieldNpcState</code> (<code>World::hand_npc_legs_to_kernel</code>), which the field tick steps from the next game frame. Turns (<code>B8 &lt;id&gt;</code>) and face-ats (<code>CC &lt;id&gt; 85</code>) work the same way: <code>conc</code>&rsquo;s night guard starts his turn on the record&rsquo;s last op before <code>21</code> and turns for five passes after the record ends.</p>
   <p><code>juui1</code>&rsquo;s vortex exit (<code>P2[0]</code>) glides flats <code>9..=11</code> toward the player during its closing flash, then runs <code>3F</code> to <code>rugi</code> and stops on <code>26 FF FF</code>. The port ends the record there. If the walks ended with the record, the three flats would stop four passes short of their retail positions for the rest of the scene.</p>
 
   <h4 id="yield-routes">Walking another actor from a talk</h4>

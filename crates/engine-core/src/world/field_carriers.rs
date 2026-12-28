@@ -40,7 +40,7 @@ impl World {
         self.npcs.face_legs.clear();
         self.npcs.rotate_legs.clear();
         self.npcs.glide_legs.clear();
-        self.npcs.glide_legs_handed.clear();
+        self.npcs.legs_handed.clear();
         self.npcs.landed_ticks.clear();
         self.npcs.talk_player_landed = None;
         self.npcs.talk_handed_at = None;
