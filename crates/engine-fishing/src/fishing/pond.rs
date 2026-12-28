@@ -512,9 +512,15 @@ impl PondSession {
 
     /// One frame of states `10` / `0xB` ([`Self::shore_fade_level`]).
     // PORT: FUN_801cf3bc (case 10's fade seed, case 0xb's ramp)
-    fn shore_fade_step(&mut self, frame_step: i32) {
+    pub(super) fn shore_fade_step(&mut self, frame_step: i32) {
         self.shore_fade = match self.shore_fade {
-            Some(None) => Some(Some(0xFF)),
+            Some(None) => {
+                // State 10 releases the reel's whirr whatever the voice word
+                // says (`FUN_800653C8(0x13)` at `0x801CF830`), so a reel
+                // still sounding when the cast ends stops with it.
+                self.reel_voice.push(false);
+                Some(Some(0xFF))
+            }
             Some(Some(level)) => {
                 let level = level - (frame_step << 4);
                 (level >= 0).then_some(Some(level))
@@ -1218,11 +1224,8 @@ impl PondSession {
     /// Back to the cast loop (state `10`): the working set of the cast goes,
     /// and the hosts hear [`PondEvent::Recast`].
     ///
-    /// The shore arm also releases the reel's whirr, whatever the voice
-    /// word says (`FUN_800653C8(0x13)` at `0x801CF830`), so a reel still
-    /// sounding when the cast is given up stops with it.
+    /// The arm itself runs a frame on ([`Self::shore_fade_step`]).
     fn return_to_shore(&mut self) {
-        self.reel_voice.push(false);
         self.fight_species = None;
         self.line_record = 0;
         self.depth = 0;

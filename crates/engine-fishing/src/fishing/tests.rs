@@ -1413,7 +1413,13 @@ fn an_empty_line_wound_in_stops_the_whirr() {
     p.reel_voice.push(true);
     p.reel_in_empty_line();
     assert_eq!(p.phase(), PondPhase::Idle);
-    assert_eq!(p.take_reel_voice().last(), Some(&false));
+    assert_eq!(
+        p.take_reel_voice().last(),
+        Some(&true),
+        "the tick keys nothing off"
+    );
+    p.shore_fade_step(2);
+    assert_eq!(p.take_reel_voice(), [false]);
 }
 
 /// Back at the shore, state `0xB`'s lure gate (`FUN_801D712C`) re-points a

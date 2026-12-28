@@ -722,7 +722,7 @@ When a rod with a fish on is bent past its cap and the countdown `_DAT_801D90C4`
 - the landed-fish arm (`0x801D3C98`)
 - shore state `0xA` (`0x801CF830`), which every return to the shore passes through. An empty line wound in stores state `0x32`, and `0x32` sets `0xA`.
 
-Port: `LureActor::pull_step`, `PondSession::break_line`, the landing arm and `PondSession::return_to_shore`, on `REEL_WHIRR_VOICE`.
+Port: `LureActor::pull_step`, `PondSession::break_line`, the landing arm and `PondSession::shore_fade_step`, on `REEL_WHIRR_VOICE`.
 
 Port: `fishing_actors` - `RodMesh` (the three rods and the bend, lifted off the venue scene's bank), `RodActor` (`tick` = `FUN_801D1C5C`, `drive` = the lure tick's rod writes), `rod_tip_screen` (the integer matrix chain and `RTPS` with the UNR divide, `legaia_render_kernels::gte::divide`) and `fishing_line` (the clip and the packet).
 
