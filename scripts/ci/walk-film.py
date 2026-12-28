@@ -125,6 +125,8 @@ def main():
             LEGAIA_RC_WALK_POKE=a.poke,
             RUST_LOG="error",
         )
+        if poke_behind(out / "walk_film.csv", a.poke):
+            env["LEGAIA_RC_WALK_POKE_BEHIND"] = "1"
         if a.page:
             env["LEGAIA_RC_WALK_PAGE"] = str(a.page)
         if a.run:
@@ -170,6 +172,27 @@ def main():
                                             "cues": cues or [], "music": music or [],
                                             "levels": levels, "score": score, "fight": fight}, indent=1) + "\n")
     return 0
+
+
+def poke_behind(path, poke):
+    """Whether the recording's focus never followed its one plain poke (`V:X:Z`).
+
+    The write lands on a vsync, anywhere in the game's frame. Behind the
+    player's tick, the door or record it sets off holds him before his next
+    one, and the focus stays where it stood; ahead of it, the tick pins the
+    focus on him first. Both occur over the film sets.
+    """
+    parts = poke.split(":") if poke and "," not in poke else []
+    if len(parts) != 3 or not path.is_file():
+        return False
+    at, x, z = map(int, parts)
+    rows = read(path)
+    if not rows or "focus_x" not in rows[0]:
+        return False
+    was = next(((r["focus_x"], r["focus_z"]) for r in rows if r["vsync"] == at - 1), None)
+    behind = [r for r in rows if at <= r["vsync"] <= at + 4]
+    return (was is not None and was != (-x, -z) and bool(behind)
+            and all((r["focus_x"], r["focus_z"]) == was for r in behind))
 
 
 def field_end(rows):

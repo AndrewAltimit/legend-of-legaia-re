@@ -1075,22 +1075,7 @@ impl World {
                 // scratchpad bit 22 raised, the zone re-query at the tile the
                 // walk and the settle left, ahead of every record slice.
                 self.requery_region_mask_per_frame();
-                if self.clock.game_tick_fired {
-                    self.locomotion.player_pos_at_tick = self
-                        .player_actor_slot
-                        .and_then(|s| self.actors.get(usize::from(s)))
-                        .map(|a| {
-                            [
-                                i32::from(a.move_state.world_x),
-                                i32::from(a.move_state.world_y),
-                                i32::from(a.move_state.world_z),
-                            ]
-                        });
-                    self.locomotion.player_pins = [
-                        self.locomotion.player_pins[1],
-                        self.locomotion.player_pos_at_tick,
-                    ];
-                }
+                self.note_player_pin();
                 // The camera vertical-offset ease `FUN_801DA390`, at the head
                 // of the system channel's tick `FUN_801DA51C`: behind the
                 // player's node, ahead of every record slice. It reads the
@@ -1411,6 +1396,7 @@ impl World {
                 // field arm: each draws `rand()` in that order.
                 // REF: FUN_801D1344, FUN_801DA51C, FUN_801D6058
                 self.tick_world_map();
+                self.note_player_pin();
                 // The vertical-offset ease heads the system channel's tick,
                 // as in the field arm: it reads the footing the player's tick
                 // just left. Ahead of him it trailed retail's

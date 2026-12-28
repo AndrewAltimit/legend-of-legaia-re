@@ -220,6 +220,34 @@ impl World {
         self.fog.gate = on;
     }
 
+    /// Note where the player's tick left him on this game frame, which is
+    /// where retail's pins the follow focus, on a field and on the overworld
+    /// alike.
+    // REF: FUN_801D1344, FUN_801DB510
+    pub(crate) fn note_player_pin(&mut self) {
+        if !self.clock.game_tick_fired {
+            return;
+        }
+        self.locomotion.player_pos_at_tick = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| {
+                let st = &a.move_state;
+                [st.world_x, st.world_y, st.world_z].map(i32::from)
+            });
+        self.locomotion.player_pins = [
+            self.locomotion.player_pins[1],
+            self.locomotion.player_pos_at_tick,
+        ];
+    }
+
+    /// Stand both pins on the player where he is now: a film's write of his
+    /// position that landed behind his tick, which no focus pin has read.
+    pub fn seat_player_pin_behind_tick(&mut self) {
+        let at = self.fog_player_world_pos();
+        self.locomotion.player_pins = [Some(at); 2];
+    }
+
     /// How far the player's walk of this pass, from `before`, carries the
     /// follow camera's stored focus. The port's camera ticks behind the world,
     /// so the focus the world holds is the last pass's; retail's player tick

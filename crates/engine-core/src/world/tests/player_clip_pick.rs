@@ -550,3 +550,22 @@ fn a_scene_entry_spawns_the_player_with_a_looping_clip() {
         crate::world::PLAYER_SPAWN_CLIP_WORD
     );
 }
+
+/// The follow focus' pin is the player's place on a game frame's own tick, on
+/// the overworld as in a field; a vsync between two frames keeps the last.
+#[test]
+fn the_player_pin_is_noted_once_a_game_frame() {
+    let mut w = world_with_bank();
+    let slot = usize::from(w.player_actor_slot.unwrap());
+    w.clock.game_tick_fired = true;
+    w.actors[slot].move_state.world_x = 100;
+    w.note_player_pin();
+    w.actors[slot].move_state.world_x = 140;
+    w.clock.game_tick_fired = false;
+    w.note_player_pin();
+    let x = |w: &World| w.locomotion.player_pins.map(|p| p.map(|p| p[0]));
+    assert_eq!(x(&w)[1], Some(100));
+    w.clock.game_tick_fired = true;
+    w.note_player_pin();
+    assert_eq!(x(&w), [Some(100), Some(140)]);
+}

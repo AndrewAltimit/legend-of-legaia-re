@@ -23,7 +23,11 @@ pub(super) struct WalkFilm {
     /// `LEGAIA_POKE` writes `+0x14` / `+0x18`: a beat's walk-on tile, or the
     /// spot beside a placement, is reached without walking to it.
     pokes: Vec<Poke>,
-    /// `LEGAIA_RC_WALK_PAGE=<n>`: [`Pager`]'s wait.
+    /// `LEGAIA_RC_WALK_POKE_BEHIND`: the recording's focus never followed the
+    /// poke, so the write landed behind the player's tick of its frame, and
+    /// the record it set off held him before the next one.
+    poke_behind: bool,
+    /// `LEGAIA_RC_WALK_PAGE=<n>[:panels]`: [`Pager`]'s wait.
     page_after: Option<u32>,
     /// `LEGAIA_SEAT_WALK_RAND=<csv>`: a recording's `rng` word, one a vsync
     /// ([`retail_column`]). The film's word is set to it ahead of every
@@ -383,6 +387,7 @@ impl WalkFilm {
             spans,
             pad_rows,
             pokes,
+            poke_behind: std::env::var_os("LEGAIA_RC_WALK_POKE_BEHIND").is_some(),
             page_after,
             rand: {
                 let mut rand = retail_column("LEGAIA_SEAT_WALK_RAND", "rng", 16);
@@ -2189,6 +2194,9 @@ impl FilmDrive {
                 session
                     .camera
                     .seat_settled_player([i32::from(x), y, i32::from(z)]);
+            }
+            if self.film.poke_behind && talk.is_none() {
+                session.host.world.seat_player_pin_behind_tick();
             }
         }
         let mut pad = self.film.pad_at(t);
