@@ -155,6 +155,9 @@ body.play-drop-hover .play-shell { outline: 2px dashed var(--accent, #d8b04a); o
    (styles.css pads every body by `--topbar-h`): kept, it pushed the picture
    down by that much and the frame cut off the stage's bottom rows - a mode
    table's action menu and hint bar. */
+/* From the first paint, before the picture is lifted out of the page. */
+html.play-framed, html.play-framed body { background: #000; }
+html.play-framed body:not(.play-embedded) > * { display: none; }
 body.play-embedded { margin: 0; padding: 0; background: #000; overflow: hidden; }
 body.play-embedded .play-screen { max-width: calc(100vh * 4 / 3); max-width: calc(100dvh * 4 / 3); margin: 0 auto; }
 body.play-embedded .play-canvas-wrap { max-width: none; }
@@ -768,6 +771,11 @@ div.play-vis-head { cursor: default; }
 .play-save-status button:hover { border-color: var(--accent); }
 @media (pointer: coarse) { .play-report-btn { min-height: 44px; } }
 </style>
+<script>
+/* Framed by another page (`?embed=1`, the workbench's `?xwpreview=1`): the
+ * picture alone, marked before the first paint. */
+if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentElement.classList.add('play-framed');
+</script>
 <script src="js/audio-toggle.js"></script>
 <script src="js/rom-cache.js"></script>
 <script src="js/disc-info.js"></script>
@@ -4302,8 +4310,8 @@ div.play-vis-head { cursor: default; }
   /* `?xwpreview=1`: the expansion workbench's 3D preview frames this page
    * (js/play-expansion-live.js); it shows the picture alone, as `embed=1`. */
   if (embedQuery.get('embed') === '1' || embedQuery.get('xwpreview') === '1') {
-    /* Only the picture: lift the screen out of the page chrome (the shared
-     * layout injects its rail and header around the content). */
+    /* Only the picture: lift the screen out of the page, whose shared layout
+     * builds no header or rail in a frame (`play-framed`, js/layout.js). */
     const lift = () => {
       const screen = document.getElementById('play-screen');
       if (!screen) return;

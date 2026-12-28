@@ -1782,6 +1782,8 @@ function wireShellProbe() {
 /* ---------- Main ---------- */
 function injectLayout(opts) {
   const { active } = opts || {};
+  /* The play page framed by another page shows its picture alone. */
+  if (document.documentElement.classList.contains('play-framed')) return;
   const depth = depthFromKey(active);
   const zone = zoneForKey(active);
 
