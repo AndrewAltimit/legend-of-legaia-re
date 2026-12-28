@@ -2282,6 +2282,10 @@ def retail_hit_words(out: Path) -> list[str]:
     return words
 
 
+# What the engine prints when a recording reached its end.
+RECORDED = "[ok] cast sequence:"
+
+
 def run_engine(a, out: Path) -> bool:
     """Record the engine side. A `--physical` film whose child carries the
     still's pin to the default step (`LEGAIA_BATTLE_PARTY_STEP=0`) drops it,
@@ -3273,9 +3277,20 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         shutil.rmtree(edir)
     seed = "pad drive" if a.physical else "inflight" if caster < 3 else "monster cast"
     print(f"[engine] recording the action ({seed} seed, seat {caster})")
-    r = subprocess.run([exe] + args, cwd=work, env=env, capture_output=True, text=True,
-                       timeout=a.engine_timeout)
-    (out / "engine.log").write_text(r.stdout + r.stderr)
+    for last in (False, True):
+        r = subprocess.run([exe] + args, cwd=work, env=env, capture_output=True, text=True,
+                           timeout=a.engine_timeout)
+        (out / "engine.log").write_text(r.stdout + r.stderr)
+        # A finished recording says so. One that began and did not (its window
+        # closed on the desktop, the process killed) is no film to score.
+        cut_short = any(edir.glob("e_*.png")) and RECORDED not in r.stdout
+        if not cut_short:
+            break
+        if last:
+            print(f"[engine] FAILED: the recording ended early (status {r.returncode}); see {out / 'engine.log'}")
+            return False, 0, False
+        print("[engine] the recording ended early; recording it again")
+        shutil.rmtree(edir)
     if not (edir / "meta.csv").exists():
         print(f"[engine] FAILED: the action never began (status {r.returncode}); see {out / 'engine.log'}")
         return False, 0, False
