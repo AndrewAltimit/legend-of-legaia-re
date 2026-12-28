@@ -517,6 +517,7 @@ impl World {
         run.tr_z_store = direction.and_then(|d| d.tr_z_store);
         run.roll_store = direction.and_then(|d| d.roll_store);
         run.globals_store = direction.and_then(|d| d.globals_store);
+        run.seat_store = direction.and_then(|d| d.seat_store);
         let mut capture_held = false;
         let mut water_column_settle = false;
         let mut capture_arm = None;
@@ -2503,6 +2504,7 @@ impl World {
             run.vram_move = p.vram_move.or(run.vram_move);
             run.camera_end_frame |= p.end_frame;
             run.globals_store = p.globals_store.or(run.globals_store);
+            run.seat_store = p.seat_store.or(run.seat_store);
             if let Some(pd) = p.drift {
                 let mut d = run.capture_drift.unwrap_or_default();
                 d.pitch = d.pitch.wrapping_add(pd.pitch);

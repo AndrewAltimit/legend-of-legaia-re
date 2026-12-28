@@ -740,3 +740,49 @@ fn a_cut_reads_its_old_pose_until_the_walker_lands_it() {
     cam.settle_walker();
     assert_eq!(cam.pose_before_walker().yaw, 1003.0);
 }
+
+/// PROT 0917's last arm cuts onto the victim's display pair over one frame
+/// and then stores the focus and yaw globals on its saved seat
+/// (`0x801F8134`, `0x801F81E4..0x801F8204`). The walker steps the cut's task
+/// on the same frame, so the focus lane the cut moved lands on the cut's
+/// endpoint: a recording reads focus `(70, -364)` where the store was
+/// `(70, -260)`. The lane the cut left alone keeps the store.
+#[test]
+fn a_seat_store_behind_a_cut_lands_back_on_the_lanes_the_cut_moved() {
+    let exit = |before_z: f32| {
+        let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+        cam.set_frame_step(2);
+        let shot = ModuleShot {
+            angles: [0, 0x80, 0],
+            tr: [0, 0x400, 0x800],
+            focus: [0, 0, -364],
+            frames: 1,
+        };
+        let (target, raw_z) = shot.pose();
+        cam.pose = target;
+        cam.pose.focus[2] = before_z;
+        cam.arm_module_shot(target, raw_z, 1);
+        // The pose holds the focus un-negated.
+        cam.store_module_seat(-2069.0, [-70.0, 260.0]);
+        cam.step_module_shot();
+        (cam.pose, target)
+    };
+    let (moved, target) = exit(target_focus_z() + 1.0);
+    assert_eq!(moved.focus[0], -70.0);
+    assert_eq!(moved.focus[2], target.focus[2]);
+    assert_eq!(moved.yaw, 2027.0);
+    let (still, _) = exit(target_focus_z());
+    assert_eq!([still.focus[0], still.focus[2]], [-70.0, 260.0]);
+}
+
+fn target_focus_z() -> f32 {
+    ModuleShot {
+        angles: [0; 3],
+        tr: [0; 3],
+        focus: [0, 0, -364],
+        frames: 1,
+    }
+    .pose()
+    .0
+    .focus[2]
+}

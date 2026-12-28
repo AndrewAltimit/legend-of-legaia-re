@@ -360,6 +360,14 @@ impl World {
                 [f32::from(g.focus_xz[0]), f32::from(g.focus_xz[1])],
             );
         }
+        if let Some(g) = run.as_ref().and_then(|r| r.seat_store)
+            && let Some(cam) = self.battle.camera.as_mut()
+        {
+            cam.store_module_seat(
+                f32::from(g.yaw),
+                [f32::from(g.focus_xz[0]), f32::from(g.focus_xz[1])],
+            );
+        }
         if let Some(d) = run
             .as_ref()
             .filter(|r| r.capture_drift_after_shot)

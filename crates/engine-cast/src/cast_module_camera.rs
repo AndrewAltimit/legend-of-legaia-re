@@ -710,6 +710,9 @@ pub struct ArmDirection {
     /// one) armed keeps walking from the stored values on its own increments
     /// and remaining arcs ([`ModuleGlobalsStore`]).
     pub globals_store: Option<ModuleGlobalsStore>,
+    /// A straight store of the yaw global and the focus pair alone, landed
+    /// after [`Self::shot`] and under the task it armed ([`ModuleSeatStore`]).
+    pub seat_store: Option<ModuleSeatStore>,
     /// `Some` when [`Self::drift`] lands a global on a stored value (a drift
     /// worked out of the live pose, `ModuleCamState::live_pitch_tr`): the
     /// rest of a pass that hands over on this tick repeats only this rate
@@ -732,6 +735,19 @@ pub struct ModuleGlobalsStore {
     pub yaw: i16,
     pub tr_y: i32,
     pub tr_z: i32,
+    pub focus_xz: [i16; 2],
+}
+
+/// A module arm's straight stores of the yaw global `0x8007B792` and the focus
+/// pair `0x80089118` / `0x80089120` (world units, un-negated) behind a shot it
+/// built on the same pass, as PROT 0917's last arm leaves them
+/// (`0x801F81E4..0x801F8204` behind the builder call at `0x801F8134`). The
+/// walker still steps the shot's task over the stored values that frame, so a
+/// focus lane the shot moved lands back on the shot's endpoint and a lane it
+/// did not move keeps the store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ModuleSeatStore {
+    pub yaw: i16,
     pub focus_xz: [i16; 2],
 }
 
@@ -1379,6 +1395,7 @@ impl ArmDirection {
         tr_z_store: None,
         roll_store: None,
         globals_store: None,
+        seat_store: None,
         rest_drift: None,
     };
     pub(super) const PASS: Self = Self {
@@ -1402,6 +1419,7 @@ impl ArmDirection {
         tr_z_store: None,
         roll_store: None,
         globals_store: None,
+        seat_store: None,
         rest_drift: None,
     };
     pub(super) fn shot(shot: ModuleShot) -> Self {
