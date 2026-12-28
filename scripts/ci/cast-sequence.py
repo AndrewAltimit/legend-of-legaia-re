@@ -2282,8 +2282,10 @@ def retail_hit_words(out: Path) -> list[str]:
     return words
 
 
-# What the engine prints when a recording reached its end.
-RECORDED = "[ok] cast sequence:"
+# What the engine prints when a recording reached its end: the recorder's own,
+# or the deadline's for an action that never settles (a run, a boss's change
+# of form).
+RECORDED = ("[ok] cast sequence:", "capture at tick ")
 
 
 def run_engine(a, out: Path) -> bool:
@@ -3283,7 +3285,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         (out / "engine.log").write_text(r.stdout + r.stderr)
         # A finished recording says so. One that began and did not (its window
         # closed on the desktop, the process killed) is no film to score.
-        cut_short = any(edir.glob("e_*.png")) and RECORDED not in r.stdout
+        cut_short = any(edir.glob("e_*.png")) and not any(end in r.stdout + r.stderr for end in RECORDED)
         if not cut_short:
             break
         if last:
