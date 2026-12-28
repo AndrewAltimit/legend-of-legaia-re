@@ -2602,8 +2602,11 @@ void main() {
   /* Double-sided pair copies: draw only the copy facing the camera under
    * this view's parity (see u_pair_front). The CLUT decode below masks the
    * flag bit out ((cba >> 6) & 511 covers CBA bits 6..14 only). */
+  /* PSX mode shows both copies of a pair whose halves face opposite ways:
+   * retail links a quad on either half (engine-render's pair_copy_hidden). */
   if ((cba & 0x8000u) != 0u && u_pair_front < 2
-      && frontFacing() != (u_pair_front != 0)) discard;
+      && frontFacing() != (u_pair_front != 0)
+      && !(u_psx.z >= 0.5 && quadFolded())) discard;
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */

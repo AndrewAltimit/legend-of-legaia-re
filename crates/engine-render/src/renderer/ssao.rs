@@ -164,7 +164,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBuff
     if winding_dropped(in, front_facing) || folded_cell_covered(in) {
         discard;
     }
-    if (in.cba_tsb.x & 0x8000u) != 0u && front_facing {
+    if pair_copy_hidden(in, front_facing) {
         discard;
     }
     if ((u.flags.z % 2.0) > 0.75
@@ -1211,7 +1211,7 @@ mod tests {
             "let front_facing = packet_facing(in, host_facing);",
             "if winding_dropped(in, front_facing) || folded_cell_covered(in)",
             "effect_clipped(in.world_pos)",
-            "(in.cba_tsb.x & 0x8000u) != 0u && front_facing",
+            "if pair_copy_hidden(in, front_facing) {",
             "occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)",
             "((tsb & 0x8000u) != 0u || u.flags.y >= 1.5)\n        && ((word >> 15u) & 1u) == 1u",
         ];

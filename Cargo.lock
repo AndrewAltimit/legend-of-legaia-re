@@ -2350,6 +2350,7 @@ dependencies = [
 name = "legaia-engine-minigame-scenes"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "legaia-actor-formats",
  "legaia-container-formats",
  "legaia-engine-battle",

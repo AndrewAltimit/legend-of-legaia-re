@@ -1267,7 +1267,7 @@ pub fn fishing_line_frame(
     pond.line_frame_retail(|p| {
         let point = p.map(|c| c as i16);
         let (x, y) = gte.rtps(point).sxy;
-        (seen.eye_space(p.map(|c| c as f32))[2] > 0.0).then_some((x as i16, y as i16))
+        (seen.eye_space(p.map(|c| c as f32))[2] > 0.0).then_some((x, y))
     })
 }
 

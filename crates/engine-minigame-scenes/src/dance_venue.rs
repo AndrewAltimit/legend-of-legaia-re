@@ -635,6 +635,28 @@ impl VenueDraw {
         }
         p
     }
+
+    /// The GTE state of each object of this draw posed by `bones`, as the
+    /// posed actor draw loads it: the camera matrix times the record's, then
+    /// the object's, each floored where retail floors it. A corner composed
+    /// in floating point stands up to a pixel off, which on the hall's light
+    /// beams (corners hundreds of pixels past the screen's edge) moves the
+    /// texels across the whole quad. `None` for a placement off the GTE's
+    /// grid.
+    ///
+    /// REF: FUN_8001ADA4
+    pub fn posed_gte(
+        &self,
+        place: &legaia_render_kernels::gte::ActorGtePlace,
+        view: &FieldCameraView,
+        bones: &[([i16; 3], [i16; 3])],
+    ) -> Option<Vec<legaia_render_kernels::gte::ActorGteBone>> {
+        let model = glam::Mat4::from_cols_array(&self.placement_from(view).psx);
+        let mut out = Vec::new();
+        place
+            .bones_of_model_into(&model, bones, &mut out)
+            .then_some(out)
+    }
 }
 
 impl VenuePlacement {

@@ -287,6 +287,11 @@ impl PlayWindowApp {
                 ..Default::default()
             };
             let t = &mut h.textured;
+            // PSX mode links the grid's cells and seats them on its emitter's
+            // registers, as the field's ground (`field_ground::flat_refs`).
+            if shade.psx {
+                h.ground_refs = legaia_engine_scene::field_ground::flat_refs(&hf, &v.positions);
+            }
             t.positions = v.positions.clone();
             t.world = v.positions;
             t.normals = v.normals;
@@ -305,6 +310,7 @@ impl PlayWindowApp {
                 place: super::VenuePlace::of(vd),
                 baked: std::collections::HashMap::new(),
                 shown: None,
+                gte_placed: false,
                 textured_gpu: None,
                 untextured_gpu: None,
             })
@@ -369,13 +375,15 @@ impl PlayWindowApp {
             if h.textured_kept.as_ref() != Some(&kept) {
                 h.textured_gpu = (!kept.is_empty())
                     .then(|| {
-                        r.upload_vram_mesh(
+                        r.upload_vram_mesh_with_flat_refs(
                             &t.positions,
                             &t.uvs,
                             &t.cba_tsb,
                             &t.normals,
                             &t.colors,
                             &kept,
+                            &h.ground_refs,
+                            None,
                         )
                         .map_err(|e| log::warn!("dance venue: textured upload failed: {e:#}"))
                         .ok()
@@ -446,6 +454,8 @@ impl PlayWindowApp {
             return;
         };
         let shade = g.shade;
+        let linked = legaia_engine_camera::psx_camera::fixed_point();
+        let gte_place = legaia_render_kernels::gte::ActorGtePlace::new(&camera);
         for p in &mut g.props {
             let key = legaia_engine_minigame_scenes::dance_venue::prop_pose_key(
                 p.venue_draw.draw.anim_id,
@@ -456,31 +466,58 @@ impl PlayWindowApp {
                 append_venue_prop(venue, &p.venue_draw, key, shade, &mut t, &mut c);
                 (t, c)
             });
+            // PSX mode poses each object through its own registers
+            // (`VenueDraw::posed_gte`): the corners come back in world space,
+            // where the frame's camera alone draws them.
+            let gte = linked
+                .then(|| {
+                    let offsets = venue.prop_offsets_at(&p.venue_draw.draw, key)?;
+                    let bones = p.venue_draw.posed_gte(&gte_place, &camera, &offsets)?;
+                    let rtmd = venue.resources.tmds.get(p.venue_draw.draw.res_tmd)?;
+                    let at = |object: usize, v: [i16; 3]| gte_place.world(bones.get(object), v);
+                    Some(venue_draw_meshes(
+                        &venue.resources,
+                        rtmd,
+                        Some(&offsets),
+                        Some(&at),
+                    ))
+                })
+                .flatten()
+                .filter(|(v, u, _)| {
+                    v.positions.len() == t.positions.len() && u.positions.len() == c.positions.len()
+                });
+            p.place = super::VenuePlace::of(&p.venue_draw);
+            if gte.is_some() {
+                p.place.psx = Mat4::IDENTITY;
+            }
+            let corners = |baked: &[[f32; 3]], placed: Option<&Vec<[f32; 3]>>| match placed {
+                Some(at) => at.clone(),
+                None => baked.to_vec(),
+            };
+            let at_t = corners(&t.positions, gte.as_ref().map(|(v, ..)| &v.positions));
+            let at_c = corners(&c.positions, gte.as_ref().map(|(_, u, _)| &u.positions));
             let kept_t = visible_indices(&p.place, &t.world, &t.indices);
             let kept_c = visible_indices(&p.place, &c.world, &c.indices);
-            if p.shown
-                .as_ref()
-                .is_some_and(|(s, kt, kc)| *s == key && *kt == kept_t && *kc == kept_c)
+            // Placed corners move with the camera; baked ones only with the pose.
+            let was_placed = std::mem::replace(&mut p.gte_placed, gte.is_some());
+            if !p.gte_placed
+                && !was_placed
+                && p.shown
+                    .as_ref()
+                    .is_some_and(|(s, kt, kc)| *s == key && *kt == kept_t && *kc == kept_c)
             {
                 continue;
             }
             p.textured_gpu = (!kept_t.is_empty())
                 .then(|| {
-                    r.upload_vram_mesh(
-                        &t.positions,
-                        &t.uvs,
-                        &t.cba_tsb,
-                        &t.normals,
-                        &t.colors,
-                        &kept_t,
-                    )
-                    .map_err(|e| log::warn!("dance prop: textured upload failed: {e:#}"))
-                    .ok()
+                    r.upload_vram_mesh(&at_t, &t.uvs, &t.cba_tsb, &t.normals, &t.colors, &kept_t)
+                        .map_err(|e| log::warn!("dance prop: textured upload failed: {e:#}"))
+                        .ok()
                 })
                 .flatten();
             p.untextured_gpu = (!kept_c.is_empty())
                 .then(|| {
-                    r.upload_color_mesh_blended(&c.positions, &c.colors, &kept_c, &c.blend)
+                    r.upload_color_mesh_blended(&at_c, &c.colors, &kept_c, &c.blend)
                         .map_err(|e| log::warn!("dance prop: untextured upload failed: {e:#}"))
                         .ok()
                 })
@@ -766,22 +803,29 @@ fn append_venue_draw(
         let offsets = (d.anim_id != 0)
             .then(|| venue.frame0_bone_offsets(d.anim_id, rtmd.tmd.objects.len()))
             .flatten();
-        venue_draw_meshes(res, rtmd, offsets.as_deref())
+        venue_draw_meshes(res, rtmd, offsets.as_deref(), None)
     });
     place_venue_meshes(vmesh, cmesh, lit, vd, shade, textured, untextured);
 }
 
 /// One draw's two halves, posed by `offsets` when it has them, with the
-/// textured half's light-source row vertices.
+/// textured half's light-source row vertices. `at` places each posed corner
+/// instead of the clip's float transform.
 fn venue_draw_meshes(
     res: &legaia_engine_scene::scene_resources::SceneResources,
     rtmd: &legaia_engine_scene::scene_resources::ResolvedTmd,
     offsets: Option<&[([i16; 3], [i16; 3])]>,
+    at: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
 ) -> VenueMeshes {
+    use legaia_tmd::mesh;
+    let (tmd, raw) = (&rtmd.tmd, &rtmd.raw);
     let ((mut vmesh, lit), mut cmesh) = match offsets {
         Some(o) => (
-            legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot_lit(&rtmd.tmd, &rtmd.raw, o),
-            legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(&rtmd.tmd, &rtmd.raw, o),
+            mesh::tmd_to_vram_mesh_posed_placed(tmd, raw, o, at),
+            match at {
+                Some(at) => mesh::tmd_to_color_mesh_posed_with(tmd, raw, o, at),
+                None => mesh::tmd_to_color_mesh_posed_rot(tmd, raw, o),
+            },
         ),
         None => (
             rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram),
@@ -807,7 +851,7 @@ fn append_venue_prop(
         return;
     };
     let offsets = venue.prop_offsets_at(&vd.draw, key);
-    let (vmesh, cmesh, lit) = venue_draw_meshes(res, rtmd, offsets.as_deref());
+    let (vmesh, cmesh, lit) = venue_draw_meshes(res, rtmd, offsets.as_deref(), None);
     place_venue_meshes(&vmesh, &cmesh, &lit, vd, shade, textured, untextured);
 }
 

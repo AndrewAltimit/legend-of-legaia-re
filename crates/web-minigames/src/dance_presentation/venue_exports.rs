@@ -171,6 +171,23 @@ impl LegaiaMinigames {
             .map(|b| b.env.normals.clone())
             .unwrap_or_default()
     }
+
+    /// Each hall vertex's ground cell, eight words a vertex: the walk ground's
+    /// as the native window uploads them in PSX mode
+    /// (`legaia_engine_scene::field_ground::flat_refs`), zeros on every other
+    /// record. Empty with no ground.
+    pub fn dance_env_ground_refs(&self) -> Vec<f32> {
+        let Some(env) = self.dance_bodies.as_ref().map(|b| &b.env) else {
+            return Vec::new();
+        };
+        let Some((base, refs)) = env.ground.as_ref() else {
+            return Vec::new();
+        };
+        let mut out = vec![0.0; env.positions.len() / 3 * 8];
+        let cells = refs.as_flattened();
+        out[base * 8..base * 8 + cells.len()].copy_from_slice(cells);
+        out
+    }
 }
 
 impl LegaiaMinigames {

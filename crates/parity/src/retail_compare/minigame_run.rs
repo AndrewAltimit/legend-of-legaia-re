@@ -1452,7 +1452,7 @@ pub(super) fn run_minigame(
         report.unseeded = why;
         return;
     }
-    let departure = departure_scene(retail, &mg, cdname);
+    let departure = departure_scene(retail, mg, cdname);
     let mut listen = (film.is_some() && super::minigame_film::MinigameFilm::listens())
         .then(crate::audio_sweep::EngineAudio::default);
     let engine = match run_engine_minigame(
@@ -1476,7 +1476,7 @@ pub(super) fn run_minigame(
             exe,
             opts.extracted,
             &departure,
-            &mg,
+            mg,
             engine.reached.unwrap_or(0),
             WARP_TICK,
             retail.rand_seed,

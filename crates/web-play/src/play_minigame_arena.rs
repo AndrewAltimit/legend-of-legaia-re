@@ -1566,6 +1566,30 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// `LegaiaMinigames::dance_env_ground_refs`.
+    pub fn play_mg_dance_env_ground_refs(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_env_ground_refs())
+            .unwrap_or_default()
+    }
+
+    /// The hall's animated props placed through the GTE under the staged venue
+    /// camera, for a PSX-mode frame
+    /// (`LegaiaMinigames::dance_props_through_gte`). Empty before the venue is
+    /// staged.
+    pub fn play_mg_dance_props_through_gte(&self) -> Vec<f32> {
+        let Some(world) = self.scene_host.host().map(|h| &h.world) else {
+            return Vec::new();
+        };
+        match (self.minigame_art(), world.minigames.dance_venue.as_ref()) {
+            (Some(art), Some(staged)) => art.dance_props_through_gte(
+                &staged.camera,
+                world.minigames.dance.as_ref().map(|d| d.hall_props()),
+            ),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn play_mg_dance_marker_tiles(&self) -> u32 {
         self.minigame_art()
             .map(|a| a.dance_marker_tiles())
