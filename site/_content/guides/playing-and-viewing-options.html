@@ -238,7 +238,7 @@
   <p>The save screen stays in the middle in every layout, and Wide Large enlarges it where the screen is tall enough. <code>--ui-layout original|wide|wide-large</code> sets a layout for one session. You can write your own in a <code>ui_layout.toml</code> file for an <a href="making-expansion-packs.html#ui-layout">expansion pack</a>, or use one without a pack: the <em>UI layout file</em> row under it (launcher and <code>F12</code>) keeps the file you choose for every start, and <code>--ui-layout-file &lt;FILE&gt;</code> tries one for a single session.</p>
   <h4 id="widescreen-related">Related settings</h4>
   <ul class="bullets">
-    <li><em>Resolution</em> (<code>--render-scale</code>) sets how many pixels the picture is drawn with: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x. The PlayStation pixel look always uses 240 lines.</li>
+    <li><em>Resolution</em> (<code>--render-scale</code>) sets how many pixels the picture is drawn with: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x. The PlayStation pixel look always uses 240 lines. In the browser, <em>Window</em> is the number of lines the picture covers on your screen, from 720 to 2160; a phone or tablet stays at 720.</li>
     <li><em>Pillarbox cutscenes</em> (<code>--pillarbox-cutscenes</code>) plays scripted scenes at 4:3. It is off by default.</li>
     <li>The play page takes these from its address for one visit: <code>?aspect=16:9</code> (<code>4:3</code>, <code>16:10</code>, <code>21:9</code>, <code>window</code>), <code>?render-scale=native</code> (<code>window</code>, <code>2x</code>, <code>3x</code>, <code>4x</code>) and <code>?ui-layout=wide</code> (<code>original</code>, <code>wide-large</code>).</li>
   </ul>

@@ -234,6 +234,30 @@ if (!disc || !fs.existsSync(disc) || !playBundle(site)) {
     await page.context().close();
   }
   {
+    /* A picture larger than 720 lines: the Window resolution draws it at the
+     * size it covers and follows the window, and the ladder has one rung more. */
+    const page = await fresh('?render-scale=window&aspect=window');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await enter(page);
+    await page.evaluate(() => document.getElementById('play-screen').requestFullscreen());
+    const size = () => page.evaluate(() => { const c = window.__playView.canvas; return `${c.width}x${c.height}`; });
+    const settles = (want) => page.waitForFunction((want) => {
+      const c = window.__playView.canvas; return `${c.width}x${c.height}` === want;
+    }, want, { timeout: 10000 }).then(() => true, () => false);
+    check(await settles('1600x900'), `a picture of 900 lines is drawn with 900: ${await size()}`);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    check(await settles('1920x1080'), `it follows a window made larger: ${await size()}`);
+    const lines = [];
+    for (let i = 0; i < 6; i++) {
+      const steps = await missFor(page, 8300);
+      const now = await size();
+      if (now !== lines[lines.length - 1]) lines.push(now);
+      if (i === 5) check(steps.join() === 'ssao,lines720,scale75,scale50,shadows', `the rungs from 1080 lines: ${steps.join()}`);
+    }
+    check(lines.join() === '1920x1080,1280x720,960x540,640x360', `the canvas steps down: ${lines.join()}`);
+    await page.context().close();
+  }
+  {
     const page = await fresh('?autoquality=0');
     await enter(page);
     check(await page.evaluate(() => !window.__playView._quality), '?autoquality=0 leaves it unarmed');

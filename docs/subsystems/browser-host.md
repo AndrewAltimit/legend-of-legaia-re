@@ -391,7 +391,9 @@ work, and the walking keys for the first seconds a visit walks free.
 `play_key_hint` says which of the last two applies, from the rule the window's
 own lines use (`legaia_engine_session::key_hint`); the names are the bound keys'
 or the controller's. The walking line shows for twelve seconds of frames that
-walk free, so the opening and a first cutscene do not spend it. A notice takes the line's place, and it is hidden with the
+walk free, so the opening and a first cutscene do not spend it. While the
+name of a place stands over the picture's foot the line waits for it, on both
+hosts. A notice takes the line's place, and it is hidden with the
 on-screen pad up.
 
 A hidden tab gets no display frames, so the game stands still; the page holds the
@@ -932,15 +934,18 @@ steps its own picture down. The decision is `site/js/play-quality-ladder.js`, wi
 DOM or engine in it; `PlayView.armQualityLadder` feeds it one sample per animation frame
 and applies what it names.
 
-- **When.** Two 4-second windows in a row whose median frame gap is over 40 ms, which
-  leaves a 30 Hz display alone. A median means one stall cannot cause a step. A gap over a
+- **When.** Two 4-second windows in a row whose median frame gap misses the display's rate
+  by a quarter: over 20.8 ms at 60 Hz or more, over 40 ms on a 30 Hz display. The page times
+  its first sixty animation frames, before a game runs, for that rate; a page opened hidden
+  has none and uses 40 ms. A median means one stall cannot cause a step. A gap over a
   second (a hidden tab, a long load) restarts the count, and so does a paused view or a
   movie. A window whose frame function already takes half the gap is left alone, because
   the main thread is what is short and no rung relieves it.
-- **What, in order.** Ambient occlusion off, the 3D canvas at 75%, at 50%, lamp
-  shadows off. The order follows how much each saves under SwiftShader (a
-  software renderer), where ambient occlusion and the 50% canvas are each
-  worth about half the GPU's frame, 75% about a fifth, and lamp shadows a few percent.
+- **What, in order.** Ambient occlusion off, the 3D canvas at 720 lines, at 540, at 360,
+  lamp shadows off. A rung that would not lower the canvas is passed over. The order follows how much each saves under SwiftShader (a
+  software renderer), where ambient occlusion and the step from 720 lines to 360
+  are each worth about half the GPU's frame, 540 lines about a fifth, and lamp shadows a few
+  percent.
   SwiftShader is a proxy: a tiled phone GPU may rank them otherwise. The overlay canvas
   keeps its size, so text stays sharp.
 - **Down only.** Nothing steps back up on its own within a session, and the state ends with
@@ -1104,6 +1109,11 @@ between them (`site/js/play-loading.js`):
    (`play_load_build_render_state`), the order the native window uses;
 5. the upload to the GPU;
 6. one frame drawn under the window with no tick.
+
+An entry into a pack map from the page's list has one step more in front: the map's
+preparation and warming ([`expansion-pack-maps.md`](../formats/expansion-pack-maps.md)),
+about 12 ms of it at a time with a frame of the window between
+(`play_load_prepare_map`). It is the work the native window's preload thread does.
 
 The page fills the audio queue to half a second before the first step, and to twice the
 longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). A

@@ -1094,20 +1094,47 @@ void main() {
     host.viewWiden = 1;
   }
 
+  /* Sound kept queued while a map is prepared under the loading window, in
+   * milliseconds: past one slice and the frame after it. */
+  const PREPARE_HOLD_MS = 400;
+  /* The lines the *Window* resolution draws the scene with: what the canvas
+   * covers on the display, as the native window's surface is its own size, and
+   * never fewer than the page authored. A phone or tablet keeps the authored
+   * lines (its display holds more pixels than its GPU fills at this picture),
+   * and so does an automated browser whose URL names no `?render-scale=`. A
+   * canvas not laid out yet keeps the lines it had. */
+  const WINDOW_LINES_MAX = 2160;
+  function windowLines(host) {
+    const authored = windowSizes.get(host.canvas);
+    const named = new URLSearchParams(window.location.search).get('render-scale');
+    if ((navigator.webdriver && !named)
+        || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)) return authored;
+    const shown = Math.round(host.canvas.clientHeight * (window.devicePixelRatio || 1));
+    const last = host.windowLines || authored;
+    if (!(shown > 0)) return last;
+    const lines = Math.max(authored, Math.min(shown, WINDOW_LINES_MAX));
+    /* Laid out from its own backing store's ratio, a canvas can answer a line
+     * off what it was just given. */
+    host.windowLines = Math.abs(lines - last) <= 1 ? last : lines;
+    return host.windowLines;
+  }
+
   function applyViewShape(host) {
     const canvases = [host.canvas, host.menuOverlay].filter(Boolean);
     for (const c of canvases) if (!windowSizes.has(c)) windowSizes.set(c, c.height);
     /* A quality step scales the 3D canvas alone: the overlay canvas keeps
      * its text at the window's size. */
     const qualityOff = (id) => !!host._qualityOff && host._qualityOff(id);
-    const scale = qualityOff('scale50') ? 0.5 : qualityOff('scale75') ? 0.75 : 1;
+    const cap = qualityOff('scale50') ? 360 : qualityOff('scale75') ? 540 : qualityOff('lines720') ? 720 : Infinity;
     /* Widescreen (the window's `view_frame`): the canvases take the view's
      * ratio at their line count - 240 under PSX rasterisation, a fixed
-     * render scale's 240 n, or the window size's 720 - and the engine
+     * render scale's 240 n, or the window's own (`windowLines`; the overlay
+     * canvas keeps 720, three pixels a stage pixel) - and the engine
      * keeps every 2D draw in the centred 4:3 stage. 4:3 is the size the
      * canvas always had. */
     const ratio = viewRatio(host);
     const fixedLines = { native: 240, '2x': 480, '3x': 720, '4x': 960 }[host.renderScaleLabel];
+    host.sceneLines = fixedLines || (host.canvas ? windowLines(host) : 0);
     /* The engine's own rule (`widescreen::page_canvas`, the one the
      * window's frame target follows and the host-parity test pins) when
      * the bundle has it; the same arithmetic in JS otherwise. */
@@ -1139,11 +1166,9 @@ void main() {
     const hires = displayW > 320 || displayH > 240;
     canvases.forEach((c) => {
       const wh = windowSizes.get(c);
-      const lines = host.psxRender ? 240 : (fixedLines && c === host.canvas ? fixedLines : wh);
+      const lines = host.psxRender ? 240 : c === host.canvas ? Math.min(host.sceneLines, cap) : wh;
       const [w, h] = hires && (c === host.canvas || displayH > 240) ? [displayW, displayH]
-        : host.psxRender || (fixedLines && c === host.canvas) ? [widthAt(lines), lines]
-        : c === host.canvas ? [Math.round(widthAt(wh) * scale), Math.round(wh * scale)]
-        : [widthAt(wh), wh];
+        : [widthAt(lines), lines];
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       c.style.imageRendering = host.psxRender ? 'pixelated' : '';
     });
@@ -1644,6 +1669,28 @@ void main() {
       });
     }
 
+    /* `enterExpansionMap` in steps: the map's preparation a slice at a time,
+     * with a frame of the window between, then the entry. The first answers
+     * how long it worked. */
+    expansionMapSteps(mapId, spawn) {
+      const prepare = async () => {
+        let worked = 0;
+        for (let more = true; more;) {
+          this.rt.play_load_hold_audio(PREPARE_HOLD_MS);
+          const t0 = performance.now();
+          more = this.rt.play_load_prepare_map(mapId);
+          worked += performance.now() - t0;
+          /* A hidden tab gets no animation frame. */
+          await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 100); });
+        }
+        return worked;
+      };
+      return [prepare, ...this._entrySteps(() => {
+        const state = JSON.parse(this.rt.enter_expansion_map(mapId, spawn || ''));
+        return { entered: true, state, scene: state && state.scene };
+      })];
+    }
+
     _entrySteps(entry) {
       let r = null;
       return [
@@ -2018,7 +2065,7 @@ void main() {
         id: r.id,
         applicable: () => r.applicable(this),
         apply: () => this._applyQuality(),
-      })), exempt);
+      })), exempt, displayRate.missMs ? { missMs: displayRate.missMs } : undefined);
     }
 
     _qualityOff(id) {
@@ -2143,14 +2190,36 @@ void main() {
     }
   }
 
+  /* The display's own rate, off the page's first animation frames, before
+   * there is a game to slow them: the ladder's cadence is then the desktop
+   * window's (`quality_ladder::miss_ms_for`: a quarter over the display's gap,
+   * one faster than 60 counting as 60). Nothing until they are counted, or on
+   * a page that opened hidden, which leaves the ladder its default. */
+  const displayRate = { missMs: 0 };
+  (function measureDisplayRate() {
+    const gaps = [];
+    let last = 0;
+    const step = (now) => {
+      const gap = now - last;
+      if (last && gap > 2 && gap < 200) gaps.push(gap);
+      last = now;
+      if (gaps.length < 60) { requestAnimationFrame(step); return; }
+      gaps.sort((a, b) => a - b);
+      const hz = 1000 / gaps[15];
+      if (hz >= 20) displayRate.missMs = 1250 / Math.min(hz, 60);
+    };
+    requestAnimationFrame(step);
+  })();
+
   /* The rungs, in the order the ladder spends them; see browser-host.md for
    * what each is measured to pay. `applicable` skips a rung already off. */
   const QUALITY_RUNGS = [
     /* A pass the driver could not build is already off; spending a rung on
      * it would buy nothing. */
     { id: 'ssao', applicable: (v) => !!v.ssao && !(v.renderer && v.renderer._ssaoBroken) },
-    { id: 'scale75', applicable: (v) => !v.psxRender },
-    { id: 'scale50', applicable: (v) => !v.psxRender },
+    { id: 'lines720', applicable: (v) => !v.psxRender && v.sceneLines > 720 },
+    { id: 'scale75', applicable: (v) => !v.psxRender && v.sceneLines > 540 },
+    { id: 'scale50', applicable: (v) => !v.psxRender && v.sceneLines > 360 },
     { id: 'shadows', applicable: (v) => !!v.dynLighting && v._dynShadowsWanted !== false },
   ];
 

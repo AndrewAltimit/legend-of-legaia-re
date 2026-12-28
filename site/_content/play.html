@@ -1025,6 +1025,12 @@ div.play-vis-head { cursor: default; }
           <button id="play-fullscreen" class="btn-accent" type="button" title="Show the picture full screen (F11; Esc to exit)">Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
+          <button id="play-quick-save" type="button"
+                  title="Save the running game into the one quick-save slot (Page Up). Not during a fight or a story scene.">Quick save</button>
+          <button id="play-quick-load" type="button"
+                  title="Go back to the quick save (Page Down). Progress since then is lost.">Quick load</button>
+          <button id="play-screenshot" type="button"
+                  title="Download the picture as a PNG, with menus and text (Print Screen).">Screenshot</button>
           <label class="play-volume" title="Master volume, 0-100%: music, sound effects, voices and movies together. Music volume and Sound effects volume below set those two separately. Remembered for your next visit.">
             &#9834; Master volume <input type="range" id="play-volume" min="0" max="100" step="5" value="25">
             <span id="play-volume-value">25%</span>
@@ -1269,8 +1275,8 @@ div.play-vis-head { cursor: default; }
                 <option value="4x">4x (960p)</option>
               </select> <span class="play-vis-name">Resolution</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
-              <p class="play-vis-desc">How many pixels the picture is drawn with: the page&rsquo;s own size, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Window draws at the page's own size. Native is the PS1's 240 lines at the chosen aspect (426x240 at 16:9), and 2x, 3x and 4x are whole multiples of it. PlayStation pixel look always draws its native 240 lines.</p></details>
+              <p class="play-vis-desc">How many pixels the picture is drawn with: as many as it covers on your screen, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Window draws as many lines as the picture covers on your screen, from 720 up to 2160. On a phone or tablet it stays at 720. Native is the PS1's 240 lines at the chosen aspect (426x240 at 16:9), and 2x, 3x and 4x are whole multiples of it. PlayStation pixel look always draws its native 240 lines.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-auto-quality" checked> <span class="play-vis-name">Automatic quality</span>
@@ -2724,7 +2730,11 @@ div.play-vis-head { cursor: default; }
     supersedeStarts();
     const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
     const name = (m && m.name) || id;
-    enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), { place: (m && m.name) || '' });
+    enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), {
+      place: (m && m.name) || '',
+      steps: (v) => v.expansionMapSteps(id, spawn || ''),
+      stepCount: 5,
+    });
   }
 
   /* The workbench's edit-test loop (js/play-expansion-live.js): a Play here
@@ -3286,8 +3296,8 @@ div.play-vis-head { cursor: default; }
       view.holdPad(true);
       entry.push(...(how.steps ? how.steps(view) : [() => { run(view); }, () => { view.drawHeldFrame(); }]));
     });
-    const count = how.steps ? 4 : 2;
-    for (let i = 0; i < count; i++) steps.push(() => { entry[i](); });
+    const count = how.stepCount || (how.steps ? 4 : 2);
+    for (let i = 0; i < count; i++) steps.push(() => entry[i]());
     steps.push(() => pictureReady(alive));
     const result = await window.LegaiaPlayLoading.run(rt, {
       over: menuCanvas, steps, alive, cold, reason: how.reason,
@@ -5589,18 +5599,27 @@ div.play-vis-head { cursor: default; }
   }
   window.addEventListener('resize', fitPixelExact);
   /* *Match window* follows the browser window's shape (and the screen's in
-   * fullscreen): re-size the canvases when it changes. */
-  window.addEventListener('resize', () => {
+   * fullscreen), and the *Window* resolution the canvas's size on the display:
+   * re-size the canvases when either changes. */
+  function followWindow() {
     const shape = shapeHost();
-    if (shape && shape.viewAspectLabel === 'window' && shape._applyNativeResolution) {
+    if (shape && shape._applyNativeResolution
+        && (shape.viewAspectLabel === 'window' || shape.renderScaleLabel === 'window')) {
       shape._applyNativeResolution();
       fitPixelExact();
     }
-  });
+  }
+  window.addEventListener('resize', followWindow);
+  if (typeof ResizeObserver === 'function') {
+    /* Once the size has stood for a moment: a drag or a sliding panel would
+     * otherwise reallocate the picture on every step of it. */
+    let settle = 0;
+    new ResizeObserver(() => { clearTimeout(settle); settle = setTimeout(followWindow, 150); }).observe(canvas);
+  }
   (function watchDpr() {
     if (typeof matchMedia !== 'function') return;
     const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
-    const again = () => { fitPixelExact(); watchDpr(); };
+    const again = () => { fitPixelExact(); followWindow(); watchDpr(); };
     if (mq.addEventListener) mq.addEventListener('change', again, { once: true });
   })();
   /* The automatic step-down's note: what is off, and that the saved options are
@@ -5608,11 +5627,12 @@ div.play-vis-head { cursor: default; }
   const qualityNoteEl = document.getElementById('play-quality-note');
   const QUALITY_NAMES = {
     ssao: 'ambient occlusion off', shadows: 'lamp shadows off',
-    scale75: '3D picture at 75%', scale50: '3D picture at 50%',
+    lines720: '720-line 3D picture', scale75: '540-line 3D picture', scale50: '360-line 3D picture',
   };
   function showQualitySteps(steps) {
-    /* 50% says it for 75%. */
-    const shown = steps.filter((id) => id !== 'scale75' || !steps.includes('scale50'));
+    /* The lowest line count says it for the ones before it. */
+    const sizes = ['lines720', 'scale75', 'scale50'].filter((id) => steps.includes(id));
+    const shown = steps.filter((id) => !sizes.includes(id) || id === sizes[sizes.length - 1]);
     qualityNoteEl.classList.toggle('is-hidden', !shown.length);
     document.getElementById('play-quality-text').textContent = shown.length
       ? `Lowered for this session to keep the frame rate: ${shown.map((id) => QUALITY_NAMES[id]).join(', ')}. Your saved options are unchanged.`
@@ -5686,7 +5706,10 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
-  renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
+  renderScaleEl.addEventListener('change', () => {
+    if (view) for (const id of ['lines720', 'scale75', 'scale50']) view.noteQualityChoice(id);
+    applyViewShape(); fitPixelExact(); canvas.focus();
+  });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
   uiLayoutEl.addEventListener('change', () => { applyUiLayout(); canvas.focus(); });
   displayFilterEl.addEventListener('change', () => { applyDisplayFilter(); canvas.focus(); });
@@ -6853,6 +6876,16 @@ div.play-vis-head { cursor: default; }
    * the 4:3 wrap is laid out inside it (see the `.play-screen:fullscreen`
    * rules). The GL canvas is CSS-sized, so no backing-store resize is needed.
    * Safari still needs the webkit-prefixed entry points. */
+  /* The same actions as their keys, for a phone, a tablet or a keyboard
+   * without them. */
+  for (const [id, hotkey] of [['play-quick-save', 'quick_save'], ['play-quick-load', 'quick_load'],
+    ['play-screenshot', 'screenshot']]) {
+    document.getElementById(id).addEventListener('click', () => {
+      const v = window.__playView;
+      if (v && typeof v.pressButtonHotkey === 'function') v.pressButtonHotkey(hotkey);
+    });
+  }
+
   const fsBtn = document.getElementById('play-fullscreen');
   const canvasWrap = document.getElementById('play-screen');
   const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;

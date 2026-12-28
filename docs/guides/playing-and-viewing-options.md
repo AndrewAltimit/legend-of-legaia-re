@@ -261,7 +261,9 @@ for a single session.
 
 - *Resolution* (`--render-scale`) sets how many pixels the picture is drawn
   with: *Window*, *Native 240p* (426x240 at 16:9), 2x, 3x or 4x. The
-  PlayStation pixel look always uses 240 lines.
+  PlayStation pixel look always uses 240 lines. In the browser, *Window* is the
+  number of lines the picture covers on your screen, from 720 to 2160; a phone
+  or tablet stays at 720.
 - *Pillarbox cutscenes* (`--pillarbox-cutscenes`) plays scripted scenes at
   4:3. It is off by default.
 - The play page takes these from its address for one visit: `?aspect=16:9`

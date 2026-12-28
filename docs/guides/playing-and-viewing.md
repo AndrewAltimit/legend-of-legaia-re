@@ -241,7 +241,8 @@ enhancements* and in an online room.
 `Print Screen` saves the picture as a PNG, with menus and text. The desktop
 version writes it to a `Legend of Legaia` folder in your pictures folder
 (`~/Pictures/Legend of Legaia` on most Linux desktops,
-`Pictures\Legend of Legaia` on Windows). The play page downloads it. The name
+`Pictures\Legend of Legaia` on Windows). The play page downloads it, and has a
+*Screenshot* button under the picture for the same. The name
 contains the scene and the time, such as `legaia-town01-1762750000.png`.
 
 ### Quit
@@ -272,9 +273,10 @@ move a running game between the desktop and the browser.
 `Page Up` saves the game to one quick-save slot (*Quick save: Rim Elm*).
 `Page Down` loads it from the field, the world map or the title screen (*Quick
 load: Rim Elm (saved 3 min ago)*). The next quick save replaces the last one,
-so use the game's own Save for anything you want to keep.
+so use the game's own Save for anything you want to keep. The play page also has
+buttons for both under the picture.
 
-- Neither key works during a fight, a movie, an open menu or an online room.
+- Neither works during a fight, a movie, an open menu or an online room.
   You also cannot quick-save during a cutscene, because the slot does not
   record how far the scene has played.
 - Quick saves are off in an ironman run and with *No enhancements* /
