@@ -2026,6 +2026,8 @@ pub struct RetailStepTrack {
     /// `(action state, module phase)` to the step of each retail frame under
     /// it, with the frame's measured time in hblanks where the track has it.
     frames: std::collections::BTreeMap<(u8, u8), Vec<TrackFrame>>,
+    /// Every frame's key, in film order.
+    order: Vec<(u8, u8)>,
     /// The frame time [`Self::next_step`] last handed out.
     last_cost: Option<u16>,
     /// Passes the engine has run under each key since the film began.
@@ -2097,6 +2099,7 @@ impl RetailStepTrack {
             {
                 track.entry_steps.insert((state, phase), prev);
             }
+            track.order.push((state, phase));
             track
                 .frames
                 .entry((state, phase))
@@ -2208,6 +2211,14 @@ impl RetailStepTrack {
     /// caller to hand on. Every key counts from there.
     pub fn arm(&mut self, state: u8, phase: u8) -> Option<u8> {
         self.passes.clear();
+        // The recording's frames ahead of the film's first belong to passes the
+        // film does not run: a later visit to their keys takes the next ones
+        // (a second action's `0x0A` / `0x0C` behind a cast begun at `0x28`).
+        if let Some(lead) = self.order.iter().position(|&k| k == (state, phase)) {
+            for &key in &self.order[..lead] {
+                *self.passes.entry(key).or_default() += 1;
+            }
+        }
         self.armed = true;
         self.next_step(state, phase)
     }
@@ -2787,6 +2798,15 @@ mod tests {
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(81, 0), Some(2));
+    }
+
+    /// The frames ahead of the film's first are spent when it begins.
+    #[test]
+    fn the_step_track_skips_the_frames_ahead_of_the_films_first() {
+        let mut t = RetailStepTrack::parse("10 0 3\n12 0 3\n40 0 2\n10 0 1\n12 0 2\n");
+        assert_eq!(t.arm(40, 0), Some(2));
+        assert_eq!(t.next_step(10, 0), Some(1));
+        assert_eq!(t.next_step(12, 0), Some(2));
     }
 
     /// A pass counted under the key it opened on, whose frame tail then

@@ -380,7 +380,19 @@ pub fn every_pass_track(side: &Side, from: u64, opening: Option<u32>) -> String 
         }
         s.push_str(&format!("opening {word}\n"));
     }
-    for (r, word) in passes {
+    for (i, (r, word)) in passes.iter().enumerate() {
+        // Retail deals the next fighter's action on a pass that opens under
+        // `0x5A`, where the port's action byte already reads `0`. The gate
+        // that ends the battle opens under `0x5A` on both sides.
+        let turns = r.st7 == 0x5A
+            && passes[i + 1..]
+                .iter()
+                .find(|n| n.0.st7 != 0x5A)
+                .is_some_and(|n| n.0.st7 < 0x5A);
+        if turns {
+            s.push_str(&format!("turn {word}\n"));
+            continue;
+        }
         let phase = match Key::of(r.st7, r.phase) {
             Key::State(_) => 0,
             Key::Module(p) | Key::Capture(p) => p,
@@ -866,5 +878,24 @@ mod tests {
             track(Some(word.parse().unwrap())),
             format!("every-pass\nopening {word}\n{}\n", lines[2..].join("\n"))
         );
+    }
+
+    /// The `0x5A` pass that deals the next fighter's action is a turn line;
+    /// the one the battle ends on keeps its state.
+    #[test]
+    fn a_turn_change_has_its_own_line_and_the_end_gate_does_not() {
+        let mut csv = String::from("vsync,st7,phase,step,frame,rand\n");
+        for (i, st) in [81, 90, 10, 12, 81, 90, 224, 224].iter().enumerate() {
+            csv.push_str(&format!("{i},{st},0,1,{i},{}\n", draw(7, i as u32)));
+        }
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("meta.csv"), csv).unwrap();
+        let track = every_pass_track(&Side::read(dir.path()).unwrap(), 0, None);
+        let heads: Vec<&str> = track
+            .lines()
+            .filter_map(|l| l.split(' ').next())
+            .filter(|h| ["turn", "90"].contains(h))
+            .collect();
+        assert_eq!(heads, ["turn", "90"], "{track}");
     }
 }

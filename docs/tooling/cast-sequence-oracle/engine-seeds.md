@@ -219,7 +219,7 @@ The Done band's re-pick (`FUN_801DABA4`, state `0x50`) takes the highest initiat
 
 ### The rest of the round
 
-A film of several actions (`--actions`) goes on into turns whose inputs the replay's own fight did not produce. The driver reads them off the state (`LEGAIA_DIAG_FILM_TURNS`): the round counter `ctx[+0x28A]`, which the monster picker forks on, each seat's live AGL `+0x154`, which a monster's swings spend, the command of each party member still to act (`+0x1DE`, `+0x1DD`, `+0x1DF..+0x1EE`), and each member's AP `+0x170`. A member whose initiative key is spent keeps no command.
+A film of several actions (`--actions`) goes on into turns whose inputs the replay's own fight did not produce. The driver reads them off the state (`LEGAIA_DIAG_FILM_TURNS`): the round counter `ctx[+0x28A]`, which the monster picker forks on, each seat's live AGL `+0x154`, which a monster's swings spend, the command of each party member still to act (`+0x1DE`, `+0x1DD`, `+0x1DF..+0x1EE`), and each member's AP `+0x170`. A member whose initiative key is spent keeps no command. A film that begins on a cast reads them off the RAM its recording kept at the cast begin, because the state was saved earlier in the round.
 
 ### Elements and stolen items at the gate
 

@@ -61,7 +61,8 @@ wrong draw count from every later pass.
 
 A `--physical` film starts between two passes, and its recording's first row can already read the
 phase that pass moves to, so the state's own word stands on an `opening` line, which the first
-pass takes under any key. If the forced score is below the free one, the fault is in the track.
+pass takes under any key. The pass that deals the next fighter's action opens under `0x5A` in
+retail and under `0` in the port, so its word stands on a `turn` line. If the forced score is below the free one, the fault is in the track.
 
 <a id="the-one-configuration"></a>
 

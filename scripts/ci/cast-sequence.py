@@ -257,12 +257,13 @@ def run_retail(a, out: Path) -> bool:
         env["LEGAIA_PARTY_SPD"] = str(a.party_spd)
     if a.monster_pick:
         env["LEGAIA_MONSTER_PICK"] = "1"
+    if a.monster_pick or a.actions > 1 and not a.physical:
         # A pick played rounds on from the state: keep its RAM at the cast
         # begin, which the engine half reads clocks off the state cannot give
-        # ([`recording_cast_backdrop_yaw`]).
+        # ([`recording_cast_backdrop_yaw`]). The turns behind a cast are read there too.
         env.setdefault("LEGAIA_RAM_AT", "0")
-        if a.cast_queue:
-            env["LEGAIA_CAST_QUEUE"] = a.cast_queue
+    if a.monster_pick and a.cast_queue:
+        env["LEGAIA_CAST_QUEUE"] = a.cast_queue
     if a.physical:
         env["LEGAIA_PHYSICAL"] = "1"
         # A Miracle Art plays its whole queue inside the strike loop 0x1E,
@@ -1317,14 +1318,14 @@ def state_turn_keys(out: Path, at_cast: bytes = b"") -> str | None:
     return ",".join(keys)
 
 
-def state_turns(out: Path) -> str | None:
-    """The rest of the round in the state's own RAM, for a `--physical` film of
-    several actions (`LEGAIA_DIAG_FILM_TURNS`): the round counter
+def state_turns(out: Path, at_cast: bytes = b"") -> str | None:
+    """The rest of the round in the state's own RAM, or a spell film's at the cast
+    begin (`at_cast`) where it has one, for a film of several actions (`LEGAIA_DIAG_FILM_TURNS`): the round counter
     `ctx[+0x28A]`, each pool seat's live AGL `+0x154`, and the command of each
     party member still to act (its key `+0x16C` unspent), as category `+0x1DE`,
     target `+0x1DD`, queue `+0x1DF..+0x1EE` and Auto flag `ctx[+0x266 + seat]`,
     and each member's AP `+0x170`. A harness seat."""
-    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    ram = at_cast or state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return None
     ctx = ram_u32(ram, 0x8007BD24)
@@ -3165,7 +3166,9 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
     if a.physical and (k := state_turn_keys(out)) is not None:
         env["LEGAIA_DIAG_FILM_TURN_KEYS"] = k
-    if a.physical and a.actions > 1 and (t := state_turns(out)) is not None:
+    turns_at = b"" if a.physical else cast_ram_of(out, int(done.get("cast", "0") or 0), a.cast_ram)
+    if (a.actions > 1 and (a.physical or len(turns_at) >= RAM_TOP - RAM_BASE)
+            and (t := state_turns(out, turns_at)) is not None):
         env["LEGAIA_DIAG_FILM_TURNS"] = t
     if a.physical and (m := state_monsters(out)) is not None:
         env["LEGAIA_DIAG_FILM_MONSTERS"] = m
