@@ -36,7 +36,11 @@ const SUB_MUSCLE: u8 = 5;
 const SUB_DANCE: u8 = 6;
 
 fn loaded_in(scene: &str) -> Option<LegaiaRuntime> {
-    let disc = std::env::var("LEGAIA_DISC_BIN").ok()?;
+    loaded_from("LEGAIA_DISC_BIN", scene)
+}
+
+fn loaded_from(var: &str, scene: &str) -> Option<LegaiaRuntime> {
+    let disc = std::env::var(var).ok()?;
     let bytes = std::fs::read(&disc).ok()?;
     let mut rt = LegaiaRuntime::new();
     rt.load_disc(bytes, String::new()).ok()?;
@@ -719,4 +723,25 @@ fn dance_misses_stamp_noas_sad_face_into_the_page_vram() {
     }
     assert!(stamps > 0, "the face never changed on the page's VRAM");
     eprintln!("[ok] Noa's pose-4 face stamped; {stamps} eye-window changes before it");
+}
+
+/// The dance hall reads its cast, face strips and widget table out of the
+/// overlay, whose addresses move on every PAL build: the bundle has to get
+/// that overlay through the build map, or the page shows a black hall with
+/// stand-in letters. `LEGAIA_PAL_DISC_BIN` names a French, German, Italian
+/// or Spanish image; the USA disc is checked by the same rule.
+#[test]
+fn the_dance_hall_is_dressed_on_every_build() {
+    for var in ["LEGAIA_DISC_BIN", "LEGAIA_PAL_DISC_BIN"] {
+        let Some(mut rt) = loaded_from(var, "koin3") else {
+            eprintln!("[skip] {var} not usable");
+            continue;
+        };
+        warp_into(&mut rt, SUB_DANCE, "Dance", "dance");
+        assert!(rt.play_mg_dance_body_ready(), "{var}: no dancer bodies");
+        assert!(
+            !rt.play_mg_dance_env_positions().is_empty(),
+            "{var}: no hall geometry"
+        );
+    }
 }
