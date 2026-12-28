@@ -42,27 +42,27 @@ impl World {
     }
 
     /// Vsyncs from the swap poller's stage-2 pass, three game frames behind a
-    /// start, to its stage-4 pass on retail: the payload read stage 3 waits
-    /// on. From the start itself `autorun_bgm_swap_latency.lua` measures 62 (`retock`, word `2001`,
-    /// entry 989 of 78 sectors) and 63 (`town01`, word `2045`, entry 1033 of
-    /// 74 sectors) at frame step 2, and 62 again for words `2022` (27 sectors)
-    /// and `2044` (101 sectors) from `retock`: the read takes 56 vsyncs
-    /// whatever the entry's length, past the 30-vsync settle, so it is what
-    /// holds the walk and one constant serves every track.
+    /// start, to the first stage-3 pass on retail that can find the payload
+    /// read done. The poller looks once a game frame, so a recording bounds
+    /// the read between two passes. Over the swaps of the recorded field
+    /// cutscenes no pass `54` vsyncs in finds it done and every pass `55` or
+    /// more in does (`op_newgame`'s word `2054`: not at `53`, done at `55`).
+    /// The passes of a frame step of 2 mostly fall on `54` and `56`. The read
+    /// takes this long whatever the entry's length, past the 30-vsync settle,
+    /// so one constant serves every track.
     ///
     /// The stage word reads `4` once the stage-3 pass has found the read
     /// done; the load-settled bit 3 rises on the stage-4 pass, a game frame
     /// later (`0x800246D0`), so a start's walk runs this plus one frame step
     /// to bit 3. `ropeway` `P2[31]`'s select at vsync `31` reads the word at
     /// `4` on `93`, bit 3 on `95`, and its sub-op `0xA` commits on that frame
-    /// (`walk_film.csv`'s `sflags` and `stage`); timed to the word, the
-    /// port's commit ran a frame early.
-    pub const BGM_SWAP_READ_VSYNCS: u16 = 56;
+    /// (`walk_film.csv`'s `sflags` and `stage`).
+    pub const BGM_SWAP_READ_VSYNCS: u16 = 55;
 
     /// [`Self::BGM_SWAP_READ_VSYNCS`] on the drive the field runs on: the
     /// read of the track's `104` sectors ([`Self::field_read_vsyncs`]) and
-    /// the two vsyncs its poll finds it done behind, on either drive (`54.0`
-    /// of the `56` on PCSX-Redux). A drive that seeks takes `66` to `70`.
+    /// the two vsyncs its poll finds it done behind on a drive that seeks,
+    /// which takes `66` to `70`.
     pub(crate) fn bgm_swap_read_vsyncs(&mut self) -> u16 {
         const TRACK_SECTORS: u16 = 104;
         const POLL: u16 = 2;

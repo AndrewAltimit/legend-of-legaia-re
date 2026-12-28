@@ -492,7 +492,7 @@ mod tests {
     }
 
     /// The track behind the battle effect file reads in `66` vsyncs on a
-    /// drive that seeks (Mednafen's `opurud`), in `56` on PCSX-Redux and
+    /// drive that seeks (Mednafen's `opurud`), in `55` on PCSX-Redux and
     /// where the port skips its load pauses.
     #[test]
     fn a_track_swap_waits_out_the_drives_seek() {
