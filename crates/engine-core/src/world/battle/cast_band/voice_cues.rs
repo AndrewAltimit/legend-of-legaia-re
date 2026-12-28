@@ -137,7 +137,19 @@ impl World {
         // The handler of the blank a pass opens on holds its start back.
         let held = u64::from(self.battle.pass_open_score_cycles)
             + u64::from(self.battle.pass_open_level_cycles);
-        opened * legaia_engine_battle_vm::battle_cd_drive::PCSX_VSYNC_CYCLES + held + offset
+        // Retail's step is the length of the frame before the pass, and a
+        // step track hands the pass that same step as the length of its own
+        // frame. The recording's pass therefore opened its step later than
+        // the sum of the frames before it says, which matters where the step
+        // changes: a seek's blocking command makes the next pass's step long.
+        let lead = if self.battle.retail_step_track.is_some() {
+            u64::from(self.battle_frame_step())
+        } else {
+            0
+        };
+        (opened + lead) * legaia_engine_battle_vm::battle_cd_drive::PCSX_VSYNC_CYCLES
+            + held
+            + offset
     }
 
     /// The seek-ahead selector's turn at the end of a pass on PCSX-Redux's
