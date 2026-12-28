@@ -248,11 +248,6 @@ def replay_tracks(rows: list[dict]) -> tuple[str, str]:
     # menu where retail's reads 0xFF.
     turns = {id(p) for i, p in enumerate(passes)
              if band[i] == 0x5A and i + 1 < len(passes) and band[i + 1] not in (0x5A, 0xFF)}
-    # Retail's menu closes on one pass and the next, state 0x00, deals the round's queues; the port deals
-    # them on the closing pass, so the word of the pass ahead of retail's last one goes unplayed.
-    unplayed = {id(passes[i - 1]) for i in range(2, len(passes))
-                if passes[i][0]["st7"] == "255" == passes[i - 1][0]["st7"]
-                and i + 1 < len(passes) and passes[i + 1][0]["st7"] != "255"}
     for p in passes:
         if p[0]["st7"] in ("254", "255"):
             p[0]["st7"] = "90"
@@ -266,8 +261,7 @@ def replay_tracks(rows: list[dict]) -> tuple[str, str]:
              if id(p) not in turns]
     first = passes[0][0]["rand"]
     skip = 1 + (len(passes) > 1 and passes[1][0]["rand"] == first)
-    words = [f"{'turn' if id(p) in turns else key(p[0])} {p[0]['rand']}" for p in passes[skip:]
-             if id(p) not in unplayed]
+    words = [f"{'turn' if id(p) in turns else key(p[0])} {p[0]['rand']}" for p in passes[skip:]]
     # The port's menu runs another number of passes: hold the word the round's start opened on.
     if menu := [i for i, w in enumerate(words) if w.startswith("0 0 ")]:
         words[menu[-1] + 1:menu[-1] + 1] = [words[menu[-1]]] * 120
