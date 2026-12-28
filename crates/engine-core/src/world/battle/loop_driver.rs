@@ -838,6 +838,7 @@ impl World {
         // One SM pass a battle frame (`World::battle_sm_pass_due`); the
         // ticks between passes run the per-vsync passes above and below.
         let sm_pass = self.battle_sm_pass_due();
+        self.battle.sm_pressed |= self.input.retail_pad().pressed as u16;
         let boss_transition = sm_pass
             && self.battle_ctx.action_state == ActionState::DoneCleanup.as_byte()
             && self.run_boss_transition_arm();
@@ -872,6 +873,7 @@ impl World {
             self.battle.sm_ran_frame_height = Some(self.battle.camera_frame_height);
             self.battle.sm_ran_actor = Some(self.battle_ctx.active_actor);
             let outcome = self.step_battle();
+            self.battle.sm_pressed = 0;
             self.battle.sm_ran_target_clip = Some(self.battle_target_clip_tests());
             outcome
         } else {

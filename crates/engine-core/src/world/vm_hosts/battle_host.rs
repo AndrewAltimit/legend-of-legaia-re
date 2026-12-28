@@ -138,7 +138,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     /// (`legaia_engine_system::retail_pad::RetailPadState::pressed`). Only
     /// tested for zero, so the pump's raw layout needs no packing here.
     fn pad_word(&self) -> u16 {
-        self.world.input.retail_pad().pressed as u16
+        self.world.input.retail_pad().pressed as u16 | self.world.battle.sm_pressed
     }
     /// `_DAT_8007B938`, the same pump's 32-vsync AND window
     /// (`RetailPadState::held_32`), which the banner skip and the failed-run

@@ -1647,6 +1647,10 @@ pub struct BattleState {
     /// that leaves it hands the frame back to the ordinary step once and the
     /// passes after it to the arm tables and the ring. Not a retail field.
     pub frame_step_seed_in_state: bool,
+    /// The buttons that went down since the SM's last pass. Retail's edge word
+    /// `_DAT_8007B874` stands for a whole battle frame, so the pass reads a
+    /// press made on any of the frame's vsyncs.
+    pub sm_pressed: u16,
     /// The action state the SM's last pass ran (its state on entry), which
     /// the camera frames on retail's cadence
     /// (`World::battle_camera_state`).
@@ -2704,6 +2708,7 @@ impl BattleState {
             frame_step_seed_phase_on_entry: false,
             frame_step_seed_in_state: false,
             frame_step_seed_until: None,
+            sm_pressed: 0,
             sm_ran_state: None,
             sm_ran_frame_height: None,
             sm_ran_target_clip: None,

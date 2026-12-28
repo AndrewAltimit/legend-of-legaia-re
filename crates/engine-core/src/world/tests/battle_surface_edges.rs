@@ -113,3 +113,33 @@ fn the_item_windows_cancel_sends_the_window_off_under_the_ring() {
     vsync(&mut w, None);
     assert!(w.battle.item_menu_closing.is_none(), "landed");
 }
+
+/// The pad builder latches the edge word `_DAT_8007B874` once a battle frame,
+/// so the action SM's pass reads a press made on any vsync of the frame
+/// before it: the capture banner's hold (`0x52`) is cut short by a tap
+/// whichever vsync of a step-`2` frame it lands on.
+#[test]
+fn the_capture_banner_takes_a_tap_between_two_passes() {
+    use legaia_engine_battle_vm::battle_action::ActionState;
+    let hold = |tap: Option<u32>| {
+        let mut w = seated(1);
+        w.toggles.battle_sm_frame_cadence = true;
+        w.battle.frame_clock.set_step(0, 2);
+        w.battle_ctx.action_state = ActionState::DoneSeruAbsorb.as_byte();
+        w.battle_ctx.frame_timer = 0xB4;
+        w.battle_ctx.absorbed_seru = 1;
+        for t in 0..400 {
+            vsync(&mut w, (tap == Some(t)).then_some(PadButton::Cross));
+            if w.battle_ctx.action_state != ActionState::DoneSeruAbsorb.as_byte() {
+                return t;
+            }
+        }
+        panic!("the banner never closed");
+    };
+    let full = hold(None);
+    assert!(full > 170, "{full}");
+    for tap in [40, 41] {
+        let held = hold(Some(tap));
+        assert!((60..=66).contains(&held), "tap on {tap}: {held}");
+    }
+}

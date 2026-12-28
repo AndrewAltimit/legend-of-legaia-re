@@ -136,6 +136,8 @@ This state holds the "acquired the power of" banner (`0x59`) that the `0x51` swe
 
 It calls `FUN_801D5854(actor, 8)` (action-end pose) and decrements `ctx[+0x6D8]`. A press shortens the wait: if the timer is above 0x13 and a button was newly pressed (`_DAT_8007B874`, the pad's newly-pressed edge, not a screen-shake word; `0x801E63A8`), the timer is clamped at 0x13. Below 0x14, with `ctx[+0x17]` non-zero (the `0x51` block's own latch, not an actor byte), it closes the banner: `FUN_801D99BC`, unload `0x59`, clear the latch. Below 0 it clears `ctx[+0x269]` and advances to `0x5A`. Port `done::done_seru_absorb`.
 
+The pad builder latches the edge word once a battle frame, so a pass reads a press made on any vsync of the frame before it. In a step recording of `rim_elm_gimard_seru_capture_before` with Cross tapped every `40` vsyncs, the state opens on vsync `114`, the tap falls on `140` and the state ends on `164` (grade: capture). The port ticks once a vsync, so `World::live_battle_tick` gathers the presses since the state machine's last pass (`BattleState::sm_pressed`) for the pass to read. The level-up banner in `0x51` and the message of a failed run read the same word.
+
 **Next:** `0x5A`.
 
 ## State `0x5A` - End-of-action gate
