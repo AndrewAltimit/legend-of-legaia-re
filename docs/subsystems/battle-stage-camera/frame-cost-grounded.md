@@ -275,25 +275,34 @@ reaches adds its handler where it lands, `252` hblanks in, `514`, then every `26
 eleven. The frame's own interrupts add their time once. A frame that ends ahead of its first blank
 pays for none.
 
-The share is `.684` of the time that is left. It is measured on the films, which run on
-PCSX-Redux's recompiler. A film records how many vsyncs each frame spans, and the table supplies the
-frame's work. Over `57029` frames of `358` films polled from end to end, `.684` puts as many frames a
-vsync long as short. The enemy casts, the summons and the Seru casts each give `.684` alone, and the
-items `.682`.
+The share depends on the PCSX-Redux core that made the recording. A film that needs a breakpoint runs
+on the interpreter: the party arts, the strikes, the party's strings and every `--cd-trace`. The
+others run on the recompiler: the Seru casts, the summons, the items and most enemy casts.
 
-The polls take more on the interpreter, which `--cd-trace` needs for its breakpoints:
+| Core | Share | Read from |
+|---|---:|---|
+| Interpreter | `.688` | one poll's cycles, and the length of `415` traced frames polled from end to end (`16` hblanks rms) |
+| Recompiler | `.684` | the vsyncs that `55546` polled frames of `282` films span |
 
-- **One poll.** An answer is dispatched `4460` cycles behind its command, `1838` of them the
+- **Interpreter.** An answer is dispatched `4460` cycles behind its command, `1838` of them the
   exception's entry. The callback sends the next command `756` or `956` cycles in and returns after
   `1480` or `1680`. A poll therefore comes round every `5316` cycles on average, on all five
-  recordings read.
-- **The frames' lengths.** Over the `415` frames of those recordings polled from end to end, `.688`
-  puts the table's work closest on the recorded length, at `16` hblanks rms.
+  recordings read. The untraced films agree: over `1488` polled frames of `77` films, `.689` puts as
+  many a vsync long as short.
+- **Recompiler.** It takes no breakpoint, so no frame's length is on record. `.684` puts as many
+  frames a vsync long as short. The kinds of film agree within `.002`: `.684` on the summons and on
+  the Seru casts, `.683` on the enemy casts and `.682` on the items. The seven enemy casts recorded
+  on the interpreter give `.689`, so the core decides the share and not the action. Which of the recompiler's own rules makes its polls cheaper is not traced.
 
-A traced film therefore runs longer than the same film untraced. Fury Boost's frames in state `0x40`
-last five vsyncs on the trace and four on the film, and the two recordings of
-`teien_berserker_pre_stone_circle__B9` stand `13.8` vsyncs apart on average, where an untraced
-second recording stands `1.2` from the first. A trace gives a frame's parts, not a film's pace.
+The difference is worth `14` hblanks on a four-vsync frame, enough to move a pass over a vsync's edge.
+Fury Boost's frames in state `0x40` last five vsyncs on a trace and four on its film. The trace of
+`teien_berserker_pre_stone_circle__B9` stands `13.8` vsyncs from its film on average, and a second
+recording on the recompiler stands `1.2` from it. A trace of a recompiler film gives a frame's parts
+and not the film's pace.
+
+The port takes the interpreter's share unless the replay names the other core
+(`grounded_cost::clip_poll_share_milli`, `LEGAIA_SEAT_RECOMPILER`), which `cast-sequence.py` reads
+from the recording's own log.
 
 What is left is the blanks' own spread. One that lands inside a poll's handler skips the kernel's
 pad exchange and lasts about `4` hblanks in place of `11.6`. A polled frame whose length stands
@@ -338,14 +347,13 @@ notes](frame-cost-case-notes.md#battle-end-films).
 
 ### Passes of a summon's opening and tail
 
-States `0x33` and `0x34` ahead of a summon's band and `0x37` and `0x38` behind it hold rows measured
-in one fight under the default table. The grounded table prices them by their own census: over the
-Seru films its entries sit within `25` hblanks of retail's on every pass of `0x33` and `0x34`, where
-the measured rows do on `.48` and `.19`. In another fight the rows leave the ring a rung out for
-sixteen passes (Gaza's second fight steps `2` where retail steps `3`). The bands' own arms keep
-their tables, except Gimard's. Grade `capture`.
+States `0x33` and `0x34` ahead of a summon's arms and `0x37` and `0x38` behind them are priced by
+their own frames on PCSX-Redux's timing, with either table (`World::band_on_own_frames`). The arm
+table's rows for them were measured in one fight. In another fight those rows leave the ring a rung
+out for sixteen passes: Gaza's second fight steps `2` where retail steps `3`. Over the Seru films
+the frames' own work sits within `25` hblanks of retail's entry on every pass of `0x33` and `0x34`,
+where the measured rows do on `.48` and `.19`. Grade `capture`.
 
-<a id="what-a-rung-costs-a-film"></a>
 ## Effect of a single pass
 
 One pass priced across a rung changes sixteen frames, because the frame step is the ring's worst

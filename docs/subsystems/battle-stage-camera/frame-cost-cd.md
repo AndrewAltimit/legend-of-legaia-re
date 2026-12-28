@@ -192,6 +192,10 @@ no data interrupt during a line (one to four a recording). That ratio spreads th
 handlers over the frame. The polls do not run inside a handler, and the price keeps the two apart
 ([the share](frame-cost-grounded.md#polls-share-of-the-time)).
 
+`--cd-trace` runs PCSX-Redux's interpreter, whose polls take slightly more of the time than the
+recompiler's, on which most cast films are recorded. The port prices each film on the core that
+recorded it.
+
 The lines differ only in how far the census's work is from retail's on those frames.
 
 What the census misses on those arms is in the [case

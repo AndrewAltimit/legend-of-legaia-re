@@ -700,16 +700,31 @@ pub fn dma_irq_cycles(words: u32, party: u32, driver: u32) -> u64 {
 /// the frame. A blank's handler and the frame's own interrupts run with the
 /// CD's masked, so none of their time goes to a poll ([`polled_hblanks`]).
 ///
-/// Measured on the films' own machine, PCSX-Redux's recompiler: over `57029`
-/// frames of `358` films polled from end to end, `.684` puts as many frames a
-/// vsync long as short, and the enemy casts, the summons and the Seru casts
-/// each give that figure alone. The `--cd-trace` recordings run on the
-/// interpreter, whose polls take more: a poll comes round every `5316`
-/// cycles there and `.688` fits the recorded lengths, so a traced film runs
-/// longer than the same film untraced.
+/// Read off PCSX-Redux's interpreter, which records every film that needs a
+/// breakpoint and every `--cd-trace`: a command's answer is dispatched `4460`
+/// cycles behind it and the callback sends the next `756` or `956` into its
+/// own `1480` or `1680`, so a poll comes round every `5316` cycles whatever
+/// the clip. Over the `415` frames of five recordings polled from end to end,
+/// the blanks' handlers taken whole, `.688` puts the frame's own work closest
+/// on its length to the cycle.
 ///
 /// REF: FUN_8003D764, FUN_8005DAB0
-pub const CLIP_POLL_SHARE_MILLI: u64 = 684;
+pub const CLIP_POLL_SHARE_MILLI: u64 = 688;
+/// [`CLIP_POLL_SHARE_MILLI`] on PCSX-Redux's recompiler, which records every
+/// other film. It takes no breakpoint, so the share is read from the vsyncs
+/// the frames span: over the enemy casts', summons', Seru casts' and items'
+/// polled frames this puts as many a vsync long as short, where `.688` puts
+/// the interpreter's.
+pub const CLIP_POLL_SHARE_RECOMPILER_MILLI: u64 = 684;
+
+/// The polls' share on the core that made the recording under replay.
+pub const fn clip_poll_share_milli(recompiler: bool) -> u64 {
+    if recompiler {
+        CLIP_POLL_SHARE_RECOMPILER_MILLI
+    } else {
+        CLIP_POLL_SHARE_MILLI
+    }
+}
 
 /// Hblanks into its pass that a party seat's anim commit sends a shout's
 /// `CdlSetloc`, the commit's `"ME"` decode left out: the seats tick in turn.
@@ -797,20 +812,21 @@ pub struct OpenCycles {
 /// where known, and `open_score` the calc of the blank the frame opened on
 /// ([`with_scored_interrupts`]).
 ///
-/// The polls take [`CLIP_POLL_SHARE_MILLI`] of the time the frame's own code
-/// runs in. An interrupt's handler runs with the others masked (the kernel's
+/// The polls take `share` thousandths ([`clip_poll_share_milli`]) of the time
+/// the frame's own code runs in. An interrupt's handler runs with the others masked (the kernel's
 /// exception path returns ahead of the next), so no poll is answered inside
 /// one and it lasts what it lasts without a clip. A short frame ends ahead of
 /// its first blank and pays for none: a summon's `63` hblanks of work under a
 /// voice line fill `207` of wall clock, one vsync.
 pub fn polled_hblanks(
+    share: u64,
     open: OpenCycles,
     wait: u32,
     left: u32,
     open_score: u32,
     score: &BlankScore,
 ) -> u16 {
-    let share = 1000 - CLIP_POLL_SHARE_MILLI;
+    let share = 1000 - share;
     let wait = cycles_of(u64::from(wait));
     let left = cycles_of(u64::from(left)).max(wait);
     // Wall clock at which `work` more cycles are done from `from` on, with
@@ -1401,7 +1417,16 @@ mod tests {
             irq: 0,
         };
         let open = of(600);
-        let at = |wait, left| polled_hblanks(open, wait, left, 0, &[None; SCORED_BLANKS]);
+        let at = |wait, left| {
+            polled_hblanks(
+                CLIP_POLL_SHARE_MILLI,
+                open,
+                wait,
+                left,
+                0,
+                &[None; SCORED_BLANKS],
+            )
+        };
         let bare = at(0, 0);
         assert!((624..627).contains(&bare), "{bare}");
         let full = at(0, 10_000);
@@ -1412,32 +1437,62 @@ mod tests {
         // in the rest, and leave some `300`, which two more lengthen.
         assert!((1323..1328).contains(&half), "{half}");
         // Work that ends ahead of the first blank pays for none.
-        let short = polled_hblanks(of(63), 0, 10_000, 0, &[None; SCORED_BLANKS]);
+        let short = polled_hblanks(
+            CLIP_POLL_SHARE_MILLI,
+            of(63),
+            0,
+            10_000,
+            0,
+            &[None; SCORED_BLANKS],
+        );
         assert!((201..204).contains(&short), "{short}");
         // Every blank a long frame reaches pays for its own calc, and one
         // with no count for the mean.
         let mut late = [Some(0); SCORED_BLANKS];
-        let quiet = polled_hblanks(open, 0, 10_000, 0, &late);
+        let quiet = polled_hblanks(CLIP_POLL_SHARE_MILLI, open, 0, 10_000, 0, &late);
         assert!((full - quiet).abs_diff(7) <= 1, "{full} {quiet}");
         late[6] = Some(cycles_of(20) as u32);
-        assert!(polled_hblanks(open, 0, 10_000, 0, &late).abs_diff(quiet + 20) <= 1);
+        assert!(
+            polled_hblanks(CLIP_POLL_SHARE_MILLI, open, 0, 10_000, 0, &late).abs_diff(quiet + 20)
+                <= 1
+        );
         // A frame's own interrupts are not stretched either.
         let kept = OpenCycles {
             irq: cycles_of(8),
             ..of(63)
         };
         assert_eq!(
-            polled_hblanks(kept, 0, 10_000, 0, &[None; SCORED_BLANKS]),
+            polled_hblanks(
+                CLIP_POLL_SHARE_MILLI,
+                kept,
+                0,
+                10_000,
+                0,
+                &[None; SCORED_BLANKS]
+            ),
             short + 8
         );
         assert_eq!(at(700, 10_000), bare, "done ahead of the polls");
         let mut loud = [Some(0); SCORED_BLANKS];
         loud[0] = Some(21_463);
-        let hushed = polled_hblanks(open, 0, 0, 0, &[Some(0); SCORED_BLANKS]);
-        assert_eq!(polled_hblanks(open, 0, 0, 0, &loud), hushed + 10);
+        let hushed = polled_hblanks(
+            CLIP_POLL_SHARE_MILLI,
+            open,
+            0,
+            0,
+            0,
+            &[Some(0); SCORED_BLANKS],
+        );
+        assert_eq!(
+            polled_hblanks(CLIP_POLL_SHARE_MILLI, open, 0, 0, 0, &loud),
+            hushed + 10
+        );
         // Under the polls the same calc lasts what it lasts without them: no
         // poll is answered inside the handler.
-        assert_eq!(polled_hblanks(open, 0, 10_000, 0, &loud), quiet + 10);
+        assert_eq!(
+            polled_hblanks(CLIP_POLL_SHARE_MILLI, open, 0, 10_000, 0, &loud),
+            quiet + 10
+        );
     }
 
     /// Each leaf's shortest paths, as `--mode primhist` reads them.
@@ -1667,8 +1722,14 @@ mod tests {
             irq: 0,
         };
         assert!(
-            polled_hblanks(open, 0, 0, cycles_of(5) as u32, &quiet)
-                > polled_hblanks(open, 0, 0, 0, &quiet)
+            polled_hblanks(
+                CLIP_POLL_SHARE_MILLI,
+                open,
+                0,
+                0,
+                cycles_of(5) as u32,
+                &quiet
+            ) > polled_hblanks(CLIP_POLL_SHARE_MILLI, open, 0, 0, 0, &quiet)
         );
     }
 

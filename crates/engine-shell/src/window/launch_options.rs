@@ -647,6 +647,10 @@ pub struct ScreenshotConfig {
     /// (`CastFxState::sideband_first_seek_seat`). Set by the cast-sequence
     /// driver for a PCSX-Redux recording.
     pub seat_sideband_seek: Option<u16>,
+    /// `LEGAIA_SEAT_RECOMPILER=1`: the recording was made on PCSX-Redux's
+    /// recompiler (`CastFxState::recompiler_seat`). Set by the cast-sequence
+    /// driver from the recording's own log.
+    pub seat_recompiler: bool,
     /// `LEGAIA_SEAT_SIDEBAND_STAGE=<vsyncs>`: how long the recording's
     /// side-band stage stayed up after the summon invoke
     /// (`CastFxState::sideband_stage_seat`). Set by the cast-sequence driver.
@@ -2153,6 +2157,7 @@ impl ScreenshotConfig {
                         .collect()
                 })
                 .unwrap_or_default(),
+            seat_recompiler: std::env::var("LEGAIA_SEAT_RECOMPILER").is_ok_and(|v| v == "1"),
             seat_sideband_seek: std::env::var("LEGAIA_SEAT_SIDEBAND_SEEK")
                 .ok()
                 .and_then(|v| v.parse().ok()),

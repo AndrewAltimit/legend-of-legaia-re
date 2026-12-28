@@ -228,6 +228,11 @@ pub struct CastFxState {
     /// A film recorded on another emulator's drive reads its own; no play path
     /// sets it.
     pub sideband_first_seek_seat: Option<u16>,
+    /// The recording under replay was made on PCSX-Redux's recompiler, whose
+    /// CD polls take a slightly smaller share of the time than the
+    /// interpreter's (`grounded_cost::clip_poll_share_milli`). A harness
+    /// seat; no play path sets it.
+    pub recompiler_seat: bool,
     /// A capture harness seat: the vsyncs the recording's side-band stage
     /// stayed up after the summon invoke, plus one, in place of the modelled
     /// slot reads. The drive answers a slot up to three vsyncs later in some
@@ -828,6 +833,7 @@ impl CastFxState {
             sideband_read_left: None,
             sideband_turn_passes: None,
             sideband_first_seek_seat: None,
+            recompiler_seat: false,
             sideband_stage_seat: None,
             drive_seek_seat: None,
             capture_read_seat: None,

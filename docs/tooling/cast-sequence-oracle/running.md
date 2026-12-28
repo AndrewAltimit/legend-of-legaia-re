@@ -181,6 +181,7 @@ The driver sets these for the engine child. They are listed for running the chil
 | `LEGAIA_SEAT_CYCLER_STEP=<vsyncs>` (engine child) | The recording's first frame step, which a seeded cycler's lead runs at when the recording kept no RAM image at the cast begin |
 | `LEGAIA_SEAT_SEED_MP_UNPAID=1` (engine child) | The seeded cast has not paid its MP: the seed credits no price back, and the `0x28` debit wraps on the state's MP as retail's does ([the caster's MP](recordings.md#the-casters-mp)). The driver sets it on every non-physical film |
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](clock-and-waits.md#the-side-band-reads-seek)), `--engine-env` overrides it |
+| `LEGAIA_SEAT_RECOMPILER=1` (engine child) | The recording was made on PCSX-Redux's recompiler, by its own log, whose clip polls take a smaller share of the time than the interpreter's ([the share](../../subsystems/battle-stage-camera/frame-cost-grounded.md#polls-share-of-the-time)) |
 
 ### Step tracks
 

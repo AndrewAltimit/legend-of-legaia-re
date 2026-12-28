@@ -1584,6 +1584,16 @@ def retail_summon_read_vsyncs(out: Path) -> int | None:
     return None
 
 
+def retail_on_recompiler(out: Path) -> bool:
+    """Whether the recording ran on PCSX-Redux's recompiler, by the core its
+    own emulator log names. `False` where the log is gone."""
+    log = out / "retail/pcsx.log"
+    if not log.exists():
+        return False
+    with open(log, errors="replace") as f:
+        return any("CPU type: Dynarec" in line for line in f)
+
+
 def retail_sideband_stage_vsyncs(out: Path) -> int | None:
     """How long the recording's side-band stage `ctx[+0x276]` stayed up after
     the summon invoke, as the engine's applier counts it: from the first row
@@ -2825,6 +2835,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # reads with no seek ahead of it; the engine's modelled drive (mednafen's)
     # holds the side-band stage nine vsyncs longer. A harness seat.
     env.setdefault("LEGAIA_SEAT_SIDEBAND_SEEK", "0")
+    # The core that made the recording: a clip's CD polls take slightly less of
+    # the time on the recompiler than on the interpreter.
+    if retail_on_recompiler(out):
+        env.setdefault("LEGAIA_SEAT_RECOMPILER", "1")
     # Its slots also land up to three vsyncs later in some recordings (`119` to
     # `133` vsyncs for four), and the module arm that polls the stage runs a
     # pass more or less for it. Seated on the recording's own fall.

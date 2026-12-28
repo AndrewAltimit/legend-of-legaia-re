@@ -348,6 +348,9 @@ impl PlayWindowApp {
                     cam.stand_on_pose(drawn);
                 }
             }
+            if sc.seat_recompiler {
+                self.session.host.world.casting.recompiler_seat = true;
+            }
             if sc.seat_sideband_seek.is_some() {
                 self.session.host.world.casting.sideband_first_seek_seat = sc.seat_sideband_seek;
             }

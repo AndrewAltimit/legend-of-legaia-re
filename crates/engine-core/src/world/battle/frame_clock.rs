@@ -761,6 +761,7 @@ impl World {
         // clip's read span runs the frame on the CD interrupt path
         // (`FUN_8005DAB0`) once the stream is up, and an arm table's step
         // stands in for a cost the world cannot price.
+        let poll_share = self.clip_poll_share();
         let price =
             |poly: Option<u16>, work: u16, work_line: u16| -> (Option<u16>, u16, u16, u16) {
                 let poll_wait = self.audio.battle_xa_poll_wait;
@@ -772,7 +773,7 @@ impl World {
                             if let Some((open, held, score)) = grounded_open =>
                         {
                             legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                                open, wait, polls_left, held, &score,
+                                poll_share, open, wait, polls_left, held, &score,
                             )
                         }
                         // ... and the same share under a module's own line: the
@@ -784,7 +785,7 @@ impl World {
                                 && n > 1 =>
                         {
                             legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                                open, 0, polls_left, held, &score,
+                                poll_share, open, 0, polls_left, held, &score,
                             )
                         }
                         // A clip whose seek the port times: its polls open `wait`
@@ -988,7 +989,7 @@ impl World {
                     if let Some((open, held, score)) = grounded_open =>
                 {
                     legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                        open, 0, polls_left, held, &score,
+                        poll_share, open, 0, polls_left, held, &score,
                     )
                 }
                 (Some(_), Some(work), CdTiming::PcsxRedux) => {
@@ -1629,6 +1630,16 @@ impl World {
             && self.casting.capture_spell.is_some_and(|s| {
                 legaia_engine_cast::cast_module_frame_step::OWN_COST_CAPTURES.contains(&s)
             })
+    }
+
+    /// The share of the time a clip's polls take on the PCSX-Redux core the
+    /// recording under replay was made on ([`CastFxState::recompiler_seat`]).
+    ///
+    /// [`CastFxState::recompiler_seat`]: legaia_engine_battle_loop::cast_fx_state::CastFxState::recompiler_seat
+    fn clip_poll_share(&self) -> u64 {
+        legaia_engine_battle_loop::grounded_cost::clip_poll_share_milli(
+            self.casting.recompiler_seat,
+        )
     }
 
     /// Whether a cast module's band costs what its frames draw, times the
