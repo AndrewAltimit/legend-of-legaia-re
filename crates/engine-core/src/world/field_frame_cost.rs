@@ -2534,6 +2534,9 @@ impl World {
         let f = FieldFrameFeatures {
             event_cycles: 0,
             scroll_fired_parts: every_tick,
+            // Nor a pre-stage read the state stands in: its interrupts end
+            // with it, and the level is a frame that took the fewest.
+            prestage_read: None,
             ..self.field_frame_features()?
         };
         self.field_cost_offset = measured - self.field_price(&f);
