@@ -228,3 +228,27 @@ fn a_message_bar_sinking_on_the_killing_blow_lands_under_the_results() {
     assert!(world.battle.steal_caption.is_none());
     assert!(world.battle.message_bar_glide.is_none());
 }
+
+/// The teardown's closing glide (`0x801E6178..0x801E618C`) outlives the
+/// action: the next actor's wait passes draw the bar still sinking, and only
+/// a bar that is not on its way out goes with the change of actor.
+#[test]
+fn a_sinking_message_bar_outlives_the_change_of_actor() {
+    use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
+    let mut world = battle_world();
+    let bar = legaia_engine_battle::battle_steal::StealCaption {
+        text: "bar".into(),
+        owner: 2,
+        subject: None,
+    };
+    world.battle_ctx.active_actor = 0;
+    world.battle.steal_caption = Some(bar.clone());
+    world.battle.message_bar_glide = Some(LogLaunch::new(true));
+    world.tick_steal_caption();
+    assert!(world.battle.steal_caption.is_some());
+
+    world.battle.steal_caption = Some(bar);
+    world.battle.message_bar_glide = None;
+    world.tick_steal_caption();
+    assert!(world.battle.steal_caption.is_none());
+}

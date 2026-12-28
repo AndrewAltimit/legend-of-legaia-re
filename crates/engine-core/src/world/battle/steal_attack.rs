@@ -254,6 +254,9 @@ impl World {
             .steal_caption
             .as_ref()
             .is_some_and(|c| c.owner != self.battle_ctx.active_actor)
+            // The Done band's unload glides the bar out over the next turn's
+            // wait passes; it goes once landed.
+            && !self.battle.message_bar_glide.is_some_and(|g| g.inbound)
         {
             self.battle.steal_caption = None;
         }
