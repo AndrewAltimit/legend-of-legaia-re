@@ -51,8 +51,9 @@ pub enum TickOwner {
     /// A host-held screen owns the frame ([`TickClaims::host_screen`]): the
     /// host steps it, and the world does not tick.
     HostScreen,
-    /// The naming prompt took the tick and has been stepped on its edge
-    /// (`step_name_entry_frame`). `true` = the prompt closed this tick, its name committed.
+    /// The naming prompt took the tick's edge and has been stepped on it
+    /// (`step_name_entry_frame`). `true` = the prompt closed this tick, its
+    /// name committed. The field ticks on around it, on a neutral pad.
     NameEntry(bool),
     /// Retail's prologue intro skip (`FUN_801D1344`): a held Select during
     /// the opening chain, once its fade to black has run, handed off to the
@@ -85,6 +86,7 @@ impl<S: AudioSink> BootSession<S> {
         // The naming prompt reads the cursor auto-repeat on the tick it is
         // stepped, so its pump comes first; every other owner but the field
         // is pumped on the way out. The field's tick pumps in `set_pad`.
+        self.prompt_stepped = false;
         let naming = !claims.host_screen && self.host.world.name_entry_active();
         if naming {
             self.host.world.input.pump_held(claims.held);
@@ -117,8 +119,8 @@ impl<S: AudioSink> BootSession<S> {
         if claims.host_screen {
             return TickOwner::HostScreen;
         }
-        // The naming prompt is modal: retail parks the opening's script on
-        // it, so while it is up it takes the tick.
+        // The naming prompt takes the pad: the field's frame runs on under
+        // it, on a neutral one.
         if self.step_name_entry_frame(edge) {
             return TickOwner::NameEntry(!self.host.world.name_entry_active());
         }

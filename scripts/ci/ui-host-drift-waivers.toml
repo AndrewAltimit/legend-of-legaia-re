@@ -274,40 +274,6 @@ skips = [
 
 [[frame_arm]]
 host = "native"
-arm = "TickOwner::NameEntry(_) =>"
-reason = """
-The naming prompt is modal: retail parks the opening's script on it, so the
-world must not advance under it. The arm's kernel
-(`BootSession::step_name_entry_frame`, the same one `BootSession::tick` runs
-for every other driver) routes the edge, passes the display frame (the caret
-blinks, and the camera mover keeps gliding as retail's does around the prompt
-actor), runs the camera half and routes the prompt's cues; the arm then steps
-the audio frame that sounds them and the party-HUD kernel. Nothing else in the list has a reader that changes while the overlay owns the
-pad.
-"""
-skips = [
-    "seat_strike_deal",
-    "advance_ocean_animation",
-    "apply_world_clut_fx",
-    "check_battle_vram_residency",
-    "drain_and_log_battle_events",
-    "drain_and_route_field_events",
-    "drain_anim_cues",
-    "maybe_install_demo_tile_board",
-    "poll_field_shop",
-    "rebind_live_npc_models",
-    "sync_battle_render",
-    "sync_dialog_panel",
-    "sync_text_balloon",
-    "tick_dev_menu",
-    "tick_fishing_banners",
-    "tick_minigame_extras",
-    "tick_muscle_arts_list_slide",
-    "tick_world_effects",
-]
-
-[[frame_arm]]
-host = "native"
 arm = "TickOwner::PrologueSkip(target) =>"
 reason = """
 One frame, and the scene under the window has just been replaced: the arm
@@ -381,39 +347,6 @@ No engine session: no disc has been loaded, or the page is on its boot title.
 The arm ticks the bare `World` and returns. Every kernel in the list reads
 scene state that does not exist yet, and the page's overlay draws the title /
 disc chooser rather than any of their outputs.
-"""
-skips = [
-    "follow_player_rig_change",
-    "drain_and_route_field_events",
-    "drive_npc_clips",
-    "poll_field_shop",
-    "poll_game_over",
-    "service_cutscene_fmv",
-    "step_expansion_preload_when_idle",
-    "step_field_vram_fx",
-    "tick_battle_intro",
-    "tick_battle_presentation",
-    "tick_dev_menu",
-    "tick_field_party_hud",
-    "tick_fishing_banners",
-    "tick_minigame_ui",
-    "tick_muscle_arts_list_slide",
-    "tick_passive_hud",
-    "tick_sfx",
-    "tick_world_effects",
-]
-
-[[frame_arm]]
-host = "web"
-arm = "if session.host.world.name_entry_active()"
-reason = """
-The naming prompt is modal: the field is frozen under it, as it is natively
-(`BootSession::tick` steps only the prompt while it is up and returns). The
-page's tick loop hands each tick to the prompt before it reaches this
-function (`play_name_entry_tick`, the session's `step_name_entry_frame` - the
-native per-tick arm), so on the shipped bundle this arm is a guard: a driver
-that calls `tick_frame` while the prompt is up runs nothing - no stray pad
-edge reaches the prompt, and nothing behind it advances.
 """
 skips = [
     "follow_player_rig_change",
@@ -579,7 +512,7 @@ reason = "Each host's per-tick ANIMATE cue step, both a wrapper over the one eng
 host = "web"
 kernel = "follow_player_rig_change"
 host_only = true
-reason = "The page's drain of `World::take_player_rig_change`: the lead's clips through `scene_actors::bind_lead_rig`, then the rig's mesh. The window runs the same two steps once a frame inside `rebind_live_npc_models` (`window/assets/npc_models.rs`), from its redraw rather than its tick loop. The signal stays raised on the world until a frame drains it, so an arm that skips the step delays the rebuild and loses nothing."
+reason = "The page's drain of `World::take_player_rig_change`: the lead's clips through `scene_actors::rebind_lead_rig`, then the rig's mesh. The window runs the same two steps once a frame inside `rebind_live_npc_models` (`window/assets/npc_models.rs`), from its redraw rather than its tick loop. The signal stays raised on the world until a frame drains it, so an arm that skips the step delays the rebuild and loses nothing."
 
 [[frame_kernel]]
 host = "native"

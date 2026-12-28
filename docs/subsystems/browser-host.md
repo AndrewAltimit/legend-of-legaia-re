@@ -1205,8 +1205,8 @@ the retail-traced geometry, through the shared `name_entry_draws_for` +
 bridge and the draw-list JSON (`name_entry_draws_json`, the same two-layer
 chrome+font shape the pause menu uses). The bridge is per sim tick:
 the shared tick claim (`BootSession::claim_tick`) steps the prompt through
-the session's `step_name_entry_frame`, as it does for the native window (the
-edge, then one frame of caret and camera); `name_entry_input` stays for
+the session's `step_name_entry_frame`, as it does for the native window, and
+the field ticks around it with the pad at rest; `name_entry_input` stays for
 drivers that step the entry directly.
 
 The screen lands **with its state**, which is the whole point: the

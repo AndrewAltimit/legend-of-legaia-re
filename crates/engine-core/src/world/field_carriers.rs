@@ -89,6 +89,7 @@ impl World {
         n.clip_held.clear();
         n.clip_tick_undo.clear();
         n.phase_draws.clear();
+        n.prologue_steps.clear();
         n.faces.clear();
         n.face_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();
         n.heading_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();

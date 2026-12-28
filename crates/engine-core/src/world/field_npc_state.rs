@@ -39,6 +39,19 @@ pub(crate) struct FaceReaim {
     pub frame: u64,
 }
 
+/// One clip step a spawn prologue's seat op took inside the field init.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PrologueSeatStep {
+    /// The clip the seat named (`+0x5C`).
+    pub clip: u8,
+    /// The actor's control word `+0x62` as the op saw it.
+    pub flags: u16,
+    /// The actor's clip rate `+0x6A` as the op saw it.
+    pub rate: i16,
+    /// The frame step `DAT_1F800393` the init ran under.
+    pub step: u16,
+}
+
 /// Field NPC state: positions, headings, motions, ambient anims, dialog bindings and the solid / animate toggles.
 #[derive(Debug)]
 pub struct FieldNpcState {
@@ -370,11 +383,6 @@ pub struct FieldNpcState {
     /// takes two steps on the poke frame
     /// ([`crate::world::World::drain_field_anim_cues`]).
     pub poked_cues: std::collections::BTreeSet<u8>,
-    /// The clip a placement's install slice bound by an op (`22`, `4C 51`),
-    /// per slot, until the hosts bind it, with the control word and the rate
-    /// the op saw: its consumer call steps the clip under those as it binds
-    /// it ([`crate::world::World::bind_npc_clip_cursor`]).
-    pub(crate) install_binds: std::collections::BTreeMap<u8, (u8, u16, i16)>,
     /// Each field actor's op-`0x4B` VDF morph lanes and ramp envelope, keyed
     /// by owner (a placement slot or a bound object's flat record), in the
     /// retail actor layout (`+0x6C` count, `+0xA0` weights, `+0xB0`
@@ -454,6 +462,10 @@ pub struct FieldNpcState {
     /// clip zeroes `+0x68` over the seated phase
     /// ([`crate::world::World::randomize_npc_clip_phase`]).
     pub(crate) phase_draws: std::collections::HashMap<u8, (u32, u8)>,
+    /// The step each spawn prologue's `4C 51` took on the clip it names,
+    /// waiting for the host's bind of that clip
+    /// ([`crate::world::World::note_prologue_seat_step`]).
+    pub(crate) prologue_steps: std::collections::HashMap<u8, PrologueSeatStep>,
     /// Slots whose [`Self::clip_cursors`] entry the world bound itself, from
     /// the scene bundle's record header at the poke
     /// ([`crate::world::World::bind_npc_scene_clip`]): their cursor keeps the
@@ -622,7 +634,6 @@ impl FieldNpcState {
             animate: false,
             anim_cues: std::collections::HashMap::new(),
             poked_cues: std::collections::BTreeSet::new(),
-            install_binds: std::collections::BTreeMap::new(),
             morphs: std::collections::BTreeMap::new(),
             object_pack_slots: std::collections::BTreeMap::new(),
             morph_dirty: std::collections::BTreeSet::new(),
@@ -633,6 +644,7 @@ impl FieldNpcState {
             clip_cursors: std::collections::BTreeMap::new(),
             clip_players: std::collections::BTreeMap::new(),
             phase_draws: std::collections::HashMap::new(),
+            prologue_steps: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
             owed_frame_ticks: None,
             morphs_before_step: std::collections::BTreeMap::new(),

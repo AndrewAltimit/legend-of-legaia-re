@@ -315,7 +315,7 @@ it.
 | render-pass callers | No headless fixture composes a frame | A composing ladder ([render-pass rows](#a-render-pass-row-needs-a-composing-ladder-not-a-deeper-one)) |
 
 A headless `BootSession::tick` does run the naming prompt's pad edges
-(`World::step_name_entry_frame`, so a run that only ticks crosses the opening's op `0x49`; see the
+(`World::step_name_entry_pad`, so a run that only ticks crosses the opening's op `0x49`; see the
 [full-game ladder](full-game-ladder.md#seeding)). It also runs the world side of the hosts' frame
 tail, through `World::step_world_frame_tail` plus `World::step_field_vram_effects`: the pending
 move-FX seat, the three effect scene-graphs, the battle effect-script spawns, the ANIMATE cues and

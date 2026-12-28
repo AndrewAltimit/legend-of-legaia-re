@@ -1439,10 +1439,13 @@ holds it and the renderer to retail call by call), driven on the world by
   Done after commit), and the timeline resumes with the walk-out once a name
   commits. Disc-gated `town01_opening_name_entry_wiring.rs` +
   `opening_full_chain_e2e.rs`.
-- **The prompt frame keeps the camera running**, matching retail:
-  `World::step_name_entry_frame` and `BootSession::step_name_entry_frame`
-  (which both play hosts reach through the shared tick claim) pass the frame
-  and run the camera half.
+- **The field runs around the prompt**, as in retail: the player's idle plays
+  and the camera glides beside the letter window, and the villagers behind the
+  black backdrop go on with their walks.
+  The shared tick claim gives the pad edge to the prompt
+  (`BootSession::step_name_entry_frame`), and the field's own tick follows with
+  the pad at rest (`World::rest_field_pad`), so a held direction moves the
+  prompt's cursor and not the player.
 - **Both hosts reach it.** The browser play page runs the same state machine
   and the same shared [`legaia_engine_ui`](../../crates/engine-ui/README.md)
   builders (`name_entry_draws_for` + `name_entry_chrome_sprite_draws_for`)

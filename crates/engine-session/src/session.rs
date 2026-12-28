@@ -348,6 +348,10 @@ pub struct BootSession<S: AudioSink> {
     /// the wipe counts from the vsync after the accept's, so this tick's
     /// [`Self::tick`] leaves it be.
     pause_opened_by_claim: bool,
+    /// The naming prompt has taken its step of the tick about to run
+    /// ([`Self::step_name_entry_frame`]), from [`Self::claim_tick`] or a
+    /// driver of its own: [`Self::tick`] does not step it again.
+    prompt_stepped: bool,
     /// The pad buttons whose edge opens the pause menu: [`MENU_BUTTONS`],
     /// or retail's own mask with Select in it for a driver that has no
     /// settings chord ([`Self::set_menu_buttons`]).

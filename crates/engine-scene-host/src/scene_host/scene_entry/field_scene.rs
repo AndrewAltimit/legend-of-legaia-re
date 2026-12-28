@@ -276,7 +276,8 @@ impl SceneHost {
         // byte `0x1F800393` is not the field init's to write (it stores only
         // the floor), and the load's mode-2 frames run no pacer, so a field
         // entered from a priced field opens on the departing scene's step
-        // (`opstati` opens at `opdeene`'s `3`, `opurud` at `opstati`'s `2`)
+        // (`opstati` opens at `opdeene`'s `3`, `opurud` at `opstati`'s `2`,
+        // the overworld behind the opening and behind `garmel` at `2`)
         // and the cleared ring resolves the next one off its first frame.
         // REF: FUN_801D6704, FUN_80016B6C
         let carried = self

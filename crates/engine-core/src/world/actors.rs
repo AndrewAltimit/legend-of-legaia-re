@@ -735,7 +735,13 @@ impl World {
         let mut moved_player = false;
         if let (Some(slot), Some(pos)) = (player_slot, player_pos) {
             seen[usize::from(slot)] = true;
+            let settled = std::mem::take(&mut self.locomotion.motion_settled);
             match self.locomotion.motion_prev.insert(slot, pos) {
+                // What a script's seat or clip poke has settled
+                // ([`Self::settle_player_motion`]): the move behind it is
+                // over, and a mover's last step on the op's own pass lands
+                // after the op.
+                _ if settled => {}
                 // A jump past any walk or run step is a placement (an entry
                 // seat, a warp), not a step: the detection runs ahead of the
                 // scripts that seat the player, so it sees their seat on the
@@ -928,23 +934,32 @@ impl World {
         }
     }
 
-    /// A record's `A2 F8 <id>` poke that binds a **party-bank** clip on the
-    /// player. Over a scene clip retail binds it at the op with the cursor at
-    /// `0` and draws that frame (a PCSX-Redux film of the town01 opening: the hand-down's
-    /// end pokes the idle base, and the same frame reads `+0x5E = 2`,
-    /// `+0x68 = 0`); the player's own tick steps it from the next frame.
-    /// Without the seat the clip waited for the next frame's settle and drew
-    /// the scene clip before for one more frame.
+    /// A record's `A2 F8 <id>` poke (or a `4C 51` seat) that binds a
+    /// **party-bank** clip on the player. The op stores `-2` over the bound id
+    /// `+0x5E` before its consumer call (`0x801DE9A8..0x801DE9B4`,
+    /// `0x801E1964`), so the clip is always bound anew: the cursor goes to `0`
+    /// and the same call steps it under the control word as the op finds it
+    /// (`0x8002057C..0x80020690`). The frame draws the clip one step in, from
+    /// a scene clip as from a bank one: a walk film of `jiji` `P2[7]` binds the
+    /// idle over scene clip `10` with the cursor at `8` on the op's own vsync,
+    /// `rugi` `P2[72]` at `16` on a frame of four. A held clip (`+0x62 & 2`)
+    /// takes no step and draws its first frame.
+    ///
+    /// REF: FUN_800204F8
     pub(crate) fn seat_player_poked_party_clip(
         &mut self,
         pick: &legaia_engine_field::field_player_clip::SettleClipPick,
     ) {
+        self.settle_player_motion();
         if !self.clock.game_tick_live {
             return;
         }
         let Some(slot) = self.player_actor_slot else {
             return;
         };
+        let clamp = self.actors.get(usize::from(slot)).is_some_and(|a| {
+            a.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_CLAMP != 0
+        });
         let Some(anim) = self.locomotion.player_anim.as_mut() else {
             return;
         };
@@ -953,34 +968,60 @@ impl World {
         else {
             return;
         };
-        // Over a bank clip the pick binds and steps on the poke frame: the
-        // same film's `1500` reads `+0x68 = 8` on the frame a landed walk's
-        // idle base binds, and `kor5`'s walk film the same on its `P2[5]`
-        // walk's end.
-        let (source, id, _, _) = anim.playing_clip();
-        if source != "scene" {
-            // The op stores `-2` over the bound id `+0x5E` before its
-            // consumer call (`0x801DE9A8..0x801DE9B4`), so the clip already
-            // playing is bound again and rewound (`0x8002057C..0x8002059C`).
-            // `noaru` `P2[30]` plays clip `5` to its clamp twice in a row.
-            if source == "bank" && id == bank_slot {
-                let clamp = self.actors.get(usize::from(slot)).is_some_and(|a| {
-                    a.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_CLAMP != 0
-                });
-                anim.seat_bank_clip(bank_slot, 0, clamp);
-            }
-            let grid = self.clock.script_frame_delta();
-            if grid > 0 {
-                self.tick_field_player_anim_scaled(grid);
-            }
-            return;
-        }
-        let Some(actor) = self.actors.get_mut(usize::from(slot)) else {
+        let Some(pose) = anim.seat_bank_clip(bank_slot, 0, clamp) else {
             return;
         };
-        let clamp = actor.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_CLAMP != 0;
-        if let Some(pose) = anim.seat_bank_clip(bank_slot, 0, clamp) {
+        if let Some(actor) = self.actors.get_mut(usize::from(slot)) {
             actor.pose_frame = Some(pose);
+        }
+        let grid = self.clock.script_frame_delta();
+        if grid > 0 {
+            self.tick_field_player_anim_scaled(grid);
+        }
+    }
+
+    /// End the port's motion-derived walk and leave the player's next detected
+    /// move out of it ([`Self::detect_field_actor_motion`]): a script has
+    /// seated him (a tile op is a placement, whatever its distance) or named
+    /// the clip he stands on, and what moved him up to the end of this pass is
+    /// over. Without it the next pass read the jump, or the last step of the
+    /// walk the record had just ended, as a step, and the body flashed the
+    /// walk clip for a frame and started its idle over. A slide that runs on
+    /// (`C1 F8`) is picked up on its second step.
+    pub(crate) fn settle_player_motion(&mut self) {
+        self.locomotion.motion_settled = true;
+        if let Some(anim) = &mut self.locomotion.player_anim {
+            anim.end_script_walk();
+        }
+    }
+
+    /// The step a scene clip poked on the player takes in the op's own
+    /// consumer call, paid in the frame tail that binds the clip: under
+    /// `word`, the player's `+0x62` as the op found it. The ops behind the
+    /// poke write the word again before the tail runs - `deroa` `P2[9]` holds
+    /// clip `15` one step in (`A2 F8 0F`, `AB F8 01`), `chitei2` `P2[13]`
+    /// starts clip `10` while reverse and clamp still stand and only then
+    /// drops them, so retail's cursor rests on `0` for the frame - and their
+    /// bits stay; the call's end latch is added. The clip rate is the op's
+    /// too: `garmel` `P2[11]` pokes clip `43` at `8` and then halves it
+    /// (`CC F8 41`), so the first step is a whole one.
+    ///
+    /// REF: FUN_800204F8
+    pub(crate) fn step_player_poked_scene_clip(&mut self, grid: u16, word: u16, rate: i16) {
+        use legaia_engine_vm::actor_tick::{CLIP_END, CLIP_RESTART};
+        let Some(slot) = self.player_actor_slot.map(usize::from) else {
+            return;
+        };
+        let Some(actor) = self.actors.get_mut(slot) else {
+            return;
+        };
+        let after = std::mem::replace(&mut actor.move_state.local_flags, word);
+        let rate_after = std::mem::replace(&mut self.locomotion.player_clip_rate, rate);
+        self.tick_field_player_anim_scaled(grid);
+        self.locomotion.player_clip_rate = rate_after;
+        if let Some(actor) = self.actors.get_mut(slot) {
+            let latch = actor.move_state.local_flags & CLIP_END;
+            actor.move_state.local_flags = (after & !(word & CLIP_RESTART)) | latch;
         }
     }
 

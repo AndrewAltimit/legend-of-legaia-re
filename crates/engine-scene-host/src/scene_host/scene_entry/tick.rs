@@ -19,7 +19,8 @@ impl SceneHost {
     /// `first_slice` says the request came out of a record's first slice, on
     /// the frame its tile spawned it
     /// (`SceneTransitionHold::behind_the_walk`); an overworld entrance's always
-    /// does.
+    /// does, and a packet sent from the end of the actor walk or past it says
+    /// so itself (`World::take_scene_packet_waits_a_walk`).
     fn advance_scene_transition_hold(&mut self, first_slice: bool) -> bool {
         use legaia_engine_field::scene_transition_actor::{HeldTransition, SceneTransitionHold};
         if self.world.scene_transition_hold.is_none() {
@@ -37,8 +38,10 @@ impl SceneHost {
                 };
             log::info!("scene transition parked behind the streaming actor: {request:?}");
             let mut hold = SceneTransitionHold::new(request);
+            let waits_a_walk = self.world.take_scene_packet_waits_a_walk();
             if !self.world.toggles.skip_load_holds {
-                if first_slice || matches!(hold.request, HeldTransition::Portal(..)) {
+                if first_slice || waits_a_walk || matches!(hold.request, HeldTransition::Portal(..))
+                {
                     hold = hold.behind_the_walk();
                 }
                 hold.stream_vsyncs = self.departure_chunk_vsyncs(&hold.request);

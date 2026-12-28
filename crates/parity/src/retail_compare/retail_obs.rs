@@ -209,7 +209,9 @@ pub struct RetailObs {
     /// The credits latch (`_DAT_8007B9B8`): the ending theme is up and the
     /// chain's loads poll no track.
     pub credits_latch: bool,
-    /// The field-BGM source `0x8007052C` is open (`_DAT_80070534`).
+    /// The field-BGM source `0x8007052C` is open (`_DAT_80070534`, a
+    /// halfword: `lh` at `0x801D6A9C`; the next one is the sequence number,
+    /// which outlives the close).
     pub field_bgm_open: bool,
     /// The field VM's script-counter slot table (`0x801C6460`, signed
     /// halfwords). It sits outside the save window, so the card-load seed
@@ -1228,7 +1230,7 @@ impl RetailObs {
                 .map(|n| n.1)
                 .collect(),
             credits_latch: ram.get(0x7_B9B8..0x7_B9BC).is_some_and(|w| w != [0; 4]),
-            field_bgm_open: ram.get(0x7_0534..0x7_0538).is_some_and(|w| w != [0; 4]),
+            field_bgm_open: ram.get(0x7_0534..0x7_0536).is_some_and(|w| w != [0; 2]),
             object_exempt: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_object_exempt_bits(ram)
             } else {

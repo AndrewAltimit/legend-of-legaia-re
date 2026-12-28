@@ -16,6 +16,8 @@
 -- Env: LEGAIA_SSTATE, LEGAIA_FRAMES (default 8700), LEGAIA_PRESS (a button
 --      name held from vsync 10 for LEGAIA_PRESS_FOR vsyncs, for a state that
 --      stands in front of a door; default none),
+--      LEGAIA_PAGE_AFTER (page every box with Cross once it has waited that
+--      many vsyncs, as a story film does; default 0, off),
 --      LEGAIA_SAVE_AT (write <out>/before.rawsstate at that vsync, to rerun
 --      a late door from close by).
 -- Output: <out>/departure_phase.csv: vsync,kind,cycle,since_vsync,a,b
@@ -35,6 +37,9 @@ local FRAMES = probe.getenv_num("LEGAIA_FRAMES", 8700)
 local PRESS = probe.getenv("LEGAIA_PRESS", "")
 local PRESS_FOR = probe.getenv_num("LEGAIA_PRESS_FOR", 60)
 
+local PAGE_AFTER = probe.getenv_num("LEGAIA_PAGE_AFTER", 0)
+local PAGE_WAITS = { [0x12] = true, [0x14] = true, [0x16] = true, [0x18] = true, [0x19] = true }
+local page_state, page_stood, paging = 1, 0, false
 local SAVE_AT = probe.getenv_num("LEGAIA_SAVE_AT", -1)
 
 local csv = probe.csv_open(probe.out_path("departure_phase.csv"),
@@ -100,6 +105,19 @@ probe.run({
                 fh:writeMoveSlice(PCSX.createSaveState())
                 fh:close()
             end)
+        end
+        if PAGE_AFTER > 0 then
+            local st = m == 3 and (mem.read_u32(0x801F2734) or 1) % 256 or 1
+            if st ~= page_state then page_state, page_stood = st, 0 end
+            local down = false
+            if PAGE_WAITS[st] then
+                page_stood = page_stood + 1
+                down = page_stood > PAGE_AFTER
+                if page_stood == PAGE_AFTER + 4 then page_stood = 0 end
+            end
+            if down and not paging then probe.pad_force(probe.BTN.CROSS) end
+            if paging and not down then probe.pad_release(probe.BTN.CROSS) end
+            paging = down
         end
         if PRESS ~= "" then
             if el == 10 then probe.pad_force(probe.BTN[PRESS])

@@ -1611,6 +1611,18 @@ impl World {
                             continue;
                         }
                     }
+                    // `CC F8 C0`: the player's clip starts at a random frame,
+                    // one `rand()` drawn (arm `0x801E260C` on `s5`, the
+                    // player object).
+                    // REF: FUN_801DE840 (`0x801E260C..0x801E2670`)
+                    if op == 0x4C && tl.bytecode.get(pc + 2) == Some(&0xC0) {
+                        host.world.randomize_player_clip_phase();
+                        if pc < tl.visited.len() {
+                            tl.visited[pc] = true;
+                        }
+                        tl.pc = pc + 3;
+                        continue;
+                    }
                     // The player's box test (`CD F8 x0 z0 x1 z1 ..`): the
                     // `0x4D` arm reads `s5`'s `+0x14` / `+0x18`, and `s5` is
                     // the player object `FUN_8003C83C(0xF8)` resolved, so the
@@ -1689,7 +1701,7 @@ impl World {
                         // strides into the leader's own bank, which the
                         // settle's slot pick already plays.
                         if let Some(id) = host.world.player_move_cue(&pick) {
-                            host.world.locomotion.player_move_cues.push(id);
+                            host.world.queue_player_move_cue(id);
                         }
                         tl.player_move_frames = CHANNEL_WAIT_PARK_TIMEOUT;
                         if pc < tl.visited.len() {

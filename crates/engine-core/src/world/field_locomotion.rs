@@ -393,6 +393,17 @@ pub struct FieldLocomotion {
     /// use (live-pinned: the `town01` post-naming ExecMove 48/49 land the
     /// retail player anim pointer on scene records 47/48).
     pub player_move_cues: Vec<u8>,
+    /// The player's `+0x62` and clip rate `+0x6A` as the last op of
+    /// [`Self::player_move_cues`] found them: what its consumer call steps the
+    /// clip under (`World::step_player_poked_scene_clip`).
+    pub(crate) player_poke_word: Option<(u16, i16)>,
+    /// The `rand()` an op `4C C0` aimed at the player drew for the phase of a
+    /// scene clip the frame tail has yet to bind
+    /// (`World::randomize_player_clip_phase`).
+    pub(crate) player_phase_draw: Option<u32>,
+    /// A script settled the player since the last motion detection
+    /// (`World::settle_player_motion`).
+    pub(crate) motion_settled: bool,
     /// End-latch length, in engine ticks, of every record of the loaded
     /// scene's own ANM bundle (retail `*(0x8007B888)`), indexed by record:
     /// [`legaia_engine_vm::actor_tick::clip_end_ticks`] of the record's frame count at
@@ -528,6 +539,9 @@ impl FieldLocomotion {
             ledge_hop: None,
             eased_mirror_y: None,
             player_move_cues: Vec::new(),
+            player_poke_word: None,
+            player_phase_draw: None,
+            motion_settled: false,
             scene_clip_ticks: Vec::new(),
             scene_clip_meta: Vec::new(),
             party_clip_meta: Vec::new(),

@@ -1080,6 +1080,11 @@ impl World {
     /// film holds three villagers mid-turn on the spawn frame; ticked ahead
     /// of the slice each took one more `0x80` step than retail's.
     ///
+    /// A scene's arrival is a crossing too: `town01`'s opening record sits on
+    /// the arrival tile, and retail's villagers hold the clip their prologue
+    /// seated from the first pass, where a free first pass put three of them
+    /// into their stream's standing clip.
+    ///
     /// The test is the dispatch's own, short of the record's install gate: a
     /// changed tile on a game frame, under no script, admitted by its cell
     /// and the player's movement lock, whose first kind-1 record has a
@@ -1089,9 +1094,6 @@ impl World {
         if self.npcs.walk_on_spawn_tiles.is_empty() || !self.clock.game_tick_fired {
             return false;
         }
-        let Some(last) = self.npcs.walk_on_last_tile else {
-            return false;
-        };
         let Some(actor) = self
             .player_actor_slot
             .and_then(|s| self.actors.get(usize::from(s)))
@@ -1106,7 +1108,9 @@ impl World {
             return false;
         }
         let tile = (tx as u8, tz as u8);
-        if tile == last || !self.npcs.walk_on_spawn_tiles.contains(&tile) {
+        if self.npcs.walk_on_last_tile == Some(tile)
+            || !self.npcs.walk_on_spawn_tiles.contains(&tile)
+        {
             return false;
         }
         let cell = self
@@ -2033,7 +2037,11 @@ mod walk_on_spawn_tests {
 
     #[test]
     fn a_spawning_crossing_holds_the_streams_for_the_dispatch() {
-        let w = crossing_world();
+        let mut w = crossing_world();
+        assert!(w.walk_on_spawn_due());
+        // A scene's arrival has no tile stored yet, and its record runs ahead
+        // of the placements all the same.
+        w.npcs.walk_on_last_tile = None;
         assert!(w.walk_on_spawn_due());
     }
 
@@ -2045,9 +2053,6 @@ mod walk_on_spawn_tests {
         let mut w = crossing_world();
         w.npcs.walk_on_spawn_tiles = vec![(11, 12)];
         assert!(!w.walk_on_spawn_due(), "a tile with no spawning record");
-        let mut w = crossing_world();
-        w.npcs.walk_on_last_tile = None;
-        assert!(!w.walk_on_spawn_due(), "the entry's arrival compare");
         let mut w = crossing_world();
         w.clock.game_tick_fired = false;
         assert!(!w.walk_on_spawn_due(), "a vsync that opens no frame");

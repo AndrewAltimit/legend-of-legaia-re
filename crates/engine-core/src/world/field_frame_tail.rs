@@ -221,16 +221,13 @@ impl World {
             anim.resolve_scene_clip(bundle);
         }
         let moves = std::mem::take(&mut self.locomotion.player_move_cues);
+        let word = self.locomotion.player_poke_word.take();
         let mut poked = None;
         if let Some(bundle) = scene_bundle {
             for id in moves {
-                // Moves 1 and 2 are the locomotion walk moves the movement
-                // controller already animates.
-                if id <= 2 {
-                    continue;
-                }
                 if let Some(anim) = self.locomotion.player_anim.as_mut()
-                    && let Some(clip) = FieldClipPlayer::from_record(bundle, id as usize - 1)
+                    && let Some(record) = usize::from(id).checked_sub(1)
+                    && let Some(clip) = FieldClipPlayer::from_record(bundle, record)
                         .filter(|c| c.bone_count() == anim.idle.bone_count())
                 {
                     anim.bind_scripted(u16::from(id) - 1, clip);
@@ -255,7 +252,10 @@ impl World {
                 anim.select_scene_record(Some(record));
             }
             if poked.is_some() || anim.script_pick_due() {
-                self.tick_field_player_anim_scaled(grid);
+                match word.filter(|_| poked.is_some()) {
+                    Some((word, rate)) => self.step_player_poked_scene_clip(grid, word, rate),
+                    None => self.tick_field_player_anim_scaled(grid),
+                }
             }
         }
         // A tick that held for a scene pick whose clip resolves here owes the
@@ -267,6 +267,9 @@ impl World {
             .is_some_and(|a| a.bind_step_due())
         {
             self.tick_field_player_anim_scaled(0);
+        }
+        if let Some(draw) = self.locomotion.player_phase_draw.take() {
+            self.seat_player_clip_phase(draw);
         }
         let drained = std::mem::take(&mut self.npcs.anim_cues);
         let poked = std::mem::take(&mut self.npcs.poked_cues);
@@ -314,7 +317,7 @@ impl World {
                     && self.clock.script_frame_delta() > 0
                     && self.field_npc_clips_advance()
                 {
-                    self.npcs.install_binds.remove(&slot);
+                    self.npcs.prologue_steps.remove(&slot);
                 }
                 self.bind_npc_clip_cursor(slot, base_id, &r.player);
                 let now = self
@@ -468,6 +471,21 @@ impl World {
                 .npc_channel_clip_rate(slot)
                 .unwrap_or(legaia_engine_field::field_anim::CLIP_RATE as i16);
         }
+        // A prologue's op stepped the clip as it bound it, before the scene's
+        // first pass steps it again. A later op's word waits for that pass: a
+        // chest's `22 17` steps its lid and the `4C 35` behind it puts it back
+        // shut. A phase the prologue draws behind the seat replaces the step.
+        if let Some(seat) = self.npcs.prologue_steps.remove(&slot)
+            && seat.clip == anim_id
+        {
+            let mut stepped = cursor;
+            stepped.flags = seat.flags;
+            if live && seat.rate > 0 {
+                stepped.rate = seat.rate;
+            }
+            stepped.tick_scaled(seat.step);
+            cursor.cursor = stepped.cursor;
+        }
         self.npcs.clip_cursors.insert(slot, cursor);
         if live {
             self.npcs.clip_rate_live.insert(slot);
@@ -475,16 +493,6 @@ impl World {
             self.npcs.clip_rate_live.remove(&slot);
         }
         self.seat_npc_phase_draw(slot);
-        // An install slice's op stepped the clip as it bound it, before the
-        // scene's first pass steps it again. A later op's word waits for that
-        // pass: a chest's `22 17` steps its lid and the `4C 35` behind it
-        // puts it back shut.
-        if let Some((id, flags, rate)) = self.npcs.install_binds.remove(&slot)
-            && id == anim_id
-        {
-            let step = u16::from(self.clock.frame_step.max(1));
-            self.tick_npc_clip_slot_under(slot, step, flags, rate);
-        }
     }
 
     /// Op `4C C0` on NPC `slot` (arm `0x801E260C`): when the actor has a
@@ -522,6 +530,46 @@ impl World {
         true
     }
 
+    /// [`Self::randomize_npc_clip_phase`] on the player: `town0d` `P2[32]`
+    /// seats him on scene clip `11` and then runs `CC F8 C0`. A scene clip
+    /// binds in the frame tail, so its phase waits for it there.
+    ///
+    /// PORT: FUN_801DE840 (`4C C0`, the clip-phase randomiser)
+    pub(crate) fn randomize_player_clip_phase(&mut self) -> bool {
+        if self.locomotion.player_clip <= 0 {
+            return false;
+        }
+        let draw = self.next_rand();
+        if self.locomotion.player_move_cues.is_empty()
+            && !self
+                .locomotion
+                .player_anim
+                .as_ref()
+                .is_some_and(|a| a.scene_pick_unbound())
+        {
+            self.seat_player_clip_phase(draw);
+        } else {
+            self.locomotion.player_phase_draw = Some(draw);
+        }
+        true
+    }
+
+    /// Seat the clip the player plays at `(draw % frames) << 4`.
+    fn seat_player_clip_phase(&mut self, draw: u32) {
+        let pose = self
+            .locomotion
+            .player_anim
+            .as_mut()
+            .map(|a| a.seat_phase(draw));
+        if let Some(pose) = pose
+            && let Some(actor) = self
+                .player_actor_slot
+                .and_then(|s| self.actors.get_mut(usize::from(s)))
+        {
+            actor.pose_frame = Some(pose);
+        }
+    }
+
     /// The placement spawner's clip-phase draw (`FUN_8003A1E4`,
     /// `0x8003A404..0x8003A454`): a placement whose header names a move
     /// (`+0x5C > 0`, `anim`) binds the clip (`FUN_800204F8`), draws one
@@ -533,6 +581,35 @@ impl World {
     pub(crate) fn draw_placement_spawn_phase(&mut self, slot: u8, anim: u8) {
         let draw = self.next_rand();
         self.npcs.phase_draws.insert(slot, (draw, anim));
+    }
+
+    /// The clip step a spawn prologue's `4C 51` or `22` takes on the clip it
+    /// names.
+    ///
+    /// The op calls the clip consumer itself (`jal 0x800204F8` at
+    /// `0x801E1A98` / `0x801DEAB4`), which binds and then steps under the control word
+    /// standing at the op, at the frame step the init runs on: the departing
+    /// scene's, since only the pacer writes `DAT_1F800393`. So a villager
+    /// stands one step into his idle while the scene still loads, and the
+    /// first field pass takes the second. The hosts bind the clip after the
+    /// pre-run, so the step waits here for [`Self::bind_npc_clip_cursor`].
+    ///
+    /// REF: FUN_800204F8, FUN_801DE840 (`0x801E1A90..0x801E1A9C`, `0x801DEAA8..0x801DEAB4`)
+    pub(crate) fn note_prologue_seat_step(&mut self, slot: u8, clip: u8, flags: u16, rate: i16) {
+        let playing = self.npcs.clip_cursors.get(&slot).map(|c| c.anim_id);
+        if clip == 0 || playing == Some(clip) || !self.clock.game_tick_live {
+            self.npcs.prologue_steps.remove(&slot);
+            return;
+        }
+        self.npcs.prologue_steps.insert(
+            slot,
+            crate::world::field_npc_state::PrologueSeatStep {
+                clip,
+                flags,
+                rate,
+                step: u16::from(self.clock.frame_step.max(1)),
+            },
+        );
     }
 
     /// A `4C D2` re-seat's header clip on a placement whose cursor is still
@@ -1312,6 +1389,55 @@ mod tests {
         assert!(w.npcs.phase_draws.is_empty(), "the draw is spent");
     }
 
+    /// A spawn prologue's `4C 51` binds and steps its clip inside the field
+    /// init, at the departing scene's frame step, so the hosts' bind lands one
+    /// step in; a clip the prologue did not seat starts at frame `0`, and a
+    /// hold standing at the op keeps the step out.
+    #[test]
+    fn a_prologue_seat_steps_its_clip_during_the_init() {
+        let scene =
+            legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 20), (10, 20), (10, 20)]);
+        let player = FieldClipPlayer::from_record(&scene, 2).unwrap();
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.clock.game_tick_live = true;
+        w.clock.frame_step = 3;
+        w.note_prologue_seat_step(4, 3, 0, 0);
+        w.note_prologue_seat_step(5, 2, 0, 0);
+        w.note_prologue_seat_step(6, 3, legaia_engine_vm::actor_tick::CLIP_HOLD, 0);
+        for slot in [4, 5, 6] {
+            w.bind_npc_clip_cursor(slot, 3, &player);
+        }
+        let step = player.step() as i16;
+        assert_eq!(w.npcs.clip_cursors[&4].cursor, 3 * step);
+        assert_eq!(w.npcs.clip_cursors[&5].cursor, 0);
+        assert_eq!(w.npcs.clip_cursors[&6].cursor, 0);
+        assert!(w.npcs.prologue_steps.is_empty());
+    }
+
+    /// A prologue's `22` ends in the same consumer call as its `4C 51`
+    /// (`0x801DEAB4`), so its clip lands one step in as well; outside the
+    /// pre-run the op leaves nothing behind.
+    #[test]
+    fn a_prologue_move_steps_its_clip_during_the_init() {
+        use legaia_engine_vm::field::{FieldActorHost, FieldCtx};
+        let scene = legaia_engine_field::field_anim::synth_anm_bundle(&[(10, 20); 3]);
+        let player = FieldClipPlayer::from_record(&scene, 2).unwrap();
+        for prerun in [true, false] {
+            let mut w = World::new();
+            w.mode = SceneMode::Field;
+            w.clock.game_tick_live = true;
+            w.clock.frame_step = 2;
+            w.field_vm.entry_prerun = prerun;
+            w.field_vm.executing_channel = Some(4);
+            let mut ctx = FieldCtx::default();
+            crate::world::FieldHostImpl { world: &mut w }.exec_move(&mut ctx, 3);
+            w.bind_npc_clip_cursor(4, 3, &player);
+            let steps = if prerun { 2 } else { 0 };
+            assert_eq!(w.npcs.clip_cursors[&4].cursor, steps * player.step() as i16);
+        }
+    }
+
     /// Op `4C 51` restarts the clip it names even when that clip is already
     /// playing (`+0x5E = -2` ahead of the consumer, `0x801E1A90`), and the
     /// spawner's waiting draw goes with it: a prologue-seated villager starts
@@ -1526,12 +1652,13 @@ mod tests {
         let mut w = World::new();
         w.mode = SceneMode::Field;
         w.clock.frame_step = 2;
-        w.npcs.install_binds.insert(3, (2, 0, 0));
+        w.clock.game_tick_live = true;
+        w.note_prologue_seat_step(3, 2, 0, 0);
         w.bind_npc_clip_cursor(3, 2, &player);
         w.bind_npc_clip_cursor(4, 2, &player);
         assert_eq!(w.npcs.clip_cursors[&3].cursor, 2 * player.step() as i16);
         assert_eq!(w.npcs.clip_cursors[&4].cursor, 0);
-        assert!(w.npcs.install_binds.is_empty(), "the bind spends the mark");
+        assert!(w.npcs.prologue_steps.is_empty(), "the bind spends the mark");
     }
 
     /// A script's poke of a host-bound clip takes two steps at the drain (the

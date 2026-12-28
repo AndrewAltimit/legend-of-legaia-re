@@ -182,6 +182,19 @@ impl World {
         !self.stepping_talk_or_prop()
     }
 
+    /// Take whether the scene change just posted waits a frame before its
+    /// streaming actor first ticks. The packet links the actor at the tail of
+    /// list `0`, so it follows
+    /// [`Self::appended_actor_ticks_this_walk`]. `vozz` `P1[7]`, the touch of
+    /// the Genesis Tree, sends its `3F` from list `2`; `dream` flat `17` sends
+    /// it in the slice that follows its spawn by flat `16`. Per-vsync lists of
+    /// both hold the actor in state `0` for a whole frame, and the chunk read
+    /// starts a frame later than behind a record with nodes after it.
+    // REF: FUN_8001FD44, FUN_80020DE0, FUN_8002519C, FUN_80021934
+    pub fn take_scene_packet_waits_a_walk(&mut self) -> bool {
+        std::mem::take(&mut self.field_vm.scene_packet_waits_a_walk)
+    }
+
     /// Whether a node other than a live camera mover or another record is
     /// linked on list `0` behind the record contexts.
     fn node_linked_behind_records(&self) -> bool {
@@ -1051,6 +1064,36 @@ mod tests {
             w.field_vm.first_slice_stepping = first;
             assert_eq!(w.record_spawn_waits_a_walk(), waits);
         }
+    }
+
+    /// A scene change's streaming actor is linked at the tail of list `0`:
+    /// sent from a talk or by the last record it waits for the next walk,
+    /// sent with a node behind the record it ticks on this one.
+    #[test]
+    fn a_scene_change_from_the_walks_end_waits_for_the_next_walk() {
+        use legaia_engine_vm::field::FieldSceneHost;
+        let sent = |setup: fn(&mut World)| {
+            let mut w = World::default();
+            setup(&mut w);
+            crate::world::FieldHostImpl { world: &mut w }.scene_transition_named("map01", 1, 1, 0);
+            let first = w.take_scene_packet_waits_a_walk();
+            (first, w.take_scene_packet_waits_a_walk())
+        };
+        assert_eq!(sent(|w| w.dialog.stepping_prop = true), (true, false));
+        assert_eq!(
+            sent(|w| {
+                w.field_vm.in_spawned_record_slice = true;
+                w.field_vm.first_slice_stepping = true;
+            }),
+            (true, false)
+        );
+        assert_eq!(
+            sent(|w| {
+                w.field_vm.in_spawned_record_slice = true;
+                w.field_vm.dead_pool_slices = 1;
+            }),
+            (false, false)
+        );
     }
 
     /// A fresh glide armed on a step-`4` frame and run on at `3`: its count

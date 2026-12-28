@@ -69,6 +69,8 @@ impl<'a> FieldSceneHost for FieldHostImpl<'a> {
         // compass selector the seat applies on the far side.
         self.world.pending_named_scene_transition =
             Some((scene.to_string(), entry_x, entry_z, dir));
+        self.world.field_vm.scene_packet_waits_a_walk =
+            !self.world.appended_actor_ticks_this_walk();
     }
 
     // Field-VM op `4C E9` (`0x801E34C0..0x801E34C8`): `_DAT_8007B9C4 = 0`,

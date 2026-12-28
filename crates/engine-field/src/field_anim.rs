@@ -570,6 +570,11 @@ pub struct FieldPlayerAnim {
     owed: u16,
     /// Whether the last tick re-emitted [`Self::last_pose`].
     holding: bool,
+    /// Whether the last pick was clip `0` ([`Self::set_stopped`]).
+    stopped: bool,
+    /// Whether the motion-derived walk is covering the idle pick, whose
+    /// cursor runs on underneath.
+    idle_under_walk: bool,
     /// The player's clip rate `actor+0x6A` the picked clip steps at: the
     /// pad step's `8` ([`CLIP_RATE`]), or what a script's `CC F8 41` set.
     clip_rate: i16,
@@ -596,6 +601,8 @@ impl FieldPlayerAnim {
             scene_wait: 0,
             owed: 0,
             holding: false,
+            stopped: false,
+            idle_under_walk: false,
             clip_rate: CLIP_RATE as i16,
         }
     }
@@ -643,6 +650,23 @@ impl FieldPlayerAnim {
         self.scene_wait = 0;
         self.owed = 0;
         self.holding = false;
+        self.stopped = false;
+        self.idle_under_walk = false;
+    }
+
+    /// End the motion-derived walk: the move behind it is over, and the pick
+    /// owns the body from the next tick.
+    pub fn end_script_walk(&mut self) {
+        self.moved_this_frame = false;
+        self.script_walk_hold = 0;
+    }
+
+    /// Stop or release the body: a pick of clip `0` (`4C 51 .. 00` on the
+    /// player) leaves `+0x5C` at zero, and `FUN_800204F8` returns ahead of the
+    /// bind and the step (`blez a0` at `0x8002052C`), so the pose stands until
+    /// a clip is named.
+    pub fn set_stopped(&mut self, stopped: bool) {
+        self.stopped = stopped;
     }
 
     /// Set the player's clip rate (`actor+0x6A`), which the picked clip -
@@ -671,6 +695,7 @@ impl FieldPlayerAnim {
         self.scene_record = None;
         self.playing_scene = None;
         self.walking = slot == legaia_actor_formats::character_pack::LOCOMOTION_WALK_SLOT;
+        self.idle_under_walk = false;
         self.last_pose = Some(pose.clone());
         Some(pose)
     }
@@ -817,6 +842,33 @@ impl FieldPlayerAnim {
         })
     }
 
+    /// Seat the clip playing now at frame `draw % frames` (op `4C C0`'s
+    /// `(rand() % frames) << 4` into `+0x68`) and return that pose.
+    pub fn seat_phase(&mut self, draw: u32) -> PoseFrame {
+        let playing_scene = self.playing_scene;
+        let clip = if let Some((_, clip)) = self
+            .scene_clip
+            .as_mut()
+            .filter(|(r, _)| playing_scene == Some(*r))
+        {
+            clip
+        } else if let Some(clip) = self
+            .playing_slot
+            .and_then(|s| self.bank.get_mut(s))
+            .and_then(Option::as_mut)
+        {
+            clip
+        } else if self.walking {
+            &mut self.walk
+        } else {
+            &mut self.idle
+        };
+        clip.set_cursor((draw % (clip.frame_count() as u32).max(1)) << 4, false);
+        let pose = clip.current_pose();
+        self.last_pose = Some(pose.clone());
+        pose
+    }
+
     /// The locomotion clip playing now: the scene pick, the party-bank slot,
     /// else the motion pair's.
     fn active_clip(&self) -> &FieldClipPlayer {
@@ -890,6 +942,13 @@ impl FieldPlayerAnim {
                 .is_some_and(|r| self.scene_clip.as_ref().is_some_and(|(c, _)| *c == r))
     }
 
+    /// Whether the pick is a scene clip that does not play yet: the host's
+    /// frame tail binds it.
+    pub fn scene_pick_unbound(&self) -> bool {
+        self.scene_record
+            .is_some_and(|r| self.playing_scene != Some(r))
+    }
+
     /// Whether a script picked a scene clip after this frame's tick ran (a
     /// seat or a poke writing the player's `+0x5C`) whose clip is resolved
     /// but not yet bound: retail's op binds and steps it in the same frame
@@ -916,18 +975,36 @@ impl FieldPlayerAnim {
     ///
     /// REF: FUN_800204F8
     pub fn tick_scaled(&mut self, flags: u16, scale: u16) -> (PoseFrame, u16) {
+        if self.stopped
+            && let Some(pose) = self.last_pose.clone()
+        {
+            self.owed = 0;
+            self.moved_this_frame = false;
+            self.pad_drove_this_frame = false;
+            return (pose, flags);
+        }
         let scale = scale.saturating_add(std::mem::take(&mut self.owed));
         if scale == 0
             && let Some(pose) = self.last_pose.clone()
         {
             // A pick made between two frames binds on the next one; until
             // then the body holds the pose it had.
-            if self
-                .scene_record
-                .is_some_and(|r| self.playing_scene != Some(r))
-            {
+            if self.scene_pick_unbound() {
                 self.holding = true;
             }
+            return (pose, flags);
+        }
+        if scale == 0 {
+            // Clips installed between two game frames: the body stands on
+            // the pick's first frame, and the next game frame's tick binds
+            // it and takes the first step.
+            let clip = self
+                .retail_slot
+                .and_then(|s| self.bank.get(s))
+                .and_then(Option::as_ref)
+                .unwrap_or(&self.idle);
+            let pose = clip.pose_at(0, 0);
+            self.last_pose = Some(pose.clone());
             return (pose, flags);
         }
         let scale = scale.max(1);
@@ -997,6 +1074,7 @@ impl FieldPlayerAnim {
             return clip.tick_with(scale, flags);
         }
         if self.playing_scene.take().is_some() {
+            self.idle_under_walk = false;
             // Leaving the scene clip: the next pick restarts from frame 0.
             self.idle.rewind();
             self.walk.rewind();
@@ -1010,8 +1088,25 @@ impl FieldPlayerAnim {
             .filter(|&s| {
                 !script_walking || s != legaia_actor_formats::character_pack::LOCOMOTION_IDLE_SLOT
             });
+        // The pick the walk is played over runs on underneath: retail never
+        // left it, so the body comes back to it where it stands by then.
+        let idle = legaia_actor_formats::character_pack::LOCOMOTION_IDLE_SLOT;
+        if slot.is_none()
+            && script_walking
+            && self.retail_slot == Some(idle)
+            && (self.playing_slot == Some(idle) || self.idle_under_walk)
+            && let Some(clip) = self.bank.get_mut(idle).and_then(Option::as_mut)
+        {
+            clip.set_rate(self.clip_rate);
+            clip.advance_with(scale, flags);
+            self.idle_under_walk = true;
+        }
+        let under = std::mem::take(&mut self.idle_under_walk);
+        if slot.is_none() {
+            self.idle_under_walk = under;
+        }
         if let Some(slot) = slot {
-            let rewind = self.playing_slot != Some(slot);
+            let rewind = self.playing_slot != Some(slot) && !(under && slot == idle);
             self.playing_slot = Some(slot);
             self.walking = slot == legaia_actor_formats::character_pack::LOCOMOTION_WALK_SLOT;
             let clip = self.bank[slot].as_mut().expect("has_bank_slot");

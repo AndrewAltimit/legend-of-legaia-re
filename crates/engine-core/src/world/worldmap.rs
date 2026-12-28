@@ -728,7 +728,11 @@ impl World {
         }
         // A committed fight holds the player from the rolling step on, as
         // retail's trigger raises the engaged bit (`0x801DA2C0..0x801DA2D8`).
-        if self.actors[slot].move_state.flags & 0x0008_0000 != 0 || self.encounter_owns_player() {
+        // A cutscene record that engages him holds him the same way
+        // (`Self::field_player_movement_locked`): without it the released pad
+        // stored the idle over the walk `map01` `P2[40]` had named, and the
+        // figure of the epilogue slid across the map standing.
+        if self.field_player_movement_locked() || self.encounter_owns_player() {
             return;
         }
         // Free from here on: the clamp comes off his clip word ahead of the

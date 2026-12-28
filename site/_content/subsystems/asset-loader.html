@@ -224,6 +224,7 @@
 
   <h3 id="drive-word">Voice lines and departures</h3>
   <p>State 0 of the transition actor waits while the CD drive is busy with a voice clip, and it restarts its 70-frame count on every frame it waits. A door taken while a voice line is being read therefore completes 70 frames after the line ends. The drive-state word and its writers are on <a href="asset-loader-internals.html#drive-word">asset loader internals</a>.</p>
+  <p>The actor&rsquo;s first tick depends on who sent the scene change. It joins the end of the actor list, so a record with other actors behind it sees it run in the same frame. A talk, a touched object, or a record that stands last on the list sees it run one frame later, which makes the departure two or three vsyncs longer.</p>
 
   <details class="disclosure">
     <summary>Scene change in the port</summary>

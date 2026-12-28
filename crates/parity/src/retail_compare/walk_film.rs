@@ -1163,6 +1163,7 @@ impl WalkFilm {
                 // (`World::retail_frame_pad`) runs as it does in play.
                 session.host.world.set_pad(pad);
                 session.tick()?;
+                legaia_engine_session::scene_actors::follow_lead_rig(&mut session.host);
                 // The movie the script started, over on retail's vsync.
                 if session.host.world.active_fmv().is_some() {
                     fmv_from.get_or_insert(t as usize);

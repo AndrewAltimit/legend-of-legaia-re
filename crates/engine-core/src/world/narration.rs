@@ -222,56 +222,6 @@ impl World {
         step.committed
     }
 
-    /// One frame of the modal naming prompt, from a pad **edge** word (bits
-    /// newly pressed this frame, the [`Self::set_pad`] layout).
-    ///
-    /// While the prompt is open the field is frozen (the op-`0x49` gate holds
-    /// the script, and the timeline waits on [`Self::name_entry_active`]), so
-    /// a frame is: route the edge into the entry SM, and advance the frame
-    /// counter the caret blinks off. Returns `true` when the prompt owned the
-    /// frame - the caller then skips the rest of its world tick - and `false`
-    /// when no prompt is open.
-    ///
-    /// This is the one routing every host shares: the native window's
-    /// per-tick arm and [`legaia_engine_scene_host::scene_host::SceneHost`]-driving sessions
-    /// (`BootSession::tick`, and so every headless driver) both call it. The
-    /// browser page runs the same pair on its own two clocks - one edge per
-    /// display frame into [`Self::step_name_entry`], the frame counter per
-    /// sim step.
-    pub fn step_name_entry_frame(&mut self, edge: u16) -> bool {
-        if !self.name_entry_active() {
-            return false;
-        }
-        self.step_name_entry_pad(edge);
-        self.name_entry_display_frames(1);
-        true
-    }
-
-    /// `steps` display frames pass under the naming prompt.
-    ///
-    /// The prompt is not a mode of its own: op `0x49` sub-3 hands off to an
-    /// actor (`func_0x80020de0(0x8007065c, ...)` on the field list), and the
-    /// field frame loop keeps running around it - only the opening's script
-    /// is parked. So the camera mover (`FUN_801DC0BC`) keeps stepping, and the
-    /// 16-frame glide the opening stages one op before the `49 03`
-    /// (`town01` P2[3] `+0x2B1`: pitch `292`, yaw `-510`, eye
-    /// `(-600, 8, 3840)`) lands under the prompt - the shot every retail
-    /// capture of the screen holds, with Vahn standing in the upper left. The
-    /// engine's two glide clocks both run on
-    /// [`legaia_engine_vm::frame_clock::FrameClock::display_frames`], so the prompt advances
-    /// it along with the caret's [`Self::frame`]; the hosts then run their
-    /// camera half as on any frame.
-    // REF: FUN_801DC0BC
-    pub fn name_entry_display_frames(&mut self, steps: u32) {
-        self.frame = self.frame.wrapping_add(u64::from(steps));
-        self.clock.display_frames += u64::from(steps);
-        // Every prompt step is a whole one-vsync frame (the actor holds the
-        // floor at `1`), so each credits the mover's clock too.
-        self.clock.credited_frames += u64::from(steps);
-        let glide = &mut self.camera.state.glide_frames;
-        *glide = (*glide - steps as i32).max(0);
-    }
-
     /// A narration page's text with its name escapes resolved: the
     /// dialog renderer's `0xC1..=0xC7` pairs read the same live tables a
     /// box does ([`Self::dialog_substitutions`]), so Ozma's `vozz` crawl
@@ -879,7 +829,9 @@ impl World {
         // (`0x801F1648..0x801F16A4`), which the plain close's phase 5 does
         // (`0x801ED520`) and the two travel arts' phases never do.
         // REF: FUN_801F159C, FUN_801ED308 (`0x801ED530..0x801ED578`)
-        self.expansion.cutscene.locks_player()
+        // The naming prompt parks the record that opened it, engaged bit up.
+        self.name_entry_active()
+            || self.expansion.cutscene.locks_player()
             || self.pause_session_active()
             || self.scene_transition_hold.is_some()
             || self.pending_named_scene_transition.is_some()
@@ -1870,6 +1822,10 @@ impl World {
                 } else {
                     panel.advance_page();
                 }
+                // The turn walks the talker's cursor past the page it leaves, as
+                // the last page's press does, so it restarts the hold too.
+                // REF: FUN_80039B7C (0x80039C78..0x80039C88)
+                self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                 closed = panel.is_done();
             } else if !panel.opening_call_now() {
                 panel.confirm_while_typing();
@@ -1998,10 +1954,13 @@ impl World {
                 } else {
                     panel.advance_page();
                 }
+                // The turn walks the talker's cursor past the page it leaves, as
+                // the last page's press does, so it restarts the hold too.
+                // REF: FUN_80039B7C (0x80039C78..0x80039C88)
+                self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                 if panel.is_done() {
                     tl.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
-                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                     self.dialog.close_box(&held);
                     tl.held_box = Some(held);
                     tl.dialog = None;

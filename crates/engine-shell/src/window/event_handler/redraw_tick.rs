@@ -594,14 +594,9 @@ impl PlayWindowApp {
                 self.prev_pad = self.pad;
                 return false;
             }
-            TickOwner::NameEntry(_) => {
-                // The session routed the prompt's cues; the tick's audio frame
-                // sounds them, as it does on any field frame.
-                self.tick_sfx();
-                self.tick_field_party_hud();
-                self.prev_pad = self.pad;
-                return false;
-            }
+            // The prompt took the tick's edge; the field's frame runs on
+            // around it, on a neutral pad.
+            TickOwner::NameEntry(_) => {}
             TickOwner::PrologueSkip(target) => {
                 match self.session.enter_field_live(target, &self.field_live_opts) {
                     Ok(mode) => {
@@ -664,8 +659,11 @@ impl PlayWindowApp {
         // pumped the pad for the screen's cursor auto-repeat, and a second
         // pump here (on a neutral word) would clear it. The published pad
         // stays where the field's last tick left it, as on the page.
-        if !field_suspended {
-            self.session.host.world.set_pad(field_pad);
+        match owner {
+            _ if field_suspended => {}
+            // The prompt's claim has pumped too; its field stands neutral.
+            TickOwner::NameEntry(_) => self.session.host.world.rest_field_pad(),
+            _ => self.session.host.world.set_pad(field_pad),
         }
         if field_suspended {
             // A shop / prize exchange: the field is frozen, tail included -
@@ -692,7 +690,13 @@ impl PlayWindowApp {
             }
             return false;
         }
-        self.tick_field_tail(pressed_edge);
+        // The prompt has spent its tick's edge.
+        let tail_edge = if matches!(owner, TickOwner::NameEntry(_)) {
+            0
+        } else {
+            pressed_edge
+        };
+        self.tick_field_tail(tail_edge);
         true
     }
 

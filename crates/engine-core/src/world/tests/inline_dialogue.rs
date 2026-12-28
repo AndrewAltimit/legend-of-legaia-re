@@ -1179,3 +1179,38 @@ fn an_op_on_the_talker_waits_for_the_players_turn() {
     // Six visits spend the budget; the landing's own pass still holds.
     assert_eq!(frames_to_box(&[0xAC, 0x0C, 0x07]), 6);
 }
+
+/// Every press the pager takes stores the `0x20` text-touch hold, the page
+/// turn in the middle of a text as well as the press that closes it
+/// (`FUN_80039B7C`, `0x80039C78..0x80039C88`).
+#[test]
+fn a_page_turn_restarts_the_touch_hold() {
+    use legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+    let mut world = World::new();
+    let mut text = Vec::new();
+    for page in 0..3u8 {
+        text.extend_from_slice(&[0x1F, b'a' + page, 0x00, 0x24]);
+    }
+    text.extend_from_slice(&[0x1F, b'z', 0x00]);
+    world.start_inline_dialogue(text);
+    let mut turns = 0;
+    for _ in 0..400 {
+        if world.dialog.inline.is_none() {
+            break;
+        }
+        let press = prompt_waits(&world);
+        world.dialog.touch_hold = 0;
+        world.step_inline_dialogue(press, false, false);
+        if press {
+            assert_eq!(world.dialog.touch_hold, TEXT_TOUCH_HOLD);
+            turns += u32::from(
+                world
+                    .dialog
+                    .inline
+                    .as_ref()
+                    .is_some_and(|d| d.panel.is_some()),
+            );
+        }
+    }
+    assert!(turns > 0, "the text never turned a page");
+}

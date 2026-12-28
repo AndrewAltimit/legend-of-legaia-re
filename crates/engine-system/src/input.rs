@@ -373,6 +373,14 @@ impl InputState {
         self.record_screen_held(mask);
     }
 
+    /// Publish a pad mask on a tick [`Self::pump_held`] has already pumped:
+    /// the field running on around a prompt that took the pad. The pump
+    /// keeps the button really held, so the prompt's cursor goes on
+    /// repeating.
+    pub fn publish_pumped(&mut self, mask: u16) {
+        self.publish_pad(mask);
+    }
+
     /// Replace the pad mask. The previous frame's mask is rotated into
     /// `pad_prev` so edge queries reflect the transition between the last
     /// and current call.

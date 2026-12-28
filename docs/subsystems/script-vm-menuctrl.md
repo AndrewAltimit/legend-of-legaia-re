@@ -706,7 +706,8 @@ On the disc a `CC <t> 51 .. <move>` placement is followed by `CC <t> C0`. `town0
 placements and the player, so that the villagers do not play their loops in step. In the
 port the clip binds when the cue queue is processed and not inside the op. The port
 therefore draws the random number at the op and applies it when the clip binds
-(`World::randomize_npc_clip_phase`).
+(`World::randomize_npc_clip_phase`, and `World::randomize_player_clip_phase` for the
+player).
 
 ### 0x4C nibble 0xD0..0xDF - party state + inverted-Y mirror cluster
 

@@ -677,7 +677,7 @@ impl World {
                 self.draw_placement_spawn_phases(&man_file, &man);
             }
         }
-        self.npcs.install_binds.clear();
+        self.npcs.prologue_steps.clear();
         self.field_vm.entry_prerun = true;
         self.step_field_channel_prologues(None);
         self.field_vm.entry_prerun = false;
@@ -1332,6 +1332,7 @@ impl World {
         self.npcs.clip_tick_undo.clear();
         self.npcs.clip_cursors.clear();
         self.npcs.phase_draws.clear();
+        self.npcs.prologue_steps.clear();
         self.npcs.faces.clear();
         self.npcs.face_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();
         self.npcs.clip_rate_live.clear();

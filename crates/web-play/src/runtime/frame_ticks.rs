@@ -193,14 +193,14 @@ impl LegaiaRuntime {
                     r.ticks = steps;
                     break;
                 }
+                // The prompt took the tick's edge; the field's frame runs on
+                // around it, on a neutral pad, as in the window.
                 TickOwner::NameEntry(committed) => {
                     r.name_committed |= committed;
                     edge = 0;
-                    // The prompt's cues, routed by the session, sound on the
-                    // tick's audio frame, as in the window's arm.
-                    self.tick_sfx();
-                    self.tick_field_party_hud();
-                    continue;
+                    if let Some(h) = self.scene_host.host_mut() {
+                        h.world.rest_field_pad();
+                    }
                 }
                 TickOwner::PrologueSkip(target) => {
                     self.enter_field_core(target, false)?;

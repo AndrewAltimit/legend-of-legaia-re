@@ -147,11 +147,10 @@ question were asked once per redraw with the frame's tick count, the whole batch
 run under the mode that the last tick left, and the redraw that enters a battle would
 drop its field ticks. A host's draw pass only reads the playheads.
 
-`pass_name_entry_frames` runs the camera's half once per sim step under the naming
-prompt. The name-entry actor keeps the frame-step floor at `1` while it is up
-(`FUN_801F03F0`), so a retail frame there is one vsync, and the field frame around the
-prompt steps the camera mover once per vsync. Stepping it once per display frame would
-skip a 30 Hz frame's second step and move the shake stream's draws.
+The field ticks once per sim step under the naming prompt. The name-entry actor keeps
+the frame-step floor at `1` while it is up (`FUN_801F03F0`), so a retail frame there is
+one vsync, and the villagers, the player's idle and the camera mover all take one step a
+vsync. Both hosts tick the field with the pad at rest (`World::rest_field_pad`).
 
 ### The field tick's order on each host
 

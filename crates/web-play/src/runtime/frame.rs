@@ -33,13 +33,6 @@ impl LegaiaRuntime {
             self.world.tick();
             return Ok(String::new());
         };
-        // The naming prompt is modal: the field is frozen under it, and the
-        // page's overlay steps it (`play_name_entry`). A catch-up tick that
-        // lands while it is up runs nothing, so no stray pad edge reaches
-        // the prompt through the session's own name-entry arm.
-        if session.host.world.name_entry_active() {
-            return Ok(String::new());
-        }
         // A movie owns the frame. The native window freezes every world tick
         // under one (`run_ticks = 0` while its decoder handle is live), and so
         // does this host: under a movie the session does not tick. The FMV

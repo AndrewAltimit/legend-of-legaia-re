@@ -468,6 +468,7 @@ impl FieldHostImpl<'_> {
         // only adds `+0x40`).
         // REF: FUN_80017EC8
         if is_player {
+            self.world.settle_player_motion();
             self.world.recentre_field_window(
                 (i32::from(world_x) - 0x40) >> 7,
                 (i32::from(world_z) - 0x40) >> 7,
@@ -511,10 +512,9 @@ impl FieldHostImpl<'_> {
             self.restart_run_clip(ctx, slot, move_id, true);
             self.world.seat_npc_run_anim(slot, move_id);
             if self.world.field_vm.entry_prerun && !self.world.field_vm.respawn_rerun {
+                // The arm's own consumer call (`0x801DEAB4`).
                 self.world
-                    .npcs
-                    .install_binds
-                    .insert(slot, (move_id, ctx.local_flags, ctx.field_6a));
+                    .note_prologue_seat_step(slot, move_id, ctx.local_flags, ctx.field_6a);
             }
             if move_id != 0 {
                 self.world
@@ -676,10 +676,12 @@ impl FieldHostImpl<'_> {
                     self.bind_run_clip(ctx, slot, move_id);
                 } else {
                     self.restart_run_clip(ctx, slot, move_id, false);
-                    self.world
-                        .npcs
-                        .install_binds
-                        .insert(slot, (move_id, ctx.local_flags, ctx.field_6a));
+                    self.world.note_prologue_seat_step(
+                        slot,
+                        move_id,
+                        ctx.local_flags,
+                        ctx.field_6a,
+                    );
                     if move_id == 0 {
                         self.world.stop_npc_move(slot);
                     }
@@ -804,6 +806,7 @@ impl FieldHostImpl<'_> {
                     actor.move_state.render_26 = heading;
                 }
             }
+            self.world.settle_player_motion();
             // The same re-centre the `0x23` player arm makes, from the `4C 51`
             // player arm: `FUN_80017EC8(op[1] & 0x7F, op[2] & 0x7F, ..)` at
             // `0x801E1A58`.

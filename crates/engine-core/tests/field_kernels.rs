@@ -20,12 +20,13 @@ fn world_tick_drives_walk_idle_switch_into_pose_frame() {
     idle.set_step(16);
     walk.set_step(16);
     w.set_field_player_anim(Some(FieldPlayerAnim::new(idle, walk)));
-    // Standing frame: idle clip pose lands in the player's pose_frame, drawn
-    // after the tick's step (retail's `FUN_800204F8` steps before the draw).
+    // The first vsync falls between two game frames, so the clip has not
+    // stepped yet (`FUN_800204F8` runs once a game frame): the body stands on
+    // the idle's first frame.
     w.set_pad(0);
     let _ = w.tick();
     let pose = w.actors[0].pose_frame.clone().expect("idle pose set");
-    assert_eq!(pose.bone_outputs[0].0[0], 110, "idle record tag, frame 1");
+    assert_eq!(pose.bone_outputs[0].0[0], 100, "idle record tag, frame 0");
     assert!(!w.locomotion.player_anim.as_ref().unwrap().walking);
     // Held direction: locomotion flags the move, the walk clip plays.
     w.set_pad(legaia_engine_system::input::PadButton::Up.mask());
