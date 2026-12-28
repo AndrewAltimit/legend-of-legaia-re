@@ -287,11 +287,14 @@ impl SceneHost {
         // A capture's frame-time ring is that scene's load history.
         self.world.clock.clear_frame_cost();
         self.world.clock.carried_frame_step = None;
-        self.world.clock.frame_step = if legaia_engine_scene::scene::is_world_map_scene(name) {
+        // The step word crosses the load, onto the overworld as well: a film of
+        // `vozz` to `map01` opens on `2`, one of `map03` to `station3` on `3`.
+        let unknown = if legaia_engine_scene::scene::is_world_map_scene(name) {
             WORLD_MAP_MEASURED_FRAME_STEP
         } else {
-            carried.unwrap_or(2).clamp(2, 4)
+            2
         };
+        self.world.clock.frame_step = carried.unwrap_or(unknown).clamp(2, 4);
         let (record_bytes, stager_entry_bytes): (Vec<u8>, Vec<u8>) = {
             let scene = self
                 .scene
