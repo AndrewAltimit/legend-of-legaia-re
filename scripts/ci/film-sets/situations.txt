@@ -1,0 +1,40 @@
+# Battle situations no other set shows: a cast in a full party, a target that falls, two actions in a row, a
+# status on the actor, a run. `scripts/ci/capture-coverage.py` lists which of them have no film.
+freed_l5_vs_barra_slippery --spell 0x8A --state battle_rugi_barra_strike --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/freed_l5_vs_barra_slippery/retail
+swordie_l7_vs_twin_tomb_mushrin --spell 0x88 --state battle_vozz_party_vahn_2143_vs_52_23_23 --caster 255 --target 4 --learned 7 --frames 9000 --retail-from captures/film-retail/uncovered-battle/swordie_l7_vs_twin_tomb_mushrin/retail
+gola_l3_vs_warman_mush --spell 0x8C --state battle_tunnelb_party_vahn_3412_vs_113_24_24 --caster 255 --target 9 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/gola_l3_vs_warman_mush/retail
+orb_l5_wounded_party --spell 0x89 --state battle_retona_mushura_strike --caster 255 --target 8 --learned 5 --party-hp 700 --frames 9000 --retail-from captures/film-retail/uncovered-battle/orb_l5_wounded_party/retail
+gizam_fells_all_three --spell 0x84 --state battle_jou_zenoir_v3_strike --caster 255 --target 9 --learned 9 --monster-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/gizam_fells_all_three/retail
+mushura_l7_vs_gimard_theeder --spell 0x8D --state battle_bylon_gimard_v2_strike --caster 255 --target 3 --learned 7 --frames 9000 --retail-from captures/film-retail/uncovered-battle/mushura_l7_vs_gimard_theeder/retail
+kemaro_l7_vs_wolf --spell 0x90 --state battle_doman_killer_wolf_strike --caster 255 --target 4 --learned 7 --frames 9000 --retail-from captures/film-retail/uncovered-battle/kemaro_l7_vs_wolf/retail
+nova_l5_vs_warhalf --spell 0x8B --state battle_korb2_warhalf_strike --caster 255 --target 3 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/nova_l5_vs_warhalf/retail
+barra_l5_vs_spikefish --spell 0x8F --state battle_tower_swordie_strike --caster 255 --target 4 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/barra_l5_vs_spikefish/retail
+spoon_l5_full_party --spell 0x91 --state battle_taiku_mushura_v2_strike --caster 255 --target 8 --learned 5 --party-hp 700 --frames 9000 --retail-from captures/film-retail/uncovered-battle/spoon_l5_full_party/retail
+slippery_l7_vs_lucifer --spell 0x92 --state battle_nilboa_lucifer_strike --caster 255 --target 9 --learned 7 --frames 9000 --retail-from captures/film-retail/uncovered-battle/slippery_l7_vs_lucifer/retail
+puera_l7_vs_puera --spell 0x94 --state battle_taiku_puera_strike --caster 255 --target 9 --learned 7 --frames 9000 --retail-from captures/film-retail/uncovered-battle/puera_l7_vs_puera/retail
+gilium_l3_vs_iota --spell 0x95 --state battle_deroa_iota_v2_strike --caster 255 --target 9 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/gilium_l3_vs_iota/retail
+vera_on_one_wounded_ally --spell 0x83 --state battle_retona_lip_king_strike --caster 255 --target 1 --learned 3 --party-hp 500 --frames 9000 --retail-from captures/film-retail/uncovered-battle/vera_on_one_wounded_ally/retail
+aluru_vs_kabuki_rat --spell 0x8E --state battle_geremi_party_noa_1243_vs_107_67_m107 --caster 255 --target 3 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/aluru_vs_kabuki_rat/retail
+nighto_vs_ostrich --spell 0x85 --state battle_map01_party_vahn_2143_vs_43_37 --caster 255 --target 4 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/nighto_vs_ostrich/retail
+zenoir_fells_one_of_two --spell 0x86 --state battle_garmel_party_noa_1243_vs_64_55 --caster 255 --target 3 --learned 3 --monster-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/zenoir_fells_one_of_two/retail
+gimard_vs_gimard --spell 0x81 --state battle_garmel_party_noa_lizard_tail_open --caster 255 --target 3 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/gimard_vs_gimard/retail
+iota_l5_vs_wolves --spell 0x93 --state battle_map02_wolf_strike --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/iota_l5_vs_wolves/retail
+viguro_vs_mushrin --spell 0x87 --state battle_vozz_approach_m023_07 --caster 255 --target 9 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/viguro_vs_mushrin/retail
+theeder_vs_nova --spell 0x82 --state dohaty_nova_v2_pre_scythe_wind --caster 255 --target 4 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/theeder_vs_nova/retail
+toxic_gala_antidote --item 0x7E --state battle_menu_rugi_barra_retail --caster 0 --target 2 --frames 9000 --retail-from captures/film-retail/uncovered-battle/toxic_gala_antidote/retail
+bloom_with_gala_down --item 0x7A --state battle_jou_party_vahn_2143_vs_158_158_158 --caster 1 --target 8 --party-hp 900 --frames 9000 --retail-from captures/film-retail/uncovered-battle/bloom_with_gala_down/retail
+phoenix_on_gala --item 0x80 --state battle_jou_party_vahn_2143_vs_158_158_158 --caster 1 --target 2 --frames 9000 --retail-from captures/film-retail/uncovered-battle/phoenix_on_gala/retail
+palma_with_gala_down --spell 0x9A --state battle_jou_party_vahn_3412_vs_161_161_161 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/palma_with_gala_down/retail
+cursed_spirit --spirit --state battle_kor_approach_m120_080808 --caster 1 --target 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/cursed_spirit/retail
+spirit_with_gala_down --spirit --state battle_jou_party_vahn_2143_vs_158_158_158 --caster 1 --target 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/spirit_with_gala_down/retail
+rogue_wind_fells_party --spell 0xB0 --state rugi_rogue_pre_rogue_wind --caster 3 --target 8 --party-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/rogue_wind_fells_party/retail
+multi_cutter_fells_party --spell 0x65 --state noaru_barra_v2_pre_multi_cutter --caster 3 --target 8 --party-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/multi_cutter_fells_party/retail
+rolling_flare_fells_gala --spell 0x5A --state dohaty_gola_gola_pre_rolling_flare --caster 3 --target 2 --party-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/rolling_flare_fells_gala/retail
+zenoir_on_asleep_rat --spell 0x86 --state battle_retona_hells_rat_steal_mid_cast --caster 255 --target 3 --learned 3 --frames 9000 --retail-from captures/film-retail/uncovered-battle/zenoir_on_asleep_rat/retail
+meta_full_party --spell 0x99 --state battle_vozz_party_vahn_2143_vs_52_23_23 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/meta_full_party/retail
+terra_full_party --spell 0x9D --state battle_conc_party_noa_1243_vs_145_145_m145 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/terra_full_party/retail
+ozma_full_party --spell 0x9F --state battle_kor_party_noa_1243_vs_89_114 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/ozma_full_party/retail
+horn_full_party --spell 0x9C --state battle_retona_party_noa_4312_vs_33_68 --caster 255 --target 8 --learned 5 --party-hp 700 --frames 9000 --retail-from captures/film-retail/uncovered-battle/horn_full_party/retail
+mule_fells_both --spell 0x9B --state battle_dohaty_party_noa_4312_vs_80_101 --caster 255 --target 9 --learned 5 --monster-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/mule_fells_both/retail
+jedo_fells_two --spell 0x9E --state battle_garmel_party_noa_1243_vs_29_49 --caster 255 --target 9 --learned 5 --monster-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/jedo_fells_two/retail
+slippery_kills_first --spell 0x92 --state battle_rugi_party_noa_1243_vs_148_150_150 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/slippery_kills_first/retail

@@ -66,6 +66,8 @@ or its frame is a fade.
 | side effects | the nineteen Seru casts of `0x81..=0x95` less `0x85` and `0x8E`, each at the magic levels `3`, `5`, `7` and `9` its side effect steps at | films only: the film's `--learned` level reaches the step |
 | monster deaths | every monster a formation of the disc seats | films only: the monster's HP reaches `0` in the recording's `meta.csv` |
 | status effects | the ailment bits a retail writer sets in a battle actor's `+0x16E` | films only: a living seat holds the bit in the recording's state or cast-begin RAM |
+| battle situations | pairs of an action kind (party attack, cast, item, Spirit turn, enemy attack, enemy cast) and a situation that can occur with it, from `SITUATIONS` in [`film_situations.py`](../../scripts/ci/film_situations.py) | films only: the recording's `meta.csv`, `seats.csv` and RAM show the situation, for example a target that falls, a party member who is down, a status on the actor or a blocked hit |
+| player casts with three members standing | the player casts above | films only: the cast is played with all three party members standing |
 | cast modules | the slot-B images PROT `0903..=0966` | a cast in progress loads the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
 | cutscenes | every partition-2 record that stages the camera (op `0x45`) over a text or two or more other actors, less those system flag `7` blocks, which every played state holds raised | a field state has the record's context running (`+0x10 & 0x100`) with that flat index at `+0x50` |
