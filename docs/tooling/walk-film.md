@@ -49,7 +49,7 @@ Sections of this page:
 [The field sound ratchet](#the-field-sound-ratchet),
 [Picture films](#picture-films),
 [The rand ratchet](#the-rand-ratchet),
-[NPC talks](#npc-talks),
+[NPC talks](#npc-talks), [people over time](#people-over-time),
 [The frame-cost gates](#the-frame-cost-gates),
 [Findings](#findings).
 
@@ -1501,10 +1501,16 @@ did not take retail's path pose by pose: every seat, heading and animation, in o
 vsyncs. With those two inputs the same, a difference can only come from the port's walk speed, turn
 rate, route or pauses. If the frames around the press differ, a few placements are a step apart.
 
-The score of a talk ends eight vsyncs before its recording does, and a record that acts on that
-vsync can read as a difference. `town0b` 91 is the Genesis Tree's awakening (`P1[55]`): its record
-turns the player to heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in
-retail, with the score closing at `512`.
+The score of a talk ends eight vsyncs before its recording does. A value that only one side takes just
+before that point is read again at the end of the recording, and it counts as equal if both sides have
+it by then. `town0b` 91 is the Genesis Tree's awakening (`P1[55]`): its record turns the player to
+heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in retail, with the score
+closing at `512`.
+
+`son@chitei2_field_card_boot^001a` 20 searches the bag for item `0x9B` (`4C DC`). The search covers
+only the bag window of the current party (`0x8007B5EA`, `FUN_8004313C`). The recorder had replaced the
+party and kept the window of the state it started from, so retail did not find the item in slot `156`
+and the engine does. The recorder now writes the window of the party it installs.
 
 `ropeway_field_route_walk` 66 is the Cursed Book on a second reading (`P1[44]`). Retail's record
 stops at `B7 0F 87 02` (`0x20D`): the op starts a walk of object `15`, that state has no actor `15`,
@@ -1581,6 +1587,40 @@ vsyncs `171` and `201`, at a step of `2` and a cost of about `495`. On the step 
 then runs one frame more than retail. The [pacer columns](#pacer-columns) give the length of each
 frame. `captures/film-retail/npc-blocks-ring/` holds the films that need them, and
 `npc-blocks.py` uses these in place of the older ones.
+
+## People over time
+
+[`npc-idle.py`](../../scripts/ci/npc-idle.py) leaves a town alone for 45 seconds (2700 vsyncs) and
+compares the position, heading and animation of every placement on every vsync. The other placement
+checks compare one instant or the few seconds of a talk.
+
+```bash
+scripts/ci/npc-idle.py --record                     # retail side, only the films the cache lacks
+scripts/ci/npc-idle.py                              # engine side, then the table
+scripts/ci/npc-idle.py --only izumi_hunters_field   # one film
+scripts/ci/npc-idle.py --own-words                  # on the engine's own random words and frame steps
+scripts/ci/npc-idle.py --check                      # against the baseline
+```
+
+`scripts/ci/film-sets/npc-idle.txt` lists the films: the busiest field states by the number of
+placements that a motion stream moves, and one state of every other scene that has any. The retail
+side is `autorun_field_walk_film.lua` without a button press, kept in
+`captures/film-retail/npc-idle/`. The engine's film takes retail's random word and frame step on
+every vsync, so a wanderer makes the same choices on both sides.
+
+A vsync counts as different when retail does not have the engine's pose within four vsyncs of it,
+one game frame at the slowest step. A placement parked off the map at any time is left out, and so
+are placed objects, which the engine's film does not list. `--check` fails when a placement has more
+different vsyncs than its baseline row or is no longer compared.
+
+In `jiji_room_9_4`, placements `15` and `16` take another path from vsync `28`, because of the state
+the film starts from. The scene's particle emitter picks its tiles from the visible-tile window
+(`0x1F8003E8`), and each tile it accepts costs more `rand()` draws ahead of the wanderers' own. In
+that corner of the map the window alternates between `(-9, -5, 9, 12)` and `(-8, -3, 9, 12)`, because
+drawing the map narrows it and the next frame restores it. The state was saved on the narrowed
+values and the engine's film keeps them, while retail's emitter reads the full window: its tile
+`(16, 5)` on vsync `28` follows from the recorded random words with the first window and not with
+the second. The same two placements agree in `jiji_room_41_69`. Grade `capture`.
 
 ## The frame-cost gates
 

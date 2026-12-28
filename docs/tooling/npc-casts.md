@@ -88,7 +88,7 @@ its own side, since the walker's path is random (`geremi` 53 watches 55).
 
 Values are compared exactly. A placement that its own motion stream walks is not compared on position,
 heading or animation, because those follow the random sequence; the [NPC talks](walk-film.md#npc-talks)
-and the walk films cover it. A placement parked off the map is compared on its park position only, and
+and [people over time](walk-film.md#people-over-time) cover it. A placement parked off the map is compared on its park position only, and
 not at all when a motion stream carries it, because it drifts around its park tile. A placement that
 only one side has is reported as `absent`. A hidden one is not
 compared on its tint. The draw-order bit is compared on a drawn placement whose

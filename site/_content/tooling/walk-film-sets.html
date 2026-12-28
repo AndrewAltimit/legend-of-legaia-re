@@ -114,6 +114,19 @@ scripts/ci/npc-talks.py --propose /tmp/talks.json      # a candidate baseline</c
   <p><code>lag</code> counts the vsyncs by which a placement is behind retail on the same path. If a record opens a shop or a coin counter, the recorder and the engine's film both leave it on screen, so the rest of such a talk is not compared.</p>
 </section>
 
+<section class="doc-section" id="people-over-time">
+  <h2>People over time</h2>
+  <p><code>npc-idle.py</code> leaves a town alone for 45 seconds (2700 vsyncs) and compares the position, heading and animation of every placement on every vsync. The other placement checks compare one instant or the few seconds of a talk.</p>
+<pre><code>scripts/ci/npc-idle.py --record                     # retail side, only the films the cache lacks
+scripts/ci/npc-idle.py                              # engine side, then the table
+scripts/ci/npc-idle.py --only izumi_hunters_field   # one film
+scripts/ci/npc-idle.py --own-words                  # on the engine's own random words and frame steps
+scripts/ci/npc-idle.py --check                      # against the baseline</code></pre>
+  <p><code>scripts/ci/film-sets/npc-idle.txt</code> lists the busiest field states and one state of every other scene that has a placement with a motion stream. The engine's film takes retail's random word and frame step on every vsync, so a wanderer makes the same choices on both sides.</p>
+  <p>A vsync counts as different when retail does not have the engine's pose within four vsyncs of it, one game frame at the slowest step. A placement parked off the map at any time is left out, and so are placed objects.</p>
+  <p>In <code>jiji_room_9_4</code>, placements <code>15</code> and <code>16</code> take another path because the state was saved while the map was being drawn, with a narrowed visible-tile window. The particle emitter reads that window and draws random numbers ahead of the wanderers. The same two placements agree in <code>jiji_room_41_69</code>.</p>
+</section>
+
 <section class="doc-section" id="the-frame-cost-gates">
   <h2>The frame-cost gates</h2>
   <p>The <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/engine/field-frame-cost.md#the-field-frame-cost-model" target="_blank" rel="noopener">field frame-cost model</a> is tested on the pacer columns of its own idle films, and <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/field-cost-films.py" target="_blank" rel="noopener"><code>field-cost-films.py</code></a> runs every gate:</p>
