@@ -1,0 +1,53 @@
+# The field-situation film set (scripts/ci/motion-films.py): mechanisms and places of the field that motion.txt
+# and entrances.txt leave out, scored pixel for pixel like them. `field-situations.py` lists what is still in no set.
+# Retail's side is cached under captures/film-retail/field-situations/<name>/.
+#
+#   scripts/ci/motion-films.py --set scripts/ci/film-sets/field-situations.txt \
+#       --baseline scripts/ci/field-situations-baseline.json \
+#       --retail captures/film-retail/field-situations --out target/field-situations --check
+#
+# A `poke` with a heading opens the walk-region box to the whole map in retail's RAM (`00007F7F`); without one the
+# box of the state's room stays. The line format is motion.txt's.
+#
+# Ledges and jumps.
+hop_ledge town01_field_card_boot walk 300 5-200:DOWN poke=20:3904:2496:0:00007F7F
+hop_mountain rikuroa_field_card_walk walk 300 - poke=20:8128:3136:2048:00007F7F
+hop_waterfall deene_field_card_walk walk 300 - poke=20:3904:9792:2048:00007F7F
+hop_flesh jouind_field_card_boot walk 400 - poke=20:5568:8768:2048:00007F7F
+slide_cliff nilboa_field_door_hop walk 400 - poke=20:2240:7360:2048:00007F7F
+climb_wall dohaty_field_card_walk walk 520 - poke=20:14528:13632:2048:00007F7F
+moving_block deroa_field_route_walk walk 520 - poke=20:7488:13248:2048:00007F7F
+# Pads, vortices and doors with a passage of their own.
+warp_pad rugi_field_card_boot walk 420 - poke=20:4416:11712:2048:00007F7F
+warp_vortex rugi_field_card_boot walk 420 - poke=20:4416:12352:2048:00007F7F
+turn_room uru_room_111_14 walk 300 - poke=20:15424:1856:2048:00007F7F
+ice_room nilboa_field_door_hop walk 300 - poke=20:14016:10560:2048:00007F7F
+station_door station_field_door_hop walk 460 - poke=20:15424:15040:2048:00007F7F
+# Lifts.
+lift_doman_up doman_field_card_boot walk 720 - poke=20:5568:10688:2048:00007F7F
+lift_doman_down doman_field_card_boot walk 720 - poke=20:9152:11584:2048:00007F7F
+lift_tower tower_room_arrival walk 460 80-160:UP poke=60:1216:9600:2048:00007F7F
+lift_rapid tower_room_arrival walk 640 80-160:UP poke=60:1856:8960:2048:00007F7F
+lift_kor kor_room_15_51 walk 420 - page=40 poke=20:1856:7104
+lift_ropeway ropeway2_field_door_hop walk 520 - poke=20:960:12352:2048:00007F7F
+# Levers, switches and other things to examine.
+lever_taiku taiku_field_card_walk walk 760 40-43:CROSS page=40 poke=20:12480:2880:2048:00007F7F
+lever_jiji jiji_field_door_hop walk 760 44-47:CROSS page=40 poke=20:10304:4832:2048:00007F7F
+transport_switch chitei2_field_card_boot walk 500 44-47:CROSS page=40 poke=20:2368:2656:2048:00007F7F
+stone_statue stone_field_route_walk walk 500 44-47:CROSS page=40 poke=20:8000:8032:2048:00007F7F
+snowball nilboa_field_door_hop walk 500 44-47:CROSS page=40 poke=20:6080:14304:2048:00007F7F
+spring_heal izumi_arrival_revisit walk 500 44-47:CROSS page=40 poke=20:3392:2400:2048:00007F7F
+night_guard conc_field_card_boot walk 500 - page=40 poke=20:4288:1984:2048:00007F7F
+# A random fight from two overworlds and a mountain, up to the black before it.
+fight_map02 map02_field_door_hop walk 170 5-300:LEFT ram=8007B5FC:2:20
+fight_map03 map03_field_door_hop walk 190 5-300:DOWN ram=8007B5FC:2:20
+fight_mountain rikuroa_field_card_walk walk 150 5-300:DOWN,5-300:LEFT ram=8007B5FC:2:20
+# Places never filmed on foot: ruins, a gate house, a body, night, a town under attack, ice, a casino, a roof.
+walk_ruins uru_field_run walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+walk_gate suimon_field_door_hop walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+walk_flesh jouina_field_door_hop walk 520 5-90:LEFT,100-190:UP,200-300:RIGHT,310-500:DOWN
+walk_night conc3_field_inn_night walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+walk_attack town0b_field_door_hop walk 420 5-90:LEFT,100-190:DOWN,200-300:RIGHT,310-400:DOWN
+walk_ice nilboa_field_door_hop walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+walk_casino koin1_field_route_walk walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN
+walk_roof kor5_field_card_boot walk 420 5-90:LEFT,100-190:UP,200-300:RIGHT,310-400:DOWN

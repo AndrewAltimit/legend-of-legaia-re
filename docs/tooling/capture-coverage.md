@@ -115,6 +115,31 @@ placements and those with a motion stream, the tracks its scripts name, its
 palette fades, morphs, lights and tints, the story flags its spawn sections
 test, and how many settings of those flags the corpus holds.
 
+<a id="field-situations"></a>
+
+### Field situations
+
+A still or a film of a scene says little about its lift or its lever. [`scripts/ci/field-situations.py`](../../scripts/ci/field-situations.py)
+answers for the field's mechanisms what the census answers for battles:
+
+```bash
+scripts/ci/field-situations.py                             # the situations, with the films that show each
+scripts/ci/field-situations.py --ops                       # every field-VM op: sites, scenes, and how many a film runs
+scripts/ci/field-situations.py --records jiji              # one scene's records, run or not
+scripts/ci/field-situations.py --without field-situations  # the same without one set's recordings
+```
+
+It takes every instruction of every scene from `asset field-op-census --sites` and the record cursors (`+0x9E`) that
+the scored recordings log for each placement and event. An instruction counts as run when it lies on the shortest way
+from one logged cursor to the next. A record at rest on its first cursor or behind its `21` yield has run nothing,
+so a screen that opens from that resting place leaves no trace; the list names the film itself for those.
+
+[`film-sets/situations.toml`](../../scripts/ci/film-sets/situations.toml) holds the list: a name, and the records,
+offsets, ops or films that show it. A new mechanism gets a row there before it gets a film.
+[`film-sets/field-situations.txt`](../../scripts/ci/film-sets/field-situations.txt) is the set that films them, scored by
+[`motion-films.py`](walk-film.md) like the walking films. Most of its films start with the player put beside the
+mechanism (`poke`), which moves him in retail's RAM and in the engine alike and leaves the scene's own script to do the rest.
+
 <a id="which-module-a-cast-pages"></a>
 
 ### Modules of a cast

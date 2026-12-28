@@ -57,13 +57,15 @@ Disc-gated `engine-scene-host/tests/field_prop_anim_disc.rs`: a closed door bloc
 
 ## Walk-touch events
 
-`man_field_scripts::placement_walk_touch_event` classifies each non-parked placement's script: a genuine `0x3E` door-warp (`Warp`, gated by `is_genuine_warp` to `op0` in `100..=106`, the mode-24 minigame sub-ids - see [`script-vm/opcodes-yield-state.md`](../script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)), or a cross-context `0x23` into the player channel `0xF8` (`PlayerMoveTo` - the cave-guard throw-back / intra-scene teleport).
+`man_field_scripts::placement_walk_touch_event` classifies each non-parked placement's script: a genuine `0x3E` door-warp (`Warp`, gated by `is_genuine_warp` to `op0` in `100..=106`, the mode-24 minigame sub-ids - see [`script-vm/opcodes-yield-state.md`](../script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)), or a cross-context `0x23` into the player channel `0xF8` (`PlayerMoveTo` - an intra-scene teleport).
 
 `World::check_field_walk_touch` tests contact with the **same forward probe points that block movement** (plus a stand-inside fallback) against the placement's +-80 box and posts once per contact through `trigger_field_interact`, so a solid doorway object fires while the player stands pressed against it.
 
-A `.MAP` object bind applies no decoded effect at all: every one is a bank entry, and its contact resumes its record through the prop runner (see [Engine port of the doors](doorways.md#engine-port-of-the-doors)). What is left to the decoded effect is a partition-1 placement's contact. There, `PlayerMoveTo` and `SpawnRecord` apply; a `Warp` applies none, because retail's contact only resumes the record. The warp runs when the record's own `0x3E` arm is reached from the button probe.
+The contact posts on the probe's result bit `4` alone (`0x801D0750`), and every partition-1 actor carries `0x20000`, which answers bit `1` ([collision.md](collision.md)). So a placement whose live flags hold `0x40020000` blocks the step and posts nothing: its record waits for the button. A casino clerk, a cabinet and `cave01`'s Piuras, whose records move the player or enter a minigame, all belong to that class *(disassembly)*.
 
-Disc-gated: `engine-core/tests/field_walk_touch_disc.rs` (koin1 cabinets, cave01 guard throw-backs) and `engine-shell/tests/casino_floor_softlock.rs`, which walks the player into every koin1 cabinet and NPC from four sides and asserts the scene mode never leaves the field. (koin1 seats its NPCs inside neighbouring cabinets' +-`0x50` boxes, so the two inputs overlap; leaving a minigame is an engine affordance, [`engine.md`](../engine.md#fidelity-and-enhancements).)
+A `.MAP` object bind applies no decoded effect at all: every one is a bank entry, and its contact resumes its record through the prop runner (see [Engine port of the doors](doorways.md#engine-port-of-the-doors)). What is left to the decoded effect is the contact of a placement whose script has dropped that class. There, `PlayerMoveTo` and `SpawnRecord` apply; a `Warp` applies none, because retail's contact only resumes the record. The warp runs when the record's own `0x3E` arm is reached from the button probe.
+
+Disc-gated: `engine-core/tests/field_walk_touch_disc.rs` (koin1 cabinets and cave01 Piuras, neither of which posts) and `engine-shell/tests/casino_floor_softlock.rs`, which walks the player into every koin1 cabinet and NPC from four sides and asserts the scene mode never leaves the field. (koin1 seats its NPCs inside neighbouring cabinets' +-`0x50` boxes, so the two inputs overlap; leaving a minigame is an engine affordance, [`engine.md`](../engine.md#fidelity-and-enhancements).)
 
 <a id="door-placements-are-probe-able"></a>
 

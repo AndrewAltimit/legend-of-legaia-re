@@ -1225,7 +1225,9 @@ scripts/ci/motion-films.py --selftest
 is refused with `--check`. [`ending.txt`](../../scripts/ci/film-sets/ending.txt) lists the
 epilogue and the credits' vignettes for it.
 [`entrances.txt`](../../scripts/ci/film-sets/entrances.txt) lists the doors, the two warps and the rides
-that `motion.txt` leaves out. [`title.txt`](../../scripts/ci/film-sets/title.txt) lists the title screen
+that `motion.txt` leaves out. [`field-situations.txt`](../../scripts/ci/film-sets/field-situations.txt) lists
+lifts, levers, hops, warps, random fights and places on foot ([its list](capture-coverage.md#field-situations)); its
+recordings are in `captures/film-retail/field-situations/`, which `--retail` names. [`title.txt`](../../scripts/ci/film-sets/title.txt) lists the title screen
 left alone ([below](#title-films)). A film that names a `card=` is recorded against a copy of that library
 card, so a film may write a save.
 

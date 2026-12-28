@@ -165,6 +165,10 @@ toward it, and pins the focus to `-player` unless the zone's mode nibble is `5`
 (`0x801DB724..0x801DB734`, `0x801DB820..0x801DB83C`). Because the watcher calls it every frame, the camera follows the player during a sub-`1` / `0xB` player arc, even in a cutscene. The engine does the same:
 `World::script_arc_follow_camera` is true during such an arc, and for those frames the camera's tick runs its follow writeback and zone step even in a cutscene. It does not snap as at the end of a cutscene, because the watcher never calls `FUN_801DB8EC`. A camera glide that is still running keeps control of the camera.
 
+The step belongs to the player's own tick, which the walk reaches ahead of the objects he touches and of a walk-on record's first slice. So a block that a record loads with `45 40` on the pass he steps onto its band shapes the ease of the next pass, and a glide a touched object arms starts from the pose this pass's ease left *(disassembly + capture: `kor5` `P2[1]`, `tower` `P0[4]`)*.
+
+The step moves the projection distance `_DAT_8007B6F4` and loads nothing into the GTE. The main loop loads `H` at the top of a frame (`0x80016170..0x80016174`), and the snap (`0x801DB998`), a script's commit (`0x801DE170`) and a glide's tick (`0x801DD230`) load their own. A pass on which `H` was eased is therefore drawn with the angles it eased to and the `H` of the pass before *(disassembly)*; `Camera::gte_h` is that value.
+
 <a id="the-acquire-refuses-an-actor-already-mid-arc"></a>
 
 #### An actor already in an arc

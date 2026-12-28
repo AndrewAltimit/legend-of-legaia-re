@@ -24,6 +24,9 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
 parse); `--context` prints the decoded neighbourhood of each of its clean hits.
 `--csv` writes the whole per-carrier x per-op table. Output goes under
 `target/`, regenerable from the disc; nothing about it is committed.
+`--sites <csv>` writes one row per decoded instruction instead: its scene, carrier, record, flat index and offset,
+where it can jump, and its bytes or its text.
+[`field-situations.py`](capture-coverage.md#field-situations) joins that table with the retail recordings.
 
 <a id="why-a-byte-scan-is-not-the-instrument"></a>
 
