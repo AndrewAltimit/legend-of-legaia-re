@@ -39,6 +39,9 @@
 --                          on: `shot_<vsync>.raw` (16-bit, the display's own
 --                          width) and a `.raw.meta` beside it.
 --
+--      LEGAIA_SAVE_AT      comma list of vsyncs to keep the whole emulator state
+--                          on: `film_<vsync>.rawsstate`.
+--
 --      LEGAIA_FILM_FRAMES  1: keep every displayed frame beside the rows, each
 --                          with the pass that drew it
 --                          (lib/probe/film_frames.lua). Breakpoints: run
@@ -154,6 +157,8 @@ end
 
 local SHOTS = {}
 for v in string.gmatch(probe.getenv("LEGAIA_FILM_SHOTS", ""), "%d+") do SHOTS[tonumber(v)] = true end
+local SAVE_AT = {}
+for v in string.gmatch(probe.getenv("LEGAIA_SAVE_AT", ""), "%d+") do SAVE_AT[tonumber(v)] = true end
 local function screenshot(stem)
     local ok, ss = pcall(PCSX.GPU.takeScreenShot)
     if not ok or ss == nil then return end
@@ -264,5 +269,14 @@ probe.run({
         fh:write(table.concat(row, ",") .. "\n")
         fh:flush()
         if SHOTS[el] then screenshot(string.format("shot_%05d", el)) end
+        if SAVE_AT[el] then
+            local path = probe.out_path(string.format("film_%d.rawsstate", el))
+            local ok, err = pcall(function()
+                local w = PCSX.createSaveState()
+                local f = Support.File.open(path, "TRUNCATE")
+                f:writeMoveSlice(w); f:close()
+            end)
+            PCSX.log(string.format("[minigame_film] state %s ok=%s %s", path, tostring(ok), tostring(err or "")))
+        end
     end,
 })
