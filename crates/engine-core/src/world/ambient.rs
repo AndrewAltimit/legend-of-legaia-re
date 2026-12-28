@@ -913,6 +913,10 @@ impl World {
                 continue;
             };
             let word = |off: usize| seed.words.get(off / 2).copied().unwrap_or(0);
+            // A posed part stands on a block the words only point at.
+            if word(0x5A) == 6 {
+                continue;
+            }
             let pos = [0x14, 0x16, 0x18].map(|o| word(o) as i16);
             if let Some(i) = self.push_ambient_part(id, pos, [0; 3]) {
                 self.ambient.fx[i].state.load_actor_words(word);

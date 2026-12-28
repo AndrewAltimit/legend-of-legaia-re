@@ -337,11 +337,14 @@ The film copies each live ambient part's program from the state (`retail_part_vm
 waits count game passes from its spawn, so the pass of its next `rand()` op depends on the time
 since the scene entry. Without the copy, `koin1`'s parts have other PCs and waits than in the state
 (`0x5EE` at PC `20`, wait `96`, against retail's `38`, `24`).
+A sprite sheet (`+0x56 == 4` with `+0x9E & 0x4000`) also takes the rest of its words (`World::seat_ambient_sheet_words`):
+its program adds one cell to its texture and palette words a turn, so the state's program over the port's own cell runs
+past the end of the strip.
 
 Each part's position `+0x14..+0x18` is copied as well, because the frame-cost model uses it to
 calculate the cost of a sprite part. In `doman_arrival_from_korb2`, thirty-nine sparks are all
 behind the camera in retail. With the engine's own positions they would be counted as drawn, `43`
-hblanks too much. Banks and render state are not copied. `LEGAIA_RC_PART_DIAG=1` prints both sides'
+hblanks too much. The banks and the render state of any other part are not copied. `LEGAIA_RC_PART_DIAG=1` prints both sides'
 parts.
 
 If the state has more live parts of a record than the engine created, the missing ones are added as
