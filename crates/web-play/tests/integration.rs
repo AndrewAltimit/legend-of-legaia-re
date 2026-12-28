@@ -18,6 +18,7 @@ mod battle_tutorial_page;
 mod battle_vram_channel;
 mod boot_logos_ladder;
 mod cast_pace_page;
+mod cell_first_object_page;
 mod commit_log_all_target_page;
 mod cutscene_shadow_view_page;
 mod dev_menu_equip_ladder;

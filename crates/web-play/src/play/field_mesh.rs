@@ -110,7 +110,7 @@ impl LegaiaRuntime {
         match self.field.as_ref() {
             Some(f) => format!(
                 r#"{{"pack_count":{},"placements":{},"terrain":{},"ground_quads":{}}}"#,
-                f.env_tmds.len(),
+                f.pack_count,
                 f.placements.len(),
                 f.terrain.len(),
                 f.ground.as_ref().map(|h| h.quad_count()).unwrap_or(0),

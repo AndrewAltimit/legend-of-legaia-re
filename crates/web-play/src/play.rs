@@ -49,8 +49,11 @@ const A2R: f32 = std::f32::consts::TAU / 4096.0;
 /// Derived from the host's own [`SceneResources`] - no second resource build.
 pub struct FieldRender {
     /// Environment-pack subset of `res.tmds` (pack-index order) - the index
-    /// space the placement records select from.
+    /// space the placement records select from, then the cell copies the
+    /// grid's draws name (`own_cell_slots`).
     pub env_tmds: Vec<usize>,
+    /// How many of [`Self::env_tmds`] are the pack's own.
+    pub pack_count: usize,
     /// Env slot -> the shell of a sky mesh, built on the first ask
     /// ([`LegaiaRuntime::field_sky_slots`]).
     pub sky_shells:
@@ -243,7 +246,8 @@ pub fn build_field_render(
     render_scales: &std::collections::HashMap<usize, u16>,
     floor_follow: &dyn Fn(usize, i32, i32) -> Option<i32>,
 ) -> FieldRender {
-    let env_tmds = field_env::env_pack_tmd_indices(scene, res);
+    let mut env_tmds = field_env::env_pack_tmd_indices(scene, res);
+    let pack_count = env_tmds.len();
     let floor_lut = scene.field_floor_height_lut(index).ok().flatten();
     let (placement_records, terrain_records, binds) = if is_world_map {
         // Overworld: the walk-object placements plus the decoration sweep
@@ -305,6 +309,7 @@ pub fn build_field_render(
     if is_world_map {
         let end = decoration_start.min(placements.len());
         field_env::draw_first_objects(&mut placements[end..], res);
+        own_cell_slots(&mut placements[end..], &mut env_tmds);
     }
     // A record whose prologue parks its actor at the hide box still gets a
     // draw: `field_placement_parked` hides it per frame while it stands there,
@@ -375,6 +380,7 @@ pub fn build_field_render(
     let (mut terrain, _) = field_env::resolve_env_draws(&env_tmds, &terrain_records, floor_lut);
     if !is_world_map {
         field_env::draw_first_objects(&mut terrain, res);
+        own_cell_slots(&mut terrain, &mut env_tmds);
     }
     let ground = scene
         .walk_heightfield(index)
@@ -413,6 +419,7 @@ pub fn build_field_render(
     let terrain_reach = field_env::draw_reaches(&terrain, res);
     FieldRender {
         env_tmds,
+        pack_count,
         sky_shells: None,
         placements,
         window_keys,
@@ -432,6 +439,23 @@ pub fn build_field_render(
         mesh_key_vram: None,
         placement_reach,
         terrain_reach,
+    }
+}
+
+/// Give every grid cell that draws a cut copy (`field_env::draw_first_objects`)
+/// a slot of its own past the pack's. The page uploads and draws a mesh by its
+/// slot, so a cell left on the pack's slot drew the whole model: `map03`'s
+/// mountain decorations with the haze of their landmark, `conc3`'s fence with
+/// both halves.
+fn own_cell_slots(cells: &mut [EnvDraw], env_tmds: &mut Vec<usize>) {
+    for d in cells {
+        if env_tmds.get(d.env_slot) == Some(&d.res_tmd) {
+            continue;
+        }
+        d.env_slot = (env_tmds.iter().position(|&i| i == d.res_tmd)).unwrap_or_else(|| {
+            env_tmds.push(d.res_tmd);
+            env_tmds.len() - 1
+        });
     }
 }
 
