@@ -143,7 +143,11 @@ waits for the floor to fall at `109`.
 The per-frame walk of actor list `0` (`FUN_8002519C`) reaches a record on the frame another node
 spawns it, if the spawner has a node behind it. The scripts of a touched object and of a talk run on
 list `2`, after the whole of list `0`, so a record they spawn with op `0x44` first runs on the next
-game frame, and so does an actor or a camera glide they start.
+game frame, and so does an actor or a camera glide they start. The camera mover is on list `0` too. If
+one is still running when such a script writes the camera, it has already taken the frame's step, and
+its first step toward the new target comes a frame later (`CameraRig::glide_arm_behind_mover`).
+`vozz` `P1[7]` re-aims a running glide this way at vsync `1312`, and retail's yaw there still moves
+toward the old target.
 
 `town0b`'s house door `P0[34]` starts `P2[7]` (`44 66`), the house scene after the
 attack. Retail holds the record on its first byte for a game frame. Run in the same frame, the

@@ -98,6 +98,12 @@ impl World {
         self.dialog.inline.is_some() || self.dialog.stepping_inline || self.dialog.stepping_prop
     }
 
+    /// Whether a camera op staged now runs behind the frame's camera mover:
+    /// from a list-`2` context, the mover standing on list `0`.
+    pub(crate) fn camera_op_behind_mover(&self) -> bool {
+        self.stepping_talk_or_prop() && !self.field_vm.in_spawned_record_slice
+    }
+
     pub(crate) fn glide_armed_after_walk(&self) -> bool {
         // A placement's or object's record runs on list `2`, walked after
         // the whole of list `0`, so its mover never steps on the arming frame.
@@ -106,7 +112,7 @@ impl World {
         // (`koin1`, `baka_fighter_entry_pretransition`) arms its `45 C0 3C`
         // glide from the talk and retail's focus first moves a game frame
         // after the op.
-        if self.stepping_talk_or_prop() && !self.field_vm.in_spawned_record_slice {
+        if self.camera_op_behind_mover() {
             return true;
         }
         if !self.field_vm.in_spawned_record_slice {
@@ -356,6 +362,10 @@ impl CameraWorld for World {
 
     fn take_glide_arm_after_walk(&mut self) -> bool {
         std::mem::take(&mut self.camera.glide_arm_after_walk)
+    }
+
+    fn take_glide_arm_behind_mover(&mut self) -> bool {
+        std::mem::take(&mut self.camera.glide_arm_behind_mover)
     }
 
     fn take_apply_player(&mut self) -> Option<[i32; 3]> {

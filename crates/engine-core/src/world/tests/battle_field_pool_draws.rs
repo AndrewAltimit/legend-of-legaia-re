@@ -40,6 +40,7 @@ fn mist_sheet() -> crate::world::ambient::AmbientPart {
         vm_entered: false,
         last_image_moves: 0,
         scroll_fired: false,
+        behind_walk: false,
     }
 }
 
@@ -162,4 +163,27 @@ fn a_part_seated_on_an_empty_list_takes_the_pass_walk() {
     assert_eq!(w.ambient.pending_game_ticks, 1, "the seating pass walks it");
     w.bank_part_walk_for_new_parts(true);
     assert_eq!(w.ambient.pending_game_ticks, 1, "one walk a pass");
+}
+
+/// A part a list-`2` script seats (a talk's or a placement's) stands behind
+/// the part walk retail has already made: the walk the pass still owes here
+/// leaves it alone, and the next one ticks it.
+#[test]
+fn a_part_a_list_two_script_seats_waits_a_pass() {
+    let mut w = World::new();
+    w.ambient.pending_game_ticks = 1;
+    assert!(!w.ambient.list_two_runs);
+    w.with_list_two_context(|w| {
+        assert!(w.ambient.list_two_runs);
+        let mut part = mist_sheet();
+        part.behind_walk = true;
+        w.ambient.fx.push(part);
+    });
+    assert!(!w.ambient.list_two_runs, "the slice's end drops the mark");
+    let pc = w.ambient.fx[0].state.pc;
+    let wait = w.ambient.fx[0].state.wait_timer;
+    w.run_banked_ambient_part_ticks();
+    let at = |w: &World| (w.ambient.fx[0].state.pc, w.ambient.fx[0].state.wait_timer);
+    assert_eq!(at(&w), (pc, wait), "the owed walk passes it over");
+    assert!(!w.ambient.fx[0].behind_walk, "once");
 }

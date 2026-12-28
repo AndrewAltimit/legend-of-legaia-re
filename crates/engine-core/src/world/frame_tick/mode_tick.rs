@@ -978,7 +978,7 @@ impl World {
                 // dismiss idiom (`op4c_n5_sub4_dialog_advance` /
                 // `tick_world_map_npc_dialog`).
                 let out = if self.dialog.inline.is_some() {
-                    self.drive_inline_dialogue();
+                    self.with_list_two_context(Self::drive_inline_dialogue);
                     None
                 } else if self.dialog.current.is_some() {
                     if self.input.confirm_pressed() || self.input.cancel_pressed() {
@@ -1212,12 +1212,29 @@ impl World {
                 self.tick_player_scale_ramp();
                 self.tick_npc_heading_ramps();
                 self.npcs.looks.tick(self.ramp_pool_step());
+                if actor_tick_fired && !intro_owns_walk {
+                    // The camera mover closes record list `0`.
+                    self.draw_mover_shake_pair();
+                    // The part list `1` walks ahead of list `2`, the
+                    // placements and placed objects: their records (a touched
+                    // prop's, a talk's, below) run behind it. A part such a
+                    // record seats takes its first tick on the next pass, a
+                    // system flag the record raises reaches a waiting part on
+                    // the next pass, and one a part raises releases the
+                    // record on the same pass. `vozz`'s tree record
+                    // (`P1[7]`) seats two parts at vsync `581`, raises `0x0B`
+                    // for them at `793` and waits on theirs from `888`:
+                    // retail's timers read `240` behind the pass at `583`,
+                    // one step off the `256` the seat left.
+                    // REF: FUN_80016444, FUN_8002519C, FUN_80021B04
+                    self.run_banked_ambient_part_ticks();
+                }
                 // Placed-prop layer: advance the prop clips, step an
                 // in-flight prop record run (a door swing / cupboard search
                 // through the field VM), and start a run for a movement
                 // touch the locomotion just posted (the retail bit-4
                 // auto-post of FUN_801D5B5C).
-                self.tick_prop_interactions();
+                self.with_list_two_context(Self::tick_prop_interactions);
                 // Interaction probe (retail FUN_801cf9f4): talk to an adjacent
                 // NPC / dismiss its box on the action button. Runs before the
                 // carrier tick so a dialogue-accept engage launches the battle
@@ -1235,7 +1252,7 @@ impl World {
                 self.tick_field_carriers();
                 // Faithful dialogue path (opt-in): drive a just-opened field
                 // dialogue through the field VM so branch handlers execute.
-                self.drive_inline_dialogue();
+                self.with_list_two_context(Self::drive_inline_dialogue);
                 // Interaction teardown: put an addressed NPC's authored facing
                 // back once no dialogue channel owns the frame any more
                 // (retail's `+0x5A` -> `+0x26` restore on the dialog SM's exit
@@ -1272,10 +1289,6 @@ impl World {
                 // driver runs under it (`Self::battle_intro_owns_frame`, read
                 // ahead of the carriers above).
                 if actor_tick_fired && !intro_owns_walk {
-                    // The camera mover closes record list `0`.
-                    self.draw_mover_shake_pair();
-                    // The part list walks ahead of the placements'.
-                    self.run_banked_ambient_part_ticks();
                     // A crossing that spawns a walk-on record this frame
                     // runs that record's first slice ahead of the streams
                     // (`World::walk_on_spawn_due`): the streams wait for the

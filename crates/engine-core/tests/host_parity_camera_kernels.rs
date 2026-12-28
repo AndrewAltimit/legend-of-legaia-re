@@ -53,6 +53,40 @@ fn a_snap_then_a_glide_arm_the_mover_from_the_snap() {
     assert_eq!(mv.d, 900);
 }
 
+/// A talk's camera beat runs after the frame's camera mover: a live glide
+/// takes the frame's step toward its old target, the re-aim leaves from
+/// there, and the first step toward the new target is the next frame's.
+#[test]
+fn a_talks_re_aim_lands_behind_the_movers_step() {
+    let beat = |value, apply_trigger| FieldEvent::CameraConfigure {
+        params: vec![CameraParam { slot: 1, value }],
+        apply_trigger,
+        mode: 0,
+    };
+    let mut w = World {
+        mode: SceneMode::Field,
+        ..World::default()
+    };
+    let mut cam = Camera::default();
+    w.pending_field_events = vec![beat(0, 0), beat(1000, 100)];
+    cam.route_camera_events(&mut w);
+    cam.tick(&w);
+    let frame = |cam: &mut Camera, w: &mut World| {
+        w.clock.credited_frames += 10;
+        cam.route_camera_events(w);
+        cam.tick(w);
+        cam.globals.0[1]
+    };
+    assert_eq!(frame(&mut cam, &mut w), 100);
+    w.pending_field_events = vec![beat(2200, 100)];
+    w.camera.glide_arm_after_walk = true;
+    w.camera.glide_arm_behind_mover = true;
+    assert_eq!(frame(&mut cam, &mut w), 200, "the old glide's step");
+    let mv = cam.mover.as_ref().expect("re-armed");
+    assert_eq!(mv.pairs[1], (200, 2200), "set out from the stepped pose");
+    assert_eq!(frame(&mut cam, &mut w), 400, "one step of the new glide");
+}
+
 /// The NCLIP mode word is armed for the whole field pass (retail culls the
 /// back faces of every field mesh - `FUN_80043390`'s mask is `0xFFFFFFFF`
 /// unless the colour word carries `0x08000000`, which no field spawner sets)

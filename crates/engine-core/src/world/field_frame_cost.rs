@@ -4849,6 +4849,39 @@ mod tests {
     use super::*;
     use legaia_engine_field::camera::FieldCullView;
 
+    /// The walk to a record op's target passes the placements, the bound
+    /// objects behind them and then the placements linked back at the tail;
+    /// a retired node is off the list and a missing id walks all of it.
+    #[test]
+    fn a_record_ops_walk_counts_the_nodes_ahead_of_its_target() {
+        use legaia_engine_field::field_channels::{CONTEXT_RETIRE_BIT, FieldChannel};
+        let node = |index: usize, id: u16, object_bind: bool, flags: u32| FieldChannel {
+            placement_index: index,
+            ctx: legaia_engine_vm::field::FieldCtx {
+                script_id: id,
+                flags,
+                ..Default::default()
+            },
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind,
+        };
+        let channels = [
+            node(1, 1, false, 0),
+            node(2, 2, false, 0),
+            node(3, 3, false, CONTEXT_RETIRE_BIT),
+            node(4, 4, false, 0),
+            node(0, 0x40, true, 0),
+        ];
+        let mut w = World::new();
+        let at = |w: &World, id| w.actors_ahead_of(&channels, id);
+        assert_eq!([at(&w, 1), at(&w, 4), at(&w, 0x40)], [0, 2, 3]);
+        assert_eq!(at(&w, 0x70), 4, "no such id");
+        w.npcs.tail_relinks.push(1);
+        assert_eq!([at(&w, 2), at(&w, 0x40), at(&w, 1)], [0, 2, 3]);
+    }
+
     /// A closed box keeps its rows, without the mark, on the press's own
     /// frame, its skin alone while it folds, and nothing once it is gone.
     #[test]

@@ -66,6 +66,7 @@ impl<'a> FieldCameraHost for FieldHostImpl<'a> {
         self.world.arm_camera_glide(i32::from(apply_trigger.max(0)));
         self.world.camera.glide_arm_after_walk =
             apply_trigger > 0 && self.world.glide_armed_after_walk();
+        self.world.camera.glide_arm_behind_mover = self.world.camera_op_behind_mover();
         // The arm composes the player's zone shot INTO the staging block the
         // beats wrote (`jal 0x801DAB90` at `0x801DF228`, `a1 = 0x801C6EA8`)
         // before committing it (`jal 0x801DE084` at `0x801DF27C`), so the

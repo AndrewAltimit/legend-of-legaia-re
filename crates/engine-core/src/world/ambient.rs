@@ -425,6 +425,10 @@ pub struct AmbientPart {
     /// arm), which the frame-cost model prices
     /// ([`super::WorldToggles::field_cost_scroll_fire`]).
     pub scroll_fired: bool,
+    /// Seated by a list-`2` context on a pass whose part walk was already
+    /// over in retail's order: the walk this pass still owes here skips the
+    /// part once ([`World::with_list_two_context`]).
+    pub behind_walk: bool,
 }
 
 /// A mode-3 part's own capture buffer and what its arm did this tick.
@@ -1238,6 +1242,7 @@ impl World {
             .draw_kind_and_mode();
         state.move_substate = kind;
         state.move_submode = mode;
+        let behind_walk = self.seats_behind_part_walk();
         self.ambient.fx.push(AmbientPart {
             record_off,
             model_sel,
@@ -1254,6 +1259,7 @@ impl World {
             vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
+            behind_walk,
         });
         Some(self.ambient.fx.len() - 1)
     }
@@ -1531,6 +1537,10 @@ impl World {
         // REF: FUN_8002519C, FUN_80021B04
         let mut idx = 0;
         while idx < self.ambient.fx.len() {
+            if std::mem::take(&mut self.ambient.fx[idx].behind_walk) {
+                idx += 1;
+                continue;
+            }
             if self.toggles.part_teardown_walk
                 && self.ambient.fx[idx].finished
                 && self.ambient.fx[idx].scroll_fx.is_empty()
@@ -1982,6 +1992,33 @@ impl World {
         }
         self.ambient.grabs_ahead = std::mem::replace(&mut self.ambient.vram_grabs, held);
         self.ambient.ticked_ahead = (self.ambient.ticked_ahead + ticks).min(600);
+    }
+
+    /// Run a list-`2` context's slice: a placement's own record (a talk, or
+    /// a stager resumed as the interaction timeline) or a placed object's.
+    ///
+    /// The frame's walk `FUN_80016444` hands `FUN_8002519C` the parts' list
+    /// `1` ahead of the placements' list `2`, so a part such a record seats
+    /// takes its spawn-time run and then waits for the next pass. The port
+    /// steps the records ahead of the banked part walk, so the parts they
+    /// seat are marked and that walk passes over them. `vozz`'s tree record
+    /// (`P1[7]`) seats two parts at vsync `581` whose programs wait `32`
+    /// vsyncs: retail's timers read `240` behind the pass at `583`, one
+    /// step's drain off the `256` the seat left, and the flag their last
+    /// sibling raises releases the record's `4C C5 0B 00` at `1041`.
+    ///
+    // REF: FUN_80016444, FUN_8002519C, FUN_80021B04, FUN_8003BC08
+    pub(crate) fn with_list_two_context(&mut self, slice: impl FnOnce(&mut Self)) {
+        let outer = std::mem::replace(&mut self.ambient.list_two_runs, true);
+        slice(self);
+        self.ambient.list_two_runs = outer;
+    }
+
+    /// Whether a part seated now stands behind the pass's part walk while the
+    /// port still owes that walk.
+    fn seats_behind_part_walk(&self) -> bool {
+        self.ambient.list_two_runs
+            && (self.ambient.pending_game_ticks > 0 || self.ambient.walk_pass_unbanked)
     }
 
     /// Bank the part walk of a pass whose part list was empty when the actor
@@ -2451,6 +2488,7 @@ mod part_vm_seat_tests {
             vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
+            behind_walk: false,
         }
     }
 

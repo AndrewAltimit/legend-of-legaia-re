@@ -158,6 +158,10 @@ pub struct Camera {
     /// linked behind the walk's last node
     /// ([`crate::camera_rig::CameraRig::glide_arm_after_walk`]).
     pub(super) mover_first_step_waits: bool,
+    /// The live mover took this frame's step while the frame's camera ops
+    /// were routed ([`crate::camera_rig::CameraRig::glide_arm_behind_mover`]),
+    /// so the camera tick steps it no further.
+    pub(super) mover_walked: bool,
     /// Display frame the follow ease last banked to: the ease counts its
     /// passes on the vsync clock, not on the mover's credited one, which
     /// lands a whole step at once.
@@ -595,6 +599,7 @@ impl Default for Camera {
             mover: None,
             last_field_frame: 0,
             mover_first_step_waits: false,
+            mover_walked: false,
             last_display_frame: 0,
             script_owns_focus: false,
             knob_blend: KNOB_BLEND_FULL,

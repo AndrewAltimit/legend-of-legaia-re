@@ -1029,6 +1029,7 @@ fn a_door_releases_the_scenes_emitters() {
         vm_entered: false,
         last_image_moves: 0,
         scroll_fired: false,
+        behind_walk: false,
     });
     world.raise_keep_audio_across_field_init();
     world.release_scene_emitters();
@@ -1069,6 +1070,7 @@ fn the_intro_drops_an_emitters_key_latch() {
         vm_entered: false,
         last_image_moves: 0,
         scroll_fired: false,
+        behind_walk: false,
     });
     let mut session = legaia_engine_battle::encounter::EncounterSession::new(
         legaia_engine_battle::encounter::EncounterTracker::new(

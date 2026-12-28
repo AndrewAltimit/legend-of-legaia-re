@@ -1435,6 +1435,7 @@ fn the_hall_hook_copies_the_leader_and_sets_v() {
         vm_entered: false,
         last_image_moves: 0,
         scroll_fired: false,
+        behind_walk: false,
     });
     let mut host = crate::world::vm_hosts::MoveVmHostImpl {
         world: &mut world,

@@ -1540,8 +1540,23 @@ impl World {
         self.keep_ease_footing();
     }
 
-    // REF: FUN_8003BDE0
+    /// One slice of the cutscene timeline: a record context's, or a
+    /// placement's own record where it runs as the interaction timeline.
     pub fn step_cutscene_timeline(&mut self) {
+        let placement = self
+            .cutscene
+            .timeline
+            .as_ref()
+            .is_some_and(|tl| tl.interaction_slot.is_some());
+        if placement {
+            self.with_list_two_context(Self::run_cutscene_timeline_slice);
+        } else {
+            self.run_cutscene_timeline_slice();
+        }
+    }
+
+    // REF: FUN_8003BDE0
+    fn run_cutscene_timeline_slice(&mut self) {
         let Some(mut tl) = self.cutscene.timeline.take() else {
             return;
         };

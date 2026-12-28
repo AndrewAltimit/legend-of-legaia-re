@@ -90,6 +90,7 @@ impl FieldHostImpl<'_> {
         self.world.arm_camera_glide(i32::from(apply_trigger));
         self.world.camera.glide_arm_after_walk =
             apply_trigger > 0 && self.world.glide_armed_after_walk();
+        self.world.camera.glide_arm_behind_mover = self.world.camera_op_behind_mover();
         // The event still carries only THIS beat's params (the per-beat delta):
         // the `Camera` controller's `route_camera_events` applies them per-axis
         // onto its own persistent eye/look-at, matching the same retail model.

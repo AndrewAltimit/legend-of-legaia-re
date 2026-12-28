@@ -49,6 +49,11 @@ pub struct AmbientFxState {
     /// record context seats on this pass still takes its walk tick on it
     /// ([`crate::world::World::bank_part_walk_for_new_parts`]).
     pub walk_pass_unbanked: bool,
+    /// The script context running is one of list `2`'s - a placement's or a
+    /// placed object's own record. Retail walks list `2` behind the parts'
+    /// list `1`, so a part such a record seats waits for the next pass
+    /// ([`crate::world::World::with_list_two_context`]).
+    pub list_two_runs: bool,
     /// Banked ticks the world tick already ran ahead of the placements
     /// ([`crate::world::World::run_banked_ambient_part_ticks`]) whose VRAM
     /// half - the mode-4 rotates and the cycler captures - the host's
@@ -234,6 +239,7 @@ impl AmbientFxState {
             fx: Vec::new(),
             pending_game_ticks: 0,
             walk_pass_unbanked: false,
+            list_two_runs: false,
             ticked_ahead: 0,
             cell_captures: std::collections::HashMap::new(),
             cell_restores: Vec::new(),

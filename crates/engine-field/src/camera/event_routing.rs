@@ -157,6 +157,10 @@ impl Camera {
                     // first (the arrival actor's own tick), so the unmasked
                     // slots hold the scene's shot.
                     self.prime_zone_before_script(world);
+                    let behind_mover = world.take_glide_arm_behind_mover();
+                    if behind_mover {
+                        self.walk_mover_ahead_of_op(world);
+                    }
                     let mut staged = self.globals.stage();
                     for p in &params {
                         if (p.slot as usize) < AXIS_COUNT {
@@ -180,8 +184,10 @@ impl Camera {
                     } else {
                         // A fresh mover linked behind the walk's last node
                         // steps from the next frame; a live one keeps its
-                        // node and steps this frame.
-                        self.mover_first_step_waits = after_walk && self.mover.is_none();
+                        // node and steps this frame, unless the walk had
+                        // passed it before the op ran.
+                        self.mover_first_step_waits =
+                            after_walk && (behind_mover || self.mover.is_none());
                         let mut mv = self.mover.take().unwrap_or_default();
                         let mut live = self.globals.0;
                         [live[3], live[4]] = self.eye_after_player_shake(world);
@@ -231,8 +237,12 @@ impl Camera {
                         self.run_zone_request_under_script(world);
                     }
                     let after_walk = apply_trigger > 0 && world.take_glide_arm_after_walk();
+                    let behind_mover = world.take_glide_arm_behind_mover();
+                    if behind_mover {
+                        self.walk_mover_ahead_of_op(world);
+                    }
                     let at = world.take_apply_player();
-                    let fresh = self.mover.is_none();
+                    let fresh = behind_mover || self.mover.is_none();
                     self.apply_follow_shot(world, apply_trigger, mode, at);
                     self.mover_first_step_waits = after_walk && fresh && self.mover.is_some();
                     applied += 1;

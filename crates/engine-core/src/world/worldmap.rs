@@ -131,7 +131,7 @@ impl World {
         // engaged starts this frame, and a running one steps on the frame's
         // pad edges. Its ops do the rest - a fishing signboard's `0x3E` arms
         // the minigame warp exactly as a casino cabinet's does in a town.
-        self.drive_inline_dialogue();
+        self.with_list_two_context(Self::drive_inline_dialogue);
         if !self.dialogue_owns_input()
             && self.dialog.active_inline_prologue.is_none()
             && !self.interaction_timeline_holds_talk_facing()

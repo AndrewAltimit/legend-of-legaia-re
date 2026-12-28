@@ -228,7 +228,8 @@ lists `3` and `2` (`0x800165A0..0x8001661C`; with `0x1F800394 & 0x10` set, lists
 draw, the part therefore draws first (grade: disassembly).
 
 The port runs the queued part ticks in the world tick just before the placements'
-streams (`World::run_banked_ambient_part_ticks`). It leaves only their VRAM half, the
+streams (`World::run_banked_ambient_part_ticks`), ahead of the talks and the
+touched objects' records, which are list-`2` contexts too. It leaves only their VRAM half, the
 strip rotations and the cycler captures, to the host's `World::step_ambient_fx`. If the
 parts ticked in the host's frame tail, after the placements, each wanderer would take
 the random value that retail gives to a part. In `koin6` flat `12`, in a one-tile-wide
@@ -248,7 +249,10 @@ three sparks, the spawner's walk tick with three more, and the walk ticks of all
 (grade: disassembly and capture). Once the list-`0` scripts have spawned parts, the port
 queues a part pass even when the list was empty at the start
 (`World::bank_part_walk_for_new_parts`). A placement's record runs on list `2`, after
-the part walk, so a part it spawns waits for the next pass.
+the part walk, so a part it spawns waits for the next pass (`AmbientPart::behind_walk`), and a system
+flag a part raises releases such a record's `4C C5` wait on the pass that raised it. `vozz` `P1[7]`,
+the talk at the Genesis tree, does both: on retail's RAM at vsyncs `583` and `820` of its film each part
+it spawned has run exactly as many passes as the port's (grade: capture).
 
 The slot is freed one walk after the part stops. The code for a halted actor tests bit
 `0x02000000`. While it is **clear**, the code skips the teardown and sets it
