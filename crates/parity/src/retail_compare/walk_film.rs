@@ -2169,15 +2169,13 @@ impl FilmDrive {
                 session.camera.globals.0[6] = -i32::from(x);
                 session.camera.globals.0[8] = -i32::from(z);
             }
-            // Retail's player tick pins the focus on him ahead of the emitter;
-            // the port's emitter reads the view the last tick published.
-            let stood = world.fog_player_world_pos();
-            if let Some(v) = world.npcs.cull_view.as_mut() {
-                for (f, was, now) in [(0, stood[0], x), (1, stood[2], z)] {
-                    if v.focus_stored[f] == -was {
-                        v.focus_stored[f] = -i32::from(now);
-                    }
-                }
+            // The view the last tick published takes the probe's focus write
+            // with it. A plain poke writes no focus: the player's next tick
+            // pins it (`World::follow_focus_step`).
+            if talk.is_some()
+                && let Some(v) = world.npcs.cull_view.as_mut()
+            {
+                v.focus_stored = [-i32::from(x), -i32::from(z)];
             }
             if let Some(a) = world
                 .player_actor_slot

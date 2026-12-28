@@ -262,7 +262,11 @@ In `nilboa` `P2[1]` and `P2[2]` it did, at vsync `133` of the film (grade: captu
 
 A placed emitter's level is worked out from the camera focus that its own pass sees. The port
 takes the stored focus with the step the camera is about to make on that pass
-(`World::emitter_focus`), since its camera moves after the emitters run.
+(`World::emitter_focus`), since its camera moves after the emitters run. The step
+is the player tick's: the pin on where that tick found the player, held inside the region's edge
+(`FUN_801DB510`, `FUN_801DAA50`). A move that a record makes later in the pass is not in it, so
+the ground fog a record's walk brings in spawns around the player's previous spot
+(`climb_wall`, grade: capture).
 
 The slot is freed one walk after the part stops. The code for a halted actor tests bit
 `0x02000000`. While it is **clear**, the code skips the teardown and sets it

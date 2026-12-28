@@ -140,6 +140,7 @@ impl World {
         // Only the field arm's player tick re-queries the camera zone.
         self.camera.zone_requery_tile = None;
         self.locomotion.player_pos_at_tick = None;
+        self.tick_field_ripple();
         let outcome = self.tick_modes();
         self.keep_ease_footing();
         // The script runner's release: a conversation that showed a box and
@@ -183,7 +184,6 @@ impl World {
         // settled, after every actor moved (`legaia_render_kernels::fog_volume`).
         self.tick_fog_volume();
         self.tick_rumble();
-        self.tick_field_ripple();
         // The smooth battle camera's draw-side record of what this tick left
         // (`World::observe_battle_present`); presentation-only.
         self.observe_battle_present();
@@ -1086,6 +1086,10 @@ impl World {
                                 i32::from(a.move_state.world_z),
                             ]
                         });
+                    self.locomotion.player_pins = [
+                        self.locomotion.player_pins[1],
+                        self.locomotion.player_pos_at_tick,
+                    ];
                 }
                 // The camera vertical-offset ease `FUN_801DA390`, at the head
                 // of the system channel's tick `FUN_801DA51C`: behind the

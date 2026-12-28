@@ -224,15 +224,49 @@ impl World {
     /// follow camera's stored focus. The port's camera ticks behind the world,
     /// so the focus the world holds is the last pass's; retail's player tick
     /// pins it (`FUN_801DB510`) before the nodes behind him run. An axis the
-    /// focus does not stand on him - a scripted shot, a region edge - holds.
+    /// focus does not stand on him - a scripted shot - holds.
+    ///
+    /// A record that moves him runs behind his tick, so its move is not in the
+    /// focus before the next pass's pin: `dohaty`'s wall climb crosses a tile
+    /// edge on such a move, and every fog sheet it spawned behind it stood a
+    /// tile short of retail's.
     pub(crate) fn follow_focus_step(&self, before: [i32; 3]) -> [i32; 2] {
-        let now = self.fog_player_world_pos();
         let Some(view) = self.npcs.cull_view.as_ref() else {
             return [0; 2];
         };
-        [(0, 0), (1, 2)].map(|(f, p)| {
-            if view.focus_stored[f] == -before[p] {
-                before[p] - now[p]
+        let (last, now) = match (
+            self.locomotion.player_pos_at_tick,
+            self.locomotion.player_pins,
+        ) {
+            (Some(now), [Some(last), _]) => (last, now),
+            (Some(now), _) => (before, now),
+            _ => (before, self.fog_player_world_pos()),
+        };
+        // The pin ends on the edge clamp (`FUN_801DAA50`): a player carried
+        // past a region's edge leaves the focus on it. `dohaty` stands him at
+        // `(3008, 5440)` with the focus at `(3008, 8128)`.
+        let attrs = &self.terrain.region_attributes;
+        let pin = |at: [i32; 3], attr_box| {
+            legaia_engine_field::camera_zone::clamp_focus(
+                [-at[0], -at[2]],
+                0,
+                attrs.kind != 0,
+                attr_box,
+                view.window,
+                self.party.scene_save_allowed,
+                self.camera.script_focus,
+            )
+        };
+        let was = [
+            pin(last, view.attr_box),
+            pin(before, view.attr_box),
+            [-before[0], -before[2]],
+        ];
+        let to = pin(now, attrs.box_bytes);
+        [0, 1].map(|f| {
+            let stood = view.focus_stored[f];
+            if was.iter().any(|w| w[f] == stood) {
+                to[f] - stood
             } else {
                 0
             }
@@ -502,6 +536,36 @@ mod tests {
         // A second cold entry replaces rather than stacks.
         w.install_field_scene_elements(FieldEntryMode::Cold, span);
         assert_eq!(w.cutscene.elements.len(), 1);
+    }
+
+    /// The emitter's focus is the pin of this pass's player tick, clamped at
+    /// the region's edge. A record's move of the pass before is in it, though
+    /// the frame opened on the spot that move left.
+    #[test]
+    fn the_emitters_focus_follows_the_players_tick() {
+        let mut w = world();
+        w.terrain.region_attributes = legaia_engine_field::field_regions::RegionAttributes {
+            box_bytes: [0, 0, 127, 127],
+            kind: 1,
+        };
+        w.npcs.cull_view = Some(legaia_engine_field::camera::FieldCullView {
+            focus_stored: [-9000, -13952],
+            attr_box: [0, 0, 127, 127],
+            window: [-8, -6, 8, 12],
+        });
+        // The last tick left him at 13952, a record carried him to 13960, and
+        // this tick left him there.
+        w.locomotion.player_pins = [Some([9000, 0, 13952]), Some([9000, 0, 13960])];
+        w.locomotion.player_pos_at_tick = Some([9000, 0, 13960]);
+        assert_eq!(w.follow_focus_step([9000, 0, 13960]), [0, -8]);
+        // Carried to the map's near edge, the focus stops at the clamp.
+        w.locomotion.player_pins[1] = Some([9000, 0, 64]);
+        w.locomotion.player_pos_at_tick = Some([9000, 0, 64]);
+        let z = -13952 + w.follow_focus_step([9000, 0, 13960])[1];
+        assert_eq!(z, (4 - 6) * 128);
+        // A scripted shot's focus is not his to carry.
+        w.npcs.cull_view.as_mut().unwrap().focus_stored = [-400, -500];
+        assert_eq!(w.follow_focus_step([9000, 0, 13960]), [0, 0]);
     }
 
     /// The focus a snap of this pass leaves is the emitter's; a glide's and

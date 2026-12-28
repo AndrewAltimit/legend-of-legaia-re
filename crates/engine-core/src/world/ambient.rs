@@ -1740,7 +1740,11 @@ impl World {
     // REF: FUN_801DB510, FUN_801DE084, FUN_80021DF4
     fn emitter_focus(&self) -> (i32, i32) {
         let step = self.with_snapped_focus(self.cutscene.element_focus_step);
-        let [x, z] = self.camera.focus_stored;
+        // The step is off the published view's focus.
+        let [x, z] = self
+            .npcs
+            .cull_view
+            .map_or(self.camera.focus_stored, |v| v.focus_stored);
         (x + step[0], z + step[1])
     }
 
