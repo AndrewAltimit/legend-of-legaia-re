@@ -992,8 +992,10 @@ OWN_STEP = False
 def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
                     steps: Path | None = None, fresh: bool = False,
                     mix_seconds: int | None = None, own_step: bool | None = None,
-                    pad: str | None = None) -> Path | None:
+                    pad: str | None = None, extra: dict[str, str] | None = None) -> Path | None:
     """The engine's mix of a battle state's cast, the music bus silent.
+
+    `extra` is set in the child's environment ahead of everything named here.
 
     With `own_step` the child drops the still's pins on the frame step
     (`LEGAIA_BATTLE_PARTY_STEP=0`, `LEGAIA_BATTLE_FRAME_STEP`): under them it
@@ -1017,7 +1019,7 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
     """
     rc = eng / f"{label}.rc"
     extracted = REPO / "extracted"
-    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error", XMODIFIERS="@im=none")
+    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error", XMODIFIERS="@im=none", **(extra or {}))
     kept = rc / "engine" / f"{label}.cmd.sh"
     # A fresh run follows the plain one, which has just kept the child's command.
     if not (fresh and kept.exists()):
