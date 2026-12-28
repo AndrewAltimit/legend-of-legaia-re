@@ -257,7 +257,8 @@ impl World {
     }
 
     /// The head after a battle CD-XA clip starts reading: its file.
-    pub(in crate::world) fn stand_voice_seek_head_on_clip(&mut self, clip: u32) {
+    /// Public for a harness that seats a recording's drive.
+    pub fn stand_voice_seek_head_on_clip(&mut self, clip: u32) {
         if let Some(lba) = cd::clip_lba(clip) {
             self.battle.voice_seek_drive = cd::CdDrive::at(lba);
             self.battle.voice_seek_drive_at = self.clock.display_frames;

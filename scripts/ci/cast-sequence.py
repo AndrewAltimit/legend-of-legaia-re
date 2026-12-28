@@ -708,38 +708,66 @@ def state_guard_seats(sstate: str) -> str | None:
 
 def recording_xa_left(out: Path) -> int | None:
     """The vsyncs a voice line's polls still run from the recording's first row,
-    when the recording opens inside them (`LEGAIA_SEAT_XA_LEFT`): the loaded
-    frames from the state on, each six vsyncs or longer where an unloaded battle
-    frame runs its step plus one at most, to the first frame that is not. `None`
-    for a recording whose opening frames are not loaded. The state's own RAM
-    holds no field of the drive's position, so the line's remaining span is read
-    off the frames retail ran. A harness seat."""
+    when the recording opens inside them (`LEGAIA_SEAT_XA_LEFT`), else `None`.
+
+    The stop watch `FUN_8003D764` keeps its place in the state's RAM: the arm it
+    is in at `gp+0x928` (`7` and `8` poll, `1` to `6` send the seek and the
+    read's commands), the head's last sector at `gp+0x970`
+    (`sw v0,0x970(gp)` at `0x8003D9DC`) and the clip's end sector at `gp+0x974`.
+    The sectors between them say when the `Pause` can go out: from their own
+    time on, up to the drive's wait for a read's second sector later, which a
+    state saved at the head's first sector still has ahead of it. Inside that
+    window the recording's frames say which one the polls end in: the first
+    whose entry falls under the clamp opens unloaded, and in a fight whose
+    unloaded frames clamp too, the last that outran its step was the last
+    loaded. A harness seat."""
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
             rows = list(csv.DictReader(f))
     except OSError:
         return None
-    starts = [int(r["vsync"]) for i, r in enumerate(rows) if i == 0 or r["frame"] != rows[i - 1]["frame"]]
-    frames = [(a, b - a) for a, b in zip(starts, starts[1:])]
-    # Inside the line from the first row: the frame the state was saved in
-    # already runs past its step, and the one after it is loaded too. A line
-    # cued after the state opens on an unloaded frame (Tornado Flame's cue
-    # pass is the recording's second frame).
-    if len(frames) < 3 or frames[0][1] <= int(rows[0]["step"]) or frames[1][1] < 6:
+    ram = state_ram(state_file(out) or "")
+    if ram is None or len(rows) < 2:
         return None
-    # The ring says whether the state's own frame was loaded: its entry, pushed
-    # where the second frame opens, reads the clamp `0x2BC` under a line's
-    # polls. A state saved a frame ahead of the cue runs that frame a vsync long
-    # too (Fire Blow's and Explosive Fist's open states: `570` and `578`), and
-    # the loaded frame behind it is the cue's own.
-    by_vsync = {int(r["vsync"]): r for r in rows}
-    cost = by_vsync[frames[1][0]].get("cost", "")
-    if cost.isdigit() and int(cost) < 0x2BC:
+    gp = 0x8007B318
+    arm, head, end = (ram_u32(ram, gp + k) for k in (0x928, 0x970, 0x974))
+    if not 1 <= arm <= 8 or not 0 <= end - head < 20_000:
         return None
-    for start, n in frames:
-        if n < 6 and start > frames[0][0]:
-            return start - 1
-    return None
+    # `frame_clock::ARTS_SHOUT_SECTOR_MILLI_HBLANKS` a sector and
+    # `ARTS_SHOUT_SECTOR_TAIL_HBLANKS` at a read's start.
+    first = (end - head) * 106.592 / 263
+    last = first + 3589 / 263 + (3.24 if arm < 7 else 0)
+    starts = [i for i, r in enumerate(rows) if i == 0 or r["frame"] != rows[i - 1]["frame"]]
+    zero, left = int(rows[0]["vsync"]), None
+    for i, j in zip(starts, starts[1:]):
+        at, over = int(rows[i]["vsync"]) - zero, int(rows[j]["vsync"]) - zero
+        if at > last:
+            break
+        cost = rows[j].get("cost", "")
+        if at >= first - 1 and cost.isdigit() and int(cost) < 0x2BC:
+            return at
+        if over - at > int(rows[max(0, i - 1)]["step"]):
+            left = over
+    return left if left is not None and left >= first - 1 else None
+
+
+def injected_voice_head(out: Path, seat: int) -> int | None:
+    """The voice file the drive stands on as an injected item or Spirit turn
+    cues its voice (`LEGAIA_SEAT_VOICE_HEAD`), or `None` where the state does not say.
+
+    The recorder swaps the member's action in at state `0x0A`. The seek-ahead
+    selector `FUN_8004DA00` has already sought for the action the state held:
+    an Attack's or a Spirit's file is the member's own bank `(char - 1) * 2`
+    (`0x8004DAFC`). A harness seat: a turn chosen in the menu parks the drive
+    for the action it is."""
+    ram = state_ram(state_file(out) or "")
+    if ram is None or not 0 <= seat < 3:
+        return None
+    actor = ram_u32(ram, 0x801C9370 + 4 * seat) - RAM_BASE
+    char = ram[0x8007BD10 - RAM_BASE + seat]
+    if not 0 <= actor < len(ram) - 0x200 or ram[actor + 0x1DE] not in (3, 4) or not 1 <= char <= 3:
+        return None
+    return (char - 1) * 2
 
 
 def state_cost_ring(out: Path) -> str | None:
@@ -2985,10 +3013,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_FILM_COST_RING"] = ring
     elif "LEGAIA_BATTLE_COST_RING" in env and (seated := ring_with_inflight_push(out, env["LEGAIA_BATTLE_COST_RING"])):
         env["LEGAIA_BATTLE_COST_RING"] = seated
-    # A party member's arts shout only: a monster's mid-cast film opens inside
-    # its module's line, whose frames the arm tables and the line's own
-    # retail count already span.
-    if a.physical and caster < 3 and (xa_left := recording_xa_left(out)) is not None:
+    if a.category in (1, 4) and (head := injected_voice_head(out, caster)) is not None:
+        env.setdefault("LEGAIA_SEAT_VOICE_HEAD", str(head))
+    # The film opens inside a clip the replay's lead-in cued on a pass of its own.
+    if a.physical and (xa_left := recording_xa_left(out)) is not None:
         env.setdefault("LEGAIA_SEAT_XA_LEFT", str(xa_left))
     cyclers = state_stage_cyclers(out)
     if cyclers:

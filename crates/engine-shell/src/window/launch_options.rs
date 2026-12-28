@@ -764,6 +764,10 @@ pub struct ScreenshotConfig {
     /// frame shows them; the captured frame seats the engine's on them.
     /// Set by the retail-compare image channel.
     pub seat_spirit_gauge: Option<(i16, i16)>,
+    /// `LEGAIA_SEAT_VOICE_HEAD=<clip>`: the voice file the drive stands on
+    /// where an injected item or Spirit turn begins, once: the seek-ahead
+    /// selector's own for the action the recording's state held.
+    pub seat_voice_head: Option<u32>,
     /// `LEGAIA_SEAT_ARTS_LIST=<page>,<slide>`: the arts entry's Triangle
     /// list open on the retail capture's page with its window's slide
     /// counter; the captured frame seats the engine's entry on them
@@ -2194,6 +2198,9 @@ impl ScreenshotConfig {
             ),
             seat_move_label_unseen: std::env::var_os("LEGAIA_SEAT_MOVE_LABEL_UNSEEN").is_some(),
             seat_cam_behind_commit: std::env::var_os("LEGAIA_SEAT_CAM_BEHIND_COMMIT").is_some(),
+            seat_voice_head: std::env::var("LEGAIA_SEAT_VOICE_HEAD")
+                .ok()
+                .and_then(|v| v.trim().parse().ok()),
             seat_spirit_gauge: std::env::var("LEGAIA_SEAT_SPIRIT_GAUGE")
                 .ok()
                 .and_then(|v| {

@@ -974,6 +974,20 @@ impl PlayWindowApp {
                 sc.battle_burn_accum = None;
             }
         }
+        // An injected turn's drive (`LEGAIA_SEAT_VOICE_HEAD`), where it begins.
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| sc.seat_voice_head.is_some())
+            && std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some()
+            && self.cast_film_begun()
+            && let Some(clip) = self
+                .screenshot
+                .as_mut()
+                .and_then(|sc| sc.seat_voice_head.take())
+        {
+            self.session.host.world.stand_voice_seek_head_on_clip(clip);
+        }
         // ... and, once a cast capture's gate holds, the summon close-up's
         // accumulator (`PhaseGate::accum_align`).
         // A film on a player's timing that runs on from the gate takes it once,
