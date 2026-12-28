@@ -47,6 +47,9 @@ size. The *Music & movies* list opens scrolled to the song or file open last.
 
 ## Randomize
 
+`disc_check` reads the whole open disc image for damage on its own thread
+(`psx_iso::check`), for *Check this disc for damage* in the *Open* menu.
+
 `randomize` holds the choices (`Choices`, remembered in the settings file), the
 presets (`Preset`, held to `site/js/rom-patcher-presets.js` by a test) and the
 run (`Job`). A run is `legaia-patcher randomize` as a child process, found
@@ -55,6 +58,11 @@ seed made here is the seed the command line makes. The patch is written as
 `.ppf.part` in the export folder and renamed when whole; *Stop*, a failure or
 closing the window leaves nothing. *Play it* opens the launcher with
 `--open <patch>`, which applies it to a copy of the disc.
+
+*Copy seed and choices* writes one line (`recipe`) and *Paste a friend's seed*,
+or pasting the line anywhere in the view, reads it back (`read_recipe`). A line
+with a flag this version does not have is refused, since leaving it out would
+make another game.
 
 *Make the game* is greyed, with the reason beside it, without a USA disc image,
 on a patched copy, without the patcher, and while nothing is chosen.

@@ -95,12 +95,14 @@
   <p>The French, German, Italian and Spanish discs play in their own language with the PAL battle rewards. They run at the USA disc's pace unless you turn on <em>PAL speed (50 Hz)</em>, an option that appears with a PAL disc. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked on each.</p>
   <p>The patcher, the randomizer, language packs and expansion packs are made for the USA disc.</p>
   <h3 id="verify-disc">Checking the disc image from a terminal</h3>
-  <p>The launcher checks the disc for you. To check it yourself, open a terminal in <code>command-line-tools</code> and run:</p>
+  <p>The launcher checks the disc for you, and <em>Check the disc for damage</em> on its <em>Recent</em> page checks it again. To check it from a terminal, open one in <code>command-line-tools</code> and run:</p>
   <div class="cli"><code>./disc-extract verify "/path/to/Legend of Legaia (USA).bin"</code></div>
-  <p><code>disc-extract verify</code> compares the image's SHA-256 with a short list of known images. (The hash that <code>legaia-extract</code> prints at the start of an extraction is for reference only; that program does not compare it.) A known USA image prints:</p>
-<pre><code>[ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin</code></pre>
+  <p><code>disc-extract verify</code> compares the image's SHA-256 with a short list of known images, and every sector with its own checksum. <code>legaia-extract</code> makes the same check at the start of an extraction. A known USA image prints:</p>
+<pre><code>[ok] all 198433 sectors match their checksums
+[ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin</code></pre>
   <p>Known French, German, Italian and Spanish images print the same line with their own release and serial, marked <code>(experimental)</code>. Other results:</p>
   <ul class="bullets">
+    <li><code>[damaged]</code>, with the number of bad sectors and the files they are in. <a href="#make-a-disc-image">Make the image again</a>.</li>
     <li><code>[unknown]</code>, below the image's SHA-256: the image does not match a known one. It may be another release, a copy made by a different program, or a bad read. The extraction tools still run on it, but their fingerprints and offsets and the randomizer's patches are for the USA disc.</li>
     <li><code>not a Mode2/2352 disc image: &lt;path&gt;</code>: the file does not have whole sectors. <a href="#make-a-disc-image">Make the image again</a>.</li>
   </ul>

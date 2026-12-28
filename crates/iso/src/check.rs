@@ -112,9 +112,8 @@ impl Check {
         if patched {
             return Verdict {
                 good: false,
-                what: format!("{count}{place} {are} not as the disc's checksums say."),
-                more: "Some patches cause this and still play. If the game stops, patch a fresh \
-                       copy of your disc."
+                what: format!("{count}{place} {are} changed."),
+                more: "Some patches do this and still play. If the game stops, patch a fresh copy."
                     .into(),
             };
         }
@@ -291,7 +290,7 @@ mod tests {
         let v = c(12, &["A", "B", "C"]).verdict(true);
         assert!(
             v.what
-                .starts_with("12 sectors in A and 2 more files are not")
+                .starts_with("12 sectors in A and 2 more files are changed")
         );
         assert!(v.more.contains("still play"));
         assert!(c(0, &[]).verdict(true).good);

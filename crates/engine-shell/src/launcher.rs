@@ -2979,7 +2979,7 @@ impl OptionRow {
     pub fn help(self) -> &'static str {
         match self {
             Self::Preset => {
-                "Enhanced: a sharper, wider picture with better light. Original: the picture and speed of the PlayStation game. Delete goes back to Enhanced."
+                "Enhanced: a sharp, wide picture and better light. Original: as on the PlayStation."
             }
             Self::Picture => {
                 "Sets all the picture filters at once. Crisp turns them off. Smooth, Scanlines, CRT and LCD turn some on."

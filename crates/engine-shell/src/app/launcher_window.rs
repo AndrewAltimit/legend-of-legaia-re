@@ -7409,7 +7409,7 @@ fn problem_message(p: &DiscProblem) -> Vec<Message> {
         ),
         DiscProblem::Missing(_) | DiscProblem::Moved(_) => (
             "The file is not there: moved, renamed, or on a drive that is not connected.".into(),
-            "Connect the drive, or choose the file where it is now.".into(),
+            "Connect the drive or choose the file again.".into(),
         ),
         DiscProblem::Unreadable { reason, fix, .. } => (
             sentence(reason),

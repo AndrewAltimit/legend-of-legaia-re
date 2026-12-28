@@ -73,8 +73,13 @@ installed, the help box says why and the button tries again. The button reads
 On the first start the launcher looks for a disc image. If it finds one, the
 card at the top reads *Found your disc: Legend of Legaia (USA)*. *Play* uses
 it and starts the game. *Use this disc* selects it without starting.
+If it finds none, the right side says how to get one: a link to [making the
+disc image](getting-started.md#making-the-disc-image), a search through your
+folders, and the options.
 
 ![The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA), Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is selected and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right](../../site/img/guides/launcher-first-run.png)
+
+![The launcher on a first start that found no disc: Play is grey and Choose disc is selected; the right side reads 1. Copy your disc to this computer, with a How to copy the disc row, 2. Press Choose disc, with a Look for it in my folders row, and 3. Press Play, with a Look at the options row](../../site/img/guides/launcher-no-disc.png)
 
 To choose a file yourself, use any of these:
 
@@ -88,7 +93,8 @@ To choose a file yourself, use any of these:
 
 The launcher remembers the disc. If the file has moved, or no longer opens as
 the game, the launcher searches again and offers a good copy (*Found your disc
-in another folder*).
+in another folder*). If the disc is on a drive that is not connected, connect
+the drive: the launcher takes the disc again after a moment.
 
 ### Where it looks
 
@@ -115,9 +121,8 @@ The launcher accepts an image when all of these are true:
   or the French, German, Italian or Spanish one;
 - it contains `PROT.DAT`, the game's main archive.
 
-The check reads the file table and a few sectors. It does not compare the
-whole file with a known fingerprint, as `disc-extract verify` does. If a file
-fails, the launcher says why and keeps the disc you had (*Disc not changed*):
+This reads the file table and a few sectors. The launcher then reads the
+[whole image](#damaged-copies) while you go on. If a file fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 
 | What you picked | What the launcher says |
 |---|---|
@@ -130,6 +135,19 @@ fails, the launcher says why and keeps the disc you had (*Disc not changed*):
 | A 2048-byte `.iso` | The file leaves out the movie and voice sectors. |
 | A compressed `.chd`, an EBOOT `.pbp`, an ECM image, an archive | The type of file, and that it is not a raw disc image. |
 | A `.cue` whose `.bin` was renamed | The name of the `.bin` beside it, if there is only one. |
+
+### Damaged copies
+
+A copy with a bad part in the middle opens like a good one and can stop the
+game hours later. When you choose a disc, the launcher compares every sector
+with the checksums on the disc. It takes a few seconds and says nothing if the
+copy is good. If it is not, the card reads *damaged copy* and the help box
+names the files with bad sectors. You can still play it, but [make the image
+again](getting-started.md#making-the-disc-image) before a long game.
+
+*Check the disc for damage* on the *Recent* page does the same check at any
+time and also says when the copy is good. A patched disc is checked only from
+there, because some patches leave checksums that do not match and still play.
 
 ### The file finder
 
@@ -162,7 +180,7 @@ DuckStation's `memcards`, Mednafen's `sav`, RetroArch's `saves` and ePSXe's
 
 | Group | Rows | `Enter` | `Delete`, `Shift`+`Enter`, right-click |
 |---|---|---|---|
-| Discs | The last few discs, marked *In use*, *Ready* or *Not found*, and *Find a disc on this computer...* | Switch to it | Forget it |
+| Discs | The last few discs, marked *In use*, *Ready* or *Not found*, *Find a disc on this computer...*, and *[Check the disc for damage](#damaged-copies)* | Switch to it | Forget it |
 | Continue your game / Continue from card 2 | The quick save, then every save on the card, longest played first, with leader, level, place and play time | Start the game on it, without the title screen (`play-window --resume-save`) | - |
 | ... *Where you quit* | The game as you last quit it | Continue it | Delete it (press twice) |
 | ... *Kept game* | A game you quit or that stopped, before you played a different one. Up to 20 | Continue it | Delete it (press twice) |

@@ -8,6 +8,19 @@ use super::*;
 const COPY_GUIDE: &str = "https://andrewaltimit.github.io/legend-of-legaia-re/guides/\
      getting-started.html#make-a-disc-image";
 
+// A row is one line and is cut when it is too long. Without a disc the
+// launcher draws in its own wide font, which has room for 34 characters in the
+// window it opens with.
+const DISC_NOTE: [&str; 2] = [
+    "You need a .bin file, made from",
+    "your own PlayStation disc.",
+];
+const FILE_NOTE: &str = "Or drop the file on this window.";
+const PLAY_NOTE: [&str; 2] = [
+    "The settings suit most computers.",
+    "You can change them any time.",
+];
+
 impl LauncherApp {
     /// Open on the start page when there is no disc to play and none was
     /// found. A scripted capture names its own page.
@@ -37,8 +50,8 @@ impl LauncherApp {
             (
                 "1. Copy your disc to this computer",
                 vec![
-                    note("You need a .bin file made from your own"),
-                    note("PlayStation disc, about 450 MB."),
+                    note(DISC_NOTE[0]),
+                    note(DISC_NOTE[1]),
                     action(
                         "How to copy the disc...",
                         "Opens the guide in your web browser: which program to use, step by step.",
@@ -47,9 +60,9 @@ impl LauncherApp {
                 ],
             ),
             (
-                "2. Choose the file",
+                "2. Press Choose disc",
                 vec![
-                    note("Press Choose disc, or drop the file here."),
+                    note(FILE_NOTE),
                     action(
                         "Look for it in my folders...",
                         "Look through your folders for the disc image, in a list the arrow keys \
@@ -61,8 +74,8 @@ impl LauncherApp {
             (
                 "3. Press Play",
                 vec![
-                    note("The game starts with settings that suit"),
-                    note("most computers. Change them any time."),
+                    note(PLAY_NOTE[0]),
+                    note(PLAY_NOTE[1]),
                     action(
                         "Look at the options...",
                         "The picture, sound and game settings. F12 opens them in the game too.",
@@ -97,5 +110,19 @@ impl LauncherApp {
                 ]
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOTE_CHARS: usize = 34;
+
+    #[test]
+    fn no_note_is_cut_in_the_window_the_launcher_opens_with() {
+        for note in DISC_NOTE.iter().chain(&PLAY_NOTE).chain([&FILE_NOTE]) {
+            assert!(note.len() <= NOTE_CHARS, "{note:?}");
+        }
     }
 }

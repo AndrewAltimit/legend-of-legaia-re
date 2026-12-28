@@ -618,7 +618,7 @@ impl App {
             moved = crate::launch::moved_disc_offer(&gone);
             if moved.is_none() {
                 explorer.error = Some(format!(
-                    "The disc opened last is no longer at {} - open it from where it is now.",
+                    "The disc opened last is not at {}. Connect its drive, or open it where it is now.",
                     gone.display()
                 ));
             }

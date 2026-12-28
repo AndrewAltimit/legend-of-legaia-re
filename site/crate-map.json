@@ -399,6 +399,7 @@
     "folder_list",
     "game_exit",
     "icons",
+    "io_text",
     "placement",
     "portable",
     "release_layout",
@@ -3395,6 +3396,7 @@
     "analyze",
     "app",
     "arts",
+    "disc_check",
     "export",
     "extract_job",
     "file_browser",
@@ -3636,6 +3638,7 @@
    ],
    "lib": true,
    "modules": [
+    "check",
     "image",
     "iso9660",
     "raw",

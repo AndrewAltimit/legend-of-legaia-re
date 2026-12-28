@@ -56,10 +56,14 @@
 
 <section class="doc-section" id="choosing-the-disc">
   <h2>Choosing the disc</h2>
-  <p>On the first start the launcher looks for a disc image. If it finds one, the card at the top reads <em>Found your disc: Legend of Legaia (USA)</em>. <em>Play</em> uses it and starts the game. <em>Use this disc</em> selects it without starting.</p>
+  <p>On the first start the launcher looks for a disc image. If it finds one, the card at the top reads <em>Found your disc: Legend of Legaia (USA)</em>. <em>Play</em> uses it and starts the game. <em>Use this disc</em> selects it without starting. If it finds none, the right side says how to get one: a link to <a href="getting-started.html#make-a-disc-image">making the disc image</a>, a search through your folders, and the options.</p>
   <figure class="screenshot">
     <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA), Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is selected and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right" loading="lazy">
     <figcaption>The first start with a disc image in Downloads. Press <kbd>Enter</kbd> on <em>Play</em> to use it and start.</figcaption>
+  </figure>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-no-disc.png" width="960" height="720" alt="The launcher on a first start that found no disc: Play is grey and Choose disc is selected; the right side reads 1. Copy your disc to this computer, with a How to copy the disc row, 2. Press Choose disc, with a Look for it in my folders row, and 3. Press Play, with a Look at the options row" loading="lazy">
+    <figcaption>The first start when no disc image is found.</figcaption>
   </figure>
   <p>To choose a file yourself, use any of these:</p>
   <ul class="bullets">
@@ -68,7 +72,7 @@
     <li>Type or paste (<kbd>Ctrl</kbd>+<kbd>V</kbd>) the path and press <kbd>Enter</kbd>.</li>
     <li>On Linux and Windows, open the file with <code>Legend of Legaia</code>, or drop it on the program's icon.</li>
   </ul>
-  <p>The launcher remembers the disc. If the file has moved, or no longer opens as the game, the launcher searches again and offers a good copy (<em>Found your disc in another folder</em>).</p>
+  <p>The launcher remembers the disc. If the file has moved, or no longer opens as the game, the launcher searches again and offers a good copy (<em>Found your disc in another folder</em>). If the disc is on a drive that is not connected, connect the drive: the launcher takes the disc again after a moment.</p>
   <h3 id="where-it-looks">Where it looks</h3>
   <p>It checks the discs you opened in Legaia Explorer, then its own folder, Downloads, the Desktop, Documents and your home folder, and the folders directly inside those. It looks for a <code>.bin</code> or <code>.cue</code> that is named for the game or is in a folder named for it. When it finds several releases, it offers the USA disc.</p>
   <h3 id="other-files">Other files you can open</h3>
@@ -81,7 +85,7 @@
     <li>its <code>SYSTEM.CNF</code> starts <code>SCUS_942.54</code>, the USA game (serial <code>SCUS-94254</code>), or the French, German, Italian or Spanish one;</li>
     <li>it contains <code>PROT.DAT</code>, the game's main archive.</li>
   </ul>
-  <p>The check reads the file table and a few sectors. It does not compare the whole file with a known fingerprint, as <code>disc-extract verify</code> does. If a file fails, the launcher says why and keeps the disc you had (<em>Disc not changed</em>):</p>
+  <p>This reads the file table and a few sectors. The launcher then reads the <a href="#damaged-copies">whole image</a> while you go on. If a file fails, the launcher says why and keeps the disc you had (<em>Disc not changed</em>):</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>What you picked</th><th>What the launcher says</th></tr></thead>
@@ -98,6 +102,10 @@
     </tbody>
   </table>
   </div>
+
+  <h3 id="damaged-copies">Damaged copies</h3>
+  <p>A copy with a bad part in the middle opens like a good one and can stop the game hours later. When you choose a disc, the launcher compares every sector with the checksums on the disc. It takes a few seconds and says nothing if the copy is good. If it is not, the card reads <em>damaged copy</em> and the help box names the files with bad sectors. You can still play it, but <a href="getting-started.html#make-a-disc-image">make the image again</a> before a long game.</p>
+  <p><em>Check the disc for damage</em> on the <em>Recent</em> page does the same check at any time and also says when the copy is good. A patched disc is checked only from there, because some patches leave checksums that do not match and still play.</p>
 
   <h3 id="disc-finder">The file finder</h3>
   <p>With a controller, or on a desktop without a file window, <em>Choose disc...</em> opens the launcher's own file finder. From the keyboard, open it with <em>Find a disc on this computer...</em> on the <em>Recent</em> page.</p>
@@ -117,7 +125,7 @@
   <table class="compact">
     <thead><tr><th>Group</th><th>Rows</th><th><kbd>Enter</kbd></th><th><kbd>Delete</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd>, right-click</th></tr></thead>
     <tbody>
-      <tr><td>Discs</td><td>The last few discs, marked <em>In use</em>, <em>Ready</em> or <em>Not found</em>, and <em>Find a disc on this computer...</em></td><td>Switch to it</td><td>Forget it</td></tr>
+      <tr><td>Discs</td><td>The last few discs, marked <em>In use</em>, <em>Ready</em> or <em>Not found</em>, <em>Find a disc on this computer...</em>, and <em><a href="#damaged-copies">Check the disc for damage</a></em></td><td>Switch to it</td><td>Forget it</td></tr>
       <tr><td>Continue your game / Continue from card 2</td><td>The quick save, then every save on the card, longest played first, with leader, level, place and play time</td><td>Start the game on it, without the title screen (<code>play-window --resume-save</code>)</td><td>-</td></tr>
       <tr><td>... <em>Where you quit</em></td><td>The game as you last quit it</td><td>Continue it</td><td>Delete it (press twice)</td></tr>
       <tr><td>... <em>Kept game</em></td><td>A game you quit or that stopped, before you played a different one. Up to 20</td><td>Continue it</td><td>Delete it (press twice)</td></tr>

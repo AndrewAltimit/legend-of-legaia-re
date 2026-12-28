@@ -146,7 +146,8 @@ the USA disc.
 
 ### Checking the disc image from a terminal
 
-The launcher checks the disc for you. To check it yourself, open a terminal in
+The launcher checks the disc for you, and *Check the disc for damage* on its
+*Recent* page checks it again. To check it from a terminal, open one in
 `command-line-tools` and run:
 
 ```bash
@@ -154,16 +155,19 @@ The launcher checks the disc for you. To check it yourself, open a terminal in
 ```
 
 `disc-extract verify` compares the image's SHA-256 with a short list of known
-images. (The hash that `legaia-extract` prints at the start of an extraction is
-for reference only; that program does not compare it.) A known USA image prints:
+images, and every sector with its own checksum. `legaia-extract` makes the same
+check at the start of an extraction. A known USA image prints:
 
 ```
+[ok] all 198433 sectors match their checksums
 [ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin
 ```
 
 Known French, German, Italian and Spanish images print the same line with
 their own release and serial, marked `(experimental)`. Other results:
 
+- `[damaged]`, with the number of bad sectors and the files they are in.
+  [Make the image again](#making-the-disc-image).
 - `[unknown]`, below the image's SHA-256: the image does not match a known one.
   It may be another release, a copy made by a different program, or a bad read.
   The extraction tools still run on it, but their fingerprints and offsets and

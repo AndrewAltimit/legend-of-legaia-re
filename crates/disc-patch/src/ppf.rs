@@ -302,20 +302,14 @@ pub fn parse_ppf(ppf: &[u8]) -> anyhow::Result<Ppf<'_>> {
     let offset_len = if version == 3 { 8 } else { 4 };
     let mut records = Vec::new();
     while pos < body_end {
-        ensure!(
-            pos + offset_len < body_end,
-            "the PPF patch is cut short (a record header at {pos})"
-        );
+        ensure!(pos + offset_len < body_end, "the PPF patch is cut short");
         let mut offset = [0u8; 8];
         offset[..offset_len].copy_from_slice(&ppf[pos..pos + offset_len]);
         let offset = u64::from_le_bytes(offset);
         let len = ppf[pos + offset_len] as usize;
         pos += offset_len + 1;
         let end = pos + if undo { len * 2 } else { len };
-        ensure!(
-            end <= body_end,
-            "the PPF patch is cut short (a record at {pos})"
-        );
+        ensure!(end <= body_end, "the PPF patch is cut short");
         records.push(Record {
             offset,
             bytes: &ppf[pos..pos + len],
