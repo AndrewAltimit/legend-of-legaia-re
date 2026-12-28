@@ -286,6 +286,12 @@ the cutscene decides the exact beat the outgoing score dies on. The full
 protocol, the flag word's bit map, and the `FUN_800266E0`-vs-`FUN_80026520`
 split live in [`audio/bgm-swap.md`](../audio/bgm-swap.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa).
 
+The wait has no other way out. When the track sub-op 9 names is already the loaded
+one, the poller starts no swap, bit 3 never rises and the record stays on its `0xA`.
+`doman` `P2[7]` does this if its lift is ridden with track `2022` loaded. The story
+cannot reach that state, because `P2[1]` selects `2017` first. The port lets such a
+`0xA` through.
+
 The `_DAT_8007B868` early-return mirrors the callees: the entire actor-sound
 family no-ops behind the same gate, and no static writer ever sets that word
 non-zero (its lone store, in `FUN_8001DCF8`, clears a bit) - it is the
