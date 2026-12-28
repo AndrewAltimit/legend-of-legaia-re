@@ -48,7 +48,7 @@ pub(crate) struct Cli {
     /// on its window (a disc image, an expansion pack or a memory card). The
     /// `Legend of Legaia` program passes a file opened with it here
     /// ("Open with", or a file dropped on the program's icon).
-    #[arg(long, hide = true, value_name = "FILE", conflicts_with = "cmd")]
+    #[arg(long, hide = true, value_name = "FILE")]
     pub(crate) open: Option<PathBuf>,
 }
 
@@ -2329,4 +2329,33 @@ fn parse_display_filter(
 fn parse_render_scale(s: &str) -> Result<legaia_engine_camera::widescreen::RenderScale, String> {
     legaia_engine_camera::widescreen::RenderScale::from_label(s)
         .ok_or_else(|| format!("`{s}`: expected window, native, 2x, 3x or 4x"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    /// Looks up what every argument conflicts with; clap panics on a name the
+    /// command does not have, in every build.
+    fn look_up_conflicts(cmd: &clap::Command) {
+        for arg in cmd.get_arguments() {
+            cmd.get_arg_conflicts_with(arg);
+        }
+        cmd.get_subcommands().for_each(look_up_conflicts);
+    }
+
+    /// clap checks a command's definition at a start only where debug
+    /// assertions are on, so a wrong name stops a debug build alone.
+    #[test]
+    fn every_conflict_names_an_argument() {
+        look_up_conflicts(&Cli::command());
+    }
+
+    #[test]
+    #[should_panic(expected = "conflicts with")]
+    fn a_conflict_with_a_subcommand_is_caught() {
+        let open = clap::Arg::new("open").long("open").conflicts_with("cmd");
+        look_up_conflicts(&clap::Command::new("x").arg(open));
+    }
 }
