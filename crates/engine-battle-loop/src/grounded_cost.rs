@@ -859,14 +859,18 @@ pub fn polled_hblanks(
         let polled = to.min(left).saturating_sub(from.max(wait));
         (to - from) - polled + polled * share / 1000
     };
-    let (mut wall, mut work) = (0u64, open.work);
+    // The frame's DMA interrupts all land inside its first `32` hblanks, ahead
+    // of a clip's read that opens part way in: the work a seek leaves room for
+    // is shorter by them (`1.3..31.5` on a `--cd-trace` recording of Vahn's
+    // Maximum Blow, whose polls open at `197`).
+    let (mut wall, mut work) = (open.irq, open.work);
     for n in 0.. {
         let at = cycles_of(match n {
             0 => VBLANK_HBLANKS.0,
             _ => VBLANK_HBLANKS.1 + VBLANK_PERIOD_HBLANKS * (n - 1),
         })
         .saturating_sub(u64::from(open_score));
-        let end = done(wall, work) + open.irq;
+        let end = done(wall, work);
         if end < at {
             wall = end;
             break;
@@ -1572,6 +1576,31 @@ mod tests {
     fn a_decode_follows_its_cursor() {
         assert_eq!(decode_cycles(15, 0x40), 397 + 15 * 185);
         assert_eq!(decode_cycles(15, 0x44), 434 + 15 * 544);
+    }
+
+    /// Maximum Blow's first frame under its shout: `491` hblanks of work, the
+    /// polls opening `197` in behind ten of DMA interrupts, last `1217` on the
+    /// recording. The interrupts ahead of the polls push that much more work
+    /// under them.
+    #[test]
+    fn a_read_opening_part_way_in_finds_the_interrupts_done() {
+        let open = |irq| OpenCycles {
+            work: cycles_of(491),
+            irq: cycles_of(irq),
+        };
+        let cost = |irq| {
+            let quiet = [None; SCORED_BLANKS];
+            i32::from(polled_hblanks(
+                CLIP_POLL_SHARE_MILLI,
+                open(irq),
+                197,
+                10_000,
+                0,
+                &quiet,
+            ))
+        };
+        assert!((cost(10) - 1217).abs() < 8, "{}", cost(10));
+        assert_eq!(cost(10) - cost(0), 32);
     }
 
     /// A morphing body's pair on the runner: `7108` and `3402` cycles for a
