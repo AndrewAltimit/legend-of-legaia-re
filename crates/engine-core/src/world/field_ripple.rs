@@ -131,10 +131,13 @@ impl World {
     /// The world ticks once a vsync; the player handler, the emitter and
     /// the ramp scheduler run once a game frame, so the step runs on the
     /// vsync that is one (every vsync while the game-tick clock is down) and
-    /// the rows stand between two. It runs ahead of the mode's own arm: a
-    /// walk-on record's first slice comes behind the world tick, and with
-    /// the step at the tick's tail that slice's ramp waited a frame more
-    /// than one a record op starts inside it (`rugi` `P2[67]`).
+    /// the rows stand between two. It runs once the vsync is known to open a
+    /// frame and ahead of that frame's scripts, so a word a record writes
+    /// inside the frame, or a walk-on record's first slice behind the world
+    /// tick, reaches the emitter on the next frame alike (`rugi` `P2[67]`).
+    /// Ahead of the clock it read the vsync before's answer: the step then
+    /// fell inside the frame, behind its scripts, and `ropeway` `P2[31]`
+    /// drew and paid for its bands from vsync `3459`, a frame before retail.
     pub(crate) fn tick_field_ripple(&mut self) {
         let field = matches!(self.mode, SceneMode::Field | SceneMode::WorldMap);
         if field && self.clock.game_tick_live && !self.clock.game_tick_fired {
@@ -217,5 +220,33 @@ mod tests {
         // One frame for the op, then the truncating lerp reads 0 at two
         // vsyncs left (`80 * 2 / 240`).
         assert_eq!(frames, 120);
+    }
+
+    /// The words step on the vsync that opens a game frame, not on the one
+    /// behind it: a step a vsync late falls after the frame's scripts and
+    /// draws a word they wrote a frame early.
+    #[test]
+    fn the_step_falls_on_the_vsync_that_opens_a_frame() {
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.set_frame_step_floor(2);
+        for _ in 0..8 {
+            w.tick();
+        }
+        w.field_ripple.write_or_ramp(0xA, 0x40, 0);
+        w.field_ripple.write_or_ramp(0xB, 0x64, 0);
+        let (mut opened, mut held) = (0, 0);
+        for _ in 0..12 {
+            let before = w.field_ripple.angle;
+            w.tick();
+            let stepped = w.field_ripple.angle != before;
+            assert_eq!(stepped, w.clock.game_tick_fired);
+            if stepped {
+                opened += 1;
+            } else {
+                held += 1;
+            }
+        }
+        assert_eq!((opened, held), (6, 6));
     }
 }

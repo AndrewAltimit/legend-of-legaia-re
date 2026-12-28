@@ -140,7 +140,6 @@ impl World {
         // Only the field arm's player tick re-queries the camera zone.
         self.camera.zone_requery_tile = None;
         self.locomotion.player_pos_at_tick = None;
-        self.tick_field_ripple();
         let outcome = self.tick_modes();
         self.keep_ease_footing();
         // The script runner's release: a conversation that showed a box and
@@ -608,6 +607,7 @@ impl World {
         // (`FrameClock::script_frame_delta`).
         self.clock.game_tick_live = self.clock.display_frame_step == 1 && runs_master_driver;
         self.clock.count_credited_frame();
+        self.tick_field_ripple();
         if field && !returning {
             self.step_screen_fades(self.field_fade_vsyncs());
             self.step_menu_return_lift();
