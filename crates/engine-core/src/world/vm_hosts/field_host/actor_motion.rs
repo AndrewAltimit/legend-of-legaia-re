@@ -452,6 +452,14 @@ impl FieldHostImpl<'_> {
                     actor.move_state.world_y = y;
                 }
             }
+            // A seat is not a step: the motion diff starts over from it, so
+            // the port's walk for a script-moved body does not start. In
+            // `station3` `P2[54]` (`A3 F8 4F 35`, one tile over) the retail
+            // film keeps the idle clip running through the seat.
+            self.world
+                .locomotion
+                .motion_prev
+                .insert(slot, (world_x as i16, world_z as i16));
         }
         // The player arm's camera re-centre, `FUN_80017EC8(op[1] & 0x7F,
         // op[2] & 0x7F, ..)` at `0x801DEC9C`: re-latch the region box on the

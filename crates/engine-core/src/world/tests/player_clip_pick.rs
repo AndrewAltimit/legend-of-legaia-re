@@ -551,6 +551,27 @@ fn a_scene_entry_spawns_the_player_with_a_looping_clip() {
     );
 }
 
+/// A script's seat (`A3 F8 <tx> <tz>`) one tile over is no walk step.
+#[test]
+fn a_scripted_seat_does_not_start_the_walk() {
+    let mut w = world_with_bank();
+    w.detect_field_actor_motion();
+    let mut ctx = FieldCtx {
+        script_id: 0xF8,
+        flags: 0x0100_0000,
+        ..Default::default()
+    };
+    let mut host = FieldHostImpl { world: &mut w };
+    vm::field::step(&mut host, &mut ctx, &[0x23, 0x01, 0x01], 0);
+    w.detect_field_actor_motion();
+    let slot = w.player_actor_slot.unwrap();
+    assert!(!w.locomotion.actor_moving.contains(&slot));
+    // The same distance walked is one.
+    w.actors[usize::from(slot)].move_state.world_x += 16;
+    w.detect_field_actor_motion();
+    assert!(w.locomotion.actor_moving.contains(&slot));
+}
+
 /// The follow focus' pin is the player's place on a game frame's own tick, on
 /// the overworld as in a field; a vsync between two frames keeps the last.
 #[test]
