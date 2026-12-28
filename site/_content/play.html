@@ -4115,11 +4115,10 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * stage, which the page has scrolled past once the picture is in view: a
    * first-time player on the title had no key named anywhere on
    * screen. Keys are the bound ones, or the controller's buttons once one was
-   * pressed last. The walking line is for the first steps of a visit and goes
-   * after `WALK_HINT_MS` of showing. */
+   * pressed last. The engine says which hint shows and for how long
+   * (`play_key_hint`): the walking line stands once behind a New Game or a
+   * loaded save. */
   const keyHintEl = document.getElementById('play-key-hint');
-  const WALK_HINT_MS = 12000;
-  let walkHintLeft = WALK_HINT_MS, walkHintAt = 0;
   const keyFor = (button) => {
     let k = '';
     try { k = window.legaiaPadPromptFor ? window.legaiaPadPromptFor(button) : ''; } catch (e) { k = ''; }
@@ -4132,16 +4131,12 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   }
   function runningKeyHint() {
     let which = 0;
-    try { which = typeof runtime.play_key_hint === 'function' ? runtime.play_key_hint() : 0; } catch (e) { which = 0; }
-    const now = performance.now();
-    if (which === 2 && walkHintLeft > 0) {
-      if (walkHintAt) walkHintLeft -= Math.min(now - walkHintAt, 100);
-      walkHintAt = now;
+    try { which = typeof runtime.play_key_hint === 'function' ? runtime.play_key_hint(performance.now()) : 0; } catch (e) { which = 0; }
+    if (which === 2) {
       const arrows = window.legaiaLastInputDevice && window.legaiaLastInputDevice() !== 'keyboard' ? 'D-pad' : 'Arrow keys';
       setKeyHint(`${arrows}: walk    ${keyFor('Cross')}: talk, confirm    ${keyFor('Start')}: menu`);
       return;
     }
-    walkHintAt = 0;
     setKeyHint(which === 1 ? `Hold ${keyFor('Select')} to skip the opening` : '');
   }
 

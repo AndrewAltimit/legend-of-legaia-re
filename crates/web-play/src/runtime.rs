@@ -76,6 +76,8 @@ pub struct LegaiaRuntime {
     pub(crate) world: World,
     pub(crate) menu: MenuRuntime,
     pub(crate) scene_host: crate::host_slot::HostSlot,
+    /// When the walking line shows ([`Self::play_key_hint`]).
+    pub(crate) walk_hint: legaia_engine_session::key_hint::WalkHintClock,
     /// Assembled static map for the current scene.
     pub(crate) field: Option<FieldRender>,
     /// Lead party member's field-form mesh.
@@ -561,6 +563,7 @@ impl LegaiaRuntime {
         let mut rt = Self {
             world,
             menu,
+            walk_hint: Default::default(),
             scene_host: crate::host_slot::HostSlot::new({
                 let mut c = legaia_engine_field::camera::Camera::new();
                 c.render_yaw_bias =

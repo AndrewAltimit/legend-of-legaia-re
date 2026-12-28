@@ -1439,7 +1439,7 @@ pub(super) struct PlayWindowApp {
     pub(super) options_save_error: std::cell::RefCell<Option<String>>,
     /// The start-up line pointing at that panel ([`StartupHint`]).
     pub(super) startup_hint: StartupHint,
-    /// The walking line's budget over the first steps of play
+    /// When the walking line shows
     /// ([`legaia_engine_session::key_hint::WalkHintClock`]), the page's
     /// walking hint's rule; shown only where [`StartupHint`] is armed.
     pub(super) walk_hint: std::cell::Cell<legaia_engine_session::key_hint::WalkHintClock>,

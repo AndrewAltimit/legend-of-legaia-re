@@ -387,12 +387,13 @@ The status line that names the keys sits above the stage, scrolled past once the
 picture is in view. The page therefore lays a line of its own over the picture's
 foot (`#play-key-hint`), as the window's start-up hint does: the title's keys while
 the title card is up, *Hold Right Shift to skip the opening* while the skip would
-work, and the walking keys for the first seconds a visit walks free.
+work, and the walking keys at a game's first free step.
 `play_key_hint` says which of the last two applies, from the rule the window's
 own lines use (`legaia_engine_session::key_hint`); the names are the bound keys'
-or the controller's. The walking line shows for twelve seconds of frames that
-walk free, so the opening and a first cutscene do not spend it. While the
-name of a place stands over the picture's foot the line waits for it, on both
+or the controller's. The walking line shows once a game, for eight seconds: behind
+a New Game it waits for the first free step after the opening, and behind a loaded
+save it comes up as the player gets control. Rooms, fights and towns after that
+bring no second line. While the name of a place stands over the picture's foot the line waits for it, on both
 hosts. A notice takes the line's place, and it is hidden with the
 on-screen pad up.
 

@@ -214,6 +214,8 @@ pub fn resume_card_load(
     host.card_load_world().load_story_flags(&save);
     // A card load leaves the title: its scene load is the first since boot.
     host.card_load_world().man_load_boot_latch = true;
+    let begun = &mut host.card_load_world().games_begun;
+    *begun = begun.wrapping_add(1);
     // A game runs from here, so the next title holds its stream.
     host.card_load_world().title_rand = None;
     let current = host.card_load_running_scene();

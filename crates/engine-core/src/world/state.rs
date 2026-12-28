@@ -357,6 +357,10 @@ pub struct World {
     /// leaves the title: a New Game ([`World::begin_new_game`]) and a card
     /// load.
     pub man_load_boot_latch: bool,
+    /// Games begun on this world: one up at a New Game
+    /// ([`Self::begin_new_game`]) and at a card load. What a host shows once a
+    /// game asks it.
+    pub games_begun: u32,
     /// What the last scene load wrote to flag
     /// [`super::narration::MAN_LOAD_FIRST_SCENE_FLAG`], for a card load
     /// that re-applies the save's bank over the landing
@@ -741,6 +745,7 @@ impl World {
             player_pack_dropped: false,
             launch_fade: None,
             man_load_boot_latch: false,
+            games_begun: 0,
             man_load_first_scene: false,
             encounters: EncounterState::new(),
             pending_field_events: Vec::new(),
@@ -1014,6 +1019,7 @@ impl World {
         // A New Game leaves the title: its first scene load is the first
         // since boot.
         self.man_load_boot_latch = true;
+        self.games_begun = self.games_begun.wrapping_add(1);
         // The staged run's rules take over (retail when nothing is staged).
         self.begin_run_new_game();
         self.flags.story_flags = 0;

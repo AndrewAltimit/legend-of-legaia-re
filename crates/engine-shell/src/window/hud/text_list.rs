@@ -138,8 +138,8 @@ impl PlayWindowApp {
         }
         // The first steps of play: which keys walk, talk and open the menu,
         // the play page's walking line from the same rule
-        // (`legaia_engine_session::key_hint`). Its budget counts only the
-        // frames that walk, so the opening and the first cutscene keep it.
+        // (`legaia_engine_session::key_hint`): once behind a New Game, at the
+        // first free step, and once behind a loaded save.
         let walk_line;
         let walking = timed
             && self.startup_hint.armed()
@@ -152,7 +152,7 @@ impl PlayWindowApp {
                 == legaia_engine_session::key_hint::KeyHint::Walk;
         let mut clock = self.walk_hint.get();
         let now_ms = crate::window::app_state::hint_clock_ms();
-        if clock.shows(now_ms, walking) {
+        if clock.shows(now_ms, self.session.host.world.games_begun, walking) {
             let key = |b| {
                 self.mapping
                     .prompt_label(b, self.last_pad)

@@ -116,6 +116,7 @@ mod uru_free_view_region_crop_disc;
 mod uru_tieg_fire_droplet_disc;
 mod vell_bridge_grass_disc;
 mod victory_voice_disc;
+mod walk_hint_new_game_disc;
 mod world_map_battle_return_camera;
 mod world_map_camera_offset_oracle;
 mod world_map_door_encounter_disc;

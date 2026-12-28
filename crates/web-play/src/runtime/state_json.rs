@@ -65,16 +65,26 @@ impl LegaiaRuntime {
         .to_string()
     }
 
-    /// Which key hint the page lays over the picture: `1` while a held
-    /// Select would skip the opening, `2` while the player walks free (the
-    /// menu button would open the pause menu), else `0` - the native
-    /// window's hint from the same rule
-    /// ([`legaia_engine_session::key_hint::key_hint`]).
-    pub fn play_key_hint(&self) -> u8 {
+    /// Which key hint the page lays over the picture on a frame at `now_ms`:
+    /// `1` while a held Select would skip the opening, `2` while the walking
+    /// line shows (once behind a New Game or a loaded save), else `0` - the
+    /// native window's hints from the same rules
+    /// ([`legaia_engine_session::key_hint`]).
+    pub fn play_key_hint(&mut self, now_ms: f64) -> u8 {
+        use legaia_engine_session::key_hint::{KeyHint, key_hint};
         let Some(w) = self.scene_host.host().map(|h| &h.world) else {
             return 0;
         };
-        legaia_engine_session::key_hint::key_hint(w).code()
+        let hint = key_hint(w);
+        let walks = hint == KeyHint::Walk;
+        let shows = self
+            .walk_hint
+            .shows(now_ms.max(0.0) as u64, w.games_begun, walks);
+        if walks && !shows {
+            KeyHint::None.code()
+        } else {
+            hint.code()
+        }
     }
 
     /// The `F1` diagnostic rows, one per line: the native window's rows from
