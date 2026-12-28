@@ -277,6 +277,8 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
         action_state: flight_exit_state(world).unwrap_or_else(|| world.battle_camera_state()),
         chain_exit_pass: world.battle.sm_ran_state == Some(0x2A)
             && world.battle_ctx.action_state == 0x2B,
+        wait_exit_pass: world.battle.sm_ran_state == Some(script::WAIT_ARM_STATE)
+            && world.battle_ctx.action_state != script::WAIT_ARM_STATE,
         return_exit_pass: world.battle.sm_ran_state == Some(0x20)
             && world.battle_ctx.action_state == 0x50,
         seed_arms_nothing: world.battle_camera_state() == 0x0C

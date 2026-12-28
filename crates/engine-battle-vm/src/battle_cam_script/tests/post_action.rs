@@ -446,6 +446,7 @@ fn a_real_turn_films_its_done_tail_and_holds_it_for_the_next_actor() {
                     attack: None,
                     action_state: state,
                     chain_exit_pass: false,
+                    wait_exit_pass: false,
                     return_exit_pass: false,
                     seed_arms_nothing: false,
                     active_commits: 0,
@@ -925,4 +926,27 @@ fn an_end_frame_takes_one_drift() {
             end_frame(dead, leaves);
         }
     }
+}
+
+/// The wait's poll reads zero on the pass that stores `0x0C`, so that pass
+/// skips the yaw add (`0x801E2B78..0x801E2BF8`) though it ran the arm `0x0A`.
+#[test]
+fn the_pass_that_leaves_the_wait_turns_nothing() {
+    let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+    cam.set_actor(BattleCamActor {
+        facing: 0,
+        world: [100.0, 0.0, 200.0],
+        height: None,
+    });
+    cam.set_phase_on_state(BattleCamPhase::Action, 0x14);
+    steps(&mut cam, 40);
+    cam.set_phase_on_state(BattleCamPhase::Menu, WAIT_ARM_STATE);
+    steps(&mut cam, 3);
+    let held = cam.framing_pose().yaw;
+    cam.wait_exit_pass = true;
+    steps(&mut cam, 1);
+    assert_eq!(cam.framing_pose().yaw, held);
+    cam.wait_exit_pass = false;
+    steps(&mut cam, 1);
+    assert_ne!(cam.framing_pose().yaw, held);
 }

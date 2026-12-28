@@ -121,6 +121,7 @@ impl BattleCamera {
             escape_shot: false,
             framing_held: false,
             held_state: 0,
+            wait_exit_pass: false,
             cursor: None,
             entry_sweep: None,
             entry_hold: false,
@@ -2139,13 +2140,18 @@ impl BattleCamera {
             // an action left is what is held): `0x00` / `0x0B` orbit by the
             // prologue's store unless the Battle Camera option is Far, and
             // the wait arm `0x0A` adds the yaw counter's drift instead, its
-            // turns-begun counter `0x801F69D0` reading non-zero.
-            let turn = setup_state_yaw_step(
-                self.held_state,
-                self.option == CAMERA_OPTION_FAR,
-                true,
-                self.frame_step,
-            );
+            // turns-begun counter `0x801F69D0` reading non-zero. The pass
+            // that leaves the wait turns nothing.
+            let turn = if self.held_state == WAIT_ARM_STATE && self.wait_exit_pass {
+                0
+            } else {
+                setup_state_yaw_step(
+                    self.held_state,
+                    self.option == CAMERA_OPTION_FAR,
+                    true,
+                    self.frame_step,
+                )
+            };
             self.pose.yaw = (self.pose.yaw + f32::from(turn)).rem_euclid(4096.0);
         } else if !yaw_gliding && self.phase == BattleCamPhase::Menu {
             // The flow SM's own store (`0x801D07AC..0x801D07CC`), with no
