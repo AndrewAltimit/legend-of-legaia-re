@@ -258,7 +258,7 @@ impl DiscCatalog {
             let meshes: Vec<Vec<u8>> =
                 legaia_engine_scene::field_env::env_pack_tmd_indices(&scene, &res)
                     .into_iter()
-                    .map(|i| res.tmds[i].raw.clone())
+                    .map(|i| res.tmds[i].raw.to_vec())
                     .collect();
             Some(std::rc::Rc::new(GeometryPack {
                 entry: legaia_engine_scene::scene_resources::field_geometry_pack(&scene)

@@ -65,7 +65,7 @@ fn scene_snapshot(host: &SceneHost) -> (Vec<u8>, Vec<u16>, Vec<Vec<u8>>) {
         .flat_map(|y| (0..1024).map(move |x| (x, y)))
         .map(|(x, y)| res.vram.pixel(x, y))
         .collect();
-    let tmds = res.tmds.iter().map(|t| t.raw.clone()).collect();
+    let tmds = res.tmds.iter().map(|t| t.raw.to_vec()).collect();
     (image, vram, tmds)
 }
 
@@ -250,7 +250,6 @@ fn time_sample_pack_map_entries() {
 /// asserted).
 #[test]
 fn time_sample_pack_map_phases() {
-    use legaia_engine_scene_host::expansion_preload::PrepareJob;
     let pack = sample_pack();
     let Some(mut host) = host(&pack) else {
         return;
@@ -259,7 +258,7 @@ fn time_sample_pack_map_phases() {
     let mut ids: Vec<String> = pack.maps.keys().cloned().collect();
     ids.sort();
     for id in &ids {
-        let mut job = PrepareJob::new(id);
+        let mut job = crate::expansion_preload::PrepareJob::new(id);
         let mut phases = Vec::new();
         loop {
             let t = Instant::now();
@@ -283,13 +282,14 @@ fn time_sample_pack_map_phases() {
     }
 }
 
-/// The products a host derives from an entered map's static draws, cold and
-/// after [`WarmJob`] made them ahead: the same occluders and lifts, and
-/// where the time of a first visit goes (printed with `--nocapture`; no
-/// timing is asserted).
+/// The occluders and lifts a host builds from what [`WarmJob`] made ahead are
+/// the ones it derives itself, and the job's steps are short enough to run
+/// between frames (printed with `--nocapture`; no timing is asserted).
 #[test]
 fn warmed_static_products_are_the_ones_a_host_builds() {
-    use legaia_engine_scene::expansion_map::warm::WarmJob;
+    use legaia_engine_scene::coplanar_draws::{self, LiftJob};
+    use legaia_engine_scene::expansion_map::warm::{WarmJob, static_draws};
+    use legaia_engine_scene::field_occlusion::FieldOccluders;
     let pack = sample_pack();
     let Some(host) = host(&pack) else {
         return;
@@ -299,29 +299,50 @@ fn warmed_static_products_are_the_ones_a_host_builds() {
     ids.sort();
     for id in &ids {
         let p = PreparedMap::prepare(&index, &pack, id).expect("prepare");
-        let mut times = [Vec::new(), Vec::new()];
-        for t in &mut times {
-            let mut scene =
-                legaia_engine_scene::scene::Scene::load(&index, &p.base_name).expect("scene");
-            scene.overrides = Some(p.overrides.clone());
-            let res = (**p.build.as_ref().expect("built")).clone();
+        let mut scene =
+            legaia_engine_scene::scene::Scene::load(&index, &p.base_name).expect("scene");
+        scene.overrides = Some(p.overrides.clone());
+        let mut res = (**p.build.as_ref().expect("built")).clone();
+        let mut job = WarmJob::new(&index, &scene, res.clone());
+        let mut steps = Vec::new();
+        loop {
             let at = Instant::now();
-            let mut job = WarmJob::new(&index, scene, res);
-            t.push(at.elapsed().as_secs_f64() * 1e3);
-            loop {
-                let at = Instant::now();
-                let more = job.step(&index);
-                t.push(at.elapsed().as_secs_f64() * 1e3);
-                if !more {
-                    break;
-                }
+            let more = job.step();
+            steps.push(at.elapsed().as_secs_f64() * 1e3);
+            if !more {
+                break;
             }
         }
-        for (label, t) in ["cold", "warm"].iter().zip(&times) {
-            eprintln!(
-                "{id:18} {label} draws {:6.1}  occluders {:6.1}  fog {:6.1}  planes {:6.1}  lifts {:6.1} ms",
-                t[0], t[1], t[2], t[3], t[4]
-            );
+        let _ = legaia_engine_scene::scene::underlay_field_texture_pool(&index, &mut res.vram);
+        let (terrain, placed, _) = static_draws(&index, &scene, &res);
+        let draws = coplanar_draws::emission_order(&terrain, &placed);
+        let build = || {
+            let at = Instant::now();
+            let occluders = FieldOccluders::build(&[&terrain, &placed], &res);
+            let planes = coplanar_draws::draw_plane_summaries(&draws, &res);
+            let kept = LiftJob::new(draws.clone(), &planes).is_none();
+            let lifts = coplanar_draws::coplanar_draw_offsets(&draws, &planes);
+            (occluders, lifts, kept, at.elapsed().as_secs_f64() * 1e3)
+        };
+        let warm = build();
+        assert!(warm.2, "{id}: the lifts were made ahead");
+        // Two builds of nothing: what the warm build used is let go.
+        for _ in 0..2 {
+            FieldOccluders::build(&[], &res);
+            let planes = coplanar_draws::draw_plane_summaries(&[], &res);
+            coplanar_draws::coplanar_draw_offsets(&[], &planes);
         }
+        let cold = build();
+        assert!(!cold.2, "{id}: derived again");
+        assert!(warm.0 == cold.0, "{id}: occluders");
+        assert!(warm.1 == cold.1, "{id}: lifts");
+        let longest = steps.iter().copied().fold(0.0, f64::max);
+        eprintln!(
+            "{id:18} {} steps, {:6.1} ms, longest {longest:5.1}; host build warm {:6.1}, cold {:6.1} ms",
+            steps.len(),
+            steps.iter().sum::<f64>(),
+            warm.3,
+            cold.3
+        );
     }
 }

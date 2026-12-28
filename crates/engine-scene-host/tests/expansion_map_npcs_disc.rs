@@ -406,7 +406,7 @@ fn townsfolk_borrowed_from_another_scene_draw_and_pose() {
     );
     let t = &res.tmds[usize::from(e.placement.model_index)];
     assert_eq!(
-        t.raw, o.npc_tmds[0].1,
+        *t.raw, o.npc_tmds[0].1,
         "the pool holds the carried-in model"
     );
     assert!(t.tmd.objects.len() > 1, "a jointed townsperson");

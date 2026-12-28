@@ -18,7 +18,7 @@
 //! bank must not wrap around them.
 
 use crate::field_env::EnvDraw;
-use crate::mesh_memo::{ContentKey, MeshMemo};
+use crate::mesh_memo::{ContentKey, MeshMemo, PackedTris};
 use crate::scene_resources::SceneResources;
 use legaia_render_kernels::fog_volume::{FogGround, FogGroundBuilder, FogGroundSource};
 use legaia_scene_formats::field_objects::WalkHeightfield;
@@ -78,27 +78,18 @@ impl FogSurfaces {
                     };
                     let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
                     e.insert(SPLIT_MEMO.get_or(key, || {
-                        let s = split_mesh(&rt.tmd, &rt.raw, res);
-                        let bytes = s.0.len() * 12 + (s.1.len() + s.2.len()) * 4;
+                        let (positions, solid, see) = split_mesh(&rt.tmd, &rt.raw, res);
+                        let pack = |tris: &[u32]| PackedTris::new(&positions, tris);
+                        let s = (pack(&solid), pack(&see));
+                        let bytes = s.0.bytes() + s.1.bytes();
                         (s, bytes)
                     }))
                 }
             };
-            let (positions, solid, see) = (&split.0, &split.1, &split.2);
             let xf =
                 |v: [f32; 3]| d.place_point([v[0] * scale, v[1] * scale, v[2] * scale], [0.0; 3]);
-            for (idx, dst) in [(solid, &mut out.solid), (see, &mut out.see_through)] {
-                for tri in idx.as_chunks::<3>().0 {
-                    let (Some(a), Some(b), Some(c)) = (
-                        positions.get(tri[0] as usize),
-                        positions.get(tri[1] as usize),
-                        positions.get(tri[2] as usize),
-                    ) else {
-                        continue;
-                    };
-                    dst.push([xf(*a), xf(*b), xf(*c)]);
-                }
-            }
+            out.solid.extend(split.0.iter().map(|t| t.map(xf)));
+            out.see_through.extend(split.1.iter().map(|t| t.map(xf)));
         }
         out
     }
@@ -109,8 +100,8 @@ impl FogSurfaces {
     }
 }
 
-/// One mesh's positions with its solid and see-through triangles.
-type Split = (Vec<[f32; 3]>, Vec<u32>, Vec<u32>);
+/// One mesh's solid and see-through triangles.
+type Split = (PackedTris, PackedTris);
 
 /// Each mesh's [`split_mesh`], by its bytes and the VRAM it was gated
 /// against ([`crate::mesh_memo`]).

@@ -101,7 +101,7 @@ impl PreparedMap {
     pub fn approx_bytes(&self) -> usize {
         let o = &self.overrides;
         let mut n = o.field_map.len()
-            + o.added_tmds.iter().map(Vec::len).sum::<usize>()
+            + o.added_tmds.iter().map(|m| m.len()).sum::<usize>()
             + o.vram_patches
                 .iter()
                 .map(|p| p.words.len() * 2)
@@ -132,7 +132,7 @@ fn warm_job(index: &ProtIndex, map: &PreparedMap) -> Option<WarmJob> {
     let mut scene = Scene::load(index, &map.base_name).ok()?;
     scene.overrides = Some(map.overrides.clone());
     let res = (**map.build.as_ref()?).clone();
-    Some(WarmJob::new(index, scene, res))
+    Some(WarmJob::new(index, &scene, res))
 }
 
 /// The maps `def`'s exits lead to, in exit order, each once.
@@ -469,9 +469,9 @@ pub struct MapPreloader {
     /// In order of request.
     pending: Vec<(String, Pending)>,
     /// Without worker threads, the maps just prepared whose static products
-    /// are still to derive ([`warm_job`]), a product a step; a worker derives
+    /// are still to derive ([`warm_job`]), a few meshes a step; a worker derives
     /// them itself once it has handed its map over.
-    warming: VecDeque<Warming>,
+    warming: VecDeque<(String, Warming)>,
 }
 
 /// A prepared map's [`WarmJob`], made on its first step.
@@ -650,24 +650,7 @@ impl MapPreloader {
         else {
             return self.step_warming(index);
         };
-        let job = match &mut self.pending[i].1 {
-            Pending::Stepped(job) => job,
-            #[cfg(not(target_arch = "wasm32"))]
-            Pending::Worker(_) => return false,
-        };
-        match job.step(index, pack) {
-            Ok(None) => {}
-            Ok(Some(done)) => {
-                self.pending.remove(i);
-                let done = Arc::new(done);
-                self.warming.push_back(Warming::Queued(done.clone()));
-                self.insert(done);
-            }
-            Err(e) => {
-                let (id, _) = self.pending.remove(i);
-                log::warn!("expansion: preparing map '{id}' failed: {e:#}");
-            }
-        }
+        self.step_pending(i, index, pack);
         !self.warming.is_empty()
             || self
                 .pending
@@ -675,18 +658,75 @@ impl MapPreloader {
                 .any(|(_, p)| matches!(p, Pending::Stepped(_)))
     }
 
-    /// Derive one product of the oldest map still to warm. `true` while more
-    /// are left.
-    fn step_warming(&mut self, index: &ProtIndex) -> bool {
-        let more = match self.warming.pop_front() {
-            None => return false,
-            Some(Warming::Queued(map)) => warm_job(index, &map).map(Box::new),
-            Some(Warming::Running(mut job)) => job.step(index).then_some(job),
+    /// Run the next phase of the stepped preparation at `pending[i]`.
+    fn step_pending(&mut self, i: usize, index: &ProtIndex, pack: &ExpansionPack) {
+        let Pending::Stepped(job) = &mut self.pending[i].1 else {
+            return;
         };
-        if let Some(job) = more {
-            self.warming.push_front(Warming::Running(job));
+        match job.step(index, pack) {
+            Ok(None) => {}
+            Ok(Some(done)) => {
+                let (id, _) = self.pending.remove(i);
+                let done = Arc::new(done);
+                self.warming.push_back((id, Warming::Queued(done.clone())));
+                self.insert(done);
+            }
+            Err(e) => {
+                let (id, _) = self.pending.remove(i);
+                log::warn!("expansion: preparing map '{id}' failed: {e:#}");
+            }
         }
+    }
+
+    /// Derive the next few products of the oldest map still to warm. `true`
+    /// while more are left.
+    fn step_warming(&mut self, index: &ProtIndex) -> bool {
+        self.step_warming_at(0, index);
         !self.warming.is_empty()
+    }
+
+    fn step_warming_at(&mut self, i: usize, index: &ProtIndex) {
+        let more = match self.warming.remove(i) {
+            None => return,
+            Some((id, Warming::Queued(map))) => {
+                warm_job(index, &map).map(|job| (id, Box::new(job)))
+            }
+            Some((id, Warming::Running(mut job))) => job.step().then_some((id, job)),
+        };
+        if let Some((id, job)) = more {
+            self.warming.insert(i, (id, Warming::Running(job)));
+        }
+    }
+
+    /// Run a slice of `map_id`'s own preparation, ahead of an entry that is
+    /// about to be made ([`Self::obtain`]): its next phase, then the products
+    /// the host derives from it. `true` while more is left; a map already
+    /// prepared, or on a worker, leaves nothing. A map that cannot be
+    /// prepared is left to the entry, which says why.
+    pub fn step_map(
+        &mut self,
+        index: &Arc<ProtIndex>,
+        pack: &Arc<ExpansionPack>,
+        map_id: &str,
+    ) -> bool {
+        self.sync_pack(pack);
+        self.drain();
+        if let Some(i) = self.warming.iter().position(|(id, _)| id == map_id) {
+            self.step_warming_at(i, index);
+            return self.warming.iter().any(|(id, _)| id == map_id);
+        }
+        if self.ready.iter().any(|p| p.map_id == map_id) || !pack.maps.contains_key(map_id) {
+            return false;
+        }
+        let i = (self.pending.iter().position(|(id, _)| id == map_id)).unwrap_or_else(|| {
+            let job = Pending::Stepped(PrepareJob::new(map_id));
+            self.pending.push((map_id.to_string(), job));
+            self.pending.len() - 1
+        });
+        self.step_pending(i, index, pack);
+        let stepped =
+            |(id, p): &(String, Pending)| id == map_id && matches!(p, Pending::Stepped(_));
+        self.warming.iter().any(|(id, _)| id == map_id) || self.pending.iter().any(stepped)
     }
 }
 
@@ -707,7 +747,7 @@ fn spawn_worker(
             let warm = r.as_ref().ok().and_then(|map| warm_job(&index, map));
             let gone = tx.send(r.map_err(|e| format!("{e:#}"))).is_err();
             if let Some(mut job) = warm.filter(|_| !gone) {
-                while job.step(&index) {}
+                while job.step() {}
             }
         })
         .ok()?;

@@ -142,7 +142,7 @@ fn override_tmds(scene: &Scene) -> Vec<ResolvedTmd> {
                 entry_idx,
                 offset: 0,
                 byte_len: raw.len(),
-                tmd,
+                tmd: tmd.into(),
                 raw: raw.clone(),
             })
         })
@@ -165,8 +165,8 @@ fn override_npc_tmds(scene: &Scene) -> Vec<ResolvedTmd> {
                 entry_idx: *entry_idx,
                 offset: 0,
                 byte_len: raw.len(),
-                tmd,
-                raw: raw.clone(),
+                tmd: tmd.into(),
+                raw: raw.clone().into(),
             })
         })
         .collect()

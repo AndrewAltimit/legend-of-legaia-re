@@ -11,7 +11,8 @@
  *   LegaiaPlayLoading.run(rt, o)    -> Promise<'done' | 'failed' | 'replaced'>
  *     o.over      the overlay canvas the window covers
  *     o.steps     [(progress) => value | Promise], run in order;
- *                 `progress(done, total)` counts a step's own work
+ *                 `progress(done, total)` counts a step's own work; a
+ *                 promise of a number is the milliseconds it worked
  *     o.cold      the renderer's first steps, any of which can hold the page
  *                 for seconds: the music is queued that far ahead
  *     o.reason    what the window says when a step throws
@@ -161,9 +162,9 @@
         const t0 = performance.now();
         const wait = step(progress);
         const ran = performance.now() - t0;
-        if (wait && typeof wait.then === 'function') await wait;
+        const value = wait && typeof wait.then === 'function' ? await wait : 0;
         at++;
-        if (o.onStep) o.onStep(ran);
+        if (o.onStep) o.onStep(ran + (typeof value === 'number' ? value : 0));
         longest = Math.max(longest, ran);
         hold = Math.max(HOLD_MIN_MS, Math.min(HOLD_MAX_MS, longest * 2));
         await painted();

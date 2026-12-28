@@ -582,8 +582,12 @@ impl LegaiaRuntime {
             // (`World::arm_live_loop`).
             self.arm_live_battles(&base);
         }
-        self.rebuild_render_state()
-            .map_err(|_| "enter_expansion_map: the scene build failed".to_string())?;
+        // Behind the loading window the page builds the render state in a call
+        // of its own.
+        if !self.load_split_entry {
+            self.rebuild_render_state()
+                .map_err(|_| "enter_expansion_map: the scene build failed".to_string())?;
+        }
         self.on_scene_change_audio();
         if let Some(d) = self.scene_host.director_mut() {
             d.last_started = None;

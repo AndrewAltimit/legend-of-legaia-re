@@ -162,6 +162,9 @@ impl LegaiaRuntime {
                     .into_iter()
                     .filter_map(|slot| {
                         let rtmd = res.tmds.get(*f.env_tmds.get(slot)?)?;
+                        if !legaia_engine_scene::scene_assembly::may_be_sky(&rtmd.tmd) {
+                            return None;
+                        }
                         let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
                         let shell = legaia_engine_scene::scene_assembly::sky_shell(&mesh)?;
                         Some((slot, shell))
@@ -283,15 +286,11 @@ impl LegaiaRuntime {
                 }
                 None => legaia_engine_scene::scene_assembly::build_hybrid_env_mesh(rtmd, &res.vram),
             };
-            // Enhanced lighting's emissive tags (TSB bit 13) - the native
-            // window's env-mesh rule; the shaders read them only while the
-            // enhancement is on.
-            legaia_render_kernels::scene_lighting::tag_emissive_hybrid(
-                &rtmd.raw, &mut mesh, &flat, &res.vram,
-            );
-            (mesh, flat)
+            let emitters = crate::play_lighting::tagged_emitters(rtmd, &mut mesh, &flat, &res.vram);
+            (mesh, flat, emitters)
         };
         if let Some(f) = self.field.as_mut() {
+            f.emitters.insert((res_idx, anim), built.2);
             f.cur = Some(((s, anim), built.0, built.1));
         }
         Ok(slot)

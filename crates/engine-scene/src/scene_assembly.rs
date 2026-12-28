@@ -627,6 +627,20 @@ pub fn is_sky_mesh(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
     flat_plane || dome_shell
 }
 
+/// Whether a model's vertices reach far enough for [`sky_shell`] to make
+/// anything of a mesh built from it: every arm of that rule asks for 1900
+/// units on a level axis. A scene has hundreds of meshes and at most a few
+/// skies, and the build is what costs.
+pub fn may_be_sky(tmd: &legaia_tmd::Tmd) -> bool {
+    let span = |axis: fn(&legaia_tmd::Vector) -> i16| {
+        let (min, max) = (tmd.objects.iter().flat_map(|o| &o.vertices))
+            .map(|v| i32::from(axis(v)))
+            .fold((i32::MAX, i32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+        i64::from(max) - i64::from(min)
+    };
+    span(|v| v.x) >= 1900 || span(|v| v.z) >= 1900
+}
+
 /// The sky shell of a built mesh, for the reflected copy a view wider than
 /// retail's draws past its end (`legaia_render_kernels::sky_fill`); `None`
 /// for a mesh that is no sky: neither [`is_sky_mesh`] nor a flat upright
@@ -861,8 +875,8 @@ mod tests {
             entry_idx: 0,
             offset: 0,
             byte_len: raw.len(),
-            tmd,
-            raw,
+            tmd: tmd.into(),
+            raw: raw.into(),
         };
         let vram = psx_tim::Vram::new();
         let (mesh, _) = build_hybrid_env_mesh(&rtmd, &vram);

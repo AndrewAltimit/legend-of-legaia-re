@@ -146,6 +146,41 @@ impl ContentKey {
     }
 }
 
+/// Triangles of a mesh as its file places them: whole `i16` units, no index
+/// list. What a memo keeps for a mesh whose built stream it only instances;
+/// the stream itself (12-byte positions a corner, then the indices) is four
+/// times the size, and a pack map's meshes come to tens of MB of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PackedTris(Vec<[[i16; 3]; 3]>);
+
+impl PackedTris {
+    /// The triangles `indices` makes of `positions`, a mesh build's before
+    /// anything has nudged them off the file's units. One naming a corner
+    /// past the stream is left out.
+    pub fn new(positions: &[[f32; 3]], indices: &[u32]) -> Self {
+        let corner = |i: u32| {
+            let p = positions.get(i as usize)?;
+            debug_assert!(p.iter().all(|&v| f32::from(v as i16) == v), "{p:?}");
+            Some(p.map(|v| v as i16))
+        };
+        let tris = indices.as_chunks::<3>().0.iter();
+        Self(
+            tris.filter_map(|t| Some([corner(t[0])?, corner(t[1])?, corner(t[2])?]))
+                .collect(),
+        )
+    }
+
+    /// The triangles, as the build had them.
+    pub fn iter(&self) -> impl Iterator<Item = [[f32; 3]; 3]> + '_ {
+        self.0.iter().map(|t| t.map(|p| p.map(f32::from)))
+    }
+
+    /// The bytes they take.
+    pub fn bytes(&self) -> usize {
+        self.0.len() * std::mem::size_of::<[[i16; 3]; 3]>()
+    }
+}
+
 thread_local! {
     /// The [`warming`] under way on this thread, as [`Entry::build`] marks
     /// its products: `0` for none.

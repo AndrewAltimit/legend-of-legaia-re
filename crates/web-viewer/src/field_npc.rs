@@ -34,7 +34,7 @@ impl LegaiaViewer {
         let f = self.field_scene.as_ref()?;
         let e = npcs.entries.get(catalog_idx)?;
         let t = f.res.tmds.get(e.placement.model_index as usize)?;
-        Some((t.tmd.clone(), t.raw.clone()))
+        Some(((*t.tmd).clone(), t.raw.to_vec()))
     }
 }
 

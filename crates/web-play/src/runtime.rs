@@ -41,6 +41,7 @@ mod input_exports;
 mod options;
 mod scene_setup;
 mod state_json;
+pub(crate) use frame::run_slice;
 pub use frame_ticks::FrameTicksReport;
 pub use options::OPTIONS_STORAGE_KEY;
 pub(crate) use options::load_persisted_options;

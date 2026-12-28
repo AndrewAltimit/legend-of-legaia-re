@@ -1031,7 +1031,7 @@ impl LegaiaRuntime {
             &|slot| {
                 let i = *self.field.as_ref()?.env_tmds.get(slot)?;
                 let t = self.res()?.tmds.get(i)?;
-                Some((&t.tmd, t.raw.as_slice()))
+                Some((&*t.tmd, &t.raw[..]))
             },
         );
         for (i, fp) in lists.field_parts.iter().enumerate() {

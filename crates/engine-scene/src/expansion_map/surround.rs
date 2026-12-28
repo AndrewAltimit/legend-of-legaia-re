@@ -554,7 +554,7 @@ reach = 3
             let slot = usize::from(cell(&f.image, c, r) & OBJECT_INDEX_MASK);
             let rec = &f.image[slot * OBJECT_RECORD_STRIDE..];
             let m = usize::from(u16::from_le_bytes([rec[0x10], rec[0x11]]));
-            f.added_tmds[m - 20].clone()
+            f.added_tmds[m - 20].to_vec()
         };
         let differs = |c: usize, r: usize| mesh(&with, c, r) != mesh(&without, c, r);
         // South (row 25), east (column 16) and west (column 8) carry it.
@@ -657,7 +657,7 @@ reach = 3
             let slot = usize::from(cell(&f.image, c, r) & OBJECT_INDEX_MASK);
             let rec = &f.image[slot * OBJECT_RECORD_STRIDE..];
             let m = usize::from(u16::from_le_bytes([rec[0x10], rec[0x11]]));
-            f.added_tmds[m - 20].clone()
+            f.added_tmds[m - 20].to_vec()
         };
         let pit = mesh(&with, 13, 21);
         assert_ne!(pit, mesh(&plain, 13, 21));

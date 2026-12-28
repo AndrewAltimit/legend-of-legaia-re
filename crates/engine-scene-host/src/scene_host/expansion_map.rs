@@ -99,6 +99,17 @@ impl SceneHost {
         self.expansion_preload.step(&index, &pack)
     }
 
+    /// Run a slice of pack map `map_id`'s preparation ahead of its entry
+    /// ([`crate::expansion_preload::MapPreloader::step_map`]). `true` while
+    /// more is left.
+    pub fn step_expansion_map_preparation(&mut self, map_id: &str) -> bool {
+        let Some(pack) = self.world.expansion.pack.clone() else {
+            return false;
+        };
+        let index = self.index.clone();
+        self.expansion_preload.step_map(&index, &pack, map_id)
+    }
+
     /// The id of the pack map the player is in, if any.
     pub fn active_expansion_map(&self) -> Option<&str> {
         self.world.expansion.map.as_ref().map(|m| m.map_id.as_str())

@@ -200,7 +200,7 @@ pub(super) fn ceiling_items(
                     .collect();
                 items.push(Item {
                     tile: anchor,
-                    src: ItemSrc::Raw(underside_tmd(cell, c.shade, &tiles)?),
+                    src: ItemSrc::Raw(underside_tmd(cell, c.shade, &tiles)?.into()),
                     offset: [0.0; 3],
                     rotation: [0.0; 3],
                     scale: 1.0,
@@ -262,7 +262,7 @@ pub(super) fn ceiling_items(
             let dz = (f32::from(tile[1]) - f32::from(anchor[1])) * 128.0;
             items.push(Item {
                 tile: anchor,
-                src: ItemSrc::Raw(chain_tmd(chain, len)?),
+                src: ItemSrc::Raw(chain_tmd(chain, len)?.into()),
                 offset: [f32::from(offset[0]) + dx, 0.0, f32::from(offset[2]) + dz],
                 rotation: [0.0; 3],
                 scale: 1.0,

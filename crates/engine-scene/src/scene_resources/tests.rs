@@ -66,7 +66,7 @@ fn build_filtered_vram_mesh_returns_empty_for_empty_tmd() {
         entry_idx: 0,
         offset: 0,
         byte_len: 0,
-        tmd: legaia_tmd::Tmd {
+        tmd: Arc::new(legaia_tmd::Tmd {
             header: legaia_tmd::Header {
                 id: 0x80000002,
                 flags: 0,
@@ -74,8 +74,8 @@ fn build_filtered_vram_mesh_returns_empty_for_empty_tmd() {
                 flist_bit_set: false,
             },
             objects: vec![],
-        },
-        raw: Vec::new(),
+        }),
+        raw: Vec::new().into(),
     };
     let vram = Vram::new();
     let mesh = rtmd.build_filtered_vram_mesh(&vram);

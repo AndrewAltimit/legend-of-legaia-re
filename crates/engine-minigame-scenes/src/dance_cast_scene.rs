@@ -134,8 +134,8 @@ impl DanceCastAssets {
             scene.push((
                 model,
                 BodyMesh {
-                    tmd: t.tmd.clone(),
-                    raw: t.raw.clone(),
+                    tmd: (*t.tmd).clone(),
+                    raw: t.raw.to_vec(),
                 },
             ));
         }

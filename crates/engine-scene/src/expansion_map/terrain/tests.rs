@@ -86,7 +86,7 @@ fn cells(def: &MapDef, out: &FieldImage, base_len: usize) -> Vec<([i32; 2], Vec<
             }
             let mesh = usize::from(u16::from_le_bytes([rb[0x10], rb[0x11]]));
             let (x, z) = def.tile_centre(c, r);
-            v.push(([x, z], out.added_tmds[mesh - base_len].clone()));
+            v.push(([x, z], out.added_tmds[mesh - base_len].to_vec()));
         }
     }
     v

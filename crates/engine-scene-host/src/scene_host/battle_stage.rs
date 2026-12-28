@@ -90,7 +90,7 @@ fn build_stage_resources(
     Some(BattleStageResources {
         stage_entry,
         vram,
-        dome: (dome.tmd.clone(), dome.raw.clone()),
+        dome: ((*dome.tmd).clone(), dome.raw.to_vec()),
         restored_tims,
     })
 }

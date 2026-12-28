@@ -339,7 +339,7 @@ pub fn lay_cell_meshes(scene: &Scene, index: &ProtIndex, res: &mut SceneResource
             continue;
         }
         let mut cut = mesh.clone();
-        cut.tmd.objects.truncate(1);
+        std::sync::Arc::make_mut(&mut cut.tmd).objects.truncate(1);
         cut.entry_idx = CELL_MESH_ENTRY;
         cut.offset = at;
         res.tmds.push(cut);

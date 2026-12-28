@@ -1786,7 +1786,7 @@ pub fn field_cost_table(
             (&g.tmd, &g.raw[..], live(i))
         } else {
             let t = res.tmds.get(i)?;
-            (&t.tmd, &t.raw[..], usize::MAX)
+            (&*t.tmd, &t.raw[..], usize::MAX)
         };
         Some(*posed_of.entry((head, i)).or_insert_with(|| {
             posed_geoms.push(

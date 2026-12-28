@@ -23,6 +23,10 @@ use wasm_bindgen::prelude::*;
 use crate::play_menu::quad_json;
 use crate::runtime::LegaiaRuntime;
 
+/// How long one call of [`LegaiaRuntime::play_load_prepare_map`] works, in
+/// milliseconds: most of a frame.
+const PREPARE_SLICE_MS: f64 = 12.0;
+
 #[wasm_bindgen]
 impl LegaiaRuntime {
     /// Whether this session may show the loading window: not under the
@@ -141,6 +145,18 @@ impl LegaiaRuntime {
     /// the entry, then the scene's draws and actor binding.
     pub fn play_load_split_entry(&mut self) {
         self.load_split_entry = true;
+    }
+
+    /// Run a slice of pack map `map_id`'s preparation, ahead of the entry
+    /// that will use it: `true` while more is left, so the page paints the
+    /// window between two. The native window's preload worker does this work.
+    pub fn play_load_prepare_map(&mut self, map_id: &str) -> bool {
+        let Some(h) = self.scene_host.host_mut() else {
+            return false;
+        };
+        crate::runtime::run_slice(PREPARE_SLICE_MS, || {
+            h.step_expansion_map_preparation(map_id)
+        })
     }
 
     /// The second half of a split entry. Throws when the scene cannot be

@@ -361,7 +361,7 @@ impl FieldActors {
                 .tmds
                 .get(e.placement.model_index as usize)
                 .ok_or("actor mesh: model out of range")?;
-            (t.tmd.clone(), t.raw.clone())
+            ((*t.tmd).clone(), t.raw.to_vec())
         };
         if let Some(bones) = self.mesh_cut_of(host, banks, e) {
             tmd.objects.truncate(bones);

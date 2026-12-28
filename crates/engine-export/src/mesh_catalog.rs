@@ -42,7 +42,7 @@ pub fn measure_scene(index: &ProtIndex, scene: &str) -> Result<ScenePack> {
     let res = field_resources(index, &base).context("the scene's field resources")?;
     let raws: Vec<Vec<u8>> = legaia_engine_scene::field_env::env_pack_tmd_indices(&base, &res)
         .into_iter()
-        .map(|i| res.tmds[i].raw.clone())
+        .map(|i| res.tmds[i].raw.to_vec())
         .collect();
     let mut meshes = Vec::new();
     for (i, raw) in raws.into_iter().enumerate() {

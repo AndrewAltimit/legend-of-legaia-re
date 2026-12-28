@@ -50,7 +50,7 @@ impl LegaiaRuntime {
             return Vec::new();
         };
         let placed = f.placements.iter().filter_map(|d| {
-            let tmd = &res.tmds.get(*f.env_tmds.get(d.env_slot)?)?.tmd;
+            let tmd = &*res.tmds.get(*f.env_tmds.get(d.env_slot)?)?.tmd;
             Some((d.env_slot, [d.world_x, d.world_y, d.world_z], tmd))
         });
         legaia_engine_netplay::field_hunt::prop_catalog(placed)

@@ -382,7 +382,7 @@ impl PlayWindowApp {
                     if let Some(shell) = legaia_engine_scene::scene_assembly::sky_shell(&vmesh) {
                         sky_shells.insert(meshes.len(), shell);
                     }
-                    tmd_data.push((rtmd.tmd.clone(), rtmd.raw.clone()));
+                    tmd_data.push(((*rtmd.tmd).clone(), rtmd.raw.to_vec()));
                     census.resize(meshes.len(), None);
                     census.push(mesh_census(&vmesh));
                     meshes.push(m);
@@ -497,7 +497,7 @@ impl PlayWindowApp {
                     tmd: Some(posed_tmds.len()),
                     ..Default::default()
                 };
-                posed_tmds.push((rtmd.tmd.clone(), rtmd.raw.clone()));
+                posed_tmds.push(((*rtmd.tmd).clone(), rtmd.raw.to_vec()));
                 let (walk, color_walk) =
                     super::super::event_handler::body_link_walks(&rtmd.tmd, &rtmd.raw);
                 if !vmesh.indices.is_empty() {
@@ -524,7 +524,7 @@ impl PlayWindowApp {
                             census.resize(meshes.len(), None);
                             census.push(mesh_census(&vmesh));
                             meshes.push(m);
-                            tmd_data.push((rtmd.tmd.clone(), rtmd.raw.clone()));
+                            tmd_data.push(((*rtmd.tmd).clone(), rtmd.raw.to_vec()));
                         }
                         Err(e) => log::warn!("posed placement mesh upload skipped: {e:#}"),
                     }

@@ -165,7 +165,7 @@ pub fn tile_meshes(
 }
 
 /// One map tile's terrain mesh.
-pub type TileMesh = ([u16; 2], Vec<u8>);
+pub type TileMesh = ([u16; 2], std::sync::Arc<[u8]>);
 
 /// [`tile_meshes`] of the tiles `tiles` counts, row-major.
 fn tile_meshes_in(
@@ -196,7 +196,7 @@ fn tile_meshes_in(
         let (c, r) = ((k % grid.width) as u16, (k / grid.width) as u16);
         let (cx, cz) = def.tile_centre(c, r);
         if let Some(raw) = tile_mesh(s, quads, [cx, cz], foam, stp, vram)? {
-            out.push(([c, r], raw));
+            out.push(([c, r], raw.into()));
         }
     }
     Ok(out)

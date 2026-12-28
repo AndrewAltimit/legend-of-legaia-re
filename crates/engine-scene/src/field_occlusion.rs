@@ -40,7 +40,7 @@
 //! converted to retail Y-down).
 
 use crate::field_env::EnvDraw;
-use crate::mesh_memo::{ContentKey, MeshMemo};
+use crate::mesh_memo::{ContentKey, MeshMemo, PackedTris};
 use crate::scene_resources::SceneResources;
 
 /// Half a standing character's height, world units (the mesh is ~130 tall).
@@ -324,7 +324,7 @@ struct DrawRange {
 
 /// Each mesh's occluder triangles, by its bytes and the VRAM they were
 /// gated against ([`crate::mesh_memo`]).
-static OCCLUDER_MEMO: MeshMemo<(Vec<[f32; 3]>, Vec<u32>)> = MeshMemo::new(64 << 20);
+static OCCLUDER_MEMO: MeshMemo<PackedTris> = MeshMemo::new(64 << 20);
 
 /// One mesh's occluder triangles in object space (both halves, the
 /// filters [`FieldOccluders::build`] lists applied): positions and the
@@ -369,6 +369,18 @@ fn occluder_triangles(
         }
     }
     (positions, indices)
+}
+
+/// The triangles `indices` makes of `positions`; one naming a corner past
+/// the stream is left out.
+fn mesh_tris<'a>(
+    positions: &'a [[f32; 3]],
+    indices: &'a [u32],
+) -> impl Iterator<Item = [[f32; 3]; 3]> + 'a {
+    (indices.as_chunks::<3>().0.iter()).filter_map(|t| {
+        let corner = |i: u32| positions.get(i as usize).copied();
+        Some([corner(t[0])?, corner(t[1])?, corner(t[2])?])
+    })
 }
 
 /// World-space static-occluder set for one assembled field scene.
@@ -423,9 +435,8 @@ impl FieldOccluders {
     ) -> Self {
         use std::collections::HashMap;
         use std::sync::Arc;
-        type Tris = (Vec<[f32; 3]>, Vec<u32>);
         OCCLUDER_MEMO.begin_build();
-        let mut cache: HashMap<usize, Option<Arc<Tris>>> = HashMap::new();
+        let mut cache: HashMap<usize, Option<Arc<PackedTris>>> = HashMap::new();
         let mut out = Self::default();
         for (list, draws) in draw_lists.iter().enumerate() {
             for d in *draws {
@@ -433,13 +444,14 @@ impl FieldOccluders {
                     let rt = res.tmds.get(d.res_tmd)?;
                     let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
                     Some(OCCLUDER_MEMO.get_or(key, || {
-                        let t = occluder_triangles(rt, &res.vram);
-                        let bytes = t.0.len() * 12 + t.1.len() * 4;
+                        let (positions, indices) = occluder_triangles(rt, &res.vram);
+                        let t = PackedTris::new(&positions, &indices);
+                        let bytes = t.bytes();
                         (t, bytes)
                     }))
                 });
                 if let Some(m) = mesh {
-                    out.add_instanced_mesh_bound(&m.0, &m.1, d, list, binds);
+                    out.add_tris_bound(m.iter(), d, list, binds);
                 }
             }
         }
@@ -465,8 +477,18 @@ impl FieldOccluders {
         list: usize,
         binds: Option<&std::collections::HashMap<(u8, u8), crate::field_env::ObjectBind>>,
     ) {
+        self.add_tris_bound(mesh_tris(positions, indices), d, list, binds);
+    }
+
+    fn add_tris_bound(
+        &mut self,
+        tris: impl Iterator<Item = [[f32; 3]; 3]>,
+        d: &EnvDraw,
+        list: usize,
+        binds: Option<&std::collections::HashMap<(u8, u8), crate::field_env::ObjectBind>>,
+    ) {
         let start = self.draws.len();
-        self.add_instanced_mesh_from(positions, indices, d, list);
+        self.add_tris(tris, d, list);
         if list == OCCLUDER_LIST_PLACEMENTS
             && let Some(dr) = self.draws.get_mut(start)
         {
@@ -484,6 +506,10 @@ impl FieldOccluders {
         d: &EnvDraw,
         list: usize,
     ) {
+        self.add_tris(mesh_tris(positions, indices), d, list);
+    }
+
+    fn add_tris(&mut self, tris: impl Iterator<Item = [[f32; 3]; 3]>, d: &EnvDraw, list: usize) {
         // The draw's own placement (`Rx * Ry * Rz` then the world position,
         // `EnvDraw::place_point`), so a tilted placement occludes where it is
         // drawn rather than where a yaw-only bake would stand it.
@@ -494,15 +520,8 @@ impl FieldOccluders {
         let mut hi = [f32::NEG_INFINITY; 3];
         // The drawn area, and the part of it that faces up.
         let (mut area, mut flat) = (0.0f32, 0.0f32);
-        for tri in indices.as_chunks::<3>().0 {
-            let (Some(a), Some(b), Some(cc)) = (
-                positions.get(tri[0] as usize),
-                positions.get(tri[1] as usize),
-                positions.get(tri[2] as usize),
-            ) else {
-                continue;
-            };
-            let w = [xf(*a), xf(*b), xf(*cc)];
+        for tri in tris {
+            let w = tri.map(xf);
             if faces_only_down(&w) {
                 continue;
             }

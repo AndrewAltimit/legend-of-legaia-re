@@ -106,6 +106,10 @@ pub struct FieldRender {
     /// `anim_id != 0` is the frame-0 posed variant of the slot's mesh.
     #[allow(clippy::type_complexity)]
     pub cur: Option<((usize, u8), legaia_tmd::mesh::VramMesh, Vec<u8>)>,
+    /// The emitter samples of the meshes built for the upload, which the
+    /// scene's light set takes instead of building each mesh again
+    /// (`crate::play_lighting`).
+    pub(crate) emitters: crate::play_lighting::MeshEmitters,
     /// The occlusion fade's visibility gate: the static scene triangles
     /// (terrain + placements, retail Y-down world), ray-cast per frame by
     /// [`LegaiaRuntime::field_player_occluded`] - the same
@@ -432,6 +436,7 @@ pub fn build_field_render(
         ground_lut_applied: None,
         is_world_map,
         cur: None,
+        emitters: Default::default(),
         occluders,
         coplanar_offsets,
         placement_scales,

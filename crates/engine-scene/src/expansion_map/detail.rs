@@ -100,7 +100,7 @@ pub struct MeshLibrary {
     entries: Vec<(PropMesh, LibMesh)>,
     /// Meshes carried in from other scenes and model assets, texture words
     /// already pointing at [`Self::vram_patches`].
-    pub added: Vec<Vec<u8>>,
+    pub added: Vec<std::sync::Arc<[u8]>>,
     /// The base scene's geometry pack, in index order: the parts a baked
     /// decoration cell starts from.
     pub base_raw: Vec<Vec<u8>>,
@@ -275,7 +275,7 @@ impl MeshLibrary {
     pub fn raw(&self, mesh: &PropMesh) -> Option<&[u8]> {
         match self.lookup(mesh)? {
             LibMesh::Base(n) => self.base_raw.get(usize::from(n)).map(Vec::as_slice),
-            LibMesh::Added(k) => self.added.get(k).map(Vec::as_slice),
+            LibMesh::Added(k) => self.added.get(k).map(|m| &m[..]),
         }
     }
 
@@ -365,7 +365,7 @@ fn occupancy_vram(index: &ProtIndex, res: &SceneResources) -> Vram {
 fn geometry_pack(scene: &Scene, res: &SceneResources) -> Vec<Vec<u8>> {
     crate::field_env::env_pack_tmd_indices(scene, res)
         .into_iter()
-        .map(|i| res.tmds[i].raw.clone())
+        .map(|i| res.tmds[i].raw.to_vec())
         .collect()
 }
 
@@ -493,7 +493,7 @@ pub fn resolve_mesh_library(
                     &mut lib.vram_patches,
                 )
                 .with_context(|| format!("model asset `{asset}`"))?;
-                lib.added.push(raw);
+                lib.added.push(raw.into());
                 lib.entries
                     .push((mesh.clone(), LibMesh::Added(lib.added.len() - 1)));
             }
@@ -556,8 +556,8 @@ pub fn resolve_mesh_library(
                     .filter(|&i| i < 0xF0)
                     .with_context(|| format!("npc {:?}: the map's model pool is full", npc.id))?;
                 b.models.insert(p.model_index, at);
-                b.tmds.push((t.entry_idx, t.raw.clone()));
-                raws.push(t.raw.clone());
+                b.tmds.push((t.entry_idx, t.raw.to_vec()));
+                raws.push(t.raw.to_vec());
             }
             bank = Some(b);
         }
@@ -578,7 +578,7 @@ pub fn resolve_mesh_library(
             lib.npc_bank = Some(b);
         }
         for ((mesh, _), raw) in meshes.into_iter().zip(raws) {
-            lib.added.push(raw);
+            lib.added.push(raw.into());
             lib.entries
                 .push((mesh, LibMesh::Added(lib.added.len() - 1)));
         }

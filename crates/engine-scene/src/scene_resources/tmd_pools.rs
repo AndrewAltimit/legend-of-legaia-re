@@ -108,8 +108,8 @@ pub(super) fn descriptor_walk_pool(scene: &Scene) -> Vec<ResolvedTmd> {
                 entry_idx: entry.idx,
                 offset: mesh.offset,
                 byte_len: mesh.bytes.len(),
-                tmd,
-                raw: mesh.bytes,
+                tmd: tmd.into(),
+                raw: mesh.bytes.into(),
             });
         }
     }
@@ -122,8 +122,8 @@ pub(super) fn descriptor_walk_pool(scene: &Scene) -> Vec<ResolvedTmd> {
                 entry_idx: pac.idx,
                 offset: mesh.offset,
                 byte_len: mesh.bytes.len(),
-                tmd,
-                raw: mesh.bytes,
+                tmd: tmd.into(),
+                raw: mesh.bytes.into(),
             });
         }
     }
@@ -163,8 +163,8 @@ pub(super) fn shared_head_pool(scene: &Scene) -> Vec<ResolvedTmd> {
                 entry_idx: entry.idx,
                 offset: slot.slot,
                 byte_len: slot.tmd_bytes.len(),
-                tmd,
-                raw: slot.tmd_bytes.clone(),
+                tmd: tmd.into(),
+                raw: slot.tmd_bytes.clone().into(),
             });
         }
         if !out.is_empty() {

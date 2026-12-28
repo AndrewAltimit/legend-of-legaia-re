@@ -34,6 +34,8 @@
 //! carries no disc bytes of its own. With [`BaseGeometry::Keep`] it starts
 //! from the base scene's map read off the player's disc at load time.
 
+use std::sync::Arc;
+
 use anyhow::{Context, Result, bail};
 use legaia_expansion_format::map::{
     BaseGeometry, ExamineSpot, FLOOR_TIERS, Ground, MapDef, PropMesh, TileGrid, WallMesh, npc_slot,
@@ -228,7 +230,7 @@ pub struct SceneOverride {
     /// ([`tmd_ops::bake`]). The scene's resource build appends them to the
     /// pack, so a record reaches mesh `k` at pack index `geometry_len + k`
     /// ([`BaseInputs::geometry_len`]).
-    pub added_tmds: Vec<Vec<u8>>,
+    pub added_tmds: Vec<Arc<[u8]>>,
     /// The PROT entry the geometry pack is registered under: the added
     /// meshes join it.
     pub geometry_entry: Option<u32>,
@@ -385,7 +387,7 @@ pub struct BaseInputs<'a> {
 pub struct FieldImage {
     pub image: Vec<u8>,
     /// [`SceneOverride::added_tmds`].
-    pub added_tmds: Vec<Vec<u8>>,
+    pub added_tmds: Vec<Arc<[u8]>>,
     /// Decorations left out: on a placed prop's tile (a cell draws one
     /// record, and the prop's is placed).
     pub dropped_decorations: usize,
@@ -659,7 +661,7 @@ pub fn build_field_image(
             let (tile, raw) = terrain::sky_mesh(def, grid, sky)?;
             cell_items.push(Item {
                 tile,
-                src: ItemSrc::Raw(raw),
+                src: ItemSrc::Raw(raw.into()),
                 offset: [0.0; 3],
                 rotation: [0.0; 3],
                 scale: 1.0,
@@ -857,15 +859,16 @@ fn solid_mesh_raw<'a>(lib: &'a MeshLibrary, mesh: &PropMesh) -> Option<&'a [u8]>
 /// added mesh `k` is pack index `len + k`.
 struct Added {
     len: Option<usize>,
-    meshes: Vec<Vec<u8>>,
+    meshes: Vec<Arc<[u8]>>,
 }
 
 impl Added {
     /// The pack index of `raw`, adding it if it is new.
-    fn index(&mut self, raw: Vec<u8>, what: &str) -> Result<u16> {
+    fn index(&mut self, raw: impl Into<Arc<[u8]>>, what: &str) -> Result<u16> {
         let Some(len) = self.len else {
             bail!("{what} needs the base scene's geometry pack length");
         };
+        let raw = raw.into();
         let k = match self.meshes.iter().position(|m| *m == raw) {
             Some(k) => k,
             None => {
@@ -881,7 +884,7 @@ impl Added {
     fn raw<'a>(&'a self, index: u16, lib: &'a MeshLibrary) -> Option<&'a [u8]> {
         let i = usize::from(index);
         match self.len {
-            Some(len) if i >= len => self.meshes.get(i - len).map(Vec::as_slice),
+            Some(len) if i >= len => self.meshes.get(i - len).map(|m| &m[..]),
             _ => lib.base_raw.get(i).map(Vec::as_slice),
         }
     }
@@ -1012,7 +1015,9 @@ fn write_objects(
                             tile,
                         }),
                         _,
-                    ) => Some(ItemSrc::Raw(wall_box_tmd(*height, *tpage, *clut, *tile)?)),
+                    ) => Some(ItemSrc::Raw(
+                        wall_box_tmd(*height, *tpage, *clut, *tile)?.into(),
+                    )),
                     (Some(WallMesh::Mesh { index }), _) | (None, Some(Ground::Mesh { index })) => {
                         Some(ItemSrc::Mesh(PropMesh::Object { object: *index }))
                     }
@@ -1267,7 +1272,7 @@ struct Item {
 
 enum ItemSrc {
     Mesh(PropMesh),
-    Raw(Vec<u8>),
+    Raw(Arc<[u8]>),
 }
 
 /// A decal's mesh ([`legaia_expansion_format::map_detail::Decal`]): a flat
@@ -1447,7 +1452,7 @@ fn write_decorations(
         };
         decos.push(Item {
             tile: d.tile,
-            src: ItemSrc::Raw(raw),
+            src: ItemSrc::Raw(raw.into()),
             offset: d.offset,
             rotation: [0.0, d.yaw, 0.0],
             scale: 1.0,
