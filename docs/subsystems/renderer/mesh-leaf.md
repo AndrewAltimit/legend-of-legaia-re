@@ -75,7 +75,8 @@ non-zero value in that halfword:
   the player (`F8`). Placed field actors are drawn by `FUN_8001ADA4` / `FUN_8001B964`,
   so these actors are drawn through the far arm while the byte is set.
 - **The battle defeat sink.** The defeat fade of the tint SM `FUN_80050120` sinks a
-  killed monster (`+0x36 += (record[+0x1F] * step) >> 2`) and stores `1` into its render
+  killed monster (`+0x36 += (record[+0x1F] * step) >> 2`) while its node word `+0x74` is
+  not black as last drawn (`0x80050368..0x8005037C`), and stores `1` into its render
   node's `+0x42` beside the height (`sh s4,0x42(a0)` at `0x800504AC`,
   `a0 = actor[+0x22C]`). The per-actor battle draw `FUN_80048A08` then takes its far arm
   for every object of the body, under row 0 as battle setup seeds it (`lo = -0x7FFF`,

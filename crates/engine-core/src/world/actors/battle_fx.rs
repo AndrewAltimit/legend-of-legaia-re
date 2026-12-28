@@ -1168,6 +1168,14 @@ impl World {
             return;
         }
         self.battle.defeat_sink_frame = Some(frame);
+        // The block's gate is the node's word `+0x74` (`0x80050368..
+        // 0x8005037C`), as the last draw stored it, and not the lanes this
+        // pass just stepped: the pass that spends them still sinks. Cort's
+        // two fades sink `569` and `68`, and his form change draws him there.
+        let node_lit = |a: &Actor| {
+            !a.battle_node_colour_zero
+                .unwrap_or(a.battle.render_color & 0x00FF_FFFF == 0)
+        };
         // The sustained-cue teardown (`jal 0x80017910` at `0x8005040C`) sits
         // ahead of every sink gate: a fading monster seat with its colour
         // word still lit releases the held sustained run each pass, absorb,
@@ -1181,7 +1189,7 @@ impl World {
                 && a.battle_monster_id.is_some()
                 && a.battle.render_flag
                     == legaia_engine_battle_vm::battle_formulas::STATE_DEFEAT_FADE
-                && a.battle.render_color & 0x00FF_FFFF != 0
+                && node_lit(a)
         });
         if fading {
             // The Jette count opens the block (`0x80050384..0x80050408`),
@@ -1202,7 +1210,7 @@ impl World {
                 || a.battle_monster_id.is_none()
                 || a.battle.render_flag
                     != legaia_engine_battle_vm::battle_formulas::STATE_DEFEAT_FADE
-                || a.battle.render_color & 0x00FF_FFFF == 0
+                || !node_lit(a)
             {
                 continue;
             }

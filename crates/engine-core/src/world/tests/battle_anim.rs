@@ -3294,3 +3294,25 @@ fn a_node_drawn_black_holds_its_natural_end_and_its_heading() {
         Some(world.actors[0].battle.facing_angle)
     );
 }
+
+/// The defeat sink reads the node's word as last drawn
+/// (`0x80050368..0x8005037C`): the pass that spends the lanes still sinks,
+/// and the next one does not.
+#[test]
+fn the_pass_that_spends_a_corpses_colour_still_sinks_it() {
+    let mut world = staged_anim_test_world();
+    world.party.party_count = 0;
+    let a = &mut world.actors[0];
+    a.battle_monster_id = Some(1);
+    a.battle.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DEFEAT_FADE;
+    a.battle.render_color = 0;
+    a.battle_node_colour_zero = Some(false);
+    world.battle.defeat_sink_frame = None;
+    world.tick_battle_defeat_sink();
+    assert!(world.actors[0].battle.floor_clip, "drawn lit: sinks");
+    world.actors[0].battle.floor_clip = false;
+    world.actors[0].battle_node_colour_zero = Some(true);
+    world.battle.defeat_sink_frame = None;
+    world.tick_battle_defeat_sink();
+    assert!(!world.actors[0].battle.floor_clip, "drawn black: rests");
+}
