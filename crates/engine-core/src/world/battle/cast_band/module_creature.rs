@@ -210,23 +210,12 @@ impl World {
             .map(|a| (a.move_state.world_x, a.move_state.world_z))
             .map(|pos| self.creature_range_metric(pos, size, victim) == 0)
             .map(|near| near || self.creature_ran_past(seat, victim));
-        // `FUN_801DCEAC(9, ..)`: the enemy row's live seats, laid out on
-        // retail's `3..7`.
-        let pc = usize::from(self.party.party_count);
-        let mut slots = [legaia_engine_battle_vm::battle_target_group::GroupSlot {
-            live: false,
-            x: 0,
-            z: 0,
-        }; 7];
-        for (k, a) in self.actors.iter().skip(pc).take(4).enumerate() {
-            slots[3 + k] = legaia_engine_battle_vm::battle_target_group::GroupSlot {
-                live: a.active && a.battle_monster_id.is_some() && a.battle.hp != 0,
-                x: a.move_state.world_x,
-                z: a.move_state.world_z,
-            };
-        }
-        self.casting.module_cam.row_aim =
-            legaia_engine_battle_vm::battle_target_group::target_group_aim(9, &slots);
+        // PROT 0909's arm 9 lights every living monster (`sw a1,0x4(v1)` at
+        // `0x801F7074`) ahead of its `FUN_801DCEAC` call (`0x801F7098`), so
+        // the aim counts the row the band hid.
+        let row_shown_first = self.casting.module_running_entry == Some(909)
+            && self.casting.module_phase == legaia_engine_cast::seru_magic_ticks::VIGURO_HIDE_PHASE;
+        self.casting.module_cam.row_aim = self.battle_group_aim(9, row_shown_first);
         self.casting.module_cam.creature_clip = clip;
         self.casting.module_cam.creature_word_up = seat
             .and_then(|s| self.actors.get(s as usize))

@@ -1229,6 +1229,26 @@ impl World {
         self.write_cast_view(s, &v);
     }
 
+    /// PROT 0907's (Nighto) arms 13..15 store rate `1` on the victim on every
+    /// pass, ahead of their countdowns (`sb t1,0x21D(s4)` at `0x801F7DAC`,
+    /// `0x801F7EC4`, `0x801F7F04`): a clip that comes round in the arm commits
+    /// at rate `4` and goes back to `1` a pass later.
+    ///
+    /// REF: FUN_801F69E8 (PROT 0907)
+    pub(in crate::world) fn apply_nighto_victim_rate(&mut self, phase_in: u8, victim_slot: u8) {
+        use legaia_engine_cast::seru_magic_ticks as sm;
+        if !matches!(
+            phase_in,
+            sm::NIGHTO_FORK_ARM | sm::NIGHTO_KILL_SETTLE_ARM | sm::NIGHTO_CONFUSE_ARM
+        ) {
+            return;
+        }
+        let victim = self.casting.module_cam.victim_slot.unwrap_or(victim_slot);
+        if let Some(a) = self.actors.get_mut(usize::from(victim)) {
+            a.battle.anim_rate = legaia_engine_battle_vm::battle_anim_rate::AnimRate(1);
+        }
+    }
+
     /// PROT 0915's (Mushura) arms 0 and 1 show the latched victim on every
     /// pass (`sb zero,0x21C` / `sw 0x20080200,0x4` at `0x801F6BB8` /
     /// `0x801F6CB8`): the band's freeze hid it, and the opening framings are

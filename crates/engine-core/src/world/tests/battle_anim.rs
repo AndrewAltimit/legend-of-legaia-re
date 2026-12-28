@@ -1401,6 +1401,69 @@ fn the_ghost_pass_reads_the_pose_it_is_handed() {
     assert_eq!(far, 0);
 }
 
+/// The group aim counts a monster by its colour word, not its HP: one a cast
+/// has just felled still counts, one whose death fade has run out does not.
+/// REF: FUN_801DCEAC (`0x801DCF54`)
+#[test]
+fn the_group_aim_counts_a_felled_monster_until_it_has_faded() {
+    let mut world = World::new();
+    world.enter_battle(3, 2);
+    for (slot, x) in [(3, 1000), (4, 3000)] {
+        world.actors[slot].battle_monster_id = Some(1);
+        world.actors[slot].battle.hp = 10;
+        world.actors[slot].battle.render_color = 0x2008_0200;
+        world.actors[slot].move_state.world_x = x;
+        world.actors[slot].move_state.world_z = 0;
+    }
+    let centre = |w: &World, shown| w.battle_group_aim(9, shown).map(|g| g.centroid_x);
+    assert_eq!(centre(&world, false), Some(-2000));
+    world.actors[4].battle.hp = 0;
+    assert_eq!(centre(&world, false), Some(-2000), "felled, still drawn");
+    world.actors[4].battle.render_color = 0;
+    world.actors[4].battle.render_flag = 0xFF;
+    assert_eq!(centre(&world, false), Some(-1000), "faded out");
+    // A living monster the band hid counts only once the module shows it.
+    world.actors[4].battle.hp = 10;
+    assert_eq!(centre(&world, false), Some(-1000));
+    assert_eq!(centre(&world, true), Some(-2000));
+}
+
+/// Mushura's module turns the caster's target byte to the whole row from arm
+/// 6 to its closing arm, so the ghost pass leaves a monster the camera stands
+/// in solid. REF: FUN_801F69D8 (PROT 0915, `0x801F6E98`), FUN_8004DC68
+#[test]
+fn mushuras_chase_keeps_the_monster_row_solid() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    use legaia_engine_camera::projection::BattleCamPose;
+    let ghosted = |phase: u8, state: u8| {
+        let mut world = World::new();
+        world.enter_battle(3, 2);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        world.battle_ctx.active_actor = 0;
+        world.battle_ctx.action_state = state;
+        world.actors[0].battle.active_target = 3;
+        world.actors[4].battle_monster_id = Some(1);
+        world.actors[4].battle.hp = 10;
+        world.actors[4].battle.max_hp = 10;
+        world.actors[4].move_state.world_x = 0;
+        world.actors[4].move_state.world_z = -960;
+        assert_eq!(world.cast_module_for(0x8D), Some(915));
+        world.arm_summon_stager(0, 0x8D);
+        world.casting.module_phase = phase;
+        world.refresh_battle_camera_ghost_on(BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 1280.0, 4915.0],
+            focus: [0.0; 3],
+            roll: 0.0,
+        });
+        world.actors[4].battle.flag_word & 0x8300_0000 != 0
+    };
+    assert!(ghosted(5, 0x36), "before arm 5's store");
+    assert!(!ghosted(6, 0x36), "through the chase");
+    assert!(ghosted(6, 0x37), "after the module");
+}
+
 /// The armed tint eases back to the neutral word, the blend drains, and
 /// the selector retires - `FUN_80050120` arm 0 over the `FUN_80050F30`
 /// per-lane ease, in the disassembly's order (`0x800501A4..0x80050210`):

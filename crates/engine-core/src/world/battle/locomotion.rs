@@ -1431,6 +1431,49 @@ impl World {
             .is_some_and(|a| a.active && (a.battle.render_color != 0 || a.battle.render_flag == 0))
     }
 
+    /// `FUN_801DCEAC` over the live battle pool: the negated centroid and the
+    /// extent of target `code`. It walks retail numbering (party `0..3`,
+    /// monsters `3..7`); the engine seats monsters straight after the party.
+    ///
+    /// A party seat counts by its roster id `DAT_8007BD10[seat]`
+    /// (`0x801DCF34`), a monster seat by its colour word `+0x04`
+    /// (`0x801DCF54`), not by its HP: a monster faded out after its death
+    /// drops out of the group, one the running cast just felled stays in it
+    /// until it fades. `row_shown` counts every living monster whatever its
+    /// word, for a module that shows the row in the pass it measures it.
+    ///
+    /// REF: FUN_801DCEAC
+    pub(crate) fn battle_group_aim(
+        &self,
+        code: u8,
+        row_shown: bool,
+    ) -> Option<legaia_engine_battle_vm::battle_target_group::GroupAim> {
+        use legaia_engine_battle_vm::battle_target_group::{GroupSlot, target_group_aim};
+        let seats = self.battle_seat_map();
+        let mut slots = [GroupSlot {
+            live: false,
+            x: 0,
+            z: 0,
+        }; 8];
+        for (retail, out) in slots.iter_mut().enumerate() {
+            let Some(engine) = seats.engine(retail as u8) else {
+                continue;
+            };
+            let Some(t) = self.actors.get(usize::from(engine)) else {
+                continue;
+            };
+            let live = seats.is_party(engine)
+                || self.battle_body_drawn(usize::from(engine))
+                || (row_shown && t.battle_monster_id.is_some() && t.battle.hp != 0);
+            *out = GroupSlot {
+                live,
+                x: t.move_state.world_x,
+                z: t.move_state.world_z,
+            };
+        }
+        target_group_aim(code, &slots)
+    }
+
     /// PORT-adjacent driver for `FUN_80051078` / `FUN_80050BB8` (the kernels
     /// live in `legaia_engine_battle_vm::battle_separation`): one all-pairs
     /// separation pass, on the line after the action SM step - retail's exact

@@ -67,45 +67,12 @@ fn spirit_band_target(world: &World, acting: u8) -> Option<u8> {
 /// REF: FUN_801D5854 (`0x801D6EF4..0x801D6F60`), FUN_801DCEAC
 fn spirit_band_group(world: &World) -> Option<script::GroupFraming> {
     let code = spirit_band_target(world, ran_pass_actor(world)).filter(|c| matches!(c, 8 | 9))?;
-    target_group_of(world, code).map(|g| script::GroupFraming {
-        centre: [g.centroid_x.wrapping_neg(), g.centroid_z.wrapping_neg()],
-        extent: g.extent,
-    })
-}
-
-/// `FUN_801DCEAC` over the live battle pool. It walks retail numbering (party
-/// `0..3`, monsters `3..7`); the engine seats monsters straight after the
-/// party.
-fn target_group_of(
-    world: &World,
-    code: u8,
-) -> Option<legaia_engine_battle_vm::battle_target_group::GroupAim> {
-    use legaia_engine_battle_vm::battle_target_group::{GroupSlot, target_group_aim};
-    let seats = world.battle_seat_map();
-    let mut slots = [GroupSlot {
-        live: false,
-        x: 0,
-        z: 0,
-    }; 8];
-    for (retail, out) in slots.iter_mut().enumerate() {
-        let Some(engine) = seats.engine(retail as u8) else {
-            continue;
-        };
-        let Some(t) = world.actors.get(usize::from(engine)) else {
-            continue;
-        };
-        // A party seat counts by its roster id `DAT_8007BD10[seat]`
-        // (`0x801DCF34`), a monster seat by its colour word `+0x04`
-        // (`0x801DCF54`): a monster faded out after its death drops
-        // out of the group, and one frozen in the ice stays in it.
-        let live = seats.is_party(engine) || world.battle_body_drawn(usize::from(engine));
-        *out = GroupSlot {
-            live,
-            x: t.move_state.world_x,
-            z: t.move_state.world_z,
-        };
-    }
-    target_group_aim(code, &slots)
+    world
+        .battle_group_aim(code, false)
+        .map(|g| script::GroupFraming {
+            centre: [g.centroid_x.wrapping_neg(), g.centroid_z.wrapping_neg()],
+            extent: g.extent,
+        })
 }
 
 /// The acting seat of the pass the camera frames. The camera frames the state
@@ -661,7 +628,11 @@ pub fn battle_post_action_target(
     acting_slot: u8,
 ) -> Option<script::PostActionTarget> {
     let acting = world.actors.get(acting_slot as usize)?;
-    let slot = acting.battle.active_target;
+    let exit = world
+        .casting
+        .module_exit_target
+        .filter(|_| matches!(world.battle_ctx.action_state, 0x36..=0x38));
+    let slot = exit.unwrap_or(acting.battle.active_target);
     if usize::from(slot) >= 8 {
         return None;
     }
@@ -876,12 +847,14 @@ pub fn spell_cam_inputs(world: &World, slot: u8, case: u8) -> script::SpellCamIn
                 }
             })
     } else {
-        target_group_of(world, code).map_or(script::SpellCamTarget::None, |g| {
-            script::SpellCamTarget::Group {
-                centroid: [-f32::from(g.centroid_x), -f32::from(g.centroid_z)],
-                extent: i32::from(g.extent),
-            }
-        })
+        world
+            .battle_group_aim(code, false)
+            .map_or(script::SpellCamTarget::None, |g| {
+                script::SpellCamTarget::Group {
+                    centroid: [-f32::from(g.centroid_x), -f32::from(g.centroid_z)],
+                    extent: i32::from(g.extent),
+                }
+            })
     };
     let streak = &world.casting.move_fx_streak;
     // `ctx[+0x1144]` - homing slot `0`, which the flight moves off the

@@ -32,6 +32,10 @@ Arm 13 raises the message bar on its leaving pass, ahead of the branch (`FUN_801
 
 **No damage.** The body holds no damage call, so a party's cast folds nothing. `capture`: the cast-sequence recording of a confused Nighto on `party_basic_attack_vs_gobu_gobu` holds the Gobu Gobu's `+0x14C` at 76 through the whole cast. Port: `World::nighto_verdict` (the credits, `NightoOutcome::arm0_credit`), and the bar from [`World::apply_cast_kill_results`](notes-directors.md#instant-kills-records-and-result-lines).
 
+**Attack name.** Arm 8 puts the name up with one of two placements, chosen by the kill roll. On a kill the name is centred on `x = 0xA0` at `y = 0xAA` (`0x801F796C..0x801F79E8`); on the confuse path it keeps the usual caption line. Port: `cast_module_camera::NIGHTO_KILL_CAPTION`.
+
+**Animation rate.** Arms 13 to 15 store rate `1` into the victim's `+0x21D` on every pass (`0x801F7DAC`, `0x801F7EC4`, `0x801F7F04`). The store repeats because a clip that wraps while the arm waits sets the rate again. Port: `World::apply_nighto_victim_rate`. Grade of both: `disassembly` + `capture`.
+
 ### Arm gates
 
 Every counted arm drains the halfword `ctx[+0x6D8]` by the frame product and holds while it reads non-negative. The director `cast_module_camera::nighto_direct` carries the gates.

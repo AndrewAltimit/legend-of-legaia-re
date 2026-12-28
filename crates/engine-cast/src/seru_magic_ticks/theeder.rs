@@ -344,7 +344,16 @@ pub fn theeder_tick(
             }
             CastArmStep::Hold
         }
-        CHOREOGRAPHY_DONE_PHASE => CastArmStep::Finish,
+        // Arm 0xFF puts the target arm 11 saved back on the caster (`sw
+        // s6,-0x6e00(v0)` at `0x801F7980`, `sb v0,0x1dd(a0)` at `0x801F8124`):
+        // left on the row code, the ghost pass clears every monster through
+        // the rest of the action.
+        CHOREOGRAPHY_DONE_PHASE => {
+            if let Some(c) = seats.get_mut(who.caster as usize) {
+                c.target_code = who.victim;
+            }
+            CastArmStep::Finish
+        }
         p if p <= THEEDER_SETTLE_ARM => CastArmStep::Advance,
         _ => CastArmStep::Finish,
     });

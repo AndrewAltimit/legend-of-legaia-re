@@ -383,6 +383,13 @@ pub struct CastFxState {
     /// re-rolling per frame (which would make a resist flicker into a kill).
     /// `None` while no Nighto cast is resident.
     pub module_nighto_outcome: Option<legaia_engine_cast::seru_magic_ticks::NightoOutcome>,
+    /// The target code the caster still held when its module's closing arm
+    /// framed the way out, on a module that restores the byte behind the
+    /// framing: PROT 0904's arm `0xFF` calls case 8 on the caster (`jal
+    /// 0x801D5854` at `0x801F80E4`) with `+0x1DD` on the row code `9`, then
+    /// puts the victim back (`0x801F8124`). Case 8 frames the caster alone on
+    /// a row code, so the exit reads this and not the restored byte.
+    pub module_exit_target: Option<u8>,
     /// What the resident cast's own call to the side-effect stager
     /// (`FUN_801F3D3C`) decided: `None` until the module makes it, then the
     /// staged kind and percent, or `Some(None)` when nothing staged. The
@@ -875,6 +882,7 @@ impl CastFxState {
             module_mule_backdrop_follow: false,
             module_settle_ticks: 0,
             module_nighto_outcome: None,
+            module_exit_target: None,
             module_side_effect: None,
             module_stager_calls: Vec::new(),
             stager_arm_calls_run: 0,

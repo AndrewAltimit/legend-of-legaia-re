@@ -172,6 +172,10 @@ In arm `0xC` each monster in reach with no clip playing takes a quartered roll, 
 
 With the per-pass chase, the struck body's turn and the idle rate, the `0x8D` film holds retail's stream to the end of the cast and reads `.978` against `.934` (arm 9 `1.000` against `.975`, arm `0xC` `.954` against `.797`).
 
+### Target byte during the chase
+
+Arm 5 stores the row code `9` in the caster's target byte `+0x1DD` (`0x801F6E98`, `0x801F77D8`), and arm `0xFF` puts the victim back (`0x801F7F00`). While the byte names the row, the [near-camera ghost pass](../battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68) keeps every monster solid, however close the chase brings the camera. Theeder's arms 12 to 14 and Zenoir's arms 9 to 12 do the same. Port: `World::mushura_aims_caster_at_the_row`. Grade `disassembly` + `capture`.
+
 ### Closing shot
 
 Arm `0xD` frames every pass on the focus pair `0x80089118` / `0x80089120` itself, the camera's own focus, so the focus holds where arm `0xC`'s last glide left it. Framed on the creature instead, the focus would move from `(720, 262)` to `(817, 520)` through the arm. Held, the `0x8D` film's camera error reads `0` px against `21.0`, image `.984` against `.978`. Port: `ModuleCamState::live_focus`. Grade `capture` + docs (the focus trio, [battle action helpers](../battle-action-helpers.md)).

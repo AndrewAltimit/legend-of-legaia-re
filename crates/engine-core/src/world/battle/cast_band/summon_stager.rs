@@ -80,6 +80,7 @@ impl World {
         // tick of the module, the way retail's arm 0 draws it. The ring sweep
         // starts from zero for the same reason.
         self.casting.module_nighto_outcome = None;
+        self.casting.module_exit_target = None;
         self.casting.module_side_effect = None;
         self.casting.module_stager_calls.clear();
         self.casting.module_barra_counter = 0;

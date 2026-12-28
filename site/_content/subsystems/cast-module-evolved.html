@@ -62,6 +62,9 @@
   <p>With only the facing, the discs would lie flat and the trail would be wider and brighter than retail's. Any record a module creates on <code>creature + 0x34</code> / <code>creature + 0x44</code> gets the pitch and roll as well as the facing (<code>World::stage_module_arm_spawns</code>).</p>
   <p>With the per-pass chase, the struck body's turn and the idle rate, the <code>0x8D</code> film matches retail's stream to the end of the cast and scores <code>.978</code> against <code>.934</code> (arm 9 <code>1.000</code> against <code>.975</code>, arm <code>0xC</code> <code>.954</code> against <code>.797</code>).</p>
 
+  <h3 id="target-byte-during-the-chase">Target byte during the chase</h3>
+  <p>Arm 5 stores the row code <code>9</code> in the caster's target byte <code>+0x1DD</code> (<code>0x801F6E98</code>, <code>0x801F77D8</code>), and arm <code>0xFF</code> puts the victim back (<code>0x801F7F00</code>). While the byte names the row, the near-camera ghost pass keeps every monster solid, however close the chase brings the camera. Theeder's arms 12 to 14 and Zenoir's arms 9 to 12 do the same.</p>
+
   <h3 id="closing-shot">Closing shot</h3>
   <span id="mushura-arm-d"></span>
   <p>On every pass, arm <code>0xD</code> builds its shot with the camera's current focus <code>0x80089118</code> / <code>0x80089120</code>, so the focus stays where arm <code>0xC</code> left it. If the shot used the creature, the focus would move from <code>(720, 262)</code> to <code>(817, 520)</code> through the arm. With the fixed focus, the <code>0x8D</code> film's camera error is <code>0</code> px against <code>21.0</code>, and the image score <code>.984</code> against <code>.978</code>. Port: <code>ModuleCamState::live_focus</code>. Grade <code>capture</code> + docs (the focus trio, <a href="battle-action-helpers.html">battle action helpers</a>).</p>

@@ -125,6 +125,12 @@ Retail's passes follow its frame step, and the two instruments run different ste
 
 A phase fitted to the Mednafen vsync gaps but run on the step-4 clock (`0x40 + 0x100 * k`) would sound `s82`'s arm-12 and arm-13 cues 28 ticks early. Arm 13 retracts one trail entry a pass, so on retail's step 3 the trail empties in 45 vsyncs where the engine's step 4 takes 60.
 
+### Closing arm
+
+Arm 11 saves the victim in the module word `0x801F9200` (`0x801F7980`) and sets the caster's target byte `+0x1DD` to the row code `9`. Arm `0xFF` first calls the camera's case 8 on the caster (`0x801F80E4`), while the byte still names the row, and then puts the victim back (`0x801F811C..0x801F8124`). The way-out shot therefore frames the caster alone, and the action states after the module see one victim again.
+
+Port: `theeder_tick` restores the byte, and `CastFxState::module_exit_target` keeps the row code for the shot. Grade `disassembly` + `capture`.
+
 ### Beam packets
 
 The arms draw their own packets:
@@ -236,6 +242,8 @@ Arm 1's show lands on the pass of the call. Retail's record makes it inside the 
 **Arm 7** holds the clip bump (`0x801F6F4C`), clears the render flag of each living monster seat and lights it (`+0x04 = 0x20080200`). Both stores sit past the `beq` on the seat's HP at `0x801F6F74`, whose delay slot is a `nop`, so a foe that died before the cast keeps its defeat-fade state and its spent colour word. Clearing the dead seat's flag as well would hand it to the tint pass's decay arm, which never brings `+0x04` back to zero, and arm 14's poll would hold for good.
 
 **Arm 13**'s loop rolls a seat's damage (`jal 0x801DD0AC` at `0x801F7370`) and then puts Venom on it (`0x801F749C`), so the poison does not weaken the defence of its own hit. The port's fold takes the roll after the module's tick, and the status waits for it (`CastFxState::module_hit_status`). A store watch on the same three foes logs each seat's HP loss (`0x801F73D0`), its turn to the creature (`0x801F7488`) and then the Venom bit (`0x801F74A0`), with the status word at `0` until that store. Grade `disassembly` + `capture`.
+
+**Arm 13's depth.** Leaving arm 13, the module calls the target-distance routine only when the caster's target is one monster (`0x801F7514..0x801F7570`). A cast on the whole row measures the group instead and leaves `ctx[+0x6D0]` at the summon band's `0x600`, which state `0x37` then frames on. Grade `disassembly` + `capture`.
 
 **Arm 12** ends on a loop over seats `3..7` storing render flag `4`, the tint pass's blue arm, on every seat whose `+0x14C` is non-zero (`0x801F72C4..0x801F72FC`), so the row turns blue under the bubbles.
 

@@ -41,6 +41,9 @@ use legaia_engine_mode::mode::SceneMode;
 
 use legaia_engine_system::rotation_lut::RotationLut;
 
+/// The target byte that names the whole monster row.
+const TARGET_MONSTER_ROW: u8 = 9;
+
 impl World {
     /// This battle's map between engine slots and retail pool slots - the one
     /// crossing every retail `slot < 3` test and every retail-numbered table
@@ -111,6 +114,23 @@ impl World {
         (a.battle.action_category, a.battle.active_target) = actor_was;
     }
 
+    /// Whether PROT 0915 (Mushura) holds its **caster's** target byte `+0x1DD`
+    /// on the whole monster row: arm 5 stores `9` there on the pass that
+    /// leaves it (`0x801F6E98`, again at `0x801F77D8`) and arm `0xFF` puts the
+    /// victim back (`0x801F7F00`). While it stands, the ghost pass's
+    /// whole-side scope clears every monster, so the row stays solid however
+    /// close the chase brings the camera to it. The engine keeps the caster's
+    /// own target through the chase, where the module's kernels read the
+    /// victim by it; PROT 0904 and 0908 store the byte itself.
+    // REF: FUN_801F69D8 (PROT 0915)
+    fn mushura_aims_caster_at_the_row(&self, acting: u8) -> bool {
+        self.battle_ctx.action_state == 0x36
+            && self.casting.module_phase > 5
+            && self.casting.summon_stager.as_ref().is_some_and(|st| {
+                st.caster == acting && self.cast_module_for(st.spell_id) == Some(915)
+            })
+    }
+
     /// One frame of the ghost pass. No-op outside battle.
     ///
     /// `FUN_8004DC68` runs inside the controller node `FUN_80046A20`, ahead of
@@ -173,6 +193,11 @@ impl World {
         let (target_e, category) = self.actors.get(usize::from(acting_e)).map_or((0, 0), |a| {
             (a.battle.active_target, a.battle.action_category)
         });
+        let target_e = if self.mushura_aims_caster_at_the_row(acting_e) {
+            TARGET_MONSTER_ROW
+        } else {
+            target_e
+        };
         let inputs = GhostInputs {
             yaw: (pose.yaw.rem_euclid(4096.0)) as u16,
             focus_x: pose.focus[0] as i32,
