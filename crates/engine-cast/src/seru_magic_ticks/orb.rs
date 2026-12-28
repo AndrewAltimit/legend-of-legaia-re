@@ -125,7 +125,8 @@ pub const ORB_ARM4_REARM_MUL: i32 = 180;
 ///   ground. Then `+0x36 = 0`, `+0x1DA += 1`, countdown `= scalar * 180`;
 /// * `5` - drain, **hold** while positive (`bgtz` at `0x801F7510`); then step
 ///   the creature an eighth of a unit along its facing (`+0x34 +=
-///   sin >> 3`, `+0x38 += cos >> 3`), lift it to `y = -0x400`, countdown
+///   sin / 8`, `+0x38 += cos / 8`, both toward zero: `bgez; addiu 7; sra 3`
+///   at `0x801F7594..0x801F75E8`), lift it to `y = -0x400`, countdown
 ///   `+= scalar << 8`, `ctx[+0x278] = 2`, then `ctx[+0x279] = 9` - a jump,
 ///   not an advance, which is why `6`, `7` and `8` are unreachable;
 /// * `9` - drain, **hold** while positive (`bgtz` at `0x801F77C8`); then
@@ -217,8 +218,8 @@ pub fn orb_tick(
             }
             settle_rest(settle, c.pass_rest);
             let (sin, cos) = legaia_engine_system::trig::trig12(pos.facing);
-            pos.x = pos.x.wrapping_add((i32::from(sin) >> 3) as i16);
-            pos.z = pos.z.wrapping_add((i32::from(cos) >> 3) as i16);
+            pos.x = pos.x.wrapping_add(sin / 8);
+            pos.z = pos.z.wrapping_add(cos / 8);
             pos.y = ORB_LIFT_HEIGHT;
             *settle += SETTLE_SCALAR << 8;
             c.ctx_278 = ORB_ARM5_CTX_278;
