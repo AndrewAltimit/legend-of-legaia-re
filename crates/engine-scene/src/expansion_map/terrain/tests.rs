@@ -416,6 +416,40 @@ fn a_soft_boundary_draws_over_the_ground_it_blends() {
     assert!(overlays > 0, "the terrain carries a soft boundary");
 }
 
+/// One raised corner meshes the tiles round it again and no others. The memo
+/// is the process's and keeps two builds, so a test running beside this one
+/// can empty it: the fewest of several edits is what an edit costs.
+#[test]
+fn an_edited_corner_meshes_only_the_tiles_round_it() {
+    let def = def();
+    let grid = def.tile_grid().unwrap();
+    let none = Default::default();
+    let mut s = def.terrain_surface().unwrap().unwrap();
+    let at = s.field.cols * (s.field.rows / 2) + s.field.cols / 2;
+    let meshed = |s: &TerrainSurface| {
+        let before = TILES_MESHED.get();
+        let n = tile_meshes(&def, &grid, s, None, &none, None)
+            .unwrap()
+            .len();
+        (TILES_MESHED.get() - before, n)
+    };
+    let mut fewest = usize::MAX;
+    let mut tiles = 0;
+    for _ in 0..24 {
+        meshed(&s);
+        s.field.heights[at] += 8;
+        let (n, all) = meshed(&s);
+        fewest = fewest.min(n);
+        tiles = all;
+    }
+    // The normals of a quad read one corner past it.
+    assert!(
+        (1..=9).contains(&fewest),
+        "{fewest} of {tiles} tiles meshed"
+    );
+    assert!(tiles > 9, "the map has more tiles than an edit touches");
+}
+
 /// A tile mesh kept from an earlier build is the one a fresh build makes,
 /// through every input an edit can change.
 #[test]

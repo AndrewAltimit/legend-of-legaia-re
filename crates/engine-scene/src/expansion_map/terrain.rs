@@ -168,6 +168,12 @@ pub fn tile_meshes(
 /// One map tile's terrain mesh.
 pub type TileMesh = ([u16; 2], std::sync::Arc<[u8]>);
 
+#[cfg(test)]
+thread_local! {
+    /// Tiles [`tile_meshes`] has meshed on this thread: what no memo held.
+    static TILES_MESHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The tile meshes of the last builds by what they are made from: an edit
 /// changes the terrain of a few tiles, and the others' meshes are kept.
 static TILES_MEMO: MeshMemo<Option<std::sync::Arc<[u8]>>> = MeshMemo::new(48 << 20);
@@ -279,6 +285,8 @@ fn tile_meshes_in(
         let raw = match TILES_MEMO.get(&key) {
             Some(raw) => (*raw).clone(),
             None => {
+                #[cfg(test)]
+                TILES_MESHED.with(|n| n.set(n.get() + 1));
                 let raw: Option<std::sync::Arc<[u8]>> =
                     tile_mesh(s, quads, [cx, cz], foam, stp, vram)?.map(Into::into);
                 let bytes = raw.as_ref().map_or(0, |r| r.len()) + 64;
