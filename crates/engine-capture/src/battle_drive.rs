@@ -1985,8 +1985,8 @@ impl BattleDrive {
             }
             if steer.plate_cleared {
                 world.battle.target_plate_cleared = true;
-                // The swap's HUD: the monster seed's bar for the counterer,
-                // and no combo cluster.
+                // The swap's HUD: the monster seed's bar for the counterer
+                // and its own name on the plate.
                 world.battle.counter_hud = Some(engine_seat(seat, pc));
             }
         }

@@ -25,7 +25,7 @@
 <p>A party member's attack on a monster therefore shows no readout, and a monster's cast on a member shows that member's bar (<code>nivora_duel_mid_blazing_slash</code> holds bar and plaque ten steps into the sixteen).</p>
 <p>The openers test the target byte once, so a group cast raises no bar even after the band rewrites its <code>8</code> / <code>9</code> to a slot (<code>sb t2,0x1dd(s3)</code> at <code>0x801E42D0</code> / <code>0x801E431C</code>): <code>evolved_0x91_midcast</code>, Holy Eyes from a lone Vahn, has <code>0</code> mid-cast and its handle list contains no bar.</p>
 <p>The port draws the bar only after an opener ran this action (<code>BattleState::readout_bar_glide</code>).</p>
-<p>A counterattack does not run the seed again. The strike loop's swap hands the monster's action to the counterer, so the elements the monster's seed opened stay up, including the bar for its party target, who is the counterer. The combo cluster is never opened (<code>battle_vahn_tri_somersault_super</code>'s glide slots hold the bar at <code>(16, 192)</code> and the move name, and no cluster record).</p>
+<p>A counterattack does not run the seed again. The strike loop's swap hands the monster's action to the counterer, so the elements the monster's seed opened stay up, including the bar for its party target, who is the counterer, and the plate with the monster's name. The combo cluster opens on the counterer's applied hit, as on any other (<code>0x801EEA68</code>).</p>
 <p class="provenance">Port: <code>BattleState::counter_hud</code>, read by the bar and combo-style predicates.</p>
 </section>
 

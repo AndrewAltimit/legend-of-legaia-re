@@ -16,7 +16,7 @@ A party member's attack on a monster shows no readout at all, and a monster's ca
 
 The openers test the target byte once, so a group cast raises no bar even after the band rewrites its `8` / `9` to a slot (`sb t2,0x1dd(s3)` at `0x801E42D0` / `0x801E431C`). `evolved_0x91_midcast`, Holy Eyes from a lone Vahn, holds `0` mid-cast and its handle list carries no bar. The port draws the bar only after an opener ran this action (`BattleState::readout_bar_glide`).
 
-A counterattack keeps the elements of the action it interrupts. The strike loop's swap gives the monster's action to the counterer without running a seed, so the bar the monster's seed opened for its party target (the counterer) stays up, and the combo cluster is never opened. `battle_vahn_tri_somersault_super`'s glide slots hold the bar at `(16, 192)` and the move name, and no cluster record. Port: `BattleState::counter_hud`, read by the bar and combo-style predicates.
+A counterattack keeps the elements of the action it interrupts. The strike loop's swap gives the monster's action to the counterer without running a seed, so the bar the monster's seed opened for its party target (the counterer) stays up and the plate goes on showing the monster's name to the end of the action. The combo cluster opens on the counterer's applied hit, as on any other (`0x801EEA68`); `battle_vahn_tri_somersault_super` holds no cluster record because it is taken before that hit. Port: `BattleState::counter_hud`, read by the bar predicate and by `World::action_plaque_seat`.
 
 ## Action-phase records
 

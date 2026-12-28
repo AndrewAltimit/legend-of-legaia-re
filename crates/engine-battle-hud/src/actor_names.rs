@@ -99,7 +99,7 @@ pub fn battle_active_actor(world: &legaia_engine_core::world::World) -> Option<(
             Some((attacker as u8, name))
         }
         BattleHudPhase::Action => {
-            let slot = world.battle_ctx.active_actor;
+            let slot = world.action_plaque_seat();
             let actor = world.actors.get(slot as usize)?;
             if actor.battle.action_category
                 == legaia_engine_battle_vm::battle_action::ActionCategory::Run.as_byte()

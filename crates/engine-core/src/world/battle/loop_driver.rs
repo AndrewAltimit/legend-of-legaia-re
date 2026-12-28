@@ -974,9 +974,13 @@ impl World {
         // catalog), or a synthetic party slot - and that keeps its single
         // edge-triggered application: the AGL-budget swings, resolved as
         // immediate hits and applied as one combo total.
+        //
+        // The cursor is the seat's the step left acting: a counterattack
+        // swap (`0x801E3664..0x801E36DC`) stages the counterer's byte on the
+        // same pass, and the attacker it stopped has staged none.
         let strike_cursor_after = self
             .actors
-            .get(chain_actor)
+            .get(usize::from(self.battle_ctx.active_actor))
             .map(|a| a.battle.strike_index)
             .unwrap_or(0);
         if let StepOutcome::Transition { from, to } = outcome

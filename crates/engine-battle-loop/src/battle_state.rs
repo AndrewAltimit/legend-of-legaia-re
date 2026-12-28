@@ -1015,10 +1015,9 @@ pub struct BattleState {
     /// The counterer whose strikes the counterattack swap is running, while
     /// the HUD still holds the elements the **monster's** action seed opened.
     /// The swap runs no seed pass, so retail keeps the readout bar the
-    /// monster's seed raised for its party target (the counterer) and never
-    /// opens the combo cluster: `battle_vahn_tri_somersault_super`'s widget
-    /// glide slots hold the bar at `(16, 192)` and the move name, and no
-    /// cluster record. Cleared with [`Self::target_plate_cleared`] by the
+    /// monster's seed raised for its party target (the counterer) and the
+    /// plate with the monster's name. The combo cluster opens on the
+    /// counterer's applied hit as on any other (`0x801EEA68`). Cleared with [`Self::target_plate_cleared`] by the
     /// next action seed's raise.
     pub counter_hud: Option<u8>,
     /// The battle side-band's state ([`legaia_engine_battle::battle_sideband`], retail

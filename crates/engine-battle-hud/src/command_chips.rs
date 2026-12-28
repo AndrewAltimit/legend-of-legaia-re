@@ -465,9 +465,6 @@ pub fn battle_combo_style(world: &legaia_engine_core::world::World) -> Option<Co
     // popup stream this cluster counts.
     if battle_hud_phase(world) != BattleHudPhase::Action
         || world.mode == legaia_engine_mode::mode::SceneMode::MuscleDome
-        // A counterattack's strikes run under the monster's seeded HUD,
-        // which opened no cluster ([`legaia_engine_battle_loop::battle_state::BattleState::counter_hud`]).
-        || world.battle.counter_hud.is_some()
     {
         return None;
     }

@@ -160,6 +160,18 @@ impl World {
         }
     }
 
+    /// The seat the action plaque (record `0x44`) names: the one the action
+    /// seed ran for. A counterattack's swap (`0x801E3664..0x801E36DC`) hands
+    /// `ctx[+0x13]` to the counterer without a seed and writes no plate, so
+    /// the plate goes on naming the attacker, which the swap aims the
+    /// counterer at.
+    pub fn action_plaque_seat(&self) -> u8 {
+        self.battle
+            .counter_hud
+            .and_then(|c| self.actors.get(usize::from(c)))
+            .map_or(self.battle_ctx.active_actor, |a| a.battle.active_target)
+    }
+
     /// Note one element of the Done band's teardown that leaves on a closing
     /// glide ([`legaia_engine_battle_loop::battle_state::ActionHudClose`]):
     /// `FUN_801D8DE8(id, 1)` re-spawns it at seat B and glides it to seat A.
@@ -172,6 +184,7 @@ impl World {
         use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
         use legaia_engine_battle_vm::battle_cue_group::HUD_CASTER_BANNER;
         let actor = self.battle_ctx.active_actor;
+        let plate = self.action_plaque_seat();
         let fresh = self
             .battle
             .action_hud_close
@@ -189,7 +202,7 @@ impl World {
             return;
         };
         match element {
-            HUD_CASTER_BANNER => c.plaque = Some(actor),
+            HUD_CASTER_BANNER => c.plaque = Some(plate),
             READOUT_BAR_ELEMENT => c.bar = Some(self.battle_ctx.readout_bar_member),
             ROSTER_PANEL_ELEMENT => c.panels = true,
             legaia_engine_battle_vm::battle_action::SPIRIT_AP_BAR_ELEMENT => c.spirit = Some(actor),
