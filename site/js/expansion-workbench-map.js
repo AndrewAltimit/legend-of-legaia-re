@@ -213,20 +213,28 @@ function hatchPattern(g, cs) {
   return p;
 }
 
-/* The tile pass, drawn into a canvas of its own and kept: its key is all
- * it reads (the rows, the legend, the preview, the cell size and the
- * heights toggle), so a redraw that changed none of them is one blit. */
-const TILES = { key: null, canvas: null, pv: null, pvId: 0 };
+/* The tile pass, drawn into a canvas of its own and kept. `key` is what
+ * every tile reads (the size, the legend, the ladder, the heights toggle),
+ * `chars` and `codes` what each one reads of its own (its character; its
+ * preview's tier, walls, void and slope), and a tile draws inside its own
+ * cell only, so a redraw paints the tiles that differ: a brush stroke's
+ * few, none on a hover. */
+const TILES = { key: null, canvas: null, chars: [], codes: new Int32Array(0) };
 function tileLayer(map, w, ht, cs, pv, good) {
-  if (pv !== TILES.pv) { TILES.pv = pv; TILES.pvId++; }
-  const key = [w, ht, cs, V.heights ? 1 : 0, good ? TILES.pvId : 0, JSON.stringify(map.tiles.legend), (map.tiles.rows || []).join('\n')].join('\u0001');
-  if (TILES.key === key && TILES.canvas) return TILES.canvas;
+  const ladder = good ? pv.ladder : null;
+  const key = JSON.stringify([w, ht, cs, !!V.heights, !!good, ladder, map.tiles.legend]);
   const cv = TILES.canvas || document.createElement('canvas');
-  TILES.canvas = cv;
-  TILES.key = key;
-  if (cv.width !== w * cs || cv.height !== ht * cs) { cv.width = Math.max(1, w * cs); cv.height = Math.max(1, ht * cs); }
+  const fresh = TILES.key !== key || !TILES.canvas;
+  if (fresh) {
+    TILES.canvas = cv;
+    TILES.key = key;
+    TILES.chars = new Array(w * ht);
+    TILES.codes = new Int32Array(w * ht);
+    cv.width = Math.max(1, w * cs);
+    cv.height = Math.max(1, ht * cs);
+  }
+  const { chars, codes } = TILES;
   const g = cv.getContext('2d');
-  g.clearRect(0, 0, cv.width, cv.height);
   // The tile pass looks every tile up: each row split once, each legend
   // character's colour and wall mask once (not per tile).
   const rows = (map.tiles.rows || []).map((row) => [...row]);
@@ -238,7 +246,6 @@ function tileLayer(map, w, ht, cs, pv, good) {
   };
   // Nothing in the tile pass sets another font: set the tier digits' once.
   g.font = `${Math.round(cs * 0.42)}px monospace`;
-  const ladder = good ? pv.ladder : null;
   const top = ladder ? Math.max(1, ...ladder.map(Math.abs)) : 1;
   const lift = ladder ? ladder.map((v) => `rgba(255,255,255,${Math.min(0.45, (Math.abs(v) / top) * 0.45)})`) : null;
   const hatch = hatchPattern(g, cs);
@@ -246,6 +253,11 @@ function tileLayer(map, w, ht, cs, pv, good) {
     const rowCh = rows[r] || [];
     for (let c = 0; c < w; c++) {
       const ch = c < rowCh.length ? rowCh[c] : ' ';
+      const at = r * w + c;
+      const code = good ? pv.tier[at] * 64 + pv.walls[at] * 4 + (pv.void[at] ? 2 : 0) + (pv.flat[at] ? 1 : 0) : 0;
+      if (chars[at] === ch && codes[at] === code) continue;
+      chars[at] = ch;
+      codes[at] = code;
       const x = c * cs, y = r * cs;
       const look1 = styleOf(ch);
       const col = look1.col;
