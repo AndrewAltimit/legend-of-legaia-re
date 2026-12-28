@@ -285,3 +285,38 @@ fn a_placement_slice_box_test_reads_where_the_other_placement_walked_to() {
     assert!(w.system_flag_test(0x010), "the box test read the live seat");
     assert_eq!(w.npcs.positions.get(&5), Some(&live));
 }
+
+/// A bind prologue's op on another object lands on that object once the sweep
+/// has spawned it; one naming an object still to come stops the prologue.
+/// REF: FUN_8003A55C, FUN_801DE840 (`0x801DE8A8..0x801DE8DC`)
+#[test]
+fn an_object_prologue_op_runs_on_the_object_it_names() {
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+
+    let object = |id: u16, record_offset: usize| FieldChannel {
+        placement_index: usize::from(id),
+        ctx: FieldCtx {
+            script_id: id,
+            field_72: 0x1000,
+            ..FieldCtx::default()
+        },
+        record_offset,
+        pc: 0,
+        done: false,
+        object_bind: true,
+    };
+    // Object 1 names object 3, still to come; object 2 names 1, then itself.
+    let man = [
+        0x25, 0xB1, 0x03, 0x1F, 0x31, 0x02, 0x21, // object 1
+        0x25, 0xB1, 0x01, 0x1E, 0xB1, 0x02, 0x1D, 0x21, // object 2
+        0x21, // object 3
+    ];
+    let mut channels = vec![object(1, 0), object(2, 7), object(3, 15)];
+    World::new().pre_run_object_channel_prologues(&mut channels, &man);
+    assert_eq!(
+        [0, 1, 2].map(|i| channels[i].ctx.flags),
+        [1 << 30, 1 << 29, 0]
+    );
+    assert_eq!(channels[0].pc, 1, "held on the op nobody answered");
+}

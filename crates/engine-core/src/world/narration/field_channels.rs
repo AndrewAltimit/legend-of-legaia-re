@@ -1431,12 +1431,22 @@ impl World {
     /// channel whose first opcode is `0x24`/`0x25`, step the field VM until
     /// the op was a `0x21` NOP, the PC stalls, a dialog byte is reached, or
     /// the context yields/halts - the retail inline loop's exact stop set.
+    ///
+    /// An op that names another actor runs on that actor's context. The sweep
+    /// spawns and runs the objects one by one behind the placements, so a
+    /// placement or an earlier object answers; an id with no actor yet hands
+    /// the pc back (`0x801DE8B4` -> `0x801E3624`) and the loop stops there.
+    /// `korb3`'s record 19 raises bit 31 on itself and on record 17
+    /// (`B1 13 1F`, `B1 11 1F`): the two halves of the crater's rim.
+    // REF: FUN_8003C83C, FUN_801DE840 (`0x801DE894..0x801DE8E0`)
     pub(super) fn pre_run_object_channel_prologues(
         &mut self,
         channels: &mut [legaia_engine_field::field_channels::FieldChannel],
         man: &[u8],
     ) {
-        for c in channels.iter_mut() {
+        for i in 0..channels.len() {
+            let (spawned, rest) = channels.split_at_mut(i);
+            let c = &mut rest[0];
             let Some(bc) = man.get(c.record_offset..) else {
                 c.done = true;
                 continue;
@@ -1458,6 +1468,16 @@ impl World {
                 if op & 0x7F < 0x20 {
                     // Dialog byte: the retail pre-run loop stops here.
                     break;
+                }
+                let named = vm::field::peek_extended(bc, pc)
+                    .filter(|&t| t != 0xF8 && t != 0xFB && u16::from(t) != c.ctx.script_id);
+                if let Some(id) = named {
+                    let Some(next_pc) = self.object_prologue_cross_op(spawned, c, bc, pc, id)
+                    else {
+                        break;
+                    };
+                    c.pc = next_pc;
+                    continue;
                 }
                 // The bind's own context is the one executing: an op-`0x4B`
                 // here arms the bound object's morph lanes.
@@ -1504,6 +1524,60 @@ impl World {
                     }
                 }
             }
+        }
+    }
+
+    /// One op of an object's bind-time prologue that names another actor
+    /// ([`Self::pre_run_object_channel_prologues`]): `id` among the
+    /// placements, then the objects `spawned` so far. The next pc, or `None`
+    /// where the loop stops (no such actor yet, or the op did not advance).
+    fn object_prologue_cross_op(
+        &mut self,
+        spawned: &mut [legaia_engine_field::field_channels::FieldChannel],
+        caller: &mut legaia_engine_field::field_channels::FieldChannel,
+        bc: &[u8],
+        pc: usize,
+        id: u8,
+    ) -> Option<usize> {
+        use legaia_engine_field::field_channels::resolve_target;
+        let mut placements = std::mem::take(&mut self.field_vm.channels);
+        let result = match resolve_target(&placements, id) {
+            Some(ci) => {
+                self.field_vm.executing_channel = u8::try_from(placements[ci].placement_index).ok();
+                let target = &mut placements[ci].ctx;
+                let mut host = FieldHostImpl { world: self };
+                Some(vm::field::step_with_caller(
+                    &mut host,
+                    target,
+                    &mut caller.ctx,
+                    false,
+                    bc,
+                    pc,
+                ))
+            }
+            None => resolve_target(spawned, id).map(|ci| {
+                let target = &mut spawned[ci];
+                let (key, before) = (target.placement_index, target.ctx.flags);
+                self.field_vm.executing_object = Some(key as u16);
+                let mut host = FieldHostImpl { world: self };
+                let r = vm::field::step_with_caller(
+                    &mut host,
+                    &mut target.ctx,
+                    &mut caller.ctx,
+                    false,
+                    bc,
+                    pc,
+                );
+                self.poke_object_prop_cflags(key, before, target.ctx.flags);
+                r
+            }),
+        };
+        self.field_vm.executing_channel = None;
+        self.field_vm.executing_object = None;
+        self.field_vm.channels = placements;
+        match result? {
+            FieldStepResult::Advance { next_pc } if next_pc != pc => Some(next_pc),
+            _ => None,
         }
     }
 }
