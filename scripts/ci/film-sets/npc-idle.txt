@@ -32,6 +32,5 @@ taiku_room_98_5 2700
 town01_attack_eve 2700
 town0b_room_97_10 2700
 town0e_room_73_66 2700
-urudre2_room_arrival 2700
 vell_room_91_39 2700
 jiji_room_41_69 2700

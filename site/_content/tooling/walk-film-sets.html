@@ -124,7 +124,7 @@ scripts/ci/npc-idle.py --own-words                  # on the engine's own random
 scripts/ci/npc-idle.py --check                      # against the baseline</code></pre>
   <p><code>scripts/ci/film-sets/npc-idle.txt</code> lists the busiest field states and one state of every other scene that has a placement with a motion stream. The engine's film takes retail's random word and frame step on every vsync, so a wanderer makes the same choices on both sides.</p>
   <p>A vsync counts as different when retail does not have the engine's pose within four vsyncs of it, one game frame at the slowest step. A placement parked off the map at any time is left out, and so are placed objects.</p>
-  <p>In <code>jiji_room_9_4</code>, placements <code>15</code> and <code>16</code> take another path because the state was saved while the map was being drawn, with a narrowed visible-tile window. The particle emitter reads that window and draws random numbers ahead of the wanderers. The same two placements agree in <code>jiji_room_41_69</code>.</p>
+  <p>The visible-tile window has to be right for this check, because the particle emitter of <code>jiji</code> reads it and draws random numbers ahead of the wanderers. Drawing the map narrows the window and the next frame restores it. A state saved during the drawing has the narrowed values, and the engine's film then uses the window of the scene's entry.</p>
 </section>
 
 <section class="doc-section" id="the-frame-cost-gates">

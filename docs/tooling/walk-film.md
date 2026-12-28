@@ -1613,14 +1613,13 @@ one game frame at the slowest step. A placement parked off the map at any time i
 are placed objects, which the engine's film does not list. `--check` fails when a placement has more
 different vsyncs than its baseline row or is no longer compared.
 
-In `jiji_room_9_4`, placements `15` and `16` take another path from vsync `28`, because of the state
-the film starts from. The scene's particle emitter picks its tiles from the visible-tile window
-(`0x1F8003E8`), and each tile it accepts costs more `rand()` draws ahead of the wanderers' own. In
-that corner of the map the window alternates between `(-9, -5, 9, 12)` and `(-8, -3, 9, 12)`, because
-drawing the map narrows it and the next frame restores it. The state was saved on the narrowed
-values and the engine's film keeps them, while retail's emitter reads the full window: its tile
-`(16, 5)` on vsync `28` follows from the recorded random words with the first window and not with
-the second. The same two placements agree in `jiji_room_41_69`. Grade `capture`.
+The visible-tile window (`0x1F8003E8`) has to be right for this check. The particle emitter of `jiji`
+picks its tiles from it, and each tile it accepts costs more `rand()` draws ahead of the wanderers'
+own. Drawing the map narrows the window and the next frame restores it, so `jiji_room_9_4` was saved
+on `(-8, -3, 9, 12)` while retail's emitter reads `(-9, -5, 9, 12)`: its tile `(16, 5)` on vsync `28`
+follows from the recorded random words with the full window only. On the narrowed window, placements
+`15` and `16` leave retail's path at that vsync. The engine's film therefore keeps the window of the
+scene's entry when the saved one lies between it and the narrowed one. Grade `capture`.
 
 ## The frame-cost gates
 
