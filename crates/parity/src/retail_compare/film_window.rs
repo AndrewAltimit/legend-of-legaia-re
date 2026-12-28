@@ -142,7 +142,7 @@ pub(super) fn hand_over_minigame(
     session.host.world.ambient.cell_source_seed = retail.cell_sources.clone();
     session.host.world.seat_cursor_words(&retail.cursor_words);
     hand_over(session, || {
-        Film::Minigame(Box::new((film.clone(), *mg, retail.clone())))
+        Film::Minigame(Box::new((film.clone(), mg.clone(), retail.clone())))
     })
 }
 

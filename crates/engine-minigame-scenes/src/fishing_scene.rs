@@ -400,7 +400,7 @@ impl MapRecord {
         Some(Self {
             placement,
             rot: legaia_render_kernels::battle_intro::euler_rot_psx((turn[0], turn[1], turn[2])),
-            at: [draw.world_x, draw.world_y, draw.world_z].map(|c| c as i32),
+            at: [draw.world_x, draw.world_y, draw.world_z],
             base,
             local,
         })

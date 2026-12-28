@@ -142,7 +142,7 @@ const DANCE_SONG_DEADLINE: u64 = 4000;
 const FRAME_TICKS_PAST_WARP: u64 = 300;
 
 /// The minigame a capture runs and its scored words.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetailMinigame {
     /// `_DAT_8007BA34`.
     pub sub_id: i16,
@@ -178,9 +178,8 @@ pub struct RetailMinigame {
     /// The pond swell's angle in the displayed frame, when the fishing overlay
     /// is resident ([`displayed_fishing_swell`]).
     pub fishing_swell: Option<i32>,
-    /// What the pond's next pass reads: the swell's angle word and the shore
-    /// party's clip cursors after that pass's step. A film runs on from here.
-    pub fishing_clock: Option<(i32, [u16; 3])>,
+    /// What the pond's next pass reads. A film runs on from here.
+    pub fishing_clock: Option<FishingClock>,
     /// The shore party's clip cursors in the displayed frame, by model, when
     /// the fishing overlay is resident ([`displayed_fishing_party`]).
     pub fishing_party: Option<[u16; 3]>,
@@ -252,6 +251,56 @@ fn baka_lineup(ram: &[u8]) -> Option<[i32; 3]> {
     Some([out[0]?, out[1]?, out[2]?])
 }
 
+/// The pond's running clocks in a capture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FishingClock {
+    /// The swell's angle word.
+    pub swell: i32,
+    /// The shore party's clip cursors after the next pass's step.
+    pub party: [u16; 3],
+    /// The lead's ripple dwell.
+    pub dwell: i32,
+    /// The live ring parts: each node's record and its words by offset.
+    pub ripples: Vec<(u32, Vec<(u16, u16)>)>,
+}
+
+/// The pond's live ring parts: the nodes on the part tick `FUN_80021DF4`
+/// (`+0x0C`) whose record (`+0x48`) is one of the overlay's rolled ripples.
+fn fishing_ripples_at(ram: &[u8]) -> Vec<(u32, Vec<(u16, u16)>)> {
+    use legaia_engine_minigame_scenes::fishing_venue::{RIPPLE_RECORD_A_VA, RIPPLE_RECORD_B_VA};
+    const POOL: std::ops::Range<u32> = 0x8007_F000..0x8009_0000;
+    const PART_TICK: u32 = 0x8002_1DF4;
+    /// Halted (`+0x10` bit `8`).
+    const HALTED: u32 = 8;
+    /// What a node holds past the seater's words: its bank targets, program
+    /// counter, scale, colour and per-tick rates.
+    const MID_PROGRAM: [u16; 16] = [
+        0x3C, 0x3E, 0x40, 0x70, 0x72, 0x74, 0x76, 0x80, 0x82, 0x84, 0x90, 0x92, 0x94, 0x96, 0x98,
+        0x9A,
+    ];
+    POOL.step_by(4)
+        .filter(|&a| {
+            game_anchors::u32_at(ram, a + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, a + 0x10) & HALTED == 0
+        })
+        .filter_map(|a| {
+            let record = game_anchors::u32_at(ram, a + 0x48);
+            [RIPPLE_RECORD_A_VA, RIPPLE_RECORD_B_VA]
+                .contains(&record)
+                .then(|| {
+                    let words = legaia_engine_effects::summon::CAST_PART_SEED_OFFSETS
+                        .into_iter()
+                        .chain(MID_PROGRAM)
+                        .map(|o| (o, game_anchors::u16_at(ram, a + u32::from(o))))
+                        .collect();
+                    (record, words)
+                })
+        })
+        .collect()
+}
+
+/// The lead's ripple dwell timer (`FUN_801D2278`).
+const FISHING_DWELL: u32 = 0x801D_9060;
 /// The pond swell's angle accumulator (`FUN_801D03B0`, `0x801D9118`).
 const FISHING_SWELL_ANGLE: u32 = 0x801D_9118;
 
@@ -570,10 +619,12 @@ impl RetailMinigame {
             fishing_clock: (minigame == Some(MinigameSubId::Fishing))
                 .then(|| {
                     let step = i32::from(crate::retail_compare_battle::frame_step(ram));
-                    Some((
-                        game_anchors::u32_at(ram, FISHING_SWELL_ANGLE) as i32,
-                        fishing_party_at(ram, -step)?,
-                    ))
+                    Some(FishingClock {
+                        swell: game_anchors::u32_at(ram, FISHING_SWELL_ANGLE) as i32,
+                        party: fishing_party_at(ram, -step)?,
+                        dwell: game_anchors::u32_at(ram, FISHING_DWELL) as i32,
+                        ripples: fishing_ripples_at(ram),
+                    })
                 })
                 .flatten(),
             fishing_party: (minigame == Some(MinigameSubId::Fishing))
@@ -1078,7 +1129,7 @@ fn run_engine_minigame(
     film: Option<&super::minigame_film::MinigameFilm>,
     mut listen: Option<&mut crate::audio_sweep::EngineAudio>,
 ) -> Result<EngineMinigame> {
-    let mg = retail.minigame.context("no minigame observables")?;
+    let mg = retail.minigame.clone().context("no minigame observables")?;
     let sub = mg.minigame().context("sub-id names no overlay")?;
     let cfg = BootConfig {
         scene: departure.to_string(),
@@ -1366,7 +1417,7 @@ pub fn run_minigame_listening(
     cdname: &legaia_prot::cdname::IndexMap,
     probe: Option<crate::cue_differential::CueProbe>,
 ) -> Result<crate::audio_sweep::EngineAudio> {
-    let mg = retail.minigame.context("no minigame observables")?;
+    let mg = retail.minigame.clone().context("no minigame observables")?;
     if let Some(why) = mg.unseeded_reason() {
         anyhow::bail!(why);
     }
@@ -1390,7 +1441,7 @@ pub(super) fn run_minigame(
     cdname: &legaia_prot::cdname::IndexMap,
     report: &mut StateReport,
 ) {
-    let Some(mg) = retail.minigame else {
+    let Some(mg) = &retail.minigame else {
         report.unseeded = StateClass::Minigame.unseeded_reason().to_string();
         return;
     };

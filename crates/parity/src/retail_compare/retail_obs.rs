@@ -1688,7 +1688,7 @@ impl RetailObs {
         // contest hands back to.
         if let Some(v) = vram
             && (self.class == StateClass::Battle
-                || self.minigame.is_some_and(|m| m.dome_end.is_some()))
+                || self.minigame.as_ref().is_some_and(|m| m.dome_end.is_some()))
         {
             self.return_part_vm = retail_stashed_part_vm(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);

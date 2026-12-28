@@ -579,16 +579,36 @@ impl FishingVenue {
         self.swell_angle = angle;
     }
 
-    /// One frame of the ripple parts' tick `FUN_80021DF4` (the move VM and
-    /// the channel / motion blocks), retiring the parts whose program halted.
-    fn tick_ripples(&mut self) {
+    /// Stand the lead's ripple clock and the live ring parts where a capture
+    /// has them: `left` is the dwell timer `0x801D9060`, each part its record
+    /// and the node's words by offset.
+    #[doc(hidden)]
+    pub fn seat_ripples(&mut self, left: i32, parts: &[(u32, Vec<(u16, u16)>)]) {
+        if let Some(w) = self.wander.as_mut() {
+            w.seat_dwell(left);
+        }
+        self.ripple_fx = None;
+        for (va, words) in parts {
+            if let Some(p) = self.seat_ring(*va, [0; 3], [0; 3]) {
+                for &(off, word) in words {
+                    p.poke(off, word);
+                }
+            }
+        }
+    }
+
+    /// One pass of the ripple parts' tick `FUN_80021DF4` (the move VM and
+    /// the channel / motion blocks) over `step` vsyncs, retiring the parts
+    /// whose program halted. The channels and the wait timers take the
+    /// product `DAT_1F800393 * DAT_1F80037D`.
+    fn tick_ripples(&mut self, step: i32) {
+        use legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA;
         let Some(scene) = self.ripple_fx.as_mut() else {
             return;
         };
-        scene.tick(
-            &mut RippleHost,
-            legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA,
-        );
+        let delta = RETAIL_CHANNEL_DELTA * step.clamp(1, 255) as u16;
+        scene.channel_delta = delta;
+        scene.tick(&mut RippleHost, delta);
         scene.parts.retain(|p| !p.finished);
     }
 
@@ -1039,9 +1059,14 @@ pub fn tick_venue_actors(
         v.floor = floor();
         out.reset = Some(fc::venue_camera_reset());
     }
+    // Retail ticks the ripple parts once a game frame, by the frame's step.
+    // PSX mode does the same; a clean frame spreads that step over its vsyncs.
+    let per_frame = legaia_engine_camera::psx_camera::fixed_point();
     if step == 0 {
         v.catch_flash.retain_mut(|f| f.step());
-        v.tick_ripples();
+        if !per_frame {
+            v.tick_ripples(1);
+        }
         if let Some(w) = v.wander.as_ref() {
             out.publish = Some(w.camera());
             out.camera = Some(*v.camera.camera());
@@ -1110,14 +1135,7 @@ pub fn tick_venue_actors(
                 None => v.line = None,
             },
             PondEvent::Snapped => v.line = None,
-            // The ring is seated on the water plane: `sh zero,0x16(a0)` at
-            // `0x801D39B8` on the in-water arm, the trio zeroed on landing.
-            PondEvent::LureRing(x, z) => {
-                if let Some(p) = v.seat_ring(LANDING_RING_RECORD_VA, [x, 0, z], [0, 0, 0]) {
-                    p.state.flags |= RING_NEAR_BIT;
-                }
-            }
-            PondEvent::Splash | PondEvent::Recast => {}
+            PondEvent::LureRing(..) | PondEvent::Splash | PondEvent::Recast => {}
         }
     }
     // The scripted camera: the retail write site this phase runs, over the
@@ -1156,7 +1174,18 @@ pub fn tick_venue_actors(
     // (`FUN_80025000` -> `FUN_80020C14`), each dropped once its ramp and
     // hold have run.
     v.catch_flash.retain_mut(|f| f.step());
-    v.tick_ripples();
+    v.tick_ripples(if per_frame { step } else { 1 });
+    // The lure's ring is seated on the water plane: `sh zero,0x16(a0)` at
+    // `0x801D39B8` on the in-water arm, the trio zeroed on landing. Its tick
+    // runs behind the parts' too: on `minigame_fishing_retail_shore`'s reel-in
+    // the newest ring holds `512` less one frame's drain, its seat run's.
+    for e in events {
+        if let PondEvent::LureRing(x, z) = *e
+            && let Some(p) = v.seat_ring(LANDING_RING_RECORD_VA, [x, 0, z], [0, 0, 0])
+        {
+            p.state.flags |= RING_NEAR_BIT;
+        }
+    }
     if let Some((variant, pos, rot)) = ripple {
         v.spawn_ripple(variant, pos, rot);
     }

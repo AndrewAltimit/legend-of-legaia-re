@@ -3158,6 +3158,7 @@ dependencies = [
  "legaia-engine-fishing",
  "legaia-engine-menu-runtime",
  "legaia-engine-menus",
+ "legaia-engine-minigame-scenes",
  "legaia-engine-minigames",
  "legaia-engine-mode",
  "legaia-engine-motion-vm",

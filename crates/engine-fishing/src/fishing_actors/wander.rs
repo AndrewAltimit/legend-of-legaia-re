@@ -185,6 +185,12 @@ impl FishWander {
         rolled
     }
 
+    /// Stand the dwell timer on a capture's word.
+    #[doc(hidden)]
+    pub fn seat_dwell(&mut self, left: i32) {
+        self.dwell = left;
+    }
+
     /// This frame's camera publish for the actor's live pose.
     pub fn camera(&self) -> FishCamera {
         fish_camera(self.x, self.y, self.z, self.facing)
