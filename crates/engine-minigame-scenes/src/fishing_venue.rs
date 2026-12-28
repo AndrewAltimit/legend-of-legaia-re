@@ -1233,10 +1233,10 @@ pub fn tick_venue_actors(
 }
 
 /// This frame's fishing line on a world host: [`legaia_engine_fishing::fishing::PondSession::line_frame`]
-/// with the fish end projected through `view`, the scene camera the host
-/// resolved for the frame it draws (`camera_view::resolve_field_camera(..)
-/// .field_view()`), as retail's lure tick projects it through the scene
-/// view the field matrix build leaves in the GTE.
+/// with the fish end projected through the venue camera the lure's tick finds
+/// in the GTE, or through `view`, the scene camera the host resolved for the
+/// frame it draws (`camera_view::resolve_field_camera(..).field_view()`),
+/// where that is not the venue's own.
 ///
 /// The native window and the browser play page both call this and wrap the
 /// result with the one builder `legaia_engine_ui::fishing::line`. `None`
@@ -1253,12 +1253,22 @@ pub fn fishing_line_frame(
 ) -> Option<legaia_engine_fishing::fishing_actors::FishingLine> {
     let view = view?;
     let pond = mg.fishing.as_mut()?;
-    let project = |p| project_to_retail_screen(view, p);
-    if venue_camera {
-        pond.line_frame_retail(project)
-    } else {
-        pond.line_frame(project)
+    if !venue_camera {
+        return pond.line_frame(|p| project_to_retail_screen(view, p));
     }
+    // The lure's tick runs behind the lead's, whose sky strip rebuilds the
+    // view last (`jal 0x800172C0` at `0x801D2694`), so the line's fish end
+    // goes through the globals that tick saw and not the drawn frame's.
+    let seen = venue_camera_globals_view(mg.fishing_venue.camera.sky_camera());
+    let gte = legaia_render_kernels::gte::FieldGteView::from_field_view(
+        &seen,
+        legaia_engine_camera::projection::GTE_OFY as i32,
+    );
+    pond.line_frame_retail(|p| {
+        let point = p.map(|c| c as i16);
+        let (x, y) = gte.rtps(point).sxy;
+        (seen.eye_space(p.map(|c| c as f32))[2] > 0.0).then_some((x as i16, y as i16))
+    })
 }
 
 /// Project a raw retail-world point through a host camera pose into retail
