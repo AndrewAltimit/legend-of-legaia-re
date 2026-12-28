@@ -749,7 +749,7 @@ reason = "The step itself is one pair of shared calls on both hosts (`legaia_eng
 [[frame_content]]
 native = "tick_minigame_extras"
 web = "tick_minigame_ui"
-native_only = ["carry_walked_in_cells", "chrome_frame", "entry_bytes", "frame", "from_venue", "glyph_u", "has_assets", "hud_vram_rects", "muscle_hub_between_legs", "parse_sprite_table", "restore_dance_ambient", "set_assets", "stage_dance_ambient", "stage_dance_hud_vram", "step_dance_ambient", "still_sheet_rgba", "venue_stager_bytes", "walk_heightfield", "winner"]
+native_only = ["carry_walked_in_cells", "chrome_frame", "entry_bytes", "flat_refs", "frame", "from_venue", "glyph_u", "has_assets", "hud_vram_rects", "muscle_hub_between_legs", "parse_sprite_table", "restore_dance_ambient", "set_assets", "stage_dance_ambient", "stage_dance_hud_vram", "step_dance_ambient", "still_sheet_rgba", "venue_stager_bytes", "walk_heightfield", "winner"]
 web_only = ["apply", "course", "last_result", "of_mode", "opponent_roster", "phase", "prot_dat_raw_bytes", "round", "with_system_ui"]
 reason = """
 Everything the step does to the world or the audio director is a session step
@@ -775,7 +775,8 @@ its venue bake's frame calls. The venue's placement moved out of this step into
 `place_venue_meshes`, so `place_point` and `rotate` no longer list. `walk_heightfield` uploads the dance venue
 (`DanceVenue::build`) on the staging edge; the pages bake the same build,
 placed through the same `EnvDraw::place_point` (a SIM_PAIRS row), once at disc
-load (`load_dance_bodies`). `entry_bytes` / `from_venue` / `has_assets` /
+load (`load_dance_bodies`). `flat_refs` is that ground's corner record, which
+the page reads through `play_mg_dance_env_ground_refs`. `entry_bytes` / `from_venue` / `has_assets` /
 `set_assets` hand the floor's bodies to the engine cast surface on that edge;
 the page installs the same assets in its `play_mg_dance_scene_frame` export.
 `hud_vram_rects` / `stage_dance_hud_vram` are the window's dance HUD page
