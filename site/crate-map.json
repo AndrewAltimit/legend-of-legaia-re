@@ -1930,6 +1930,7 @@
     "engine-system",
     "game-tables",
     "minigame-formats",
+    "overlay-images",
     "render-kernels",
     "scene-formats",
     "tmd"
@@ -2027,6 +2028,7 @@
     "engine-vm",
     "font",
     "game-tables",
+    "overlay-images",
     "save",
     "scene-formats",
     "tim",
@@ -3096,6 +3098,7 @@
     "font",
     "game-tables",
     "minigame-formats",
+    "overlay-images",
     "render-kernels",
     "tim",
     "ui-formats"
@@ -3833,6 +3836,7 @@
    "deps": [
     "container-formats",
     "lzs",
+    "overlay-images",
     "prot",
     "tim",
     "tmd",
@@ -3841,8 +3845,7 @@
    "dev_deps": [
     "actor-formats",
     "game-tables",
-    "gamedata",
-    "overlay-images"
+    "gamedata"
    ],
    "bins": [],
    "lib": true,
@@ -3989,11 +3992,15 @@
     "engine-dev-menu",
     "engine-effects",
     "engine-field",
+    "engine-fishing",
+    "engine-menus",
     "engine-minigame-scenes",
     "engine-scene",
     "engine-scene-host",
     "engine-shell",
+    "engine-ui",
     "game-tables",
+    "minigame-formats",
     "parity",
     "render-kernels",
     "scene-formats",
@@ -4083,6 +4090,7 @@
     "arts-patch",
     "disc-patch",
     "lzs",
+    "minigame-formats",
     "patcher",
     "randomizer",
     "tmd",
