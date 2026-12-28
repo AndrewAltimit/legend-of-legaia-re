@@ -499,6 +499,11 @@ impl World {
             // action seed's: retail's reach it on that pass.
             self.battle.inject_separation_held = seed.ground.iter().any(Option::is_some);
         }
+        // A run stamps no commit clip.
+        if self.battle.inflight_category == 5 {
+            self.dispatch_pending_party_action(seed.caster, PendingPartyAction::Run);
+            return;
+        }
         // An item or a Spirit turn pays no MP and resolves no spell target.
         if matches!(self.battle.inflight_category, 1 | 4) {
             self.battle_ctx.camera_variant_pin = self.battle.inflight_variant;

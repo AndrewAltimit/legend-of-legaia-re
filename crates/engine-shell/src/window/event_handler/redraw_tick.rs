@@ -1114,7 +1114,7 @@ impl PlayWindowApp {
                 let w = &self.session.host.world;
                 w.battle_ctx.action_state == 0x65 && w.battle_ctx.absorbed_seru != 0
             }
-            None => self.cast_film_begun(),
+            None => self.cast_film_at(true),
         }
     }
 
@@ -1122,6 +1122,12 @@ impl PlayWindowApp {
     /// rule: the capture's gate for a `LEGAIA_DIAG_CAST_SEQ_BEGIN=gate` film,
     /// else the acting seat's cast begin (`0x28`, or `0x3C`).
     pub(super) fn cast_film_begun(&self) -> bool {
+        self.cast_film_at(false)
+    }
+
+    /// [`Self::cast_film_begun`], or with `seats` the pass the film's step
+    /// and `rand()` tracks start on (`BattleState::film_seats_on`).
+    fn cast_film_at(&self, seats: bool) -> bool {
         let w = &self.session.host.world;
         if std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate") {
             self.capture_gate_met()
@@ -1135,7 +1141,11 @@ impl PlayWindowApp {
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok());
             w.mode == SceneMode::Battle
-                && w.battle.film_begins_on(w.battle_ctx.action_state)
+                && if seats {
+                    w.battle.film_seats_on(w.battle_ctx.action_state, a < pc)
+                } else {
+                    w.battle.film_begins_on(w.battle_ctx.action_state)
+                }
                 && seat.is_none_or(|s| s == acting)
         }
     }

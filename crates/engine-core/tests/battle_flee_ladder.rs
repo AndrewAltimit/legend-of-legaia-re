@@ -152,6 +152,7 @@ fn assured_escape_runs_the_run_band_and_leaves_the_battle() {
         team_head: String::new(),
         escaped: "+ESCAPED".into(),
         failed: "+FAILED".into(),
+        monster_fled: "+FLED".into(),
     });
     w.party.roster.members[0].set_name("Lead");
     let xp_before = w.party.roster.members[0].raw.to_vec();
@@ -357,6 +358,7 @@ fn a_failed_run_spends_the_whole_partys_round_on_one_roll() {
         team_head: String::new(),
         escaped: "+ESCAPED".into(),
         failed: "+FAILED".into(),
+        monster_fled: "+FLED".into(),
     });
     w.party.roster.members[0].set_name("Lead");
     let mut trace: Vec<u8> = Vec::new();
@@ -467,4 +469,44 @@ fn a_granted_flee_pulls_the_eye_in_to_the_end() {
         assert_eq!(a.1 - b.1, want, "{a:?} -> {b:?}");
     }
     assert_eq!(teardown, 1, "{tail:?}");
+}
+
+/// A monster that runs leaves under its own line on record `0x43`, its
+/// display name and the takedown's sentence, up from `0x68` to the pass that
+/// leaves the hold `0x6A` (`0x801E7900`, `0x801E5BCC`).
+#[test]
+fn a_fleeing_monster_leaves_under_its_own_line() {
+    let mut w = build_world();
+    enter_battle(&mut w);
+    wait_for_prompt(&mut w);
+    // Synthetic pieces: the disc's live in PROT 0898 and are never carried.
+    w.tables.escape_text = Some(legaia_engine_battle_vm::battle_party_panel::EscapeText {
+        monster_fled: "+FLED".into(),
+        ..Default::default()
+    });
+    let slot = w.party.party_count;
+    let name = w.battle_monster_name(slot, usize::from(slot));
+    // The film harness's seam for a monster's run.
+    w.battle.inflight_category = 5;
+    w.battle.forced_monster_cast = Some((slot, 0));
+    w.battle.forced_monster_cast_at_prompt = true;
+    let (mut raised_in, mut closing_in, mut line) = (None, None, None);
+    for _ in 0..0x400 {
+        w.set_pad(0);
+        let _ = w.tick();
+        if let Some(b) = &w.battle.message_banner {
+            raised_in.get_or_insert(w.battle_ctx.action_state);
+            line.get_or_insert_with(|| b.text.clone());
+            if b.leaving() {
+                closing_in.get_or_insert(w.battle_ctx.action_state);
+            }
+        }
+        if closing_in.is_some() {
+            break;
+        }
+    }
+    assert_eq!(line, Some(format!("{name}+FLED")));
+    assert_eq!(raised_in, Some(ActionState::CaptureWait.as_byte()));
+    assert_eq!(closing_in, Some(ActionState::CaptureEnd.as_byte()));
+    assert_eq!(w.actors[usize::from(slot)].battle.liveness, 0);
 }

@@ -31,6 +31,18 @@ The harness sets two values that the replay cannot derive, both in
   over a base of `280`, and the AP bar's size depends on it.
 - the camera variant that the action seed rolled, read off the recording's settled caster shot.
 
+## Run films
+
+`--run` films a run: the probe writes category `5` for the caster and the engine takes the same
+command. A party run begins on `0x64`, a monster's (with `--monster-pick`) on `0x68`. The escape
+roll is retail's own, so the state decides whether the film shows a refusal or an escape.
+
+A party run is framed by its action seed `0x0C`, a pass ahead of the film's first frame. The
+harness sets the camera pose, the step track and the random words on that pass.
+
+Give the film a RAM image of its cast begin (`--cast-ram`, a second recording with
+`LEGAIA_RAM_AT=0`). The backdrop angle and the tint blends still draining are read from it.
+
 ## A monster cast from any battle state
 
 ### Monster pick

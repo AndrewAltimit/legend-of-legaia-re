@@ -664,8 +664,9 @@ pub struct BattleState {
     /// in play.
     pub inject_separation_held: bool,
     /// The category `+0x1DE` an [`Self::inflight_seed`] stands on its caster:
-    /// `1` reads the seed's id as an item, `4` takes the Spirit turn, anything
-    /// else casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
+    /// `1` reads the seed's id as an item, `4` takes the Spirit turn, `5` runs
+    /// (with [`Self::forced_monster_cast`], the monster leaves), anything else
+    /// casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
     pub inflight_category: u8,
     /// The party's live AGL `+0x154` as the film's state holds it, seated with
     /// the seed (`0` keeps the replay's). A Spirit turn the round before
@@ -2451,12 +2452,26 @@ pub struct ClipRibbon {
 
 impl BattleState {
     /// Whether `state` is the action state a film of the seeded action opens
-    /// on: the Spirit band's `0x46` for a Spirit turn, else the cast begin
+    /// on: the Spirit band's `0x46` for a Spirit turn, a run's `0x64` (a
+    /// monster's `0x68`), else the cast begin
     /// `0x28` or the item / heal flow's `0x3C`.
     pub fn film_begins_on(&self, state: u8) -> bool {
         match self.inflight_category {
             4 => state == 0x46,
+            5 => matches!(state, 0x64 | 0x68),
             _ => matches!(state, 0x28 | 0x3C),
+        }
+    }
+
+    /// Whether `state` is the one a film's pose and step seats land on: the
+    /// opening state, but the action seed `0x0C` for a party member's run,
+    /// since the seed arms the run's one camera tween itself and the band
+    /// after it arms none. A harness rule.
+    pub fn film_seats_on(&self, state: u8, party: bool) -> bool {
+        if self.inflight_category == 5 && party {
+            state == 0x0C
+        } else {
+            self.film_begins_on(state)
         }
     }
 

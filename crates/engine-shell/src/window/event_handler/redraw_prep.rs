@@ -1859,7 +1859,16 @@ impl PlayWindowApp {
         }
         if let Some(sc) = self.screenshot.as_ref() {
             let world = &mut self.session.host.world;
-            if seat_now
+            // Ahead of the seed for a run, which the seed itself frames.
+            let party = world.battle_ctx.active_actor < world.party.party_count;
+            let pose_now = if on_gate {
+                seat_now
+            } else {
+                world
+                    .battle
+                    .film_seats_on(world.battle_ctx.action_state, party)
+            };
+            if pose_now
                 && let Some(pose) = sc.cast_seq_seat_pose.take()
                 && let Some(cam) = world.battle.camera.as_mut()
             {

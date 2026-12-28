@@ -66,6 +66,7 @@ Both sides unless the row says otherwise.
 | `--caster <seat>` | Seat whose queued action is rewritten (default `0`; `255` = whichever party seat acts first). A seat `>= 3` is a monster: the engine side then seeds `LEGAIA_BATTLE_MONSTER_CAST` |
 | `--target <seat>` | Target seat (default `3`); `8` is the whole party, `9` every monster |
 | `--item <id>` / `--spirit` | Film a party member's battle item or Spirit turn instead of a spell: the probe writes category `1` or `4` and the commit clip `+0x1E7`, and the engine seeds the same action ([item films](other-films.md#item-and-spirit-films)) |
+| `--run` | Film a run, a party member's or with `--monster-pick` a monster's ([Run films](other-films.md#run-films)). |
 | `--every <n>` | Retail vsyncs between frames (default `2`; the engine records every tick) |
 | `--battle-end <vsyncs>` | Both sides: film through the battle's end and this many vsyncs of the field after it ([the filming the end of a battle](battle-end.md#the-battle-end-films)). Retail records on the breakpoint core, and `--tail` is the cap (`3000` by default here) |
 | `--end-presses <spec>` | With `--battle-end`, both sides: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses, comma separated, each counted from `s` (the end signal), `r` (the results frame), `x` (the battle's exit) or `f` (the field's first vsync) |

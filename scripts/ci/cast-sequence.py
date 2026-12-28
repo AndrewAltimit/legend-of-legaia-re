@@ -328,7 +328,7 @@ def run_retail(a, out: Path) -> bool:
     if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.voice_log or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
             or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.gte_at or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
-    print(f"[retail] capturing {a.state} {'strike' if a.physical else {1: 'item', 4: 'Spirit'}.get(a.category, 'spell') + f' 0x{a.spell:02X}'} (an emulator run, minutes)")
+    print(f"[retail] capturing {a.state} {'strike' if a.physical else {1: 'item', 4: 'Spirit', 5: 'run'}.get(a.category, 'spell') + f' 0x{a.spell:02X}'} (an emulator run, minutes)")
     with open(rdir / "stdout.txt", "w") as log:
         rc = subprocess.run(cmd, cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
     done = read_kv(rdir / "done.txt")
@@ -463,6 +463,12 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
     if first_row and (pose := state_camera_pose(out)):
         return pose
     keep = (lambda r: True) if first_row else on_cast_begin(out)
+    if CAST_BEGIN == (0x64, 0x68) and int(read_kv(out / "retail" / "done.txt").get("caster", "0")) < 3:
+        # A party run's tween is the action seed's own: the pass ahead of it.
+        rows = list(csv.DictReader(open(out / "retail" / "cam.csv")))
+        begin = next((i for i, r in enumerate(rows) if keep(r)), 0)
+        before = rows[max(begin - 1, 0)]["vsync"]
+        keep = lambda r: r["vsync"] == before
     try:
         with open(out / "retail" / "cam.csv") as f:
             cam = next((r for r in csv.DictReader(f) if keep(r)), None)
@@ -1233,7 +1239,7 @@ def state_tint_blends(out: Path, dim: bool = False) -> str | None:
     return ",".join(ram_tint_blends(ram, dim)) or None
 
 
-def cast_tint_blends(out: Path, cast: int) -> str | None:
+def cast_tint_blends(out: Path, cast: int, beside: str | None = None) -> str | None:
     """[`state_tint_blends`] wound on to the cast begin, for a spell film's
     `LEGAIA_DIAG_FILM_TINT` (stood on the cast film's first tick). The decay
     arm drains `dt * 0x20` a battle pass (`FUN_80050120`, `0x800501C0..0x80050210`),
@@ -1243,11 +1249,11 @@ def cast_tint_blends(out: Path, cast: int) -> str | None:
     holds `0x17C0` in its state and its recording's tint rows read `0x1700` at
     the cast begin, two step-`3` passes on.
 
-    A recording that kept its RAM at the cast begin (`LEGAIA_RAM_AT=0`) is read
-    there instead: one that plays a round first meets the cast on a flash the
+    A recording with its RAM at the cast begin (`LEGAIA_RAM_AT=0`, or `beside`
+    from `--cast-ram`) is read there instead: one that plays a round first meets the cast on a flash the
     state never held (`taiku_approach_m127_0605_hit_m141`: `0xA00` on the
     monster that struck last and on the member it struck). A harness seat."""
-    at_cast = cast_ram_of(out, cast, None)
+    at_cast = cast_ram_of(out, cast, beside)
     if len(at_cast) >= RAM_TOP - RAM_BASE:
         return ",".join(b for b in ram_tint_blends(at_cast) if int(b.split(":")[1]) > 0) or None
     seats = state_tint_blends(out)
@@ -3010,6 +3016,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         if 3 <= target < 8:
             target = pc + target - 3
         env["LEGAIA_BATTLE_MONSTER_CAST"] = f"{pc + caster - 3},{a.spell},p,t{target}" + (f";{ground}" if ground else "")
+        if a.category == 5:
+            env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = "5"
     if (pose := retail_opening_pose(out, first_row=a.physical)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_POSE"] = pose
         if not a.physical and (before := retail_ghost_pose(out)):
@@ -3170,7 +3178,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # wound on to the cast begin ([`cast_tint_blends`]).
     if (not a.physical and "LEGAIA_DIAG_FILM_TINT" not in env
             and (cast := int(read_kv(out / "retail" / "done.txt").get("cast", "0") or 0))
-            and (t := cast_tint_blends(out, cast)) is not None):
+            and (t := cast_tint_blends(out, cast, a.cast_ram)) is not None):
         env["LEGAIA_DIAG_FILM_TINT"] = t
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's
@@ -3571,6 +3579,9 @@ def main() -> int:
     ap.add_argument("--item", type=lambda v: int(v, 0), metavar="ID",
                     help="item id the party caster uses (category 1) in place of --spell; --target 8 is the whole "
                          "party, 9 every enemy")
+    ap.add_argument("--run", action="store_true",
+                    help="the caster runs (category 5) in place of --spell: a party member's Run command, granted "
+                         "or refused by the escape roll, or a monster leaving the fight (with --monster-pick)")
     ap.add_argument("--spirit", action="store_true",
                     help="the party caster takes the Spirit turn (category 4) in place of --spell")
     ap.add_argument("--physical", action="store_true",
@@ -3773,13 +3784,15 @@ def main() -> int:
                     help="score only the camera channel (camera.csv); frames are read only until the "
                          "recording's drive seat is settled (drive-seek.txt)")
     a = ap.parse_args()
-    if sum((a.spell is not None, a.item is not None, a.spirit, a.physical)) != 1:
-        ap.error("give one of --spell, --item, --spirit and --physical")
+    if sum((a.spell is not None, a.item is not None, a.spirit, a.run, a.physical)) != 1:
+        ap.error("give one of --spell, --item, --spirit, --run and --physical")
     a.category = 2
+    global CAST_BEGIN
     if a.item is not None:
         a.category, a.spell = 1, a.item
+    elif a.run:
+        a.category, a.spell, CAST_BEGIN = 5, 0, (0x64, 0x68)
     elif a.spirit:
-        global CAST_BEGIN
         a.category, a.spell, CAST_BEGIN = 4, 0, (0x46,)
     if a.battle_end and a.tail == 60:
         a.tail = 3000
@@ -3794,7 +3807,7 @@ def main() -> int:
               "retail states only (--allow-patched to measure it anyway)")
         return 2
 
-    out = Path(a.out) if a.out else REPO / "captures" / "cast-sequence" / f"{a.state}_{'strike' if a.physical else {1: 'item_', 4: 'spirit_'}.get(a.category, '') + format(a.spell, '02x')}"
+    out = Path(a.out) if a.out else REPO / "captures" / "cast-sequence" / f"{a.state}_{'strike' if a.physical else {1: 'item_', 4: 'spirit_', 5: 'run_'}.get(a.category, '') + format(a.spell, '02x')}"
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_build and not a.retail_only:

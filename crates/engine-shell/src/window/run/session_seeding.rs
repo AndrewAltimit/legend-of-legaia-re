@@ -446,8 +446,8 @@ pub(in crate::window) fn arm_requested_battle(session: &mut NativeSession, spec:
         let (x, z, f) = (it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?);
         Some((x as i16, z as i16, (f & 0xFFF) as u16))
     });
-    // `LEGAIA_DIAG_INFLIGHT_CATEGORY=1|4[:agl,agl,agl[:variant]]`: the seed below uses
-    // an item, or takes the Spirit turn, instead of casting a spell
+    // `LEGAIA_DIAG_INFLIGHT_CATEGORY=1|4|5[:agl,agl,agl[:variant]]`: the seed below uses
+    // an item, takes the Spirit turn or runs, instead of casting a spell
     // (`BattleState::inflight_category`), with the party's live AGL
     // (`BattleState::inflight_agl`) and the recording's camera variant
     // (`BattleState::inflight_variant`).

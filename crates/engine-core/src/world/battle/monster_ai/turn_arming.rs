@@ -143,7 +143,21 @@ impl World {
         // primes it on the first battle tick, which can follow the round
         // start's pick) names this turn's action; the pick re-decides.
         let forced = self.battle.forced_monster_cast.filter(|(s, _)| *s == slot);
-        let action = match self.parked_turn.monster.take() {
+        let parked = self.parked_turn.monster.take();
+        // On a run's category the seed names no cast: the seat leaves.
+        let runs = forced.is_some() && self.battle.inflight_category == 5;
+        if runs {
+            self.battle.forced_monster_cast = None;
+            // The picker's own store, which no pick made here.
+            if let Some(a) = self.actors.get_mut(usize::from(slot)) {
+                a.battle.action_category = 5;
+            }
+            if std::mem::take(&mut self.battle.forced_monster_cast_at_prompt) {
+                self.stand_on_forced_ground();
+            }
+        }
+        let action = match parked {
+            _ if runs => MonsterAction::Flee,
             Some((s, a))
                 if s == slot
                     && forced.is_none_or(|(_, spell)| {

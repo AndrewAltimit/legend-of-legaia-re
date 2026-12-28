@@ -102,7 +102,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {
         "env": "LEGAIA_DIAG_INFLIGHT_CATEGORY",
         "additive": False,
-        "note": "cast-sequence oracle: the seeded action is an item or the Spirit turn instead of a spell; draws nothing",
+        "note": "cast-sequence oracle: the seeded action is an item, the Spirit turn or a run instead of a spell; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_S5_BOXLEAN",
