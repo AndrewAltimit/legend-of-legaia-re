@@ -1446,6 +1446,9 @@ pub struct BattleState {
     pub voice_seek_drive: legaia_engine_battle_vm::battle_cd_drive::CdDrive,
     /// See [`Self::voice_seek_drive`].
     pub voice_seek_drive_at: u64,
+    /// The start tick of the pass whose side-band applier dropped the stage
+    /// `ctx[+0x276]`, until the selector's seek behind the read takes it.
+    pub sideband_dropped_in: Option<u64>,
     /// The battle frame the frame driver's discarded `rand()` draw last ran
     /// on (`World::tick_battle_pass_draw`) - one draw a
     /// battle frame, however many vsyncs it spans.
@@ -2675,6 +2678,7 @@ impl BattleState {
                 legaia_engine_battle_vm::battle_cd_drive::SIDE_BAND_LBA,
             ),
             voice_seek_drive_at: 0,
+            sideband_dropped_in: None,
             pass_draw_frame: None,
             sm_pass_frame: None,
             surface_pass_frame: None,

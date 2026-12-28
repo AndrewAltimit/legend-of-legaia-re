@@ -1322,12 +1322,14 @@ impl World {
             }
         }
         let dropped = st.slots_left == 0;
+        let applier_pass = st.starts[1];
         if raw_slot_copied {
             let (pcsx, console) = legaia_engine_battle_loop::grounded_cost::RAW_SLOT_COPY_CYCLES;
             self.battle.uncounted_cycles += pcsx;
             self.battle.uncounted_console_cycles += console;
         }
         if dropped {
+            self.battle.sideband_dropped_in = applier_pass;
             self.battle_ctx.menu_open = 0;
             self.casting.sideband_turn_passes = None;
             self.casting.sideband_read_left = None;

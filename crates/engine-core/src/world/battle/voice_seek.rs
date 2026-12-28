@@ -44,17 +44,6 @@ const MONSTER_VOICE_CLIP_VA: u32 = 0x8007_87AF;
 /// class the Magic arm compares against `0x14`.
 const SPELL_TABLE_VA: u32 = 0x8007_54C8;
 
-/// Vsyncs the port's selector seek runs ahead of [`cd::seek_vsyncs`]' count.
-/// Retail's selector sends the seek inside the pass that reads the side-band
-/// stage down, `0.6` of a vsync before that pass's first blank, and the port's
-/// runs on the vsync behind that pass; the poll sees the seek complete within
-/// one vsync of the head's arrival and not two. Frame-stepped on Mednafen, a
-/// seek of `20.67` vsyncs leaves `0x0A` `22` vsyncs past that pass's first
-/// blank (`battle_gimard_tail_fire_a`, `noa_levelup_fight_pre`,
-/// `overworld_gobu_gobu_strike_pre`) and one of `22.48` leaves it `24` past
-/// (`tetsu_spar_vahn_string_pre`), all on step `2`.
-const SELECTOR_SEEK_LEAD_VSYNCS: u32 = 2;
-
 impl World {
     /// One battle frame of the seek-ahead selector: advance the drive to this
     /// vsync, decide, and on an arm latch the clip and send the seek. Returns
@@ -77,6 +66,7 @@ impl World {
         let step = self.voice_seek_step(self.audio.battle_xa_busy_frames != 0);
         match step {
             bv::BattleVoiceStep::Arm { clip } => {
+                let sent_at = self.battle.sideband_dropped_in.take();
                 self.battle.voice_seek_latch = i32::from(clip);
                 // The seek's three commands, each waited out in `CdSync`
                 // (`grounded_cost::SELECTOR_SEEK_CYCLES`).
@@ -88,9 +78,17 @@ impl World {
                 if let Some(lba) = cd::clip_lba(u32::from(clip)) {
                     self.battle.voice_seek_drive.seek_seat = self.voice_seek_time_seat();
                     let drive = &mut self.battle.voice_seek_drive;
-                    drive.seek(lba);
-                    if drive.seek_seat.is_none() {
-                        drive.busy = drive.busy.saturating_sub(SELECTOR_SEEK_LEAD_VSYNCS);
+                    if drive.seek_seat.is_some() {
+                        drive.seek(lba);
+                    } else {
+                        // Retail's selector runs behind the applier's drop, in
+                        // the same pass; the port hears of the drop as that
+                        // pass ends.
+                        let since =
+                            sent_at.map_or(0, |at| self.clock.display_frames.saturating_sub(at));
+                        drive.busy = (drive.busy + cd::selector_seek_vsyncs(drive.lba, lba))
+                            .saturating_sub(since.min(u64::from(u32::MAX)) as u32);
+                        drive.lba = lba;
                     }
                 }
                 Some(clip)
@@ -250,6 +248,7 @@ impl World {
         self.battle.voice_seek_latch = 0;
         self.battle.voice_seek_drive = cd::CdDrive::at(cd::SIDE_BAND_LBA);
         self.battle.voice_seek_drive_at = 0;
+        self.battle.sideband_dropped_in = None;
         self.battle.selector_seek_after_read = false;
         self.battle.selector_seek_cycles = 0;
         self.battle.selector_seek_charged = false;
@@ -429,8 +428,8 @@ mod tests {
             Some(0),
             "Spirit seeks (slot - 1) * 2"
         );
-        let law = cd::seek_vsyncs(head, cd::clip_lba(0).unwrap());
-        assert_eq!(held_vsyncs(&mut w), law - super::SELECTOR_SEEK_LEAD_VSYNCS);
+        let law = cd::selector_seek_vsyncs(head, cd::clip_lba(0).unwrap());
+        assert_eq!(held_vsyncs(&mut w), law);
         // The latch holds: no second seek for the same action.
         assert_eq!(w.tick_voice_seek_selector(), None);
         assert_eq!(w.battle.voice_seek_latch, 0);
@@ -445,6 +444,19 @@ mod tests {
         assert_eq!(w.tick_voice_seek_selector(), None);
         assert_eq!(w.battle.voice_seek_latch, super::VOICE_SEEK_IDLE);
         assert_eq!(held_vsyncs(&mut w), 0);
+    }
+
+    /// The seek behind a turn pick's read leaves in the pass whose applier
+    /// drops the stage, three vsyncs before the port's selector hears of it at
+    /// step `2`: the wait is over on the pass `22` vsyncs past that one.
+    #[test]
+    fn a_seek_behind_the_picks_read_leaves_in_the_dropping_pass() {
+        let mut w = pre_action(CdTiming::Mednafen);
+        w.clock.display_frames = 103;
+        w.battle.sideband_dropped_in = Some(100);
+        assert_eq!(w.tick_voice_seek_selector(), Some(0));
+        assert_eq!(103 + held_vsyncs(&mut w), 122);
+        assert_eq!(w.battle.sideband_dropped_in, None);
     }
 
     /// A later round's menu stands on the byte the last round left, and the

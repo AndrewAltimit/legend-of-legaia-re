@@ -411,6 +411,19 @@ pub fn seek_vsyncs(from: u32, to: u32) -> u32 {
     v as u32 + LOGICAL_SEEK_VSYNCS
 }
 
+/// Vsyncs from the pass that sends the seek-ahead selector's seek to the first
+/// whose poll in state `0x0A` (`FUN_8003F2B8(1)`) finds it answered: the
+/// physical seek and the one sector the head settles over behind it. The
+/// selector and the poll stand at the same place in their passes, `0.3` of a
+/// vsync in. Eight turns of three Mednafen step recordings
+/// (`overworld_battle_bg_angle_a`, `minigame_muscle_dome`,
+/// `party_battle_gobu_gobu`) take `21.07` vsyncs over the `14_700` sectors
+/// from the side-band file to `XA1.XA`, `20.67` of them travel.
+pub fn selector_seek_vsyncs(from: u32, to: u32) -> u32 {
+    let cycles = physical_seek_cycles(from, to) + SECTOR_CYCLES;
+    cycles.div_ceil(CONSOLE_VSYNC_CYCLES) as u32
+}
+
 /// CPU cycles from a `CdlSeekL` to its answer on PCSX-Redux where the head
 /// stands on another sector, whatever the distance: `1_811_513` and
 /// `1_811_524` on two summons' recordings (`cast-sequence.py --cd-trace`),
