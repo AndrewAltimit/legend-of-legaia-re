@@ -163,7 +163,9 @@ impl World {
     }
 
     fn camera_ghost_pass_on(&mut self, pose: legaia_engine_camera::projection::BattleCamPose) {
-        use legaia_engine_battle_vm::battle_action::{GhostInputs, GhostSlot, camera_ghost_pass};
+        use legaia_engine_battle_vm::battle_action::{
+            ActionState, GhostInputs, GhostSlot, camera_ghost_pass,
+        };
         if self.mode != SceneMode::Battle {
             return;
         }
@@ -192,7 +194,12 @@ impl World {
         // Through a turn's wait states the byte still names the actor that
         // finished, whose target stays exempt: the wait pass that stores
         // `0x0C` runs this test ahead of the seed that rewrites the byte.
+        // The pass that ends the action leaves `0x5A` in the state byte, where
+        // the port has armed the next turn already.
+        let gate = (self.battle.turn_gate_seat)
+            .filter(|_| self.battle_ctx.action_state == ActionState::Begin.as_byte());
         let acting_e = match (self.battle.sm_ran_state, self.battle.seeded_seat) {
+            _ if gate.is_some() => gate.unwrap_or(0),
             (Some(0x00 | 0x0A | 0x0B), Some(seat)) if self.battle.victory.is_none() => seat,
             _ => self.retail_acting_slot(),
         };
@@ -219,7 +226,10 @@ impl World {
                     f => f,
                 },
             },
-            state: self.battle_ctx.action_state,
+            state: match gate {
+                Some(_) => ActionState::EndOfAction.as_byte(),
+                None => self.battle_ctx.action_state,
+            },
             formation: self.battle_ctx.formation_advantage,
             battle_end: if self.battle.victory.is_some() {
                 0xFE

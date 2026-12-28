@@ -1438,6 +1438,41 @@ fn the_wait_pass_keeps_the_finished_actors_target_solid() {
     assert!(ghosted(0x0C), "the seed names the next actor");
 }
 
+/// The pass that ends an action leaves the gate `0x5A` in the state byte, so
+/// a body the finished actor's shot stands in is a ghost on it, although the
+/// port has armed the next turn. The gate's own pass clears it.
+/// REF: FUN_8004DC68, FUN_801E295C (`0x801E6478`)
+#[test]
+fn the_pass_that_ends_an_action_still_ghosts_a_near_body() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    use legaia_engine_camera::projection::BattleCamPose;
+    let ghosted = |gate: Option<u8>| {
+        let mut world = World::new();
+        world.enter_battle(3, 1);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        world.actors[2].battle.active_target = 1;
+        world.actors[2].battle.action_category = 4;
+        world.battle_ctx.active_actor = 0;
+        world.battle_ctx.action_state = 0x00;
+        world.battle.seeded_seat = Some(2);
+        world.battle.sm_ran_state = Some(if gate.is_some() { 0x51 } else { 0x5A });
+        world.battle.turn_gate_seat = gate;
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].move_state.world_x = 0;
+        world.actors[3].move_state.world_z = -960;
+        world.refresh_battle_camera_ghost_on(BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 1280.0, 4915.0],
+            focus: [0.0; 3],
+            roll: 0.0,
+        });
+        world.actors[3].battle.flag_word & 0x8300_0000 != 0
+    };
+    assert!(ghosted(Some(2)), "the pass that stores the gate");
+    assert!(!ghosted(None), "the gate's own pass");
+}
+
 /// The group aim counts a monster by its colour word, not its HP: one a cast
 /// has just felled still counts, one whose death fade has run out does not.
 /// REF: FUN_801DCEAC (`0x801DCF54`)
