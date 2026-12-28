@@ -255,6 +255,12 @@ pub struct FieldNpcState {
     /// behind it, and the ambient channels between the two
     /// (`World::note_talk_hand_off`).
     pub(crate) talk_passed_at: Option<(u64, std::collections::BTreeSet<u8>)>,
+    /// The talker whose record wrote the system-flag bank this pass, and the
+    /// bank as it was. The record runs on the talker's own node of the walk
+    /// `FUN_8002519C` makes, so the streams ahead of it pick their variant on
+    /// the bank before the write and those behind it on the bank after. Taken
+    /// by the next stream tick.
+    pub(crate) flags_ahead_of_talker: Option<(u8, Vec<u8>)>,
     pub(crate) glide_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::cutscene_timeline::TimelineNpcGlide>,
     /// Slots of [`Self::glide_legs`] a record that ended this tick handed
@@ -564,6 +570,7 @@ impl FieldNpcState {
             talk_player_landed: None,
             talk_handed_at: None,
             talk_passed_at: None,
+            flags_ahead_of_talker: None,
             glide_legs: std::collections::BTreeMap::new(),
             glide_legs_handed: std::collections::BTreeSet::new(),
             models: std::collections::BTreeMap::new(),

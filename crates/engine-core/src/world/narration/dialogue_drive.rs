@@ -57,7 +57,13 @@ impl World {
         {
             screen.retired_this_pass = false;
         }
-        self.step_talk_frame(confirm, up, down);
+        let talker = self
+            .dialog
+            .inline
+            .as_ref()
+            .filter(|id| !id.done && id.prop_anchor.is_none())
+            .and_then(|id| id.npc_slot);
+        self.noting_flags_ahead_of(talker, |w| w.step_talk_frame(confirm, up, down));
         // The record's `0x21` writes the saved heading back inside the SM,
         // and the kernel behind it takes a turn the record left in flight on
         // from there: `bubu1` `P1[2]` ends on `CC 19 85 00 00 1A`, and its
@@ -80,6 +86,24 @@ impl World {
         }
         if let Some(slot) = self.own_talk_turn_slot() {
             self.step_talker_turn(slot);
+        }
+    }
+
+    /// Run a slice of placement `owner`'s record, keeping the system-flag
+    /// bank it found for the streams the actor walk reaches ahead of it
+    /// ([`FieldNpcState::flags_ahead_of_talker`]).
+    ///
+    /// [`FieldNpcState::flags_ahead_of_talker`]: crate::world::FieldNpcState::flags_ahead_of_talker
+    // REF: FUN_80039B7C, FUN_8002519C
+    pub(in crate::world) fn noting_flags_ahead_of(
+        &mut self,
+        owner: Option<u8>,
+        slice: impl FnOnce(&mut Self),
+    ) {
+        let before = owner.map(|slot| (slot, self.flags.system_flags.clone()));
+        slice(self);
+        if let Some(noted) = before.filter(|(_, bank)| *bank != self.flags.system_flags) {
+            self.npcs.flags_ahead_of_talker = Some(noted);
         }
     }
 

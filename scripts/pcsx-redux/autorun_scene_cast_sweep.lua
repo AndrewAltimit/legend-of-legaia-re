@@ -35,6 +35,8 @@ local INDEX, DEST_INDEX, DEV_INDEX = 0x80084540, 0x8007B768, 0x8007B9A0
 local NAME_TABLE, NAME_ROWS = 0x80088758, 0x96
 local ENTRY_X, ENTRY_Z, ENTRY_DIR = 0x80073EF4, 0x80073EF8, 0x80073EFC
 local WINDOW = 0x80084140
+-- `gp[+0x2D2]` start, `+0x2D4` end, `+0x2D6` length (docs/subsystems/inventory.md).
+local BAG_WINDOW = 0x8007B5EA
 local KEEP_FROM, KEEP_TO = 0x400, 0x428 -- the scene index and name buffers
 
 local OUT = env.getenv("LEGAIA_OUT_DIR", "captures/npc-casts")
@@ -91,6 +93,17 @@ local function write_window()
     local b = cur.bytes
     for i = 0, #b - 1 do
         if i < KEEP_FROM or i >= KEEP_TO then mem.write_u8(WINDOW + i, b:byte(i + 1)) end
+    end
+    -- The bag's window goes with the party (`FUN_8004313C`'s pick), or an item
+    -- test of the scene searches the half the starting state's party had.
+    local members, solo = b:byte(0x455), b:byte(0x459)
+    if members and members > 0 then
+        local whole = members > 1 or math.floor(b:byte(0x161B) / 8) % 2 == 1
+        local from = (not whole and solo ~= 0) and 128 or 0
+        local len = whole and 256 or 128
+        mem.write_u16(BAG_WINDOW, from)
+        mem.write_u16(BAG_WINDOW + 2, from + len)
+        mem.write_u16(BAG_WINDOW + 4, len)
     end
 end
 local function write_destination()

@@ -1317,7 +1317,14 @@ impl World {
             self.field_vm.dead_mover_slices = 2;
         }
         self.field_vm.engaged_ahead_of_records = self.engaged_bit_holds_system_pass();
-        self.step_cutscene_timeline();
+        // A boss stager's record runs on its own placement's node.
+        let owner = self
+            .cutscene
+            .timeline
+            .as_ref()
+            .filter(|tl| !tl.done)
+            .and_then(|tl| tl.interaction_slot);
+        self.noting_flags_ahead_of(owner, Self::step_cutscene_timeline);
         self.step_helper_contexts();
         // The records have had this frame's slice: the mover's last step is
         // behind them from the next frame on.

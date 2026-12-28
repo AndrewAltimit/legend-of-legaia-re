@@ -1241,6 +1241,15 @@ impl World {
             .take_if(|(at, _)| *at == self.frame)
             .map(|(_, slots)| slots)
             .unwrap_or_default();
+        // A flag the talker's record wrote this pass reaches the streams from
+        // its node on: `rugi`'s spinners (flats `40..=43`, `64` a pass) stop
+        // on the variant flag a talk with one of them sets, and the ones
+        // ahead of it take one more step.
+        // REF: FUN_80039B7C, FUN_8002519C, FUN_80038158 (0x800381F8)
+        let ahead_of_write = self.npcs.flags_ahead_of_talker.take().map(|(at, bank)| {
+            let slots = self.ambient_channels_ahead_of(Some(Owner::Placement(at)));
+            (slots, bank)
+        });
         for slot in slots {
             // A retired actor is off the list `FUN_8002519C` walks: no driver
             // tick, no stream. Its tail-section-1 record restarts if `4C D2`
@@ -1253,11 +1262,12 @@ impl World {
                 continue;
             }
             // Re-select against the live system-flag bank before stepping.
-            let pick = self
-                .npcs
-                .ambient
-                .get(&slot)
-                .and_then(|c| c.select_variant(|f| self.system_flag_test(f)));
+            let pick = self.npcs.ambient.get(&slot).and_then(|c| {
+                c.select_variant(|f| match &ahead_of_write {
+                    Some((ahead, bank)) if ahead.contains(&slot) => World::flag_in_bank(bank, f),
+                    _ => self.system_flag_test(f),
+                })
+            });
             let Some(pick) = pick else { continue };
             // The walker's own collision-exempt bits, off its live placement
             // context (op `0x31` sets them).
@@ -1930,6 +1940,38 @@ mod release_hold_tests {
             "no transition, nothing held"
         );
         assert_eq!(w.npcs.ambient_engage_owner, None);
+    }
+
+    /// `rugi`'s spinners: a talk with the middle one raises the flag that
+    /// stops them all, and the one ahead of it on the list takes one more
+    /// step.
+    #[test]
+    fn a_talkers_flag_write_reaches_the_streams_from_its_node_on() {
+        let mut w = world_with_order(&[1, 2, 3]);
+        w.npcs.ambient_engaged = false;
+        for slot in [1u8, 2, 3] {
+            // `[05 10 01]` under the flag, `[04 02 10 01]` (a turn) without.
+            let stream = crate::world::FieldNpcAmbient {
+                defers: false,
+                walks: false,
+                variants: vec![
+                    (0x064A, vec![0x05, 0x10, 0x01]),
+                    (
+                        legaia_scene_formats::man_motion::SELECTOR_DEFAULT,
+                        vec![0x04, 0x02, 0x10, 0x01],
+                    ),
+                ],
+                live: Some(1),
+                vm: legaia_engine_motion_vm::ambient_motion::AmbientMotion::new(slot.into(), 0),
+            };
+            w.npcs.ambient.insert(slot, stream);
+        }
+        w.noting_flags_ahead_of(Some(2), |w| w.system_flag_set(0x064A));
+        w.tick_field_npc_ambient();
+        let live = |w: &World, s: u8| w.npcs.ambient[&s].live;
+        assert_eq!([1, 2, 3].map(|s| live(&w, s)), [Some(1), Some(0), Some(0)]);
+        w.tick_field_npc_ambient();
+        assert_eq!(live(&w, 1), Some(0));
     }
 
     #[test]

@@ -924,6 +924,18 @@ fn seed_and_settle_cut(
                 kept_word = None;
             }
         }
+        // A placement whose own record walks a compass leg onto the beat's
+        // tile takes the leg on the entry's first passes, from the seat it
+        // was stood on, and ends past it: `town0b` flat `76`
+        // (`4C 51 11 1D 06 21`, `41 06 01`) half a tile on.
+        if gate.is_none() && t == super::scripted_seats::SPAWN_SETTLE_TICKS as u64 {
+            for w in &retail.scripted_seats {
+                session
+                    .host
+                    .world
+                    .seed_placement_seat(w.flat, w.x, w.z, w.heading);
+            }
+        }
         // The emitters retail holds that the card load's history never
         // spawned, once the entry has installed the scene's own tree; one
         // the seed's own replay spawns again is the replay's from then on.

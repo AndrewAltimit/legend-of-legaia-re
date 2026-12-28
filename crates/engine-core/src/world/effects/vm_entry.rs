@@ -126,12 +126,13 @@ impl World {
     }
 
     pub fn system_flag_test(&self, idx: u16) -> bool {
-        let byte = (idx >> 3) as usize;
-        if byte < self.flags.system_flags.len() {
-            self.flags.system_flags[byte] & (0x80u8 >> (idx & 7)) != 0
-        } else {
-            false
-        }
+        Self::flag_in_bank(&self.flags.system_flags, idx)
+    }
+
+    /// [`Self::system_flag_test`] on a bank the caller holds.
+    pub(crate) fn flag_in_bank(bank: &[u8], idx: u16) -> bool {
+        bank.get(usize::from(idx >> 3))
+            .is_some_and(|b| b & (0x80u8 >> (idx & 7)) != 0)
     }
 
     /// Replace the field-VM bytecode buffer + reset PC. Engines call this
