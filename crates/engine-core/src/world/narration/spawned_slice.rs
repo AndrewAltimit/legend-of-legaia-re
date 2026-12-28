@@ -433,7 +433,14 @@ impl World {
         // through on the next visit.
         // REF: FUN_800204F8 (0x800206E4..0x8002072C)
         if let Some(width) = tl.player_clip_wait.take() {
-            if tl.player_clip_ticks > 0 && !self.player_clip_end_latched() {
+            // The latch is what the spin reads. The countdown stands in only
+            // for a clip that cannot raise it (none bound, held, reversed);
+            // one left over from an earlier poke must not end a wait on the
+            // clip playing now. `doman` `P2[27]` runs `AC F8 08` / `AD F8 08`
+            // over the idle loop, and retail waits out that whole pass.
+            if !self.player_clip_end_latched()
+                && (tl.player_clip_ticks > 0 || self.player_clip_vsyncs_to_end().is_some())
+            {
                 tl.player_clip_wait = Some(width);
                 self.field_vm.channels = channels;
                 self.field_vm.stepping_view.clear();

@@ -551,6 +551,26 @@ fn a_scene_entry_spawns_the_player_with_a_looping_clip() {
     );
 }
 
+/// A record's end-latch wait on the player reads the body's own loop, however
+/// far a copy of the cursor had run without it.
+#[test]
+fn the_script_cursor_stands_on_the_bodys_loop() {
+    let mut w = world_with_bank();
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    anim.seat_bank_clip(1, 24, false);
+    let step = anim.playing_step().unwrap() as i16;
+    let clip = w.player_script_clip(99);
+    assert_eq!((clip.cursor, clip.frames, clip.rate), (24, 6, step));
+    // A poked move of the leader's bank is the same clip under its own id.
+    clip.anim_id = 2;
+    clip.cursor = 80;
+    assert_eq!(w.player_script_clip(99).cursor, 24);
+    // Another clip's copy is left to run.
+    let clip = w.player_script_clip(99);
+    (clip.anim_id, clip.cursor) = (5, 80);
+    assert_eq!(w.player_script_clip(99).cursor, 80);
+}
+
 /// A script's seat (`A3 F8 <tx> <tz>`) one tile over is no walk step.
 #[test]
 fn a_scripted_seat_does_not_start_the_walk() {

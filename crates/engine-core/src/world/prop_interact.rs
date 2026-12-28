@@ -1042,7 +1042,7 @@ impl World {
                         host.world.poke_player_clip_behind_tick(move_id);
                     }
                     let hint = host.world.player_clip_frames_hint();
-                    player_ctx.local_flags = host.world.props.bank.player_clip(hint).flags;
+                    player_ctx.local_flags = host.world.player_script_clip(hint).flags;
                 }
                 // A walk-to-tile on the player (`C7 F8 <tx> <tz> <mode>`)
                 // hands the leg to the walk kernel and parks the record until
@@ -1437,7 +1437,7 @@ impl World {
                 }
                 if player_target && matches!(b & 0x7F, 0x2B..=0x2D) {
                     let hint = host.world.player_clip_frames_hint();
-                    host.world.props.bank.player_clip(hint).flags = player_ctx.local_flags;
+                    host.world.player_script_clip(hint).flags = player_ctx.local_flags;
                     host.world
                         .mirror_player_clip_control(player_ctx.local_flags);
                 }
@@ -2181,6 +2181,53 @@ impl World {
             .bank
             .actor_clip(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET)
             .map(|a| a.cursor)
+    }
+
+    /// The bank's player cursor for an op aimed at the player (`AB` / `AC` /
+    /// `AD F8 <bit>`), stood on the body's own cursor while the body plays
+    /// the clip it names: the standing loop no script has poked, or a poked
+    /// party-bank move. A script clip of the scene's bank keeps the copy's.
+    ///
+    /// Retail has one clip on one actor, so a record that clears the end
+    /// latch over the standing idle waits for the loop the player is in the
+    /// middle of: `doman` `P2[27]` runs `AC F8 08` / `AD F8 08` at cursor
+    /// `72` of `240` and goes on 42 vsyncs later. Left to itself this copy
+    /// ended the wait early: it was `64` ahead, having missed the rewind of a
+    /// second `A2 F8 02`.
+    ///
+    /// REF: FUN_800204F8, FUN_8003C83C (the `0xF8` arm)
+    pub(crate) fn player_script_clip(
+        &mut self,
+        hint: u16,
+    ) -> &mut legaia_engine_scene::field_env::PropAnim {
+        use legaia_engine_scene::field_env::{LOCOMOTION_MOVE_ID, PLAYER_ANCHOR_TARGET};
+        let live = self.locomotion.player_anim.as_ref().and_then(|a| {
+            let (source, id, cursor, frames) = a.playing_clip();
+            Some((
+                (source == "bank").then_some(id),
+                i16::try_from(cursor).ok()?,
+                u16::try_from(frames).ok().filter(|&f| f > 0)?,
+                i16::try_from(a.playing_step()?).ok()?,
+            ))
+        });
+        let word = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| a.move_state.local_flags);
+        let fresh = self.props.bank.actor_clip(PLAYER_ANCHOR_TARGET).is_none();
+        let clip = self.props.bank.player_clip(hint);
+        if let Some((bank, cursor, frames, step)) = live
+            && (clip.anim_id == LOCOMOTION_MOVE_ID
+                || bank.is_some_and(|slot| slot + 1 == usize::from(clip.anim_id)))
+        {
+            // The step is the clip's own a vsync, past its gate and divisor.
+            (clip.cursor, clip.frames, clip.rate) = (cursor, frames, step);
+            (clip.scaled_step, clip.step_div) = (false, 0);
+            if fresh && let Some(word) = word {
+                clip.flags |= word & legaia_engine_scene::field_env::ANIM_END;
+            }
+        }
+        clip
     }
 
     /// Step the bank's player cursor at the player's own rate `+0x6A`

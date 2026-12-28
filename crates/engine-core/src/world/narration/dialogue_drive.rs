@@ -1052,7 +1052,7 @@ impl World {
                 .filter(|&target| {
                     let hint = host.world.player_clip_frames_hint();
                     let flags = if target == legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET {
-                        Some(host.world.props.bank.player_clip(hint).flags)
+                        Some(host.world.player_script_clip(hint).flags)
                     } else if let Some(live) = host.world.npc_live_clip_for_target(target) {
                         // A field NPC never poked with a clip: its own
                         // looping cursor stands in, as the player's does.
