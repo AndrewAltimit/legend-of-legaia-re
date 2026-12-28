@@ -510,7 +510,9 @@ impl World {
                     | ActionState::QueuedFromMenu
                     | ActionState::ActionSeed
             );
-        if !unseeded {
+        // A fight picked up from a capture inside those states has retail's
+        // own word in `active_actor`.
+        if !unseeded || self.battle.seeded_seat.is_none() {
             self.battle.seeded_seat = Some(self.battle_ctx.active_actor);
         }
         if let Some(seat) = self.battle.seeded_seat.map(usize::from)
