@@ -60,9 +60,20 @@ pub fn tick_open_subsession(
     key_pressed: Option<&str>,
     world: &mut World,
 ) -> Option<Mapping> {
+    let used = incense_uses(active);
     let rebound = tick_subsession(active, edge, key_pressed, world);
+    if incense_uses(active) != used {
+        super::slide_gate::use_on_press(world, active);
+    }
     super::slide_gate::take_step_inside(world, active);
     rebound
+}
+
+fn incense_uses(sub: &FieldMenuSubsession) -> usize {
+    match sub {
+        FieldMenuSubsession::Items(s) => usize::from(s.incense_uses()),
+        _ => 0,
+    }
 }
 
 fn tick_subsession(

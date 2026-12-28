@@ -147,6 +147,15 @@ pub const SUBSCREEN_CANCEL_PROGRAMS: &[(u8, u32)] = &[
     (0x0C, 0x801E_4CDC),
 ];
 
+/// The programs the press that uses an item on its confirm screen runs, with
+/// the wait of [`SUBSCREEN_CANCEL_PROGRAMS`] behind them.
+pub const SUBSCREEN_USE_PROGRAMS: &[(u8, &[u32])] = &[
+    // FUN_801D8D94's Yes (0x801D8E58..0x801D8E60, 0x801D8EB4..0x801D8EBC),
+    // whose phase 2 reads the latch at 0x801D8ED8. Its No requests the list
+    // on the press (0x801D8EE8) and runs nothing.
+    (0x0D, &[0x801E_4CEC, 0x801E_4A80]),
+];
+
 /// Steps inside a sub-screen that run a program on the press that enters
 /// them, and the program the press that leaves them back to the base step
 /// runs: `(sub-screen, step, enter, leave)`.
@@ -206,6 +215,11 @@ pub fn lock_program_vas() -> impl Iterator<Item = u32> {
         )
         .chain(SUBSCREEN_FOLLOW_PROGRAMS.iter().map(|&(_, va)| va))
         .chain(SUBSCREEN_CANCEL_PROGRAMS.iter().map(|&(_, va)| va))
+        .chain(
+            SUBSCREEN_USE_PROGRAMS
+                .iter()
+                .flat_map(|(_, vas)| vas.iter().copied()),
+        )
 }
 
 /// The window-slide input lock over one menu front end (module docs).
@@ -224,7 +238,8 @@ enum Queued {
     /// [`SUBSCREEN_FOLLOW_PROGRAMS`]: the program, on the frame that reads
     /// the latch clear.
     Follow(u32),
-    /// [`SUBSCREEN_CANCEL_PROGRAMS`]: the request, which the master tick
+    /// [`SUBSCREEN_CANCEL_PROGRAMS`] and [`SUBSCREEN_USE_PROGRAMS`]: the
+    /// request, which the master tick
     /// dispatches the frame after.
     Request,
     /// The requested screen's phase 0.
@@ -394,6 +409,35 @@ impl MenuSlideLock {
         widgets.step_motion(frame_delta);
     }
 
+    /// The rest of the frame whose press used an item on its confirm screen
+    /// and went on to `now`: the confirm's own programs run on the press
+    /// ([`SUBSCREEN_USE_PROGRAMS`]), and `now` opens once they have landed. A
+    /// confirm with none changes nothing here.
+    ///
+    /// REF: FUN_801D8D94
+    pub fn use_on_press(
+        &mut self,
+        widgets: &mut MenuWidgetState,
+        scripts: &MenuWidgetScripts,
+        now: MenuScreen,
+        frame_delta: u8,
+    ) {
+        let programs = self.seen.and_then(|b| {
+            let mut table = SUBSCREEN_USE_PROGRAMS.iter();
+            table.find(|(id, _)| *id == b.subscreen)
+        });
+        let Some((_, programs)) = programs else {
+            return;
+        };
+        self.seen = Some(now);
+        self.frames = 0;
+        for &va in *programs {
+            run(widgets, scripts, va);
+        }
+        self.next = Some(Queued::Request);
+        widgets.step_motion(frame_delta);
+    }
+
     /// `subscreen`'s phase 0.
     fn enter(&mut self, widgets: &mut MenuWidgetState, scripts: &MenuWidgetScripts, subscreen: u8) {
         // The Throw Out list is the Use list's window under its own id: phase
@@ -470,6 +514,8 @@ mod tests {
                 (0x801E_4F34, vec![0x04, 46, 0, 0, 0, 0, 0, 0]),
                 (0x801E_4C14, open(15)),
                 (0x801E_4CC4, vec![0x05, 0, 0, 0, 0, 0, 0, 0]),
+                (0x801E_4CEC, vec![0x05, 0, 0, 0, 0, 0, 0, 0]),
+                (0x801E_4A80, vec![0x05, 0, 0, 0, 0, 0, 0, 0]),
                 (0x801E_4CD4, vec![0x01, 11, 0, 0, 0, 0, 0, 0]),
                 (0x801E_4CDC, vec![0x04, 11, 0, 0, 0, 0, 0, 0]),
             ],
@@ -541,6 +587,22 @@ mod tests {
         // Leaving the step closes window 46: the same wait.
         let open = frames(&mut lock, &mut w, &s, MenuScreen::at(0x20), 13);
         assert_eq!(open.iter().position(|&o| o), Some(11), "{open:?}");
+    }
+
+    /// An Incense's confirm starts to close on the frame of its press; another
+    /// screen's press is left to the next frame.
+    #[test]
+    fn a_used_incense_closes_its_confirm_on_the_press() {
+        let (mut lock, mut w, s) = (MenuSlideLock::default(), widgets(), scripts());
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x20), 20);
+        lock.use_on_press(&mut w, &s, MenuScreen::at(SUBSCREEN_EXIT), 1);
+        assert_eq!(w.slide_latch(), 0, "no use program");
+
+        let (mut lock, mut w) = (MenuSlideLock::default(), widgets());
+        frames(&mut lock, &mut w, &s, MenuScreen::at(0x01), 20);
+        lock.seen = Some(MenuScreen::at(0x0D));
+        lock.use_on_press(&mut w, &s, MenuScreen::at(SUBSCREEN_EXIT), 1);
+        assert_ne!(w.slide_latch(), 0, "on its way out");
     }
 
     /// The press's own frame already draws the step's window one pass on its

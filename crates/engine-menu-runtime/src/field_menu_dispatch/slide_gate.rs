@@ -181,6 +181,20 @@ pub(super) fn close_on_press(world: &mut World) {
     }
 }
 
+/// The frame of a press that used an Incense: its confirm closes on the press
+/// ([`legaia_engine_menus::menu_slide_lock::MenuSlideLock::use_on_press`]).
+pub(super) fn use_on_press(world: &mut World, sub: &FieldMenuSubsession) {
+    let state = &mut world.menu;
+    if let Some(scripts) = state.widget_scripts.as_ref() {
+        state.pause_slide_lock.use_on_press(
+            &mut state.widgets,
+            scripts,
+            subsession_screen(sub),
+            legaia_engine_menus::menu_slide_lock::MENU_FRAME_DELTA,
+        );
+    }
+}
+
 /// Whether the menu's draws are to leave the text under a confirm window
 /// whole and cut it once every window has its place
 /// (`pause_menu::MenuRects::with_layout_placed`,
