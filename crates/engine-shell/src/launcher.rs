@@ -2811,12 +2811,13 @@ fn aspect_label(a: legaia_engine_camera::widescreen::ViewAspect) -> &'static str
     }
 }
 
-/// The *Temporal AA* row's value as shown: DLSS names why it cannot run
-/// on this build and machine, and resolves with TAA then.
+/// The *Temporal AA* row's value as shown: where DLSS cannot run on this
+/// build and machine, what runs in its place. The reason is longer than the
+/// row; the `Ins` key's notice and the log give it.
 fn temporal_aa_label(t: legaia_engine_camera::temporal_aa::TemporalAa) -> String {
     use legaia_engine_camera::temporal_aa::TemporalAa;
     match (t, legaia_engine_render::dlss_unavailable_reason()) {
-        (TemporalAa::Dlss, Some(why)) => format!("DLSS (unavailable: {why})"),
+        (TemporalAa::Dlss, Some(_)) => "DLSS (uses TAA)".to_string(),
         (t, _) => t.display().to_string(),
     }
 }

@@ -209,7 +209,8 @@ option](playing-from-a-terminal.md#options-for-the-ports-keys).
 Drag with the left mouse button to turn the camera around your character
 (sideways) or tilt it (up and down). The wheel zooms, and a double-click
 resets the camera. On the play page, **Reset camera** does the same and also
-turns the `F3` debug camera off.
+turns the `F3` debug camera off. In the desktop game the mouse pointer hides
+after three seconds and comes back when you move the mouse.
 
 The camera stays where you put it until you walk, then returns to your
 character. You cannot move it while the pause menu is open, or in a cutscene

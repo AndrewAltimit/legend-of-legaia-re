@@ -2757,9 +2757,7 @@ impl LauncherApp {
                 PadNav::Focus(d) => self.step_focus(d),
                 PadNav::Horizontal(d) => self.horizontal(d, evl),
                 PadNav::Page(d) => self.step_option(d * (self.lines_shown() as i32 - 2)),
-                PadNav::Back => {
-                    self.go_back();
-                }
+                PadNav::Back => self.pad_back(),
                 // The desktop's file dialog cannot be worked with a
                 // controller: Cross opens the launcher's own finder there.
                 PadNav::Activate(1)
@@ -3529,6 +3527,16 @@ impl LauncherApp {
             return true;
         }
         self.clear_filter()
+    }
+
+    /// Circle on a controller: back as `Esc` goes, and from a row of the
+    /// option list to the buttons beside it. Left steps the row's value
+    /// there, and a controller has no Tab.
+    fn pad_back(&mut self) {
+        if !self.go_back() && matches!(self.focus, Item::Opt(_) | Item::OptReset | Item::OptFilter)
+        {
+            self.switch_column();
+        }
     }
 
     /// List every setting again, the focus where it was; `false` when they
@@ -9349,6 +9357,25 @@ mod tests {
         app.leave_page();
         assert_eq!(app.finder, None);
         assert_eq!(app.panel, Panel::Options);
+    }
+
+    /// Circle on an option goes to the buttons, where a second one stays; a
+    /// search is cleared first.
+    #[test]
+    fn circle_leaves_the_option_list_for_the_buttons() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.panel = Panel::Options;
+        app.focus = Item::Opt(app.shown_rows()[0]);
+        app.pad_back();
+        let button = app.focus;
+        assert!(BUTTONS.contains(&button), "{button:?}");
+        app.pad_back();
+        assert_eq!(app.focus, button);
+        app.focus = Item::Opt(app.shown_rows()[0]);
+        app.find = "fog".into();
+        app.pad_back();
+        assert!(app.find.is_empty());
+        assert!(matches!(app.focus, Item::Opt(_)));
     }
 
     /// With a controller in hand, the memory card chooser opens the finder

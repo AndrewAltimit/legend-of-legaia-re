@@ -74,8 +74,8 @@ pub(crate) fn dlss_build_reason() -> Option<String> {
 
 /// Why the DLSS backend cannot run in this process: the build's reason
 /// until a renderer has tried it, the renderer's after. The launcher and the
-/// settings panel show it as "DLSS (unavailable: reason)"; a `Dlss` setting
-/// resolves with TAA then.
+/// settings panel show "DLSS (uses TAA)" then, which is what a `Dlss` setting
+/// resolves with.
 pub fn dlss_unavailable_reason() -> Option<String> {
     DLSS_STATUS
         .lock()

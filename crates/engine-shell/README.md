@@ -118,7 +118,7 @@ built without the feature.
 (NGX's instance and device extensions) on an NVIDIA adapter and starts NGX.
 Any step that fails - another vendor's card, no RTX, no library beside the
 binary, a driver too old - opens the ordinary device instead, logs one line,
-and the row reads *DLSS (unavailable: reason)*; a `Dlss` setting then resolves
+and the row reads *DLSS (uses TAA)*; a `Dlss` setting then resolves
 with the engine's TAA. `LEGAIA_DLSS=0` skips the attempt;
 `LEGAIA_DLSS_JITTER_SIGN=-1` flips the jitter sign handed to NGX, a check for
 the convention on hardware. The *Upscale quality* row maps to DLSS's modes

@@ -447,7 +447,11 @@ impl PlayWindowApp {
             && self.boot_ui.logos_session().is_none()
             && !self.pause_menu_foot_taken()
             && self.startup_hint.live()
-            && (self.boot_ui.title_session().is_none() || !other_rows)
+            // The title's copyright lines and the pause menu's clock stand
+            // where a second row would.
+            && !(other_rows
+                && (self.boot_ui.title_session().is_some()
+                    || matches!(self.boot_ui, BootUiState::FieldMenu { .. })))
             && (self.boot_ui.title_session().is_some()
                 || self.startup_hint.visible(std::time::Instant::now()))
             // Last, so its clock runs on behind the rules.

@@ -306,7 +306,7 @@ With a controller:
 | Cross | Press |
 | Triangle | Change an option back, or switch to the previous disc on *Choose disc...* |
 | Square | Reset an option, or forget a remembered disc or card |
-| Circle | Leave the *Controls* or *Recent* page |
+| Circle | Go back: from a page to the options, from an option to the buttons on the left |
 | Start | Play a ready disc |
 | L1 / R1 | Scroll the option list by a page |
 | L2 / R2 | Go to the previous or next section; on the *Mods* page, move a pack up or down |
