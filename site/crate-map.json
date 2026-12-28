@@ -2160,6 +2160,7 @@
     "engine-session",
     "engine-shell",
     "engine-world-views",
+    "parity",
     "web-minigames",
     "web-play"
    ],
@@ -4047,6 +4048,7 @@
     "engine-fishing",
     "engine-menu-runtime",
     "engine-menus",
+    "engine-minigame-scenes",
     "engine-minigames",
     "engine-mode",
     "engine-motion-vm",
