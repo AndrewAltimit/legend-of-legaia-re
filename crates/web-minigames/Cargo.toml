@@ -13,6 +13,7 @@ autotests = false
 crate-type = ["rlib"]
 
 [dependencies]
+anyhow.workspace = true
 legaia-actor-formats.workspace = true
 legaia-art.workspace = true
 legaia-container-formats.workspace = true

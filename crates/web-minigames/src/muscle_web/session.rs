@@ -375,16 +375,25 @@ impl LegaiaMinigames {
         Some((pcm, rate.clamp(4000.0, 96_000.0) as u32))
     }
 
-    /// An opponent fighter out of the monster archive: the record's boosted
-    /// battle-stat profile, its AGL as the budget pool, its own element.
+    /// The stats the disc's battle loader gives an opponent.
+    pub(super) fn enemy_stats(&self, rec: &monster_archive::MonsterRecord) -> [u16; 6] {
+        if disc_files::boosts_enemies(self.scus.as_deref()) {
+            rec.battle_stats()
+        } else {
+            rec.stats
+        }
+    }
+
+    /// An opponent fighter out of the monster archive: the battle-stat
+    /// profile ([`Self::enemy_stats`]), its AGL as the budget pool, its own element.
     pub(super) fn muscle_monster_fighter(
         &self,
         monster_id: u16,
     ) -> Option<(MuscleFighter, String)> {
         let entry = self.monster_archive_entry()?;
         let rec = monster_archive::record(entry, monster_id).ok()??;
-        // battle_stats() order: [AGL, ATK, UDF, LDF, INT, SPD] (boosted).
-        let bs = rec.battle_stats();
+        // [AGL, ATK, UDF, LDF, INT, SPD]
+        let bs = self.enemy_stats(&rec);
         Some((
             MuscleFighter {
                 hp_max: rec.hp,
@@ -397,7 +406,7 @@ impl LegaiaMinigames {
             },
             legaia_font::cell_text::display_name(
                 &rec.name,
-                legaia_font::cell_text::level_mark(None),
+                disc_files::level_mark(self.scus.as_deref()),
             ),
         ))
     }

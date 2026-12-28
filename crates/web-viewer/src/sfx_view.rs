@@ -374,12 +374,14 @@ impl LegaiaSfx {
     /// cue in an unstaged category still renders from - while each cue reports
     /// the entry it was actually rendered from.
     pub fn load_disc(&mut self, bytes: Vec<u8>) -> Result<String, JsValue> {
-        let scus = psx_iso::image::extract_scus(&bytes)
-            .ok_or_else(|| JsValue::from_str("sfx: SCUS_942.54 not found (needs a full .bin)"))?;
+        let files = disc_files::read(&bytes)
+            .ok_or_else(|| JsValue::from_str("sfx: PROT.DAT not found in this disc image"))?;
+        let scus = files.exe.ok_or_else(|| {
+            JsValue::from_str("sfx: the game's executable not found (needs a full .bin)")
+        })?;
         let table = SfxTable::from_scus(&scus)
             .ok_or_else(|| JsValue::from_str("sfx: SFX descriptor table did not resolve"))?;
-        let prot = psx_iso::image::extract_prot_dat(&bytes)
-            .ok_or_else(|| JsValue::from_str("sfx: PROT.DAT not found in this disc image"))?;
+        let prot = files.prot;
         let entries = legaia_prot::toc_index::parse_prot_toc(&prot)
             .ok_or_else(|| JsValue::from_str("sfx: PROT.DAT TOC parse failed"))?;
 

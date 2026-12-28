@@ -3427,6 +3427,7 @@ dependencies = [
 name = "legaia-web-minigames"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "console_error_panic_hook",
  "js-sys",
  "legaia-actor-formats",

@@ -398,7 +398,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
       </div>
       <p>The table shows each enemy as it is met, and the <em>Stats</em> selector switches to the values on the disc. Both rows were confirmed from save states: Gaza and Cort have the switch and the first set, and every random-encounter capture has the second. Only Kemaro appears in both kinds of fight, in four boss rows and eight random rows. Its row shows the random-encounter values, and its panel shows both.</p>
       <p>Published walkthroughs list the boss-fight numbers for every enemy, which overstates the defence of a random-encounter enemy by 8/7.</p>
-      <p>The Japanese version and the three PAL executables (FR/DE/IT) have no boost, so their enemies use the values on the disc. Zeto's ATK / UDF / LDF / INT there are 108 / 95 / 76 / 117, and 135 / 190 / 152 / 131 in the USA version. Zetopheonix was the first to report this regional difference.</p>
+      <p>The Japanese version and the four PAL executables (FR/DE/IT/ES) have no boost, so their enemies use the values on the disc. With one of those discs loaded, the table shows these values. Zeto's ATK / UDF / LDF / INT there are 108 / 95 / 76 / 117, and 135 / 190 / 152 / 131 in the USA version. Zetopheonix was the first to report this regional difference.</p>
     </div>
 </section>
 
@@ -731,7 +731,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
       <div class="mesh-anim-label">Paid at the end of a fight against this enemy alone</div>
       <table><thead><tr><th>Executable</th><th>Gold</th><th>Gold (Golden Book)</th><th>EXP total</th><th>EXP each (3 / 2 / 1 alive)</th></tr></thead><tbody>
         ${row('NTSC-U (SCUS_942.54)', us)}
-        ${row('JP / PAL (SCPS_100.59, SCES_019.44 / .45 / .46)', pal)}
+        ${row('JP / PAL (SCPS_100.59, SCES_019.44 / .45 / .46 / .47)', pal)}
         <tr><td>disc record</td><td>${r.gold}</td><td>-</td><td>${r.exp}</td><td>-</td></tr>
       </tbody></table>`;
   }
@@ -1734,7 +1734,9 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
         prog.fail('No enemy data found in this file.');
         return;
       }
-      status.textContent = `Loaded: ${f.name} - decoded ${records.length} enemy records.`;
+      status.textContent = `Loaded: ${f.name} - decoded ${records.length} enemy records.`
+        + (parsed.boosted === false ? ' This European version uses the stats on the disc without a boost, so "in battle" and'
+          + ' "raw disc record" are the same here. The side effects listed are those of the USA version.' : '');
       toolbar.style.display = 'flex';
       tableWrap.style.display = 'block';
       render();

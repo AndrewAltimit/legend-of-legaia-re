@@ -54,6 +54,7 @@ pub use modes_page::LegaiaModes;
 mod baka_session;
 mod bgm;
 mod dance_session;
+pub mod disc_files;
 mod disc_load;
 mod live_spu;
 mod slot_presentation;

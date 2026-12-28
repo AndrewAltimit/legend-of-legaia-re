@@ -495,6 +495,56 @@ impl BuildMap {
         Some(out)
     }
 
+    /// A whole `PROT.DAT` with every mapped overlay replaced by its view
+    /// ([`Self::usa_view_of_entry`]), for a reader that slices one buffer by
+    /// the table of contents. A view longer than the entry's sectors pushes
+    /// what follows further on, and the start sectors after it move with it,
+    /// so an entry keeps its index and not its offset. The regions ahead of
+    /// the first overlay stay where they are.
+    ///
+    /// The archive comes back as it was when its table does not read.
+    pub fn usa_view_of_prot(&self, mut prot: Vec<u8>) -> Vec<u8> {
+        const SECTOR: usize = 0x800;
+        let Some(list) = crate::toc_index::parse_prot_toc(&prot) else {
+            return prot;
+        };
+        // `(row, start, own length, view)`, in archive order.
+        let mut views: Vec<(usize, usize, usize, Vec<u8>)> = list
+            .iter()
+            .filter_map(|e| {
+                let (at, len) = (e.byte_offset as usize, e.size_bytes as usize);
+                let mut view = self.usa_view_of_entry(e.index, prot.get(at..at + len)?)?;
+                view.resize(view.len().max(len).next_multiple_of(SECTOR), 0);
+                Some((e.index as usize, at, len, view))
+            })
+            .collect();
+        views.sort_unstable_by_key(|v| v.1);
+        let Some(toc) = crate::toc_index::toc_words(&prot) else {
+            return prot;
+        };
+        let mut end = prot.len();
+        let mut grown: usize = views.iter().map(|v| v.3.len() - v.2).sum();
+        prot.resize(end + grown, 0);
+        // From the last overlay back, so nothing is written over before it
+        // has moved.
+        for (_, at, len, view) in views.iter().rev() {
+            prot.copy_within(at + len..end, at + len + grown);
+            grown -= view.len() - len;
+            prot[at + grown..at + grown + view.len()].copy_from_slice(view);
+            end = *at;
+        }
+        for w in prot[toc].as_chunks_mut::<4>().0 {
+            let start = u32::from_le_bytes(*w);
+            let by: usize = views
+                .iter()
+                .filter(|v| v.1 / SECTOR < start as usize)
+                .map(|v| (v.3.len() - v.2) / SECTOR)
+                .sum();
+            *w = (start + by as u32).to_le_bytes();
+        }
+        prot
+    }
+
     /// Where the address `va`, formed on the other build by overlay `idx`,
     /// points in USA coordinates, and whether that is into the entry's own
     /// trailing copy. `None` for an address outside every mapped image (a
@@ -788,6 +838,20 @@ pub fn usa_executable(read: &dyn Fn(&str) -> Result<Vec<u8>>) -> Result<Vec<u8>>
                 )
             })
         }
+    }
+}
+
+/// The `PROT.DAT` a reader of USA overlay offsets should be handed for the
+/// same disc ([`BuildMap::usa_view_of_prot`]): `prot` itself on the USA disc
+/// and on a build nothing maps.
+pub fn usa_prot_dat(read: &dyn Fn(&str) -> Result<Vec<u8>>, prot: Vec<u8>) -> Vec<u8> {
+    let map = read("SYSTEM.CNF")
+        .ok()
+        .and_then(|cnf| DiscVersion::from_system_cnf(&cnf))
+        .and_then(BuildMap::for_version);
+    match map {
+        Some(map) => map.usa_view_of_prot(prot),
+        None => prot,
     }
 }
 
@@ -1164,5 +1228,59 @@ mod tests {
         assert_eq!(view[target..target + 4], other[0x10..0x14]);
         // Not the image the map was measured from.
         assert!(map.usa_view_of_exe(&exe(&usa)).is_none());
+    }
+
+    /// An archive with two mapped entries: each reads as its view, the
+    /// others as they were, and the head of the archive keeps its place.
+    #[test]
+    fn an_archive_view_keeps_every_entry_at_its_index() {
+        const ROWS: usize = 140;
+        let sectors = |p: usize| 1 + p % 3;
+        let mut prot = vec![0u8; 0x1000];
+        prot[4..8].copy_from_slice(&(ROWS as u32 + 1).to_le_bytes());
+        let put = |b: &mut [u8], w: usize, v: usize| {
+            b[8 + w * 4..12 + w * 4].copy_from_slice(&(v as u32).to_le_bytes())
+        };
+        prot[8..12].copy_from_slice(&1u32.to_le_bytes());
+        for p in 0..ROWS {
+            let at = prot.len() / 0x800;
+            put(&mut prot, p + 2, at);
+            prot.extend(image(p as u32 + 1, sectors(p) * 0x200));
+        }
+        let end = prot.len() / 0x800;
+        put(&mut prot, ROWS + 2, end);
+        let list = crate::toc_index::parse_prot_toc(&prot).unwrap();
+        let own = |b: &[u8], e: &crate::toc_index::EntryMeta| {
+            b[e.byte_offset as usize..][..e.size_bytes as usize].to_vec()
+        };
+        let mut map = BuildMap::default();
+        for (idx, grow) in [(40u32, 0x1000u32), (90, 0)] {
+            let len = (sectors(idx as usize) * 0x800) as u32;
+            let segs = vec![Seg {
+                usa: 0,
+                len: len - 0x100,
+                other: 0x100,
+            }];
+            map.entries.insert(
+                idx,
+                BlobMap {
+                    usa_len: len + grow,
+                    other_len: len,
+                    segs,
+                    ..Default::default()
+                },
+            );
+        }
+        let view = map.usa_view_of_prot(prot.clone());
+        let seen = crate::toc_index::parse_prot_toc(&view).unwrap();
+        assert_eq!(seen.len(), list.len());
+        assert_eq!(view.len(), prot.len() + 0x1000);
+        for (e, v) in list.iter().zip(&seen) {
+            assert_eq!(e.index, v.index);
+            let was = own(&prot, e);
+            let want = map.usa_view_of_entry(e.index, &was).unwrap_or(was);
+            assert_eq!(own(&view, v), want, "entry {}", e.index);
+        }
+        assert_eq!(view[0x800..0x1000], prot[0x800..0x1000]);
     }
 }

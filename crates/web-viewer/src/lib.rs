@@ -48,7 +48,9 @@ use legaia_disc_audit::categorize::{Class, classify};
 use legaia_disc_audit::tim_catalog;
 use legaia_disc_audit::tim_deep_catalog;
 use legaia_prot::toc_index::{EntryMeta, parse_prot_toc};
-use psx_iso::image::{extract_prot_dat, extract_scus};
+use legaia_web_play::disc_files;
+#[cfg(test)]
+use psx_iso::image::extract_prot_dat;
 // The measurement build's counting allocator is `legaia-web-play-bundle`'s:
 // `frame-bench-web.mjs` reads it on the play page.
 
@@ -249,6 +251,10 @@ pub struct LegaiaViewer {
     /// magic-attack ids into the on-screen spell names (`0x27` -> `Tail Fire`).
     /// `None` on raw PROT.DAT loads.
     spell_names: Option<legaia_game_tables::spell_names::SpellNameTable>,
+    /// "Level" as the loaded disc writes it in a name.
+    level_mark: &'static str,
+    /// Whether the disc's battle loader raises an enemy's record stats.
+    enemies_boosted: bool,
     /// Per-monster steal table (`DAT_80077828`) decoded from `SCUS_942.54` at
     /// load time. Resolves what the Evil God Icon steals from each monster (item
     /// + chance) for the enemy table. `None` on raw PROT.DAT loads (no SCUS).

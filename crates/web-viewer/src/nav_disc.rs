@@ -34,6 +34,8 @@ impl LegaiaViewer {
             clut_idx: 0,
             kingdom: None,
             continent: None,
+            level_mark: disc_files::level_mark(None),
+            enemies_boosted: true,
             item_names: None,
             spell_names: None,
             steal_table: None,
@@ -92,7 +94,11 @@ impl LegaiaViewer {
         self.equipped = None;
         self.item_card = None;
         self.art_clips.clear();
-        let prot_bytes = if let Some(extracted) = extract_prot_dat(&bytes) {
+        let prot_bytes = if let Some(disc_files::DiscFiles {
+            prot: extracted,
+            exe,
+        }) = disc_files::read(&bytes)
+        {
             // Keep the CDNAME text: `self.disc` only retains the extracted
             // PROT.DAT, but the full-scene assembler needs the scene-name ->
             // block map to resolve CDNAME labels.
@@ -102,14 +108,16 @@ impl LegaiaViewer {
                 bytes.len() / 1024 / 1024,
                 extracted.len() / 1024 / 1024
             ));
-            if let Some(scus) = extract_scus(&bytes) {
+            self.level_mark = disc_files::level_mark(exe.as_deref());
+            self.enemies_boosted = disc_files::boosts_enemies(exe.as_deref());
+            if let Some(scus) = exe {
                 // Decode the item-name table so the enemy table can show drop
                 // names instead of raw ids. Silent on failure (regional build
                 // with a different table address) - the page falls back to ids.
                 // The viewer pages show these in a system font, so the table is
                 // held as the dialog font draws it (`$N` -> `LvN`).
                 if let Some(table) = legaia_game_tables::item_names::ItemNameTable::from_scus(&scus)
-                    .map(|t| t.drawn(legaia_font::cell_text::level_mark(None)))
+                    .map(|t| t.drawn(self.level_mark))
                 {
                     console_log(&format!(
                         "Decoded item-name table from SCUS ({} named ids)",

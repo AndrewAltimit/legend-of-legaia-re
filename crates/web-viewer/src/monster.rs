@@ -143,8 +143,8 @@ impl LegaiaViewer {
                 serde_json::json!({
                     "id": r.id,
                     // As the battle font draws it (`Gimard $2` -> `Gimard Lv2`);
-                    // the viewer reads the USA executable, so the mark is `Lv`.
-                    "name": legaia_font::cell_text::display_name(&r.name, legaia_font::cell_text::level_mark(None)),
+                    // the mark is the disc's own.
+                    "name": legaia_font::cell_text::display_name(&r.name, self.level_mark),
                     "raw_name": r.name,
                     "hp": r.hp,
                     "mp": r.mp,
@@ -153,8 +153,8 @@ impl LegaiaViewer {
                     // actor (FUN_80054cb0 boost: ATK ×5/4, UDF/LDF ×2, INT ×9/8),
                     // i.e. what the player actually fights - the raw `stats`
                     // understate it. See `MonsterRecord::battle_stats`.
-                    "battle_stats": r.battle_stats(),
-                    "battle_stats_random": r.battle_stats_random(),
+                    "battle_stats": if self.enemies_boosted { r.battle_stats() } else { r.stats },
+                    "battle_stats_random": if self.enemies_boosted { r.battle_stats_random() } else { r.stats },
                     "fights": {
                         "flagged": census.rows_for(r.id as u8).flagged,
                         "clear": census.rows_for(r.id as u8).clear,
@@ -187,7 +187,7 @@ impl LegaiaViewer {
                 })
             })
             .collect();
-        serde_json::json!({ "records": arr }).to_string()
+        serde_json::json!({ "records": arr, "boosted": self.enemies_boosted }).to_string()
     }
 
     /// Slice of the disc holding the monster stat archive (PROT entry 867,

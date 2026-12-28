@@ -931,6 +931,7 @@ impl LegaiaMinigames {
         let Ok(records) = monster_archive::records(entry) else {
             return "[]".to_string();
         };
+        let mark = disc_files::level_mark(self.scus.as_deref());
         let rows: Vec<serde_json::Value> = records
             .iter()
             .filter(|r| {
@@ -939,10 +940,10 @@ impl LegaiaMinigames {
                     && matches!(monster_archive::idle_animation(entry, r.id), Ok(Some(_)))
             })
             .map(|r| {
-                let bs = r.battle_stats();
+                let bs = self.enemy_stats(r);
                 serde_json::json!({
                     "id": r.id,
-                    "name": legaia_font::cell_text::display_name(&r.name, legaia_font::cell_text::level_mark(None)),
+                    "name": legaia_font::cell_text::display_name(&r.name, mark),
                     "hp": r.hp,
                     "agl": bs[0], "atk": bs[1], "udf": bs[2], "ldf": bs[3],
                     "int": bs[4], "spd": bs[5], "element": r.element,
