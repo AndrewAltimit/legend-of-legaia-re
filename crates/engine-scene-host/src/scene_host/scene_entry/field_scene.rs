@@ -181,6 +181,11 @@ impl SceneHost {
         self.world.dialog.inline = None;
         self.world.dialog.current = None;
         self.world.cutscene.card = None;
+        // The naming prompt belongs to the script that opened it. Retail
+        // cannot leave the scene under it; a host's scene list, a loaded save
+        // and a New Game over a running one can, and a prompt carried across
+        // holds the pad of every scene after it.
+        self.world.close_name_entry();
         self.world.field_vm.channels.clear();
         self.world.field_vm.object_slot_ramps.clear();
         self.world.field_vm.actor_tints.clear();

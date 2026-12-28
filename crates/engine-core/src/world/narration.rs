@@ -143,7 +143,7 @@ impl World {
     }
 
     /// Take the screen down and hand the scene its frame-step floor back.
-    fn close_name_entry(&mut self) {
+    pub fn close_name_entry(&mut self) {
         if let Some(entry) = self.party.name_entry.take()
             && let Some(floor) = entry.saved_frame_step_floor
         {

@@ -58,7 +58,7 @@ impl World {
     pub fn enter_networked_pack_mode(&mut self, mode: ActiveMode) {
         let return_mode = self.pack_mode_return();
         self.expansion.mode_seat = Some(Box::new(PackModeSeat::networked(return_mode, mode)));
-        self.mode = SceneMode::Expansion;
+        self.give_screen_to_pack_mode();
     }
 
     /// The active pack's maps, for a golf course or race played on one
@@ -95,6 +95,13 @@ impl World {
         }
     }
 
+    /// The game has the screen: its rules card and panels stand where a
+    /// place name does, so a name still up goes.
+    pub fn give_screen_to_pack_mode(&mut self) {
+        self.mode = SceneMode::Expansion;
+        self.cutscene.text_balloon = None;
+    }
+
     /// Open the mode picker, suspending the current mode.
     pub fn open_pack_mode_picker(&mut self) {
         let return_mode = self.pack_mode_return();
@@ -103,7 +110,7 @@ impl World {
         let seat = PackModeSeat::picker(return_mode, source, modes).with_maps(maps);
         self.expansion.mode_seat = Some(Box::new(seat));
         self.remember_pack_mode_player();
-        self.mode = SceneMode::Expansion;
+        self.give_screen_to_pack_mode();
     }
 
     /// Enter mode instance `id` directly, suspending the current mode. A
@@ -129,7 +136,7 @@ impl World {
         self.brief_pack_mode(&mut seat);
         self.expansion.mode_seat = Some(Box::new(seat));
         self.remember_pack_mode_player();
-        self.mode = SceneMode::Expansion;
+        self.give_screen_to_pack_mode();
         Ok(())
     }
 

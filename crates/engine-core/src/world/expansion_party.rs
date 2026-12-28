@@ -17,7 +17,6 @@
 
 use legaia_engine_expansion::modes::{ModeStage, PackModeSeat};
 use legaia_engine_expansion::party::LocalNight;
-use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_modes::active::{ActiveMode, ModeKind};
 use legaia_engine_modes::party::{
     PartyCue, PartyNight, PartyPhase, PlayerKey, round_section, solo_players,
@@ -82,7 +81,7 @@ impl World {
         let mut lp = LocalNight::new(night, return_mode);
         lp.podium = podium;
         self.expansion.party = Some(Box::new(lp));
-        self.mode = SceneMode::Expansion;
+        self.give_screen_to_pack_mode();
         true
     }
 

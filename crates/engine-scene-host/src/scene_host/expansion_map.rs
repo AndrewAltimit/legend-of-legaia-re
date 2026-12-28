@@ -394,9 +394,7 @@ impl SceneHost {
         let entered = self.enter_expansion_map(&map, &spawn);
         self.world.expansion.mode_seat = seat;
         if was == legaia_engine_mode::mode::SceneMode::Expansion {
-            self.world.mode = legaia_engine_mode::mode::SceneMode::Expansion;
-            // The game's HUD has the place-name banner's row.
-            self.world.cutscene.text_balloon = None;
+            self.world.give_screen_to_pack_mode();
         }
         if let Err(e) = entered {
             log::warn!("expansion: mode map '{map}' did not enter: {e:#}");
@@ -442,7 +440,7 @@ impl SceneHost {
         }
         let entered = self.enter_retail_scene(scene);
         self.world.expansion.mode_seat = Some(seat);
-        self.world.mode = legaia_engine_mode::mode::SceneMode::Expansion;
+        self.world.give_screen_to_pack_mode();
         if let Err(e) = entered {
             log::warn!("expansion: mode scene '{scene}' did not enter: {e:#}");
             self.failed_pack_mode_map = Some(scene.to_string());
