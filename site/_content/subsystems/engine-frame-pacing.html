@@ -16,11 +16,11 @@
 
   <h3 id="battle-pacing">Battle frames</h3>
   <details class="knob">
-    <summary><h4 id="knob-battle-cadence">Retail battle cadence</h4><p class="knob-what">Runs the whole battle pass once a battle frame, not once a vsync</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_BATTLE_FRAME_CADENCE=0</code> lowers; play page: "Retail battle cadence" box</li></ul></summary>
+    <summary><h4 id="knob-battle-cadence">Original battle speed (battle cadence)</h4><p class="knob-what">Runs the whole battle pass once a battle frame, not once a vsync</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_BATTLE_FRAME_CADENCE=0</code> lowers; play page: "Original battle speed" box</li></ul></summary>
     <div class="knob-body">
   <p>The whole battle pass runs once a battle frame, retail's cadence, instead of once a vsync: the action state machine, the cast tick, the animation tick after them, the fades and the effect pool, each by the frame step. Off runs the per-vsync state machine (<a href="battle-stage-camera.html#the-frame-step">battle stage and camera</a>).</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.battle_sm_frame_cadence</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_FRAME_CADENCE</code>, <code>0</code> turns it off, on a native session; the "Retail battle cadence" checkbox on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.battle_sm_frame_cadence</code>. <strong>On</strong> on both hosts. <code>LEGAIA_BATTLE_FRAME_CADENCE</code>, <code>0</code> turns it off, on a native session; the "Original battle speed" checkbox on the browser play page.</p>
     </div>
     </div>
   </details>
@@ -101,18 +101,18 @@
     <summary><h4 id="knob-battle-grounded">Grounded battle frame cost</h4><p class="knob-what">Prices a battle frame from a table of retail's routines, each by the path it takes</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Switch</b> <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code></li></ul></summary>
     <div class="knob-body">
   <p>Prices a battle frame as one additive table of retail's own routines, each priced on the path the frame takes through it. The table covers a primitive's leaf pass (including the edge at which it leaves the off-screen test), a draw's objects, angles, clip morph and decode path, the fixed routines by action state and number of actors, and the interrupts, added at each vertical blank (<a href="battle-frame-cost-case-notes.html#the-grounded-table">battle frame cost: the grounded table</a>).</p>
-  <p>Its work figure is within a hblank or two of the retail interpreter's, and no film set drifts further from its recordings with it: over <code>823</code> films the mean drift is <code>1.173</code> vsyncs against <code>1.561</code>. It is off because <code>38</code> films do drift further and the battle-end gate fails on four.</p>
+  <p>Its work figure is within a hblank or two of the retail interpreter's, and no film set drifts further from its recordings with it: on one build, over <code>823</code> films, the mean drift is <code>1.173</code> vsyncs against <code>1.561</code>. It is off because <code>38</code> films do drift further and the battle-end gate fails on four.</p>
     <div class="knob-code"><b>In the code</b>
   <p class="provenance"><code>World::toggles.battle_grounded_frame_cost</code>. <strong>Off</strong> on both hosts. <code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code> turns it on, and it applies only with PCSX-Redux's battle timing (a player's session uses a console's). It takes precedence over the derived pricing when both are on.</p>
     </div>
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-battle-cd-timing">Battle voice pacing (battle CD timing)</h4><p class="knob-what">Which machine's CD response a voiced battle frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "PCSX-Redux battle voice pacing" box (<code>set_battle_pcsx_cd_timing</code>)</li></ul></summary>
+    <summary><h4 id="knob-battle-cd-timing">Battle voices: emulator timing (battle CD timing)</h4><p class="knob-what">Which machine's CD response a voiced battle frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Battle voices: emulator timing" box (<code>set_battle_pcsx_cd_timing</code>)</li></ul></summary>
     <div class="knob-body">
   <p>This selects which machine's CD response time a voiced battle frame uses: a summon arm, an item's or Spirit's line, an arts shout (<a href="battle-stage-camera.html">battle stage and camera: the CD stop watch</a>). Play uses <code>PLAY_BATTLE_CD_TIMING</code>, a console's. The films, parity runs and retail-compare children keep PCSX-Redux's (a Mednafen capture's runs <code>mednafen</code>).</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.battle_cd_timing</code>. <strong>Console</strong> in play on both hosts; PCSX-Redux in every harness and comparison child. <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> or <code>F12</code> Tools on a native session; <code>set_battle_pcsx_cd_timing</code> (the "PCSX-Redux battle voice pacing" box) on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.battle_cd_timing</code>. <strong>Console</strong> in play on both hosts; PCSX-Redux in every harness and comparison child. <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> or <code>F12</code> Tools on a native session; <code>set_battle_pcsx_cd_timing</code> (the "Battle voices: emulator timing" box) on the browser play page.</p>
   <p>Both play hosts get the battle and field settings from <code>legaia_engine_core::world::play_cd_timing</code>. The native window calls it through <code>legaia_engine_session::native::play_cd_timing</code>, where the two environment variables take priority.</p>
     </div>
     </div>
@@ -201,11 +201,11 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-field-cd-timing">Field voice pacing (field CD timing)</h4><p class="knob-what">Which machine's CD response a voiced field frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "PCSX-Redux voice pacing" box (<code>set_field_pcsx_cd_timing</code>)</li></ul></summary>
+    <summary><h4 id="knob-field-cd-timing">Cutscene voices: emulator timing (field CD timing)</h4><p class="knob-what">Which machine's CD response a voiced field frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Cutscene voices: emulator timing" box (<code>set_field_pcsx_cd_timing</code>)</li></ul></summary>
     <div class="knob-body">
   <p>This selects which machine's CD response time a voiced field frame uses under the frame-span rule (<a href="cutscene-internals.html#pacing">cutscenes: record pacing, the 60 Hz sub-clock</a>). Play uses <code>PLAY_FIELD_CD_TIMING</code>, a console's, so a voice line runs at a console's pace. The films, parity runs and retail-compare children keep PCSX-Redux's, which the recordings come from.</p>
     <div class="knob-code"><b>In the code</b>
-  <p class="provenance"><code>World::toggles.field_cd_timing</code>. <strong>Console</strong> in play on both hosts; PCSX-Redux in every harness and comparison child. <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code> or <code>F12</code> Tools on a native session; <code>set_field_pcsx_cd_timing</code> (the "PCSX-Redux voice pacing" box) on the browser play page.</p>
+  <p class="provenance"><code>World::toggles.field_cd_timing</code>. <strong>Console</strong> in play on both hosts; PCSX-Redux in every harness and comparison child. <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code> or <code>F12</code> Tools on a native session; <code>set_field_pcsx_cd_timing</code> (the "Cutscene voices: emulator timing" box) on the browser play page.</p>
     </div>
     </div>
   </details>

@@ -172,7 +172,7 @@ the `super_queue_replace_*` captures hold.
 
 The engine runs retail's cadence by default (`WorldToggles::battle_sm_frame_cadence`,
 `World::battle_sm_pass_due`; a native session lowers it with `LEGAIA_BATTLE_FRAME_CADENCE=0`, the
-play page with its "Retail battle cadence" box, and the SM then runs every vsync with timers
+play page with its "Original battle speed" box, and the SM then runs every vsync with timers
 draining by one). On it the whole battle pass runs on the first tick of each `BattleFrameClock`
 frame, a frame step of vsyncs at once, and every tick between holds.
 

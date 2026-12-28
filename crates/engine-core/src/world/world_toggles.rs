@@ -1494,7 +1494,7 @@ pub struct WorldToggles {
 /// every host starts from: [`WorldToggles::new`], the native session's
 /// environment switch (`legaia_engine_session::native::apply_env_world_toggles`,
 /// which raises or lowers from here) and the browser play page's
-/// `PageToggles` with its "Retail battle cadence" box, which reads the runtime
+/// `PageToggles` with its "Original battle speed" box, which reads the runtime
 /// before its first write.
 pub const DEFAULT_BATTLE_SM_FRAME_CADENCE: bool = true;
 
