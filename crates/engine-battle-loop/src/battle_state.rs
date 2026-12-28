@@ -1503,7 +1503,10 @@ pub struct BattleState {
     /// them, and the child slots they mirrored. The part tick runs behind the
     /// walker here and ahead of it in retail (`FUN_8002519C`'s tick walk, then
     /// `jal 0x801E0080` in the draw), so a stager that draws takes these words
-    /// first and the walker's are dealt again (`World::tick_summon`).
+    /// first and the walker's are dealt again (`World::tick_summon`). Kept for
+    /// a walk that drew nothing as well: on the pass that opens Spoon's
+    /// sparkles over three members the pool is idle, and the second member's
+    /// legs come ahead of the first one's mirror words.
     pub walker_mirror_deal: Option<(u32, u32, Vec<legaia_engine_vm::effect_vm::MirrorDeal>)>,
     /// Whether this tick's battle pass reached the anim tick's slot (its
     /// root motion and hit walk), which on retail's cadence run after the

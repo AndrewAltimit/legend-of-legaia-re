@@ -3770,8 +3770,10 @@ impl World {
         }
         self.effect_pool.close_walk();
         let slots = std::mem::take(&mut self.effect_pool.mirror_deals);
+        // A walk that drew nothing is kept too: the parts that spawn behind it
+        // draw all their legs ahead of the first child's mirror word.
         self.battle.walker_mirror_deal =
-            (!slots.is_empty()).then_some((ahead, self.rng_state, slots));
+            (walker_sweeps > 0).then_some((ahead, self.rng_state, slots));
         // The fitted leaves were measured with a burst's master caught up by
         // a walk of its own (`Pool::catch_up_master`), whose sweeps they
         // count beside the frame's where that one found a slot live. The grounded walk counts the one retail

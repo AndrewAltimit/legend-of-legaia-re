@@ -3222,3 +3222,22 @@ fn jettes_block_raises_the_shatter_word_off_the_reaction_channel() {
     world.tick_jette_shatter_hook();
     assert_eq!(world.actors[foe].battle.shatter, 32 * 18);
 }
+
+/// The walk leaves its deal behind even when the pool was idle, so a part
+/// that draws after it on the pass still takes its words ahead of the first
+/// child's mirror word (retail ticks the parts before `jal 0x801E0080` at
+/// `0x80048128`). A pass without a walk leaves none.
+#[test]
+fn a_walk_over_an_idle_pool_still_leaves_its_deal() {
+    let mut world = World::new();
+    world.enter_battle(1, 1);
+    world.toggles.battle_sm_frame_cadence = true;
+    world.battle.anim_pass_vsyncs = 2;
+    world.battle.walker_sweeps_owed = 2;
+    world.tick_battle_anim_pass();
+    let deal = world.battle.walker_mirror_deal.take().expect("a deal");
+    assert_eq!(deal.1, world.rng_state);
+    assert!(deal.2.is_empty(), "no child took a word");
+    world.tick_battle_anim_pass();
+    assert!(world.battle.walker_mirror_deal.is_none());
+}

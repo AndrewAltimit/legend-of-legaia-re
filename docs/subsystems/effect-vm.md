@@ -70,6 +70,8 @@ from a looping record) and Stone Circle's dust both show it. Their films read
 `exact` `1.0000` and `.9998` on retail's steps and words, against `.9992` and
 `.9984` with the spawn's master walked alone. Grade `disassembly` + `capture`.
 
+**Parts that draw their own words.** The same order holds for a part that draws random words and spawns nothing in the pool. Spoon heals three members, and each member's sparkles draw words for their legs. All the members' legs are drawn in the tick pass, before the walker hands the first new child its mirror word. The port deals the walker's words again behind the parts' draws, also when the pool was idle before the spawn.
+
 ## Lifecycle
 
 ```mermaid
