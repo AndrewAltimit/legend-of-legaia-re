@@ -340,8 +340,11 @@ uniform vec4 u_gte_eye;
 /* An instanced run of one mesh's placements (renderAssembled's opaque pass):
  * each instance's affine model rides a_inst_m0..3 (the matrix's columns, xyz)
  * and its depth-cue word their w lanes, in place of u_model and u_cue (the
- * fourth lane's mode plus four times its link word, see primMeanW). 0 (the
- * GL default, every other draw) reads the uniforms. */
+ * fourth lane's mode plus four times its link word, see primMeanW). 2: a draw
+ * of many placements' vertices (webgl-tmd-blend-pool.js), whose a_inst_m3 is
+ * each vertex's placement: its translation, and its depth lift in place of
+ * u_depth_lift; the rest is the uniforms. 0 (the GL default, every other
+ * draw) reads the uniforms. */
 uniform int u_instanced;
 uniform vec4 u_cue;
 /* LEGAIA_NO_INSTANCING (TmdRenderer's fallback when the full program will
@@ -890,7 +893,7 @@ float primMeanW(mat4 m, float vw) {
   /* An instanced run's instance carries its own link word above its cue
    * mode in a_inst_m3.w (TmdRenderer._instanceRun); the run shares the
    * uniform's order bits. */
-  if (u_instanced != 0) full = full % 64 + 64 * (int(a_inst_m3.w + 0.5) / 4);
+  if (u_instanced == 1) full = full % 64 + 64 * (int(a_inst_m3.w + 0.5) / 4);
   /* Above the order bits, one more than the draw's link base
    * (LINK_WORD_STRIDE, TmdRenderer._meanWord). */
   int linked = full / 64;
@@ -1349,10 +1352,11 @@ vec4 primCornerWeight() {
 }
 
 void main() {
-  bool inst = u_instanced != 0;
+  bool inst = u_instanced == 1;
   mat4 model = inst
     ? mat4(vec4(a_inst_m0.xyz, 0.0), vec4(a_inst_m1.xyz, 0.0), vec4(a_inst_m2.xyz, 0.0), vec4(a_inst_m3.xyz, 1.0))
     : u_model;
+  if (u_instanced == 2) model[3] = vec4(a_inst_m3.xyz, 1.0);
   /* A merged part run's part and model (u_gte_draw 3); nothing is fetched on
    * any other draw. */
   bool partRun = u_gte_draw == 3;
@@ -1546,7 +1550,7 @@ void main() {
   }
   if (dropS > 0.0) v_depth_w = gl_Position.w > 0.0 ? -1.0 / dropS : -1.0;
   float liftOriginW = (drawMvp)[3].w;
-  float liftE = liftOriginW > 0.0 ? u_depth_lift / liftOriginW : 0.0;
+  float liftE = liftOriginW > 0.0 ? (u_instanced == 2 ? a_inst_m3.w : u_depth_lift) / liftOriginW : 0.0;
   if (liftE > 0.0 && liftE < 0.5 && gl_Position.w > 0.0) {
     vec2 lab = depthAffine(drawMvp);
     float nearW = gl_Position.w * (1.0 - liftE);

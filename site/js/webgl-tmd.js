@@ -12,10 +12,12 @@
  *      depth-cue / lighting / occlusion / ocean state the frame draws with
  *   5. webgl-tmd-assembled-scene.js - TmdRenderer methods: scene meshes,
  *      the ground pass and renderAssembled
+ *   6. webgl-tmd-blend-pool.js - TmdRenderer methods: the blend pass's
+ *      pooled draws and key sort
  *
- * Files 4 and 5 add methods to the class this file declares
+ * Files 4 to 6 add methods to the class this file declares
  * (LegaiaUtil.installMethods, site-util.js). A page that loads this file
- * loads both, directly after it.
+ * loads all three, directly after it.
  *
  * Public API:
  *   const r = new TmdRenderer(canvas);

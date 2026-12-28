@@ -85,6 +85,7 @@ RENDER_SURFACE_GROUPS: list[list[str]] = [
         "site/js/webgl-tmd.js",
         "site/js/webgl-tmd-frame-state.js",
         "site/js/webgl-tmd-assembled-scene.js",
+        "site/js/webgl-tmd-blend-pool.js",
     ],
 ]
 
