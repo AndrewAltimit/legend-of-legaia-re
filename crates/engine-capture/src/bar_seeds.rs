@@ -7,6 +7,10 @@
 /// (`World::seat_empty_battle_seat`). Engine slots never reach it.
 pub const EMPTY_SEAT_SLOT_BASE: u8 = 0x80;
 
+/// Swing bytes a [`BarSeed::decided_strike`] carries: the queue
+/// `+0x1DF..+0x1EE` short of its terminator.
+pub const STRIKE_BYTES: usize = 15;
+
 /// One combatant's mid-fight bars as the capture read them: engine actor
 /// slot, HP, MP - and, where the seed places it, the live ground pair
 /// `+0x34` / `+0x38` (`RetailBattle::seeded_ground`). A slot from
@@ -43,6 +47,11 @@ pub struct BarSeed {
     /// A live key orders the replayed round as the capture's own remainder:
     /// the pick `FUN_801DABA4` takes the highest key first.
     pub init_key: Option<u16>,
+    /// The strike this monster had decided when the capture was taken: its
+    /// target `+0x1DD` and its swings `+0x1DF..`, zero-terminated. The round
+    /// start's pick (`FUN_801DABA4`) runs the picked monster's AI before the
+    /// party enters a command, so a menu capture already holds it.
+    pub decided_strike: Option<(u8, [u8; STRIKE_BYTES])>,
     /// The monster's self-heal latch `DAT_801C8FE0[index + 4]` stands raised
     /// for the replay's pick (`RetailBattle::heal_gate_passed`).
     pub heal_latch: bool,
@@ -379,9 +388,15 @@ pub fn apply_bar_seeds(world: &mut legaia_engine_core::world::World, seeds: &[Ba
             seed_status(world, s.slot, s.status);
         }
     }
+    for s in seeds {
+        if let Some((target, swings)) = s.decided_strike {
+            let n = swings.iter().position(|&b| b == 0).unwrap_or(swings.len());
+            world.seat_decided_strike(s.slot, target, &swings[..n]);
+        }
+    }
 }
 
-/// `slot:hp:mp[:x:z[:facing]][:d<lanes>][:s<status>][:k[<key>]][:m<max>][:g<gauge>][:v][:p|:l],...` for
+/// `slot:hp:mp[:x:z[:facing]][:d<lanes>][:s<status>][:k[<key>]][:a<target>/<swings>][:m<max>][:g<gauge>][:v][:p|:l],...` for
 /// `LEGAIA_BATTLE_BARS`.
 pub fn bar_seeds_to_env(seeds: &[BarSeed]) -> String {
     use legaia_engine_battle_vm::battle_action::SplitName;
@@ -404,6 +419,14 @@ pub fn bar_seeds_to_env(seeds: &[BarSeed]) -> String {
             let head = match s.init_key {
                 Some(0) => format!("{head}:k"),
                 Some(k) => format!("{head}:k{k}"),
+                None => head,
+            };
+            let head = match s.decided_strike {
+                Some((t, swings)) => {
+                    let n = swings.iter().position(|&b| b == 0).unwrap_or(swings.len());
+                    let hex: String = swings[..n].iter().map(|b| format!("{b:02x}")).collect();
+                    format!("{head}:a{t}/{hex}")
+                }
                 None => head,
             };
             let head = match s.hp_max {
@@ -460,6 +483,17 @@ pub fn bar_seeds_from_env(v: &str) -> Vec<BarSeed> {
                 Some((head, m)) => (head, Some(m.parse().ok()?)),
                 None => (e, None),
             };
+            let (e, decided_strike) = match e.rsplit_once(":a") {
+                Some((head, a)) => {
+                    let (t, hex) = a.split_once('/')?;
+                    let mut swings = [0u8; STRIKE_BYTES];
+                    for (i, b) in swings.iter_mut().enumerate().take(hex.len() / 2) {
+                        *b = u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()?;
+                    }
+                    (head, Some((t.parse().ok()?, swings)))
+                }
+                None => (e, None),
+            };
             let (e, init_key) = match e.rsplit_once(":k") {
                 Some((head, "")) => (head, Some(0)),
                 Some((head, k)) => (head, Some(k.parse().ok()?)),
@@ -496,6 +530,7 @@ pub fn bar_seeds_from_env(v: &str) -> Vec<BarSeed> {
                 defeat_lanes,
                 status,
                 init_key,
+                decided_strike,
                 heal_latch,
                 gauge,
                 split_name,

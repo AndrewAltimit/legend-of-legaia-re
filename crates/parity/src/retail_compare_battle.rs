@@ -1059,6 +1059,9 @@ pub struct RetailBattle {
     /// (`sh zero,0x16c(s3)` at `0x801E2CDC`), so a living combatant reading
     /// `0` has already acted in the capture's round.
     pub init_keys: Vec<Option<u16>>,
+    /// Each pool slot's queued strike: its target `+0x1DD` and the swings
+    /// `+0x1DF..+0x1ED`, read where its category `+0x1DE` is `3`.
+    pub queued_strikes: Vec<Option<(u8, [u8; legaia_engine_capture::bar_seeds::STRIKE_BYTES])>>,
     /// The party seat whose character index `DAT_8007BD00` holds: the actor
     /// of the last action that raised or tore down HUD element `0x52`, the
     /// spirit-gauge panel (`FUN_801D8DE8`'s case `0x52`, `sb v0,-0x4300(v1)`

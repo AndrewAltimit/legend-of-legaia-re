@@ -25,6 +25,10 @@ pub struct ParkedTurn {
     /// The action end's pick (`0x50`) ran and is parked, even when it found
     /// no key left: `0x5A` must not draw again.
     picked_at_action_end: bool,
+    /// The strike a capture's monster had decided, `(slot, target, swings)`:
+    /// it stands in for that monster's next decision
+    /// ([`World::seat_decided_strike`]).
+    captured: Option<(u8, u8, Vec<u8>)>,
 }
 
 impl World {
@@ -52,6 +56,7 @@ impl World {
         let pc = self.party.party_count.max(1);
         if pick >= pc && self.battle_both_sides_alive() {
             let action = self.decide_monster_turn(pick);
+            let action = self.take_captured_strike(pick).unwrap_or(action);
             self.parked_turn.monster = Some((pick, action));
         }
         Some((pick, key))
@@ -231,6 +236,32 @@ impl World {
     /// pick was made on keys the seed replaced.
     pub fn forget_parked_turn(&mut self) {
         self.parked_turn = ParkedTurn::default();
+    }
+
+    /// Seat the strike a capture's monster `slot` had decided, its target and
+    /// swings, for the pick that next takes that monster. A capture taken over
+    /// the command menu calls it: retail's round-start pick (`FUN_801DABA4`)
+    /// had run the monster's AI before the menu opened.
+    pub fn seat_decided_strike(&mut self, slot: u8, target: u8, swings: &[u8]) {
+        self.parked_turn.captured = Some((slot, target, swings.to_vec()));
+    }
+
+    /// The seated strike of the monster just picked, in place of what its AI
+    /// rolled. Any other pick drops it: it belongs to the round's first.
+    fn take_captured_strike(&mut self, pick: u8) -> Option<MonsterAction> {
+        let (slot, target, swings) = self.parked_turn.captured.take()?;
+        if slot != pick {
+            return None;
+        }
+        self.actors
+            .get_mut(usize::from(slot))?
+            .battle
+            .action_category = 3;
+        self.battle.monster_ai_state.cut_strike_stream = false;
+        self.battle.monster_strike_budget = (swings.len() as u8).max(1);
+        self.battle.monster_strike_entries = swings;
+        self.battle.monster_budget_armed = Some(slot);
+        Some(MonsterAction::Physical { target })
     }
 
     /// The next turn of the execution band: the round start's parked pick,
@@ -920,6 +951,24 @@ mod tie_pick_tests {
             w.actors[i].battle.init_key = key;
         }
         w
+    }
+
+    /// A strike a capture had decided stands in for the round start's
+    /// decision: the monster's own turn opens the band on the capture's
+    /// swings.
+    #[test]
+    fn a_captures_decided_strike_opens_the_round() {
+        let mut w = two_seat_battle([28, 42]);
+        w.seat_decided_strike(1, 0, &[7, 9, 9]);
+        w.park_round_start_pick();
+        assert_eq!(w.next_turn_pick(), Some((1, 42)));
+        assert_eq!(
+            w.parked_turn.monster,
+            Some((1, MonsterAction::Physical { target: 0 }))
+        );
+        assert_eq!(w.battle.monster_budget_armed, Some(1));
+        assert_eq!(w.battle.monster_strike_entries, [7, 9, 9]);
+        assert_eq!(w.actors[0].battle.init_key, 28);
     }
 
     /// A lone hero's pre-emptive round: the seed leaves only the hero's key

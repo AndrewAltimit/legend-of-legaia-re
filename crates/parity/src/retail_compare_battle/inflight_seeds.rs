@@ -165,6 +165,7 @@ impl RetailBattle {
                     defeat_lanes: None,
                     status: 0,
                     init_key: None,
+                    decided_strike: None,
                     heal_latch: false,
                     gauge: None,
                     split_name: Default::default(),
@@ -449,6 +450,32 @@ impl RetailBattle {
         out
     }
 
+    /// The strike monster `m` had decided when a menu capture was taken
+    /// ([`BarSeed::decided_strike`]). The round's first pick is the highest
+    /// key and runs that monster's AI on the spot (`FUN_801DABA4`,
+    /// `0x801DAF48`), ahead of the prompt, so only the monster that holds the
+    /// highest key alone has one; every other seat's queue is an older
+    /// round's.
+    pub fn decided_strike_of(
+        &self,
+        m: usize,
+    ) -> Option<(u8, [u8; legaia_engine_capture::bar_seeds::STRIKE_BYTES])> {
+        if !matches!(self.seed_plan(), SeedPlan::Menu { .. } | SeedPlan::Prompt) {
+            return None;
+        }
+        let pool = 3 + m;
+        let key = self.init_keys.get(pool).copied().flatten()?;
+        let leads = key != 0
+            && self
+                .init_keys
+                .iter()
+                .enumerate()
+                .all(|(s, k)| s == pool || k.is_none_or(|k| k < key));
+        let (target, swings) = self.queued_strikes.get(pool).copied().flatten()?;
+        // A party target is the same slot on both sides.
+        (leads && swings[0] != 0 && target < self.party_count).then_some((target, swings))
+    }
+
     /// Per engine battle slot, the initiative key the seed stands the
     /// combatant on for the replayed round ([`BarSeed::init_key`]).
     ///
@@ -484,8 +511,25 @@ impl RetailBattle {
         &self,
     ) -> [Option<u16>; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS] {
         let mut out = [None; legaia_engine_battle_loop::battle_state::INFLIGHT_GROUND_SLOTS];
-        let SeedPlan::Action { seat, .. } = self.seed_plan() else {
-            return out;
+        let seat = match self.seed_plan() {
+            SeedPlan::Action { seat, .. } => seat,
+            // The round's keys were rolled ahead of its prompt
+            // (`FUN_801DA780`), and the menu spends none: a fight played on
+            // from here takes its turns in the capture's order.
+            SeedPlan::Menu { .. } | SeedPlan::Prompt => {
+                let pc = usize::from(self.party_count);
+                let key_at = |s: usize| {
+                    let pool = if s < pc { s } else { 3 + (s - pc) };
+                    self.init_keys.get(pool).copied().flatten()
+                };
+                if (0..out.len()).any(|s| key_at(s).is_some_and(|k| k != 0)) {
+                    for (s, o) in out.iter_mut().enumerate() {
+                        *o = key_at(s);
+                    }
+                }
+                return out;
+            }
+            _ => return out,
         };
         if seat < 3 {
             for (o, spent) in out.iter_mut().zip(self.engine_spent_keys()) {
