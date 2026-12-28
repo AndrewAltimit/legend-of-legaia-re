@@ -150,7 +150,7 @@ use super::field_frame_cost::{
     COST_PER_CYCLER_CALL, COST_PER_CYCLER_TEXEL, COST_PER_CYCLER_ZERO_TEXEL,
     COST_SAVED_PER_CYCLER_GREY_TEXEL, FIELD_FRAME_COST_MAX, FieldFrameFeatures,
 };
-use legaia_engine_battle_loop::derived_cost::SHATTER_CYCLES;
+use legaia_engine_battle_loop::derived_cost::BATTLE_SHATTER_CYCLES;
 
 /// PCSX-Redux cycles a scanline, x 100 (`33868800 / 60 / 263`).
 pub(crate) const CYCLES_PER_HBLANK_X100: i64 = 214_631;
@@ -440,19 +440,16 @@ const CLIP_QUAD_CYCLES: i64 = 617;
 const CLIP_KEPT_PRIM_CYCLES: i64 = 236;
 /// A model object a non-zero `+0x7A` sends through the shatter renderer
 /// (`0x8001BC94..0x8001BD78`): the object path's own share (`919`), the
-/// deformation row's copy and the call (`132`), and `FUN_80029888`'s own
-/// work outside its vertex loop and `FUN_80029DD8` (`4774`: the spin
-/// matrix, the translation and the group walk); each vertex its offset loop
-/// moves (`0x80029B3C..0x80029B88`, `50`); and `FUN_80029DD8` a triangle
-/// (`855`) and a quad (`1625`, two shards), every primitive whether its
-/// shards link or not. Read off `retail-exec frame-cost --calls` on a
-/// `noaru` `P2[31]` film state (vsync `3900`): Songi's tree body, `10`
-/// objects of `686` vertices and `197` primitives, `325200` cycles in the
-/// renderer, `243157` of them in `FUN_80029DD8`.
-const SHATTER_OBJECT_CYCLES: i64 = 919 + 132 + SHATTER_CYCLES[0] as i64;
-const SHATTER_VERTEX_CYCLES: i64 = SHATTER_CYCLES[1] as i64;
-const SHATTER_TRI_CYCLES: i64 = SHATTER_CYCLES[2] as i64;
-const SHATTER_QUAD_CYCLES: i64 = SHATTER_CYCLES[3] as i64;
+/// deformation row's copy and the call (`132`), and the renderer's own rates,
+/// the ones a battle reads ([`BATTLE_SHATTER_CYCLES`]): its offset loop runs
+/// once a corner of each primitive (`0x80029B24..0x80029D64`), so the mesh's
+/// vertex count is no term. Songi's tree body on a `noaru` `P2[31]` film
+/// state (vsync `3900`; `10` objects, `100` triangles, `97` quads) costs
+/// `325200` cycles against the `322745` these give, and `conc3`'s generator
+/// housing lands within a hblank of its film.
+const SHATTER_OBJECT_CYCLES: i64 = 919 + 132 + BATTLE_SHATTER_CYCLES[0] as i64;
+const SHATTER_TRI_CYCLES: i64 = BATTLE_SHATTER_CYCLES[1] as i64;
+const SHATTER_QUAD_CYCLES: i64 = BATTLE_SHATTER_CYCLES[2] as i64;
 /// A placed actor (`1202`), and each of its meshes (`75` and a dispatcher
 /// draw, `200`).
 const PLACED_CYCLES: i64 = 1202;
@@ -2111,7 +2108,6 @@ pub fn derived_actor_pass_cycles(f: &FieldFrameFeatures) -> [i64; 4] {
         npc_clip_path_cycles: none.npc_clip_path_cycles,
         npc_clip_prims: none.npc_clip_prims,
         npc_shatter_objects: none.npc_shatter_objects,
-        npc_shatter_verts: none.npc_shatter_verts,
         npc_shatter_tris: none.npc_shatter_tris,
         npc_shatter_quads: none.npc_shatter_quads,
         npc_clip_kept_prims: none.npc_clip_kept_prims,
@@ -2488,7 +2484,6 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
                 + n(f.npc_clip_quads) * (CLIP_QUAD_CYCLES - CLIP_PRIM_CYCLES)
                 + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
                 + n(f.npc_shatter_objects) * SHATTER_OBJECT_CYCLES
-                + n(f.npc_shatter_verts) * SHATTER_VERTEX_CYCLES
                 + n(f.npc_shatter_tris) * SHATTER_TRI_CYCLES
                 + n(f.npc_shatter_quads) * SHATTER_QUAD_CYCLES,
             fc::CLIP_ARM,
@@ -2809,7 +2804,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
         total_x100
     };
     let total_x100 = total_x100
-        + f.prestage_read.map_or(0, |(sectors, age)| {
+        + f.data_read.map_or(0, |(sectors, age)| {
             prestage_read_irq_x100(total_x100, sectors, age)
         });
     let total_x100 = total_x100.clamp(0, FIELD_FRAME_COST_MAX * 100);

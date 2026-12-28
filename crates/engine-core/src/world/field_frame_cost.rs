@@ -675,6 +675,20 @@ impl FieldFrameFeatures {
         self.placed_quads += u32::from(p.quads);
         self.placed_lit += u32::from(p.lit);
     }
+
+    /// Count mesh `m` for the shatter renderer `FUN_80029888`, which splits
+    /// every primitive itself: no dispatcher draw, group decode or leaf. The
+    /// TMD kinds alternate triangle and quad.
+    fn add_shatter(&mut self, m: &MeshCost) {
+        self.npc_shatter_objects += u32::from(m.objects);
+        for (i, &k) in m.kinds.iter().enumerate() {
+            if i % 2 == 0 {
+                self.npc_shatter_tris += u32::from(k);
+            } else {
+                self.npc_shatter_quads += u32::from(k);
+            }
+        }
+    }
 }
 
 /// The frame's camera and the bound objects' live draw state, for
@@ -910,7 +924,6 @@ pub struct FieldFrameFeatures {
     /// dispatcher (`0x8001BC6C..0x8001BD78`), under
     /// [`WorldToggles::field_cost_shatter`](super::WorldToggles::field_cost_shatter).
     pub npc_shatter_objects: u32,
-    pub npc_shatter_verts: u32,
     pub npc_shatter_tris: u32,
     pub npc_shatter_quads: u32,
     /// Of [`Self::npc_clip_prims`]: those of models whose anchor stands
@@ -1231,10 +1244,11 @@ pub struct FieldFrameFeatures {
     /// ([`WorldToggles::field_cost_cd_sectors`](super::WorldToggles::field_cost_cd_sectors)):
     /// its sector interrupts land in the frame's time.
     pub cd_sector_stream: bool,
-    /// The battle pre-stage's read as the frame opened: its sectors and the
+    /// The swap poller's data read as the frame opened, a track's, a
+    /// second-slot bank's or the battle pre-stage's: its sectors and the
     /// vsyncs since its issue
     /// ([`field_frame_units::prestage_read_irq_x100`](super::field_frame_units::prestage_read_irq_x100)).
-    pub prestage_read: Option<(u16, i32)>,
+    pub data_read: Option<(u16, i32)>,
 }
 
 /// The swap poller's stage-6 pass on PCSX-Redux's scale, the re-attach
@@ -1272,6 +1286,26 @@ pub const CLUT_CROSS_FADE_CALL_CYCLES: u32 = 3_409;
 /// REF: FUN_801E4794
 pub const CLUT_CROSS_FADE_ARM_CYCLES: u32 = 10_664;
 
+/// The swap poller's stage-2 pass for a track over its settled one: the read
+/// kick `FUN_8001FC00`. `autorun_field_frame_profile.lua` on `ropeway`
+/// `P2[31]` reads the pass at `3404` cycles less its interrupts and the
+/// settled one at `248`.
+///
+/// REF: FUN_800243F0, FUN_8001FC00
+pub const BGM_KICK_PASS_CYCLES: u32 = 3_404 - 248;
+/// The same pass for the second slot, which prints its bank's name first
+/// (`FUN_800567A8` at `0x800249B8`): `15134` cycles on `uru` `P2[29]`'s
+/// request of `2055`.
+///
+/// REF: FUN_800243F0, FUN_8001FC00, FUN_800567A8
+pub const SIDE_BAND_KICK_PASS_CYCLES: u32 = 15_134 - 248;
+/// The pass that leaves the track's stage 4: `DrawSync`, the voice stop and
+/// the close of the parked source (`0x80024730..0x8002475C`), `8591` cycles
+/// on `ropeway` `P2[31]`.
+///
+/// REF: FUN_800243F0, FUN_8002614C, FUN_800266E0, FUN_80026520
+pub const BGM_STAGE4_PASS_CYCLES: u32 = 8_591 - 248;
+
 /// [`BGM_STAGE6_PASS_CYCLES`]'s re-attach, which a paused slot (sound-flag
 /// bit 1, `0x8002479C`) skips.
 pub const BGM_REATTACH_CYCLES: u32 = 22_879;
@@ -1285,12 +1319,11 @@ pub const BGM_REPLAY_CYCLES: u32 = 25_066;
 pub type ScoreBlanks = [u32; super::SCORED_BLANKS];
 
 impl World {
-    /// A CD data read streams sectors this frame: the BGM swap poller's
-    /// payload read (stage `3`, [`BgmSwapPoller::reading`]). Each sector
-    /// raises a data-ready interrupt ([`field_frame_units::CD_SECTOR_IRQ_CYCLES`]).
-    /// The side-band slot's read is not profiled and stays out. The battle
-    /// pre-stage's is priced by its own schedule
-    /// ([`field_frame_units::prestage_read_irq_x100`](super::field_frame_units::prestage_read_irq_x100)).
+    /// A CD data read streams sectors this frame on a drive that seeks: the
+    /// BGM swap poller's payload read (stage `3`, [`BgmSwapPoller::reading`])
+    /// or the second slot's. Each sector raises a data-ready interrupt
+    /// ([`field_frame_units::CD_SECTOR_IRQ_CYCLES`]). On PCSX-Redux's drive
+    /// the read's own schedule prices it ([`Self::field_poller_read`]).
     ///
     /// [`BgmSwapPoller::reading`]: legaia_engine_system::sound_state::BgmSwapPoller::reading
     ///
@@ -1298,7 +1331,71 @@ impl World {
     ///
     /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0
     pub fn field_cd_read_streaming(&self) -> bool {
-        self.audio.bgm_swap.reading()
+        // The sectors come behind a seek of twelve vsyncs, one every `0.4`.
+        let side_band = !self.audio.bgm_swap.in_flight()
+            && self.audio.side_band_load.in_flight()
+            && self
+                .audio
+                .poller_read
+                .is_some_and(|(n, age)| (12..12 + i32::from(n) * 2 / 5).contains(&age));
+        self.field_drive_seeks() && (self.audio.bgm_swap.reading() || side_band)
+    }
+
+    /// The swap poller's payload read as the frame in flight met it, either
+    /// slot's: its sectors and the vsyncs since the frame that kicked it,
+    /// which is this one when the pass ahead is stage `2`'s. `reprice` asks a
+    /// vsync on. `None` with no read or on a drive that seeks.
+    ///
+    /// Both slots read through `FUN_8001FC00` on the drive the battle
+    /// pre-stage reads on, and raise the same interrupts: profiles
+    /// (`autorun_field_frame_profile.lua`) of `ropeway` `P2[31]`'s track and
+    /// of `uru` `P2[29]`'s bank `2055` read the three command answers behind
+    /// the kick, a sector `0.83` vsyncs on, the others from `12.83` vsyncs
+    /// every `0.4`, and the pause's answers at `54.05`.
+    ///
+    /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0
+    fn field_poller_read(&self, reprice: bool) -> Option<(u16, i32)> {
+        if self.field_drive_seeks() {
+            return None;
+        }
+        if !reprice {
+            if self.audio.bgm_swap.kicks_next() {
+                return Some((Self::BGM_SWAP_READ_SECTORS, 0));
+            }
+            if !self.audio.bgm_swap.in_flight() && self.audio.side_band_load.kicks_next() {
+                return Some((self.side_band_read_sectors(), 0));
+            }
+        }
+        let (sectors, age) = self.audio.poller_read?;
+        let age = age - i32::from(reprice);
+        (age <= i32::from(super::battle_prestage::prestage_read_vsyncs(sectors)))
+            .then_some((sectors, age))
+    }
+
+    /// What the swap poller's pass on the frame about to open costs over the
+    /// settled poller's `248` cycles: either slot's read kick, the track's
+    /// stage `4` and its install (stage `5`), and the bank's install (stage
+    /// `4`). The re-attach is owed by the install.
+    ///
+    /// REF: FUN_800243F0, FUN_8001E54C
+    fn price_poller_pass(&mut self) {
+        let mut cycles = 0;
+        let bgm = &self.audio.bgm_swap;
+        if bgm.in_flight() {
+            if bgm.kicks_next() {
+                cycles += BGM_KICK_PASS_CYCLES;
+            } else if bgm.settles_next() {
+                cycles += BGM_STAGE4_PASS_CYCLES;
+            } else if bgm.installs_next() {
+                cycles += self.audio.bgm_install_cycles;
+                self.audio.bgm_reattach_price_due = self.toggles.field_cost_bgm_reattach;
+            }
+        } else if self.audio.side_band_load.kicks_next() {
+            cycles += SIDE_BAND_KICK_PASS_CYCLES;
+        } else if self.audio.side_band_load.installs_next() {
+            cycles += self.audio.side_band_install_cycles;
+        }
+        self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
     }
 
     /// Install the scene's static cost inputs (a scene entry's), or drop them.
@@ -1361,8 +1458,6 @@ impl World {
         // re-centre outside a priced frame (a seed's replay, a frame the
         // model left unpriced) is no frame's.
         self.field_cost_event_cycles = 0;
-        // The swap poller's stage 5 installs the incoming track on this
-        // frame's tick (`World::tick_bgm_swap`).
         // Each live `4C 61` cross-fade's job runs once on this frame's tick.
         if self.toggles.field_cost_clut_fades {
             let live = self
@@ -1385,15 +1480,7 @@ impl World {
                         BGM_STAGE6_PASS_CYCLES
                     });
         }
-        if self.audio.bgm_install_price_frames > 0 {
-            self.audio.bgm_install_price_frames -= 1;
-            if self.audio.bgm_install_price_frames == 0 {
-                self.field_cost_event_cycles = self
-                    .field_cost_event_cycles
-                    .saturating_add(self.audio.bgm_install_cycles);
-                self.audio.bgm_reattach_price_due = self.toggles.field_cost_bgm_reattach;
-            }
-        }
+        self.price_poller_pass();
         if let Some(cost) = self.field_frame_price_now(false) {
             self.clock.frame_cost = Some(cost);
             self.field_cost_priced = true;
@@ -2536,7 +2623,7 @@ impl World {
             scroll_fired_parts: every_tick,
             // Nor a pre-stage read the state stands in: its interrupts end
             // with it, and the level is a frame that took the fewest.
-            prestage_read: None,
+            data_read: None,
             ..self.field_frame_features()?
         };
         self.field_cost_offset = measured - self.field_price(&f);
@@ -2930,8 +3017,9 @@ impl World {
             recompiler: self.toggles.field_cost_recompiler_core,
             console: self.field_cost_clock() == super::field_frame_units::CostClock::Console,
             cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
-            prestage_read: self
-                .field_prestage_read(self.field_cost_repricing)
+            data_read: self
+                .field_poller_read(self.field_cost_repricing)
+                .or_else(|| self.field_prestage_read(self.field_cost_repricing))
                 .filter(|_| self.toggles.field_cost_cd_sectors),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             scroll_fire_split: self.toggles.field_cost_scroll_fire,
@@ -3259,6 +3347,11 @@ impl World {
         // hold models `56` / `55` there, `48` primitives each, where their
         // `.MAP` meshes carry `156`.
         bound_seen.clear();
+        let shatters = if self.toggles.field_cost_shatter {
+            self.object_shatters()
+        } else {
+            Default::default()
+        };
         for p in &table.placed {
             let restaged = p
                 .bind
@@ -3324,6 +3417,14 @@ impl World {
             {
                 f.placed_near_draws += 1;
                 f.placed_near_prims += u32::from(p.prims);
+            } else if p.object.is_some_and(|k| shatters.contains_key(&k)) {
+                // A non-zero `+0x7A` hands the object to the shatter
+                // renderer as it does a placement's model: `conc3`'s
+                // generator housing (`P2[90]` from vsync `6287`) costs `117`
+                // hblanks a frame over the leaves' price.
+                f.placed_draws += 1;
+                f.add_shatter(&p.mesh);
+                continue;
             } else {
                 f.add_placed(p);
                 if let Some((g, geom)) = placed_outcomes.as_ref().zip(
@@ -3577,15 +3678,7 @@ impl World {
             // at `0x8001BD70`), which splits each primitive itself: no
             // dispatcher draw, group decode or leaf.
             if self.toggles.field_cost_shatter && self.field_npc_shatter(slot).is_some() {
-                f.npc_shatter_objects += u32::from(m.objects);
-                f.npc_shatter_verts += u32::from(m.verts);
-                for (i, &k) in m.kinds.iter().enumerate() {
-                    if i % 2 == 0 {
-                        f.npc_shatter_tris += u32::from(k);
-                    } else {
-                        f.npc_shatter_quads += u32::from(k);
-                    }
-                }
+                f.add_shatter(m);
                 continue;
             }
             f.npc_objects += u32::from(m.objects);
@@ -5004,8 +5097,7 @@ mod tests {
     }
 
     /// A placement model whose `+0x7A` is raised leaves the dispatcher's
-    /// counts for the shatter renderer's: its objects, vertices, and
-    /// triangles and quads by leaf kind parity.
+    /// counts for the shatter renderer's: its objects, and its triangles and quads by leaf kind parity.
     #[test]
     fn a_shattering_model_is_priced_through_the_shatter_renderer() {
         let mut w = World::new();
@@ -5034,11 +5126,10 @@ mod tests {
         assert_eq!(
             (
                 f.npc_shatter_objects,
-                f.npc_shatter_verts,
                 f.npc_shatter_tris,
                 f.npc_shatter_quads
             ),
-            (2, 30, 6, 4)
+            (2, 6, 4)
         );
         assert!(
             super::super::field_frame_units::derived_field_frame_cost(&f)
@@ -5046,6 +5137,50 @@ mod tests {
         );
         w.toggles.field_cost_shatter = false;
         assert_eq!(w.field_frame_features().unwrap().npc_objects, 2);
+    }
+
+    /// A placed object under a raised `+0x7A` goes to the shatter renderer as
+    /// a placement's model does (`conc3`'s generator housing).
+    #[test]
+    fn a_shattering_object_is_priced_through_the_shatter_renderer() {
+        let mut w = World::new();
+        let mut kinds = [0u16; 12];
+        kinds[5] = 144;
+        w.install_field_cost_table(Some(FieldCostTable {
+            placed: vec![CostPlaced {
+                x: 4160,
+                z: 11840,
+                object: Some(5),
+                prims: 144,
+                quads: 144,
+                mesh: MeshCost {
+                    objects: 3,
+                    kinds,
+                    ..Default::default()
+                },
+                ..CostPlaced::default()
+            }],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.cull_view = Some(town01_view());
+        w.field_vm.channels = vec![legaia_engine_field::field_channels::FieldChannel {
+            placement_index: 5,
+            ctx: Default::default(),
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: true,
+        }];
+        let plain = w.field_frame_features().unwrap();
+        assert_eq!((plain.placed_draws, plain.placed_prims), (1, 144));
+        assert_eq!(plain.npc_shatter_objects, 0);
+        w.field_vm.channels[0].ctx.field_7a = 0x100;
+        w.field_vm.channels[0].ctx.face_rotation = 1;
+        let f = w.field_frame_features().unwrap();
+        assert_eq!((f.placed_draws, f.placed_prims), (1, 0));
+        assert_eq!((f.npc_shatter_objects, f.npc_shatter_quads), (3, 144));
+        w.toggles.field_cost_shatter = false;
+        assert_eq!(w.field_frame_features().unwrap().placed_prims, 144);
     }
 
     /// A player at render scale `0` costs its list entry only: the renderer
@@ -5719,12 +5854,10 @@ mod tests {
         assert!(!w.field_cost_vsync_wait, "the next frame opens without it");
     }
 
-    /// A track install the swap poller runs while the model is off owes no
-    /// frame its price once the model comes on (a retail-compare seed replays
-    /// the install with the model off and films with it on); with the model
-    /// on, the frame after the walk leaves stage 4 pays it.
+    /// The pass that installs a track pays for it, and a track installed with
+    /// the model off (a retail-compare seed's replay) owes no later frame.
     #[test]
-    fn an_install_while_the_model_is_off_prices_no_later_frame() {
+    fn an_install_is_paid_by_the_frame_whose_pass_runs_it() {
         let run = |model_on: bool| {
             let mut w = World::new();
             w.mode = legaia_engine_mode::mode::SceneMode::Field;
@@ -5733,22 +5866,68 @@ mod tests {
             w.toggles.field_frame_cost = model_on;
             w.set_bgm_install_cycles(400_000);
             w.audio.bgm_swap.start(1);
+            let mut costs = Vec::new();
             for _ in 0..80 {
+                if costs.is_empty() && w.audio.bgm_swap.installs_next() {
+                    w.price_field_frame();
+                    costs.push(w.clock.frame_cost);
+                }
                 w.step_bgm_swap_vsync();
             }
             assert!(!w.audio.bgm_swap.in_flight(), "the walk installed");
             w.toggles.field_frame_cost = true;
-            let mut costs = Vec::new();
+            // The re-attach is the frame after's, then the poller is settled.
             for _ in 0..3 {
                 w.price_field_frame();
-                costs.push(w.clock.frame_cost.unwrap());
+                costs.push(w.clock.frame_cost);
             }
             costs
         };
         let off = run(false);
-        assert!(off.iter().all(|&c| c == off[0]), "{off:?}");
+        assert_eq!(off[0], None);
+        assert_eq!(off[1], off[3], "{off:?}");
         let on = run(true);
-        assert!(on.iter().any(|&c| c > off[0] + 100), "{on:?}");
+        assert_eq!(on[3], off[3]);
+        assert!(on[0].unwrap() > off[3].unwrap() + 180, "{on:?}");
+    }
+
+    /// The second slot's walk on the frame's price: the kick, the sector
+    /// interrupts of its read and the bank's install, each on its own frames
+    /// (`uru` `P2[29]`'s request of `2055`: `12` hblanks at the kick, `9` a
+    /// frame under the sectors, `34` at the install).
+    #[test]
+    fn a_second_slot_load_is_priced_through_its_walk() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_battle_prestage = false;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let quiet = w.clock.frame_cost.unwrap();
+        assert!(w.request_side_band(2055));
+        let owed = w.take_side_band_install_price_owed().unwrap();
+        assert_eq!((owed.request, owed.slot), (2055, 3));
+        w.set_side_band_install_cycles(68_908);
+        w.clock.game_tick_live = true;
+        let mut costs = Vec::new();
+        for v in 0..80 {
+            w.tick_bgm_swap(1);
+            w.clock.game_tick_fired = v % 2 == 0;
+            if w.clock.game_tick_fired {
+                w.price_field_frame();
+                costs.push(w.clock.frame_cost.unwrap() - quiet);
+            }
+            w.tick_side_band_load(1);
+        }
+        let kick = costs.iter().position(|&c| c > 0).unwrap();
+        assert_eq!(kick, 2, "stages 0 and 1 cost nothing: {costs:?}");
+        assert!((7..=13).contains(&costs[kick]), "{costs:?}");
+        assert_eq!(costs[kick + 3], 0, "the drive seeks: {costs:?}");
+        assert!(costs[kick + 10] > 0, "the sectors: {costs:?}");
+        let install = costs.iter().position(|&c| c > 25).unwrap();
+        assert_eq!(costs[install], 32, "{costs:?}");
+        assert!(costs[install + 1..].iter().all(|&c| c == 0), "{costs:?}");
     }
 
     /// The derived per-unit table prices the frame under its toggle (the

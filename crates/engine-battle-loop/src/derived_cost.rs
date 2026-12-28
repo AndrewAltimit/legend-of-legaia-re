@@ -363,19 +363,8 @@ pub const fn floor_walk_cycles(u: &DerivedUnits) -> u64 {
         + u.floor_clip_cut as u64 * FLOOR_WALK_CUT_CYCLES as u64
 }
 
-/// The shatter renderer on the retail interpreter, in cycles: an object
-/// (`FUN_80029888` outside its vertex loop: the spin matrix, the translation
-/// and the group walk), a vertex its offset loop moves, and `FUN_80029DD8` a
-/// triangle and a quad (two shards), whether the shards link or not. Read on
-/// a field state (Songi's tree body, `325200` cycles); Gimard breaking up at
-/// the end of his summon (`11` objects, `182` triangles, `87` quads) reads
-/// `388051` in battle, `298307` of it in `FUN_80029DD8`.
-///
-/// The field's model reads this split. A battle's bodies and effects are
-/// priced on [`BATTLE_SHATTER_CYCLES`].
-pub const SHATTER_CYCLES: [u32; 4] = [4774, 50, 855, 1625];
-
-/// The shatter renderer in a fight, in cycles: an object, a triangle and a
+/// The shatter renderer `FUN_80029888` in cycles, in a fight and in the field:
+/// an object, a triangle and a
 /// quad, `FUN_80029DD8` and the loop over the primitive's own corners ahead of
 /// it (`0x80029B24..0x80029D64`) both in. That loop runs once a corner of each
 /// primitive, so no term counts the mesh's vertices. Off the retail

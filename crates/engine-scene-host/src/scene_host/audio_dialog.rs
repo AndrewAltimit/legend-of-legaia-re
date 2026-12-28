@@ -51,6 +51,13 @@ impl SceneHost {
     ///
     /// REF: FUN_8001E54C
     pub(crate) fn price_owed_bgm_install(&mut self) -> Result<()> {
+        // The second slot's bank, which the poller installs the same way.
+        if let Some(bank) = self.world.take_side_band_install_price_owed() {
+            let cycles = self.index.entry_bytes(bank.prot_entry).map_or(0, |entry| {
+                legaia_engine_system::chunk_install::install_cycles(&entry)
+            });
+            self.world.set_side_band_install_cycles(cycles);
+        }
         let Some(text_id) = self.world.take_bgm_install_price_owed() else {
             return Ok(());
         };
