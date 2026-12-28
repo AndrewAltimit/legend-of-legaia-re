@@ -1441,8 +1441,10 @@ async function playHere() {
   }
 }
 
+let openingPlay = false;   // a double click opens one tab
 async function playInBrowser() {
-  if (blockedByErrors('Not played')) return;
+  if (openingPlay || blockedByErrors('Not played')) return;
+  openingPlay = true;
   try {
     const bytes = await exportBundle();
     const m = S.pack.manifest;
@@ -1453,6 +1455,8 @@ async function playInBrowser() {
     window.open(playLibUrl(null), '_blank', 'noopener');
   } catch (e) {
     setStatus('Not stored: ' + errText(e), 'err', 'xw-export-status');
+  } finally {
+    openingPlay = false;
   }
 }
 

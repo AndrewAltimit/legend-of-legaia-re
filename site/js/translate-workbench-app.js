@@ -44,15 +44,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
 const esc = window.escapeHtml;
 
 function download(text, name) {
-  const blob = new Blob([text], { type: 'text/yaml' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  window.LegaiaUtil.downloadFile(new Blob([text], { type: 'text/yaml' }), name);
 }
 
 function readFileText(file) {
@@ -1199,17 +1191,23 @@ function init() {
     });
   }
 
+  /* The packs are megabytes of different sizes: a second choice made while
+   * the first is on its way is the one that opens. */
+  let shippedPick = '';
   $('wb-shipped').addEventListener('change', async (ev) => {
     const lang = ev.target.value;
     if (!lang) return;
+    shippedPick = lang;
     try {
       const res = await fetch(new URL(`../lang/${lang}.yaml`, import.meta.url).href);
       if (!res.ok) throw new Error(`could not load ${lang}.yaml (${res.status})`);
-      await loadPackText(await res.text(), `published ${lang} pack`);
+      const yaml = await res.text();
+      if (shippedPick !== lang) return;
+      await loadPackText(yaml, `published ${lang} pack`);
     } catch (e) {
       setStatus('Error: ' + (e && e.message ? e.message : e), 'err');
     }
-    ev.target.value = '';
+    if (shippedPick === lang) ev.target.value = '';
   });
 
   $('wb-pack-file').addEventListener('change', async (ev) => {

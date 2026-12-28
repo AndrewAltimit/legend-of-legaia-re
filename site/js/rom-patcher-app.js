@@ -285,7 +285,14 @@ function init() {
       if (!f || adoptingCached) return;
       // Only a disc becomes the site's disc: a wrong file leaves the cached one.
       window.RomCache.problem(f).then((why) => {
-        if (!why && fileInput.files && fileInput.files[0] === f) window.RomCache.put(f).catch(() => {});
+        if (!fileInput.files || fileInput.files[0] !== f) return;
+        if (!why) { window.RomCache.put(f).catch(() => {}); return; }
+        const note = document.createElement('p');
+        note.className = 'rom-status rom-status-err';
+        note.setAttribute('role', 'alert');
+        note.textContent = `${f.name} can't be used. ${why}`;
+        fileInput.insertAdjacentElement('afterend', note);
+        fileInput.addEventListener('change', () => note.remove(), { once: true });
       });
     });
   }
@@ -543,6 +550,8 @@ function init() {
   async function discBytes() {
     const file = fileInput.files && fileInput.files[0];
     if (!file) throw new Error('choose a disc image (.bin) first');
+    const why = window.RomCache ? await window.RomCache.problem(file) : '';
+    if (why) throw new Error(why);
     return new Uint8Array(await file.arrayBuffer());
   }
 
@@ -1103,7 +1112,7 @@ function init() {
     try {
       const mod = await ensureWasm(setStatus);
       setStatus('Reading disc image ...');
-      const buf = new Uint8Array(await file.arrayBuffer());
+      const buf = await discBytes();
       let langPack = '';
       if (langActive) {
         setStatus('Loading language pack ...');

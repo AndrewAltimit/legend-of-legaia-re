@@ -39,8 +39,14 @@
 
   /* Hand the viewer a file to save. `data` is a Blob or anything a Blob
    * accepts (a typed array, a string); the object URL is revoked a few
-   * seconds later, once the download has started. */
+   * seconds later, once the download has started. A double click on the
+   * button that calls this is one download, not two of the same file. */
+  var lastDownload = { name: '', at: -1e9 };
   function downloadFile(data, filename) {
+    var now = performance.now();
+    var again = lastDownload.name === filename && now - lastDownload.at < 600;
+    lastDownload = { name: filename, at: now };
+    if (again) return;
     var blob = data instanceof Blob
       ? data
       : new Blob([data], { type: 'application/octet-stream' });
