@@ -1214,3 +1214,22 @@ fn a_page_turn_restarts_the_touch_hold() {
     }
     assert!(turns > 0, "the text never turned a page");
 }
+
+/// The press that opens a picker turns no page: retail's hold stays down
+/// until the answer (`zeto_defeat`, pager state `0x11`).
+#[test]
+fn a_press_that_opens_a_picker_leaves_the_touch_hold() {
+    let mut world = World::new();
+    world.start_inline_dialogue(held_box_script(0x24));
+    for _ in 0..200 {
+        let press = prompt_waits(&world);
+        world.dialog.touch_hold = 0;
+        world.step_inline_dialogue(press, false, false);
+        if press {
+            assert!(world.dialog.inline.as_ref().unwrap().menu_active());
+            assert_eq!(world.dialog.touch_hold, 0);
+            return;
+        }
+    }
+    panic!("the prompt never waited");
+}

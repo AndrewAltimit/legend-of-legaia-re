@@ -333,9 +333,12 @@ impl World {
                         panel.advance_page();
                     }
                     // The turn walks the talker's cursor past the page it leaves, as
-                    // the last page's press does, so it restarts the hold too.
+                    // the last page's press does, so it restarts the hold too. The
+                    // press that opens a picker leaves the cursor where it is.
                     // REF: FUN_80039B7C (0x80039C78..0x80039C88)
-                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                    if !panel.menu_active() {
+                        self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                    }
                     if panel.is_done() {
                         id.pc = legaia_mes::dialog_box::shown_text_end(&panel.bytes, panel.pc);
                         let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
