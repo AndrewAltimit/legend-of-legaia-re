@@ -1562,6 +1562,43 @@ impl World {
         // did not take them (no frame was drawn) has nothing to copy from.
         self.ambient.torn_down = 0;
         self.ambient.vram_grabs.clear();
+        self.walk_ambient_parts(0);
+        // The scene-entry VDF pulse (enhancement - `legaia_engine_field::vdf_pulse`) rides
+        // the same ambient game tick.
+        let step = self.clock.frame_step.max(1);
+        if let Some(pulse) = self.ambient.entry_vdf_pulse.as_mut() {
+            let dirty = pulse.tick(step);
+            self.ambient.morph_dirty_slots.extend(dirty);
+        }
+    }
+
+    /// Give the parts a list-`0` record seated behind the pass's part walk
+    /// (index `from` on) the walk tick they would have had in it. Retail
+    /// steps that record ahead of list `1`, and links each part at the
+    /// list's tail; the port runs a walk-on record's first slice behind the
+    /// tick, and holds the part walk for it on a tile crossing but not on a
+    /// spawn by op `0x44`. `nilboa` `P2[81]`, which `P2[116]` spawns that way,
+    /// opens on the wind loop (`34 30 0C`), whose
+    /// first wait of `106` ends `106` vsyncs after its first cue on the film
+    /// and every later one two vsyncs past its count.
+    ///
+    /// REF: FUN_80016444, FUN_8002519C, FUN_80021B04
+    pub(crate) fn walk_parts_seated_behind_tick(&mut self, from: usize) {
+        // A walk still banked or held for the crossing
+        // ([`Self::run_owed_field_npc_ambient`]) reaches them itself.
+        if from >= self.ambient.fx.len()
+            || self.ambient.pending_game_ticks > 0
+            || (self.npcs.ambient_owed && self.ambient.walk_pass_unbanked)
+            || self.ambient.venue_restore.is_some()
+        {
+            return;
+        }
+        self.walk_ambient_parts(from);
+        self.ambient.ticked_ahead = self.ambient.ticked_ahead.max(1);
+    }
+
+    /// One pass of the part list from index `from`.
+    fn walk_ambient_parts(&mut self, from: usize) {
         // The wait-timer drain per game tick: retail decrements `+0x54` by
         // `DAT_1F800393 * DAT_1F80037D` (frame step x the rate byte `8`,
         // `clut_cell_fx::SPEED_SCALAR`) per tick, so `WAIT_SET v` holds `v`
@@ -1576,7 +1613,7 @@ impl World {
         // scene, `FUN_80019D50` stamped on PCSX-Redux); a pass later each
         // fell a frame behind.
         // REF: FUN_8002519C, FUN_80021B04
-        let mut idx = 0;
+        let mut idx = from;
         while idx < self.ambient.fx.len() {
             if std::mem::take(&mut self.ambient.fx[idx].behind_walk) {
                 idx += 1;
@@ -1686,13 +1723,6 @@ impl World {
                     self.ambient.vram_grabs.push(r);
                 }
             }
-        }
-        // The scene-entry VDF pulse (enhancement - `legaia_engine_field::vdf_pulse`) rides
-        // the same ambient game tick.
-        let step = self.clock.frame_step.max(1);
-        if let Some(pulse) = self.ambient.entry_vdf_pulse.as_mut() {
-            let dirty = pulse.tick(step);
-            self.ambient.morph_dirty_slots.extend(dirty);
         }
     }
 

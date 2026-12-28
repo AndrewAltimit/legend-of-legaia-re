@@ -182,6 +182,28 @@ fn a_part_seated_on_an_empty_list_takes_the_pass_walk() {
     assert_eq!(w.ambient.pending_game_ticks, 1, "one walk a pass");
 }
 
+/// A record op `0x44` spawned runs its first slice behind a part walk that
+/// is already made: the parts it seated take that walk's tick, the parts
+/// that stood there before it do not take a second.
+#[test]
+fn a_part_a_spawned_record_seats_behind_the_walk_takes_its_tick() {
+    let mut w = World::new();
+    let mut part = mist_sheet();
+    part.state.wait_timer = 0x40;
+    w.ambient.fx.push(part.clone());
+    w.ambient.fx.push(part.clone());
+    w.walk_parts_seated_behind_tick(1);
+    let drain = i16::from(w.clock.frame_step.max(1)) * 8;
+    let waits = |w: &World| [0, 1].map(|i| w.ambient.fx[i].state.wait_timer);
+    assert_eq!(waits(&w), [0x40, 0x40 - drain]);
+
+    // A crossing's walk is still held for the slice, and covers it.
+    w.npcs.ambient_owed = true;
+    w.ambient.walk_pass_unbanked = true;
+    w.walk_parts_seated_behind_tick(1);
+    assert_eq!(waits(&w), [0x40, 0x40 - drain]);
+}
+
 /// A part a list-`2` script seats (a talk's or a placement's) stands behind
 /// the part walk retail has already made: the walk the pass still owes here
 /// leaves it alone, and the next one ticks it.

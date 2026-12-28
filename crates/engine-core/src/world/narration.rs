@@ -1535,18 +1535,23 @@ impl World {
     ///
     /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
     pub fn step_walk_on_first_slice(&mut self) {
-        self.with_slice_behind_the_tick(Self::step_cutscene_timeline);
+        let placement = self.timeline_is_a_placements();
+        self.with_slice_behind_the_tick(!placement, Self::step_cutscene_timeline);
     }
 
     /// Run a record's `slice` behind the world tick, then give every
-    /// placement clip it bound and every object it started the frame's own
-    /// tick, which retail's walk reaches after the record.
+    /// placement clip it bound, every object it started and every effect part
+    /// it seated the frame's own tick, which retail's walk reaches after the record.
+    ///
+    /// `list_zero` is whether the record stands on list `0`, ahead of the
+    /// parts; a placement's own stands behind them.
     ///
     /// REF: FUN_8002519C, FUN_800204F8
-    fn with_slice_behind_the_tick(&mut self, slice: impl FnOnce(&mut Self)) {
+    fn with_slice_behind_the_tick(&mut self, list_zero: bool, slice: impl FnOnce(&mut Self)) {
         self.npcs.owed_frame_ticks = Some(Default::default());
         self.props.late_slice = true;
         let morphs = self.morph_words();
+        let parts = self.ambient.fx.len();
         slice(self);
         self.props.late_slice = false;
         self.tick_late_started_props();
@@ -1554,6 +1559,9 @@ impl World {
         let grid = self.clock.script_frame_delta();
         if grid > 0 {
             self.step_morphs_behind_slice(&morphs, grid.min(u16::from(u8::MAX)) as u8);
+            if list_zero {
+                self.walk_parts_seated_behind_tick(parts);
+            }
         }
         if grid > 0 && self.field_npc_clips_advance() {
             for slot in owed {
@@ -1565,15 +1573,15 @@ impl World {
         self.keep_ease_footing();
     }
 
+    /// Whether the timeline is a placement's own record, on list `2`.
+    fn timeline_is_a_placements(&self) -> bool {
+        (self.cutscene.timeline.as_ref()).is_some_and(|tl| tl.interaction_slot.is_some())
+    }
+
     /// One slice of the cutscene timeline: a record context's, or a
     /// placement's own record where it runs as the interaction timeline.
     pub fn step_cutscene_timeline(&mut self) {
-        let placement = self
-            .cutscene
-            .timeline
-            .as_ref()
-            .is_some_and(|tl| tl.interaction_slot.is_some());
-        if placement {
+        if self.timeline_is_a_placements() {
             self.with_list_two_context(Self::run_cutscene_timeline_slice);
         } else {
             self.run_cutscene_timeline_slice();
@@ -2275,7 +2283,7 @@ impl World {
             return;
         };
         let others = std::mem::replace(&mut self.field_vm.helper_contexts, vec![tl]);
-        self.with_slice_behind_the_tick(Self::step_helper_contexts);
+        self.with_slice_behind_the_tick(true, Self::step_helper_contexts);
         self.field_vm.helper_contexts.splice(0..0, others);
     }
 
