@@ -191,12 +191,29 @@ impl World {
                 // battle-end byte already declines.
                 suppress: 0,
                 side_band_stage: self.battle_ctx.menu_open,
-                phase: self.battle_ctx.action_state,
+                phase: self.voice_seek_phase(),
                 seat: retail_seat,
             },
             bv::BattleVoiceAction { class, id },
             tables,
         )
+    }
+
+    /// `ctx[+0x7]` as the selector tests it (`beq v1,0x5a` at `0x8004DA68`).
+    /// A round's end stores `0xFF` there and the byte keeps it through the
+    /// next round's command band, so the seek for the round's first turn goes
+    /// out under the menu. The port's byte rests on `0x5A` through that band.
+    fn voice_seek_phase(&self) -> u8 {
+        use legaia_engine_battle_loop::round_flow::RoundPhase;
+        use legaia_engine_battle_vm::battle_action::ActionState;
+        let byte = self.battle_ctx.action_state;
+        if self.battle.round_flow.phase == RoundPhase::Command
+            && byte == ActionState::EndOfAction.as_byte()
+        {
+            ActionState::RoundEnd.as_byte()
+        } else {
+            byte
+        }
     }
 
     /// Whether `FUN_8003F2B8(1)` in state `0x0A` still answers busy: the
@@ -421,6 +438,24 @@ mod tests {
         w.battle_ctx.menu_open = 1;
         assert_eq!(w.tick_voice_seek_selector(), None);
         assert_eq!(w.battle.voice_seek_latch, super::VOICE_SEEK_IDLE);
+        assert_eq!(held_vsyncs(&mut w), 0);
+    }
+
+    /// A later round's menu stands on the byte the last round left, and the
+    /// first turn's seek still goes out under it: the wait is over by the time
+    /// the round executes.
+    #[test]
+    fn a_later_rounds_first_seek_runs_under_the_menu() {
+        use legaia_engine_battle_loop::round_flow::RoundPhase;
+        let mut w = pre_action(CdTiming::Mednafen);
+        w.battle_ctx.action_state = S::EndOfAction.as_byte();
+        w.battle.round_flow.phase = RoundPhase::Execute;
+        assert_eq!(w.tick_voice_seek_selector(), None, "`0x5A` declines");
+        w.battle.round_flow.phase = RoundPhase::Command;
+        assert_eq!(w.tick_voice_seek_selector(), Some(0));
+        w.clock.display_frames += 60;
+        w.battle.round_flow.phase = RoundPhase::Execute;
+        w.battle_ctx.action_state = S::PreActionWait.as_byte();
         assert_eq!(held_vsyncs(&mut w), 0);
     }
 
