@@ -702,7 +702,7 @@ export function createPreview3d(env) {
     /* The painter's preview of the edit is still to come: let its draft
      * reach the frame first (the rebuild then holds the thread for a
      * while), once. */
-    if (P.sent && P.pvNowEdits !== P.edits && !P.deferred) {
+    if (P.sent && P.sent.map === P.map && P.pvNowEdits !== P.edits && !P.deferred) {
       P.deferred = true;
       P.timer = setTimeout(flush, 250);
       return;
@@ -814,6 +814,8 @@ export function createPreview3d(env) {
       return;
     }
     if (!P.auto && P.sent) return;
+    // Another map is no burst of edits to wait out.
+    if (P.sent && P.sent.map !== P.map) { flush(); return; }
     // The time this map's last edit took to build: opening a map builds
     // all of it, which says nothing about the next edit.
     const last = P.reloadMs || 0;
@@ -835,6 +837,10 @@ export function createPreview3d(env) {
       syncRun();
       sendEdit();
       flush();
+    } else if (m.type === 'xw-progress') {
+      const def = pack() && pack().maps && pack().maps[m.map];
+      const what = m.what === 'meshes' && m.total > 1 ? `, meshes ${Math.round(100 * m.done / m.total)}%` : '';
+      setStatus(`Opening ${(def && def.name) || m.map}${what} ...`, false, 'hold');
     } else if (m.type === 'xw-loaded') {
       const ms = Math.round(performance.now() - (P.t0 || performance.now()));
       P.builds = (P.builds || 0) + 1;

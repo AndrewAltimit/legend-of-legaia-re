@@ -28,6 +28,7 @@
  *   view()                the PlayView (or null)
  *   loadPack(bytes, from) load + activate a pack; the engine's info JSON
  *   enterMap(map, spawn)  enter a pack map through the page's entry path
+ *   openMap(map, spawn, progress)  the same in slices, as a promise
  *   status(text, bad)     the page's expansion status line
  *   adopted(bytes)        a hot reload took (the page keeps the bytes)
  */
@@ -163,7 +164,10 @@
          * and the display rate. */
         v._xwFrameHooked = true;
         const inner = v._frame;
-        let acc = 0, n = 0, worst = 0, last = performance.now(), rest = 0;
+        let acc = 0, n = 0, worst = 0, last = performance.now(), rest = 0, moved = 0;
+        for (const type of ['pointermove', 'pointerdown', 'wheel']) {
+          window.addEventListener(type, (e) => { if (type !== 'pointermove' || e.buttons) moved = performance.now(); }, { capture: true, passive: true });
+        }
         v._frame = function (skipDraw) {
           /* The frame shares the workbench's main thread (a same-origin
            * frame runs on its parent's), so a frame that cost more than a
@@ -174,9 +178,10 @@
           const t = performance.now();
           const out = inner.call(this, skipDraw);
           const d = performance.now() - t;
-          /* At most every other display frame (30 fps on a 60 Hz screen):
-           * an editor's preview, not the game. */
-          rest = Math.max(1, Math.min(3, Math.floor(d / 16)));
+          /* Every display frame while the camera or an object is being
+           * dragged and the frame fits in one; else at most every other
+           * (30 fps on a 60 Hz screen): an editor's preview, not the game. */
+          rest = Math.max(t - moved < 250 ? 0 : 1, Math.min(3, Math.floor(d / 16)));
           acc += d; n++; if (d > worst) worst = d;
           if (t - last >= 1000) {
             /* A mode the workbench started that the player left (Start):
@@ -269,6 +274,11 @@
       setQuiet();
       setPreload(!wantOrbit);
       api.enterMap(map, spawn || '');
+      return entered(map, t0);
+    }
+
+    /* Map `map` is in: frame it for the editor. Returns the entry's time. */
+    function entered(map, t0) {
       if (packId(api.runtime()).map !== map) throw new Error(`map ${map} did not enter`);
       const v = viewReady();
       if (v) {
@@ -341,9 +351,74 @@
       return { ok: true, collision, props: picks.length, npcs: (m.npcs || []).length, spawns: (m.spawns || []).length, lamps: (m.lamps || []).length };
     }
 
+    /* The messages that came while a map was opening, in order. */
+    let waiting = null;
+
+    /* Another map of the pack, in slices: the editor answers while it opens
+     * and says how far it is (`xw-progress`). The frame takes no input
+     * meanwhile - its picture is still the last map's - and what the
+     * workbench sends waits its turn. */
+    async function open(m, t0) {
+      waiting = [];
+      document.documentElement.inert = true;
+      const r = { ok: false, errors: [], reentered: false };
+      try {
+        /* The status line of the last build has to be painted first. */
+        post({ type: 'xw-progress', map: m.map, what: 'pack', done: 0, total: 0 });
+        await new Promise((go) => setTimeout(go, 0));
+        const info = api.loadPack(m.bytes, `${m.id || 'pack'}.lxpack`) || {};
+        r.ok = !!info.ok;
+        r.errors = info.errors || [];
+        if (r.ok) {
+          setQuiet();
+          setPreload(!wantOrbit);
+          await api.openMap(m.map, m.spawn || '', (what, done, total) => post({ type: 'xw-progress', map: m.map, what, done, total }));
+          entered(m.map, t0);
+          r.map = m.map;
+          r.reentered = true;
+        }
+      } catch (e) {
+        r.ok = false;
+        r.errors = [String(e && e.message ? e.message : e)];
+      }
+      document.documentElement.inert = false;
+      loaded(r, t0);
+      const later = waiting;
+      waiting = null;
+      for (const l of later) {
+        /* One of them may open another map. */
+        if (waiting) waiting.push(l); else take(l);
+      }
+    }
+
+    /* A build went in, or was refused: show it and tell the workbench. */
+    function loaded(r, t0) {
+      const v = viewReady();
+      if (v) {
+        v.refreshEditorOverlay();
+        postCollision(v);
+        if (r.ok && typeof v.editorRebuilt === 'function') v.editorRebuilt();
+        applyCamera(v);
+      }
+      post({
+        type: 'xw-loaded', ok: !!r.ok, busy: !!r.busy, map: r.map || null, reentered: !!r.reentered,
+        errors: r.errors || [], engineMs: r.ms != null ? r.ms : null,
+        ms: Math.round(performance.now() - t0),
+      });
+    }
+
     window.addEventListener('message', (ev) => {
       if (ev.origin !== location.origin || ev.source !== parentWin) return;
       const m = ev.data || {};
+      if (!waiting) { take(m); return; }
+      /* A build holds every edit before it. */
+      if (m.type === 'xw-load' || m.type === 'xw-reload') {
+        waiting = waiting.filter((w) => !/^xw-(load|reload|move)$/.test(w.type));
+      }
+      waiting.push(m);
+    });
+
+    function take(m) {
       const rt = api.runtime();
       const v = api.view();
       if (m.type === 'xw-load' || m.type === 'xw-reload') {
@@ -360,6 +435,10 @@
         let r;
         /* A first load, or the workbench moved to another map: activate and
          * enter it. Otherwise the same map hot-reloads where the player is. */
+        if (cur.id && v && m.map && cur.map !== m.map && api.openMap && typeof rt.play_load_prepare_map === 'function') {
+          open(m, t0);
+          return;
+        }
         if (m.type === 'xw-load' || !cur.id || !v || (m.map && cur.map !== m.map)) {
           const info = api.loadPack(m.bytes, `${m.id || 'pack'}.lxpack`) || {};
           r = { ok: !!info.ok, errors: info.errors || [], reentered: false };
@@ -375,18 +454,7 @@
           } catch (e) { /* no card screen */ }
           r = reload(m.bytes, `${m.id || 'pack'}.lxpack`);
         }
-        const vv = viewReady();
-        if (vv) {
-          vv.refreshEditorOverlay();
-          postCollision(vv);
-          if (r.ok && typeof vv.editorRebuilt === 'function') vv.editorRebuilt();
-          applyCamera(vv);
-        }
-        post({
-          type: 'xw-loaded', ok: !!r.ok, busy: !!r.busy, map: r.map || null, reentered: !!r.reentered,
-          errors: r.errors || [], engineMs: r.ms != null ? r.ms : null,
-          ms: Math.round(performance.now() - t0),
-        });
+        loaded(r, t0);
       } else if (m.type === 'xw-move') {
         /* Object-only edit: move the drawn props and the NPCs where they
          * stand, without rebuilding the map (moveInPlace). */
@@ -439,7 +507,7 @@
          * stop the loop there rather than draw into a hidden frame. */
         if (v) { if (m.on) v.start(); else v.stop(); }
       }
-    });
+    }
 
     return {
       reload,

@@ -12,7 +12,69 @@
     A2R, PLAYER_MESH_ID, NPC_MESH_BASE, TILE_MESH_BASE,
   } = window.LegaiaPlayShared;
 
+  /* Where `envMeshSlices` keeps a mesh until the rebuild takes it, past
+   * every id a scene uses. */
+  const AHEAD_MESH_BASE = 9000000;
+
   window.LegaiaUtil.installMethods(window.PlayView, class {
+
+    /* The meshes are built for one of the two looks (`play_set_psx_camera`):
+     * this view's, or before the page has set it, the remembered one. */
+    _stageMeshLook() {
+      const rt = this.rt;
+      const psx = this.psxRender === undefined && typeof rt.psx_render === 'function'
+        ? rt.psx_render() : !!this.psxRender;
+      if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(psx);
+      this._meshPsx = psx;
+    }
+
+    /* Whether a rebuild keeps the meshes whose content it had (`_rebuild`). */
+    _keepsEnvMeshes() {
+      return typeof this.rt.field_mesh_key === 'function'
+        && typeof this.renderer.detachSceneMeshes === 'function';
+    }
+
+    /* Build the static meshes `_rebuild` is about to ask for, one a step
+     * (`[done, total]`), into the table it keeps meshes from: a scene of
+     * hundreds of large cells is seconds of mesh building, and this lets the
+     * page answer in between. Nothing here is drawn; what the rebuild does
+     * not take it frees. */
+    * envMeshSlices() {
+      if (!this._keepsEnvMeshes()) return;
+      const rt = this.rt, R = this.renderer;
+      this._stageMeshLook();
+      if (!this._envMeshKeys || this._envMeshKeys.renderer !== R) this._envMeshKeys = { renderer: R, byKey: new Map() };
+      const { byKey } = this._envMeshKeys;
+      const slots = new Set(rt.field_terrain_slots());
+      const placed = rt.field_placement_slots(), anims = rt.field_placement_anim_ids();
+      for (let i = 0; i < placed.length; i++) if (!anims[i]) slots.add(placed[i]);
+      let done = 0;
+      for (const slot of slots) {
+        done++;
+        /* A lit mesh is built per rotation. */
+        if (rt.field_mesh_has_lit_rows(slot)) continue;
+        const key = rt.field_mesh_key(slot);
+        if (!key || byKey.has(key)) continue;
+        const id = AHEAD_MESH_BASE + done;
+        if (this._uploadEnvMesh(id, slot)) byKey.set(key, R.sceneMeshRecord(id));
+        yield [done, slots.size];
+      }
+    }
+
+    /* Build env slot `slot`'s mesh, posed at the first frame of `anim` (0 for
+     * none), and upload it as `meshId`. False when it draws nothing. */
+    _uploadEnvMesh(meshId, slot, anim) {
+      const rt = this.rt;
+      try { rt.field_mesh_posed(slot, anim || 0); }
+      catch (e) { return false; }
+      const pos = rt.field_mesh_positions();
+      const idx = rt.field_mesh_indices();
+      if (!pos.length || !idx.length) return false;
+      const flat = rt.field_mesh_flat_rgba();
+      this.renderer.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
+        rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
+      return true;
+    }
 
     /* Rebuild the GPU-side scene from whatever the engine currently holds.
      * Runs on entry and whenever the engine walks through a door. */
@@ -24,21 +86,14 @@
       this._fieldFx = { fxMeshes: new Map(), packMeshes: new Map() };
       this._dynActors = new Set();
       const rt = this.rt;
-      /* The meshes are built for one of the two looks (`play_set_psx_camera`):
-       * this view's, or before the page has set it, the remembered one. */
-      const psx = this.psxRender === undefined && typeof rt.psx_render === 'function'
-        ? rt.psx_render() : !!this.psxRender;
-      if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(psx);
-      this._meshPsx = psx;
+      this._stageMeshLook();
       /* The static env meshes the last build uploaded, by content key
-       * (`field_mesh_key`: the TMD's bytes and the VRAM it samples): a slot
+       * (`field_mesh_key`: the TMD's bytes and the texels it samples): a slot
        * whose key is unchanged keeps its upload instead of being built
        * again - a pack map rebuilt after an edit (the expansion workbench's
        * preview) re-enters mostly the same meshes. Every other mesh is
        * freed once the static layers are up. */
-      const keyOf = (typeof rt.field_mesh_key === 'function'
-        && typeof this.renderer.detachSceneMeshes === 'function')
-        ? (slot) => rt.field_mesh_key(slot) : null;
+      const keyOf = this._keepsEnvMeshes() ? (slot) => rt.field_mesh_key(slot) : null;
       const prev = this._envMeshKeys && this._envMeshKeys.renderer === this.renderer
         ? this._envMeshKeys.byKey : new Map();
       const detached = keyOf ? this.renderer.detachSceneMeshes() : null;
@@ -99,14 +154,7 @@
           used.add(key);
           return meshId;
         }
-        try { rt.field_mesh_posed(slot, anim || 0); }
-        catch (e) { empty.add(key); return -1; }
-        const pos = rt.field_mesh_positions();
-        const idx = rt.field_mesh_indices();
-        if (!pos.length || !idx.length) { empty.add(key); return -1; }
-        const flat = rt.field_mesh_flat_rgba();
-        this.renderer.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
-          rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
+        if (!this._uploadEnvMesh(meshId, slot, anim)) { empty.add(key); return -1; }
         if (content && !envByKey.has(content)) envByKey.set(content, this.renderer.sceneMeshRecord(meshId));
         used.add(key);
         return meshId;
@@ -120,17 +168,7 @@
        * animated placement so two props sharing an env slot can sit on
        * different clip frames. */
       const ANIM_PROP_BASE = 800000;
-      const uploadPosedInstance = (meshId, slot, anim) => {
-        try { rt.field_mesh_posed(slot, anim); }
-        catch (e) { return false; }
-        const pos = rt.field_mesh_positions();
-        const idx = rt.field_mesh_indices();
-        if (!pos.length || !idx.length) return false;
-        const flat = rt.field_mesh_flat_rgba();
-        this.renderer.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
-          rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
-        return true;
-      };
+      const uploadPosedInstance = (meshId, slot, anim) => this._uploadEnvMesh(meshId, slot, anim);
       /* Kept for `_applyObjectModels`, which rebuilds a re-staged prop. */
       this._uploadPosedInstance = uploadPosedInstance;
       /* Light-source rows (TMD group flags 0x10..0x17): retail shades each

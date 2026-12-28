@@ -1097,6 +1097,8 @@ void main() {
   /* Sound kept queued while a map is prepared under the loading window, in
    * milliseconds: past one slice and the frame after it. */
   const PREPARE_HOLD_MS = 400;
+  /* One slice of `expansionMapSlices`, in milliseconds. */
+  const SLICE_MS = 30;
   /* The lines the *Window* resolution draws the scene with: what the canvas
    * covers on the display, as the native window's surface is its own size, and
    * never fewer than the page authored. A phone or tablet keeps the authored
@@ -1689,6 +1691,36 @@ void main() {
         const state = JSON.parse(this.rt.enter_expansion_map(mapId, spawn || ''));
         return { entered: true, state, scene: state && state.scene };
       })];
+    }
+
+    /* `enterExpansionMap` a slice at a time, for a host whose own page shares
+     * this thread (the workbench's 3D preview): a generator that yields
+     * `[what, done, total]` between slices of about `SLICE_MS` and returns the
+     * engine's state. The caller stops the frames first and leaves the engine
+     * alone until it is through. */
+    * expansionMapSlices(mapId, spawn) {
+      let t0 = performance.now();
+      const due = () => performance.now() - t0 >= SLICE_MS;
+      yield ['prepare', 0, 0];
+      t0 = performance.now();
+      while (this.rt.play_load_prepare_map(mapId)) {
+        if (due()) { yield ['prepare', 0, 0]; t0 = performance.now(); }
+      }
+      yield ['enter', 0, 0];
+      this.rt.play_load_split_entry();
+      const state = JSON.parse(this.rt.enter_expansion_map(mapId, spawn || ''));
+      yield ['enter', 0, 0];
+      this.rt.play_load_build_render_state();
+      yield ['meshes', 0, 1];
+      t0 = performance.now();
+      for (const [done, total] of this.envMeshSlices()) {
+        if (due()) { yield ['meshes', done, total]; t0 = performance.now(); }
+      }
+      yield ['meshes', 1, 1];
+      this._adopt(state, state && state.scene);
+      yield ['draw', 0, 0];
+      this.drawHeldFrame();
+      return state;
     }
 
     _entrySteps(entry) {

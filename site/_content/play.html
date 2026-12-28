@@ -2773,6 +2773,29 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     });
   }
 
+  /* Enter map `id` in slices with the page's thread free in between, for
+   * the workbench's 3D preview, whose editor runs on it too. `progress` hears
+   * `(what, done, total)`. The old map's last frame stays up until the new
+   * one is drawn. Throws what the engine threw. */
+  async function expansionOpenMap(id, spawn, progress) {
+    supersedeStarts();
+    const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
+    const opening = view;
+    opening.stop();
+    try {
+      const slices = opening.expansionMapSlices(id, spawn || '');
+      for (;;) {
+        const { value, done } = slices.next();
+        if (done) { sceneEntered((m && m.name) || id, value, true); return; }
+        progress(...value);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    } finally {
+      opening.resyncClock();
+      opening.start();
+    }
+  }
+
   /* The workbench's edit-test loop (js/play-expansion-live.js): a Play here
    * reload over BroadcastChannel, or - framed as `?xwpreview=1` - the
    * workbench's 3D preview driven by postMessage. */
@@ -2784,6 +2807,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       return lastExpansionInfo;
     },
     enterMap: expansionEnterMap,
+    openMap: expansionOpenMap,
     status: expansionMsg,
     /* A hot reload took: these are the bytes a rebuilt engine reloads. */
     adopted: (bytes) => { expansionBytes = bytes; },
@@ -3254,7 +3278,8 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   });
 
   /* A scene is entered: name it, and start the view on it. */
-  function sceneEntered(label, st) {
+  /* `keepFocus`: the author may be typing in the workbench by now. */
+  function sceneEntered(label, st, keepFocus) {
     activePackMap = (st && st.expansion_map && st.expansion_map.id) || null;
     if (st && st.scene) active = st.scene;
     renderList(searchEl.value);
@@ -3271,7 +3296,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     statusEl.textContent = runningStatus(running);
     statusScene = (st && st.scene) || active || label;
     window.__playState = st;
-    canvas.focus();
+    if (!keepFocus) canvas.focus();
   }
 
   /* Enter a scene with `run(view)`, which returns the engine's state JSON.
