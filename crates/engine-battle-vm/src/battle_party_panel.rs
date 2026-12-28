@@ -809,6 +809,20 @@ pub const ESCAPE_ROSTER_REFS: [(u32, legaia_overlay_images::string_refs::StrRef)
     ]
 };
 
+/// The sentence a monster's flight appends to its own name
+/// (`FUN_8003CAC4` at `0x801E78F4`, into the buffer `ctx+0x1B9` the takedown
+/// `FUN_801E7824` points record `0x43` at).
+pub const MONSTER_FLED_TAIL_VA: u32 = 0x801F_6860;
+
+/// The takedown's one site for [`MONSTER_FLED_TAIL_VA`].
+pub const MONSTER_FLED_REFS: [(u32, legaia_overlay_images::string_refs::StrRef); 1] = [(
+    MONSTER_FLED_TAIL_VA,
+    legaia_overlay_images::string_refs::StrRef::Pair {
+        lui: 0x801E_78E8,
+        lo: 0x801E_78F0,
+    },
+)];
+
 /// One result-window string out of a PROT 0898 image: read where its site
 /// points ([`RESULT_TEXT_REFS`]), up to its NUL, at most 96 bytes.
 fn result_string(overlay_0898: &[u8], retail_va: u32) -> Option<&[u8]> {
@@ -984,6 +998,9 @@ pub struct EscapeText {
     pub escaped: String,
     /// The failed-escape sentence (`ctx+0x189`'s tail).
     pub failed: String,
+    /// A fleeing monster's sentence, behind its name
+    /// ([`MONSTER_FLED_TAIL_VA`]); empty when the image does not resolve it.
+    pub monster_fled: String,
 }
 
 impl EscapeText {
@@ -1009,6 +1026,10 @@ impl EscapeText {
             team_head: latin1(head),
             escaped: latin1(escaped),
             failed: latin1(failed),
+            monster_fled: result_string_in(&MONSTER_FLED_REFS, overlay_0898, MONSTER_FLED_TAIL_VA)
+                .filter(|s| glyphs(s))
+                .map(latin1)
+                .unwrap_or_default(),
         })
     }
 

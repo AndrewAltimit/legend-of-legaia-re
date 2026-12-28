@@ -93,16 +93,15 @@ impl World {
     /// could-not-escape buffer `FUN_801D84C0` built, whichever the escape
     /// roll pointed the record's content word `0x8007726C` at (the port
     /// carries the roll's outcome on `battle_ctx.absorbed_seru` from the
-    /// band's `0x64` roll on). `None` when a monster seat raised the record
-    /// (the capture band's caption, not composed here) or without the disc
-    /// pool.
+    /// band's `0x64` roll on). A monster seat's flight raises its own line
+    /// ([`Self::monster_fled_text`]). `None` without the disc pool.
     ///
     /// REF: FUN_801E791C (`0x801E7B38` / `0x801E7B84`, the two pointer stores)
     fn run_message_text(&self) -> Option<String> {
-        if self.battle_ctx.active_actor >= self.party.party_count {
-            return None;
-        }
         let text = self.tables.escape_text.as_ref()?;
+        if self.battle_ctx.active_actor >= self.party.party_count {
+            return self.monster_fled_text(&text.monster_fled);
+        }
         let seats: [u8; 3] = std::array::from_fn(|i| {
             if i < usize::from(self.party.party_count) {
                 (self.party_roster_slot(i) as u8).wrapping_add(1)
@@ -119,6 +118,31 @@ impl World {
             .map(|m| m.name())
             .filter(|n| !n.trim().is_empty())?;
         Some(text.compose(subject, &lead, self.battle_ctx.absorbed_seru != 0))
+    }
+
+    /// A fleeing monster's line: its display name `+0x1BC`, the element plate
+    /// the archive name opens with included (`FUN_8003CA78` copies it raw at
+    /// `0x801E78E0`), and the takedown's `tail`.
+    ///
+    /// REF: FUN_801E7824 (`0x801E78CC..0x801E78F8`)
+    fn monster_fled_text(&self, tail: &str) -> Option<String> {
+        if tail.is_empty() {
+            return None;
+        }
+        let slot = self.battle_ctx.active_actor;
+        let name = self.battle_monster_name(slot, usize::from(self.party.party_count.clamp(1, 3)));
+        let plate = self
+            .actors
+            .get(usize::from(slot))
+            .and_then(|a| a.battle_monster_id)
+            .and_then(|id| self.tables.monster_catalog.get(id))
+            .and_then(|d| d.plaque_badge)
+            .and_then(|b| b.checked_add(b'A'))
+            .filter(u8::is_ascii_uppercase);
+        Some(match plate {
+            Some(letter) => format!("^{} {name}{tail}", letter as char),
+            None => format!("{name}{tail}"),
+        })
     }
 
     /// Raise the timed message: record `0x66`'s content word pointed at the
