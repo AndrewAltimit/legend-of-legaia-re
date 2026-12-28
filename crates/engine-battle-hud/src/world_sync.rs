@@ -168,7 +168,14 @@ pub fn sync_battle_hud_rows(hud: &mut BattleHud, world: &legaia_engine_core::wor
     hud.arm_combo(battle_combo_style(world), world.battle_ctx.active_actor);
     let actor = world.battle_ctx.active_actor;
     let armed = hud.multi_readout.as_ref().is_some_and(|m| m.actor == actor);
-    hud.arm_multi_readout(actor, crate::battle_multi_readout_rows(world, armed));
+    // The row's records are on the glide table, which the next action's seed
+    // wipes: past the band's end they finish their way out.
+    let torn_down = world.battle_ctx.done_ui_torn_down != 0;
+    let leaving = crate::battle_hud_phase(world) == crate::BattleHudPhase::Idle
+        && hud.multi_readout_leaving(world.battle_ctx.action_state, torn_down);
+    if !leaving {
+        hud.arm_multi_readout(actor, crate::battle_multi_readout_rows(world, armed));
+    }
     hud.hold_combo_at(world.battle.combo_cluster_held, world.battle_frame_id());
     hud.close_combo_on_fade_down(
         world.battle_ctx.action_state,

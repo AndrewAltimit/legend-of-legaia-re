@@ -35,6 +35,21 @@ const MOVE_NAME_ELEMENT: u8 = 0x4C;
 const ROSTER_PANEL_ELEMENT: u8 = 6;
 
 impl World {
+    /// Whether the acting member's cast stood its targets in a row: the
+    /// teardown then closes the row's own records and jumps the target
+    /// plaque's launch (`0x801E6248..0x801E630C`, past `0x801E6344`).
+    // REF: FUN_801E295C
+    fn acting_cast_opened_a_row(&self) -> bool {
+        let seat = self.battle_ctx.active_actor;
+        seat < self.party.party_count
+            && self.actors.get(usize::from(seat)).is_some_and(|a| {
+                a.battle.action_category
+                    == legaia_engine_battle_vm::battle_action::ActionCategory::Magic.as_byte()
+                    && legaia_engine_battle_vm::battle_cue_group::ROW_PLATE_SPELL_IDS
+                        .contains(&a.battle.params[0])
+            })
+    }
+
     /// Note a HUD element raise for the two action plates that glide in:
     /// `FUN_801D8DE8(0x44 | 0x51, 0)` from the action seed's banner plan
     /// starts that plate's glide from seat A.
@@ -53,7 +68,10 @@ impl World {
                 self.battle.landed_banner = None;
                 self.battle.target_plaque_glide = None;
                 self.battle.target_plaque_close_seat = None;
-            } else if element == HUD_TARGET_BANNER && self.battle.action_hud_wiped {
+            } else if element == HUD_TARGET_BANNER
+                && self.battle.action_hud_wiped
+                && !self.acting_cast_opened_a_row()
+            {
                 self.battle.target_plaque_glide = Some(LogLaunch::new(true));
                 // The record keeps the name it closes on: the actor's
                 // target, or the seat it opened on under a row code.

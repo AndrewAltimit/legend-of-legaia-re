@@ -777,6 +777,23 @@ impl BattleHud {
         }
     }
 
+    /// Whether the value row is on its way out behind its action: its closing
+    /// glide runs, or the pass that ended the band is the one that starts it
+    /// ([`Self::close_combo_on_fade_down`]).
+    pub fn multi_readout_leaving(&self, action_state: u8, torn_down: bool) -> bool {
+        self.multi_readout.as_ref().is_some_and(|m| {
+            m.open
+                && if m.closing {
+                    m.age < COMBO_SLIDE_FRAMES
+                } else {
+                    torn_down
+                        && action_state
+                            == legaia_engine_battle_vm::battle_action::ActionState::EndOfAction
+                                .as_byte()
+                }
+        })
+    }
+
     /// Close the cluster in the action SM's `0x51` fade-down, as retail
     /// does: the band's teardown (countdown under `0xC`, latched once per
     /// action, `0x801E6158..0x801E6214`) hard-resets the element list

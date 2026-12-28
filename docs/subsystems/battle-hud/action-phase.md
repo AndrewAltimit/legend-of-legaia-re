@@ -127,7 +127,7 @@ Every action element that the `0x51` fade-down closes leaves on a glide. The ban
 - the Spirit pair `0x0F` / `0x52`, under the `ctx[+0x19]` latch;
 - the actor plaque `0x44`, for every category but Run;
 - the combo cluster, record 80, when the action landed damage (`_DAT_8007BD14 != 0`, `FUN_801D8DE8(0x50, 1)` at `0x801E6360`);
-- the target plaque, record 81, only for a monster target under categories `1..=3` (`FUN_801D8DE8(0x51, 1)` at `0x801E6344`). It slides from its row back to `y = 236`. A plaque the sweep does not spawn again is gone at the wipe.
+- the target plaque, record 81, only for a monster target under categories `1..=3` (`FUN_801D8DE8(0x51, 1)` at `0x801E6344`). It slides from its row back to `y = 236`. After a cast that opened the value row, the sweep closes the row's own values and plates instead and jumps past `0x51` and `0x50` (`0x801E6248..0x801E630C`). A plaque the sweep does not spawn again is gone at the wipe.
 
 All of them start on the one pass and run the same sixteen vsyncs, which outlast the band, so the next actor's `0x0A` still shows them low on the screen. The `*_pre_*` monster-cast states record the closes of what came before them: Kemaro's strike on Noa (bar, plaque, cluster), a party-wide item (the three panels and the plaque), a Spirit turn (the AP bar and plate and the plaque). A `0x51` capture taken before the teardown still shows the cluster at rest (`noa_levelup_fight_pre`). The continuation band `0x52` shows neither cluster nor target plaque (`rim_elm_gimard_seru_capture_after`).
 

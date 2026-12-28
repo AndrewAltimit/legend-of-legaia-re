@@ -1032,3 +1032,21 @@ fn a_seated_popup_ring_replaces_the_replays_numerals() {
     hud.tick_frame(Some(3));
     assert_eq!(hud.popups.len(), 1, "the older one's draw retired it");
 }
+
+/// The row's plates finish their way out past the band's end.
+#[test]
+fn a_closing_value_row_outlives_its_actions_band() {
+    use legaia_engine_battle_vm::battle_action::ActionState as S;
+    let mut hud = BattleHud::new();
+    hud.arm_multi_readout(0, Some(vec![3, 4]));
+    hud.multi_readout.as_mut().unwrap().open = true;
+    let end = S::EndOfAction.as_byte();
+    assert!(!hud.multi_readout_leaving(end, false));
+    assert!(hud.multi_readout_leaving(end, true));
+    hud.close_combo_on_fade_down(S::DoneFadeDown.as_byte(), true);
+    hud.step_slides(Some(12));
+    assert!(hud.multi_readout_leaving(end, true));
+    assert!(hud.multi_readout_leaving(S::Begin.as_byte(), false));
+    hud.step_slides(Some(4));
+    assert!(!hud.multi_readout_leaving(end, true));
+}

@@ -1100,17 +1100,7 @@ pub(super) fn seed_plates_reach_the_target_arm(category: u8) -> bool {
     !matches!(category, 0 | 4 | 5)
 }
 
-/// The three Seru-magic ids `FUN_801E6D84` sends down its **row** arm
-/// instead of the single-target plaque, whatever their target byte
-/// (`li v0,0x8d` / `0x86` / `0x82` and the three `beq` at
-/// `0x801E6E4C..0x801E6E68`): Mushura, Zenoir and Theeder. The row arm
-/// counts the living monsters and stages their names
-/// (`0x801E6E70..0x801E6F90`) and opens no plate of its own, so
-/// `theeder_summon_mid_cast`, `zenoir_summon_mid_cast` and
-/// `mushura_summon_mid_cast` hold only the actor plaque in their handle
-/// lists while the single-target casts beside them (`nighto`, `swordie`)
-/// also hold record 81.
-pub const ROW_PLATE_SPELL_IDS: [u8; 3] = [0x8D, 0x86, 0x82];
+pub use legaia_engine_battle_vm::battle_cue_group::ROW_PLATE_SPELL_IDS;
 
 /// The bottom-right target plaque (placement record 81): the monster an
 /// action is aimed at, with its element badge - or `None`.
