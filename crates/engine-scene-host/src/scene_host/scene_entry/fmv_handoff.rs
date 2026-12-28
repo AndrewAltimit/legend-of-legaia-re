@@ -112,7 +112,15 @@ impl SceneHost {
                 // init, which loads the scene under a black frame.
                 let mut departure = self.door_departure();
                 departure.movie = true;
-                match self.enter_field_scene(scene, 0) {
+                // A kingdom map is entered as a door enters it: retail's one
+                // field init tells the two apart by the overworld byte
+                // `_DAT_8007B6A8`, whichever mode it was reached from.
+                let entered = if is_world_map_scene(scene) {
+                    self.enter_world_map_scene(scene)
+                } else {
+                    self.enter_field_scene(scene, 0)
+                };
+                match entered {
                     Ok(()) => {
                         self.arm_door_field_init_hold(departure);
                         FmvHandoffOutcome::Entered {
@@ -185,6 +193,33 @@ mod tests {
             host.world.battle.escape_timer.remaining,
             21600 - FIELD_RETURN_PENALTY
         );
+    }
+
+    /// Movies `2` and `4` hand over to a kingdom map, which is the overworld
+    /// and not a field scene: its terrain bends and its camera is the walk
+    /// camera. The others open an ordinary field. Disc-gated like the rest.
+    #[test]
+    fn a_movie_that_ends_on_a_kingdom_map_enters_the_overworld() {
+        let Some(path) = std::env::var_os("LEGAIA_DISC_BIN").map(std::path::PathBuf::from) else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        for (fmv, name, overworld) in [(1, "town0b", false), (2, "map01", true), (4, "map02", true)]
+        {
+            let mut host = SceneHost::open_disc(&path).expect("open disc");
+            host.world.cutscene.finished_fmv = Some(fmv);
+            let out = host.apply_pending_fmv_handoff();
+            assert!(
+                matches!(out, Some(FmvHandoffOutcome::Entered { scene, .. }) if scene == name),
+                "fmv {fmv}: {out:?}"
+            );
+            assert_eq!(host.world.overworld_bit(), overworld, "fmv {fmv}");
+            assert_eq!(
+                host.world.mode == legaia_engine_mode::mode::SceneMode::WorldMap,
+                overworld,
+                "fmv {fmv}"
+            );
+        }
     }
 
     /// The resume arm also runs the warp arm's flag stores: the Rogue's
