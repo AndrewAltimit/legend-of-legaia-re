@@ -1490,23 +1490,28 @@ once where the table queues one.
 
 `film-pace.py` compares when each frame starts on a film with when it starts on its recording. The
 table below gives two means for each set, in vsyncs: the drift of the clock, and in brackets the
-drift of the game compared frame by frame. Films in time never leave the recording. Both prices run
-on the same engine, and each film's polls take the share of [the core that recorded
+drift of the game compared frame by frame. Films in time never leave the recording. Each film's
+polls take the share of [the core that recorded
 it](frame-cost-grounded.md#polls-share-of-the-time). Grade `capture`.
+
+The default column and the grounded arts include two terms the other grounded rows were measured
+without: the drive's interrupts charged ahead of a frame's polls, and the raw copy of a summon's
+last side-band slot. On the build without them the default price read `1.561` (`.280`) over all the
+films, against the table's `1.173`.
 
 | Set | Films | Default price | Grounded table | In time |
 |---|---:|---:|---:|---|
-| Party arts | `71` | `1.818` (`.205`) | `1.188` (`.048`) | `4`, `4` |
-| Enemy casts | `193` | `3.271` (`.350`) | `2.111` (`.228`) | `19`, `20` |
+| Party arts | `71` | `1.818` (`.205`) | `1.105` (`.047`) | `4`, `4` |
+| Enemy casts | `193` | `3.286` (`.353`) | `2.111` (`.228`) | `19`, `20` |
 | Monster strikes | `172` | `.150` (`.131`) | `.066` (`.064`) | `140`, `149` |
-| Item uses | `25` | `2.086` (`.139`) | `1.540` (`.113`) | `0`, `0` |
+| Item uses | `25` | `2.087` (`.140`) | `1.540` (`.113`) | `0`, `0` |
 | Party strings | `238` | `.147` (`.081`) | `.052` (`.005`) | `176`, `189` |
-| Seru casts | `73` | `2.132` (`.485`) | `2.132` (`.485`) | `0`, `0` |
-| Summons | `51` | `5.015` (`1.332`) | `5.015` (`1.332`) | `0`, `0` |
-| All | `823` | `1.561` (`.280`) | `1.173` (`.202`) | `339`, `362` |
+| Seru casts | `73` | `2.202` (`.472`) | `2.132` (`.485`) | `0`, `0` |
+| Summons | `51` | `5.001` (`1.209`) | `5.015` (`1.332`) | `0`, `0` |
+| All | `823` | `1.570` (`.272`) | `1.173` (`.202`) | `339`, `362` |
 
-The Seru casts and the summons read the same because their bands are priced by the table with either
-setting. With the table, `122` films drift less and `38` drift more. Four films leave their
+The bands of the Seru casts and the summons are priced by the table with either setting, so those two
+rows differ only by the two terms. On one build with the table, `122` films drift less and `38` drift more. Four films leave their
 recording's time and `27` come into it.
 
 The films that drift more by a quarter of a vsync or over are listed below by the first kind of pass
@@ -1517,12 +1522,13 @@ that parts them.
   `rikuroa_caruban_pre_fire_breath__25`), Gizam's strike `719` against `720` or more, High Gomboo's
   strike `716` against `720` or more, and `tunnelc_xain_strike_2` reads `510` on both sides of the
   rung. `doman_party_vahn_3412_vs_93_48` runs four vsyncs where retail runs three on a pass of `732`.
-- **Under a shout.** The polled frames of Heaven's Drop, Fire Blow, Acrobatic Blitz, PK Combo,
-  Ironhead, Explosive Fist, Rolling Combo, Maximum Blow, Super Tempest, Love You, Hurricane Kick,
-  Black Rain first part a vsync or two short. The first such frame ends `8` to `14` hblanks from a
-  vsync's edge on PK Combo, Fire Blow and Heaven's Drop, and `111` from one on Acrobatic Blitz. All
-  twelve err the same way, so a small cost under a shout is probably missing from the table. Which
-  one is not traced.
+- **Under a shout.** The polled frames of Heaven's Drop, Fire Blow, Ironhead, Explosive Fist,
+  Rolling Combo, Maximum Blow, Super Tempest, Love You and Hurricane Kick first part a vsync or two
+  short. A pass that decodes a clip's `"ME"` data while another clip's polls run reads `17` hblanks
+  short at the median (`20` such passes, on `11` arts). The same decode without polls is right to
+  about a hblank. Where that time goes is not traced. Acrobatic Blitz, PK Combo and Black Rain
+  drift no more than with the default price: a shouted frame's DMA interrupts fall in its first `32`
+  hblanks, before the clip's polls open, so the polls do not stretch them.
 - **Not traced.** Frost Breath, `retona_party_vahn_2143_vs_33_68`, `item_healing_fruit`, `uru2_nurga_heal` (two
   polled passes end a clip's window early), `kor_shade_pre_fatal_decision__5F` and
   `noaru_slippery_v2_pre_poisonous_breath__67`.

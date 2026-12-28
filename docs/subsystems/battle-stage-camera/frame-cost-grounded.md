@@ -440,8 +440,8 @@ that work lands on the next priced one. Every figure is the interpreter's (`reta
 ## Film scores
 
 On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half. On the
-port's own pace no set of films drifts more with it than with the default price: over all `823`
-films the mean drift is `1.173` vsyncs against `1.561`, and `362` films keep time throughout against
+port's own pace no set of films drifts more with it than with the default price. On one build, over
+all `823` films, the mean drift is `1.173` vsyncs against `1.561`, and `362` films keep time throughout against
 `339` ([pace on the film sets](frame-cost-case-notes.md#pace-on-the-film-sets)).
 
 It stays opt-in for two reasons. `38` films drift more with it, and the cause of the ones under a

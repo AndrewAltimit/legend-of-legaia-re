@@ -138,7 +138,7 @@ The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration
 
 ## Story films
 
-The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `5711` of `144697` vsyncs, and `24` of its `27` films end within four vsyncs of retail (`genesis_vozz_touch` ends `8` early, `rugi_flyin` `9` early and `juui1_vortex` `7` late). With retail's steps and `rand()` words seated the same films are off on `286`, so most of it is frame length too. The largest, on PCSX-Redux's recompiler clock:
+The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `5540` of `144697` vsyncs, and `26` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `18`, so most of it is frame length too. The largest, on PCSX-Redux's recompiler clock:
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
