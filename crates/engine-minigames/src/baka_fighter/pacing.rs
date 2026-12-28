@@ -51,6 +51,12 @@ pub enum CdPollTiming {
     /// ([`CONSOLE_POLL_COST_MILLI`]), so the cabinet's frames hold step `1`
     /// but for its two dear front-end frames.
     Console,
+    /// Mednafen's: a console's polls, and the frame's wait on the GPU, which
+    /// Mednafen times and PCSX-Redux does not ([`gpu_done`]). What a played
+    /// recording is compared under. A console's GPU takes its time as well;
+    /// how long on this cabinet is not measured, so [`Self::Console`] leaves
+    /// it out.
+    Mednafen,
     /// PCSX-Redux's: every command answers `0x800` cycles after it
     /// (`cdrom.cc`, `AddIrqQueue(m_cmd, 0x800)`), and a frame under the polls
     /// costs [`PCSX_POLL_COST_MILLI`] of its work. The films and stills are
@@ -203,6 +209,43 @@ pub fn frame_work(state: u32, extras: FrameExtras) -> u32 {
         + extras.impact_parts * IMPACT_PART_WORK
 }
 
+/// Hblanks from a frame's start to the GPU finishing its picture, on
+/// Mednafen: `FUN_80016B6C` measures the ring entry behind `DrawSync(0)`, so
+/// a frame whose picture outlasts its CPU work stores this. The entries of a
+/// Mednafen recording of `minigame_baka_fighter` (`play-words.py`, the `sync`
+/// column beside `cpu`): the attract card `78` and `50`, the player select
+/// `455..459`, its close `228`, the opponent install `227`, and the round's
+/// intro and the duel `348..360` with three arena walls and `327..331` with
+/// two. The player's ghosts add `90` for the first and `196` from the second
+/// on (`421`, then `515..538`); the first rung's opponent's add nothing.
+/// `0` for the screens the recording does not reach, which leaves them on
+/// their CPU work.
+pub fn gpu_done(state: u32, extras: FrameExtras) -> u32 {
+    const WALL: u32 = 21;
+    match state {
+        cab::ST_SELECT_SETUP | cab::ST_SELECT => 457,
+        cab::ST_SELECT_DONE | cab::ST_SELECT_WIPE | cab::ST_SELECT_POSE => 228,
+        s if cab::front_end(s) => 78,
+        cab::ST_OPPONENT_INSTALL => 227,
+        cab::ST_ROUND_SETUP
+        | cab::ST_ROUND_BANNER_A
+        | cab::ST_ROUND_BANNER_B
+        | cab::ST_ROUND_BANNER_C
+        | cab::ST_ROUND_BANNER_D
+        | cab::ST_ROUND_READY
+        | cab::ST_ROUND_GO
+        | cab::ST_DUEL => {
+            let ghosts = match extras.ghosts[0] {
+                0 => 0,
+                1 => 90,
+                _ => 196,
+            };
+            352 - PRICED_WALLS * WALL + extras.walls * WALL + ghosts
+        }
+        _ => 0,
+    }
+}
+
 /// The vsyncs a frame spans when it costs `raw` hblanks and waits on `step`:
 /// `VSync(n)` waits out the step, then for the first blank after the frame's
 /// work (`FUN_8005FB84`), the battle frame clock's `frame_span`.
@@ -289,7 +332,7 @@ impl BakaPacer {
     pub fn cue_xa(&mut self, dur: u16) {
         let tail = match self.timing {
             CdPollTiming::PcsxRedux => XA_READ_TAIL_VSYNCS,
-            CdPollTiming::Console => 0,
+            CdPollTiming::Console | CdPollTiming::Mednafen => 0,
         };
         let start = self.clock + u64::from(XA_SEEK_HBLANKS);
         let end = self.clock + u64::from((u32::from(dur) + tail) * HBLANKS_PER_VSYNC);
@@ -302,7 +345,7 @@ impl BakaPacer {
     pub fn frame_cost(&self, work: u32) -> u32 {
         let milli = match self.timing {
             CdPollTiming::PcsxRedux => PCSX_POLL_COST_MILLI,
-            CdPollTiming::Console => CONSOLE_POLL_COST_MILLI,
+            CdPollTiming::Console | CdPollTiming::Mednafen => CONSOLE_POLL_COST_MILLI,
         };
         let Some((a, b)) = self.xa_load else {
             return work;
@@ -329,6 +372,15 @@ impl BakaPacer {
         }
         t += w.div_ceil(1000);
         (t - start) as u32
+    }
+
+    /// What the ring stores for a frame of `cpu` hblanks: the CPU's end, or
+    /// the GPU's where the machine times it and it comes later.
+    pub fn ring_cost(&self, cpu: u32, state: u32, extras: FrameExtras) -> u32 {
+        match self.timing {
+            CdPollTiming::Mednafen => cpu.max(gpu_done(state, extras)),
+            CdPollTiming::Console | CdPollTiming::PcsxRedux => cpu,
+        }
     }
 
     /// One frame's pacing tail: store what the frame cost and read the step
@@ -517,6 +569,32 @@ mod tests {
             p.end_frame(c, 1);
             assert_eq!(p.step(), 1);
         }
+    }
+
+    /// Mednafen's duel waits on its picture: step `2`, and `3` under a
+    /// finishing special's ghosts, as its recording stores.
+    #[test]
+    fn a_duel_that_waits_on_the_gpu_runs_at_step_two() {
+        let mut p = BakaPacer::default();
+        p.set_timing(CdPollTiming::Mednafen);
+        let step = |p: &mut BakaPacer, ghosts, walls| {
+            let extras = FrameExtras {
+                ghosts,
+                walls,
+                ..Default::default()
+            };
+            let cpu = p.frame_cost(frame_work(cab::ST_DUEL, extras));
+            let raw = p.ring_cost(cpu, cab::ST_DUEL, extras);
+            p.end_frame(raw, 1);
+            p.step()
+        };
+        assert_eq!(step(&mut p, [0, 0], 3), 2);
+        assert_eq!(step(&mut p, [1, 0], 2), 2);
+        assert_eq!(step(&mut p, [2, 0], 2), 3);
+        for _ in 0..16 {
+            step(&mut p, [0, 0], 2);
+        }
+        assert_eq!(p.step(), 2);
     }
 
     #[test]
