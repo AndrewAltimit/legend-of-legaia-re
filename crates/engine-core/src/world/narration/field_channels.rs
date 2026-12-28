@@ -360,17 +360,21 @@ impl World {
     /// [`Self::object_draw_displacements`]' business.
     // REF: FUN_8003BC08 (height arm, 0x8003BC44..0x8003BCF4), FUN_80019278
     pub fn object_floor_follow_records(&self) -> std::collections::HashSet<usize> {
-        let all = self.party.scene_save_allowed;
         self.field_vm
             .channels
             .iter()
-            .filter(|c| {
-                c.object_bind
-                    && c.ctx.flags & 0x2000_0000 == 0
-                    && (all || c.ctx.flags & 0x0002_0200 != 0)
-            })
+            .filter(|c| self.object_follows_floor(c))
             .flat_map(|c| self.object_draw_keys(c.placement_index))
             .collect()
+    }
+
+    /// Whether `c`'s object is one of [`Self::object_floor_follow_records`].
+    /// An object has one channel, so this and a look in that set under the
+    /// channel's own key agree, and this builds nothing.
+    fn object_follows_floor(&self, c: &legaia_engine_field::field_channels::FieldChannel) -> bool {
+        c.object_bind
+            && c.ctx.flags & 0x2000_0000 == 0
+            && (self.party.scene_save_allowed || c.ctx.flags & 0x0002_0200 != 0)
     }
 
     /// The Y a host **bakes** a placed object bound to `record` at, standing
@@ -432,7 +436,6 @@ impl World {
     // REF: FUN_8001ADA4 (case 5 draws at the actor position), FUN_8003A55C
     pub fn object_draw_displacements(&self) -> std::collections::HashMap<usize, [i32; 3]> {
         let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ as u16;
-        let follow = self.object_floor_follow_records();
         self.field_vm
             .channels
             .iter()
@@ -460,7 +463,7 @@ impl World {
                 // live ladder, so its rise is the floor's between the two -
                 // a script that walks it, and one that installs a ladder
                 // under it (`rikuroa`'s cave-mouth summit, `4C 9E`).
-                let dy = if follow.contains(&c.placement_index) {
+                let dy = if self.object_follows_floor(c) {
                     self.sample_field_floor_height(lx, lz)
                         - self.sample_field_floor_height_spawned(i32::from(sx), i32::from(sz))
                 } else {
