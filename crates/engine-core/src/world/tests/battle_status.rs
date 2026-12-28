@@ -616,3 +616,40 @@ fn capture_reseat_clears_the_raw_half_of_a_stray_ailment() {
     assert!(world.battle.status_effects.statuses(0).is_empty());
     assert_eq!(world.raw_status_word(0), 0x0381);
 }
+
+/// A monster that split off during the replay's own rounds leaves at the
+/// capture's action when the capture has nobody on its seat; the formation's
+/// own monsters and a split the capture holds stay.
+#[test]
+fn capture_reseat_empties_a_split_seat_the_capture_lacks() {
+    use legaia_engine_battle_loop::battle_state::CaptureReseatBars;
+    use legaia_engine_battle_vm::battle_action::SplitName;
+    let mut world = World::new();
+    world.party.party_count = 1;
+    for i in 0..5 {
+        let a = &mut world.actors[i];
+        a.active = true;
+        a.battle.liveness = 1;
+        a.battle.hp = 100;
+        a.battle.max_hp = 100;
+        a.battle_monster_id = (i > 0).then_some(0x24);
+    }
+    world.actors[3].battle.split_name = SplitName::Divided;
+    world.actors[4].battle.split_name = SplitName::Divided;
+    world.battle.capture_reseat = Some((1, Vec::new()));
+    let bars = |slot| CaptureReseatBars {
+        slot,
+        hp: 100,
+        mp: 0,
+        status: 0,
+        gauge: None,
+    };
+    world.battle.capture_reseat_bars = vec![bars(0), bars(1), bars(3)];
+    world.seed_battle_formation_recentre(1);
+    let standing: Vec<bool> = (0..5)
+        .map(|i| world.actors[i].battle.liveness != 0)
+        .collect();
+    assert_eq!(standing, [true, true, true, true, false]);
+    assert!(!world.actors[4].active);
+    assert_eq!(world.actors[4].battle_monster_id, None);
+}

@@ -168,6 +168,31 @@ impl World {
         }
     }
 
+    /// Empty the seats of split-off monsters the capture does not hold: a
+    /// replay that fights on for some rounds before its action comes up may
+    /// have an Acid Slime divide on the way, and the newcomer would stand in
+    /// a picture whose fight never had it.
+    fn clear_uncaptured_split_seats(&mut self) {
+        use legaia_engine_battle_vm::battle_action::SplitName;
+        if self.battle.capture_reseat_bars.is_empty() {
+            return;
+        }
+        for slot in 0..self.actors.len().min(8) {
+            let held =
+                (self.battle.capture_reseat_bars.iter()).any(|b| usize::from(b.slot) == slot);
+            if held || self.actors[slot].battle.split_name == SplitName::Formation {
+                continue;
+            }
+            self.actors[slot] = Default::default();
+            let kinds: Vec<_> = (self.battle.status_effects.statuses(slot as u8).iter())
+                .map(|s| s.kind)
+                .collect();
+            for k in kinds {
+                self.battle.status_effects.strip(slot as u8, k);
+            }
+        }
+    }
+
     /// Capture alignment at the entry of `actor`'s seed
     /// ([`BattleState::capture_reseat`], never in play): every combatant's
     /// Spirit gauge goes back to the capture's, and Dohati's body follows it
@@ -233,6 +258,7 @@ impl World {
             for bars in self.battle.capture_reseat_bars.clone() {
                 self.reseat_capture_bars(bars);
             }
+            self.clear_uncaptured_split_seats();
             self.tick_dohati_growth();
             self.refresh_battle_body_pairs_now();
             self.battle.capture_approach_due = self.battle.capture_approach_yaw.is_some();
