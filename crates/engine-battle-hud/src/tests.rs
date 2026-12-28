@@ -1648,3 +1648,19 @@ fn a_landed_closing_record_still_counts_among_the_linked_surfaces() {
     w.battle.drop_closed_action_hud();
     assert_eq!(battle_hud_surfaces(&w), empty);
 }
+
+/// A party-wide cast's panels stand to the close and no further: the
+/// teardown wipes the list they are on.
+#[test]
+fn the_wiped_element_list_takes_the_party_panels_with_it() {
+    use legaia_engine_battle_vm::battle_action::ActionState;
+    let mut w = battle_world(3);
+    w.battle_ctx.active_actor = 3;
+    w.battle_ctx.action_state = ActionState::DoneCleanup.as_byte();
+    w.battle.action_panels_glide = Some(
+        legaia_engine_battle_vm::battle_commit_log::LogLaunch::new(false),
+    );
+    assert!(battle_panels_visible(&w));
+    w.battle.action_hud_wiped = true;
+    assert!(!battle_panels_visible(&w));
+}
