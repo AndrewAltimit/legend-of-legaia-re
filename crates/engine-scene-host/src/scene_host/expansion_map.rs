@@ -86,6 +86,24 @@ impl SceneHost {
         self.expansion_preload.enabled = on;
     }
 
+    /// [`Self::set_expansion_preload`] while a map is on: turned off, the
+    /// preparations under way stop as well; turned on, the running map's
+    /// neighbours are asked for, as its entry would have. The workbench's 3D
+    /// preview prepares nothing while the map is being edited - the work
+    /// would run on the editor's own thread - and does once the author walks
+    /// the map.
+    pub fn switch_expansion_preload(&mut self, on: bool) {
+        self.set_expansion_preload(on);
+        if !on {
+            self.expansion_preload.cancel_background();
+        } else if let (Some(pack), Some(map)) = (
+            self.world.expansion.pack.clone(),
+            self.active_expansion_map().map(str::to_string),
+        ) {
+            self.expansion_preload.request_neighbours(&pack, &map);
+        }
+    }
+
     /// Move finished background preparations into the cache and, where no
     /// worker thread runs them (the browser build), run one phase of the
     /// next. `true` while stepped work remains. The play page calls it on

@@ -213,6 +213,7 @@
     }
 
     function applyCamera(v) {
+      setPreload(!wantOrbit);
       v.debugCamera = wantOrbit;
       /* The orbit camera is the editor's: no lead on the map and no key
        * reaching the pad (play-view-editor-gizmos.js takes the mouse and
@@ -246,6 +247,18 @@
       }
     }
 
+    /* The maps next door are prepared for a walk through an exit, on this
+     * thread, which is the editor's too: only while the author walks. */
+    let preloadOn = null;
+    let preloadRt = null;
+    function setPreload(on) {
+      const rt = api.runtime();
+      if (!rt || typeof rt.expansion_set_preload !== 'function' || (preloadOn === on && preloadRt === rt)) return;
+      rt.expansion_set_preload(on);
+      preloadOn = on;
+      preloadRt = rt;
+    }
+
     function setQuiet() {
       const rt = api.runtime();
       if (rt && typeof rt.expansion_set_quiet_arrivals === 'function') rt.expansion_set_quiet_arrivals(!arrival);
@@ -254,6 +267,7 @@
     function enter(map, spawn) {
       const t0 = performance.now();
       setQuiet();
+      setPreload(!wantOrbit);
       api.enterMap(map, spawn || '');
       if (packId(api.runtime()).map !== map) throw new Error(`map ${map} did not enter`);
       const v = viewReady();

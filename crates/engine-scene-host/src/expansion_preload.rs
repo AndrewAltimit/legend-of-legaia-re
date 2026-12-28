@@ -512,6 +512,15 @@ impl MapPreloader {
         }
     }
 
+    /// Stop every background preparation: what is queued, and what is still
+    /// to derive from the maps just prepared. The maps already prepared stay,
+    /// and so does a preparation running on a worker thread.
+    pub fn cancel_background(&mut self) {
+        self.pending
+            .retain(|(_, p)| !matches!(p, Pending::Stepped(_)));
+        self.warming.clear();
+    }
+
     /// The ids of the maps prepared and ready, least recently used first.
     pub fn ready_maps(&self) -> Vec<&str> {
         self.ready.iter().map(|p| p.map_id.as_str()).collect()

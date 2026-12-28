@@ -49,6 +49,15 @@ impl LegaiaRuntime {
         }
     }
 
+    /// Prepare the maps the running pack map's exits lead to while the player
+    /// stands idle, or stop (`SceneHost::switch_expansion_preload`): the
+    /// workbench's 3D preview has it off while the map is being edited.
+    pub fn expansion_set_preload(&mut self, on: bool) {
+        if let Some(h) = self.scene_host.host_mut() {
+            h.switch_expansion_preload(on);
+        }
+    }
+
     /// The active pack map for the editor overlay (JSON, `null` off a pack
     /// map): `{ map, origin, width, height, unit, floor, walls, void,
     /// spawns, exits, triggers, encounters, props, npcs, player }`. `floor`
