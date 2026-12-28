@@ -502,7 +502,7 @@ impl LastWalk {
     /// changed for that to pay.
     ///
     /// Exact: a pair's record is a function of its two planes, the two draws
-    /// and which comes first ([`classify_pair`], [`pair_key`]), and the draws
+    /// and which comes first ([`classify_pair`], [`PairSearch`]), and the draws
     /// matched here keep their order.
     fn hits_after_edit(
         &self,
@@ -572,7 +572,8 @@ fn first_planes(draws: usize, world: &[WorldPlane]) -> Vec<u32> {
     first
 }
 
-/// Record every pair with a plane of a `changed` draw (rising).
+/// Record every pair with a plane of a `changed` draw: the full search over
+/// those draws' planes and the planes in their reach.
 fn search_round(
     changed: &[usize],
     draws: &[EnvDraw],
@@ -580,94 +581,43 @@ fn search_round(
     first: &[u32],
     hits: &mut Vec<PairHit>,
 ) {
-    let planes = |d: usize| {
-        let end = first.get(d + 1).map_or(world.len(), |&e| e as usize);
-        first[d] as usize..end
-    };
-    let near =
-        |alo: f32, ahi: f32, blo: f32, bhi: f32| alo - SLIDE_REACH < bhi && blo - SLIDE_REACH < ahi;
-    let boxes: Vec<([f32; 3], [f32; 3])> = (0..draws.len())
-        .map(|d| {
-            let mut b = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
-            for w in &world[planes(d)] {
-                for ax in 0..3 {
-                    b.0[ax] = b.0[ax].min(w.lo[ax]);
-                    b.1[ax] = b.1[ax].max(w.hi[ax]);
-                }
-            }
-            b
-        })
-        .collect();
+    let mut is_changed = vec![false; draws.len()];
+    let mut boxes = Vec::with_capacity(changed.len());
     for &c in changed {
-        for d in 0..draws.len() {
-            // Two changed draws meet once, from the later one.
-            if d == c || (d > c && changed.binary_search(&d).is_ok()) {
-                continue;
-            }
-            // A recorded pair is within reach on its two in-plane axes at
-            // least ([`classify_pair`]), and so are the draws' boxes.
-            let (a, b) = (&boxes[c], &boxes[d]);
-            let axes = (0..3).filter(|&ax| near(a.0[ax], a.1[ax], b.0[ax], b.1[ax]));
-            if axes.count() < 2 {
-                continue;
-            }
-            for p in planes(c) {
-                let w = &world[p];
-                let axes = (0..3).filter(|&ax| near(w.lo[ax], w.hi[ax], b.0[ax], b.1[ax]));
-                if axes.count() < 2 {
-                    continue;
-                }
-                for q in planes(d) {
-                    let v = &world[q];
-                    if dot(w.n, v.n) < 0.9995 {
-                        continue;
-                    }
-                    let (i, j) = (p.min(q), p.max(q));
-                    if let Some(abutment) = classify_pair(world, draws, i, j)
-                        && let Some(key) = pair_key(&world[i], &world[j])
-                    {
-                        hits.push(PairHit {
-                            key,
-                            i: i as u32,
-                            j: j as u32,
-                            abutment,
-                        });
-                    }
-                }
+        is_changed[c] = true;
+        let end = first.get(c + 1).map_or(world.len(), |&e| e as usize);
+        let mut b = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
+        for w in &world[first[c] as usize..end] {
+            for ax in 0..3 {
+                b.0[ax] = b.0[ax].min(w.lo[ax]);
+                b.1[ax] = b.1[ax].max(w.hi[ax]);
             }
         }
+        boxes.push(b);
     }
-}
-
-/// The first bucket that holds both planes: the lowest normal key they share
-/// with their distance quanta along it at most 2 apart, at the higher
-/// quantum less 1 ([`PairSearch`]). `None` when no bucket does.
-fn pair_key(a: &WorldPlane, b: &WorldPlane) -> Option<u64> {
-    let mut of_b = [(0i32, 0i32, 0i32); 27];
-    let mut n = 0;
-    near_normals(b, |k| {
-        of_b[n] = k;
-        n += 1;
-    });
-    let mut best: Option<u64> = None;
-    near_normals(a, |k| {
-        if !of_b.contains(&k) {
-            return;
-        }
-        let (Some(da), Some(db)) = (key_distance(a, k), key_distance(b, k)) else {
-            return;
-        };
-        // The quanta as the packed key holds them.
-        const D_MASK: u64 = (1 << D_BITS) - 1;
-        let packed = |d| (bucket_key(k, d) & D_MASK) as i64;
-        let (da, db) = (packed(da), packed(db));
-        if (da - db).abs() <= 2 {
-            let normal = bucket_key(k, 0) & !D_MASK;
-            let key = normal | (da.max(db) - 1).clamp(0, D_MASK as i64) as u64;
-            best = Some(best.map_or(key, |b| b.min(key)));
-        }
-    });
-    best
+    // A recorded pair is within reach on its two in-plane axes at least
+    // ([`classify_pair`]).
+    let near = |w: &WorldPlane, (lo, hi): &([f32; 3], [f32; 3])| {
+        (0..3)
+            .filter(|&ax| w.lo[ax] - SLIDE_REACH < hi[ax] && lo[ax] - SLIDE_REACH < w.hi[ax])
+            .count()
+            >= 2
+    };
+    // In plane order, so the pairs found keep theirs.
+    let (at, some): (Vec<u32>, Vec<WorldPlane>) = (world.iter().enumerate())
+        .filter(|(_, w)| is_changed[w.draw] || boxes.iter().any(|b| near(w, b)))
+        .map(|(i, w)| (i as u32, *w))
+        .unzip();
+    hits.extend(
+        grouped_pair_hits(&some, draws, RANGE_ENTRIES)
+            .into_iter()
+            .filter(|h| is_changed[some[h.i as usize].draw] || is_changed[some[h.j as usize].draw])
+            .map(|h| PairHit {
+                i: at[h.i as usize],
+                j: at[h.j as usize],
+                ..h
+            }),
+    );
 }
 
 /// What a kept lift map counts against [`OFFSETS_MEMO`]'s budget.

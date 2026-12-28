@@ -34,6 +34,7 @@ use legaia_tmd::encode::{LEGAIA_OBJECT_SCALE, ModelGroup, ModelObject, ModelPrim
 
 use super::detail::VramPatch;
 use super::vram_alloc::{VramAlloc, cba_word};
+use crate::mesh_memo::{ContentKey, MeshMemo};
 
 use legaia_expansion_format::terrain::{FOAM_BANDS, FOAM_INDEX, foam_palette};
 
@@ -167,6 +168,84 @@ pub fn tile_meshes(
 /// One map tile's terrain mesh.
 pub type TileMesh = ([u16; 2], std::sync::Arc<[u8]>);
 
+/// The tile meshes of the last builds by what they are made from: an edit
+/// changes the terrain of a few tiles, and the others' meshes are kept.
+static TILES_MEMO: MeshMemo<Option<std::sync::Arc<[u8]>>> = MeshMemo::new(48 << 20);
+
+/// The key of what every tile's mesh reads besides its own quads.
+fn shared_key(
+    s: &TerrainSurface,
+    foam: Option<&FoamSheet>,
+    stp: &std::collections::BTreeMap<u16, u16>,
+    vram: Option<&psx_tim::Vram>,
+) -> [u8; 48] {
+    let words = format!(
+        "{:?}",
+        (s.field.res, s.field.step, s.detail, &s.water, foam, stp)
+    );
+    // The mesher asks the VRAM which cells were written, not what they hold
+    // (`Vram::prim_has_texture_data`).
+    let written = vram.map_or(&[][..], |v| v.written_bytes());
+    let mut key = [0; 48];
+    key.copy_from_slice(
+        ContentKey::of(&[words.as_bytes(), &[u8::from(vram.is_some())], written])
+            .to_hex()
+            .as_bytes(),
+    );
+    key
+}
+
+/// The key of what [`tile_mesh`] reads: the shared inputs, and per quad its
+/// place, corner heights and colours, and paint.
+fn tile_key(
+    shared: &[u8],
+    s: &TerrainSurface,
+    quads: &[(usize, usize)],
+    centre: [i32; 2],
+) -> ContentKey {
+    let f = &s.field;
+    let mut b = Vec::with_capacity(64 + quads.len() * 64);
+    b.extend_from_slice(shared);
+    for v in [f.origin[0] - centre[0], f.origin[1] - centre[1]] {
+        b.extend(v.to_le_bytes());
+    }
+    let cell = |b: &mut Vec<u8>, c: &AtlasCell, orient: u8| {
+        let AtlasCell { tpage, clut, tile } = *c;
+        let [lo, hi] = clut.to_le_bytes();
+        b.extend([tpage, lo, hi, tile, orient]);
+    };
+    let paint = |b: &mut Vec<u8>, pair: &[Option<QuadPaint>; 2]| {
+        for p in pair {
+            let Some(p) = p else {
+                b.push(0);
+                continue;
+            };
+            b.push(1 + u8::from(p.overlay.is_some()));
+            cell(b, &p.cell, p.orient);
+            if let Some((c, orient)) = &p.overlay {
+                cell(b, c, *orient);
+            }
+        }
+    };
+    for &(i, j) in quads {
+        b.extend((i as u32).to_le_bytes());
+        b.extend((j as u32).to_le_bytes());
+        for (a, c) in [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)] {
+            let at = c * f.cols + a;
+            b.extend(f.heights[at].to_le_bytes());
+            b.extend(s.colors[at]);
+        }
+        let at = j * (f.cols - 1) + i;
+        paint(&mut b, &s.paint[at]);
+        let fine = s.fine.get(&at);
+        b.extend((fine.map_or(u32::MAX, |v| v.len() as u32)).to_le_bytes());
+        for pair in fine.into_iter().flatten() {
+            paint(&mut b, pair);
+        }
+    }
+    ContentKey::of_bytes(&b)
+}
+
 /// [`tile_meshes`] of the tiles `tiles` counts, row-major.
 fn tile_meshes_in(
     def: &MapDef,
@@ -188,6 +267,10 @@ fn tile_meshes_in(
             buckets[r * grid.width + c].push((i, j));
         }
     }
+    let shared = shared_key(s, foam, stp, vram);
+    if tiles.start == 0 {
+        TILES_MEMO.begin_build();
+    }
     let mut out = Vec::new();
     for (k, quads) in buckets.iter().enumerate() {
         if quads.is_empty() || !tiles.contains(&k) {
@@ -195,8 +278,19 @@ fn tile_meshes_in(
         }
         let (c, r) = ((k % grid.width) as u16, (k / grid.width) as u16);
         let (cx, cz) = def.tile_centre(c, r);
-        if let Some(raw) = tile_mesh(s, quads, [cx, cz], foam, stp, vram)? {
-            out.push(([c, r], raw.into()));
+        let key = tile_key(&shared, s, quads, [cx, cz]);
+        let raw = match TILES_MEMO.get(&key) {
+            Some(raw) => (*raw).clone(),
+            None => {
+                let raw: Option<std::sync::Arc<[u8]>> =
+                    tile_mesh(s, quads, [cx, cz], foam, stp, vram)?.map(Into::into);
+                let bytes = raw.as_ref().map_or(0, |r| r.len()) + 64;
+                TILES_MEMO.put(key, std::sync::Arc::new(raw.clone()), bytes);
+                raw
+            }
+        };
+        if let Some(raw) = raw {
+            out.push(([c, r], raw));
         }
     }
     Ok(out)
