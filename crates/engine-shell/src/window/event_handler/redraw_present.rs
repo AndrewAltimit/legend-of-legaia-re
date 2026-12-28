@@ -2315,7 +2315,7 @@ impl PlayWindowApp {
                     w.battle_ctx.action_state,
                     u8::from(bh::battle_panels_visible(w)),
                     bh::battle_readout_bar_slot(w).map_or(-1, i64::from),
-                    bh::battle_multi_readout_rows(w).map_or(-1, |r| r.len() as i64),
+                    bh::battle_multi_readout_rows(w, false).map_or(-1, |r| r.len() as i64),
                     len(bh::battle_move_name(w)),
                     len(bh::battle_active_actor(w).map(|a| a.1)),
                     len(bh::battle_target_plaque(w).map(|a| a.0)),

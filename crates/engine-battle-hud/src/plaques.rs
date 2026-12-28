@@ -513,12 +513,43 @@ pub fn battle_move_name_module_pen(
     if !battle_move_name_is_module_line(world) {
         return None;
     }
+    if let Some((pen, _)) = nighto_kill_caption(world) {
+        return Some(pen);
+    }
     let actor = world.actors.get(world.battle_ctx.active_actor as usize)?;
     let entry = world.cast_module_for(actor.battle.params[0])?;
     Some(legaia_engine_cast::cast_module_camera::module_caption_pen(
         entry,
         world.casting.module_caption?,
     ))
+}
+
+/// Rows a module's own line stands under the `y = 0x96` its module prints
+/// it at: Nighto's attack name on the kill roll, `0` for every other line.
+pub fn battle_move_name_module_dy(world: &legaia_engine_core::world::World) -> i32 {
+    if !battle_move_name_is_module_line(world) {
+        return 0;
+    }
+    nighto_kill_caption(world).map_or(0, |(_, dy)| i32::from(dy))
+}
+
+/// The pen and row of Nighto's attack name when the cast rolled the instant
+/// death, resisted or not: the module word `0x801F8534` alone forks the line
+/// (`beq v0,zero` at `0x801F796C`).
+fn nighto_kill_caption(
+    world: &legaia_engine_core::world::World,
+) -> Option<(
+    legaia_engine_cast::cast_module_camera::ModuleCaptionPen,
+    i16,
+)> {
+    use legaia_engine_cast::cast_module_camera::{ModuleCaption, NIGHTO_KILL_CAPTION};
+    use legaia_engine_cast::seru_magic_ticks::NightoOutcome;
+    (world.casting.module_caption == Some(ModuleCaption::AttackName)
+        && matches!(
+            world.casting.module_nighto_outcome,
+            Some(NightoOutcome::Kill | NightoOutcome::KillResisted)
+        ))
+    .then_some(NIGHTO_KILL_CAPTION)
 }
 
 /// The full-width message bar's line (HUD element `0x5B`, placement record
@@ -1187,7 +1218,14 @@ pub fn battle_target_plaque(
 /// aim at one seat). A party-wide or single-target cast lists none, and neither
 /// does a monster's: only a party or creature attacker raises the flag
 /// (`0x801DE3DC..0x801DE428`).
-pub fn battle_multi_readout_rows(world: &legaia_engine_core::world::World) -> Option<Vec<u8>> {
+///
+/// `armed`: the running action has listed its row already. The seed counts the
+/// living monsters once (`0x801E6E70..0x801E6F90`), so a cast that fells some or
+/// all of them keeps the row it opened on.
+pub fn battle_multi_readout_rows(
+    world: &legaia_engine_core::world::World,
+    armed: bool,
+) -> Option<Vec<u8>> {
     use legaia_engine_battle::spells::SpellTarget;
     use legaia_engine_battle_vm::battle_action::ActionCategory;
     if battle_hud_phase(world) != BattleHudPhase::Action
@@ -1209,7 +1247,7 @@ pub fn battle_multi_readout_rows(world: &legaia_engine_core::world::World) -> Op
         .spell_catalog
         .get(id)
         .is_some_and(|d| d.target == SpellTarget::AllEnemies);
-    (forced || (all_enemies && living.len() > 1))
+    (forced || (all_enemies && (armed || living.len() > 1)))
         .then(|| living.into_iter().map(|s| s as u8).collect())
 }
 

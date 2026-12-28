@@ -1183,7 +1183,7 @@ pub fn battle_hud_draws_for(
         // A module's own line (`FUN_8003541C(.., 0x96, ..)`) puts its pen on
         // the row it is given, two rows under the label's.
         let y = if frame.move_name_module_line {
-            MOVE_NAME_Y + 2
+            MOVE_NAME_Y + 2 + frame.move_name_module_dy
         } else {
             MOVE_NAME_Y
         };

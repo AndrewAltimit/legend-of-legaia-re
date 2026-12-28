@@ -522,9 +522,11 @@ impl BattleHud {
             if let Some(row) = m.rows.iter_mut().find(|(s, _)| *s == popup.slot) {
                 row.1 += u32::from(popup.amount);
                 if !self.combo_held {
-                    m.open = true;
-                    m.closing = false;
-                    m.age = 0;
+                    // The flag the finisher raises for a row hit
+                    // (`0x801DE428`) is answered a pass on, as a single
+                    // target's is: `0x801E80B4..0x801E818C` spawns the
+                    // value and plate records at their seat A.
+                    self.pending_cast_open = Some(None);
                 }
             }
         } else if !popup.is_heal
@@ -589,7 +591,14 @@ impl BattleHud {
         let landed = *stamp.get_or_insert(frame);
         if frame > landed {
             self.pending_cast_open = None;
-            if let Some(c) = self.combo.as_mut().filter(|_| !self.combo_held) {
+            if self.combo_held {
+                return;
+            }
+            if let Some(m) = self.multi_readout.as_mut() {
+                m.open = m.rows.iter().any(|&(_, v)| v > 0);
+                m.closing = false;
+                m.age = 0;
+            } else if let Some(c) = self.combo.as_mut() {
                 c.hidden = false;
                 c.age = 0;
             }

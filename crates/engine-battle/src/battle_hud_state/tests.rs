@@ -808,6 +808,22 @@ fn a_row_cast_counts_into_the_value_window() {
     assert!(hud.multi_readout.is_none());
 }
 
+/// A row hit opens the value window on the battle frame after the one it
+/// landed on, at the start of its glide (`0x801E80B4..0x801E818C`).
+#[test]
+fn a_row_hit_opens_the_value_window_a_pass_on() {
+    let mut hud = BattleHud::new();
+    hud.arm_multi_readout(0, Some(vec![3, 4]));
+    hud.push_popup(DamagePopup::damage(3, 40));
+    hud.release_cast_open(7);
+    assert!(!hud.multi_readout.as_ref().unwrap().open);
+    hud.step_slides(Some(3));
+    hud.release_cast_open(8);
+    let m = hud.multi_readout.as_ref().unwrap();
+    assert!(m.open);
+    assert_eq!(m.age, 0);
+}
+
 /// The target-select pair: a new key spawns the incoming plaque at elapsed
 /// `0` with the old one going out; the same key keeps the glide running;
 /// the outgoing plaque is dropped once the sixteen-frame glide lands.

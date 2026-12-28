@@ -227,7 +227,7 @@ pub struct ModuleCamState {
     /// The host's answer to `FUN_8004E2F0(7, victim) == 0` - the creature in
     /// reach of the cast's victim. `None` where the host cannot answer.
     pub creature_in_range: Option<bool>,
-    /// `FUN_801DCEAC(9, ..)` over the live enemy row, as the host last
+    /// `FUN_801DCEAC(9, ..)` over the drawn enemy row, as the host last
     /// measured it: the negated centroid (a focus trio's `x` / `z`) and the
     /// extent. `None` with no live monster.
     pub row_aim: Option<legaia_engine_battle_vm::battle_target_group::GroupAim>,
@@ -771,6 +771,12 @@ pub enum ModuleCaptionPen {
     At(i16),
 }
 
+/// The attack-name line of PROT 0907's kill roll: centred on `0xA0`, and
+/// this many rows under the `y = 0x96` every other module line is printed at
+/// (`li v1,0xaa` at `0x801F79C0`, `li a3,0xa0` at `0x801F79CC`).
+pub const NIGHTO_KILL_CAPTION: (ModuleCaptionPen, i16) =
+    (ModuleCaptionPen::Centred(0xA0), 0xAA - 0x96);
+
 /// The pen of the caption PROT `prot_entry` prints as `caption`.
 ///
 /// Every module measures its spell-name line and subtracts the half-width
@@ -788,9 +794,7 @@ pub enum ModuleCaptionPen {
 /// PROT 0907's attack name at `0x6A` (`0x801F7980`). PROT 0907 draws the
 /// head string only when its init roll `rand() % 8` (`0x801F6B7C`, word
 /// `0x801F8534`) is non-zero; its zero arm draws the creature record name
-/// (the same text on the US disc) centred on `0xA0` at `y = 0xAA`
-/// (`0x801F799C..0x801F79E8`). The port does not model that roll and takes
-/// the seven-in-eight arm.
+/// (the same text on the US disc) at [`NIGHTO_KILL_CAPTION`]'s pen and row.
 pub fn module_caption_pen(prot_entry: u32, caption: ModuleCaption) -> ModuleCaptionPen {
     use ModuleCaptionPen::{At, Centred};
     match (caption, prot_entry) {
