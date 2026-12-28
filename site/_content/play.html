@@ -2418,6 +2418,15 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
 
   async function loadDisc(file) {
     statusEl.textContent = 'Loading the engine…';
+    /* A game on another disc (or this one without its patch) ends here: its
+     * view holds that disc's engine, and a scene entered later would run on it. */
+    if (view) {
+      supersedeStarts();
+      view.dispose();
+      view = window.__playView = null;
+      window.__playState = null;
+      prewarmedRenderer = null;
+    }
     /* Beside the read, for the start that follows it (`bootNewGameTitle`). */
     if (!view && !prewarmedRenderer && prewarmTitleEl.checked) {
       try { startRenderer(); } catch (e) { /* the entry reports it */ }
