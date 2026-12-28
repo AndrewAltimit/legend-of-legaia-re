@@ -1083,6 +1083,12 @@ and opens the map window. A film that starts from a state saved in the frame's p
   vsyncs.
 - `rand` writes retail's random seed before each tick.
 
+A run without `step` still takes one thing from the recording: how long a movie plays
+(`LEGAIA_SEAT_WALK_MOVIE`). The engine's own script starts the movie, and the load behind it is the
+engine's. The film runs no decoder, so without this the movie never ends, and the engine stays in the
+scene before it. `LEGAIA_DIAG_WALK_PARTS=1` writes `engine.parts.csv`: the program counter, wait and
+loop counters of every move-VM part on every tick, to compare with the part's node in a retail state.
+
 A mismatch that goes away is a frame-cost or a random-stream error. One that stays is in the script
 order, the camera or the actors. `--check` refuses a seated run.
 

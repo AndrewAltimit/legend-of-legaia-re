@@ -45,6 +45,11 @@ pub(super) struct WalkFilm {
     /// held to retail's vsync and then takes the hosts' hand-off, and the load
     /// behind it is held to retail's length.
     movie_ends: Vec<(usize, usize)>,
+    /// `LEGAIA_SEAT_WALK_MOVIE=<csv>`: how long the same recording's movies
+    /// run ([`movie_spans`]), for a film on the engine's own frames. No movie
+    /// plays in a film, so its length is retail's; the vsync it opens on and
+    /// the load behind it stay the engine's.
+    movie_spans: Vec<(usize, usize)>,
     /// `LEGAIA_SEAT_WALK_OPENS=<passes.csv>`: the vsyncs retail drew its
     /// passes on (`lib/probe/film_frames.lua`), each the one the next pass
     /// opened on: the step word alone does not say when a frame that ran
@@ -223,6 +228,19 @@ fn movie_ends(mode: &[u32]) -> Vec<(usize, usize)> {
         .collect()
 }
 
+/// The vsync each movie of a recording opens on (mode `0x1A`) and the vsyncs
+/// it runs for, by the `mode` column.
+fn movie_spans(mode: &[u32]) -> Vec<(usize, usize)> {
+    const MOVIE: u32 = 0x1A;
+    (1..mode.len())
+        .filter(|&i| mode[i - 1] != MOVIE && mode[i] == MOVIE)
+        .filter_map(|i| {
+            let len = mode[i..].iter().position(|&m| m != MOVIE)?;
+            Some((i + 1, len))
+        })
+        .collect()
+}
+
 /// The box-paging hand both sides of a film share: Cross goes down for
 /// [`PAGE_HOLD`] vsyncs once the pager's state word has stood for `after` on a
 /// state that waits for the pad. A press on a fixed grid turns a one-frame lag into a whole
@@ -386,6 +404,11 @@ impl WalkFilm {
                 )
             },
             movie_ends: movie_ends(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
+            movie_spans: if std::env::var_os("LEGAIA_SEAT_WALK_STEP").is_some() {
+                Vec::new()
+            } else {
+                movie_spans(&retail_column("LEGAIA_SEAT_WALK_MOVIE", "mode", 10))
+            },
             opens: retail_column("LEGAIA_SEAT_WALK_OPENS", "vsync", 10),
             arrivals: arrivals(&retail_column("LEGAIA_SEAT_WALK_STEP", "mode", 10)),
             costs: retail_column("LEGAIA_SEAT_WALK_STEP", "frame_cost", 10),
@@ -997,6 +1020,19 @@ impl WalkFilm {
             }
             _ => None,
         };
+        // `LEGAIA_DIAG_WALK_PARTS=1`: every live move-VM part as each tick
+        // leaves it (`engine.parts.csv`), against the actor list
+        // `_DAT_8007C350` of a state saved inside the film.
+        let mut parts = match std::env::var_os("LEGAIA_DIAG_WALK_PARTS") {
+            Some(_) => {
+                let mut p = self.out.clone();
+                p.set_extension("parts.csv");
+                let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
+                writeln!(w, "tick,record,pc,wait,loops,flags,finished")?;
+                Some(w)
+            }
+            None => None,
+        };
         session.host.world.open_sfx_ring_tap();
         // The field party HUD a play host ticks, seated on the state's own
         // countdown so its panel goes up on retail's vsync: the frame-cost
@@ -1115,6 +1151,17 @@ impl WalkFilm {
                     if *hold > 0 {
                         *hold = field.saturating_sub(t as usize + 1).max(1) as u16;
                     }
+                }
+                if let Some(from) = fmv_from
+                    && self
+                        .movie_spans
+                        .iter()
+                        .find(|&&(start, _)| start.abs_diff(from) < MOVIE_SLIP)
+                        .is_some_and(|&(_, len)| t as usize >= from + len)
+                {
+                    fmv_from = None;
+                    session.host.world.finish_cutscene();
+                    session.apply_pending_fmv_handoff();
                 }
                 if let Some(blip) = session.take_pause_menu_blip()
                     && menu_cues
@@ -1236,6 +1283,24 @@ impl WalkFilm {
                     v[2],
                     v[3]
                 )?;
+            }
+            if let Some(w) = parts.as_mut() {
+                for p in &session.host.world.ambient.fx {
+                    let st = &p.state;
+                    writeln!(
+                        w,
+                        "{t},{:#x},{:#x},{},{}/{}/{}/{},{:#x},{}",
+                        p.record_off,
+                        st.pc,
+                        st.wait_timer,
+                        st.field_88,
+                        st.field_8a,
+                        st.field_8c,
+                        st.field_8e,
+                        st.flags,
+                        u8::from(p.finished),
+                    )?;
+                }
             }
             if let Some(w) = cost.as_mut() {
                 let world = &session.host.world;
@@ -2576,6 +2641,8 @@ mod tests {
     fn a_recording_dates_its_movies_by_the_mode_word() {
         assert_eq!(super::movie_ends(&[3, 26, 26, 2, 2, 3, 26, 2]), [(4, 6)]);
         assert!(super::movie_ends(&[3, 3, 26, 26]).is_empty());
+        // The length alone, and none for a movie the recording ends inside.
+        assert_eq!(super::movie_spans(&[3, 26, 26, 2, 2, 3, 26]), [(2, 2)]);
     }
 
     #[test]

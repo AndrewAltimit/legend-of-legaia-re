@@ -283,6 +283,8 @@ def run_engine(a, film):
     # Retail's own frame step and random word, a vsync at a time: what stays off is not the pacing model's.
     env.update({f"LEGAIA_SEAT_WALK_{k.upper()}": str(Path(a.cache).resolve() / film["name"] / "walk_film.csv")
                 for k in a.seat})
+    # No movie plays in a film: how long one runs is the recording's, and when it opens is the engine's.
+    env["LEGAIA_SEAT_WALK_MOVIE"] = str(Path(a.cache).resolve() / film["name"] / "walk_film.csv")
     engine = os.environ.get("LEGAIA_ENGINE_BIN") or str(REPO / "target/release-test/legaia-engine")
     with open(out / "engine.log", "w") as log:
         subprocess.run(

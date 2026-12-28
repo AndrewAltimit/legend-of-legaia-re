@@ -90,6 +90,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_WALK_PARTS",
+        "additive": False,
+        "note": "walk films: writes every move-VM part's counters per tick to engine.parts.csv; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_WALK_PORT_LOADS",
         "additive": False,
         "note": "walk films: the port's instant loads in place of the seeded retail holds; draws nothing",
