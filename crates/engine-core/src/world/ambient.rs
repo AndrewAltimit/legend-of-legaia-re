@@ -1668,7 +1668,7 @@ impl World {
     ) -> legaia_engine_vm::sfx_emitter::EmitterListener {
         use legaia_engine_mode::mode::GameMode;
         legaia_engine_vm::sfx_emitter::EmitterListener {
-            focus_stored: (self.camera.focus_stored[0], self.camera.focus_stored[1]),
+            focus_stored: self.emitter_focus(),
             voice_volume: self.audio.levels.voice_volume,
             mono: self.toggles.retail_options.sound != 0,
             scale: (0x80, 0x80),
@@ -1687,6 +1687,24 @@ impl World {
             frame_step: i32::from(self.clock.frame_step.max(1)),
             speed: clut_cell_fx::SPEED_SCALAR as i32,
         }
+    }
+
+    /// The focus this pass's emitters measure against: the camera's stored
+    /// one, carried by the player's walk or a script's cut of this pass.
+    ///
+    /// Retail's player tick pins the focus (`FUN_801DB510`) and a script's op
+    /// `0x45` writes it on list `0`, ahead of the parts on list `1`. The
+    /// port's camera ticks behind the world, so its stored focus is the last
+    /// pass's, a step behind him ([`super::World::follow_focus_step`]).
+    // REF: FUN_801DB510, FUN_801DE084, FUN_80021DF4
+    fn emitter_focus(&self) -> (i32, i32) {
+        let cut = self.snapped_focus_step();
+        let walk = self.cutscene.element_focus_step;
+        let [x, z] = [0, 1].map(|i| {
+            let step = if cut[i] != 0 { cut[i] } else { walk[i] };
+            self.camera.focus_stored[i] + step
+        });
+        (x, z)
     }
 
     /// The live ambient parts that are `0x4000` sprite-arm nodes (move-VM

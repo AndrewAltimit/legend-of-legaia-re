@@ -1147,11 +1147,20 @@ impl World {
                 .any(|r| !vm.late_record_spawns.contains(r))
     }
 
-    /// The streams [`Self::walk_on_spawn_due`] or [`Self::record_spawn_due`]
-    /// held for the host's record: the scene host runs them behind it, and a
-    /// tick no host followed runs them at the head of the next.
+    /// The part walk [`Self::walk_on_spawn_due`] held and the streams it or
+    /// [`Self::record_spawn_due`] held for the host's record: the scene host
+    /// runs them behind it, and a tick no host followed runs them at the head
+    /// of the next.
+    ///
+    /// The new record's context is on list `0` and the parts on list `1`, so
+    /// a part its first slice seats takes its walk tick on the crossing's own
+    /// pass. `nilboa` stager record `13` plays cue `0x20D` and waits a random
+    /// time ahead of `0x20E`: retail runs that wait in `51` passes from the
+    /// crossing, one of them the crossing's.
     pub fn run_owed_field_npc_ambient(&mut self) {
         if std::mem::take(&mut self.npcs.ambient_owed) {
+            self.bank_part_walk_for_new_parts(true);
+            self.run_banked_ambient_part_ticks();
             self.tick_field_npc_ambient();
             self.tick_field_npc_heights();
         }

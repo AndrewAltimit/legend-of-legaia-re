@@ -137,6 +137,23 @@ fn the_camera_offset_ease_stands_still_in_a_battle() {
     assert_eq!(w.camera.offset_ease, 0x3C);
 }
 
+/// A walk-on record's first slice runs in the host's dispatch, behind the
+/// world tick, and its context stands on list `0`: the part walk the tick
+/// held for it covers a part that slice seats, once.
+#[test]
+fn a_part_a_walk_on_record_seats_takes_the_crossings_walk() {
+    let mut w = World::new();
+    w.npcs.ambient_owed = true;
+    w.ambient.walk_pass_unbanked = true;
+    let mut part = mist_sheet();
+    part.state.wait_timer = 0x40;
+    w.ambient.fx.push(part);
+    w.run_owed_field_npc_ambient();
+    let drain = i16::from(w.clock.frame_step.max(1)) * 8;
+    assert_eq!(w.ambient.fx[0].state.wait_timer, 0x40 - drain);
+    assert_eq!(w.ambient.pending_game_ticks, 0, "one walk a pass");
+}
+
 /// Retail walks the part list behind the list-`0` script contexts whether
 /// or not it held anything when the pass began, so a part a record context
 /// seats takes its walk tick on that pass (`FUN_80021B04` links it at list

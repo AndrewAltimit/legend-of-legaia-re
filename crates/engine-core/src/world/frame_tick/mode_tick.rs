@@ -1165,7 +1165,13 @@ impl World {
                 // parts they seat are ahead of the part walk.
                 self.step_owed_program_pass();
                 self.tick_pause_session();
-                self.bank_part_walk_for_new_parts(actor_tick_fired);
+                // On a walk-on crossing the part walk waits for the record's
+                // first slice, which the host runs behind this tick
+                // (`World::run_owed_field_npc_ambient`).
+                let parts_held = self.walk_on_spawn_due();
+                if !parts_held {
+                    self.bank_part_walk_for_new_parts(actor_tick_fired);
+                }
                 // A placement the system script engaged (`B1 <id> 08`) runs
                 // its interaction once the frame is free.
                 self.drain_placement_engagements();
@@ -1227,7 +1233,9 @@ impl World {
                     // retail's timers read `240` behind the pass at `583`,
                     // one step off the `256` the seat left.
                     // REF: FUN_80016444, FUN_8002519C, FUN_80021B04
-                    self.run_banked_ambient_part_ticks();
+                    if !parts_held {
+                        self.run_banked_ambient_part_ticks();
+                    }
                 }
                 // Placed-prop layer: advance the prop clips, step an
                 // in-flight prop record run (a door swing / cupboard search
@@ -1290,12 +1298,19 @@ impl World {
                 // ahead of the carriers above).
                 if actor_tick_fired && !intro_owns_walk {
                     // A crossing that spawns a walk-on record this frame
-                    // runs that record's first slice ahead of the streams
-                    // (`World::walk_on_spawn_due`): the streams wait for the
-                    // host's dispatch.
+                    // runs that record's first slice ahead of the parts and
+                    // the streams (`World::walk_on_spawn_due`), and a record
+                    // spawned on this pass runs ahead of the streams: they
+                    // wait for the host's dispatch.
                     if self.walk_on_spawn_due() || self.record_spawn_due() {
                         self.npcs.ambient_owed = true;
                     } else {
+                        if parts_held {
+                            // Something behind the hold took the crossing's
+                            // record off this pass.
+                            self.bank_part_walk_for_new_parts(true);
+                            self.run_banked_ambient_part_ticks();
+                        }
                         self.tick_field_npc_ambient();
                         // The same driver's height arm (`FUN_8003BC08`),
                         // after the tick moved anyone: the glide-class NPCs'
