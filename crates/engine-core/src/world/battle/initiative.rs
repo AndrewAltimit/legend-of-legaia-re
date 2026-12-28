@@ -25,6 +25,11 @@ pub struct ParkedTurn {
     /// The action end's pick (`0x50`) ran and is parked, even when it found
     /// no key left: `0x5A` must not draw again.
     picked_at_action_end: bool,
+    /// The retail seat (`0..7`) of a pick whose draw landed on a spent key,
+    /// until the next pick. Retail stores the draw in `ctx[+0x274]` whatever
+    /// the key holds (`0x801DAD60`), and the seek-ahead selector reads that
+    /// seat (`FUN_8004DA00`).
+    spent_seat: Option<u8>,
     /// The strike a capture's monster had decided, `(slot, target, swings)`:
     /// it stands in for that monster's next decision
     /// ([`World::seat_decided_strike`]).
@@ -229,6 +234,11 @@ impl World {
     /// The round start's parked pick, if it has not been dispatched yet.
     pub(in crate::world) fn parked_turn_pick(&self) -> Option<(u8, u16)> {
         self.parked_turn.pick
+    }
+
+    /// The seat the last pick drew off a spent key ([`ParkedTurn`]).
+    pub(in crate::world) fn spent_pick_seat(&self) -> Option<u8> {
+        self.parked_turn.spent_seat
     }
 
     /// Drop the parked pick and its decided action, so the next dispatch
@@ -757,6 +767,7 @@ impl World {
     /// PORT: FUN_801DABA4
     pub(in crate::world) fn next_combatant_by_initiative(&mut self) -> Option<u8> {
         use legaia_engine_battle_loop::round_flow::PendingPartyAction;
+        self.parked_turn.spent_seat = None;
         // The dead-slot sweep.
         for i in 0..BATTLE_SLOTS {
             let Some(a) = self.actors.get_mut(i) else {
@@ -820,7 +831,11 @@ impl World {
                     .map_or(0, |a| a.battle.init_key)
             })
             .collect();
-        let seat = initiative_tie_pick(|i| keys[i], || self.next_rand())?;
+        let seat = initiative_tie_pick(|i| keys[i], || self.next_rand());
+        if keys[usize::from(seat)] == 0 {
+            self.parked_turn.spent_seat = Some(seat);
+            return None;
+        }
         let pick = seats.engine(seat)?;
         if let Some(a) = self.actors.get_mut(pick as usize) {
             a.battle.init_key = 0; // consume this turn
@@ -859,7 +874,9 @@ const PICK_SEATS: usize = 7;
 ///   seat (the Speed-overflow glitch). The engine returns `None` there and
 ///   ends the round on it - see `docs/reference/glitches/items-and-equipment.md`
 ///   for where the two part.
-fn initiative_tie_pick(key: impl Fn(usize) -> u16, mut rand: impl FnMut() -> u32) -> Option<u8> {
+///
+/// Returns the drawn seat; a spent one (key `0`) is the round's end.
+fn initiative_tie_pick(key: impl Fn(usize) -> u16, mut rand: impl FnMut() -> u32) -> u8 {
     let mut best = key(0);
     let mut list = [0u8; PICK_SEATS + 1];
     let mut count = 0usize;
@@ -875,8 +892,7 @@ fn initiative_tie_pick(key: impl Fn(usize) -> u16, mut rand: impl FnMut() -> u32
             list[count] = s as u8;
         }
     }
-    let pick = list[rand() as usize % (count + 1)];
-    (key(usize::from(pick)) != 0).then_some(pick)
+    list[rand() as usize % (count + 1)]
 }
 
 #[cfg(test)]
@@ -892,7 +908,7 @@ mod tie_pick_tests {
         // Seats 2 and 5 tie at 9: the list is [2, 2, 5] and the draw is mod 3.
         let k = [1, 3, 9, 0, 4, 9];
         let picks: Vec<u8> = (0..3)
-            .map(|r| initiative_tie_pick(keys(&k), || r).unwrap())
+            .map(|r| initiative_tie_pick(keys(&k), || r))
             .collect();
         assert_eq!(picks, [2, 2, 5]);
     }
@@ -901,7 +917,7 @@ mod tie_pick_tests {
     fn a_maximum_held_by_seat_zero_draws_evenly() {
         let k = [9, 3, 9];
         let picks: Vec<u8> = (0..2)
-            .map(|r| initiative_tie_pick(keys(&k), || r).unwrap())
+            .map(|r| initiative_tie_pick(keys(&k), || r))
             .collect();
         assert_eq!(picks, [0, 2]);
     }
@@ -914,7 +930,7 @@ mod tie_pick_tests {
                 draws += 1;
                 3
             }),
-            None
+            3
         );
         assert_eq!(draws, 1, "retail draws before it learns every key is spent");
     }
@@ -1008,9 +1024,9 @@ mod tie_pick_tests {
         // Seat 1's 0x9000 becomes the maximum, matches nothing (sign-extended
         // against its own zero-extension), and seat 2's 5 beats it.
         let k = [3, 0x9000, 5];
-        assert_eq!(initiative_tie_pick(keys(&k), || 0), Some(2));
+        assert_eq!(initiative_tie_pick(keys(&k), || 0), 2);
         // Held by seat 0, it loses to the first seat walked.
         let k = [0x9000, 1, 0];
-        assert_eq!(initiative_tie_pick(keys(&k), || 0), Some(1));
+        assert_eq!(initiative_tie_pick(keys(&k), || 0), 1);
     }
 }

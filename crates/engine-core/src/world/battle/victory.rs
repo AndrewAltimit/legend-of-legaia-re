@@ -121,7 +121,14 @@ impl World {
         // take the seeks' time ([`victory_load_window`]).
         let seeking = self.toggles.battle_cd_timing
             != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
-        let (load, stream) = victory_load_window(seeking);
+        // How long the first takes depends on where the selector left the head.
+        let (load, stream) = if seeking {
+            let char_id = self.victory_seat_char(self.victory_pose_seat(cause));
+            let head = self.voice_seek_head_at_victory(victory_stream_end_lba(char_id));
+            victory_load_window_from(head, char_id)
+        } else {
+            victory_load_window(false)
+        };
         let phase = match cause {
             BattleEndCause::MonsterWipe => VictoryPhase::Loading { frames_left: load },
             BattleEndCause::PartyWipe => VictoryPhase::Results { hold: 0 },

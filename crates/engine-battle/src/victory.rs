@@ -60,6 +60,48 @@ pub fn victory_load_window(seeking: bool) -> (u16, u16) {
     }
 }
 
+/// Sectors of the win-pose archive the end signal's request streams: one
+/// `readef.DAT` slot (`FUN_80055B4C(char * 3 - 1)`, `0x801E678C`).
+const VICTORY_STREAM_SECTORS: u32 = 33;
+
+/// First sector of the `readef.DAT` slot that holds 1-based character
+/// `char_id`'s win poses.
+pub fn victory_stream_lba(char_id: u8) -> u32 {
+    legaia_engine_battle_vm::battle_cd_drive::READEF_LBA
+        + (u32::from(char_id.max(1)) * 3 - 1) * VICTORY_STREAM_SECTORS
+}
+
+/// Where a read of [`victory_stream_lba`]'s slot leaves the head.
+pub fn victory_stream_end_lba(char_id: u8) -> u32 {
+    victory_stream_lba(char_id) + VICTORY_STREAM_SECTORS
+}
+
+/// [`victory_load_window`] on a drive that takes time to seek, with the head
+/// at `head` as the end signal goes up and the pose of 1-based character
+/// `char_id` to stream.
+///
+/// [`VICTORY_STREAM_FRAMES_SEEKING`] was read off fights whose selector had
+/// already sent the head to a voice file. Where it sent it nowhere, the head
+/// still stands behind the `0x51` band's read of the same slot and the
+/// request's read opens on no long seek: `minigame_muscle_dome` and
+/// `overworld_battle_bg_angle_a` start the pose's voice read `26` and `25`
+/// vsyncs past the signal, where a head on a voice file starts it `46` past
+/// (`frame-cost-film.py`, Mednafen). The window moves by the read law's own
+/// difference between the two heads.
+///
+/// PORT: FUN_8004E568 (the `ctx[+0x26B]` wait at `0x8004E5C0..0x8004E638`)
+pub fn victory_load_window_from(head: u32, char_id: u8) -> (u16, u16) {
+    use legaia_engine_battle_vm::battle_cd_drive as cd;
+    let slot = victory_stream_lba(char_id);
+    let read = |from| cd::seeking_read_vsyncs_milli(from, slot, VICTORY_STREAM_SECTORS);
+    let saved = read(cd::XA_FILE_LBA[0]).saturating_sub(read(head));
+    let saved = ((saved + 500) / 1000) as u16;
+    (
+        VICTORY_LOAD_FRAMES_SEEKING.saturating_sub(saved),
+        VICTORY_STREAM_FRAMES_SEEKING.saturating_sub(saved),
+    )
+}
+
 /// Vsyncs from the pass that runs phase 0 (the pose pick) to the results
 /// frame: the two CD waits the pick starts, the hero's `monster.snd` clip
 /// (`0x8004ECE4`, waited out at `0x8004ED4C`) and PROT 0889 (`0x8004ED98`,
@@ -568,6 +610,19 @@ mod tests {
             );
             assert_eq!(r, results, "{sectors} sectors at {step}");
         }
+    }
+
+    /// A head left behind the round's last side-band read saves the request
+    /// its long seek; one on a voice file does not, whichever file it is.
+    #[test]
+    fn the_win_pose_read_is_short_from_the_side_band() {
+        use legaia_engine_battle_vm::battle_cd_drive::XA_FILE_LBA;
+        let (load, stream) = victory_load_window(true);
+        assert_eq!(victory_load_window_from(XA_FILE_LBA[1], 1), (load, stream));
+        assert_eq!(
+            victory_load_window_from(victory_stream_end_lba(1), 1),
+            (load - 18, stream - 18)
+        );
     }
 
     #[test]
