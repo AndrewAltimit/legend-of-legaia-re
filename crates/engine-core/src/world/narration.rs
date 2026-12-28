@@ -1525,11 +1525,15 @@ impl World {
     fn with_slice_behind_the_tick(&mut self, slice: impl FnOnce(&mut Self)) {
         self.npcs.owed_frame_ticks = Some(Default::default());
         self.props.late_slice = true;
+        let morphs = self.morph_words();
         slice(self);
         self.props.late_slice = false;
         self.tick_late_started_props();
         let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
         let grid = self.clock.script_frame_delta();
+        if grid > 0 {
+            self.step_morphs_behind_slice(&morphs, grid.min(u16::from(u8::MAX)) as u8);
+        }
         if grid > 0 && self.field_npc_clips_advance() {
             for slot in owed {
                 self.tick_npc_clip_slot(slot, grid);

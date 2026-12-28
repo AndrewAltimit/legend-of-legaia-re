@@ -460,6 +460,10 @@ pub struct FieldNpcState {
     /// slots whose clip the slice bound, each still owing the frame's own
     /// tick.
     pub(crate) owed_frame_ticks: Option<std::collections::BTreeSet<u8>>,
+    /// Each morph as its last envelope step found it; an arm drops its entry
+    /// ([`crate::world::World::step_morphs_behind_slice`]).
+    pub(crate) morphs_before_step:
+        std::collections::BTreeMap<crate::world::MorphOwner, crate::world::npc_morph::MorphStep>,
     /// The tiles whose kind-1 crossing spawns a record (the first record on
     /// the tile has a non-zero gate), seated by the scene host each tick
     /// ahead of the world's; empty on a bare world.
@@ -624,6 +628,7 @@ impl FieldNpcState {
             phase_draws: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
             owed_frame_ticks: None,
+            morphs_before_step: std::collections::BTreeMap::new(),
             walk_on_spawn_tiles: Vec::new(),
             walk_on_last_tile: None,
             ambient_owed: false,
