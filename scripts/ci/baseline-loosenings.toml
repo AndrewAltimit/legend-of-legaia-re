@@ -4046,3 +4046,10 @@ reason = "A picked attacker already in reach stands still over the pre-action wa
 changes = [
   ["states/battle_taiku_approach_m112_06_displayed/camera", 0.997, 0.995],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A clip staged on the pass a loop ends starts on that pass, as retail's natural end commits it under any stage bit (0x80047B48..0x80047B58). The port plays this fight from its start on its own rolls to a matching moment, and now meets it at vsync 5564 in place of 5306, on another course."
+changes = [
+  ["states/battle_taiku_approach_m127_0605_displayed/camera", 0.993, 0.991],
+]

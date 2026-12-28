@@ -316,7 +316,6 @@ impl World {
             self.battle.frame_cpu_cost = 0;
             self.battle.waited_table_words = 0;
             self.effect_walk_noted = None;
-            self.battle.seeded_seat = None;
             self.battle.frame_cost_step = DEFAULT_BATTLE_FRAME_STEP;
             // The sweep's first step is the entry's to price
             // (`World::seat_opening_first_step`).

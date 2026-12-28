@@ -1676,11 +1676,6 @@ pub struct BattleState {
     /// next actor in state `0x00`. The gate frames the finished seat once more
     /// (`0x801E6428..0x801E6470`) before it stores `0x0A`.
     pub turn_gate_seat: Option<u8>,
-    /// The seat the last seed `0x0C` put in `ctx[+0x13]` (`0x801E2C5C`): the
-    /// byte keeps the finished actor through the next turn's wait states,
-    /// where the port's `active_actor` already names the next one. `None`
-    /// before a fight's first action.
-    pub seeded_seat: Option<u8>,
     /// The framing depth `ctx[+0x6D0]` as that pass found it. A state arm
     /// that stores the word after its own framing call frames on this one
     /// (the Spirit / Item band's exit, `battle_cam_inputs::framing_depth`).
@@ -1693,7 +1688,8 @@ pub struct BattleState {
     /// run. The turn's seed `0x0C` stores the picked seat there
     /// (`0x801E2C50..0x801E2C5C`), so over the states ahead of it the word
     /// still names the seat that acted last, where the port's
-    /// `BattleActionCtx::active_actor` has moved on at the pick.
+    /// `BattleActionCtx::active_actor` has moved on at the pick. `None`
+    /// before a fight's first action.
     ///
     /// REF: FUN_801E295C
     pub seeded_seat: Option<u8>,
@@ -2762,7 +2758,6 @@ impl BattleState {
             sm_pressed: 0,
             sm_ran_state: None,
             turn_gate_seat: None,
-            seeded_seat: None,
             sm_ran_frame_height: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
