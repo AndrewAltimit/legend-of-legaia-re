@@ -50,9 +50,7 @@ struct Look {
 
 fn look(v: &OcclusionView<'_>) -> Option<Look> {
     let gate = v.gate();
-    let set = v
-        .occluders
-        .occluding_draws_where(v.eye, v.centre, |d| gate.drawn(d))?;
+    let set = gate.hiding_draws(v.occluders, v.eye, v.centre)?;
     let inv = glam::Mat4::from_cols_array(&v.view_proj).inverse();
     let px = |p: [f32; 3]| {
         let c = project(&v.view_proj, p);
@@ -234,4 +232,46 @@ fn the_fade_shows_the_player_and_keeps_the_ground() {
         );
     }
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
+
+/// The path down to the tree where the rim hides all but the hips and the
+/// slope hides those: the fade opens there as it does a step further on.
+#[test]
+fn the_sunken_path_never_swallows_the_player() {
+    let Ok(disc) = std::env::var("LEGAIA_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let mut w = open(&disc, "town01");
+    assert!(w.session_mut().host.debug_seat_standing(3166, 3204));
+    for _ in 0..60 {
+        w.display_frame(0, 1);
+    }
+    let v = w.occlusion_view(W / H).expect("a player on foot");
+    let gate = v.gate();
+    // The window's own camera offset on the way down, a little nearer than it
+    // rests: the ray to the hips passes under the lip.
+    let k = 0.94;
+    let (mut ground, mut shown) = (0, Vec::new());
+    for z in (3182..3250).step_by(4) {
+        for x in (3080..3290).step_by(6) {
+            let y = v.world().sample_field_floor_height(x, z) as f32
+                - legaia_engine_scene::field_occlusion::HALF_CHAR_HEIGHT;
+            let c = [x as f32, y, z as f32];
+            let eye = [c[0] + 156.5 * k, c[1] - 1629.3 * k, c[2] - 1886.9 * k];
+            let hits = v.occluders.sample_hits(eye, c);
+            if hits == [true, true, false, true, true] {
+                ground += 1;
+                if gate.hiding_draws(v.occluders, eye, c).is_none() {
+                    shown.push((x, z));
+                }
+            }
+        }
+    }
+    eprintln!(
+        "[ran] {ground} seats behind the slope, {} left closed",
+        shown.len()
+    );
+    assert!(ground > 40);
+    assert!(shown.is_empty(), "{shown:?}");
 }

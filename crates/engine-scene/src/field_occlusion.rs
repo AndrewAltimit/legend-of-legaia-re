@@ -724,7 +724,35 @@ impl FieldOccluders {
         centre: [f32; 3],
         drawn: impl Fn(&OccluderDraw) -> bool,
     ) -> Option<FadeDraws> {
-        if !self.fully_occluded_where(eye, centre, &drawn) {
+        self.occluding_draws_over_ground(eye, centre, drawn, |_, _| false)
+    }
+
+    /// [`Self::occluding_draws_where`] with the walk ground, which is in no
+    /// draw list here: `ground_hides(eye, point)` says whether the floor
+    /// stands over that segment. It is asked for the hips alone, and only once
+    /// the draws hide the rest of the body: a character on a path sunk behind a
+    /// lip shows nothing when the lip hides the head and the slope under it
+    /// hides the legs. The ground itself never dissolves.
+    pub fn occluding_draws_over_ground(
+        &self,
+        eye: [f32; 3],
+        centre: [f32; 3],
+        drawn: impl Fn(&OccluderDraw) -> bool,
+        ground_hides: impl Fn([f32; 3], [f32; 3]) -> bool,
+    ) -> Option<FadeDraws> {
+        const HIPS: usize = 2;
+        let hidden = !self.is_empty()
+            && Self::sample_points(eye, centre)
+                .iter()
+                .enumerate()
+                // The hips last: the ground is the dearer question.
+                .filter(|&(i, _)| i != HIPS)
+                .all(|(_, p)| self.segment_blocked_where(eye, *p, &drawn))
+            && {
+                let hips = Self::sample_points(eye, centre)[HIPS];
+                self.segment_blocked_where(eye, hips, &drawn) || ground_hides(eye, hips)
+            };
+        if !hidden {
             return None;
         }
         let mut out = FadeDraws::default();

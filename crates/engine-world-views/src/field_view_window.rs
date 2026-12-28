@@ -690,6 +690,24 @@ impl<'a> OccluderGate<'a> {
         }
     }
 
+    /// The draws that hide the player from `eye` when nothing of them shows,
+    /// the walk ground counted in
+    /// ([`legaia_engine_scene::field_occlusion::FieldOccluders::occluding_draws_over_ground`]).
+    /// The one question both play hosts arm the camera-occlusion fade with.
+    pub fn hiding_draws(
+        &self,
+        occluders: &legaia_engine_scene::field_occlusion::FieldOccluders,
+        eye: [f32; 3],
+        centre: [f32; 3],
+    ) -> Option<legaia_engine_scene::field_occlusion::FadeDraws> {
+        occluders.occluding_draws_over_ground(
+            eye,
+            centre,
+            |d| self.drawn(d),
+            |eye, point| floor_stands_over(self.world, eye, point),
+        )
+    }
+
     /// Whether occluder source `d` is drawn this frame.
     pub fn drawn(&self, d: &legaia_engine_scene::field_occlusion::OccluderDraw) -> bool {
         if d.list == legaia_engine_scene::field_occlusion::OCCLUDER_LIST_PLACEMENTS {
@@ -710,6 +728,36 @@ impl<'a> OccluderGate<'a> {
             legaia_engine_scene::field_view_window::terrain_draw_visible(self.cells, d.key)
         }
     }
+}
+
+/// Whether the walk floor stands over the segment `eye` to `point` (retail
+/// Y-down) by more than a step's rounding anywhere short of the point's own
+/// surroundings, whose floor the character stands on.
+fn floor_stands_over(world: &World, eye: [f32; 3], point: [f32; 3]) -> bool {
+    /// World units the floor has to rise over the ray.
+    const CLEAR: f32 = 8.0;
+    /// Ground distance from the point that is still the character's own floor.
+    const OWN_FLOOR: f32 = 24.0;
+    /// Ground distance back from the point the ray is followed: past it the
+    /// lens is higher than any floor beside a sunken path.
+    const REACH: f32 = 512.0;
+    const STEP: f32 = 16.0;
+    let d = [eye[0] - point[0], eye[1] - point[1], eye[2] - point[2]];
+    let flat = d[0].hypot(d[2]);
+    if flat <= OWN_FLOOR {
+        return false;
+    }
+    let mut at = OWN_FLOOR;
+    while at < flat.min(REACH) {
+        let t = at / flat;
+        let (x, z) = (point[0] + d[0] * t, point[2] + d[2] * t);
+        let floor = world.sample_field_floor_height(x as i32, z as i32) as f32;
+        if floor + CLEAR < point[1] + d[1] * t {
+            return true;
+        }
+        at += STEP;
+    }
+    false
 }
 
 /// The field-NPC gate a host applies per draw while the visible-tile crop is

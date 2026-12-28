@@ -1029,8 +1029,7 @@ impl PlayWindowApp {
                     // The gate and the draws that hide the player in one:
                     // only those may dissolve (`FadeDraws`, tested per draw
                     // in `push_field_env`).
-                    self.field_occluders
-                        .occluding_draws_where(eye.to_array(), centre, |d| gate.drawn(d))
+                    gate.hiding_draws(&self.field_occluders, eye.to_array(), centre)
                 });
             let staged = self.occl_fade.borrow_mut().step(verdict);
             if let Some(s) = staged {
