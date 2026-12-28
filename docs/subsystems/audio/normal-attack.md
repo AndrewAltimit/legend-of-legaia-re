@@ -43,6 +43,13 @@ ordinary swings measured
 ([battle-action.md](../battle-action/melee-sound.md#the-sound-a-melee-swing-makes-and-which-half-of-it-the-port-has)).
 The clip is listed in the [one-shot cue census](voice-clips.md#one-shot-cue-census-fun_8003d53c).
 
+The grunt keeps the drive word up for longer than it sounds. On two Mednafen recordings the word
+stays set for `79` vsyncs: the seek to the clip, Vahn's `0x26` vsyncs of sound, and the pause behind
+it. The side-band applier restarts its read while the word is up (`0x801F12D0..0x801F1300`), so the
+next seat's side band arrives late. State `0x51` behind a grunt lasts `134` and `138` vsyncs, against
+`82` with no clip. The port counts the same span on a console's timing
+(`World::hold_seeking_drive_word`). Grade `disassembly` for the restart, `capture` for the lengths.
+
 ## Cue `0x10C`
 
 The second call is the cue router, with the **target's** index as `cat` (`s4`, the attacker's

@@ -140,6 +140,15 @@ recordings send `CdlSetloc` `28_000` cycles into the second frame that leaves `0
 takes time to seek keeps the mean. Grade `capture` for the levels, `disassembly` for the walk. The
 levels are in the [case notes](frame-cost-case-notes.md#side-band-sectors).
 
+A summon reads a third slot, and a fourth where its base slot byte `ctx[+0x277]` is `0xCB` or above
+([side-band token](../cast-module/cast-voice.md#the-side-band-token)). With such a base, the pass
+whose applier takes the third slot in (`FUN_801F12D0` stage `6`) sets the transparency bits of a raw palette row, sends two
+`LoadImage` calls and copies `0x2188` words of the part pool out of the streaming buffer
+(`0x801F1754..0x801F1774`). It costs `146_050` cycles, `68` hblanks, on PCSX-Redux's timing and
+`112_610` on a console's (`grounded_cost::RAW_SLOT_COPY_CYCLES`), read by running the routine on the
+RAM of four summon states. The applier's other stages cost under a fifth of a hblank. Grade
+`disassembly` for the work, `capture` for the cycles.
+
 <a id="a-blanks-score-calc"></a>
 ### Score calc
 
@@ -279,8 +288,11 @@ Interrupt handlers are not stretched. The kernel runs a handler with the other i
 the CD's answer waits until it returns and no poll takes time from it. Each vertical blank the frame
 reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`, with
 [the score's calc](#score-calc) of that blank. A full party's frame under a clip reaches ten or
-eleven. The frame's own interrupts add their time once. A frame that ends ahead of its first blank
-pays for none.
+eleven. A frame that ends ahead of its first blank pays for none.
+
+The frame's DMA interrupts add their time once, at its start: on a `--cd-trace` recording of Maximum
+Blow they fall `1.3` to `31.5` hblanks in. A shout's read that opens part way into the frame
+therefore finds less of the work done, and more of it runs under the polls.
 
 The share depends on the PCSX-Redux core that made the recording. A film that needs a breakpoint runs
 on the interpreter: the party arts, the strikes, the party's strings and every `--cd-trace`. The
@@ -296,7 +308,7 @@ others run on the recompiler: the Seru casts, the summons, the items and most en
   `1480` or `1680`. A poll therefore comes round every `5316` cycles on average, on all five
   recordings read. The untraced films agree: over `1488` polled frames of `77` films, `.689` puts as
   many a vsync long as short.
-- **Recompiler.** It takes no breakpoint, so no frame's length is on record. `.684` puts as many
+- **Recompiler.** It takes no breakpoint, so the share is read from the vsyncs each frame spans. `.684` puts as many
   frames a vsync long as short. The kinds of film agree within `.002`: `.684` on the summons and on
   the Seru casts, `.683` on the enemy casts and `.682` on the items. The seven enemy casts recorded
   on the interpreter give `.689`, so the core decides the share and not the action. Which of the recompiler's own rules makes its polls cheaper is not traced.
@@ -310,6 +322,12 @@ and not the film's pace.
 The port takes the interpreter's share unless the replay names the other core
 (`grounded_cost::clip_poll_share_milli`, `LEGAIA_SEAT_RECOMPILER`), which `cast-sequence.py` reads
 from the recording's own log.
+
+The game keeps each frame's unclamped length in `gp+0x3A8`, on both cores. `cast-sequence.py
+--gpu-cost` writes it to the `cpu` column of `gpu.csv`. Over `5760` passes of seven Seru casts on the
+recompiler, half of the port's lengths are within `1%` of the recording's and three quarters within
+`2%`. Retail does not repeat itself exactly either. Two more recordings of Seru cast `0x8B` differ
+from its film by `1.9` vsyncs on average, and two of `0x9D` by `1.2`.
 
 What is left is the blanks' own spread. One that lands inside a poll's handler skips the kernel's
 pad exchange and lasts about `4` hblanks in place of `11.6`. A polled frame whose length stands
