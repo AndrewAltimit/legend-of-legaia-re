@@ -693,6 +693,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "npc-idle",
+            "retail",
+            f"python3 scripts/ci/npc-idle.py --check --jobs {a.jobs} --out \"{drop('npc-idle')}\"",
+            env=engine_env,
+            cpu=a.jobs,
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:npc-idle|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "npc-casts",
             "retail",
             f"python3 scripts/ci/npc-casts.py --check --jobs {a.jobs} --out \"{drop('npc-casts')}\"",

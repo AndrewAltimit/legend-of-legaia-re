@@ -107,6 +107,11 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("talks/*/close", "down"),
         ("talks/*", "skip"),
     ],
+    # People over 45 idle seconds: the vsyncs a placement is off retail's fall.
+    "scripts/ci/npc-idle-baseline.json": [
+        ("people/*/off", "down"),
+        ("people/*", "skip"),
+    ],
     # An NPC cast: the placement parts that differ from retail's fall.
     "scripts/ci/npc-casts-baseline.json": [
         ("casts/*/parts", "down"),
