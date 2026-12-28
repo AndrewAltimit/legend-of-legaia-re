@@ -98,7 +98,7 @@ retail's. One binary gives a film the same score on every run. The margin allows
 polygon's rounding. A film run on other words or steps than its baseline's fails.
 
 `film-strict.py --gate --out DIR` is the full gate's step. It films the Seru, enemy, arts, strike,
-item and reaction sets (`GATE_SETS`) forced, on retail's steps, from the recordings on the machine, and holds them to
+item, reaction and situations sets (`GATE_SETS`) forced, on retail's steps, from the recordings on the machine, and holds them to
 `scripts/ci/film-strict-baseline.json`, whose falls need a
 [ledger entry](../ratchet-integrity.md#a-baseline-may-not-loosen-silently) as any baseline's do. It
 keeps each film's report and `moments.png` and deletes its frames. `--propose JSON` writes the run
