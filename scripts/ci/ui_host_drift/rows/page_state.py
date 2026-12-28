@@ -160,11 +160,20 @@ PAGE_STATE_RULES = [
         "what": "the scene blend pass orders overlapping meshes' semi prims as one list",
         "path": REPO / "site/js/webgl-tmd-assembled-scene.js",
         "kind": "contains",
-        "source": "const n = this._orderSemiGroup(group, vp);",
+        "source": "const { ids, n } = this._semiEntries(group, vp);",
         "why": "the window keys every semi prim of every draw into one list and "
         "blends it far to near; mesh by mesh, a subtractive prim of one mesh and "
         "an additive prim of another over the same pixels landed in the page's "
         "placement order, whichever was nearer",
+    },
+    {
+        "what": "a frame the pooled key sort does not take orders its blends by the compare",
+        "path": REPO / "site/js/webgl-tmd-blend-pool.js",
+        "kind": "contains",
+        "source": "at = this._orderSemiGroup(group, vp);",
+        "why": "the pool's digit sort holds whole depth keys up to its range; a "
+        "PSX-mode frame's link keys and any key past the range need the full "
+        "order, and without the fall-back those prims would draw unordered",
     },
     {
         "what": "the scene blend pass orders average-mode prims among themselves",

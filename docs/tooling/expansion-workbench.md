@@ -1052,6 +1052,17 @@ A moved prop, NPC, spawn or lamp does not rebuild. An animated prop's model is
 composed by the engine each frame, so its move goes to the engine's placement
 too (`expansion_move_prop_draw`).
 
+The sample pack's largest maps in the browser, hardware GPU, on a loaded
+machine (the `--fast` bundle; medians of three runs):
+
+| Step, to the picture showing it | Thornwood | Village | Grotto | Beach |
+|---|---|---|---|---|
+| Open from another map | 6.3 s | 3.2 s | 3.6 s | 3.2 s |
+| Longest single stretch the opening holds the page | 0.4 s | 0.3 s | 0.3 s | 0.2 s |
+| Drop a dragged prop | 0.2 s | 0.3 s | 0.3 s | 0.2 s |
+| Repaint a tile | 2.8 s | 2.2 s | 2.4 s | 1.9 s |
+| Display gap while orbiting | 26 ms | 31 ms | 46 ms | 22 ms |
+
 **What a frame draws.** The standing placements' blended prims share one vertex
 buffer (`webgl-tmd-blend-pool.js`) and one sorted index list, so the frame draws
 them in runs of one blend mode instead of one call for each prim and placement.
