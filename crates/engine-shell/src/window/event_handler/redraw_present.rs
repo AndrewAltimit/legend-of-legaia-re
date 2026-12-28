@@ -1289,6 +1289,14 @@ impl PlayWindowApp {
         if rec.gate.is_none() && at_arm && (self.capture_gate_met() || from_tick || in_seek_wait) {
             rec.gate = Some(tick);
             end_film_mark(4, tick);
+            // A state recorded from a tick has no gate for the frame's own
+            // seats to read (`ScreenshotCapture::recorded_seek_over`).
+            if self.session.host.world.toggles.battle_cd_timing
+                != legaia_engine_core::world::CdTiming::PcsxRedux
+                && let Some(sc) = &self.screenshot
+            {
+                sc.recorded_seek_over.set(true);
+            }
             // A frame held inside a blocking seek has outrun its step, and the
             // replay's own hold is what places it.
             if rec.phase >= u64::from(self.session.host.world.battle.frame_clock.step) {
