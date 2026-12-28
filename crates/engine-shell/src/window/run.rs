@@ -751,6 +751,8 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     apply_debug_cheats(&mut session, &debug_seeds);
     if let Some(spec) = battle {
         arm_launch_battle(&mut session, spec, boot_ui, party);
+    } else {
+        apply_retail_track_env(&mut session.host.world);
     }
 
     // The scene's render resources and the UI assets, decoded before the
