@@ -231,7 +231,11 @@ pub fn playable_disc(lib: &Library) -> Result<PathBuf, String> {
                     not an extracted folder."
             .into());
     };
-    exe_plays(lib.exe.as_deref()).map(|()| bin.clone())
+    exe_plays(lib.exe.as_deref())?;
+    match &lib.program_problem {
+        Some(why) => Err(why.clone()),
+        None => Ok(bin.clone()),
+    }
 }
 
 /// Whether a disc booting `exe` starts the game: the USA build, or one the
