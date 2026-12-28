@@ -341,6 +341,7 @@ impl PlayWindowApp {
                 && sc.film_approach.is_none()
                 && sc.film_target_ring.is_none()
                 && sc.film_turn_keys.is_none()
+                && sc.film_turns.is_none()
                 && sc.film_monsters.is_empty()
                 && sc.film_cue_ring.is_none()
                 && sc.film_make_way.is_none()
@@ -359,6 +360,7 @@ impl PlayWindowApp {
         let ring = sc.film_target_ring.take();
         let make_way = sc.film_make_way.take();
         let keys = sc.film_turn_keys.take();
+        let turns = sc.film_turns.take();
         let monsters = std::mem::take(&mut sc.film_monsters);
         let cue_ring = sc.film_cue_ring.take();
         let tint = std::mem::take(&mut sc.film_tint);
@@ -377,6 +379,10 @@ impl PlayWindowApp {
         if let Some(keys) = keys {
             eprintln!("film turn keys: {keys:?}");
             legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+        }
+        if let Some(turns) = turns {
+            eprintln!("film turns: {turns:?}");
+            legaia_engine_capture::bar_seeds::seat_state_turns(world, &turns);
         }
         if let Some(ring) = cue_ring {
             eprintln!("film cue ring: {ring:?}");

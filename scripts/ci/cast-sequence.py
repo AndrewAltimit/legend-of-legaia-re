@@ -1311,6 +1311,32 @@ def state_turn_keys(out: Path, at_cast: bytes = b"") -> str | None:
     return ",".join(keys)
 
 
+def state_turns(out: Path) -> str | None:
+    """The rest of the round in the state's own RAM, for a `--physical` film of
+    several actions (`LEGAIA_DIAG_FILM_TURNS`): the round counter
+    `ctx[+0x28A]`, each pool seat's live AGL `+0x154`, and the command of each
+    party member still to act (its key `+0x16C` unspent), as category `+0x1DE`,
+    target `+0x1DD` and queue `+0x1DF..+0x1EE`, and each member's AP
+    `+0x170`. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not RAM_BASE <= ctx < RAM_TOP - 0x400:
+        return None
+    agl, commands, ap = [], [], []
+    for seat in range(7):
+        a = ram_u32(ram, 0x801C9370 + 4 * seat)
+        live = RAM_BASE <= a < RAM_TOP - 0x300
+        agl.append(str(ram_u32(ram, a + 0x154) & 0xFFFF) if live else "0")
+        if seat < 3:
+            o = a - RAM_BASE
+            ap.append(str(ram_u32(ram, a + 0x170) & 0xFFFF) if live else "0")
+            commands.append(f"{ram[o + 0x1DE]}:{ram[o + 0x1DD]}:{ram[o + 0x1DF:o + 0x1EF].hex()}"
+                            if live and ram_u32(ram, a + 0x16C) & 0xFFFF else "-")
+    return f"{ram[ctx - RAM_BASE + 0x28A]};{','.join(agl)};{','.join(commands)};{','.join(ap)}"
+
+
 def state_cue_ring(out: Path) -> str | None:
     """The sound cue ring's four ids `0x8007B6D8` and countdowns `0x8007C338` in
     the state's own RAM, for a `--physical` film's `LEGAIA_DIAG_FILM_CUE_RING`. A
@@ -2455,7 +2481,7 @@ def bars_with_status(bars: str, ram: bytes, party: int) -> str:
     return ",".join(seated(e) for e in bars.split(","))
 
 
-def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | None:
+def recording_cast_backdrop_yaw(out: Path, beside: str | None = None, *, image: bool = True) -> int | None:
     """The backdrop's slot-1 angle in retail's RAM at the cast begin.
 
     `0x800891D2` winds `step >> 1` a battle pass from boot while the stage
@@ -2471,6 +2497,11 @@ def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | N
     ribbon of a step-`3` film fits `2` units past the seat less the lag, a
     step-`4` film's `4`.
 
+    A `--physical` film (`image=False`) opens on the state's own instant. Its
+    image is written later in the same vsync, and can hold the next pass's wind
+    already (`battle_taiku_puera_strike`: `6886` under the row's frame counter,
+    the state `6885`), so it takes the state's angle, as below.
+
     A recording with no such image winds the state's own angle on to the
     cast begin ([`wound_state_backdrop_yaw`]). `None` on a stage that drops
     the object, or when neither can be read.
@@ -2480,7 +2511,7 @@ def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | N
         cast = int(done["cast"])
     except (KeyError, ValueError):
         return None
-    ram = cast_ram_of(out, cast, beside)
+    ram = cast_ram_of(out, cast, beside) if image else b""
     if len(ram) >= 0x0020_0000:
         if ram[0x7B64B] == 0:
             return None
@@ -2784,7 +2815,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # recording that played rounds to its pick met the cast on another
     # angle ([`recording_cast_backdrop_yaw`]). A harness seat.
     if "LEGAIA_BATTLE_BACKDROP_YAW" in env and (
-            yaw := recording_cast_backdrop_yaw(out, a.cast_ram)) is not None:
+            yaw := recording_cast_backdrop_yaw(out, a.cast_ram, image=not a.physical)) is not None:
         env["LEGAIA_BATTLE_BACKDROP_YAW"] = str(yaw)
     # The field picture the battle intro left in the party's texture pages, which
     # a corner texel past a character's atlas reads
@@ -3125,6 +3156,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
     if a.physical and (k := state_turn_keys(out)) is not None:
         env["LEGAIA_DIAG_FILM_TURN_KEYS"] = k
+    if a.physical and a.actions > 1 and (t := state_turns(out)) is not None:
+        env["LEGAIA_DIAG_FILM_TURNS"] = t
     if a.physical and (m := state_monsters(out)) is not None:
         env["LEGAIA_DIAG_FILM_MONSTERS"] = m
     if a.physical and (q := state_cue_ring(out)) is not None:
@@ -3350,6 +3383,8 @@ def score(a, out: Path) -> int:
         cmd += ["--retail-lag", str(a.retail_lag)]
     if a.physical and (skip := gate_film_skip(out, a.run_away)):
         cmd += ["--engine-skip", str(skip)]
+    if a.actions > 1:
+        cmd += ["--actions", str(a.actions)]
     if a.sound_tolerance is not None:
         cmd += ["--sound-tolerance", str(a.sound_tolerance)]
     if a.strict_drive:
@@ -3560,6 +3595,9 @@ def main() -> int:
     ap.add_argument("--party-spd", type=int, default=0, help="retail: write this SPD into the party seats")
     ap.add_argument("--every", type=int, default=2, help="retail vsyncs between frames")
     ap.add_argument("--tail", type=int, default=60, help="vsyncs / ticks past the Done band")
+    ap.add_argument("--actions", type=int, default=1, metavar="N",
+                    help="score the round's first N actions: with a --tail that covers them, the turns behind the "
+                         "film's own (both sides play on past its Done band)")
     ap.add_argument("--frames", type=int, default=6000, help="retail capture cap in vsyncs")
     ap.add_argument("--battle-end", type=int, default=0, metavar="VSYNCS", dest="battle_end",
                     help="film through the battle's end and this many vsyncs of what follows it: both sides "

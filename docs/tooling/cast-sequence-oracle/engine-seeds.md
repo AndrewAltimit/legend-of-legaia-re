@@ -217,6 +217,10 @@ The same seat covers three related cases:
 
 The Done band's re-pick (`FUN_801DABA4`, state `0x50`) takes the highest initiative key `+0x16C` left and draws a `rand()` word to break a tie. A monster's pick then draws about twenty-five more, and a party member's none, so the words every later effect reads depend on who is picked. The driver reads the seven keys off the state (`LEGAIA_DIAG_FILM_TURN_KEYS`). In `battle_tunnelc_party_vahn_2143_vs_139_m139` Gala and Xain are tied at `107`.
 
+### The rest of the round
+
+A film of several actions (`--actions`) goes on into turns whose inputs the replay's own fight did not produce. The driver reads them off the state (`LEGAIA_DIAG_FILM_TURNS`): the round counter `ctx[+0x28A]`, which the monster picker forks on, each seat's live AGL `+0x154`, which a monster's swings spend, the command of each party member still to act (`+0x1DE`, `+0x1DD`, `+0x1DF..+0x1EE`), and each member's AP `+0x170`. A member whose initiative key is spent keeps no command.
+
 ### Elements and stolen items at the gate
 
 Two values a fight changes are not in a fresh one. Rogue's Element Change rewrites the element of his record copy (`0x801C9348[m] + 0x1D`), which sets the affinity of every hit on him: `96` percent for Noa in `battle_rugi_party_noa_1243_vs_168_m168`. A thief's loot sits in the stolen band at `0x801C8FE0`, and his death returns it with a caption that covers the bottom of the frame (`battle_geremi_party_gala_2143_vs_107_67_m107`). The driver reads both off the state (`LEGAIA_DIAG_FILM_MONSTERS`).

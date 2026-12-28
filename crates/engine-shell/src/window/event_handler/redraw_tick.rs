@@ -653,6 +653,7 @@ impl PlayWindowApp {
         let field_pad = self.step_simple_dialog_picker(field_pad);
         let field_suspended = owner == TickOwner::OverlayScreen;
         self.arm_cast_step_track();
+        self.release_film_ground_hold();
         let field_pad = self.resolve_tick_pad(field_pad);
         let field_pad = field_pad & net_pad_filter & !taken;
         // A suspending screen's tick is not the field's: the tick claim has
@@ -1049,6 +1050,26 @@ impl PlayWindowApp {
                     a.battle.hp = hp;
                 }
             }
+        }
+    }
+
+    /// A film's own action is seeded on the capture's ground, which its seed
+    /// recentre already moved, so the capture seeds hold the recentre
+    /// (`BattleState::seed_recentre_held`). The turns behind the film's Done
+    /// band seed on the ground that action left, and retail recentres each of
+    /// them (`FUN_801EFE44` at `0x801E2D44`): the hold ends with the action.
+    fn release_film_ground_hold(&mut self) {
+        let w = &self.session.host.world;
+        if w.mode == SceneMode::Battle
+            && w.battle.seed_recentre_held
+            && w.battle_ctx.action_state == 0x51
+            && std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some()
+            && super::redraw_present::CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed)
+        {
+            let battle = &mut self.session.host.world.battle;
+            battle.seed_recentre_held = false;
+            battle.capture_reseat = None;
+            battle.capture_reseat_bars.clear();
         }
     }
 

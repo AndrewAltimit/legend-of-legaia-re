@@ -293,6 +293,38 @@ fn the_states_turn_keys_land_on_their_pool_seats() {
     assert_eq!(keys, [0, 41, 107, 108]);
 }
 
+/// The round behind a film's first action plays the state's own commands.
+#[test]
+fn the_states_turns_land_on_their_seats() {
+    use legaia_engine_battle_loop::round_flow::PendingPartyAction as Pending;
+    let mut world = legaia_engine_core::world::World::new();
+    world.party.party_count = 2;
+    while world.actors.len() < 4 {
+        world.actors.push(Default::default());
+    }
+    let turns = parse_state_turns(
+        "1;190,215,0,76,72,0,0;3:4:0d0c0f0e000000000000000000000000,4:3:00000000000000001000000000000000,-;12,82,0",
+    )
+    .unwrap();
+    seat_state_turns(&mut world, &turns);
+    let agl: Vec<_> = world.actors[..4].iter().map(|a| a.battle.agl).collect();
+    assert_eq!(agl, [190, 215, 76, 72]);
+    assert_eq!(world.actors[1].battle.spirit_gauge, 82);
+    assert_eq!(world.battle_mode(), 1);
+    assert!(matches!(
+        world.battle.round_flow.pending,
+        [
+            Some(Pending::Attack { target: 3 }),
+            Some(Pending::Spirit),
+            None
+        ]
+    ));
+    assert_eq!(
+        world.battle.take_auto_attack_queue(0),
+        Some(vec![0x0D, 0x0C, 0x0F, 0x0E])
+    );
+}
+
 /// A film's gate stands a monster on the element and the stolen item the
 /// state's RAM holds; a seat with no monster is left alone.
 #[test]

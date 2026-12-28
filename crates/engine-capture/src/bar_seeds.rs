@@ -130,6 +130,97 @@ pub fn seat_state_keys(world: &mut legaia_engine_core::world::World, keys: [u16;
     }
 }
 
+/// The round a film's state held, for a film that runs on past its first action
+/// ([`seat_state_turns`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StateTurns {
+    /// The round counter `ctx[+0x28A]`, which the monster picker forks on.
+    pub round: u8,
+    /// Each pool seat's live AGL `+0x154`, the gauge a monster's swings spend.
+    pub agl: [u16; 7],
+    /// Each party seat's command still to play: category `+0x1DE`, pool target
+    /// `+0x1DD` and queue `+0x1DF..`. `None` for a seat whose turn is spent.
+    pub commands: [Option<(u8, u8, [u8; 16])>; 3],
+    /// Each party seat's AP `+0x170`, a committed Spirit's charge included.
+    pub ap: [u16; 3],
+}
+
+/// Parse `<round>;<agl0>,..,<agl6>;<cmd0>,<cmd1>,<cmd2>;<ap0>,<ap1>,<ap2>`
+/// (`LEGAIA_DIAG_FILM_TURNS`), a command `<category>:<target>:<32 hex digits>`
+/// or `-`.
+pub fn parse_state_turns(v: &str) -> Option<StateTurns> {
+    let mut f = v.split(';');
+    let round = f.next()?.trim().parse().ok()?;
+    let agl: Vec<u16> = f
+        .next()?
+        .split(',')
+        .map_while(|s| s.trim().parse().ok())
+        .collect();
+    let mut commands = [None; 3];
+    for (cmd, held) in f.next()?.split(',').zip(commands.iter_mut()) {
+        let mut c = cmd.trim().split(':');
+        let (Some(cat), Some(target), Some(hex)) = (c.next(), c.next(), c.next()) else {
+            continue;
+        };
+        let mut queue = [0u8; 16];
+        for (i, b) in queue.iter_mut().enumerate() {
+            *b = u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()?;
+        }
+        *held = Some((cat.parse().ok()?, target.parse().ok()?, queue));
+    }
+    let ap: Vec<u16> = f
+        .next()?
+        .split(',')
+        .map_while(|s| s.trim().parse().ok())
+        .collect();
+    Some(StateTurns {
+        ap: ap.try_into().ok()?,
+        round,
+        agl: agl.try_into().ok()?,
+        commands,
+    })
+}
+
+/// Stand the rest of a film's round on the state's own: the round counter, the
+/// AGL every seat has left, and the attacks and Spirit turns the party has
+/// committed and not played. The replay's drive commits commands of its own
+/// for the members it does not steer, and its earlier turns spent another
+/// share of each monster's gauge: `battle_vozz_party_vahn_2143_vs_52_23_23`'s
+/// Mushrin holds `78`, enough for two swings, where the replay's could afford
+/// none. A harness seat.
+pub fn seat_state_turns(world: &mut legaia_engine_core::world::World, turns: &StateTurns) {
+    use legaia_engine_battle_loop::round_flow::PendingPartyAction as Pending;
+    let seats = world.battle_seat_map();
+    world.battle.monster_ai_state.mode_flags = turns.round;
+    for (r, &agl) in turns.agl.iter().enumerate() {
+        if let Some(a) = seats
+            .engine(r as u8)
+            .and_then(|e| world.actors.get_mut(usize::from(e)))
+        {
+            a.battle.agl = agl;
+        }
+    }
+    let party = usize::from(world.party.party_count.min(3));
+    for (a, &ap) in world.actors.iter_mut().take(party).zip(&turns.ap) {
+        a.battle.spirit_gauge = ap;
+    }
+    for (seat, command) in turns.commands.iter().enumerate() {
+        let Some((category, target, queue)) = *command else {
+            continue;
+        };
+        let target = seats.engine(target).unwrap_or(target);
+        world.battle.round_flow.pending[seat] = match category {
+            3 => {
+                let len = queue.iter().position(|&b| b == 0).unwrap_or(queue.len());
+                world.battle.auto_combo.queues[seat] = Some(queue[..len].to_vec());
+                Some(Pending::Attack { target })
+            }
+            4 => Some(Pending::Spirit),
+            _ => continue,
+        };
+    }
+}
+
 /// Parse the sound cue ring's four `<id>:<countdown>` slots
 /// (`LEGAIA_DIAG_FILM_CUE_RING`), which a film's gate stands on the ring
 /// (`World::seat_sfx_ring`). A state can be saved between a cue's push and its

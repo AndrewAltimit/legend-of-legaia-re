@@ -514,6 +514,12 @@ pub struct ScreenshotConfig {
     /// (`FUN_801DABA4`) then takes the highest key left, ties drawn. Set by
     /// the cast-sequence oracle; `None` in play.
     pub film_turn_keys: Option<[u16; 7]>,
+    /// `LEGAIA_DIAG_FILM_TURNS=<round>;<agl,..>;<command,..>;<ap,..>` (HARNESS): the
+    /// rest of the round a `--physical` film's state held, stood on the battle
+    /// when the capture's gate opens, for a film that runs past its first
+    /// action (`legaia_engine_capture::bar_seeds::seat_state_turns`). Set by
+    /// the cast-sequence oracle; `None` in play.
+    pub film_turns: Option<legaia_engine_capture::bar_seeds::StateTurns>,
     /// `LEGAIA_DIAG_FILM_CUE_RING=<id>:<countdown>,..` (HARNESS): the sound
     /// cue ring's four slots a `--physical` film's state held, stood on the
     /// ring when the capture's gate opens
@@ -2049,6 +2055,9 @@ impl ScreenshotConfig {
             film_monsters: std::env::var("LEGAIA_DIAG_FILM_MONSTERS")
                 .map(|v| legaia_engine_capture::bar_seeds::parse_monster_states(&v))
                 .unwrap_or_default(),
+            film_turns: std::env::var("LEGAIA_DIAG_FILM_TURNS")
+                .ok()
+                .and_then(|v| legaia_engine_capture::bar_seeds::parse_state_turns(&v)),
             film_turn_keys: std::env::var("LEGAIA_DIAG_FILM_TURN_KEYS")
                 .ok()
                 .and_then(|v| {

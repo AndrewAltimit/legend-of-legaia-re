@@ -380,7 +380,7 @@ fn compare_keys(
             .collect()
     };
     let (rc, ec) = (cues(rk), cues(ek));
-    let report = compare(retail, engine, &rc, &ec, tolerance, physical);
+    let report = compare(retail, engine, &rc, &ec, tolerance, physical, 1);
     let mut taken = (vec![false; rk.len()], vec![false; ek.len()]);
     // The key at `t` under `id` nearest the wanted levels, so two layers of
     // one tone keyed together do not pair crossed.
