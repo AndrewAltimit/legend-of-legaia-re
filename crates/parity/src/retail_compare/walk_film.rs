@@ -925,6 +925,16 @@ impl WalkFilm {
         morphs_path.set_extension("morphs.csv");
         let mut mo = std::io::BufWriter::new(std::fs::File::create(&morphs_path)?);
         writeln!(mo, "tick,record,w0,w1,w2,w3,w4")?;
+        // Each placed object's actor words, a row per change, against the
+        // `walk_film_actors.csv` rows of its flat record.
+        let mut objects_path = self.out.clone();
+        objects_path.set_extension("objects.csv");
+        let mut ob = std::io::BufWriter::new(std::fs::File::create(&objects_path)?);
+        writeln!(
+            ob,
+            "tick,flat,key,x,y,z,heading,flags,w8e,w24,w28,scale,tint"
+        )?;
+        let mut object_rows: std::collections::BTreeMap<usize, String> = Default::default();
         let mut battle_hud = legaia_engine_battle::battle_hud_state::BattleHud::default();
         // `LEGAIA_RC_WALK_CLONES=1`: each live after-image (`engine.clones.csv`),
         // against the recorder's `walk_film_clones.csv` (`LEGAIA_CLONES=1`).
@@ -1706,6 +1716,29 @@ impl WalkFilm {
                     w(3),
                     w(4)
                 )?;
+            }
+            for c in world.field_vm.channels.iter().filter(|c| c.object_bind) {
+                let x = &c.ctx;
+                let row = format!(
+                    "{},{},{},{},{},{},{:08X},{},{},{},{},{:06X}:{}",
+                    x.script_id,
+                    c.placement_index,
+                    x.world_x as i16,
+                    x.world_y as i16,
+                    x.world_z as i16,
+                    x.field_26 as i16,
+                    x.flags,
+                    x.field_8e,
+                    x.field_24,
+                    x.field_28,
+                    x.field_72,
+                    x.field_74 & 0x00FF_FFFF,
+                    x.field_78
+                );
+                if object_rows.get(&c.placement_index) != Some(&row) {
+                    writeln!(ob, "{t},{row}")?;
+                    object_rows.insert(c.placement_index, row);
+                }
             }
             // The pause menu: `1` from its open, `2` once the wipe has spawned it.
             let menu = if !session.field_menu_is_open() {
