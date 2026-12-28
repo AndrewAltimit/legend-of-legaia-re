@@ -10,10 +10,11 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `282` of `194607` vsyncs on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
+Over the set the camera is off on `593` of `194607` vsyncs, `312` of them behind one frame of `ropeway_p2_31`, on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
 
 | Film | Camera off | Where it differs |
 |---|---|---|
+| `ropeway` `P2[31]` | `312` | one frame at vsync `3459`; [next step](#next-step) |
 | `korb3` `P2[2]` | `185` | vsyncs `672..750`; [below](#korb3-on-its-own-anchor) |
 | `uru` `P2[30]` | `84` | [frames near a rung](#frames-that-decide-the-uru-films) |
 
@@ -142,17 +143,18 @@ The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scene
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
-| `genesis_vozz_touch` | `1380` | `-8` |
+| `genesis_vozz_touch` | `1605` | `-4` |
 | `conc3_ceremony` | `1248` | `1` |
 | `credits_walkaway` | `737` | `-1` |
 | `attack_wall` | `579` | `0` |
-| `juui1_vortex` | `475` | `7` |
-| `zeto_defeat` | `422` | `-3` |
-| `rugi_flyin` | `382` | `-9` |
+| `juui1_vortex` | `358` | `6` |
+| `rugi_flyin` | `352` | `2` |
+| `genesis_map01` | `213` | `0` |
+| `zeto_defeat` | `179` | `0` |
 
 Most of these films leave retail on a frame priced within `1` or `2` hblanks of `0x1FE` or `0x2D0`, on the wrong side: retail stores `721` where the model prices `719`. `retail-exec` prices the same states within the same margin of the recording, so no pass is known to be missing there. A camera that is one mover step behind on a slow glide counts as off on every vsync of it: the whole of `attack_wall`'s count but a few vsyncs is one glide in `town0b` that runs one step of the camera mover behind. Grade `capture`.
 
-Two loads still end off retail's vsync by a few vsyncs. `garmel`'s behind `map01` in `zeto_defeat` ends three early, and the one into `rugi` in `juui1_vortex` two late. Grade `capture`.
+Three loads end off retail's vsync in a free run: `map01`'s in `genesis_vozz_touch` ends four early, and `town0b`'s behind the movie in `attack_wall` and `urudre3`'s end two late. With retail's steps seated every scripted departure leaves the old scene on retail's vsync. Grade `capture`.
 
 ### What the camera count does not show
 
@@ -174,5 +176,6 @@ Questions the films have answered are in the settled register ([scripts](../../r
 
 In this order:
 
-1. The two loads that end off retail's vsync, `map01` to `garmel` and `juui1` to `rugi`.
-2. `uru`'s emitter beat: the parts' ticks and the spawning tick. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.
+1. `ropeway_p2_31`'s frame at vsync `3459`, which takes four vsyncs where retail's takes three. The scene draws the ripple's bands there, and the frame's price depends on the pass they step on; the cause is not traced.
+2. The three loads that end off retail's vsync in a free run.
+3. `uru`'s emitter beat: the parts' ticks and the spawning tick. The scene's placed objects that face the camera (`+0x12 & 0x380`, six drawn in the beat) also take the `646`-cycle matrix of `FUN_8001CF50` where the model prices every placed object at the plain `176`.
