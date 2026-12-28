@@ -2062,6 +2062,8 @@ pub struct RetailStepTrack {
     /// The wall vsyncs of the frames that ended since
     /// [`Self::take_wall_vsyncs`].
     wall_due: u16,
+    /// The wall vsyncs of every frame that has ended.
+    wall_total: u64,
     /// The last handed-out frame's.
     wall_last: u16,
 }
@@ -2160,6 +2162,7 @@ impl RetailStepTrack {
             .copied()
             .unwrap_or(0);
         self.wall_due = self.wall_due.saturating_add(self.wall_last);
+        self.wall_total += u64::from(self.wall_last);
         self.wall_last = self
             .wall
             .get(&(state, phase))
@@ -2235,6 +2238,12 @@ impl RetailStepTrack {
     /// clock would end that much later on it than on the recording.
     pub fn take_wall_vsyncs(&mut self) -> u16 {
         std::mem::take(&mut self.wall_due)
+    }
+
+    /// The same over every frame of the film that has ended: how far the
+    /// recording's clock is ahead of the steps the film has spent.
+    pub fn wall_vsyncs(&self) -> u64 {
+        self.wall_total
     }
 
     /// Whether the film has begun.
@@ -2420,6 +2429,7 @@ mod tests {
         assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 9));
         assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 0));
         assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 2));
+        assert_eq!(t.wall_vsyncs(), 11);
         let mut t = RetailStepTrack::parse("53 2 1 wall=3\n53 3 2\n");
         t.arm(53, 2);
         assert_eq!((t.rekey_last(53, 3), t.take_wall_vsyncs()), (Some(2), 0));

@@ -199,4 +199,6 @@ A Mednafen track timed off `VSync`'s return
 step alone on it, and the modelled drive takes the `n` vsyncs off the clip it is playing
 (`RetailStepTrack::take_wall_vsyncs`). Vsyncs already marked `over=n` are left out of it. Neo Star Slash's capture arms run six to fifteen vsyncs a
 step-`4` frame: without the word the cast's opening line still held the drive at Noa's KO, and her
-shout fell back to the ring cue `0x62` where retail plays the clip.
+shout fell back to the ring cue `0x62` where retail plays the clip. The clock of a summon's PCSX-Redux
+drive adds the sum of these words (`RetailStepTrack::wall_vsyncs`), because the seek in flight
+continues while the frame that sent it is blocked.
