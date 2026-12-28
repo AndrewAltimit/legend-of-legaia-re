@@ -1,4 +1,4 @@
-# Battle situations no other set shows: a cast in a full party, a target that falls, two actions in a row, a
+# Battle situations no other set shows: a cast in a full party, a target that falls, a
 # status on the actor, a run. `scripts/ci/capture-coverage.py` lists which of them have no film.
 freed_l5_vs_barra_slippery --spell 0x8A --state battle_rugi_barra_strike --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/freed_l5_vs_barra_slippery/retail
 swordie_l7_vs_twin_tomb_mushrin --spell 0x88 --state battle_vozz_party_vahn_2143_vs_52_23_23 --caster 255 --target 4 --learned 7 --frames 9000 --retail-from captures/film-retail/uncovered-battle/swordie_l7_vs_twin_tomb_mushrin/retail
@@ -38,3 +38,6 @@ horn_full_party --spell 0x9C --state battle_retona_party_noa_4312_vs_33_68 --cas
 mule_fells_both --spell 0x9B --state battle_dohaty_party_noa_4312_vs_80_101 --caster 255 --target 9 --learned 5 --monster-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/mule_fells_both/retail
 jedo_fells_two --spell 0x9E --state battle_garmel_party_noa_1243_vs_29_49 --caster 255 --target 9 --learned 5 --monster-hp 1 --frames 9000 --retail-from captures/film-retail/uncovered-battle/jedo_fells_two/retail
 slippery_kills_first --spell 0x92 --state battle_rugi_party_noa_1243_vs_148_150_150 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/slippery_kills_first/retail
+antidote_by_toxic_gala --item 0x7E --state battle_menu_rugi_barra_retail --caster 2 --target 2 --frames 9000 --retail-from captures/film-retail/uncovered-battle/antidote_by_toxic_gala/retail
+palma_full_party --spell 0x9A --state battle_vozz_party_vahn_2143_vs_52_23_23 --caster 255 --target 9 --learned 5 --frames 9000 --retail-from captures/film-retail/uncovered-battle/palma_full_party/retail
+thunder_storm_row_with_gala_down --spell 0x77 --state battle_jou_party_vahn_3412_vs_161_161_161 --caster 4 --target 8 --monster-pick --frames 12000 --retail-from captures/film-retail/uncovered-battle/thunder_storm_row_with_gala_down/retail

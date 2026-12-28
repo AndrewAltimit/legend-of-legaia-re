@@ -2334,6 +2334,9 @@ def recording_first_vsync(out: Path) -> int | None:
 
 # The action states a fight's own intro and a turn's pick pass through.
 PRE_CAST_STATES = frozenset({0x00, 0x0A, 0x0B, 0x0C})
+# The states that close an action. A recording that waits for its actor's turn
+# opens on them, ahead of the pick.
+ACTION_END_STATES = frozenset({0x50, 0x51, 0x5A})
 
 
 def pre_cast_lead(out: Path) -> tuple[int, int, int] | None:
@@ -2345,8 +2348,16 @@ def pre_cast_lead(out: Path) -> tuple[int, int, int] | None:
     The step track's rows are the passes after the state's own instant, each
     under the state it opens on: the last row before the action state is the
     pass that sets it, on which the engine lands the rects ahead of its own
-    rolls, and the rows before that one are the lead."""
-    if recording_first_state(out) not in PRE_CAST_STATES:
+    rolls, and the rows before that one are the lead.
+
+    A recording that waited for its actor's turn opens on the end of the action
+    before it. The engine's film reaches that state only after its cast, so the
+    seed would hold the page still through the whole cast. Its lead is the
+    vsync of the pass that sets the action state, counted from the state."""
+    first = recording_first_state(out)
+    if first in ACTION_END_STATES:
+        return turn_wait_lead(out)
+    if first not in PRE_CAST_STATES:
         return None
     rows = [line.split() for line in retail_step_track(out).splitlines()]
     rows = [r for r in rows if len(r) >= 3 and r[0].isdigit()]
@@ -2355,6 +2366,22 @@ def pre_cast_lead(out: Path) -> tuple[int, int, int] | None:
         return None
     steps = [int(r[2]) for r in rows[: at - 1]]
     return int(rows[at][0]), sum(steps), min(steps, default=2)
+
+
+def turn_wait_lead(out: Path) -> tuple[int, int, int] | None:
+    """[`pre_cast_lead`] of a recording that opens on the end of the action
+    before its cast; `None` when no pick follows."""
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            rows = [(int(r["vsync"]), int(r["st7"]), int(r["step"])) for r in csv.DictReader(f)]
+    except (OSError, KeyError, ValueError):
+        return None
+    lead_in = PRE_CAST_STATES | ACTION_END_STATES
+    at = next((i for i, r in enumerate(rows) if r[1] not in lead_in), None)
+    if not at or rows[at - 1][1] not in PRE_CAST_STATES:
+        return None
+    vsync, state, step = rows[at]
+    return state, vsync - step, max(step, 1)
 
 
 def recording_first_step(out: Path) -> int | None:

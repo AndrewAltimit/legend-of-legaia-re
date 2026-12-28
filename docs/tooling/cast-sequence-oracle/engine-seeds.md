@@ -242,6 +242,13 @@ the recording runs up to it (`LEGAIA_SEAT_VRAM_RECTS_LEAD`, with the shortest pa
 the rects landed this way the three films that hit the shielded Cort (Mushura, Swordie, Theeder)
 match retail on every frame.
 
+A recording that waits for its actor's turn (`--monster-pick`) opens on the end of the action
+before it (`0x50`, `0x51`, `0x5A`). The engine's film reaches those states only after its own
+cast, so a seed waiting for them would hold the page still through the whole cast.
+`turn_wait_lead` lands it on the pass that opens the cast, as above. Its lead is counted on the
+recording's vsyncs, because the step track starts at the turn the recording waited for. Thunder
+Storm's scrolling page `(640, 0, 64, 255)` is one such page. Grade `capture`.
+
 The turns played before the cast can also raise or cure an ailment. Each living seat's ailment bits
 (`+0x16E`) come from the RAM image at the cast begin where the recording has one
 (`bars_with_status`). In `tunnelb_approach_m024_07_death_m024` the Mush Mush curse Vahn, and a cursed
