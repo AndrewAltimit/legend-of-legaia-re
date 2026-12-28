@@ -869,9 +869,19 @@ impl World {
             // A shot the last pass handed the camera and no camera step
             // took is that pass's; this pass re-arms its own.
             self.battle.spell_cam = None;
-            self.battle.sm_ran_state = Some(self.battle_ctx.action_state);
+            // A turn change's first pass is retail's gate `0x5A` on the
+            // finished seat (`BattleState::turn_gate_seat`).
+            let gate = (self.battle.turn_gate_seat.take())
+                .filter(|_| self.battle_ctx.action_state == ActionState::Begin.as_byte());
+            self.battle.sm_ran_state = Some(match gate {
+                Some(_) => ActionState::EndOfAction.as_byte(),
+                None => self.battle_ctx.action_state,
+            });
             self.battle.sm_ran_frame_height = Some(self.battle.camera_frame_height);
-            self.battle.sm_ran_actor = Some(self.battle_ctx.active_actor);
+            self.battle.sm_ran_actor = Some(gate.unwrap_or(self.battle_ctx.active_actor));
+            if !matches!(self.battle.sm_ran_state, Some(0x00 | 0x0A | 0x0B)) {
+                self.battle.seeded_seat = self.battle.sm_ran_actor;
+            }
             let outcome = self.step_battle();
             self.battle.sm_pressed = 0;
             self.battle.sm_ran_target_clip = Some(self.battle_target_clip_tests());

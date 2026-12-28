@@ -118,6 +118,10 @@ impl World {
                     self.next_turn_pick().map(|(p, _)| p)
                 };
                 if let Some(next) = pick {
+                    // The pass that ended an action (`0x51` / `0x52`) arms the
+                    // next one here; the pass behind it is that action's gate.
+                    self.battle.turn_gate_seat = (self.battle.sm_ran_actor)
+                        .filter(|_| matches!(self.battle.sm_ran_state, Some(0x51 | 0x52)));
                     self.dispatch_battle_turn(next);
                 } else {
                     // The round's last `0x5A` pass stores `0xFF`, and the

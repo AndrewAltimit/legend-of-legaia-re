@@ -578,3 +578,40 @@ fn a_new_fight_starts_the_party_on_idle() {
     assert_eq!((a.battle.current_anim, a.battle.queued_anim), (0, 0));
     assert_eq!(a.battle_staged_anim, None);
 }
+
+/// The turn change arms the next actor on the pass that ended the action, one
+/// pass ahead of retail's gate `0x5A`: the pass behind it is recorded as the
+/// gate on the finished seat, which the camera frames once more, and the next
+/// seat's passes start after it.
+/// REF: FUN_801E295C (`0x801E6428..0x801E6470`)
+#[test]
+fn a_turn_changes_first_pass_is_the_finished_seats_gate() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    use legaia_engine_battle_vm::battle_action::ActionState;
+    let mut world = live_battle_world_3v2();
+    world.battle.round_flow.phase = RoundPhase::Execute;
+    world.actors[3].battle.init_key = 40;
+    world.battle.sm_ran_state = Some(0x51);
+    world.battle.sm_ran_actor = Some(1);
+    world.battle_ctx.active_actor = 1;
+    world.battle_ctx.action_state = ActionState::EndOfAction.as_byte();
+    world.cycle_battle_turn();
+    assert_eq!(world.battle_ctx.active_actor, 3);
+    let mut ran = Vec::new();
+    for _ in 0..12 {
+        world.clock.display_frames += 1;
+        world.live_battle_tick();
+        let pass = (world.battle.sm_ran_state, world.battle.sm_ran_actor);
+        if ran.last() != Some(&pass) {
+            ran.push(pass);
+        }
+    }
+    assert_eq!(ran[0], (Some(0x5A), Some(1)));
+    assert!(ran.len() > 1, "the next seat's passes follow: {ran:?}");
+    assert!(
+        ran[1..]
+            .iter()
+            .all(|&(state, seat)| state != Some(0x5A) && seat == Some(3)),
+        "{ran:?}"
+    );
+}

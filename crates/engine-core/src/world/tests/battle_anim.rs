@@ -1401,6 +1401,43 @@ fn the_ghost_pass_reads_the_pose_it_is_handed() {
     assert_eq!(far, 0);
 }
 
+/// `ctx[+0x13]` keeps the finished actor until the next seed `0x0C` stores
+/// over it (`0x801E2C5C`), so on the wait pass that stores `0x0C` the finished
+/// actor's target is still the one the ghost pass leaves solid.
+/// REF: FUN_8004DC68, FUN_801E295C
+#[test]
+fn the_wait_pass_keeps_the_finished_actors_target_solid() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    use legaia_engine_camera::projection::BattleCamPose;
+    let ghosted = |ran: u8| {
+        let mut world = World::new();
+        world.enter_battle(3, 2);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        // Seat 0 struck monster 3; monster 4 is armed next, at seat 1.
+        world.actors[0].battle.active_target = 3;
+        world.actors[0].battle.action_category = 3;
+        world.actors[4].battle.active_target = 1;
+        world.actors[4].battle.action_category = 3;
+        world.battle_ctx.active_actor = 4;
+        world.battle_ctx.action_state = 0x0C;
+        world.battle.seeded_seat = Some(if ran == 0x0C { 4 } else { 0 });
+        world.battle.sm_ran_state = Some(ran);
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].move_state.world_x = 0;
+        world.actors[3].move_state.world_z = -960;
+        world.refresh_battle_camera_ghost_on(BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 1280.0, 4915.0],
+            focus: [0.0; 3],
+            roll: 0.0,
+        });
+        world.actors[3].battle.flag_word & 0x8300_0000 != 0
+    };
+    assert!(!ghosted(0x0A), "the wait pass");
+    assert!(ghosted(0x0C), "the seed names the next actor");
+}
+
 /// The group aim counts a monster by its colour word, not its HP: one a cast
 /// has just felled still counts, one whose death fade has run out does not.
 /// REF: FUN_801DCEAC (`0x801DCF54`)

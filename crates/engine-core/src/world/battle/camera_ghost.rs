@@ -189,7 +189,13 @@ impl World {
         // `ctx[+0x13]`, with the end-of-battle sequence's pose actor
         // standing in ([`Self::retail_acting_slot`]): without it a win
         // landed by another seat ghosts the framed leader.
-        let acting_e = self.retail_acting_slot();
+        // Through a turn's wait states the byte still names the actor that
+        // finished, whose target stays exempt: the wait pass that stores
+        // `0x0C` runs this test ahead of the seed that rewrites the byte.
+        let acting_e = match (self.battle.sm_ran_state, self.battle.seeded_seat) {
+            (Some(0x00 | 0x0A | 0x0B), Some(seat)) if self.battle.victory.is_none() => seat,
+            _ => self.retail_acting_slot(),
+        };
         let (target_e, category) = self.actors.get(usize::from(acting_e)).map_or((0, 0), |a| {
             (a.battle.active_target, a.battle.action_category)
         });

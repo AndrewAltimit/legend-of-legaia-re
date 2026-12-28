@@ -324,7 +324,7 @@ pub struct BattleState {
     pub end: Option<BattleEndCause>,
     /// The overlay word `0x801F698C`: the Seru-absorb puff's one-shot cue
     /// `0x1B` has sounded this action (`FUN_80047430` `0x80047BA0..
-    /// 0x80047BBC`). The action SM's Begin arm clears it (`0x801E2CB0`).
+    /// 0x80047BBC`). The action SM's Begin arm clears it (`0x801E2C5C`).
     pub absorb_cue_latch: bool,
     /// The armed end-of-battle presentation (retail's results sequencer
     /// `FUN_8004E568`, run every frame the battle-end signal is up). While
@@ -1664,6 +1664,16 @@ pub struct BattleState {
     /// the camera frames on retail's cadence
     /// (`World::battle_camera_state`).
     pub sm_ran_state: Option<u8>,
+    /// The seat whose action the turn change closed, until the next SM pass:
+    /// that pass runs retail's gate `0x5A`, where the port already holds the
+    /// next actor in state `0x00`. The gate frames the finished seat once more
+    /// (`0x801E6428..0x801E6470`) before it stores `0x0A`.
+    pub turn_gate_seat: Option<u8>,
+    /// The seat the last seed `0x0C` put in `ctx[+0x13]` (`0x801E2C5C`): the
+    /// byte keeps the finished actor through the next turn's wait states,
+    /// where the port's `active_actor` already names the next one. `None`
+    /// before a fight's first action.
+    pub seeded_seat: Option<u8>,
     /// The framing depth `ctx[+0x6D0]` as that pass found it. A state arm
     /// that stores the word after its own framing call frames on this one
     /// (the Spirit / Item band's exit, `battle_cam_inputs::framing_depth`).
@@ -2729,6 +2739,8 @@ impl BattleState {
             frame_step_seed_until: None,
             sm_pressed: 0,
             sm_ran_state: None,
+            turn_gate_seat: None,
+            seeded_seat: None,
             sm_ran_frame_height: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
