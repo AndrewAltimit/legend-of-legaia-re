@@ -433,7 +433,7 @@ impl World {
     /// for another seat is dropped.
     ///
     /// REF: FUN_801E295C (`jal 0x801EED1C` at `0x801E2C7C`)
-    pub(in crate::world) fn build_auto_seed_queue(&mut self, caster: u8) {
+    pub fn build_auto_seed_queue(&mut self, caster: u8) {
         let Some((seat, commands)) = self.battle.auto_combo.seed_string.take() else {
             return;
         };
