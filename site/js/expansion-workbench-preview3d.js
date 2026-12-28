@@ -275,7 +275,10 @@ export function draftDefs(map, pv, built) {
  * preview moves the drawn objects instead of rebuilding the map. A prop
  * resting `on` another, or one another rests on, keeps its pose: where it
  * stands sets a height the engine resolves when it builds the map (the
- * support's top under the item), so moving it rebuilds. */
+ * support's top under the item), so moving it rebuilds. Selecting or
+ * dragging a prop writes the defaults it had left out (a zero offset and
+ * turn, an empty `gone` gate); those read as absent here. */
+const noGate = (g) => !g || Object.values(g).every((v) => v == null || (Array.isArray(v) && !v.length));
 export function strippedJson(pack, mapId) {
   const m = pack && pack.maps && pack.maps[mapId];
   if (!m) return JSON.stringify(pack);
@@ -283,7 +286,7 @@ export function strippedJson(pack, mapId) {
   const rested = new Set();
   for (const x of (props || []).concat(m.decor || [])) if (x.on) rested.add(x.on);
   const keeps = (p) => !!p.on || (p.id && rested.has(p.id));
-  m.props = (props || []).map((p) => (keeps(p) ? p : Object.assign({}, p, { tile: null, offset: p.offset ? [0, p.offset[1] || 0, 0] : null, rotation: p.rotation ? [p.rotation[0] || 0, 0, p.rotation[2] || 0] : null })));
+  m.props = (props || []).map((p) => (keeps(p) ? p : Object.assign({}, p, { gone: noGate(p.gone) ? null : p.gone, tile: null, offset: [0, (p.offset && p.offset[1]) || 0, 0], rotation: [(p.rotation && p.rotation[0]) || 0, 0, (p.rotation && p.rotation[2]) || 0] })));
   m.npcs = (npcs || []).map((n) => Object.assign({}, n, { tile: null, facing: null }));
   m.spawns = (spawns || []).map((n) => Object.assign({}, n, { tile: null, facing: null }));
   if (lighting && lighting.lamps) m.lighting = Object.assign({}, lighting, { lamps: lighting.lamps.map((l) => Object.assign({}, l, { tile: null, offset: null })) });

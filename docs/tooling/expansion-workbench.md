@@ -1059,7 +1059,7 @@ PSX rasterisation keeps the separate draws.
 
 [`workbench-work-web.mjs`](../../scripts/ci/workbench-work-web.mjs) holds this
 by counts on Thornwood: draw calls and bytes a frame, meshes sent for one
-repainted tile, slices a map opens in. It needs the disc and a built bundle,
+repainted tile, rebuilds for moved props, slices a map opens in. It needs the disc and a built bundle,
 and is a gate of `full-gate.py`.
 
 ### Native hot reload

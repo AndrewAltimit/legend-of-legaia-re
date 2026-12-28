@@ -5,7 +5,8 @@
 //   scripts/ci/workbench-work-web.mjs [--site site] [--map isles_thornwood] [--from isles_beach]
 //
 // Opens the sample pack over the disc named by LEGAIA_DISC_BIN, opens `--from` and then
-// `--map`, turns the camera, paints one tile and takes it back, and fails when:
+// `--map`, turns the camera, paints one tile and takes it back, moves
+// every prop, and fails when:
 //
 //   - a frame of the turning camera makes more draw calls, or uploads more, than the limit:
 //     the standing blended prims have left their pooled buffer;
@@ -13,6 +14,7 @@
 //     keeping the meshes it did not change;
 //   - the map opens in fewer slices than the limit: the build holds the editor's thread;
 //   - the maps next door are prepared while the editor camera is on;
+//   - moved props, animated ones among them, rebuild the map;
 //   - the undone edit leaves the pack other than it was.
 //
 // Prints each count with its limit. Skips without the disc or a built site/wasm bundle.
@@ -147,6 +149,26 @@ try {
   under('meshes uploaded by one repainted tile', await frame.evaluate(() => window.__work.meshes));
   await edit(() => window.__xwCtx.undo());
   check('the pack after the undo', (await packJson()) === before ? 'as it was' : 'changed', (await packJson()) === before, 'as it was');
+  // A dropped prop, with the defaults its form and the drag write into it.
+  const built = await builds();
+  const moves = await page.evaluate(async () => {
+    const S = window.__xwState;
+    const m = S.pack.maps[S.preview.state().map];
+    const moved = m.props.filter((p) => !p.on && !m.props.some((q) => q.on === p.id));
+    for (const p of moved) {
+      const o = p.offset || [0, 0, 0];
+      p.offset = [o[0] + 8, o[1], o[2]];
+      p.rotation = p.rotation || [0, 0, 0];
+      p.gone = p.gone || {};
+    }
+    window.__xwCtx.changed(true);
+    for (let i = 0; i < 100 && !S.preview.state().lastMove; i++) await new Promise((r) => setTimeout(r, 50));
+    const last = S.preview.state().lastMove;
+    return { want: moved.length, got: last && last.ok ? last.props : 0 };
+  });
+  check('props moved in place', moves.got, moves.got === moves.want && moves.got > 0, `all ${moves.want}`);
+  const again = (await builds()) - built;
+  check('rebuilds for the moved props', again, again === 0, 'none');
   // Test play turns it on; coming back to the editor turns it off.
   const mode = (m) => page.evaluate((m) => {
     const f = document.querySelector('.xw-3d-frame');
