@@ -756,7 +756,7 @@ impl World {
                     // retail's lever, switch and spring records stand on
                     // their first line on the pass that took the press.
                     // REF: FUN_801D01B0 (`0x801D086C`), FUN_8002519C, FUN_80039B7C
-                    self.step_prop_interaction_slice(true);
+                    self.with_list_two_context(|w| w.step_prop_interaction_slice(true));
                     return;
                 }
             }

@@ -828,6 +828,21 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "field-situation-films",
+            "retail",
+            "python3 scripts/ci/motion-films.py --set scripts/ci/film-sets/field-situations.txt "
+            "--baseline scripts/ci/field-situations-baseline.json --retail captures/film-retail/field-situations "
+            f"--check --no-build --out \"{drop('field-situation-films')}\"",
+            env=engine_env,
+            cpu=2,
+            locks=("display",),
+            scope=True,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^\[(?:motion-films|skip)\].*$"),
+        )
+    )
+    p.add(
+        Gate(
             "played-sound-films",
             "retail",
             "python3 scripts/ci/played-sound-films.py --set scripts/ci/film-sets/played-sound.txt "
