@@ -430,6 +430,14 @@ impl BattleHud {
         }
     }
 
+    /// Seat whether the character record's copy of the slot's HP is above
+    /// zero (`World::record_alive`), the status element's `Faint` test.
+    pub fn sync_record_alive(&mut self, slot: u8, alive: bool) {
+        if let Some(s) = self.slots.get_mut(slot as usize) {
+            s.record_alive = Some(alive);
+        }
+    }
+
     /// Mark a slot as inactive (empty actor pool entry). Clears name and
     /// gauges so the renderer skips the row.
     pub fn clear_slot(&mut self, slot: u8) {

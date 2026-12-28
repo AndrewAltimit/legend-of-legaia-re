@@ -489,6 +489,17 @@ fn slot_views_carries_the_single_retail_status_element() {
     assert_eq!(views[0].level, 12);
 }
 
+/// `Faint` reads the record's copy of the HP, one pass behind the actor's.
+#[test]
+fn faint_waits_for_the_records_copy_of_the_hp() {
+    let mut hud = BattleHud::new();
+    hud.slots[0].alive = false;
+    hud.sync_record_alive(0, true);
+    assert_eq!(hud.slots[0].status_sprite(), 0);
+    hud.sync_record_alive(0, false);
+    assert_eq!(hud.slots[0].status_sprite(), 0x20);
+}
+
 #[test]
 fn a_seated_status_word_drives_the_element_and_the_gauge() {
     // A Curse a cast wrote raw is in the word and not in the tracker: the

@@ -60,6 +60,20 @@ impl World {
             .unwrap_or_else(|| self.raw_status_word(slot))
     }
 
+    /// Whether the character record's copy of the seat's HP is above zero:
+    /// the status element's `Faint` test, copied by the same node tick as
+    /// [`Self::record_status_word`]. The live value where no pass has run.
+    ///
+    /// REF: FUN_8002C2E4, FUN_80047430
+    pub fn record_alive(&self, slot: u8) -> bool {
+        let i = usize::from(slot);
+        self.battle
+            .record_alive
+            .get(i)
+            .copied()
+            .unwrap_or_else(|| self.actors.get(i).is_some_and(|a| a.battle.liveness != 0))
+    }
+
     /// The party rows as the two pool scans read them: liveness halfword plus
     /// [`Self::raw_status_word`], one entry per commandable seat.
     fn command_pool(&self, party_count: u8) -> (Vec<PoolActor>, Vec<u8>) {

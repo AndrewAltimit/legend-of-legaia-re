@@ -3570,6 +3570,7 @@ impl World {
         self.battle.record_status = (0..self.actors.len())
             .map(|i| self.raw_status_word(i as u8))
             .collect();
+        self.battle.record_alive = self.actors.iter().map(|a| a.battle.liveness != 0).collect();
         // What the previous pass's draw stored, for this frame's readout
         // (`BattleState::readout_trios`).
         self.battle.readout_trios = (0..self.actors.len())

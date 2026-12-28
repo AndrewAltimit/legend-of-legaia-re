@@ -1601,6 +1601,12 @@ pub struct BattleState {
     /// status the pass's draw lands (an enemy special's proc in
     /// `FUN_801E09F8`) shows on the next pass. Empty where no pass has run.
     pub record_status: Vec<u16>,
+    /// Whether each seat had HP as its node tick last copied it to the
+    /// character record (`lhu 0x14C` / `sh 0x6CE` at
+    /// `0x80047FB4..0x80047FBC`), the zero-HP arm of the same element. A
+    /// member the pass's draw fells wears `Faint` on the next pass, with the
+    /// drawn `0`. Taken with [`Self::record_status`].
+    pub record_alive: Vec<bool>,
     /// Each actor's body pair `+0x3C` / `+0x40` as the previous pass's draw
     /// stored it, taken with [`Self::readout_trios`]: what a routine in the
     /// tick passes reads of a body, since only the draw's pose decode
@@ -2700,6 +2706,7 @@ impl BattleState {
             node_yaw_hold: Vec::new(),
             readout_trios: Vec::new(),
             record_status: Vec::new(),
+            record_alive: Vec::new(),
             readout_pairs: Vec::new(),
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,

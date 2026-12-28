@@ -156,6 +156,7 @@ pub fn sync_battle_hud_rows(hud: &mut BattleHud, world: &legaia_engine_core::wor
         // record's copy of it (`FUN_8002C2E4`).
         hud.sync_status_word(*slot, world.raw_status_word(*slot));
         hud.sync_record_status_word(*slot, world.record_status_word(*slot));
+        hud.sync_record_alive(*slot, world.record_alive(*slot));
     }
     for slot in cleared {
         hud.clear_slot(slot);
