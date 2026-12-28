@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// How much work the expansion workbench's 3D preview does on the sample pack's heaviest map,
+// counted rather than timed, so a loaded machine gives the same answer.
+//
+//   scripts/ci/workbench-work-web.mjs [--site site] [--map isles_thornwood] [--from isles_beach]
+//
+// Opens the sample pack over the disc named by LEGAIA_DISC_BIN, opens `--from` and then
+// `--map`, turns the camera, paints one tile and takes it back, and fails when:
+//
+//   - a frame of the turning camera makes more draw calls, or uploads more, than the limit:
+//     the standing blended prims have left their pooled buffer;
+//   - the repainted tile sends more than a few meshes to the GPU: the rebuild has stopped
+//     keeping the meshes it did not change;
+//   - the map opens in fewer slices than the limit: the build holds the editor's thread;
+//   - the maps next door are prepared while the editor camera is on;
+//   - the undone edit leaves the pack other than it was.
+//
+// Prints each count with its limit. Skips without the disc or a built site/wasm bundle.
+
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { launchChromium, playBundle, serveSite } from './browser-session.mjs';
+
+const arg = (name, dflt) => {
+  const i = process.argv.indexOf('--' + name);
+  return i < 0 ? dflt : process.argv[i + 1];
+};
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const site = path.resolve(arg('site', path.join(REPO, 'site')));
+const MAP = arg('map', 'isles_thornwood');
+const FROM = arg('from', 'isles_beach');
+const disc = process.env.LEGAIA_DISC_BIN;
+if (!disc || !fs.existsSync(disc) || !playBundle(site)) {
+  console.log('[skip] workbench-work-web needs LEGAIA_DISC_BIN and a built site/wasm bundle');
+  process.exit(0);
+}
+
+// About twice what the map needs: a frame without the pooled buffer makes some 50 000 draw
+// calls, and a rebuild that keeps no mesh uploads all four hundred.
+const LIMITS = {
+  'draw calls a frame': 3500,
+  'MB uploaded a frame': 8,
+  'meshes uploaded by one repainted tile': 24,
+};
+const MIN_SLICES = 12;
+
+const srv = await serveSite(site);
+const browser = await launchChromium();
+let failed = 0;
+const check = (name, got, ok, limit) => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${got} (${limit})`);
+  if (!ok) failed++;
+};
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  // The page under test is the visitor's, not the one an automated browser gets.
+  await ctx.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true });
+    const C = window.__work = { draws: 0, bytes: 0, slices: 0 };
+    const gl = WebGL2RenderingContext.prototype;
+    const count = (name, f) => {
+      const inner = gl[name];
+      gl[name] = function (...a) { f(a); return inner.apply(this, a); };
+    };
+    for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) count(n, () => { C.draws++; });
+    count('bufferData', (a) => { C.bytes += (a[1] && a[1].byteLength) || 0; });
+    count('bufferSubData', (a) => { C.bytes += (a[2] && a[2].byteLength) || 0; });
+    window.addEventListener('message', (e) => { if (e.data && e.data.type === 'xw-progress') C.slices++; });
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => { console.log('FAIL page error:', e.message); failed++; });
+  await page.goto(`http://127.0.0.1:${srv.port}/tooling/expansion-workbench.html`);
+  await page.waitForFunction(() => window.__xwState && window.__xwState.preview);
+  await page.setInputFiles('#xw-file', disc);
+  await page.waitForFunction(() => window.__xwValidator.ready, null, { timeout: 180000 });
+  await page.evaluate(() => document.querySelector('#xw-sample').click());
+  await page.waitForFunction(() => window.__xwState.preview.state().last, null, { timeout: 180000 });
+  const settled = (map, after) => page.waitForFunction(([map, after]) => {
+    const s = window.__xwState.preview.state();
+    return s.last.ok && s.last.map === map && s.last.n > after && !s.dirty && !s.building;
+  }, [map, after], { timeout: 180000 });
+  const builds = () => page.evaluate(() => window.__xwState.preview.state().last.n);
+  const open = async (map) => {
+    await page.evaluate((m) => window.__xwCtx.jump({ path: `maps/${m}.toml`, field: null }), map);
+    await settled(map, 0);
+  };
+  const frame = page.frames().find((f) => f.url().includes('xwpreview'));
+  await open(FROM);
+  await frame.evaluate(() => {
+    const W = window.__work;
+    const v = window.__xwView();
+    const R = Object.getPrototypeOf(v.renderer);
+    const upload = R.uploadSceneMesh;
+    W.meshes = 0;
+    R.uploadSceneMesh = function (...a) { W.meshes++; return upload.apply(this, a); };
+    W.preload = null;
+    const rt = Object.getPrototypeOf(v.rt);
+    const set = rt.expansion_set_preload;
+    if (set) rt.expansion_set_preload = function (on) { W.preload = on; return set.call(this, on); };
+  });
+  await page.evaluate(() => { window.__work.slices = 0; });
+  await open(MAP);
+  const slices = await page.evaluate(() => window.__work.slices);
+  check('slices the map opened in', slices, slices >= MIN_SLICES, `at least ${MIN_SLICES}`);
+
+  const cam = await frame.evaluate(async () => {
+    const v = window.__xwView();
+    const W = window.__work;
+    v.stop();
+    let draws = 0, bytes = 0;
+    const N = 12;
+    for (let i = 0; i <= N; i++) {
+      v.cam.yaw += 0.05;
+      // A tick or none, as the clock has it; the first frame seats what the turn needs.
+      const d = W.draws, b = W.bytes;
+      v.drawHeldFrame();
+      if (i) { draws = Math.max(draws, W.draws - d); bytes = Math.max(bytes, W.bytes - b); }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    v.start();
+    return { draws, mb: +(bytes / 1e6).toFixed(2) };
+  });
+  const under = (name, got) => check(name, got, got <= LIMITS[name] && got > 0, `at most ${LIMITS[name]}`);
+  under('draw calls a frame', cam.draws);
+  under('MB uploaded a frame', cam.mb);
+
+  const packJson = () => page.evaluate(() => JSON.stringify(window.__xwState.pack));
+  const before = await packJson();
+  const edit = async (f) => {
+    const n = await builds();
+    await page.evaluate(f);
+    await settled(MAP, n);
+  };
+  await frame.evaluate(() => { window.__work.meshes = 0; });
+  await edit(() => {
+    const S = window.__xwState;
+    const m = S.pack.maps[S.preview.state().map];
+    const keys = Object.keys(m.tiles.legend).filter((k) => m.tiles.legend[k].walls !== 'all');
+    const r = m.tiles.rows.length >> 1;
+    const row = [...m.tiles.rows[r]];
+    const c = row.length >> 1;
+    row[c] = keys.find((k) => k !== row[c]);
+    m.tiles.rows[r] = row.join('');
+    window.__xwCtx.changed(true);
+  });
+  under('meshes uploaded by one repainted tile', await frame.evaluate(() => window.__work.meshes));
+  await edit(() => window.__xwCtx.undo());
+  check('the pack after the undo', (await packJson()) === before ? 'as it was' : 'changed', (await packJson()) === before, 'as it was');
+  // Test play turns it on; coming back to the editor turns it off.
+  const mode = (m) => page.evaluate((m) => {
+    const f = document.querySelector('.xw-3d-frame');
+    f.contentWindow.postMessage({ type: 'xw-camera', mode: m }, location.origin);
+    return new Promise((r) => setTimeout(r, 200));
+  }, m);
+  await mode('player');
+  const walking = await frame.evaluate(() => window.__work.preload);
+  check('maps next door prepared in Test play', walking, walking === true, 'true');
+  await mode('orbit');
+  const preload = await frame.evaluate(() => window.__work.preload);
+  check('maps next door prepared under the editor camera', preload, preload === false, 'false');
+} finally {
+  await browser.close();
+  srv.stop();
+}
+process.exit(failed ? 1 : 0);

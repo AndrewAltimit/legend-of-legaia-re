@@ -999,6 +999,18 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "workbench-work",
+            "wasm",
+            "node scripts/ci/workbench-work-web.mjs",
+            needs=("wasm-freshness",),
+            locks=("display",),
+            cpu=3,
+            scope=True,
+            read_log=tail_detail(r"^(ok|FAIL) .*$"),
+        )
+    )
+    p.add(
+        Gate(
             "cost-ratchet",
             "wasm",
             "python3 scripts/ci/cost-ratchet.py --check",
