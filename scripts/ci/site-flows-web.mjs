@@ -9,11 +9,13 @@
 //
 // `navigator.webdriver` reads false: with it the play page loads a map in one call and takes no
 // press before a screen is up, which hides most of what these flows are for. Needs LEGAIA_DISC_BIN
-// and a built bundle; without them it says so and passes.
+// and a built bundle; without them it says so and passes. The European-disc flows need one of those
+// images beside it, and the room flow a built `legaia-relay` (cargo build -p legaia-netplay).
 
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { launchChromium, playBundle, serveSite } from './browser-session.mjs';
 
@@ -32,6 +34,34 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-flows-'));
 const WRONG = path.join(tmp, 'holiday.bin');
 fs.writeFileSync(WRONG, Buffer.alloc(3 << 20, 0x5a));
+
+/* A disc of another release, beside the USA one. */
+const PAL = ['Germany', 'France', 'Italy', 'Spain']
+  .map((c) => path.join(path.dirname(DISC), `Legend of Legaia (${c}).bin`)).find((f) => fs.existsSync(f));
+const RELAY = ['release', 'release-test', 'dev-fast', 'debug']
+  .map((d) => path.join(REPO, 'target', d, 'legaia-relay')).find((f) => fs.existsSync(f));
+
+/* Two patches of one byte in SYSTEM.CNF's sector, past the file's end: a PPF 3.0 and a VCDIFF. */
+const varint = (n) => { const out = [n % 128]; for (n = Math.floor(n / 128); n; n = Math.floor(n / 128)) out.unshift(128 | n % 128); return Buffer.from(out); };
+function patches(at, value) {
+  const ppf = Buffer.alloc(0x3c + 10);
+  ppf.write('PPF30\x02one byte', 0, 'latin1');
+  ppf.writeBigUInt64LE(BigInt(at), 0x3c);
+  ppf[0x3c + 8] = 1;
+  ppf[0x3c + 9] = value;
+  const size = fs.statSync(DISC).size, WINDOW = 1 << 23, parts = [Buffer.from([0xd6, 0xc3, 0xc4, 0, 0])];
+  for (let from = 0; from < size; from += WINDOW) {
+    const len = Math.min(WINDOW, size - from), k = at - from, inside = k >= 0 && k < len;
+    /* 19 is COPY with its size after it, 1 is ADD with its size after it; address mode 0. */
+    const inst = inside ? [Buffer.from([19]), varint(k), Buffer.from([1]), varint(1), Buffer.from([19]), varint(len - k - 1)]
+      : [Buffer.from([19]), varint(len)];
+    const addr = inside ? [varint(0), varint(k + 1)] : [varint(0)];
+    const data = inside ? Buffer.from([value]) : Buffer.alloc(0), i = Buffer.concat(inst), a = Buffer.concat(addr);
+    const body = Buffer.concat([varint(len), Buffer.from([0]), varint(data.length), varint(i.length), varint(a.length), data, i, a]);
+    parts.push(Buffer.from([1]), varint(len), varint(from), varint(body.length), body);
+  }
+  return { ppf, xdelta: Buffer.concat(parts) };
+}
 
 const { port, stop } = await serveSite(site);
 const base = `http://127.0.0.1:${port}/`;
@@ -79,6 +109,13 @@ async function toTitle(page) {
     await page.waitForTimeout(500);
     return false;
   });
+}
+/* The engine on the page now, and the wait for another one's title. */
+const keep = (page) => page.evaluate(() => { window.__before = window.__playRuntime; });
+async function reloaded(page) {
+  await page.waitForFunction(() => window.__playRuntime && window.__playRuntime !== window.__before, null, { timeout: WAIT_MS });
+  await toTitle(page);
+  await keep(page);
 }
 async function pick(page, scene) {
   if (await page.evaluate(() => document.getElementById('play-scene-card').hidden)) await page.click('.play-dock-btn[data-panel=scene]');
@@ -230,6 +267,179 @@ const FLOWS = {
     return page;
   },
 
+  /* Play did nothing and gave no reason. */
+  async 'a track pressed while the sound is off says why, and its button plays it'() {
+    const ctx = await visitor();
+    try {
+      await ctx.addInitScript(() => localStorage.setItem('legaia-play-sound', '0'));
+      const page = await openPage(ctx, 'media.html');
+      await page.evaluate(() => window.LegaiaSound.setSoundOn(false));
+      await page.setInputFiles('#audio-file', DISC);
+      const play = page.locator('.audio-panel.is-active button[data-act=play]:visible').nth(1);
+      await play.click({ timeout: WAIT_MS });
+      await page.locator('.ai-silent', { hasText: 'Sound is off' }).waitFor({ timeout: 3000 });
+      await page.click('.ai-silent button');
+      await until('the track', () => page.evaluate(() => !!document.querySelector('.audio-list .is-playing')));
+      must(await page.evaluate(() => window.LegaiaSound.isSoundOn() && !document.querySelector('.ai-silent')), 'the note stays with the sound on');
+      return page;
+    } finally { await ctx.close(); }
+  },
+
+  /* What was won in the engine's game stayed there. */
+  async 'coins played in the engine are the coins of the session'() {
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'minigames.html');
+      await page.setInputFiles('#mg-file', DISC);
+      await page.waitForFunction(() => window.__mgStatus, null, { timeout: WAIT_MS });
+      await page.evaluate(() => window.RomCache.whenStored());
+      await page.evaluate(() => window.LegaiaSaves.putSession({ id: 'flow', kind: 'card', name: 'Flow', block: 1, coins: 500 }, new Uint8Array(8)));
+      await page.evaluate(() => window.MgSaveBar.loadSave(window.LegaiaSaves.listSessions()[0]));
+      const session = () => page.evaluate(() => window.LegaiaSaves.coinSession().coins);
+      const engine = () => framed(page).evaluate(() => JSON.parse(window.__playRuntime.play_mg_wallet_json()).coins);
+      await page.click('[data-game="slot"]');
+      await page.selectOption('#mg-host', 'engine');
+      await until('the slot machine with the session\'s coins', async () => (await game(framed(page))).mode === 'SlotMachine' && (await engine()) === 500);
+      await until('a spin paid for', async () => {
+        await framed(page).locator('#play-canvas').press('KeyZ', { delay: 80 });
+        await page.waitForTimeout(400);
+        return (await engine()) !== 500;
+      });
+      await until('the session at the machine\'s coins', async () => (await session()) !== 500 && (await session()) === (await engine()), 10000);
+      const at = await session();
+      await page.click('[data-game="baka"]');
+      await until('Baka Fighter', async () => (await game(framed(page))).mode === 'BakaFighter');
+      must((await engine()) === at, `Baka Fighter opens with ${await engine()} coins, the session holds ${at}`);
+      await page.selectOption('#mg-host', 'page');
+      must((await session()) === at, 'leaving the engine changed the session');
+      return page;
+    } finally { await ctx.close(); }
+  },
+
+  async 'a patch is played over the disc, and a broken one says why'() {
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'play.html');
+      await page.setInputFiles('#play-file', DISC);
+      await toTitle(page);
+      const lba = await page.evaluate(() => JSON.parse(window.__playRuntime.disc_file_extent_json('SYSTEM.CNF')).lba);
+      const at = lba * 2352 + 24 + 2000, byte = () => page.evaluate(async (l) => (await window.__playDisc.read(l, 1))[24 + 2000], lba);
+      must((await byte()) === 0, 'the byte to patch is not free');
+      const { ppf, xdelta } = patches(at, 0x4c);
+      await keep(page);
+      const note = () => page.evaluate(() => document.getElementById('disc-patch-status').textContent);
+      for (const [name, buffer] of [['one.ppf', ppf], ['one.xdelta', xdelta]]) {
+        await page.setInputFiles('#disc-patch-import', { name, mimeType: 'application/octet-stream', buffer });
+        await until(`${name} applied`, async () => (await note()).startsWith(`Playing with ${name}`));
+        await reloaded(page);
+        /* The game that follows runs on that engine too. */
+        await pick(page, 'town0c');
+        await walks(page, 'town0c');
+        must((await byte()) === 0x4c, `${name}: the disc read is the original`);
+      }
+      await page.setInputFiles('#disc-patch-import', { name: 'cut.xdelta', mimeType: 'application/octet-stream', buffer: xdelta.subarray(0, 40) });
+      await until('the cut patch refused', async () => /^cut\.xdelta was not applied: ./.test(await note()));
+      await reloaded(page);
+      must((await byte()) === 0, 'the original disc is not back');
+      return page;
+    } finally { await ctx.close(); }
+  },
+
+  async 'a disc of another release picked in a game takes over'() {
+    if (!PAL) return 'no European image beside the disc';
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'play.html');
+      await page.setInputFiles('#play-file', DISC);
+      await toTitle(page);
+      await pick(page, 'town0c');
+      await walks(page, 'town0c');
+      await keep(page);
+      await page.setInputFiles('#play-file', PAL);
+      await reloaded(page);
+      await pick(page, 'town0c');
+      await walks(page, 'town0c');
+      return page;
+    } finally { await ctx.close(); }
+  },
+
+  /* These pages read a European disc at the USA disc's addresses. */
+  async 'a European disc fills the pages, and the patcher names it'() {
+    if (!PAL) return 'no European image beside the disc';
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'minigames.html');
+      await page.setInputFiles('#mg-file', PAL);
+      await until('all five games', () => page.evaluate(() => ['dance', 'Baka', 'slot', 'fishing', 'Dome'].every((g) => document.body.innerText.split('Tables decoded')[1].includes(g))));
+      await page.evaluate(() => window.RomCache.whenStored());
+      await page.goto(base + 'monsters.html');
+      await until('the enemies of a disc with no boost', () => page.evaluate(() => /without a boost/.test(document.getElementById('enemy-table-status').textContent)));
+      await page.goto(base + 'tooling/translation-workbench.html');
+      await until('the workbench names the release', () => page.evaluate(() => /This disc is the \w+ release .*Only the USA release/.test(document.getElementById('wb-status').textContent)));
+      await page.goto(base + 'tooling/rom-patcher.html');
+      await page.setInputFiles('#rom-file', PAL);
+      await until('the patcher names the release', () => page.evaluate(() => [...document.querySelectorAll('[role=alert]')].some((e) => /This disc is the \w+ release/.test(e.textContent))));
+      return page;
+    } finally { await ctx.close(); }
+  },
+
+  /* The host is a bare socket: a page can join a room and take it over, not open one. */
+  async 'two players meet in a room, talk, and one leaves'(open) {
+    if (!RELAY) return 'no legaia-relay built';
+    const relay = spawn(RELAY, ['--bind', '127.0.0.1:0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const ctxs = [await visitor(), await visitor()];
+    try {
+      const at = await new Promise((res, rej) => {
+        relay.stderr.on('data', (d) => { const m = /listening on (\S+?)[\s.,]*$/m.exec(String(d)); if (m) res(m[1]); });
+        setTimeout(() => rej(new Error('no relay')), 5000);
+      });
+      const pages = await Promise.all(ctxs.map(async (ctx) => {
+        const page = await openPage(ctx, 'play.html');
+        await page.setInputFiles('#play-file', DISC);
+        await toTitle(page);
+        await pick(page, 'town01');
+        await until('Rim Elm', async () => { const s = await game(page); return s.entered && s.scene === 'town01'; });
+        return page;
+      }));
+      const label = await pages[0].evaluate(() => window.__playRuntime.play_net_build_label());
+      const dev = /development build \((.*)\)/.exec(label);
+      const str = (t) => Buffer.concat([varint(t.length), Buffer.from(t)]);
+      const host = new WebSocket(`ws://${at}/`);
+      host.binaryType = 'arraybuffer';
+      const code = await new Promise((res, rej) => {
+        host.onmessage = (m) => { const b = Buffer.from(m.data); if (b[0] === 2) res(b.subarray(1, 7).toString()); if (b[0] === 3) rej(new Error(`the relay refused the host (${b[1]})`)); };
+        host.onopen = () => host.send(Buffer.concat([Buffer.from([1, 3, 0]),
+          str(`legaia-engine/${dev ? `${dev[1]}-dev` : label.replace('release ', '')}`), str('Host'), Buffer.from([0, 0, 4])]));
+        setTimeout(() => rej(new Error('the relay opened no room')), 5000);
+      });
+      const net = (p) => p.evaluate(() => JSON.parse(window.__playRuntime.play_net_state_json()));
+      for (const [i, p] of pages.entries()) {
+        if (await p.evaluate(() => document.getElementById('play-scene-card').hidden)) await p.click('.play-dock-btn[data-panel=scene]');
+        await p.evaluate(() => { for (let d = document.getElementById('play-net-join').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; });
+        await p.fill('#play-net-url', `ws://${at}/`);
+        await p.fill('#play-net-room', code);
+        await p.fill('#play-net-name', ['Noa', 'Gala'][i]);
+        await p.click('#play-net-join');
+      }
+      const names = async (p) => ((await net(p)).players || []).map((x) => x.name).sort().join();
+      for (const p of pages) await until('three names in the room', async () => (await names(p)) === 'Gala,Host,Noa', 15000);
+      await pages[0].fill('#play-net-chat', 'hello there');
+      await pages[0].press('#play-net-chat', 'Enter');
+      await until('the chat line', async () => JSON.stringify((await net(pages[1])).chat).includes('hello there'), 10000);
+      host.close();
+      await until('a page hosting the room', async () => (await net(pages[1])).players.some((x) => x.host && x.name !== 'Host'), 15000);
+      /* Where everybody stands goes through the host. */
+      for (const p of pages) await until('the other player\'s figure', () => p.evaluate(() => window.__playRuntime.play_net_avatars().length >= 5), 15000);
+      await pages[1].click('#play-net-leave');
+      await until('one name left', async () => (await names(pages[0])) === 'Noa', 15000);
+      if (shots) await pages[0].screenshot({ path: path.join(shots, 'room.png') });
+      return null;
+    } finally {
+      relay.kill();
+      for (const c of ctxs) await c.close();
+    }
+  },
+
   /* The bigger pack came last and won, and a double click saved the file twice. */
   async 'the language chosen last opens, and a double click downloads once'(open) {
     const page = await open('tooling/translation-workbench.html');
@@ -272,6 +482,8 @@ try {
       const pages = [];
       let page = null, why = '';
       try { page = await FLOWS[name]((at) => openPage(shared, at, pages)); } catch (e) { why = String(e.message || e).split('\n')[0]; }
+      /* A flow that lacks something answers with what. */
+      if (typeof page === 'string') { console.log(`skip ${name} (${page})`); continue; }
       ran++;
       if (why) failures.push(`${name}: ${why}`);
       console.log(`${why ? 'FAIL' : 'ok  '} ${name} (${((Date.now() - t0) / 1000).toFixed(0)} s)${why ? ` - ${why}` : ''}`);

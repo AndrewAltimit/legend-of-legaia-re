@@ -16,7 +16,7 @@ import { fileURLToPath } from 'url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tick = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function page() {
+function page(webdriver = false, search = '') {
   const raf = (f) => setTimeout(() => f(performance.now()), 2);
   const canvas = () => ({ style: {}, setAttribute() {}, addEventListener() {}, remove() {}, after() {},
     width: 320, height: 240, getContext: () => ({ fillRect() {} }) });
@@ -24,8 +24,9 @@ function page() {
   vm.runInNewContext(fs.readFileSync(path.join(REPO, 'site/js/play-loading.js'), 'utf8'), {
     window, document: { createElement: canvas }, performance, setTimeout, requestAnimationFrame: raf,
     cancelAnimationFrame: clearTimeout, console: { warn() {} }, Promise, Set, Math, JSON,
+    navigator: { webdriver }, location: { search }, URLSearchParams,
   });
-  return { run: window.LegaiaPlayLoading.run, over: canvas() };
+  return { run: window.LegaiaPlayLoading.run, allowed: window.LegaiaPlayLoading.allowed, over: canvas() };
 }
 
 /* The engine's half: one window, and the calls it was given. */
@@ -83,6 +84,14 @@ await replacedBy(() => { throw new Error('a replaced load runs no further step')
   assert.equal(await a, 'replaced');
   await tick(40);
   assert.deepEqual(e.calls, []);
+}
+
+/* A visitor's load has the window; an automated browser's only when it asks. */
+{
+  const rt = { play_load_window_allowed: () => true };
+  assert.equal(page().allowed(rt), true);
+  assert.equal(page(true).allowed(rt), false);
+  assert.equal(page(true, '?load-window=1').allowed(rt), true);
 }
 
 /* A first load holds the page for seconds at a time: the music is queued that deep before
