@@ -308,7 +308,10 @@ impl ActorGtePlace {
         let Some(b) = bone else {
             return [0.0; 3];
         };
-        self.world_of_eye(b.eye_point(v))
+        // The middle of the unit, not its edge: PSX mode's vertex stage floors
+        // the eye point it reads back out of this `f32` position, and a corner
+        // set on the edge can floor a unit short.
+        self.world_of_eye_f(b.eye_point(v).map(|c| f64::from(c) + 0.5))
     }
 
     /// The `SXY` word `RTPS` writes for the whole eye point `e` in a battle:
