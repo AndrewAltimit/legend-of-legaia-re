@@ -68,18 +68,18 @@ impl MeshCost {
             ..Default::default()
         };
         for o in objects {
-            for g in legaia_tmd::legaia_prims::iter_groups_lenient(
+            for g in legaia_tmd::legaia_prims::group_headers_lenient_iter(
                 raw,
                 o.primitives_byte_offset,
                 o.primitives_byte_size,
             ) {
                 m.groups = m.groups.saturating_add(1);
-                let kind = usize::from(g.header.flags >> 1);
+                let kind = usize::from(g.flags >> 1);
                 m.group_extra = m
                     .group_extra
                     .saturating_add(super::field_frame_units::group_extra_cycles(kind));
                 if (8..=19).contains(&kind) {
-                    m.kinds[kind - 8] = m.kinds[kind - 8].saturating_add(g.header.count);
+                    m.kinds[kind - 8] = m.kinds[kind - 8].saturating_add(g.count);
                 }
             }
         }

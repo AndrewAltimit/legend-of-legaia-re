@@ -1674,16 +1674,16 @@ pub fn field_cost_table(
             t.tmd.objects.iter().fold([0u32; 4], |mut acc, o| {
                 acc[0] += o.header.n_primitive;
                 acc[1] += o.vertices.len() as u32;
-                for g in legaia_tmd::legaia_prims::iter_groups_lenient(
+                for g in legaia_tmd::legaia_prims::group_headers_lenient_iter(
                     &t.raw,
                     o.primitives_byte_offset,
                     o.primitives_byte_size,
                 ) {
-                    let n = u32::from(g.header.count);
-                    if g.header.n_vertices() == 4 {
+                    let n = u32::from(g.count);
+                    if g.n_vertices() == 4 {
                         acc[2] += n;
                     }
-                    if (0x10..=0x17).contains(&g.header.flags) {
+                    if (0x10..=0x17).contains(&g.flags) {
                         acc[3] += n;
                     }
                 }
