@@ -21,7 +21,7 @@ A row holds:
   cpu, sync    the last frame's hblanks to the end of the CPU's work, and past its wait on the GPU
   rand         the BIOS `rand()` seed word
 
-`--keep VSYNC:PATH,...` also writes the first state at or past each vsync. Numbers only, but a kept
+`--words NAME=ADDR:KIND,...` adds columns of a scene's own words. `--keep VSYNC:PATH,...` also writes the first state at or past each vsync. Numbers only, but a kept
 state is Sony-derived: a scratch or `captures/` folder. It changes nothing and gates nothing.
 See docs/subsystems/audio/pcm.md, "Played sound".
 """
@@ -49,7 +49,20 @@ COLUMNS = ("at", "scene", "mode", "word", "req", "loaded", "stage", "flags", "of
 VCOUNT = 0x8007A894
 
 
-def words(raw: bytes) -> list | None:
+KINDS = {"u8": "<B", "s8": "<b", "u16": "<H", "s16": "<h", "u32": "<I", "s32": "<i"}
+
+
+def extra_words(text: str) -> list[tuple[str, int, str]]:
+    """`--words`: `name=ADDR:KIND,...`, an address in RAM or the scratchpad."""
+    out = []
+    for item in filter(None, text.split(",")):
+        name, _, at = item.partition("=")
+        at, _, kind = at.partition(":")
+        out.append((name, int(at, 0), KINDS[kind or "u32"]))
+    return out
+
+
+def words(raw: bytes, extra=()) -> list | None:
     """One image's row, its first column the game's own vsync count."""
     try:
         b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
@@ -70,10 +83,12 @@ def words(raw: bytes) -> list | None:
             get("<i", 0x8007BAB8), get("<i", 0x8007BA9C), get("<I", 0x8007BA5C), flags, off, vol,
             get("<I", 0x8007BC20), get("<I", 0x801F2734), get("<I", 0x8007B798),
             b[pad + 20 + 0x393], get("<i", 0x8007B6C0), get("<i", 0x8007B6C4),
-            f"{get('<I', 0x80009010):08x}"]
+            f"{get('<I', 0x80009010):08x}",
+            *(struct.unpack_from(f, b, pad + 20 + (at & 0x3FF))[0] if at >> 16 == 0x1F80 else get(f, at)
+              for _, at, f in extra)]
 
 
-def play(state: Path, pad: str, seconds: int, display: int, keep: list[tuple[int, str]]) -> list:
+def play(state: Path, pad: str, seconds: int, display: int, keep: list[tuple[int, str]], extra=()) -> list:
     raw = state.read_bytes()
     raw = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
     start, end = words(raw)[0], int(seconds * rec.VSYNC_HZ)
@@ -103,7 +118,7 @@ def play(state: Path, pad: str, seconds: int, display: int, keep: list[tuple[int
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         key = lambda k: subprocess.run(["xdotool", "key", k], env=env, capture_output=True)
         saved, seen, movie_on = home / "mcs" / "state.mc0", None, not pad
-        until = time.time() + seconds * 12 + 60
+        until = time.time() + seconds * 90 + 60  # a busy machine runs a sixth of real time
         try:
             time.sleep(2)
             if pad:
@@ -115,7 +130,7 @@ def play(state: Path, pad: str, seconds: int, display: int, keep: list[tuple[int
                 if not saved.exists() or saved.stat().st_mtime_ns == seen:
                     continue
                 seen, image = saved.stat().st_mtime_ns, saved.read_bytes()
-                row = words(image)
+                row = words(image, extra)
                 if row is None:
                     continue
                 at = row[0] - start
@@ -143,6 +158,8 @@ def main() -> int:
     ap.add_argument("--seconds", type=int, default=30)
     ap.add_argument("--out", required=True)
     ap.add_argument("--keep", default="", metavar="VSYNC:PATH,...")
+    ap.add_argument("--words", default="", metavar="NAME=ADDR:KIND,...",
+                    help="further RAM words to log, a column each (kinds u8 s8 u16 s16 u32 s32)")
     ap.add_argument("--display", type=int, default=321)
     a = ap.parse_args()
     manifest = tomllib.loads((rec.REPO / "scripts" / "scenarios.toml").read_text())
@@ -152,11 +169,12 @@ def main() -> int:
         print(f"no mednafen library state {a.state}")
         return 1
     keep = sorted((int(v), p) for v, _, p in (k.partition(":") for k in a.keep.split(",") if k))
-    rows = play(state, a.pad, a.seconds, a.display, keep)
+    extra = extra_words(a.words)
+    rows = play(state, a.pad, a.seconds, a.display, keep, extra)
     if not rows:
         print(f"{a.state}: no image read")
         return 1
-    Path(a.out).write_text("\n".join(",".join(map(str, r)) for r in [COLUMNS, *rows]) + "\n")
+    Path(a.out).write_text("\n".join(",".join(map(str, r)) for r in [(*COLUMNS, *(n for n, _, _ in extra)), *rows]) + "\n")
     print(f"{a.state}: {len(rows)} rows to vsync {rows[-1][0]} -> {a.out}")
     return 0
 

@@ -23,7 +23,9 @@ gimard_capture rim_elm_gimard_seru_capture_before 60 child CROSS@60+40
 levelup noa_levelup_fight_pre 60 child CROSS@60+40
 fishing minigame_fishing 60 child CROSS@60+90
 baka minigame_baka_fighter 60 child CROSS@60+30
-dome minigame_muscle_dome 90 child CROSS@60+40
+# The state was saved in the debug menu's Muscle Dome, so retail leaves the bout for game modes 0
+# and 1 (the debug menu) at vsync 3344, second 55. The port has no such menu.
+dome minigame_muscle_dome 55 child CROSS@60+40
 # The New Game scene from its first shot, the pause menu's screens, a level-up's banner, the ending's
 # banner scene, and the whole credits: their theme loops at 195 s, so the film holds three loop points.
 opening new_game_cutscene_intro_a 180 film 1-2:L2 follow

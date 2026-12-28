@@ -85,7 +85,7 @@ def in_irq(b):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('state'); ap.add_argument('--frames', type=int, default=120)
+    ap.add_argument('state', help='scenarios.toml label of a mednafen library state, or a .mcr file'); ap.add_argument('--frames', type=int, default=120)
     ap.add_argument('--out', required=True); ap.add_argument('--display', type=int, default=389)
     ap.add_argument('--no-gpu-model', action='store_true', help='leave the draw-time columns at 0: they take '
                     'most of a row, and the frame words, the camera and the cues need none of them')
@@ -99,7 +99,7 @@ def main():
     a = ap.parse_args()
     disc = Path(os.environ["LEGAIA_DISC_BIN"])
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
-    state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
+    state = Path(a.state) if a.state.endswith('.mcr') else audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
     if state is None: print('no state', a.state); return 1
     if a.ram_out: a.ram_out.mkdir(parents=True, exist_ok=True)
     image = lambda: a.ram_out / f'{len(rows):05d}.bin.gz' if a.ram_out and len(rows) >= a.ram_from else None
