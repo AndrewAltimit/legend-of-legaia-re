@@ -345,6 +345,13 @@ impl World {
         // module owns the fight nothing else runs.
         // REF: FUN_80046A20
         if self.tick_battle_sideband() {
+            // A film's module frames take the recording's steps, as its
+            // action passes do. Without a track they keep the last action's
+            // step: the engine has no price for a module's frame.
+            let film = self.battle.retail_step_track.as_ref();
+            if film.is_some_and(|t| t.armed()) && self.battle.pass_step() != 0 {
+                self.stage_pass_frame_cost();
+            }
             return None;
         }
 

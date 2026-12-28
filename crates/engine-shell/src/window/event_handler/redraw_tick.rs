@@ -1243,6 +1243,14 @@ impl PlayWindowApp {
                     }
                     world.install_effect_master_snapshot(&masters);
                 }
+                // ... and the boss stage: its palette cyclers on the state's
+                // phase, and the arrival's columns gone where the state's RAM
+                // holds none (`LEGAIA_SEAT_ARRIVAL_GONE`): a replay reaches
+                // its first strike inside their life. A seat of the harness.
+                world.land_stage_cyclers();
+                if sc.seat_arrival_gone.take() {
+                    world.retire_stage_spawns();
+                }
                 // ... and the effect-script table's parts, the hit rays and
                 // sparks of a state saved inside a swing
                 // (`LEGAIA_FILM_ACTION_FX_PARTS`, the RAM's): the replay's own
