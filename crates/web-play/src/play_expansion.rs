@@ -427,13 +427,38 @@ impl LegaiaRuntime {
 impl LegaiaRuntime {
     /// JsValue-free body of [`Self::load_expansion`].
     pub(crate) fn load_expansion_core(&mut self, bytes: &[u8]) -> String {
+        self.staged_reload = None;
+        match self.read_expansion(bytes, false) {
+            Ok((pack, warnings)) => {
+                self.activate_expansion_core(Arc::new(pack), warnings, |host, pack| {
+                    host.activate_expansion_pack(pack)
+                })
+            }
+            Err(refusal) => refusal,
+        }
+    }
+
+    /// The pack in `bytes` with its warnings, through every gate a load has
+    /// ahead of the activation; `Err` holds the refusal's JSON. `checked`
+    /// says the sender validated the pack against the disc and made the bundle
+    /// itself (the workbench, whose export refuses a pack with an error): the
+    /// validator does not run again.
+    pub(crate) fn read_expansion(
+        &mut self,
+        bytes: &[u8],
+        checked: bool,
+    ) -> Result<(ExpansionPack, Vec<String>), String> {
         // Every import gate first (bundle integrity, trust, the pack-format
         // and engine versions), each refusal worded for the player.
-        let files = match legaia_expansion_format::share::import_bundle(bytes) {
-            Ok(i) => i.files,
-            Err(e) => return info_json(None, &[e.message], &[]),
+        let (files, pack) = match legaia_expansion_format::share::import_bundle(bytes) {
+            Ok(i) => (i.files, i.pack),
+            Err(e) => return Err(info_json(None, &[e.message], &[])),
         };
-        let issues = validate_files(&files, None);
+        let issues = if checked {
+            Vec::new()
+        } else {
+            validate_files(&files, None)
+        };
         let line = |i: &legaia_expansion_format::validate::Issue| {
             if i.field.is_empty() {
                 format!("{}: {}", i.path, i.message)
@@ -451,16 +476,8 @@ impl LegaiaRuntime {
             .filter(|i| i.severity == Severity::Warning)
             .map(line)
             .collect();
-        let pack = match ExpansionPack::from_files(&files) {
-            Ok(p) => p,
-            Err(e) => {
-                let mut errors = errors;
-                errors.push(format!("{e:#}"));
-                return info_json(None, &errors, &warnings);
-            }
-        };
         if !errors.is_empty() {
-            return info_json(Some(&pack), &errors, &warnings);
+            return Err(info_json(Some(&pack), &errors, &warnings));
         }
         // A `party.toml` rewrites the boot files: the session re-installs
         // over them before the pack activates (the game in progress goes, as
@@ -468,7 +485,6 @@ impl LegaiaRuntime {
         // the party (`party_needed`), the page runs the pass in the party
         // module and hands the files to `install_party_files`, then loads
         // the pack again.
-        let mut warnings = warnings;
         // Another party is in the boot files (an earlier pack's, or this
         // pack's before an edit dropped or changed it): only the disc as it
         // was loaded takes it out. The answer asks the page to load its disc
@@ -483,7 +499,7 @@ impl LegaiaRuntime {
             ))
             .unwrap_or_default();
             v["party_restore"] = json!(true);
-            return v.to_string();
+            return Err(v.to_string());
         }
         if pack.party.is_active() {
             match self.party_install_needed(&pack.party) {
@@ -495,12 +511,32 @@ impl LegaiaRuntime {
                     ))
                     .unwrap_or_default();
                     v["party_needed"] = serde_json::to_value(&pack.party).unwrap_or_default();
-                    return v.to_string();
+                    return Err(v.to_string());
                 }
                 Ok(false) => {}
-                Err(e) => return info_json(Some(&pack), &[format!("party.toml: {e}")], &warnings),
+                Err(e) => {
+                    return Err(info_json(
+                        Some(&pack),
+                        &[format!("party.toml: {e}")],
+                        &warnings,
+                    ));
+                }
             }
         }
+        Ok((pack, warnings))
+    }
+
+    /// Activate a pack [`Self::read_expansion`] let through, by `activate`;
+    /// the load's JSON.
+    pub(crate) fn activate_expansion_core(
+        &mut self,
+        pack: Arc<ExpansionPack>,
+        mut warnings: Vec<String>,
+        activate: impl FnOnce(
+            &mut legaia_engine_scene_host::scene_host::SceneHost,
+            Arc<ExpansionPack>,
+        ) -> anyhow::Result<()>,
+    ) -> String {
         if std::mem::take(&mut self.party_fresh) {
             warnings.push(
                 "party.toml: the disc was re-installed with the pack's party; enter the game again"
@@ -514,8 +550,7 @@ impl LegaiaRuntime {
                 &warnings,
             );
         };
-        let pack = Arc::new(pack);
-        if let Err(e) = host.activate_expansion_pack(pack.clone()) {
+        if let Err(e) = activate(host, pack.clone()) {
             return info_json(Some(&pack), &[format!("{e:#}")], &warnings);
         }
         info_json(Some(&pack), &[], &warnings)

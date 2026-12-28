@@ -131,7 +131,12 @@
       const key = rt.field_light_key();
       if (key === this._fieldLightKey) return;
       this._fieldLightKey = key;
-      for (const rec of this.litEnvMeshes) this._uploadLitEnvMesh(rt, rec);
+      for (const rec of this.litEnvMeshes) {
+        this._uploadLitEnvMesh(rt, rec);
+        /* The record a rebuild would keep holds another light's shading now. */
+        if (rec.content && this._envMeshKeys) this._envMeshKeys.byKey.delete(rec.content);
+        rec.content = '';
+      }
       /* An animated lit prop went back to its rest pose with the upload:
        * the next frame re-poses and re-shades it at its live cursor. */
       if (this.animProps) {

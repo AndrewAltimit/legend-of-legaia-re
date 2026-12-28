@@ -1723,6 +1723,33 @@ void main() {
       return state;
     }
 
+    /* `reloadExpansion` a slice at a time, for the same host: the new version
+     * is prepared beside the running map, which goes on drawing, then takes
+     * its place in a few calls. A generator that yields `false` between
+     * slices of the preparation and `true` once the running map is gone and
+     * no frame may be drawn or ticked until it is through; it returns the
+     * engine's JSON report. `checked`: the sender validated the pack. `slice`
+     * answers how long the next slice may work, in milliseconds. */
+    * reloadExpansionSlices(bytes, checked, slice) {
+      const rt = this.rt;
+      let r = JSON.parse(rt.stage_expansion_reload(bytes, !!checked));
+      if (!r.staged) return r;
+      do yield false; while (rt.step_expansion_reload(slice()));
+      yield false;
+      r = JSON.parse(rt.commit_expansion_reload());
+      if (!r.reentered) return r;
+      yield true;
+      rt.play_load_build_render_state();
+      yield true;
+      let t0 = performance.now();
+      for (const _ of this.envMeshSlices()) {
+        if (performance.now() - t0 >= SLICE_MS) { yield true; t0 = performance.now(); }
+      }
+      this._adopt(null, this.scene);
+      this.resyncClock();
+      return r;
+    }
+
     _entrySteps(entry) {
       let r = null;
       return [

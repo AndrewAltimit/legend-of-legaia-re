@@ -421,7 +421,7 @@ pub fn build_field_render(
         legaia_engine_scene::coplanar_draws::coplanar_draw_offsets(&combined, &planes);
     let placement_reach = field_env::draw_reaches(&placements, res);
     let terrain_reach = field_env::draw_reaches(&terrain, res);
-    field_mesh::begin_emitters_build();
+    field_mesh::begin_mesh_memos_build();
     FieldRender {
         env_tmds,
         pack_count,

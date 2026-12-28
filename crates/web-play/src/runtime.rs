@@ -515,6 +515,12 @@ pub struct LegaiaRuntime {
     /// The next entry leaves its render state to a second call
     /// ([`LegaiaRuntime::play_load_split_entry`]).
     pub(crate) load_split_entry: bool,
+    /// A new version of the running pack being prepared, and its warnings
+    /// ([`LegaiaRuntime::stage_expansion_reload`]).
+    pub(crate) staged_reload: Option<(
+        legaia_engine_scene_host::expansion_preload::StagedReload,
+        Vec<String>,
+    )>,
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
@@ -685,6 +691,7 @@ impl LegaiaRuntime {
             bgm_handoff_pending: false,
             load_window: Default::default(),
             load_split_entry: false,
+            staged_reload: None,
             page_toggles: Default::default(),
             screen_gate: Default::default(),
             touch_layout: Default::default(),

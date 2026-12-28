@@ -10,9 +10,28 @@ use legaia_engine_scene::mesh_memo::MeshMemo;
 static EMITTERS_MEMO: MeshMemo<Vec<legaia_render_kernels::scene_lighting::EmitterSample>> =
     MeshMemo::new(8 << 20);
 
-/// Start a scene build for [`EMITTERS_MEMO`].
-pub(crate) fn begin_emitters_build() {
+/// Whether each mesh has light-source rows that draw
+/// ([`LegaiaRuntime::field_mesh_has_lit_rows`]), by its bytes and VRAM.
+static LIT_ROWS_MEMO: MeshMemo<bool> = MeshMemo::new(1 << 20);
+
+/// Start a scene build for this module's memos.
+pub(crate) fn begin_mesh_memos_build() {
     EMITTERS_MEMO.begin_build();
+    LIT_ROWS_MEMO.begin_build();
+}
+
+/// What a plain env mesh is built from: the TMD's bytes, the texels and
+/// palettes it samples, and whether coplanar primitives are nudged apart.
+fn env_mesh_key(
+    rt: &legaia_engine_scene::scene_resources::ResolvedTmd,
+    vram: &psx_tim::Vram,
+) -> legaia_engine_scene::mesh_memo::ContentKey {
+    use legaia_engine_scene::mesh_memo::ContentKey;
+    let nudge = [u8::from(legaia_tmd::mesh::coplanar_nudge())];
+    ContentKey::pair(
+        ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, vram),
+        ContentKey::of_bytes(&nudge),
+    )
 }
 
 #[wasm_bindgen]
@@ -140,7 +159,6 @@ impl LegaiaRuntime {
     /// re-entered after an edit) instead of building it again. Empty for a
     /// slot out of range. Valid until the next tick.
     pub fn field_mesh_key(&mut self, slot: u32) -> String {
-        use legaia_engine_scene::mesh_memo::ContentKey;
         let Some(host) = self.scene_host.host() else {
             return String::new();
         };
@@ -150,11 +168,7 @@ impl LegaiaRuntime {
         let Some(rt) = f.env_tmds.get(slot as usize).and_then(|&i| res.tmds.get(i)) else {
             return String::new();
         };
-        let nudge = [u8::from(legaia_tmd::mesh::coplanar_nudge())];
-        let key = ContentKey::pair(
-            ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram),
-            ContentKey::of_bytes(&nudge),
-        );
+        let key = env_mesh_key(rt, &res.vram);
         // A page that keeps the mesh never asks for it, so the light set
         // takes the samples of the build that made it.
         let res_idx = f.env_tmds[slot as usize];
@@ -474,9 +488,29 @@ impl LegaiaRuntime {
             if !may_be {
                 return false;
             }
-            let (_, lit) = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram);
-            legaia_engine_field::field_lit_mesh::has_lit_rows(&lit)
+            let key = legaia_engine_scene::mesh_memo::ContentKey::of_mesh_in_vram(
+                &rtmd.tmd, &rtmd.raw, &res.vram,
+            );
+            *LIT_ROWS_MEMO.get_or(key, || {
+                let (_, lit) = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram);
+                (legaia_engine_field::field_lit_mesh::has_lit_rows(&lit), 64)
+            })
         })
+    }
+
+    /// The content key of env slot `slot`'s shaded copies less the draw's
+    /// rotation: [`Self::field_mesh_key`]'s bytes and the live field light.
+    /// Two builds with one key and one rotation make the same arrays from
+    /// [`Self::field_mesh_lit`] (or [`Self::field_mesh_cell_lit`]), so the page
+    /// keeps the upload across a scene rebuild. Empty for a slot out of range.
+    pub fn field_lit_mesh_key(&self, slot: u32) -> String {
+        let Some((rtmd, vram)) = self.res().and_then(|res| {
+            let at = *self.field.as_ref()?.env_tmds.get(slot as usize)?;
+            Some((res.tmds.get(at)?, &res.vram))
+        }) else {
+            return String::new();
+        };
+        env_mesh_key(rtmd, vram).to_hex() + ":" + &self.field_light_key()
     }
 
     /// The live field light as one comparable key (angles + back colour) -

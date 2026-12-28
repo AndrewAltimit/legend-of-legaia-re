@@ -94,6 +94,8 @@
        * preview) re-enters mostly the same meshes. Every other mesh is
        * freed once the static layers are up. */
       const keyOf = this._keepsEnvMeshes() ? (slot) => rt.field_mesh_key(slot) : null;
+      const litKeyOf = keyOf && typeof rt.field_lit_mesh_key === 'function'
+        ? (slot) => rt.field_lit_mesh_key(slot) : null;
       const prev = this._envMeshKeys && this._envMeshKeys.renderer === this.renderer
         ? this._envMeshKeys.byKey : new Map();
       const detached = keyOf ? this.renderer.detachSceneMeshes() : null;
@@ -195,7 +197,15 @@
         const known = litIds.get(key);
         if (known !== undefined) return known;
         rec.meshId = LIT_MESH_BASE + this.litEnvMeshes.length;
-        if (!this._uploadLitEnvMesh(rt, rec)) return -1;
+        const light = litKeyOf ? litKeyOf(slot) : '';
+        rec.content = light ? `lit:${light}:${key}` : '';
+        const kept = rec.content ? prev.get(rec.content) : null;
+        if (kept) {
+          prev.delete(rec.content);
+          adopted.add(kept);
+          this.renderer.adoptSceneMesh(rec.meshId, kept);
+        } else if (!this._uploadLitEnvMesh(rt, rec)) return -1;
+        if (rec.content) envByKey.set(rec.content, kept || this.renderer.sceneMeshRecord(rec.meshId));
         this.litEnvMeshes.push(rec);
         litIds.set(key, rec.meshId);
         return rec.meshId;

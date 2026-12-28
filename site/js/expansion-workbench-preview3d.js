@@ -44,9 +44,11 @@ const LAYERS = [
   ['grid', 'Grid'], ['walls', 'Walls'], ['zones', 'Encounter zones'], ['triggers', 'Triggers + exits'],
   ['npcs', 'NPCs'], ['spawns', 'Spawns'], ['props', 'Props'], ['collision', 'Collision'],
 ];
-const RELOAD_MS = 450;
-// The longest pause waited for, on a map that is slow to build.
-const RELOAD_MAX_MS = 1500;
+// The pause in the editing a rebuild waits for.
+const RELOAD_MS = 120;
+// ... and that a play tab open on the pack waits for: its reload is made in
+// one piece, on the tab's own thread.
+const LIVE_MS = 900;
 // The pause after an edit before the preview decides how to show it.
 const DECIDE_MS = 30;
 const VIEWS = [
@@ -702,19 +704,10 @@ export function createPreview3d(env) {
     // A forced rebuild (Reload, a move the frame refused) stays forced
     // until it is sent.
     if (!P.forceFull && moveObjects()) return;
-    /* The painter's preview of the edit is still to come: let its draft
-     * reach the frame first (the rebuild then holds the thread for a
-     * while), once. */
-    if (P.sent && P.sent.map === P.map && P.pvNowEdits !== P.edits && !P.deferred) {
-      P.deferred = true;
-      P.timer = setTimeout(flush, 250);
-      return;
-    }
-    P.deferred = false;
     /* The bytes are built off this thread when the page can
      * (`exportBundleAsync`, the validation worker); a build already being
-     * made takes this edit as its next. */
-    if (P.building) { P.dirty = true; return; }
+     * made, or in the frame, takes this edit as its next. */
+    if (P.building || P.inFrame) { P.dirty = true; return; }
     const seq = (P.buildSeq || 0) + 1;
     P.buildSeq = seq;
     P.building = true;
@@ -761,7 +754,9 @@ export function createPreview3d(env) {
     P.sentStripped = snap.stripped;
     P.shown = snap.shown;
     P.stale = false;
-    post({ type: P.lastKind, id: pack().manifest.id, map: snap.map, spawn: P.spawn, bytes }, [bytes.buffer]);
+    P.inFrame = true;
+    /* `checked`: the export refuses a pack with an error. */
+    post({ type: P.lastKind, id: pack().manifest.id, map: snap.map, spawn: P.spawn, bytes, checked: true }, [bytes.buffer]);
   }
 
   /* An edit since the last build that only moved or turned props, NPCs,
@@ -798,9 +793,10 @@ export function createPreview3d(env) {
     flush();
   }
 
-  /* The rebuild runs on this page's main thread, so a map that takes a
-   * while to build waits for a longer pause in the editing: the delay grows
-   * with the last build's time. With Auto off only Reload rebuilds. */
+  /* An edit is built once the editing pauses for `RELOAD_MS`. The bytes are
+   * made in the worker and the frame prepares the map in slices, so a build
+   * holds this thread for a few short steps only, and an edit that comes
+   * during one waits for its end. With Auto off only Reload rebuilds. */
   function schedule() {
     clearTimeout(P.timer);
     // Which wait applies is decided once a burst of edits pauses (a drag
@@ -819,10 +815,7 @@ export function createPreview3d(env) {
     if (!P.auto && P.sent) return;
     // Another map is no burst of edits to wait out.
     if (P.sent && P.sent.map !== P.map) { flush(); return; }
-    // The time this map's last edit took to build: opening a map builds
-    // all of it, which says nothing about the next edit.
-    const last = P.reloadMs || 0;
-    P.timer = setTimeout(flush, Math.max(RELOAD_MS, Math.min(RELOAD_MAX_MS, last * 0.75)) - DECIDE_MS);
+    P.timer = setTimeout(flush, RELOAD_MS - DECIDE_MS);
   }
 
   function sendOverlay() {
@@ -835,6 +828,7 @@ export function createPreview3d(env) {
     if (m.type === 'xw-ready') {
       P.ready = true;
       P.sent = null;
+      P.inFrame = false;
       post({ type: 'xw-arrival', on: P.arrival });
       sendBackdrop();
       syncRun();
@@ -847,7 +841,7 @@ export function createPreview3d(env) {
     } else if (m.type === 'xw-loaded') {
       const ms = Math.round(performance.now() - (P.t0 || performance.now()));
       P.builds = (P.builds || 0) + 1;
-      if (m.ok) P.reloadMs = P.lastKind === 'xw-reload' && P.last && P.last.map === m.map ? ms : 0;
+      P.inFrame = false;
       P.last = { ok: m.ok, ms, engineMs: m.engineMs, map: m.map, n: P.builds };
       if (m.busy) {
         // A fight, a screen or a cutscene owns the frame: try again shortly.
@@ -866,6 +860,8 @@ export function createPreview3d(env) {
       post({ type: 'xw-camera', mode: P.mode, painter: P.painter });
       syncRun();
       if (m.ok && P.pending) sendPending();
+      // An edit that came while the frame was building.
+      if (m.ok && P.dirty) { if (P.forceFull) flush(); else schedule(); }
     } else if (m.type === 'xw-moved') {
       P.lastMove = { ok: !!m.ok, ms: Math.round(performance.now() - (P.moveT0 || performance.now())), props: m.props || 0, npcs: m.npcs || 0, spawns: m.spawns || 0, lamps: m.lamps || 0, collision: !!m.collision, seq: m.seq };
       if (!m.ok) {
@@ -971,7 +967,7 @@ export function createPreview3d(env) {
       let made;
       try { made = env.exportBundleAsync ? env.exportBundleAsync() : Promise.resolve(env.exportBundle()); } catch (e) { return; }
       made.then((bytes) => channel.postMessage({ type: 'reload', nonce: 'live', id: pack().manifest.id, map: P.map, bytes }), () => {});
-    }, RELOAD_MS * 2);
+    }, LIVE_MS);
   }
 
   /* Run the frame's loop only while the dock is on screen and the painter
