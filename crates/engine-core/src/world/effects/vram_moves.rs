@@ -258,6 +258,12 @@ impl World {
             if let Some(fx) =
                 legaia_engine_field::vram_scroll::mode4_integrate(&mut part.state, step)
             {
+                let (axes, irqs) = fx.cost_units();
+                self.battle.uncounted_cycles +=
+                    u64::from(axes) * legaia_engine_field::vram_scroll::STRIP_ROTATE_CYCLES;
+                self.battle.uncounted_console_cycles +=
+                    u64::from(axes) * legaia_engine_field::vram_scroll::STRIP_ROTATE_CONSOLE_CYCLES;
+                self.battle.uncounted_transfers += irqs;
                 self.battle.vram_scrolls.push(fx);
             }
         }
@@ -394,6 +400,9 @@ impl World {
         self.battle.uncounted_cycles += cycles;
         self.battle.uncounted_console_cycles +=
             cycles * legaia_engine_battle_loop::console_cost::CLUT_CELL_MILLI / 1000;
+        self.battle.uncounted_transfers += legaia_engine_field::vram_scroll::image_transfers(
+            u32::from(fx.rect.2) * u32::from(fx.rect.3),
+        );
         self.battle.cell_fx.push(fx);
     }
 

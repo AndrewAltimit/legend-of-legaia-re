@@ -31,6 +31,7 @@ fn decided(t: &WorldToggles) -> Vec<(&'static str, bool)> {
         ("battle_leaf_walker", t.battle_leaf_walker),
         ("battle_summon_own_cost", t.battle_summon_own_cost),
         ("battle_funnel_clip_seek", t.battle_funnel_clip_seek),
+        ("battle_clip_frame_cost", t.battle_clip_frame_cost),
         ("battle_capture_band_cost", t.battle_capture_band_cost),
         ("battle_summon_band_cost", t.battle_summon_band_cost),
         ("battle_summon_band_console", t.battle_summon_band_console),

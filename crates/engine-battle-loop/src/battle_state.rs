@@ -1271,6 +1271,8 @@ pub struct BattleState {
     /// [`Self::uncounted_cycles`] on a console's clock
     /// (`console_cost::CLUT_CELL_MILLI`, `RAIN_MILLI`).
     pub uncounted_console_cycles: u64,
+    /// The DMA interrupts those routines' own VRAM transfers raise.
+    pub uncounted_transfers: u32,
     /// Cycles the battle seek-ahead selector's seek commands block the pass
     /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
     /// the push takes them.
@@ -2663,6 +2665,7 @@ impl BattleState {
             me_decode_cycles: 0,
             uncounted_cycles: 0,
             uncounted_console_cycles: 0,
+            uncounted_transfers: 0,
             selector_seek_cycles: 0,
             clip_issue_cycles: 0,
             audio_level_live: None,

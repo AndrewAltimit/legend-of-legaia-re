@@ -897,7 +897,9 @@ pub fn open_cycles(t: &GroundedTerms, w: &GroundedWorld) -> OpenCycles {
     let driver = driver_cycles_of(w).1;
     OpenCycles {
         work: t.work() + w.cd_command_cycles,
-        irq: FRAME_IRQ_CYCLES + dma_irq_cycles(w.table_words, w.party, driver),
+        irq: FRAME_IRQ_CYCLES
+            + dma_irq_cycles(w.table_words, w.party, driver)
+            + u64::from(w.own_transfers) * DMA_IRQ_CYCLES,
     }
 }
 
@@ -1076,6 +1078,10 @@ pub struct GroundedWorld {
     /// recolour, the rain, the scanline wash), on a console's clock
     /// ([`crate::console_cost`]).
     pub own_console_cycles: u64,
+    /// The DMA interrupts of those routines' own VRAM transfers (a strip
+    /// rotation, a recolour's upload). They run in the parts' ticks, behind
+    /// the ordering table's transfer, so each raises its own.
+    pub own_transfers: u32,
     /// Cycles the frame's own CD commands block it for
     /// ([`SELECTOR_SEEK_CYCLES`]).
     pub cd_command_cycles: u64,
@@ -1272,7 +1278,9 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     // The read's interrupts stretch the frame like its work does, so a
     // blank can land inside them.
     let work = t.work();
-    let dma = dma_irq_cycles(w.table_words, w.party, driver) + w.cd_command_cycles;
+    let dma = dma_irq_cycles(w.table_words, w.party, driver)
+        + u64::from(w.own_transfers) * DMA_IRQ_CYCLES
+        + w.cd_command_cycles;
     t.irqs = match w.side_band_slot {
         // The slot's sectors that land inside the frame, which each one
         // lengthens in turn.

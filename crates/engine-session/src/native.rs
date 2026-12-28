@@ -469,6 +469,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             &mut toggles.battle_funnel_clip_seek,
         ),
         (
+            "LEGAIA_BATTLE_CLIP_FRAME_COST",
+            &mut toggles.battle_clip_frame_cost,
+        ),
+        (
             "LEGAIA_BATTLE_CAPTURE_BAND_COST",
             &mut toggles.battle_capture_band_cost,
         ),

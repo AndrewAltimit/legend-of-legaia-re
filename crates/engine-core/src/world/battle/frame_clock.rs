@@ -636,6 +636,7 @@ impl World {
         self.battle.me_decode_cycles = 0;
         self.battle.uncounted_cycles = 0;
         self.battle.uncounted_console_cycles = 0;
+        self.battle.uncounted_transfers = 0;
         self.battle.selector_seek_cycles = 0;
         self.battle.clip_issue_cycles = 0;
         let with_me = |w: u16| {
@@ -700,7 +701,11 @@ impl World {
         // The frame's cycles under the grounded table with no blank in, which
         // a clip's polls stretch (`grounded_cost::polled_hblanks`).
         let grounded_open = grounded_diag
-            .filter(|_| self.battle_grounded_in_force() || self.band_on_grounded_table())
+            .filter(|_| {
+                self.battle_grounded_in_force()
+                    || self.band_on_grounded_table()
+                    || self.clip_loads_grounded_frame()
+            })
             .map(|(_, t, gw)| {
                 (
                     legaia_engine_battle_loop::grounded_cost::open_cycles(&t, &gw),
@@ -1183,6 +1188,7 @@ impl World {
                 + wash
                 + u64::from(self.battle.sequencer_work) * 2152,
             own_console_cycles: self.battle.uncounted_console_cycles,
+            own_transfers: self.battle.uncounted_transfers,
             cd_command_cycles: self.pass_cd_command_cycles(),
             blank_score: self.pass_blank_score(),
             open_score: self.pass_open_score(),
@@ -1856,11 +1862,37 @@ impl World {
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
     }
 
+    /// Whether the frames a clip's polls load run on the grounded table's own
+    /// cycles, whatever prices the fight's other frames
+    /// ([`crate::world::WorldToggles::battle_clip_frame_cost`]). The stop
+    /// watch `FUN_8003D764` takes its share of the time whichever player
+    /// started the clip, so a heal's line, an item's voice and a shout stretch
+    /// the frame's work as a cast module's line does. PCSX-Redux's timing
+    /// alone.
+    pub(in crate::world) fn clip_frames_on_grounded_table(&self) -> bool {
+        self.toggles.battle_clip_frame_cost
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.toggles.battle_poly_frame_cost
+            && self.toggles.battle_census_retail_culls
+            && self.toggles.battle_frame_span_law
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some()
+    }
+
+    /// Whether the pass being priced runs under a clip's polls on
+    /// [`Self::clip_frames_on_grounded_table`].
+    fn clip_loads_grounded_frame(&self) -> bool {
+        self.battle_xa_passes_since_cue().is_some() && self.clip_frames_on_grounded_table()
+    }
+
     /// Whether a pass's price is the grounded table's whole, each part and
-    /// walker branch by the path it took: the table in force, or a cast
-    /// module's band on its own frames.
+    /// walker branch by the path it took: the table in force, a cast
+    /// module's band on its own frames, or a clip's polls on the frame.
     fn grounded_paths_in_force(&self) -> bool {
-        self.battle_grounded_in_force() || self.band_on_own_frames()
+        self.battle_grounded_in_force()
+            || self.band_on_own_frames()
+            || self.clip_loads_grounded_frame()
     }
 
     /// The walk of the frame the census counted, while the price reads it

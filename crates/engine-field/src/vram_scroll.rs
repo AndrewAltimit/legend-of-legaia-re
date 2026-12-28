@@ -99,7 +99,38 @@ pub struct VramScrollFx {
     pub strip_h: u16,
 }
 
+/// What one fired axis of the arm costs on PCSX-Redux's clock past an idle
+/// part's tail: the strip's sums and its `StoreImage`, `MoveImage` and
+/// `LoadImage` calls (`0x80022CF0..0x80022EE4`), `4617` on strips of `64` and
+/// `96` words, up to `400` more where libgpu's queue wraps. Read with
+/// `retail-exec marks` on five states of Mystic Circle.
+pub const STRIP_ROTATE_CYCLES: u64 = 4617;
+/// [`STRIP_ROTATE_CYCLES`] on a console's clock, `5605` and `5888`.
+pub const STRIP_ROTATE_CONSOLE_CYCLES: u64 = 5747;
+
+/// Words from which `StoreImage` and `LoadImage` move a rect by DMA, whose
+/// end raises an interrupt: whole blocks of sixteen, the rest by the CPU.
+const DMA_BLOCK_WORDS: u32 = 16;
+
+/// The DMA interrupts of moving `texels` one way between RAM and VRAM.
+pub const fn image_transfers(texels: u32) -> u32 {
+    (texels / 2 >= DMA_BLOCK_WORDS) as u32
+}
+
 impl VramScrollFx {
+    /// The axes this tick rotates on, and the DMA interrupts of their
+    /// transfers: each axis a strip out, a move (always one) and a strip in.
+    pub fn cost_units(&self) -> (u32, u32) {
+        let (_, _, w, h) = self.rect;
+        [(self.strip_w, h), (self.strip_h, w)]
+            .iter()
+            .filter(|(n, _)| *n != 0)
+            .fold((0, 0), |(axes, irqs), &(n, across)| {
+                let strip = image_transfers(u32::from(n) * u32::from(across));
+                (axes + 1, irqs + 1 + 2 * strip)
+            })
+    }
+
     /// `true` when this tick would leave the rect's texels untouched.
     pub fn is_identity(&self) -> bool {
         self.strip_w == 0 && self.strip_h == 0

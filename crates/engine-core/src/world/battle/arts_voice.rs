@@ -159,7 +159,8 @@ impl World {
             return;
         }
         let parked = !busy && clip == u32::from(char_id.wrapping_sub(1)) * 2;
-        let wait = if self.battle_grounded_in_force() {
+        let grounded = self.battle_grounded_in_force() || self.clip_frames_on_grounded_table();
+        let wait = if grounded {
             if !parked {
                 self.battle.clip_issue_cycles =
                     legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
@@ -192,7 +193,7 @@ impl World {
                 // To the hblank: the window's last vsync is a partial one.
                 // The grounded frame cost counts the clip's whole sectors
                 // (`fc::arts_shout_sector_window_hblanks`).
-                let h = if self.battle_grounded_in_force() {
+                let h = if grounded {
                     let read = wait
                         + legaia_engine_battle_loop::grounded_cost::SHOUT_READ_BEHIND_SEEK_HBLANKS;
                     fc::arts_shout_sector_window_hblanks(read, span)
@@ -229,11 +230,12 @@ impl World {
             return;
         }
         let parked = cd::clip_lba(clip) == Some(self.battle.voice_seek_drive.lba);
-        if !parked && self.battle_grounded_in_force() {
+        if !parked && (self.battle_grounded_in_force() || self.clip_frames_on_grounded_table()) {
             self.battle.clip_issue_cycles = gc::CLIP_SEEK_ISSUE_CYCLES;
         }
-        // No `"ME"` decode runs ahead of these cues.
-        let wait = gc::shout_read_hblanks(0, 0, parked);
+        // A Spirit's stance is committed on the pass that cues its voice: the
+        // `"ME"` decode runs ahead of the polls.
+        let wait = gc::shout_read_hblanks(0, self.battle.me_decode_cycles, parked);
         let span = duration.min(u32::from(u16::MAX)) as u16;
         let read = wait + gc::SHOUT_READ_BEHIND_SEEK_HBLANKS;
         let h = fc::arts_shout_sector_window_hblanks(read, span);

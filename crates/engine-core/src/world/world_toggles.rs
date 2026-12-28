@@ -558,6 +558,13 @@ pub struct WorldToggles {
     /// `LEGAIA_BATTLE_FUNNEL_CLIP_SEEK=0` lowers it. A console's timing reads
     /// none of it.
     pub battle_funnel_clip_seek: bool,
+    /// On PCSX-Redux's timing, a frame under any battle clip's polls costs its
+    /// own work on the grounded table over the share the polls leave
+    /// (`World::clip_frames_on_grounded_table`), as a cast module's band does
+    /// under its line. Off, a funnel clip's or a shout's polled frame is a
+    /// fitted multiple of the census's work. The frames no clip loads keep
+    /// the fight's own pricing. `LEGAIA_BATTLE_CLIP_FRAME_COST=0` lowers it.
+    pub battle_clip_frame_cost: bool,
     /// An enemy cast's band runs on its own frames' cost under the polls of
     /// the module's line, in place of the steps read off one recording
     /// (`World::band_on_own_frames`). `LEGAIA_BATTLE_CAPTURE_BAND_COST=0`
@@ -1716,6 +1723,7 @@ impl WorldToggles {
             battle_summon_own_cost: true,
             battle_arm_step_floor: true,
             battle_funnel_clip_seek: true,
+            battle_clip_frame_cost: true,
             battle_capture_band_cost: true,
             battle_summon_band_cost: true,
             battle_summon_band_console: false,
