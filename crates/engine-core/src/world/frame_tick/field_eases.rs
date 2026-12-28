@@ -229,6 +229,21 @@ impl World {
         }
     }
 
+    /// Note where the frame found the player, for the party readout's
+    /// stationary compare ([`crate::world::FieldLocomotion::player_pos_at_readout`]).
+    /// A move made later in the frame, by the pad or by a record, reads as a
+    /// move on the next one.
+    ///
+    /// REF: FUN_801D0D38, FUN_801D1344 (`0x801D1660`)
+    pub(crate) fn keep_readout_pos(&mut self) {
+        if self.clock.game_tick_fired || !self.clock.game_tick_live {
+            self.locomotion.player_pos_at_readout = self
+                .player_actor_slot
+                .and_then(|s| self.actors.get(usize::from(s)))
+                .map(|a| (a.move_state.world_x, a.move_state.world_z));
+        }
+    }
+
     pub fn tick_camera_offset_ease(&mut self) {
         let (y, z) = match self
             .player_actor_slot

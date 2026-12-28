@@ -126,6 +126,11 @@ otherwise) and caches the position. A match decrements it by `_DAT_1F800393` (`l
 `0x801D0EF8`, `t1 = 0x1F800314`; the soft-reset actor reads the same cell at `0x801EE02C`). The
 panel is built once it reaches zero.
 
+The call stands ahead of the pad controller and of every script record, so the routine
+compares where the frame found the player. A step the pad or a record makes in a frame
+restarts the countdown in the next one. The port keeps that position in
+`FieldLocomotion::player_pos_at_readout`.
+
 ### Scripts and scene entry
 
 While a script controls the player, or just after a scene load, the countdown keeps

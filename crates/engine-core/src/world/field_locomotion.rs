@@ -233,6 +233,11 @@ pub struct FieldLocomotion {
     /// camera leg (`0x801D17DC`): after the walk and the settle, before any
     /// record slice moves him. `None` on a vsync the tick did not run.
     pub player_pos_at_tick: Option<[i32; 3]>,
+    /// The player's `(x, z)` as the frame found him: where the party
+    /// readout's routine compares him (`FUN_801D0D38`, `jal` at `0x801D1660`
+    /// in the player's tick), ahead of the pad controller at `0x801D16F8` and
+    /// of every record slice. `None` before the first field frame.
+    pub player_pos_at_readout: Option<(i16, i16)>,
     /// Sub-step remainder carried between precise-movement frames, in world
     /// units per axis (|carry| < one collision step). Lets shallow movement
     /// angles accumulate distance across frames instead of rounding to
@@ -501,6 +506,7 @@ impl FieldLocomotion {
             camera_mover_live: false,
             camera_mover_axes: None,
             player_pos_at_tick: None,
+            player_pos_at_readout: None,
             precise_move_carry: (0.0, 0.0),
             precise_walk_at: None,
             precise_slide: None,

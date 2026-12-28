@@ -1058,6 +1058,7 @@ impl World {
                 // raises the wear-off notice, which runs here.
                 self.locomotion.locked_at_walk_gate = self.field_player_movement_locked();
                 let before_walk = self.fog_player_world_pos();
+                self.keep_readout_pos();
                 self.locomotion.let_through_at_player_tick = self.flags.story_flags
                     & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG
                     != 0;
@@ -1388,6 +1389,7 @@ impl World {
                 self.dialog.input_consumed = false;
                 let particle_gate_was_up = self.fog.gate;
                 let before_walk = self.fog_player_world_pos();
+                self.keep_readout_pos();
                 let install_ran = self.step_install_slice_ahead_of_records();
                 // Clock a committed overworld encounter's field-to-battle
                 // transition (the intro overlay rides this phase) and open

@@ -350,11 +350,15 @@ pub fn field_party_hud_tick(
     let projected_y = projected_y.filter(|_| world.battle.escape_timer_actor.is_none());
     let view_mode = legaia_engine_world_views::world_map_panel_host::field_hud_view_mode(world);
     let pad = legaia_engine_field::world_map_panel_host::packed_pad(world.input.pad());
-    let player_pos = world
-        .player_actor_slot
-        .map(usize::from)
-        .and_then(|s| world.actors.get(s))
-        .map(|a| (a.move_state.world_x, a.move_state.world_z));
+    // Retail's routine runs ahead of the pad controller and the records, so
+    // it compares where the frame found the player.
+    let player_pos = world.locomotion.player_pos_at_readout.or_else(|| {
+        world
+            .player_actor_slot
+            .map(usize::from)
+            .and_then(|s| world.actors.get(s))
+            .map(|a| (a.move_state.world_x, a.move_state.world_z))
+    });
     hud.tick_marked(
         suppressed,
         view_mode,
@@ -532,5 +536,37 @@ mod tests {
             assert!(d.dst.1 >= top && d.dst.1 + d.dst.3 as i32 <= bottom + 1);
             assert_eq!(d.color, legaia_engine_ui::MENU_TEXT_WHITE);
         }
+    }
+
+    /// The readout compares where the frame found the player, so a move a
+    /// record makes later in the frame restarts the countdown a frame on.
+    #[test]
+    fn the_readout_sees_a_records_move_one_frame_late() {
+        use legaia_engine_field::world_map_panel_actors::HudDecision;
+        use legaia_engine_field::world_map_panel_host::FieldPartyHud;
+        let ticks_to_show = |late: bool| {
+            let mut world = World::new();
+            world.install_field_player(0);
+            let slot = usize::from(world.player_actor_slot.unwrap());
+            let mut hud = FieldPartyHud::default();
+            let mut at = 0i16;
+            for i in 0..400 {
+                if i < 10 {
+                    if late {
+                        world.locomotion.player_pos_at_readout = Some((at, 0));
+                    }
+                    at += 8;
+                    world.actors[slot].move_state.world_x = at;
+                } else if late {
+                    world.locomotion.player_pos_at_readout = Some((at, 0));
+                }
+                field_party_hud_tick(&mut hud, &world, false, None);
+                if i >= 10 && matches!(hud.decision(), Some(HudDecision::Draw { .. })) {
+                    return i;
+                }
+            }
+            panic!("the readout never came up");
+        };
+        assert_eq!(ticks_to_show(true), ticks_to_show(false) + 1);
     }
 }
