@@ -341,3 +341,49 @@ fn ozmas_closing_hit_knocks_down_a_monster_with_no_get_up() {
     let gimard = survivor_reactions(GIMARD);
     assert!(gimard.contains(&2) && !gimard.contains(&4), "{gimard:?}");
 }
+
+/// A monster special's two drive waits on Mednafen's timing. Recorded from a
+/// monster whose voice file is `XA9`, Earthquake stands in `0x6E` for `28`
+/// vsyncs and in `0x6F` for `24`, both on a step-`2` pass; PCSX-Redux's timing
+/// keeps its own read hold.
+#[test]
+fn a_specials_module_read_pays_the_seek_from_its_voice_file() {
+    use legaia_engine_battle_loop::frame_clock::CdTiming;
+    use legaia_engine_battle_vm::battle_action::ActionState as S;
+    const EARTHQUAKE: u8 = 0x4A;
+    const XA9: u8 = 8;
+    let Some(pool) = disc_pool() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or no extracted disc");
+        return;
+    };
+    let scus = ["extracted", "../../extracted"]
+        .into_iter()
+        .find_map(|d| std::fs::read(std::path::Path::new(d).join("SCUS_942.54")).ok())
+        .expect("the extracted executable");
+    let mut w = World::new();
+    w.install_menu_text(&scus);
+    w.tables.scus = Some(scus.into());
+    w.casting.effect_pool = Some(pool);
+    w.battle_ctx.active_actor = 3;
+    w.actors[3].battle.params[0] = EARTHQUAKE;
+    let id = (1..0xFF)
+        .find(|&id| {
+            w.actors[3].battle_monster_id = Some(id);
+            w.monster_voice_clip(3) == Some(XA9)
+        })
+        .expect("a monster on XA9");
+    w.actors[3].battle_monster_id = Some(id);
+    let hold = |w: &mut World, to: S| {
+        w.arm_capture_read_wait(to.as_byte());
+        w.battle.capture_read_until - w.clock.display_frames
+    };
+    w.toggles.battle_cd_timing = CdTiming::Mednafen;
+    // With the load pauses skipped the read keeps the short hold.
+    assert_eq!(hold(&mut w, S::MagicCaptureBranch), 14);
+    w.toggles.skip_load_holds = false;
+    // A step-`2` pass leaves on the even vsync behind the drive's answer.
+    assert!((27..=28).contains(&hold(&mut w, S::MagicCaptureBranch)));
+    assert!((23..=24).contains(&hold(&mut w, S::MagicCaptureFade)));
+    w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+    assert_eq!(hold(&mut w, S::MagicCaptureBranch), 14);
+}

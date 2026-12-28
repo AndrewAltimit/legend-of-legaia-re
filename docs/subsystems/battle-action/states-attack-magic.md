@@ -172,6 +172,8 @@ This state runs `FUN_801DC0A0` on the byte under the cursor while `ctx[+0x24D] !
 
 This state waits for `ctx[+0x249] == 0`, so a victim's knockdown and get-up clips hold the band. In `battle_korb2_aluru_strike` replayed with Aluru Cannon, the victim plays clip `4` then `5` for `85` vsyncs, `0x2E` lasts `60`, and it leaves on the pass after the victim's clip reads `0`.
 
+Cort's hit reaction reaches the port on two channels, the reaction clip and the action channel his shield's break writes. The port drops the action copy as it stages the reaction (`outcome_fold.rs`), or the copy would play in place of his get-up and its cue would never sound.
+
 On the way out, a cast camera left pitched past `400` (`_DAT_8007B790`, `slti 0x191` at `0x801E4964`) snaps back to pitch `0` and eye Y `0x800840BC = 0x500`. These are camera words, not a screen shake.
 
 **Next:** `0x50`.

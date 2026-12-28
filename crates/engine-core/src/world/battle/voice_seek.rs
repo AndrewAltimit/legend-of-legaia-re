@@ -359,6 +359,12 @@ impl World {
         })
     }
 
+    /// The voice file `0x800787AF` names for the monster in `seat`.
+    pub(in crate::world) fn monster_voice_clip(&self, seat: u8) -> Option<u8> {
+        let id = self.actors.get(usize::from(seat))?.battle_monster_id?;
+        self.monster_voice_clips()?.get(usize::from(id)).copied()
+    }
+
     /// The disc's `0x800787AF` table, read off the resident SCUS.
     fn monster_voice_clips(&self) -> Option<Vec<u8>> {
         let scus = self.tables.scus.as_deref()?;

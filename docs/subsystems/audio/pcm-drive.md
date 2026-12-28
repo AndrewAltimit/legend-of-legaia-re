@@ -67,12 +67,25 @@ with mednafen's `CdlSeekL` in flight to `XA23` and `XA22`'s first sectors, the f
 Evil Seru Magic's head cues then play from. `0x70` follows `20` and `31` vsyncs on, as the
 physical seek's cycles left (`9.64M`, `15.58M`) and the logical seek predict.
 
-PCSX-Redux answers any seek at once and holds `0x6F` for `4` vsyncs. The port uses the drive model
-from the module's head instead (`battle_cd_drive::capture_seek_vsyncs`, `CAPTURE_MODULE_LBA`),
-`33` vsyncs to `XA23` and `32` to `XA22`, the file read off the module's head cue
-(`voice_cue_clip`). Every capture child (film, retail comparison, this channel) keeps PCSX-Redux's
-hold, which its seeds depend on ([capture band's
-reads](../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads)).
+`0x6E` itself waits for the module's read. The head stands on the monster's voice file, where the
+pre-action wait left it, so the read pays the seek from there. Three specials recorded on Mednafen
+from a monster whose file is `XA9` (Earthquake, Big Wave, Scythe Wind) show the same course: a
+seek from sector `69273` to the module at `47713..=47769`, a few sectors and a pause, `28` vsyncs in
+all, then the seek back to `69273` under `0x6F`, `24` vsyncs.
+
+PCSX-Redux answers any seek at once and holds the two states for `14` and `4` vsyncs. The port uses
+the drive model for both:
+
+- **`0x6E`:** `World::capture_module_read_vsyncs`, the read law `seeking_read_vsyncs_milli` from the
+  voice file. With the load pauses skipped, which is the play default, it keeps the `14`.
+- **`0x6F`:** `battle_cd_drive::capture_seek_vsyncs` from the module's head (`CAPTURE_MODULE_LBA`),
+  `33` vsyncs to `XA23` and `32` to `XA22`.
+
+The file is the table's byte, or the one the module's head cue plays from where no executable is
+loaded (`voice_cue_clip`). A capture child (film, retail comparison, this channel) keeps
+PCSX-Redux's holds up to its gate, which its seeds depend on ([capture band's
+reads](../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads)). On another
+drive's battle timing it takes that drive's from the gate on.
 
 ### Seating a seek in flight
 

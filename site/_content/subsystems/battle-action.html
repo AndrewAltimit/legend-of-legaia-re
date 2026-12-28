@@ -321,7 +321,7 @@
   <h3>Waits that can be skipped</h3>
   <p>Two countdown states can be shortened with a button:</p>
   <ul class="bullets">
-    <li><strong>Seru-absorb banner, state <code>0x52</code>.</strong> State <code>0x51</code> enters this state only when the killing blow absorbed a Seru (<code>ctx[+0x269]</code>). It shows the &ldquo;acquired the power of&rdquo; banner for a countdown of <code>0xB4</code>. A new button press (<code>_DAT_8007B874</code>, the pad&rsquo;s press edge) reduces the countdown to <code>0x13</code>. Holding a button has no effect.</li>
+    <li><strong>Seru-absorb banner, state <code>0x52</code>.</strong> State <code>0x51</code> enters this state only when the killing blow absorbed a Seru (<code>ctx[+0x269]</code>). It shows the &ldquo;acquired the power of&rdquo; banner for a countdown of <code>0xB4</code>. A new button press (<code>_DAT_8007B874</code>, the pad&rsquo;s press edge) reduces the countdown to <code>0x13</code>. The edge covers every press since the previous battle frame, so a short tap is never missed. Holding a button has no effect.</li>
     <li><strong>Failed-run message, state <code>0x65</code>.</strong> The countdown is set to zero by a new press or by a button held through the pad routine&rsquo;s 32-vsync ring (<code>_DAT_8007B874 | _DAT_8007B938</code>, <code>0x801E5978..0x801E59A0</code>). The level-up banner uses the same test.</li>
   </ul>
   <p>The frame driver <a href="battle-formulas.html#discarded-draw">draws a random number every pass</a>, so skipping a wait also changes the results of later rolls.</p>

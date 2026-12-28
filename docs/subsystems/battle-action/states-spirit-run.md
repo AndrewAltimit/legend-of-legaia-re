@@ -216,6 +216,8 @@ This state waits out the second count on the group framing (`FUN_801D5854(0, 9)`
 
 This state starts a capture-class cast, which runs in its own code module. It calls `FUN_801D5854(actor, 6)` and waits on `func_0x8003DE7C(1)` (CD ready). When ready, it seeks the drive to the acting monster's voice file, `FUN_8003EAE4(0, clip)` (`CdlSetloc` + `CdlSeekL`, `0x801E4F40`) with `clip = 0x800787AF[DAT_8007BD09[seat]]` (`0x801E4F18..0x801E4F3C`), and stores `clip` in `_DAT_8007BDB0`.
 
+The drive is not ready until the cast module's read has landed, and that read starts with a seek away from the voice file where the pre-action wait left the head. Three specials recorded on Mednafen spend `28` vsyncs here and `24` in `0x6F` (grade: capture, [audio](../audio/pcm-drive.md#the-capture-bands-seek)).
+
 **Next:** `0x6F`.
 
 ## State `0x6F` - Magic-capture - fade

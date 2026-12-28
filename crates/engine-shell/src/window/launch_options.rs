@@ -674,6 +674,10 @@ pub struct ScreenshotConfig {
     /// so without it the band leaves `0x6F` on its first pass. Set by the
     /// real-PCM cast channel (`scripts/ci/audio-pcm.py`).
     pub seat_capture_seek_left: std::cell::Cell<Option<u16>>,
+    /// The capture's gate was met on a seeking drive's timing: the recording
+    /// drive's short capture-band hold (`CastFxState::capture_seek_recorded`)
+    /// no longer applies.
+    pub recorded_seek_over: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_MOVE_LABEL_UNSEEN=1`: the retail capture's art-name
     /// label opened on a commit younger than its displayed frame, so the
     /// captured frame closes the engine's (`BattleState::move_label_closed`).
@@ -2173,6 +2177,7 @@ impl ScreenshotConfig {
             seat_capture_read: std::env::var("LEGAIA_SEAT_CAPTURE_READ")
                 .ok()
                 .and_then(|v| v.parse().ok()),
+            recorded_seek_over: std::cell::Cell::new(false),
             seat_capture_seek_left: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_CAPTURE_SEEK_LEFT")
                     .ok()

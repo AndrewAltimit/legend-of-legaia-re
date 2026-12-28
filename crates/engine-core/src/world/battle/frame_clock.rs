@@ -3030,6 +3030,11 @@ impl World {
     /// capture child (`CastFxState::capture_seek_recorded`) it is
     /// PCSX-Redux's measured hold instead, which answers a seek of any length
     /// in a few vsyncs and which the children's seeds stand on.
+    ///
+    /// The `0x6E` hold is that drive's too: the head stands on the acting
+    /// monster's voice file, where the selector's seek left it, and the module's
+    /// read pays the way in ([`Self::capture_module_read_vsyncs`]). Under
+    /// PCSX-Redux's timing it is that emulator's measured hold.
     // REF: FUN_8003EAE4, FUN_8003F2B8, FUN_8003DE7C
     pub(in crate::world) fn arm_capture_read_wait(&mut self, to: u8) {
         use legaia_engine_battle_vm::battle_action::ActionState as S;
@@ -3051,7 +3056,8 @@ impl World {
                 self.battle.capture_read_until = 0;
                 return;
             }
-            BRANCH_READ_VSYNCS
+            self.capture_module_read_vsyncs()
+                .unwrap_or(BRANCH_READ_VSYNCS)
         } else if to == S::MagicCaptureFade.as_byte() {
             if self.casting.drive_seek_seat.is_some() || self.casting.capture_seek_recorded {
                 FADE_READ_VSYNCS
@@ -3064,6 +3070,33 @@ impl World {
             return;
         };
         self.battle.capture_read_until = self.clock.display_frames + vsyncs;
+    }
+
+    /// Vsyncs `0x6E` waits for the module's read on a drive that takes time to
+    /// seek: from the voice file the selector parked the head on to the module,
+    /// its sectors and the pause. `None` on a recording drive, with the load
+    /// pauses skipped, or without a resident module.
+    ///
+    /// Three monster specials recorded on Mednafen (Earthquake, Big Wave,
+    /// Scythe Wind) all read from `XA9` (`69273`) to `47713..=47769` and leave
+    /// `0x6E` `28` vsyncs after they entered it.
+    fn capture_module_read_vsyncs(&self) -> Option<u64> {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if self.toggles.battle_cd_timing == CdTiming::PcsxRedux
+            || self.toggles.skip_load_holds
+            || self.casting.drive_seek_seat.is_some()
+            || self.casting.capture_seek_recorded
+        {
+            return None;
+        }
+        let head = cd::clip_lba(self.capture_voice_clip()?)?;
+        let caster = self.actors.get(usize::from(self.battle_ctx.active_actor))?;
+        let entry = self.cast_module_for(caster.battle.params[0])?;
+        let bytes = &self.casting.effect_pool.as_ref()?.module(entry)?.bytes;
+        let sectors = bytes.len().div_ceil(2048) as u32;
+        let milli = cd::seeking_read_vsyncs_milli(head, cd::CAPTURE_MODULE_LBA, sectors);
+        Some(u64::from(milli.div_ceil(1000)))
     }
 
     /// Cycles the CD commands of the pass that enters `to` hold it for. A cast
@@ -3088,13 +3121,16 @@ impl World {
     }
 
     /// The clip file the capture band's `0x6E` seeks for the acting seat's
-    /// cast: retail reads it off the per-monster table `0x800787AF`
-    /// (`0x801E4F18..0x801E4F3C`), the file the module's own head cue then
-    /// plays from, so the port takes it off that cue
+    /// cast: the per-monster table `0x800787AF`
+    /// (`0x801E4F18..0x801E4F3C`). Without the disc's executable it is the file
+    /// the module's own head cue plays from
     /// ([`legaia_engine_battle_vm::battle_cd_drive::voice_cue_clip`]).
-    /// `None` without a resident module or a head cue.
+    /// `None` without either.
     fn capture_voice_clip(&self) -> Option<u32> {
         use legaia_engine_battle_vm::battle_cast_cue as cue;
+        if let Some(clip) = self.monster_voice_clip(self.battle_ctx.active_actor) {
+            return Some(u32::from(clip));
+        }
         let spell = self
             .actors
             .get(usize::from(self.battle_ctx.active_actor))?
