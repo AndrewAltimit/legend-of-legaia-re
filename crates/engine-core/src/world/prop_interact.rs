@@ -1290,8 +1290,36 @@ impl World {
                 let npc_target = (other_target && object_target.is_none())
                     .then(|| npc_word_op_slot(host.world, &id.bytecode, id.pc))
                     .flatten();
+                // The object's other words - its height, scale, tilt or
+                // heading (`CC <id> 40..48`), its seat (`CC <id> 51`) - run on
+                // its bind channel, whose words its draw reads, as a talk's
+                // do. The record's own object is reached by the plain op as
+                // well. `taiku`'s lever (flat `7`) raises the hall's platform
+                // with `CC 06 42 ..`; stepped on the lever's own context, the
+                // tween was lost and the platform stayed under the floor.
+                // REF: FUN_801DE840 (0x801DE894..0x801DE8B4), FUN_8003C83C
+                let object_channel = (npc_target.is_none() && object_target.is_none())
+                    .then(|| {
+                        object_channel_for_word_op(
+                            host.world,
+                            &id.bytecode,
+                            id.pc,
+                            own_record,
+                            player_target,
+                        )
+                    })
+                    .flatten();
                 let step = if let Some(slot) = npc_target {
                     step_npc_word_op(&mut host, &mut id, slot)
+                } else if let Some(ci) = object_channel {
+                    let caller = id.ctx.script_id;
+                    crate::world::step_on_resolved_channel(
+                        &mut host,
+                        ci,
+                        caller,
+                        &id.bytecode,
+                        id.pc,
+                    )
                 } else if let Some(key) = object_target {
                     let mut target_ctx = host.world.object_prop_ctx(key);
                     // The cursor test (`CC <id> 8C`) reads the named object's
@@ -1963,6 +1991,44 @@ fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
         ),
         _ => false,
     }
+}
+
+/// The object-bind channel a prop run's op at `pc` steps on, when the op
+/// writes actor words that only the channel carries: an extended op naming a
+/// placed object that [`is_object_word_op`] leaves out, or a plain nibble-4
+/// slot write (`4C 40`, `42` .. `44`, `48`) on the record's own object.
+///
+/// REF: FUN_801DE840 (0x801DE894..0x801DE8B4), FUN_8003C83C
+fn object_channel_for_word_op(
+    world: &World,
+    bytecode: &[u8],
+    pc: usize,
+    own_record: Option<usize>,
+    player_target: bool,
+) -> Option<usize> {
+    let channels = &world.field_vm.channels;
+    let &b = bytecode.get(pc)?;
+    if b & 0x80 == 0 {
+        let own = own_record?;
+        let slot_write =
+            b == 0x4C && matches!(bytecode.get(pc + 1), Some(0x40 | 0x42..=0x44 | 0x48));
+        return slot_write
+            .then(|| {
+                channels
+                    .iter()
+                    .position(|c| c.object_bind && c.placement_index == own)
+            })
+            .flatten();
+    }
+    let routed = !is_object_word_op(bytecode, pc)
+        && (crate::world::is_resolved_actor_word_op(bytecode, pc)
+            || (b == 0xCC && bytecode.get(pc + 2) == Some(&0x51)));
+    if player_target || !routed {
+        return None;
+    }
+    let target = vm::field::peek_extended(bytecode, pc)?;
+    legaia_engine_field::field_channels::resolve_target(channels, target)
+        .filter(|&ci| channels[ci].object_bind)
 }
 
 /// The actor-word ops a talk routes onto a placed object
@@ -3294,5 +3360,47 @@ mod tests {
             Some(0x0C00),
             "facing the player's way"
         );
+    }
+
+    /// `taiku`'s lever raises the hall's platform, another placed object,
+    /// with `CC 06 42 ..`: the tween runs on that object's bind channel. A
+    /// plain `4C 42` reaches the record's own object the same way.
+    #[test]
+    fn a_prop_record_tweens_the_height_of_a_placed_object() {
+        let record = vec![
+            0x00, 0x00, // header
+            0xCC, 0x06, 0x42, 0x40, 0x00, 0x04, 0x00, // object 6: 64 in 4
+            0x4C, 0x42, 0x20, 0x00, 0x04, 0x00, // itself: 32 in 4
+            0xCC, 0x06, 0x48, 0x00, 0x04, 0x04, 0x00, // object 6 turns 0x400
+            0x21,
+        ];
+        let (mut w, anchor) = door_world(record, 0, 0);
+        w.field_vm
+            .channels
+            .push(legaia_engine_field::field_channels::FieldChannel {
+                placement_index: 6,
+                ctx: FieldCtx {
+                    script_id: 6,
+                    ..FieldCtx::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: true,
+                object_bind: true,
+            });
+        assert!(w.start_prop_interaction(anchor));
+        for _ in 0..3 {
+            w.step_prop_interaction();
+        }
+        let heights = |w: &World| {
+            let c = &w.field_vm.channels;
+            (c[0].ctx.field_8e, c[1].ctx.field_8e)
+        };
+        assert_eq!(heights(&w), (0, 0), "an install writes nothing");
+        for _ in 0..4 {
+            w.tick_ramp_pool();
+        }
+        assert_eq!(heights(&w), (32, 64));
+        assert_eq!(w.field_vm.channels[1].ctx.field_26, 0x400);
     }
 }
