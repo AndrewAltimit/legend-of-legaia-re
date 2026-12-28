@@ -1403,6 +1403,19 @@ fn the_catch_plate_waits_for_its_accept_word_and_the_banner() {
     assert_eq!(p.phase(), PondPhase::Idle);
 }
 
+/// An empty line wound in goes through state `0x32` to state `10`, whose arm
+/// keys the reel's whirr off (`0x801CF830`) with the button still held.
+#[test]
+fn an_empty_line_wound_in_stops_the_whirr() {
+    let mut p = pond();
+    p.phase = PondPhase::Waiting;
+    p.line_record = LAND_RECORD - 1;
+    p.reel_voice.push(true);
+    p.reel_in_empty_line();
+    assert_eq!(p.phase(), PondPhase::Idle);
+    assert_eq!(p.take_reel_voice().last(), Some(&false));
+}
+
 /// Back at the shore, state `0xB`'s lure gate (`FUN_801D712C`) re-points a
 /// spent lure at one still held, and with none held parks state `0x96`, which
 /// leaves the venue on a face-button edge (state `200`).

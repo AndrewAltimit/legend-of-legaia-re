@@ -490,14 +490,9 @@ impl PondSession {
 
     /// An empty line reeled in: the tail's test on a waiting line
     /// (`record < 0x136`, `0x801D3C68`), mode word `0x32`.
-    fn reel_in_empty_line(&mut self) {
+    pub(super) fn reel_in_empty_line(&mut self) {
         if self.phase == PondPhase::Waiting && self.line_record < LAND_RECORD {
-            self.line_record = 0;
-            self.lure_actor = None;
-            self.rod_actor = None;
-            self.events.push(PondEvent::Recast);
-            self.phase = PondPhase::Idle;
-            self.shore_fade = Some(None);
+            self.return_to_shore();
         }
     }
 

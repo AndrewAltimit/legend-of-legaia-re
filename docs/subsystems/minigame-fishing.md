@@ -715,6 +715,15 @@ The rod actor is posed in **view space**:
 
 When a rod with a fish on is bent past its cap and the countdown `_DAT_801D90C4` has run out, the creak cue `0x201` is stored in ring slot 1 (`0x801D2BD0`) and the countdown restarts at `rand() % 200 + 60` vsyncs.
 
+**The reel's whirr** is a looping sound on SPU voice `0x13`. The press that starts an idle reel keys it on (`0x801D2EB8`), and four sites key it off:
+
+- the lure tick, on each frame the pull is spent with neither reel button held (`0x801D2F30`)
+- the line-break arm (`0x801D3C0C`)
+- the landed-fish arm (`0x801D3C98`)
+- shore state `0xA` (`0x801CF830`), which every return to the shore passes through. An empty line wound in stores state `0x32`, and `0x32` sets `0xA`.
+
+Port: `LureActor::pull_step`, `PondSession::break_line`, the landing arm and `PondSession::return_to_shore`, on `REEL_WHIRR_VOICE`.
+
 Port: `fishing_actors` - `RodMesh` (the three rods and the bend, lifted off the venue scene's bank), `RodActor` (`tick` = `FUN_801D1C5C`, `drive` = the lure tick's rod writes), `rod_tip_screen` (the integer matrix chain and `RTPS` with the UNR divide, `legaia_render_kernels::gte::divide`) and `fishing_line` (the clip and the packet).
 
 `PondSession` spawns the rod at the cast lock and exposes `line_frame`, which every host calls once a frame with its own projection of the fish end. The native window and the browser play page project through the venue camera (`fishing_venue::fishing_line_frame`) and wrap the packet with `engine-ui::fishing::line`; the minigames page projects the session's own lure (`fishing_pond_state_json`'s `lure_pos`, the tracked point `LureActor::tracked`) with its height zeroed, as for the packet's fish end, and draws a line between the endpoints that `fishing_line_json` returns.
