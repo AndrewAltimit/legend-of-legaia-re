@@ -116,7 +116,7 @@ fn split_mesh(
 ) -> (Vec<[f32; 3]>, Vec<u32>, Vec<u32>) {
     let vram = &res.vram;
     let semi = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT;
-    let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered(tmd, raw, |cba, tsb, uvs| {
+    let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(tmd, raw, |cba, tsb, uvs| {
         vram.prim_has_texture_data(cba, tsb, uvs)
             && vram.prim_opaque_fraction(cba, tsb, uvs) >= SURFACE_MIN_OPACITY
     });

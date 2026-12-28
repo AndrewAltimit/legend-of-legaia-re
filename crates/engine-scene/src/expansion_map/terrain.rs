@@ -173,39 +173,27 @@ pub type TileMesh = ([u16; 2], std::sync::Arc<[u8]>);
 static TILES_MEMO: MeshMemo<Option<std::sync::Arc<[u8]>>> = MeshMemo::new(48 << 20);
 
 /// The key of what every tile's mesh reads besides its own quads.
-fn shared_key(
-    s: &TerrainSurface,
-    foam: Option<&FoamSheet>,
-    stp: &std::collections::BTreeMap<u16, u16>,
-    vram: Option<&psx_tim::Vram>,
-) -> [u8; 48] {
-    let words = format!(
-        "{:?}",
-        (s.field.res, s.field.step, s.detail, &s.water, foam, stp)
-    );
-    // The mesher asks the VRAM which cells were written, not what they hold
-    // (`Vram::prim_has_texture_data`).
-    let written = vram.map_or(&[][..], |v| v.written_bytes());
-    let mut key = [0; 48];
-    key.copy_from_slice(
-        ContentKey::of(&[words.as_bytes(), &[u8::from(vram.is_some())], written])
-            .to_hex()
-            .as_bytes(),
-    );
-    key
+fn shared_key(s: &TerrainSurface, foam: Option<&FoamSheet>) -> String {
+    let f = &s.field;
+    let words = format!("{:?}", (f.res, f.step, s.detail, &s.water, foam));
+    ContentKey::of_bytes(words.as_bytes()).to_hex()
 }
 
 /// The key of what [`tile_mesh`] reads: the shared inputs, and per quad its
-/// place, corner heights and colours, and paint.
+/// place, corner heights and colours, and paint, a blended one with its
+/// palette's copy in `stp`. Only a subdivided quad asks what the VRAM holds
+/// (`written`).
 fn tile_key(
-    shared: &[u8],
+    shared: &str,
     s: &TerrainSurface,
     quads: &[(usize, usize)],
     centre: [i32; 2],
+    stp: &std::collections::BTreeMap<u16, u16>,
+    written: &[u8],
 ) -> ContentKey {
     let f = &s.field;
     let mut b = Vec::with_capacity(64 + quads.len() * 64);
-    b.extend_from_slice(shared);
+    b.extend_from_slice(shared.as_bytes());
     for v in [f.origin[0] - centre[0], f.origin[1] - centre[1]] {
         b.extend(v.to_le_bytes());
     }
@@ -224,6 +212,8 @@ fn tile_key(
             cell(b, &p.cell, p.orient);
             if let Some((c, orient)) = &p.overlay {
                 cell(b, c, *orient);
+                let copy = stp.get(&c.clut).map_or(-1, |&w| i32::from(w));
+                b.extend(copy.to_le_bytes());
             }
         }
     };
@@ -241,6 +231,9 @@ fn tile_key(
         b.extend((fine.map_or(u32::MAX, |v| v.len() as u32)).to_le_bytes());
         for pair in fine.into_iter().flatten() {
             paint(&mut b, pair);
+        }
+        if fine.is_some() {
+            b.extend_from_slice(written);
         }
     }
     ContentKey::of_bytes(&b)
@@ -267,7 +260,11 @@ fn tile_meshes_in(
             buckets[r * grid.width + c].push((i, j));
         }
     }
-    let shared = shared_key(s, foam, stp, vram);
+    let shared = shared_key(s, foam);
+    // The mesher asks the VRAM which cells were written, not what they hold
+    // (`Vram::prim_has_texture_data`).
+    let written = vram.map(|v| ContentKey::of_bytes(v.written_bytes()).to_hex());
+    let written = written.as_deref().unwrap_or("").as_bytes();
     if tiles.start == 0 {
         TILES_MEMO.begin_build();
     }
@@ -278,7 +275,7 @@ fn tile_meshes_in(
         }
         let (c, r) = ((k % grid.width) as u16, (k / grid.width) as u16);
         let (cx, cz) = def.tile_centre(c, r);
-        let key = tile_key(&shared, s, quads, [cx, cz]);
+        let key = tile_key(&shared, s, quads, [cx, cz], stp, written);
         let raw = match TILES_MEMO.get(&key) {
             Some(raw) => (*raw).clone(),
             None => {

@@ -133,7 +133,9 @@ impl LegaiaRuntime {
 
     /// The content key of env slot `slot`'s unposed mesh as
     /// [`Self::field_mesh`] builds it: its TMD's bytes, whether coplanar
-    /// primitives are nudged apart and the scene VRAM it samples, as hex. Two builds with one key make the same arrays, so the
+    /// primitives are nudged apart and the texels and palettes it samples
+    /// (`ContentKey::of_mesh_in_vram`: a VRAM word changed elsewhere, as when
+    /// a new ground texture moves the pack's own, leaves it), as hex. Two builds with one key make the same arrays, so the
     /// page keeps a mesh it uploaded for a scene it rebuilds (a pack map
     /// re-entered after an edit) instead of building it again. Empty for a
     /// slot out of range. Valid until the next tick.
@@ -148,11 +150,11 @@ impl LegaiaRuntime {
         let Some(rt) = f.env_tmds.get(slot as usize).and_then(|&i| res.tmds.get(i)) else {
             return String::new();
         };
-        let vram = *f
-            .mesh_key_vram
-            .get_or_insert_with(|| ContentKey::of_vram(&res.vram));
         let nudge = [u8::from(legaia_tmd::mesh::coplanar_nudge())];
-        let key = ContentKey::pair(ContentKey::of(&[&rt.raw, &nudge]), vram);
+        let key = ContentKey::pair(
+            ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram),
+            ContentKey::of_bytes(&nudge),
+        );
         // A page that keeps the mesh never asks for it, so the light set
         // takes the samples of the build that made it.
         let res_idx = f.env_tmds[slot as usize];

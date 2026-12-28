@@ -1486,7 +1486,10 @@ where
     }
     let planes_of = |i: usize| {
         let rt = &res.tmds[i];
-        let mesh = legaia_tmd::mesh::tmd_to_vram_mesh(&rt.tmd, &rt.raw);
+        let mesh =
+            legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(&rt.tmd, &rt.raw, |_, _, _| {
+                true
+            });
         let cmesh = legaia_tmd::mesh::tmd_to_color_mesh(&rt.tmd, &rt.raw);
         let mut positions = mesh.positions;
         let mut indices = mesh.indices;

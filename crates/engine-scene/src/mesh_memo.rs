@@ -21,6 +21,33 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+/// `(tsb page and depth bits, cba) -> [u0, v0, u1, v1]`: the texels a mesh
+/// can sample, by page and palette.
+type TexelBoxes = std::collections::BTreeMap<(u16, u16), [u8; 4]>;
+
+/// Each mesh's [`texel_boxes`] by its bytes. A scene build asks for one
+/// mesh's key in several passes, and the walk over its prims is most of it.
+static BOXES_MEMO: MeshMemo<TexelBoxes> = MeshMemo::new(4 << 20);
+
+fn texel_boxes(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> TexelBoxes {
+    let mut boxes = TexelBoxes::default();
+    let _ = legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(tmd, raw, |cba, tsb, uvs| {
+        let b = boxes
+            .entry((tsb & 0x19F, cba & 0x7FFF))
+            .or_insert([u8::MAX, u8::MAX, 0, 0]);
+        for &(x, y) in uvs {
+            *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+        }
+        false
+    });
+    boxes
+}
+
+/// Start a scene build for the keys' own memo.
+pub(crate) fn begin_keys_build() {
+    BOXES_MEMO.begin_build();
+}
+
 /// A content key: two independent 64-bit hashes of the bytes and their
 /// length. Not a cryptographic digest - the inputs are the engine's own
 /// meshes, not an adversary's - but two lanes over 128 bits leave a chance
@@ -53,11 +80,6 @@ impl ContentKey {
         Self(a, b, n)
     }
 
-    /// The key of a VRAM image: its pixels and its written-cell map.
-    pub fn of_vram(v: &psx_tim::Vram) -> Self {
-        Self::of(&[v.as_bytes(), v.written_bytes()])
-    }
-
     /// The key of a mesh and of the VRAM its prims can sample: per texture
     /// page and palette, the texels of the box round every UV the mesh holds
     /// there, and the palette's entries, with their written marks. A
@@ -66,16 +88,11 @@ impl ContentKey {
     /// cycler's, or what a scene before left where this one writes nothing -
     /// leaves the key as it was.
     pub fn of_mesh_in_vram(tmd: &legaia_tmd::Tmd, raw: &[u8], v: &psx_tim::Vram) -> Self {
-        // `(tsb page and depth bits, cba) -> [u0, v0, u1, v1]`.
-        let mut boxes: std::collections::BTreeMap<(u16, u16), [u8; 4]> = Default::default();
-        let _ = legaia_tmd::mesh::tmd_to_vram_mesh_filtered(tmd, raw, |cba, tsb, uvs| {
-            let b = boxes
-                .entry((tsb & 0x19F, cba & 0x7FFF))
-                .or_insert([u8::MAX, u8::MAX, 0, 0]);
-            for &(x, y) in uvs {
-                *b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
-            }
-            false
+        let bytes = Self::of_bytes(raw);
+        let boxes = BOXES_MEMO.get_or(bytes, || {
+            let boxes = texel_boxes(tmd, raw);
+            let size = boxes.len() * 32 + 64;
+            (boxes, size)
         });
         let (pixels, written) = (v.as_bytes(), v.written_bytes());
         const W: usize = 1024;
@@ -90,7 +107,7 @@ impl ContentKey {
             rows.push(&pixels[a * 2..b * 2]);
             rows.push(&written[a / 8..b.div_ceil(8)]);
         };
-        for (&(tsb, cba), &[u0, v0, u1, v1]) in &boxes {
+        for (&(tsb, cba), &[u0, v0, u1, v1]) in &*boxes {
             let shift = match (tsb >> 7) & 3 {
                 0 => 2,
                 1 => 1,
@@ -120,7 +137,7 @@ impl ContentKey {
             );
             row(&mut rows, cx, cy, entries);
         }
-        Self::pair(Self::of_bytes(raw), Self::of(&rows))
+        Self::pair(bytes, Self::of(&rows))
     }
 
     /// The key of a TMD's bytes.
@@ -349,12 +366,6 @@ mod tests {
             ContentKey::of(&[b"ab", b"c"]),
             ContentKey::of(&[b"a", b"bc"])
         );
-        let v = psx_tim::Vram::new();
-        let mut w = psx_tim::Vram::new();
-        assert_eq!(ContentKey::of_vram(&v), ContentKey::of_vram(&w));
-        // A written zero is content: the written map changes, the pixels not.
-        w.write_block(0, 0, 1, 1, &[0, 0]);
-        assert_ne!(ContentKey::of_vram(&v), ContentKey::of_vram(&w));
     }
 
     #[test]

@@ -142,8 +142,28 @@ pub(super) fn object_rgb(o: &crate::Object) -> [u8; 3] {
 pub fn tmd_to_vram_mesh_filtered_lit_vertices<F>(
     tmd: &Tmd,
     buf: &[u8],
-    mut keep_prim: F,
+    keep_prim: F,
 ) -> (VramMesh, Vec<Option<LitVertex>>)
+where
+    F: FnMut(u16, u16, &[(u8, u8)]) -> bool,
+{
+    let (mut mesh, lit) = filtered_walk(tmd, buf, keep_prim);
+    mesh.normals = compute_smooth_normals(&mesh.positions, &mesh.indices);
+    (mesh, lit)
+}
+
+/// [`tmd_to_vram_mesh_filtered`] with [`VramMesh::normals`] left empty, for a
+/// caller that reads the triangles only: the smoothing is most of a build.
+pub fn tmd_to_vram_mesh_filtered_no_normals<F>(tmd: &Tmd, buf: &[u8], keep_prim: F) -> VramMesh
+where
+    F: FnMut(u16, u16, &[(u8, u8)]) -> bool,
+{
+    filtered_walk(tmd, buf, keep_prim).0
+}
+
+/// The walk behind [`tmd_to_vram_mesh_filtered_lit_vertices`], without the
+/// normals.
+fn filtered_walk<F>(tmd: &Tmd, buf: &[u8], mut keep_prim: F) -> (VramMesh, Vec<Option<LitVertex>>)
 where
     F: FnMut(u16, u16, &[(u8, u8)]) -> bool,
 {
@@ -216,14 +236,13 @@ where
         }
     }
 
-    let normals = compute_smooth_normals(&positions, &indices);
     (
         VramMesh {
             positions,
             uvs,
             cba_tsb,
             indices,
-            normals,
+            normals: Vec::new(),
             colors,
         },
         lit,

@@ -134,12 +134,9 @@ pub struct FieldRender {
     /// ([`legaia_engine_field::overworld_ground_cue::decoration_draw_cue`]),
     /// the native window's `world_map_deco_start` twin.
     pub decoration_start: usize,
-    /// The content key of the scene VRAM the env meshes build against, for
-    /// [`LegaiaRuntime::field_mesh_key`]: taken on the first ask after a
-    /// rebuild and dropped by the next tick, which may animate the VRAM.
-    pub mesh_key_vram: Option<legaia_engine_scene::mesh_memo::ContentKey>,
-    /// The key asked for each mesh whose samples are not kept, by TMD index;
-    /// dropped with [`Self::mesh_key_vram`].
+    /// The key asked for ([`LegaiaRuntime::field_mesh_key`]) of each mesh
+    /// whose lamp samples are not kept, by TMD index; dropped by the next
+    /// tick, which may animate the VRAM.
     pub mesh_keys: std::collections::HashMap<usize, legaia_engine_scene::mesh_memo::ContentKey>,
     /// Per-draw mesh reach past its cell (`field_env::draw_reach`), parallel
     /// to [`Self::placements`] and [`Self::terrain`]: the widescreen column
@@ -445,7 +442,6 @@ pub fn build_field_render(
         coplanar_offsets,
         placement_scales,
         decoration_start,
-        mesh_key_vram: None,
         mesh_keys: Default::default(),
         placement_reach,
         terrain_reach,

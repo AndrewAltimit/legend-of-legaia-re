@@ -334,10 +334,14 @@ fn occluder_triangles(
     vram: &psx_tim::Vram,
 ) -> (Vec<[f32; 3]>, Vec<u32>) {
     let semi = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT;
-    let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered(&rt.tmd, &rt.raw, |cba, tsb, uvs| {
-        vram.prim_has_texture_data(cba, tsb, uvs)
-            && vram.prim_opaque_fraction(cba, tsb, uvs) >= OCCLUDER_MIN_OPACITY
-    });
+    let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(
+        &rt.tmd,
+        &rt.raw,
+        |cba, tsb, uvs| {
+            vram.prim_has_texture_data(cba, tsb, uvs)
+                && vram.prim_opaque_fraction(cba, tsb, uvs) >= OCCLUDER_MIN_OPACITY
+        },
+    );
     let mut positions = mesh.positions;
     let mut indices = Vec::with_capacity(mesh.indices.len());
     // ABE gate on the BUILT stream: the filter closure above receives the
@@ -436,6 +440,7 @@ impl FieldOccluders {
         use std::collections::HashMap;
         use std::sync::Arc;
         OCCLUDER_MEMO.begin_build();
+        crate::mesh_memo::begin_keys_build();
         let mut cache: HashMap<usize, Option<Arc<PackedTris>>> = HashMap::new();
         let mut out = Self::default();
         for (list, draws) in draw_lists.iter().enumerate() {
