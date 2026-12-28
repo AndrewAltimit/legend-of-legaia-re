@@ -126,6 +126,12 @@ the window in that capture) - and the published view is taken after the
 frame's op-`0x46` events land, since retail's op writes the scratchpad
 outright.
 
+Retail culls an actor on its own tick, after the player's tick has moved the camera, and
+draws it in the same frame. The hosts therefore draw by the view the camera's tick left
+on this vsync (`FieldNpcState::draw_view`), which `World::field_actor_culled_in_window`
+reads. With the view of the tick before, a player set down in another place stood there
+for one frame without its landmarks.
+
 Every partition-1 placement passes the `0x20200` test on its own class bit
 `0x20000` (the seater `FUN_8003A1E4` ORs it in at `0x8003A3A4..0x8003A3B4`),
 so retail rewrites every visible placement's Y on every actor tick.
