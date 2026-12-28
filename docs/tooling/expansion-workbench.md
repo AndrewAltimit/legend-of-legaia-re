@@ -96,8 +96,9 @@ named id, a PROT entry one the disc has. Only `PROT.DAT` stays resident; the
 image is dropped once parsed.
 
 A file that is no usable disc leaves the open pack and its disc alone, and the
-page does not keep it for the next visit: `openDisc` answers
-`{ rejected: true }`, which `site/js/rom-cache.js` drops from its cache. The
+page does not keep it for the next visit: `site/js/rom-cache.js` checks the file
+before it caches it, and `openDisc` answers `{ rejected: true }` for one that
+passes the check and still does not open. The
 reason shown is `site/js/disc-problem.js`'s, shared with the translation
 workbench.
 

@@ -693,7 +693,23 @@ also empties the page's input: a browser fires no `change` for the file an
 input already holds, so re-picking the same disc after Forget used to cache
 nothing.
 
-The reproduction is a control pair, not a screenshot: with a warm cache, pick
+A picked file is checked before it is cached or handed to the page:
+`RomCache.problem(file)` asks the wasm export `disc_image_problem` about its
+first sectors and its length. A file that is no disc is refused with one line
+under the input, and the disc that was in stays in, on the page and in the cache.
+A page that shows its own message passes `onRefused(file, why)`. The play page
+passes `check: false`, because it also takes a bare `PROT.DAT` and runs its own
+check. The asset viewer names its `.tim` and `.tmd` files `uncached`: they open
+without becoming the site's disc. When a page's `onLoad` refuses a disc that
+passed the check, the previous one goes back into the cache.
+
+Storing a disc of several hundred megabytes takes a moment, and a page opened in
+a frame reads the cache. `LegaiaUtil.frameGo(frame, url)` waits for
+`RomCache.whenStored()` before it sends the frame there. It replaces the frame's
+address instead of adding to the history, so the browser's Back leaves the page
+however many games were opened in it.
+
+The reproduction of a double delivery is a control pair, not a screenshot: with a warm cache, pick
 the file again, start New Game from the title the load boots, and read
 the HUD ten seconds later. Re-picking leaves the HUD's Scene at `-` (the engine
 never ticked); skipping the re-pick, same profile and same timing, boots to `opdeene`.
