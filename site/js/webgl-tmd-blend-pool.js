@@ -32,6 +32,11 @@ const POOL_COPY_GAP = 48;
 /* Keys below this sort by digits; a frame with a larger one compares. */
 const POOL_KEY_BITS = 11;
 const POOL_KEY_END = 1 << (2 * POOL_KEY_BITS);
+/* A merge entry's id from here up is a prim outside the pool. */
+const POOL_LONE = 0x80000000;
+/* A pooled batch of more prims than this is taken to meet whatever its
+ * rectangle meets: a draw more costs less than the tests. */
+const POOL_SHORT_BATCH = 64;
 
 /* What the pool needs of a mesh, worked out once per upload: the vertices its
  * blended prims use as copies `[from, to, count]`, each prim's three indices
@@ -62,38 +67,46 @@ function blendPoolPlan(prims, indices, vertexCount) {
 }
 
 /* Each semi prim's corners as `semiPrimKey` picks them, laid out for one
- * pass: twelve floats a prim, and whether the fourth corner counts. */
-function semiCorners(prims, indices, positions, plan) {
-  const n = prims.length / 3;
+ * pass in submission rank, last first (`o`, a `_mergeOrder` record): the
+ * prim's slot, twelve floats, and whether the fourth corner counts. The
+ * first `untex` are the untextured ones. */
+function semiCorners(o, indices, positions, plan) {
+  const { prims, seq } = o;
+  const n = seq.length;
+  const slot = new Uint32Array(n);
   const xyz = new Float32Array(n * 12);
   const quad = new Uint8Array(n);
   const planned = plan && plan.length * 3 === positions.length * 5;
-  for (let k = 0; k < n; k++) {
-    const i = prims[k * 3 + 2];
+  for (let k = 0; k < n; k++) slot[n - 1 - seq[k]] = k;
+  for (let j = 0; j < n; j++) {
+    const i = prims[slot[j] * 3 + 2];
     const v = [indices[i], indices[i + 1], indices[i + 2]];
     const r = v[0] * 5;
     if (planned && plan[r + 4] === 4) {
       const c = [plan[r], plan[r + 1], plan[r + 2], plan[r + 3]];
-      if (c.includes(v[0]) && c.includes(v[1]) && c.includes(v[2])) { v.splice(0, 3, ...c); quad[k] = 1; }
+      if (c.includes(v[0]) && c.includes(v[1]) && c.includes(v[2])) { v.splice(0, 3, ...c); quad[j] = 1; }
     }
     for (let c = 0; c < v.length; c++) {
-      const o = v[c] * 3;
-      xyz[k * 12 + c * 3] = positions[o];
-      xyz[k * 12 + c * 3 + 1] = positions[o + 1];
-      xyz[k * 12 + c * 3 + 2] = positions[o + 2];
+      const p = v[c] * 3;
+      xyz[j * 12 + c * 3] = positions[p];
+      xyz[j * 12 + c * 3 + 1] = positions[p + 1];
+      xyz[j * 12 + c * 3 + 2] = positions[p + 2];
     }
   }
-  return { xyz, quad };
+  return { slot, xyz, quad, untex: n - o.texCount, of: positions };
 }
 
-/* `semiPrimKey` snapped (`snapDepthKey`) for every prim of `corners` into
- * `out`: the same f32 steps. A key is never negative, so the snap is a
- * plain round. */
-function semiKeys(out, corners, mvp) {
-  const { xyz, quad } = corners;
+/* `semiPrimKey` snapped (`snapDepthKey`) for the prims `from..to` of
+ * `corners`, with `first` + the prim's slot, onto the end (`at`) of `key` and
+ * `ids`: the same f32 steps, a key never negative, so the snap is a plain
+ * round. A prim `off` marks is left out. Returns the new end, or -1 for a key
+ * past the digit sort's range. */
+function pushSemiKeys(key, ids, at, corners, from, to, first, mvp, off) {
+  const { slot, xyz, quad } = corners;
   const f = Math.fround;
   const mx = f(mvp[3]), my = f(mvp[7]), mz = f(mvp[11]), mw = f(mvp[15]);
-  for (let k = 0, o = 0; k < quad.length; k++, o += 12) {
+  for (let j = from, o = from * 12; j < to; j++, o += 12) {
+    if (off !== null && off[slot[j]] !== 0) continue;
     let a = f(f(f(f(mx * xyz[o]) + f(my * xyz[o + 1])) + f(mz * xyz[o + 2])) + mw);
     let b = f(f(f(f(mx * xyz[o + 3]) + f(my * xyz[o + 4])) + f(mz * xyz[o + 5])) + mw);
     let c = f(f(f(f(mx * xyz[o + 6]) + f(my * xyz[o + 7])) + f(mz * xyz[o + 8])) + mw);
@@ -101,21 +114,25 @@ function semiKeys(out, corners, mvp) {
     if (!(b > 0)) b = 0;
     if (!(c > 0)) c = 0;
     let sum = f(f(a + b) + c);
-    if (quad[k] === 0) {
+    if (quad[j] === 0) {
       sum = f(sum / 3);
     } else {
       let d = f(f(f(f(mx * xyz[o + 9]) + f(my * xyz[o + 10])) + f(mz * xyz[o + 11])) + mw);
       if (!(d > 0)) d = 0;
       sum = f(f(sum + d) / 4);
     }
-    out[k] = Math.round(sum);
+    if (!(sum < POOL_KEY_END - 1)) return -1;
+    key[at] = Math.round(sum);
+    ids[at] = first + slot[j];
+    at++;
   }
+  return at;
 }
 
-/* Sort `n` entries by `key` (whole, 0 up to POOL_KEY_END), largest first,
- * entries of one key in the order they stand in: two digit passes. `tmp` and
- * `count` are scratch. Leaves the entry numbers in `order`. */
-function sortKeysDescending(order, key, n, tmp, count) {
+/* Sort the `n` entries `ids` by `key` (whole, 0 up to POOL_KEY_END), largest
+ * first, entries of one key in the order they stand in: two digit passes.
+ * `tmp` and `count` are scratch. Leaves the sorted ids in `out`. */
+function sortKeysDescending(out, ids, key, n, tmp, count) {
   const mask = (1 << POOL_KEY_BITS) - 1;
   for (let pass = 0; pass < 2; pass++) {
     const shift = pass * POOL_KEY_BITS;
@@ -123,7 +140,7 @@ function sortKeysDescending(order, key, n, tmp, count) {
     for (let e = 0; e < n; e++) count[(key[e] >>> shift) & mask]++;
     for (let d = mask, sum = 0; d >= 0; d--) { const c = count[d]; count[d] = sum; sum += c; }
     if (pass === 0) for (let e = 0; e < n; e++) tmp[count[key[e] & mask]++] = e;
-    else for (let e = 0; e < n; e++) { const x = tmp[e]; order[count[(key[x] >>> shift) & mask]++] = x; }
+    else for (let e = 0; e < n; e++) { const x = tmp[e]; out[count[(key[x] >>> shift) & mask]++] = ids[x]; }
   }
 }
 
@@ -167,7 +184,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (this._pool && this._pool.lit !== lit) this._dropPool();
     const pool = this._pool || (this._pool = {
       lit, vao: null, buf: {}, cap: 0, verts: 0, prims: 0, frame: 0,
-      slots: [], byMark: new Map(), owns: new Map(), tri: new Uint32Array(0), slotOf: new Uint32Array(0),
+      slots: [], byMark: new Map(), owns: new Map(), tri: new Uint32Array(0), slotOf: new Uint32Array(0), tag: new Uint32Array(0),
     });
     pool.frame++;
     /* A placement keeps the seat it had; one new to the frame (every one,
@@ -236,10 +253,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     it.slot = slot;
     it.p._poolSlot = slot;
     let own = pool.owns.get(state);
-    if (!own) { own = { key: state, p: null, m: null }; pool.owns.set(state, own); }
+    if (!own) { own = { key: state, id: pool.owns.size, p: null, m: null }; pool.owns.set(state, own); }
     own.p = it.p;
     own.m = it.m;
-    slot.own = own;
+    if (slot.own !== own) {
+      slot.own = own;
+      this._tagSlot(pool, slot, it.m);
+    }
     /* Where the placement draws: its lift taken out of its translation and
      * its depth word beside it, as `_liftedModel` and `_stageDepthLift`. */
     const model = this._liftedModel(it.p, this._placementModel(it.p, it.m));
@@ -251,6 +271,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, pool.buf.inst);
     gl.bufferSubData(gl.ARRAY_BUFFER, slot.base * 16, words);
+  }
+
+  /* Name each of a seat's prims by its draw state and blend mode, which the
+   * batches compare. */
+  _tagSlot(pool, slot, m) {
+    const { prims } = m.semiTail;
+    for (let k = 0; k * 3 < prims.length; k++) pool.tag[slot.first + k] = slot.own.id * 4 + prims[k * 3];
   }
 
   /* Copy a mesh's blended vertices to the end of the pool, as `slot`. */
@@ -271,12 +298,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     if ((first + n) * 3 > pool.tri.length) {
       const cap = Math.max(first + n, 2 * pool.slotOf.length);
-      const tri = new Uint32Array(cap * 3), slotOf = new Uint32Array(cap);
-      tri.set(pool.tri); slotOf.set(pool.slotOf);
-      pool.tri = tri; pool.slotOf = slotOf;
+      const tri = new Uint32Array(cap * 3), slotOf = new Uint32Array(cap), tag = new Uint32Array(cap);
+      tri.set(pool.tri); slotOf.set(pool.slotOf); tag.set(pool.tag);
+      pool.tri = tri; pool.slotOf = slotOf; pool.tag = tag;
     }
     for (let i = 0; i < n * 3; i++) pool.tri[first * 3 + i] = base + plan.tri[i];
     pool.slotOf.fill(pool.slots.length, first, first + n);
+    if (slot.own) this._tagSlot(pool, slot, m);
     pool.verts += plan.verts;
     pool.prims += n;
     pool.slots.push(slot);
@@ -327,41 +355,149 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     this._pool = null;
   }
 
-  /* Put prim `k` of pooled member `it` in the frame's `batches`: the last
-   * batch of its own state and mode, when no batch after that one may show
-   * the difference, else a new one. The rule the other entries follow, with
-   * the placement's rectangle asked before the prim's. */
-  _batchPooled(batches, group, it, k, mode, bit) {
-    const { slot } = it;
-    const e = slot.first + k;
-    const box = it.rect;
-    let r = null;
-    let tests = 0;
-    for (let b = batches.length - 1; b >= 0; b--) {
+  /* The entry `ids[e]` and those after it that draw as it does, put in the
+   * frame's `batches`: the last batch of their state and mode while no batch
+   * after that one (a bar) may show the difference, else a new one. The rule
+   * the other entries follow, with a placement's rectangle asked before its
+   * prims'. A batch holds its prims as spans of `ids`. Returns the first
+   * entry not placed. */
+  _batchPooled(batches, group, ids, e, n) {
+    const { slots, slotOf, tag } = this._pool;
+    const want = tag[ids[e]];
+    const head = slots[slotOf[ids[e]]];
+    const bit = semiModeBit(want & 3);
+    let at = null;
+    const bars = [];
+    for (let b = batches.length - 1; b >= 0 && !at; b--) {
       const c = batches[b];
-      if (c.slot && c.slot.own === slot.own && c.mode === mode) {
-        c.prims.push(e);
-        if (c.last !== it) {
-          c.last = it;
-          if (box[0] < c.x0) c.x0 = box[0];
-          if (box[1] < c.y0) c.y0 = box[1];
-          if (box[2] > c.x1) c.x1 = box[2];
-          if (box[3] > c.y1) c.y1 = box[3];
-        }
-        return;
-      }
-      if (c.group !== group && !c.overlays) continue;
-      if (semiUnordered(it, bit, c.it, c.bit)) continue;
-      if (box[0] > c.x1 || c.x0 > box[2] || box[1] > c.y1 || c.y0 > box[3]) continue;
-      if (!r) r = this._semiPrimsOf(it).rects;
-      const o = k * 4;
-      if (r[o] > c.x1 || c.x0 > r[o + 2] || r[o + 1] > c.y1 || c.y0 > r[o + 3]) continue;
-      const held = c.prims || c.overlays;
-      if (!held) break;
-      tests += held.length;
-      if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(it, k, r[o], r[o + 1], r[o + 2], r[o + 3], c)) break;
+      if (c.tag === want) at = c;
+      else if ((c.group === group || c.overlays) && !semiUnordered(head.it, bit, c.it, c.bit)) bars.push(c);
     }
-    batches.push({ it, slot, group, mode, bit, prims: [e], overlays: null, last: it, x0: box[0], y0: box[1], x1: box[2], y1: box[3] });
+    let end = e;
+    if (at) {
+      const stamp = this._barStamp = (this._barStamp || 0) + 1;
+      for (; end < n && ids[end] < POOL_LONE && tag[ids[end]] === want; end++) {
+        if (!bars.length) continue;
+        const { it, first } = slots[slotOf[ids[end]]];
+        if (it.barStamp !== stamp) {
+          it.barStamp = stamp;
+          const r = it.rect;
+          it.bars = bars.filter((c) => !(r[0] > c.x1 || c.x0 > r[2] || r[1] > c.y1 || c.y0 > r[3]));
+        }
+        if (it.bars.length && this._primBarred(it, ids[end] - first)) break;
+      }
+    }
+    if (end === e) {
+      at = { it: head.it, tag: want, own: head.own, ids, spans: [], count: 0, at: 0, group, mode: want & 3, bit,
+        prims: null, overlays: null, x0: 2, y0: 2, x1: -2, y1: -2 };
+      batches.push(at);
+      while (end < n && ids[end] < POOL_LONE && tag[ids[end]] === want) end++;
+    }
+    const { spans } = at;
+    if (spans.length && spans[spans.length - 1] === e) spans[spans.length - 1] = end;
+    else spans.push(e, end);
+    at.count += end - e;
+    /* A short batch's rectangle is its prims'; a long one's is all the
+     * pooled placements' at once. */
+    if (at.count <= POOL_SHORT_BATCH) {
+      for (let x = e; x < end; x++) {
+        const { it, first } = slots[slotOf[ids[x]]];
+        const r = this._primRect(it, ids[x] - first);
+        at.x0 = Math.min(at.x0, r[0]); at.y0 = Math.min(at.y0, r[1]);
+        at.x1 = Math.max(at.x1, r[2]); at.y1 = Math.max(at.y1, r[3]);
+      }
+    } else {
+      [at.x0, at.y0, at.x1, at.y1] = this._poolRect(group);
+    }
+    return end;
+  }
+
+  /* Whether prim `k` of pooled member `it` may share a pixel with one of the
+   * batches its placement's rectangle meets (`it.bars`). */
+  _primBarred(it, k) {
+    const r = this._primRect(it, k);
+    const x0 = r[0], y0 = r[1], x1 = r[2], y1 = r[3];
+    let tests = 0;
+    for (const c of it.bars) {
+      if (x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
+      if (c.spans) {
+        if (c.count > POOL_SHORT_BATCH || this._poolBatchMeets(c, x0, y0, x1, y1)) return true;
+      } else if (c.overlays) {
+        for (const { rect: b } of c.overlays) if (!(x0 > b[2] || b[0] > x1 || y0 > b[3] || b[1] > y1)) return true;
+      } else if (c.prims) {
+        tests += c.prims.length;
+        if (tests > SEMI_BATCH_BUDGET) return true;
+        const b = c.it.prims.rects;
+        for (const p of c.prims) {
+          const o = p * 4;
+          if (!(x0 > b[o + 2] || b[o] > x1 || y0 > b[o + 3] || b[o + 1] > y1)) return true;
+        }
+      } else {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* The rectangle over every pooled member of `group`. */
+  _poolRect(group) {
+    if (group.poolRect) return group.poolRect;
+    const u = group.poolRect = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { slot, rect } of group) {
+      if (!slot) continue;
+      u[0] = Math.min(u[0], rect[0]); u[1] = Math.min(u[1], rect[1]);
+      u[2] = Math.max(u[2], rect[2]); u[3] = Math.max(u[3], rect[3]);
+    }
+    return u;
+  }
+
+  /* One prim's rectangle as `semiPrimRects` makes it, for a pooled member:
+   * most frames ask for few of its prims. The answer is good until the next
+   * call. */
+  _primRect(it, k) {
+    const { m } = it;
+    if (!it.mvp) it.mvp = this._clipInto(new Float32Array(16), this._semiVp, it.p, this._placementModel(it.p, m));
+    const out = this._primRectOut || (this._primRectOut = new Float32Array(4));
+    const { mvp } = it;
+    const positions = m.cpuPositions, indices = m.cpuIndices;
+    const i = m.semiTail.prims[k * 3 + 2];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    let behind = 0;
+    for (let c = 0; c < 3; c++) {
+      const v = indices[i + c] * 3;
+      const x = positions[v], y = positions[v + 1], z = positions[v + 2];
+      const w = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+      if (!(w > 1e-3)) { behind++; continue; }
+      const nx = (mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12]) / w;
+      const ny = (mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13]) / w;
+      if (nx < x0) x0 = nx;
+      if (nx > x1) x1 = nx;
+      if (ny < y0) y0 = ny;
+      if (ny > y1) y1 = ny;
+    }
+    if (behind === 3) return semiNoRect(out, 0);
+    if (behind) {
+      out[0] = -1e9; out[1] = -1e9; out[2] = 1e9; out[3] = 1e9;
+      return out;
+    }
+    out[0] = x0 - 0.01; out[1] = y0 - 0.0125; out[2] = x1 + 0.01; out[3] = y1 + 0.0125;
+    return semiOnScreen(out, 0);
+  }
+
+  /* Whether a prim with the rectangle `x0..y1` shares one with a prim of the
+   * pooled batch `c`. */
+  _poolBatchMeets(c, x0, y0, x1, y1) {
+    const { slots, slotOf } = this._pool;
+    for (let s = 0; s < c.spans.length; s += 2) {
+      for (let e = c.spans[s]; e < c.spans[s + 1]; e++) {
+        const { it, first } = slots[slotOf[c.ids[e]]];
+        const b = it.rect;
+        if (x0 > b[2] || b[0] > x1 || y0 > b[3] || b[1] > y1) continue;
+        const r = this._primRect(it, c.ids[e] - first);
+        if (!(x0 > r[2] || r[0] > x1 || y0 > r[3] || r[1] > y1)) return true;
+      }
+    }
+    return false;
   }
 
   /* The pooled batches' index lists, one upload for the frame; each batch's
@@ -369,17 +505,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   _uploadPoolIndices(batches) {
     const pool = this._pool;
     let need = 0;
-    for (const c of batches) if (c.slot) { c.at = need; need += c.prims.length * 3; }
+    for (const c of batches) if (c.spans) { c.at = need; need += c.count * 3; }
     if (!need) return;
     if (!pool.out || pool.out.length < need) pool.out = new Uint32Array(Math.max(need, pool.tri.length));
     const { out, tri } = pool;
     let at = 0;
     for (const c of batches) {
-      if (!c.slot) continue;
-      const { prims } = c;
-      for (let j = 0; j < prims.length; j++) {
-        const t = prims[j] * 3;
-        out[at++] = tri[t]; out[at++] = tri[t + 1]; out[at++] = tri[t + 2];
+      if (!c.spans) continue;
+      const { ids, spans } = c;
+      for (let s = 0; s < spans.length; s += 2) {
+        for (let e = spans[s]; e < spans[s + 1]; e++) {
+          const t = ids[e] * 3;
+          out[at++] = tri[t]; out[at++] = tri[t + 1]; out[at++] = tri[t + 2];
+        }
       }
     }
     const gl = this.gl;
@@ -387,73 +525,85 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, out.subarray(0, need), gl.STREAM_DRAW);
   }
 
+  /* A merged group's entries in the frame's order, as ids: a pooled prim's
+   * number in the pool, or POOL_LONE + e for entry `e` of
+   * `_mergeItem` / `_mergePrim`. Returns `{ ids, n }`. */
+  _semiEntries(group, vp) {
+    let n = 0;
+    for (const it of group) n += it.forced || it.overlay ? 1 : it.m.semiTail.prims.length / 3;
+    this._mergeRoomFor(n);
+    /* The pooled prims are all in one group, and its batches read the list
+     * after the other groups are done. */
+    const pooled = group.some((it) => it.slot);
+    const name = pooled ? '_idsPooled' : '_idsLone';
+    if (!this[name] || this[name].length < n) this[name] = new Uint32Array(Math.max(256, n * 2));
+    const ids = this[name];
+    let at = this._linkTotal ? -1 : this._orderSemiWhole(group, vp, ids);
+    if (at < 0) {
+      at = this._orderSemiGroup(group, vp);
+      const order = this._mergeOrderIdx;
+      for (let e = 0; e < at; e++) {
+        const x = order[e], { slot } = group[this._mergeItem[x]];
+        ids[e] = slot ? slot.first + this._mergePrim[x] : POOL_LONE + x;
+      }
+    }
+    return { ids, n: at };
+  }
+
   /* `_orderSemiGroup` for a frame that keeps exact depth keys: the same
-   * order without a comparison. The entries go in by submission rank, last
-   * first (the screen primitives, every untextured half, then every textured
-   * one), and a stable sort on the key leaves equal keys in that order.
-   * Returns -1 when a key is out of the digit sort's range. */
-  _orderSemiWhole(group, vp, n) {
+   * order without a comparison, as ids in `out`. The entries go in by
+   * submission rank, last first (the screen primitives, every untextured
+   * half, then every textured one), and a stable sort on the key leaves
+   * equal keys in that order. Returns -1 when a key is out of the digit
+   * sort's range. */
+  _orderSemiWhole(group, vp, out) {
     const item = this._mergeItem, prim = this._mergePrim;
-    if (!this._mergeKey32 || this._mergeKey32.length < n) {
+    if (!this._mergeKey32 || this._mergeKey32.length < item.length) {
       this._mergeKey32 = new Uint32Array(item.length);
+      this._mergeIds = new Uint32Array(item.length);
       this._mergeTmp = new Uint32Array(item.length);
       this._mergeCount = new Uint32Array(1 << POOL_KEY_BITS);
     }
-    const key = this._mergeKey32;
+    const key = this._mergeKey32, ids = this._mergeIds;
     let at = 0;
-    const put = (k, gi, pr) => {
+    const one = (k, gi, pr) => {
       if (!(k >= 0 && k < POOL_KEY_END) || !Number.isInteger(k)) return false;
-      key[at] = k; item[at] = gi; prim[at] = pr; at++;
+      key[at] = k; ids[at] = POOL_LONE + at; item[at] = gi; prim[at] = pr; at++;
       return true;
     };
-    const lays = group.map((it, gi) => [it, gi]).filter(([it]) => it.overlay)
-      .sort((a, b) => b[0].overlay.sortSeq - a[0].overlay.sortSeq);
-    for (const [it, gi] of lays) if (!put(it.overlay.sortKey, gi, -2)) return -1;
-    const rest = group.map((it, gi) => [it, gi]).filter(([it]) => !it.overlay)
-      .sort((a, b) => (b[0].p._semiRank || 0) - (a[0].p._semiRank || 0));
+    const all = group.map((it, gi) => ({ it, gi }));
+    const lays = all.filter(({ it }) => it.overlay).sort((a, b) => b.it.overlay.sortSeq - a.it.overlay.sortSeq);
+    for (const { it, gi } of lays) if (!one(it.overlay.sortKey, gi, -2)) return -1;
+    const rest = all.filter(({ it }) => !it.overlay).sort((a, b) => (b.it.p._semiRank || 0) - (a.it.p._semiRank || 0));
     const mvp = this._semiMvp;
-    for (const [it] of rest) {
-      if (it.forced) continue;
-      const o = this._mergeOrder(it.m);
-      if (!o) continue;
-      if (!o.bySeq) {
-        o.bySeq = new Uint32Array(o.seq.length);
-        for (let k = 0; k < o.seq.length; k++) o.bySeq[o.seq[k]] = k;
-      }
-      const { m } = it;
-      if (!m.semiCorners || m.semiCorners.of !== m.cpuPositions) {
-        m.semiCorners = semiCorners(o.prims, m.cpuIndices, m.cpuPositions, m.primPlan);
-        m.semiCorners.of = m.cpuPositions;
-      }
-      if (!it.keys) it.keys = new Float64Array(o.seq.length);
-      this._clipInto(mvp, vp, it.p, this._placementModel(it.p, m));
-      semiKeys(it.keys, m.semiCorners, mvp);
-    }
     for (const half of [1, 0]) {
-      for (const [it, gi] of rest) {
+      for (const { it, gi } of rest) {
+        const { m } = it;
+        if (it.forced && half) continue;
+        const o = it.forced ? null : this._mergeOrder(m);
+        if (!it.forced && !o) continue;
+        this._clipInto(mvp, vp, it.p, this._placementModel(it.p, m));
         if (it.forced) {
-          if (half) continue;
-          const b = it.m.aabb;
-          this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
+          const b = m.aabb;
           const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
           const w = b ? f32(f32(f32(f32(mx * f32(b.cx)) + f32(my * f32(b.cy))) + f32(mz * f32(b.cz))) + mw) : mw;
-          if (!put(snapDepthKey(w), gi, -1)) return -1;
+          if (!one(snapDepthKey(w), gi, -1)) return -1;
           continue;
         }
-        const o = this._mergeOrder(it.m);
-        if (!o) continue;
-        const off = it.prims && it.prims.off, { keys } = it, { bySeq } = o;
-        const lo = half ? o.texCount : 0;
-        for (let s = (half ? o.seq.length : o.texCount) - 1; s >= lo; s--) {
-          const k = bySeq[s];
-          if (off && off[k]) continue;
-          const v = keys[k];
-          if (!(v < POOL_KEY_END)) return -1;
-          key[at] = v; item[at] = gi; prim[at] = k; at++;
+        if (!m.semiCorners || m.semiCorners.of !== m.cpuPositions || m.semiCorners.order !== o) {
+          m.semiCorners = semiCorners(o, m.cpuIndices, m.cpuPositions, m.primPlan);
+          m.semiCorners.order = o;
         }
+        const c = m.semiCorners;
+        const from = half ? 0 : c.untex, to = half ? c.untex : c.slot.length;
+        const was = at;
+        at = pushSemiKeys(key, ids, at, c, from, to, it.slot ? it.slot.first : 0, mvp, (it.prims && it.prims.off) || null);
+        if (at < 0) return -1;
+        if (it.slot) continue;
+        for (let e = was; e < at; e++) { item[e] = gi; prim[e] = ids[e]; ids[e] = POOL_LONE + e; }
       }
     }
-    sortKeysDescending(this._mergeOrderIdx, key, at, this._mergeTmp, this._mergeCount);
+    sortKeysDescending(out, ids, key, at, this._mergeTmp, this._mergeCount);
     return at;
   }
 });
