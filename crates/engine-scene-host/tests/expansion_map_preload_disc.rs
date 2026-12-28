@@ -326,14 +326,20 @@ fn warmed_static_products_are_the_ones_a_host_builds() {
         };
         let warm = build();
         assert!(warm.2, "{id}: the lifts were made ahead");
-        // Two builds of nothing: what the warm build used is let go.
-        for _ in 0..2 {
-            FieldOccluders::build(&[], &res);
-            let planes = coplanar_draws::draw_plane_summaries(&[], &res);
-            coplanar_draws::coplanar_draw_offsets(&[], &planes);
-        }
-        let cold = build();
-        assert!(!cold.2, "{id}: derived again");
+        // Two builds of nothing: what the warm build used is let go. The memo
+        // is the whole program's, so a test that enters the same map between
+        // the two and the build here keeps its lifts: try again.
+        let cold = (0..20)
+            .map(|_| {
+                for _ in 0..2 {
+                    FieldOccluders::build(&[], &res);
+                    let planes = coplanar_draws::draw_plane_summaries(&[], &res);
+                    coplanar_draws::coplanar_draw_offsets(&[], &planes);
+                }
+                build()
+            })
+            .find(|cold| !cold.2)
+            .unwrap_or_else(|| panic!("{id}: the lifts are never let go"));
         assert!(warm.0 == cold.0, "{id}: occluders");
         assert!(warm.1 == cold.1, "{id}: lifts");
         let longest = steps.iter().copied().fold(0.0, f64::max);
