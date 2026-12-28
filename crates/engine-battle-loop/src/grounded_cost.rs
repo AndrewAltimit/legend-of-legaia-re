@@ -566,6 +566,16 @@ pub const SIDE_BAND_SECTOR_PERIOD_CYCLES: u64 = 33_868_800 / 150;
 /// Sectors of one side-band slot (`0x10800` bytes).
 pub const SIDE_BAND_SLOT_SECTORS: u64 = 33;
 
+/// The pass whose side-band applier takes a `0xCB`-and-above base's third
+/// slot in (`FUN_801F12D0` stage `6`), on PCSX-Redux's clock and on a
+/// console's: the raw CLUT row's transparency bits (`240` halfwords), two
+/// `LoadImage` calls and the `0x2188`-word copy of the part pool out of the
+/// streaming buffer (`0x801F1754..0x801F1774`). Read off the routine run on
+/// four summon states; its other stages cost under a fifth of a hblank.
+///
+/// REF: FUN_801F12D0
+pub const RAW_SLOT_COPY_CYCLES: (u64, u64) = (146_050, 112_610);
+
 /// Where a side-band slot's read stands against the frame being priced.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SideBandSlot {

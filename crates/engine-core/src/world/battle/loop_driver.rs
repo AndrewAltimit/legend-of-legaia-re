@@ -1249,6 +1249,7 @@ impl World {
         };
         let tracked = track.is_some_and(|t| t.armed());
         let stage_seat = self.casting.sideband_stage_seat;
+        let mut raw_slot_copied = false;
         let Some(st) = self.casting.sideband_turn_passes.as_mut() else {
             return;
         };
@@ -1294,6 +1295,13 @@ impl World {
                     )
                 {
                     st.slots_left = st.slots_left.saturating_sub(1);
+                    // The third of four slots is the raw one, copied out by
+                    // the applier itself. A turn seed's step stands for the
+                    // pass before, whose price is already pushed, and no
+                    // turn seeds a four-slot base.
+                    raw_slot_copied = st.summon
+                        && st.slots_left == 1
+                        && legaia_engine_battle_vm::battle_action::sideband_slot_count(base) == 4;
                     // The next slot's request is that applier's next pass.
                     st.request = now;
                     st.issue = None;
@@ -1313,7 +1321,13 @@ impl World {
                 };
             }
         }
-        if st.slots_left == 0 {
+        let dropped = st.slots_left == 0;
+        if raw_slot_copied {
+            let (pcsx, console) = legaia_engine_battle_loop::grounded_cost::RAW_SLOT_COPY_CYCLES;
+            self.battle.uncounted_cycles += pcsx;
+            self.battle.uncounted_console_cycles += console;
+        }
+        if dropped {
             self.battle_ctx.menu_open = 0;
             self.casting.sideband_turn_passes = None;
             self.casting.sideband_read_left = None;
