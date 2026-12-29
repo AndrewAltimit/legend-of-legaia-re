@@ -339,20 +339,23 @@ def report_music(out, window=90):
     # levelling, an entry's pause of the source it is about to close - is on
     # screen as one black hold: those edges are not paired on either side.
     # The engine's load can end a few vsyncs off retail's, so its side of the
-    # rule runs past retail's last load vsync.
+    # rule runs past retail's last load vsync. A request the scene makes on its
+    # first field vsync stands inside that margin: the engine's edges there pair
+    # with a retail edge of the same value, and go unreported when none asks.
     # The source's close, the attach and the first key are heard, and are.
     in_load = set(loads)
     internal = ("word", "swap", "side", "ack", "stop")
     retail = [e for e in retail if not (e[0] in internal and e[1] in in_load)]
-    engine = [e for e in engine
-              if not (e[0] in internal
-                      and (e[1] in in_load or any(abs(e[1] - v) <= 12 for v in (loads[-1:] or []))))]
+    margin = {e for e in engine if e[0] in internal and any(abs(e[1] - v) <= 12 for v in loads[-1:])}
+    engine = [e for e in engine if e in margin or not (e[0] in internal and e[1] in in_load)]
     used, n_pair, n_miss, rows = set(), 0, 0, []
     print(f"music: retail {len(retail)} edges, engine {len(engine)}")
     for kind, v, val in retail:
         best = None
-        for k, (ek, t, _) in enumerate(engine):
+        for k, (ek, t, tv) in enumerate(engine):
             if k in used or ek != kind or abs(t - v) > window:
+                continue
+            if engine[k] in margin and tv != val:
                 continue
             if best is None or abs(t - v) < abs(engine[best][1] - v):
                 best = k
@@ -365,7 +368,7 @@ def report_music(out, window=90):
             n_pair += 1
             rows.append({"side": "retail", "kind": kind, "at": v, "value": str(val), "dt": engine[best][1] - v})
             print(f"  R {v:5} {kind:7} {val!s:14} engine: {engine[best][2]!s:14} dt {engine[best][1] - v:+d}")
-    extra = [e for k, e in enumerate(engine) if k not in used and e[0] != "fired"]
+    extra = [e for k, e in enumerate(engine) if k not in used and e[0] != "fired" and e not in margin]
     for kind, t, val in extra:
         rows.append({"side": "engine", "kind": kind, "at": t, "value": str(val), "dt": None})
         print(f"  E {t:5} {kind:7} {val!s:14} engine only")
@@ -522,16 +525,28 @@ def report_score(out, window=180):
 def cue_pushes(film):
     """Retail's cue pushes off the film's `cues` column: `(vsync, id)` for every
     id that newly fills a slot of the ring `0x8007B6D8` (the ager empties a
-    played slot to `-1` the frame after, so a re-push shows as a new fill)."""
-    out, prev = [], ["-1"] * 4
+    played slot to `-1` the frame after, so a re-push shows as a new fill).
+
+    A push inside the field init (mode 2) that is gone on the first field vsync
+    is left out: the init runs no drainer, and the first frame's ager
+    `FUN_8001698C` clears the slot ahead of the first drain, so it never sounds
+    (`World::settle_load_cues` is the port's side)."""
+    out, prev, loading, slots = [], ["-1"] * 4, False, {}
     for r in read(film):
         cur = str(r.get("cues", "")).split(";")
         if len(cur) != 4:
             continue
+        init = r.get("mode", 3) == 2
+        if loading and not init:
+            unheard = {id(p) for s, p in slots.items() if cur[s] != str(p[1])}
+            out = [p for p in out if id(p) not in unheard]
+            slots = {}
         for s in range(4):
             if cur[s] != prev[s] and cur[s] != "-1":
                 out.append((int(r["vsync"]), int(cur[s])))
-        prev = cur
+                if init:
+                    slots[s] = out[-1]
+        prev, loading = cur, init
     return out
 
 

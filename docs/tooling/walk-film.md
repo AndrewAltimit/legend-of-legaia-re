@@ -448,10 +448,16 @@ Two periods are left out of the pairing:
 - **The load of the field init** (all in game mode `2`). The script's first run stores the word and
   the side-band request, and the poller's pairs become different and equal again, all during one
   black screen. Only the close, the attach and the first key are paired there, on both sides.
-  A cue id that stands in retail's ring during the load is still reported as `missing`, but it is
-  silent: `map03_concnow`'s `0x205` (vsync `211`) and `jouind_p2_4`'s `0x20C` (`2754`) stay in the
-  ring until the field starts, `cv` is zero for the whole load, and the slot is empty on the first
-  field vsync. What pushes them is not traced.
+  A cue id pushed into retail's ring during the load is left out when its slot is empty on the first
+  field vsync. The init runs the scene's move scripts, and their op `0x1D` (`0x80023688`) pushes
+  `map03_concnow`'s `0x205` (vsync `211`) and `jouind_p2_4`'s `0x20C` (`2754`). Nothing reads the
+  ring during the init, and the first field frame ages the ring (`FUN_8001698C`) before it plays
+  from it, so neither cue sounds. The port drops the same cues in `World::settle_load_cues`.
+
+  The engine's load can end a few vsyncs after retail's, so an engine edge up to twelve vsyncs past
+  retail's last load vsync is not reported as extra. It still pairs with a retail edge of the same
+  kind and value, because a scene can make a request on its first field vsync, as `uru` and `jouind`
+  do.
 - **The fight**, for a film that continues into one. The film is scored up to the vsync on which
   retail leaves the field's modes (`2`, `3`, the menu overlay's `0x17`), because the battle's own
   cues use another queue.
