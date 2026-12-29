@@ -255,6 +255,26 @@ mod tests {
         state.anim_block_u16_set(OFF_RECT + 6, rect.3);
     }
 
+    /// Each fired axis is a strip out, a move and a strip in; a strip under a
+    /// DMA block goes by the CPU and raises no interrupt.
+    #[test]
+    fn a_rotation_is_priced_by_its_axes_and_their_transfers() {
+        let fx = |strip_w, strip_h| VramScrollFx {
+            rect: (0, 0, 64, 32),
+            strip_w,
+            strip_h,
+        };
+        assert_eq!(fx(0, 0).cost_units(), (0, 0));
+        assert_eq!(fx(1, 0).cost_units(), (1, 3));
+        assert_eq!(fx(1, 1).cost_units(), (2, 6));
+        let narrow = VramScrollFx {
+            rect: (0, 0, 64, 16),
+            strip_w: 1,
+            strip_h: 0,
+        };
+        assert_eq!(narrow.cost_units(), (1, 1));
+    }
+
     #[test]
     fn fires_on_first_tick_because_the_countdown_is_never_seated() {
         // Op 0x1E writes +0xC4/+0xCC.., never +0xC6, so a fresh part's
