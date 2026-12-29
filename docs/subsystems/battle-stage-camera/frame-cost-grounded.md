@@ -427,6 +427,12 @@ a tick, a mean a node and a mean a spawn:
 - **Its way out.** A halted part walks two more frames hidden (`61` cycles a node) and is unlinked
   on the next.
 
+A node whose origin stands nearer than view depth `0xA0`, with a scale and without the exempt bit
+`+0x52 & 0x20`, leaves the walk behind its transform (`0x8001B1A8..0x8001B1DC`), ahead of the
+on-screen probe, the build and the draw. Only a node with `+0x10 & 0x80` is transformed. Any other,
+such as a part locked to the camera, stands at depth `0x7D0` and is never near. It costs `233` cycles against `1069` or more for a drawn
+sprite (`part_cost::NODE_NEAR_CYCLES`).
+
 Two more counts come with them: each damage numeral on screen costs `1430` cycles in
 `FUN_801DF6B8`, and the acting member's step onto the edge of its reach costs one commit and a
 range poll for each try (`REACH_SNAP_CYCLES`).
@@ -436,6 +442,38 @@ step, or a fight run ahead of its host's draw), the count still closes on the pa
 that work lands on the next priced one. Every figure is the interpreter's (`retail-exec battle-cost
 --mode nodes`, `258` states of forty frames). Grade `disassembly` for the branches, `capture`
 (runner) for the cycles.
+
+A part whose mesh morphs is counted at its morphed corners, the ones it is drawn at
+(`LinkMesh::at_corners_of`).
+
+## Frames with every body hidden
+
+The effect walker `FUN_801E0080`, the cast effects' census `FUN_801E09F8`, the numeral renderer
+`FUN_801DF6B8` and `FUN_801E2524` are called from inside `FUN_800480D8`, the draw tick of
+a battle body's node, by the first one of the frame (`0x80048100..0x800481B0`, `ctx[+0x272]`). A
+hidden body returns ahead of them (`+0x10 & 8`). While a cast hides every body none of them runs,
+and the frame is `5` hblanks shorter. The table charges them only on a frame that draws a body or a
+ghost. Grade `disassembly`, with two states of summon `0x87` on the interpreter.
+
+## Battle routines the census does not see
+
+Some routines cost a frame time and link nothing the census reads, or link a screen layer it does
+not count. Each adds its own cycles to the pass (`BattleState::uncounted_cycles`).
+
+| Routine | Cycles on PCSX-Redux | On a console |
+|---|---|---|
+| VRAM strip rotation of a mode-`4` part, an axis | `4617` and three DMA interrupts | `5747` |
+| Cross Beam's packets | `1258` a beam and `869` a segment | `.832` of them |
+
+- **Strip rotation.** A part in sub-mode `4` turns a strip of VRAM each pass
+  (`FUN_80021DF4`, `0x80022CB8..0x80022EE0`): a `StoreImage`, a `MoveImage` and a `LoadImage` an
+  axis. The two image transfers and the ordering-table one that follows them raise DMA interrupts
+  of their own. Juggernaut and summon `0x9E` run it on almost every pass, `5.7` hblanks each time.
+- **Cross Beam.** Arm 3 of PROT 0948 builds the two beams in `FUN_801F726C`, up to `774` packets
+  and `105` hblanks a pass (`cast_beam::cross_beam_cycles`). Twenty-one calls on the interpreter
+  stand within `1.2%` of the line.
+
+Grade `disassembly` for the routines, `capture` (runner) for the cycles.
 
 ## Film scores
 

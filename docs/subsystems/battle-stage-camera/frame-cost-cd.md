@@ -140,9 +140,20 @@ recordings and scores are in the [case notes](frame-cost-case-notes.md#shout-rea
 Grade `capture` for the timings, `disassembly` for the sequencer.
 
 <a id="an-arts-shout-over-the-census"></a>
+## Own cycles of a polled frame
+
+On PCSX-Redux's timing a frame under any clip's polls costs its own cycles, stretched by the
+[polls' share](frame-cost-grounded.md#polls-share-of-the-time): a module's line, an arts shout, an
+item's voice, a Spirit's shout and a Heal's line alike (`WorldToggles::battle_clip_frame_cost`, on;
+`LEGAIA_BATTLE_CLIP_FRAME_COST=0` restores the ratios below). A frame no clip polls keeps the default
+price.
+
+A Spirit's stance decode runs ahead of its shout's polls, so those cycles are not stretched
+(`World::time_funnel_clip`). Grade `capture`.
+
 ## Shout price over the census
 
-By default a shout's polled frames are priced at `3.2` times the census's work of the pass
+With `LEGAIA_BATTLE_CLIP_FRAME_COST=0` a shout's polled frames are priced at `3.2` times the census's work of the pass
 (`ARTS_SHOUT_CENSUS_RATIO_MILLI`, `arts_shout_census_cost`), on PCSX-Redux's timing only. The
 census's work reads under retail's, because what is left of a polled frame between its CD
 interrupt spans carries the exception exits too. Every other line keeps `2.78`. Grade `capture`.

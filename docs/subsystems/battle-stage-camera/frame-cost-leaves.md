@@ -322,3 +322,13 @@ notes](frame-cost-case-notes.md#bank-2-and-per-path-terms).
 
 Grade `disassembly` for the bank pick and the path difference, `capture` (runner) for the cycles
 and counts, `capture` (films) for the scores.
+
+### Body on bank 0
+
+A body whose colour word has a zero top byte and whose weight `+0x78` is zero runs handler bank 0
+(`0x800433C0..0x800433CC`, `0x80043494`), which applies no depth cue and no off-screen test. Its
+kind-`18` leaf `0x80043DD4` reads `147` cycles on a linked triangle and its kind-`19` leaf
+`0x80043F10` `179` on a linked quad, where bank 1 reads about `275` and `223` to `320`. The bodies of
+Blazing Slash are drawn on it, some `22` hblanks a frame under bank 1's price. The grounded table
+prices it by path (`grounded_cost::PLAIN_LEAF_PATHS`). Grade `disassembly` for the bank, `capture`
+(runner) for the cycles.
