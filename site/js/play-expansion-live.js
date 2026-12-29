@@ -174,25 +174,31 @@
          * and the display rate. */
         v._xwFrameHooked = true;
         const inner = v._frame;
-        let acc = 0, n = 0, worst = 0, last = performance.now();
+        let acc = 0, n = 0, worst = 0, last = performance.now(), seat = '';
         for (const type of ['pointermove', 'pointerdown', 'wheel']) {
           window.addEventListener(type, (e) => { if (type !== 'pointermove' || e.buttons) moved = performance.now(); }, { capture: true, passive: true });
         }
         v._frame = function (skipDraw) {
           /* The frame shares the workbench's main thread (a same-origin
            * frame runs on its parent's), so a frame that cost more than a
-           * display frame buys idle frames after it: the editor keeps
-           * answering on a heavy map. The sim clock is wall time
+           * display frame buys idle frames after it while the picture
+           * stands: the editor keeps answering on a heavy map. The sim clock is wall time
            * (`play_drain_sim_steps`), so the world keeps its speed. */
           if (building && building.held) return undefined;
           if (rest > 0 && !skipDraw) { rest--; return undefined; }
           const t = performance.now();
+          this.renderer.easyView = !!this.editorNoPlayer;
           const out = inner.call(this, skipDraw);
           const d = performance.now() - t;
-          /* Every display frame while the camera or an object is being
-           * dragged and the frame fits in one; else at most every other
-           * (30 fps on a 60 Hz screen): an editor's preview, not the game. */
-          rest = Math.max(t - moved < 250 ? 0 : 1, Math.min(3, Math.floor(d / 16)));
+          /* The keys move the camera too, inside the frame. */
+          const c = this.cam;
+          const at = [c.yaw, c.pitch, c.centerX, c.centerY, c.centerZ, c.halfWidth].join();
+          if (at !== seat) { seat = at; moved = t; }
+          /* Every display frame while the camera turns or an object is
+           * dragged, whatever one costs: a frame left out then is what the
+           * author sees. Else at most every other (30 fps on a 60 Hz screen):
+           * an editor's preview, not the game. */
+          rest = t - moved < 250 ? 0 : Math.max(1, Math.min(3, Math.floor(d / 16)));
           /* A still picture leaves the thread to the rebuild. */
           if (building && t - moved >= 250) rest = 8;
           acc += d; n++; if (d > worst) worst = d;

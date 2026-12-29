@@ -325,6 +325,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     m.cpuPositions = positions;
     m.cpuIndices = indices;
     m.cpuFlat = m.hasFlat ? flatRgba : null;
+    m.flatLive = false;
     /* A stream that carries the native pass's own normals (the baked FX
      * parts, `play_battle_fx_normals`) binds those instead of smoothing. */
     m.cpuNormals = (normals && normals.length === positions.length) ? normals : null;
@@ -870,6 +871,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (!m || !m.hasFlat || !m.flatBuf || !flatRgba || flatRgba.length === 0) return;
     m.meshKey = null;
     this._markStreams(m);
+    /* `cpuFlat` stays the upload's: no copy may be made from it now. */
+    m.flatLive = true;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.flatBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, flatRgba);
   }
@@ -984,8 +987,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.deleteBuffer(m.ctBuf);
       if (m.flatBuf) gl.deleteBuffer(m.flatBuf);
       if (m.primRefBuf) gl.deleteBuffer(m.primRefBuf);
+      if (m.poolBuf) gl.deleteBuffer(m.poolBuf);
       gl.deleteBuffer(m.idxBuf);
       if (m.normBuf) gl.deleteBuffer(m.normBuf);
+      if (this._unweld) this._unweld(m, false);
     }
   }
 
@@ -1498,6 +1503,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       /* Set on the first draw, then only on a change. */
       let occlAllow = -1;
       let meanDepth = -1;
+      /* Clean frames draw a mesh's shared vertices (webgl-tmd-weld.js). */
+      const welds = !stageOnly && !!this._weldFrame && this._weldFrame(stageKeys);
+      const stageW = this._stageWidth(w, h) || 320;
       for (const [meshId, list] of byMesh) {
         const m = this.sceneMeshes.get(meshId);
         if (m.indexCount === 0 || list.length === 0) continue;
@@ -1510,6 +1518,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           flatColorsOn = wantFlat;
         }
         this._ensureNormals(m);
+        if (!welds) this._needPrimRefs(m);
         gl.bindVertexArray(m.vao);
         for (let i = 0; i < list.length;) {
           const p = list[i];
@@ -1563,10 +1572,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           }
           if (!stageOnly) stageFxLink(p);
           if (run) {
+            this._needPrimRefs(m);
             this._drawInstanceRun(m, run.count, run.gte);
             i += run.count;
           } else {
-            gl.drawElements(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0);
+            const weld = welds ? this._weldOf(m, p, vp, model, stageW) : null;
+            if (weld) {
+              gl.bindVertexArray(weld.vao);
+              gl.drawElements(gl.TRIANGLES, m.indexCount, weld.type, 0);
+              if (i + 1 < list.length) gl.bindVertexArray(m.vao);
+            } else {
+              gl.drawElements(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0);
+            }
             i++;
           }
         }
@@ -1631,6 +1648,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locUseFlatColors, wantFlat);
         flatColorsOn = wantFlat;
       }
+      this._needPrimRefs(m);
       gl.bindVertexArray(m.vao);
     };
     let blendFar = 0;
@@ -1726,6 +1744,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.enable(gl.BLEND);
       blendOn = true;
     };
+    this._turnFrame(vp);
     const groups = this._semiGroups(byMesh, vp, mergedSet, overlays, overlayMeet);
     for (const [meshId, list] of byMesh) {
       const m = this.sceneMeshes.get(meshId);
@@ -1800,7 +1819,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       this._heldDrawn = null;
       for (const group of groups || []) {
         const key = batches.length ? null : this._heldKey(group, vp);
-        const held = key && this._heldBatches(group, key);
+        const held = key && (this._heldBatches(group, key) || this._turnBatches(group, key, vp));
         if (held) { batches.push(...held); continue; }
         /* The pooled entries are about to be listed anew over the held ones. */
         if (!key && group.some((it) => it.slot)) this._held = null;
@@ -1852,7 +1871,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             if (y1 > c.y1) c.y1 = y1;
           }
         }
-        if (key) this._holdBatches(group, batches);
+        if (key) { this._holdBatches(group, batches); this._keepTurn(group, key, vp, batches); }
       }
       /* The ones that meet no blend at all go with any run there is. */
       if (loose.length) {

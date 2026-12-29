@@ -2,17 +2,17 @@
 //! lit, morphed) and the mesh buffers the page uploads.
 
 use super::*;
-use legaia_engine_scene::mesh_memo::MeshMemo;
+use legaia_engine_scene::mesh_memo::{KEEP_BUILDS, MeshMemo};
 
 /// The emitter samples of the meshes the page was handed, by
 /// [`LegaiaRuntime::field_mesh_key`]'s key: the lights of a scene built
 /// again come from the meshes kept as well as the new ones.
 static EMITTERS_MEMO: MeshMemo<Vec<legaia_render_kernels::scene_lighting::EmitterSample>> =
-    MeshMemo::new(8 << 20);
+    MeshMemo::new(8 << 20).keeping(KEEP_BUILDS);
 
 /// Whether each mesh has light-source rows that draw
 /// ([`LegaiaRuntime::field_mesh_has_lit_rows`]), by its bytes and VRAM.
-static LIT_ROWS_MEMO: MeshMemo<bool> = MeshMemo::new(1 << 20);
+static LIT_ROWS_MEMO: MeshMemo<bool> = MeshMemo::new(1 << 20).keeping(KEEP_BUILDS);
 
 /// Start a scene build for this module's memos.
 pub(crate) fn begin_mesh_memos_build() {

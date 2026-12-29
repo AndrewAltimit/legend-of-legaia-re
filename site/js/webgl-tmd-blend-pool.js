@@ -37,6 +37,10 @@ const POOL_LONE = 0x80000000;
 /* A pooled batch of more prims than this is taken to meet whatever its
  * rectangle meets: a draw more costs less than the tests. */
 const POOL_SHORT_BATCH = 16;
+/* How long a turning view of `easyView` draws its blends in one order: until it
+ * has turned this far (the cosine of 6 degrees), or this many milliseconds. */
+const TURN_COS = Math.cos(6 * Math.PI / 180);
+const TURN_MS = 250;
 
 /* What the pool needs of a mesh, worked out once per upload: the vertices its
  * blended prims use as copies `[from, to, count]`, each prim's three indices
@@ -145,6 +149,38 @@ function pushSemiKeys(key, ids, at, corners, from, to, first, mvp, off) {
   return at;
 }
 
+/* The mean of each semi prim's corners, three floats a prim, in the order of
+ * `corners` (`semiCorners`). */
+function semiMiddles(corners) {
+  const { xyz, quad } = corners;
+  const out = new Float32Array(quad.length * 3);
+  for (let j = 0, o = 0; j < quad.length; j++, o += 12) {
+    const n = quad[j] ? 4 : 3;
+    for (let a = 0; a < 3; a++) {
+      let sum = 0;
+      for (let c = 0; c < n; c++) sum += xyz[o + c * 3 + a];
+      out[j * 3 + a] = sum / n;
+    }
+  }
+  return out;
+}
+
+/* `pushSemiKeys` off the prims' middles, for a turning view: the same key but
+ * for its rounding and for a prim that reaches behind the eye. */
+function pushMiddleKeys(key, ids, at, corners, from, to, first, mvp) {
+  const mid = corners.mid || (corners.mid = semiMiddles(corners));
+  const { slot } = corners;
+  const mx = mvp[3], my = mvp[7], mz = mvp[11], mw = mvp[15] + 0.5;
+  for (let j = from, o = from * 3; j < to; j++, o += 3) {
+    const w = mx * mid[o] + my * mid[o + 1] + mz * mid[o + 2] + mw;
+    if (!(w < POOL_KEY_END - 1)) return -1;
+    key[at] = w > 0 ? w : 0;
+    ids[at] = first + slot[j];
+    at++;
+  }
+  return at;
+}
+
 /* Sort the `n` entries `ids` by `key` (whole, 0 up to POOL_KEY_END), largest
  * first, entries of one key in the order they stand in: two digit passes.
  * `tmp` and `count` are scratch. Leaves the sorted ids in `out`. */
@@ -200,7 +236,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const lit = this.dynLighting && this.locNormal >= 0;
     if (this._pool && this._pool.lit !== lit) this._dropPool();
     const pool = this._pool || (this._pool = {
-      lit, vao: null, buf: {}, cap: 0, verts: 0, prims: 0, frame: 0,
+      lit, vao: null, buf: {}, due: [], cap: 0, verts: 0, prims: 0, frame: 0,
       slots: [], byMark: new Map(), owns: new Map(), tri: new Uint32Array(0), slotOf: new Uint32Array(0), tag: new Uint32Array(0),
     });
     pool.frame++;
@@ -227,7 +263,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       need += plan.verts;
       wanted.push([it, state]);
     }
-    if (!wanted.length) return;
+    if (!wanted.length) { this._sendPool(pool); return; }
     if (pool.verts + need > pool.cap && !(pool.full && need > pool.cap - pool.verts && pool.fullOf === this.sceneMeshes)) {
       this._repackPool(pool, need);
     }
@@ -238,6 +274,53 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       this._fillSlot(pool, slot, it.m);
       this._seatSlot(pool, slot, it, state);
     }
+    this._sendPool(pool);
+  }
+
+  /* What the first frame would make of a mesh's blended prims, made as the
+   * mesh is uploaded: a map's hundreds at once hold the page. */
+  prepareBlends(m) {
+    if (!m.semiTail || !m.primPlan || !m.primRefsDue) return;
+    const plan = m.poolPlan || (m.poolPlan = blendPoolPlan(m.semiTail.prims, m.cpuIndices, m.vertexCount));
+    this._poolPrimBuf(m, plan);
+    const o = this._mergeOrder(m);
+    if (!o) return;
+    m.semiCorners = semiCorners(o, m.cpuIndices, m.cpuPositions, m.primPlan);
+    m.semiCorners.order = o;
+  }
+
+  /* The corner words of a mesh's pooled vertices, in a buffer of their own
+   * the pool copies from while the mesh has not sent all of its words. */
+  _poolPrimBuf(m, plan) {
+    if (m.poolBuf) return m.poolBuf;
+    const gl = this.gl;
+    const words = new Float32Array(plan.verts * 13);
+    for (const [from, to, count] of plan.copies) words.set(this._primRefWords(m, from, from + count), to * 13);
+    m.poolBuf = gl.createBuffer();
+    gl.bindBuffer(gl.COPY_READ_BUFFER, m.poolBuf);
+    gl.bufferData(gl.COPY_READ_BUFFER, words, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+    return m.poolBuf;
+  }
+
+  /* Send where the frame's seats stand (`_seatSlot`), neighbours in one call: a write to a
+   * buffer the GPU still reads may wait for it, and a map come back to seats
+   * hundreds at once. */
+  _sendPool(pool) {
+    const gl = this.gl;
+    const list = pool.due;
+    if (!list.length) return;
+    list.sort((a, b) => a[0] - b[0]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pool.buf.inst);
+    for (let i = 0; i < list.length;) {
+      let j = i, end = list[i][0];
+      while (j < list.length && list[j][0] === end) end += list[j++][1].length / 4;
+      const words = j === i + 1 ? list[i][1] : new Float32Array((end - list[i][0]) * 4);
+      if (j > i + 1) for (let k = i; k < j; k++) words.set(list[k][1], (list[k][0] - list[i][0]) * 4);
+      gl.bufferSubData(gl.ARRAY_BUFFER, list[i][0] * 16, words);
+      i = j;
+    }
+    pool.due = [];
   }
 
   /* New buffers with room for `need` more vertices. The seats whose mesh is
@@ -251,7 +334,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (sum(kept) + need > POOL_MAX_VERTS) kept = kept.filter((s) => s.frame === pool.frame);
     for (const b of Object.values(pool.buf)) this.gl.deleteBuffer(b);
     if (pool.vao) this.gl.deleteVertexArray(pool.vao);
-    Object.assign(pool, { buf: {}, verts: 0, prims: 0, slots: [], byMark: new Map() });
+    Object.assign(pool, { buf: {}, due: [], verts: 0, prims: 0, slots: [], byMark: new Map() });
     const want = sum(kept) + need;
     this._growPool(pool, Math.min(POOL_MAX_VERTS, Math.ceil(want * 1.5)));
     /* At the limit there is no larger pool to make: the placements left out
@@ -293,9 +376,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     at[0] = model[12]; at[1] = model[13]; at[2] = model[14]; at[3] = lift;
     const words = new Float32Array(slot.plan.verts * 4);
     for (let v = 0; v < words.length; v += 4) words.set(at, v);
-    const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, pool.buf.inst);
-    gl.bufferSubData(gl.ARRAY_BUFFER, slot.base * 16, words);
+    pool.due.push([slot.base, words]);
   }
 
   /* Name each of a seat's prims by its draw state and blend mode, which the
@@ -313,8 +394,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     slot.at.fill(NaN);
     for (const [name, size, src] of POOL_STREAMS) {
       if (!pool.buf[name]) continue;
-      gl.bindBuffer(gl.COPY_READ_BUFFER, m[src]);
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, pool.buf[name]);
+      if (name === 'prim' && m.primRefsDue) {
+        gl.bindBuffer(gl.COPY_READ_BUFFER, this._poolPrimBuf(m, plan));
+        gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, base * size, plan.verts * size);
+        continue;
+      }
+      gl.bindBuffer(gl.COPY_READ_BUFFER, m[src]);
       for (const [from, to, count] of plan.copies) {
         gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, from * size, (base + to) * size, count * size);
       }
@@ -617,14 +703,52 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (let i = 0; i < key.refs.length; i++) if (was.refs[i] !== key.refs[i]) return null;
     for (let i = 0; i < key.words.length; i++) if (was.words[i] !== key.words[i]) return null;
     this._held = this._heldDrawn = was;
-    if (!was.batches) return null;
-    return was.batches.map(({ c, gi, lays }) => ({
+    return was.batches ? this._keptBatches(was, group) : null;
+  }
+
+  _keptBatches(held, group) {
+    return held.batches.map(({ c, gi, lays }) => ({
       ...c, it: group[gi], group, spans: c.spans && c.spans.slice(), overlays: lays && lays.map((i) => group[i].overlay),
     }));
   }
   _holdBatches(group, batches) {
     const held = this._heldDrawn;
-    if (!held) return;
+    if (held) this._keepBatches(held, group, batches);
+  }
+
+  /* Whether the view is turning: a host that lets it (`easyView`, the
+   * expansion workbench's editor camera) moved the camera since the last
+   * frame. Such a frame may draw its blends in the order of one a moment
+   * ago. The first frame of a camera that stands sorts them as ever. */
+  _turnFrame(vp) {
+    const was = this._turnVp;
+    this._turning = !!this.easyView && !!was && !was.every((x, i) => x === vp[i]);
+    if (this.easyView) this._turnVp = Float32Array.from(vp);
+    if (!this._turning) this._turn = null;
+  }
+
+  /* The batches a turning view made a moment ago for the same members, or
+   * null when it has turned too far since. */
+  _turnBatches(group, key, vp) {
+    const t = this._turn;
+    if (!this._turning || !t || t.refs.length !== key.refs.length) return null;
+    const n = Math.hypot(vp[3], vp[7], vp[11]) || 1;
+    if ((t.dir[0] * vp[3] + t.dir[1] * vp[7] + t.dir[2] * vp[11]) / n < TURN_COS || performance.now() - t.made > TURN_MS) return null;
+    for (let i = 0; i < key.refs.length; i++) if (t.refs[i] !== key.refs[i]) return null;
+    this._heldDrawn = t;
+    return this._keptBatches(t, group);
+  }
+
+  _keepTurn(group, key, vp, batches) {
+    if (!this._turning) return;
+    const n = Math.hypot(vp[3], vp[7], vp[11]) || 1;
+    this._turn = { refs: key.refs, dir: [vp[3] / n, vp[7] / n, vp[11] / n], made: performance.now(), batches: null };
+    this._heldDrawn = this._turn;
+    this._keepBatches(this._turn, group, batches);
+  }
+
+  /* `batches` by their members' places in `group`, on `held`. */
+  _keepBatches(held, group, batches) {
     const at = new Map();
     group.forEach((it, i) => { at.set(it, i); if (it.overlay) at.set(it.overlay, i); });
     held.batches = batches.map((c) => ({
@@ -685,7 +809,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const mvp = this._semiMvp;
     for (const half of [1, 0]) {
       for (const { it, gi } of rest) {
-        if (it.slot && it.unseen) continue;
+        /* A turning view keeps the order while other placements come on. */
+        if (it.slot && it.unseen && !this._turning) continue;
         const { m } = it;
         if (it.forced && half) continue;
         const o = it.forced ? null : this._mergeOrder(m);
@@ -705,7 +830,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         const c = m.semiCorners;
         const from = half ? 0 : c.untex, to = half ? c.untex : c.slot.length;
         const was = at;
-        at = pushSemiKeys(key, ids, at, c, from, to, it.slot ? it.slot.first : 0, mvp, (it.prims && it.prims.off) || null);
+        at = this._turning && it.slot
+          ? pushMiddleKeys(key, ids, at, c, from, to, it.slot.first, mvp)
+          : pushSemiKeys(key, ids, at, c, from, to, it.slot ? it.slot.first : 0, mvp, (it.prims && it.prims.off) || null);
         if (at < 0) return -1;
         if (it.slot) continue;
         for (let e = was; e < at; e++) { item[e] = gi; prim[e] = ids[e]; ids[e] = POOL_LONE + e; }

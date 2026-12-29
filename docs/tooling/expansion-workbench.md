@@ -841,11 +841,11 @@ Closing the preview removes the frame, and with it the second engine and its
 copy of the disc. The frame runs on the workbench's own main thread (a
 same-origin frame shares its parent's), so it limits its own work: its loop
 stops on a tab without the preview, while the dock is scrolled out of view and
-through a painter stroke. It draws at most every other display frame, and one
-that cost more than a display frame is followed by up to three idle ones (the
-sim clock is wall time, so the world keeps its speed). While the pointer drags
-or the wheel turns in the frame, a frame that fits a display frame is followed
-by the next one. The canvas draws at the size the frame shows rather than the
+through a painter stroke. While the picture stands it draws at most every other
+display frame, and one that cost more than a display frame is followed by up to
+three idle ones (the sim clock is wall time, so the world keeps its speed).
+While the camera moves or an object is dragged it draws every display frame,
+whatever one costs. The canvas draws at the size the frame shows rather than the
 play page's 960 x 720. With **Auto** cleared only **Reload** rebuilds. The
 palette's thumbnails share the thread and the GPU with the preview, so they are
 drawn when no build is running, and their pixels are fetched after a fence
@@ -859,6 +859,15 @@ map's picture stays up, and the status line says how far the build is
 (`xw-progress`). Messages that arrive meanwhile wait for the map
 (`play-expansion-live.js`), and a later build replaces an earlier one that has
 not started. Nothing of this touches the pack, which stays in the workbench.
+
+A map opened before opens from what its last visit left. The engine keeps the
+maps it prepared, up to 192 MB while the neighbouring maps are not prepared
+(`PICKED_MAP_BUDGET`, `expansion_preload.rs`), and what it derived from their
+draws for eight builds (`mesh_memo::KEEP_BUILDS`); a later visit derives the
+dropped part again in slices. The frame keeps the uploaded meshes of the maps
+left, by content key, up to 640 MB on a machine that reports 8 GB of memory or
+more, 256 MB on one that reports 4 GB or nothing, and none below that
+(`_parkEnvMeshes`). An edit's rebuild parks nothing.
 
 ### Editing in 3D
 
@@ -1078,18 +1087,20 @@ machine (the `--fast` bundle; medians of three runs):
 
 | Step, to the picture showing it | Thornwood | Village | Grotto | Beach |
 |---|---|---|---|---|
-| Open from another map | 4.3 s | 2.5 s | 1.6 s | 2.0 s |
-| Longest single stretch the opening holds the page | 0.19 s | 0.17 s | 0.13 s | 0.13 s |
+| Open for the first time | 3.3 s | 1.9 s | 1.4 s | 1.1 s |
+| Open again | 0.6 s | 0.5 s | 0.6 s | 0.4 s |
+| Longest single stretch an opening holds the page | 0.17 s | 0.10 s | 0.11 s | 0.10 s |
 | Repaint a tile | 0.9 s | 1.0 s | 0.7 s | 0.8 s |
 | Undo the repaint | 0.9 s | 0.9 s | 0.7 s | 0.8 s |
 | Sculpt a stroke | 0.9 s | 0.7 s | 0.6 s | 0.8 s |
 | Longest single stretch an edit holds the page | 0.08 s | 0.07 s | 0.07 s | 0.08 s |
-| Display gap while orbiting | 50 ms | 39 ms | 33 ms | 38 ms |
+| Display gap while orbiting | 33 ms | 31 ms | 26 ms | 26 ms |
+| Display gap while panning | 32 ms | 31 ms | 28 ms | 26 ms |
+| Display gap while zooming | 32 ms | 27 ms | 25 ms | 22 ms |
 
 Beach is measured with `geometry = "keep"` over `town01`. The preview's script
-takes 10 to 17 ms of an orbiting frame, and the preview draws every other
-refresh once a frame costs more than 16 ms, so the gap follows how busy the
-machine's GPU is.
+takes 5 to 9 ms of an orbiting frame; the rest of the gap is the GPU, which
+other programs share on this machine (44 to 87% busy when sampled).
 
 **What a frame draws.** The standing placements' blended prims share one vertex
 buffer (`webgl-tmd-blend-pool.js`) and one sorted index list, so the frame draws
@@ -1097,7 +1108,22 @@ them in runs of one blend mode instead of one call for each prim and placement.
 PSX rasterisation keeps the separate draws. The order is a function of the
 camera, the placements and the shadows between them, so while none of them
 moves the frame draws from the list already on the GPU. Placements wholly off
-the screen are left out of the sort.
+the screen are left out of the sort. A turning editor camera keeps one order
+until it has turned 6 degrees or 250 ms have passed (`_turnBatches`), so where
+two blended prims change places the picture can be a moment behind: up to 0.4%
+of the pixels in a test turn. The first frame of a camera that stands sorts
+exactly. The play page sorts every frame.
+
+The opaque meshes are drawn twice, in the scene pass and in the depth pre-pass
+of the ambient occlusion. Their vertices carry the corners of their primitive
+for the retail draw rules, so no two triangles share one, and Thornwood runs the
+vertex shader 3.2 million times a pass. On a clean frame the shader reads those
+corners only near the camera. After a map opens, `webgl-tmd-weld.js` merges
+equal vertices a few meshes a frame, which leaves about 36% of them, and a mesh
+whose box is clear of the near limit draws from the merged list. PSX
+rasterisation and the overworld draw the lists as uploaded. The corner words
+themselves (52 of a vertex's 92 bytes) are sent by the first draw that reads
+them.
 
 **What the painter draws.** The tiles are a layer of their own, and a tile is
 painted again only when its character, tier, walls, void or slope changed
@@ -1105,8 +1131,10 @@ painted again only when its character, tier, walls, void or slope changed
 tiles on a map of any size.
 
 [`workbench-work-web.mjs`](../../scripts/ci/workbench-work-web.mjs) holds this
-by counts on Thornwood: draw calls and bytes a frame, index bytes sent under a
-still camera, meshes sent and painter fills for one repainted tile, the slices
+by counts on Thornwood: draw calls and bytes a frame, the share of vertices
+left once merged, blend orders made and display frames left out by a turning
+camera, index bytes sent under a still camera, bytes and meshes sent by a first
+and a second opening, meshes sent and painter fills for one repainted tile, the slices
 a map opens and an edit rebuilds in, rebuilds for moved props, and pictures the
 page reads back while it waits. It needs the disc and a built bundle, and is a
 gate of `full-gate.py`.

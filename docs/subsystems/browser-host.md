@@ -1283,7 +1283,9 @@ ordering table do; `renderAssembled` still blends a draw's prims by mode
 bucket. In a clean frame the prims of placements that overlap and stand still
 are drawn from one pooled vertex buffer and one sorted index list
 (`webgl-tmd-blend-pool.js`), so a pack map with blended ground over every tile
-does not cost a draw for each run of prims. Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
+does not cost a draw for each run of prims. The play page's opaque meshes draw
+from merged vertices in such a frame (`webgl-tmd-weld.js`,
+[what a frame draws](../tooling/expansion-workbench.md#cost-on-a-big-map)). Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
 `crates/web-viewer/tests/field_scene_blend.rs`.
 
 Two site pages drive it through the shared `site/js/field-scene-view.js`

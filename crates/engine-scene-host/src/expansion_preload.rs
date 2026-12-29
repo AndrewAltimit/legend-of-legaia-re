@@ -50,6 +50,11 @@ pub const PREPARED_MAP_CAPACITY: usize = 5;
 /// or two.
 pub const PREPARED_MAP_BUDGET: usize = 96 * 1024 * 1024;
 
+/// The budget while neighbours are not prepared ([`MapPreloader::enabled`]
+/// off, as under the expansion workbench's editor camera): the author picks
+/// any map, and two large ones come to more than [`PREPARED_MAP_BUDGET`].
+pub const PICKED_MAP_BUDGET: usize = 2 * PREPARED_MAP_BUDGET;
+
 /// Everything a pack map's entry builds before it touches the running world.
 pub struct PreparedMap {
     /// The map's id (`maps/<id>.toml`).
@@ -510,6 +515,9 @@ pub struct MapPreloader {
     /// are still to derive ([`warm_job`]), a few meshes a step; a worker derives
     /// them itself once it has handed its map over.
     warming: VecDeque<(String, Warming)>,
+    /// When each map's products were last derived or asked for, in scene
+    /// builds ([`legaia_engine_scene::coplanar_draws::builds`]).
+    warmed: std::collections::HashMap<String, u64>,
 }
 
 /// A prepared map's [`MapWarmJob`], made on its first step.
@@ -654,8 +662,13 @@ impl MapPreloader {
     fn insert(&mut self, p: Arc<PreparedMap>) {
         self.ready.retain(|r| r.map_id != p.map_id);
         self.ready.push_back(p);
+        let budget = if self.enabled {
+            PREPARED_MAP_BUDGET
+        } else {
+            PICKED_MAP_BUDGET
+        };
         while self.ready.len() > PREPARED_MAP_CAPACITY
-            || (self.ready.len() > 1 && self.approx_bytes() > PREPARED_MAP_BUDGET)
+            || (self.ready.len() > 1 && self.approx_bytes() > budget)
         {
             self.ready.pop_front();
         }
@@ -820,8 +833,9 @@ impl MapPreloader {
 
     /// Run a slice of `map_id`'s own preparation, ahead of an entry that is
     /// about to be made ([`Self::obtain`]): its next phase, then the products
-    /// the host derives from it. `true` while more is left; a map already
-    /// prepared, or on a worker, leaves nothing. A map that cannot be
+    /// the host derives from it. `true` while more is left; a map on a worker
+    /// leaves nothing, and one already prepared only the products the memos
+    /// have dropped since. A map that cannot be
     /// prepared is left to the entry, which says why.
     pub fn step_map(
         &mut self,
@@ -833,9 +847,21 @@ impl MapPreloader {
         self.drain();
         if let Some(i) = self.warming.iter().position(|(id, _)| id == map_id) {
             self.step_warming_at(i, index);
+            let now = legaia_engine_scene::coplanar_draws::builds();
+            self.warmed.insert(map_id.to_string(), now);
             return self.warming.iter().any(|(id, _)| id == map_id);
         }
-        if self.ready.iter().any(|p| p.map_id == map_id) || !pack.maps.contains_key(map_id) {
+        if let Some(map) = self.ready.iter().find(|p| p.map_id == map_id).cloned() {
+            let now = legaia_engine_scene::coplanar_draws::builds();
+            let last = self.warmed.insert(map_id.to_string(), now);
+            // A map another path prepared keeps its products as that left them.
+            if last.is_none_or(|b| now - b + 1 < legaia_engine_scene::mesh_memo::KEEP_BUILDS) {
+                return false;
+            }
+            (self.warming).push_back((map_id.to_string(), Warming::Queued(map)));
+            return true;
+        }
+        if !pack.maps.contains_key(map_id) {
             return false;
         }
         let i = (self.pending.iter().position(|(id, _)| id == map_id)).unwrap_or_else(|| {

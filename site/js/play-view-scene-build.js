@@ -16,6 +16,20 @@
    * every id a scene uses. */
   const AHEAD_MESH_BASE = 9000000;
 
+  /* How much the meshes of the maps before may take, on the GPU and in the
+   * page together: about one large map's. A machine that says it has little
+   * memory keeps none. */
+  const PARKED_BYTES = (navigator.deviceMemory || 4) >= 8 ? 640 << 20
+    : (navigator.deviceMemory || 4) >= 4 ? 256 << 20 : 0;
+
+  /* What a mesh record holds, about: its streams in the page, and on the GPU
+   * them and, once sent, 52 bytes of corner words a vertex. */
+  function recordBytes(m) {
+    let n = 0;
+    for (const v of Object.values(m)) if (ArrayBuffer.isView(v)) n += v.byteLength;
+    return n + m.vertexCount * (m.primRefsDue ? 40 : 92) + (m.poolBuf ? m.poolPlan.verts * 52 : 0) + (m.weld ? m.weld.verts * 36 + m.indexCount * 4 : 0);
+  }
+
   window.LegaiaUtil.installMethods(window.PlayView, class {
 
     /* The meshes are built for one of the two looks (`play_set_psx_camera`):
@@ -45,6 +59,7 @@
       this._stageMeshLook();
       if (!this._envMeshKeys || this._envMeshKeys.renderer !== R) this._envMeshKeys = { renderer: R, byKey: new Map() };
       const { byKey } = this._envMeshKeys;
+      const parked = this._parkedMeshes && this._parkedMeshes.renderer === R ? this._parkedMeshes.maps : [];
       const slots = new Set(rt.field_terrain_slots());
       const placed = rt.field_placement_slots(), anims = rt.field_placement_anim_ids();
       for (let i = 0; i < placed.length; i++) if (!anims[i]) slots.add(placed[i]);
@@ -56,6 +71,14 @@
         const key = rt.field_mesh_key(slot);
         if (!key || byKey.has(key)) continue;
         const id = AHEAD_MESH_BASE + done;
+        const was = parked.find((p) => p.has(key));
+        if (was) {
+          const rec = was.get(key);
+          was.delete(key);
+          R.adoptSceneMesh(id, rec);
+          byKey.set(key, rec);
+          continue;
+        }
         if (this._uploadEnvMesh(id, slot)) byKey.set(key, R.sceneMeshRecord(id));
         yield [done, slots.size];
       }
@@ -71,9 +94,40 @@
       const idx = rt.field_mesh_indices();
       if (!pos.length || !idx.length) return false;
       const flat = rt.field_mesh_flat_rgba();
-      this.renderer.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
-        rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
+      const R = this.renderer;
+      /* A posed mesh fills its corner words again every pose; another sends
+       * them when a draw first reads them. */
+      R.deferPrimRefs = !anim;
+      try {
+        R.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
+          rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
+      } finally { R.deferPrimRefs = false; }
+      if (!anim && !this._meshPsx) R.prepareBlends(R.sceneMeshRecord(meshId));
       return true;
+    }
+
+    /* Keep the meshes of the map just left, by content, for the way back to
+     * it: what `prev` still holds. The oldest maps' go when they come to more
+     * than `PARKED_BYTES`. Returns the records kept. */
+    _parkEnvMeshes(prev) {
+      const R = this.renderer;
+      if (!this._parkedMeshes || this._parkedMeshes.renderer !== R) this._parkedMeshes = { renderer: R, maps: [] };
+      const maps = this._parkedMeshes.maps = this._parkedMeshes.maps.filter((p) => p.size);
+      const byKey = new Map();
+      /* A lit mesh is shaded for the light it stood in, and is not kept. */
+      for (const [key, rec] of prev) if (!key.startsWith('lit:')) byKey.set(key, rec);
+      if (byKey.size) maps.push(byKey);
+      const kept = new Set(byKey.values());
+      const sizes = maps.map((p) => [...p.values()].reduce((n, m) => n + recordBytes(m), 0));
+      let sum = sizes.reduce((n, b) => n + b, 0);
+      while (maps.length && sum > PARKED_BYTES) {
+        const old = maps.shift();
+        sum -= sizes.shift();
+        /* Freed with the rest of the last build's when they are of it. */
+        R.freeSceneMeshRecords([...old.values()].filter((m) => !kept.has(m)));
+        for (const m of old.values()) kept.delete(m);
+      }
+      return kept;
     }
 
     /* Rebuild the GPU-side scene from whatever the engine currently holds.
@@ -348,8 +402,9 @@
         rt.field_placement_lifts ? rt.field_placement_lifts() : null);
       /* The last build's meshes this one did not keep. */
       if (detached) {
+        const parked = this._parkOnRebuild ? this._parkEnvMeshes(prev) : null;
         this.renderer.freeSceneMeshRecords(
-          Array.from(detached.values()).filter((m) => !adopted.has(m)));
+          Array.from(detached.values()).filter((m) => !adopted.has(m) && !(parked && parked.has(m))));
         /* Freed: a later model swap's upload must not adopt one. */
         prev.clear();
       }

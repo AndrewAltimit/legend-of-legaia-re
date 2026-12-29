@@ -40,7 +40,7 @@
 //! converted to retail Y-down).
 
 use crate::field_env::EnvDraw;
-use crate::mesh_memo::{ContentKey, MeshMemo, PackedTris};
+use crate::mesh_memo::{ContentKey, KEEP_BUILDS, MeshMemo, PackedTris};
 use crate::scene_resources::SceneResources;
 
 /// Half a standing character's height, world units (the mesh is ~130 tall).
@@ -324,7 +324,7 @@ struct DrawRange {
 
 /// Each mesh's occluder triangles, by its bytes and the VRAM they were
 /// gated against ([`crate::mesh_memo`]).
-static OCCLUDER_MEMO: MeshMemo<PackedTris> = MeshMemo::new(64 << 20);
+static OCCLUDER_MEMO: MeshMemo<PackedTris> = MeshMemo::new(64 << 20).keeping(KEEP_BUILDS);
 
 /// `rt`'s occluder triangles, kept by content.
 pub(crate) fn occluder_mesh(

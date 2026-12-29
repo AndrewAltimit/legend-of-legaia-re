@@ -5,13 +5,18 @@
 //   scripts/ci/workbench-work-web.mjs [--site site] [--map isles_thornwood] [--from isles_beach]
 //
 // Opens the sample pack over the disc named by LEGAIA_DISC_BIN, opens `--from` and then
-// `--map`, turns the camera, paints one tile and takes it back, moves
+// `--map`, goes back and forth between them once, turns the camera, paints one tile and takes it back, moves
 // every prop, and fails when:
 //
 //   - a frame of the turning camera makes more draw calls, or uploads more, than the limit:
 //     the standing blended prims have left their pooled buffer;
 //   - the repainted tile sends more than a few meshes to the GPU: the rebuild has stopped
 //     keeping the meshes it did not change;
+//   - the opaque meshes run the vertex shader for more than their distinct vertices;
+//   - a turning camera sorts the blended prims every frame, or leaves display frames out
+//     after a slow one;
+//   - opening the map sends the GPU corner words no draw reads, or opening it a second
+//     time sends its meshes again;
 //   - a camera that stands still goes on uploading index lists: the blend order it had is
 //     not kept;
 //   - the map opens, or the repainted tile is rebuilt, in fewer slices than the limit: the
@@ -49,6 +54,11 @@ if (!disc || !fs.existsSync(disc) || !playBundle(site)) {
 const LIMITS = {
   'draw calls a frame': 3500,
   'MB uploaded a frame': 8,
+  'MB uploaded by the opening': 230,
+  'MB uploaded by the second opening': 60,
+  'meshes uploaded by the second opening': 60,
+  'percent of the vertices left once shared': 45,
+  'blend orders made in 12 turning frames': 3,
   'meshes uploaded by one repainted tile': 24,
   'painter fills for one repainted tile': 200,
 };
@@ -120,9 +130,76 @@ try {
     if (set) rt.expansion_set_preload = function (on) { W.preload = on; return set.call(this, on); };
   });
   await page.evaluate(() => { window.__work.slices = 0; });
-  await open(MAP);
+  const under = (name, got) => check(name, got, got <= LIMITS[name] && got > 0, `at most ${LIMITS[name]}`);
+  // Until every mesh asked for has its shared vertices (a base without them never does).
+  const shared = () => frame.waitForFunction(() => {
+    const r = window.__xwView().renderer;
+    return r._weldList && !r._weldList.length && !r._weldWant.size;
+  }, null, { timeout: 60000 });
+  const sent = async (map) => {
+    await frame.evaluate(() => { window.__work.bytes = 0; window.__work.meshes = 0; });
+    await open(map);
+    return frame.evaluate(() => ({ mb: Math.round(window.__work.bytes / 1e6), meshes: window.__work.meshes }));
+  };
+  const first = await sent(MAP);
   const slices = await page.evaluate(() => window.__work.slices);
   check('slices the map opened in', slices, slices >= MIN_SLICES, `at least ${MIN_SLICES}`);
+
+  under('MB uploaded by the opening', first.mb);
+  await shared();
+  await open(FROM);
+  const second = await sent(MAP);
+  under('MB uploaded by the second opening', second.mb);
+  under('meshes uploaded by the second opening', second.meshes);
+  await shared();
+  under('percent of the vertices left once shared', await frame.evaluate(() => {
+    const v = window.__xwView();
+    let all = 0, left = 0;
+    for (const id of new Set(v.staticDraws.map((d) => d.meshId))) {
+      const m = v.renderer.sceneMeshes.get(id);
+      all += m.indexCount;
+      left += m.weld ? m.weld.verts : m.indexCount;
+    }
+    return Math.round(100 * left / all);
+  }));
+  // The picture's own frames, each made slow: a display frame left out is a tick that draws nothing.
+  const turn = await frame.evaluate(async () => {
+    const v = window.__xwView();
+    const R = v.renderer;
+    const proto = Object.getPrototypeOf(R);
+    let draws = 0, ticks = 0, orders = 0;
+    const draw = R.renderAssembled, order = proto._orderSemiWhole;
+    R.renderAssembled = function (...a) {
+      draws++;
+      const t = performance.now();
+      while (performance.now() - t < 20);
+      return draw.apply(this, a);
+    };
+    proto._orderSemiWhole = function (...a) { orders++; return order.apply(this, a); };
+    const inner = v._frame;
+    v._frame = function (...a) { ticks++; v.cam.yaw += 0.002; return inner.apply(this, a); };
+    await new Promise((go) => { const f = () => (draws >= 4 ? go() : requestAnimationFrame(f)); f(); });
+    draws = ticks = 0;
+    await new Promise((go) => { const f = () => (ticks >= 12 ? go() : requestAnimationFrame(f)); f(); });
+    const left = ticks - draws;
+    v._frame = inner;
+    R.renderAssembled = draw;
+    // The same turn by hand, off the clock: a slow machine's 250 ms are no fewer frames.
+    v.stop();
+    const now = performance.now;
+    const at = performance.now();
+    performance.now = () => at;
+    R._turn = null;
+    orders = 0;
+    try {
+      for (let i = 0; i < 12; i++) { v.cam.yaw += 0.002; v.drawHeldFrame(); }
+    } finally { performance.now = now; }
+    proto._orderSemiWhole = order;
+    v.start();
+    return { left, orders };
+  });
+  check('display frames a turning camera left out', turn.left, turn.left === 0, 'none');
+  under('blend orders made in 12 turning frames', turn.orders);
 
   const cam = await frame.evaluate(async () => {
     const v = window.__xwView();
@@ -149,7 +226,6 @@ try {
     v.start();
     return { draws, mb: +(bytes / 1e6).toFixed(2), still };
   });
-  const under = (name, got) => check(name, got, got <= LIMITS[name] && got > 0, `at most ${LIMITS[name]}`);
   under('draw calls a frame', cam.draws);
   under('MB uploaded a frame', cam.mb);
   check('index bytes uploaded by a still camera', cam.still, cam.still < 100000, 'under 100000');

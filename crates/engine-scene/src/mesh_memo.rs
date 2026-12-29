@@ -9,8 +9,8 @@
 //! samples. A scene built again from mostly the same meshes (a pack map
 //! rebuilt after an edit in the expansion workbench's 3D preview, a map
 //! re-entered) would derive them all again; a [`MeshMemo`] keeps the
-//! products of the last two builds by content instead, so an unchanged mesh
-//! is derived once. A hit hands back the value a fresh derivation makes.
+//! products of the last builds by content instead (two, or
+//! [`MeshMemo::keeping`]'s), so an unchanged mesh is derived once. A hit hands back the value a fresh derivation makes.
 //!
 //! A pack map prepared ahead of its entry derives its products on the
 //! preload's worker inside [`warming`] ([`crate::expansion_map::warm`]):
@@ -27,7 +27,7 @@ type TexelBoxes = std::collections::BTreeMap<(u16, u16), [u8; 4]>;
 
 /// Each mesh's [`texel_boxes`] by its bytes. A scene build asks for one
 /// mesh's key in several passes, and the walk over its prims is most of it.
-static BOXES_MEMO: MeshMemo<TexelBoxes> = MeshMemo::new(4 << 20);
+static BOXES_MEMO: MeshMemo<TexelBoxes> = MeshMemo::new(4 << 20).keeping(KEEP_BUILDS);
 
 fn texel_boxes(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> TexelBoxes {
     let mut boxes = TexelBoxes::default();
@@ -254,12 +254,19 @@ struct Inner<V> {
     bytes: usize,
 }
 
+/// How many builds the products of a scene's static draws are kept for: an
+/// author who edits one map and goes back to the one before finds its
+/// products still made.
+pub const KEEP_BUILDS: u64 = 8;
+
 /// Products keyed by [`ContentKey`], kept for the build that made or used
-/// them and the one after. Past `budget` bytes the entries of the older
-/// build go first, then nothing new is kept until the next build.
+/// them and the one after ([`Self::keeping`] for longer). Past `budget`
+/// bytes the entries of the oldest build go first, then nothing new is kept
+/// until the next build.
 pub struct MeshMemo<V> {
     inner: Mutex<Option<Inner<V>>>,
     budget: usize,
+    keep: u64,
 }
 
 impl<V> MeshMemo<V> {
@@ -268,7 +275,20 @@ impl<V> MeshMemo<V> {
         Self {
             inner: Mutex::new(None),
             budget,
+            keep: 2,
         }
+    }
+
+    /// The memo with its products kept for `builds` builds, the one that
+    /// used them last among them.
+    pub const fn keeping(mut self, builds: u64) -> Self {
+        self.keep = builds;
+        self
+    }
+
+    /// How many builds have started.
+    pub fn builds(&self) -> u64 {
+        self.with(|m| m.build)
     }
 
     fn with<R>(&self, f: impl FnOnce(&mut Inner<V>) -> R) -> R {
@@ -281,14 +301,14 @@ impl<V> MeshMemo<V> {
         f(inner)
     }
 
-    /// Start a build: what neither this build nor the last one used goes.
+    /// Start a build: what none of the last builds used goes.
     pub fn begin_build(&self) {
         if WARMING.get() != 0 {
             return;
         }
         self.with(|m| {
             m.build += 1;
-            let keep = m.build - 1;
+            let keep = m.build.saturating_sub(self.keep - 1);
             m.map.retain(|_, e| e.build >= keep);
             m.bytes = m.map.values().map(|e| e.bytes).sum();
         });
@@ -325,13 +345,16 @@ impl<V> MeshMemo<V> {
                 m.map.retain(|_, e| e.build != oldest);
                 m.bytes = m.map.values().map(|e| e.bytes).sum();
             }
-            if m.bytes + bytes > self.budget {
+            // Then the older builds', the oldest first; what waits for a
+            // build to come goes last.
+            while m.bytes + bytes > self.budget {
                 let build = m.build;
-                m.map.retain(|_, e| e.build == build);
+                let ages = m.map.values().map(|e| e.build);
+                let Some(oldest) = ages.filter(|&b| b != build).min() else {
+                    return;
+                };
+                m.map.retain(|_, e| e.build != oldest);
                 m.bytes = m.map.values().map(|e| e.bytes).sum();
-            }
-            if m.bytes + bytes > self.budget {
-                return;
             }
             let build = if warm != 0 { warm } else { m.build };
             if let Some(old) = m.map.insert(
@@ -410,6 +433,26 @@ mod tests {
         assert!(m.get(&k(5)).is_none());
         let made = m.get_or(k(6), || (6, 1));
         assert_eq!(*made, 6);
+    }
+
+    #[test]
+    fn a_keeping_memo_holds_more_builds_and_drops_the_oldest_for_room() {
+        let m: MeshMemo<u32> = MeshMemo::new(100).keeping(4);
+        let k = |n: u8| ContentKey::of_bytes(&[n]);
+        for n in 1..=4 {
+            m.begin_build();
+            m.put(k(n), Arc::new(u32::from(n)), 30);
+        }
+        // The fourth did not fit: the first build's went, not all of them.
+        assert!(m.get(&k(1)).is_none());
+        m.begin_build();
+        assert_eq!(m.get(&k(2)).as_deref(), Some(&2));
+        for _ in 0..3 {
+            m.begin_build();
+        }
+        assert!(m.get(&k(2)).is_some());
+        assert!(m.get(&k(3)).is_none());
+        assert_eq!(m.builds(), 8);
     }
 
     #[test]

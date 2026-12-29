@@ -1717,7 +1717,10 @@ void main() {
         if (due()) { yield ['meshes', done, total]; t0 = performance.now(); }
       }
       yield ['meshes', 1, 1];
-      this._adopt(state, state && state.scene);
+      /* The editor goes back and forth between maps: the one left keeps its
+       * meshes. A game prepares the maps its exits lead to instead. */
+      this._parkOnRebuild = !!this.editorNoPlayer;
+      try { this._adopt(state, state && state.scene); } finally { this._parkOnRebuild = false; }
       yield ['draw', 0, 0];
       this.drawHeldFrame();
       return state;
@@ -1849,6 +1852,10 @@ void main() {
           this._onEngineTrap('frame', e);
         }
         this._frameCost = performance.now() - t0;
+        /* What is left of the frame goes to sharing the scene's vertices
+         * (webgl-tmd-weld.js), a mesh or so at a time. */
+        const r = this.renderer;
+        if (r && r.weldStep) r.weldStep(Math.max(2, Math.min(6, 10 - this._frameCost), this._frameCost * 0.15));
       };
       this.raf = requestAnimationFrame(tick);
     }

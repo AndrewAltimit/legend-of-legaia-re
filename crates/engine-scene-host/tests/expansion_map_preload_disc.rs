@@ -326,12 +326,12 @@ fn warmed_static_products_are_the_ones_a_host_builds() {
         };
         let warm = build();
         assert!(warm.2, "{id}: the lifts were made ahead");
-        // Two builds of nothing: what the warm build used is let go. The memo
+        // As many builds of nothing as a product is kept for: what the warm build used is let go. The memo
         // is the whole program's, so a test that enters the same map between
         // the two and the build here keeps its lifts: try again.
         let cold = (0..20)
             .map(|_| {
-                for _ in 0..2 {
+                for _ in 0..legaia_engine_scene::mesh_memo::KEEP_BUILDS {
                     FieldOccluders::build(&[], &res);
                     let planes = coplanar_draws::draw_plane_summaries(&[], &res);
                     coplanar_draws::coplanar_draw_offsets(&[], &planes);
@@ -351,4 +351,32 @@ fn warmed_static_products_are_the_ones_a_host_builds() {
             cold.3
         );
     }
+}
+
+/// A map opened again finds itself prepared. After more builds than its
+/// products are kept for, the next opening derives them in steps ahead of the
+/// entry, once.
+#[test]
+fn a_map_opened_again_derives_only_what_was_dropped() {
+    use legaia_engine_scene::coplanar_draws;
+    let pack = sample_pack();
+    let Some(mut host) = host(&pack) else {
+        return;
+    };
+    let index = host.index.clone();
+    let mut ids: Vec<String> = pack.maps.keys().cloned().collect();
+    ids.sort();
+    let id = ids[0].as_str();
+    let pre = &mut host.expansion_preload;
+    let mut steps = |most: usize| {
+        (0..most)
+            .take_while(|_| pre.step_map(&index, &pack, id))
+            .count()
+    };
+    assert!(steps(100_000) > 1, "the first opening prepares the map");
+    for _ in 0..=legaia_engine_scene::mesh_memo::KEEP_BUILDS {
+        let planes = std::collections::HashMap::new();
+        coplanar_draws::coplanar_draw_offsets(&[], &planes);
+    }
+    assert!(steps(100_000) > 0, "the dropped products are derived again");
 }

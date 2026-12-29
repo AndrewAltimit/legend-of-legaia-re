@@ -310,7 +310,22 @@
   }
 
   window.escapeHtml = escapeHtml;
+  /* Settles in a task of its own, for work cut into slices: the page answers
+   * input and draws in between. A timer started from a timer waits 4 ms or
+   * more, and a second in a hidden tab; a message does not. */
+  const waitingTasks = [];
+  let taskPort = null;
+  function nextTask() {
+    if (!taskPort) {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => waitingTasks.shift()();
+      taskPort = port2;
+    }
+    return new Promise((go) => { waitingTasks.push(go); taskPort.postMessage(0); });
+  }
+
   window.LegaiaUtil = {
+    nextTask: nextTask,
     escapeHtml: escapeHtml,
     rgbaCanvas: rgbaCanvas,
     downloadFile: downloadFile,

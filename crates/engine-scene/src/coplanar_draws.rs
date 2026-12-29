@@ -23,7 +23,7 @@
 //! nudge magnitude is safe (retail art authors ~1-unit decal offsets itself).
 
 use crate::field_env::EnvDraw;
-use crate::mesh_memo::{ContentKey, MeshMemo};
+use crate::mesh_memo::{ContentKey, KEEP_BUILDS, MeshMemo};
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
@@ -100,10 +100,17 @@ pub struct MeshPlanes {
 }
 
 /// Each mesh's planes by its bytes ([`crate::mesh_memo`]).
-static PLANES_MEMO: MeshMemo<MeshPlanes> = MeshMemo::new(32 << 20);
+static PLANES_MEMO: MeshMemo<MeshPlanes> = MeshMemo::new(32 << 20).keeping(KEEP_BUILDS);
 
 /// The lifts of the last draw lists walked, by the draws and their meshes.
-static OFFSETS_MEMO: MeshMemo<HashMap<EnvDraw, [f32; 3]>> = MeshMemo::new(16 << 20);
+static OFFSETS_MEMO: MeshMemo<HashMap<EnvDraw, [f32; 3]>> =
+    MeshMemo::new(16 << 20).keeping(KEEP_BUILDS);
+
+/// How many times a scene's lifts have been asked for: what the products
+/// derived ahead of a build age by.
+pub fn builds() -> u64 {
+    OFFSETS_MEMO.builds()
+}
 
 /// A [`std::hash::Hasher`] that keeps the bytes it is fed: a value's `Hash`
 /// impl as a byte string for [`ContentKey`].
