@@ -351,7 +351,7 @@ impl World {
         // when a screen hands back - hence before the retire sweep below.
         //
         // The driver returns before its handler unless the pager's state word
-        // reads free, `1`, `4` or `7` (`0x801F15AC..0x801F15C8`), so a screen
+        // reads free (`1`, `4` or `7`, `0x801F15AC..0x801F15C8`), so a screen
         // armed behind a page's press opens once the box has folded shut
         // (state `0xA`). `doman`'s password panel starts its slide ten vsyncs
         // after the record reaches its `49 02` on the retail film.

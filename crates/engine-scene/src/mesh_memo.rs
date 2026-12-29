@@ -88,7 +88,7 @@ impl ContentKey {
     /// cycler's, or what a scene before left where this one writes nothing -
     /// leaves the key as it was.
     pub fn of_mesh_in_vram(tmd: &legaia_tmd::Tmd, raw: &[u8], v: &psx_tim::Vram) -> Self {
-        let bytes = Self::of_bytes(raw);
+        let bytes = Self::of_tmd(tmd, raw);
         let boxes = BOXES_MEMO.get_or(bytes, || {
             let boxes = texel_boxes(tmd, raw);
             let size = boxes.len() * 32 + 64;
@@ -140,7 +140,19 @@ impl ContentKey {
         Self::pair(bytes, Self::of(&rows))
     }
 
-    /// The key of a TMD's bytes.
+    /// The key of a mesh: its file's bytes and which of the file's objects it
+    /// holds. A cell's copy of a model keeps the whole file and draws the
+    /// first object alone ([`crate::field_env::lay_cell_meshes`]).
+    pub fn of_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {
+        let mut held = Vec::with_capacity(tmd.objects.len() * 16);
+        for o in &tmd.objects {
+            held.extend_from_slice(&(o.primitives_byte_offset as u64).to_le_bytes());
+            held.extend_from_slice(&(o.primitives_byte_size as u64).to_le_bytes());
+        }
+        Self::of(&[raw, &held])
+    }
+
+    /// The key of a byte string.
     pub fn of_bytes(raw: &[u8]) -> Self {
         Self::of(&[raw])
     }

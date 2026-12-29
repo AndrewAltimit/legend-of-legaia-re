@@ -324,7 +324,7 @@ pub struct BattleState {
     pub end: Option<BattleEndCause>,
     /// The overlay word `0x801F698C`: the Seru-absorb puff's one-shot cue
     /// `0x1B` has sounded this action (`FUN_80047430` `0x80047BA0..
-    /// 0x80047BBC`). The action SM's Begin arm clears it (`0x801E2C5C`).
+    /// 0x80047BBC`). The action SM's Begin arm clears it (`0x801E2CB0`).
     pub absorb_cue_latch: bool,
     /// The armed end-of-battle presentation (retail's results sequencer
     /// `FUN_8004E568`, run every frame the battle-end signal is up). While

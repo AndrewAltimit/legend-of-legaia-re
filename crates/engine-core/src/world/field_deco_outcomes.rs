@@ -773,7 +773,7 @@ impl DecoGeom {
 
     /// [`Self::from_tmd`], kept by the mesh's bytes across scene builds.
     pub fn shared(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> std::sync::Arc<Self> {
-        let key = legaia_engine_scene::mesh_memo::ContentKey::of_bytes(raw);
+        let key = legaia_engine_scene::mesh_memo::ContentKey::of_tmd(tmd, raw);
         GEOM_MEMO.get_or(key, || {
             let g = Self::from_tmd(tmd, raw);
             let bytes = g.verts.len() * std::mem::size_of::<[i16; 3]>()
@@ -1136,6 +1136,51 @@ mod tests {
             }],
             object_verts: vec![4],
         }
+    }
+
+    /// A cell's copy of a model shares its file and draws the first object
+    /// alone: neither may be priced on the geometry of the other.
+    #[test]
+    fn a_mesh_cut_to_its_first_object_has_its_own_geometry() {
+        let object = |n: usize| legaia_tmd::Object {
+            header: legaia_tmd::ObjectHeader {
+                vert_top: 0,
+                n_vert: n as u32,
+                normal_top: 0,
+                n_normal: 0,
+                prim_top: 0,
+                n_primitive: 0,
+                scale: 0,
+            },
+            vertices: vec![
+                legaia_tmd::Vector {
+                    x: 1,
+                    y: 2,
+                    z: 3,
+                    _pad: 0
+                };
+                n
+            ],
+            normals: Vec::new(),
+            primitives_byte_offset: 0,
+            primitives_byte_size: 0,
+            claimed_n_primitive: 0,
+            primitives_psx_walk: None,
+        };
+        let whole = legaia_tmd::Tmd {
+            header: legaia_tmd::Header {
+                id: 0x8000_0002,
+                flags: 0,
+                nobj: 2,
+                flist_bit_set: true,
+            },
+            objects: vec![object(3), object(5)],
+        };
+        let mut cut = whole.clone();
+        cut.objects.truncate(1);
+        let raw = b"a_mesh_cut_to_its_first_object";
+        assert_eq!(DecoGeom::shared(&whole, raw).verts.len(), 8);
+        assert_eq!(DecoGeom::shared(&cut, raw).verts.len(), 3);
     }
 
     /// A morph lane that turns a quad over takes it off the winding reject:

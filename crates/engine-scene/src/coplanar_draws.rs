@@ -1677,7 +1677,7 @@ where
     PLANES_MEMO.begin_build();
     let keys: HashMap<usize, ContentKey> = ids
         .iter()
-        .map(|&i| (i, ContentKey::of_bytes(&res.tmds[i].raw)))
+        .map(|&i| (i, ContentKey::of_tmd(&res.tmds[i].tmd, &res.tmds[i].raw)))
         .collect();
     let mut out: HashMap<usize, MeshPlanes> = HashMap::with_capacity(ids.len());
     let mut missing = Vec::new();
