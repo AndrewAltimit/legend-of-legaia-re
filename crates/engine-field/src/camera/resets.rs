@@ -21,6 +21,7 @@ impl Camera {
             self.globals.0[9] = RetailCamGlobals::FIELD_RESET.0[9];
         }
         self.mover = None;
+        self.under_minigame = None;
         // A cut: the smooth camera's draw lands on the new scene's pose.
         self.present = super::present::PresentLag::default();
         self.present_cut();
@@ -112,6 +113,24 @@ impl Camera {
         self.yaw = 0.0;
         self.pitch = 0.0;
         self.roll = 0.0;
+    }
+}
+
+impl Camera {
+    /// A minigame opened over the running scene takes the globals: keep the
+    /// field's pose for [`Self::restore_field_pose`].
+    pub fn keep_field_pose(&mut self) {
+        self.under_minigame = Some(self.globals);
+    }
+
+    /// The minigame is left with no scene entry behind it, so nothing else
+    /// seats the camera: the field's own follow only eases from where the
+    /// globals stand, and only once the player moves.
+    pub fn restore_field_pose(&mut self) {
+        if let Some(pose) = self.under_minigame.take() {
+            self.globals = pose;
+            self.present_cut();
+        }
     }
 }
 

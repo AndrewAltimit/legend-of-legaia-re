@@ -66,11 +66,17 @@ impl PlayWindowApp {
             let n = ironman_erase_run(card, run_id, None);
             log::info!("ironman: the party fell; {n} save(s) of the run erased");
         }
+        // An ironman run has no other save: a run that stopped being written
+        // says so.
+        let mut unsaved = false;
         if let Some(sf) = sf {
             match ironman_autosave(card, &sf, &resume, Some(&index)) {
                 Ok(Some(w)) => log::info!("ironman: autosaved as save {}", w.save_slot + 1),
                 Ok(None) => {}
-                Err(e) => log::warn!("ironman: autosave failed: {e}"),
+                Err(e) => {
+                    log::warn!("ironman: autosave failed: {e}");
+                    unsaved = true;
+                }
             }
         }
         if (!self.persist_disabled || self.persist_cards)
@@ -78,6 +84,10 @@ impl PlayWindowApp {
             && let Err(e) = card.persist()
         {
             log::warn!("ironman: card write failed: {e:#}");
+            unsaved = true;
+        }
+        if unsaved {
+            self.show_notice("Ironman: the run could not be saved".to_string());
         }
     }
 

@@ -127,28 +127,44 @@ impl World {
             self.props.active_walk_touch = None;
             return;
         };
-        if self.props.active_walk_touch == Some(touch_slot) {
-            return; // still inside the same contact - already posted
-        }
-        self.props.active_walk_touch = Some(touch_slot);
+        let door = self
+            .props
+            .walk_touch_records
+            .get(&touch_slot)
+            .and_then(|&r| self.walk_touch_door_prop(r));
         // A partner of the touch class blocks the step and posts nothing: the
         // controller calls the post on result bit `4` alone, and the actor
         // probe answers `1` for `+0x10 & 0x40020000`. Every placement is
         // seated with `0x20000`, so a clerk or a cabinet walked into waits
         // for the button until its own script drops the bit (`koin1` flat 21,
-        // the tournament clerk behind his counter). A boss stager's beat is
-        // the port's own seat for the record and keeps its contact.
-        // REF: FUN_801CFC40, FUN_801D01B0 (0x801D0750)
-        if touch_slot < Self::TRIGGER_WALK_TOUCH_SLOT_BASE
-            && !self.props.boss_stagers.contains_key(&touch_slot)
-            && self
-                .channel_view()
-                .iter()
-                .find(|c| !c.object_bind && c.placement_index == usize::from(touch_slot))
-                .is_some_and(|c| c.ctx.flags & 0x4002_0000 != 0)
-        {
+        // the tournament clerk behind his counter), and so does an object
+        // whose record raised it (`nilboa` P0[6], the Shield Control Panel
+        // lever, whose `A3 F8` is the cutscene after its Yes/No). The class
+        // is read on every step, so a partner that leaves it under a player
+        // still pressed against him is touched on the next one: nothing was
+        // posted, and nothing is latched. A boss stager's beat is the port's
+        // own seat for the record and keeps its contact.
+        // REF: FUN_801CFC40, FUN_801CF9F4, FUN_801D01B0 (0x801D0750)
+        let waits_for_the_button = match door {
+            Some(anchor) => self.props.bank.props[&anchor].interact_gated(),
+            None => {
+                touch_slot < Self::TRIGGER_WALK_TOUCH_SLOT_BASE
+                    && !self.props.boss_stagers.contains_key(&touch_slot)
+                    && self
+                        .channel_view()
+                        .iter()
+                        .find(|c| !c.object_bind && c.placement_index == usize::from(touch_slot))
+                        .is_some_and(|c| c.ctx.flags & 0x4002_0000 != 0)
+            }
+        };
+        if waits_for_the_button {
+            self.props.active_walk_touch = None;
             return;
         }
+        if self.props.active_walk_touch == Some(touch_slot) {
+            return; // still inside the same contact - already posted
+        }
+        self.props.active_walk_touch = Some(touch_slot);
         // Post through the same dispatch path the button-gated interact uses.
         self.trigger_field_interact(0, touch_slot);
         // A `.MAP` object bind is a placed actor with its own context, and
@@ -160,21 +176,9 @@ impl World {
         // lifts' cue `0x30`, flicker, walk-in and `A3 F8` jump, a house
         // doorway's white wash before its `A3 F8`, a story-gated door's own
         // `44` spawn. Nothing is decoded ahead of it.
-        //
-        // An interact-gated object (`+0x10 & 0x40020000`, contact result
-        // bit `1`) blocks but posts nothing on contact: only the confirm
-        // press runs it (`nilboa` P0[6], the Shield Control Panel lever,
-        // whose `A3 F8` is the cutscene after its Yes/No).
-        // REF: FUN_801D5B5C, FUN_801CFC40, FUN_801CF9F4
-        if let Some(anchor) = self
-            .props
-            .walk_touch_records
-            .get(&touch_slot)
-            .and_then(|&r| self.walk_touch_door_prop(r))
-        {
-            if !self.props.bank.props[&anchor].interact_gated()
-                && self.props.pending_touch.is_none()
-            {
+        // REF: FUN_801D5B5C
+        if let Some(anchor) = door {
+            if self.props.pending_touch.is_none() {
                 self.props.pending_touch = Some(anchor);
             }
             return;

@@ -354,6 +354,9 @@ pub struct LegaiaRuntime {
     /// The ironman run whose party fell last (`0` for none): the page erases
     /// the copies it kept of it ([`Self::play_fallen_run`]).
     pub(crate) fallen_run: u64,
+    /// An ironman autosave found no room on the card in port 1: a line for
+    /// the page's next look at the notices ([`Self::play_card_notices_json`]).
+    pub(crate) run_unsaved: bool,
     /// The page stores each written card and answers with
     /// [`Self::card_store_result`] before the save screen reports the Save
     /// ([`Self::card_store_handshake`]). Off for a host that never answers -
@@ -656,6 +659,7 @@ impl LegaiaRuntime {
             cards: [const { None }; crate::cards::CARD_SLOTS],
             cards_written: [false; crate::cards::CARD_SLOTS],
             fallen_run: 0,
+            run_unsaved: false,
             card_store_handshake: false,
             fishing_banners: Default::default(),
             fishing_banner_draws: Vec::new(),

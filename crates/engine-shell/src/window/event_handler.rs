@@ -291,9 +291,14 @@ impl ApplicationHandler for PlayWindowApp {
             // A memory-card image dropped on the window goes into port 2,
             // the page's mid-session insert (`insert_card`).
             WindowEvent::DroppedFile(path) => self.insert_dropped_card(&path),
+            // A dragged edge sends sizes faster than a display's surface is
+            // made again: the next frame takes the last one. (A phone's
+            // surface comes and goes with its own events.)
             WindowEvent::Resized(size) => {
-                self.win.handle_resize(size.width, size.height);
-                self.fit_frame_target();
+                self.resized = Some((size.width, size.height));
+                if crate::platform::get().is_some() {
+                    self.take_resize();
+                }
             }
             WindowEvent::Focused(focused) => self.focus_changed(focused),
             WindowEvent::KeyboardInput {
@@ -419,6 +424,7 @@ impl ApplicationHandler for PlayWindowApp {
                 }
             }
             WindowEvent::RedrawRequested => {
+                self.take_resize();
                 self.name_prompt_buttons();
                 self.step_idle_cursor();
                 let began = std::time::Instant::now();
@@ -434,6 +440,14 @@ impl ApplicationHandler for PlayWindowApp {
 }
 
 impl PlayWindowApp {
+    /// Fit the surface to the window size that came since the last frame.
+    fn take_resize(&mut self) {
+        if let Some((width, height)) = self.resized.take() {
+            self.win.handle_resize(width, height);
+            self.fit_frame_target();
+        }
+    }
+
     /// Turn (`dx`) and tilt (`dy`) the field camera by a drag, in pixels.
     pub(in crate::window) fn orbit_drag(&mut self, dx: f32, dy: f32) {
         if self.boot_ui.is_active() {

@@ -575,9 +575,13 @@ impl World {
     /// sequencer, command sessions and field snapshot into whatever came
     /// next. This drops them with no outcome: no loot, no story-flag stores,
     /// no HP persisted - the fight did not happen. A pending game-over hold
-    /// resolves first, which is the same field restore. No-op when no battle
-    /// is live.
+    /// resolves first, which is the same field restore. With no battle live it
+    /// drops only what a fight still in its intro had set aside for its entry.
     pub fn abandon_live_battle(&mut self) {
+        // A fight that was still in its intro goes too: what the intro holds
+        // for the battle's entry is that fight's.
+        self.audio.bgm_keyed_off_for_intro = false;
+        self.battle.intro_completion_style = None;
         if self.game_over_hold {
             self.resolve_game_over_hold();
         }

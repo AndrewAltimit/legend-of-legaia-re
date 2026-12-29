@@ -422,3 +422,31 @@ fn a_card_file_takes_port_one_and_the_own_card_comes_back() {
     assert_eq!(note, "Memory card 1: the window's own card.");
     assert_eq!(w.port_one_card_path(), Some(own));
 }
+
+/// Fishing opened from the Tools page plays over the scene the player stands
+/// in and moves its camera to the pond. Left, the field is seen from where it
+/// was, not from the pond's camera until the player takes a step.
+#[test]
+fn the_pond_gives_the_field_its_camera_back() {
+    use legaia_engine_mode::mode::SceneMode;
+    let Some(disc) = disc() else { return };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    w.display_frame(0, 60);
+    let before = w.scene_camera();
+    w.tools_press("Fishing").expect("the row");
+    w.display_frame(0, 120);
+    assert_eq!(w.session().host.world.mode, SceneMode::Fishing);
+    // Start, on the shore, leaves.
+    for _ in 0..60 {
+        if w.session().host.world.mode == SceneMode::Field {
+            break;
+        }
+        w.display_frame(0x8, 2);
+        w.display_frame(0, 10);
+    }
+    assert_eq!(w.session().host.world.mode, SceneMode::Field);
+    w.display_frame(0, 30);
+    assert_eq!(w.scene_camera(), before);
+}

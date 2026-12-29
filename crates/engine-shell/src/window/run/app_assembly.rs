@@ -59,6 +59,7 @@ impl PlayWindowApp {
             chrome_atlas: None,
             stall_trace: super::super::stall_trace::StallTrace::from_env(),
             pipelines_ready: false,
+            resized: None,
             screen_gate: Default::default(),
             gates_when_scripted: false,
             loading_shown: false,

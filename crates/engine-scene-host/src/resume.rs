@@ -208,6 +208,12 @@ pub fn resume_card_load(
     // the credits' field-init load.
     host.card_load_world().audio.credits_latch = false;
     host.card_load_world().field_init_hold = 0;
+    // The reload takes the running game with it, wherever it stood: an
+    // opening in play, a departure already parked behind the streaming actor,
+    // a fight whose spin was running. Left up, the opening's next leg played
+    // in the saved scene and the door carried the saved party through it.
+    host.card_load_world().abandon_opening_chain();
+    host.card_load_world().pending_scene_transition = None;
     // The same reload takes the credits' records screen (op `49 0C`) and
     // its park with it.
     host.card_load_world().drop_field_submode_screen_for_title();

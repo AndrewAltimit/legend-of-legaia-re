@@ -191,6 +191,9 @@ pub struct Camera {
     /// The globals the last [`Self::tick`] left, to tell a shot's cut from
     /// one that goes on from the follow pose.
     pub(super) last_globals: RetailCamGlobals,
+    /// The field's pose under a minigame that writes the globals over the
+    /// scene it was opened in ([`Self::keep_field_pose`]).
+    pub(super) under_minigame: Option<RetailCamGlobals>,
     /// The zone-driven follow camera: the retail camera parameter block,
     /// the target it composes and the ease that walks the globals toward
     /// it. See [`crate::camera_zone`] and [`Self::zone_follow_tick`].
@@ -626,6 +629,7 @@ impl Default for Camera {
             knob_blend: KNOB_BLEND_FULL,
             room: Default::default(),
             last_globals: RetailCamGlobals::default(),
+            under_minigame: None,
             zone: ZoneFollow::default(),
             present: super::present::PresentLag::default(),
         }

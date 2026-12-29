@@ -276,7 +276,10 @@ impl PlayWindowApp {
         let tmp = format!("{INTERRUPTED_SAVE}.tmp");
         match std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, INTERRUPTED_SAVE)) {
             Ok(()) => log::info!("kept the running game in {INTERRUPTED_SAVE}"),
-            Err(e) => log::warn!("could not keep the running game: {e}"),
+            Err(e) => {
+                log::warn!("could not keep the running game: {e}");
+                let _ = std::fs::remove_file(&tmp);
+            }
         }
     }
 

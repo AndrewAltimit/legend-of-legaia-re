@@ -325,6 +325,8 @@ impl PlayWindowApp {
             .and_then(|_| std::fs::rename(&tmp, &path));
         if let Err(e) = wrote {
             log::warn!("play-window: quick save to {} failed: {e}", path.display());
+            // What a full disk took of it would only hold the room.
+            let _ = std::fs::remove_file(&tmp);
             return Err(refused_notice(QuickOp::Save, "the saves folder refused it"));
         }
         self.note_save_written(&sf, &resume.scene);

@@ -910,13 +910,14 @@ impl PlayWindowApp {
     /// startup and `legaia-engine config set --binding` edits from the
     /// command line. The pause menu's Key Config screen is a third editor of
     /// the same file, not a second store.
-    pub(super) fn persist_bindings(&self) {
+    pub(super) fn persist_bindings(&mut self) {
         if self.scripted_run() {
             return;
         }
         let path = std::path::PathBuf::from(INPUT_CONFIG_FILE);
         if let Err(e) = self.mapping.save(&path) {
             log::warn!("bindings: save to {} failed: {e:#}", path.display());
+            self.show_notice("Controls changed, but could not be saved".to_string());
         }
     }
 

@@ -918,11 +918,22 @@ pub struct VenueCameraWrites {
     /// The scripted camera's globals after the frame, every frame the venue
     /// is armed; written last, so they are what the host's camera holds.
     pub camera: Option<legaia_engine_fishing::fishing_actors::VenueCamera>,
+    /// The first frame after a pond that no return warp closes (the Tools
+    /// page's, over the scene the player stands in): the field's own pose
+    /// goes back. A pond behind a door is left through MAIN INIT, which
+    /// resets the globals itself.
+    pub left: bool,
 }
 
 impl VenueCameraWrites {
     /// Write these into the engine camera's retail globals.
     pub fn apply(&self, camera: &mut legaia_engine_field::camera::Camera) {
+        if self.reset.is_some() {
+            camera.keep_field_pose();
+        }
+        if self.left {
+            camera.restore_field_pose();
+        }
         let g = &mut camera.globals.0;
         if let Some(reset) = self.reset {
             g[0] = reset.rot[0] as i32;
@@ -1006,8 +1017,12 @@ pub fn tick_fishing_venue(
     floor: impl FnOnce() -> Option<Vec<u8>>,
 ) -> VenueCameraWrites {
     if !in_fishing {
+        let left = mg.fishing_venue.armed() && !mg.entry_rerun_pending;
         mg.fishing_venue = FishingVenue::default();
-        return VenueCameraWrites::default();
+        return VenueCameraWrites {
+            left,
+            ..Default::default()
+        };
     }
     // The point exchange takes the D-pad for its list and its quantity.
     let held_packed = if mg.fishing_exchange.is_some() {
@@ -1345,8 +1360,19 @@ mod tests {
         let w = tick_fishing_venue(&mut mg, true, 0, || None);
         assert!(w.reset.is_none(), "the reset is one-time");
         let w = tick_fishing_venue(&mut mg, false, 0, || None);
-        assert_eq!(w, VenueCameraWrites::default());
         assert!(!mg.fishing_venue.armed());
+        let left = VenueCameraWrites {
+            left: true,
+            ..Default::default()
+        };
+        assert_eq!(w, left);
+        let w = tick_fishing_venue(&mut mg, false, 0, || None);
+        assert_eq!(w, VenueCameraWrites::default(), "once");
+        // The return warp's field init seats the camera itself.
+        tick_fishing_venue(&mut mg, true, 0, || None);
+        mg.entry_rerun_pending = true;
+        let w = tick_fishing_venue(&mut mg, false, 0, || None);
+        assert_eq!(w, VenueCameraWrites::default());
     }
 
     #[test]
@@ -1552,14 +1578,20 @@ mod tests {
         let reset = fc::venue_camera_reset();
         let w = VenueCameraWrites {
             reset: Some(reset),
-            publish: None,
-            camera: None,
+            ..Default::default()
         };
+        let before = cam.globals;
         let before_y = cam.globals.0[4];
         w.apply(&mut cam);
         assert_eq!(cam.globals.0[3], reset.tr_x);
         assert_eq!(cam.globals.0[5], reset.tr_z);
         assert_eq!(cam.globals.0[4], before_y, "the reset leaves TR.y alone");
+        VenueCameraWrites {
+            left: true,
+            ..Default::default()
+        }
+        .apply(&mut cam);
+        assert_eq!(cam.globals, before, "the field's pose comes back");
     }
 
     /// The pond's camera is retail's scripted one: the shore view while

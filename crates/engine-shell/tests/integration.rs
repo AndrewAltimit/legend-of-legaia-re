@@ -85,3 +85,4 @@ mod dome_return_scene;
 // --- lane H ---
 mod baka_seat_duel_hud;
 mod battle_ui_sfx_disc;
+mod load_mid_script_disc;

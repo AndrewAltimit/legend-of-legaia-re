@@ -27,3 +27,17 @@ fn closing_mid_game_asks_once_then_closes_or_skip() {
     );
     assert!(w.close_request(), "a second one closes");
 }
+
+/// A window still on its first loading screen has run nothing: one close
+/// closes it, where the question would stand behind the loading picture.
+#[test]
+fn a_window_that_has_run_nothing_closes_at_once() {
+    let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+        return;
+    };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    assert_eq!(w.session().frames, 0);
+    assert!(w.close_request());
+}

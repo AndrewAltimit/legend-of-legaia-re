@@ -213,3 +213,41 @@ fn cave01_piura_contact_leaves_the_player_where_he_is() {
         "a placement of the touch class posts no contact"
     );
 }
+
+/// The class is read on every step: a clerk whose script drops the bit under
+/// a player pressed against him is touched on the next step, once.
+#[test]
+fn a_partner_that_leaves_the_touch_class_is_touched_without_stepping_back() {
+    let Some(mut world) = world_for_scene("koin1") else {
+        return;
+    };
+    let (slot, pos) = world
+        .props
+        .walk_touch
+        .iter()
+        .find_map(|(&slot, &(pos, event))| {
+            matches!(event, WalkTouchEvent::Warp { .. }).then_some((slot, pos))
+        })
+        .expect("a cabinet");
+    let _ = world.drain_field_events();
+    walk_into(&mut world, pos, |w| {
+        w.actors[0].move_state.world_z > pos.1 - 60
+    });
+    let posts = |w: &mut World| {
+        w.drain_field_events()
+            .iter()
+            .filter(|e| matches!(e, FieldEvent::FieldInteract { slot: s, .. } if *s == slot))
+            .count()
+    };
+    assert_eq!(posts(&mut world), 0);
+    for ch in &mut world.field_vm.channels {
+        if !ch.object_bind && ch.placement_index == usize::from(slot) {
+            ch.ctx.flags &= !0x4002_0000;
+        }
+    }
+    world.set_pad(PadButton::Up.mask());
+    for _ in 0..8 {
+        let _ = world.tick();
+    }
+    assert_eq!(posts(&mut world), 1, "one contact, one touch");
+}

@@ -446,6 +446,8 @@ pub(super) struct PlayWindowApp {
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,
+    /// The window's size since the last frame, not taken up yet.
+    pub(super) resized: Option<(u32, u32)>,
     /// Keeps presses made before a screen could be seen out of it
     /// ([`Self::close_gate`]).
     pub(super) screen_gate: legaia_engine_session::screen_gate::ScreenGate,

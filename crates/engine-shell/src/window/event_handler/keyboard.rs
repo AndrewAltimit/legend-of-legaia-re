@@ -128,10 +128,12 @@ impl PlayWindowApp {
 
     /// Whether closing the window asks first: a game is in progress (not the
     /// title's screens, nor the loading window, which would hide the
-    /// question and has nothing to lose) and no capture drives the window.
+    /// question and has nothing to lose, nor a start whose first tick has not
+    /// run) and no capture drives the window.
     pub(in crate::window) fn close_needs_confirm(&self) -> bool {
         self.screenshot.is_none()
             && !self.load.window.visible()
+            && self.session.frames > 0
             && matches!(
                 self.boot_ui,
                 BootUiState::Inactive | BootUiState::FieldMenu { .. }
