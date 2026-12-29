@@ -425,7 +425,10 @@ impl World {
                     // the pick, not the signal: at three vsyncs a pass the
                     // pick falls three vsyncs later and the results with it.
                     if pass {
-                        frames_left = seq.rest_after_pick + 1;
+                        frames_left = legaia_engine_battle::victory::victory_wait_from_pass(
+                            seq.rest_after_pick,
+                            self.battle.pass_step(),
+                        ) + 1;
                     }
                 }
                 // The stream tick, behind the sequencer in the pass: the
@@ -439,7 +442,14 @@ impl World {
                     seq.pose_actor,
                     legaia_engine_battle_vm::battle_action::Pose::Recover,
                 );
-                if frames_left > 1 {
+                // The pass's own depth into its vsyncs comes off the count
+                // ([`victory_wait_from_pass`]).
+                let polled = if seq.phase_zero_ran {
+                    1 + u16::from(self.battle.pass_step())
+                } else {
+                    1
+                };
+                if frames_left > polled {
                     seq.phase = VictoryPhase::Loading {
                         frames_left: frames_left - 1,
                     };
@@ -452,7 +462,10 @@ impl World {
                         legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
                     );
                     seq.phase = VictoryPhase::Loading {
-                        frames_left: seq.reward_wait,
+                        frames_left: legaia_engine_battle::victory::victory_wait_from_pass(
+                            seq.reward_wait,
+                            self.battle.pass_step(),
+                        ),
                     };
                     seq.reward_wait = 0;
                 } else if self.battle.pass_step() != 0 {

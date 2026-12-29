@@ -127,6 +127,20 @@ pub const fn victory_cd_wait_vsyncs(sectors: u16) -> u16 {
     13 + sectors * 2 / 5
 }
 
+/// The load hold's count for a wait of `wait` vsyncs started on a pass of
+/// `step` vsyncs. The sequencer stands behind the pass's work, so it starts a
+/// read and polls it that far into the pass: across 47 end films with a frame
+/// counter the cause word moves one vsync past the pass's start at two vsyncs
+/// a pass and two past it at three, and the wait runs from the one poll to the
+/// other. The count takes the starting pass's step here and gives back the
+/// polling pass's, so only a pass length that changes in between moves the
+/// end: `preemptive_gala_theeder_end` starts its second read at two vsyncs a
+/// pass and opens the results `32` past that pass's start at three, where a
+/// count from start to start waited one more pass.
+pub fn victory_wait_from_pass(wait: u16, step: u8) -> u16 {
+    wait + u16::from(step)
+}
+
 /// Sectors of the load hold's second read, the one phase 2 starts and
 /// phase 4 waits out (`0x8004ED98` / `0x8004EDA8`): `50` on every traced end
 /// film.
