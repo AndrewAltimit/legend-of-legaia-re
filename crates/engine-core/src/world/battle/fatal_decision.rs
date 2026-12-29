@@ -397,6 +397,12 @@ impl World {
         };
         let step = fd::apply_outcome_to(&mut v, outcome);
         if let Some(a) = self.actors.get_mut(usize::from(victim)) {
+            // The arm adds the change to `+0x10` alone (`0x801F7DF4`,
+            // `0x801F7E50`, `0x801F808C`): the displayed `+0x172` stands on
+            // the figure before it and counts from there.
+            if v.hp_bar_delta != a.battle.hp_bar_pending {
+                a.battle.arm_hp_bar();
+            }
             a.battle.hp = v.hp;
             a.battle.max_hp = v.max_hp;
             a.battle.mp = v.mp;

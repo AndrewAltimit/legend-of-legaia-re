@@ -3321,6 +3321,41 @@ fn a_node_drawn_black_holds_its_natural_end_and_its_heading() {
     );
 }
 
+/// A cast module that moves a seat whose node draws black writes the live
+/// trios alone: the node keeps its place and heading until a tick that is not
+/// skipped copies them (`0x80048064..0x800480A0`).
+#[test]
+fn a_black_node_stays_where_it_stood_when_a_module_moves_its_seat() {
+    let mut world = staged_anim_test_world();
+    world.toggles.battle_sm_frame_cadence = true;
+    world.actors[0].active = true;
+    world.actors[0].battle_monster_id = Some(1);
+    world.actors[0].move_state.world_x = 0;
+    world.actors[0].move_state.world_z = -170;
+    world.actors[0].battle.facing_angle = 0;
+    world.actors[0].battle_node_colour_zero = Some(true);
+    let before = world.black_node_roots();
+    assert_eq!(before.len(), 1);
+    world.actors[0].move_state.world_x = -548;
+    world.actors[0].move_state.world_z = 249;
+    world.actors[0].battle.facing_angle = 2260;
+    world.hold_moved_black_nodes(&before);
+    assert_eq!(
+        world.battle_node_place(0).map(|p| [p[0], p[2]]),
+        Some([0, -170])
+    );
+    assert_eq!(world.battle_node_yaw(0), Some(0));
+    // Lit again, the tick copies the seat into the node.
+    world.actors[0].battle_node_colour_zero = Some(false);
+    world.tick_battle_animations();
+    world.tick_battle_animations();
+    assert_eq!(
+        world.battle_node_place(0).map(|p| [p[0], p[2]]),
+        Some([-548, 249])
+    );
+    assert_eq!(world.battle_node_yaw(0), Some(2260));
+}
+
 /// The defeat sink reads the node's word as last drawn
 /// (`0x80050368..0x8005037C`): the pass that spends the lanes still sinks,
 /// and the next one does not.

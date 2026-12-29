@@ -334,6 +334,9 @@ pub struct VictorySequence {
     /// request down on the pass `30` vsyncs past the signal and the pose
     /// stored `33` past it; at two a pass, `28` and `30`.
     pub stream_cleared: bool,
+    /// The step of the pass that raised the signal and with it the stream's
+    /// request ([`Self::land_stream`]).
+    pub signal_step: u8,
     /// Vsyncs from the pass that runs phase 0 to the results frame
     /// ([`victory_rest_window`]); on PCSX-Redux's drive with the clip's
     /// sector count known, to the end of the voice clip's read alone
@@ -379,8 +382,16 @@ impl VictorySequence {
     /// The stream tick's half of a load-hold pass, behind the sequencer's:
     /// drop the request once the archive has landed, `frames_left` being the
     /// hold's count as the pass leaves it.
-    pub fn land_stream(&mut self, frames_left: u16) {
-        if frames_left <= self.stream_landed_at {
+    ///
+    /// `step` is the polling pass's step. The read starts and is polled at
+    /// the pass's own depth ([`victory_wait_from_pass`]), so a hold that opens
+    /// at three vsyncs a pass and drops to two waits one vsync longer: a
+    /// signal raised on a three-vsync pass reads the request still up on the
+    /// two-vsync pass `28` behind it and down on the next.
+    pub fn land_stream(&mut self, frames_left: u16, step: u8) {
+        if frames_left + u16::from(self.signal_step)
+            <= self.stream_landed_at + u16::from(step.max(1))
+        {
             self.stream_cleared = true;
         }
     }
@@ -651,6 +662,7 @@ mod tests {
             window_opened: false,
             stream_landed_at: VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES,
             stream_cleared: false,
+            signal_step: 2,
             rest_after_pick: VICTORY_REST_FRAMES,
             reward_wait: 0,
             teardown_load: None,
@@ -667,13 +679,14 @@ mod tests {
                     frames_left: VICTORY_LOAD_FRAMES,
                 },
             );
+            s.signal_step = step as u8;
             let mut cleared_at = None;
             for k in (step..=VICTORY_LOAD_FRAMES).step_by(usize::from(step)) {
                 assert!(
                     s.side_band_request_up(),
                     "step {step}: down ahead of pass {k}"
                 );
-                s.land_stream(VICTORY_LOAD_FRAMES - k);
+                s.land_stream(VICTORY_LOAD_FRAMES - k, step as u8);
                 if !s.side_band_request_up() {
                     cleared_at = Some(k);
                     break;
@@ -681,6 +694,20 @@ mod tests {
             }
             assert_eq!(cleared_at, Some(landed), "step {step}");
         }
+        // Four passes at three and the rest at two: the pass 28 in polls a
+        // vsync earlier in itself than the signal's pass asked, so the
+        // request stands until the pass 30 in.
+        let mut s = seq(
+            BattleEndCause::MonsterWipe,
+            VictoryPhase::Loading {
+                frames_left: VICTORY_LOAD_FRAMES,
+            },
+        );
+        s.signal_step = 3;
+        s.land_stream(VICTORY_LOAD_FRAMES - 28, 2);
+        assert!(s.side_band_request_up());
+        s.land_stream(VICTORY_LOAD_FRAMES - 30, 2);
+        assert!(!s.side_band_request_up());
         assert!(
             !seq(
                 BattleEndCause::MonsterWipe,

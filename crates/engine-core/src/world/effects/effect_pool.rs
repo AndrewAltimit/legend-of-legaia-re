@@ -443,14 +443,18 @@ impl World {
     ) {
         let from = usize::from(from.min(ring.count));
         let mut part = legaia_engine_cast::cast_module_camera::CastRibbonRing {
-            points: [[0; 3]; 16],
+            points: [[0; 3]; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             trail_id: ring.trail_id,
             count: ring.count - from as u8,
         };
         let n = usize::from(part.count);
         part.points[..n].copy_from_slice(&ring.points[from..from + n]);
         let (part_seeds, part_quads, part_links) = self.deal_ribbon_rands(&part);
-        let mut seeds = self.battle.flight_ribbon_seeds.take().unwrap_or([0; 16]);
+        let mut seeds = self
+            .battle
+            .flight_ribbon_seeds
+            .take()
+            .unwrap_or([0; legaia_engine_cast::cast_module_camera::RIBBON_CALLS]);
         let mut quads = self.battle.flight_ribbon_quads.take().unwrap_or_default();
         quads.truncate(from);
         seeds[from..from + n].copy_from_slice(&part_seeds[..n]);
@@ -538,7 +542,7 @@ impl World {
         let Some(c) = self.battle.clip_ribbon else {
             return;
         };
-        let mut points = [[0i16; 3]; 16];
+        let mut points = [[0i16; 3]; legaia_engine_cast::cast_module_camera::RIBBON_CALLS];
         points[0] = c.seat;
         let ring = legaia_engine_cast::cast_module_camera::CastRibbonRing {
             points,
@@ -563,9 +567,9 @@ impl World {
         &mut self,
         ring: &legaia_engine_cast::cast_module_camera::CastRibbonRing,
     ) -> (
-        [u32; 16],
+        [u32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
         Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
-        [f32; 16],
+        [f32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
     ) {
         let view =
             legaia_render_kernels::gte::FieldGteView::from_battle_pose(&self.battle_cam_pose());
@@ -578,12 +582,12 @@ impl World {
         ring: &legaia_engine_cast::cast_module_camera::CastRibbonRing,
         view: &legaia_render_kernels::gte::FieldGteView,
     ) -> (
-        [u32; 16],
+        [u32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
         Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>,
-        [f32; 16],
+        [f32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
     ) {
-        let mut seeds = [0u32; 16];
-        let mut links = [0.0f32; 16];
+        let mut seeds = [0u32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS];
+        let mut links = [0.0f32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS];
         let mut quads = Vec::with_capacity(usize::from(ring.count));
         for ((seed, link), p) in seeds
             .iter_mut()

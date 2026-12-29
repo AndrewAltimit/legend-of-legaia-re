@@ -2168,8 +2168,9 @@ pub const fn sideband_wait_arm(prot_entry: u32) -> Option<u8> {
 /// this arm. `zenoir_summon_mid_cast` holds phase 3 with slot 7
 /// still empty (`+0x14C == 0`, the seat at `(0, 0, 0)`), one arm short.
 ///
-/// PROT 0909 (Viguro) is absent: its seat lives in `FUN_801F7AF4`, which
-/// no reference in its image calls.
+/// PROT 0909 (Viguro) is absent: its installer call is in arm 0 of its
+/// stager `FUN_801F7AF4` (`0x801F7B2C`), which the part record `0x801F7E18`
+/// that the tick body's arm 2 spawns reaches through op `0x20`.
 ///
 /// REF: FUN_801F19EC
 pub const fn module_seat_arm(prot_entry: u32) -> Option<u8> {

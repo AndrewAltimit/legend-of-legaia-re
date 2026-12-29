@@ -162,6 +162,8 @@ The colour wash is the moving coloured backdrop behind some casts. Both cast dis
 
 **Band mode** (`ctx[+0x27D] == 0`), set by seven modules (0909, 0918, 0922, 0930, 0931, 0946, 0950), is ported whole as `legaia_render_kernels::cast_colour_wash`. From `y = -scroll` down to line `0xE0` it draws bands of `ctx[+0x27C]` lines. Each band is two opaque `POLY_G4` across the screen, shading colour A to colour B and back, every colour scaled `c * alpha / 255`.
 
+No cast start clears the block. A module that does not store the scroll `ctx[+0x32A]` runs on from where the last wash of the battle stopped: PROT 0946 is one, so a second Big Wave in a fight opens with its sky bands at another height than the first (`ModulePresentation::for_next_cast`, grade: capture of the block in RAM).
+
 The bands are linked at `ot + 0x3FFC`, the farthest bucket, so the whole scene covers them, blended parts included. Both hosts composite screen primitives after their 3D pass, so they draw a far-plane primitive (`ScreenPrim::is_backdrop`) ahead of the scene instead ([renderer port](../renderer-port.md#screen-space-overlay-pass)). Drawn after it, the wash would cover every additive part over the sky, such as PROT 0909's vortex (the textured cones `0x801F7E18` / `0x801F7EA0`, the spiral at tpage `0x88`).
 
 **Scanline mode** (mode `1`), set by six modules (0917, 0923, 0928, 0929, 0963, 0965), draws a textured backdrop (`0x801F2958..0x801F2D20`, `legaia_render_kernels::cast_colour_wash::scanline_prims`). Each screen line `y` in `0..0xE0` is drawn as one-line opaque `POLY_FT4` strips coloured `(alpha, alpha, alpha)`, which resample 8bpp page `0xA8` (VRAM `(512, 0)`) through CLUT `0x7A00` (`(0, 488)`):
@@ -173,6 +175,8 @@ The bands are linked at `ot + 0x3FFC`, the farthest bucket, so the whole scene c
 The two per-line offset arrays the emitter also adds (`ctx[+0x32E]` / `ctx[+0x4EE]`, signed high bytes) have no writer on the disc, so the port reads them as zero.
 
 Mule's underwater backdrop uses this mode. Its colours cycle from Mule's arm 15 on because the CLUT belongs to a part. Arm 14 seats `0x801F95A8`, a `0x4000` (render mode `3`) node whose program captures row 488 (`2C [0, 488, 256, 1]`), waits `287`, then swings its hue rate `+0x96` between `+64` and `-64` every `31` waits, and the part tick's `FUN_80019D50` recolours the captured row each frame. Its sibling `0x801F9468` cycles the 16-entry row 491 the same way. The port's battle part lists run that render tail as the field's ambient parts do (`World::queue_battle_part_scrolls` queues the recolour, `apply_battle_vram_moves` writes it into the battle VRAM).
+
+The palette part's colours depend on memory that nothing clears. The spawner does not store the node's saturation and value words `+0x92` / `+0x94`, so a recycled node keeps those of the sprite that held it before. In a Deep Avalanche filmed against a Scale Lizard and a Dark Ogre the node `0x8008242C` holds `0x0800` and `0xEFF3`, row 491 comes out black, and the light pattern on the water is not drawn. In the other films of this cast the words are `0` and the pattern shows. The port starts the words at `0`. Grade: capture.
 
 <a id="doomsdays-starfield-slides"></a>
 

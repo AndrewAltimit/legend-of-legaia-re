@@ -259,6 +259,10 @@ Grade `disassembly` + `capture`.
 
 <a id="barras-seats"></a>
 
+## Viguro's creature
+
+PROT 0909 has no `FUN_801F19EC` call in its tick body. The call is in arm 0 of the stager `FUN_801F7AF4` (`0x801F7B2C`). The part record `0x801F7E18`, which the tick body's arm 2 spawns, reaches the stager through op `0x20`. Slot 7 therefore holds no node until that call, and nothing of the creature shows in the opening white. The port seats the creature earlier, because its director reads the seat, and keeps it hidden until the stager runs (`World::seat_summon_actor`, `World::seat_viguro_creature`). Grade: disassembly, and capture for the empty slot.
+
 ## Barra's victim
 
 PROT 0917 carries its victim up, round and down with the creature, and the engine applies those writes beside the director (`World::apply_barra_writes`). Below, `w` is the module word `0x801F934C` and `drop` the word at `0x801F935E`; in the disassembly `s3` is the victim and `s4` the creature.
@@ -274,6 +278,8 @@ PROT 0917 carries its victim up, round and down with the creature, and the engin
 | `0xD` | Drops the victim `16 p` a pass to the ground and flies the creature on `y = trunc(15 sin 12w / 8) - 0x2000`, `z = 0x1000 - 2 drop - cos 12w`, pitch `12w + 0xC00`; the landing restores the victim's rate (`0x801F7EA4`) |
 | `0xE` | Continues the creature's flight |
 | `0xF` | Draws the creature off, and on its pass puts the victim back on its saved seat and facing |
+
+**A victim that faded out.** When the cast kills its victim, the body has faded to black by arm `0xF`, and `FUN_80047430` skips the tick of a node whose colour word is zero ([frozen while hidden](../battle-actor-rendering.md)). The exit's stores reach the seat but not the node, so the dead body stays where arm `5` stood it, at `(0, 0, -170)` with yaw `0`, for the rest of the battle. RAM of a felled Zeto shows both (`World::hold_moved_black_nodes`).
 
 Arm `0xF` also runs the target-size framing `FUN_801F0348` on every pass (`jal` at `0x801F805C`) before its shot reads `ctx[+0x6D0]` and frames the victim's display pair. The pitch is `BattleActor::render_pitch`, composed by both hosts as `Rx(-pitch)` outside the facing (the frame flip conjugates it).
 

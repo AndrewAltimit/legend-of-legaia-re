@@ -1511,7 +1511,7 @@ fn viguro_arm_twelve_lays_its_ring_off_the_pass_climb() {
     let pass_w = st.countdown.0 + 3 * (MODULE_DRAIN_PER_TICK / 4);
     assert_eq!(
         d.ribbons.map(|r| r.points),
-        Some(viguro_charge_ring([0, 0], pass_w))
+        Some(ribbon_points(&viguro_charge_ring([0, 0], pass_w)))
     );
 }
 

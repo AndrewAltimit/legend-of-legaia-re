@@ -1597,6 +1597,13 @@ pub struct BattleState {
     /// monster's hit turns draws the turn from the next pass. `None` while
     /// the node's copy is the seat's heading.
     pub node_yaw_hold: Vec<Option<u16>>,
+    /// The place a seat's draw node still holds where a cast module moved the
+    /// seat behind a skipped node tick (`World::hold_moved_black_nodes`): the
+    /// tick copies the live trio `+0x34..+0x3B` into the node's `+0x14..+0x1B`
+    /// beside the heading (`0x80048064..0x80048080`), and a seat past the party
+    /// on a zero colour word runs none of it. `None` while the node's copy is
+    /// the seat's place.
+    pub node_place_hold: Vec<Option<[i16; 3]>>,
     /// Each actor's display trio as the previous pass's draw stored it - the
     /// anchor the value readout projects a landed hit's numeral from
     /// (`World::battle_readout_trio`). Retail's readout `FUN_801DF6B8` runs
@@ -1989,7 +1996,7 @@ pub struct BattleState {
     /// on, dealt on the module pass that made them
     /// (`World::deal_cast_ribbon_rands`): the draw replays each ribbon from
     /// its word. `None` while no pass has dealt the ring.
-    pub cast_ribbon_seeds: Option<[u32; 16]>,
+    pub cast_ribbon_seeds: Option<[u32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS]>,
     /// The packets [`Self::cast_ribbons`]' calls built on that pass, one
     /// quad list per point: retail builds each ribbon's packets inside the
     /// call, through the GTE view and off the point the pass holds then, and
@@ -2004,7 +2011,7 @@ pub struct BattleState {
     /// projection `FUN_800195A8` returned on the pass that built it
     /// (`jal 0x8003D2C4` at `0x801E20D8` / `0x801E2278`), so the packets sort
     /// at the building view's depth, not at the drawn camera's.
-    pub cast_ribbon_links: [f32; 16],
+    pub cast_ribbon_links: [f32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
     /// This pass's streak ribbons from a landed move projectile: on every
     /// pass a phase-`3` homing slot's counter runs, `FUN_801E09F8` calls
     /// `FUN_801E1D98(&ctx[+0x1144 + slot * 8], record[+0x0B])` once per
@@ -2016,12 +2023,12 @@ pub struct BattleState {
     /// The `rand()` word each of [`Self::flight_ribbons`] starts from, dealt
     /// on the pass that made them (`World::deal_flight_ribbon_rands_from`), as
     /// [`Self::cast_ribbon_seeds`] is for a module arm's ring.
-    pub flight_ribbon_seeds: Option<[u32; 16]>,
+    pub flight_ribbon_seeds: Option<[u32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS]>,
     /// The packets [`Self::flight_ribbons`]' calls built, as
     /// [`Self::cast_ribbon_quads`] is for a module arm's ring.
     pub flight_ribbon_quads: Option<Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>>,
     /// [`Self::cast_ribbon_links`] for [`Self::flight_ribbon_quads`].
-    pub flight_ribbon_links: [f32; 16],
+    pub flight_ribbon_links: [f32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
     /// The packets this pass's move-FX streak emitter built
     /// (`FUN_801E09F8` phase 1: one afterimage, or four chained ribbons, on
     /// the game's stream), dealt by `World::deal_move_fx_streak` and drawn as
@@ -2748,6 +2755,7 @@ impl BattleState {
             anim_slice_roots: Vec::new(),
             anim_slice_skipped: Vec::new(),
             node_yaw_hold: Vec::new(),
+            node_place_hold: Vec::new(),
             readout_trios: Vec::new(),
             record_status: Vec::new(),
             record_alive: Vec::new(),
@@ -2809,11 +2817,11 @@ impl BattleState {
             cast_ribbons: None,
             cast_ribbon_seeds: None,
             cast_ribbon_quads: None,
-            cast_ribbon_links: [0.0; 16],
+            cast_ribbon_links: [0.0; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             flight_ribbons: None,
             flight_ribbon_seeds: None,
             flight_ribbon_quads: None,
-            flight_ribbon_links: [0.0; 16],
+            flight_ribbon_links: [0.0; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             move_fx_streak_quads: None,
             move_fx_streak_link: 0.0,
             burn_emit_accum: 0,

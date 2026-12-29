@@ -544,10 +544,13 @@ impl World {
             }
             // This slice's tail copies the seat's heading into its node
             // (`0x80048084..0x800480A0`), which the skip above jumps.
-            if only.is_none()
-                && let Some(h) = self.battle.node_yaw_hold.get_mut(i)
-            {
-                *h = None;
+            if only.is_none() {
+                if let Some(h) = self.battle.node_yaw_hold.get_mut(i) {
+                    *h = None;
+                }
+                if let Some(h) = self.battle.node_place_hold.get_mut(i) {
+                    *h = None;
+                }
             }
             // Hit-reaction chaining first: a finished reaction clip takes the
             // natural-end path and the next commit's reaction arms - the
@@ -1420,6 +1423,61 @@ impl World {
             }
             self.battle.node_yaw_hold[k].get_or_insert(old);
         }
+    }
+
+    /// The place and heading of every seat whose node tick is skipped
+    /// ([`Self::battle_node_tick_skipped`]), for
+    /// [`Self::hold_moved_black_nodes`] behind a cast module's seat writes.
+    pub(in crate::world) fn black_node_roots(&self) -> Vec<(usize, [i16; 3], u16)> {
+        if !self.toggles.battle_sm_frame_cadence {
+            return Vec::new();
+        }
+        (0..self.actors.len().min(8))
+            .filter(|&i| self.actors[i].active && self.battle_node_tick_skipped(i))
+            .map(|i| {
+                let a = &self.actors[i];
+                let m = &a.move_state;
+                (i, [m.world_x, m.world_y, m.world_z], a.battle.facing_angle)
+            })
+            .collect()
+    }
+
+    /// Leave the draw nodes of `before`'s seats where they stood. A cast
+    /// module writes the live trios `+0x34` / `+0x44` alone, and the copy
+    /// into the node is the seat's own tick, which a zero colour word skips:
+    /// a victim that faded out under the cast stays where the module stood it
+    /// when the module puts its seat back. RAM behind Barra's arm `0xF` holds
+    /// a felled Zeto's node at `(0, 0, -170)`, yaw `0`, for the rest of the
+    /// battle, his seat at `(-548, 0, 249)`, yaw `2260`.
+    // PORT: FUN_80047430 (`0x800474D4..0x800474E0` over `0x80048064..0x800480A0`, the trio copies a black seat misses)
+    pub(in crate::world) fn hold_moved_black_nodes(&mut self, before: &[(usize, [i16; 3], u16)]) {
+        let n = self.actors.len();
+        for &(i, place, yaw) in before {
+            let a = &self.actors[i];
+            let m = &a.move_state;
+            if [m.world_x, m.world_y, m.world_z] != place {
+                self.battle.node_place_hold.resize(n, None);
+                self.battle.node_place_hold[i].get_or_insert(place);
+            }
+            if self.actors[i].battle.facing_angle != yaw {
+                self.battle.node_yaw_hold.resize(n, None);
+                self.battle.node_yaw_hold[i].get_or_insert(yaw);
+            }
+        }
+    }
+
+    /// The place seat `slot`'s body draws at: its node's copy
+    /// ([`BattleState::node_place_hold`]), else the seat's own.
+    pub fn battle_node_place(&self, slot: usize) -> Option<[i16; 3]> {
+        let m = &self.actors.get(slot)?.move_state;
+        Some(
+            self.battle
+                .node_place_hold
+                .get(slot)
+                .copied()
+                .flatten()
+                .unwrap_or([m.world_x, m.world_y, m.world_z]),
+        )
     }
 
     /// The heading seat `slot`'s body draws under: its node's copy

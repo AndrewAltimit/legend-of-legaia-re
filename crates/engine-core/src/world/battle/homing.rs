@@ -325,7 +325,7 @@ impl World {
         let count = |list: &[u8]| list.iter().filter(|&&b| b == 0xFF).count();
         let (trails, bolts) = (count(&raw[0x12..0x16]), count(&raw[0x16..0x1A]));
         let mut ring = legaia_engine_cast::cast_module_camera::CastRibbonRing {
-            points: [[0; 3]; 16],
+            points: [[0; 3]; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             trail_id: raw[0x0B],
             count: 0,
         };
@@ -704,6 +704,42 @@ mod tests {
         assert_eq!(routed.len(), spawns);
         assert!(routed.iter().all(|r| r.table_staged.is_some()));
         assert!(held.battle.draw_spawns.is_empty());
+    }
+
+    /// Thunder Burst's record: four `0xFF` bytes in the flight list and four
+    /// in the landing list. Two slots landing on one pass make eight calls
+    /// each beside the four of a slot already down, and every one is dealt.
+    #[test]
+    fn two_slots_landing_on_one_pass_deal_every_bolt() {
+        let mut world = world_with_a_landing_flight(0);
+        let mut buf = vec![0u8; MOVE_POWER_TABLE_FILE_OFFSET + 44 * MOVE_POWER_RECORD_STRIDE + 64];
+        let rec = MOVE_POWER_TABLE_FILE_OFFSET + MOVE_POWER_RECORD_STRIDE;
+        buf[MOVE_ID_INDEX_MAP_FILE_OFFSET + 4] = 1;
+        buf[rec] = 1;
+        buf[rec + 0x07] = 1;
+        buf[rec + 0x08] = 0x30;
+        buf[rec + 0x12..rec + 0x1A].fill(0xFF);
+        world.tables.move_power = Some(
+            legaia_engine_battle::move_power::MovePowerCatalog::from_overlay_0898(&buf)
+                .expect("synthetic catalog parses"),
+        );
+        let seat = Some([0, 0, 0]);
+        world
+            .casting
+            .homing
+            .seed(Some(1), (0, 0, 0), &[seat, seat, seat, None], |i| {
+                i as u8 + 1
+            });
+        for (i, slot) in world.casting.homing.slots.iter_mut().enumerate().take(3) {
+            world.actors[i].active = true;
+            slot.phase = if i == 0 { 3 } else { 2 };
+            slot.counter = 0x40;
+        }
+        world.tick_homing_slots_pass(4, 0);
+        assert_eq!(world.battle.flight_ribbons.map(|r| r.count), Some(20));
+        let quads = world.battle.flight_ribbon_quads.as_ref().expect("dealt");
+        assert_eq!(quads.len(), 20);
+        assert!(quads.iter().all(|q| !q.is_empty()));
     }
 
     #[test]

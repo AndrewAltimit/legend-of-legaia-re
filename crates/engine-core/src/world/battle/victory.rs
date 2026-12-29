@@ -150,6 +150,7 @@ impl World {
             window_opened: false,
             stream_landed_at: load - stream,
             stream_cleared: false,
+            signal_step: self.battle.pass_step().max(1),
             rest_after_pick: victory_rest_window(seeking),
             reward_wait: 0,
             // A flee's exit waits out the teardown staging's read; the
@@ -435,7 +436,7 @@ impl World {
                 // archive lands and the request drops, for the next pass's
                 // head to read (`VictorySequence::stream_cleared`).
                 if pass || frames_left <= 1 {
-                    seq.land_stream(frames_left.saturating_sub(1));
+                    seq.land_stream(frames_left.saturating_sub(1), self.battle.pass_step());
                 }
                 // `FUN_801D5854(seat, 8)` every load frame (`0x8004EE0C..`).
                 self.victory_frame_pose(

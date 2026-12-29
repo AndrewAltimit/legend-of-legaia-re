@@ -236,7 +236,11 @@ pub fn thunder_needle_camera(
             st.module_words[0] = w;
             if w <= THUNDER_NEEDLE_RING_SPAN {
                 arm.ribbons = Some(CastRibbonRing {
-                    points: thunder_needle_ring(seats.caster.x, seats.caster.z, w),
+                    points: super::capture::ribbon_points(&thunder_needle_ring(
+                        seats.caster.x,
+                        seats.caster.z,
+                        w,
+                    )),
                     trail_id: THUNDER_NEEDLE_RING_TRAIL,
                     count: THUNDER_NEEDLE_RING_STREAKS as u8,
                 });

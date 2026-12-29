@@ -49,6 +49,24 @@ pub struct ModulePresentation {
     pub word_in: Option<(u32, i32)>,
 }
 
+impl ModulePresentation {
+    /// The hook's state as a cast begins behind this one. The colour-wash
+    /// block is battle-context storage that no cast start clears, so the next
+    /// module opens on the scroll and rate the last one left: a second Big
+    /// Wave (PROT 0946), which stores no scroll, runs its sky bands on from
+    /// where the first's stopped. The alpha is `0` between casts, stored by
+    /// each module's own way out.
+    pub fn for_next_cast(&self) -> Self {
+        Self {
+            wash: legaia_render_kernels::cast_colour_wash::CastColourWash {
+                alpha: 0,
+                ..self.wash
+            },
+            ..Self::default()
+        }
+    }
+}
+
 impl CastFxState {
     /// Park a part a module seated outside its tick body (a stager arm's
     /// seat) in handle slot `slot`, as a tick-body `PartStore` would, so the

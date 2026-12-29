@@ -460,8 +460,8 @@ impl World {
         }
         // This is where retail's installer runs (`FUN_801F19EC` in the
         // stager, `0x801F7B2C`): the node is new, its clip at the top, the
-        // rate `2`. The port's early seat has been idling hidden since the
-        // stager armed, and a wrap there has already decayed its rate.
+        // rate `2`. The port's early seat stood hidden up to here
+        // (`World::seat_summon_actor`).
         if let Some(a) = self
             .casting
             .summon_actor_slot
@@ -471,6 +471,18 @@ impl World {
                 legaia_engine_battle_vm::battle_anim_rate::AnimRate(SUMMON_SEAT_ANIM_RATE);
             if let Some(p) = a.battle_animation.as_mut() {
                 p.rewind();
+            }
+            // The new node's `+0x74` holds no pass's word yet, so the
+            // zero-colour skip (`0x800474D4..0x800474E0`) lets its first tick
+            // through.
+            a.battle_node_colour_zero = Some(false);
+        }
+        if let Some(c) = self.casting.summon_actor_slot.map(usize::from) {
+            if let Some(h) = self.battle.node_yaw_hold.get_mut(c) {
+                *h = None;
+            }
+            if let Some(h) = self.battle.node_place_hold.get_mut(c) {
+                *h = None;
             }
         }
     }

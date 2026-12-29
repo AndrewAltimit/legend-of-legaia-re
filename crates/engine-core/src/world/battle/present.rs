@@ -415,6 +415,7 @@ impl World {
         bp.cur.pose = Some(pose);
         bp.cur.roots.clear();
         let hold = &self.battle.node_yaw_hold;
+        let place = &self.battle.node_place_hold;
         bp.cur
             .roots
             .extend(self.actors.iter().enumerate().map(|(i, a)| {
@@ -424,10 +425,16 @@ impl World {
                         .copied()
                         .flatten()
                         .unwrap_or(a.battle.facing_angle);
+                    let m = &a.move_state;
+                    let [x, y, z] = place
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .unwrap_or([m.world_x, m.world_y, m.world_z]);
                     [
-                        f32::from(a.move_state.world_x),
-                        f32::from(a.move_state.world_y),
-                        f32::from(a.move_state.world_z),
+                        f32::from(x),
+                        f32::from(y),
+                        f32::from(z),
                         f32::from(yaw & 0xFFF),
                     ]
                 })
@@ -627,12 +634,7 @@ impl World {
     /// phase as [`Self::battle_draw_pose`]; the live root otherwise (the
     /// facing masked to `0..4096`). `None` past the actor table.
     pub fn battle_draw_root(&self, slot: usize) -> Option<([f32; 3], f32)> {
-        let a = self.actors.get(slot)?;
-        let mut pos = [
-            f32::from(a.move_state.world_x),
-            f32::from(a.move_state.world_y),
-            f32::from(a.move_state.world_z),
-        ];
+        let mut pos = self.battle_node_place(slot)?.map(f32::from);
         let mut facing = f32::from(self.battle_node_yaw(slot)? & 0xFFF);
         if let (Some(lag), Some(d)) = (
             self.battle_present.lag(),
@@ -1079,10 +1081,8 @@ impl World {
     pub fn battle_draw_root_i16(&self, slot: usize) -> Option<([i16; 2], u16)> {
         let a = self.actors.get(slot)?;
         if self.battle_present.lag().is_none() {
-            return Some((
-                [a.move_state.world_x, a.move_state.world_z],
-                a.battle.facing_angle,
-            ));
+            let [x, _, z] = self.battle_node_place(slot)?;
+            return Some(([x, z], a.battle.facing_angle));
         }
         let (p, f) = self.battle_draw_root(slot)?;
         Some((
@@ -1654,7 +1654,7 @@ mod tests {
     #[test]
     fn ribbon_points_step_with_the_camera() {
         let ring = |x: i16, count: u8| legaia_engine_cast::cast_module_camera::CastRibbonRing {
-            points: [[x, -192, 0]; 16],
+            points: [[x, -192, 0]; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             trail_id: 5,
             count,
         };

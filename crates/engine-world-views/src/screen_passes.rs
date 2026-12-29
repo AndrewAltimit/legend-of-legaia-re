@@ -1008,7 +1008,7 @@ mod tests {
         ring.trail_id = 5;
         ring.count = 1;
         world.battle.cast_ribbons = Some(ring);
-        world.battle.cast_ribbon_seeds = Some([0x1234_5678; 16]);
+        world.battle.cast_ribbon_seeds = Some([0x1234_5678; 32]);
         world.battle.cast_ribbon_quads = Some(vec![vec![built]]);
         let prims = cast_ribbon_prims(&world, &glam::Mat4::IDENTITY, 7);
         assert_eq!(prims.len(), 1);
@@ -1041,7 +1041,7 @@ mod tests {
         ring.trail_id = 0xC;
         ring.count = 1;
         world.battle.cast_ribbons = Some(ring);
-        world.battle.cast_ribbon_seeds = Some([1; 16]);
+        world.battle.cast_ribbon_seeds = Some([1; 32]);
         world.battle.cast_ribbon_quads = Some(vec![vec![built]]);
         world.battle.cast_ribbon_links[0] = 5470.0;
         let prims = cast_ribbon_prims(&world, &glam::Mat4::IDENTITY, 7);

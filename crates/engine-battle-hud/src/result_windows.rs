@@ -386,6 +386,7 @@ mod tests {
             window_opened: true,
             stream_landed_at: 0,
             stream_cleared: false,
+            signal_step: 2,
             rest_after_pick: 0,
             reward_wait: 0,
             teardown_load: None,

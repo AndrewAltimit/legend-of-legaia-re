@@ -386,7 +386,9 @@ impl World {
         self.casting.module_solo_commit = false;
         self.casting.module_pass_party = (self.battle_ctx.active_actor >= self.party.party_count)
             .then(|| self.standing_party_seats());
+        let black = self.black_node_roots();
         let run = self.run_cast_module_code(spell_id, arm);
+        self.hold_moved_black_nodes(&black);
         // The body's own placements step before the pass's later stores into
         // them ([`Self::seat_run_module_placements`]).
         self.seat_run_module_placements();
