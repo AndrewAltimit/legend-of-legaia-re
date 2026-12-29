@@ -729,10 +729,14 @@ the player walks. They draw twice over the finished frame, faint through
 everything and solid where nothing is in front, in the scene's log-depth
 space. Their colours are the painter's.
 
-**Edits** re-export the pack a moment after the last one (debounced) and post
-the bytes to the frame, which hot-reloads them (`reload_expansion`): the pack
+**Edits** re-export the pack once the editing pauses for 120 ms (`RELOAD_MS`)
+and post the bytes to the frame, which hot-reloads them. The new version is
+staged beside the one on screen (`stage_expansion_reload`), prepared in slices
+(`step_expansion_reload`) while the old picture goes on drawing, and swapped in
+at the end (`commit_expansion_reload`): the pack
 activates again and the map is re-entered with the player where they stood,
-the follow camera's framing kept and no place-name banner. A reload is not an
+the follow camera's framing kept and no place-name banner. A slice is 40 ms
+while the picture stands still and 8 ms while the pointer turns or drags it. A reload is not an
 arrival, so the picture does not come up out of black: the MAN installer's
 entry fade pair and its pad hold (`World::seat_map_install_tail`, retail's
 `FUN_8003ADAC`) are taken back on the re-entry
@@ -842,9 +846,10 @@ that cost more than a display frame is followed by up to three idle ones (the
 sim clock is wall time, so the world keeps its speed). While the pointer drags
 or the wheel turns in the frame, a frame that fits a display frame is followed
 by the next one. The canvas draws at the size the frame shows rather than the
-play page's 960 x 720. A rebuild waits for a pause in the editing that grows
-with the last rebuild of the same map (450 ms at least, 1.5 s at most), and
-with **Auto** cleared only **Reload** rebuilds.
+play page's 960 x 720. With **Auto** cleared only **Reload** rebuilds. The
+palette's thumbnails share the thread and the GPU with the preview, so they are
+drawn when no build is running, and their pixels are fetched after a fence
+rather than waited for.
 
 **Opening a map.** A change of map is sent at once and built in slices of
 about 30 ms (`expansionMapSlices` in `play-app.js`, `envMeshSlices` in
@@ -909,8 +914,8 @@ the workbench (`xw-transform` with each object's new world pose, `xw-sculpt`
 with the shape, `xw-paint` with the tiles), which writes the map definition
 the painter edits, one page-history step a drag (`ctx.commit` before and
 after it), so the edit shows in the painter, its forms and the TOML at
-once and `Ctrl+Z` takes it back from either view. The rebuild takes seconds on a big
-map, so the frame draws a **proxy** until it lands: the objects' boxes at
+once and `Ctrl+Z` takes it back from either view. The rebuild takes about a
+second on a big map, so the frame draws a **proxy** until it lands: the objects' boxes at
 their new poses (the start pose faint), the sculpted ground as a patch at
 its new heights - the stroke run over the frame's copy of the heightfield
 (`play-view-editor-gizmos.js` repeats the format's stroke kernels for this
@@ -963,9 +968,10 @@ its top half - 1152 draws. The sample pack's atrium (29 x 13) is the small case.
 
 The ranges are the same steps on an idle and a busy machine. Every
 workbench-side step stays a few frames long, so painting a big map stays
-live. The **rebuild** of a big decorated map blocks the page while it runs -
-hence the delay that grows with the last rebuild and the **Auto** switch. The
-largest part of it was the scene build's cross-draw coplanar pass
+live. The hot reload rows are the whole build in one call; the page runs an
+edit's rebuild [in slices](#the-3d-preview) and
+[keeps what the edit left alone](#play-here). The
+largest part of a whole build is the scene build's cross-draw coplanar pass
 ([`renderer.md`](../subsystems/renderer.md#coplanar-surfaces-retails-ordering-model-the-ports-depth-policy)):
 94 006 planes, each bucketed under 81 keys of a normal-and-distance
 straddle. Walked bucket by bucket it sorted 7.6 million entries and met the
@@ -1037,16 +1043,31 @@ The opened tab is `play.html?expansion=1&lib=<id>&map=<id>`: the bundle went
 into the pack library first (below). With **Live** ticked every edit goes to
 the open play tab as it is made.
 
-**What a rebuild keeps.** A rebuild runs the whole map entry, and the passes
-that cost most take what the last two builds made when their input is the same
-(`MeshMemo`, `crates/engine-scene/src/mesh_memo.rs`). Every key is the content
+**What a rebuild keeps.** A rebuild runs the whole map entry, and each pass
+takes what an earlier build made when its input is the same (`MeshMemo`,
+`crates/engine-scene/src/mesh_memo.rs`). Every key is the content
 the result is made from, so a kept result equals a fresh one:
 
 | Kept | Key |
 |---|---|
 | A terrain tile's mesh | The corner heights, paints and blend palettes it reads |
 | A mesh's uploaded arrays, occluder triangles, fog split and lamp samples | Its bytes, and the VRAM texels and palettes it samples |
+| The terrain surface | The heights and paints; an edit computes the samples within reach of what changed |
+| A sculpt stroke's effect | The samples within the stroke's reach; the others keep their height |
+| A tile's baked decorations | The meshes baked into it, their poses and the ground under them |
+| A mesh's resting shape | The mesh, its turn and its scale |
 | The pairs of the coplanar pass | The draws; the search runs again only for planes near a draw that changed |
+| A pack file's compressed bytes in the exported bundle | The file's bytes |
+
+A painted tile can change more than itself: scatter is drawn from one random
+sequence over the brush's tiles, so a tile that joins or leaves the brush moves
+the pieces after it, and their cell meshes are baked again. On Thornwood one
+repainted tile changes 114 of 424 draws this way.
+
+`play_expansion_live::tests::a_run_of_staged_edits_builds_what_a_fresh_page_builds`
+(disc-gated) runs random paints, strokes and undos on four maps and compares
+each result - the uploaded arrays, the overlay, the collision grid and the
+frame cost table - with a fresh process that opens the edited pack.
 
 A moved prop, NPC, spawn or lamp does not rebuild. An animated prop's model is
 composed by the engine each frame, so its move goes to the engine's placement
@@ -1057,21 +1078,38 @@ machine (the `--fast` bundle; medians of three runs):
 
 | Step, to the picture showing it | Thornwood | Village | Grotto | Beach |
 |---|---|---|---|---|
-| Open from another map | 6.3 s | 3.2 s | 3.6 s | 3.2 s |
-| Longest single stretch the opening holds the page | 0.4 s | 0.3 s | 0.3 s | 0.2 s |
-| Drop a dragged prop | 0.2 s | 0.3 s | 0.3 s | 0.2 s |
-| Repaint a tile | 2.8 s | 2.2 s | 2.4 s | 1.9 s |
-| Display gap while orbiting | 26 ms | 31 ms | 46 ms | 22 ms |
+| Open from another map | 4.3 s | 2.5 s | 1.6 s | 2.0 s |
+| Longest single stretch the opening holds the page | 0.19 s | 0.17 s | 0.13 s | 0.13 s |
+| Repaint a tile | 0.9 s | 1.0 s | 0.7 s | 0.8 s |
+| Undo the repaint | 0.9 s | 0.9 s | 0.7 s | 0.8 s |
+| Sculpt a stroke | 0.9 s | 0.7 s | 0.6 s | 0.8 s |
+| Longest single stretch an edit holds the page | 0.08 s | 0.07 s | 0.07 s | 0.08 s |
+| Display gap while orbiting | 50 ms | 39 ms | 33 ms | 38 ms |
+
+Beach is measured with `geometry = "keep"` over `town01`. The preview's script
+takes 10 to 17 ms of an orbiting frame, and the preview draws every other
+refresh once a frame costs more than 16 ms, so the gap follows how busy the
+machine's GPU is.
 
 **What a frame draws.** The standing placements' blended prims share one vertex
 buffer (`webgl-tmd-blend-pool.js`) and one sorted index list, so the frame draws
 them in runs of one blend mode instead of one call for each prim and placement.
-PSX rasterisation keeps the separate draws.
+PSX rasterisation keeps the separate draws. The order is a function of the
+camera, the placements and the shadows between them, so while none of them
+moves the frame draws from the list already on the GPU. Placements wholly off
+the screen are left out of the sort.
+
+**What the painter draws.** The tiles are a layer of their own, and a tile is
+painted again only when its character, tier, walls, void or slope changed
+(`tileLayer` in `expansion-workbench-map.js`), so a brush stroke costs its own
+tiles on a map of any size.
 
 [`workbench-work-web.mjs`](../../scripts/ci/workbench-work-web.mjs) holds this
-by counts on Thornwood: draw calls and bytes a frame, meshes sent for one
-repainted tile, rebuilds for moved props, slices a map opens in. It needs the disc and a built bundle,
-and is a gate of `full-gate.py`.
+by counts on Thornwood: draw calls and bytes a frame, index bytes sent under a
+still camera, meshes sent and painter fills for one repainted tile, the slices
+a map opens and an edit rebuilds in, rebuilds for moved props, and pictures the
+page reads back while it waits. It needs the disc and a built bundle, and is a
+gate of `full-gate.py`.
 
 ### Native hot reload
 

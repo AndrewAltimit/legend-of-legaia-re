@@ -10,8 +10,9 @@
  * top (js/play-view-editor-overlay.js).
  *
  * After an edit (debounced) the working pack is exported again and posted to
- * the frame, which hot-reloads it (`LegaiaRuntime::reload_expansion`: the
- * same activation, the map re-entered with the player where they stood).
+ * the frame, which prepares it in slices beside the running one and then swaps
+ * it in (`LegaiaRuntime::stage_expansion_reload` and `commit_`: the same
+ * activation, the map re-entered with the player where they stood).
  * What is not an edit stays a message and rebuilds nothing: the selection,
  * the overlay layers, the camera, a cutscene's path. An edit that only
  * moved or turned props and NPCs is sent as moves (`xw-move`) and rebuilds

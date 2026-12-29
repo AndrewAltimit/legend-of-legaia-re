@@ -203,8 +203,8 @@ pub fn build_for_scene(
 
 /// What [`build_for_scene`] builds, as a source to build it from later
 /// ([`legaia_render_kernels::fog_volume::FogVolume::set_ground_source`]). It
-/// takes this load's inputs now - the draws, which meshes this VRAM lets count
-/// as surfaces, the floor tables - so a later build makes the field this load
+/// takes this load's inputs now - the draws, their meshes and the VRAM that
+/// decides which prims count as surfaces, the floor tables - so a later build makes the field this load
 /// would have made, whatever the scripts have moved since. `None` for a
 /// world-map scene.
 pub fn source_for_scene(
