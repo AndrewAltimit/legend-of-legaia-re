@@ -478,12 +478,11 @@ Grade `disassembly` for the routines, `capture` (runner) for the cycles.
 ## Film scores
 
 On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half. On the
-port's own pace no set of films drifts more with it than with the default price. On one build, over
-all `823` films, the mean drift is `1.173` vsyncs against `1.561`, and `362` films keep time throughout against
+port's own pace no set of films drifts more with it than with the default price: over all `823`
+films the mean drift is `1.049` vsyncs against `1.159`, and `362` films keep time throughout against
 `339` ([pace on the film sets](frame-cost-case-notes.md#pace-on-the-film-sets)).
 
-It stays opt-in for two reasons. `38` films drift more with it, and the cause of the ones under a
-shout is not traced. The battle-end gate also reads [rows under its
+It stays opt-in for two reasons. `21` films drift more with it. The battle-end gate also reads [rows under its
 baseline](frame-cost-case-notes.md#battle-end-films). The image scores are in the [case
 notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames stand
 on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
