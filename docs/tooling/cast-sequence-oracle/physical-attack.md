@@ -144,8 +144,8 @@ physical film](camera.md#what-a-physical-films-gate-stands-on).
   `BattleCamera::seat_attack_counters`). Tail Fire's dolly frames off the accumulator, which the
   replay carries at `72` where the state holds `64`.
 - **Target bytes.** The release at the gate also aims every seat but the acting one at the target
-  its RAM holds (`+0x1DD`, `LEGAIA_BATTLE_SEAT_TARGETS`, a physical film only: an injected cast
-  acts from another seat). The replay reaches the gate on the acting seat's round alone, and a
+  its RAM holds (`+0x1DD`, `LEGAIA_BATTLE_SEAT_TARGETS`). A spell film takes them from the RAM
+  image at its cast begin, where the recording has one, and lands them on that pass. The replay reaches the gate on the acting seat's round alone, and a
   bystander's target is the far end of its root-motion range poll (`jal 0x8004E2F0` at
   `0x80047D50`): a positive clip speed steps the live pair only while the poll reads out of reach.
   A struck monster keeps the target its own last action aimed at, which the commit that strikes

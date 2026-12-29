@@ -95,6 +95,11 @@ impl PlayWindowApp {
                     self.session.host.world.set_encounter_step_counter(n);
                     log::info!("capture: seated the encounter step counter {n}");
                 }
+                // ... and its live fog sheets (`LEGAIA_SEAT_RETURN_FOG_LIVE`):
+                // only the field's render walk writes the count.
+                if let Some(n) = sc.seat_return_fog_live.take() {
+                    self.session.host.world.fog.live = n as _;
+                }
             } else if sc.seat_return_part_vm_armed.get()
                 && mode == legaia_engine_mode::mode::SceneMode::Field
                 && let Some(mut parts) = sc.seat_return_part_vm.take()
@@ -970,6 +975,16 @@ impl PlayWindowApp {
             && self.cast_film_begun()
         {
             self.session.host.world.battle.burn_emit_accum = acc;
+            // ... with the colour-wash block the turns before the cast left in
+            // the battle context (`LEGAIA_SEAT_CAST_WASH=<offset>:<value>,..`).
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_CAST_WASH") {
+                let wash = &mut self.session.host.world.casting.module_pres.wash;
+                for (field, value) in v.split(',').filter_map(|e| e.split_once(':')) {
+                    if let (Ok(field), Ok(value)) = (field.trim().parse(), value.trim().parse()) {
+                        wash.store(field, value);
+                    }
+                }
+            }
             if let Some(sc) = self.screenshot.as_mut() {
                 sc.battle_burn_accum = None;
             }
@@ -2020,6 +2035,18 @@ impl PlayWindowApp {
                     world.seat_battle_body_pairs(&pairs);
                 } else {
                     world.seat_battle_body_pairs_ahead_of_draw(&pairs);
+                }
+            }
+            // A spell film's target bytes as the image at its cast begin holds
+            // them (`LEGAIA_BATTLE_SEAT_TARGETS`), the far end of a struck
+            // body's root-motion range poll (`jal 0x8004E2F0` at
+            // `0x80047D50`). A gate film's land with its ground instead
+            // (`release_battle_drive_at_gate`). A harness seat.
+            if seat_now && !on_gate {
+                for &(slot, target) in &sc.battle_seat_targets {
+                    if let Some(a) = world.actors.get_mut(usize::from(slot)) {
+                        a.battle.active_target = target;
+                    }
                 }
             }
             // ... and the passes behind the gate in the after-image history

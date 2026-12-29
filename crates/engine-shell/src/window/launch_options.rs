@@ -1019,6 +1019,11 @@ pub struct ScreenshotConfig {
     /// counter `_DAT_8007B5FC` out of its RAM, seated on the replay's first
     /// battle frame. A harness seat.
     pub seat_return_step_counter: std::cell::Cell<Option<i32>>,
+    /// `LEGAIA_SEAT_RETURN_FOG_LIVE=n`: a battle state's live fog sheet count
+    /// `_DAT_8007BCA8` out of its RAM, seated beside the step counter. The
+    /// first pass back in the field compares the count the last field pass
+    /// left. A harness seat.
+    pub seat_return_fog_live: std::cell::Cell<Option<u32>>,
     /// Whether the run has been in a battle since start, which arms
     /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
     /// the return.
@@ -2386,6 +2391,11 @@ impl ScreenshotConfig {
                 })
                 .unwrap_or_default(),
             seat_return_part_vm_armed: std::cell::Cell::new(false),
+            seat_return_fog_live: std::cell::Cell::new(
+                std::env::var("LEGAIA_SEAT_RETURN_FOG_LIVE")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok()),
+            ),
             seat_return_step_counter: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_RETURN_STEP_COUNTER")
                     .ok()

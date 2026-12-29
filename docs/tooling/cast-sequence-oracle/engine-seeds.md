@@ -258,6 +258,24 @@ The turns played before the cast can also raise or cure an ailment. Each living 
 (`bars_with_status`). In `tunnelb_approach_m024_07_death_m024` the Mush Mush curse Vahn, and a cursed
 seat's idle advances at half rate (`FUN_80047430`, `andi 0x1000`).
 
+Three more seats come from what the turns before the cast left:
+
+- **A fallen member.** A party seat with HP `0` at the cast begin stands at `0` on the engine's side
+  (`retail_cast_hp`).
+- **A shield raised after the state.** Cort's Mystic Shield can go up between the state and the cast.
+  `raised_shield_seat` reads the raise off the image and lands the shield and its texture page,
+  rolled on by the passes since.
+- **The colour wash.** A cast clears neither the scroll `ctx[+0x32A]` nor the rest of the wash block,
+  so the second cast of a fight that uses the wash starts on the scroll the first one left. The
+  image's block lands with the puff accumulator (`LEGAIA_SEAT_CAST_WASH`).
+
+The members' MP comes off the same image, the caster's aside. The recorder tops the MP up, and the
+readout back in the field shows what the battle handed over.
+
+A film that runs on to the field also takes the number of live fog sheets `_DAT_8007BCA8` from the
+state (`LEGAIA_SEAT_RETURN_FOG_LIVE`). Only the field's render walk writes the word, and the first
+pass back in the field compares it with the cap before it accepts a sheet.
+
 A `--monster-hp` write lands as the recording opens. A monster it lowers keeps the state's HP until
 that pass (`LEGAIA_SEAT_CAST_MONSTER_HP`), because a rule can read the drop: Cort's Mystic Shield
 breaks, and sounds its cue, on the pass that finds his HP at half its maximum or under.

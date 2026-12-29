@@ -92,7 +92,9 @@ Inside the window the wait is absorbed in three places:
    report's `live shift`) is how far whatever ran through the wait (a fade or a rise spawned before
    it) stands ahead in the engine afterwards, while what the next arms spawn runs on their own clock.
    Each module segment past the wait is paired on the one of two clocks that its scene pairs score
-   higher on: the arm clock (shift `0`) or the wait-through clock (shift `-live shift`). No
+   higher on, by the share of exact pixels: the arm clock (shift `0`) or the wait-through clock
+   (shift `-live shift`). The tolerant share is not used for this choice, because in a white or
+   evenly coloured passage it scores a pass too early or too late as high as the right one. No
    other shift is tried, because a free search would also fit one-tick offsets that have nothing to
    do with the wait.
 

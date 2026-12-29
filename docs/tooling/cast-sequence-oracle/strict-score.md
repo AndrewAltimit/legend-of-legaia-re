@@ -112,7 +112,7 @@ and every fight that a rule shared by many was read from. `--sets SET,..` films 
 `scripts/ci/film-sets/` the same way, so `--gate --sets strike` is the run to make after a change
 to a battle body, a reaction or a spark. A film with a baseline row is held to it, and one without
 is scored. The baseline also holds the sets the gate leaves out: `seru-level`, `monster-reaction`,
-`monster-death`, `enemy-gaps` and the rest of `strike`. The gate prints how many of its films it did
+`monster-death`, `enemy-gaps`, `enemy-seats` and the rest of `strike`. The gate prints how many of its films it did
 not run.
 
 ## The step agreement table

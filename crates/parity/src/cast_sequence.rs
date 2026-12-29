@@ -1385,7 +1385,10 @@ pub fn compare_with(
             FrameClass::Scene
         }
     };
-    // Each post-wait segment takes the clock its scene pairs score best on:
+    // Each post-wait segment takes the clock its scene pairs score best on,
+    // by the share of pixels equal to the bit: the tolerant share reads a
+    // white swirl a pass late as nearly whole, and one real difference in a
+    // few frames of the segment then moved every other pair off its pass.
     // what a segment shows runs on the module's arm clock (effects the arm
     // spawns) or on the clock that ran through the wait (a fade or a rise
     // spawned before it).
@@ -1400,7 +1403,7 @@ pub fn compare_with(
                 .entry(j.ri)
                 .or_insert_with(|| vec![(0.0, 0); shifts.len()]);
             for (k, s) in sc.iter().enumerate() {
-                v[k].0 += s.within;
+                v[k].0 += s.exact;
                 v[k].1 += 1;
             }
         }

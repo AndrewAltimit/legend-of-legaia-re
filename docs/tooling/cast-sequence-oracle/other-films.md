@@ -94,6 +94,16 @@ keeps its byte). Barra on `battle_tower_swordie_strike` is an example (`--target
 from the strike): retail's `cast_target` is `4`, and the cues are seat 4's death clip (`0x2DB`,
 three `0x14`, `0x0D` over arms `0xE` and `0xF`).
 
+The cast queue that `--cast-queue` writes is the monster's own: `clip, shot, 0xFF`, then the clip
+again in the eighth byte. The clip is the entry index of the cast in that monster's record, so the
+same spell needs other bytes from another monster. The shot is the byte at `0x801F66D8 + id - 0x25`
+of PROT 0898. A state saved in the middle of a cast can hold a shot byte that the cast has already
+rewritten, so take the shot from the table. With a wrong clip the state machine parks on `0x2A`.
+
+A cast some turns after the state needs a RAM image of its begin (`LEGAIA_RAM_AT=0`). The HP, the
+targets and the ailments of every seat have moved by then, and the engine's child reads them from
+the image.
+
 A cast that waits for the pad needs `LEGAIA_PARK` set longer than its wait. Fatal Decision's arm 6
 waits about `1200` vsyncs on an undecided party victim, and the default bound treats that as a
 stalled run.
