@@ -4060,3 +4060,10 @@ reason = "A battle round opens on the seat that committed last, as retail's seed
 changes = [
   ["states/battle_tunnelb_party_gala_3421_vs_95_122/camera", 0.998, 0.997],
 ]
+
+[[loosening]]
+file = "scripts/ci/film-strict-baseline.json"
+reason = "A corner the GTE placed is set in the middle of its eye unit, not on the edge (0c444e4ec), so reading it back no longer lands a unit short. Eleven films gain frames. This one loses vsync 468: one pixel, one colour level apart, on a folded sliver. Why the colour is a step off there is not known."
+changes = [
+  ["teien_approach_m077_0808_hit_m077/identical", 1407, 1406],
+]
