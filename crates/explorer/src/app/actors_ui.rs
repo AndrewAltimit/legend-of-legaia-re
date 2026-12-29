@@ -177,6 +177,18 @@ impl ActorsState {
         }
     }
 
+    /// Open `pick`, its own list beside it.
+    pub(crate) fn go_to(&mut self, pick: Option<Pick>) {
+        self.pick = pick;
+        self.list = None;
+    }
+
+    /// The monster list narrowed to `query`.
+    pub(crate) fn search_monsters(&mut self, query: &str) {
+        self.list = Some(List::Monsters);
+        self.filter = query.to_string();
+    }
+
     /// Show the people of `place` in the list.
     pub(crate) fn show_people(&mut self, lib: &Arc<crate::Library>, place: &'static str) {
         self.list = Some(List::People);
