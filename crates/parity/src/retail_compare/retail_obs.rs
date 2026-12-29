@@ -1414,8 +1414,8 @@ pub(super) const SLOT_TABLE_VA: u32 = 0x801C_6460;
 /// Spawn the positional sound emitters retail holds that the seed's history
 /// never spawned ([`legaia_engine_core::world::World::seat_missing_emitters`]):
 /// a scene beat before the save installed them, which a card load does not
-/// replay. Run for an audio seed only - an emitter draws nothing. Returns the
-/// records seated, for
+/// replay. Run for an audio seed, which hears the emitter, and for a film,
+/// whose stagers' pool guard counts its slot. Returns the records seated, for
 /// [`legaia_engine_core::world::World::retire_seated_emitter_duplicates`].
 pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) -> Vec<usize> {
     session.host.world.seat_missing_emitters(&retail.emitters)

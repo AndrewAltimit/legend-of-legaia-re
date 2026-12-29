@@ -533,6 +533,15 @@ fn actor_pool_top_counts_field_placements() {
     };
     world.terrain.static_window.spawns = vec![spawn; 6];
     assert_eq!(0x8E - i32::from(world.actor_pool_top()), 78);
+    // A gliding camera's mover is one more node, and stays one until the
+    // walk after its death frees it.
+    world.camera.state.glide_frames = 60;
+    assert_eq!(0x8E - i32::from(world.actor_pool_top()), 79);
+    world.camera.state.glide_frames = 0;
+    world.field_vm.dead_mover_slices = 2;
+    assert_eq!(0x8E - i32::from(world.actor_pool_top()), 79);
+    world.field_vm.dead_mover_slices = 0;
+    assert_eq!(0x8E - i32::from(world.actor_pool_top()), 78);
 }
 
 /// A kingdom overworld's field init spawns one CLUT-walk actor per slot-5

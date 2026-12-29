@@ -36,8 +36,9 @@ impl World {
     /// script arcs / attached lights and, in a field scene, the live field-VM
     /// channels (the placements and bound objects, list `2`'s `FUN_8003BC08`
     /// nodes), the running record contexts (the cutscene timeline and its
-    /// helpers, `FUN_8003BC08` nodes of list `0`), the window sweep's static
-    /// objects (list `8`, `0x8007C36C`) and [`FIELD_POOL_SYSTEM_ACTORS`] for
+    /// helpers, `FUN_8003BC08` nodes of list `0`), a gliding camera's mover,
+    /// the window sweep's static objects (list `8`, `0x8007C36C`) and
+    /// [`FIELD_POOL_SYSTEM_ACTORS`] for
     /// the nodes no engine population stands for. Every shipped `0x37` is a
     /// headroom guard at `0x80..=0x87` live and every `0x36` a spin-wait
     /// until the count drops below `0x76..=0x78`, so the guard fires only
@@ -59,6 +60,7 @@ impl World {
                 + self.terrain.clut_walk_actors
                 + usize::from(self.pause_session_active())
                 + usize::from(self.cutscene.timeline.is_some())
+                + usize::from(self.camera_mover_linked())
                 + self.field_vm.helper_contexts.len()
                 + self.terrain.static_window.spawns.len()
         } else {
@@ -71,6 +73,22 @@ impl World {
             + self.script_actors.arcs.len()
             + self.script_actors.lights.len();
         (0x8E - live.min(0x8E) as i32) as i16
+    }
+
+    /// Whether an op-`0x45` glide's mover holds a node of list `0`: from the
+    /// beat that spawns it (`FUN_801DD310`, one `FUN_80020DE0` node on the
+    /// tick word `FUN_801DC0BC`) through its last step, which marks it dead
+    /// (`0x801DD250..0x801DD260`), until the walk that frees a dead node.
+    /// `garmel`'s Zeto line holds one from before vsync `1650` on, the 129th
+    /// live node of the burst at `1695`, where the spark guard then halts
+    /// three sparks of four.
+    ///
+    /// REF: FUN_801DD310, FUN_801DC0BC, FUN_8002519C
+    fn camera_mover_linked(&self) -> bool {
+        self.locomotion.camera_mover_live
+            || self.camera.state.glide_frames > 0
+            || self.field_vm.glide_lands_next_walk
+            || self.field_vm.dead_mover_slices > 0
     }
 
     /// Per-actor move-VM tick - clean port of `FUN_80021DF4` (lines

@@ -289,8 +289,9 @@ A part can also halt itself as soon as it is spawned. Ext op `0x37`
 live. It reads the top of the free stack `_DAT_8007C348` (`0x8E - top` live,
 `0x801D4764`). Every shipped `0x37` uses a limit of `0x80..=0x87`, so the test counts
 the whole pool (placements, script handlers and parts). `garmel`'s cave sparks (record
-`15`, `0x728`, four per spawner pass) start with `2F 37 0082`, so a difference of a few
-nodes decides whether a group stays.
+`15`, `0x728`, four per spawner pass) start with `2F 37 0082`, so one node more or less
+decides how many of a group stay. A gliding camera's mover (`FUN_801DC0BC`, on list `0`)
+and a sound emitter, which draws nothing, each count as one.
 
 The table below counts the actors list by list in captured states (`0x8007C34C`,
 `0x8007C350`, `0x8007C354`, `0x8007C36C`; `0x8007C364` is the player pointer, not a
@@ -304,6 +305,8 @@ and the ambient emitter `FUN_801D6058`. The scene adds to list `0`:
   `0x801D6CA4..0x801D6CD4`);
 - the morph-weight actors `FUN_8002174C` that a script spawns;
 - a `FUN_8003BC08` node for each running record context;
+- the camera mover `FUN_801DC0BC` while an op-`0x45` glide runs, until the walk after
+  its last step frees it;
 - the op-`0x49` subsystem actor `FUN_801F159C` while a pause menu, its session or a
   travel art runs;
 - a travel art's opener program `FUN_801D4A60`.
@@ -331,7 +334,7 @@ The port's count is `World::actor_pool_top`. It adds up:
 - its world actors (the player, the submode driver, the scene actor, the morph-weight
   actors and the opener programs), parts, script arcs and lights;
 - in a field scene, its live field-VM channels, its running record contexts (the
-  cutscene timeline and helpers), the window sweep's spawns, the scene's CLUT-walk
+  cutscene timeline and helpers), a gliding camera's mover, the window sweep's spawns, the scene's CLUT-walk
   actors (`FieldTerrain::clut_walk_actors`, the table's entry count, set by the scene
   load) and the subsystem actor while a pause session runs;
 - a constant `10` for the four other handler nodes and the seven sentinels, less the

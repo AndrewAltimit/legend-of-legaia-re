@@ -676,6 +676,11 @@ impl WalkFilm {
         // `rand()` op lands on is time since the entry, which the seed's
         // settle does not replay.
         if std::env::var_os("LEGAIA_RC_NO_PART_VM").is_none() {
+            // An emitter a beat before the save installed holds one actor
+            // pool slot, which the stagers' headroom guard (`2F 37`) counts:
+            // without `garmel`'s record 4 a fourth of its sheets stands that
+            // retail's guard halts at birth.
+            super::retail_obs::seat_missing_emitters(session, retail);
             session
                 .host
                 .world
