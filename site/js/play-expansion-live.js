@@ -351,7 +351,7 @@
         /* The engine's own draw goes first, from where its definition still
          * has the prop, and says how far the floor rose under it. */
         const rise = own && p.tile ? rt.expansion_move_prop_draw(p.i, p.tile[0], p.tile[1], (p.offset && p.offset[0]) || 0, (p.offset && p.offset[2]) || 0, p.yaw || 0) : undefined;
-        const dy = rise === undefined ? p.dy : rise;
+        const dy = rise == null ? p.dy : rise;
         d.x += dx; d.z += dz; d.baseX += dx; d.baseZ += dz;
         if (dy) { d.y += dy; if (d.baseY !== undefined) d.baseY += dy; }
         if (p.turn) d.rotY -= p.turn * Math.PI / 180;

@@ -861,8 +861,9 @@ export function createPreview3d(env) {
       post({ type: 'xw-camera', mode: P.mode, painter: P.painter });
       syncRun();
       if (m.ok && P.pending) sendPending();
-      // An edit that came while the frame was building.
-      if (m.ok && P.dirty) { if (P.forceFull) flush(); else schedule(); }
+      // An edit that came while the frame was building: after a refused
+      // pack it may be the one that mends it. A busy frame has its own wait.
+      if (P.dirty && !m.busy) { if (P.forceFull) flush(); else schedule(); }
     } else if (m.type === 'xw-moved') {
       P.lastMove = { ok: !!m.ok, ms: Math.round(performance.now() - (P.moveT0 || performance.now())), props: m.props || 0, npcs: m.npcs || 0, spawns: m.spawns || 0, lamps: m.lamps || 0, collision: !!m.collision, seq: m.seq };
       if (!m.ok) {
