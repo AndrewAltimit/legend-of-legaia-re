@@ -159,7 +159,7 @@ impl World {
         self.field_cost_priced = false;
         self.field_cost_xa_loaded = false;
         self.field_cost_work = 0;
-        self.field_cost_open_cyclers = (0, 0, 0, 0, 0);
+        self.field_cost_open_cyclers = (0, 0, 0, 0, 0, None);
         self.field_cost_open_xa_left = 0;
         self.field_cost_xa_left_open = None;
         self.field_cost_open_delay_x100 = 0;

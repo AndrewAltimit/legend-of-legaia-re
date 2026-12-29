@@ -22,6 +22,7 @@ fn cycler(fx: Option<ClutCellFx>, texels: Option<Vec<u16>>, due: bool) -> Ambien
         cycler: CyclerCapture {
             lit: 0,
             grey: 0,
+            cycles: 0,
             texels,
             due,
         },

@@ -128,6 +128,23 @@ pub fn mode3_integrate(state: &mut ActorState, frame_step: u8) -> Option<ClutCel
 /// their mean.
 pub const HSV_UPLOAD_CYCLES: u64 = 1573;
 
+/// The same upload of a cell of `texels` by its own instructions: `LoadImage`
+/// round its queue, and `19` a word its leaf writes to the port by hand
+/// (`0x80059D78..0x80059D94`): those past the last whole block of sixteen,
+/// which goes by DMA (`0x80059DA0..0x80059DE0`, `42`). A sixteen-texel row
+/// costs `1629` in every film state measured, and `opstati`'s wide strips,
+/// whole blocks both, `1517` (`retail-exec frame-cost --funcs 800583C8`).
+///
+/// REF: FUN_800583C8
+pub fn hsv_upload_cycles(texels: usize) -> u64 {
+    let words = texels.div_ceil(2) as u64;
+    let by_hand = match words % 16 {
+        0 => 0,
+        n => 2 + 19 * n,
+    };
+    1475 + by_hand + if words >= 16 { 42 } else { 0 }
+}
+
 /// What one `FUN_80019D50` call over `src` costs on PCSX-Redux's clock (two
 /// cycles an instruction, one a data access), its upload
 /// ([`HSV_UPLOAD_CYCLES`]) apart: the paths of the kernel, of `RGB -> HSV`
@@ -341,6 +358,14 @@ mod tests {
             mode,
             white,
         }
+    }
+
+    /// The two uploads read on retail: a sixteen-texel row, all of it by
+    /// hand, and `opstati`'s `320 x 34` strip, all of it by DMA.
+    #[test]
+    fn an_upload_costs_its_words_and_its_dma() {
+        assert_eq!(hsv_upload_cycles(16), 1629);
+        assert_eq!(hsv_upload_cycles(320 * 34), 1517);
     }
 
     #[test]

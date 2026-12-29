@@ -138,7 +138,7 @@ pub struct World {
     /// The CLUT-cell cycler uploads the frame in flight was priced with as
     /// it opened (calls, texels, zero texels, achromatic texels): a count of what the frame's
     /// own tick uploads, which the re-price keeps.
-    pub field_cost_open_cyclers: (u32, u32, u32, u32, u32),
+    pub field_cost_open_cyclers: (u32, u32, u32, u32, u32, Option<u32>),
     /// The price being taken is the re-price of a frame whose own tick has
     /// run ([`World::field_frame_price_now`]).
     pub field_cost_repricing: bool,
@@ -687,7 +687,7 @@ impl World {
             field_cost_priced: false,
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
-            field_cost_open_cyclers: (0, 0, 0, 0, 0),
+            field_cost_open_cyclers: (0, 0, 0, 0, 0, None),
             field_cost_repricing: false,
             field_cost_open_xa_left: 0,
             field_cost_xa_left_open: None,

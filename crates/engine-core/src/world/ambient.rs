@@ -453,9 +453,33 @@ pub struct CyclerCapture {
     /// recolour's `RGB -> HSV` leaves them on its saturation test, before
     /// the hue division ([`achromatic_texels`]).
     pub grey: u32,
+    /// What the recolour of [`Self::texels`] under the arm's last effect
+    /// costs (`clut_cell_fx::hsv_cell_cycles`): its adds decide which wraps,
+    /// clamps and sextants the texels take.
+    pub cycles: u32,
     /// Op `0x2C` ran on this tick: the capture is read once the tick's
     /// uploads have landed.
     pub due: bool,
+}
+
+impl AmbientPart {
+    /// Price the arm's recolour into [`CyclerCapture::cycles`]: its captured
+    /// texels under the effect it last wrote, or under none before the first.
+    fn price_recolour(&mut self) {
+        let Some(texels) = &self.cycler.texels else {
+            return;
+        };
+        let idle = clut_cell_fx::ClutCellFx {
+            rect: (0, 0, 0, 0),
+            h_add: 0,
+            s_add: 0,
+            v_add: 0,
+            mode: 0,
+            white: 0,
+        };
+        let fx = self.cell_fx.unwrap_or(idle);
+        self.cycler.cycles = clut_cell_fx::hsv_cell_cycles(texels, &fx) as u32;
+    }
 }
 
 /// The non-zero texels of a capture whose three 5-bit channels are equal.
@@ -1683,7 +1707,10 @@ impl World {
                     && let Some(fx) =
                         clut_cell_fx::mode3_integrate(st, self.clock.frame_step.max(1))
                 {
-                    self.ambient.fx[idx].cell_fx = Some(fx);
+                    let part = &mut self.ambient.fx[idx];
+                    if part.cell_fx.replace(fx) != Some(fx) {
+                        part.price_recolour();
+                    }
                 }
                 let st = &self.ambient.fx[idx].state;
                 if legaia_engine_effects::part_motion::runs_motion_block(st) {
@@ -2319,6 +2346,7 @@ impl World {
             self.ambient.fx[i].cycler.lit = texels.iter().filter(|&&c| c != 0).count() as u32;
             self.ambient.fx[i].cycler.grey = achromatic_texels(&texels);
             self.ambient.fx[i].cycler.texels = Some(texels);
+            self.ambient.fx[i].price_recolour();
         }
     }
 

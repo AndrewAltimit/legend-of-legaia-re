@@ -361,6 +361,7 @@ enum Leaf {
 /// The composed transform of one decoration draw: the camera matrix times
 /// the record's `Rx * Ry * Rz` (`FUN_80026988`), its translation the
 /// camera's moved by the cell's world position.
+#[derive(Clone, Copy)]
 pub struct DecoTransform {
     rot: GteMat3,
     tr: [i64; 3],
@@ -375,6 +376,9 @@ pub struct DecoTransform {
     double_sided: bool,
     /// Whether [`price_prims`] times the packets on the GPU as well.
     timed: bool,
+    /// The object the model's look turns and its angles
+    /// ([`Self::looking`]).
+    look: Option<legaia_engine_field::actor_look::ActorLook>,
 }
 
 impl DecoTransform {
@@ -398,6 +402,7 @@ impl DecoTransform {
             ofx: view.ofx,
             ofy: view.ofy,
             bend: None,
+            look: None,
             double_sided: false,
             timed: false,
         }
@@ -447,6 +452,13 @@ impl DecoTransform {
         self
     }
 
+    /// The transform of a posed model whose side buffer turns one object by
+    /// `look` ahead of the clip's angles (`0x8001BB48..0x8001BB88`).
+    pub fn looking(mut self, look: Option<legaia_engine_field::actor_look::ActorLook>) -> Self {
+        self.look = look;
+        self
+    }
+
     /// The draw origin's view depth.
     pub fn depth(&self) -> i64 {
         self.tr[2]
@@ -482,6 +494,31 @@ impl DecoTransform {
             }
         }
         t
+    }
+
+    /// This transform for object `i` of a posed model: the state the walk
+    /// loads ahead of it, whose translation and turns are floored on their
+    /// own (`FUN_8001BE80`). The look's turns run between the translation
+    /// and the clip's own, in the order z, y, x.
+    ///
+    /// REF: FUN_8001BE80, FUN_8001B964
+    pub(super) fn at_bone(&self, i: usize, bone: &([i16; 3], [i16; 3])) -> Self {
+        use legaia_render_kernels::gte::pose_bone;
+        let tr = self.tr.map(|v| v as i32);
+        let placed = pose_bone(&self.rot, tr, *bone);
+        let rot = match self.look.filter(|l| usize::try_from(l.object) == Ok(i)) {
+            Some(l) => {
+                let looked = pose_bone(&self.rot, tr, ([0; 3], l.angles)).rot;
+                pose_bone(&looked, tr, *bone).rot
+            }
+            None => placed.rot,
+        };
+        Self {
+            rot,
+            tr: placed.tr.map(i64::from),
+            look: None,
+            ..*self
+        }
     }
 
     /// Whether the off-screen test drops a quad of these corners: all four
@@ -564,7 +601,19 @@ pub fn price_prims(
 ) -> PrimPrice {
     scratch.clear();
     scratch.extend(verts.iter().map(|&v| t.project(v)));
-    let c = &scratch[..];
+    price_projected(scratch, prims, t, cued, offtest, far)
+}
+
+/// [`price_prims`] over corners already projected: the screen pair and `SZ`
+/// of each vertex `prims` names.
+fn price_projected(
+    c: &[(i32, i32, i64)],
+    prims: &[DecoPrim],
+    t: &DecoTransform,
+    cued: bool,
+    offtest: bool,
+    far: Option<bool>,
+) -> PrimPrice {
     // The overworld's one bank is depth-cued and priced by its own paths.
     let (cued, far) = if t.bend.is_some() {
         (true, Some(far.unwrap_or(false)))
@@ -931,16 +980,8 @@ impl PosedGeom {
         verts: &mut Vec<[i16; 3]>,
         scratch: &mut Vec<(i32, i32, i64)>,
     ) -> PrimPrice {
-        let n_prims = self.pose_into(objects, bones, morph, verts);
-        price_prims(
-            verts,
-            &self.rest.prims[..n_prims],
-            t,
-            cued,
-            offtest,
-            far,
-            scratch,
-        )
+        let n_prims = self.project_into(objects, bones, morph, t, verts, scratch);
+        price_projected(scratch, &self.rest.prims[..n_prims], t, cued, offtest, far)
     }
 
     /// The cycles the same objects cost through the clip arm's renderer
@@ -954,44 +995,62 @@ impl PosedGeom {
         t: &DecoTransform,
         slab: &ClipSlab,
         verts: &mut Vec<[i16; 3]>,
+        scratch: &mut Vec<(i32, i32, i64)>,
         recompiler: bool,
     ) -> u32 {
-        let n_prims = self.pose_into(objects, bones, morph, verts);
-        clip_prims_cycles(verts, &self.rest.prims[..n_prims], t, slab, recompiler)
+        let n_prims = self.project_into(objects, bones, morph, t, verts, scratch);
+        // The slab's own transform takes the clip's angles alone
+        // (`0x8001C2C4..0x8001C330`), so a look does not move its corners.
+        let mut at = 0usize;
+        for (i, &n) in self.object_verts.iter().enumerate() {
+            let end = (at + n as usize).min(verts.len());
+            if let Some(bone) = bones.get(i) {
+                pose_object(&mut verts[at..end], bone);
+            }
+            at = end;
+        }
+        clip_prims_cycles(
+            verts,
+            scratch,
+            &self.rest.prims[..n_prims],
+            t,
+            slab,
+            recompiler,
+        )
     }
 
-    /// Poses the first `objects` objects into `verts`, and how many
-    /// primitives they hold.
-    fn pose_into(
+    /// The corners of the first `objects` objects as the leaves read them,
+    /// each object through its own bone's state, into `scratch`, their
+    /// object-local vertices (morphed) into `verts`, and how many primitives
+    /// they hold. The matrices floor at every step, so a small primitive's
+    /// winding hangs on the order: a model posed in whole model units and
+    /// projected through the actor's matrix keeps a few faces more or fewer.
+    fn project_into(
         &self,
         objects: Option<usize>,
         bones: &[([i16; 3], [i16; 3])],
         morph: impl Fn(usize, usize) -> Option<Vec<[i16; 3]>>,
+        t: &DecoTransform,
         verts: &mut Vec<[i16; 3]>,
+        scratch: &mut Vec<(i32, i32, i64)>,
     ) -> usize {
         let objects = objects.unwrap_or(usize::MAX).min(self.object_verts.len());
-        let n_verts: usize = self.object_verts[..objects]
-            .iter()
-            .map(|&n| n as usize)
-            .sum();
         let n_prims: usize = self.object_prims[..objects]
             .iter()
             .map(|&n| n as usize)
             .sum();
         verts.clear();
-        verts.extend_from_slice(&self.rest.verts[..n_verts]);
-        let mut at = 0usize;
+        scratch.clear();
         for (i, &n) in self.object_verts[..objects].iter().enumerate() {
-            let n = n as usize;
+            let (at, n) = (verts.len(), n as usize);
+            verts.extend_from_slice(&self.rest.verts[at..at + n]);
             if let Some(d) = morph(i, n) {
-                for (v, d) in verts[at..at + n].iter_mut().zip(d) {
+                for (v, d) in verts[at..].iter_mut().zip(d) {
                     *v = std::array::from_fn(|k| v[k].wrapping_add(d[k]));
                 }
             }
-            if let Some(bone) = bones.get(i) {
-                pose_object(&mut verts[at..at + n], bone);
-            }
-            at += n;
+            let own = bones.get(i).map_or(*t, |b| t.at_bone(i, b));
+            scratch.extend(verts[at..].iter().map(|&v| own.project(v)));
         }
         n_prims
     }
@@ -1026,6 +1085,7 @@ pub struct ClipSlab {
 /// REF: FUN_8002735C, FUN_80027F00, FUN_80029724, FUN_80027C6C
 fn clip_prims_cycles(
     verts: &[[i16; 3]],
+    screen: &[(i32, i32, i64)],
     prims: &[DecoPrim],
     t: &DecoTransform,
     slab: &ClipSlab,
@@ -1051,7 +1111,7 @@ fn clip_prims_cycles(
         else {
             continue;
         };
-        let s: [(i32, i32, i64); 3] = std::array::from_fn(|i| t.project(c[i]));
+        let s: [(i32, i32, i64); 3] = std::array::from_fn(|i| screen[usize::from(p.v[i])]);
         let winding = (i64::from(s[1].0) - i64::from(s[0].0))
             * (i64::from(s[2].1) - i64::from(s[0].1))
             - (i64::from(s[2].0) - i64::from(s[0].0)) * (i64::from(s[1].1) - i64::from(s[0].1));
@@ -1318,6 +1378,27 @@ mod tests {
             object_verts: vec![4, 4],
             object_prims: vec![1, 1],
         }
+    }
+
+    /// The look turns the one object it names, between the actor's own turns
+    /// and the clip's, and moves no object.
+    #[test]
+    fn a_look_turns_its_own_object() {
+        use legaia_engine_field::actor_look::ActorLook;
+        let t = DecoTransform::new(&view(), [0, 0, 400], [0, 0, 0]);
+        let looking = t.looking(Some(ActorLook {
+            object: 1,
+            angles: [0, 0x200, 0],
+        }));
+        let bone = ([30, -10, 5], [0x80, 0, 0x40]);
+        for (i, turns) in [(0, false), (1, true)] {
+            let (plain, looked) = (t.at_bone(i, &bone), looking.at_bone(i, &bone));
+            assert_eq!(plain.tr, looked.tr, "object {i}");
+            assert_eq!(plain.rot != looked.rot, turns, "object {i}");
+        }
+        // With no turn of the clip's own, the look is the bone's turn.
+        let still = looking.at_bone(1, &([0; 3], [0; 3]));
+        assert_eq!(still.rot, t.at_bone(1, &([0; 3], [0, 0x200, 0])).rot);
     }
 
     /// A posed model prices the mesh its pose and morph make: at rest it is

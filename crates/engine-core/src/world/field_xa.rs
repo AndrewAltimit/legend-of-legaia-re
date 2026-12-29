@@ -688,14 +688,14 @@ mod tests {
         w.audio.field_xa_seek_parked = true;
         w.push_field_xa_cue(0x07, 1, 0x216);
         assert!(!w.field_xa_cue_seeks(), "the head stands on the file");
-        // The field's own law (`field_xa_loaded_frame_cost`): the CD and the
-        // other interrupts take `184` hblanks of every vsync, so the frame's
-        // own work stretches by `263 / 79`; `garmel` `P2[12]`'s `440`-hblank
+        // The field's own law (`field_xa_loaded_frame_cost`): the polls take
+        // a fixed share of the time and each vblank its handler whole;
+        // `garmel` `P2[12]`'s `440`-hblank
         // frames span six vsyncs.
         use super::super::field_frame_cost::field_xa_loaded_frame_cost as loaded;
         use legaia_engine_battle_loop::frame_clock::frame_span;
         assert_eq!(w.field_xa_polled_cost(400), i32::from(loaded(400, true)));
-        assert_eq!(loaded(400, false), 1286);
+        assert_eq!(loaded(400, false), 1287);
         // Either clock's interrupts give the films' spans.
         for recompiler in [false, true] {
             assert_eq!(frame_span(loaded(440, recompiler), 4), 6);

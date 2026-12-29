@@ -425,6 +425,10 @@ const CLIP_OBJECT_CYCLES: i64 = 919 + 1610 + 600;
 /// `130` a quad one).
 pub(super) const CLIP_OBJECT_ARM_CYCLES: u32 = 1_610 + 163 - 9;
 pub(super) const CLIP_GROUP_CYCLES: u32 = 120;
+/// What a raised `+0x42` adds to the model's own set-up: the slab matrix's
+/// clear and copy (`FUN_8003D178` and `FUN_8003D20C`, called at
+/// `0x8001B9F0..0x8001BA00`).
+pub(super) const CLIP_SETUP_CYCLES: u32 = 10 + 22 + 44;
 const CLIP_PRIM_CYCLES: i64 = 462;
 /// A quad through the clip arm: its fourth corner through `FUN_80027F00`'s
 /// two slab tests and the renderer's walk. Fitted with the triangle at
@@ -1302,7 +1306,10 @@ const HUD_PANEL_CYCLES: i64 = 2_501;
 ///
 /// The frame a page's first byte is due draws the row with none shown and
 /// leaves the typewriter for the next (`attack_wall` at vsync `1188`: `9833`
-/// cycles, then `11980`).
+/// cycles, then `11980`). Between two rows the page stands at the finished
+/// ones: the call that finds a row's end still walks it, a short row's hold
+/// types nothing, and the next row is not printed until its first byte is
+/// due (`korb3_p2_2` at vsyncs `702` and `741`).
 ///
 /// A whole three-row page is `20000..23000` cycles, about ten hblanks, which
 /// a light scene's frame carries across the `263`-hblank rung. Frameless
@@ -1346,10 +1353,13 @@ fn box_cycles(f: &FieldFrameFeatures) -> i64 {
         } else {
             0
         }
-        + if f.box_typing && !first {
-            BOX_TYPING_CYCLES + (glyphs + spaces + hidden) * BOX_TYPING_BYTE_CYCLES
-        } else {
-            0
+        + match f.box_walked {
+            Some(0) => 0,
+            Some(bytes) => BOX_TYPING_CYCLES + n(bytes) * BOX_TYPING_BYTE_CYCLES,
+            None if f.box_typing && !first => {
+                BOX_TYPING_CYCLES + (glyphs + spaces + hidden) * BOX_TYPING_BYTE_CYCLES
+            }
+            None => 0,
         }
         + if f.box_mark { BOX_MARK_CYCLES } else { 0 }
 }
@@ -1548,6 +1558,11 @@ fn interrupt_by_vblanks_x100(n: i64, clock: CostClock) -> i64 {
         0..=2 => table[n as usize],
         _ => table[2] + (n - 2) * handler,
     }
+}
+
+/// What one vblank adds to a frame's interrupt time, in hblanks x 100.
+pub(super) fn vblank_interrupt_x100(clock: CostClock) -> i64 {
+    interrupt_by_vblanks_x100(1, clock) - interrupt_by_vblanks_x100(0, clock)
 }
 
 /// The cycles PCSX-Redux's recompiler leaves off the frame `f` describes.
@@ -3000,11 +3015,17 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             0
         };
     let cycles = decoration + ground + actors + fog + tick;
-    // The cyclers' measured terms, in 1/1024 hblank.
-    let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
-        + n(f.cycler_texels) * COST_PER_CYCLER_TEXEL
-        + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL
-        - n(f.cycler_grey_texels) * COST_SAVED_PER_CYCLER_GREY_TEXEL;
+    // The cyclers' terms, in 1/1024 hblank: counted by path, or at the
+    // measured rates.
+    let ticked = match f.cycler_cycles {
+        Some(c) => n(c) * 102_400 / CYCLES_PER_HBLANK_X100,
+        None => {
+            n(f.cycler_calls) * COST_PER_CYCLER_CALL
+                + n(f.cycler_texels) * COST_PER_CYCLER_TEXEL
+                + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL
+                - n(f.cycler_grey_texels) * COST_SAVED_PER_CYCLER_GREY_TEXEL
+        }
+    };
     let other_x100 = match (f.other_measured, f.recompiler) {
         (true, true) if f.contact_scan_cycles.is_some() => RECOMPILER_COUNTED_OTHER_X100,
         (true, true) => RECOMPILER_OTHER_X100,

@@ -110,9 +110,10 @@ fn pose_bones_into(
     out.extend(bones.iter().map(|&b| pose_bone(rot, tr, b)));
 }
 
-/// One bone of [`pose_bones_into`]: its rotation composed on `rot`, its
-/// translation through `rot` and `tr`.
-fn pose_bone(rot: &GteMat3, tr: [i32; 3], (t, r): ([i16; 3], [i16; 3])) -> ActorGteBone {
+/// One bone of [`field_actor_bones`]: its rotation composed on `rot` (the
+/// actor's matrix), its translation through `rot` and `tr` (the actor's
+/// eye-space translation).
+pub fn pose_bone(rot: &GteMat3, tr: [i32; 3], (t, r): ([i16; 3], [i16; 3])) -> ActorGteBone {
     let angle = |a: i16| (a as u16) & 0xFFF;
     ActorGteBone {
         rot: rot

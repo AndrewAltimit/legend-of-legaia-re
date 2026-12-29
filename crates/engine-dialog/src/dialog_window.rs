@@ -214,6 +214,11 @@ pub struct RowWindow {
     /// `_DAT_801F273C`: while non-zero a pager call only counts it down and
     /// returns ahead of the draw, so no box shows (`0x801D8630..0x801D864C`).
     pub box_gone: i32,
+    /// The bytes the last call's typewriter `FUN_80036044` walked: the row
+    /// being typed (`0x801D8A6C`), the finished one on the call that finds
+    /// its end, `0` on a call that typed nothing (a box's opening call, a
+    /// short row's hold, any other arm).
+    pub walked: u32,
 }
 
 impl RowWindow {
@@ -235,6 +240,7 @@ impl RowWindow {
             instant: false,
             box_ramp: 0,
             box_gone: 0,
+            walked: 0,
         };
         // State 2's load: the first row in slot 0, `_DAT_801F3534 = 1`.
         if w.push_next_line() {
@@ -365,6 +371,7 @@ impl RowWindow {
     /// [`WindowPhase::Wait`].
     pub fn call(&mut self, dt: u8, pressed: bool, mut count: impl FnMut(usize) -> u32) -> bool {
         let step = i32::from(dt.min(4));
+        self.walked = 0;
         // `0x801D8630..0x801D864C`, ahead of everything else in the pager.
         if self.box_gone != 0 {
             self.box_gone = (self.box_gone - step).max(0);
@@ -464,7 +471,11 @@ impl RowWindow {
                     self.end_page();
                     return self.phase == WindowPhase::Wait;
                 };
-                if self.pacer.call(dt, count(row.line)) == PagerCall::RowFinished {
+                let units = count(row.line);
+                if !self.pacer.setup {
+                    self.walked = units;
+                }
+                if self.pacer.call(dt, units) == PagerCall::RowFinished {
                     if !self.has_next_line() {
                         self.end_page();
                     } else if self.last_index() + 1 < max {
@@ -598,6 +609,26 @@ mod tests {
             }
         }
         panic!("window never waited");
+    }
+
+    /// The typewriter walks the row on every call that types, its end's
+    /// included, and none on the opening call or through a short row's hold.
+    #[test]
+    fn the_typewriter_walks_only_on_a_typing_call() {
+        let mut w = RowWindow::open(2);
+        w.call(2, false, |_| 9);
+        assert_eq!(w.walked, 0, "the opening call");
+        while w.rows.len() == 1 {
+            w.call(2, false, |_| 9);
+            assert_eq!(w.walked, 9);
+        }
+        assert!(w.pacer.hold > 0, "a short row holds");
+        while w.pacer.hold > 0 {
+            w.call(2, false, |_| 9);
+            assert_eq!(w.walked, 0, "held");
+        }
+        w.call(2, false, |_| 9);
+        assert_eq!(w.walked, 9);
     }
 
     /// `4C E0 0C` then `4C E0 00`: a twelve-row window, and the page loads
