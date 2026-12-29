@@ -69,9 +69,9 @@ impl LegaiaRuntime {
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
-    /// `true` while the name-entry overlay is up. The page freezes the field
-    /// and routes every pad edge into [`Self::name_entry_input`] while this
-    /// holds - the overlay is modal, exactly as it is natively.
+    /// `true` while the name-entry overlay is up. The overlay is modal: the
+    /// page routes every pad edge into [`Self::name_entry_input`] while this
+    /// holds, and the field ticks on behind it, as natively.
     pub fn name_entry_is_active(&self) -> bool {
         self.scene_host
             .host()

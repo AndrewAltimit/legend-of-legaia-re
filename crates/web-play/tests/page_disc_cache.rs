@@ -9,7 +9,8 @@ use std::process::Command;
 /// `page(opts)` opens a page over the browser's one database. `pick(name)`
 /// chooses a file on it; `state()` is `kept disc | discs handed to the page |
 /// the line under the input`. A name on `bad` is no disc of the game, and one
-/// on `refused` is a disc the page's own loader turns down.
+/// on `refused` is a disc the page's own loader turns down (on `emptied` too,
+/// one it turns down after it has let go of the disc before it).
 const PRELUDE: &str = r#"
 const fs = require('fs'), vm = require('vm');
 const code = fs.readFileSync(process.argv[1], 'utf8');
@@ -62,7 +63,7 @@ function el(tag) {
     set textContent(t) { this.text = t; this.children = []; } };
 }
 let below = [];
-const bad = new Set(), refused = new Set();
+const bad = new Set(), refused = new Set(), emptied = new Set();
 const file = (name) => new File([name], name);
 function page(opts = {}) {
   below = [];
@@ -83,7 +84,7 @@ function page(opts = {}) {
     busy = true;
     await sleep(loads.shift() || 0);
     busy = false;
-    return { rejected: refused.has(src.name) };
+    return { rejected: refused.has(src.name), emptied: emptied.has(src.name) };
   } });
   return { given, input, cache: window.RomCache, chip: mine[0],
     pick(name) { input.files = [file(name)]; input.value = name; input.on.change(); },
@@ -219,6 +220,29 @@ for (const check of [true, false]) {
         "usa.bin | jp.bin,usa.bin,jp.bin | ",
     ];
     assert_eq!(out, [one, one].concat());
+}
+
+/// A page that ended its game before it found the new disc unplayable holds no
+/// disc at all, so the first one picked again is loaded again.
+#[test]
+fn a_disc_that_ended_the_game_lets_the_one_before_be_picked_again() {
+    let Some(out) = run(r#"
+refused.add('jp.bin');
+emptied.add('jp.bin');
+const a = page({ check: false });
+await wait();
+a.pick('usa.bin');
+await wait(120);
+a.pick('jp.bin');
+await wait(120);
+a.pick('usa.bin');
+await wait(120);
+console.log(a.state());
+"#)
+    else {
+        return;
+    };
+    assert_eq!(out, ["usa.bin | usa.bin,jp.bin,usa.bin | "]);
 }
 
 /// A page that checks in its own loader (the play page) keeps a disc once the

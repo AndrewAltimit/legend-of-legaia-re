@@ -302,7 +302,8 @@
         r.then(function (v) {
           var rejected = !!(v && v.rejected);
           if (inFlight === r) inFlight = null;
-          if (rejected && delivered === key) delivered = before;
+          /* `emptied`: the page let go of the disc before it as well. */
+          if (rejected && delivered === key) delivered = v.emptied ? null : before;
           taken(rejected);
         }, function () {
           if (inFlight === r) inFlight = null;

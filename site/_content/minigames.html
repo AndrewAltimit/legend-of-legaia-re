@@ -1129,9 +1129,10 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (active === 'dance' && floorEl) q.floor = String(floorEl.value);
     /* What the game is, apart from the purse: that moves while it is played. */
     const game = on ? new URLSearchParams(q).toString() : '';
+    /* What was won last, before the frame is hidden or sent elsewhere. */
+    if (!on && frame.dataset.at) purseRead(frame);
     frame.hidden = !on;
     if (!on) {
-      if (frame.dataset.at) purseRead();
       LegaiaUtil.frameGo(frame, '');
       frame.dataset.game = '';
       purseReset();
@@ -1180,12 +1181,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     purse = null;
     document.querySelectorAll('.mg-purse').forEach((el) => { el.hidden = true; });
   }
-  function purseRead() {
-    const frame = purseFrame();
+  function purseRead(frame = purseFrame()) {
     let now = null;
     try {
       const w = frame && !frame.hidden && frame.contentWindow;
-      if (w && w.__playMinigameUp) now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
+      /* A frame sent to another game runs the one before it until that opens. */
+      const there = w && w.location.href === new URL(frame.dataset.at, document.baseURI).href;
+      if (there && w.__playMinigameUp) now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
     } catch (e) { /* the frame is between two pages */ }
     if (!now) return;
     const was = purse;

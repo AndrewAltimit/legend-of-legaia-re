@@ -848,6 +848,8 @@ export function createPreview3d(env) {
         // A fight, a screen or a cutscene owns the frame: try again shortly.
         setStatus('The preview is in a fight, a screen or a cutscene: the edit goes in once it is back on the field.');
         P.dirty = true;
+        // The frame did not take it: the retry has a build to send, not moves.
+        P.forceFull = true;
         clearTimeout(P.timer);
         P.timer = setTimeout(flush, 1500);
       } else if (!m.ok) {

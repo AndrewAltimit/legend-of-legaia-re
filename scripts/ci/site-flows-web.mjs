@@ -197,6 +197,53 @@ const FLOWS = {
       must(kept === path.basename(DISC), `${at}: the site's disc is now ${kept}`);
       await page.close();
     }
+    /* Dropped on the play page, it was kept before anything had read it. */
+    const page = await open('play.html');
+    await toTitle(page);
+    await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(3 << 20).fill(0x5a)], 'holiday.bin'));
+      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+    });
+    await until('the play page says what is wrong', () => page.evaluate(() => /holiday\.bin was not loaded/.test(document.body.textContent)), 15000);
+    await page.waitForTimeout(500);
+    const kept = await page.evaluate(() => window.RomCache.meta().then((m) => m && m.name));
+    must(kept === path.basename(DISC), `play.html, dropped: the site's disc is now ${kept}`);
+    return page;
+  },
+
+  /* The page was not told of a disc it had been handed before, so its games stayed shut. */
+  async 'the disc forgotten and picked again opens the games'() {
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'modes.html');
+      const ready = page.locator('[data-play3d="tower-green"]:not([disabled])');
+      await page.setInputFiles('#gm-file', DISC);
+      await ready.waitFor({ timeout: WAIT_MS });
+      await page.evaluate(() => window.RomCache.whenStored());
+      await page.locator('button', { hasText: 'Forget' }).first().click();
+      await until('the games shut', async () => !(await ready.count()));
+      await page.setInputFiles('#gm-file', DISC);
+      await ready.waitFor({ timeout: 20000 });
+      return page;
+    } finally { await ctx.close(); }
+  },
+
+  /* Every save of a card carries the whole card, and they were taken for one. */
+  async 'a card with three saves is three saves, once'() {
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'minigames.html');
+      const blocks = await page.evaluate(() => {
+        const card = new Uint8Array(64).fill(7);
+        for (let twice = 0; twice < 2; twice++) {
+          for (const block of [1, 2, 3]) window.LegaiaSaves.putSession({ kind: 'card', name: `block ${block}`, block }, card);
+        }
+        return window.LegaiaSaves.listSessions().map((s) => s.block).sort().join();
+      });
+      must(blocks === '1,2,3', `the list holds blocks ${blocks}`);
+      return page;
+    } finally { await ctx.close(); }
   },
 
   /* The framed page opened before the disc was stored and waited for one of its own; and each game
@@ -310,8 +357,29 @@ const FLOWS = {
       await page.click('[data-game="baka"]');
       await until('Baka Fighter', async () => (await game(framed(page))).mode === 'BakaFighter');
       must((await engine()) === at, `Baka Fighter opens with ${await engine()} coins, the session holds ${at}`);
-      await page.selectOption('#mg-host', 'page');
-      must((await session()) === at, 'leaving the engine changed the session');
+      /* A slow disk: the duel goes on for two polls after the pond is asked for. */
+      await page.evaluate(() => {
+        const stored = window.RomCache.whenStored;
+        window.RomCache.whenStored = () => new Promise((r) => setTimeout(r, 1200)).then(stored);
+      });
+      await page.click('[data-game="fishing"]');
+      await until('the pond', async () => (await game(framed(page))).mode === 'Fishing');
+      await page.waitForTimeout(1000);
+      must((await session()) === at, `the pond left ${await session()} of the session's ${at} coins`);
+      /* Won in the last moment before the page's own machine takes over. */
+      await page.click('[data-game="slot"]');
+      await until('the slot machine again', async () => (await game(framed(page))).mode === 'SlotMachine' && (await engine()) === at);
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => {
+        const rt = document.getElementById('mg-engine').contentWindow.__playRuntime;
+        const purse = JSON.parse(rt.play_mg_wallet_json());
+        purse.coins += 7;
+        rt.play_mg_wallet_json = () => JSON.stringify(purse);
+        const host = document.getElementById('mg-host');
+        host.value = 'page';
+        host.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      must((await session()) === at + 7, 'what was won last stayed in the engine');
       return page;
     } finally { await ctx.close(); }
   },

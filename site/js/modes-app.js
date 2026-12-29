@@ -260,21 +260,22 @@
 
   function wireDisc() {
     $('gm-3d-leave').addEventListener('click', leave3d);
-    /* Forget: the games have no disc to run from. */
+    const discIn = (src) => {
+      discReady = true;
+      $('gm-disc-status').textContent = `Disc ready: ${src && src.name ? src.name : 'your image'}. Pick a game below to play it in 3D.`;
+      list3d();
+    };
+    /* Forget: the games have no disc to run from. The same disc picked again
+     * is stored, and `onLoad` is not called for it a second time. */
     window.addEventListener('legaia-disc-cache', (e) => {
-      if (e.detail || !discReady) return;
+      if (e.detail) { if (!discReady) discIn(e.detail); return; }
+      if (!discReady) return;
       discReady = false;
       $('gm-disc-status').textContent = 'No disc loaded. Choose the .bin image of your disc to play the games in 3D.';
       list3d();
     });
     if (!window.RomCache) return;
-    window.RomCache.attach($('gm-file'), {
-      onLoad: (src) => {
-        discReady = true;
-        $('gm-disc-status').textContent = `Disc ready: ${src && src.name ? src.name : 'your image'}. Pick a game below to play it in 3D.`;
-        list3d();
-      },
-    });
+    window.RomCache.attach($('gm-file'), { onLoad: discIn });
   }
 
   /* ---------------- boot ---------------- */

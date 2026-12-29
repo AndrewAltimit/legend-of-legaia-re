@@ -19,6 +19,7 @@
 //   - one painted tile fills more than a few cells of the 2D painter;
 //   - the page reads a picture back from the GPU in place, which waits for it;
 //   - the maps next door are prepared while the editor camera is on;
+//   - an edit the frame was too busy to take is not sent again;
 //   - moved props, animated ones among them, rebuild the map;
 //   - the undone edit leaves the pack other than it was.
 //
@@ -179,6 +180,28 @@ try {
   check('slices the repainted tile was rebuilt in', steps, steps >= MIN_EDIT_SLICES, `at least ${MIN_EDIT_SLICES}`);
   await edit(() => window.__xwCtx.undo());
   check('the pack after the undo', (await packJson()) === before ? 'as it was' : 'changed', (await packJson()) === before, 'as it was');
+  // The frame turns the first build down, as it does in a fight or a cutscene.
+  await frame.evaluate(() => {
+    const V = Object.getPrototypeOf(window.__xwView());
+    const inner = V.reloadExpansionSlices;
+    V.reloadExpansionSlices = function* (...a) {
+      V.reloadExpansionSlices = inner;
+      return { ok: false, busy: true, errors: [] };
+    };
+  });
+  const n = await builds();
+  await page.evaluate(() => {
+    const S = window.__xwState, rows = S.pack.maps[S.preview.state().map].tiles.rows;
+    rows[0] = rows[0].slice(1) + rows[0][0];
+    rows[1] = [...rows[1]].reverse().join('');
+    window.__xwCtx.changed(true);
+  });
+  const arrived = await page.waitForFunction((n) => {
+    const s = window.__xwState.preview.state();
+    return s.last.n > n + 1 && s.last.ok;
+  }, n, { timeout: 20000 }).then(() => true, () => false);
+  check('an edit made while the frame was busy', arrived ? 'built' : 'never built', arrived, 'built');
+  if (arrived) await edit(() => window.__xwCtx.undo());
   // A dropped prop, with the defaults its form and the drag write into it.
   const built = await builds();
   const moves = await page.evaluate(async () => {

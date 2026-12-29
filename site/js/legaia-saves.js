@@ -199,24 +199,32 @@
   /* The id a save of exactly these bytes is already stored under: the same
    * file added twice stays one entry. The quick save's slot is written over,
    * so it is never the answer. */
-  function storedAs(kind, packed) {
+  function storedAs(kind, packed, block) {
     var idx = listSessions();
     for (var i = 0; i < idx.length; i++) {
-      if (idx[i].kind === kind && /^\w+-\d+$/.test(idx[i].id) && readRaw(SLOT_PREFIX + idx[i].id) === packed) return idx[i].id;
+      if (idx[i].kind === kind && idx[i].block === block && /^\w+-\d+$/.test(idx[i].id) && readRaw(SLOT_PREFIX + idx[i].id) === packed) return idx[i].id;
     }
     return null;
+  }
+
+  /* The saves of one card are added within the same millisecond. */
+  function freshId(kind) {
+    var at = Date.now();
+    while (readRaw(SLOT_PREFIX + kind + '-' + at) !== null) at++;
+    return kind + '-' + at;
   }
 
   function putSession(meta, bytes) {
     var kind = meta.kind === 'card' ? 'card' : 'lgsf';
     var packed = b64encode(bytes);
-    var id = meta.id || storedAs(kind, packed) || (kind + '-' + Date.now());
+    var block = meta.block != null ? meta.block : null;
+    var id = meta.id || storedAs(kind, packed, block) || freshId(kind);
     var entry = {
       id: id,
       kind: kind,
       name: meta.name || id,
       scene: meta.scene || '',
-      block: meta.block != null ? meta.block : null,
+      block: block,
       format: meta.format || null,
       party: Array.isArray(meta.party) ? meta.party : [],
       level: meta.level != null ? meta.level : null,

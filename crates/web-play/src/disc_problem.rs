@@ -129,7 +129,7 @@ mod tests {
         let page = include_str!("../../../site/_content/play.html");
         assert!(page.contains("wasm.disc_file_problem("));
         assert!(page.contains("disc_problem_head_len()"));
-        assert!(page.contains("return { rejected: refused }"));
+        assert!(page.contains("return { rejected: refused, emptied: true }"));
         assert!(page.contains("check: false"));
         let cache = include_str!("../../../site/js/rom-cache.js");
         assert!(cache.contains("v.rejected"));

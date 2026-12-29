@@ -2513,7 +2513,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       console.warn(err);
       disc = window.__playDisc = null;
       runtime = null;
-      return { rejected: refused };
+      return { rejected: refused, emptied: true };
     }
     statusEl.classList.remove('is-error');
   }
@@ -3008,8 +3008,9 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
           name: name.replace(/\.[^.]+$/, ''), format: ext ? ext.toLowerCase() : null,
         });
       } else {
-        try { await RomCache.put(f); } catch (err) { /* plays uncached */ }
-        await load(f);
+        /* Kept for the next visit once the page has taken it, as a picked one is. */
+        const r = await load(f);
+        if (!(r && r.rejected)) { try { await RomCache.put(f); } catch (err) { /* plays uncached */ } }
       }
     });
   })();
