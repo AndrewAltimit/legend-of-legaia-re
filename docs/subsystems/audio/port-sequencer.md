@@ -154,14 +154,15 @@ next flush (`remix_all`).
 
 ### Comparison with retail states
 
-Every sounding sequence voice in the mednafen library matches the engine: its pitch, ADSR words,
-volumes and reverb send are ones the engine programs for that track at that volume.
+Every sounding sequence voice in the save library matches the engine: its pitch, ADSR words,
+volumes and reverb send are ones the engine programs for that track at that volume. The library
+holds mednafen and PCSX-Redux states.
 `parity/tests/mednafen_voice_parity.rs` pairs every state with a sounding sequence voice (field,
 town, battle, summon, minigame, menu and ending). It reads the track off the state: the owner
 key's sequence record holds the score's start at `+0x04`, and the `music_01` entry carrying those
 bytes under the VAB header in the note's slot names it (`2044` / `2063`, `2013` / `2071` and
 `2070` / `2074` share scores). The sequence volume (`+0x58`) and mono (`_DAT_801CE330`) come from
-the state as well. The comparison needs two conditions:
+the state as well. The comparison follows these rules:
 
 - **The engine trace covers the score twice.** Channel state such as a pan or a CC7 carries across
   the loop point, so a track's second pass keys notes its first never does (`2009` under
@@ -170,6 +171,17 @@ the state as well. The comparison needs two conditions:
   record's previous volume (`104` where `+0x58` already reads `103`), because the SPU registers
   trail the staged shadow `FUN_80067E9C` writes by one flush. A ducked record accepts its
   neighbouring volume; an un-ducked one does not.
+- **A timed release is replayed.** A record with a running or finished decrescendo (`+0x9C` its
+  length, `+0xA0` the ticks left) is compared with the port's own slide after the same number of
+  ticks. A stopped track (`+0x98` bit 0 clear) is at volume 0 and is left out.
+- **A dropped layer clears voice 0's second ADSR word.** The store at `0x80066D74` does it, so voice
+  0 may read 0 there with the rest of its registers unchanged.
+- **PCSX-Redux keeps no envelope on the emulated clock.** libsnd reads back a level that does not
+  fall, so it continues to bend and pan a voice that is already silent on a console. Such a voice
+  reaches a pitch and pan that no sounding note has. The test counts these separately, compares only
+  their ADSR words and reverb send, and fails if they exceed one voice in a hundred. A PCSX-Redux
+  voice whose registers differ from the staged shadow (`0x801CE080`) was caught between two flushes
+  and is skipped.
 
 <a id="the-ducks-volume-is-the-level-halved"></a>
 

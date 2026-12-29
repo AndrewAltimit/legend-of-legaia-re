@@ -83,6 +83,7 @@ mod sfx_table_live;
 mod sfx_vab_bank;
 mod shop_randomizer_runtime_e2e;
 mod sparring_exit_retail_capture;
+mod spu_global_registers;
 mod starting_items_randomizer_runtime_e2e;
 mod steal_randomizer_runtime_e2e;
 mod summon_binding_base_high;
