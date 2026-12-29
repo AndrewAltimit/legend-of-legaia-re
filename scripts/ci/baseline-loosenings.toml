@@ -4053,3 +4053,10 @@ reason = "A clip staged on the pass a loop ends starts on that pass, as retail's
 changes = [
   ["states/battle_taiku_approach_m127_0605_displayed/camera", 0.993, 0.991],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A battle round opens on the seat that committed last, as retail's seed state stores it, so the drive to this state's action opens its rounds on another seat. The camera's focus ends one unit further from the recording (326 against 325, retail 289), inside a gap of 36 units that was there before."
+changes = [
+  ["states/battle_tunnelb_party_gala_3421_vs_95_122/camera", 0.998, 0.997],
+]
