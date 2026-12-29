@@ -40,6 +40,21 @@ fn is_patched(d: &DiscInfo) -> bool {
         || launcher::patched_dir().is_some_and(|p| d.path.starts_with(p))
 }
 
+/// Whether what a check found is damage. A patch may change sectors without
+/// their checksums, and the game plays.
+fn is_damage(check: &Check, patched: bool) -> bool {
+    check.bad > 0 && !patched
+}
+
+/// The row's short word for what the last check found.
+fn check_word(check: &Check, patched: bool) -> (&'static str, Role) {
+    match (check.bad, is_damage(check, patched)) {
+        (0, _) => ("No damage", GOOD),
+        (_, true) => ("Damaged", WARN),
+        (_, false) => ("Changed by a patch", DIM),
+    }
+}
+
 /// The help box after a check.
 fn check_status(check: &Check, patched: bool) -> Vec<Message> {
     let v = check.verdict(patched);
@@ -110,12 +125,10 @@ impl LauncherApp {
         let running = self.checking.as_ref().filter(|j| j.asked);
         let (label, value, value_ink, help) = match (running, &self.checked) {
             (Some(j), _) => (STOP_LABEL, format!("{}%", j.shown), ACCENT, RUNNING_HELP),
-            (None, Some((p, c))) if Some(p.as_path()) == bin => (
-                CHECK_LABEL,
-                if c.bad == 0 { "No damage" } else { "Damaged" }.into(),
-                if c.bad == 0 { GOOD } else { WARN },
-                CHECK_HELP,
-            ),
+            (None, Some((p, c))) if Some(p.as_path()) == bin => {
+                let (word, ink) = check_word(c, self.disc.as_ref().is_some_and(is_patched));
+                (CHECK_LABEL, word.into(), ink, CHECK_HELP)
+            }
             _ => (CHECK_LABEL, String::new(), DIM, CHECK_HELP),
         };
         RecentEntry {
@@ -143,7 +156,8 @@ impl LauncherApp {
 
     /// Whether the disc in use was read whole and found damaged.
     pub(super) fn disc_is_damaged(&self) -> bool {
-        matches!((&self.checked, &self.disc), (Some((p, c)), Some(d)) if *p == d.bin && c.bad > 0)
+        matches!((&self.checked, &self.disc), (Some((p, c)), Some(d))
+            if *p == d.bin && is_damage(c, is_patched(d)))
     }
 
     /// Follow the run, and say what it found.
@@ -302,4 +316,25 @@ pub(super) fn messages() -> Vec<(String, Vec<Message>)> {
         out.push(("disc check help".into(), vec![(help.into(), DIM)]));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A patch may leave sectors with checksums it never updated, and the
+    /// help box says that such a copy plays: the card and the row agree.
+    #[test]
+    fn a_patched_copy_is_not_called_damaged() {
+        let check = |bad| Check {
+            sectors: 9,
+            bad,
+            bad_files: Vec::new(),
+            sha256: String::new(),
+        };
+        assert!(is_damage(&check(1), false) && !is_damage(&check(1), true));
+        assert_eq!(check_word(&check(1), false).0, "Damaged");
+        assert_eq!(check_word(&check(1), true).0, "Changed by a patch");
+        assert_eq!(check_word(&check(0), true).0, "No damage");
+    }
 }

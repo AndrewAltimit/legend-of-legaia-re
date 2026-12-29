@@ -56,7 +56,7 @@ impl App {
         self.last_written = None;
         match found {
             Ok(Some(check)) => {
-                let v = check.verdict(false);
+                let v = check.verdict_of_any();
                 let line = format!("{name}: {} {}", v.what, v.more);
                 if v.good {
                     self.explorer.status = Some(line);

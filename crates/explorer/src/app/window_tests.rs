@@ -61,7 +61,7 @@ fn cut_texts(app: &mut App, size: [f32; 2]) -> Vec<String> {
     out
 }
 
-fn app_with(disc: Option<&Path>, settings: &Path) -> App {
+pub(super) fn app_with(disc: Option<&Path>, settings: &Path) -> App {
     let mut explorer = Explorer::new(Some(settings.to_path_buf()));
     if let Some(d) = disc {
         explorer.open_blocking(d).expect("open the disc");

@@ -123,6 +123,16 @@ impl Check {
             more: "The game can stop or look wrong there. Copy your disc again.".into(),
         }
     }
+
+    /// [`Self::verdict`] where nothing says whether the image is patched.
+    pub fn verdict_of_any(&self) -> Verdict {
+        let mut v = self.verdict(false);
+        if !v.good {
+            v.more
+                .push_str(" A patched copy can show this and still play.");
+        }
+        v
+    }
 }
 
 /// Whether one raw sector matches the checksum stored in it. A Form 2 sector
@@ -287,6 +297,8 @@ mod tests {
             "This disc copy is damaged: 1 sector in PROT.DAT is wrong."
         );
         assert!(v.more.contains("Copy your disc again"));
+        assert!(c(1, &[]).verdict_of_any().more.contains("patched copy"));
+        assert!(!c(0, &[]).verdict_of_any().more.contains("patched copy"));
         let v = c(12, &["A", "B", "C"]).verdict(true);
         assert!(
             v.what

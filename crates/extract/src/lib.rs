@@ -391,7 +391,9 @@ fn step_tim_catalog(prot: &Path, out: &Path) -> Result<(usize, usize)> {
 /// Read the whole image: its SHA-256, whether it is a known copy, and every
 /// sector against its own checksum ([`psx_iso::check`]); then the region from
 /// `SYSTEM.CNF`. A damaged image is a warning: what is whole still extracts.
+/// A `.cue` sheet stands for the image it names.
 pub fn verify(bin: &Path, r: &dyn Reporter) -> Result<()> {
+    let bin = &psx_iso::raw::resolve_disc_path(bin)?;
     let stop = std::sync::atomic::AtomicBool::new(false);
     let read = psx_iso::check::check_image(
         bin,
@@ -406,7 +408,7 @@ pub fn verify(bin: &Path, r: &dyn Reporter) -> Result<()> {
     let Some(read) = read else {
         return Err(Cancelled.into());
     };
-    let verdict = read.verdict(false);
+    let verdict = read.verdict_of_any();
     let hash = &read.sha256;
     r.log(&format!("verify: sha256 = {}", hash));
     let line = format!("{} {}", verdict.what, verdict.more);
@@ -822,4 +824,31 @@ fn walk(root: &Path) -> Result<Vec<PathBuf>> {
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The sheet is a few lines of text: read in the image's place it holds
+    /// no sector, and so no damaged one.
+    #[test]
+    fn a_cue_sheet_is_checked_by_the_image_it_names() {
+        struct Lines(std::sync::Mutex<Vec<String>>);
+        impl Reporter for Lines {
+            fn log(&self, line: &str) {
+                self.0.lock().unwrap().push(line.into());
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("legaia-extract-cue-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("game.bin"), vec![0u8; 3 * 2352]).unwrap();
+        let cue = dir.join("game.cue");
+        std::fs::write(&cue, "FILE \"game.bin\" BINARY\n").unwrap();
+        let said = Lines(Default::default());
+        verify(&cue, &said).unwrap();
+        let said = said.0.into_inner().unwrap().join("\n");
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(said.contains("damaged: 3 sectors"), "{said}");
+    }
 }

@@ -370,9 +370,9 @@ impl App {
                 && (self.randomizer.pasting.take().is_some_and(asked)
                     || randomize::is_recipe(&text))
             {
-                changed = true;
                 match randomize::read_recipe(&text) {
                     Ok((seed, choices)) => {
+                        changed = true;
                         self.randomizer.seed = seed;
                         *c = choices;
                         self.explorer.error = None;
@@ -601,5 +601,48 @@ impl App {
              ready."
                 .into(),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::window_tests::app_with;
+    use super::*;
+
+    /// The button takes any clipboard, and what is on it need not be a friend's
+    /// line: the game made a moment ago stays ready to play.
+    #[test]
+    fn a_paste_that_is_no_seed_keeps_the_game_made() {
+        let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from) else {
+            eprintln!("LEGAIA_DISC_BIN unset: skipped");
+            return;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(Some(&disc), &dir.path().join("settings.json"));
+        app.mode = Mode::Randomize;
+        let made = dir.path().join("made.ppf");
+        let ctx = egui::Context::default();
+        let frame = |app: &mut App, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    [1280.0, 720.0].into(),
+                )),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run_ui(input, |ui| app.show(ui));
+        };
+        frame(&mut app, Vec::new());
+        app.randomizer.ready = Some(made.clone());
+        app.randomizer.pasting = Some(std::time::Instant::now());
+        frame(&mut app, vec![egui::Event::Paste("shopping list".into())]);
+        assert!(app.explorer.error.is_some());
+        assert_eq!(app.randomizer.ready, Some(made));
+        // A friend's line is another game.
+        let line = randomize::recipe("rim elm", &Preset::ALL[0].choices());
+        frame(&mut app, vec![egui::Event::Paste(line)]);
+        assert_eq!(app.randomizer.seed, "rim elm");
+        assert_eq!(app.randomizer.ready, None);
     }
 }

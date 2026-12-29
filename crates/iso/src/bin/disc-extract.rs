@@ -167,7 +167,8 @@ fn damage(bin: &Path) -> Result<()> {
     if c.bad == 0 {
         println!("[ok] all {} sectors match their checksums", c.sectors);
     } else {
-        println!("[damaged] {}", c.verdict(false).what);
+        let v = c.verdict_of_any();
+        println!("[damaged] {}\n          {}", v.what, v.more);
     }
     Ok(())
 }
