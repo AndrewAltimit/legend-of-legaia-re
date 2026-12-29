@@ -81,6 +81,13 @@ back down, requesting nothing until it is at the target. The target itself does 
 samples are the same; a cue fired from the transition to just past its end sounds later by that
 third.
 
+A door is announced in the same way. The departing scene fades out with its transition parked
+(`World::scene_transition_hold`), and the page reads, decodes and uploads the next scene on the
+thread that mixes. `DoorBrace` (`web-play/src/play_loading.rs`) fills the queue while the transition
+is parked: to 500 ms ahead of a session's first door, then to twice the time the last door took,
+between 150 and 1500 ms. The queue plays back down after the load, and no sample is dropped. A load
+longer than the queue still leaves a gap. The script processor has no queue to fill.
+
 ### ScriptProcessor fallback
 
 Where `audioWorklet` is missing (an insecure origin) or its module will not load, the output takes

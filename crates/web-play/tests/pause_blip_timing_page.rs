@@ -25,12 +25,16 @@ const TRIANGLE: u16 = 0x1000;
 const DOWN: u16 = 0x0040;
 
 fn loaded_in_town(retail: bool) -> Option<LegaiaRuntime> {
+    loaded_in("town01", retail)
+}
+
+fn loaded_in(scene: &str, retail: bool) -> Option<LegaiaRuntime> {
     let disc = std::env::var("LEGAIA_DISC_BIN").ok()?;
     let bytes = std::fs::read(&disc).ok()?;
     let mut rt = LegaiaRuntime::new();
     rt.load_disc(bytes, String::new()).ok()?;
     rt.set_retail_mode(retail);
-    rt.enter_field("town01").ok()?;
+    rt.enter_field(scene).ok()?;
     // Stand through the scene load's post-load pad hold.
     for _ in 0..0x80 {
         let held = rt
@@ -112,4 +116,32 @@ fn the_page_sounds_a_menu_press_on_the_pipeline_and_none_under_the_wipe() {
             want - 150
         );
     }
+}
+
+/// The Cross on a card port sounds, though the same press starts the card
+/// check: the menu's blip is asked for ahead of the step, as
+/// `BootSession` and the window ask it. The check itself reads no pad, so a
+/// Cross over "Now checking" is silent.
+#[test]
+fn the_page_sounds_the_press_on_a_card_port_and_none_over_the_check() {
+    const CROSS: u16 = 0x4000;
+    let Some(mut rt) = loaded_in("map01", false) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    rt.insert_card(
+        0,
+        legaia_web_play::cards::formatted_memory_card(),
+        "blank".into(),
+    )
+    .expect("card");
+    // Six Downs reach Save, a Cross opens it, a Cross takes the port, a Cross
+    // falls on the check.
+    let mut presses = vec![(10, 4, TRIANGLE)];
+    presses.extend((0..6).map(|i| (150 + i * 15, 4, DOWN)));
+    presses.extend([(260, 4, CROSS), (350, 4, CROSS), (380, 4, CROSS)]);
+    let (cues, _) = film(&mut rt, 400, &presses);
+    eprintln!("[card-port] cues {cues:?}");
+    let late: Vec<u32> = cues.into_iter().filter(|&t| t >= 260).collect();
+    assert_eq!(late, vec![260, 350]);
 }

@@ -66,7 +66,9 @@ impl LegaiaRuntime {
         let mut r = FrameTicksReport::default();
         let rig_gen = self.player_rig_gen;
         let started = now_ms();
+        self.door_brace_before(started);
         self.run_ticks(steps, edge, pad, &mut r, Some(started))?;
+        self.door_brace_after(started);
         r.player_rig_rebuilt = self.player_rig_gen != rig_gen;
         self.step_battle_prewarm();
         Ok(r)

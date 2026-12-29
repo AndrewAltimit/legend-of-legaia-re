@@ -179,20 +179,19 @@ director's per-tick SFX routing. A track the script started before audio was
 up is started on `audio_init()` from `World::audio.current_bgm`. Off wasm the
 director runs over a headless `TestAudioSink`, so the tests exercise the same
 staging and firing path. `audio_resume()` (browsers open the context
-suspended), `audio_set_gain()`, and `audio_ready()` round out the JS surface.
+suspended), `audio_set_output_on()`, and `audio_ready()` round out the JS surface.
 
 ### Output level
 
-`BGM_DEFAULT_GAIN` is the gain the runtime parks on `WebAudioOut`'s post-mixer
-`GainNode` at `audio_init`, and the play page's volume slider is a live handle
-on the same node through `audio_set_gain`. It is **unity** - the level the
-native cpal path runs at, and the same default the media page's BGM auditioner
-hands its listener. An earlier revision baked in `5.0` on the claim that the
-mixer is near-inaudible at unity; listening said the opposite (unity is
-already on the loud side), and the hot default is how the page came to clip on
-peaks. Any further lift belongs to the listener: the slider spans 0x (mute) to
-10x, and its HTML `value` stays equal to the constant so the control starts
-where the audio actually is.
+The page plays at the level the desktop plays at: the finished mix times the master volume
+(`OptionsState::master_volume`, `0..=100` percent, default `25`). The page applies it on
+`WebAudioOut`'s `GainNode`. `set_gain` multiplies its argument by the site trim `WEB_MASTER_TRIM`
+(`0.25`), so `play_page_gain` divides the percentage by that trim first, and `25` percent gives a
+gain of `0.25`. The settings sheet's slider calls `set_master_volume`, which stores the value in the
+same options the other knobs use.
+
+The site's sound switch is separate. `audio_set_output_on(false)` sets the node's gain to 0 and the
+engine goes on mixing, so the music is further along when the switch is turned back on.
 
 ## Retail dialog reading box (`play_dialog`)
 

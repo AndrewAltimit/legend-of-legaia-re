@@ -406,6 +406,9 @@ pub struct LegaiaRuntime {
     /// Monotonic battle-render build counter; the page re-uploads the battle
     /// scene when `play_battle_generation` changes.
     pub(crate) battle_render_generation: u32,
+    /// The sound queue's hold across a walked door's load
+    /// ([`Self::step_door_brace`]).
+    pub(crate) door_brace: crate::play_loading::DoorBrace,
     /// The next step of [`Self::step_battle_prewarm`], `usize::MAX` past the
     /// last; `None` outside an encounter transition.
     pub(crate) battle_prewarm_step: Option<usize>,
@@ -670,6 +673,7 @@ impl LegaiaRuntime {
             battle_hud: legaia_engine_battle::battle_hud_state::BattleHud::new(),
             encounter_banner: None,
             prev_scene_mode: None,
+            door_brace: Default::default(),
             battle_prewarm_step: None,
             battle_render: None,
             battle_render_generation: 0,
