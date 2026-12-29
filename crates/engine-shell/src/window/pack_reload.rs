@@ -14,19 +14,28 @@
 //! `hotkeys::pack_reload_notice`.
 //!
 //! The watcher polls modification times (no file-system notification
-//! dependency): a pack folder is a few dozen small files, so a walk every
-//! half second costs nothing, and a change is reloaded once the tree has
-//! held still for one more poll, so an editor's save-as-rename lands as one
-//! reload.
+//! dependency) every [`POLL`], and a change is reloaded once the tree has held
+//! still for [`SETTLE`], so an editor's save-as-rename lands as one reload.
+//!
+//! The pack is read, checked and its map prepared on a worker thread, the
+//! running pack playing on ([`Staging`], over the scene host's
+//! `stage_expansion_reload`, which the page steps in slices). The window's own
+//! thread only swaps it in.
 
 use super::*;
+use legaia_engine_scene_host::expansion_preload::StagedReload;
 use legaia_engine_scene_host::scene_host::ExpansionReloadSeat;
 use legaia_engine_session::hotkeys::{PackReloadOutcome, pack_reload_notice};
+use legaia_expansion_format::ExpansionPack;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant, SystemTime};
 
 /// How often the watcher looks at the pack.
-const POLL: Duration = Duration::from_millis(500);
+const POLL: Duration = Duration::from_millis(200);
+/// How long a change must hold still before it reloads, so an editor's
+/// save-and-rename lands as one reload.
+const SETTLE: Duration = Duration::from_millis(120);
 /// How long a reload the game was too busy for waits before it is tried
 /// again.
 const BUSY_RETRY: Duration = Duration::from_millis(750);
@@ -43,6 +52,49 @@ pub(in crate::window) struct PackReload {
     /// A reload the game was busy for (`End` or a watched change), tried
     /// again at this time: the notice says it waits, so it does.
     retry: Option<Instant>,
+    /// The version being made ready beside the running one. A newer request
+    /// replaces it, and its worker finishes into a closed channel.
+    staging: Option<Staging>,
+}
+
+/// A reload under way on a worker thread, the running pack playing on.
+#[derive(Debug)]
+struct Staging {
+    why: &'static str,
+    started: Instant,
+    stage: Stage,
+}
+
+/// What the worker of a [`Staging`] does.
+enum Stage {
+    /// Reads and checks the pack's files.
+    Reading(Receiver<Result<Box<ExpansionPack>, String>>),
+    /// Prepares the map the player is on.
+    Preparing(Receiver<Box<StagedReload>>),
+}
+
+impl std::fmt::Debug for Stage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Reading(_) => "Reading",
+            Self::Preparing(_) => "Preparing",
+        })
+    }
+}
+
+/// Run `work` on a worker thread and hand back where its answer arrives. A
+/// thread that does not start leaves the channel closed.
+fn on_worker<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let started = std::thread::Builder::new()
+        .name("pack-reload".into())
+        .spawn(move || {
+            let _ = tx.send(work());
+        });
+    if let Err(e) = started {
+        log::warn!("expansion: no reload thread: {e}");
+    }
+    rx
 }
 
 /// The `--expansion-watch` state.
@@ -53,7 +105,7 @@ struct PackWatch {
     /// The tree signature last reloaded (or seen at start).
     applied: u64,
     /// A signature that differs from `applied`, waiting for the tree to
-    /// hold still one poll.
+    /// hold still for [`SETTLE`].
     pending: Option<u64>,
     /// The next poll.
     next: Instant,
@@ -82,6 +134,7 @@ impl PackReload {
             launch,
             watch,
             retry: None,
+            staging: None,
         }
     }
 
@@ -91,7 +144,7 @@ impl PackReload {
     }
 
     /// Why a reload is due now, if one is: a busy reload's retry, or a
-    /// watched change that held still for one poll.
+    /// watched change that held still for [`SETTLE`].
     fn due(&mut self, now: Instant) -> Option<&'static str> {
         if self.retry.is_some_and(|t| now >= t) {
             self.retry = None;
@@ -100,7 +153,7 @@ impl PackReload {
         self.watch_due(now).then_some("file change")
     }
 
-    /// Whether the watched tree changed and has held still for one poll.
+    /// Whether the watched tree changed and has held still for [`SETTLE`].
     fn watch_due(&mut self, now: Instant) -> bool {
         let Some(w) = self.watch.as_mut() else {
             return false;
@@ -120,43 +173,132 @@ impl PackReload {
             return true;
         }
         w.pending = Some(sig);
+        w.next = now + SETTLE;
         false
     }
 }
 
 impl PlayWindowApp {
-    /// The per-frame watcher step: reload when the watched pack changed.
+    /// The per-frame watcher step: start a reload when the watched pack
+    /// changed, and carry on the one under way.
     pub(in crate::window) fn poll_pack_watch(&mut self) {
         let now = Instant::now();
         if let Some(why) = self.pack_reload.as_mut().and_then(|r| r.due(now)) {
             self.reload_expansion_pack(why);
         }
+        self.step_pack_reload();
     }
 
-    /// `End`, or a watched change: reload the active pack in place and say
-    /// how it went on the notice line.
-    pub(in crate::window) fn reload_expansion_pack(&mut self, why: &str) {
-        let outcome = self.reload_expansion_outcome();
-        if let Some(r) = self.pack_reload.as_mut() {
-            r.retry = (outcome == PackReloadOutcome::Busy).then(|| Instant::now() + BUSY_RETRY);
-        }
-        // A retry that is still waiting says nothing new.
-        if why == RETRY && outcome == PackReloadOutcome::Busy {
+    /// `End`, or a watched change: reload the active pack in place. The pack
+    /// is read, checked and its map prepared on a worker thread while the
+    /// game plays on ([`Self::step_pack_reload`]); the notice line says how it
+    /// went once it is in.
+    pub(in crate::window) fn reload_expansion_pack(&mut self, why: &'static str) {
+        let busy = self.pack_reload_busy();
+        let Some(r) = self.pack_reload.as_mut() else {
+            self.report_pack_reload(why, &PackReloadOutcome::NoPack);
+            return;
+        };
+        if busy {
+            self.report_pack_reload(why, &PackReloadOutcome::Busy);
             return;
         }
-        let notice = pack_reload_notice(&outcome);
-        match &outcome {
+        let launch = r.launch.clone();
+        r.retry = None;
+        r.staging = Some(Staging {
+            why,
+            started: Instant::now(),
+            stage: Stage::Reading(on_worker(move || {
+                (launch.load_checked().map(Box::new)).map_err(|e| format!("{e:#}"))
+            })),
+        });
+    }
+
+    /// Whether a reload has to wait: a fight, a screen or a cutscene.
+    fn pack_reload_busy(&self) -> bool {
+        matches!(
+            self.session.host.expansion_reload_seat(),
+            ExpansionReloadSeat::Busy { .. }
+        ) || self.boot_ui.is_active()
+    }
+
+    /// Say how a reload went, on the notice line and in the log, and try a
+    /// busy one again later.
+    fn report_pack_reload(&mut self, why: &str, outcome: &PackReloadOutcome) {
+        if let Some(r) = self.pack_reload.as_mut() {
+            r.retry = (*outcome == PackReloadOutcome::Busy).then(|| Instant::now() + BUSY_RETRY);
+        }
+        // A retry that is still waiting says nothing new.
+        if why == RETRY && *outcome == PackReloadOutcome::Busy {
+            return;
+        }
+        let notice = pack_reload_notice(outcome);
+        match outcome {
             PackReloadOutcome::Refused(e) => log::warn!("expansion: reload ({why}): {e}"),
             _ => log::info!("expansion: reload ({why}): {notice}"),
         }
         self.show_notice(notice);
     }
 
-    fn reload_expansion_outcome(&mut self) -> PackReloadOutcome {
-        let Some(launch) = self.pack_reload.as_ref().map(|r| r.launch.clone()) else {
-            return PackReloadOutcome::NoPack;
+    /// Take the reload under way a step on when its worker has answered: the
+    /// pack read, then its map prepared, then the swap.
+    fn step_pack_reload(&mut self) {
+        let Some(s) = self.pack_reload.as_mut().and_then(|r| r.staging.take()) else {
+            return;
         };
-        self.activate_launch(&launch)
+        let Staging {
+            why,
+            started,
+            stage,
+        } = s;
+        let gone = || PackReloadOutcome::Refused("the reload stopped. Press End again".into());
+        let outcome = match stage {
+            Stage::Reading(rx) => match rx.try_recv() {
+                Ok(Ok(pack)) => match party_change(self.boot_party.as_ref(), &pack.party) {
+                    Some(why) => PackReloadOutcome::Refused(why),
+                    None => {
+                        let host = &self.session.host;
+                        let map = host.active_expansion_map().map(str::to_string);
+                        let mut staged =
+                            host.stage_expansion_reload(std::sync::Arc::new(*pack), map.as_deref());
+                        let index = host.index.clone();
+                        let rx = on_worker(move || {
+                            while staged.step(&index) {}
+                            Box::new(staged)
+                        });
+                        self.keep_staging(why, started, Stage::Preparing(rx));
+                        return;
+                    }
+                },
+                Ok(Err(e)) => PackReloadOutcome::Refused(e),
+                Err(TryRecvError::Empty) => {
+                    self.keep_staging(why, started, Stage::Reading(rx));
+                    return;
+                }
+                Err(TryRecvError::Disconnected) => gone(),
+            },
+            Stage::Preparing(rx) => match rx.try_recv() {
+                // The player played on meanwhile, perhaps into a fight.
+                Ok(_) if self.pack_reload_busy() => PackReloadOutcome::Busy,
+                Ok(staged) => self.swap_pack(PackIn::Staged(staged), started),
+                Err(TryRecvError::Empty) => {
+                    self.keep_staging(why, started, Stage::Preparing(rx));
+                    return;
+                }
+                Err(TryRecvError::Disconnected) => gone(),
+            },
+        };
+        self.report_pack_reload(why, &outcome);
+    }
+
+    fn keep_staging(&mut self, why: &'static str, started: Instant, stage: Stage) {
+        if let Some(r) = self.pack_reload.as_mut() {
+            r.staging = Some(Staging {
+                why,
+                started,
+                stage,
+            });
+        }
     }
 
     /// Load the pack at `path` (a pack folder, an `.lxpack` bundle or its
@@ -246,14 +388,11 @@ impl PlayWindowApp {
         "Pack off. Your progress in it stays in your saves.".to_string()
     }
 
-    /// The one path a pack goes in by while the game runs (`End`, a watched
-    /// change, a switch): read and check `launch`, activate it, put the
-    /// running pack back on failure, and re-seat the player on the map they
-    /// stand on when the pack carries it.
+    /// Switch to `launch` at once: read and check it, then
+    /// [`Self::swap_pack`].
     fn activate_launch(&mut self, launch: &ExpansionLaunch) -> PackReloadOutcome {
         let t0 = Instant::now();
-        let seat = self.session.host.expansion_reload_seat();
-        if matches!(seat, ExpansionReloadSeat::Busy { .. }) || self.boot_ui.is_active() {
+        if self.pack_reload_busy() {
             return PackReloadOutcome::Busy;
         }
         let pack = match launch.load_checked() {
@@ -263,8 +402,27 @@ impl PlayWindowApp {
         if let Some(why) = party_change(self.boot_party.as_ref(), &pack.party) {
             return PackReloadOutcome::Refused(why);
         }
+        self.swap_pack(PackIn::Read(pack), t0)
+    }
+
+    /// The one way a pack goes in while the game runs (`End`, a watched
+    /// change, a switch): activate it, put the running pack back on failure,
+    /// and re-seat the player on the map they stand on when the pack carries
+    /// it. `t0` is when the reload started.
+    fn swap_pack(&mut self, next: PackIn, t0: Instant) -> PackReloadOutcome {
+        let seat = self.session.host.expansion_reload_seat();
         let previous = self.session.host.world.expansion.pack.clone();
-        if let Err(e) = self.session.host.activate_expansion_pack(pack.clone()) {
+        let (pack, activated) = match next {
+            PackIn::Read(pack) => (
+                pack.clone(),
+                self.session.host.activate_expansion_pack(pack),
+            ),
+            PackIn::Staged(staged) => (
+                staged.pack().clone(),
+                self.session.host.adopt_expansion_reload(*staged),
+            ),
+        };
+        if let Err(e) = activated {
             // Activation leaves no pack on failure: put the running one back.
             if let Some(prev) = previous {
                 let _ = self.session.host.activate_expansion_pack(prev);
@@ -297,6 +455,14 @@ impl PlayWindowApp {
             ms: t0.elapsed().as_millis().min(u128::from(u32::MAX)) as u32,
         }
     }
+}
+
+/// A pack about to go in ([`PlayWindowApp::swap_pack`]).
+enum PackIn {
+    /// Read and checked; its map is built as it is entered.
+    Read(std::sync::Arc<ExpansionPack>),
+    /// Made ready on a worker, its map with it.
+    Staged(Box<StagedReload>),
 }
 
 /// Why a pack with party `next` cannot go in over a game that booted with
@@ -393,8 +559,19 @@ mod tests {
         assert!(party_change(None, &gi).is_some(), "adding one");
     }
 
+    /// A worker's answer arrives once, and one that dies says so instead of
+    /// leaving the reload waiting for ever.
+    #[test]
+    fn a_reload_worker_answers_or_closes() {
+        let rx = on_worker(|| 7);
+        assert_eq!(rx.recv(), Ok(7));
+        let rx = on_worker(|| -> u8 { panic!("a reload worker's test panic") });
+        assert!(rx.recv().is_err());
+        assert_eq!(rx.try_recv(), Err(TryRecvError::Disconnected));
+    }
+
     /// The signature moves with an edit, ignores an editor's scratch file,
-    /// and the watcher reloads once the tree held still for one poll.
+    /// and the watcher reloads once the tree held still for the settle time.
     #[test]
     fn the_watcher_reloads_a_settled_edit_once() {
         let dir = std::env::temp_dir().join(format!("legaia-pack-watch-{}", std::process::id()));
@@ -420,6 +597,7 @@ mod tests {
                 next: Instant::now(),
             }),
             retry: None,
+            staging: None,
         };
         let t = Instant::now();
         assert_eq!(r.due(t), None, "nothing changed");
@@ -427,9 +605,14 @@ mod tests {
         assert_ne!(tree_signature(&dir), before);
         assert_eq!(r.due(t + POLL), None, "the first poll sees the change");
         assert_eq!(
-            r.due(t + POLL * 2),
+            r.due(t + POLL + SETTLE / 2),
+            None,
+            "it may still be writing"
+        );
+        assert_eq!(
+            r.due(t + POLL + SETTLE),
             Some("file change"),
-            "the second, unchanged, reloads"
+            "held still, it reloads"
         );
         assert_eq!(r.due(t + POLL * 3), None, "and only once");
         // A busy retry fires without a change, watched or not.

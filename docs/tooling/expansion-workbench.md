@@ -1115,10 +1115,12 @@ gate of `full-gate.py`.
 
 The native window reloads the pack it was started with in place: `End`
 (`HostHotkey::ReloadPack`) re-reads `--expansion`'s folder or bundle, and
-`--expansion-watch` polls the pack's files every half second (no file-system
-notification dependency) and reloads once a change has held still for one
-poll, so an editor's save-and-rename lands as one reload. The reload is the
-page's: the validator first (a pack with an error is refused and the running
+`--expansion-watch` polls the pack's files every 200 ms (no file-system
+notification dependency) and reloads once a change has held still for 120 ms,
+so an editor's save-and-rename lands as one reload. A worker thread reads and
+checks the pack and prepares the map (`stage_expansion_reload`) while the game
+plays on; the window's thread then swaps it in. A newer change replaces a
+reload under way. The reload is the page's: the validator first (a pack with an error is refused and the running
 pack stays), the one activation path, then the map re-entered seated where
 the player stood (`SceneHost::expansion_reload_seat`, the reading both hosts
 take), the follow camera's framing kept, no banner and no entry fade, and the window's scene
