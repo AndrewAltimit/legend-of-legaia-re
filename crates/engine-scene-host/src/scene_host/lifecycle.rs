@@ -92,6 +92,7 @@ impl SceneHost {
             bgm_latched: None,
             bgm_door_close: None,
             door_track_read: 0,
+            door_seek_poll: None,
             bgm_battle_return: None,
             bgm_return_kept_source: false,
             bgm_ending_source: false,

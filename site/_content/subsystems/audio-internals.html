@@ -75,6 +75,7 @@
     </tbody>
   </table>
   <p>Stages 0 to 2 take one game frame each, and stages 0 and 1 also wait while the drive is busy. A track asked for in a scene&rsquo;s first frames can start late for that reason: the <code>opurud</code> scene of the opening asks for one on the frame the battle effect file starts to load, and the swap waits two frames for the drive.</p>
+  <p>A door&rsquo;s load waits on the same reads: the new track first, then the scene&rsquo;s own sound bank. On a drive that takes time to seek, their length depends on where the previous read left the head, so the new track starts at a different moment through each door. The port calculates both reads for the door at hand.</p>
   <p>The same poller handles the side-band bank separately. A bank for sound slot 3 (requests 2000 to 2999) comes in one read of 56 vsyncs. A bank for slot 6 (1000 to 1999, or 3000 and up) comes in two, of 43 and 36.</p>
   <p>The figure shows a swap controlled by the script. The table after it lists every bit of the flag word.</p>
   <figure class="diagram">

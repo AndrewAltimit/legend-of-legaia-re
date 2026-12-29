@@ -200,6 +200,15 @@ seek and the read from the head's last place (`World::field_read_vsyncs`,
 (`WorldToggles::field_cd_timing`), for the swap and for the battle pre-stage's reads. With PCSX-Redux's
 timing, or with the load pauses skipped, it keeps the 55.
 
+A door's init waits on the same reads. Its poll takes the track (`105` sectors) and then the
+side-band bank, and the head's way from the scene's pack to each decides how long they take: from
+`town01` into `map01` the track is in `52` vsyncs after the poller starts, against `60` on average
+over the measured doors. The port prices both reads for the door at hand
+(`mode_entry_init::SeekingDoorPoll`), so the new track starts on retail's vsync as well as the load
+ending on it. The ending theme's three reads (PROT 1062, then 1056 in two parts) replace the
+poll, and are priced the same way (`seeking_ending_theme_vsyncs`): `181` vsyncs from the close to
+mode `3` on Mednafen, against `174` on PCSX-Redux.
+
 ### Port of the swap
 
 - **Clock.** `legaia_engine_system::sound_state::BgmSwapPoller` runs the walk on the vsync clock,

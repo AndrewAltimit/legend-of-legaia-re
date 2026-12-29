@@ -294,7 +294,8 @@ pub struct DoorFieldInit {
     // REF: FUN_801D6704 (0x801D6A4C..0x801D6A58), FUN_80020118 (0x80020184..0x800201F8)
     pub block_read_vsyncs: u32,
     /// The drive takes time to seek (a console's, Mednafen's): the poll's
-    /// reads are [`door_poll_vsyncs`]'s. The block's own stay under the floor.
+    /// reads are [`door_poll_vsyncs`]'s until the entry slice has named them
+    /// ([`SeekingDoorPoll`]). The block's own stay under the floor.
     pub seeking: bool,
 }
 
@@ -303,7 +304,8 @@ pub struct DoorFieldInit {
 /// not, whichever comes first. Frame-stepped on Mednafen
 /// (`scripts/mednafen/drive-timeline.py`'s columns), `door_warp_town01_to_map01`
 /// reads them in `47.8` and `64.9` vsyncs and holds mode `2` for `250`,
-/// `keikoku_chest_preload` in `64.5` and `48.2` and for `251`.
+/// `keikoku_chest_preload` in `64.5` and `48.2` and for `251`. A host with the
+/// disc replaces this middle figure once the loop opens ([`SeekingDoorPoll`]).
 pub const DOOR_FIELD_INIT_SEEKING_RELOAD_POLL_VSYNCS: u16 = 119;
 
 /// The side-band bank's share of [`DOOR_FIELD_INIT_SEEKING_RELOAD_POLL_VSYNCS`],
@@ -426,6 +428,59 @@ pub const DOOR_FIELD_INIT_KEPT_POLL_VSYNCS: u16 = DOOR_FIELD_INIT_SIDE_BAND_READ
 /// step-`4` frame, ends its floor on vsync `131` of mode `2`, closes the old
 /// source, starts the theme on `306` and stores mode `3` on `307`.
 pub const ENDING_THEME_LOAD_VSYNCS: u16 = 174;
+
+/// The poll loop's two reads of a door on a drive that takes time to seek, each
+/// from its command to the end of its pause, in thousandths of a vsync
+/// (`legaia_engine_battle_vm::battle_cd_drive::seeking_read_cycles`).
+///
+/// Whether a read opens on a long seek depends on where the track and the bank
+/// lie, so two doors differ by up to `34` vsyncs. Frame-stepped on Mednafen
+/// (`scripts/mednafen/drive-timeline.py`), `town01` -> `map01` reads its track
+/// in `47.8` vsyncs and its bank in `64.9`, `map01` -> `keikoku` in `64.5` and
+/// `48.2`, and `map01` -> `town01` attaches the track `51` vsyncs behind the
+/// first command and stores mode `3` `67` behind that.
+///
+/// REF: FUN_801D6704 (`0x801D72D4..0x801D7320`), FUN_800243F0
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SeekingDoorPoll {
+    /// The track, `0` where the poller latches it without a read.
+    pub track: u32,
+    /// The side-band bank (both reads of a slot-`6` bank), `0` where the entry
+    /// script parked the slot.
+    pub side_band: u32,
+}
+
+impl SeekingDoorPoll {
+    /// The vsyncs the loop runs, and the share of them behind the track's
+    /// attach: the bank's read, or the one pass that finds the pair level.
+    pub fn vsyncs(self) -> (u16, u16) {
+        let behind = if self.side_band > 0 {
+            self.side_band + seeking_gap::TAIL
+        } else {
+            1_000
+        };
+        let track = if self.track > 0 {
+            self.track + seeking_gap::TRACK
+        } else {
+            0
+        };
+        (whole_vsyncs(track + behind), whole_vsyncs(behind))
+    }
+}
+
+/// Vsyncs the ending theme's load runs from the old source's close to mode `3`
+/// on a drive that takes time to seek: its three `reads` and the two uploads to
+/// sound memory. Frame-stepped on Mednafen, `map01` -> `edteien` closes the
+/// source on the init's vsync `127`, issues the reads on `129`, `198` and `257`
+/// and starts the theme on `308`, a vsync ahead of mode `3`.
+///
+/// REF: FUN_801D6704 (`0x801D71A0..0x801D72CC`)
+pub fn seeking_ending_theme_vsyncs(reads: [u32; 3]) -> u16 {
+    /// The score to the bank; the bank's first part to its rest, the first
+    /// upload between; the second upload and the start.
+    const GAPS: u32 = 1_000 + 7_000 + 7_000;
+    whole_vsyncs(reads.iter().sum::<u32>() + GAPS)
+}
 
 /// Vsyncs a field init whose entry slice asked for the ending theme has left,
 /// where [`field_init_track_settled`] let the slice run with `hold` left of a
@@ -1742,6 +1797,29 @@ impl LaunchFade {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A door's poll on a seeking drive attaches the track behind its own read
+    /// and holds mode `2` for the side-band bank's, or for one pass where the
+    /// entry script parked the slot or the poller latches the track unread.
+    #[test]
+    fn a_seeking_poll_is_the_two_reads_and_their_gaps() {
+        let poll = |track, side_band| SeekingDoorPoll { track, side_band }.vsyncs();
+        assert_eq!(poll(47_900, 60_000), (115, 63));
+        assert_eq!(poll(47_900, 0), (53, 1));
+        assert_eq!(poll(0, 60_000), (63, 63));
+        assert_eq!(poll(0, 0), (1, 1));
+    }
+
+    /// `map01` -> `edteien` on Mednafen: the source closes on vsync `816` of
+    /// the recording, the three reads end `62`, `52` and `52` behind their
+    /// issue, and mode `3` stands on `997`.
+    #[test]
+    fn a_seeking_ending_theme_is_three_reads_and_two_uploads() {
+        assert_eq!(
+            seeking_ending_theme_vsyncs([62_000, 52_000, 52_000]),
+            997 - 816
+        );
+    }
 
     /// `map01` -> `edteien` behind a step-`4` frame: the poll that lets the
     /// slice run has `side_band` left of it, and the whole of mode `2` lasts

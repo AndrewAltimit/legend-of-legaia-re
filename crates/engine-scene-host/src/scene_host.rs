@@ -510,6 +510,9 @@ pub struct SceneHost {
     /// Vsyncs of the held door's poll loop that read the scene's track, ahead
     /// of the side-band bank's share (`0` where the door keeps the music).
     pub(crate) door_track_read: u16,
+    /// The held door's poll loop on a drive that takes time to seek, until
+    /// its track is attached.
+    pub(crate) door_seek_poll: Option<scene_entry::DoorSeekPoll>,
     /// A battle's return holds the frame in the retail-faithful mode, and the
     /// close of the battle score and the field track's start wait for the
     /// init's own clock ([`scene_entry::BattleReturnBgm`]). `None` outside such a hold.
