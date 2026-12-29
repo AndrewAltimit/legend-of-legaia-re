@@ -581,6 +581,10 @@ pub struct CastFxState {
     /// own, cleared before it runs). An arm that hands over mid-pass owes the
     /// rest of the pass's drift (`World::module_pass`).
     pub module_tick_drift: Option<legaia_engine_cast::cast_module_camera::CaptureDrift>,
+    /// The drift of a tick whose one-frame shot stands over it: the camera
+    /// owes nothing more of it, but a backdrop origin the module's tail stores
+    /// ahead of the shot reads its whole pass (`World::module_pass`).
+    pub module_tick_cut_drift: Option<legaia_engine_cast::cast_module_camera::CaptureDrift>,
     /// The camera-global nudge the newest module tick wrote
     /// ([`legaia_engine_cast::cast_module_camera::ModuleNudge`], cleared
     /// before each tick): an arm whose nudge sits ahead of its gate drifts
@@ -929,6 +933,7 @@ impl CastFxState {
             module_pass_repeat: false,
             breath_gauge_budget: 0,
             module_tick_drift: None,
+            module_tick_cut_drift: None,
             module_tick_nudge: None,
             module_tick_creature_pitch: 0,
             module_tick_rest: None,

@@ -335,7 +335,7 @@ impl World {
             if r.capture_drift_first || r.camera_shot.is_some_and(|s| s.frames > 1) {
                 self.casting.module_tick_after_drift = Some((None, r.camera_shot));
             } else {
-                self.casting.module_tick_drift = None;
+                self.casting.module_tick_cut_drift = self.casting.module_tick_drift.take();
                 self.casting.module_tick_rest = None;
             }
         }

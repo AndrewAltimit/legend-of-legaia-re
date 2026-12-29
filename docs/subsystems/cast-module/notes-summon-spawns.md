@@ -180,7 +180,7 @@ Arm 3 stores the stage byte `3` once its word has climbed to `scalar << 7` (`sb 
 
 It also turns the part in its handle `0x801FA0E0` by a roll `+0x28` built off the same angles (`cast_module_camera::PalmaSky`): arm 2's planet `0x801F9208` until arm 10, then the star disc `0x801F9C64` that the stager's arm 4 seats behind the meteors (`0x801F8F74`) until arm `0x11`. A `--retail-parts` recording holds the disc's `+0x28` at `3499`, `2097` and `870` in arms 15 to 17.
 
-The epilogue reads the camera after the pass's whole `k * delta` of moves, so the port stores the origin again once `World::module_pass` has run the pass's last tick. Six RAM reads of a Meteor Cluster recording hold the stored bytes exactly, and the two per-line arrays `ctx[+0x32E]` / `+0x4EE` read zero in each.
+The epilogue reads the camera after the pass's whole `k * delta` of moves, so the port stores the origin again once `World::module_pass` has run the pass's last tick. A shot the arm cuts to lands behind the epilogue. Arm 8 lowers TR y by `p / 2` and cuts, and a RAM read of that pass holds the row `162` off TR y `48`, ahead of the shot's `1152`; the port takes the origin off the drifted camera there as well (`World::store_handover_origin`). Six RAM reads of a Meteor Cluster recording hold the stored bytes exactly, and the two per-line arrays `ctx[+0x32E]` / `+0x4EE` read zero in each.
 
 ### Monster row
 
@@ -234,7 +234,7 @@ Arm 1 waits on the side-band applier stage `ctx[+0x276]` and arm 2 on the band t
 
 **Underwater backdrop.** The backdrop pans as the shots turn. Mule's per-pass tail (`0x801F8B08..0x801F8BF8`) points the scanline backdrop's sample origin at the live camera once arm 9's pass has set the word `0x801F9A84`: `ctx[+0x285] = -((yaw & 0xFFF) / 8 + TR x / 24)` and `ctx[+0x286] = pitch / 16 - (TR y - 0x400) / 48`, clamped to `0..=0x20` (`cast_module_camera::mule_backdrop_origin`). Four retail RAM reads in arms 15 and 16 hold exactly those values.
 
-The tail runs behind the arm, so a pass that hands over stores the origin off the globals the arm's whole drift left, with the shot it armed still to land in the walker. The port's handing-over tick stores it ahead of its own drift, so the pass re-stores it from the camera that tick opened on, walked by the tick's drift for the pass's ticks (`World::store_mule_handover_origin`). Arm 15 turns two yaw units a vsync into arm 16; stored a pass short, the origin stood a texel off on arm 16's first frame (`s9B` `exact` `.637` on that frame, `1.000` with the re-store). Grade `disassembly` + `capture`.
+The tail runs behind the arm, so a pass that hands over stores the origin off the globals the arm's whole drift left, with the shot it armed still to land in the walker. The port's handing-over tick stores it ahead of its own drift, so the pass re-stores it from the camera that tick opened on, walked by the tick's drift for the pass's ticks (`World::store_handover_origin`). Arm 15 turns two yaw units a vsync into arm 16; stored a pass short, the origin stood a texel off on arm 16's first frame (`s9B` `exact` `.637` on that frame, `1.000` with the re-store). Grade `disassembly` + `capture`.
 
 ### Parts
 

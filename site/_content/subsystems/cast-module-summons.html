@@ -44,6 +44,7 @@
     <li><code>ctx[+0x285] = (u &amp; 0xFF) + sin(yaw) / 16 + sin(turn) / 64</code></li>
     <li><code>ctx[+0x286] = (v &amp; 0xFF) + sin(pitch) / 16 + cos(turn) / 64 - TR y / 64</code></li>
   </ul>
+  <p>The epilogue reads the camera after the arm has moved it and before a new shot takes effect, so the first picture after a cut still shows the starfield at the old camera&rsquo;s position.</p>
   <p>It also sets the roll <code>+0x28</code> of the part whose handle is in <code>0x801FA0E0</code>, calculated from the same angles (<code>cast_module_camera::PalmaSky</code>): arm 2's planet <code>0x801F9208</code> until arm 10, then the star disc <code>0x801F9C64</code> that the stager's arm 4 creates behind the meteors (<code>0x801F8F74</code>) until arm <code>0x11</code>. A <code>--retail-parts</code> recording shows the disc's <code>+0x28</code> at <code>3499</code>, <code>2097</code> and <code>870</code> in arms 15 to 17.</p>
   <p>The epilogue uses the camera after all of the pass's movement (<code>k * delta</code>), so the port stores the origin again once <code>World::module_pass</code> has run the pass's last tick. Six RAM reads of a Meteor Cluster recording have the same bytes as the port, and the two per-line arrays <code>ctx[+0x32E]</code> / <code>+0x4EE</code> read zero in each.</p>
 

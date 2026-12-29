@@ -872,13 +872,19 @@ impl World {
     /// a few texels from the port's on every pass of arms 3 to 5 (Meteor
     /// Cluster's starfield).
     pub(in crate::world::battle) fn store_palma_sky_origin(&mut self) {
-        use legaia_engine_cast::cast_module_camera::PALMA_ROLLED_RECORDS;
         let pose = self.battle_cam_pose();
-        let origin = self.casting.module_palma_sky.origin(
-            pose.pitch as i32,
-            pose.yaw as i32,
-            pose.tr[1] as i32,
-        );
+        self.store_palma_sky_origin_at(pose.pitch as i32, pose.yaw as i32, pose.tr[1] as i32);
+    }
+
+    /// [`Self::store_palma_sky_origin`] off camera globals the caller names.
+    pub(in crate::world::battle) fn store_palma_sky_origin_at(
+        &mut self,
+        pitch: i32,
+        yaw: i32,
+        tr_y: i32,
+    ) {
+        use legaia_engine_cast::cast_module_camera::PALMA_ROLLED_RECORDS;
+        let origin = self.casting.module_palma_sky.origin(pitch, yaw, tr_y);
         let wash = &mut self.casting.module_pres.wash;
         wash.u_base = origin.u;
         wash.v_base = origin.v;

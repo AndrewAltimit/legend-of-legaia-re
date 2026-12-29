@@ -3956,6 +3956,7 @@ impl World {
             let phase = self.casting.module_phase;
             self.casting.module_pass_repeat = i != 0;
             self.casting.module_tick_drift = None;
+            self.casting.module_tick_cut_drift = None;
             self.casting.module_tick_nudge = None;
             self.casting.module_tick_creature_pitch = 0;
             self.casting.module_tick_after_drift = None;
@@ -3964,10 +3965,8 @@ impl World {
             // retail's clock (the whole pass's product in one `subu`), and
             // its re-arm adds to that residue.
             self.casting.module_cam.countdown.1 = delta - 1 - i;
-            let opened_on = self
-                .casting
-                .module_mule_backdrop_follow
-                .then(|| self.battle_cam_pose());
+            let opened_on = self.battle_cam_pose();
+            let mule = self.casting.module_mule_backdrop_follow;
             live = tick(self);
             if !live || self.casting.module_phase != phase {
                 if !cadence && live && self.casting.module_phase != phase {
@@ -3983,9 +3982,7 @@ impl World {
                     let owed = u16::from(delta - 1 - i);
                     self.tip_summon_creature(self.casting.module_tick_creature_pitch * owed);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
-                    if let Some(pose) = opened_on {
-                        self.store_mule_handover_origin(&pose, i32::from(delta - i));
-                    }
+                    self.store_handover_origin(phase, mule, &opened_on, i32::from(delta - i));
                 } else if !live
                     && matches!(
                         self.battle_ctx.action_state,
@@ -4029,33 +4026,48 @@ impl World {
         live
     }
 
-    /// Mule's backdrop origin on a pass that hands over. The tail stores it
-    /// off the globals the arm's whole drift left
-    /// (`0x801F8B08..0x801F8BF8`, behind the arm), and the shot the arm armed
-    /// lands in the walker behind that. The handing-over tick stored it ahead
-    /// of its own drift: `pose` is the camera that tick opened on, `ticks`
-    /// the pass's ticks from it on, so the origin is `pose` walked by the
-    /// tick's drift and nudge that many times. Arm 15 turns `2` yaw units a
-    /// vsync into arm 16, and its last pass stood a texel short.
-    fn store_mule_handover_origin(
+    /// Mule's or Palma's backdrop origin on a pass that hands over. The tail
+    /// stores it off the globals the arm's whole drift left
+    /// (`0x801F8B08..0x801F8BF8` in PROT 0915, `0x801F8C78..0x801F8D98` in
+    /// PROT 0928, both behind the arm), and the shot the arm armed lands in
+    /// the walker behind that. The handing-over tick stored it ahead of its
+    /// own drift: `pose` is the camera that tick opened on, `ticks` the
+    /// pass's ticks from it on, so the origin is `pose` walked by the tick's
+    /// drift and nudge that many times. Mule's arm 15 turns `2` yaw units a
+    /// vsync into arm 16, and its last pass stood a texel short. Palma's arm 8
+    /// lowers TR y by `p / 2` (`0x801F79B8..0x801F79C4`): the recording's RAM
+    /// reads `48` with the row `162` on the pass that cuts, where the opening
+    /// `64` gave `161`. Palma's arms 3 and 4 store the camera globals
+    /// themselves, which [`Self::module_pass`] reads back.
+    fn store_handover_origin(
         &mut self,
+        phase: u8,
+        mule: bool,
         pose: &legaia_engine_camera::projection::BattleCamPose,
         ticks: i32,
     ) {
-        let d = self.casting.module_tick_drift;
+        let palma = self.casting.module_palma_pass && !matches!(phase, 3 | 4);
+        let d = self
+            .casting
+            .module_tick_drift
+            .or(self.casting.module_tick_cut_drift);
         let n = self.casting.module_tick_nudge;
-        if d.is_none() && n.is_none() {
+        if !(mule || palma) || (d.is_none() && n.is_none()) {
             return;
         }
         let sum = |a: Option<i16>, b: Option<i16>| {
             (i32::from(a.unwrap_or(0)) + i32::from(b.unwrap_or(0))) * ticks
         };
-        let (u, v) = legaia_engine_cast::cast_module_camera::mule_backdrop_origin(
-            pose.pitch as i32 + sum(d.map(|d| d.pitch), n.map(|n| n.pitch)),
-            pose.yaw as i32 + sum(d.map(|d| d.yaw), None),
-            pose.tr[0] as i32 + sum(d.map(|d| d.tr_x), n.map(|n| n.tr_x)),
-            pose.tr[1] as i32 + sum(d.map(|d| d.tr_y), n.map(|n| n.tr_y)),
-        );
+        let pitch = pose.pitch as i32 + sum(d.map(|d| d.pitch), n.map(|n| n.pitch));
+        let yaw = pose.yaw as i32 + sum(d.map(|d| d.yaw), None);
+        let tr_y = pose.tr[1] as i32 + sum(d.map(|d| d.tr_y), n.map(|n| n.tr_y));
+        if palma {
+            self.store_palma_sky_origin_at(pitch, yaw, tr_y);
+            return;
+        }
+        let tr_x = pose.tr[0] as i32 + sum(d.map(|d| d.tr_x), n.map(|n| n.tr_x));
+        let (u, v) =
+            legaia_engine_cast::cast_module_camera::mule_backdrop_origin(pitch, yaw, tr_x, tr_y);
         let wash = &mut self.casting.module_pres.wash;
         wash.u_base = u;
         wash.v_base = v;
@@ -4463,6 +4475,62 @@ mod tests {
         let got = w.battle.camera.as_ref().unwrap().pose();
         assert_eq!(got.yaw, want.yaw);
         assert_eq!(got.tr[2], want.tr[2]);
+    }
+
+    /// Palma's arm 8 lowers TR y and cuts on one pass. The epilogue stores the
+    /// starfield's row ahead of the cut, off the camera the arm's whole drift
+    /// left: neither the opening TR y nor the shot's.
+    #[test]
+    fn palmas_starfield_reads_the_camera_ahead_of_the_cut() {
+        use legaia_engine_battle_vm::battle_cam_script::{
+            BattleCamPhase, BattleCamera, ModuleShot,
+        };
+        const CUT: ModuleShot = ModuleShot {
+            angles: [0, 2048, 0],
+            tr: [0, 1152, 819],
+            focus: [0, 0, 0],
+            frames: 1,
+        };
+        fn drift_then_cut(w: &mut World) -> bool {
+            w.casting.module_palma_pass = true;
+            w.store_palma_sky_origin();
+            let d = legaia_engine_cast::cast_module_camera::CaptureDrift {
+                tr_y: -4,
+                ..Default::default()
+            };
+            w.casting.module_tick_drift = Some(d);
+            let cam = w.battle.camera.as_mut().unwrap();
+            cam.drift_module(d.pitch, d.yaw, d.tr_y, d.tr_z);
+            let (pose, raw_z) = CUT.pose();
+            cam.arm_module_shot(pose, raw_z, u32::from(CUT.frames));
+            w.casting.module_tick_after_drift = Some((None, Some(CUT)));
+            w.casting.module_phase = 9;
+            true
+        }
+        let mut w = World::new();
+        w.toggles.battle_sm_frame_cadence = true;
+        w.set_battle_frame_step(4);
+        w.casting.module_phase = 8;
+        w.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+        let open = w.battle_cam_pose();
+        // Stand the camera on a row edge, `16` above it.
+        let to_edge = 64 - (open.tr[1] as i32).rem_euclid(64);
+        w.battle
+            .camera
+            .as_mut()
+            .unwrap()
+            .drift_module(0, 0, to_edge as i16, 0);
+        let open = w.battle_cam_pose();
+        let row = |tr_y: i32| {
+            w.casting
+                .module_palma_sky
+                .origin(open.pitch as i32, open.yaw as i32, tr_y)
+                .v
+        };
+        let want = row(open.tr[1] as i32 - 16);
+        assert_ne!(want, row(open.tr[1] as i32));
+        w.module_pass(drift_then_cut);
+        assert_eq!(w.casting.module_pres.wash.v_base, want);
     }
 
     /// A summon arm that drifts and then builds a long shot from the drifted
