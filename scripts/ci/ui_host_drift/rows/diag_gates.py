@@ -25,6 +25,16 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_FRESH_MAP",
+        "additive": False,
+        "note": "test only: the staged-edits test's child process builds the named map and pack from nothing, to compare with the edited one; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_STAGED_ROUNDS",
+        "additive": False,
+        "note": "test only: how many random edits the staged-edits test makes on each map; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_ALLOC_SITE_EVERY",
         "additive": False,
         "note": "bench-alloc builds: the allocation-site sampler keeps one stack in N (1 = all), eight frames deep; draws nothing",
