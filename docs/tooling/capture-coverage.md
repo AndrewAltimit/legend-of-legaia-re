@@ -157,6 +157,12 @@ a second way, and the rows at the end of `seru-level.txt` and `monster-death.txt
 Seru casts and deaths. A cast that sweeps the whole party is the one to film with another number of
 members, because every member's bolts, numerals and reactions then share the same few passes.
 
+The recorder keeps a capped number of pictures, and a long cast can run on past the last one. The
+arms behind it look filmed and have never been compared. The **Films cut short** section lists the
+recordings that end this way, with the arm the pictures stop at, and says whether another film shows
+the end. [`film-sets/summon-whole.txt`](../../scripts/ci/film-sets/summon-whole.txt) holds Juggernaut
+and the Ra-Seru to the last frame of the cast.
+
 <a id="which-module-a-cast-pages"></a>
 
 ### Modules of a cast

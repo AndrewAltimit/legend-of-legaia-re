@@ -16,11 +16,24 @@ from collections import defaultdict
 from pathlib import Path
 
 GROUP = {8: "the party", 9: "every enemy"}
+EVERY = 40  # vsyncs between the pictures of the sparsest films
 AXES = ("scenes", "casters", "targets", "standing members", "standing monsters", "monsters hit", "levels")
 
 
 def _kv(path: Path) -> dict[str, str]:
     return dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
+
+
+def cut_short(rows: list[dict[str, str]]) -> str:
+    """Where the pictures stop, when the action runs on past the last one.
+
+    The probe keeps a capped number of pictures, and the rows go on without them."""
+    acting = [r for r in rows if int(r["st7"]) in range(0x28, 0x50) or int(r["st7"]) == 0x70]
+    shots = [r for r in rows if r.get("shot")]
+    if not acting or not shots or int(shots[-1]["vsync"]) >= int(acting[-1]["vsync"]) - EVERY:
+        return ""
+    last, end = shots[-1], acting[-1]
+    return f"arm {last['phase']} of {end['phase']}, {int(end['vsync']) - int(last['vsync'])} vsyncs early"
 
 
 def one(rec: Path, scene: str, monster_ids: list[int], learned: int) -> dict[str, object] | None:
@@ -44,7 +57,8 @@ def one(rec: Path, scene: str, monster_ids: list[int], learned: int) -> dict[str
         hit = ""
     return {"scenes": scene, "casters": f"seat {caster}" if caster >= 0 else "?",
             "targets": GROUP.get(target, f"seat {target}"), "standing members": len(party),
-            "standing monsters": len(foes), "monsters hit": hit, "levels": learned}
+            "standing monsters": len(foes), "monsters hit": hit, "levels": learned,
+            "cut short": cut_short(rows)}
 
 
 class Variety:
@@ -83,4 +97,14 @@ class Variety:
             for key in sorted((k for k in self.rows if k[0] == kind), key=lambda k: (len(self.rows[k]), k[1])):
                 cells = [", ".join(map(str, self.values(key, a)[:8])) for a in AXES]
                 out.append(f"| {key[1]} | {len(self.rows[key])} | " + " | ".join(cells) + " |")
+        return out + self.render_cut_short()
+
+    def render_cut_short(self) -> list[str]:
+        """The films whose pictures stop inside the action, and whether another film shows its end."""
+        out = ["", "## Films cut short", "",
+               "Recordings that ran out of pictures before the action ended.", "",
+               "| Action | Film | Pictures stop at | Another film shows the end |", "|---|---|---|---|"]
+        for key, films in sorted(self.rows.items()):
+            whole = any(not s["cut short"] for _, s in films)
+            out += [f"| {key[1]} | {name} | {s['cut short']} | {'yes' if whole else 'no'} |" for name, s in films if s["cut short"]]
         return out

@@ -78,7 +78,7 @@ FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
 # The sets whose films play a battle action start to end (`gate` repeats lines
 # of the others; `field-*` hold no battle action).
 ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction",
-                    "enemy-gaps", "enemy-seats", "seru-level", "monster-reaction", "monster-death", "battle-end", "situations")
+                    "enemy-gaps", "enemy-seats", "seru-level", "summon-whole", "monster-reaction", "monster-death", "battle-end", "situations")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,

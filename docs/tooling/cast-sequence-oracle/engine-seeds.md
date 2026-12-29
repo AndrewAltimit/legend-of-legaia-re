@@ -268,9 +268,13 @@ Three more seats come from what the turns before the cast left:
 - **The colour wash.** A cast clears neither the scroll `ctx[+0x32A]` nor the rest of the wash block,
   so the second cast of a fight that uses the wash starts on the scroll the first one left. The
   image's block lands with the puff accumulator (`LEGAIA_SEAT_CAST_WASH`).
+- **What the thieves hold.** A monster that stole keeps the item in the band at `0x801C8FE0` and gives
+  it back when it dies, under the caption "Recovered the stolen". The band lands at the same point
+  (`LEGAIA_SEAT_STOLEN`).
 
-The members' MP comes off the same image, the caster's aside. The recorder tops the MP up, and the
-readout back in the field shows what the battle handed over.
+The members' MP comes off the same image, the caster's aside (`LEGAIA_SEAT_PARTY_MP`). The recorder
+tops up the live word `+0x150` and leaves the shown one `+0x174`: the battle readout keeps the state's
+figure, and the one back in the field shows what the battle handed over.
 
 A film that runs on to the field also takes the number of live fog sheets `_DAT_8007BCA8` from the
 state (`LEGAIA_SEAT_RETURN_FOG_LIVE`). Only the field's render walk writes the word, and the first

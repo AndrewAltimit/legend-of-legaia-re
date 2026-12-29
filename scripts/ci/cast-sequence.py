@@ -186,20 +186,17 @@ def retail_cast_hp(out: Path, done: dict) -> dict[int, int]:
     return hp
 
 
-def bars_with_party_mp(bars: str, ram: bytes, done: dict) -> str:
-    """Each other member's MP (`+0x150`) at the cast begin. The recorder tops it up,
-    and the readout back in the field shows what the battle handed over. The
-    caster's own is the inject's (`FILM_INJECT_MP`), whose readout keeps the state's."""
+def party_mp_seat(ram: bytes, done: dict) -> str:
+    """`slot:live:shown` for each member but the caster: MP `+0x150` and the readout
+    word `+0x174` at the cast begin. The recorder tops the first up and leaves the
+    second, so the HUD keeps the state's figure and the field after the fight shows
+    the topped-up one. The caster's own is the inject's (`FILM_INJECT_MP`)."""
     party = [s for s, g in enumerate(done.get("ground", "").split(",")[:3]) if g not in ("", "-")]
     out = []
-    for entry in bars.split(","):
-        f = entry.split(":")
-        slot = int(f[0])
-        if slot < len(party) and len(f) > 2 and party[slot] != int(done.get("caster", "-1")):
-            seat = ram_u32(ram, 0x801C9370 + 4 * party[slot])
-            if RAM_BASE <= seat < RAM_TOP - 0x200:
-                f[2] = str(ram_u32(ram, seat + 0x150) & 0xFFFF)
-        out.append(":".join(f))
+    for slot, m in enumerate(party):
+        seat = ram_u32(ram, 0x801C9370 + 4 * m)
+        if m != int(done.get("caster", "-1")) and RAM_BASE <= seat < RAM_TOP - 0x200:
+            out.append(f"{slot}:{ram_u32(ram, seat + 0x150) & 0xFFFF}:{ram_u32(ram, seat + 0x174) & 0xFFFF}")
     return ",".join(out)
 
 
@@ -288,10 +285,11 @@ def run_retail(a, out: Path) -> bool:
         env.setdefault("LEGAIA_PARK", "2400")
     if a.run_away:
         env["LEGAIA_RUN_AWAY"] = "1"
+    # The probe's own cap of 1500 pictures ends inside a Ra-Seru's cast.
+    env.setdefault("LEGAIA_MAX_SHOTS", "4000")
     if a.battle_end:
         env.setdefault("LEGAIA_PRESS_UNTIL", "4000")
         env["LEGAIA_END_FILM"] = str(a.battle_end)
-        env["LEGAIA_MAX_SHOTS"] = "4000"
         if a.end_presses:
             env["LEGAIA_END_PRESSES"] = a.end_presses
     if a.save_inject:
@@ -3188,9 +3186,9 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         "LEGAIA_DIAG_CAST_SEQ": str(edir),
         "LEGAIA_DIAG_CAST_SEQ_SEAT": str(caster),
         "LEGAIA_DIAG_CAST_SEQ_TAIL": str(a.tail),
-        # Past the retail side's own span (1500 grabs, every 2 vsyncs by
-        # default): the recorder's 2000-frame default stops a long summon
-        # (Mule) short of its last arms, and 4000 stopped Evil Seru Magic
+        # Past the retail side's own span (4000 grabs, every 2 vsyncs): the
+        # recorder's 2000-frame default stops a long summon (Mule) short of
+        # its last arms, and 4000 stopped Evil Seru Magic
         # (`4578` vsyncs of `0x70` on its recording) once its line's polled
         # arms ran retail's length.
         "LEGAIA_DIAG_CAST_SEQ_MAX": str(a.engine_frames),
@@ -3252,7 +3250,6 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if env.get("LEGAIA_BATTLE_BARS") and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
         party = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
         env["LEGAIA_BATTLE_BARS"] = bars_with_status(env["LEGAIA_BATTLE_BARS"], ram, party)
-        env["LEGAIA_BATTLE_BARS"] = bars_with_party_mp(env["LEGAIA_BATTLE_BARS"], ram, done)
     if not a.physical and "LEGAIA_BATTLE_MYSTIC_SHIELD" not in env:
         cast = int(done.get("cast", "-1"))
         env.update(raised_shield_seat(out, cast, cast_ram_of(out, cast, None)))
@@ -3269,6 +3266,18 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
             block |= {f: struct.unpack_from("<h", ram, o + f)[0] for f in (0x32A, 0x32C)}
             if any(block.values()):
                 env["LEGAIA_SEAT_CAST_WASH"] = ",".join(f"{f}:{v}" for f, v in block.items())
+    # What the fight's thieves hold (`0x801C8FE0`, a word a monster; the word
+    # eight on says the loot came off a monster): a thief that dies gives it
+    # back with a caption. A harness seat.
+    if (not a.physical and "LEGAIA_BATTLE_BURN_ACCUM" in env and "LEGAIA_SEAT_STOLEN" not in env
+            and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram))):
+        held = [(m, ram_u32(ram, 0x801C8FE0 + 4 * m) & 0xFF, ram_u32(ram, 0x801C9000 + 4 * m)) for m in range(5)]
+        if any(item for _, item, _ in held):
+            env["LEGAIA_SEAT_STOLEN"] = ",".join(f"{m}:{i}:{t}" for m, i, t in held if i)
+    if (not a.physical and "LEGAIA_BATTLE_BURN_ACCUM" in env and "LEGAIA_SEAT_PARTY_MP" not in env
+            and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram))
+            and (mp := party_mp_seat(ram, done))):
+        env["LEGAIA_SEAT_PARTY_MP"] = mp
     if ":g" in env.get("LEGAIA_BATTLE_BARS", "") and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
         # The first monster's Spirit gauge (`+0x170`), carried for Dohati
         # alone, whose body follows it: the turns before the cast fill it past
