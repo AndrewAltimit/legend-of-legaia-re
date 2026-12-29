@@ -150,6 +150,8 @@ const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
 /// The Mods page's question after a first Delete on a removable row
 /// ([`LauncherApp::confirm_remove`]); `Esc` takes it back.
 const REMOVE_AGAIN: &str = "Press Delete again to remove";
+/// A step past either end of any list (`Home`, `End`).
+const WHOLE_LIST: i32 = 1 << 20;
 /// What the launcher says after the player answered no to the system
 /// installer's question.
 const UPDATE_DECLINED: &str = "Not updated. Press Update to try again.";
@@ -2582,10 +2584,7 @@ impl LauncherApp {
     /// cannot.
     fn clash_status(&self) -> Option<Vec<Message>> {
         let r = self.set_report.as_ref().filter(|r| !r.ok())?;
-        let mut msg = vec![(
-            "These packs cannot play together. Turn one of them off:".to_string(),
-            WARN,
-        )];
+        let mut msg = vec![("These packs cannot play together:".to_string(), WARN)];
         msg.extend(r.errors.iter().take(4).map(|e| (e.clone(), DIM)));
         Some(msg)
     }
@@ -4654,23 +4653,30 @@ impl LauncherApp {
         self.reveal_focus();
     }
 
-    /// Move the focus `delta` option rows, stopping at the list's ends
-    /// (Page Up / Page Down / Home / End).
+    /// Move the focus `delta` rows of the option list or of a list page
+    /// (the saves, the packs, a folder), stopping at the list's ends (Page
+    /// Up / Page Down / Home / End).
     fn step_option(&mut self, delta: i32) {
-        if self.panel != Panel::Options {
+        let rows: Vec<Item> = if self.list_page() {
+            let mut rows = self.order();
+            rows.retain(|i| matches!(i, Item::RecentRow(_)));
+            rows
+        } else if self.panel == Panel::Options {
+            self.shown_rows().into_iter().map(Item::Opt).collect()
+        } else {
             return;
-        }
-        let rows = self.shown_rows();
+        };
         let n = rows.len() as i32;
         if n == 0 {
             return;
         }
-        let cur = match self.focus {
-            Item::Opt(r) => rows.iter().position(|o| *o == r).unwrap_or(0) as i32,
-            _ if delta < 0 => n,
-            _ => -1,
+        let cur = match rows.iter().position(|i| *i == self.focus) {
+            Some(i) => i as i32,
+            None if matches!(self.focus, Item::Opt(_)) => 0,
+            None if delta < 0 => n,
+            None => -1,
         };
-        self.focus = Item::Opt(rows[(cur + delta).clamp(0, n - 1) as usize]);
+        self.focus = rows[(cur + delta).clamp(0, n - 1) as usize];
         self.status = None;
         self.reveal_focus();
     }
@@ -6456,10 +6462,10 @@ impl ApplicationHandler for LauncherApp {
                         self.step_option(self.lines_shown() as i32 - 2);
                     }
                     Key::Named(NamedKey::Home) if !typing => {
-                        self.step_option(-(launcher::option_rows().len() as i32));
+                        self.step_option(-WHOLE_LIST);
                     }
                     Key::Named(NamedKey::End) if !typing => {
-                        self.step_option(launcher::option_rows().len() as i32);
+                        self.step_option(WHOLE_LIST);
                     }
                     Key::Named(NamedKey::ArrowLeft) | Key::Named(NamedKey::ArrowRight)
                         if !typing =>
@@ -9478,6 +9484,31 @@ mod tests {
         }
         app.toggle_list_page(Panel::Recent);
         assert_eq!(app.panel, Panel::Options);
+    }
+
+    /// Home, End and the page keys work a list page as they do the options,
+    /// and pass over its notes.
+    #[test]
+    fn the_page_keys_work_a_list_page() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.panel = Panel::Recent;
+        let row = |i: usize| RecentEntry {
+            kind: RecentKind::Folder(PathBuf::from(format!("{i}"))),
+            ..RecentEntry::note("row")
+        };
+        app.recent = std::iter::once(RecentEntry::note("note"))
+            .chain((1..60).map(row))
+            .collect();
+        app.recent_lines = (0..60).map(RecentLine::Row).collect();
+        app.focus = Item::Recent;
+        app.step_option(WHOLE_LIST);
+        assert_eq!(app.focus, Item::RecentRow(59));
+        assert!(app.recent_scroll > 0, "the last row is in view");
+        app.step_option(-10);
+        assert_eq!(app.focus, Item::RecentRow(49));
+        app.step_option(-WHOLE_LIST);
+        assert_eq!(app.focus, Item::RecentRow(1));
+        assert_eq!(app.recent_scroll, 1);
     }
 
     /// With a controller in hand, the memory card chooser opens the finder

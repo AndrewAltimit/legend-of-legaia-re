@@ -88,11 +88,20 @@ The search over the list narrows songs, movies and voice files by any word of
 their names and notes. *Browse*'s search looks there as well: under its match
 count it links the characters, monsters, songs and places with people the
 words name (`App::found_elsewhere`), which no archive entry is called after.
+When no entry matches, Enter opens the first of those links.
 With no entry picked, `App::first_look` offers a few things to open instead.
 
 Each picture (a texture, a model, a place) has a *Copy* button beside its
 other controls (`viewport::copy_button`), which puts it on the clipboard at
 the size it is drawn.
+
+## Back and Forward
+
+`history` notes what every frame shows (the view and the entry, character or
+song open in it) and keeps up to 100 of them. No link between the views needs
+code of its own. Rows an arrow key passes over within 0.9 seconds are left
+out, another preview tab of one entry is the same place, and another disc
+clears the list.
 
 ## Kinds
 
@@ -294,7 +303,9 @@ model as textured glTF, the raw `.BIN` on Overview and Hex, the first text
 block, the scene's script as text, the character or monster `.glb`, the movie
 frame; a view with nothing
 to save says so on the status line),
-Ctrl+F focuses the archive search (Escape clears it), Ctrl+Tab /
+Ctrl+F focuses the list's search (Escape clears it, Enter or Down opens the
+first match: `search_keys`), Alt+Left / Alt+Right and a mouse's side buttons go
+back and forward (`history`), Enter plays the chosen song or movie, Ctrl+Tab /
 Ctrl+Shift+Tab (or Ctrl+Page Down / Up) step through the preview tabs the
 selected entry has something for, F1 toggles the About
 box, `?` (or *View*) opens the shortcuts box, Esc closes either, Ctrl+= / Ctrl+- / Ctrl+0 zoom, and Up / Down, Page Up / Down, Home / End

@@ -287,7 +287,7 @@ key.
 | `Left` / `Right` on an option | Change it: a switch flips, a list steps, a volume moves a step |
 | `Enter`, `Space`, click | Press the focused button, or step an option forward |
 | `Shift`+`Enter`, right-click, a click on the `<` beside a value | Change an option back, or switch to the next remembered disc, pack or card |
-| `Page Up` / `Page Down`, `Home` / `End` | Move through the option list a page at a time, or to its ends |
+| `Page Up` / `Page Down`, `Home` / `End` | Move through the list on the right a page at a time, or to its ends |
 | `Shift`+`Up` / `Shift`+`Down` | Go to the previous or next section |
 | Typing a word | [List only the settings](#finding-a-setting) it names. `Esc` shows them all |
 | `Delete` (`Backspace` with nothing typed), middle-click an option | Reset it |
@@ -299,7 +299,7 @@ key.
 | `Ctrl`+`C`, a click on the help box | Copy the report of a game that stopped with an error, for a bug report |
 | `Shift`+`Up` / `Shift`+`Down` on the *Mods* page | Move a pack up or down in the order |
 | `Ctrl`+`L` | After a crash, open the crash report, or the log if there is none |
-| `Esc` | Go back a level (the disc finder to its page, a page or a search to the options), or quit from the options |
+| `Esc` | Go back a level (the disc finder to its page, a page or a search to the options, an option to the buttons on the left), or quit from the buttons |
 
 With a controller:
 
@@ -311,5 +311,5 @@ With a controller:
 | Square | Reset an option, or forget a remembered disc or card |
 | Circle | Go back: from a page to the options, from an option to the buttons on the left |
 | Start | Play a ready disc |
-| L1 / R1 | Scroll the option list by a page |
+| L1 / R1 | Scroll the list on the right by a page |
 | L2 / R2 | Go to the previous or next section; on the *Mods* page, move a pack up or down |
