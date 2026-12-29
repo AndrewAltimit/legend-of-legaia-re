@@ -715,8 +715,8 @@ bank are at the same address.
 The record's size varies per scene. jou reserves 96 rows and fills 40 (`0x200..=0x227`);
 `rugi` has 21, all filled. jou's lightning director cues `0x20B` and its ambient SFX
 loop cues `0x20E..0x211`, which are rows 11 and 14..17 of its own record 0, all inside
-the filled range. It is not known what each row's `p` / `t` selects inside the scene's
-VAB; the same question is open for the static table.
+the filled range. `p` and `t` are the program and the tone inside the scene's VAB, as in
+the [static table](../formats/sfx-table.md).
 
 This has two consequences:
 

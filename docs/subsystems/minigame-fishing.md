@@ -150,7 +150,7 @@ stateDiagram-v2
 
 | State | Role |
 |---|---|
-| `0` | Rod / type select: queues a small menu, reads a select edge, and on confirm grants the inventory rod + lure items (`func_0x800421d4` ids `0x9d..0xa2`: Light / Normal / Heavy Lure, Old / Deluxe / Legendary Rod) and advances to `1`. |
+| `0` | Debug rod / type select. An entry from the field skips to state `1` ([below](#the-tackle-select-is-a-debug-path)). Otherwise it queues a small menu, reads a select edge, and on confirm grants the inventory rod + lure items (`func_0x800421d4` ids `0x9d..0xa2`: Light / Normal / Heavy Lure, Old / Deluxe / Legendary Rod) and advances to `1`. |
 | `1` | Scene / actor setup: spawns the [shore party](#the-shore-party-and-the-venue-camera) (`func_0x80020de0`), picks the venue `DAT_801d90d0` ([Venue select](#venue-select)), initialises camera-tint bytes, falls through to `0x32`. |
 | `0x32` | Sets state `10`. |
 | `10` (`0xa`) | Run-loop init: zeroes the per-cast working set - tension `DAT_801d9168`, depth `DAT_801d9298`, cast power `DAT_801d9274` (seeded `0x40`) and its direction `DAT_801d9278`, the spawn latch `DAT_801d9294`. It also stores the fade level `DAT_801d905c = 0xFF` (`0x801CF874`). |
@@ -167,6 +167,15 @@ stateDiagram-v2
 | `0x64..0x66`, `0x6e`, `0x78..0x7a` | The [hub menu](#the-hub-menu) and its sub-screens. |
 | `0x96` | "You have lost the lure" / no-rod end screen; a button edge advances to `200`. |
 | `200` (`0xc8`) | Exit: re-runs the lure gate (the no-lure line stays drawn when it fails), ramps a subtractive grey wash `FUN_80024EE4(0, 2, grey)` to black (`DAT_801d90c0` gains the frame step, level `x8` held at `0xFF` from `0x100`) and, once full with the XA drive word `0x8007BC20` idle, plays the leaving cue and tears the mode down. The engine runs the same fade (`PondSession::exit_fade_level`, `World::fishing_exit_fade_push_args`); its venue plays no XA, so the word is idle. |
+
+<a id="the-tackle-select-is-a-debug-path"></a>
+
+**State 0 is a debug path.** It tests the entry word `_DAT_8007B8B8` first and goes straight to
+state `1` when the word is non-zero (`0x801CF494..0x801CF4B4`). A mode change from the field to a
+minigame stores `1` there (`0x800163E0..0x80016414` in `FUN_80016230`, next mode `0x18` with the
+current mode `3`). The word is zero when the overlay is opened from the developer menu, whose init
+clears it (`0x801CE9C4` in PROT 0971), and then the select grants a rod and lures. Grade
+`disassembly`.
 
 ### Game tick
 
@@ -1299,7 +1308,7 @@ The retail tables, kernels and screens above are confirmed. The points below des
 - **Off-screen latch.** The latch's value `3` is ported too: `PondSession::line_frame_retail` projects the spawn point through the venue camera on each line frame, latches outside `-0x20..0x161`, and on an in-water frame breaks the line in place of the packet. The latch is cleared only by the cast lock (`0x801CFBEC`), so a latch raised in flight breaks the line on landing. Only a host that projects through the venue's own camera runs it (`fishing_venue::fishing_line_frame` with `venue_camera`); the minigames page's fitted framing calls `line_frame` and takes no off-screen breaks, and a point behind the port's eye latches nothing.
   On an ordinary cast the spawn point sits at the frame's centre column (`x` `157..160` over a full cast and fight on the play page), so the latch is set only when a fish turns the camera far to one side. Pinned by `fishing_line_frame::a_spawn_point_driven_off_screen_breaks_the_line` and `a_latch_raised_in_flight_breaks_the_line_on_landing`.
 - **State `0x2d`** has no writer on the disc. The driver's state word `0x801D926C` is referenced only from the fishing overlay, and every one of its stores resolves: literal `0`, `1`, `0xA`, `0x14`, `0x19`, `0x1E`, `0x20`, `0x28`, `0x32`, `0x64`, `0x66`, `0x78..0x7A`, `0x96`, `0xC8`, and `state + 1` in cases `0xA`, `0xB`, `0xC`, `0x14`, `0x21`, `0x22`. None yields `0x2D`. Its timer `0x801D9268` is stored only inside case `0x2D` itself (the advance at `0x801CFF70` and the zero at `0x801CFF78`), so the miss / retry banner `FUN_801d6f10` is unreachable in retail. The same is true in the port: nothing starts `FishingBanners::miss`.
-- **Mode states `0`, `0xb`, `200`.** These are not values of `PondPhase`. State `0`'s tackle grant is not ported. The two fades are counters on the session (`PondSession::shore_fade_level` and `exit_fade_level`). State `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)), and state `200`'s runs on every frame of the exit fade.
+- **Mode states `0`, `0xb`, `200`.** These are not values of `PondPhase`. State `0`'s tackle grant is not ported, because no entry from the field reaches it ([above](#the-tackle-select-is-a-debug-path)). The two fades are counters on the session (`PondSession::shore_fade_level` and `exit_fade_level`). State `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)), and state `200`'s runs on every frame of the exit fade.
 
 ## Case notes
 

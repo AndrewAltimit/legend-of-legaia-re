@@ -187,10 +187,13 @@ the party HUD, as the capture's frame shows it, sorted in one ordering-table
 list with the fog sheets and move strips (the page's single screen-prim pass;
 the native window's `under_overlay` list). Tested against retail and the engine by `crates/parity/tests/attached_light_retail_capture_disc.rs` and
 `crates/parity/tests/attached_light_cave01_retail_capture_disc.rs`.
-`jiji`'s one attached-light site (`P1[0]` `+0x73`, a white
-`B4 F8 11 FF FF FF ...`) is unpinned: it did not spawn on two retail entries
-from `map02` (story flag `0x2AD` set as the card left it, then cleared by a
-poke), and no `FUN_801E4470` actor sat in the lists.
+
+`jiji` has one such site, a white light on the player (`P1[0]` `+0x73`,
+`B4 F8 11 FF FF FF A0 0F E4 0C B1 FF 00 00`). The script takes the arm that spawns it while
+story flag `0x2AD` is clear (the test at `+0x56`), beside track `2005`; with the flag set it
+skips the light and plays `2002`. `jiji_field_door_hop` holds the actor with extents
+`(4000, 3300)`, and its rim, `172` by `142` px, is `H * ext / vz` on each axis, so the second
+extent sets the height. The engine's spawn matches every field.
 
 ### 0x35 BGM
 

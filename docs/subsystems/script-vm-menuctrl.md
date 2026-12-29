@@ -1663,8 +1663,11 @@ record a frame later, so it keeps the mirror off for that frame
 
 Several records raise the bit and never clear it (`deroa`'s shaft platforms, `station`,
 `taiku`). The port clears it at scene entry, with `+0x8E` and the player's tweens
-(`World::install_field_player`). It is not known whether retail's player object keeps
-the bit across a scene change.
+(`World::install_field_player`). Retail clears it too: the field init
+spawns a new player object (`0x801D6D68..0x801D6D7C`), and `FUN_80020DE0` stores a fresh
+`+0x10` from the template and zeroes `+0x8E` (`0x80020ED0..0x80020F68`). A return from
+battle keeps the object and the bit (the branch at `0x801D6CF4..0x801D6D60` skips the
+spawn).
 
 The player's `+0x24` / `+0x28`, written or tweened, go into its move state and are
 drawn. `World::player_draw_tilt` passes them to both play hosts, which compose

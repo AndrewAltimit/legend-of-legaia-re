@@ -9,6 +9,11 @@
 //! by `FUN_801E4470` on the player, built by `cave01` P1[0]'s
 //! `B4 F8 11 80 80 20 00 0C 00 0C 60 00 00 00`.
 //!
+//! A third scene, `jiji`, has a white light (`B4 F8 11 FF FF FF A0 0F E4 0C B1
+//! FF 00 00`) that its `P1[0]` spawns while story flag `0x2AD` is clear. Its
+//! state is `jiji_field_door_hop`, and its two extents differ, so it also pins
+//! that the rim's half-height follows the second one.
+//!
 //! Pinned, as for `dolk`:
 //!
 //! 1. **The record** - extents, colours, blend and offset - equals the
@@ -31,6 +36,8 @@ use std::path::PathBuf;
 
 /// `cave01_attached_light` (retail SCUS).
 const CAVE01_STATE: &str = "bfbf2a94618ba8bf7d75640245577c7ba7e97025b9804798b1989b3199001481";
+/// `jiji_field_door_hop` (retail SCUS).
+const JIJI_STATE: &str = "ab86185deb8636d0120065c1db7eb5b0c5b7d90be889b26ac314bcacd696c764";
 /// The attached light's per-frame tick, in the actor's `+0x0C` word.
 const LIGHT_TICK: u32 = 0x801E_4470;
 /// Field actor list heads walked by the frame passes.
@@ -110,7 +117,10 @@ fn packet_rim(st: &psx_pcsx_redux::SaveState, rgb: [u8; 3]) -> Option<(i32, i32,
     };
     let mut i = 4;
     while i + 24 <= ram.len() {
-        if ram[i..i + 3] == rgb && (ram[i + 3] & 0xFE) == 0x2A && tag_ok(i) {
+        let x_at = |k: usize| i16::from_le_bytes([ram[i + 4 + 4 * k], ram[i + 5 + 4 * k]]);
+        // The band above or below the rim is one quad across the whole screen.
+        let full_width = x_at(0) == 0 && x_at(1) == 320;
+        if ram[i..i + 3] == rgb && (ram[i + 3] & 0xFE) == 0x2A && tag_ok(i) && !full_width {
             for k in 0..2 {
                 let x = i16::from_le_bytes([ram[i + 4 + 4 * k], ram[i + 5 + 4 * k]]) as i32;
                 let y = i16::from_le_bytes([ram[i + 6 + 4 * k], ram[i + 7 + 4 * k]]) as i32;
@@ -124,6 +134,15 @@ fn packet_rim(st: &psx_pcsx_redux::SaveState, rgb: [u8; 3]) -> Option<(i32, i32,
 
 #[test]
 fn cave01_darkness_mask_matches_the_retail_capture() {
+    check_scene("cave01", CAVE01_STATE);
+}
+
+#[test]
+fn jiji_light_matches_the_retail_capture() {
+    check_scene("jiji", JIJI_STATE);
+}
+
+fn check_scene(scene: &str, state: &str) {
     if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
         return;
@@ -136,7 +155,7 @@ fn cave01_darkness_mask_matches_the_retail_capture() {
         eprintln!("[skip] saves/library/pcsx-redux missing (capture-gated)");
         return;
     };
-    let path = lib.join(format!("{CAVE01_STATE}.sstate"));
+    let path = lib.join(format!("{state}.sstate"));
     if !path.exists() {
         eprintln!("[skip] {} not in the library", path.display());
         return;
@@ -145,8 +164,8 @@ fn cave01_darkness_mask_matches_the_retail_capture() {
         // SAFETY: single-threaded test setup before any save load.
         unsafe { std::env::set_var("LEGAIA_SCUS", extracted.join("SCUS_942.54")) };
     }
-    let st = psx_pcsx_redux::SaveState::from_path(&path).expect("load the cave01 state");
-    assert_eq!(st.scene_name(), "cave01", "the capture is the cave01 field");
+    let st = psx_pcsx_redux::SaveState::from_path(&path).expect("load the state");
+    assert_eq!(st.scene_name(), scene, "the capture is this field");
 
     // 1. The record, retail vs engine.
     let lights = retail_lights(&st);
@@ -161,10 +180,10 @@ fn cave01_darkness_mask_matches_the_retail_capture() {
         st.u32_at(PLAYER_PTR),
         "retail's light rides the player"
     );
-    assert_eq!(r.script, 0, "no keyframe script on the cave01 mask");
+    assert_eq!(r.script, 0, "no keyframe script on the mask");
 
     let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
-    host.enter_field_scene("cave01", 0).expect("enter cave01");
+    host.enter_field_scene(scene, 0).expect("enter the scene");
     for _ in 0..30 {
         let _ = host.world.tick();
     }
@@ -225,6 +244,7 @@ fn cave01_darkness_mask_matches_the_retail_capture() {
     let hh = st.i16_at(0x8007_B6F4) as i64;
     let (cx, cy, rx, ry) = packet_rim(&st, rgb).expect("rim packets in the frame");
     let predicted = hh * r.ext.0 as i64 / view[2];
+    let predicted_y = hh * r.ext.1 as i64 / view[2];
     let px = 160 + hh * view[0] / view[2];
     eprintln!(
         "[ok] retail: H {hh}, view {view:?}, rim centre ({cx},{cy}) half ({rx},{ry}) px; \
@@ -233,8 +253,8 @@ fn cave01_darkness_mask_matches_the_retail_capture() {
         predicted * scale / 4096
     );
     assert!(
-        (rx as i64 - predicted).abs() <= 2 && (ry as i64 - predicted).abs() <= 2,
-        "retail's rim is H*ext/vz in the scaled view space: rim ({rx},{ry}) vs {predicted}"
+        (rx as i64 - predicted).abs() <= 2 && (ry as i64 - predicted_y).abs() <= 2,
+        "retail's rim is H*ext/vz in the scaled view space: rim ({rx},{ry}) vs ({predicted},{predicted_y})"
     );
     assert!(
         (cx as i64 - px).abs() <= 2,

@@ -204,7 +204,10 @@ same model draw and follows the same rule. Two examples:
   `0xC1000000`) is a textured radius-`0x800` wall. Drawn both-sided, its far wall adds a
   second orange layer over the whole arm-6 frame.
 
-The ribbon emitter's nodes keep both sides; its route to the dispatcher is not traced.
+The ribbon emitter `FUN_801CFA48` joins the same model draw as the other two
+(`0x8001B120`, then `0x8001B160`), so the node's word decides for it too. All five ribbon
+records on the disc have `0xC9000000` and keep both sides
+(`effect_ribbon_carriers_real.rs`).
 
 Battle bodies go through the same dispatcher with their render node's colour word, which
 never has the double-sided bit. On an opaque body the depth test hides the far side

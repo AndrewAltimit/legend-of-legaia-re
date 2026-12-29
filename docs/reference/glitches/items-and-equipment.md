@@ -461,11 +461,12 @@ The events that run the rebuild and so end the old bonus:
 | `0x801D9F68`, `0x801DA080`, `0x801DA1D0` | PROT 0899 | equip, swap and remove |
 | `0x801DB6E8` | PROT 0899 | shop buy-and-equip |
 | `0x801D0EF0`, `0x801D0F30`, `0x801D0FF0` | PROT 0977 | Muscle Dome contest start and settlement |
-| `0x801D8194` | PROT 0899 | not identified |
-| `0x801F7034` | PROT 0955 | a cast-module body, not examined |
+| `0x801D8194` | PROT 0899 | item use from the menu, after the item's effect `FUN_800402F4` (`0x801D818C`) |
+| `0x801F7034` | PROT 0955 | an enemy cast that destroys an accessory, after it zeroes the slot (`0x801F700C`) |
 
-The Muscle Dome also removes equipment, but correctly: it zeroes four slot bytes at contest start
-and runs the rebuild.
+The enemy cast and the Muscle Dome also remove equipment, but correctly. The cast rebuilds right
+after it zeroes the slot. The Muscle Dome zeroes four slot bytes at contest start and then runs
+the rebuild.
 
 Duration: a scene change always clears it. The field scene is reloaded after a battle
 ([`battle-round-loop.md`](../../subsystems/battle-round-loop.md)), so the old bonus lasts for at

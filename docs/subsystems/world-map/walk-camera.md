@@ -97,9 +97,17 @@ in a kingdom also runs survey pans at `H = 368` outside the walk band (`map01` p
 to 700 with ty down to -2470; the `map03` arrival sweeps yaw -540..180).
 
 On `map03`, between the Taiku and Son parts of the story, the camera looks straight down
-from far away: pitch 1024, `tx = ty = 0`, tz easing 32767->21854 with `H` animating
-760->543. It then stays at `(H 768, yaw 1540, pitch 240, tz 27424)`. The move is
-scripted; its mechanism is not attributed.
+from far away and closes in. The shot is the scene's own record `P2[9]`, the cruise after
+the escape from Taiku, in three steps of op `0x45`:
+
+| Site | Shot | Units |
+|---|---|---|
+| `+0xA7` | pitch `1024`, tz `32767`, `H` `760` | cut |
+| `+0x185` | tz `3487`, `H` `176`, same pitch | eased over `950` |
+| `+0x1A9` | yaw `1540`, pitch `240`, tz `27424`, `H` `768` | cut, then a drift over `240` |
+
+A capture taken during the second step reads values between the two ends (tz `21854` with
+`H` `543`).
 
 <a id="the-scene-system-script-runs-on-the-overworld"></a>
 

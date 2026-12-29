@@ -98,7 +98,7 @@ A script walk of the player keeps the motion-derived walk for a party-bank pick;
 
 ### NPC animation
 
-`actor_moving` carries a bit for every tracked placement slot, but no host reads the NPC bits: an NPC's clip changes only on an explicit `Animate` cue, so a script-walked NPC glides in its current pose. Wiring it needs an idle-to-walk clip pairing per NPC, and only the party placements have one pinned (the PROT 0874 section-1 bank's `LOCOMOTION_IDLE_SLOT` / `_WALK_SLOT`); an ordinary scene NPC names a single record of the scene's ANM bundle and its walk sibling is not identified.
+`actor_moving` carries a bit for every tracked placement slot, but no host reads the NPC bits: an NPC's clip changes only on an explicit `Animate` cue, so a script-walked NPC keeps the clip its script gave it. Retail does the same. The walk kernel `FUN_8003774C` stores nothing to the clip word `+0x5C`, and the scripted-motion VM `FUN_80038158` stores it only from its own operands or the placement's table row (`0x800383F4`, `0x80038424`, `0x800385C8`, `0x80038ACC`). There is no idle-to-walk pairing for NPCs to look up.
 
 ## Party members in story beats
 

@@ -78,12 +78,18 @@ fn shipped_ribbon_carriers_arm_the_emitter_from_their_own_operands() {
                 if !armed.insert(i) {
                     continue;
                 }
+                // Semi-transparent, additive, both sides, no far-corner link.
+                assert_eq!(
+                    part.state.field_74, 0xC900_0000,
+                    "PROT {idx:04} part {i}: colour word"
+                );
                 let params = RibbonParams::from_actor(&part.state);
                 let (count, suppressed) = split_packed_count(packed);
                 eprintln!(
-                    "[ok] PROT {idx:04} part {i} (model_sel {}): mode {mode:#06x} \
+                    "[ok] PROT {idx:04} part {i} (model_sel {}): word {:#010x} mode {mode:#06x} \
                      +0x9C {} +0xC8 {} -> count {count} suppressed {suppressed} {params:?}",
                     part.model_sel,
+                    part.state.field_74,
                     part.state.actor_u16(0x9C) as i16,
                     part.state.actor_u16(0xC8) as i16,
                 );
