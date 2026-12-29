@@ -216,6 +216,7 @@ impl SceneHost {
             field_overlay_read: departure.movie,
             block_read_vsyncs: self.entered_scene_block_vsyncs(),
             seeking: self.field_drive_seeks(),
+            pcsx: self.battle_return_pcsx_reads(),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
             self.world.audio.credits_latch,

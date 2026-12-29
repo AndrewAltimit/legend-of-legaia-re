@@ -297,6 +297,10 @@ pub struct DoorFieldInit {
     /// reads are [`door_poll_vsyncs`]'s until the entry slice has named them
     /// ([`SeekingDoorPoll`]). The block's own stay under the floor.
     pub seeking: bool,
+    /// The main entry's and the pack's reads on PCSX-Redux in thousandths of
+    /// a vsync. Behind a movie the init's length is summed from them
+    /// ([`movie_door_mode2_milli`]).
+    pub pcsx: Option<PcsxReturnReads>,
 }
 
 /// [`DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS`] on a drive that takes time to seek:
@@ -616,6 +620,9 @@ pub fn door_counter_zero_vsyncs(door: DoorFieldInit) -> u16 {
 ///
 /// REF: FUN_801D6704 (`0x801D6A64` the zero, `0x801D7110..0x801D713C` the floor, `0x801D7154..0x801D718C` the close, `0x801D72D4..0x801D731C` the BGM poll), FUN_800243F0
 pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
+    if let (true, false, Some(reads)) = (door.field_overlay_read, door.seeking, door.pcsx) {
+        return whole_vsyncs(movie_door_mode2_milli(door, reads));
+    }
     let zero = door_counter_zero_vsyncs(door);
     let floor_end = zero + FIELD_INIT_FLOOR_VSYNCS;
     let floor_end = floor_end + door_loads_overrun_vsyncs(zero, door, floor_end);
@@ -631,6 +638,82 @@ pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
         0
     };
     player_pack + floor_end + close + poll
+}
+
+/// The gaps between the reads of a field init behind a movie on PCSX-Redux,
+/// in thousandths of a vsync: cycle-stamped at each `CdRead` and at the pause
+/// that ends it on `town01` -> `town0b` (behind `MV2.STR`) and `garmel` ->
+/// `map01`, which agree on each within a tenth of a vsync.
+mod movie_door_gap {
+    /// Mode `2` to the end of the field overlay's read.
+    pub const OVERLAY_END: u32 = 40_720;
+    /// The init's entry, a vblank, and `FUN_8001E890`'s read issued.
+    pub const TO_PLAYER_PACK: u32 = 1_350;
+    /// The player pack, `51` sectors, and the work behind it.
+    pub const PLAYER_PACK: u32 = 32_430;
+    pub const PLAYER_PACK_TAIL: u32 = 13_020;
+    /// A wait that polls once a vblank returns this far past it.
+    pub const POLL: u32 = 30;
+    /// The main entry's walk past its decode ([`super::pcsx_gap::WALK`]) to
+    /// the pack's read, as `town0b` has it. `map01` reads `4.3` and has no
+    /// pack; its floor hides the figure.
+    pub const TO_PACK: u32 = 1_670;
+    /// From the main entry's walk, or the pack's, to the field-menu
+    /// overlay's read, the read, and the floor test behind its poll.
+    pub const SET_UP: u32 = 2_260;
+    pub const MENU_OVERLAY: u32 = 14_030;
+    /// The pack's return past its read and its walk's cycles.
+    pub const PACK_TAIL: u32 = 160;
+    /// The close of the outgoing source (`0x801D7154..0x801D718C`).
+    pub const CLOSE: u32 = 2_980;
+    /// A `105`-sector read of the poller's.
+    pub const TRACK: u32 = 54_030;
+    /// Between the track's read and the side-band bank's.
+    pub const BETWEEN: u32 = 330;
+    /// The last read's end to mode `3`'s store, which falls on a vblank.
+    pub const TAIL: u32 = 170;
+}
+
+/// The length of mode `2` behind a movie on PCSX-Redux, in thousandths of a
+/// vsync. The init makes every read itself there, one after another: the
+/// field overlay, the player pack, the scene's main entry, the fixed
+/// `40` sectors (beside the entry's walk), the pack, the field-menu overlay
+/// and the poller's. Each rounded up to a vsync, the sum of seven stood two
+/// vsyncs off.
+///
+/// REF: FUN_801D6704, FUN_8001E890, FUN_80020118, FUN_80020224, FUN_8002541C, FUN_80025BA0, FUN_800243F0
+fn movie_door_mode2_milli(door: DoorFieldInit, reads: PcsxReturnReads) -> u32 {
+    use movie_door_gap as gap;
+    let polled = |t: u32| t.div_ceil(1000) * 1000 + gap::POLL;
+    let block = gap::OVERLAY_END
+        + gap::TO_PLAYER_PACK
+        + gap::PLAYER_PACK
+        + gap::PLAYER_PACK_TAIL
+        + reads.block;
+    let zero = polled(block);
+    let decode = door.decode_steps * FIELD_INIT_DECODE_CYCLES_PER_STEP * 1000 / PSX_VSYNC_CYCLES;
+    let walk = ((decode + pcsx_gap::WALK) as u32).max(pcsx_gap::FIXED);
+    let pack = if reads.pack > 0 {
+        let walk = (door.pack_walk_cycles * 1000 / PSX_VSYNC_CYCLES) as u32;
+        gap::TO_PACK + reads.pack + walk + gap::PACK_TAIL
+    } else {
+        0
+    };
+    let loads = polled(zero + walk + pack + gap::SET_UP + gap::MENU_OVERLAY);
+    let floor = loads.max(zero + u32::from(FIELD_INIT_FLOOR_VSYNCS) * 1000);
+    let close = if door.source_open && !door.keeps_music {
+        gap::CLOSE
+    } else {
+        0
+    };
+    let track = if door.keeps_music {
+        0
+    } else {
+        gap::TRACK + gap::BETWEEN
+    };
+    let end = (floor + close + track + gap::TRACK + gap::TAIL).div_ceil(1000) * 1000;
+    // Mode `3` is stored by the frame behind that vblank.
+    end + 1_000
 }
 
 /// The field MAIN INIT hold of an ordinary door: the black ticks after the
@@ -1842,6 +1925,7 @@ mod tests {
                 field_overlay_read: false,
                 block_read_vsyncs: 0,
                 seeking: false,
+                pcsx: None,
             },
         );
         let (poll, side_band) = door_poll_vsyncs(false, false);
@@ -1868,6 +1952,7 @@ mod tests {
             field_overlay_read: false,
             block_read_vsyncs: 0,
             seeking: false,
+            pcsx: None,
         };
         // The main entries' LZS steps: town01's and urudre1's, its
         // `Flag(0x0A)` descriptor not decoded.
@@ -1927,6 +2012,7 @@ mod tests {
         for (step, measured) in [(2, 250), (3, 251)] {
             let d = DoorFieldInit {
                 seeking: true,
+                pcsx: None,
                 ..door(false, true, step, 0)
             };
             assert!(door_field_init_mode2_vsyncs(d).abs_diff(measured) <= 1);

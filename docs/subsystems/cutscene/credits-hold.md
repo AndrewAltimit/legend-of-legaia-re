@@ -161,8 +161,27 @@ four reads that a door has already made or does not need:
 | field-menu overlay | `15` | loader A's read marks loader B's overlay as gone (`FUN_8003EBE4`, `0x8003EC48`) |
 
 The first three come ahead of the counter zero, so the `126`-vsync floor starts behind them.
-`garmel` to `map01` holds mode `2` for `391` vsyncs and `town01` to `town0b` for `339`; the model
-gives `390` and `341`.
+`garmel` to `map01` holds mode `2` for `391` vsyncs and `town01` to `town0b` for `339`, and the port
+gives both on PCSX-Redux's drive.
+
+Most of the stretches follow each other without waiting for a vblank, so only their sum is rounded (`mode_entry_init::movie_door_mode2_milli`). A cycle-stamped
+trace of both loads gives, in vsyncs:
+
+| Stretch | `town0b` | `map01` |
+|---|---|---|
+| field overlay read, from mode `2`'s first frame | `40.7` | `40.7` |
+| init, player pack read and its unpacking | `46.8` | `46.8` |
+| the scene's main entry | `57.2` | `63.6` |
+| a fixed `40`-sector read, beside the walk of that entry | `35.4` | `38.3` |
+| the texture pack, its walk and the set-up behind it | `90.0` | in the floor |
+| field-menu overlay read | `14.0` | in the floor |
+| the rest of the `126`-vsync floor | none | `71` |
+| closing the music source | none, music kept | `3.0` |
+| the music poller's reads | one, `54.0` | two, `54.0` each |
+
+What is left of each length is the wait for the vblank that zeroes the counter and for the poller's
+next pass.
+Grade `capture`.
 
 ## Doors on a seeking drive
 
