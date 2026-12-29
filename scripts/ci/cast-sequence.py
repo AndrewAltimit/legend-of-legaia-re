@@ -2467,6 +2467,9 @@ def cast_ram_of(out: Path, cast: int, beside: str | None) -> bytes:
 
 # The ailments a bar seed carries (`bar_seeds::seedable_status_bits`).
 SEEDED_AILMENTS = 0x1C7F
+# A monster's Confuse group, which goes with its seat's seed for the film's
+# gate (`bar_seeds::reseat_bar_status`); a member's is Rage's, raised each tick.
+MONSTER_CONFUSE = 0x0380
 
 
 def bars_with_status(bars: str, ram: bytes, party: int) -> str:
@@ -2486,7 +2489,7 @@ def bars_with_status(bars: str, ram: bytes, party: int) -> str:
         actor = ram_u32(ram, 0x801C9370 + 4 * pool)
         if not 0x80000000 <= actor < 0x80200000 - 0x170:
             return e
-        word = ram_u32(ram, actor + 0x16E) & SEEDED_AILMENTS
+        word = ram_u32(ram, actor + 0x16E) & (SEEDED_AILMENTS | (MONSTER_CONFUSE if slot >= party else 0))
         f = [t for i, t in enumerate(f) if i < 3 or not re.fullmatch(r"s[0-9a-f]+", t)]
         if word:
             at = next((i for i, t in enumerate(f) if i >= 3 and t[:1] in "kmngvpl"), len(f))

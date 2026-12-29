@@ -108,6 +108,9 @@ impl PlayWindowApp {
         }
         if let Some(keys) = keys {
             legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+            // The same image's ailments, which the bar seeds carry: a confused
+            // monster is drawn in their colour whenever the module shows it.
+            legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);
         }
         for (slot, blend, lanes, state) in tint {
             world.seat_film_tint(slot, blend, lanes, state);
