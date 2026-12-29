@@ -467,6 +467,10 @@ impl World {
             .summon_actor_slot
             .and_then(|c| self.actors.get_mut(usize::from(c)))
         {
+            // `sb zero,0x21c(v0)` / `sw zero,0x4(v0)` (`0x801F7B68`,
+            // `0x801F7B74`): drawn from here, up from black.
+            a.battle.render_color = 0;
+            a.battle.render_flag = 0;
             a.battle.anim_rate =
                 legaia_engine_battle_vm::battle_anim_rate::AnimRate(SUMMON_SEAT_ANIM_RATE);
             if let Some(p) = a.battle_animation.as_mut() {

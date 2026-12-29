@@ -3333,6 +3333,9 @@ fn a_black_node_stays_where_it_stood_when_a_module_moves_its_seat() {
     world.actors[0].move_state.world_x = 0;
     world.actors[0].move_state.world_z = -170;
     world.actors[0].battle.facing_angle = 0;
+    world.actors[0].battle.render_color = 0;
+    world.actors[0].battle.render_flag =
+        legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
     world.actors[0].battle_node_colour_zero = Some(true);
     let before = world.black_node_roots();
     assert_eq!(before.len(), 1);
@@ -3345,7 +3348,16 @@ fn a_black_node_stays_where_it_stood_when_a_module_moves_its_seat() {
         Some([0, -170])
     );
     assert_eq!(world.battle_node_yaw(0), Some(0));
-    // Lit again, the tick copies the seat into the node.
+    // Lit again, the draw's after-image walk leaves the node on the seat's
+    // place ahead of any tick (`0x80049570..0x8004958C`); the heading waits.
+    world.actors[0].battle.render_color = 0x2008_0200;
+    world.actors[0].battle.render_flag = 0;
+    assert_eq!(
+        world.battle_node_place(0).map(|p| [p[0], p[2]]),
+        Some([-548, 249])
+    );
+    assert_eq!(world.battle_node_yaw(0), Some(0));
+    // The tick copies both.
     world.actors[0].battle_node_colour_zero = Some(false);
     world.tick_battle_animations();
     world.tick_battle_animations();

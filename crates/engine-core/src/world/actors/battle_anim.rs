@@ -1160,6 +1160,9 @@ impl World {
             if drawn_deep == Some(true) {
                 let zero = self.battle_node_colour_is_zero(i);
                 self.actors[i].battle_node_colour_zero = Some(zero);
+                if !zero && let Some(h) = self.battle.node_place_hold.get_mut(i) {
+                    *h = None;
+                }
             }
         }
     }
@@ -1467,7 +1470,12 @@ impl World {
     }
 
     /// The place seat `slot`'s body draws at: its node's copy
-    /// ([`BattleState::node_place_hold`]), else the seat's own.
+    /// ([`BattleState::node_place_hold`]), else the seat's own. A lit body
+    /// draws at its seat whatever its node held: the after-image walk ahead
+    /// of the draw ends on the seat's trio (`0x80049570..0x8004958C`). RAM
+    /// at Palma's arm 14 exit has the target's node moved with its seat on
+    /// the pass its colour comes back, the clip cursor still.
+    // REF: FUN_80049348
     pub fn battle_node_place(&self, slot: usize) -> Option<[i16; 3]> {
         let m = &self.actors.get(slot)?.move_state;
         Some(
@@ -1476,6 +1484,7 @@ impl World {
                 .get(slot)
                 .copied()
                 .flatten()
+                .filter(|_| self.battle_node_colour_is_zero(slot))
                 .unwrap_or([m.world_x, m.world_y, m.world_z]),
         )
     }

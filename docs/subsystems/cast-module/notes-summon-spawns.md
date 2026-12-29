@@ -178,7 +178,7 @@ Arm 3 stores the stage byte `3` once its word has climbed to `scalar << 7` (`sb 
 - `ctx[+0x285] = (u & 0xFF) + sin(yaw) / 16 + sin(turn) / 64`
 - `ctx[+0x286] = (v & 0xFF) + sin(pitch) / 16 + cos(turn) / 64 - TR y / 64`
 
-It also turns the part in its handle `0x801FA0E0` by a roll `+0x28` built off the same angles (`cast_module_camera::PalmaSky`): arm 2's planet `0x801F9208` until arm 10, then the star disc `0x801F9C64` that the stager's arm 4 seats behind the meteors (`0x801F8F74`) until arm `0x11`. A `--retail-parts` recording holds the disc's `+0x28` at `3499`, `2097` and `870` in arms 15 to 17.
+It also turns the part in its handle `0x801FA0E0` by a roll `+0x28` built off the same angles (`cast_module_camera::PalmaSky`): arm 2's planet `0x801F9208` until arm 10, then the star disc `0x801F9C64` that the stager's arm 4 seats behind the meteors (`0x801F8F74`) until arm `0x11`. A `--retail-parts` recording holds the disc's `+0x28` at `3499`, `2097` and `870` in arms 15 to 17. The disc's program loops, so arm `0x11` ends the part itself on its way out (`ori v0,v0,0x8` through the handle, `0x801F8644..0x801F865C`).
 
 The epilogue reads the camera after the pass's whole `k * delta` of moves, so the port stores the origin again once `World::module_pass` has run the pass's last tick. A shot the arm cuts to lands behind the epilogue. Arm 8 lowers TR y by `p / 2` and cuts, and a RAM read of that pass holds the row `162` off TR y `48`, ahead of the shot's `1152`; the port takes the origin off the drifted camera there as well (`World::store_handover_origin`). Six RAM reads of a Meteor Cluster recording hold the stored bytes exactly, and the two per-line arrays `ctx[+0x32E]` / `+0x4EE` read zero in each.
 
@@ -197,7 +197,9 @@ The epilogue reads the camera after the pass's whole `k * delta` of moves, so th
 | `0x11`, leaving | Hides the living row |
 | `0x13`, the hit | Puts each living seat's parked trio and facing back, turns it away from the creature (`FUN_80019B28` plus `0x800`) and shows it lit `0x3C0` (`0x801F892C..0x801F8B40`) |
 
-Not carried: the render node's colour word `+0x74 = 0x00F00000`, the `+0x1F6` cue cursor arm `0xF` stores, and the node yaw `+0x26` arm `0xE` zeroes, which the anim tick's copy of `+0x46` overwrites.
+**The pass that shows the row.** The seats' node ticks are still skipped on arm `0xE`'s leaving pass, because the node's colour word `+0x74` reads zero, yet the bodies draw where the arm puts them. The arm zeroes the node heading `+0x26` itself (`0x801F7FAC`), and the draw's after-image walk ends on a copy of the seat's place into the node (`0x80049570..0x8004958C`). RAM on that pass holds the node on the far plane with its clip cursor unmoved.
+
+Not carried: the render node's colour word `+0x74 = 0x00F00000`.
 
 ## Mule
 

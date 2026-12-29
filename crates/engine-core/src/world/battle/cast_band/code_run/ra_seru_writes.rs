@@ -714,7 +714,7 @@ impl World {
     /// | `0xC` (`0x801F7C8C..`) | pass | row rate `0`, back on its seat, facing `0x800` |
     /// | `0xE` (`0x801F7E18`) | pass | creature rate `8` |
     /// | `0x11` | pass | row height `0` |
-    /// | `0x13`, `0x14` (`0x801F84CC`) | every | creature `z += 0x20` |
+    /// | `0x13`, `0x14` (`0x801F84CC`) | every | creature `z += 0x20`, and the ring `0x801F903C` with it |
     /// | `0x13` (`0x801F843C..`) | pass | row flag `0`, rate `2`, facing away from `(0, 0x613)` |
     /// | `0x14` (`0x801F8514`) | every | the row's facing `+ 0x20`, rate `2`, on a seat still drawn |
     /// | `0x14` (`0x801F85FC`) | pass | creature hidden |
@@ -753,6 +753,22 @@ impl World {
                 if part.state.field_78 <= 0xA00 {
                     part.finished = true;
                 }
+            }
+        }
+        // The ring arm `0x11` spawned and kept in the module word `0x801F9420`
+        // walks out with the creature, `+0x18 += 0x20 * step` a pass
+        // (`0x801F8168..0x801F817C`, `0x801F84E0..0x801F84F4`).
+        if matches!(phase, 0x13 | 0x14)
+            && opens_pass
+            && let Some(scene) = self.casting.active_summon.as_mut()
+        {
+            const KEPT_RING: u32 = 0x801F_903C;
+            for part in scene
+                .parts
+                .iter_mut()
+                .filter(|p| !p.finished && p.tag == Some(KEPT_RING))
+            {
+                part.state.world_z = part.state.world_z.wrapping_add((0x20 * step) as i16);
             }
         }
         use legaia_engine_cast::cast_module_camera::DELTA_PER_TICK as D;

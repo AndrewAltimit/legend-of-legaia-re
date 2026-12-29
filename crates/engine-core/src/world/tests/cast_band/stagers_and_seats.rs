@@ -450,6 +450,15 @@ fn terra_walks_its_whirl_and_orbit_once_a_pass() {
     let s = &world.casting.active_summon.as_ref().unwrap().parts[0].state;
     assert_eq!(s.field_7a, u16::from(step));
     assert_eq!(s.world_y, 4 * i16::from(step));
+    // The ring arm `0x11` keeps walks out with the creature in arms `0x13` and
+    // `0x14` (`0x801F8168..0x801F817C`, `0x801F84E0..0x801F84F4`).
+    world.casting.active_summon.as_mut().unwrap().parts[0].tag = Some(0x801F_903C);
+    for (arm, repeat) in [(0x12, false), (0x13, false), (0x13, true), (0x14, false)] {
+        world.casting.module_pass_repeat = repeat;
+        world.apply_terra_writes(arm, false, 1, 9);
+    }
+    let s = &world.casting.active_summon.as_ref().unwrap().parts[0].state;
+    assert_eq!(s.world_z, 2 * 0x20 * i16::from(step));
     world.casting.module_terra_orbit = (0, 0);
     for repeat in [false, true, true, false] {
         world.casting.module_pass_repeat = repeat;

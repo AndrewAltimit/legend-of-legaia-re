@@ -321,6 +321,11 @@ impl PlayWindowApp {
         input: &legaia_render_kernels::shatter::ShatterInput,
     ) -> Option<(UploadedVramMesh, bool)> {
         let (tmd, raw) = self.scene_tmd_data.get(tmd_idx)?;
+        // The playing clip's morph lanes, blended ahead of either renderer
+        // (`jal 0x800495C8` at `0x80048A7C`, the shatter's call at
+        // `0x80048FC0`).
+        let morphed = self.session.host.world.battle_morphed_tmd(ai, tmd);
+        let tmd = morphed.as_ref().unwrap_or(tmd);
         let masked = legaia_engine_world_views::battle_draws::battle_drawn_objects(
             &self.session.host.world,
             ai,

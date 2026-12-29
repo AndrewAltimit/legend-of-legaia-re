@@ -1452,6 +1452,12 @@ impl World {
                         a.battle.render_flag = 0;
                         a.move_state.world_z = FAR_Z;
                         a.battle.facing_angle = 0;
+                        // ... and the node's heading with the seat's (`sh
+                        // zero,0x26(v0)` at `0x801F7FAC`): its tick is
+                        // skipped on this pass, and the draw faces ahead.
+                        let n = self.battle.node_yaw_hold.len().max(s + 1);
+                        self.battle.node_yaw_hold.resize(n, None);
+                        self.battle.node_yaw_hold[s] = Some(0);
                     } else if a.battle.facing_angle == 0 {
                         a.battle.facing_angle = 1;
                     }
@@ -1773,9 +1779,11 @@ mod palma_tests {
         w.actors[1].battle_monster_id = Some(1);
         w.actors[1].battle.hp = 10;
         w.actors[1].battle.render_flag = 0xFF;
+        w.battle.node_yaw_hold = vec![None, Some(0x400)];
         w.apply_palma_writes(0xE, true);
         assert_eq!(w.actors[1].battle.render_flag, 0);
         assert_eq!(w.actors[1].battle.render_color, 0x2008_0200);
+        assert_eq!(w.battle_node_yaw(1), Some(0));
         w.tick_battle_tint_sm(None);
         assert_eq!(w.actors[1].battle.render_color, 0x2008_0200);
     }

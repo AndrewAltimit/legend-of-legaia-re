@@ -114,6 +114,8 @@ Both walks advance once a pass, by the frame step byte `0x1F800393`, not once a 
 
 Terra's arm `0xC` cut takes its TR y off the middle of the living row, as Jedo's arm 26 does (`0x801F7C70..0x801F7DA4`), which keeps the orbiting row in the whirl's centre through arm `0xE`.
 
+Arms `0x13` and `0x14` walk the creature out by `0x20 * step` a pass, and the ring arm `0x11` keeps in the module word `0x801F9420` goes with it (`0x801F8168..0x801F817C`, `0x801F84E0..0x801F84F4`).
+
 ### Ozma
 
 **Tint and loop.** The module eases the row blue (`+0x21C = 4`, `FUN_80050120`'s arm 4), and its arm `0x12` writes a loop window into clip `3`'s entry.

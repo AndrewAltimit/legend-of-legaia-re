@@ -197,7 +197,12 @@ fn the_summon_installer_relocates_and_seats_as_retail_does() {
             |f: fn(&legaia_engine_battle_loop::module_seat_arm::SeatArmWrite) -> bool| {
                 arm.as_ref().is_some_and(f)
             };
-        if !arm_writes(|w| w.colour.is_some()) {
+        // PROT 0909's installer runs in its stager. The port's seat stands
+        // before that, hidden; the stager's arm 0 writes both words again.
+        let hidden = world.cast_module_for(spell) == Some(909);
+        if hidden {
+            assert_eq!((a.render_color, a.render_flag), (0, 0xFF), "{what}: hidden");
+        } else if !arm_writes(|w| w.colour.is_some()) {
             assert_eq!(a.render_color, cpu.mem.rd32(seat + 4), "{what}: +0x04");
             seated += 1;
         }
@@ -207,7 +212,7 @@ fn the_summon_installer_relocates_and_seats_as_retail_does() {
             assert_eq!(a.active_target, r(0x1DD), "{what}: +0x1DD");
         }
         assert_eq!(r(0x1DD), target, "{what}");
-        if !arm_writes(|w| w.tint.is_some() || w.flag.is_some()) {
+        if !hidden && !arm_writes(|w| w.tint.is_some() || w.flag.is_some()) {
             assert_eq!(a.render_flag, r(0x21C), "{what}: +0x21C");
         }
         assert_eq!(a.impact_state, r(0x21F), "{what}: +0x21F");

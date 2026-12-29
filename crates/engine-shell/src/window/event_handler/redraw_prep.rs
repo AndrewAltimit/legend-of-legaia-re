@@ -985,6 +985,41 @@ impl PlayWindowApp {
                     }
                 }
             }
+            // ... and what the thieves of the fight hold
+            // (`LEGAIA_SEAT_STOLEN=<monster>:<item>:<took>,..`, the band at
+            // `0x801C8FE0`), which a thief's death gives back with a caption.
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_STOLEN") {
+                let band = &mut self.session.host.world.battle.steal;
+                for cell in v.split(',') {
+                    let f: Vec<u32> = cell
+                        .split(':')
+                        .filter_map(|w| w.trim().parse().ok())
+                        .collect();
+                    if let [m, item, took] = f[..]
+                        && let Some(held) = band.stolen.get_mut(m as usize)
+                    {
+                        *held = item as u8;
+                        band.took[m as usize] = took;
+                    }
+                }
+            }
+            // ... and the other members' MP, live and shown
+            // (`LEGAIA_SEAT_PARTY_MP=<slot>:<+0x150>:<+0x174>,..`): the
+            // recorder tops the live word up and leaves the readout's.
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_PARTY_MP") {
+                for cell in v.split(',') {
+                    let f: Vec<u16> = cell
+                        .split(':')
+                        .filter_map(|w| w.trim().parse().ok())
+                        .collect();
+                    if let [slot, live, shown] = f[..]
+                        && let Some(a) = self.session.host.world.actors.get_mut(usize::from(slot))
+                    {
+                        a.battle.mp = live;
+                        a.battle.mp_display = Some(shown);
+                    }
+                }
+            }
             if let Some(sc) = self.screenshot.as_mut() {
                 sc.battle_burn_accum = None;
             }
