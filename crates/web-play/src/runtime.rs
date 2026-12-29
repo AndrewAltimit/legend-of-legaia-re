@@ -407,7 +407,7 @@ pub struct LegaiaRuntime {
     /// scene when `play_battle_generation` changes.
     pub(crate) battle_render_generation: u32,
     /// The sound queue's hold across a walked door's load
-    /// ([`Self::step_door_brace`]).
+    /// (`door_brace_before`, `door_brace_after`).
     pub(crate) door_brace: crate::play_loading::DoorBrace,
     /// The next step of [`Self::step_battle_prewarm`], `usize::MAX` past the
     /// last; `None` outside an encounter transition.

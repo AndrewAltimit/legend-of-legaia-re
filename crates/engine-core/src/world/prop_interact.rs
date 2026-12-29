@@ -2258,7 +2258,8 @@ impl World {
     /// step the op's own consumer call takes.
     ///
     /// The op (`jal 0x800204F8` at `0x801DEAB4`) re-points the clip and steps
-    /// it, whichever clip the player had (`-2` over `+0x5E` at `0x801DE9B4`), and the player's tick ran ahead of the touched record in the
+    /// it, whichever clip the player had (`-2` over `+0x5E` at `0x801DE9B4`),
+    /// and the player's tick ran ahead of the touched record in the
     /// frame's walk: the poked clip takes this frame's step at the op.
     /// `retock`'s innkeeper nods the player with `A2 F8 04` and retail's
     /// cursor reads `16` (rate `8`, step `2`) on the op's frame, so the

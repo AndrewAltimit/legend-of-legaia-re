@@ -677,6 +677,7 @@ fn a_random_phase_on_the_player_lands_on_the_clip_he_is_given() {
     w.drain_field_anim_cues(Some(&scene), None, |_| None);
     assert_eq!(cursor(&w), ("scene", (word % 7) << 4));
     assert_eq!(w.locomotion.player_phase_draw, None, "the draw is spent");
+}
 
 /// A poke of the clip the player already plays starts it over and steps it
 /// once: the op stores `-2` over the bound id ahead of its consumer call
