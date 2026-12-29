@@ -1416,8 +1416,17 @@ pub fn default_arm_packet_count(s: &ActorState) -> (u32, bool) {
 /// its columns, not its packets.
 // REF: FUN_80028158
 pub fn default_arm_build_counts(s: &ActorState) -> (u32, u32, bool) {
+    let (d, columns, textured) = default_arm_decoded(s);
+    (d.packets.len() as u32, columns, textured)
+}
+
+/// The object the node's default-arm build leaves, with
+/// [`default_arm_build_counts`]'s columns and texture answer; an empty one
+/// off the default arm or on a shape `>= 8`.
+// REF: FUN_80028158
+pub fn default_arm_decoded(s: &ActorState) -> (Decoded, u32, bool) {
     let Some((mode, packed, src)) = call_args(s) else {
-        return (0, 0, false);
+        return (Decoded::default(), 0, false);
     };
     let shape = (mode >> 3) & 0xF;
     let textured = shape == 0 && mode >> 8 != 0;
@@ -1430,7 +1439,7 @@ pub fn default_arm_build_counts(s: &ActorState) -> (u32, u32, bool) {
         bios_rand(s.draw_rand_seed),
         0,
     ) else {
-        return (0, 0, textured);
+        return (Decoded::default(), 0, textured);
     };
     let d = decode(&b);
     let columns = if shape == 0 {
@@ -1438,7 +1447,7 @@ pub fn default_arm_build_counts(s: &ActorState) -> (u32, u32, bool) {
     } else {
         0
     };
-    (d.packets.len() as u32, columns, textured)
+    (d, columns, textured)
 }
 
 /// How many `rand()` words the node's default-arm build draws: three a column

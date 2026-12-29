@@ -139,6 +139,9 @@ pub fn score_blank_cycles_after(host: &SceneHost, ram: &[u8], ahead: usize) -> O
                 controls: s.vsync_controls(),
                 extra_layers: s.vsync_extra_layers(),
                 reattached: 0,
+                scanned: s.vsync_walks().scanned,
+                remixed: s.vsync_walks().remixed,
+                released: s.vsync_walks().released,
             },
         )
     };

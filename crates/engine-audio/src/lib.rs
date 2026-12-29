@@ -61,7 +61,7 @@ pub use seq_events::{
     restart_channel, run_handler_tail, start_channel, stop_channel,
 };
 pub use seq_slots::{SeqResourceSlot, SeqResourceTable};
-pub use sequencer::{PumpClock, Sequencer};
+pub use sequencer::{PumpClock, Sequencer, VoiceWalks};
 pub use sfx::{
     CueDispatch, PendingCue, SfxBank, SfxEntry, SfxFireBatch, SfxScheduler, VoiceAttr,
     classify_cue, key_on_voice_attr, voice_clip_span,

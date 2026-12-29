@@ -1029,6 +1029,18 @@ pub struct FieldFrameFeatures {
     /// past the near reject, and the sheets they draw.
     pub sprite_sheet_parts: u32,
     pub sprite_sheets: u32,
+    /// Of [`Self::sprite_sheet_parts`]: those priced at the path each sheet's
+    /// quad takes, their sheets and what they cost.
+    pub sprite_sheet_pathed_parts: u32,
+    /// The sheets of every keyframe-sheet part, drawn or not, whose poses the
+    /// tick pass blends.
+    pub sprite_sheets_ticked: u32,
+    /// The screen-mask widget is up.
+    pub mask_widget: bool,
+    /// The ambient emitter's loop ran in the frame's tick pass.
+    pub emitter_up: bool,
+    pub sprite_sheets_pathed: u32,
+    pub sprite_sheet_path_cycles: u32,
     /// Of [`Self::sprite_near_parts`]: the keyframe-sheet ones.
     pub sprite_sheet_near_parts: u32,
     /// The sprite parts are priced by what the walk does with each (the
@@ -1092,6 +1104,10 @@ pub struct FieldFrameFeatures {
     /// The plain parts' ticks are priced by their wait and their move-VM
     /// passes rather than at one mean.
     pub plain_vm_split: bool,
+    /// The drawn default-arm parts priced at the path each packet takes, and
+    /// what they cost; their packets are in none of the counts above.
+    pub default_arm_pathed_parts: u32,
+    pub default_arm_path_cycles: u32,
     pub default_arm_column_scaled_parts: u32,
     pub default_arm_column_facing_parts: u32,
     pub default_arm_column_probe_cycles: i32,
@@ -2005,7 +2021,7 @@ impl World {
     /// of layered notes (`Sequencer::vsync_mixes` and the rest). Hosts call
     /// it beside [`Self::note_score_vsync`]; the field model charges the
     /// calc's cycles for them with its note-ons ([`Self::charge_score_vblank`],
-    /// [`super::field_frame_units::score_event_cycles`]) under
+    /// [`super::field_frame_units::score_event_cycles_on`]) under
     /// [`WorldToggles::field_cost_score_events`](super::WorldToggles::field_cost_score_events).
     ///
     /// REF: FUN_80062F98, FUN_80063CEC, FUN_8006861C, FUN_80067C1C, FUN_80067480
@@ -2016,7 +2032,7 @@ impl World {
             0
         };
         self.score_vsync_events_pending = if self.toggles.field_cost_score_events {
-            super::field_frame_units::score_event_cycles(events)
+            super::field_frame_units::score_event_cycles_on(events, self.field_cost_clock())
         } else {
             0
         };
@@ -2124,8 +2140,11 @@ impl World {
             .score_prev_vsync_note_ons
             .saturating_add(self.score_prev_vsync_layers);
         let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
-        units::score_vblank_x100(u32::from(self.score_vsync_note_ons), u32::from(flushed))
-            + i64::from(self.score_vsync_event_cycles) * 10_000 / units::CYCLES_PER_HBLANK_X100
+        units::score_vblank_x100_on(
+            u32::from(self.score_vsync_note_ons),
+            u32::from(flushed),
+            self.field_cost_clock(),
+        ) + i64::from(self.score_vsync_event_cycles) * 10_000 / units::CYCLES_PER_HBLANK_X100
             + if fade { self.score_fade_x100() } else { 0 }
     }
 
@@ -2421,7 +2440,34 @@ impl World {
             }
             return seek.saturating_add(self.field_xa_loaded_cost(cost - seek));
         }
-        self.field_xa_loaded_cost(cost)
+        // A clip its own frame's record started: the frame's work up to the
+        // record ran before the first poll.
+        let lead = if self.field_cost_open_xa_left == 0 {
+            self.field_work_before_records().min(cost)
+        } else {
+            0
+        };
+        lead + self.field_xa_loaded_cost(cost - lead)
+    }
+
+    /// The frame in flight's work ahead of its script records, in hblanks
+    /// ([`super::field_frame_units::cycles_before_records`]); `0` where the
+    /// frame is not priced path by path.
+    fn field_work_before_records(&self) -> i32 {
+        use super::field_frame_units as units;
+        let Some(f) = self
+            .field_cost_last_priced
+            .as_ref()
+            .filter(|f| f.counted_paths)
+        else {
+            return 0;
+        };
+        let standing = units::standing_system_tick_cycles(
+            self.fog.gate,
+            self.cutscene.element_frame.emitter_cycles,
+        );
+        let cycles = units::cycles_before_records(f, standing);
+        (cycles * 100 / units::CYCLES_PER_HBLANK_X100) as i32
     }
 
     /// [`Self::field_xa_polled_cost`] on a frame the polls load from its
@@ -3657,6 +3703,7 @@ impl World {
                     &t,
                     &slab,
                     &mut posed_verts,
+                    self.toggles.field_cost_recompiler_core,
                 ) + super::field_frame_units::object_path_cycles(
                     blend,
                     &samples,
@@ -4232,6 +4279,7 @@ impl World {
                     &t,
                     &slab,
                     &mut posed_verts,
+                    self.toggles.field_cost_recompiler_core,
                 ) + paths
                     + u32::from(mesh.objects) * CLIP_OBJECT_ARM_CYCLES
                     + u32::from(mesh.groups) * CLIP_GROUP_CYCLES,
@@ -4328,6 +4376,17 @@ impl World {
         // behind the camera for the film's first frames and cost `705` cycles
         // each on retail's walk, against `3432` drawn later in the walk.
         f.sprite_split = self.toggles.field_cost_sprite_near;
+        f.mask_widget = self.presentation.fx.mask.is_some();
+        if self.toggles.field_cost_counted_paths {
+            f.sprite_sheets_ticked = self
+                .ambient
+                .fx
+                .iter()
+                .filter(|p| !p.finished && p.state.move_substate == 4 && p.state.move_submode == 6)
+                .map(|p| p.state.keyframe_pose.len() as u32)
+                .sum();
+        }
+        f.emitter_up = self.cutscene.element_frame.emitter_cycles.is_some();
         f.sprite_vm_split = self.toggles.field_cost_sprite_vm;
         // The same tick on a default-arm part: `uru` `P2[34]`'s emitter
         // parts run their VM on every frame (`1118..1124` cycles a tick on
@@ -4369,6 +4428,60 @@ impl World {
                     (true, true) => {
                         f.sprite_near_parts += 1;
                         f.sprite_sheet_near_parts += 1;
+                    }
+                    // Each sheet by the path its quad's leaf takes.
+                    (true, false)
+                        if self.toggles.field_cost_counted_paths
+                            && self.toggles.field_cost_exact_paths
+                            && st.field_42 == 0
+                            && st.field_72 != 0
+                            && outcome_gte.is_some() =>
+                    {
+                        use super::field_deco_outcomes::{DecoTransform, pose_object};
+                        let (Some(g), Some(q)) = (
+                            outcome_gte.as_ref(),
+                            legaia_render_kernels::sprite_arm::sprite_arm_quad(st.field_9e, st),
+                        ) else {
+                            continue;
+                        };
+                        let at = [st.world_x, st.world_y, st.world_z].map(i32::from);
+                        let turn = [st.render_24, st.render_26, st.render_28].map(|a| a as u16);
+                        let mode = st.field_74 >> 24;
+                        let t = if st.field_52 & 0x780 != 0 {
+                            DecoTransform::facing(g, at, turn)
+                        } else {
+                            DecoTransform::new(g, at, turn)
+                        }
+                        .scaled(st.field_72)
+                        .bent(bend)
+                        .mode(mode)
+                        .timed(f.console);
+                        let poses: Vec<_> = legaia_engine_vm::move_vm::keyframe_pose_entries(st)
+                            .iter()
+                            .map(|e| {
+                                let b = legaia_actor_formats::player_anm::BoneTransform::decode(e);
+                                (
+                                    [b.t_x as i16, b.t_y as i16, b.t_z as i16],
+                                    [b.r_x as i16, b.r_y as i16, b.r_z as i16],
+                                )
+                            })
+                            .collect();
+                        let mut leaves = 0;
+                        for pose in &poses {
+                            let mut verts = q.verts;
+                            pose_object(&mut verts, pose);
+                            let price = t.sprite_quad_price(verts, q.gouraud, mode & 0x10 != 0);
+                            leaves += (f.take_path(&price) / 10) as u32;
+                        }
+                        f.sprite_sheet_parts += 1;
+                        f.sprite_sheets_pathed += poses.len() as u32;
+                        f.sprite_sheet_path_cycles += super::field_frame_units::sheet_part_cycles(
+                            st,
+                            poses.iter().map(|p| p.1),
+                            leaves,
+                            f.overworld,
+                        );
+                        f.sprite_sheet_pathed_parts += 1;
                     }
                     (true, false) => {
                         f.sprite_sheet_parts += 1;
@@ -4507,20 +4620,15 @@ impl World {
                 *k += u32::from(n);
             }
         }
+        let mut packets: Vec<super::field_deco_outcomes::DecoPrim> = Vec::new();
         for p in self.ambient.fx.iter().filter(|p| {
             !p.finished && legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
         }) {
-            let (n, columns, textured) =
-                legaia_engine_effects::effect_default_arm::default_arm_build_counts(&p.state);
+            let (built, columns, textured) =
+                legaia_engine_effects::effect_default_arm::default_arm_decoded(&p.state);
+            let n = built.packets.len() as u32;
             f.default_arm_parts += 1;
-            f.default_arm_packets += n;
             let shape3 = (p.state.field_9e >> 3) & 0xF == 3;
-            if textured {
-                f.default_arm_textured_packets += n;
-            }
-            if shape3 {
-                f.default_arm_shape3_packets += n;
-            }
             // The tail's near reject runs after the build (`jal 0x80028158`
             // at `0x8001B158`, then `0x8001B1A8..0x8001B1DC`), on the same
             // test the sprite arm takes: `ropeway` `P2[31]`'s two rings behind
@@ -4534,6 +4642,75 @@ impl World {
                         let st = &p.state;
                         (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
                     });
+            // Each packet by the path its leaf takes, where the draw is the
+            // plain dispatcher's: a ring whose quads the screen or the near
+            // floor drops costs a third of a linked one's leaves.
+            if !near
+                && self.toggles.field_cost_counted_paths
+                && self.toggles.field_cost_exact_paths
+                && self.toggles.field_cost_static_arm_paths
+                && self.toggles.field_cost_default_arm_paths
+                && let Some(g) = outcome_gte.as_ref()
+                && let Some((mode, packed, _)) =
+                    legaia_engine_effects::effect_default_arm::call_args(&p.state)
+                && p.state.field_42 == 0
+                && legaia_engine_effects::part_shatter::part_shatter_word(&p.state) == 0
+                && p.state.field_74 & 0x2000_0000 == 0
+            {
+                use super::field_deco_outcomes::{DecoPrim, DecoTransform, price_prims};
+                use super::field_frame_units as units;
+                let st = &p.state;
+                let at = [st.world_x, st.world_y, st.world_z];
+                let turn = [st.render_24, st.render_26, st.render_28].map(|a| a as u16);
+                let word = st.field_74 >> 24;
+                let t = if st.field_52 & 0x780 != 0 {
+                    DecoTransform::facing(g, at.map(i32::from), turn)
+                } else {
+                    DecoTransform::new(g, at.map(i32::from), turn)
+                }
+                .scaled(st.field_72)
+                .mode(word)
+                .bent(bend)
+                .timed(f.console);
+                packets.clear();
+                packets.extend(built.packets.iter().map(|q| DecoPrim {
+                    v: q.verts.map(|i| i as u16),
+                    quad: true,
+                    kind: 19,
+                    uv: q.uvs,
+                    page: q.tpage,
+                }));
+                let price = price_prims(
+                    &built.verts,
+                    &packets,
+                    &t,
+                    word != 0,
+                    word & 0x40 != 0,
+                    Some(word & 0x10 != 0),
+                    &mut scratch,
+                );
+                f.default_arm_pathed_parts += 1;
+                f.default_arm_path_cycles += units::default_arm_drawn_cycles(
+                    st,
+                    units::default_arm_build_cycles(mode, packed, columns, n),
+                    actor_box_probe(g, at, units::SPAWNED_PART_RADIUS),
+                    (f.take_path(&price) / 10) as u32,
+                    f.overworld,
+                );
+                f.default_arm_saved_columns += if textured || columns == 0 {
+                    n
+                } else {
+                    2 * columns
+                };
+                continue;
+            }
+            if textured {
+                f.default_arm_textured_packets += n;
+            }
+            if shape3 {
+                f.default_arm_shape3_packets += n;
+            }
+            f.default_arm_packets += n;
             if self.toggles.field_cost_default_arm_paths {
                 f.default_arm_paths = true;
                 if (p.state.field_9e >> 3) & 0xF == 2 {
@@ -5574,10 +5751,11 @@ mod tests {
         assert_eq!(w.score_vsync_note_ons(), 0, "the count is the next tick's");
         w.score_vsync_note_ons = std::mem::take(&mut w.score_vsync_pending);
         w.charge_score_vblank();
-        // The keys alone: the flush lands in the next vblank's calc.
+        // The keys alone, `1.65` hblanks each: the flush lands in the next
+        // vblank's calc, and the voices a trigger scans are counted apart.
         let burst = w.clock.frame_cost.unwrap();
-        assert!((507..=509).contains(&burst), "{burst}");
-        // The second vblank lies past a `508`-hblank frame's time.
+        assert!((504..=506).contains(&burst), "{burst}");
+        // The second vblank lies past a `505`-hblank frame's time.
         w.clock.actor_vsync_accum = 2;
         w.charge_score_vblank();
         assert_eq!(w.clock.frame_cost, Some(burst));
@@ -5647,9 +5825,9 @@ mod tests {
         };
         assert!(w.toggles.field_cost_wall_from_return);
         assert_eq!(open(&mut w, 505, 12), (Some(3), Some(505)));
-        assert_eq!(w.field_cost_open_delay_x100 / 100, 23);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 19);
         assert_eq!(open(&mut w, 494, 8), (Some(2), Some(494)));
-        assert_eq!(w.field_cost_open_delay_x100 / 100, 15);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 13);
         assert_eq!(open(&mut w, 485, 0), (Some(2), Some(485)));
         assert_eq!(
             w.field_cost_open_delay_x100, 0,
@@ -5658,7 +5836,7 @@ mod tests {
         // The vblank's other events come before the return too.
         w.score_vsync_event_cycles = 16 * 2_238;
         assert_eq!(open(&mut w, 494, 8), (Some(3), Some(494)));
-        assert_eq!(w.field_cost_open_delay_x100 / 100, 32);
+        assert_eq!(w.field_cost_open_delay_x100 / 100, 29);
         w.score_vsync_event_cycles = 0;
         w.toggles.field_cost_wall_from_return = false;
         assert_eq!(open(&mut w, 485, 12), (Some(3), Some(485)));

@@ -162,6 +162,8 @@ Two more rules set a voiced record's timing:
   word holds for). In the last frame the polls load only the frame's first vsyncs and its work
   past them runs at full speed (`frame_clock::xa_poll_tail_cost`, from
   `World::field_xa_polled_cost`).
+- **The start frame.** The polls begin when the record calls `FUN_8003D53C`, so the frame's work
+  ahead of the call runs at full speed (`field_frame_units::cycles_before_records`).
 
 Both are measured on the `garmel` lines ([case notes](case-notes.md#zetos-lines)).
 

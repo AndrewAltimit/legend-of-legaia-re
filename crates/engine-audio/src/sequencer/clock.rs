@@ -101,6 +101,7 @@ impl Sequencer {
         self.vsync_programs = 0;
         self.vsync_controls = 0;
         self.vsync_extra_layers = 0;
+        self.vsync_walks = VoiceWalks::default();
         self.read_envelopes(spu);
         if !self.exact_tempo {
             self.pump_vsync(spu);

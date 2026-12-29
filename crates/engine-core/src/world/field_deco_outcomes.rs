@@ -850,7 +850,7 @@ impl DecoGeom {
 
 /// One object's vertices posed at its bone's rigid transform `(pos, rot)`
 /// (`R = Rz . Ry . Rx`, then `+ pos`).
-fn pose_object(verts: &mut [[i16; 3]], (p, r): &([i16; 3], [i16; 3])) {
+pub(super) fn pose_object(verts: &mut [[i16; 3]], (p, r): &([i16; 3], [i16; 3])) {
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
     let (sx, cx) = (f32::from(r[0]) * A2R).sin_cos();
     let (sy, cy) = (f32::from(r[1]) * A2R).sin_cos();
@@ -954,9 +954,10 @@ impl PosedGeom {
         t: &DecoTransform,
         slab: &ClipSlab,
         verts: &mut Vec<[i16; 3]>,
+        recompiler: bool,
     ) -> u32 {
         let n_prims = self.pose_into(objects, bones, morph, verts);
-        clip_prims_cycles(verts, &self.rest.prims[..n_prims], t, slab)
+        clip_prims_cycles(verts, &self.rest.prims[..n_prims], t, slab, recompiler)
     }
 
     /// Poses the first `objects` objects into `verts`, and how many
@@ -1018,13 +1019,19 @@ pub struct ClipSlab {
 ///   triangle fan at `79` each by its packet's arm and `79` more to link one
 ///   inside the depth range.
 ///
+/// PCSX-Redux's recompiler leaves one access of the slab test and two of the
+/// linker free (`retail-exec frame-cost --hist` with and without
+/// `--recompiler-clock`).
+///
 /// REF: FUN_8002735C, FUN_80027F00, FUN_80029724, FUN_80027C6C
 fn clip_prims_cycles(
     verts: &[[i16; 3]],
     prims: &[DecoPrim],
     t: &DecoTransform,
     slab: &ClipSlab,
+    recompiler: bool,
 ) -> u32 {
+    let (slab_saved, link_saved) = if recompiler { (1, 2) } else { (0, 0) };
     // The descriptor row's shading (`0x8007326C + 8 * row`, byte `3 & 3`):
     // bit `0` textured, bit `1` Gouraud.
     const ROW_SHADING: [u8; 6] = [1, 3, 0, 2, 1, 3];
@@ -1068,7 +1075,7 @@ fn clip_prims_cycles(
             .collect();
         let crossing =
             84 + if shading & 1 != 0 { 44 } else { 0 } + 4 + if shading & 2 != 0 { 65 } else { 8 };
-        total += 101;
+        total += 101 - slab_saved;
         for k in 0..n {
             let (y, prev, next) = (ring[k].y, ring[(k + n - 1) % n].y, ring[(k + 1) % n].y);
             total += 40;
@@ -1089,7 +1096,7 @@ fn clip_prims_cycles(
         if kept.len() < 3 {
             continue;
         }
-        total += 30 + 6 + 15 + 12 + 9;
+        total += 30 + 6 + 15 + 12 + 9 - link_saved;
         let depth: Vec<i64> = kept.iter().map(|(_, c)| t.project(c.v).2).collect();
         for w in depth[1..].windows(2) {
             let otz = (ZSF3 * (depth[0] + w[0] + w[1])) >> 12;

@@ -569,6 +569,89 @@ const DEFAULT_ARM_COLUMN_PART_CYCLES: i64 = 2277;
 pub(super) fn default_arm_column_extra_cycles(packets: u32, columns: u32, far: bool) -> u32 {
     (if columns > packets { 7 } else { 0 }) + if far { packets * 25 } else { 0 }
 }
+/// A drawn default-arm part outside its build, its on-screen probe and its
+/// packets' leaves: the list entry on the static arm's path (`924`), the
+/// depth-cued dispatcher draw of the build's one group (`315`) and the leaf's
+/// group header and return (`60`). `retail-exec frame-cost --marks` leaves
+/// the same figures on every drawn part of `rugi`, `juui1`, `vozz` and `uru`;
+/// `map01`'s dispatcher takes `6` more to pick the overworld's leaf bank.
+const DEFAULT_ARM_DRAWN_CYCLES: i64 = 924 + 315 + 60;
+/// A drawn default-arm part's whole list entry: [`DEFAULT_ARM_DRAWN_CYCLES`],
+/// `build` for its object, the on-screen probe with the `+0x10 & 4` test a
+/// miss takes, the matrix by its scale `+0x72` and its word `+0x52`, the
+/// nearer table base its flag word `+0x10` asks for, and its packets'
+/// `leaves`.
+///
+/// REF: FUN_8001ADA4, FUN_80028158, FUN_8001B73C, FUN_80043390
+pub(super) fn default_arm_drawn_cycles(
+    st: &legaia_engine_vm::move_vm::ActorState,
+    build: u32,
+    probe: (bool, i32),
+    leaves: u32,
+    overworld: bool,
+) -> u32 {
+    let scaled = st.field_72 != 0x1000;
+    let own = DEFAULT_ARM_DRAWN_CYCLES
+        + if scaled { STATIC_ARM_SCALED_CYCLES } else { 0 }
+        + i64::from(facing_cycles(st.field_52))
+        + if st.flags & 0x8080_0000 != 0 { 5 } else { 0 }
+        + if overworld { 6 } else { 0 };
+    own as u32 + build + sprite_path_cycles(probe, leaves)
+}
+/// A drawn keyframe-sheet part (`+0x5A == 6`), which the animated renderer
+/// `FUN_8001B964` draws: its entry with the quad's build (`821`), the
+/// renderer's set-up and its return (`694`), then for each sheet the frame
+/// blender's plain read, the depth-cued dispatcher draw and the group
+/// (`753`), its posed turns and its quad's `leaves`. `retail-exec frame-cost
+/// --marks` reads the same stretches on every such part of `vozz`,
+/// `map01_field_door_hop` and `overworld_into_town_man_load`, all on the
+/// overworld's leaf bank (`6` more a sheet), all scaled and camera-relative.
+const SHEET_DRAWN_CYCLES: i64 = 821 + 694;
+const SHEET_DRAW_CYCLES: i64 = 753 + 60;
+/// What the camera-relative matrix saves the animated renderer over
+/// [`facing_cycles`], whose plain arm multiplies once.
+const SHEET_FACING_SAVED_CYCLES: i32 = 185;
+/// [`SHEET_DRAWN_CYCLES`] and what the part's words and its sheets' poses add.
+///
+/// REF: FUN_8001B964, FUN_8001BE80, FUN_80043390
+pub(super) fn sheet_part_cycles(
+    st: &legaia_engine_vm::move_vm::ActorState,
+    turns: impl Iterator<Item = [i16; 3]>,
+    leaves: u32,
+    overworld: bool,
+) -> u32 {
+    let mut c = SHEET_DRAWN_CYCLES + i64::from(leaves);
+    if st.field_72 != 0x1000 {
+        c += 191;
+    }
+    if st.field_52 & 0x780 != 0 {
+        c += i64::from(facing_cycles(st.field_52) - SHEET_FACING_SAVED_CYCLES);
+    }
+    if st.flags & 0x8080_0000 != 0 {
+        c += 5;
+    }
+    for r in turns {
+        c += SHEET_DRAW_CYCLES + if overworld { 6 } else { 0 };
+        c += r
+            .iter()
+            .zip(OBJECT_TURN_CYCLES)
+            .filter(|(a, _)| **a & 0xFFF != 0)
+            .map(|(_, t)| t)
+            .sum::<i64>();
+    }
+    c as u32
+}
+/// What the builder `FUN_80028158` runs for a default-arm part: a plain
+/// ring's by the columns its vertex loop walks and the packets it links,
+/// another shape's by its count
+/// ([`ring_build_cycles`](legaia_engine_effects::effect_default_arm::ring_build_cycles)).
+pub(super) fn default_arm_build_cycles(mode: u32, packed: u32, columns: u32, packets: u32) -> u32 {
+    if columns > 0 && mode >> 8 == 0 {
+        let arc = if columns > packets { 7 } else { 0 };
+        return 786 + 233 * columns + 58 * packets + arc;
+    }
+    legaia_engine_effects::effect_default_arm::ring_build_cycles(mode, packed)
+}
 /// A mesh part's dispatcher draws outside its primitives, by the static
 /// arm's mesh loop.
 pub(super) fn mesh_part_draw_cycles(m: &super::field_frame_cost::MeshCost, cued: bool) -> u32 {
@@ -813,6 +896,15 @@ const TICK_SCROLL_PART_WAIT_CYCLES: i64 = 720;
 const TICK_SCROLL_PART_FIRE_CYCLES: i64 = 5_305 + 3 * GPU_TRANSFER_WAIT_CYCLES;
 const TICK_EMITTER_PART_CYCLES: i64 = 1_023;
 const TICK_STATIC_PART_CYCLES: i64 = 1_437;
+/// What a sheet of a keyframe-sheet part (`+0x5A == 6`) adds to its part's
+/// tick: the pose blend of its record. Seven parts of eight sheets each tick
+/// in `2046` cycles on `vozz`'s overworld state at vsync `3574`
+/// (`retail-exec actor-ticks`), where a waiting sprite part's is `889`.
+const TICK_SHEET_POSE_CYCLES: i64 = (2_046 - 889) / 8;
+/// The screen-mask widget's tick `FUN_801F811C` with its edges at rest: its
+/// four border quads (`556` cycles with its call, `retail-exec actor-ticks`
+/// on both credits films).
+const TICK_MASK_WIDGET_CYCLES: i64 = 556;
 /// A library-mesh part's tick (draw kind `5`) with its wait holding the move
 /// VM shut: `733` cycles on each of `juui1_vortex_entry`'s `48` waiting parts
 /// and `rugi_p2_72_flyin_crossing`'s six (`retail-exec actor-ticks`). One
@@ -970,6 +1062,39 @@ const TICK_EMITTER_ON_CYCLES: u32 = 6_751;
 /// the return, `936` inside the call), and the box adds what it draws.
 const TICK_PAGER_MEAN_CYCLES: i64 = 3_109;
 const TICK_PAGER_IDLE_CYCLES: i64 = 971;
+
+/// From the frame driver's entry `0x80016444` to the first list walk
+/// (`177`), and the idle nodes the first walk passes ahead of the scripts:
+/// `FUN_8002504C` (`39`), `FUN_80036D80` (`393`) and `FUN_801E76D4` (`107`).
+const TICK_HEAD_CYCLES: i64 = 177 + 39 + 393 + 107;
+
+/// The cycles a frame spends before its first script record ticks: the
+/// driver's head, the player, the pager, the ambient emitter (`standing`,
+/// [`standing_system_tick_cycles`]), the system script and the morph-weight
+/// actors, which a cutscene links ahead of the records.
+///
+/// A record's op runs that far into its frame. `retail-exec marks` stamps the
+/// clip starter `FUN_8003D53C` at `27757` cycles in `garmel`'s pre-Zeto
+/// record, `30294` and `29084` in the two lines of his defeat and `9798` in
+/// `noaru` `P2[31]`, the ops ahead of it in the record included.
+///
+/// REF: FUN_80016444, FUN_8002519C, FUN_8003D53C
+pub(super) fn cycles_before_records(f: &FieldFrameFeatures, standing: u32) -> i64 {
+    let n = i64::from;
+    TICK_HEAD_CYCLES
+        + TICK_PLAYER_LOCKED_PATH_CYCLES
+        + n(f.contact_scan_cycles.unwrap_or(0))
+        + if f.floor_scan_cycles > 0 {
+            TICK_PLAYER_STAIR_CYCLES + n(f.floor_scan_cycles)
+        } else {
+            0
+        }
+        + n(standing)
+        + SYSTEM_TICK_LOCKED_CYCLES
+        + n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES
+        + n(f.morph_weight_rest_vertices) * MORPH_WEIGHT_COPY_CYCLES
+        + n(f.morph_weight_deltas) * MORPH_VERTEX_CYCLES
+}
 
 /// One script actor's tick `FUN_8003BC08` by its arms, without its floor
 /// sample's table scan ([`World::field_floor_scan_cycles`](super::World))
@@ -1468,16 +1593,27 @@ fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
         + n(f.placed_draws) * 3
         + n(f.placed_objects) * 10
         + n(f.mesh_part_paths) * 13
-        + n(f.sprite_parts) * 2
-        + n(f.default_arm_parts) * 14
+        // A sprite part's entry, matrix and dispatcher draw; a default arm's
+        // the same beside its build's columns; a keyframe sheet's dispatcher
+        // draw and object pass, its part the renderer's set-up.
+        + n(f.sprite_parts) * 14
+        + n(f.sprite_sheets_pathed) * 13
+        + n(f.sprite_sheet_pathed_parts) * 10
         + n(f.default_arm_saved_columns)
         + n(f.clut_walkers)
         + n(f.clut_walkers_fired) * 75;
     // The tick handlers: the player's, a script actor's, the system
     // script's, the pager's, a part's, a cycler's recolour `FUN_80019D50`
     // and an image move's `MoveImage`.
+    // Every actor the pass ticks reads its cull window and its own words
+    // (`FUN_801D79E8` `4`, `FUN_8003BC08` `3`), a clip's tick `FUN_80019278`
+    // `2`, and the ambient emitter's loop `180` while it is up.
     let tick = 64
-        + n(f.tick_actors) * 8
+        + f.tick_path_cycles
+            .map_or(n(f.tick_actors) * 8, |(_, actors)| {
+                n(actors) * 7 + n(f.npc_models) * 2
+            })
+        + if f.emitter_up { 180 } else { 0 }
         + 31
         + if f.box_drawn > 0 { 336 } else { 34 }
         + n(f.parts) * 5
@@ -1595,6 +1731,43 @@ pub struct ScoreEvents {
     /// Voice records a start or replay of the score re-levelled ahead of
     /// this calc ([`SCORE_REATTACH_FLUSH_CYCLES`]).
     pub reattached: u32,
+    /// Busy voices the note-ons' allocation scans passed.
+    pub scanned: u32,
+    /// Voices the volume and pan changes re-mixed.
+    pub remixed: u32,
+    /// Voices the note-offs released.
+    pub released: u32,
+}
+
+/// The score calc's prices on PCSX-Redux's recompiler, the core the films are
+/// recorded on, by the path each event takes (`retail-exec frame-cost
+/// --recompiler-clock --interrupts --calls` over the vblanks of 111 film
+/// states). Every event adds `11` for the calc's own loop pass.
+///
+/// - `NOTE`: a one-tone note-on outside its voice scan (`2544`) and the scan
+///   `FUN_80066B00` returning the first voice (`994`).
+/// - `LAYER`: a further tone (`2084`) and its scan.
+/// - `SCANNED`: each busy voice a scan passes (`62..124`, by which of its
+///   comparisons the record takes).
+/// - `FLUSH`: a keyed voice in the next calc's flush `FUN_80065BAC`.
+/// - `MIX`, `REMIXED`: a volume or pan change that matches no record, and
+///   each record it re-mixes in `FUN_8006861C`.
+/// - `BEND`: a pitch bend's mean (`3319..4207`).
+/// - `NOTE_OFF`, `RELEASED`: a note-off, and each voice it releases.
+///
+/// REF: FUN_80062F98, FUN_80066308, FUN_80066B00, FUN_80065BAC, FUN_8006861C, FUN_80067480
+mod recompiler_score {
+    pub const NOTE: i64 = 2_544 + 994 + 11;
+    pub const LAYER: i64 = 2_084 + 994;
+    pub const SCANNED: i64 = 96;
+    pub const FLUSH: i64 = 995;
+    pub const MIX: i64 = 1_950 + 11;
+    pub const REMIXED: i64 = 450;
+    pub const BEND: i64 = 3_615 + 11;
+    pub const NOTE_OFF: i64 = 1_365 + 11;
+    pub const RELEASED: i64 = 160;
+    pub const PROGRAM: i64 = 284 + 11;
+    pub const CONTROL: i64 = 580 + 11;
 }
 
 /// The calc's cycles for a vblank's events besides its note-ons.
@@ -1606,6 +1779,27 @@ pub fn score_event_cycles(ev: ScoreEvents) -> u32 {
         + i64::from(ev.controls) * SCORE_CONTROL_CYCLES
         + i64::from(ev.extra_layers) * SCORE_EXTRA_LAYER_CYCLES
         + i64::from(ev.reattached) * SCORE_REATTACH_FLUSH_CYCLES)
+        .clamp(0, i64::from(u32::MAX)) as u32
+}
+
+/// [`score_event_cycles`] on the CPU `clock` names: by path on the
+/// recompiler ([`recompiler_score`]), the interpreter's means elsewhere.
+pub fn score_event_cycles_on(ev: ScoreEvents, clock: CostClock) -> u32 {
+    use recompiler_score as r;
+    if clock != CostClock::Recompiler {
+        return score_event_cycles(ev);
+    }
+    let n = |v: u32| i64::from(v);
+    (n(ev.mixes) * r::MIX
+        + n(ev.remixed) * r::REMIXED
+        + n(ev.bends) * r::BEND
+        + n(ev.note_offs) * r::NOTE_OFF
+        + n(ev.released) * r::RELEASED
+        + n(ev.programs) * r::PROGRAM
+        + n(ev.controls) * r::CONTROL
+        + n(ev.extra_layers) * r::LAYER
+        + n(ev.scanned) * r::SCANNED
+        + n(ev.reattached) * SCORE_REATTACH_FLUSH_CYCLES)
         .clamp(0, i64::from(u32::MAX)) as u32
 }
 
@@ -1734,6 +1928,16 @@ pub fn score_note_ons_x100(n: u32) -> i64 {
 pub fn score_vblank_x100(keyed: u32, flushed: u32) -> i64 {
     (i64::from(keyed) * (SCORE_KEY_ON_CYCLES + SCORE_NOTE_ON_FILM_EXCESS_CYCLES)
         + i64::from(flushed) * SCORE_KEY_ON_FLUSH_CYCLES)
+        * 10_000
+        / CYCLES_PER_HBLANK_X100
+}
+
+/// [`score_vblank_x100`] on the CPU `clock` names ([`score_event_cycles_on`]).
+pub fn score_vblank_x100_on(keyed: u32, flushed: u32, clock: CostClock) -> i64 {
+    if clock != CostClock::Recompiler {
+        return score_vblank_x100(keyed, flushed);
+    }
+    (i64::from(keyed) * recompiler_score::NOTE + i64::from(flushed) * recompiler_score::FLUSH)
         * 10_000
         / CYCLES_PER_HBLANK_X100
 }
@@ -2529,12 +2733,19 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
                 + n(f.sprite_path_cycles)
                 + n(f.sprite_near_parts).saturating_sub(n(f.sprite_sheet_near_parts))
                     * SPRITE_PART_NEAR_CYCLES
-                + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
+                + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)
+                    - n(f.sprite_sheet_pathed_parts))
+                    * SHEET_PART_CYCLES
+                + n(f.sprite_sheet_path_cycles)
                 + n(f.sprite_sheets) * SHEET_CYCLES
         }, fc::PART)
         // The drawn parts at their whole price, the near-rejected ones at
         // their builds.
-        + k((n(f.default_arm_parts) - n(f.default_arm_near_parts) - n(f.default_arm_column_parts))
+        + k(n(f.default_arm_path_cycles)
+        + (n(f.default_arm_parts)
+            - n(f.default_arm_near_parts)
+            - n(f.default_arm_column_parts)
+            - n(f.default_arm_pathed_parts))
             * DEFAULT_ARM_PART_CYCLES
         + n(f.default_arm_column_parts) * DEFAULT_ARM_COLUMN_PART_CYCLES
         + n(f.default_arm_columns) * DEFAULT_ARM_COLUMN_CYCLES
@@ -2622,6 +2833,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     ) + k(
         if f.sprite_vm_split {
             n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_WAIT_CYCLES
+                + n(f.sprite_sheets_ticked) * TICK_SHEET_POSE_CYCLES
                 + n(f.sprite_vm_ops) * MOVE_VM_PASS_CYCLES
         } else {
             n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * TICK_SPRITE_PART_CYCLES
@@ -2692,6 +2904,12 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     // inside the tick pass.
     let tick = tick + k(n(f.event_cycles), fc::EVENT);
     let tick = tick + k(n(f.floor_scan_cycles), 1000);
+    let tick = tick
+        + if f.mask_widget && f.counted_paths {
+            k(TICK_MASK_WIDGET_CYCLES, 1000)
+        } else {
+            0
+        };
     let tick =
         tick + k(
             f.camera_mover_axes.map_or(0, |axes| {
@@ -2805,7 +3023,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
             + (ticked >> 10) * fc::TEXEL_LOOP / 10
             + fc::OTHER_X100
     } else {
-        (cycles - saved) * 10_000 / CYCLES_PER_HBLANK_X100 + (ticked >> 10) * 100 + other_x100
+        (cycles - saved) * 10_000 / CYCLES_PER_HBLANK_X100 + ((ticked * 100) >> 10) + other_x100
     };
     // Each 263 hblanks of work takes one vblank interrupt and the vsync's
     // others.
@@ -3566,7 +3784,7 @@ mod tests {
             programs: 8,
             controls: 2,
             extra_layers: 1,
-            reattached: 0,
+            ..Default::default()
         });
         assert!((56_300..=56_700).contains(&c), "{c}");
     }

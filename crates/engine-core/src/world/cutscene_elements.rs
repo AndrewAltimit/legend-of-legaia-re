@@ -184,6 +184,9 @@ impl World {
         self.cutscene
             .elements
             .retain(|el| !matches!(el.kind, ElementKind::AmbientEmitter { .. }));
+        // What the departing scene's emitter last ran is no work of the new
+        // one's, whose first frame is priced before it has ticked.
+        self.cutscene.element_frame = ElementFrame::default();
         self.spawn_ambient_emitter(AmbientScene {
             // `_DAT_8007B854`: cleared by SCUS, raised only by the field VM.
             enabled: false,
@@ -574,9 +577,12 @@ mod tests {
         }
         assert!(total > 0, "the gate must let the scene arm emit");
 
-        // A second cold entry replaces rather than stacks.
+        // A second cold entry replaces rather than stacks, and the last
+        // scene's emitter run goes with its emitter.
+        assert!(w.cutscene.element_frame.emitter_cycles.is_some());
         w.install_field_scene_elements(FieldEntryMode::Cold, span);
         assert_eq!(w.cutscene.elements.len(), 1);
+        assert_eq!(w.cutscene.element_frame, ElementFrame::default());
     }
 
     /// The emitter's focus is the pin of this pass's player tick, clamped at

@@ -239,7 +239,10 @@ impl World {
 
     /// Cycles the player's contact scan `FUN_801CF754` spends on the actors
     /// [`Self::field_tick_path_cycles`] counts: each by its `+0x10` skip bits
-    /// (the exemption and the cull bit) and by where it stands from him.
+    /// (the exemption and the cull bit) and by where it stands from him. The
+    /// scan walks the one list `*(0x8007C354)` (`0x801D164C..0x801D1658`),
+    /// which holds the script contexts; an object the window sweep spawned
+    /// with no context is on another list and is not scanned.
     ///
     // REF: FUN_801CF754
     pub(crate) fn field_contact_scan_cycles(&self) -> u32 {
@@ -292,15 +295,6 @@ impl World {
                 .flatten()
                 .map_or(0, |p| i16::from(p.radius));
             scan(x, z, radius, flags);
-        }
-        let window = &self.terrain.static_window;
-        for p in self
-            .field_cost_table
-            .iter()
-            .flat_map(|t| &t.placed)
-            .filter(|p| p.window.as_ref().is_some_and(|k| window.draws(k)))
-        {
-            scan(p.x, p.z, i16::from(p.radius), 0);
         }
         cycles
     }
