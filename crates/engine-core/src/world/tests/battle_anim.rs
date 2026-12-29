@@ -1888,6 +1888,29 @@ fn a_body_struck_behind_its_tick_leans_into_the_reaction() {
     }
 }
 
+/// A summon creature's arm stages its next clip behind the creature's tick
+/// (PROT 0922's arm 18): the draw leans into that clip on the same pass. Any
+/// other seat's queue byte waits for the seat's own tick.
+#[test]
+fn a_creature_leans_into_the_clip_its_arm_stages() {
+    for (creature, drawn) in [(Some(0), 164), (None, 64)] {
+        let mut world = end_step_world(64);
+        let mut clips = (*world.actors[0].battle_action_clips.clone().unwrap()).clone();
+        clips[5] = Some(end_step_clip(5, 200, 200, 0));
+        world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+        world.actors[0].battle_animation.as_mut().unwrap().step = 64;
+        for _ in 0..3 {
+            world.tick_battle_animations();
+        }
+        world.casting.summon_actor_slot = creature;
+        world.casting.summon_hp_word = creature.map(|_| 100);
+        world.actors[0].battle.queued_anim = 5;
+        world.lean_into_staged_reaction(0);
+        let z = world.actors[0].pose_frame.as_ref().unwrap().bone_outputs[0].0[2];
+        assert_eq!(z, drawn, "creature {creature:?}");
+    }
+}
+
 #[test]
 fn a_downed_actor_does_not_tween_or_step() {
     let mut world = end_step_world(64);

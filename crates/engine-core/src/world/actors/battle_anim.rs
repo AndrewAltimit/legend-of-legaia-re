@@ -1093,9 +1093,15 @@ impl World {
     /// leans into the reaction's first one, not the idle's. A retail RAM image
     /// of `garmel_zeto_pre_poisonous_bubbles`'s hit pass holds Vahn on clip
     /// `0`, cursor `132`, with `4` queued behind it.
+    ///
+    /// A summon creature's clip is staged the same way, by the arm that shows
+    /// it: PROT 0922's arm 18 stores `+0x1DA` and `+0x1DC` at
+    /// `0x801F801C..0x801F8020` behind the creature's tick, and the pass draws
+    /// the last frame of clip `4` half-way into the first of clip `5`.
     // REF: FUN_8004998C (`0x80049A98..0x80049BD0`, the queue byte read at the decode)
     pub(in crate::world) fn lean_into_staged_reaction(&mut self, i: usize) {
-        if self.actors[i].battle_reaction_stage.is_none() {
+        let creature = self.casting.summon_actor_slot == Some(i as u8);
+        if self.actors[i].battle_reaction_stage.is_none() && !creature {
             return;
         }
         let Some(key) = self.actors[i]
