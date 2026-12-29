@@ -1233,3 +1233,71 @@ fn a_press_that_opens_a_picker_leaves_the_touch_hold() {
     }
     panic!("the prompt never waited");
 }
+
+/// A placed prop's record runs its own copy of the pager
+/// (`World::step_prop_interaction`), under the same rule: the press that opens
+/// a picker leaves the touch hold where it is.
+#[test]
+fn a_props_press_that_opens_a_picker_leaves_the_touch_hold() {
+    use legaia_engine_system::input::PadButton;
+    let mut world = World::new();
+    world.start_inline_dialogue(held_box_script(0x24));
+    world.dialog.inline.as_mut().unwrap().prop_anchor = Some((1, 1));
+    for _ in 0..200 {
+        let press = prompt_waits(&world);
+        world.dialog.touch_hold = 0;
+        world.set_pad(if press { PadButton::Cross.mask() } else { 0 });
+        world.step_prop_interaction();
+        if press {
+            assert!(world.dialog.inline.as_ref().unwrap().menu_active());
+            assert_eq!(world.dialog.touch_hold, 0);
+            return;
+        }
+    }
+    panic!("the prompt never waited");
+}
+
+/// A walk a prop's record armed on the player steps on the game's passes:
+/// between two of them the player stands and the walk's timeout does not run.
+#[test]
+fn a_props_player_walk_holds_between_game_passes() {
+    use legaia_engine_field::inline_dialogue::PropPlayerWalk;
+    let mut world = World::new();
+    world.spawn_actor(0);
+    world.player_actor_slot = Some(0);
+    // The record parks on a long wait behind the walk.
+    world.start_inline_dialogue(vec![0x4A, 0xFF, 0x7F]);
+    let run = world.dialog.inline.as_mut().unwrap();
+    run.prop_anchor = Some((1, 1));
+    run.player_walk = Some(PropPlayerWalk {
+        target: (1024, 0),
+        speed: 8,
+        approach: 0x33,
+        frames: 0,
+    });
+    world.clock.game_tick_live = true;
+    world.clock.frame_step = 2;
+    let at = |w: &World| {
+        (
+            w.actors[0].move_state.world_x,
+            w.dialog
+                .inline
+                .as_ref()
+                .unwrap()
+                .player_walk
+                .unwrap()
+                .frames,
+        )
+    };
+    let start = at(&world);
+    world.clock.game_tick_fired = false;
+    for _ in 0..5 {
+        world.step_prop_interaction();
+        assert_eq!(at(&world), start, "no pass, no step");
+    }
+    world.clock.game_tick_fired = true;
+    world.step_prop_interaction();
+    let (x, frames) = at(&world);
+    assert_eq!(frames, 1);
+    assert!(x > start.0, "the pass walks the player on");
+}

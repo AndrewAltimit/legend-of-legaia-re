@@ -2258,7 +2258,7 @@ impl World {
     /// step the op's own consumer call takes.
     ///
     /// The op (`jal 0x800204F8` at `0x801DEAB4`) re-points the clip and steps
-    /// it, and the player's tick ran ahead of the touched record in the
+    /// it, whichever clip the player had (`-2` over `+0x5E` at `0x801DE9B4`), and the player's tick ran ahead of the touched record in the
     /// frame's walk: the poked clip takes this frame's step at the op.
     /// `retock`'s innkeeper nods the player with `A2 F8 04` and retail's
     /// cursor reads `16` (rate `8`, step `2`) on the op's frame, so the
@@ -2269,12 +2269,10 @@ impl World {
     /// REF: FUN_801DE840 (0x801DEAAC..0x801DEAB4), FUN_800204F8
     pub(crate) fn poke_player_clip_behind_tick(&mut self, move_id: u8) {
         let target = legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET;
-        let was = self.props.bank.actor_clip(target).map(|a| a.anim_id);
         self.bind_player_script_clip(move_id);
         let grid = self.clock.script_frame_delta();
         if self.clock.game_tick_live
             && grid > 0
-            && was != Some(move_id)
             && let Some(a) = self.props.bank.actor_clip_mut(target)
         {
             a.tick_scaled(grid);

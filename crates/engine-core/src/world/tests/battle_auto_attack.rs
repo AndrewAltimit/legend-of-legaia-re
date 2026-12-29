@@ -168,3 +168,64 @@ fn an_auto_strings_known_art_is_paid_for_on_the_seed() {
     };
     assert_eq!((recoil(18), recoil(17)), (18, 0));
 }
+
+/// The pass that arms a flagged string pays for the builder's walk ahead of
+/// its learn check: an art the fighter does not know drops out of it, so its
+/// arrows are read again by the groups and starts behind it.
+#[test]
+fn a_flagged_strings_walk_is_priced_without_the_arts_it_lacks() {
+    use legaia_art::Command::{Down, Left, Up};
+    let art = legaia_art::ActionConstant::from_byte(0x26).unwrap();
+    let walk = |known: bool| {
+        let mut world = party_world(1);
+        world.battle.auto_combo.flags[0] = true;
+        world.actors[0].battle.spirit_gauge = 100;
+        let character = world.caster_character(0);
+        for (byte, commands) in [
+            (0x26u8, vec![Up, Down, Left]),
+            (0x27, vec![Down, Left, Left]),
+        ] {
+            let mut r = super::expansion_arts::record(byte, &commands);
+            r.anim_extra = vec![1, 0, 0, 0];
+            world.tables.art_records.insert(
+                (
+                    character,
+                    legaia_art::ActionConstant::from_byte(byte).unwrap(),
+                ),
+                r,
+            );
+        }
+        if known {
+            world.party.tactical_arts.mark_known(0, art.as_byte());
+        }
+        let bank = world.art_bank_rows(character);
+        let string = [Up, Down, Left, Left];
+        let mut q = [0u8; legaia_art::QUEUE_LEN];
+        for (dst, c) in q.iter_mut().zip(&string) {
+            *dst = c.as_action().as_byte();
+        }
+        world.battle.auto_combo.queues[0] = Some(q[..string.len()].to_vec());
+        world.dispatch_pending_party_action(0, PendingPartyAction::Attack { target: 1 });
+        // The walk alone, every art turned down but the ones known.
+        let alone = legaia_art::tokenize_bank_gated(
+            &legaia_art::bank_view(&bank),
+            q,
+            [0; legaia_art::QUEUE_LEN],
+            false,
+            None,
+            |ordinal, _| match known && ordinal == 0x26 - 0x1B {
+                true => legaia_art::ArtRun::Take { starter: 0x18 },
+                false => legaia_art::ArtRun::Drop,
+            },
+        );
+        (
+            world.battle.queue_build.expect("the walk is owed"),
+            alone.walk,
+        )
+    };
+    let (lacking, dropped) = walk(false);
+    let (knowing, taken) = walk(true);
+    assert_eq!(lacking, dropped);
+    assert_eq!(knowing, taken);
+    assert_ne!(lacking, knowing, "the learn check decides the walk");
+}

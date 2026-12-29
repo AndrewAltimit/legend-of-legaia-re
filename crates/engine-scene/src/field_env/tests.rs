@@ -367,12 +367,12 @@ fn terrain_corner_block_resolves_to_the_corner_average() {
 }
 
 /// The **binder** half of `FUN_800204F8`, as a cross-context poke reaches
-/// it: on a clip change it remembers the id and zeroes the frame cursor
+/// it: it remembers the id and zeroes the frame cursor
 /// (`sh zero,0x68(s0)`) and nothing else - `+0x62` stays exactly as the
 /// script left it, because hold / clamp / reverse and the end latch are the
-/// script's own `2B`/`2C` ops. A re-poke of the id already bound is skipped
-/// whole (`lh v1,0x5c` / `lh v0,0x5e` / `beq v1,v0`), so it does not
-/// restart a clip mid-play.
+/// script's own `2B`/`2C` ops. A re-poke of the id already bound restarts the
+/// clip: the op stores `-2` over `+0x5E` before the call (`0x801DE9B4`,
+/// `0x801DEAAC`), so the binder never finds the id unchanged.
 #[test]
 fn a_cross_context_poke_zeroes_the_cursor_and_leaves_the_control_word() {
     let mut bank = PropAnimBank::default();
@@ -383,17 +383,17 @@ fn a_cross_context_poke_zeroes_the_cursor_and_leaves_the_control_word() {
     a.cursor = 40;
     let marked = bank.actor_clip(PLAYER_ANCHOR_TARGET).unwrap().flags;
 
-    // Same id again: no rebind, so the cursor keeps playing.
+    // Same id again: bound anew.
     bank.bind_actor_clip(PLAYER_ANCHOR_TARGET, 4, 15);
     let a = bank.actor_clip(PLAYER_ANCHOR_TARGET).unwrap();
-    assert_eq!(a.cursor, 40, "a re-poke of the bound id must not restart");
+    assert_eq!(a.cursor, 0, "a re-poke of the bound id restarts the clip");
     assert_eq!(a.flags, marked);
 
     // A different id: cursor back to frame 0, control word untouched.
     bank.bind_actor_clip(PLAYER_ANCHOR_TARGET, 5, 15);
     let a = bank.actor_clip(PLAYER_ANCHOR_TARGET).unwrap();
     assert_eq!(a.anim_id, 5);
-    assert_eq!(a.cursor, 0, "the binder zeroes +0x68 on a clip change");
+    assert_eq!(a.cursor, 0, "the binder zeroes +0x68");
     assert_eq!(a.flags, marked, "the binder never writes +0x62");
 }
 
