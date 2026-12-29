@@ -164,6 +164,10 @@ once a game frame. `World::drain_player_holds` therefore subtracts it on the vsy
 opens the frame, because subtracting it a vsync at a time ended a hold a frame early
 when it was set inside a frame.
 
+**A cutscene** holds this branch too: its record keeps the engaged bit up, and
+`_DAT_8007B868` stays `0`. The marker `_DAT_8007B5F4` therefore lives through a scene that
+follows a fight, and the readout comes up at once behind it (`kor5` `P2[5]`, capture).
+
 **After a fight** the readout appears on the first frame the pad works. The marker
 `_DAT_8007B5F4` has one non-zero writer, the encounter hand-off in `FUN_801DA51C`
 (`0x801DA704`, beside the game-mode `8` store and the rumble), which every field fight

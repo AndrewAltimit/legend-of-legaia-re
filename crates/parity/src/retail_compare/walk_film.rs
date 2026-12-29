@@ -1074,6 +1074,7 @@ impl WalkFilm {
             && let (Some(n), Some(at)) = (retail.hud_countdown, retail.hud_cached)
         {
             hud.seat(n, at);
+            hud.seat_hold(retail.hud_short_idle == Some(true), retail.player_engaged);
         }
         // `LEGAIA_RC_WALK_WAV=<path>`: the film is heard. Its mix goes to a
         // 44.1 kHz stereo WAV, one video frame of samples a tick, and the

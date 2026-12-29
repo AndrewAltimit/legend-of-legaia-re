@@ -67,7 +67,10 @@ pub fn field_hud_suppressed(
         // global nor any rearm word, and the readout comes up beside the
         // place-name plate of a door out of `map01` once the player has stood
         // for the idle.
-        || world.cutscene_timeline_active()
+        // Nor is a cutscene's record: `_DAT_8007B868` stays `0` through one
+        // (`kor5`'s scene behind the raise fight), and the readout is held by
+        // the rearm arm on the engaged bit, which is what carries the
+        // short-idle marker of the fight before it over the scene.
         // The naming prompt is modal on both hosts and neither had it in its
         // copy, so the readout sat behind the name-entry overlay wherever the
         // idle countdown had already expired. Which retail state raises the
@@ -165,6 +168,7 @@ pub fn field_hud_rearm_held(world: &legaia_engine_core::world::World) -> bool {
         .is_some_and(|a| a.move_state.flags & 0x0008_0000 != 0);
     player_bit
         || world.script_context_engages_player()
+        || world.cutscene_timeline_active()
         || world.dialogue_owns_input()
         // The session that lifts the curtain behind a shop or the prize
         // counter stands on the talk that opened it.

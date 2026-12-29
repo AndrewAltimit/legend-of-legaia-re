@@ -111,6 +111,12 @@ pub struct RetailObs {
     /// The position pair the HUD's countdown compares the player's against
     /// (`_DAT_801F3488` / `_DAT_801F348A`), beside [`Self::hud_countdown`].
     pub hud_cached: Option<(i16, i16)>,
+    /// The HUD's short-idle marker `_DAT_8007B5F4`, beside
+    /// [`Self::hud_countdown`].
+    pub hud_short_idle: Option<bool>,
+    /// The player's engaged bit (`+0x10 & 0x80000`), which holds the HUD's
+    /// countdown at its rearm.
+    pub player_engaged: bool,
     /// The field camera parameter block (`0x8007B607..0x8007B627`) on a
     /// walkable state: the camera-region record a script or a walk-on
     /// loader last installed. The seat composes its arrival snap from it
@@ -816,6 +822,12 @@ impl RetailObs {
             hud_countdown_shown: None,
             hud_cached: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| (rd16(ram, HUD_COUNTDOWN - 4), rd16(ram, HUD_COUNTDOWN - 2))),
+            hud_short_idle: matches!(class, StateClass::Field | StateClass::WorldMap)
+                .then(|| rd32(ram, 0x8007_B5F4) == 1),
+            player_engaged: matches!(class, StateClass::Field | StateClass::WorldMap) && {
+                let p = game_anchors::u32_at(ram, game_anchors::PLAYER_PTR_VA);
+                p != 0 && game_anchors::u32_at(ram, p + 0x10) & 0x0008_0000 != 0
+            },
             camera_block: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| camera_block_bytes(ram))
                 .flatten()
