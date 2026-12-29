@@ -344,7 +344,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <p><code>SceneHost::enter_field_scene</code> uses <code>Field</code>, as retail does. <code>BuildOptions::default</code> is <code>Battle</code>, which is also the legacy default of <code>build_targeted</code>. It loads more, so it is the safer default for a caller that does not state a mode.</p>
 
   <h3 id="shared-blocks" data-doc-sub="field-shared-cdname-blocks">Shared blocks</h3>
-  <p><code>FIELD_SHARED_BLOCKS = ["init_data", "player_data"]</code> is the set of CDNAME blocks the retail field engine keeps in VRAM across scene transitions. <code>SceneHost::enter_field_scene</code> passes both to <code>build_targeted</code>, so the player's texture atlas stays in VRAM across scene changes.</p>
+  <p><code>FIELD_SHARED_BLOCKS = ["player_data"]</code> is the set of CDNAME blocks the retail field engine keeps in VRAM across scene transitions. <code>SceneHost::enter_field_scene</code> passes it to <code>build_targeted</code>.</p>
   <p>The field character meshes and textures both come from PROT 0874, the <code>player.lzs</code> container that <code>FUN_8001E890</code> loads by disc index <code>0x36c</code>. It has three sections:</p>
   <table class="data-table compact">
     <thead><tr><th>Section</th><th>Holds</th></tr></thead>
@@ -355,8 +355,8 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     </tbody>
   </table>
   <p>Details: <a href="../formats/character-mesh.html#textures">character mesh</a> (field-form textures) and <a href="../formats/world-map-overlay-draw.html#disc-side-source-of-04">world-map overlay</a> (the disc-side source of <code>[0..4]</code>).</p>
-  <p>The two block names do not match the extraction entries with the same names. PROT 876, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It contains neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
-    <p>The <code>init_data</code> block resolves through its legacy unshifted window to extraction entry 0, which is the retail twin of the development tree's <code>title.pak</code>: two TIMs at <code>(704,0)</code> / <code>(704,256)</code> and a pack of 29 TMDs. The UI tiles loaded at boot are raw TOC entry 0, which is CDNAME's own <code>init_data</code>, and are uploaded separately (<a href="boot-internals.html#system-ui-gap">boot internals</a>).</p>
+  <p>CDNAME's block names do not match the extraction entries with the same names. PROT 876, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It contains neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
+    <p>The <code>init_data</code> block is not in the set. It resolves through its legacy unshifted window to extraction entry 0, which is the retail twin of the development tree's <code>title.pak</code>: two TIMs at <code>(704,0)</code> / <code>(704,256)</code> and a pack of 29 TMDs. The boot reads that entry into memory and never uploads it. The UI tiles loaded at boot are raw TOC entry 0, which is CDNAME's own <code>init_data</code>, and are uploaded separately (<a href="boot-internals.html#system-ui-gap">boot internals</a>).</p>
 
   <details class="disclosure">
     <summary>Entries the sweep skips</summary>

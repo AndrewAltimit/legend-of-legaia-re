@@ -182,7 +182,7 @@ impl PlayWindowApp {
         )>,
     ) -> bool {
         self.begin_play(None);
-        let cold = !self.session.host.world.game_behind_title;
+        let cold = self.session.host.world.title_is_cold();
         let entered = match rules {
             Some((rules, source)) => {
                 log::info!("new game: run rules {:?}", rules.summary());
@@ -203,7 +203,7 @@ impl PlayWindowApp {
         );
         // The host swapped to the prologue scene: rebuild the render-side
         // scene state so its geometry replaces the boot scene's.
-        self.drop_vram_behind_cold_title(cold);
+        self.leave_title_vram(cold);
         self.rebuild_scene_render_state();
         true
     }
@@ -216,6 +216,7 @@ impl PlayWindowApp {
             &load.save,
             &load.scene,
         )));
+        let cold = self.session.host.world.title_is_cold();
         let landing = self
             .session
             .resume_save(load.save, &load.scene, &self.field_live_opts);
@@ -228,6 +229,7 @@ impl PlayWindowApp {
         );
         let entered = landing.entered_scene();
         if entered {
+            self.leave_title_vram(cold);
             self.rebuild_scene_render_state();
         }
         self.hand_score_to_landing();

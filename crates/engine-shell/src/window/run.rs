@@ -769,8 +769,15 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     } else {
         None
     };
-    #[cfg_attr(not(feature = "oracles"), allow(unused_mut))]
     let mut scene_res = build_window_scene_resources(&session)?;
+    // The first scene since power-on loads over the title's VRAM, as the
+    // scene host's own build of it did.
+    if session.host.world.toggles.field_vram_carry
+        && let Some(title) = legaia_engine_scene::scene::title_vram(&session.host.index)
+    {
+        let rects = &scene_res.scene_tim_rects;
+        scene_res.vram.carry_unwritten(&title, rects);
+    }
     // A walk film opens behind the seat's settle, whose palette edits and
     // VRAM copies stand in the session's own image. A minigame builds its
     // venue over the scene's.

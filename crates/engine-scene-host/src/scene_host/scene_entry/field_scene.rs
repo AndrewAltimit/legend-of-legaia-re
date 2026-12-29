@@ -136,6 +136,7 @@ impl SceneHost {
     }
 
     pub fn enter_field_scene(&mut self, name: &str, record_index: usize) -> Result<()> {
+        let entry_vram = self.entry_vram.take();
         self.load_scene(name)?;
         let ring_before = self.world.queued_sfx_ring_ops();
         // Sparring-tutorial prompt corpus (PROT 0967). Unconditional and
@@ -1308,10 +1309,20 @@ impl SceneHost {
                 // upload still holds the scene before's words, its cyclers'
                 // recolours included (`WorldToggles::field_vram_carry`).
                 // `opstati` and `opurud` capture `opdeene`'s CLUT rows there.
-                if self.world.toggles.field_vram_carry
-                    && let Some(prev) = self.resources.as_ref()
-                {
-                    res.vram.carry_unwritten(&prev.vram, &res.scene_tim_rects);
+                // A game's first scene enters over the title's, and so does
+                // the first scene of a host that ran no title.
+                if self.world.toggles.field_vram_carry {
+                    let title = match (&entry_vram, &self.resources) {
+                        (None, None) => legaia_engine_scene::scene::title_vram(&self.index),
+                        _ => None,
+                    };
+                    let prev = entry_vram
+                        .as_ref()
+                        .or(self.resources.as_ref().map(|prev| &prev.vram))
+                        .or(title.as_ref());
+                    if let Some(prev) = prev {
+                        res.vram.carry_unwritten(prev, &res.scene_tim_rects);
+                    }
                 }
                 // What a battle's return reloads: the scene's own TIMs as the
                 // load placed them (`World::reload_field_tims`). The overworld's

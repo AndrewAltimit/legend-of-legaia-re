@@ -321,6 +321,18 @@ fn the_title_reads_the_pal_page_and_its_strip_records() {
     let last = title_pak::extract_title_tim(&art, at).unwrap();
     assert_eq!(first.pixel_rect, last.pixel_rect);
     assert_ne!(first.bytes, last.bytes);
+    // The VRAM a first scene loads over holds the page the title draws.
+    let vram = legaia_engine_scene::scene::title_vram(&index).expect("the title's pages");
+    let mut drawn = psx_tim::Vram::new();
+    drawn.upload_tim(&psx_tim::parse(last.bytes).expect("the PAL title page"));
+    for y in 256..512usize {
+        for x in 512..640usize {
+            assert_eq!(vram.pixel(x, y), drawn.pixel(x, y), "({x}, {y})");
+        }
+    }
+    for x in 0..256usize {
+        assert_eq!(vram.pixel(x, 491), drawn.pixel(x, 491), "({x}, 491)");
+    }
 
     let overlay = index
         .entry_bytes(u32::from(title_pak::PROT_INDEX_OVERLAY))

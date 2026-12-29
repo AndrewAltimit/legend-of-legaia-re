@@ -4,7 +4,7 @@
 use super::*;
 
 /// Build the play-window's render-side [`SceneResources`] for the host's
-/// currently loaded scene: the shared blocks (`init_data` + `player_data`)
+/// currently loaded scene: the shared blocks (`FIELD_SHARED_BLOCKS`)
 /// stay resident, the load kind mirrors the host's `enter_field_scene`
 /// selection (WorldMap for `map\d\d`, Field otherwise), the boot-resident
 /// system-UI bundle (raw PROT TOC entries 0/1 - the row-510/511 strip
@@ -21,10 +21,9 @@ pub(in crate::window) fn build_window_scene_resources(
         .scene
         .as_ref()
         .ok_or_else(|| anyhow::anyhow!("no scene loaded on the host"))?;
-    // Load the shared blocks (`init_data` + `player_data`) so the
-    // player TMD + shared UI atlas stay resident across field
-    // transitions, then build with the targeted VRAM-upload
-    // heuristic. Without this every prim sampled non-uploaded
+    // Load the shared blocks (`player_data`) so the player TMD stays
+    // resident across field transitions, then build with the targeted
+    // VRAM-upload heuristic. Without this every prim sampled non-uploaded
     // VRAM regions and the filter dropped 100% of the mesh.
     let shared_scenes = crate::host_setup::load_shared_scenes(&session.host.index, |name, e| {
         log::warn!("play-window: shared block '{name}' not loaded: {e:#}");

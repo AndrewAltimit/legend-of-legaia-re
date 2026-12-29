@@ -142,13 +142,9 @@ pub(super) fn descriptor_walk_pool(scene: &Scene) -> Vec<ResolvedTmd> {
 /// against a live walk capture), so the field pool head is exactly those five
 /// slots.
 ///
-/// Every other shared block therefore contributes no meshes. `init_data`
-/// (PROT 0) is the case that matters: it is the boot system-UI bundle, a
-/// DATA_FIELD stream whose `TIM_LIST` chunk is the UI/sprite atlas
-/// [`legaia_ui_formats::system_ui_bundle`] uploads. Its sibling TMD chunk is
-/// registered at boot, before the per-scene pool is rebuilt - a magic sweep
-/// of the block pulls those meshes into the field pool where the pinned
-/// 5-slot prefix says they are not.
+/// Every other shared block therefore contributes no meshes: a magic sweep of
+/// one would pull its meshes into the field pool, where the pinned 5-slot
+/// prefix says they are not.
 pub(super) fn shared_head_pool(scene: &Scene) -> Vec<ResolvedTmd> {
     for entry in &scene.entries {
         let Ok(pack) = legaia_actor_formats::character_pack::parse(&entry.bytes) else {

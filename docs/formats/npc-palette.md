@@ -79,11 +79,10 @@ runs the CLUT block second (after image blocks) and uses
 merge-zeros semantics: a halfword of `0x0000` in a later upload
 does not overwrite a non-zero halfword from an earlier upload. The row ends up with the non-zero slots of every TIM: for town01, slots 0..14.
 
-The merge applies among the scene's own TIMs only. The shared `init_data`
+The merge applies among the scene's own TIMs only. A shared
 block's TIMs form a lower layer, and a scene CLUT's zeros replace their words
 as `LoadImage` would; see
-[`renderer.md`](../subsystems/renderer/vram.md#engine-side-targeted-upload--shared-blocks)
-for the row-484 case that rule settles. Nor does it reach across two scene
+[`renderer.md`](../subsystems/renderer/vram.md#the-merge-stops-at-the-shared-block-layer). Nor does it reach across two scene
 blocks of different rects: a 16-colour palette placed inside another TIM's wider CLUT block is written whole, entry 0 included, as `LoadImage` does (`retockin`'s
 plant palette at `(80, 485)`).
 

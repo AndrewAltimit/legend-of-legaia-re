@@ -290,6 +290,7 @@ impl PlayWindowApp {
             return false;
         };
         let mark = crate::launcher::SaveMark::of(&sf, &resume.scene);
+        let cold = self.session.host.world.title_is_cold();
         let landing = self
             .session
             .resume_save(sf, &resume.scene, &self.field_live_opts);
@@ -302,6 +303,7 @@ impl PlayWindowApp {
         );
         if landing.entered_scene() {
             self.begin_play(Some(&mark));
+            self.leave_title_vram(cold);
             self.rebuild_scene_render_state();
             self.hand_score_to_landing();
             return true;
@@ -380,14 +382,19 @@ impl PlayWindowApp {
         }
     }
 
-    /// A New Game from a cold title: the window's own VRAM copy forgets the
-    /// scene it ran behind the menu, as the session's does
-    /// (`BootSession::begin_new_game_launch`), so the opening's build does not
-    /// carry it (`WorldToggles::field_vram_carry`).
-    pub(super) fn drop_vram_behind_cold_title(&mut self, cold: bool) {
-        if cold {
-            self.cpu_vram_base = None;
+    /// A game leaves the title: the window's own VRAM copy takes the title's
+    /// image, as the session's does (`SceneHost::leave_title_vram`), so the
+    /// first scene's build carries it (`WorldToggles::field_vram_carry`).
+    /// `cold` is `World::title_is_cold` as it was before the session left.
+    pub(super) fn leave_title_vram(&mut self, cold: bool) {
+        let base = self.cpu_vram_base.take().filter(|_| !cold);
+        let mut vram = base.unwrap_or_default();
+        if let Err(err) =
+            legaia_engine_scene::scene::upload_title_textures(&self.session.host.index, &mut vram)
+        {
+            log::warn!("title textures not uploaded: {err:#}");
         }
+        self.cpu_vram_base = Some(vram);
     }
 
     /// Put the title card back up - a refused Options row, a backed-out

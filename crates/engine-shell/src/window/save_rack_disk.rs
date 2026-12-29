@@ -274,6 +274,7 @@ impl PlayWindowApp {
             resume.scene.clone()
         };
         let mark = crate::launcher::SaveMark::of(&sf, &resume.scene);
+        let cold = self.session.host.world.title_is_cold();
         let landing = self.session.resume_save(sf, &scene, &self.field_live_opts);
         log::info!(
             "play-window: save {name} landed {} ({:?})",
@@ -284,6 +285,7 @@ impl PlayWindowApp {
             return Err(format!("{name} did not load"));
         }
         self.begin_play(Some(&mark));
+        self.leave_title_vram(cold);
         self.rebuild_scene_render_state();
         self.hand_score_to_landing();
         self.boot_ui = BootUiState::Inactive;

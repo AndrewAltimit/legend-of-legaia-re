@@ -65,11 +65,24 @@ The port's long frames land on retail's frames (`opstati`'s game frames 1, 3 and
 
 Retail's VRAM survives a scene load, and the port's carries over too (`psx_tim::Vram::carry_unwritten`, `WorldToggles::field_vram_carry`, on; `LEGAIA_FIELD_VRAM_CARRY=0` off): a field build keeps the previous scene's words, its cyclers' recolours included, wherever it uploads nothing and no rect of the scene's own TIMs lies.
 A PCSX-Redux breakpoint on `LoadImage` (`FUN_800583C8`) and `MoveImage` from `title_attract` through New Game puts every write to rows `480` and `500..507` in `opdeene`'s field init (mode `2`, the per-TIM uploader `FUN_800198E0`, return `0x800199F8`); `opstati` and `opurud` upload none of them, so their captures read `opdeene`'s rows, greyed and tinted twice.
-An exec breakpoint on `FUN_80019D50` that reads the capture buffer it recolours (its sixth argument, the rect its seventh) counts `opurud`'s wide strip at `4374` lit texels on every upload, of which the scene's own TIMs light `2237`; with the carry the port's reads `4239`, and its first upload frame runs long as retail's does.
-`opstati`'s wide strip falls short the same way: `3970` lit texels in the port against `4066` on retail. Row `491` holds `255` of them, a palette that already stands in VRAM when New Game's first scene opens and that no texture in the disc's TIM catalogue carries, so the port has no source to load it from. Its two long frames price about `20` hblanks under retail's.
+An exec breakpoint on `FUN_80019D50` that reads the capture buffer it recolours (its sixth argument, the rect its seventh) counts `opurud`'s wide strip at `4374` lit texels on every upload, of which the scene's own TIMs light `2237`.
 No `opstati` or `opurud` mesh primitive samples those rows (`legaia-engine clut-trace`), so the leftover rows change the recolour’s price but not the picture.
 
-Two rows still differ. Row `491` is resident from the title screen (the PROT 0890 title TIM's CLUT, `255` lit texels in every capture of the opening) and the port's New Game starts its field from no title VRAM; row `484` holds `init_data`'s boot words past `x = 64` in the port (`178` lit) and nothing in retail's opening captures.
+The first scene since power-on loads over the title's VRAM. The title's two pages are PROT 0890's: a backdrop whose CLUT, all zero, is on row `490`, and the title page with its CLUT on row `491`, `255` lit texels that stand through the whole opening. On a PAL disc the page is the entry's last (`title_pak::title_tim_offset`).
+`SceneHost::enter_field_scene` carries that image into a build with no scene before it, and a New Game or a load from the title goes through `SceneHost::leave_title_vram`: it stages the image the next entry loads over, the title's pages alone at a cold title and over the last game's words after one. The running scene's own image is not touched, so a load that enters no scene leaves it as it was. The native window keeps an image of its own and takes the same step.
+
+Rows `476..509`, `x < 320`, count as many lit texels in the port as in retail's VRAM once each scene's load is over:
+
+| Scene | Retail | Port | Difference |
+|---|---|---|---|
+| `opdeene` | `2605` | `2599` | row `500` |
+| `opstati` | `4066` | `4060` | row `500` |
+| `opurud` | `4374` | `4374` | none |
+
+Row `500`'s six texels are not disc data. They are twelve halfwords of the boot program's stack, a BIOS return address (`0xBFC01910`) and the top of RAM (`0x80200000`) among them, that stand in VRAM from the publisher logos on until a scene covers the row. The port leaves them out, about one hblank of the recolour.
+
+Two rules decide the other rows. A CLUT block lands as one row of `w * h` words, so the words a scene owns under `carry_unwritten` are that row (`SceneResources::scene_tim_rects`); the rows below the block's first keep what the scene before left.
+Extraction entry 0, which CDNAME's `init_data` resolves to, is not uploaded: `FUN_801CECD0` reads it into a buffer whose pointer (`0x801F3EBC`) nothing reads back ([the loader](../boot.md#the-loader-fun_801cecd0)). Its first TIM's CLUT would light `240` texels of row `484`, where retail holds none in `opdeene` and `opstati`'s own `62` after it.
 
 The same term moves every scene with a cycler. Over the PCSX-Redux walk films with no cost anchor, `casino_ticket_counter` steps as retail does on every frame (`300` of `300`, against `49` without the term), `jou`'s and `kor3`'s prices rise with it toward their measured `642`, and `korb3_field_walk`, over retail without it (`468` against `448`), crosses the `0x1FE` rung on `63` frames where retail does not.
 

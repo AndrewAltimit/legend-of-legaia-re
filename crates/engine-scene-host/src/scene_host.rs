@@ -271,6 +271,10 @@ pub struct SceneHost {
     /// `None` until the first `enter_field_scene` call. Use for rendering
     /// and for driving `World::init_scene_animations`.
     pub resources: Option<legaia_engine_scene::scene_resources::SceneResources>,
+    /// What the next field entry loads over in place of [`Self::resources`]'
+    /// VRAM: the title's image, staged by [`SceneHost::leave_title_vram`] and
+    /// spent by the entry, whether or not it succeeds.
+    pub(crate) entry_vram: Option<psx_tim::Vram>,
     /// The loaded scene's **model bank** - the window of the global
     /// registered-TMD pool (`DAT_8007C018`) this scene's loader fills, in
     /// registration order ([`legaia_engine_scene::model_bank::SceneModelBank`]).

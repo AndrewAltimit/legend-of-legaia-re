@@ -118,9 +118,17 @@ fn ground_clut_cells(rt: &LegaiaRuntime) -> Vec<(usize, usize)> {
 /// walked-in image lost against a direct entry's.
 fn route_image_losses(rt: &mut LegaiaRuntime, route: &Route) -> Vec<String> {
     // The image a direct entry holds before its first tick: the scene's own
-    // uploads with its walker strips parked and nothing yet animated.
+    // uploads with its walker strips parked and nothing yet animated. The
+    // carry is off for it, or the title's pages would stand in the cells the
+    // scene does not fill.
+    let carry = |rt: &mut LegaiaRuntime, on: bool| {
+        let host = rt.scene_host.host_mut().expect("host");
+        host.world.toggles.field_vram_carry = on;
+    };
+    carry(rt, false);
     rt.enter_field(route.scene).expect("enter the scene");
     let direct = rt.field_vram_bytes();
+    carry(rt, true);
 
     let mut hits: Vec<(u32, usize, (usize, usize))> = Vec::new();
     let mut blanked_ground: Vec<(u32, (usize, usize))> = Vec::new();
@@ -163,9 +171,7 @@ fn a_walked_in_scene_holds_the_direct_entrys_texture_image() {
     };
     let disc = std::fs::read(disc).expect("read disc");
     // Both routes are walked before anything is asserted, so a failure
-    // names each route that lost its image. Each starts on a fresh runtime:
-    // a scene entry keeps what the scene before left in the VRAM it does not
-    // upload, so the direct entry is the first of its runtime.
+    // names each route that lost its image. Each starts on a fresh runtime.
     let mut lost = Vec::new();
     for route in [&HUNTERS_SPRING, &RIM_ELM] {
         let mut rt = LegaiaRuntime::new();

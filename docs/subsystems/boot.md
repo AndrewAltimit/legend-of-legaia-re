@@ -893,7 +893,10 @@ The permit `0x801F3EA4` is a handshake with the sequencer: `FUN_801CEFD4`
 stores it raised at `0x801CF160` and polls it back to zero at `0x801CF184`, and
 the boot loop `FUN_801CE9C0` raises it at `0x801CEC28` while `0x801F3EB0` bit 1
 is set, so the upload happens on a frame one of them grants. Nothing in PROT
-0895 or `SCUS_942.54` reads `0x801F3EBC` back (`lui` / `addiu` pair scan).
+0895 or `SCUS_942.54` reads `0x801F3EBC` back (`lui` / `addiu` pair scan), so
+extraction entry 0's two TIMs (images `(704, 0)` and `(704, 256)`, CLUTs on rows
+484 and 485) are never uploaded: no save state of the library, on PCSX-Redux or
+mednafen, holds one distinctive row of either page.
 
 Raw entry 1 has its own loader. The GAME OVER overlay's init (PROT 0902, slot-A
 base `0x801CE818`, file `+0x2C`) allocates `0x32000` bytes and, behind the same

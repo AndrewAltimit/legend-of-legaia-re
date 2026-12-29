@@ -6,7 +6,7 @@
 //! boot-resident system-UI bundle), so the entry's own TIMs are not enough.
 //! This is `legaia_engine_scene::scene_resources::SceneResources` built the
 //! way the play host builds a field: every TIM of the block plus the shared
-//! `init_data` / `player_data` blocks, the system-UI bundle layered under,
+//! `player_data` block, the system-UI bundle layered under,
 //! [`SceneLoadKind::Field`] (or `WorldMap` for the kingdom maps). An entry
 //! the field loader never uploads - a battle backdrop shell
 //! (`scene_tmd_stream`) - takes the battle load kind instead. Over the

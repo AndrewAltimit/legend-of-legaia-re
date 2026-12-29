@@ -4,10 +4,10 @@
 //! The kingdom bundle's slot-0 pack is a known DMA list retail uploads in
 //! order over the boot-resident rows, and `LoadImage` replaces every word of
 //! a CLUT block. The scene build's merge-zeros CLUT pass (kept for the field
-//! sweep's over-collected TIMs) used to leave a boot-resident `init_data`
-//! word under a kingdom CLUT's entry 0: on `map03` the row-484 slot at
-//! `x = 240`, the tree-base quads' palette, kept an opaque near-black where
-//! retail's VRAM holds `0x0000`, and every tree stood on a dark square.
+//! sweep's over-collected TIMs) would leave an earlier block's word under
+//! a kingdom CLUT's entry 0, where retail's VRAM holds `0x0000`: an opaque word
+//! under the tree-base quads' palette on `map03` (row 484, `x = 240`) stands
+//! every tree on a dark square.
 //!
 //! Skips (and passes) without `extracted/`.
 

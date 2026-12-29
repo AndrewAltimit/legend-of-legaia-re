@@ -103,8 +103,7 @@ impl SceneResources {
             // block is settled, which turns the generic magic sweep below off
             // - that sweep is the fallback for blocks with no enumeration to
             // walk, not a supplement to one. A shared block is always settled
-            // even when its head pool is empty: `init_data` carries no
-            // character pack and contributes no meshes to the field pool.
+            // even when its head pool is empty.
             //
             // Only the field loader is modelled this way. `WorldMap` has its
             // own descriptor read (the kingdom bundle's slot-1 landmark pack,
@@ -468,7 +467,15 @@ impl SceneResources {
             .filter_map(|b| psx_tim::parse(b).ok())
             .flat_map(|tim| {
                 let image = (tim.image.fb_x, tim.image.fb_y, tim.image.fb_w, tim.image.h);
-                let clut = tim.clut.as_ref().map(|c| (c.fb_x, c.fb_y, c.w, c.h));
+                // A CLUT block lands as one row of `w * h` words
+                // (`FUN_800198E0`, `Vram::upload_tim`), not as its rectangle:
+                // named `w x h`, a two-palette block on row 479 claimed the
+                // words under it on row 480 and not its own second palette.
+                let clut = tim
+                    .clut
+                    .as_ref()
+                    .map(|c| (c.fb_x, c.fb_y, c.w.saturating_mul(c.h), 1))
+                    .map(|(x, y, w, h)| (x, y, w.min(1024u16.saturating_sub(x)), h));
                 std::iter::once(image).chain(clut)
             })
             .collect();
@@ -496,11 +503,9 @@ impl SceneResources {
         // retail uploads member by member over the boot-resident rows - so
         // its CLUT blocks replace every word they cover, the zeros included,
         // as `LoadImage` does. The merge-zeros pass above exists for the
-        // field sweep's over-collected TIMs and would otherwise keep a
-        // boot-resident `init_data` word under a kingdom CLUT's transparent
-        // entry 0: on `map03` the row-484 slot at `x = 240` (the tree-base
-        // quads' CLUT) kept `0x8023`, an opaque near-black, where retail's
-        // VRAM holds `0x0000`, and every tree stood on a dark square.
+        // field sweep's over-collected TIMs and would otherwise keep an
+        // earlier block's word under a kingdom CLUT's transparent entry 0,
+        // where retail's VRAM holds `0x0000`.
         for &i in &kingdom_tims {
             if let Ok(tim) = psx_tim::parse(&tim_bufs[i]) {
                 vram.upload_tim_partial(&tim, false, true);

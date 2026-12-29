@@ -548,7 +548,7 @@ The GPU's memory is not cleared by a scene load, and a scene may use data in it 
 not in its own files. The ending's `town0e` paints two ground cells through a
 palette at `(0, 502)` that `jouind` loaded. In play the port carries those words
 over (`Vram::carry_unwritten`, `WorldToggles::field_vram_carry`), but the image
-child enters its scene cold. It therefore takes the state's own VRAM as the
+child's scene is its first, over the title's VRAM alone. It therefore takes the state's own VRAM as the
 memory it enters over (`LEGAIA_SEAT_ENTRY_VRAM`, applied by
 `apply_entry_vram_seed`), under the same rule as in play: a rect that the scene's files
 name keeps the port's upload, so a missing or wrong upload still shows.

@@ -981,6 +981,11 @@ impl World {
         }
     }
 
+    /// The title that is up is a cold one: no game ran since power-on.
+    pub fn title_is_cold(&self) -> bool {
+        self.title_rand.is_some() && !self.game_behind_title
+    }
+
     /// A New Game leaves the title: the stream goes on from the word the title
     /// held, and the pacer starts with no frame in flight. Not part of
     /// [`Self::begin_new_game`], which a host also runs over a loaded scene

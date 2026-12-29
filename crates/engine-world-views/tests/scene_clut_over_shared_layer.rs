@@ -1,15 +1,15 @@
-//! Disc-gated: a field scene's cutout CLUTs land transparent over the shared
-//! `init_data` row they share.
+//! Disc-gated: a field scene's cutout CLUTs land transparent, and the words
+//! beside them on their row are the scene's or nobody's.
 //!
-//! `init_data` carries a TIM whose 256-wide CLUT covers all of row 484, and the
-//! scene build uploads it as a shared block before the scene's own TIMs. The
-//! Sky Gardens tower (`tower`) puts its foliage palettes on the same row -
+//! The Sky Gardens tower (`tower`) puts its foliage palettes on CLUT row 484 -
 //! `(192, 484)` and `(208, 484)` among them - each with entry 0 `0x0000`, the
-//! transparent index the vine and grass quads' backgrounds use. Retail's
-//! `LoadImage` replaces every word of a CLUT block, so those words read
-//! `0x0000`. The build's merge-zeros CLUT pass used to reach across into the
-//! shared layer and keep `init_data`'s opaque word there (`0x8023` at both
-//! cells), and every vine drew on a dark-brown card.
+//! transparent index the vine and grass quads' backgrounds use. An opaque word
+//! left there draws every vine on a solid card.
+//!
+//! Extraction entry 0 carries a TIM whose 256-wide CLUT covers that whole row.
+//! CDNAME's `init_data` resolves to the entry, but retail never uploads its
+//! TIMs (`FUN_801CECD0` reads it into a buffer nothing reads back), so no word
+//! of it stands in a scene's VRAM.
 //!
 //! Skips (and passes) without `LEGAIA_DISC_BIN`.
 
@@ -62,8 +62,8 @@ fn tower_foliage_clut_entry_zero_is_transparent() {
     let a = assemble_field_scene(&index, "tower").expect("assemble tower");
     let vram = &a.res.vram;
 
-    // The shared row: which row-484 cells `init_data` writes non-zero.
-    let shared: std::collections::BTreeMap<usize, u16> = block_tims(&index, "init_data")
+    // The words extraction entry 0's CLUT would put on the row.
+    let unloaded: std::collections::BTreeMap<usize, u16> = block_tims(&index, "init_data")
         .into_iter()
         .filter_map(|t| t.clut)
         .filter(|c| c.fb_y == 484)
@@ -96,7 +96,6 @@ fn tower_foliage_clut_entry_zero_is_transparent() {
         );
     }
 
-    let mut over_shared = 0usize;
     for &x in &cutouts {
         assert!(
             vram.is_written(x, 484),
@@ -107,15 +106,31 @@ fn tower_foliage_clut_entry_zero_is_transparent() {
             0x0000,
             "tower CLUT at ({x}, 484): entry 0 must stay transparent"
         );
-        over_shared += usize::from(shared.contains_key(&x));
     }
-    // Non-vacuous: the shared block does put an opaque word under these cells.
-    assert!(
-        over_shared >= 2,
-        "init_data covers the tower cutout cells with opaque words ({over_shared})"
-    );
+
+    // Every cell of the row the scene's own TIMs leave alone is empty.
+    let covered: std::collections::BTreeSet<usize> = block_tims(&index, "tower")
+        .into_iter()
+        .filter_map(|t| t.clut)
+        .filter(|c| c.fb_y == 484)
+        .flat_map(|c| {
+            let x0 = usize::from(c.fb_x);
+            x0..x0 + usize::from(c.w) * usize::from(c.h)
+        })
+        .collect();
+    let free: Vec<usize> = unloaded
+        .keys()
+        .copied()
+        .filter(|x| !covered.contains(x))
+        .collect();
+    for &x in &free {
+        assert_eq!(vram.pixel(x, 484), 0, "({x}, 484) belongs to no upload");
+    }
+    // Non-vacuous: the entry would light cells of the row the scene leaves.
+    assert!(!free.is_empty(), "the scene covers the whole row");
     eprintln!(
-        "[ran] tower: {} cutout CLUTs on row 484 transparent, {over_shared} over init_data words",
-        cutouts.len()
+        "[ran] tower: {} cutout CLUTs on row 484 transparent, {} cells of it empty",
+        cutouts.len(),
+        free.len()
     );
 }

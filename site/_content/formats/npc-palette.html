@@ -119,8 +119,8 @@
   </figure>
   <p>Without the merge, the trailing zeros of the partial TIMs would clear the upper slots of the full ones, and the NPC meshes that use those slots would lose their palettes. In town01 the zeros would clear slots 8..14, and the share of primitives with a valid palette (the keep ratio) would drop from 99.3% to 78.6%, because four "field intersection" NPC TMDs lose their palettes.</p>
   <p>In the port the merge is in <code>legaia_tmd::vram_targeted::build_vram_targeted_from_buffers</code> (<code>crates/tmd/src/vram_targeted.rs</code>), which runs the CLUT pass second, after the image blocks. For town01 the merged row has slots 0..14 filled.</p>
-  <p>The merge applies among the scene's own TIMs only. The shared <code>init_data</code> block's TIMs are in VRAM before the scene loads, so a scene palette's zeros replace their words, as the PSX
-  <code>LoadImage</code> call does. When the port also merged with those TIMs, an opaque near-black remained under the Sky Gardens Tower's foliage palettes on row 484, and the vines were drawn on dark-brown rectangles (<a href="../subsystems/renderer-internals.html#vram-upload">renderer</a> covers the shared-block rule).</p>
+  <p>The merge applies among the scene's own TIMs only. What is in VRAM before the scene loads is not merged with: a scene palette's zeros replace those words, as the PSX
+  <code>LoadImage</code> call does. An opaque word left under the Sky Gardens Tower's foliage palettes on row 484 would draw the vines on solid rectangles (<a href="../subsystems/renderer-internals.html#vram-upload">renderer</a> covers the shared-block rule).</p>
   <p>The merge also does not apply between two scene palettes of different shapes. A 16-colour palette placed inside another TIM's wider palette block is a separate palette, and <code>LoadImage</code> writes all of it, including its transparent first colour. In the Ratayu interior (<code>retockin</code>) an earlier 256-colour block covers the
   plants' palette slot at <code>(80, 485)</code>; if they are merged, the transparent gaps between the fronds are drawn as near-black wedges.</p>
   <figure class="diagram">
