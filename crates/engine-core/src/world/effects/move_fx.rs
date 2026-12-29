@@ -1161,7 +1161,7 @@ impl World {
         &self,
         draw: &legaia_engine_effects::summon::SummonPartDraw,
     ) -> Option<legaia_tmd::mesh::VramMesh> {
-        self.part_draw_vram_mesh_viewed(draw, None)
+        self.part_draw_vram_mesh_viewed(draw, None, None)
     }
 
     /// Whether a part's model draw goes down the far arm of the actor render
@@ -1179,6 +1179,7 @@ impl World {
         &self,
         draw: &legaia_engine_effects::summon::SummonPartDraw,
         view: Option<&legaia_render_kernels::prim_near_reject::QuadView>,
+        gte: Option<&dyn Fn([f32; 3]) -> [i32; 2]>,
     ) -> Option<legaia_tmd::mesh::VramMesh> {
         let morphed = self.morphed_part_tmd(draw);
         let g = match morphed.as_ref() {
@@ -1207,7 +1208,12 @@ impl World {
                 &whole,
                 slab.as_ref(),
                 1.0,
-                |c| view.is_none_or(|v| v.front(&c, scale)),
+                |c| {
+                    view.is_none_or(|v| match gte {
+                        Some(at) => v.front_at(c.map(|p| at(p.map(|k| k * scale)))),
+                        None => v.front(&c, scale),
+                    })
+                },
             );
             let mut state = legaia_engine_effects::summon::SummonPartDraw {
                 shatter: 0,
@@ -1226,7 +1232,10 @@ impl World {
                 legaia_tmd::mesh::tmd_to_vram_mesh_with_group_flags(&g.tmd, &g.raw);
             let scale = f32::from(draw.scale) / 4096.0;
             legaia_engine_effects::summon::split_bank3_quads_kept(&mut mesh, &flags, |c| {
-                view.is_none_or(|v| !v.rejects(c, scale))
+                view.is_none_or(|v| match gte {
+                    Some(at) => !v.rejects_at(c.map(|p| at(p.map(|k| k * scale)))),
+                    None => !v.rejects(c, scale),
+                })
             });
             mesh
         } else {

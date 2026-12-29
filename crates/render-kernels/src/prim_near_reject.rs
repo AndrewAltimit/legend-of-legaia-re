@@ -540,7 +540,11 @@ impl QuadView {
     /// The table renderer's winding test on a primitive's first three local
     /// corners: `NCLIP`, kept at zero and above (`bltz` at `0x8002755C`).
     pub fn front(&self, corners: &[[f32; 3]; 3], scale: f32) -> bool {
-        let [a, b, c] = corners.map(|p| self.sxy(p, scale));
+        self.front_at(corners.map(|p| self.sxy(p, scale)))
+    }
+
+    /// [`Self::front`] on screen words the caller has from the GTE.
+    pub fn front_at(&self, [a, b, c]: [[i32; 2]; 3]) -> bool {
         !self.cull_back || nclip(a, b, c) >= 0
     }
 
@@ -548,7 +552,11 @@ impl QuadView {
     /// `scale` (the part's render scale, which retail carries in its object
     /// matrix).
     pub fn rejects(&self, corners: &[[f32; 3]; 4], scale: f32) -> bool {
-        let sxy = corners.map(|p| self.sxy(p, scale));
+        self.rejects_at(corners.map(|p| self.sxy(p, scale)))
+    }
+
+    /// [`Self::rejects`] on screen words the caller has from the GTE.
+    pub fn rejects_at(&self, sxy: [[i32; 2]; 4]) -> bool {
         // Widescreen: a view wider than 4:3 projects at `aspect_fix < 1`,
         // and its screen runs `extra` pixels past each side of the display.
         // The draw-side reject keeps a quad that lands in those margins;
@@ -873,7 +881,7 @@ pub fn entry_view_depth(entry: i32, place: f32, ot_shift: u32) -> f32 {
     let at = if entry < full {
         entry as f32 + place
     } else {
-        full as f32 + 256.0 * ((entry - full) as f32 + 0.5 * place)
+        full as f32 + 256.0 * ((entry - full) as f32 + 0.5 + 0.5 * place)
     };
     at * (4 << ot_shift) as f32
 }
@@ -1035,6 +1043,25 @@ mod tests {
         assert_eq!((lane.fract() * PRIM_ORDINAL_SCALE) as u32, 0x7_FFFF);
     }
 
+    /// The table renderer's winding test on screen words: `bltz` keeps an area
+    /// of zero, and the sliver of a Neo Star Slash pillar that faces away by
+    /// one pixel goes.
+    #[test]
+    fn a_far_arm_quad_is_judged_on_whole_pixels() {
+        let mut view = QuadView {
+            mvp: [0.0; 16],
+            sz_per_w: 1.0,
+            h: 256.0,
+            aspect_fix: 1.0,
+            cull_back: true,
+        };
+        let turned = [[66, 143], [66, 142], [61, 106]];
+        assert!(view.front_at([[66, 142], [66, 142], [61, 106]]));
+        assert!(!view.front_at(turned));
+        view.cull_back = false;
+        assert!(view.front_at(turned));
+    }
+
     /// Only a first half of no area drops a masked quad, whichever way it
     /// winds.
     #[test]
@@ -1051,7 +1078,8 @@ mod tests {
     #[test]
     fn the_far_entries_of_a_battle_table_stand_apart() {
         assert_eq!(entry_view_depth(0x400, 0.0, 2), 16384.0);
-        assert_eq!(entry_view_depth(4091, 0.0, 2), 65456.0);
+        // The ground grid holds the near half of its entry's room, `2048` `SZ`.
+        assert_eq!(entry_view_depth(4091, 0.0, 2), 65456.0 + 2048.0);
         let last = entry_view_depth(4095, 0.0, 2);
         assert_eq!(last - entry_view_depth(4094, 1.0, 2), 2048.0);
     }

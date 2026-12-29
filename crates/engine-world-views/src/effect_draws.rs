@@ -245,9 +245,17 @@ impl FxPlacement {
         self
     }
 
-    /// The `SXY` words `RTPS` writes for `positions`, off the whole eye
-    /// points: `IR1` / `IR2` and `SZ` saturated, the GTE's own divide, `SX` /
+    /// The `SXY` words `RTPS` writes for a corner, off its whole eye
+    /// point: `IR1` / `IR2` and `SZ` saturated, the GTE's own divide, `SX` /
     /// `SY` held to eleven bits.
+    pub fn screen_point(&self, position: [f32; 3]) -> [i32; 2] {
+        let mut p = [position];
+        self.shift(&mut p);
+        self.place.place_node_eye(&self.node, self.scale, &mut p);
+        self.place.battle_screen_point(p[0].map(|c| c as i32))
+    }
+
+    /// [`Self::screen_point`] of every corner of a mesh.
     pub fn screen_points(&self, positions: &[[f32; 3]]) -> Vec<[i32; 2]> {
         self.eye_points(positions)
             .into_iter()
@@ -880,11 +888,15 @@ pub fn part_seen_mesh(
             cull_back: p.single_sided,
         }
     };
+    // A GTE-placed part's tests read the screen words of its own registers: the
+    // float projection turns a face seen on edge the other way.
+    let point = p.gte.as_ref().map(|g| |c: [f32; 3]| g.screen_point(c));
+    let at = point.as_ref().map(|f| f as &dyn Fn([f32; 3]) -> [i32; 2]);
     // A raised `+0x42` goes down the far arm before the shatter word is read
     // (`bne s7,zero` at `0x8001B454`), and the arm runs its own winding test
     // on each quad's first three corners.
     if world.part_takes_far_arm(&p.draw) {
-        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()));
+        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()), at);
     }
     // A shattering part leaves the prim dispatcher for `FUN_80029DD8`, which
     // measures a sweep row's front along a view axis, runs no `NCLIP` and
@@ -902,7 +914,7 @@ pub fn part_seen_mesh(
         return Some(m);
     }
     if world.mode == SceneMode::Battle && p.draw.colour.split_quads && p.draw.shatter == 0 {
-        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()));
+        return world.part_draw_vram_mesh_viewed(&p.draw, Some(&quad_view()), at);
     }
     let mut m = world.part_draw_vram_mesh(&p.draw)?;
     leaf_faces(&mut m, p.gte.as_ref(), &mvp, p.single_sided);

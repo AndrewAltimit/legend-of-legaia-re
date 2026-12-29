@@ -735,8 +735,11 @@ can hardly separate one link from the next at that distance, so from that entry 
 port gives each entry the room of `256` (`prim_entry_w`, the page's `primEntryW`). In a
 frame drawn by entry the grid takes the depth of its own entry too
 (`far_pinned_entry_depth`), so a quad linked past it paints first and the grid covers
-it. The grid links after every body and part, so its tiles are in the far half of the
-entry's room, behind the entry's other links, and the first tile linked is the nearest.
+it. The grid links ahead of every body and part, so within the entry it is drawn last and
+covers them: its tiles are in the near half of the entry's room, and the first tile linked
+is the nearest. The ordering tables of a Spikefish Flute and of a Mega Tail Fire film hold
+`232` and `468` tiles in entry `0xFFB`, all of them behind the last of the far triangles
+in the order the GPU walks.
 Both apply in PSX mode only: a clean battle keeps the grid behind everything.
 
 ### Backdrops in the far bucket

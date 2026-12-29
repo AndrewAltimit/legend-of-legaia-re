@@ -286,6 +286,16 @@ whose corners meet at the centre, and the floor row cuts that to the half above 
 stage. `autorun_cast_sequence.lua`'s `LEGAIA_PRIM_CALLS` shows neither record entering
 the dispatcher, and in its `parts.csv` only those two have `+0x42 = 1`.
 
+The area is taken on the whole pixels `RTPT` writes. A quad seen all but edge-on can
+face the camera there and away from it on the exact projection, so in PSX mode a
+GTE-placed part or node is judged on its own registers' screen words
+(`FxPlacement::screen_point`). The pillars of Neo Star Slash have such quads: an ordering table of
+`gaza2_card_pre_neo_star_slash__A6` holds six slivers of one pillar that the float
+projection dropped, and lacks one it kept, and `39` of the film's `689` drawn frames
+differed by such pixels. The
+sixteen-way leaf's test on a whole quad reads the same words. Grade `disassembly` +
+`capture`.
+
 The far arm cues each corner's packet colour (`DPCS`, `0x80027654..0x800277D0`) before
 it clips the ring (`jal 0x80027F00` at `0x80027878`), so a crossing's colour is stepped
 between two cued colours. Cued afterwards it can come out a unit low: the foot of Guilty
