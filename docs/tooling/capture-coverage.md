@@ -140,6 +140,23 @@ offsets, ops or films that show it. A new mechanism gets a row there before it g
 [`motion-films.py`](walk-film.md) like the walking films. Most of its films start with the player put beside the
 mechanism (`poke`), which moves him in retail's RAM and in the engine alike and leaves the scene's own script to do the rest.
 
+### Filmed one way
+
+A film shows an action once: on one battle stage, from one seat, on one target, with so many
+members and monsters standing. Each of them can change the picture, so the dimensions above can
+read full while an action has never been compared on a second stage. The report's
+**Filmed one way** section counts it
+([`film_variety.py`](../../scripts/ci/film_variety.py)): it groups the action films by the attack,
+spell or art they play and reads each film's scene, actor, target, living seats and Seru level off
+its recording. The table gives, for each kind of action, how many have been seen on one scene only,
+on one target only, or at one party size only. The list under it names the actions, those of the
+monsters in the most formation rows first.
+
+[`film-sets/enemy-seats.txt`](../../scripts/ci/film-sets/enemy-seats.txt) holds enemy casts filmed
+a second way, and the rows at the end of `seru-level.txt` and `monster-death.txt` do the same for
+Seru casts and deaths. A cast that sweeps the whole party is the one to film with another number of
+members, because every member's bolts, numerals and reactions then share the same few passes.
+
 <a id="which-module-a-cast-pages"></a>
 
 ### Modules of a cast

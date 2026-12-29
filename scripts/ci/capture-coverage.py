@@ -69,6 +69,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import film_situations
+import film_variety
 
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "retail-compare-baseline.json"
@@ -77,7 +78,7 @@ FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
 # The sets whose films play a battle action start to end (`gate` repeats lines
 # of the others; `field-*` hold no battle action).
 ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction",
-                    "enemy-gaps", "seru-level", "monster-reaction", "monster-death", "battle-end", "situations")
+                    "enemy-gaps", "enemy-seats", "seru-level", "monster-reaction", "monster-death", "battle-end", "situations")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,
@@ -646,7 +647,8 @@ def build(census: dict, baseline: dict) -> dict:
     # party member's `--item`), or the one its state holds (`--physical`).
     flute_spell = {item: spell for spell, item in FLUTE_CASTS.items()}
     by_label = {s["label"]: s for s in retail}
-    unread, ram_of = [], {}
+    unread, ram_of, variety = [], {}, film_variety.Variety()
+    monster_name = {m["id"]: m["name"] for m in disc["monsters"]}
     for name, film in read_films():
         st = by_label.get(film.state)
         b = st and st["battle"]
@@ -679,6 +681,24 @@ def build(census: dict, baseline: dict) -> dict:
         if film.spell is not None and film.learned:
             step = max((v for v in SIDE_EFFECT_LEVELS if v <= film.learned), default=None)
             sfx.cover((film.spell, step), film.state, False, film=name)
+        if film.recording:
+            seat = b["active_seat"] if film.caster == 255 or film.spell is None else film.caster
+            foe = b["monster_ids"][seat - 3] if seat is not None and 3 <= seat < 3 + len(b["monster_ids"]) else None
+            if film.spell is not None:
+                what = f"0x{film.spell:02X} {spell_name.get(film.spell)}"
+                kind = "player casts" if film.spell in PLAYER_CASTS or film.spell in FLUTE_CASTS else "enemy casts"
+            elif film.item is not None:
+                kind, what = "items", f"0x{film.item:02X}"
+            elif film.spirit:
+                kind, what = "Spirit turns", "Spirit"
+            elif foe is not None and b["category"] == 2:
+                kind, what = "enemy casts", f'0x{b["queued_action"]:02X} {spell_name.get(b["queued_action"])}'
+            elif foe is not None:
+                kind, what = "enemy strikes", f"{foe:3} {monster_name.get(foe)}"
+            else:
+                who = b["party"][seat] if seat is not None and seat < len(b["party"]) else None
+                kind, what = "party attacks", f'{roster.get(who, "?")}: {b.get("art") or "chain"}'
+            variety.add(kind, what, name, film_variety.one(film.recording, st["scene"], b["monster_ids"], film.learned))
         if film.spell is not None:
             seat = film.caster - 3
             ids = b["monster_ids"]
@@ -695,7 +715,7 @@ def build(census: dict, baseline: dict) -> dict:
 
     dims["cutscenes"], table = cutscenes(disc, retail, scored)
 
-    return {"scene_parts": table, "dims": dims, "unread_films": unread, "retail_states": len(retail), "states": len(census["states"])}
+    return {"scene_parts": table, "variety": variety, "dims": dims, "unread_films": unread, "retail_states": len(retail), "states": len(census["states"])}
 
 
 def render(result: dict, worklist_rows: int) -> str:
@@ -731,6 +751,7 @@ def render(result: dict, worklist_rows: int) -> str:
         un = d.unfilmed()
         out += ["", f"## No film: {d.name} ({len(un)})", ""]
         out += [f"- {d.items[k]}" + ("" if d.held[k] else " [no still either]") for k in un] or ["none"]
+    out += result["variety"].render()
     out += ["", "## Scene parts", "",
             "`Variants` is how many settings of the spawn sections' story flags the corpus holds.", "",
             "| Scene | Stills | Scored | Placements | Moving | Tracks | CLUT | Morphs | Lights | Tints | Entry flags | Variants |",
