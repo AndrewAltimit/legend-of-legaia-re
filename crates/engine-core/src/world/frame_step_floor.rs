@@ -68,6 +68,28 @@ impl World {
         self.clock.frame_step = floor;
     }
 
+    /// Install `floor` the way a running frame's store of `_DAT_8007B9D8`
+    /// takes effect: the pacer reads it at the frame's end, so the frame in
+    /// flight keeps its step and its length and the next one runs on the new
+    /// floor. Without a priced frame the floor is the cadence
+    /// ([`Self::set_frame_step_floor`]).
+    ///
+    /// REF: FUN_80016B6C (`0x80017174..0x80017198`)
+    pub(in crate::world) fn install_frame_step_floor(&mut self, floor: u8) {
+        let floor = floor.max(1);
+        let Some(cost) = self.clock.frame_cost else {
+            self.set_frame_step_floor(floor);
+            return;
+        };
+        self.clock.frame_step_floor = floor;
+        self.clock.next_frame_step = Some(
+            self.clock
+                .frame_step_telemetry
+                .revise_last(cost, true, floor)
+                .vsyncs_per_tick(),
+        );
+    }
+
     /// Open the New Game's first field frame on the step the title left.
     ///
     /// The step byte `DAT_1F800393` is the pacer's alone: the field init
@@ -274,6 +296,11 @@ mod tests {
         let mut w = World::new();
         w.set_frame_step_floor(2);
         w.open_name_entry(0);
+        // The op's frame and the screen's state 0 leave the floor alone.
+        assert_eq!(w.clock.frame_step_floor, 2);
+        w.lower_name_entry_floor();
+        assert_eq!(w.clock.frame_step_floor, 2);
+        w.lower_name_entry_floor();
         assert_eq!(w.clock.frame_step_floor, 1);
         assert_eq!(w.clock.frame_step, 1);
         // Force the commit state; the next step closes the screen.
@@ -283,5 +310,18 @@ mod tests {
         assert!(!w.name_entry_active());
         assert_eq!(w.clock.frame_step_floor, 2);
         assert_eq!(w.clock.frame_step, 2);
+    }
+
+    /// On a priced frame the floor changes the step of the next frame and
+    /// leaves the one in flight alone.
+    #[test]
+    fn a_priced_frame_keeps_its_step_when_the_floor_moves() {
+        let mut w = World::new();
+        w.seed_frame_cost_history([100; 16], 0, 2, 100);
+        w.clock.frame_step_floor = 2;
+        w.clock.open_costed_game_frame();
+        w.install_frame_step_floor(1);
+        assert_eq!((w.clock.frame_step, w.clock.pass_wait), (2, Some(2)));
+        assert_eq!(w.clock.next_frame_step, Some(1));
     }
 }

@@ -538,6 +538,7 @@ impl World {
             }
             self.clock.open_costed_game_frame();
             self.delay_frame_for_opening_score();
+            self.lower_name_entry_floor();
             self.seat_field_pad_sample(true);
         }
         self.clock.game_tick_fired = actor_tick_fired;

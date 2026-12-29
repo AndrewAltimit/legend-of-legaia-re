@@ -1364,7 +1364,9 @@ Two functions carry the screen:
   and the box frames (`FUN_8002C69C`).
 - **`FUN_801F03F0`** (state machine) - substate at `struct+0x54`, dispatched
   through a 5-entry jump table at `0x801CF71C`:
-  - `0x801F0444` **init** - sets the active flag and advances to interactive.
+  - `0x801F0444` **init** - sets the active flag, saves the frame-step floor
+    (`0x801F0468`) and advances to interactive. The first interactive pass stores
+    `1` in the floor (`0x801F0488`), so frames under the screen run at their own price.
   - `0x801F0480` **interactive** - the arms are exclusive, in this order:
     the cancel mask (`0x800846D4`, read as `lw v0,0x594(s2)` at `0x801F055C`
     off the `0x80084140` window: Circle | L2 as the new-game init seeds it;

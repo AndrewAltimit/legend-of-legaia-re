@@ -70,6 +70,8 @@ impl World {
     /// The screen also holds the frame-step floor at `1` while it is open and
     /// hands the scene's floor back on close
     /// ([`legaia_engine_menus::name_entry::NameEntry::saved_frame_step_floor`]).
+    /// The floor falls in the screen's own second frame, not in the script
+    /// op ([`Self::lower_name_entry_floor`]).
     pub fn open_name_entry(&mut self, slot: usize) {
         let initial = self.party_name(slot).to_string();
         // The disc's advance table rides in so the append arm applies
@@ -84,9 +86,30 @@ impl World {
         }
         entry.saved_frame_step_floor = Some(self.clock.frame_step_floor);
         entry.open_window(self.clock.frame_step);
+        entry.frames_to_floor = 2;
         self.field_vm.submode_screen.repeat = Default::default();
-        self.set_frame_step_floor(1);
         self.party.name_entry = Some(entry);
+    }
+
+    /// A game frame opens under the naming screen: count its state machine's
+    /// frames to the one that lowers the step floor.
+    ///
+    /// The script op spawns the screen's actor, which first ticks on the next
+    /// frame. That frame runs state `0`, which saves the floor
+    /// (`0x801F0468`); the frame after runs state `1`, which stores `1`
+    /// (`0x801F0488`). The pacer reads the floor at that frame's end, so the
+    /// scene's own step still times both frames.
+    ///
+    /// REF: FUN_801F03F0, FUN_80016B6C
+    pub(in crate::world) fn lower_name_entry_floor(&mut self) {
+        if let Some(entry) = self.party.name_entry.as_mut()
+            && entry.frames_to_floor > 0
+        {
+            entry.frames_to_floor -= 1;
+            if entry.frames_to_floor == 0 {
+                self.install_frame_step_floor(1);
+            }
+        }
     }
 
     /// `true` while the name-entry overlay is active.
@@ -147,7 +170,7 @@ impl World {
         if let Some(entry) = self.party.name_entry.take()
             && let Some(floor) = entry.saved_frame_step_floor
         {
-            self.set_frame_step_floor(floor);
+            self.install_frame_step_floor(floor);
         }
     }
 

@@ -298,6 +298,10 @@ pub struct NameEntry {
     /// writes the saved word back (`0x801F09A0`); see
     /// `legaia_engine_core::world::World::open_name_entry`.
     pub saved_frame_step_floor: Option<u8>,
+    /// The game frames left until state 1 first runs and lowers the floor:
+    /// the script op spawns the screen's actor behind its own frame, state 0
+    /// takes the next frame and state 1 the one after.
+    pub frames_to_floor: u8,
     /// The disc's per-character advance table (`0x80073F1C`) the append
     /// arm measures a name with ([`name_width_px`]); `None` on a disc-free
     /// build, where only the nine-glyph bound applies.
@@ -427,6 +431,7 @@ impl NameEntry {
             frame: NameEntryFrame::default(),
             confirm_shape: false,
             saved_frame_step_floor: None,
+            frames_to_floor: 0,
             glyph_widths: None,
             grid,
         }
