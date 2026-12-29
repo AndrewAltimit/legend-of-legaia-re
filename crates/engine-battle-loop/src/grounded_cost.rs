@@ -185,6 +185,26 @@ pub fn leaf_pass_cycles(row: usize, path: LeafPath, second_half: bool) -> u32 {
         }
 }
 
+/// Handler bank 0's leaves of kinds 18 (`0x80043DD4`) and 19 (`0x80043F10`),
+/// which run a body with no far colour and no weight: no depth cue and no
+/// off-screen test. The winding and linked paths are one count each over
+/// three recorded states' frames (about `17_000` primitives); no state
+/// reaches the near floor's, which are the linked ones less the instructions
+/// the branch skips (`0x80043ED4..0x80043F00`, `0x8004401C..0x8004408C`).
+pub const PLAIN_LEAF_PATHS: [LeafPaths; 2] = [paths(68, 125, 0, 0, 147), paths(92, 123, 0, 0, 179)];
+
+/// [`leaf_pass_cycles`] on handler bank 0, whose other leaves are not
+/// counted (`None`).
+pub fn plain_leaf_pass_cycles(kind: u8, path: LeafPath, second_half: bool) -> Option<u32> {
+    let l = PLAIN_LEAF_PATHS.get(usize::from(kind.checked_sub(18)?))?;
+    let own = match path {
+        LeafPath::Winding => l.winding,
+        LeafPath::Near => l.near,
+        LeafPath::OffScreen { .. } | LeafPath::Linked { .. } => l.linked,
+    };
+    Some(PRIM_BACK_EDGE_CYCLES + u32::from(own) + u32::from(second_half) * QUAD_SECOND_HALF_CYCLES)
+}
+
 /// A dispatcher call (one object) and one of its primitive groups, outside
 /// the leaves' passes: the call's register save and colour set-up, the
 /// group head and the leaf's entry. `253` and `116` on every frame read, the
@@ -1212,6 +1232,10 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
     let g = &u.grounded;
     let (tick_fixed, driver) = driver_cycles_of(w);
+    // The effect walker and the numeral renderer run from the
+    // first body's draw tick of the frame (`FUN_800480D8`
+    // `0x80048100..0x800481B0`): with every body hidden none of them runs.
+    let body_ticks = u.bodies > 0 || g.ghost_draws > 0;
     // The streak ribbon's calls and packets at its own law; the swept
     // bands that are neither a weapon trail's nor a ribbon's (the move-FX
     // afterimage) keep a linked triangle's price a packet.
@@ -1263,11 +1287,16 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + c(w.morph_stage[0], MORPH_STAGE_CYCLES.0)
             + c(w.morph_stage[1], MORPH_STAGE_CYCLES.1)
             + c(w.morph_stage[2], MORPH_STAGE_CYCLES.2)
-            + u64::from(DRAW_TICKS_CYCLES.0)
+            + if body_ticks {
+                u64::from(DRAW_TICKS_CYCLES.0)
+            } else {
+                0
+            }
             + c(u.bodies, DRAW_TICKS_CYCLES.1)
             + c(g.ghost_draws, DRAW_TICKS_CYCLES.2),
         walker: match w.end {
             Some(_) => 0,
+            None if !body_ticks => 0,
             None => walker_cycles(&w.walker),
         },
         hud: template_cycles(w.hud_packets),
@@ -1344,13 +1373,44 @@ mod tests {
         );
     }
 
+    /// The first body's draw tick calls the effect walker, so a frame that
+    /// draws no body pays neither.
+    #[test]
+    fn a_frame_with_no_body_runs_no_walker() {
+        let w = GroundedWorld::default();
+        let bare = frame_terms(&DerivedUnits::default(), &w);
+        assert_eq!(bare.walker, 0);
+        let drawn = DerivedUnits {
+            bodies: 1,
+            ..Default::default()
+        };
+        assert!(frame_terms(&drawn, &w).walker > 0);
+    }
+
+    /// Bank 0 prices kinds 18 and 19 only, under bank 1's leaves.
+    #[test]
+    fn the_plain_bank_prices_two_leaves() {
+        let path = LeafPath::Winding;
+        assert_eq!(plain_leaf_pass_cycles(17, path, false), None);
+        assert_eq!(plain_leaf_pass_cycles(20, path, false), None);
+        let half = plain_leaf_pass_cycles(18, path, false).unwrap();
+        assert_eq!(half, PRIM_BACK_EDGE_CYCLES + 68);
+        assert_eq!(
+            plain_leaf_pass_cycles(18, path, true),
+            Some(half + QUAD_SECOND_HALF_CYCLES)
+        );
+    }
+
     /// Behind the end signal the walker, the action machine and the
     /// separation driver are out: a three-seat win's load hold reads
     /// `22_300` and `9_100` cycles of tick pass and driver in the
     /// interpreter, a lone lead's `8_200` and `8_200`.
     #[test]
     fn a_battle_ends_frames_drop_the_walker_and_the_action() {
-        let u = DerivedUnits::default();
+        let u = DerivedUnits {
+            bodies: 1,
+            ..Default::default()
+        };
         let ticks = |party, retail: u64| {
             let w = GroundedWorld {
                 action_state: 0x51,

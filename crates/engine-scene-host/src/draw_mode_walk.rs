@@ -38,8 +38,8 @@ use legaia_engine_system::gpu_draw_cost::Faces;
 use legaia_render_kernels::gte::{ActorGtePlace, PartCameraPose, gte_divide};
 
 use crate::battle_link_census::{
-    BattleLinkGeometry, LinkMesh, LinkObject, LinkSinks, body_key, gte_corner, stage_model,
-    tally_retail,
+    BattleLinkGeometry, LeafBank, LinkMesh, LinkObject, LinkSinks, body_key, gte_corner,
+    stage_model, tally_retail,
 };
 
 /// One textured packet's link: where it stands in the frame's draw order and
@@ -258,7 +258,7 @@ fn link_object(
         pages: Some(walk),
         ..Default::default()
     };
-    tally_retail(obj, corners, faces, offscreen, false, false, sinks);
+    tally_retail(obj, corners, faces, offscreen, LeafBank::Cued, false, sinks);
 }
 
 /// A posed body's drawn objects, each through its bone's GTE state.
