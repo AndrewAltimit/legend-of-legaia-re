@@ -60,7 +60,7 @@ stateDiagram-v2
     state "0x3C..0x40 Item or support spell" as Item
     state "0x46..0x48 Spirit" as Spirit
     state "0x64..0x66 Run" as Run
-    state "0x68..0x6B Monster takedown" as Flee
+    state "0x68..0x6B Monster run" as Flee
     state "0x50..0x52 Done / cleanup" as Done
     state "0x5A End-of-action gate" as Gate
     state "0xFF Round boundary" as Round
@@ -150,7 +150,7 @@ Every other value (`0x07`, `0x21`-`0x27`, `0x39`-`0x3B`, `0x41`-`0x45`, `0x49`-`
 
 Still open: every `0x51` park captured so far needed an external HP write to set up; the live-caught retail park is the `0x19` class. Both are written up in [`battle-action-exit-gates.md`](battle-action-exit-gates.md), with the settled thread in [`re-settled-threads.md`](../reference/re-settled-threads/battle/camera-stage.md#endless-camera-orbit---the-0x19-attack-approach-park).
 
-`FUN_801E7250` (the `0x51` HP-bar settle check: it freezes the `ctx[+0x6D8]` countdown while any relevant actor's live HP `+0x14C` differs from its displayed value `+0x172`) and `FUN_801E7824` (the `0x68` captured-monster takedown: queued anim from the monster record, HP pair and facing zeroed, retarget to `8`, run-UI banner opened) are both ported in `crates/engine-battle-vm/src/battle_action/`.
+`FUN_801E7250` (the `0x51` HP-bar settle check: it freezes the `ctx[+0x6D8]` countdown while any relevant actor's live HP `+0x14C` differs from its displayed value `+0x172`) and `FUN_801E7824` (the `0x68` removal of a monster that runs away: queued anim from the monster record, HP pair and facing zeroed, retarget to `8`, run-UI banner opened) are both ported in `crates/engine-battle-vm/src/battle_action/`.
 
 The `actor[+0x1F9]` Spirit-shield branch of state `0x47` is set by the applier `FUN_800402F4` case 5 (gated on a non-zero target roll) and cleared by case 4. The case is selected by `actor[+0x1E8]`, seeded at state `0x3C` from the spell table's class byte (`DAT_800754C8 + spell_id*0xC + 0`): class 5 is the shield, class 4 the cleanse ([`spell-table.md`](../formats/spell-table.md)).
 

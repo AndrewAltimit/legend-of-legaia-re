@@ -166,7 +166,7 @@ check at the start of an extraction. A known USA image prints:
 Known French, German, Italian and Spanish images print the same line with
 their own release and serial, marked `(experimental)`. Other results:
 
-- `[damaged]`, with the number of bad sectors and the files they are in.
+- `[damaged]`, with the number of bad sectors and the first file they are in.
   [Make the image again](#making-the-disc-image).
 - `[unknown]`, below the image's SHA-256: the image does not match a known one.
   It may be another release, a copy made by a different program, or a bad read.

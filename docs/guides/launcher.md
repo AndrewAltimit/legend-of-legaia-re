@@ -142,12 +142,15 @@ A copy with a bad part in the middle opens like a good one and can stop the
 game hours later. When you choose a disc, the launcher compares every sector
 with the checksums on the disc. It takes a few seconds and says nothing if the
 copy is good. If it is not, the card reads *damaged copy* and the help box
-names the files with bad sectors. You can still play it, but [make the image
-again](getting-started.md#making-the-disc-image) before a long game.
+says how many sectors are bad and in which file. You can still play it, but
+[make the image again](getting-started.md#making-the-disc-image) before a long
+game. If you start the game before the check is done, the check stops. The
+phone app does not check by itself.
 
 *Check the disc for damage* on the *Recent* page does the same check at any
 time and also says when the copy is good. A patched disc is checked only from
 there, because some patches leave checksums that do not match and still play.
+The row then reads *Changed by a patch*.
 
 ### The file finder
 
