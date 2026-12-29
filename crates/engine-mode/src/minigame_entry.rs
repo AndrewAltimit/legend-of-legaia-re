@@ -114,9 +114,8 @@ pub const DOME_SEED_SALT: u32 = 0x4D55_5343;
 /// `1043`, the entry the init's own `FUN_8001FC00(0x415, ...)` names (see
 /// [`minigame-baka-fighter.md`](../../docs/subsystems/minigame-baka-fighter.md)).
 ///
-/// The bank map is **piecewise** - `988 + index` below sound-test 68 and
-/// `990 + index` at or above it - so an extraction entry converts to a global
-/// id through [`legaia_engine_system::music_labels::sound_test_index_for_prot_entry`] and not
+/// The bank's extraction base is `988` (its raw TOC base is `990`), so an
+/// extraction entry converts to a global id through [`legaia_engine_system::music_labels::sound_test_index_for_prot_entry`] and not
 /// by subtracting a single base. Reading `1043` as `990 + 53` is what put
 /// `2053` here, two slots off, and the same slip cost both dance tracks below;
 /// the round-trip is pinned by this module's tests.
@@ -337,8 +336,7 @@ mod tests {
     /// Each minigame BGM constant resolves to the **extraction PROT entry**
     /// its overlay's own loader call names.
     ///
-    /// The bank map is piecewise, so this is the one arithmetic that has to
-    /// hold: entry `1043` is sound-test `55`, not `53`. Three constants here
+    /// This is the one arithmetic that has to hold: entry `1043` is sound-test `55`, not `53`. Three constants here
     /// were written by subtracting the high base from a documented extraction
     /// entry, which pointed every one of them two slots low.
     /// A standalone host's track per game: the overlay's own where it has

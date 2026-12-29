@@ -116,7 +116,7 @@ fn cold_scene_entry_starts_and_keeps_playing_the_scene_track() {
 /// `town01` selects the track retail selects, not merely *a* track.
 ///
 /// The id is retail's, read off the live BGM-select word in the catalogued
-/// town01 field states; the resolver then maps it through the piecewise
+/// town01 field states; the resolver then maps it through the
 /// `music_01` bank map. Asserting the id rather than the PROT entry keeps
 /// this a statement about the script's choice, which is what op `0x35`
 /// carries.

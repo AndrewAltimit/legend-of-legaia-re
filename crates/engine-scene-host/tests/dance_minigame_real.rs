@@ -306,6 +306,32 @@ fn playwindow_load_path_enters_and_scores_a_dance() {
     );
 }
 
+/// Free play rotates the three songs the overlay loads, raw `0x42B`, `0x41A`
+/// and `0x420`, and each reaches the hosts as the BGM id that loads that entry.
+/// REF: FUN_801CF470 (`0x801CFB40..0x801CFBA0`)
+#[test]
+fn free_play_queues_the_entry_retail_loads() {
+    use legaia_engine_minigames::dance::DanceMode;
+
+    let Some(overlay) = dance_overlay() else {
+        eprintln!("[skip] dance overlay unavailable (disc-gated)");
+        return;
+    };
+    let mut world = legaia_engine_core::world::World::default();
+    for raw in [0x42Bu32, 0x41A, 0x420, 0x42B] {
+        let game = DanceGame::from_overlay_for_mode(&overlay, DanceMode::FreePlay)
+            .expect("real chart loads");
+        world.enter_dance(game);
+        let id = world.minigames.dance_pending_bgm.expect("a song is queued");
+        assert_eq!(
+            legaia_engine_system::music_labels::prot_entry_for_bgm_id(id),
+            Some(raw - 2),
+            "id {id}"
+        );
+        world.exit_dance();
+    }
+}
+
 /// The four modes are four **floors**, not four gradings of one floor.
 ///
 /// `FUN_801d0190` picks both the spawn table and how many of its records to

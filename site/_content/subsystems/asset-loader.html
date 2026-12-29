@@ -386,7 +386,6 @@ handler =  table[type_size &gt;&gt; 24]</pre>
 bgm_id &lt;  2000:  test  _DAT_80084540 + 6 + bgm_id,   load  _DAT_8007BC64 + 2</pre>
   <p>There is no music table in <code>SCUS_942.54</code>, the main executable; the order of the <code>music_01</code> bank serves that purpose. The resolver is <code>FUN_800243F0</code>, documented with the <a href="script-vm.html">field VM</a>.</p>
   <p>Global id <code>2000+i</code> is sound-test track <code>i</code> and loads extraction <code>988+i</code>, a flat base.</p>
-  <p>The curated track list uses a piecewise map instead (<code>988+i</code> for <code>i &le; 67</code>, <code>990+i</code> for <code>i &ge; 68</code>, with a gap at 1056/1057). From track 68 it disagrees with what the resolver loads.</p>
   <p>Resolver: <code>engine-system::music_labels</code>; the full cue list is on <a href="../reference/music-tracks.html">music tracks</a>.</p>
 </section>
 

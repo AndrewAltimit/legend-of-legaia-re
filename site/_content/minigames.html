@@ -1304,9 +1304,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const RENDER_SECONDS = 45;     /* loop-detection budget */
 
     /* Each game's disc-pinned global BGM id (2000 + music_01 sound-test slot).
-     * The bank map is piecewise - an extraction entry here is 988 + slot, not
-     * 990 + slot - so an id back-derived from an extraction number must use
-     * the former or it lands two tracks early.
+     * An extraction entry is 988 + slot (990 is the bank's raw TOC base), so
+     * an id back-derived from an extraction number must use 988 or it lands
+     * two tracks early.
      *  - baka: the duel overlay init (FUN_801CF00C) loads raw index 0x415 =
      *    extraction 1043 = slot 55, "Sol disco fever" (a Sol minigame).
      *  - slot: the overlay starts nothing; it inherits the casino floor

@@ -1,10 +1,8 @@
-//! Disc-gated: the piecewise `music_01` bank map
-//! ([`music_labels::prot_entry_for_sound_test_index`]) must point every
-//! audio-bearing sound-test row at an extraction PROT entry that actually
-//! carries a SEQ, and must leave the dev-leftover / test rows (and the
-//! 2-entry gap at extraction 1056/1057) empty. Guards against the +2 base
-//! skew that mislabelled the whole low range. Skips when `extracted/PROT/`
-//! is missing.
+//! Disc-gated: the `music_01` bank map
+//! ([`music_labels::prot_entry_for_sound_test_index`]) is the one PROT 0974's
+//! debug music test loads by, and it points every audio-bearing row at an
+//! extraction entry that carries a SEQ. Skips when `extracted/PROT/` is
+//! missing.
 
 use std::path::PathBuf;
 
@@ -24,11 +22,9 @@ fn extracted_prot() -> Option<PathBuf> {
     None
 }
 
-/// Rows the curated source flags as dev leftovers / test files with no
-/// shipping audio (M13 flute, M117, MPIANO, LEVELUP, the "A" test, and the
-/// two Alundra/Wild-Arms placeholders are still SEQ-bearing, so only the
-/// genuinely-empty ones are listed here).
-const NO_AUDIO_ROWS: &[u32] = &[76, 77, 78, 79, 80];
+/// Rows whose own entry has no score: `68` is the ending's bank (its score is
+/// entry `1062`), `78..=80` are placeholder fills.
+const NO_AUDIO_ROWS: &[u32] = &[68, 78, 79, 80];
 
 fn entry_has_seq(prot: &std::path::Path, entry: u32) -> Option<bool> {
     let rd = std::fs::read_dir(prot).ok()?;
@@ -43,7 +39,7 @@ fn entry_has_seq(prot: &std::path::Path, entry: u32) -> Option<bool> {
 }
 
 #[test]
-fn piecewise_map_matches_on_disc_seq_residency() {
+fn bank_map_matches_on_disc_seq_residency() {
     if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
         return;
@@ -69,8 +65,50 @@ fn piecewise_map_matches_on_disc_seq_residency() {
     }
     assert_eq!(checked, ml::MUSIC_TRACK_COUNT);
 
-    // The 2-entry gap must not be claimed as a sound-test track.
-    assert_eq!(ml::sound_test_index_for_prot_entry(1056), None);
-    assert_eq!(ml::sound_test_index_for_prot_entry(1057), None);
+    assert_eq!(entry_has_seq(&prot, ml::ENDING_SCORE_ENTRY), Some(true));
     eprintln!("[music-bank] {checked} rows verified against on-disc SEQ residency");
+}
+
+/// PROT 0974's music test forms each load index as `row + 0x3DE` (raw TOC, two
+/// past the extraction index), and the ending's score as `row + 0x3E4` for the
+/// one row whose kind word is `3`.
+#[test]
+fn the_debug_music_test_loads_rows_linearly() {
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(prot) = extracted_prot() else {
+        eprintln!("[skip] extracted/PROT/ missing - run `legaia-extract` first");
+        return;
+    };
+    let image = std::fs::read_dir(&prot)
+        .expect("extracted/PROT")
+        .flatten()
+        .find(|e| e.file_name().to_string_lossy().starts_with("0974_"))
+        .map(|e| std::fs::read(e.path()).expect("PROT 0974"))
+        .expect("PROT 0974 extracted");
+    let word = |va: u32| {
+        let at = (va - 0x801C_E818) as usize;
+        u32::from_le_bytes(image[at..at + 4].try_into().unwrap())
+    };
+    // `addiu a0,a0,imm`
+    let imm = |va: u32| {
+        let w = word(va);
+        assert_eq!(w >> 16, 0x2484, "{va:#x} is not addiu a0,a0");
+        w & 0xFFFF
+    };
+    let row_base = imm(0x801C_EB28);
+    assert_eq!(imm(0x801C_EC5C), row_base, "both load arms use one base");
+    let score_base = imm(0x801C_EBA0);
+    for i in 0..ml::MUSIC_TRACK_COUNT {
+        assert_eq!(
+            ml::prot_entry_for_sound_test_index(i),
+            Some(row_base + i - 2),
+            "row {i}"
+        );
+        let two_part = word(0x801C_EF3C + i * 0x84) == 3;
+        assert_eq!(two_part, i == 68, "row {i}'s kind word");
+    }
+    assert_eq!(score_base + 68 - 2, ml::ENDING_SCORE_ENTRY);
 }

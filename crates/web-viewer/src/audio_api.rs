@@ -305,17 +305,9 @@ impl LegaiaAudio {
         vab_offset: u32,
         seq_offset: u32,
     ) -> Result<(), JsValue> {
-        let e = self
-            .entries
-            .iter()
-            .find(|x| x.index == prot_index)
+        let stream = audio::track_stream(&self.prot, &self.entries, prot_index)
             .ok_or_else(|| JsValue::from_str("start_bgm: PROT entry not found"))?;
-        let off = e.byte_offset as usize;
-        let end = (e.byte_offset + e.size_bytes) as usize;
-        let buf = self
-            .prot
-            .get(off..end)
-            .ok_or_else(|| JsValue::from_str("start_bgm: entry slice OOB"))?;
+        let buf: &[u8] = &stream;
 
         let vab_report = psx_vab::parse(buf, vab_offset as usize)
             .map_err(|e| JsValue::from_str(&format!("VAB parse: {e}")))?;
@@ -429,14 +421,10 @@ impl LegaiaAudio {
         seq_offset: u32,
         duration_seconds: f32,
     ) -> Vec<i16> {
-        let Some(e) = self.entries.iter().find(|x| x.index == prot_index) else {
+        let Some(stream) = audio::track_stream(&self.prot, &self.entries, prot_index) else {
             return Vec::new();
         };
-        let off = e.byte_offset as usize;
-        let end = (e.byte_offset + e.size_bytes) as usize;
-        let Some(buf) = self.prot.get(off..end) else {
-            return Vec::new();
-        };
+        let buf: &[u8] = &stream;
         let Ok(vab_report) = psx_vab::parse(buf, vab_offset as usize) else {
             return Vec::new();
         };

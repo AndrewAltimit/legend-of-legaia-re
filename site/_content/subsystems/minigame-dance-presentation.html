@@ -54,7 +54,7 @@
   <h3>Music</h3>
   <p>The song is loaded and started in two steps. READY&rsquo;s state streams the song off the disc into a buffer once the READY counter reaches <code>0x6F</code>, the run that ends READY. The song is opened later, on the last run of <code>GO!</code>&rsquo;s fade-out: the run that takes the fade below zero tests the stream load and, once it reads clear, opens the song that READY loaded. A retail film reads the sequencer slot opening on that frame and playing from the next state&rsquo;s run.</p>
   <p class="provenance">Load: <code>FUN_801CF470</code> state 3, <code>slti v0,v0,0x6f</code> at <code>0x801CFAB4</code>, through <code>FUN_8001FC00(raw, 5, buf, 0)</code>. Open: state 5, <code>func_0x8003DE7C(1)</code> then <code>func_0x8001E54C(5, buf, 0)</code>, <code>0x801CFC68..0x801CFCA0</code>.</p>
-  <p>Each mode picks its own entry: extraction 1048 (<code>music_01</code> #60, &ldquo;Sol disco final 1&rdquo;) for the qualifier and the how-to, 1054 (#66, &ldquo;Sol disco final 2&rdquo;) for the finals, and a rotation over 1065 / 1048 / 1054 in free play. The songs are short loops of about one 32-beat chart cycle. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
+  <p>Each mode picks its own entry: extraction 1048 (<code>music_01</code> #60, &ldquo;Sol disco final 1&rdquo;) for the qualifier and the how-to, 1054 (#66, &ldquo;Sol disco final 2&rdquo;) for the finals, and in free play a rotation over 1065 (#77, &ldquo;Sol disco fever 2&rdquo;), 1048 and 1054. The songs are short loops of about one 32-beat chart cycle. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
   <p class="provenance">HUD driver <code>FUN_801D231C</code> over a 34-record widget table at <code>0x801D46CC</code>; cues are direct stores into the SFX ring (<a href="../formats/sfx-table.html">SFX table</a>), descriptor block PROT 1228, samples PROT 1231; sting <code>FUN_801D3D78</code>.</p>
 </section>
 
@@ -169,12 +169,12 @@
     </div>
   </details>
   <details class="disclosure">
-    <summary>Negative findings and open questions</summary>
+    <summary>Negative findings</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>Descriptor <code>+0x20</code> has no reader.</strong> Two byte scans over SCUS and every mapped overlay find no load at that displacement; &ldquo;dead data&rdquo; is an inference.</li>
         <li><strong>The <code>Chicken!!</code> cell has no spawner.</strong> No widget record covers it, and the producible widget ids top out at <code>0x21</code>. Code elsewhere could still draw it, but there is no evidence of any.</li>
-        <li><strong>Open:</strong> the dancers&rsquo; yaw on the retail floor.</li>
+        <li><strong>Standing yaw:</strong> the spawner writes none, so every dancer stands at yaw <code>0</code>. Two retail states read the same.</li>
       </ul>
     </div>
   </details>

@@ -171,3 +171,42 @@ fn offline_bgm_render_matches_wall_clock_at_44100hz() {
         "offline-rendered BGM has only {nonzero} non-zero samples in 5s of audio"
     );
 }
+
+/// The Sound Test list plays each row from the entry the game's own music test
+/// loads: the ending from its two entries, the disco row from the dance's
+/// third song, and only the bankless row and the placeholder fills are silent.
+#[test]
+fn the_sound_test_rows_play_their_own_tracks() {
+    let Some(path) = env::var_os("LEGAIA_DISC_BIN") else {
+        eprintln!("LEGAIA_DISC_BIN unset; skipping sound-test rows");
+        return;
+    };
+    let mut audio = legaia_web_viewer::LegaiaAudio::new();
+    audio
+        .load_disc(fs::read(&path).expect("disc image"))
+        .expect("load disc");
+    let rows: serde_json::Value = serde_json::from_str(&audio.sound_test_json()).expect("json");
+    let rows = rows.as_array().expect("rows");
+    let num = |r: &serde_json::Value, k: &str| r[k].as_u64().unwrap() as u32;
+    let silent: Vec<u32> = rows
+        .iter()
+        .filter(|r| r["playable"] == false)
+        .map(|r| num(r, "index"))
+        .collect();
+    assert_eq!(silent, [74, 78, 79, 80]);
+    for (row, id) in [(68usize, "M50"), (75, "M47B"), (77, "M117")] {
+        let r = &rows[row];
+        assert_eq!(r["debug_id"], id);
+        assert_eq!(num(r, "prot_index"), 988 + row as u32);
+        let pcm = audio.render_bgm_pcm_i16(
+            num(r, "prot_index"),
+            num(r, "vab_offset"),
+            num(r, "seq_offset"),
+            8.0,
+        );
+        assert!(
+            pcm.iter().any(|&s| s.unsigned_abs() > 200),
+            "row {row} rendered silence"
+        );
+    }
+}

@@ -26,10 +26,10 @@ selecting the track that is already playing does nothing.
 
 On a running retail image `0x8007BC64` holds `990`, the **raw** TOC index of the pool's base.
 Extraction indices run two below raw (the +2 filename skew,
-[`cdname.md`](../../formats/cdname.md)), so the bank's low range starts at extraction `988`. The
+[`cdname.md`](../../formats/cdname.md)), so the bank starts at extraction `988`. The
 engine maps a sound-test index to its extraction entry with
-`legaia_engine_system::music_labels::prot_entry_for_bgm_id`, which is piecewise because of a
-2-entry gap at extraction `1056`/`1057` ([`music_01`](bgm-music-01.md)).
+`legaia_engine_system::music_labels::prot_entry_for_bgm_id`, one linear run
+([`music_01`](bgm-music-01.md)).
 
 <a id="a-scene-local-id-loads-a-fallback-track-not-a-scene-bank"></a>
 

@@ -171,7 +171,7 @@ Across `music_01` that splits the scores like this:
 | Loop Start, count `127` by data entry, loop end (some with several Loop Starts: the last is used) | all but those below | loops from the last Loop Start |
 | Loop Start, count `127` by NRPN LSB, loop end | `2057`, `2072`, `2073` (extraction `1045`, `1060`, `1061`) | loops from the Loop Start |
 | Loop Start, count `127`, no loop end | `2036`, `2037` | once |
-| No markers | `2050`, and the entry after the sound-test list at extraction `1057` | once |
+| No markers | `2050` and `2069` (extraction `1057`) | once |
 
 The three NRPN-LSB scores read as uncounted while the port took only CC 6 for the
 count: they played once and fell silent at their end, where retail loops them

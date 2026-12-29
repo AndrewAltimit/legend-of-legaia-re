@@ -77,7 +77,7 @@ impl SceneHost {
     /// (`>= 2000`): the whole `[VAB][SEQ]` pair the director uploads + plays
     /// itself (via [`BgmDirector::start_owned_vab`]). Global ids are
     /// `2000 + sound-test slot`, resolved to an extraction PROT entry through
-    /// the piecewise bank map ([`legaia_engine_system::music_labels::prot_entry_for_bgm_id`] -
+    /// the bank map ([`legaia_engine_system::music_labels::prot_entry_for_bgm_id`] -
     /// the bank is not a single linear run). Returns `None` for scene-local ids, ids past
     /// the bank, or when the entry can't be read. This is the global half of
     /// the retail `FUN_800243F0` resolver that [`Self::bgm_seq_bytes`] left

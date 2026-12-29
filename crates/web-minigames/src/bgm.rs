@@ -125,8 +125,7 @@ impl Music01Render {
 /// from [`music_labels`]. Ids that don't decode on a given disc are dropped
 /// from [`LegaiaMinigames::dance_jukebox_json`].
 ///
-/// The bank map is **piecewise**, so an extraction entry is `988 + slot` in
-/// this range, not `990 + slot`: the overlay's two songs at extraction
+/// An extraction entry is `988 + slot`: the overlay's two songs at extraction
 /// 1048/1054 are sound-test slots 60/66 (`M116`/`M120`, "Sol disco final"
 /// 1 and 2) = ids 2060/2066. They are the same two tracks the floor rows
 /// name, so the roles are merged here rather than listed twice. The first
@@ -136,15 +135,15 @@ const DANCE_JUKEBOX: &[(u16, &str)] = &[
     (2066, "Dance stage (overlay track B) - Sol disco final II"),
     (2055, "Sol disco floor"),
     (2059, "Sol disco - qualifier"),
+    (2077, "Dance stage (overlay free play) - Sol disco fever 2"),
 ];
 
 /// The disc-pinned BGM source for one browser minigame: `(prot_index, why)`.
 ///
 /// - `baka`: the duel overlay starts its own track - `FUN_801CF00C` loads raw
 ///   loader index `0x415` = extraction 1043 (`music_01` sound-test slot **55**,
-///   `M112` "Sol disco fever" - the Baka Fighter is a Sol minigame). The bank
-///   map is piecewise, so extraction 1043 is slot 55, not 53; the "boss
-///   overture" label came from the superseded `990 + slot` base. See
+///   `M112` "Sol disco fever" - the Baka Fighter is a Sol minigame). An
+///   extraction entry is `988 + slot`, so 1043 is slot 55. See
 ///   `docs/subsystems/minigame-baka-fighter.md`.
 /// - `slot`: the overlay starts **no** track (it inherits the host scene's);
 ///   the casino floor `0543_koin1` starts BGM id 2018 via field-VM op `0x35`
@@ -199,7 +198,7 @@ impl LegaiaMinigames {
     }
 
     /// Resolve a global-pool BGM id (`>= 2000`) to its `music_01` entry bytes,
-    /// through the piecewise bank map (the bank is not a single linear run).
+    /// through the bank map.
     fn music01_entry_for_bgm(&self, bgm_id: u16) -> Option<&[u8]> {
         let entry = legaia_engine_system::music_labels::prot_entry_for_bgm_id(bgm_id)?;
         entry_bytes(&self.prot, &self.entries, entry)

@@ -1195,7 +1195,7 @@ Port: `CabinetFrame::xa` carries the cabinet's three (`FIGHT_FLASH_XA`, `NEXT_GA
 | SFX bank (class-2 VAB) | extraction PROT 0869 (raw `0x367`) | `FUN_8001FC00(0x367, 2, ...)` + `FUN_8001E54C(2, ...)` |
 | BGM | extraction PROT 1043 (raw `0x415`) | `FUN_8001FC00(0x415, ...)` + `FUN_8001E54C(5, ...)` |
 
-The SFX bank is the same one the battle scene loader `FUN_800520F0` loads (also class 2, swapping to raw `0x36D` when `DAT_8007BD11 == 4`), so it is the shared battle / minigame bank. All four cue descriptors resolve in it (programs `0` and `3`). The BGM is `music_01` sound-test #55 `M112` "Sol disco fever"; the bank map is piecewise, see [`../reference/music-tracks.md`](../reference/music-tracks.md). **Confirmed.**
+The SFX bank is the same one the battle scene loader `FUN_800520F0` loads (also class 2, swapping to raw `0x36D` when `DAT_8007BD11 == 4`), so it is the shared battle / minigame bank. All four cue descriptors resolve in it (programs `0` and `3`). The BGM is `music_01` sound-test #55 `M112` "Sol disco fever"; extraction `988 + 55`, see [`../reference/music-tracks.md`](../reference/music-tracks.md). **Confirmed.**
 
 Port: the rules engine queues the cues itself. `BakaFight::take_cues` drains `BAKA_CUE_HIT` (queued from inside `apply_damage`, where the retail ring write sits), the cabinet's menu blips and the tally ticks. Both play hosts drain it each frame. The minigames page drains it in its per-frame calls (`baka_frame` / `baka_tick`) into the page's live SPU through the director the play hosts run (`minigame_sfx_cue`, opened inside a user gesture and gated on the site-wide `LegaiaSound` toggle), and plays nothing else.
 
