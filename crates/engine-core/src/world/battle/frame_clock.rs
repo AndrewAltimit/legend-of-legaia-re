@@ -501,6 +501,15 @@ impl World {
                 // Both pricings of this census for the recorder, whichever
                 // one the push takes (`BattleState::price_diag`).
                 let mut grounded = None;
+                // The Cross Beam's packet builder, whose packets are a screen
+                // layer the census does not count either.
+                if let Some(c) = self.cross_beam_draw() {
+                    use legaia_render_kernels::cast_beam as beam;
+                    let cycles = u64::from(beam::cross_beam_cycles(c));
+                    self.battle.uncounted_cycles += cycles;
+                    self.battle.uncounted_console_cycles +=
+                        cycles * beam::CROSS_BEAM_CONSOLE_MILLI / 1000;
+                }
                 // The counted routines that link nothing the census reads.
                 let own = wash + self.battle.uncounted_cycles;
                 if let Some(units) = self.battle.derived_units {
