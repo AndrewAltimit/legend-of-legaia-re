@@ -1561,6 +1561,9 @@ mod tests {
         // The hold is what answers: a doctored price comes back, for the
         // model itself and not for a copy moved since.
         let t = DecoTransform::new(&view(), [0, 0, 400], [0; 3]);
+        // Priced last, so that no other entry has taken its slot: the slots
+        // go by the geometries' stamps, which other tests draw from too.
+        memo.decoration(&a, &t, true, true, Some(false), &mut scratch);
         for e in memo.held.iter_mut().flatten() {
             e.2.x10 = 1;
         }

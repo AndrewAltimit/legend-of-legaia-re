@@ -4092,52 +4092,52 @@ mod tests {
     fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
         assert_eq!(
             frame_interrupt_x100(200 * 100, false, CostClock::Interpreter),
-            215
+            290
         );
-        // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
+        // `260 + 2.9` stays inside the first vblank; `261 + 2.9` crosses it.
         assert_eq!(
             frame_interrupt_x100(260 * 100, false, CostClock::Interpreter),
-            215
+            290
         );
         assert_eq!(
             frame_interrupt_x100(261 * 100, false, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(480 * 100, false, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(662 * 100, false, CostClock::Interpreter),
-            2262
+            2625
         );
         assert_eq!(
             frame_interrupt_x100(780 * 100, false, CostClock::Interpreter),
-            2262 + 1100
+            2625 + 1100
         );
         // From the `VSync` return the first vblank lands `11` hblanks
-        // sooner: `249 + 2.2` stays inside it, `250 + 2.2` crosses, and so
+        // sooner: `249 + 2.9` stays inside it, `250 + 2.9` crosses, and so
         // on past each rung (`nilboa` `P2[11]`'s box frames, about `257` of
         // work, run `269..286` on retail).
         assert_eq!(
             frame_interrupt_x100(249 * 100, true, CostClock::Interpreter),
-            215
+            290
         );
         assert_eq!(
             frame_interrupt_x100(250 * 100, true, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(257 * 100, true, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(500 * 100, true, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(504 * 100, true, CostClock::Interpreter),
-            2262
+            2625
         );
     }
 
