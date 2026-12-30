@@ -383,6 +383,10 @@
        * the handle behaves exactly as before modes existed. */
       this.modes = Array.isArray(cfg.modes) && cfg.modes.length ? cfg.modes : null;
       this.modeIdx = 0;
+      /* The mode record the host holds in place of the picked one while
+       * something else owns the picture (`cfg.takeover`, the play page's
+       * fights), or null. */
+      this.held = null;
       this.onEndBound = () => this._teardown();
       this._buildButton();
       this._buildModeButton();
@@ -395,7 +399,20 @@
     }
 
     /* The active mode record ({} when the host configured no modes). */
-    _mode() { return this.modes ? this.modes[this.modeIdx] : {}; }
+    _mode() { return this.held || (this.modes ? this.modes[this.modeIdx] : {}); }
+
+    /* Ask the host for the record it holds this frame, and place the viewer
+     * again when it took over or gave back. The record is compared by
+     * identity: the host keeps one object for as long as the place stands.
+     * Returns whether the viewer was placed. */
+    _syncTakeover() {
+      const next = (this.cfg.takeover && this.cfg.takeover()) || null;
+      if (next === this.held) return false;
+      this.held = next;
+      this._placeStart();
+      this._pushDepthRange();
+      return true;
+    }
 
     /* Select a viewing mode by index or id. Live sessions are re-placed in
      * the scene at the new mode's scale/anchor immediately. */
@@ -411,6 +428,7 @@
       }
       if (this.cfg.onMode) this.cfg.onMode(this.modes[idx].id);
       if (this.session) {
+        if (this._syncTakeover()) return;
         this._placeStart();
         this._pushDepthRange();
       }
@@ -484,7 +502,7 @@
     /* The host swapped the geometry under a live session (the game-world page's
      * town navigator does this): re-place the viewer in the new scene. */
     respawn() {
-      if (!this.session) return;
+      if (!this.session || this._syncTakeover()) return;
       this._placeStart();
       this._pushDepthRange();
     }
@@ -567,6 +585,8 @@
       this.session = session;
       current = this;
       this.gl = gl;
+      this.drawn = renderer;
+      renderer.trueTexels = true;
 
       const Layer = window.XRWebGLLayer;
       const layer = new Layer(session, gl);
@@ -589,6 +609,7 @@
       this.space = space;
       this.floorRelative = floorRelative;
 
+      this.held = (this.cfg.takeover && this.cfg.takeover()) || null;
       this._placeStart();
       this._pushDepthRange();
       this.camBackup = this._snapshotCam();
@@ -598,7 +619,7 @@
       /* Tell the host which viewing mode the session opened in, so its
        * per-mode state (first-person flags, engine input routing) is armed
        * before the first XR frame. */
-      if (this.cfg.onMode && this.modes) this.cfg.onMode(this._mode().id);
+      if (this.cfg.onMode && this.modes) this.cfg.onMode(this.modes[this.modeIdx].id);
       this.lastT = 0;
       session.requestAnimationFrame((t, f) => this._frame(t, f));
       this._sync();
@@ -644,7 +665,8 @@
      * so a whole continent stays inside the frustum without wrecking depth
      * precision on a room-scale town. */
     _pushDepthRange() {
-      const ext = this.cfg.extent ? this.cfg.extent() : [16384, 16384];
+      const own = this._mode().extent;
+      const ext = own || (this.cfg.extent ? this.cfg.extent() : [16384, 16384]);
       const spanM = Math.max(ext[0] || 0, ext[1] || 0) / this.upm;
       this.session.updateRenderState({
         depthNear: 0.05,
@@ -665,11 +687,13 @@
     _teardown() {
       const s = this.session;
       this.session = null;
+      this.held = null;
       if (current === this) current = null;
       if (s) s.removeEventListener('end', this.onEndBound);
       vpOverride = null;
       this.layer = null;
       this.space = null;
+      if (this.drawn) { this.drawn.trueTexels = false; this.drawn = null; }
       this._restoreCam();
       if (this.cfg.onExit) this.cfg.onExit();
       this._sync();
@@ -690,6 +714,7 @@
 
       this._locomote(session, pose, dt);
       if (this.cfg.update) this.cfg.update(dt);
+      this._syncTakeover();
 
       /* An anchored mode (first-person) pins the rig's floor origin to a live
        * game entity every frame - read AFTER cfg.update so the rig tracks the
@@ -727,6 +752,10 @@
           gl.viewport = () => realViewport(vp.x, vp.y, vp.width, vp.height);
           gl.viewport();
           vpOverride = mul(view.projectionMatrix, mul(view.transform.inverse.matrix, W));
+          /* A view-projection times a constant draws the same picture with its
+           * clip `w` times that constant: world units here instead of metres,
+           * which is what the depth cue, the fog and the log depth read. */
+          for (let i = 0; i < 16; i++) vpOverride[i] *= this.upm;
           this.cfg.draw();
         }
       } finally {

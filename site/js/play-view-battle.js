@@ -88,6 +88,7 @@
          * scene swap out of a fight clears `_battle` in `_rebuild` first,
          * and the edge then never fires. */
         this.renderer.groundEnable = true;
+        this._vrStand = null;
         if (this._battle) {
           /* Battle just ended: drop the battle scene and restore the field
            * VRAM texture. The engine's field-side VRAM was never touched -
@@ -116,6 +117,13 @@
       this.renderer.setGroundEnable(false);
       const b = this._battle;
       if (!b) return false;
+      /* Where a headset stands for this fight, taken from the camera's first
+       * pose whether or not one is on: it may be put on later in the fight.
+       * Guarded against a cached WASM without the export. */
+      if (!this._vrStand && typeof rt.play_battle_vr_stand === 'function') {
+        const stand = rt.play_battle_vr_stand();
+        if (stand.length) this._vrStand = stand;
+      }
       /* Mid-battle VRAM re-stamps (facial animation, status-effect actor
        * recolour, effect CLUT stage): the engine mutated the battle VRAM
        * this tick; re-upload only when texels really changed. Guarded so a
@@ -253,7 +261,9 @@
          * native window's masked index list. Guarded against a cached WASM
          * without the export. */
         if (typeof rt.play_battle_ground_cull_key === 'function') {
-          const psx = !!this.psxRender;
+          /* Both judge the cells from the game's camera, which a headset
+           * does not look through. */
+          const psx = !!this.psxRender && !(this.vr && this.vr.isActive());
           const cullKey = rt.play_battle_ground_cull_key(psx);
           if (cullKey !== (b.groundCullKey || 0) && b.groundPositions) {
             /* Collapse each dropped cell (sixteen vertices) onto its first
@@ -1011,7 +1021,10 @@
        * Guarded against a cached WASM without the exports. */
       const walked = typeof rt.play_battle_backdrop_link_places === 'function';
       b.backdropLinks = walked ? rt.play_battle_backdrop_link_total() : 0;
-      b.backdrop = up(BATTLE_MESH_BASE, rt.play_battle_backdrop_positions(),
+      const shell = rt.play_battle_backdrop_positions();
+      /* How far the stage reaches, for a headset's far plane. */
+      b.span = 2 * shell.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      b.backdrop = up(BATTLE_MESH_BASE, shell,
         rt.play_battle_backdrop_uvs(), rt.play_battle_backdrop_cba_tsb(),
         rt.play_battle_backdrop_indices(), rt.play_battle_backdrop_flat_rgba(),
         walked ? rt.play_battle_backdrop_link_places() : undefined,

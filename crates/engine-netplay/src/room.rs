@@ -228,6 +228,9 @@ enum Phase {
     FieldHunt(Box<FieldHunt>),
 }
 
+/// The panel's answer to the room-screen key in a fight.
+const AFTER_FIGHT: &str = "The room screen opens after the fight";
+
 /// The room screen's rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Row {
@@ -273,6 +276,9 @@ pub struct NetPlay {
     roam: Roam,
     /// The room screen is open (it takes the pad).
     pub screen_open: bool,
+    /// This player's world is in a fight: the room screen stays shut, since
+    /// the fight needs the pad and its HUD draws over the screen.
+    pub(crate) in_fight: bool,
     cursor: usize,
     game_pick: usize,
     emote_pick: usize,
@@ -325,6 +331,7 @@ impl NetPlay {
             phase: Phase::Joining,
             roam: Roam::new(),
             screen_open: true,
+            in_fight: false,
             cursor: 0,
             game_pick: 0,
             emote_pick: 0,
@@ -479,9 +486,14 @@ impl NetPlay {
         }
     }
 
-    /// Open or close the room screen (not while a mode is in play).
+    /// Open or close the room screen (not while a mode is in play, nor in a
+    /// fight, where the panel says when it opens again).
     pub fn toggle_screen(&mut self) {
         if self.in_mode() {
+            return;
+        }
+        if self.in_fight {
+            self.notice = Some(AFTER_FIGHT.into());
             return;
         }
         self.screen_open = !self.screen_open;
@@ -611,6 +623,7 @@ impl NetPlay {
         }
         self.reactions
             .retain(|r| r.1 < legaia_engine_ui::expansion_modes::netplay::REACTION_FRAMES);
+        self.follow_fight(world.mode == SceneMode::Battle);
         let owns_pad = (self.screen_open || self.draft.is_some()) && !self.in_mode();
         if owns_pad && self.draft.is_none() {
             self.screen_input(world, pressed);
@@ -625,6 +638,19 @@ impl NetPlay {
         } else {
             pad
         }
+    }
+
+    /// A fight shuts the room screen and hands the pad back, and keeps it shut
+    /// until the fight is over.
+    fn follow_fight(&mut self, fighting: bool) {
+        if fighting && !self.in_fight {
+            self.screen_open = false;
+            self.draft = None;
+        }
+        if !fighting && self.in_fight && self.notice.as_deref() == Some(AFTER_FIGHT) {
+            self.notice = None;
+        }
+        self.in_fight = fighting;
     }
 
     fn drive(&mut self, world: &mut World, pad: u16) {

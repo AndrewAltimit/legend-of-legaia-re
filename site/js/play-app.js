@@ -1510,9 +1510,10 @@ void main() {
             drive: (d) => this._vrDriveInput(d),
           },
         ],
+        takeover: () => this._vrFightMode(),
         onMode: (id) => this._setVrMode(id),
-        onEnter: () => this.stop(),
-        onExit: () => { this._setVrMode(null); this.start(); },
+        onEnter: () => { this._setVrView(true); this.stop(); },
+        onExit: () => { this._setVrView(false); this._setVrMode(null); this.start(); },
       }) : null;
     }
 
@@ -1558,6 +1559,53 @@ void main() {
           }
         }
       }
+    }
+
+    _setVrView(on) {
+      if (typeof this.rt.set_vr_view === 'function') this.rt.set_vr_view(on);
+    }
+
+    /* The place a headset holds through a fight, in either viewing mode: the
+     * floor under the spot the battle camera opened from, facing the enemies
+     * (`_vrStand`, taken as the fight opened: `_battleFrame`). It stays there
+     * while the battle camera cuts and sweeps. Null outside a fight, which
+     * hands the picked mode its own place again. One object per fight and
+     * mode, since the VR module places the viewer when the object changes. */
+    _vrFightMode() {
+      const stand = this._battle && this._vrStand;
+      if (!stand) { this._vrFight = null; return null; }
+      if (!this._vrFight || this._vrFight.stand !== stand || this._vrFight.fp !== this._vrFp) {
+        const scale = this._battle.scale;
+        this._vrFight = {
+          id: 'battle', stand, fp: this._vrFp,
+          unitsPerMeter: VR_UNITS_PER_METER * scale,
+          eyeHeightHint: VR_FP_EYE_HEIGHT_M,
+          extent: [this._battle.span, this._battle.span],
+          start: () => ({
+            x: stand[0], y: stand[1], z: stand[2],
+            yaw: Math.PI + Math.atan2(stand[3] - stand[0], stand[4] - stand[2]),
+          }),
+          /* First-person hands the controllers to the game here too: its
+           * battle menus read the pad. Spectator keeps its free flight. */
+          drive: this._vrFp ? (d) => this._vrBattleInput(d) : undefined,
+        };
+      }
+      return this._vrFight;
+    }
+
+    /* The first-person controllers in a fight: the battle menus read the
+     * d-pad, so the left stick presses one direction of it. */
+    _vrBattleInput(d) {
+      let pad = 0;
+      if (d.buttons.trigger || d.buttons.a) pad |= 0x4000;  /* Cross */
+      if (d.buttons.b) pad |= 0x2000;                       /* Circle */
+      if (Math.hypot(d.x, d.z) > 0.5) {
+        pad |= Math.abs(d.x) > Math.abs(d.z)
+          ? (d.x > 0 ? 0x0020 : 0x0080)
+          : (d.z > 0 ? 0x0010 : 0x0040);
+      }
+      if (this._vrPrecise) this.rt.set_left_stick(0, 0);
+      this._vrDrive = { pad, azimuth: this._vrDrive ? this._vrDrive.azimuth : 0 };
     }
 
     /* One VR first-person input sample (called once per XR frame by the VR

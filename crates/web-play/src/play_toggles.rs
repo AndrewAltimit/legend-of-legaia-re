@@ -82,6 +82,8 @@ pub struct PageToggles {
     /// saved-chain list instead of retail's per-press input
     /// (`WorldToggles::arts_saved_list`). Off by default.
     pub arts_saved_list: bool,
+    /// A headset draws the fight from its own stand (`set_vr_view`).
+    pub vr_view: bool,
     /// `LEGAIA_BATTLE_MEMO_VERIFY`: rebuild behind every hit of the battle
     /// edge's memos (`WorldToggles::battle_memo_verify`). Off by default.
     pub battle_memo_verify: bool,
@@ -151,6 +153,7 @@ impl Default for PageToggles {
             field_pcsx_cd_timing: false,
             battle_pcsx_cd_timing: false,
             arts_saved_list: false,
+            vr_view: false,
             ui_psx_tint: true,
             psx_render: false,
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),

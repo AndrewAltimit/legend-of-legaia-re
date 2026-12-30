@@ -1976,6 +1976,11 @@
      * native window draws), and a fight entered from the overworld under
      * the overworld's screen-Y bend. See docs/tooling/host-drift.md. */
     _stageFrameState(rt) {
+      /* A headset's eyes are not the game's camera: the terms below that stand
+       * for its screen (the overworld's bend, the whole-primitive near reject,
+       * the GTE's limits) are off for them. A near reject in particular took
+       * whole ground cells and bodies away from around the viewer. */
+      const vr = !!(this.vr && this.vr.isActive());
       /* No GTE draw camera until the field branch stages this frame's
        * (after its view): a frame drawn by any other branch keeps its f32
        * matrices rather than the last field frame's camera. */
@@ -2052,7 +2057,9 @@
         if (typeof rt.play_render_curve_bias === 'function') {
           try { bias = rt.play_render_curve_bias(); } catch (_) { bias = 0; }
         }
-        this.renderer.setOverworldCurve(scale, bias);
+        /* `overworld_curvature::FLAT_TABLE_SCALE`: no bend, the rest kept. */
+        if (vr && scale > 0) scale = 1 + 1 / 4096;
+        this.renderer.setOverworldCurve(scale, vr ? 0 : bias);
       }
       /* Retail's per-primitive near reject (camera_view::prim_near_cut): a
        * primitive whose mean corner depth sits near or behind the eye is not
@@ -2060,14 +2067,14 @@
        * the engine's retail camera - never the debug orbit. */
       if (this.renderer.setPrimNear && typeof rt.play_render_prim_near === 'function') {
         let p = null;
-        try { p = rt.play_render_prim_near(!this.debugCamera); } catch (_) { p = null; }
+        try { p = rt.play_render_prim_near(!this.debugCamera && !vr); } catch (_) { p = null; }
         this.renderer.setPrimNear(p);
       }
       /* The GTE's register limits (camera_frame::gte_saturation), applied
        * by the vertex stage under PSX mode only. */
       if (this.renderer.setGteSat && typeof rt.play_render_gte_sat === 'function') {
         let g = null;
-        try { g = rt.play_render_gte_sat(!this.debugCamera); } catch (_) { g = null; }
+        try { g = rt.play_render_gte_sat(!this.debugCamera && !vr); } catch (_) { g = null; }
         this.renderer.setGteSat(g);
       }
       /* Each ordering-table entry in link order

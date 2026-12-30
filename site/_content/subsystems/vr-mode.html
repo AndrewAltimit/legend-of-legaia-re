@@ -118,6 +118,10 @@
     <li>The player mesh is not drawn.</li>
   </ul>
 
+  <h3>Fights on the play page</h3>
+  <p>In both modes the headset stands on the stage floor under the spot where the battle camera opens, and faces the enemies. It stays there until the fight is over, while the battle camera moves the flat picture only. Putting the headset on during a fight gives the same place. When the fight ends, the chosen mode places the viewer in the field again.</p>
+  <p>In First-person the left stick is the D-pad, trigger or A is Cross and B is Circle. Spectator keeps its free flight, and A returns to the opening place. A headset does not show the battle HUD, which is on the page's 2D overlay.</p>
+
   <h3>Human scale</h3>
   <p>Human scale is based on the character mesh. The player's field model is ~130 world units tall, so for a height of 1.7 m one metre is ~76 units. At that scale a 128-unit walkability tile is about one stride and a village house about 8 m, which are also plausible sizes. First-person mode calculates the scale from the height of the posed mesh.</p>
   <p>Modes are cycled by a <code>VR: &lt;mode&gt;</code> button, usable before entry and mid-session; grips rescale the world live (clamped 8..20000 units/m), around the <em>head</em> so the scene does not jump.</p>
@@ -151,7 +155,7 @@
 
 <section class="doc-section" id="fork">
   <h2>Differences in the render path</h2>
-  <p>VR uses the existing renderer. The scene is drawn twice, once per eye, with matrices supplied by the device. <code>TmdRenderer</code> (the pages' mesh renderer) is not changed: VR does not upload meshes, compile shaders or reorder draws. A browser without a VR device runs the normal code.</p>
+  <p>VR uses the existing renderer. The scene is drawn twice, once per eye, with matrices supplied by the device. <code>TmdRenderer</code> (the pages' mesh renderer) is shared: VR does not upload meshes, compile shaders or reorder draws. A browser without a VR device runs the normal code.</p>
   <figure class="diagram dg-has-alt">
     @Steps of one VR frame: each XR frame binds the XRWebGLLayer framebuffer, then for each eye scissors to that eye's viewport and swaps the view-projection builder for the eye's projection times inverse view times the world transform W, and calls the page's unchanged draw closure.">
       <defs><marker id="vr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -191,8 +195,9 @@
   <p>Two things differ, both <em>around</em> the page's draw closure:</p>
   <ul class="bullets">
     <li><strong>Framebuffer + viewport.</strong> The XR loop binds the <code>XRWebGLLayer</code> framebuffer and draws once per eye, scissored to that eye's viewport rectangle. The page always clears its framebuffer, and the scissor keeps the second eye's clear from erasing the first eye. The viewport call on the context is overridden while the page draws, and both overrides are removed in a <code>finally</code>.</li>
-    <li><strong>View-projection.</strong> The page's view-projection (VP) builder is a top-level function on the global object, looked up when it is called. VR replaces it with a function that returns <code>P &middot; V&#8315;&#185; &middot; W</code> while an eye is being drawn and calls the original otherwise. The renderer multiplies the result by each draw's model matrix as usual.</li>
+    <li><strong>View-projection.</strong> The page's view-projection (VP) builder is a top-level function on the global object, looked up when it is called. VR replaces it with a function that returns <code>P &middot; V&#8315;&#185; &middot; W</code> while an eye is being drawn and calls the original otherwise. The renderer multiplies the result by each draw's model matrix as usual. The matrix is also multiplied by the world units per metre, which leaves the picture as it is and gives the depth cue and the fog a depth in world units.</li>
   </ul>
+  <p>While an eye is drawn, the rules that belong to the game's own screen are off: the overworld's bend, the per-primitive near reject (it removed the ground and bodies close to the viewer), the GTE's register limits, and screen-linear texturing. Textures follow the surface instead, so the ground does not slide as the head moves.</p>
 </section>
 
 <section class="doc-section" id="transform">
@@ -224,6 +229,7 @@
     <li>Both eyes are drawn and the second clear does not erase the first. The two halves differ, and differ greatly at a very large IPD (interpupillary distance, the spacing between the two eye views), so each eye really uses its own view matrix.</li>
     <li>A stick push moves the viewer along the synthetic head's facing; a 90&deg; head yaw rotates it 90&deg;; the snap turn is exactly 30&deg;.</li>
     <li>The engine keeps ticking under the XR loop; in first-person the rig sits at the player's feet, the scale equals mesh height over 1.7 m, and a stick push moves the <em>engine's</em> player (<code>window.__vrDebug()</code>).</li>
+    <li>Over a whole fight the viewer's place does not change while the battle camera takes hundreds of poses, and the end of the fight returns first-person to the player's feet.</li>
   </ul>
   <p class="hint">Full write-up: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/vr-mode.md" target="_blank" rel="noopener"><code>docs/subsystems/vr-mode.md</code></a>.</p>
 </section>
