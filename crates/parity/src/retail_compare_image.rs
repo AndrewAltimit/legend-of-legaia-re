@@ -166,7 +166,7 @@ pub fn frame_render() -> FrameRender {
 }
 
 /// An RGB frame, `FRAME_W x FRAME_H`, 3 bytes per pixel.
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     pub rgb: Vec<u8>,
     /// The display at its own width when it runs wider than the stage (the
@@ -482,6 +482,9 @@ pub fn panel_score(retail: &Frame, engine: &Frame, rect: (usize, usize, usize, u
 pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
     let (mut same, mut step) = (0usize, 0usize);
     let (r, e, _) = pixel_view(retail, engine);
+    if r == e && !r.is_empty() {
+        return (1.0, 1.0);
+    }
     let px = r.as_chunks::<3>().0;
     for (r, e) in px.iter().zip(e.as_chunks::<3>().0) {
         let d = (0..3)
@@ -502,6 +505,9 @@ pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
 /// chance, so the figure is an upper bound on displacement.
 pub fn moved_share(retail: &Frame, engine: &Frame) -> f64 {
     let (rf, ef, w) = pixel_view(retail, engine);
+    if rf == ef {
+        return 0.0;
+    }
     let h = hires_rows(rf.len().min(ef.len()), w);
     let at = |f: &[u8], x: usize, y: usize| {
         let o = (y * w + x) * 3;
@@ -533,35 +539,63 @@ pub fn luma(f: &Frame) -> f64 {
     s / (FRAME_W * FRAME_H) as f64
 }
 
-/// Score an engine frame against retail's.
-pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
+/// The mean difference of the two frames' bytes.
+fn mean_abs(retail: &Frame, engine: &Frame) -> f64 {
     let mut abs = 0u64;
     for (a, b) in retail.rgb.iter().zip(&engine.rgb) {
         abs += u64::from(a.abs_diff(*b));
     }
-    let mae = abs as f64 / retail.rgb.len() as f64;
+    abs as f64 / retail.rgb.len() as f64
+}
+
+/// The share of `BLOCK x BLOCK` blocks whose mean colours stand within
+/// [`BLOCK_TOLERANCE`] of each other.
+fn blocks_within(retail: &Frame, engine: &Frame) -> f64 {
     let (bw, bh) = (FRAME_W / BLOCK, FRAME_H / BLOCK);
+    // Each block's difference of sums, a row of blocks at a time.
     let mut ok = 0usize;
-    for by in 0..bh {
-        for bx in 0..bw {
-            let mut sr = [0f64; 3];
-            let mut se = [0f64; 3];
-            for y in by * BLOCK..(by + 1) * BLOCK {
-                for x in bx * BLOCK..(bx + 1) * BLOCK {
-                    let (r, e) = (retail.px(x, y), engine.px(x, y));
+    let band = BLOCK * FRAME_W * 3;
+    for (r, e) in retail
+        .rgb
+        .chunks_exact(band)
+        .zip(engine.rgb.chunks_exact(band))
+        .take(bh)
+    {
+        let mut diff = [[0i32; 3]; FRAME_W / BLOCK];
+        let rows = |f| <[u8]>::as_chunks::<{ FRAME_W * 3 }>(f).0;
+        for (r, e) in rows(r).iter().zip(rows(e)) {
+            let cells = |f| <[u8]>::as_chunks::<{ BLOCK * 3 }>(f).0;
+            for (d, (r, e)) in diff.iter_mut().zip(cells(r).iter().zip(cells(e))) {
+                for (r, e) in r.as_chunks::<3>().0.iter().zip(e.as_chunks::<3>().0) {
                     for c in 0..3 {
-                        sr[c] += f64::from(r[c]);
-                        se[c] += f64::from(e[c]);
+                        d[c] += i32::from(r[c]) - i32::from(e[c]);
                     }
                 }
             }
-            let n = (BLOCK * BLOCK) as f64;
-            if (0..3).all(|c| ((sr[c] - se[c]) / n).abs() <= BLOCK_TOLERANCE) {
-                ok += 1;
-            }
         }
+        let n = (BLOCK * BLOCK) as f64;
+        ok += diff
+            .iter()
+            .filter(|d| {
+                d.iter()
+                    .all(|&d| (f64::from(d) / n).abs() <= BLOCK_TOLERANCE)
+            })
+            .count();
     }
-    let (rl, el) = (luma(retail), luma(engine));
+    ok as f64 / (bw * bh) as f64
+}
+
+/// Score an engine frame against retail's.
+pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
+    // Most of a film's pairs are one picture: every sum below is then known.
+    let same = retail == engine;
+    let (mae, within) = if same {
+        (0.0, 1.0)
+    } else {
+        (mean_abs(retail, engine), blocks_within(retail, engine))
+    };
+    let rl = luma(retail);
+    let el = if same { rl } else { luma(engine) };
     let note = if rl < DARK_LUMA {
         "retail frame is near-black".to_string()
     } else if el < DARK_LUMA {
@@ -572,7 +606,7 @@ pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
     let (exact, exact_step) = pixel_scores(retail, engine);
     ImageScore {
         mae,
-        within: ok as f64 / (bw * bh) as f64,
+        within,
         exact,
         exact_step,
         moved: moved_share(retail, engine),
@@ -941,8 +975,12 @@ fn child_frame(
         if let Some(target) = lines.next().map(str::trim).filter(|l| !l.is_empty()) {
             cmd.env("LEGAIA_BATTLE_CAM_GATE_TARGET", target);
         }
-        out = crate::window_child::output_retrying_startup_race(&mut cmd, label)
-            .context("spawn play-window")?;
+        // A film's seed reads the command alone (`cast-sequence.py`), which is
+        // whole here: the re-run would only take the picture.
+        if std::env::var_os("LEGAIA_DIAG_RC_SEED_ONLY").is_none() {
+            out = crate::window_child::output_retrying_startup_race(&mut cmd, label)
+                .context("spawn play-window")?;
+        }
     }
     // A strike whose walk the ring's pace never brings to the capture's gate
     // parks in `0x19` to the deadline (`battle_map03_death_trigger_strike`). The
@@ -1159,11 +1197,50 @@ mod tests {
         }
     }
 
+    /// The block sums taken a band at a time are the ones taken a block at a
+    /// time, on frames whose blocks fall both sides of the tolerance.
+    #[test]
+    fn the_banded_block_sums_are_each_blocks_own() {
+        let noise = |mut n: u32, spread: u32| {
+            let mut f = solid(0);
+            for v in &mut f.rgb {
+                n = n.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                *v = (100 + (n >> 16) % spread) as u8;
+            }
+            f
+        };
+        let (r, mut e) = (noise(1, 60), noise(2, 60));
+        for (i, v) in e.rgb.iter_mut().enumerate() {
+            *v = v.saturating_add((i / 997 % 48) as u8);
+        }
+        let mut ok = 0;
+        for by in 0..FRAME_H / BLOCK {
+            for bx in 0..FRAME_W / BLOCK {
+                let mut d = [0f64; 3];
+                for y in by * BLOCK..(by + 1) * BLOCK {
+                    for x in bx * BLOCK..(bx + 1) * BLOCK {
+                        for (c, d) in d.iter_mut().enumerate() {
+                            let o = (y * FRAME_W + x) * 3 + c;
+                            *d += f64::from(r.rgb[o]) - f64::from(e.rgb[o]);
+                        }
+                    }
+                }
+                let n = (BLOCK * BLOCK) as f64;
+                ok += usize::from(d.iter().all(|d| (d / n).abs() <= BLOCK_TOLERANCE));
+            }
+        }
+        let blocks = (FRAME_W / BLOCK) * (FRAME_H / BLOCK);
+        assert!(ok > 0 && ok < blocks, "{ok} of {blocks} blocks within");
+        assert_eq!(score(&r, &e).within, ok as f64 / blocks as f64);
+    }
+
     #[test]
     fn identical_frames_score_one() {
         let s = score(&solid(100), &solid(100));
         assert_eq!(s.within, 1.0);
         assert_eq!(s.mae, 0.0);
+        assert_eq!((s.exact, s.exact_step, s.moved), (1.0, 1.0, 0.0));
+        assert_eq!(s.engine_luma, luma(&solid(100)));
     }
 
     /// The panel test counts pixels, so a few off pixels inside the panel

@@ -43,20 +43,53 @@ pub fn died_in_startup_race(out: &Output) -> bool {
     }
 }
 
+/// What a child prints when it leaves for want of a window or a GPU device
+/// (`legaia-engine-shell`'s `window::run`).
+pub const NO_WINDOW: &str = "could not open the game window";
+
+/// Whether `out` is a child that never drew: the driver refused it a device. On
+/// a card several runs share that passes (`Parent device is lost`), and a
+/// caller that reads more than the frame would take what the child left
+/// unwritten for an answer.
+pub fn died_without_a_window(out: &Output) -> bool {
+    !out.status.success() && String::from_utf8_lossy(&out.stderr).contains(NO_WINDOW)
+}
+
+/// How often a child refused a device is started again, a pause apart.
+const WINDOW_RETRIES: u32 = 3;
+const WINDOW_PAUSE: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// [`Command::output`], run exactly once more (with the reason on stderr)
-/// when the first child died in the X11 startup race. Any other outcome,
-/// including a second startup death, is returned as it is.
+/// when the first child died in the X11 startup race, and up to
+/// [`WINDOW_RETRIES`] times more while the driver refuses it a device. Any
+/// other outcome, the last failure included, is returned as it is.
 pub fn output_retrying_startup_race(cmd: &mut Command, label: &str) -> io::Result<Output> {
-    let out = cmd.output()?;
-    if !died_in_startup_race(&out) {
-        return Ok(out);
+    output_retrying(cmd, label, WINDOW_PAUSE)
+}
+
+fn output_retrying(
+    cmd: &mut Command,
+    label: &str,
+    pause: std::time::Duration,
+) -> io::Result<Output> {
+    let mut out = cmd.output()?;
+    if died_in_startup_race(&out) {
+        eprintln!(
+            "[retry] {label}: play-window died of SIGSEGV before its event loop opened (the \
+             libXi first-use race against XInput2 raw events, docs/tooling/host-drift.md); \
+             running it once more"
+        );
+        out = cmd.output()?;
     }
-    eprintln!(
-        "[retry] {label}: play-window died of SIGSEGV before its event loop opened (the \
-         libXi first-use race against XInput2 raw events, docs/tooling/host-drift.md); \
-         running it once more"
-    );
-    cmd.output()
+    for _ in 0..WINDOW_RETRIES {
+        if !died_without_a_window(&out) {
+            break;
+        }
+        eprintln!("[retry] {label}: play-window got no window or GPU device; running it again");
+        std::thread::sleep(pause);
+        out = cmd.output()?;
+    }
+    Ok(out)
 }
 
 #[cfg(all(test, unix))]
@@ -127,5 +160,33 @@ mod tests {
         let _ = std::fs::remove_file(&runs);
         assert_eq!(out.status.signal(), Some(SIGSEGV));
         assert_eq!(launches.lines().count(), 2, "exactly one retry");
+    }
+
+    /// A child the driver refuses a device is started again until one draws,
+    /// and one refused every time is handed back as the failure it is.
+    #[test]
+    fn a_child_without_a_device_is_started_again() {
+        let launches = |ok_on: usize| {
+            let runs = std::env::temp_dir().join(format!(
+                "legaia-window-child-device-{}-{ok_on}.txt",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_file(&runs);
+            let mut cmd = Command::new("sh");
+            cmd.arg("-c")
+                .arg(format!(
+                    "echo run >> \"$1\"; [ $(wc -l < \"$1\") -ge {ok_on} ] && exit 0; \
+                     echo 'Error: {NO_WINDOW}: x' >&2; exit 1"
+                ))
+                .arg("sh")
+                .arg(&runs);
+            let out = output_retrying(&mut cmd, "test", std::time::Duration::ZERO).expect("spawn");
+            let n = std::fs::read_to_string(&runs).unwrap_or_default();
+            let _ = std::fs::remove_file(&runs);
+            (n.lines().count(), out.status.success())
+        };
+        assert_eq!(launches(1), (1, true));
+        assert_eq!(launches(3), (3, true));
+        assert_eq!(launches(99), (1 + WINDOW_RETRIES as usize, false));
     }
 }
