@@ -101,6 +101,7 @@ const game = (at) => at.evaluate(() => {
     moded: JSON.parse(rt.play_pack_modes_json()).open,
   };
 });
+const playing = async (page) => (await game(framed(page))).mode;
 async function toTitle(page) {
   await page.waitForFunction(() => window.__playRuntime, null, { timeout: WAIT_MS });
   await until('the title', async () => {
@@ -287,6 +288,33 @@ const FLOWS = {
     must((await framed(page).evaluate(() => JSON.parse(window.__playRuntime.play_mg_slot_state_json()))).balance >= 3, 'the slot machine opens with no coins');
     await page.click('[data-game="fishing"]');
     await until('the pond', async () => (await game(framed(page))).mode === 'Fishing');
+    return page;
+  },
+
+  /* A finished game left its player in the casino, in the middle of its opening scene. */
+  async 'a finished minigame can be played again'(open) {
+    const page = await open('minigames.html');
+    await page.click('[data-game="dance"]');
+    await page.selectOption('#mg-host', 'engine');
+    const again = page.locator('.mg-over button:visible');
+    for (const [game, mode] of [['dance', 'Dance'], ['muscle', 'MuscleDome']]) {
+      await page.click(`[data-game="${game}"]`);
+      const on = async () => (await playing(page)) === mode;
+      await until(`the ${game}`, on);
+      must(!(await again.count()), `the ${game} is offered again while it runs`);
+      await until(`the ${game}'s end`, () => framed(page).evaluate(() => {
+        const rt = window.__playRuntime;
+        for (let i = 0; i < 400; i++) {
+          const pad = i % 8 ? 0 : 0x4000;
+          rt.play_frame_ticks(2, pad, pad);
+          if (JSON.parse(rt.state_json()).mode === 'Field') return true;
+        }
+        return false;
+      }));
+      await again.click();
+      await until(`the ${game} again`, on);
+      must(!(await again.count()), 'the offer stays');
+    }
     return page;
   },
 

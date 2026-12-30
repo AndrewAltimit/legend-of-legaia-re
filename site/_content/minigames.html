@@ -364,6 +364,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <option value="3">Free play</option>
         </select>
       </div>
+      <div class="mg-purse mg-over" role="status" hidden></div>
       <iframe id="mg-engine" class="muscle-battle-frame" hidden
               allow="autoplay; fullscreen" title="Minigame on the play page's engine"></iframe>
       <div class="mg-purse" role="status" hidden></div>
@@ -763,6 +764,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
              is the ordinary battle - the battle's command ring, the monster's
              own attacks, its camera and HUD - between the arena's own hub
              screens, exactly as on the play page and the native window. -->
+        <div class="mg-purse mg-over" role="status" hidden></div>
         <iframe id="muscle-battle" class="muscle-battle-frame" hidden
                 allow="autoplay; fullscreen" title="Muscle Dome contest"></iframe>
         <div class="mg-purse" role="status" hidden></div>
@@ -1179,6 +1181,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   }
   function purseReset() {
     purse = null;
+    begun = false;
     document.querySelectorAll('.mg-purse').forEach((el) => { el.hidden = true; });
   }
   function purseRead(frame = purseFrame()) {
@@ -1187,7 +1190,10 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       const w = frame && !frame.hidden && frame.contentWindow;
       /* A frame sent to another game runs the one before it until that opens. */
       const there = w && w.location.href === new URL(frame.dataset.at, document.baseURI).href;
-      if (there && w.__playMinigameUp) now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
+      if (there && w.__playMinigameUp) {
+        now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
+        overShow(frame, JSON.parse(w.__playRuntime.state_json()).mode);
+      }
     } catch (e) { /* the frame is between two pages */ }
     if (!now) return;
     const was = purse;
@@ -1207,6 +1213,28 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       });
     }
     if (!was || JSON.stringify(was) !== JSON.stringify(now)) purseShow(frame, now);
+  }
+  /* The engine hands a finished game's player back to the casino, whose own
+   * story goes on there: offer the game again. */
+  let begun = false;           /* the game in the frame has been on screen */
+  function overShow(frame, mode) {
+    const el = frame.previousElementSibling, field = mode === 'Field' || mode === 'WorldMap';
+    if (!field) begun = true;
+    if (el.hidden !== (field && begun)) return;
+    el.hidden = !(field && begun);
+    el.textContent = '';
+    if (el.hidden) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mg-btn';
+    b.textContent = 'Play again';
+    b.addEventListener('click', () => {
+      purseRead();
+      if (active === 'muscle') { purseReset(); muscleReset(); return; }
+      frame.dataset.game = '';
+      engineHostSync();
+    });
+    el.append('The game is over, and you are back in the casino.', b);
   }
   function purseShow(frame, now) {
     const el = frame.nextElementSibling;

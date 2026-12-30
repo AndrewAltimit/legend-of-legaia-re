@@ -55,6 +55,13 @@ impl World {
         }
     }
 
+    /// [`Self::choose_muscle_course`] ahead of a host's own launch
+    /// ([`Self::request_host_minigame_warp`]), which gives the flags back.
+    pub fn choose_host_muscle_course(&mut self, course: usize) {
+        self.hold_minigame_story_flags();
+        self.choose_muscle_course(course);
+    }
+
     /// A host's own launch of a minigame (the native window's minigame
     /// keys, the browser play page's picker): the mode-24 warp the door
     /// requests, preceded for the arena by the course pick the `koin1`

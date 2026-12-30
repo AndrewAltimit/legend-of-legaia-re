@@ -564,7 +564,7 @@ impl LegaiaRuntime {
         if course as usize >= legaia_engine_minigames::muscle_dome::COURSE_UNLOCK_FLAGS.len() {
             return false;
         }
-        host.world.choose_muscle_course(course as usize);
+        host.world.choose_host_muscle_course(course as usize);
         true
     }
 

@@ -18,8 +18,12 @@ impl World {
     /// minigame. The venue's scripts read them on the way back and clear
     /// them; a game started from a key or a list comes back to another scene,
     /// so `0x509` stayed up and the next visit to `koin1` played the scene
-    /// after a contest nobody had entered.
+    /// after a contest nobody had entered. A course picked for the launch
+    /// has noted them already; those stand.
     pub fn hold_minigame_story_flags(&mut self) {
+        if !self.minigames.host_launch_flags.is_empty() {
+            return;
+        }
         self.minigames.host_launch_flags = MINIGAME_STORY_FLAGS
             .map(|f| (f, self.system_flag_test(f)))
             .to_vec();

@@ -592,6 +592,10 @@ where you were:
 | `Ctrl`+`B` | Baka Fighter |
 | `Ctrl`+`M` | Muscle Dome |
 
+Coins, points, records and prizes from a game started this way are yours, as
+if you had walked in, and the next save holds them. The story does not notice
+the visit.
+
 On the play page, use the Minigame list in the Battle tools panel, or play
 them on their own on the [Minigames
 page](https://andrewaltimit.github.io/legend-of-legaia-re/minigames.html). The
