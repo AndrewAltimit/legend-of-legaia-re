@@ -114,17 +114,33 @@ fn a_flagged_string_waits_for_the_seed_to_build_its_queue() {
     let rng = world.rng_state;
     world.dispatch_pending_party_action(0, PendingPartyAction::Attack { target: 1 });
     assert_eq!(world.rng_state, rng, "arming draws nothing");
-    assert!(world.battle.auto_combo.seed_string.is_some());
+    assert_eq!(world.battle.auto_combo.seed_build, Some(0));
     world.build_auto_seed_queue(0);
-    assert!(world.battle.auto_combo.seed_string.is_none());
+    assert!(world.battle.auto_combo.seed_build.is_none());
     assert_eq!(world.actors[0].battle.params[..3], [0x0D, 0x0C, 0]);
 
     // A string armed for another seat is not this one's.
     let armed = world.actors[0].battle.params;
-    world.battle.auto_combo.seed_string = Some((1, vec![legaia_art::Command::Up]));
+    world.battle.auto_combo.seed_build = Some(1);
     world.build_auto_seed_queue(0);
-    assert!(world.battle.auto_combo.seed_string.is_none());
+    assert!(world.battle.auto_combo.seed_build.is_none());
     assert_eq!(world.actors[0].battle.params, armed);
+}
+
+/// The seed's builder reads the string off the actor's stream
+/// (`lbu v1,0x1df(v0)` at `0x801EF058`), so what stands there at the seed is
+/// what it builds, and a queue that is built already stays.
+#[test]
+fn the_seed_builds_the_string_on_the_actors_stream() {
+    for stream in [[0x0F, 0x0F, 0x0D, 0], [0x1A, 0x26, 0x0C, 0]] {
+        let mut world = party_world(1);
+        world.battle.auto_combo.flags[0] = true;
+        world.battle.auto_combo.queues[0] = Some(vec![0x0D, 0x0C]);
+        world.dispatch_pending_party_action(0, PendingPartyAction::Attack { target: 1 });
+        world.actors[0].battle.params[..4].copy_from_slice(&stream);
+        world.build_auto_seed_queue(0);
+        assert_eq!(world.actors[0].battle.params[..4], stream);
+    }
 }
 
 /// An art the pool arm spelled is paid for out of Spirit when the seed builds
@@ -162,7 +178,10 @@ fn an_auto_strings_known_art_is_paid_for_on_the_seed() {
             },
         );
         world.party.tactical_arts.mark_known(0, SOMERSAULT);
-        world.battle.auto_combo.seed_string = Some((0, vec![Up, Down, Up]));
+        for (dst, c) in world.actors[0].battle.params.iter_mut().zip([Up, Down, Up]) {
+            *dst = c.as_action().as_byte();
+        }
+        world.battle.auto_combo.seed_build = Some(0);
         world.build_auto_seed_queue(0);
         world.actors[0].battle.action_recoil
     };

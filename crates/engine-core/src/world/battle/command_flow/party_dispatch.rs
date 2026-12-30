@@ -106,7 +106,7 @@ impl World {
                             }
                             let (built, ..) = self.walk_arts_string(actor, &commands, false);
                             self.battle.queue_build = Some(built.walk);
-                            self.battle.auto_combo.seed_string = Some((actor, commands));
+                            self.battle.auto_combo.seed_build = Some(actor);
                             (
                                 raw,
                                 [0; legaia_engine_battle_vm::battle_action::ACTION_QUEUE_CAP],

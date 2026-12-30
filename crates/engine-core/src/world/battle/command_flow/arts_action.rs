@@ -427,19 +427,27 @@ impl World {
     }
 
     /// The seed's queue builder over an Auto seat's raw string
-    /// ([`legaia_engine_battle_loop::auto_combo::AutoComboState::seed_string`]):
+    /// ([`legaia_engine_battle_loop::auto_combo::AutoComboState::seed_build`]):
     /// the learn check of [`Self::learn_art_on_record`] draws one word per art
-    /// here, ahead of the seed's camera roll at `0x801E2D04`. A string armed
-    /// for another seat is dropped.
+    /// here, ahead of the seed's camera roll at `0x801E2D04`. Like retail's it
+    /// reads the string off the actor's own stream (`lbu v1,0x1df(v0)` at
+    /// `0x801EF058`) and writes the queue over it. A stream that holds more
+    /// than direction commands is a built queue and stays. A string armed for
+    /// another seat is dropped.
     ///
     /// REF: FUN_801E295C (`jal 0x801EED1C` at `0x801E2C7C`)
     pub fn build_auto_seed_queue(&mut self, caster: u8) {
-        let Some((seat, commands)) = self.battle.auto_combo.seed_string.take() else {
-            return;
-        };
-        if seat != caster {
+        if self.battle.auto_combo.seed_build.take() != Some(caster) {
             return;
         }
+        let Some(commands) = self.actors.get(usize::from(caster)).and_then(|a| {
+            let string = a.battle.params.iter().take_while(|&&b| b != 0);
+            string
+                .map(|&b| legaia_art::Command::from_action_byte(b))
+                .collect::<Option<Vec<_>>>()
+        }) else {
+            return;
+        };
         // The walk may be paid for already, by the pass that armed the seed.
         let owed = self.battle.queue_build.is_some();
         let (queue, actions, marks) = self.build_arts_action_queue(caster, &commands);
