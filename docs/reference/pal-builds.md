@@ -46,7 +46,7 @@ The text encoding, the accent cells and the way to transfer an official translat
 | PAL spoils and unboosted monsters | by the disc's build | same | same | same |
 | Name entry: the disc's letter grid and labels | by the same code | yes, against a retail recording | by the same code | yes, against a retail recording |
 | Shop: every shop found, its window in the disc's words | yes | yes | yes | yes |
-| Save and load from the pause menu | screens only | yes | yes | yes |
+| Save from the pause menu, continue from the title; a USA card on this disc and this disc's card on USA | yes | yes | yes | yes |
 | Level-up and victory windows | yes | yes | yes | yes |
 | Status, magic, equipment, options and load pages | yes | yes | yes | yes |
 | Fishing, slot machine, Baka Fighter, Muscle Dome, dance: menus, rules, HUD | yes | yes | yes | yes |
@@ -306,9 +306,15 @@ A string from the disc is held as one character per font byte, so an accent cell
 - **Columns** a translated word would run into sit at the build's own offsets: the Options values, the status pager's right triangle, the shop's detail rows, the minigames' HUDs and menus. The engine reads each off the `li` or `addiu` that sets it in the disc's code (`string_refs::addiu_constant` in `overlay-images`) and keeps the NTSC-U value where the instruction is not found.
 - **The Italian status page** stands its six stats in one column and its seven equipment rows in another beside them, from `0x62` right of the window's pen (Italian `0x801D47E4..0x801D4DEC`), where the other builds have a two-column grid for each. `MenuPoolLabels::status_stacked` tells the two apart by that offset.
 
+## Memory-card saves
+
+A European save differs from a USA one in two places: the file name (`BESCES-0194x`) and the play clock, which counts fifty a second. The title text, the icon and every other field are the same ([file names by release](../subsystems/save-screen.md#file-names-by-release)). The engine writes a save as the disc in use would. It lists the saves of every release on every disc, where a console lists only its own and one other.
+
+`crates/engine-shell/tests/pal_saves_disc.rs` saves through the pause menu, continues from the title in a new session and compares the scene, the party's records and names, gold, items and story flags. It does so on the disc itself, from a USA card on the PAL disc, and from the PAL disc's card on USA, and saves over the file at the end of each. Set `LEGAIA_PAL_DISC_BIN` to one of the four images.
+
 ## Open work
 
-- **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop, save or later scene was recorded on any disc.
+- **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop, save or later scene was recorded on any disc; the save block is read from the disassembly.
 - **The AP gauge's fill** on a PAL disc scales to the shorter trough by the NTSC-U insets, on the status screen and the battle plate alike; the PAL fill routine is not traced.
 - **The x-tab's typing pace.** The pen escape (above) types as two units of the typewriter; the PAL glyph count's rule for it is not traced. Its drawn place is not compared with a retail recording.
 - **Battle chrome.** Only the Spanish battle was set beside a retail one. The Italian round prompt's second chip reads `Esegui` because the disc does: the Italian executable's chip pool holds `Auto`, `Comando`, `Tutti`, `PM`, `Attacca`, `Oggetto`, `Esegui`, `Inizia` in the slots where the NTSC-U one holds `Auto`, `Command`, `All`, `MP`, `Attack`, `Item`, `Run`, `Begin`, and its options screen renders the Field Move `Run` as `Esegui` too; the escape the confirm names is the battle overlay's `Fuggi`, as the Spanish one's is `Escapar`.

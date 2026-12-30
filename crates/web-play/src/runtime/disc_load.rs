@@ -115,6 +115,7 @@ impl LegaiaRuntime {
         // desktop engine's disc layer reads it.
         self.disc_version = psx_iso::iso9660::read_file_in_source(image, "SYSTEM.CNF")
             .and_then(|cnf| legaia_prot::DiscVersion::from_system_cnf(&cnf));
+        self.name_cards_for_disc();
         // The PAL speed option reaches the clock once the disc says PAL.
         self.apply_pal_clock();
         let scus = legaia_web_minigames::disc_files::executable(image);

@@ -484,6 +484,10 @@ pub struct MountedCard {
     /// mounted from bytes (an upload, a fixture) has none and its host
     /// exports it instead.
     pub path: Option<std::path::PathBuf>,
+    /// The file names of the disc that plays with this card
+    /// ([`Self::name_for`]): which saves it lists first, and which it marks
+    /// "Old Filename".
+    pub naming: card::SaveNaming,
 }
 
 impl MountedCard {
@@ -501,7 +505,13 @@ impl MountedCard {
             view,
             dirty: false,
             path: None,
+            naming: card::SaveNaming::USA,
         })
+    }
+
+    /// Read the card the way the release with product code `serial` does.
+    pub fn name_for(&mut self, serial: &str) {
+        self.naming = card::SaveNaming::for_serial(serial);
     }
 
     /// Mount the container at `path`, labelled with its file name.
@@ -598,7 +608,9 @@ impl MountedCard {
     pub fn save_at(&self, cell: u8) -> Option<(crate::SaveFile, crate::SaveResume)> {
         let block = cell.checked_add(1)?;
         let sc = self.sc_block(block)?;
-        let sf = crate::SaveFile::from_retail_sc_block(sc, card::RETAIL_SC_PARTY_RECORDS).ok()?;
+        let hz = card::save_clock_hz(self.file_name(block));
+        let sf =
+            crate::SaveFile::from_retail_sc_block_at(sc, card::RETAIL_SC_PARTY_RECORDS, hz).ok()?;
         if sf.party.members.is_empty() {
             return None;
         }
@@ -611,7 +623,38 @@ impl MountedCard {
         if !self.block_is_save_start(block) {
             return None;
         }
-        card::legaia_save_number(self.dir_frame(block)?.get(0x0A..)?)
+        card::legaia_save_number(self.file_name(block))
+    }
+
+    /// The filename bytes in `block`'s directory frame, empty when the
+    /// container has none.
+    pub fn file_name(&self, block: u8) -> &[u8] {
+        self.dir_frame(block)
+            .and_then(|f| f.get(0x0A..))
+            .unwrap_or(&[])
+    }
+
+    /// Give the file opening at `block` the name `name`, as retail does when
+    /// it saves over a file with the old prefix (it erases that one and
+    /// creates the new). `false`, and no change, when another file on the
+    /// card has the name already or the block opens no save.
+    pub fn rename_save(&mut self, block: u8, name: &str) -> bool {
+        let taken = (1..=card::DIR_FRAMES as u8)
+            .filter(|&b| b != block && self.block_is_save_start(b))
+            .any(|b| {
+                self.file_name(b)
+                    .strip_prefix(name.as_bytes())
+                    .is_some_and(|rest| rest.first() == Some(&0))
+            });
+        if taken || !self.block_is_save_start(block) {
+            return false;
+        }
+        let Some(frame) = self.view.dir_frame_mut(&mut self.bytes, block) else {
+            return false;
+        };
+        card::rename_dir_frame(frame, name);
+        self.dirty = true;
+        true
     }
 
     /// The block holding save number `n`, by filename.
@@ -621,11 +664,18 @@ impl MountedCard {
     /// (`FUN_801E1208`) stamps the slot the name's two digits name, and the
     /// load opens the file by that name. A card that saved out of order -
     /// any real one - holds `-03` in block 2. When two files name the same
-    /// number the later block wins, as the walk's later stamp does.
+    /// number the later block wins, as the walk's later stamp does - among
+    /// the files this disc's own walk takes ([`card::SaveNaming::lists`]); a
+    /// file of another region answers only when none of those has the number.
     pub fn block_of_save_number(&self, n: usize) -> Option<u8> {
-        (1..=card::DIR_FRAMES as u8)
-            .rev()
-            .find(|&b| self.save_number_of_block(b) == Some(n))
+        let filed = || {
+            (1..=card::DIR_FRAMES as u8)
+                .rev()
+                .filter(|&b| self.save_number_of_block(b) == Some(n))
+        };
+        filed()
+            .find(|&b| self.naming.lists(self.file_name(b)))
+            .or_else(|| filed().next())
     }
 
     /// The save filed under number `n` ([`Self::block_of_save_number`]), read

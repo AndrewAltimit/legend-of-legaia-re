@@ -41,7 +41,7 @@
       <tr><td>PAL spoils and unboosted monsters</td><td>by the disc's build</td><td>same</td><td>same</td><td>same</td></tr>
       <tr><td>Name entry: the disc's letter grid and labels</td><td>by the same code</td><td>yes, against a retail recording</td><td>by the same code</td><td>yes, against a retail recording</td></tr>
       <tr><td>Shop: every shop found, its window in the disc's words</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Save and load from the pause menu</td><td>screens only</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Save from the pause menu, continue from the title; a USA card on this disc and this disc's card on USA</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Level-up and victory windows</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Status, magic, equipment, options and load pages</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Fishing, slot machine, Baka Fighter, Muscle Dome, dance: menus, rules, HUD</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
@@ -270,12 +270,17 @@
   </ul>
 </section>
 
+<section class="doc-section" id="memory-card-saves" data-doc="memory-card-saves">
+  <h2>Memory-card saves</h2>
+  <p>A European save differs from a USA one in two places: the file name (<code>BESCES-0194x</code>) and the play clock, which counts fifty a second. The title text, the icon and every other field are the same (<a href="../subsystems/save-screen-internals.html#file-names-by-release">file names by release</a>).</p>
+  <p>The engine writes a save as the disc in use would. It lists the saves of every release on every disc, where a console lists only its own and one other. A USA save therefore continues on a European disc, and the reverse.</p>
+</section>
+
 <section class="doc-section" id="what-remains" data-doc="open-work">
   <h2>Open work</h2>
   <ul class="bullets">
-    <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop, save or later scene was recorded on any disc.</li>
+    <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop, save or later scene was recorded on any disc; the save block is read from the disassembly.</li>
     <li><strong>The AP gauge's fill</strong> on a PAL disc scales to the shorter trough; the PAL fill routine is not traced.</li>
-    <li><strong>50 Hz.</strong> The escape timer keeps its USA limits under the PAL clock.</li>
     <li><strong>The x-tab's typing pace.</strong> The pen escape types as two units of the typewriter, and its place is not compared with a retail recording.</li>
     <li><strong>Battle frames and labels.</strong> Only the Spanish battle was compared with a retail one. The Italian round prompt's <code>Esegui</code> is the disc's own word for the USA <code>Run</code> chip (its options screen calls the Field Move <code>Run</code> that too).</li>
     <li><strong>RAM addresses.</strong> A reader that recognises a routine by the address of a RAM cell does not match on a PAL disc.</li>

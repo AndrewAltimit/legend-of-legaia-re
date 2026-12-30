@@ -86,6 +86,15 @@ pub fn card_save_index(card: &MountedCard, block: u8) -> u32 {
         .unwrap_or(preferred)
 }
 
+/// Have `card` use the file names of the disc `index` reads: a European disc
+/// files its saves under its own product code. Every host calls it when it
+/// mounts a card, so the save screens list the disc's own saves first.
+pub fn name_card_for_disc(card: &mut MountedCard, index: &legaia_engine_scene::scene::ProtIndex) {
+    if let Some(version) = index.disc_version() {
+        card.name_for(&version.serial());
+    }
+}
+
 /// The memory-card portrait for save number `slot`, read off the disc's
 /// portrait sheet (`legaia_ui_formats::save_icon`, PROT 899).
 ///
@@ -202,12 +211,31 @@ fn write_save_into_block(
     index: Option<&legaia_engine_scene::scene::ProtIndex>,
 ) -> Result<CardWrite, String> {
     let icon = index.and_then(|i| retail_block_icon(i, save_slot));
+    if let Some(index) = index {
+        name_card_for_disc(card, index);
+    }
+    // The file carries the playing disc's own name: a new file is created
+    // under it, and a file of another release is renamed, as retail erases
+    // an old-prefix file and creates its own.
+    let name = card.naming.filename(save_slot);
+    if card.block_is_save_start(block)
+        && !card
+            .file_name(block)
+            .starts_with(card.naming.own.as_bytes())
+    {
+        card.rename_save(block, &name);
+    }
+    let hz = card::save_clock_hz(if card.block_is_save_start(block) {
+        card.file_name(block)
+    } else {
+        name.as_bytes()
+    });
     let view = card.view;
     let was_active = view.block_is_save_start(&card.bytes, block);
     let sc = view
         .sc_block_mut(&mut card.bytes, block)
         .ok_or_else(|| format!("card has no block {block}"))?;
-    sf.write_into_retail_sc_block(sc)
+    sf.write_into_retail_sc_block_at(sc, hz)
         .map_err(|e| format!("save: {e}"))?;
     let ext_written = sf
         .write_engine_ext_into_retail_sc_block(sc)
@@ -228,15 +256,11 @@ fn write_save_into_block(
     if let Some(template) = index.and_then(retail_block_title_template) {
         card::write_retail_block_title(sc, &template).map_err(|e| format!("save: {e}"))?;
     }
-    card::write_retail_block_identity(sc, save_slot, icon.as_ref())
+    card::write_retail_block_identity(sc, save_slot, hz, icon.as_ref())
         .map_err(|e| format!("save: {e}"))?;
     if !was_active {
-        view.claim_block(
-            &mut card.bytes,
-            block,
-            &card::legaia_save_filename(save_slot),
-        )
-        .map_err(|e| format!("{e}"))?;
+        view.claim_block(&mut card.bytes, block, &name)
+            .map_err(|e| format!("{e}"))?;
     }
     card.dirty = true;
     // An ironman run keeps one save: every other save of the run goes.
@@ -445,7 +469,7 @@ mod tests {
         for _ in 0..2 {
             let w = write_save_into_card(&mut card, 2, &a_save(), &resume, None).unwrap();
             let sc = view.sc_block_mut(&mut card.bytes, 2).unwrap();
-            card::write_retail_block_identity(sc, w.save_slot, Some(&icon)).unwrap();
+            card::write_retail_block_identity(sc, w.save_slot, 60, Some(&icon)).unwrap();
             assert!(
                 card::sc_block_checksum_valid(view.sc_block(&card.bytes, 2).unwrap()),
                 "a block written with its identity must verify on load"

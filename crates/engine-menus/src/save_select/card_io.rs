@@ -473,7 +473,16 @@ pub fn snapshot_for_save(
 /// no summary at all (flag and count both zero - a save an older engine
 /// build wrote) gets one derived from its own fields first, the way retail's
 /// composer derives it, rather than printing an empty panel.
-pub fn apply_retail_summary(snap: &mut SlotSnapshot, sc_block: &[u8], dir_name: &[u8]) {
+///
+/// `naming` is the playing disc's ([`legaia_save::emu::MountedCard::naming`]):
+/// it decides the "Old Filename" caption. The clock's rate comes from the
+/// file's own name.
+pub fn apply_retail_summary(
+    snap: &mut SlotSnapshot,
+    sc_block: &[u8],
+    dir_name: &[u8],
+    naming: legaia_save::card::SaveNaming,
+) {
     let derived;
     let mut block = sc_block;
     if let Some(s) = legaia_save::card::read_retail_save_summary(sc_block)
@@ -492,7 +501,7 @@ pub fn apply_retail_summary(snap: &mut SlotSnapshot, sc_block: &[u8], dir_name: 
     let text = |b: &[u8]| -> String { b.iter().map(|&c| c as char).collect() };
     snap.location = text(&sum.location);
     snap.location_valid = sum.location_valid;
-    snap.play_time_seconds = sum.clock_frames / legaia_save::card::RETAIL_PLAY_COUNTER_HZ;
+    snap.play_time_seconds = sum.clock_frames / legaia_save::card::save_clock_hz(dir_name);
     snap.members = sum
         .members
         .iter()
@@ -504,8 +513,7 @@ pub fn apply_retail_summary(snap: &mut SlotSnapshot, sc_block: &[u8], dir_name: 
             mp: m.mp,
         })
         .collect();
-    snap.old_filename =
-        dir_name.starts_with(legaia_save::card::LEGAIA_SAVE_FILENAME_PREFIX_JP.as_bytes());
+    snap.old_filename = dir_name.starts_with(naming.old.as_bytes());
 }
 
 /// A mounted card's fifteen grid cells as the 5x3 preview grid reads them -
@@ -553,11 +561,7 @@ pub fn card_block_snapshots(card: &legaia_save::emu::MountedCard) -> Vec<SlotSna
                     ..snapshot_for_save(cell, &sf, &resume)
                 };
                 if let Some(sc) = sc {
-                    let name = card
-                        .dir_frame(block)
-                        .and_then(|f| f.get(0x0A..))
-                        .unwrap_or(&[]);
-                    apply_retail_summary(&mut snap, sc, name);
+                    apply_retail_summary(&mut snap, sc, card.file_name(block), card.naming);
                 }
                 snap
             }

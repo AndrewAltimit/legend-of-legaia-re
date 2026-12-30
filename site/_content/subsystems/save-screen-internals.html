@@ -176,6 +176,9 @@ li   s0, 0x2            ; else force status 2</code></pre>
     </tbody>
   </table>
   <p>The sixteenth character is a hyphen (not <code>PRO_</code>), and the two save-number digits follow it.</p>
+  <h4 id="file-names-by-release">File names by release</h4>
+  <p>The European discs run the same walk over prefixes of their own: French <code>BESCES-01944PRO-</code>, German <code>BESCES-01945PRO-</code>, Italian <code>BESCES-01946PRO-</code> and Spanish <code>BESCES-01947PRO-</code>. The second prefix is the French one on all four, so a console lists no save of another continent, and the French disc captions every save of its own "Old Filename". The title text and the rest of the block are the same on every release, apart from the play clock, which counts fifty a second in a European save.</p>
+  <p>The port writes the name and clock of the disc in use. It lists the saves of every release on every disc, so a USA card continues on a European disc and the reverse; saving over such a file gives it the name of the disc in use.</p>
   <h4 id="the-classification-order-is-what-keeps-a-foreign-save-from-reading-as-free">Classification order</h4>
   <ol class="seq">
     <li>Clear both per-slot arrays. Class <code>0</code> means "occupied by something unreadable".</li>

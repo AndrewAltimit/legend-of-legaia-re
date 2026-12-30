@@ -377,7 +377,12 @@ fn the_info_panel_draws_what_retail_draws() {
         block[0x200..0x300].copy_from_slice(&sum);
         let mut snap = SlotSnapshot::empty(slot as u8);
         snap.present = true;
-        apply_retail_summary(&mut snap, &block, file.as_bytes());
+        apply_retail_summary(
+            &mut snap,
+            &block,
+            file.as_bytes(),
+            legaia_save::card::SaveNaming::USA,
+        );
         let members = snap.panel_members();
         let views: Vec<SlotInfoMember<'_>> = members
             .iter()

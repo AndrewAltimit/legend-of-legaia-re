@@ -41,7 +41,7 @@ pub(crate) fn open_port_one_card(
     let path = save_dir.join(PORT_ONE_CARD_FILE);
     if path.is_file() {
         match MountedCard::open(&path) {
-            Ok(card) => return card,
+            Ok(card) => return named_for(card, index),
             Err(e) => log::warn!(
                 "save rack: port-1 card {} does not mount ({e:#}); using a blank card",
                 path.display()
@@ -53,7 +53,7 @@ pub(crate) fn open_port_one_card(
         // cannot be moved does the blank card stay pathless - nothing this
         // session saves can clobber it, and a Save into it reports the write
         // failure (`write_save_commit`) instead of a save that vanishes.
-        return match set_aside_unmountable_card(&path) {
+        let blank = match set_aside_unmountable_card(&path) {
             Some(kept) => {
                 log::warn!(
                     "save rack: the unreadable card is kept as {}; saving to a fresh {}",
@@ -64,8 +64,9 @@ pub(crate) fn open_port_one_card(
             }
             None => blank_card(None),
         };
+        return named_for(blank, index);
     }
-    let mut card = blank_card(Some(path));
+    let mut card = named_for(blank_card(Some(path)), index);
     let imported = import_legacy_slots(save_dir, &mut card, index);
     if imported > 0 {
         match std::fs::create_dir_all(save_dir)
@@ -155,8 +156,23 @@ pub(crate) fn import_legacy_slots(
 /// takes the port - a file that does not mount never replaces the card
 /// there - and the card keeps the dropped file as its path, so a Save into
 /// port 2 writes back into it, as a `--card` mount does.
-pub(crate) fn mount_dropped_card(path: &Path) -> Result<MountedCard, String> {
-    MountedCard::open(path).map_err(|e| format!("{e:#}"))
+pub(crate) fn mount_dropped_card(
+    path: &Path,
+    index: Option<&legaia_engine_scene::scene::ProtIndex>,
+) -> Result<MountedCard, String> {
+    let card = MountedCard::open(path).map_err(|e| format!("{e:#}"))?;
+    Ok(named_for(card, index))
+}
+
+/// `card` with the file names of the disc `index` reads.
+pub(crate) fn named_for(
+    mut card: MountedCard,
+    index: Option<&legaia_engine_scene::scene::ProtIndex>,
+) -> MountedCard {
+    if let Some(index) = index {
+        legaia_engine_menu_runtime::card_write::name_card_for_disc(&mut card, index);
+    }
+    card
 }
 
 impl PlayWindowApp {
@@ -403,7 +419,7 @@ impl PlayWindowApp {
         if self.card.as_ref().and_then(|c| c.path.as_deref()) == Some(path) {
             return format!("{name} is in port 2 already.");
         }
-        match mount_dropped_card(path) {
+        match mount_dropped_card(path, Some(&self.session.host.index)) {
             Ok(card) => {
                 log::info!("play-window: {} mounted in card port 1", path.display());
                 self.port1_card = Some(card);
@@ -425,7 +441,7 @@ impl PlayWindowApp {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        match mount_dropped_card(path) {
+        match mount_dropped_card(path, Some(&self.session.host.index)) {
             Ok(card) => {
                 log::info!("play-window: {} mounted in card port 2", path.display());
                 self.card = Some(card);
@@ -1291,11 +1307,11 @@ mod mounted_card_tests {
         let dir = tempfile::tempdir().unwrap();
         let card = dir.path().join("dropped.mcr");
         std::fs::write(&card, legaia_save::card::formatted_card_image()).unwrap();
-        let mounted = super::mount_dropped_card(&card).expect("a formatted card mounts");
+        let mounted = super::mount_dropped_card(&card, None).expect("a formatted card mounts");
         assert_eq!(mounted.path.as_deref(), Some(card.as_path()));
         let junk = dir.path().join("notes.txt");
         std::fs::write(&junk, b"not a memory card").unwrap();
-        assert!(super::mount_dropped_card(&junk).is_err());
+        assert!(super::mount_dropped_card(&junk, None).is_err());
     }
 
     #[test]

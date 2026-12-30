@@ -58,7 +58,7 @@ fn a_lifted_save_rewrites_into_a_free_block_as_retail_wrote_it() {
             let out = view.sc_block_mut(&mut blank, block).unwrap();
             sf.write_into_retail_sc_block(out).unwrap();
             resume.write_into_retail_sc_block(out).unwrap();
-            card::write_retail_block_identity(out, u32::from(sc[0x22A]), None).unwrap();
+            card::write_retail_block_identity(out, u32::from(sc[0x22A]), 60, None).unwrap();
             let window = card::RETAIL_LIVE_WINDOW_OFFSET..card::RETAIL_LIVE_STATE_SIZE;
             let stray: Vec<usize> = window.filter(|&i| sc[i] != out[i]).collect();
             assert!(

@@ -810,7 +810,8 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     let font = attach_menu_font_cells(&session, font, &menu_glyph_tim_bytes);
     let save_menu_atlas_data = build_save_menu_atlas(&session, &menu_glyph_tim_bytes);
     let menu_window_table = read_menu_window_table(&mut session);
-    let mounted_card = mount_card(card);
+    let mounted_card =
+        mount_card(card).map(|c| super::save_rack_disk::named_for(c, Some(&session.host.index)));
     let port1_card = Some(open_port_one_card(save_dir, Some(&session.host.index)));
     let initial_boot_ui = initial_boot_ui(
         boot_ui,

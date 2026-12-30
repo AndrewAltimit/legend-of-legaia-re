@@ -336,7 +336,7 @@ fn write_retail_item_window_keeps_holes_and_slot_order() {
 #[test]
 fn save_icon_block_identity_stamps_the_full_header() {
     let mut block = vec![0u8; BLOCK_SIZE];
-    write_retail_block_identity(&mut block, 0, None).unwrap();
+    write_retail_block_identity(&mut block, 0, 60, None).unwrap();
     // All four bytes, not just the magic - `+2` is the icon-frame
     // descriptor and `+3` the block count.
     assert_eq!(&block[..4], &SAVE_BLOCK_HEADER);
@@ -349,7 +349,7 @@ fn save_icon_block_identity_writes_all_three_frames_and_the_palette() {
         clut: [0xA5; RETAIL_ICON_CLUT_BYTES],
         pixels: [0x3C; RETAIL_ICON_FRAME_BYTES],
     };
-    write_retail_block_identity(&mut block, 0, Some(&icon)).unwrap();
+    write_retail_block_identity(&mut block, 0, 60, Some(&icon)).unwrap();
     assert_eq!(
         &block[RETAIL_ICON_CLUT_OFFSET..RETAIL_ICON_CLUT_OFFSET + RETAIL_ICON_CLUT_BYTES],
         &icon.clut
@@ -382,7 +382,7 @@ fn save_icon_identity_patches_digits_only_into_a_real_title() {
     // A block with no title: the digits must not be stamped into
     // emptiness, or the BIOS shows a name that is two numerals.
     let mut empty = vec![0u8; BLOCK_SIZE];
-    write_retail_block_identity(&mut empty, 4, None).unwrap();
+    write_retail_block_identity(&mut empty, 4, 60, None).unwrap();
     assert!(
         empty[RETAIL_TITLE_OFFSET..RETAIL_ICON_CLUT_OFFSET]
             .iter()
@@ -392,7 +392,7 @@ fn save_icon_identity_patches_digits_only_into_a_real_title() {
     // A block that already carries a title gets its two digits updated.
     let mut titled = vec![0u8; BLOCK_SIZE];
     titled[RETAIL_TITLE_OFFSET..RETAIL_ICON_CLUT_OFFSET].fill(0x20);
-    write_retail_block_identity(&mut titled, 4, None).unwrap();
+    write_retail_block_identity(&mut titled, 4, 60, None).unwrap();
     let title = &titled[RETAIL_TITLE_OFFSET..RETAIL_ICON_CLUT_OFFSET];
     assert_eq!(title[RETAIL_TITLE_DIGIT_OFFSETS[0]], 0x4F);
     assert_eq!(
@@ -418,11 +418,11 @@ fn save_icon_identity_patches_digits_only_into_a_real_title() {
 #[test]
 fn save_icon_identity_stamps_the_play_time_and_summary_slot() {
     assert_eq!(
-        save_title_time_digits(5_995_583).map(|d| d - SAVE_TITLE_DIGIT_BASE),
+        save_title_time_digits(5_995_583, 60).map(|d| d - SAVE_TITLE_DIGIT_BASE),
         [2, 7, 4, 5]
     );
     assert_eq!(
-        save_title_time_digits(u32::MAX).map(|d| d - SAVE_TITLE_DIGIT_BASE),
+        save_title_time_digits(u32::MAX, 60).map(|d| d - SAVE_TITLE_DIGIT_BASE),
         [9, 9, 5, 9],
         "clamped at 99:59"
     );
@@ -431,7 +431,7 @@ fn save_icon_identity_stamps_the_play_time_and_summary_slot() {
     b[RETAIL_PLAY_COUNTER_OFFSET..RETAIL_PLAY_COUNTER_OFFSET + 4]
         .copy_from_slice(&6_090_083u32.to_le_bytes());
     write_retail_block_title(&mut b, &template).unwrap();
-    write_retail_block_identity(&mut b, 6, None).unwrap();
+    write_retail_block_identity(&mut b, 6, 60, None).unwrap();
     let title = &b[RETAIL_TITLE_OFFSET..];
     let digits: Vec<u8> = RETAIL_TITLE_DIGIT_OFFSETS
         .iter()
@@ -463,7 +463,7 @@ fn save_icon_filename_uses_a_hyphen_and_the_slot_suffix() {
 #[test]
 fn save_icon_block_identity_rejects_a_short_block() {
     let mut short = vec![0u8; 0x40];
-    assert!(write_retail_block_identity(&mut short, 0, None).is_err());
+    assert!(write_retail_block_identity(&mut short, 0, 60, None).is_err());
 }
 
 #[test]
@@ -643,4 +643,41 @@ fn a_field_edit_invalidates_the_checksum_until_it_is_restamped() {
     // And the values survive the restamp.
     assert_eq!(read_retail_gold(&block), Some(12_345));
     assert_eq!(read_retail_coins(&block), Some(777));
+}
+
+/// Each release writes its own prefix and lists one other, the French one on
+/// every European disc; the number is read off any of them.
+#[test]
+fn a_release_names_and_lists_its_own_files() {
+    let german = SaveNaming::for_serial("SCES-01945");
+    assert_eq!(german.filename(4), "BESCES-01945PRO-04");
+    assert!(german.lists(b"BESCES-01945PRO-04") && german.lists(b"BESCES-01944PRO-04"));
+    assert!(!german.lists(b"BESCES-01946PRO-04") && !german.lists(b"BASCUS-94254PRO-04"));
+    let french = SaveNaming::for_serial("SCES-01944");
+    assert_eq!(french.own, french.old);
+    assert_eq!(SaveNaming::for_serial("SCUS-94254"), SaveNaming::USA);
+    assert_eq!(legaia_save_filename(4), SaveNaming::USA.filename(4));
+
+    for name in [
+        "BASCUS-94254PRO-07",
+        "BISCPS-10059PRO-07",
+        "BESCES-01944PRO-07",
+        "BESCES-01947PRO-07",
+    ] {
+        assert_eq!(legaia_save_number(name.as_bytes()), Some(7), "{name}");
+        assert!(names_a_legaia_save(name));
+    }
+    assert_eq!(legaia_save_number(b"BASCUS-94254PRO_07"), None);
+    assert_eq!(legaia_save_number(b"BASLUS-00000ABCD07"), None);
+}
+
+/// The same hour is fewer vsyncs in a European file.
+#[test]
+fn a_european_file_counts_fifty_vsyncs_a_second() {
+    assert_eq!(save_clock_hz(b"BESCES-01946PRO-00"), 50);
+    assert_eq!(save_clock_hz(b"BASCUS-94254PRO-00"), 60);
+    let digits = |t, hz| save_title_time_digits(t, hz).map(|d| d - SAVE_TITLE_DIGIT_BASE);
+    let at = 3600 + 23 * 60;
+    assert_eq!(digits(at * 50, 50), [0, 1, 2, 3]);
+    assert_eq!(digits(at * 60, 60), [0, 1, 2, 3]);
 }
