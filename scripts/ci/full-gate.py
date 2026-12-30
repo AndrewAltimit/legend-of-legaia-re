@@ -1877,7 +1877,9 @@ def selftest() -> int:
         # The ladder's budget: one at a time here, niced, and beside a full main budget.
         # `wide` holds the whole of that one until a ladder gate has run.
         lad, ran = Path(td) / "lad", Path(td) / "ran"
-        ladder = f'test "$(nice)" = 10; test ! -e {lad}; touch {lad} {ran}; sleep 0.3; rm {lad}'
+        # Ten above this run's own, which may have been started niced.
+        niced = min(19, os.nice(0) + 10)
+        ladder = f'test "$(nice)" = {niced}; test ! -e {lad}; touch {lad} {ran}; sleep 0.3; rm {lad}'
         p.add(Gate("wide", "g", f"for i in $(seq 100); do test -e {ran} && exit 0; sleep 0.1; done; exit 1", cpu=2))
         p.add(Gate("rung-a", "g", ladder, pool=LADDER))
         p.add(Gate("rung-b", "g", ladder, pool=LADDER))
