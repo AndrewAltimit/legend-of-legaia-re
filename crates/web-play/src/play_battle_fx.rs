@@ -932,6 +932,7 @@ impl LegaiaRuntime {
                 bake_mesh(target, &model, &n.mesh);
             }
         }
+        lists.recycle();
         self.battle_fx = frame;
     }
 
@@ -1118,6 +1119,7 @@ impl LegaiaRuntime {
                 bake_mesh(target, &bake, &n.mesh);
             }
         }
+        lists.recycle();
         self.battle_fx = frame;
     }
 

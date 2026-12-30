@@ -1899,6 +1899,7 @@ impl PlayWindowApp {
                 }
             })
             .collect();
+        lists.recycle();
         (
             effect_model_draws,
             part_draws,

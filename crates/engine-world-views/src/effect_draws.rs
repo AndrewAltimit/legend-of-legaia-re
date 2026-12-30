@@ -992,6 +992,16 @@ pub struct FxModelDraws {
     pub field_parts: Vec<FxPartModel>,
 }
 
+impl FxModelDraws {
+    /// Done with these: the node sheets' storage goes to the next frame's
+    /// ([`legaia_engine_effects::effect_sprite_arm::reuse_sheet`]).
+    pub fn recycle(self) {
+        for n in self.kind4 {
+            legaia_engine_effects::effect_sprite_arm::reuse_sheet(n.mesh);
+        }
+    }
+}
+
 /// One draw of the part dispatcher's walk ([`FxModelDraws::walked`]).
 #[derive(Debug, Clone, Copy)]
 pub enum FxWalkDraw<'a> {
