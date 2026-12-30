@@ -350,7 +350,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--log", type=Path, help="where the whole run's output goes")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="test threads at once (default: every core)")
-    ap.add_argument("--threads", type=int, default=8, help="the most one program gets (default: %(default)s)")
+    ap.add_argument("--threads", type=int, help="the most one program gets (default: half the jobs, at most 8)")
     ap.add_argument("--times", type=Path, help="keeps each program's wall clock, for the next run's order")
     ap.add_argument("--cargo", default=os.environ.get("CARGO", "cargo"), help=argparse.SUPPRESS)
     ap.add_argument("--self-test", action="store_true")
@@ -361,6 +361,9 @@ def main() -> int:
         return self_test()
     # A stopped run takes its programs with it, and the notes, which hold an environment.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
+    if a.threads is None:
+        # Two at least side by side: a program keeps its threads until its last test ends.
+        a.threads = max(1, min(8, -(-a.jobs // 2)))
     if not a.log or a.jobs < 1 or a.threads < 1:
         ap.error("--log is required, and --jobs and --threads are at least 1")
     return run(a, argv[cut + 1 :])

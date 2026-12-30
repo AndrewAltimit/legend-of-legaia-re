@@ -106,7 +106,7 @@ Run from the crate directory, as cargo does: tests read paths relative to it. `c
 `cargo test --workspace` runs its test programs one after another, and only the tests inside one program run in parallel. The workspace has about two hundred programs, so most of the cores wait for the slowest test of each. [`run-disc-tests.sh`](../../scripts/ci/run-disc-tests.sh) runs the programs side by side through [`run-test-programs.py`](../../scripts/ci/run-test-programs.py):
 
 - Cargo builds everything and hands each program over through its `runner` setting, with the arguments, the environment and the working directory it would have used. Cargo runs the doc tests itself, at the same time.
-- `LEGAIA_DISC_TEST_JOBS` is the number of test threads over all programs (default `RUST_TEST_THREADS`, else every core). A program gets up to eight.
+- `LEGAIA_DISC_TEST_JOBS` is the number of test threads over all programs (default `RUST_TEST_THREADS`, else every core). A program gets at most half of them and at most eight, so that at least two run at once: a program keeps its threads until its last test ends.
 - The longest program starts first, by the times of the last run, which are kept beside the log in `disc-test-times.json`. Without that file, the largest starts first.
 - The log is in cargo's order, each program's output under its `Running` line, so the skip count and the full gate read it as before.
 - The run fails if a program exits with an error, dies on a signal, does not start, or exits without a `test result:` line. It also fails if cargo names a program that it did not hand over.
