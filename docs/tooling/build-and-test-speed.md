@@ -98,12 +98,22 @@ libtest's per-test timing works on a stable compiler when the flag is passed to 
 ```bash
 cargo test -p legaia-patcher --profile release-test --test integration --no-run
 cd crates/patcher
-RUSTC_BOOTSTRAP=1 ../../target/release-test/deps/integration-<hash> -Zunstable-options --report-time
+RUSTC_BOOTSTRAP=1 <the program cargo named> -Zunstable-options --report-time
 ```
 
-Run from the crate directory, as cargo does: tests read paths relative to it.
+Run from the crate directory, as cargo does: tests read paths relative to it. `cargo test --no-run` prints each program's path on its `Executable` line.
 
-The suite's wall clock is set by the slowest binary, since cargo runs binaries one at a time and tests within one in parallel. With a disc and the extracted tree, that is `engine-shell`'s `integration`, whose length is part C of the [full-game ladder](full-game-ladder/running.md#what-the-time-goes-to). Without the ladder it is one test, the retail comparison corpus, which takes its threads from `LEGAIA_RC_JOBS`. After the ladder, `retail-exec`'s `integration` is the most CPU: it steps retail's own code through an interpreter.
+`cargo test --workspace` runs its test programs one after another, and only the tests inside one program run in parallel. The workspace has about two hundred programs, so most of the cores wait for the slowest test of each. [`run-disc-tests.sh`](../../scripts/ci/run-disc-tests.sh) runs the programs side by side through [`run-test-programs.py`](../../scripts/ci/run-test-programs.py):
+
+- Cargo builds everything and hands each program over through its `runner` setting, with the arguments, the environment and the working directory it would have used. Cargo runs the doc tests itself, at the same time.
+- `LEGAIA_DISC_TEST_JOBS` is the number of test threads over all programs (default `RUST_TEST_THREADS`, else every core). A program gets up to eight.
+- The longest program starts first, by the times of the last run, which are kept beside the log in `disc-test-times.json`. Without that file, the largest starts first.
+- The log is in cargo's order, each program's output under its `Running` line, so the skip count and the full gate read it as before.
+- The run fails if a program exits with an error, dies on a signal, does not start, or exits without a `test result:` line. It also fails if cargo names a program that it did not hand over.
+
+With a disc and the extracted tree the longest program is `engine-shell`'s `integration`, whose length is part C of the [full-game ladder](full-game-ladder/running.md#what-the-time-goes-to). Without the ladder it is one test, the retail comparison corpus, which takes its threads from `LEGAIA_RC_JOBS`; those are not counted in the thread budget. `retail-exec`'s `integration` runs retail's own code through an interpreter. Its run loop looks for a hook only at addresses where one was set, because that lookup runs once for every instruction.
+
+A test that reads an SPU's registers and envelopes over a long trace does not need the sound: `Spu::advance_silent` moves the voices on without mixing them, at a small part of the cost.
 
 libtest starts tests in alphabetical order, so a long test late in the alphabet runs on alone after the rest are done. A sweep over many scenes is better dealt over several tests, as `retail-exec`'s elevation sweep is, than left as one. Disc-gated tests that open a session read `PROT.DAT` out of the image each time, which is a real but small share next to those, and small enough that sharing one index across a test binary is not worth tests no longer starting from a fresh one.
 
@@ -183,7 +193,7 @@ The total time depends on two parts of about equal length. One is the set of gat
 
 ### What runs once
 
-- **The ladder** leaves the suite when `ladder-b` and `ladder-c` are both in the run. Cargo runs test binaries one at a time, so inside `tests-disc` part C held up every binary after it. The gate passes `run-disc-tests.sh` the module as `LEGAIA_DISC_TEST_SKIP`, and the two ladder gates run all of it between them. With either left out (`--only tests-disc`, `--skip ladder-c`) the suite keeps the whole module, and `--resume` reruns a suite whose left-out tests the new run does not hold. No workflow sets the variable, and `--selftest` fails if one does.
+- **The ladder** leaves the suite when `ladder-b` and `ladder-c` are both in the run. Inside `tests-disc` part C would run alone after every other test is done. The gate passes `run-disc-tests.sh` the module as `LEGAIA_DISC_TEST_SKIP`, and the two ladder gates run all of it between them. With either left out (`--only tests-disc`, `--skip ladder-c`) the suite keeps the whole module, and `--resume` reruns a suite whose left-out tests the new run does not hold. No workflow sets the variable, and `--selftest` fails if one does.
 - **The ladder's binary** is shared by every run, which also skips cargo's lock.
 - **`wasm-build`** is answered by a freshness stamp that vouches for a shipped-profile bundle from this tree. The site's pages are generated again either way.
 - **The engine** is read through `LEGAIA_ENGINE_BIN`, so the suite's relink of `target/release-test/legaia-engine` with other features cannot pull the binary out from under the drivers.
@@ -196,7 +206,7 @@ On a machine that does not allow `perf` (`kernel.perf_event_paranoid` above 2, n
 
 ```bash
 gcc -O2 -shared -fPIC -o /tmp/sampler.so scripts/profile/sampler.c
-cp target/release-test/deps/integration-<hash> /tmp/bin   # a later build relinks it in place
+cp <the program cargo named> /tmp/bin   # a later build relinks it in place
 (cd crates/engine-shell && LD_PRELOAD=/tmp/sampler.so PROF_OUT=/tmp/run /tmp/bin full_game_ladder::continuous:: --test-threads 1)
 scripts/profile/report.py /tmp/bin /tmp/run.<pid> --under 'plan_search$'
 ```

@@ -102,10 +102,10 @@ scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
 
 <section class="doc-section" id="test-run" data-doc="where-a-test-run-goes,page-faults">
   <h2>Where a test run's time goes</h2>
-  <p>The suite&rsquo;s wall clock is set by the slowest test binary, since cargo runs binaries one at a time and the tests within one in parallel.</p>
+  <p><code>cargo test --workspace</code> runs its test programs one after another, and only the tests inside one program run in parallel. <code>run-disc-tests.sh</code> has cargo build the programs and then runs them side by side within a thread budget (<code>LEGAIA_DISC_TEST_JOBS</code>), the longest first. The run fails if a program crashes, does not start or ends without a result line.</p>
   <ul class="bullets">
     <li><strong>Longest:</strong> with a disc, <code>engine-shell</code>&rsquo;s <code>integration</code>, whose length is part C of the <a href="full-game-ladder.html#what-the-time-goes-to">full-game ladder</a> (the single unbroken run of the whole game).</li>
-    <li><strong>Most CPU after the ladder:</strong> <code>retail-exec</code>&rsquo;s <code>integration</code>, which steps retail&rsquo;s own code through an interpreter.</li>
+    <li><strong>Most CPU after the ladder:</strong> <code>retail-exec</code>&rsquo;s <code>integration</code>, which runs retail&rsquo;s own code through an interpreter.</li>
   </ul>
   <p>To time individual tests, libtest&rsquo;s per-test timing works on a stable compiler when <code>RUSTC_BOOTSTRAP=1</code> and <code>-Zunstable-options --report-time</code> are passed to the built binary, run from the crate directory.</p>
   <h3 id="page-faults">Page faults</h3>

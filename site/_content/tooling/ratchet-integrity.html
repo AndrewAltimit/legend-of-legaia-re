@@ -75,6 +75,7 @@
   </aside>
   <h3 id="skips-when">When the tally runs</h3>
   <p>The suite runs through this script in a manually dispatched job (or one a <code>disc-test</code> label on a pull request starts) and on a nightly schedule, which skips a night when <code>main</code> has not moved since the last run that passed. The log holds output derived from the disc and stays on the runner.</p>
+  <p>The nightly job extracts the disc first, because about 1,500 tests read <code>extracted/</code> and a CI checkout has none. <code>scripts/ci/extract-for-tests.sh</code> keeps the extracted files in a cache folder on the runner, makes them again when the disc image or the extractor changes, and never uploads them. The tests that read the save library, the captures or the function dumps still skip there.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
