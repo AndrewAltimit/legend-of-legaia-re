@@ -661,7 +661,12 @@ impl SceneHost {
         let Some(loaded) = self.minigame_overlay_bytes(MinigameSubId::Dance) else {
             return false;
         };
-        self.enter_dance_in_mode(&loaded, mode)
+        self.world.hold_minigame_story_flags();
+        let entered = self.enter_dance_in_mode(&loaded, mode);
+        if !entered {
+            self.world.minigames.host_launch_flags.clear();
+        }
+        entered
     }
 
     /// The shared tail of every dance entry: the chart for `mode`, the

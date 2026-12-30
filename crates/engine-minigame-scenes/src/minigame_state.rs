@@ -299,6 +299,10 @@ pub struct MinigameState {
     /// from `0x80084548`). `World::minigame_return_warp` restores it into
     /// `World::active_scene_label` on exit. `None` while no warp is armed.
     pub scene_backup: Option<String>,
+    /// The minigame story flags as they stood before a host's own launch (a
+    /// key, a tools list), which has no scene script to spend them: given
+    /// back when the game is left. Empty in a session a door opened.
+    pub host_launch_flags: Vec<(u16, bool)>,
     /// Raised by `World::minigame_return_warp` when it closes a door-warp
     /// round trip (a [`Self::scene_backup`] was armed): retail's return warp
     /// `FUN_80026018` re-enters the departure scene through MAIN INIT, whose
@@ -516,6 +520,7 @@ impl MinigameState {
             casino_coins: 0,
             point_card: 0,
             scene_backup: None,
+            host_launch_flags: Vec::new(),
             entry_rerun_pending: false,
             winnings: 0,
             pending_warp: None,

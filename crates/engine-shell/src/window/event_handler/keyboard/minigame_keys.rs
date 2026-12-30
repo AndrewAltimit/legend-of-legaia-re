@@ -111,7 +111,7 @@ impl PlayWindowApp {
                 // (`dance_mode_from_flags`), with the warp's round trip and
                 // door XA prestage. The key used to build a Qualifier floor of its
                 // own and skip the warp.
-                self.session.host.world.request_minigame_warp(
+                self.session.host.world.request_host_minigame_warp(
                     legaia_engine_mode::minigame_entry::MinigameSubId::Dance.sub_id(),
                 );
                 log::info!(
@@ -226,7 +226,7 @@ impl PlayWindowApp {
     }
 
     /// `Ctrl+O`: toggle the casino slot-machine minigame. The launch is the
-    /// mode-24 door warp itself (`World::request_minigame_warp` with
+    /// mode-24 door warp itself (`World::request_host_minigame_warp` with
     /// sub-id 3, drained by the scene host next tick), as `Ctrl+B` / `M` and
     /// the browser page's `play_mg_debug_warp` are: the session is the
     /// one a cabinet installs, its balance assigned from the casino coin
@@ -252,7 +252,7 @@ impl PlayWindowApp {
                 }
                 self.session.host.world.close_minigame_round_trip();
             } else {
-                self.session.host.world.request_minigame_warp(
+                self.session.host.world.request_host_minigame_warp(
                     legaia_engine_mode::minigame_entry::MinigameSubId::SlotMachine.sub_id(),
                 );
                 log::info!(
@@ -273,7 +273,7 @@ impl PlayWindowApp {
     /// aborts (no reward on an abort).
     ///
     /// The launch is the mode-24 door warp itself
-    /// (`World::request_minigame_warp`, drained by the scene host next
+    /// (`World::request_host_minigame_warp`, drained by the scene host next
     /// tick), so the hotkey enters the session the arena door enters -
     /// the lead's own art catalog, the battle-theme swap through
     /// `swap_to_minigame_bgm`, the return warp on the way out. It used to
@@ -344,7 +344,7 @@ impl PlayWindowApp {
                     }
                 }
             } else {
-                self.session.host.world.request_minigame_warp(
+                self.session.host.world.request_host_minigame_warp(
                     legaia_engine_mode::minigame_entry::MinigameSubId::BakaFighter.sub_id(),
                 );
                 log::info!("baka: door warp armed - Square/Circle/Cross attack, Ctrl+B to leave");

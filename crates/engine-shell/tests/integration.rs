@@ -43,6 +43,7 @@ mod map_display_wide_layout_native;
 mod menu_replay;
 mod menu_window_dispatch_real;
 mod minigame_replay;
+mod minigame_winnings_kept;
 mod mode_seat_host_parity;
 mod movie_play_clock_host_parity;
 mod native_card_import;

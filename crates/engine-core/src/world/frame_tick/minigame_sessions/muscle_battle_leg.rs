@@ -60,7 +60,11 @@ impl World {
     /// requests, preceded for the arena by the course pick the `koin1`
     /// course menu would have made - Beginner, unless a pick already
     /// stands ([`Self::choose_muscle_course`]).
+    ///
+    /// Coins, points, records and the arena's prize are kept, as from a door.
+    /// The story flags are not ([`Self::hold_minigame_story_flags`]).
     pub fn request_host_minigame_warp(&mut self, sub_id: u8) {
+        self.hold_minigame_story_flags();
         if sub_id == legaia_engine_mode::minigame_entry::MinigameSubId::MuscleDome.sub_id()
             && self.chosen_muscle_course().is_none()
         {

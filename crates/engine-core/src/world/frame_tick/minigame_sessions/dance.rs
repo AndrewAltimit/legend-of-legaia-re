@@ -258,6 +258,7 @@ impl World {
         if self.mode == SceneMode::Dance {
             self.mode = self.minigames.dance_return_mode;
         }
+        self.give_back_minigame_story_flags();
         self.minigames.dance_last_judge = None;
         self.minigames.dance_countin = None;
         self.minigames.dance_countin_banner = None;
