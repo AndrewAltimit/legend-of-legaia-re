@@ -136,7 +136,8 @@ impl SceneHost {
     }
 
     pub fn enter_field_scene(&mut self, name: &str, record_index: usize) -> Result<()> {
-        let entry_vram = self.entry_vram.take();
+        let title_vram = self.entry_vram.take();
+        let entry_vram = self.left_vram.take().or(title_vram);
         self.load_scene(name)?;
         let ring_before = self.world.queued_sfx_ring_ops();
         // Sparring-tutorial prompt corpus (PROT 0967). Unconditional and

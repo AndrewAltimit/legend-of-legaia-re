@@ -461,8 +461,10 @@ pub struct RetailObs {
     /// taken back to the displayed frame: a film stands on the state's own
     /// instant.
     pub scroll_rects_now: Vec<SeededVramRect>,
-    /// The dance hall's captured palettes ([`retail_cell_sources`]), handed to
-    /// the image child as a `LEGAIA_SEAT_CELL_SOURCES` file.
+    /// The live palette cyclers' captures ([`retail_cell_sources`]): the dance
+    /// hall's go to the image child as a `LEGAIA_SEAT_CELL_SOURCES` file, a
+    /// field's into the memory its scene is entered over
+    /// ([`Self::entered_over`]).
     pub cell_sources: Vec<SeededVramRect>,
     /// The source column of the effect palette row `(224, 476)` a battle
     /// state holds ([`retail_cue_clut_source`]): the swap an earlier action's
@@ -1050,10 +1052,10 @@ impl RetailObs {
             scroll_rects: Vec::new(),
             entry_vram: Vec::new(),
             scroll_rects_now: Vec::new(),
-            cell_sources: if class == StateClass::Minigame {
-                retail_cell_sources(ram)
-            } else {
+            cell_sources: if class == StateClass::Battle {
                 Vec::new()
+            } else {
+                retail_cell_sources(ram)
             },
             cue_clut_source: None,
             panel: None,
@@ -2145,6 +2147,21 @@ impl RetailObs {
             env.push(kv);
         }
         env
+    }
+
+    /// The GPU's memory a field state's scene was entered over: the state's own,
+    /// with each cycled palette as its part captured it. The scene keeps those
+    /// words wherever its files upload nothing
+    /// (`WorldToggles::field_vram_carry`), and a cycler over one that an earlier
+    /// scene left lit costs the frame sixteen recolours: six of `kor4`'s rows
+    /// are such, about `25` hblanks of `480`.
+    pub fn entered_over(&self) -> Option<psx_tim::Vram> {
+        let mut vram = psx_tim::Vram::from_raw(&self.entry_vram)?;
+        for ((x, y, w, h), texels) in &self.cell_sources {
+            let bytes: Vec<u8> = texels.iter().flat_map(|t| t.to_le_bytes()).collect();
+            vram.write_block(*x, *y, *w, *h, &bytes);
+        }
+        Some(vram)
     }
 
     /// The state's VRAM as a `LEGAIA_SEAT_ENTRY_VRAM` file under the image work
