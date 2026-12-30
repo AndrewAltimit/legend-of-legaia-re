@@ -1120,6 +1120,11 @@ preparation and warming ([`expansion-pack-maps.md`](../formats/expansion-pack-ma
 about 12 ms of it at a time with a frame of the window between
 (`play_load_prepare_map`). It is the work the native window's preload thread does.
 
+In retail mode, or with *Skip loading pauses* off, no loading window opens. A pack map then
+goes in slices of about 30 ms (`expansionMapSlices`), as in the workbench's preview, under
+the picture of the scene before it. Automated browsers, VR and multiplayer rooms keep the
+entry in one call.
+
 The page fills the audio queue to half a second before the first step, and to twice the
 longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). A
 visit's first load holds the page for seconds in one step on some drivers, so it queues

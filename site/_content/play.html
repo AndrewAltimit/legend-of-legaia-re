@@ -2816,6 +2816,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     supersedeStarts();
     const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
     const name = (m && m.name) || id;
+    if (mayEnterInSlices()) return expansionEnterInSlices(name, id, spawn);
     return enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), {
       place: (m && m.name) || '',
       steps: (v) => v.expansionMapSteps(id, spawn || ''),
@@ -2823,26 +2824,65 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     });
   }
 
+  /* Whether a pack map's entry goes in slices although no loading window
+   * covers it: with the window turned off (retail mode, *Skip loading pauses*
+   * off) the page would stand still for the whole build. In one call for an
+   * automated browser, whose frames are the test, in VR, whose loop ticks the
+   * game itself, in a multiplayer room, and in the workbench's preview, which
+   * reads the map back from this call and has `expansionOpenMap` for slices. */
+  function mayEnterInSlices() {
+    if (/[?&]xwpreview=1\b/.test(location.search)) return false;
+    if (navigator.webdriver || (view && view.vr && view.vr.isActive())) return false;
+    if (!window.LegaiaPlayLoading || window.LegaiaPlayLoading.allowed(runtime)) return false;
+    return !JSON.parse(runtime.play_net_state_json()).joined;
+  }
+
+  async function expansionEnterInSlices(name, id, spawn) {
+    statusEl.textContent = `Entering ${name}…`;
+    showStage();
+    ensureView();
+    view.holdPad(true);
+    let mine = true;
+    try {
+      mine = await expansionOpenMap(id, spawn, () => {}, true);
+      return mine;
+    } catch (err) {
+      statusEl.textContent = `${name}: ${err.message || err}`;
+      window.__playState = null;
+      console.warn(err);
+      return false;
+    } finally {
+      /* A start that took over holds the pad for itself. */
+      if (mine) view.holdPad(false);
+    }
+  }
+
   /* Enter map `id` in slices with the page's thread free in between, for
    * the workbench's 3D preview, whose editor runs on it too. `progress` hears
    * `(what, done, total)`. The old map's last frame stays up until the new
-   * one is drawn. Throws what the engine threw. */
-  async function expansionOpenMap(id, spawn, progress) {
+   * one is drawn. Throws what the engine threw. `yields`: a later start takes
+   * over, and this one then answers `false`; the workbench sends one thing at
+   * a time and waits for each. */
+  async function expansionOpenMap(id, spawn, progress, yields) {
     supersedeStarts();
     const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
-    const opening = view;
+    const opening = view, rt = runtime, seq = loadSeq;
+    const alive = () => !yields || (seq === loadSeq && rt === runtime && view === opening);
     opening.stop();
     try {
       const slices = opening.expansionMapSlices(id, spawn || '');
       for (;;) {
         const { value, done } = slices.next();
-        if (done) { sceneEntered((m && m.name) || id, value, true); return; }
+        if (done) { sceneEntered((m && m.name) || id, value, true); return true; }
         progress(...value);
         await LegaiaUtil.nextTask();
+        if (!alive()) return false;
       }
     } finally {
-      opening.resyncClock();
-      opening.start();
+      if (alive()) {
+        opening.resyncClock();
+        opening.start();
+      }
     }
   }
 
