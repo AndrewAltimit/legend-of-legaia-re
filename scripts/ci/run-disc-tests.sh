@@ -7,6 +7,10 @@
 # which fails the run when a test skipped for want of the disc and reports how
 # many skipped on another input (extracted/, the save library, a card file).
 #
+# run-test-programs.py runs the workspace's test programs side by side, as cargo
+# would have run each one. A program that crashes, never starts or ends without
+# a result line fails the run.
+#
 # Usage (LEGAIA_DISC_BIN must name the image):
 #     scripts/ci/run-disc-tests.sh [extra `cargo test` arguments]
 #
@@ -18,6 +22,8 @@
 # LEGAIA_DISC_TEST_SKIP      libtest `--skip` filters, space separated, for tests
 #                            the caller runs another way (full-gate.py's ladder
 #                            gates). Unset: the whole suite, which is what CI runs.
+# LEGAIA_DISC_TEST_JOBS      test threads at once, over all programs (default:
+#                            RUST_TEST_THREADS, else every core).
 
 set -euo pipefail
 
@@ -41,10 +47,14 @@ for filter in ${LEGAIA_DISC_TEST_SKIP:-}; do
     skip_args+=(--skip "${filter}")
 done
 
-# The test run's status is read from the command itself, never from a pipe.
+jobs="${LEGAIA_DISC_TEST_JOBS:-${RUST_TEST_THREADS:-$(nproc)}}"
+
+# The run's status is read from the command itself, never from a pipe.
 status=0
-cargo test --workspace --profile release-test --no-fail-fast "$@" \
-    -- --show-output "${skip_args[@]}" >"${LOG}" 2>&1 || status=$?
+python3 scripts/ci/run-test-programs.py --log "${LOG}" --jobs "${jobs}" \
+    --times "$(dirname "${LOG}")/disc-test-times.json" -- \
+    --workspace --profile release-test --no-fail-fast "$@" \
+    -- --show-output "${skip_args[@]}" || status=$?
 
 # The log carries every passing test's output; show what a reader needs.
 grep -E '^(test result:|test .* \.\.\. FAILED|error(\[|:)|failures:$|    [a-zA-Z0-9_:]+$)' "${LOG}" || true
@@ -60,7 +70,7 @@ tally=0
 python3 scripts/ci/disc-test-tally.py "${tally_args[@]}" || tally=$?
 
 if [[ "${status}" -ne 0 ]]; then
-    echo "run-disc-tests: cargo test exited ${status}; full log at ${LOG}" >&2
+    echo "run-disc-tests: the tests exited ${status}; full log at ${LOG}" >&2
     exit "${status}"
 fi
 exit "${tally}"

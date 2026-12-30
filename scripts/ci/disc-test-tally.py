@@ -21,6 +21,9 @@ whose captured output carries a skip line, and reports
     disc-test-tally.py run.log --summary "$GITHUB_STEP_SUMMARY"
     disc-test-tally.py --self-test
 
+Two programs can hold a test of the same name, so a skip is counted by its
+program (cargo's `Running` line) and its name.
+
 A test that returns early without printing anything is invisible here; the
 skip line is the convention this depends on.
 """
@@ -33,6 +36,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+PROGRAM = re.compile(r"^\s+(?:Running .*\((.+)\)|Doc-tests (\S+))$")
 BLOCK = re.compile(r"^---- (\S+) (?:stdout|stderr) ----$")
 # The shapes a skip line takes in this workspace: a `[skip]` prefix (nearly all
 # of them), a leading `skip:` / `skipping`, a trailing `- skipping`, and a
@@ -57,13 +61,18 @@ OTHER_INPUT = re.compile(
 
 def tally(lines: list[str]) -> dict:
     passed = failed = ignored = 0
-    skips: dict[str, str] = {}
-    current: str | None = None
+    skips: dict[tuple[str, str], str] = {}
+    program = ""
+    current: tuple[str, str] | None = None
     for line in lines:
         line = line.rstrip("\n")
+        named = PROGRAM.match(line)
+        if named:
+            program, current = named.group(1) or named.group(2), None
+            continue
         head = BLOCK.match(line)
         if head:
-            current = head.group(1)
+            current = (program, head.group(1))
             continue
         result = RESULT.match(line)
         if result:
@@ -104,13 +113,15 @@ def report(t: dict) -> str:
         out.append(f"  {n:5d}  {why[:140]}")
     if len(reasons) > 15:
         out.append(f"  ... {len(reasons) - 15} more reasons")
-    for name, why in sorted(t["disc_only"].items())[:20]:
+    for (_, name), why in sorted(t["disc_only"].items())[:20]:
         out.append(f"  disc-only skip: {name}: {why[:120]}")
     return "\n".join(out)
 
 
 def self_test() -> int:
-    log = """running 5 tests
+    log = """     Running tests/a.rs (target/a-0123456789abcdef)
+
+running 5 tests
 test a::ran ... ok
 test a::no_disc ... ok
 test a::no_extract ... ok
@@ -135,10 +146,22 @@ successes:
     a::ran
 
 test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/b.rs (target/b-0123456789abcdef)
+
+running 1 test
+test a::no_extract ... ok
+
+successes:
+
+---- a::no_extract stdout ----
+[skip] extracted/PROT.DAT missing
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 """.splitlines()
     t = tally(log)
-    want = (5, 0, 1, ["a::no_disc"], ["a::no_extract", "a::no_jp"])
-    got = (t["passed"], t["failed"], t["ignored"], sorted(t["disc_only"]), sorted(t["other"]))
+    want = (6, 0, 1, ["a::no_disc"], ["a::no_extract", "a::no_extract", "a::no_jp"])
+    names = [sorted(name for _, name in t[k]) for k in ("disc_only", "other")]
+    got = (t["passed"], t["failed"], t["ignored"], *names)
     if got != want:
         print(f"self-test: FAILED\n  got  {got}\n  want {want}")
         return 1

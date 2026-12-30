@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""Run a workspace's test programs side by side, exactly as cargo would run them.
+
+`cargo test` runs its test programs one after another and only the tests
+inside one program in parallel, so a workspace of two hundred programs waits
+on the slowest test of each. This has cargo build everything and hand each
+program over instead of running it (a `runner` for the target, which is this
+file with `--record`), then runs the programs itself, several at a time.
+
+    run-test-programs.py --log RUN.log [--jobs N] [--times FILE] -- \\
+        --workspace --profile release-test --no-fail-fast -- --show-output
+
+What follows the first `--` goes to `cargo test` untouched, filters and libtest
+arguments included. Each program runs with the arguments, the environment and
+the working directory cargo gave it; the one thing added is `--test-threads`,
+unless the arguments already set it. Doc tests are not programs cargo hands to
+a runner in one piece: cargo runs those as always, beside the programs.
+
+The log reads as cargo's own would: each program's output follows its
+`Running` line, whole, in cargo's order.
+
+Jobs is a count of test threads. A program holds as many as it has tests to
+fill, up to its cap, and starts when half of that is free, the longest first by
+the times of the last run (`--times`) or, with none, by size. The times decide
+the order and nothing else.
+
+The exit status is 0 only if cargo succeeded, every program cargo named was
+handed over, started, exited 0 and printed its result line; 101 otherwise, as
+cargo's.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+FAILED = 101
+# Cargo's line ahead of each program: `Running tests/a.rs (target/.../a-<hash>)`.
+RUNNING = re.compile(r"^ +Running .*\((.+)\)$", re.M)
+DOC_TESTS = re.compile(r"^ +Doc-tests ", re.M)
+RESULT = re.compile(r"^test result: ", re.M)
+# The end of a test program's file name; a doc test is called `rust_out`.
+HASH = re.compile(r"-[0-9a-f]{16}$")
+
+
+@dataclass
+class Program:
+    """One test program as cargo would have started it."""
+
+    argv: list[str]
+    cwd: str
+    env: dict[str, str]
+    log: Path
+    tests: int = 0
+    threads: int = 1
+    status: int | None = None
+    wall: float = 0.0
+    cpu: float = 0.0
+    error: str = ""
+
+    @property
+    def exe(self) -> str:
+        return self.argv[0]
+
+    @property
+    def key(self) -> str:
+        """What a program is called from one build to the next."""
+        return f"{self.env.get('CARGO_PKG_NAME', '?')}/{HASH.sub('', Path(self.exe).name)}"
+
+
+def record(where: str, argv: list[str]) -> int:
+    """Cargo's runner: note a test program down, run anything else (a doc test)."""
+    if not HASH.search(argv[0]):
+        os.execvp(argv[0], argv)
+    try:
+        # The block this process was started with: Python adds LC_CTYPE to its own.
+        block = Path("/proc/self/environ").read_bytes().split(b"\0")
+        env = dict(e.decode(errors="surrogateescape").split("=", 1) for e in block if b"=" in e)
+    except OSError:
+        env = dict(os.environ)
+    note = {"argv": argv, "cwd": os.getcwd(), "env": env}
+    at = Path(where) / f"{time.time_ns():020d}-{os.getpid()}.json"
+    part = at.with_suffix(".part")
+    part.write_text(json.dumps(note))
+    part.rename(at)
+    return 0
+
+
+def read_records(where: Path, logs: Path) -> list[Program]:
+    out = []
+    for i, note in enumerate(sorted(where.glob("*.json"))):
+        d = json.loads(note.read_text())
+        out.append(Program(d["argv"], d["cwd"], d["env"], logs / f"{i:04d}.log"))
+    return out
+
+
+def count_tests(p: Program) -> int:
+    """How many tests the program's own arguments select; 0 if it cannot say."""
+    try:
+        got = subprocess.run(
+            [*p.argv, "--list", "--format", "terse"],
+            cwd=p.cwd, env=p.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+        )
+    except OSError:
+        return 0
+    return len(re.findall(r": test$", got.stdout, re.M))
+
+
+def load_times(path: Path | None) -> dict[str, float]:
+    try:
+        return {k: float(v) for k, v in json.loads(path.read_text()).items()} if path else {}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def in_order(programs: list[Program], times: dict[str, float]) -> list[Program]:
+    """Longest first. A program the times do not know goes by its size, which
+    follows how much of the engine it links, ahead of every known short one."""
+
+    def size(p: Program) -> int:
+        try:
+            return os.path.getsize(p.exe)
+        except OSError:
+            return 0
+
+    if not any(p.key in times for p in programs):
+        return sorted(programs, key=size, reverse=True)
+    return sorted(programs, key=lambda p: (times.get(p.key, 30.0 if p.tests else 0.0), size(p)), reverse=True)
+
+
+def start(p: Program) -> subprocess.Popen | None:
+    argv = list(p.argv)
+    if not any(a.split("=")[0] == "--test-threads" for a in argv):
+        argv += ["--test-threads", str(p.threads)]
+    try:
+        with open(p.log, "wb") as log:
+            return subprocess.Popen(
+                argv, cwd=p.cwd, env=p.env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT
+            )
+    except OSError as e:
+        p.status, p.error = FAILED, f"did not start: {e}"
+        return None
+
+
+def judge(p: Program) -> None:
+    if p.status and p.status < 0:
+        try:
+            name = signal.Signals(-p.status).name
+        except ValueError:
+            name = "unknown"
+        p.error = f"signal: {-p.status}, {name}"
+    elif p.status:
+        p.error = p.error or f"exit status: {p.status}"
+    elif not RESULT.search(p.log.read_text(errors="replace")):
+        # `cargo test` lets this pass: a test that calls exit(0) ends its program there.
+        p.status, p.error = FAILED, "exited 0 without a result line"
+
+
+def run_all(programs: list[Program], jobs: int, held: "callable") -> None:
+    """Run every program, `jobs` test threads at a time. `held()` is what cargo's
+    own doc tests use of them at the moment."""
+    waiting, running = list(programs), {}
+    while waiting or running:
+        free = jobs - held() - sum(p.threads for p, _, _ in running.values())
+        # In order, never past one that waits: the shorter ones would keep the
+        # threads from a long program that wants several. It makes do with half.
+        while waiting and (free >= -(-waiting[0].threads // 2) or not running):
+            p = waiting.pop(0)
+            p.threads = max(1, min(p.threads, free))
+            child = start(p)
+            if child:
+                running[child.pid] = (p, child, time.time())
+                free -= p.threads
+        done = False
+        for pid, (p, child, since) in list(running.items()):
+            got, status, use = os.wait4(pid, os.WNOHANG)
+            if got:
+                child.returncode = p.status = os.waitstatus_to_exitcode(status)
+                p.wall, p.cpu = time.time() - since, use.ru_utime + use.ru_stime
+                del running[pid]
+                done = True
+        if running and not done:
+            time.sleep(0.05)
+    for p in programs:
+        judge(p)
+
+
+def merge(cargo_log: str, programs: list[Program]) -> tuple[str, list[str]]:
+    """Cargo's log with each program's output under its `Running` line, and what
+    of the two does not match."""
+    left = {os.path.realpath(p.exe): p for p in programs}
+    out, wrong = [], []
+    for line in cargo_log.splitlines(keepends=True):
+        out.append(line)
+        named = RUNNING.match(line.rstrip("\n"))
+        if not named:
+            continue
+        # Cargo names the program from the workspace root, or in full elsewhere.
+        p = left.pop(os.path.realpath(named.group(1)), None)
+        if p is None:
+            wrong.append(f"{named.group(1)}: named by cargo, never handed over")
+            continue
+        text = p.log.read_text(errors="replace") if p.log.exists() else ""
+        out.append(text if text.endswith("\n") or not text else text + "\n")
+        if p.status:
+            out.append(f"error: test failed: {p.key} ({p.error})\n")
+    wrong += [f"{p.exe}: handed over, not named by cargo" for p in left.values()]
+    return "".join(out), wrong
+
+
+def run(a: argparse.Namespace, cargo_args: list[str]) -> int:
+    with tempfile.TemporaryDirectory(prefix="test-programs-") as tmp:  # mode 0700: it holds an environment
+        notes, logs = Path(tmp) / "notes", Path(tmp) / "logs"
+        notes.mkdir()
+        logs.mkdir()
+        shim = json.dumps([sys.executable, str(Path(__file__).resolve()), "--record", str(notes)])
+        cargo_log = Path(tmp) / "cargo.log"
+        with open(cargo_log, "wb") as log:
+            cargo = subprocess.Popen(
+                [a.cargo, "test", "--config", f"target.'cfg(all())'.runner={shim}", *cargo_args],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            )
+        # Every program is handed over by the time cargo turns to the doc tests.
+        while cargo.poll() is None and not DOC_TESTS.search(cargo_log.read_text(errors="replace")):
+            time.sleep(0.2)
+        began = time.time()
+        programs = read_records(notes, logs)
+        with ThreadPoolExecutor(max(1, a.jobs)) as pool:
+            for p, n in zip(programs, pool.map(count_tests, programs)):
+                p.tests, p.threads = n, max(1, min(n, a.jobs, a.threads))
+        times = load_times(a.times)
+        run_all(in_order(programs, times), a.jobs, lambda: int(cargo.poll() is None))
+        cargo_status = cargo.wait()
+        wall = time.time() - began
+
+        text, wrong = merge(cargo_log.read_text(errors="replace"), programs)
+        bad = [p for p in programs if p.status]
+        tail = [f"error: {w}" for w in wrong]
+        if not programs:
+            tail.append("error: cargo handed over no test program")
+        if bad:
+            tail.append(f"error: {len(bad)} test program(s) failed:")
+            tail += [f"    {p.key}: {p.error}" for p in bad]
+        a.log.write_text(text + "".join(f"{t}\n" for t in tail))
+
+        if a.times and programs:
+            times.update({p.key: round(p.wall, 2) for p in programs if not p.status})
+            part = a.times.with_suffix(".part")
+            part.write_text(json.dumps(times, indent=1, sort_keys=True) + "\n")
+            part.replace(a.times)
+        print(
+            f"{len(programs)} test programs on {a.jobs} threads: {wall:.0f} s, "
+            f"{sum(p.cpu for p in programs):.0f} CPU s"
+        )
+        for p in sorted(programs, key=lambda p: -p.wall)[:8]:
+            print(f"  {p.wall:6.0f} s {p.cpu:6.0f} CPU s  {p.key} ({p.tests} tests, {p.threads} threads)")
+        return cargo_status or (FAILED if bad or wrong or not programs else 0)
+
+
+def self_test() -> int:
+    """Drive the whole path with a stand-in for cargo: good, failing, crashing,
+    missing and silent programs, in and out of cargo's list."""
+    bad = []
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        deps = root / "deps"
+        deps.mkdir()
+
+        def program(name: str, body: str) -> Path:
+            at = deps / f"{name}-{abs(hash(name)) & 0xFFFFFFFFFFFFFFFF:016x}"
+            at.write_text(f'#!/bin/sh\ncase "$*" in *--list*) echo "a: test"; exit;; esac\n{body}\n')
+            at.chmod(0o755)
+            return at
+
+        ok = "echo 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out'"
+        good = program("good", f'echo "$MARK $PWD $*"; {ok}')
+        cases = {
+            "good": ([good], 0, 0),
+            "failing": ([good, program("failing", "echo 'test result: FAILED. 0 passed; 1 failed'; exit 101")], 0, FAILED),
+            "crash": ([good, program("crash", f"{ok}; kill -SEGV $$")], 0, FAILED),
+            "silent": ([good, program("silent", "exit 0")], 0, FAILED),
+            "gone": ([good, deps / "gone-0000000000000000"], 0, FAILED),
+            "doc": ([good], 101, 101),
+            "none": ([], 0, FAILED),
+            "unrecorded": ([good, None], 0, FAILED),
+        }
+        for name, (programs, cargo_exit, want) in cases.items():
+            # `cargo test --config target...runner=[...] ARGS`: the runner's words are the list's.
+            script = [
+                f"#!{sys.executable}", "import json, os, subprocess, sys",
+                "runner = json.loads(sys.argv[3].split('=', 1)[1])",
+                "env = dict(os.environ, MARK='from-cargo', CARGO_PKG_NAME='demo')",
+            ]
+            for at in programs:
+                script.append(f"print('     Running x.rs ({at or deps / 'lost-0'})', flush=True)")
+                if at:
+                    script.append(f"subprocess.run([*runner, {str(at)!r}, '--show-output'], env=env, cwd={td!r}, check=True)")
+            script += ["print('   Doc-tests demo', flush=True)", f"sys.exit({cargo_exit})"]
+            cargo = root / f"cargo-{name}"
+            cargo.write_text("\n".join(script) + "\n")
+            cargo.chmod(0o755)
+            a = argparse.Namespace(
+                cargo=str(cargo), log=root / f"{name}.log", jobs=2, threads=2, times=root / f"{name}.json"
+            )
+            sys.stdout.flush()
+            keep = os.dup(1)
+            null = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(null, 1)
+            try:
+                got = run(a, [])
+                sys.stdout.flush()
+            finally:
+                os.dup2(keep, 1)
+                os.close(null)
+                os.close(keep)
+            text = a.log.read_text()
+            if got != want:
+                bad.append(f"{name}: exit {got}, want {want}")
+            if programs and f"from-cargo {td} --show-output --test-threads 1" not in text:
+                bad.append(f"{name}: the good program did not get cargo's environment, folder or arguments")
+            if want and not cargo_exit and "error: " not in text:
+                bad.append(f"{name}: the log names no error")
+    for line in bad:
+        print(f"self-test: {line}")
+    print("self-test: " + ("FAILED" if bad else "ok"))
+    return 1 if bad else 0
+
+
+def main() -> int:
+    if sys.argv[1:2] == ["--record"]:
+        return record(sys.argv[2], sys.argv[3:])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--log", type=Path, help="where the whole run's output goes")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="test threads at once (default: every core)")
+    ap.add_argument("--threads", type=int, default=8, help="the most one program gets (default: %(default)s)")
+    ap.add_argument("--times", type=Path, help="keeps each program's wall clock, for the next run's order")
+    ap.add_argument("--cargo", default=os.environ.get("CARGO", "cargo"), help=argparse.SUPPRESS)
+    ap.add_argument("--self-test", action="store_true")
+    argv = sys.argv[1:]
+    cut = argv.index("--") if "--" in argv else len(argv)
+    a = ap.parse_args(argv[:cut])
+    if a.self_test:
+        return self_test()
+    if not a.log or a.jobs < 1 or a.threads < 1:
+        ap.error("--log is required, and --jobs and --threads are at least 1")
+    return run(a, argv[cut + 1 :])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

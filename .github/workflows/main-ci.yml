@@ -227,6 +227,8 @@ jobs:
         run: |
           python3 scripts/ci/check-baseline-loosening.py --self-test
           python3 scripts/ci/film-cues.py --self-test
+          python3 scripts/ci/disc-test-tally.py --self-test
+          python3 scripts/ci/run-test-programs.py --self-test
           python3 scripts/ci/film-images.py --self-test
           python3 scripts/ci/walk-film-rand.py --self-test
           python3 scripts/ci/battle-end-films.py --self-test
