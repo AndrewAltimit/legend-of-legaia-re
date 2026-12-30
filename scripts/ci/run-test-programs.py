@@ -32,6 +32,7 @@ cargo's.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -45,6 +46,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FAILED = 101
+# The run's own variables, by digest, beside the notes.
+CALLER = "caller"
 # Cargo's line ahead of each program: `Running tests/a.rs (target/.../a-<hash>)`.
 RUNNING = re.compile(r"^ +Running .*\((.+)\)$", re.M)
 DOC_TESTS = re.compile(r"^ +Doc-tests ", re.M)
@@ -78,17 +81,30 @@ class Program:
         return f"{self.env.get('CARGO_PKG_NAME', '?')}/{HASH.sub('', Path(self.exe).name)}"
 
 
+def own_env() -> dict[str, str]:
+    """The environment this process was started with: Python adds LC_CTYPE to its own."""
+    try:
+        block = Path("/proc/self/environ").read_bytes().split(b"\0")
+        return dict(e.decode(errors="surrogateescape").split("=", 1) for e in block if b"=" in e)
+    except OSError:
+        return dict(os.environ)
+
+
 def record(where: str, argv: list[str]) -> int:
-    """Cargo's runner: note a test program down, run anything else (a doc test)."""
+    """Cargo's runner: note a test program down, run anything else (a doc test).
+
+    The note says which variables cargo set or left out, against the run's own
+    as `CALLER` holds them, by digest. The caller's values, tokens among them,
+    are never written to disk: a run that is killed leaves its notes behind."""
     if not HASH.search(argv[0]):
         os.execvp(argv[0], argv)
-    try:
-        # The block this process was started with: Python adds LC_CTYPE to its own.
-        block = Path("/proc/self/environ").read_bytes().split(b"\0")
-        env = dict(e.decode(errors="surrogateescape").split("=", 1) for e in block if b"=" in e)
-    except OSError:
-        env = dict(os.environ)
-    note = {"argv": argv, "cwd": os.getcwd(), "env": env}
+    known = json.loads((Path(where) / CALLER).read_text())
+    env = own_env()
+    note = {
+        "argv": argv, "cwd": os.getcwd(),
+        "set": {k: v for k, v in env.items() if known.get(k) != digest(known, v)},
+        "unset": [k for k in known if k and k not in env],
+    }
     at = Path(where) / f"{time.time_ns():020d}-{os.getpid()}.json"
     part = at.with_suffix(".part")
     part.write_text(json.dumps(note))
@@ -96,11 +112,23 @@ def record(where: str, argv: list[str]) -> int:
     return 0
 
 
-def read_records(where: Path, logs: Path) -> list[Program]:
+def digest(known: dict[str, str], value: str) -> str:
+    """A value's mark under the run's own salt, which `known` holds as `""`."""
+    return hashlib.sha256((known[""] + value).encode(errors="surrogateescape")).hexdigest()
+
+
+def write_caller(where: Path, env: dict[str, str]) -> None:
+    known = {"": os.urandom(16).hex()}
+    known.update({k: digest(known, v) for k, v in env.items()})
+    (where / CALLER).write_text(json.dumps(known))
+
+
+def read_records(where: Path, logs: Path, caller: dict[str, str]) -> list[Program]:
     out = []
     for i, note in enumerate(sorted(where.glob("*.json"))):
         d = json.loads(note.read_text())
-        out.append(Program(d["argv"], d["cwd"], d["env"], logs / f"{i:04d}.log"))
+        env = {k: v for k, v in caller.items() if k not in d["unset"]} | d["set"]
+        out.append(Program(d["argv"], d["cwd"], env, logs / f"{i:04d}.log"))
     return out
 
 
@@ -227,22 +255,24 @@ def merge(cargo_log: str, programs: list[Program]) -> tuple[str, list[str]]:
 
 
 def run(a: argparse.Namespace, cargo_args: list[str]) -> int:
-    with tempfile.TemporaryDirectory(prefix="test-programs-") as tmp:  # mode 0700: it holds an environment
+    with tempfile.TemporaryDirectory(prefix="test-programs-") as tmp:
         notes, logs = Path(tmp) / "notes", Path(tmp) / "logs"
         notes.mkdir()
         logs.mkdir()
+        caller = dict(os.environ)
+        write_caller(notes, caller)
         shim = json.dumps([sys.executable, str(Path(__file__).resolve()), "--record", str(notes)])
         cargo_log = Path(tmp) / "cargo.log"
         with open(cargo_log, "wb") as log:
             cargo = subprocess.Popen(
-                [a.cargo, "test", "--config", f"target.'cfg(all())'.runner={shim}", *cargo_args],
+                [a.cargo, "test", "--config", f"target.'cfg(all())'.runner={shim}", *cargo_args], env=caller,
                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
             )
         # Every program is handed over by the time cargo turns to the doc tests.
         while cargo.poll() is None and not DOC_TESTS.search(cargo_log.read_text(errors="replace")):
             time.sleep(0.2)
         began = time.time()
-        programs = read_records(notes, logs)
+        programs = read_records(notes, logs, caller)
         with ThreadPoolExecutor(max(1, a.jobs)) as pool:
             for p, n in zip(programs, pool.map(count_tests, programs)):
                 p.tests, p.threads = n, max(1, min(n, a.jobs, a.threads))
@@ -290,8 +320,9 @@ def self_test() -> int:
             at.chmod(0o755)
             return at
 
+        secret = "a value only the caller has"
         ok = "echo 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out'"
-        good = program("good", f'echo "$MARK $PWD $*"; {ok}')
+        good = program("good", f'echo "$MARK $PWD $*"; echo "kept=$KEPT left=$LEFT_OUT."; {ok}')
         cases = {
             "good": ([good], 0, 0),
             "failing": ([good, program("failing", "echo 'test result: FAILED. 0 passed; 1 failed'; exit 101")], 0, FAILED),
@@ -307,12 +338,16 @@ def self_test() -> int:
             script = [
                 f"#!{sys.executable}", "import json, os, subprocess, sys",
                 "runner = json.loads(sys.argv[3].split('=', 1)[1])",
-                "env = dict(os.environ, MARK='from-cargo', CARGO_PKG_NAME='demo')",
+                "env = dict(os.environ, MARK='from-cargo', CARGO_PKG_NAME='demo')", "env.pop('LEFT_OUT')",
             ]
             for at in programs:
                 script.append(f"print('     Running x.rs ({at or deps / 'lost-0'})', flush=True)")
                 if at:
                     script.append(f"subprocess.run([*runner, {str(at)!r}, '--show-output'], env=env, cwd={td!r}, check=True)")
+            script += [
+                "from pathlib import Path",
+                f"Path({str(root / name)!r} + '.noted').write_text(''.join(p.read_text() for p in Path(runner[-1]).iterdir()))",
+            ]
             script += ["print('   Doc-tests demo', flush=True)", f"sys.exit({cargo_exit})"]
             cargo = root / f"cargo-{name}"
             cargo.write_text("\n".join(script) + "\n")
@@ -321,6 +356,7 @@ def self_test() -> int:
                 cargo=str(cargo), log=root / f"{name}.log", jobs=2, threads=2, times=root / f"{name}.json"
             )
             sys.stdout.flush()
+            os.environ.update(KEPT=secret, LEFT_OUT="x")
             keep = os.dup(1)
             null = os.open(os.devnull, os.O_WRONLY)
             os.dup2(null, 1)
@@ -332,10 +368,15 @@ def self_test() -> int:
                 os.close(null)
                 os.close(keep)
             text = a.log.read_text()
+            noted = (root / f"{name}.noted").read_text()
             if got != want:
                 bad.append(f"{name}: exit {got}, want {want}")
             if programs and f"from-cargo {td} --show-output --test-threads 1" not in text:
                 bad.append(f"{name}: the good program did not get cargo's environment, folder or arguments")
+            if programs and f"kept={secret} left=.\n" not in text:
+                bad.append(f"{name}: the caller's variables did not reach the good program as cargo passed them")
+            if secret in noted:
+                bad.append(f"{name}: a note holds a value of the caller's")
             if want and not cargo_exit and "error: " not in text:
                 bad.append(f"{name}: the log names no error")
     for line in bad:
@@ -359,7 +400,7 @@ def main() -> int:
     a = ap.parse_args(argv[:cut])
     if a.self_test:
         return self_test()
-    # A stopped run takes its programs with it, and the notes, which hold an environment.
+    # A stopped run takes its programs with it, and its notes.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     if a.threads is None:
         # Two at least side by side: a program keeps its threads until its last test ends.
