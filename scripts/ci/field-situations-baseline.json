@@ -2,12 +2,12 @@
  "films": {
   "climb_wall": {
    "engine_alone": 1,
-   "exact": 0.8659,
-   "identical": 109,
+   "exact": 1.0,
+   "identical": 258,
    "passes": 258,
    "recording": "738be97c457af091",
    "retail_alone": 0,
-   "step": 0.9339,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -15,9 +15,103 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.7994,
-   "worst_pass": 195,
-   "worst_vsync": 388
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 2
+  },
+  "code_lock": {
+   "engine_alone": 1,
+   "exact": 0.9994,
+   "identical": 732,
+   "passes": 1348,
+   "recording": "7b5d6a4e3ea8c0b2",
+   "retail_alone": 0,
+   "step": 0.9999,
+   "words_off": {
+    "focus_x": 1,
+    "focus_z": 1,
+    "heading": 1,
+    "x": 1,
+    "z": 1
+   },
+   "worst": 0.9961,
+   "worst_pass": 1231,
+   "worst_vsync": 2460
+  },
+  "code_lock_wrong": {
+   "engine_alone": 1,
+   "exact": 0.9996,
+   "identical": 1003,
+   "passes": 1348,
+   "recording": "cb4975451622ac15",
+   "retail_alone": 0,
+   "step": 1.0,
+   "words_off": {
+    "focus_x": 1,
+    "focus_z": 1,
+    "heading": 1,
+    "x": 1,
+    "z": 1
+   },
+   "worst": 0.9926,
+   "worst_pass": 1233,
+   "worst_vsync": 2464
+  },
+  "elevator_button": {
+   "engine_alone": 1,
+   "exact": 1.0,
+   "identical": 498,
+   "passes": 498,
+   "recording": "f3dd37f91bffb114",
+   "retail_alone": 0,
+   "step": 1.0,
+   "words_off": {
+    "focus_x": 1,
+    "focus_z": 1,
+    "heading": 1,
+    "x": 1,
+    "z": 1
+   },
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 2
+  },
+  "fight_cave": {
+   "engine_alone": 0,
+   "exact": 1.0,
+   "identical": 44,
+   "passes": 45,
+   "recording": "08f3e5576a3f4ed1",
+   "retail_alone": 1,
+   "step": 1.0,
+   "words_off": {},
+   "worst": 1.0,
+   "worst_pass": 9,
+   "worst_vsync": 16
+  },
+  "fight_map01": {
+   "engine_alone": 0,
+   "exact": 0.9908,
+   "identical": 17,
+   "passes": 69,
+   "recording": "83ddcc8ccee6657b",
+   "retail_alone": 0,
+   "step": 0.9996,
+   "words_off": {
+    "eye_x": 60,
+    "eye_y": 60,
+    "eye_z": 60,
+    "focus_x": 59,
+    "focus_z": 60,
+    "h": 60,
+    "pitch": 60,
+    "x": 1,
+    "y": 1,
+    "z": 1
+   },
+   "worst": 0.9877,
+   "worst_pass": 55,
+   "worst_vsync": 141
   },
   "fight_map02": {
    "engine_alone": 0,
@@ -92,14 +186,39 @@
    "worst_pass": 17,
    "worst_vsync": 46
   },
+  "fishing_buma": {
+   "engine_alone": 119,
+   "exact": 0.8959,
+   "identical": 2,
+   "passes": 314,
+   "recording": "a0193e53d7baed90",
+   "retail_alone": 0,
+   "step": 0.9472,
+   "words_off": {
+    "eye_x": 1,
+    "eye_y": 4,
+    "eye_z": 2,
+    "focus_x": 4,
+    "focus_z": 4,
+    "h": 222,
+    "heading": 143,
+    "pitch": 1,
+    "x": 144,
+    "y": 143,
+    "z": 144
+   },
+   "worst": 0.0001,
+   "worst_pass": 93,
+   "worst_vsync": 277
+  },
   "hop_flesh": {
    "engine_alone": 0,
-   "exact": 0.9988,
-   "identical": 176,
+   "exact": 1.0,
+   "identical": 198,
    "passes": 198,
    "recording": "f8f364e4963166bc",
    "retail_alone": 0,
-   "step": 0.9992,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -107,9 +226,9 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.8755,
-   "worst_pass": 112,
-   "worst_vsync": 223
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 3
   },
   "hop_ledge": {
    "engine_alone": 0,
@@ -131,12 +250,12 @@
   },
   "hop_mountain": {
    "engine_alone": 0,
-   "exact": 0.9996,
-   "identical": 18,
+   "exact": 1.0,
+   "identical": 20,
    "passes": 148,
    "recording": "867d6bf207bae4ab",
    "retail_alone": 0,
-   "step": 0.9996,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -144,27 +263,27 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.9463,
-   "worst_pass": 48,
-   "worst_vsync": 95
+   "worst": 0.9997,
+   "worst_pass": 27,
+   "worst_vsync": 53
   },
   "hop_waterfall": {
    "engine_alone": 1,
-   "exact": 0.9988,
+   "exact": 1.0,
    "identical": 26,
    "passes": 148,
    "recording": "1361c88b334ec2ae",
    "retail_alone": 0,
-   "step": 0.9991,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
     "x": 1,
     "z": 1
    },
-   "worst": 0.8762,
-   "worst_pass": 48,
-   "worst_vsync": 94
+   "worst": 1.0,
+   "worst_pass": 28,
+   "worst_vsync": 54
   },
   "ice_room": {
    "engine_alone": 1,
@@ -186,31 +305,30 @@
   },
   "lever_jiji": {
    "engine_alone": 0,
-   "exact": 0.9888,
-   "identical": 331,
+   "exact": 0.9962,
+   "identical": 342,
    "passes": 378,
    "recording": "5661377ff064e8fa",
    "retail_alone": 0,
-   "step": 0.9903,
+   "step": 0.9962,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
     "x": 1,
-    "yaw": 15,
     "z": 1
    },
-   "worst": 0.3886,
-   "worst_pass": 379,
-   "worst_vsync": 757
+   "worst": 0.8904,
+   "worst_pass": 9,
+   "worst_vsync": 17
   },
   "lever_taiku": {
    "engine_alone": 1,
-   "exact": 0.9978,
-   "identical": 323,
+   "exact": 1.0,
+   "identical": 373,
    "passes": 378,
    "recording": "1eca40099108b090",
    "retail_alone": 0,
-   "step": 0.9981,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -218,29 +336,28 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.9728,
-   "worst_pass": 211,
-   "worst_vsync": 420
+   "worst": 0.9991,
+   "worst_pass": 135,
+   "worst_vsync": 268
   },
   "lift_doman_down": {
    "engine_alone": 0,
-   "exact": 0.9882,
-   "identical": 188,
+   "exact": 0.9996,
+   "identical": 193,
    "passes": 358,
    "recording": "d374233abe6025ab",
    "retail_alone": 0,
-   "step": 0.9927,
+   "step": 0.9997,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
     "heading": 1,
     "x": 1,
-    "y": 9,
     "z": 1
    },
-   "worst": 0.9159,
-   "worst_pass": 250,
-   "worst_vsync": 499
+   "worst": 0.9989,
+   "worst_pass": 264,
+   "worst_vsync": 527
   },
   "lift_doman_up": {
    "engine_alone": 1,
@@ -330,14 +447,40 @@
    "worst_pass": 70,
    "worst_vsync": 138
   },
+  "menu_magic_members": {
+   "engine_alone": 1,
+   "exact": 1.0,
+   "identical": 726,
+   "passes": 758,
+   "recording": "d316d4af94b7a51b",
+   "retail_alone": 0,
+   "step": 1.0,
+   "words_off": {},
+   "worst": 1.0,
+   "worst_pass": 624,
+   "worst_vsync": 623
+  },
+  "menu_status_members": {
+   "engine_alone": 1,
+   "exact": 1.0,
+   "identical": 996,
+   "passes": 998,
+   "recording": "5bb83c101118dd9c",
+   "retail_alone": 0,
+   "step": 1.0,
+   "words_off": {},
+   "worst": 1.0,
+   "worst_pass": 731,
+   "worst_vsync": 730
+  },
   "moving_block": {
    "engine_alone": 0,
-   "exact": 0.9999,
-   "identical": 190,
+   "exact": 1.0,
+   "identical": 258,
    "passes": 258,
    "recording": "4d12923e728b2234",
    "retail_alone": 0,
-   "step": 0.9999,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -345,18 +488,18 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.9988,
-   "worst_pass": 126,
-   "worst_vsync": 251
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 3
   },
   "night_guard": {
    "engine_alone": 0,
-   "exact": 0.9997,
-   "identical": 234,
+   "exact": 1.0,
+   "identical": 238,
    "passes": 248,
    "recording": "b5a356710dd86cca",
    "retail_alone": 0,
-   "step": 0.9998,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -364,50 +507,50 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.9851,
-   "worst_pass": 166,
-   "worst_vsync": 331
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 3
   },
   "slide_cliff": {
    "engine_alone": 1,
-   "exact": 0.9996,
-   "identical": 185,
+   "exact": 1.0,
+   "identical": 198,
    "passes": 198,
    "recording": "7e3407cd66b0ee32",
    "retail_alone": 0,
-   "step": 0.9997,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
     "x": 1,
     "z": 1
    },
-   "worst": 0.9441,
-   "worst_pass": 100,
-   "worst_vsync": 198
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 2
   },
   "snowball": {
    "engine_alone": 1,
-   "exact": 0.9922,
-   "identical": 202,
+   "exact": 0.9999,
+   "identical": 230,
    "passes": 248,
    "recording": "82af9dc1d9d62cdb",
    "retail_alone": 0,
-   "step": 0.9932,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
     "x": 1,
     "z": 1
    },
-   "worst": 0.9056,
-   "worst_pass": 249,
-   "worst_vsync": 496
+   "worst": 0.9985,
+   "worst_pass": 215,
+   "worst_vsync": 428
   },
   "spring_heal": {
    "engine_alone": 1,
    "exact": 1.0,
-   "identical": 212,
+   "identical": 248,
    "passes": 248,
    "recording": "cec9beb42febc762",
    "retail_alone": 0,
@@ -418,9 +561,9 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.9995,
-   "worst_pass": 178,
-   "worst_vsync": 354
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 2
   },
   "station_door": {
    "engine_alone": 1,
@@ -458,6 +601,40 @@
    "worst_pass": 2,
    "worst_vsync": 3
   },
+  "train_arrive": {
+   "engine_alone": 1,
+   "exact": 0.9996,
+   "identical": 687,
+   "passes": 1039,
+   "recording": "62678c58076d61ed",
+   "retail_alone": 1,
+   "step": 0.9998,
+   "words_off": {
+    "x": 1,
+    "z": 1
+   },
+   "worst": 0.8287,
+   "worst_pass": 7,
+   "worst_vsync": 19
+  },
+  "train_ride": {
+   "engine_alone": 0,
+   "exact": 1.0,
+   "identical": 889,
+   "passes": 1022,
+   "recording": "eed521169ec56f3a",
+   "retail_alone": 2,
+   "step": 1.0,
+   "words_off": {
+    "focus_x": 1,
+    "focus_z": 1,
+    "x": 2,
+    "z": 2
+   },
+   "worst": 0.9999,
+   "worst_pass": 924,
+   "worst_vsync": 2393
+  },
   "transport_switch": {
    "engine_alone": 0,
    "exact": 0.9999,
@@ -479,22 +656,22 @@
   },
   "turn_room": {
    "engine_alone": 0,
-   "exact": 0.9946,
-   "identical": 137,
+   "exact": 1.0,
+   "identical": 138,
    "passes": 148,
    "recording": "790f35b97e73449b",
    "retail_alone": 0,
-   "step": 0.9946,
+   "step": 1.0,
    "words_off": {
-    "focus_x": 2,
+    "focus_x": 1,
     "focus_z": 1,
     "heading": 1,
     "x": 1,
     "z": 1
    },
-   "worst": 0.2072,
-   "worst_pass": 37,
-   "worst_vsync": 73
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 3
   },
   "walk_attack": {
    "engine_alone": 0,
@@ -602,12 +779,12 @@
   },
   "warp_pad": {
    "engine_alone": 1,
-   "exact": 0.9987,
-   "identical": 148,
+   "exact": 1.0,
+   "identical": 208,
    "passes": 208,
    "recording": "d68606fd7c862514",
    "retail_alone": 0,
-   "step": 0.9991,
+   "step": 1.0,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -615,18 +792,18 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.9944,
-   "worst_pass": 17,
-   "worst_vsync": 32
+   "worst": 1.0,
+   "worst_pass": 2,
+   "worst_vsync": 2
   },
   "warp_vortex": {
    "engine_alone": 1,
-   "exact": 0.7408,
-   "identical": 31,
+   "exact": 0.9981,
+   "identical": 120,
    "passes": 208,
    "recording": "34bafec8ffc16be5",
    "retail_alone": 0,
-   "step": 0.8879,
+   "step": 0.9995,
    "words_off": {
     "focus_x": 1,
     "focus_z": 1,
@@ -634,9 +811,9 @@
     "x": 1,
     "z": 1
    },
-   "worst": 0.7267,
-   "worst_pass": 104,
-   "worst_vsync": 206
+   "worst": 0.9973,
+   "worst_pass": 108,
+   "worst_vsync": 214
   }
  }
 }

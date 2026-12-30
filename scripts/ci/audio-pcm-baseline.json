@@ -35,7 +35,7 @@
     "battle_melee_hit_spark": {
       "cast_core_corr": 0.9979,
       "cast_core_level": -0.0013,
-      "cast_corr": 0.999,
+      "cast_corr": 0.9968,
       "cast_level": -0.0772,
       "piece_cast_core_corr": 0.9996,
       "piece_cast_corr": 0.717,
@@ -371,7 +371,7 @@
       "cast_core_level": 0.0001,
       "cast_corr": 0.9996,
       "cast_level": -0.0017,
-      "mix_lag": 0.1,
+      "mix_lag": 0.25,
       "mix_within": 0.8947
     },
     "nova_summon_mid_cast": {
@@ -485,11 +485,11 @@
       "piece_cast_steps_corr": 0.8609
     },
     "party_battle_vahn_string_pre": {
-      "cast_core_corr": 0.9901,
+      "cast_core_corr": 0.8834,
       "cast_core_level": 0.0103,
       "cast_core_steps_corr": 0.9901,
       "cast_core_steps_level": 0.003,
-      "cast_corr": 0.9941,
+      "cast_corr": 0.9788,
       "cast_level": 0.0342,
       "cast_steps_corr": 0.9941,
       "cast_steps_level": 0.002,

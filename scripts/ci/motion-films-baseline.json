@@ -130,16 +130,16 @@
   },
   "dance": {
    "engine_alone": 1,
-   "exact": 0.9966,
-   "identical": 12,
+   "exact": 0.9997,
+   "identical": 33,
    "passes": 232,
    "recording": "8e8f50520c20b9b0",
    "retail_alone": 0,
-   "step": 0.9985,
+   "step": 0.9998,
    "words_off": {},
-   "worst": 0.9658,
-   "worst_pass": 144,
-   "worst_vsync": 429
+   "worst": 0.9987,
+   "worst_pass": 110,
+   "worst_vsync": 327
   },
   "doman_run": {
    "engine_alone": 0,
@@ -156,12 +156,12 @@
   },
   "fishing": {
    "engine_alone": 1,
-   "exact": 0.9963,
-   "identical": 1,
+   "exact": 0.9984,
+   "identical": 206,
    "passes": 302,
    "recording": "828c330f60e4f264",
    "retail_alone": 0,
-   "step": 0.9978,
+   "step": 0.9993,
    "words_off": {},
    "worst": 0.8525,
    "worst_pass": 1,
@@ -188,19 +188,19 @@
   },
   "genesis_notice": {
    "engine_alone": 1,
-   "exact": 0.9999,
-   "identical": 422,
+   "exact": 1.0,
+   "identical": 432,
    "passes": 448,
    "recording": "2b6818c81f0534aa",
    "retail_alone": 0,
-   "step": 0.9999,
+   "step": 1.0,
    "words_off": {
     "x": 1,
     "z": 1
    },
-   "worst": 0.9944,
-   "worst_pass": 419,
-   "worst_vsync": 836
+   "worst": 0.9998,
+   "worst_pass": 297,
+   "worst_vsync": 592
   },
   "house_in": {
    "engine_alone": 0,
@@ -218,54 +218,54 @@
   "house_out": {
    "engine_alone": 1,
    "exact": 1.0,
-   "identical": 147,
+   "identical": 148,
    "passes": 148,
    "recording": "87b4711c14d664a7",
    "retail_alone": 0,
    "step": 1.0,
    "words_off": {},
    "worst": 1.0,
-   "worst_pass": 8,
-   "worst_vsync": 14
+   "worst_pass": 2,
+   "worst_vsync": 2
   },
   "hub": {
    "engine_alone": 0,
-   "exact": 0.9993,
-   "identical": 281,
+   "exact": 1.0,
+   "identical": 287,
    "passes": 287,
    "recording": "81f1706877ce51b5",
    "retail_alone": 0,
-   "step": 0.9994,
+   "step": 1.0,
    "words_off": {},
-   "worst": 0.9655,
-   "worst_pass": 51,
-   "worst_vsync": 101
+   "worst": 1.0,
+   "worst_pass": 1,
+   "worst_vsync": 1
   },
   "hub_lost": {
    "engine_alone": 0,
-   "exact": 0.9981,
-   "identical": 12,
+   "exact": 0.9997,
+   "identical": 44,
    "passes": 490,
    "recording": "74985f0a85ddacaa",
    "retail_alone": 0,
-   "step": 0.9987,
+   "step": 0.9998,
    "words_off": {},
-   "worst": 0.997,
-   "worst_pass": 412,
-   "worst_vsync": 1442
+   "worst": 0.9989,
+   "worst_pass": 410,
+   "worst_vsync": 1436
   },
   "hub_won": {
    "engine_alone": 0,
-   "exact": 0.9985,
-   "identical": 148,
+   "exact": 0.9998,
+   "identical": 223,
    "passes": 472,
    "recording": "4360a791ba64b648",
    "retail_alone": 0,
-   "step": 0.9991,
+   "step": 0.9999,
    "words_off": {},
-   "worst": 0.997,
-   "worst_pass": 395,
-   "worst_vsync": 1403
+   "worst": 0.9986,
+   "worst_pass": 28,
+   "worst_vsync": 478
   },
   "inn_stay": {
    "engine_alone": 0,
@@ -283,28 +283,28 @@
   "izumi_walk": {
    "engine_alone": 1,
    "exact": 1.0,
-   "identical": 245,
+   "identical": 246,
    "passes": 278,
    "recording": "08f9a579804089a3",
    "retail_alone": 0,
    "step": 1.0,
    "words_off": {},
-   "worst": 0.9968,
-   "worst_pass": 94,
-   "worst_vsync": 186
+   "worst": 1.0,
+   "worst_pass": 140,
+   "worst_vsync": 278
   },
   "jou_walk": {
    "engine_alone": 1,
    "exact": 0.9998,
-   "identical": 51,
+   "identical": 53,
    "passes": 76,
    "recording": "cc29736d505671ef",
    "retail_alone": 1,
    "step": 0.9999,
    "words_off": {},
-   "worst": 0.9991,
-   "worst_pass": 71,
-   "worst_vsync": 393
+   "worst": 0.9995,
+   "worst_pass": 64,
+   "worst_vsync": 372
   },
   "map01_foot": {
    "engine_alone": 0,
@@ -347,12 +347,12 @@
   },
   "map02_walk": {
    "engine_alone": 6,
-   "exact": 0.9992,
+   "exact": 0.9994,
    "identical": 3,
    "passes": 98,
    "recording": "08fff68b36ef6558",
    "retail_alone": 0,
-   "step": 0.9994,
+   "step": 0.9996,
    "words_off": {},
    "worst": 0.9912,
    "worst_pass": 58,
@@ -373,14 +373,14 @@
   },
   "map03_walk": {
    "engine_alone": 6,
-   "exact": 0.9986,
+   "exact": 0.9991,
    "identical": 4,
    "passes": 89,
    "recording": "4086c3b2fded4900",
    "retail_alone": 0,
-   "step": 0.9989,
+   "step": 0.9994,
    "words_off": {},
-   "worst": 0.9959,
+   "worst": 0.9974,
    "worst_pass": 61,
    "worst_vsync": 239
   },
@@ -497,14 +497,14 @@
    "retail_alone": 0,
    "step": 0.9995,
    "words_off": {},
-   "worst": 0.9924,
+   "worst": 0.9922,
    "worst_pass": 303,
    "worst_vsync": 401
   },
   "rikuroa_walk": {
    "engine_alone": 1,
    "exact": 0.9998,
-   "identical": 181,
+   "identical": 183,
    "passes": 199,
    "recording": "1da504ecef07df73",
    "retail_alone": 0,
@@ -515,9 +515,9 @@
     "pitch": 2,
     "y": 2
    },
-   "worst": 0.9956,
-   "worst_pass": 88,
-   "worst_vsync": 190
+   "worst": 0.9974,
+   "worst_pass": 99,
+   "worst_vsync": 214
   },
   "ropeway_walk": {
    "engine_alone": 0,
@@ -688,7 +688,7 @@
   "tower_walk": {
    "engine_alone": 1,
    "exact": 0.9996,
-   "identical": 178,
+   "identical": 186,
    "passes": 208,
    "recording": "7eeea40f0214a251",
    "retail_alone": 0,
@@ -696,22 +696,22 @@
    "words_off": {
     "focus_z": 2
    },
-   "worst": 0.9949,
+   "worst": 0.9951,
    "worst_pass": 114,
    "worst_vsync": 226
   },
   "town01_shore": {
    "engine_alone": 0,
-   "exact": 0.9997,
-   "identical": 274,
+   "exact": 0.9999,
+   "identical": 291,
    "passes": 298,
    "recording": "d758e613319776dc",
    "retail_alone": 0,
-   "step": 0.9998,
+   "step": 0.9999,
    "words_off": {},
-   "worst": 0.988,
-   "worst_pass": 16,
-   "worst_vsync": 31
+   "worst": 0.9939,
+   "worst_pass": 291,
+   "worst_vsync": 581
   },
   "town01_walk": {
    "engine_alone": 0,

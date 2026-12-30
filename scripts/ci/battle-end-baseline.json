@@ -146,18 +146,18 @@
           "retail": 3,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
+          "rand": 1,
           "image": 1.0,
-          "cam_yaw": 1,
+          "cam_yaw": 0,
           "cam_tr": 0
         },
         "stream_hold": {
           "retail": 30,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
-          "image": 0.9992,
-          "cam_yaw": 1,
+          "rand": 1,
+          "image": 0.9951,
+          "cam_yaw": 0,
           "cam_tr": 0
         },
         "load_hold": {
@@ -165,18 +165,18 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9971,
-          "cam_yaw": 2,
+          "image": 0.9917,
+          "cam_yaw": 0,
           "cam_tr": 0
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
-          "gap": 1,
+          "gap": 0,
           "rand": 1,
-          "image": 0.9998,
-          "cam_yaw": 1,
-          "cam_tr": 1
+          "image": 0.9764,
+          "cam_yaw": 8,
+          "cam_tr": 12
         },
         "exit_fade": {
           "retail": 66,
@@ -184,8 +184,8 @@
           "gap": 0,
           "rand": 1,
           "image": 0.9998,
-          "cam_yaw": 0,
-          "cam_tr": 0
+          "cam_yaw": 2,
+          "cam_tr": 6
         },
         "return_load": {
           "retail": 281,
@@ -198,7 +198,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9973,
+          "image": 1.0,
           "cam_yaw": 1,
           "cam_tr": 42
         }
@@ -209,7 +209,7 @@
     },
     "gimard_solo": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9924,
+      "image": 1.0,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -278,7 +278,7 @@
     },
     "gimard_solo_held": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9924,
+      "image": 1.0,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -347,7 +347,7 @@
     },
     "gimard_solo_mash": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9924,
+      "image": 1.0,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -568,7 +568,7 @@
         "results_hold": {
           "retail": 267,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 1,
           "image": 0.9972,
           "cam_yaw": 0,
@@ -578,22 +578,22 @@
           "retail": 66,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
-          "image": 0.9965,
-          "cam_yaw": 0,
+          "rand": 1,
+          "image": 0.9998,
+          "cam_yaw": 1,
           "cam_tr": 0
         },
         "return_load": {
           "retail": 442,
           "reached": 1,
           "gap": 1,
-          "rand": 0
+          "rand": 1
         },
         "title": {
           "retail": 181,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
+          "rand": 1,
           "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 9424
