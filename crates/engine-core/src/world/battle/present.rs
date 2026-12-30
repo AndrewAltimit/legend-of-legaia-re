@@ -415,7 +415,6 @@ impl World {
         bp.cur.pose = Some(pose);
         bp.cur.roots.clear();
         let hold = &self.battle.node_yaw_hold;
-        let place = &self.battle.node_place_hold;
         bp.cur
             .roots
             .extend(self.actors.iter().enumerate().map(|(i, a)| {
@@ -426,10 +425,8 @@ impl World {
                         .flatten()
                         .unwrap_or(a.battle.facing_angle);
                     let m = &a.move_state;
-                    let [x, y, z] = place
-                        .get(i)
-                        .copied()
-                        .flatten()
+                    let [x, y, z] = self
+                        .battle_node_place(i)
                         .unwrap_or([m.world_x, m.world_y, m.world_z]);
                     [
                         f32::from(x),
@@ -1143,6 +1140,28 @@ mod tests {
 
     fn set_yaw(w: &mut World, yaw: i32) {
         w.battle.stage_camera.as_mut().unwrap().yaw = yaw;
+    }
+
+    /// The smooth draw takes a body from the place the plain draw does: its
+    /// node's while the body is black, its seat's as soon as it is lit.
+    #[test]
+    fn a_held_place_is_drawn_only_while_the_body_is_black() {
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.actors[0].move_state.world_x = -548;
+        w.battle.node_place_hold = vec![Some([0, 0, -170])];
+        for (flag, x) in [
+            (
+                legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN,
+                0.0,
+            ),
+            (0, -548.0),
+        ] {
+            w.actors[0].battle.render_flag = flag;
+            w.observe_battle_present();
+            assert_eq!(w.battle_present.cur.roots[0].map(|r| r[0]), Some(x));
+            assert_eq!(w.battle_node_place(0).map(|p| f32::from(p[0])), Some(x));
+        }
     }
 
     /// Across a frame of three vsyncs the draw walks from the old frame's
