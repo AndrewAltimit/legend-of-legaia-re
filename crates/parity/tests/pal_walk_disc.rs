@@ -98,17 +98,38 @@ struct DiscWalk {
     sites: Vec<(u32, Vec<u8>)>,
 }
 
-fn walk_disc(disc: &std::path::Path) -> DiscWalk {
+/// Sessions a disc's scenes are shared out over.
+const SHARES: usize = 2;
+
+/// Every `SHARES`th scene from the `share`th on, in a session of its own.
+fn walk_share(
+    disc: &std::path::Path,
+    share: usize,
+) -> (NativeSession, BTreeMap<String, SceneWalk>) {
     let mut s = open(disc);
-    let mut scenes = BTreeMap::new();
     let mut names = s.host.index.cdname_scene_names();
     names.sort();
     names.dedup();
-    for name in names {
+    let mut scenes = BTreeMap::new();
+    for name in names.into_iter().skip(share).step_by(SHARES) {
         if let Some(w) = walk(&mut s, &name) {
             scenes.insert(name, w);
         }
     }
+    (s, scenes)
+}
+
+fn walk_disc(disc: &std::path::Path) -> DiscWalk {
+    let (mut s, scenes) = std::thread::scope(|t| {
+        let rest: Vec<_> = (1..SHARES)
+            .map(|n| t.spawn(move || walk_share(disc, n).1))
+            .collect();
+        let (s, mut scenes) = walk_share(disc, 0);
+        for r in rest {
+            scenes.extend(r.join().expect("a share of the walk"));
+        }
+        (s, scenes)
+    });
     let mut sites = Vec::new();
     for i in 0..s.host.index.entries().len() as u32 {
         let e = s.host.index.entry_bytes(i).expect("entry");
@@ -254,11 +275,47 @@ fn held(s: &NativeSession, scene: &str) -> bool {
         || w.scene_change_in_flight()
 }
 
+/// What a player sees of the game: the scene and its mode, where the lead
+/// stands and the page that is up.
+fn view(s: &NativeSession) -> (Option<String>, u8, [i32; 3], Vec<u8>) {
+    let w = &s.host.world;
+    let lead = w.player_actor_slot.and_then(|p| w.actors.get(p as usize));
+    let panel = w.dialog.inline.as_ref().and_then(|d| d.panel.as_ref());
+    (
+        s.host.scene.as_ref().map(|c| c.name.clone()),
+        w.mode as u8,
+        lead.map_or([0; 3], |a| {
+            let m = &a.move_state;
+            [m.world_x, m.world_y, m.world_z].map(i32::from)
+        }),
+        panel.map(|p| p.page_bytes()).unwrap_or_default(),
+    )
+}
+
+/// Field frames without a view not seen before after which a script is taken
+/// to go round in circles. The longest quiet stretch of an opening that does
+/// let go is 3732 frames (`koin3`).
+const STUCK: u32 = 4_500;
+/// Frames the player stands free in another scene before it is his to stay in.
+const ELSEWHERE: u32 = 600;
+
 /// Press through what the scene's entry started, as a player would, until the
 /// pad is his. `false` when something still holds it, or it led elsewhere.
 fn settle(s: &mut NativeSession, scene: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    let (mut quiet, mut away) = (0, 0);
     for f in 0..12_000 {
         if !held(s, scene) {
+            break;
+        }
+        // A dance or a fight runs for thousands of frames under one view.
+        if s.host.world.mode == SceneMode::Field {
+            quiet = if seen.insert(view(s)) { 0 } else { quiet + 1 };
+        }
+        let here = s.host.scene.as_ref().map(|c| c.name.clone());
+        let free = here.is_some_and(|n| n != scene && !held(s, &n));
+        away = if free { away + 1 } else { 0 };
+        if quiet > STUCK || away > ELSEWHERE {
             break;
         }
         let press = f % 4 == 0;
@@ -274,9 +331,22 @@ fn settle(s: &mut NativeSession, scene: &str) -> bool {
 /// `seed`, once the scene's opening script has let go of the player. A
 /// placement the story keeps off the map answers too: what is asked of it is
 /// what its record does.
-fn solo(s: &mut NativeSession, scene: &str, slot: u8, seed: u64) -> Outcome {
+///
+/// `shut` holds the states whose opening never let go: the same script in the
+/// same state does not for the next placement either.
+fn solo(
+    s: &mut NativeSession,
+    scene: &str,
+    slot: u8,
+    seed: u64,
+    shut: &mut BTreeSet<u64>,
+) -> Outcome {
+    if shut.contains(&seed) {
+        return Outcome::default();
+    }
     seat(s, seed);
     if !enter(s, scene) || !settle(s, scene) {
+        shut.insert(seed);
         return Outcome::default();
     }
     touch(s, slot, seed & 1 != 0, &mut Vec::new())
@@ -325,12 +395,15 @@ fn givers_and_sellers(s: &NativeSession) -> (BTreeSet<u8>, BTreeSet<u8>) {
 }
 
 /// Touch every speaking placement of `scene` three times, on a new game's
-/// story state.
+/// story state. `None` for a label that is no scene, or has no map of its own
+/// (a data block): entered, it leaves the last scene's placements standing.
 fn walk(s: &mut NativeSession, scene: &str) -> Option<SceneWalk> {
     seat(s, 0);
     if !enter(s, scene) {
         return None;
     }
+    let own = s.host.scene.as_ref()?.field_man_payload(&s.host.index);
+    own.expect("the scene's MAN")?;
     let mut slots: Vec<u8> = s.host.world.npcs.dialog_prologue.keys().copied().collect();
     slots.sort_unstable();
     let mut out = SceneWalk::default();
@@ -365,6 +438,7 @@ fn walk(s: &mut NativeSession, scene: &str) -> Option<SceneWalk> {
         })
         .collect();
     let (give, sell) = givers_and_sellers(s);
+    let mut shut = BTreeSet::new();
     let mut first = |slot, does: fn(&Outcome) -> bool| {
         let seen = out
             .outcomes
@@ -374,7 +448,7 @@ fn walk(s: &mut NativeSession, scene: &str) -> Option<SceneWalk> {
             .find(|o| does(o));
         seen.map(|o| (0, o.clone())).or_else(|| {
             (0..STATES).find_map(|n| {
-                let o = solo(s, scene, slot, n);
+                let o = solo(s, scene, slot, n, &mut shut);
                 does(&o).then_some((n, o))
             })
         })
