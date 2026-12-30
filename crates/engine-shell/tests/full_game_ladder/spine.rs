@@ -48,6 +48,27 @@ pub(super) fn library_dir() -> Option<PathBuf> {
     .find(|d| d.is_dir())
 }
 
+/// The tree the game is played from: `LEGAIA_FGL_EXTRACTED_DIR` names another
+/// disc's (a `legaia-extract` tree of the French, German, Italian or Spanish
+/// disc), which `NativeSession` and `ProtIndex` read through its relocation
+/// map. The anchors stay the USA saves, read with the USA executable of
+/// `usa`; what the run takes from them is story flags, items and levels,
+/// which every disc numbers alike.
+fn played_tree(usa: PathBuf) -> PathBuf {
+    match std::env::var_os("LEGAIA_FGL_EXTRACTED_DIR").filter(|v| !v.is_empty()) {
+        Some(d) => {
+            let d = PathBuf::from(d);
+            assert!(
+                d.join("PROT.DAT").exists() && d.join("SYSTEM.CNF").exists(),
+                "LEGAIA_FGL_EXTRACTED_DIR: {} is not an extracted tree",
+                d.display()
+            );
+            d
+        }
+        None => usa,
+    }
+}
+
 /// Everything a disc-gated run needs, or `None` (with the skip printed).
 pub(super) struct Inputs {
     pub(super) extracted: PathBuf,
@@ -71,7 +92,10 @@ pub(super) fn inputs() -> Option<Inputs> {
         // SAFETY: set once, before any save-state read, from the test thread.
         unsafe { std::env::set_var("LEGAIA_SCUS", extracted.join("SCUS_942.54")) };
     }
-    Some(Inputs { extracted, library })
+    Some(Inputs {
+        extracted: played_tree(extracted),
+        library,
+    })
 }
 
 // ---------------------------------------------------------------------------

@@ -4089,6 +4089,7 @@
    "dev_deps": [
     "arts-patch",
     "disc-patch",
+    "font",
     "lzs",
     "minigame-formats",
     "patcher",

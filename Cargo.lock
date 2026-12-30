@@ -3176,6 +3176,7 @@ dependencies = [
  "legaia-engine-ui",
  "legaia-engine-vm",
  "legaia-engine-world-views",
+ "legaia-font",
  "legaia-game-tables",
  "legaia-minigame-formats",
  "legaia-overlay-images",
