@@ -396,6 +396,9 @@ impl World {
         if !std::mem::take(&mut self.cutscene.element_pass_owed) {
             return;
         }
+        if self.cutscene.program_ahead_of_emitter {
+            self.step_owed_program_pass();
+        }
         self.cutscene.element_focus_step = self.element_focus_step(before);
         if let Some(window) = self.element_window() {
             self.fog.view_window = Some(window);
