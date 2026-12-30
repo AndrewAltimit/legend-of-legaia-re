@@ -669,7 +669,9 @@ fn battle_cost(
             // driver, each actor's tick and the moves it calls, logged with
             // the clock as each is entered.
             if mode == "dma" {
-                run.cpu.marks = [0x8004_6A20, 0x8004_7430, 0x8005_8490].into();
+                run.cpu.marks = [0x8004_6A20, 0x8004_7430, 0x8005_8490]
+                    .into_iter()
+                    .collect();
             }
             let mut pc = s.pc;
             // A seated frame image already stands where its window opens.
