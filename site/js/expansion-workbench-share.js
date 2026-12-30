@@ -40,7 +40,9 @@ const KIND_HINT = {
 };
 
 const STYLE = `
-  .xw-share { margin: 0.4rem 0 0.6rem; }
+  /* Over the editor, not above it: the map builder is sized to the window. */
+  .xw-share-over { position: relative; flex: none; height: 0; }
+  .xw-share { position: absolute; top: 0; left: 0; right: 0; z-index: 40; margin: 0; max-height: calc(100vh - 11rem); overflow: auto; box-shadow: 0 12px 32px rgb(0 0 0 / 45%); }
   .xw-share[hidden] { display: none; }
   .xw-share-id { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 0.8rem; align-items: start; }
   .xw-share-cover { width: 192px; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 4px; background: var(--bg-code); border: 1px solid var(--border); }
@@ -75,7 +77,7 @@ export function attachShare(api) {
 
   const panel = h('section', { class: 'xw-share xw-box', id: 'xw-share', hidden: true, 'aria-label': 'Share this pack' });
   const exportStatus = document.getElementById('xw-export-status');
-  exportStatus.after(panel);
+  exportStatus.after(h('div', { class: 'xw-share-over' }, panel));
 
   const toggle = h('button', { type: 'button', class: 'wb-button wb-button-ghost', id: 'xw-share-btn', title: 'The pack\'s identity, a diff against an older version, its sources and the play library' }, 'Share');
   document.getElementById('xw-toml').after(toggle);

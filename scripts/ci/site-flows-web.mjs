@@ -531,6 +531,82 @@ const FLOWS = {
     must(files === 1, `a double click downloaded ${files} files`);
     return page;
   },
+
+  /* A texture goes out as a PNG, comes back painted, and is patched in with a language. */
+  async 'a painted texture and a language go into one patch'(open) {
+    const page = await open('tooling/rom-patcher.html');
+    const text = (id) => page.evaluate((i) => document.getElementById(i).textContent, id);
+    await page.evaluate(() => { for (const id of ['rom-texture-group', 'rom-lang-group']) for (let d = document.getElementById(id); d; d = d.parentElement.closest('details')) d.open = true; });
+    await until('a list of languages', () => page.evaluate(() => !!document.querySelector('#rom-lang option[value="fr"]')));
+    if (await page.evaluate(() => !document.getElementById('rom-file').files.length)) await page.setInputFiles('#rom-file', DISC);
+    await page.selectOption('#rom-lang', 'fr');
+    await page.click('#rom-lang-validate');
+    await until('the pack checked against the disc', async () => /\d/.test(await text('rom-lang-status')));
+    await page.click('#rom-tex-scan');
+    await until('the textures', () => page.evaluate(() => document.querySelectorAll('.rom-tex-cell:not(.is-readonly)').length > 3));
+    await page.locator('.rom-tex-cell:not(.is-readonly)').first().click();
+    const [out] = await Promise.all([page.waitForEvent('download'), page.click('#rom-tex-export')]);
+    /* Painted with the picture's own colours: its left half mirrored over its right. */
+    const painted = await page.evaluate(async (b64) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = c.getContext('2d');
+      const px = (g.drawImage(img, 0, 0), g.getImageData(0, 0, c.width, c.height));
+      for (let y = 0; y < c.height; y++) for (let x = c.width >> 1; x < c.width; x++) for (let k = 0; k < 4; k++) px.data[(y * c.width + x) * 4 + k] = px.data[(y * c.width + c.width - 1 - x) * 4 + k];
+      g.putImageData(px, 0, 0);
+      return c.toDataURL('image/png').split(',')[1];
+    }, fs.readFileSync(await out.path()).toString('base64'));
+    await page.setInputFiles('#rom-tex-png', { name: 'painted.png', mimeType: 'image/png', buffer: Buffer.from(painted, 'base64') });
+    await until('the painted picture accepted', () => page.evaluate(() => !document.getElementById('rom-tex-add').disabled));
+    await page.click('#rom-tex-add');
+    await until('one texture waiting', () => page.evaluate(() => document.querySelectorAll('.rom-tex-queue-row').length === 1));
+    await page.fill('#rom-tex-pack-name', 'Mirrored');
+    const [pack] = await Promise.all([page.waitForEvent('download'), page.click('#rom-tex-pack-export')]);
+    must(JSON.stringify(JSON.parse(fs.readFileSync(await pack.path(), 'utf8'))).includes('Mirrored'), 'the texture pack lost its name');
+    await page.click('#rom-run');
+    await until('the patch made', () => page.evaluate(() => !document.getElementById('rom-ppf').hidden || document.getElementById('rom-status').classList.contains('rom-status-err')), 120000);
+    must(!(await page.evaluate(() => document.getElementById('rom-status').classList.contains('rom-status-err'))), await text('rom-status'));
+    const [ppf] = await Promise.all([page.waitForEvent('download'), page.click('#rom-ppf')]);
+    const bytes = fs.readFileSync(await ppf.path());
+    must(bytes.subarray(0, 5).toString() === 'PPF30' && bytes.length > 100000, `a patch of ${bytes.length} bytes`);
+    return page;
+  },
+
+  /* The share panel's own buttons, then the map being edited, played in its own tab. */
+  async 'a pack is shared, and the map being built plays in a new tab'() {
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'tooling/expansion-workbench.html');
+      await page.setInputFiles('#xw-file', DISC);
+      await until('the disc read', () => page.evaluate(() => /Disc read/.test(document.getElementById('xw-start-disc-text').textContent)));
+      await page.click('#xw-empty [data-start=sample]');
+      await until('the sample pack', () => page.evaluate(() => document.getElementById('xw-pack-title').textContent.length > 2));
+      const more = async (id) => { if (!(await page.isVisible(id))) await page.click('#xw-more'); await page.click(id); };
+      const says = (id) => page.evaluate((i) => (document.getElementById(i) || {}).textContent || '', id);
+      await more('#xw-share-btn');
+      const panel = page.locator('#xw-share');
+      const [zip] = await Promise.all([page.waitForEvent('download'), panel.getByText('Download sources (.zip)').click()]);
+      must(fs.readFileSync(await zip.path()).subarray(0, 2).toString() === 'PK', 'the sources are no zip');
+      await panel.getByText('Add to play library').click();
+      await until('the pack in the library', async () => /library and active/.test(await says('xw-share-status')));
+      const cover = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 180; c.getContext('2d').fillRect(0, 0, 320, 180); return c.toDataURL('image/png').split(',')[1]; });
+      await panel.locator('input[accept="image/png"]').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from(cover, 'base64') });
+      await until('the cover set', () => page.evaluate(() => /Replace cover/.test(document.getElementById('xw-share').textContent)));
+      const [lx] = await Promise.all([page.waitForEvent('download'), page.click('#xw-dl')]);
+      await panel.locator('input[accept^=".lxpack"]').setInputFiles({ name: 'old.lxpack', mimeType: 'application/octet-stream', buffer: fs.readFileSync(await lx.path()) });
+      await until('the comparison', async () => /0 added, 0 removed, 0 changed/.test(await says('xw-share')));
+      if (shots) await page.screenshot({ path: path.join(shots, 'share.png') });
+      await panel.getByText('Close', { exact: true }).click();
+      const opened = ctx.waitForEvent('page', { timeout: WAIT_MS });
+      await more('#xw-play-here');
+      const tab = await Promise.race([opened, until('a word on why not', async () => /Not sent|Open a map/.test(await says('xw-export-status')) && says('xw-export-status'))]);
+      must(typeof tab !== 'string', tab);
+      await tab.waitForFunction(() => window.__playRuntime, null, { timeout: WAIT_MS });
+      const s = await until('the map in play', async () => { const g = await game(tab); return g.entered && g.mode === 'Field' && g; });
+      must(s.x !== null, 'nobody stands on the map');
+      if (shots) await tab.screenshot({ path: path.join(shots, 'play-here.png') });
+      return page;
+    } finally { await ctx.close(); }
+  },
 };
 
 const failures = [];

@@ -608,7 +608,7 @@ In the game, fishing starts at a fishing spot, as in the original.
 | Cross or Square | Cast |
 | Cross, held | Reel |
 | Square, held | Reel harder |
-| Circle or L2 | Back to the shore |
+| Circle or L2 | Back to the shore, also from the screen after a catch |
 
 Your points stay with the game when you leave. Prizes become available under
 the same conditions as in the original. The score plates, gauges, banners and

@@ -16,7 +16,7 @@
 
   <h3 id="battle-pacing">Battle frames</h3>
   <details class="knob">
-    <summary><h4 id="knob-battle-cadence">Original battle speed (battle cadence)</h4><p class="knob-what">Runs the whole battle pass once a battle frame, not once a vsync</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_BATTLE_FRAME_CADENCE=0</code> lowers; play page: "Original battle speed" box</li></ul></summary>
+    <summary><h4 id="knob-battle-cadence">Original battle speed</h4><p class="knob-what">Runs the whole battle pass once a battle frame, not once a vsync</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_BATTLE_FRAME_CADENCE=0</code> lowers; play page: "Original battle speed" box</li></ul></summary>
     <div class="knob-body">
   <p>The whole battle pass runs once a battle frame, retail's cadence, instead of once a vsync: the action state machine, the cast tick, the animation tick after them, the fades and the effect pool, each by the frame step. Off runs the per-vsync state machine (<a href="battle-stage-camera.html#the-frame-step">battle stage and camera</a>).</p>
     <div class="knob-code"><b>In the code</b>
@@ -108,7 +108,7 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-battle-cd-timing">Battle voices: emulator timing (battle CD timing)</h4><p class="knob-what">Which machine's CD response a voiced battle frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Battle voices: emulator timing" box (<code>set_battle_pcsx_cd_timing</code>)</li></ul></summary>
+    <summary><h4 id="knob-battle-cd-timing">Battle voices: emulator timing</h4><p class="knob-what">Which machine's CD response a voiced battle frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Battle voices: emulator timing" box (<code>set_battle_pcsx_cd_timing</code>)</li></ul></summary>
     <div class="knob-body">
   <p>This selects which machine's CD response time a voiced battle frame uses: a summon arm, an item's or Spirit's line, an arts shout (<a href="battle-stage-camera.html">battle stage and camera: the CD stop watch</a>). Play uses <code>PLAY_BATTLE_CD_TIMING</code>, a console's. The films, parity runs and retail-compare children keep PCSX-Redux's (a Mednafen capture's runs <code>mednafen</code>).</p>
     <div class="knob-code"><b>In the code</b>
@@ -201,7 +201,7 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-field-cd-timing">Cutscene voices: emulator timing (field CD timing)</h4><p class="knob-what">Which machine's CD response a voiced field frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Cutscene voices: emulator timing" box (<code>set_field_pcsx_cd_timing</code>)</li></ul></summary>
+    <summary><h4 id="knob-field-cd-timing">Cutscene voices: emulator timing</h4><p class="knob-what">Which machine's CD response a voiced field frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Cutscene voices: emulator timing" box (<code>set_field_pcsx_cd_timing</code>)</li></ul></summary>
     <div class="knob-body">
   <p>This selects which machine's CD response time a voiced field frame uses under the frame-span rule (<a href="cutscene-internals.html#pacing">cutscenes: record pacing, the 60 Hz sub-clock</a>). Play uses <code>PLAY_FIELD_CD_TIMING</code>, a console's, so a voice line runs at a console's pace. The films, parity runs and retail-compare children keep PCSX-Redux's, which the recordings come from.</p>
     <div class="knob-code"><b>In the code</b>
