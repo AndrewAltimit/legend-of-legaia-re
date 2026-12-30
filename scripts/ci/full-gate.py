@@ -531,6 +531,9 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env={
                 "LEGAIA_DISC_TEST_LOG": str(disc_log),
                 "RUST_TEST_THREADS": str(a.jobs),
+                # Over all the programs it runs side by side. Twice as many save three
+                # minutes of its own, but a gate that wide waits half the run for room.
+                "LEGAIA_DISC_TEST_JOBS": str(a.jobs),
                 # The retail comparison is one test, so its states need threads of their own.
                 "LEGAIA_RC_JOBS": str(max(1, a.jobs // 2)),
             },
