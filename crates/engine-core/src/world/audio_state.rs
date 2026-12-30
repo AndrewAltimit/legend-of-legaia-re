@@ -524,6 +524,15 @@ pub struct AudioState {
     /// A second-slot bank whose walk began and whose install no host has
     /// priced yet (`World::take_side_band_install_price_owed`).
     pub(crate) side_band_install_price_owed: Option<SideBandBank>,
+    /// The start in flight found its slot's source open and holds it for no
+    /// commit: the poller's stage 2 closes it
+    /// (`FUN_80026520` at `0x80024654`), whose `VSync(0)` holds that frame a
+    /// vblank. The kept-track word `_DAT_8007BAD0` a field init raises, which
+    /// leaves the close to stage 5, is not carried.
+    pub(crate) bgm_slot_close_due: bool,
+    /// The attach ([`Self::bgm_attach_count`]) a stop last took the slot's
+    /// volume down on; `None` since a field init.
+    pub(crate) bgm_muted_attach: Option<u32>,
     /// The swap poller's last payload read, either slot's: its sectors and
     /// the vsyncs since the frame that kicked it.
     pub(crate) poller_read: Option<(u16, i32)>,
@@ -656,6 +665,12 @@ impl AudioState {
         self.bgm_swap.in_flight()
     }
 
+    /// The times the slot has been attached or replayed outside a field init,
+    /// each of which sets its volume (`FUN_80026478`).
+    pub(crate) fn bgm_attach_count(&self) -> u32 {
+        self.bgm_slot_installs.wrapping_add(self.bgm_replays)
+    }
+
     /// How many times the field-BGM slot's occupant has been stopped (sub-op
     /// `2`, the timed release's expiry and the sub-op `0xA` commit's
     /// release): a
@@ -777,6 +792,8 @@ impl AudioState {
             bgm_reattach_price_due: false,
             side_band_install_cycles: 0,
             side_band_install_price_owed: None,
+            bgm_slot_close_due: false,
+            bgm_muted_attach: None,
             poller_read: None,
             bgm_install_due: false,
             bgm_swap_held_call: false,

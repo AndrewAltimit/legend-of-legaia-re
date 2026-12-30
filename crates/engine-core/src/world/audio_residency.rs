@@ -106,6 +106,7 @@ impl World {
             // counts on in the next scene.
             self.disarm_sound_release();
             self.audio.bgm_parked_over_track = false;
+            self.audio.bgm_muted_attach = None;
             self.audio.bgm_slot_closes = self.audio.bgm_slot_closes.wrapping_add(1);
             self.audio.bgm_init_load_owed = true;
             self.audio.bgm_word_latched = false;
@@ -135,6 +136,7 @@ impl World {
     pub fn open_battle_return_field_init(&mut self) {
         self.audio.bgm_swap.cancel();
         self.audio.bgm_field_init_open = true;
+        self.audio.bgm_muted_attach = None;
         self.audio.field_init_side_band_park = false;
         if !self.audio.sound_stream.is_settled() {
             self.land_side_band();

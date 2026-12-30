@@ -249,6 +249,16 @@ The fog emitter's price counts the records its walk visits and the half-sheets i
 
 The price, the opening vblank's score work and the `VSync` return are carried in hundredths of a hblank until the frame's end is compared with a vblank. Truncating each of them lost up to two hblanks, enough to end a frame a vblank early beside a threshold.
 
+### The pacer's tail
+
+`VSync(1)` reads the frame's time at `0x8005FBB4`. The pacer then updates its ring, picks the step
+(`0x80017044..0x800171C0`) and enters `VSync(step)`, which reads the vblank count at `0x8005FC34`.
+That takes `2916` cycles on PCSX-Redux's recompiler, `2960` on its interpreter and `3020` on a
+console: about `1.4` hblanks (`field_frame_units::PACER_TAIL_CYCLES`). A vblank that lands inside it
+is counted before the wait begins, so the frame runs a vsync longer than its sample says. The port
+adds the tail to a frame's length and not to its sample (`World::field_frame_end`).
+`genesis_vozz_touch`'s frame at vsync `920` is such a frame. Grade `disassembly` + `capture`.
+
 ## Sprite parts by their path
 
 A move-VM sprite part's list entry costs three things (`FUN_8001ADA4`, the arm from `0x8001B1E0`). Grade `disassembly` for the paths, `capture` for the figures.

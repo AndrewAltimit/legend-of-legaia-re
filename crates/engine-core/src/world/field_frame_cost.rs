@@ -1331,6 +1331,28 @@ pub const CLUT_CROSS_FADE_ARM_CYCLES: u32 = 10_664;
 ///
 /// REF: FUN_800243F0, FUN_8001FC00
 pub const BGM_KICK_PASS_CYCLES: u32 = 3_404 - 248;
+/// The BGM slot's stop `FUN_800266E0` over an open source, nearly all of it
+/// `SsSeqStop` (`FUN_80064370`, `3852`): `retail-exec frame-cost
+/// --recompiler-clock --calls` on `vozz`'s Genesis Tree touch, whose record
+/// stops the outgoing score by op `0x35` sub-op 2.
+///
+/// REF: FUN_800266E0, FUN_80064370
+pub const BGM_SLOT_STOP_CYCLES: u32 = 3_942;
+/// The volume set ahead of it on a slot still up: its fixed path and a voice
+/// record of the walk `FUN_80067E9C`.
+///
+/// REF: FUN_8002657C, FUN_80067E9C
+const BGM_SLOT_MUTE_CYCLES: u32 = 1_662;
+const BGM_SLOT_MUTE_VOICE_CYCLES: u32 = 554;
+/// What stage 2's close of the outgoing track adds to its frame's ring
+/// sample. The sample counts from the return of the close's `VSync(0)`
+/// (`0x8002654C`): behind it run `SsSeqStop` and `SsSeqClose`
+/// (`FUN_80064370`, `FUN_80061E94`), `21273` cycles to the routine's return,
+/// and the `10486` from the frame's entry to the poller drop out. Off the
+/// same scene's frame at vsync `1191`.
+///
+/// REF: FUN_800243F0, FUN_80026520, FUN_80064370, FUN_80061E94
+pub const BGM_SLOT_CLOSE_CYCLES: u32 = 21_273 - 10_486;
 /// The same pass for the second slot, which prints its bank's name first
 /// (`FUN_800567A8` at `0x800249B8`): `15134` cycles on `uru` `P2[29]`'s
 /// request of `2055`.
@@ -1389,11 +1411,17 @@ impl World {
                 .audio
                 .poller_read
                 .is_some_and(|(n, age)| (12..12 + i32::from(n) * 2 / 5).contains(&age));
-        self.field_drive_seeks() && (self.audio.bgm_swap.reading() || side_band)
+        // A departure's chunk: the read's last stretch, behind the seek.
+        let chunk = self.scene_transition_hold.as_ref().is_some_and(|h| {
+            h.chunk_read()
+                .is_some_and(|(n, age)| age > 0 && h.stream_left() <= u32::from(n) * 2 / 5)
+        });
+        self.field_drive_seeks() && (self.audio.bgm_swap.reading() || side_band || chunk)
     }
 
-    /// The swap poller's payload read as the frame in flight met it, either
-    /// slot's: its sectors and the vsyncs since the frame that kicked it,
+    /// The drive's read as the frame in flight met it, the swap poller's
+    /// payload for either slot or a departure's scene chunk
+    /// ([`SceneTransitionHold::chunk_read`]): its sectors and the vsyncs since the frame that kicked it,
     /// which is this one when the pass ahead is stage `2`'s. `reprice` asks a
     /// vsync on. `None` with no read or on a drive that seeks.
     ///
@@ -1404,7 +1432,9 @@ impl World {
     /// the kick, a sector `0.83` vsyncs on, the others from `12.83` vsyncs
     /// every `0.4`, and the pause's answers at `54.05`.
     ///
-    /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0
+    /// [`SceneTransitionHold::chunk_read`]: legaia_engine_field::scene_transition_actor::SceneTransitionHold::chunk_read
+    ///
+    /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0, FUN_80021934
     fn field_poller_read(&self, reprice: bool) -> Option<(u16, i32)> {
         if self.field_drive_seeks() {
             return None;
@@ -1417,7 +1447,13 @@ impl World {
                 return Some((self.side_band_read_sectors(), 0));
             }
         }
-        let (sectors, age) = self.audio.poller_read?;
+        // A departure's chunk read owns the drive: its state `1` waits out
+        // any other.
+        let (sectors, age) = self
+            .scene_transition_hold
+            .as_ref()
+            .and_then(|h| h.chunk_read())
+            .or(self.audio.poller_read)?;
         let age = age - i32::from(reprice);
         (age <= i32::from(super::battle_prestage::prestage_read_vsyncs(sectors)))
             .then_some((sectors, age))
@@ -1435,6 +1471,10 @@ impl World {
         if bgm.in_flight() {
             if bgm.kicks_next() {
                 cycles += BGM_KICK_PASS_CYCLES;
+                if std::mem::take(&mut self.audio.bgm_slot_close_due) {
+                    cycles += BGM_SLOT_CLOSE_CYCLES;
+                    self.field_cost_vsync_wait = true;
+                }
             } else if bgm.settles_next() {
                 cycles += BGM_STAGE4_PASS_CYCLES;
             } else if bgm.installs_next() {
@@ -1603,6 +1643,33 @@ impl World {
         self.field_cost_event_cycles = self
             .field_cost_event_cycles
             .saturating_add(bgm_reattach_cycles(u32::from(self.score_voices)));
+    }
+
+    /// The slot's open source was stopped on this frame's tick, by op `0x35`
+    /// sub-op `2` or a timed release's expiry ([`BGM_SLOT_STOP_CYCLES`]).
+    ///
+    /// The first stop since the slot was attached also takes its volume down
+    /// (`FUN_8002657C`, which returns at once on a slot already at `0`): that
+    /// walks the score's voice records, and the next vblank's calc writes
+    /// each of them to the SPU, as it does a keyed voice. `korb3` `P2[2]`'s
+    /// expiry on the frame of vsync `3879` runs `17238` cycles over `21`
+    /// records and the vblank behind it `28227` against `7167`.
+    ///
+    /// REF: FUN_800266E0, FUN_800267FC, FUN_8002657C, FUN_80065BAC
+    pub(in crate::world) fn note_field_bgm_stopped(&mut self) {
+        if !self.toggles.field_frame_cost || !self.toggles.field_cost_exact_paths {
+            return;
+        }
+        let mut cycles = BGM_SLOT_STOP_CYCLES;
+        let attach = self.audio.bgm_attach_count();
+        if self.audio.bgm_muted_attach.replace(attach) != Some(attach) {
+            let voices = u32::from(self.score_voices);
+            cycles += BGM_SLOT_MUTE_CYCLES + voices * BGM_SLOT_MUTE_VOICE_CYCLES;
+            if self.toggles.field_cost_score_flush_voices {
+                self.score_vsync_layers = self.score_vsync_layers.saturating_add(self.score_voices);
+            }
+        }
+        self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
     }
 
     /// A part's op `0x25` seated a child on this frame's tick: the spawn and
@@ -2383,7 +2450,7 @@ impl World {
     /// so the frame's work starts
     /// [`VSYNC_RETURN_OFFSET_X100`](super::field_frame_units::VSYNC_RETURN_OFFSET_X100)
     /// into its first vsync and reaches the vblank that ends its step that
-    /// much sooner than its time says. A frame priced `515..525` at step `2`
+    /// much sooner than its time says. A frame priced `514..525` at step `2`
     /// is past that vblank and runs three vsyncs, the band retail's ring
     /// never reads (`514`, then nothing before `526`).
     ///
@@ -2431,12 +2498,32 @@ impl World {
     }
 
     /// Where the frame in flight ends, in hblanks from the vblank it opened
-    /// on: its price, its start's hold and the `VSync` return.
+    /// on: its price, its start's hold, the `VSync` return and what the pacer
+    /// runs behind its cost read ([`Self::field_pacer_tail_x100`]).
     fn field_frame_end(&self, cost: i32) -> i32 {
         let end = self.field_cost_x100(cost)
             + self.field_cost_open_delay_x100
-            + self.field_wall_return_offset_x100();
+            + self.field_wall_return_offset_x100()
+            + self.field_pacer_tail_x100();
         (end / 100) as i32
+    }
+
+    /// The pacer's time behind its cost read
+    /// ([`super::field_frame_units::PACER_TAIL_CYCLES`]), stretched by a
+    /// clip's polls as the rest of the frame is. `0` where a frame's length
+    /// does not count from the `VSync` return.
+    fn field_pacer_tail_x100(&self) -> i64 {
+        if !self.toggles.field_cost_wall_from_return || !self.toggles.field_cost_vsync_return {
+            return 0;
+        }
+        let tail = super::field_frame_units::pacer_tail_x100(self.field_cost_clock());
+        if self.field_cost_xa_loaded && !self.toggles.field_console_clock() {
+            let share = legaia_engine_battle_loop::grounded_cost::clip_poll_share_milli(
+                self.toggles.field_cost_recompiler_core,
+            );
+            return tail * 1000 / (1000 - share as i64);
+        }
+        tail
     }
 
     /// Hold the game frame just opened for the score's note-ons of the
@@ -2517,7 +2604,8 @@ impl World {
         self.field_cost_xa_loaded = true;
         let loaded = self.field_xa_polled_cost(self.field_cost_work);
         let step = self.clock.frame_step;
-        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, loaded);
+        let tail = (self.field_pacer_tail_x100() / 100) as i32;
+        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, loaded + tail);
         self.clock.pass_wait = Some(self.clock.pass_wait.unwrap_or(step).max(wall));
         // The pacer reads the frame's own time into its ring at the frame's
         // end, so the step after it is the loaded frame's.
@@ -6256,7 +6344,7 @@ mod tests {
 
     /// A frame's length counts from the `VSync` return: a price inside the
     /// return's offset of the vblank that ends its step runs a vsync longer
-    /// (`515..525` at step `2`, the band retail's ring never reads).
+    /// (`514..525` at step `2`, the band retail's ring never reads).
     #[test]
     fn a_frame_past_the_vblank_from_the_return_runs_a_vsync_longer() {
         let mut w = World::new();
@@ -6264,17 +6352,72 @@ mod tests {
         let wall = |w: &World, step: u8, cost: i32| {
             legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, w.field_frame_end(cost))
         };
-        assert_eq!(wall(&w, 2, 514), 2);
-        assert_eq!(wall(&w, 2, 515), 3);
+        assert_eq!(wall(&w, 2, 513), 2);
+        assert_eq!(wall(&w, 2, 514), 3, "the vblank lands in the pacer's tail");
         assert_eq!(wall(&w, 2, 523), 3);
-        assert_eq!(wall(&w, 3, 777), 3);
-        assert_eq!(wall(&w, 3, 778), 4);
+        assert_eq!(wall(&w, 3, 776), 3);
+        assert_eq!(wall(&w, 3, 777), 4);
         assert_eq!(wall(&w, 2, 250), 2, "the step is the floor");
         w.toggles.field_cost_wall_from_return = false;
         assert_eq!(wall(&w, 2, 523), 2);
         w.toggles.field_cost_wall_from_return = true;
         w.toggles.field_cost_vsync_return = false;
         assert_eq!(wall(&w, 2, 523), 2, "only under the return's offset");
+    }
+
+    /// The first stop of an attached track takes its volume down too, and the
+    /// next vblank's calc writes every record that walked; a second stop over
+    /// the same attach is the stop alone.
+    #[test]
+    fn a_stop_walks_the_slots_volume_once_an_attach() {
+        let mut w = World::new();
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_exact_paths = true;
+        w.toggles.field_cost_score_flush_voices = true;
+        w.score_voices = 21;
+        w.note_field_bgm_stopped();
+        assert_eq!(
+            w.field_cost_event_cycles, 17_238,
+            "`korb3` `P2[2]`'s expiry over 21 records"
+        );
+        assert_eq!(w.score_vsync_layers, 21);
+        w.field_cost_event_cycles = 0;
+        w.note_field_bgm_stopped();
+        assert_eq!(w.field_cost_event_cycles, BGM_SLOT_STOP_CYCLES);
+        assert_eq!(w.score_vsync_layers, 21);
+        w.field_cost_event_cycles = 0;
+        w.audio.bgm_replays += 1;
+        w.note_field_bgm_stopped();
+        assert!(w.field_cost_event_cycles > BGM_SLOT_STOP_CYCLES);
+    }
+
+    /// The poller's stage 2 closes the outgoing track, whose `VSync(0)` holds
+    /// the frame a vblank, once.
+    #[test]
+    fn the_stage_two_close_holds_its_frame_a_vblank() {
+        let run = |due: bool| {
+            let mut w = World::new();
+            w.toggles.field_frame_cost = true;
+            w.toggles.field_cost_exact_paths = true;
+            w.audio.bgm_slot_close_due = due;
+            w.audio.bgm_swap.start(8);
+            let mut cycles = 0;
+            for _ in 0..6 {
+                if w.audio.bgm_swap.kicks_next() {
+                    w.field_cost_event_cycles = 0;
+                    w.price_poller_pass();
+                    cycles = w.field_cost_event_cycles;
+                    break;
+                }
+                w.audio.bgm_swap.drive_pass(false);
+            }
+            assert!(!w.audio.bgm_slot_close_due);
+            (cycles, w.field_cost_vsync_wait)
+        };
+        let ((quiet, held), (closing, waits)) = (run(false), run(true));
+        assert!(quiet >= BGM_KICK_PASS_CYCLES);
+        assert_eq!(closing - quiet, BGM_SLOT_CLOSE_CYCLES);
+        assert_eq!((held, waits), (false, true));
     }
 
     /// A cross-fade pays its stepper's set-up call on the frame the op

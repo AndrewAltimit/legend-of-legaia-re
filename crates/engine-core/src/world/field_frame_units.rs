@@ -2025,6 +2025,27 @@ pub fn score_vblank_cycles(keyed: u32, flushed: u32, events: ScoreEvents) -> u32
 /// through the exception vector.
 pub const VSYNC_RETURN_OFFSET_X100: i64 = VBLANK_HANDLER_X100;
 
+/// What the pacer still runs behind its cost read, in cycles on PCSX-Redux's
+/// interpreter, its recompiler and a console: from the counter `VSync(1)`
+/// reads (`0x8005FBB4`), through the ring's update and the step
+/// (`0x80017044..0x800171C0`), to the vblank count `VSync(step)` holds its
+/// wait against (`0x8005FC34`). A vblank that lands inside it is counted
+/// already when the wait starts, so the frame runs on to the next one.
+/// `retail-exec marks` reads `2957..2966`, `2913..2922` and `3018..3025`.
+///
+/// REF: FUN_800173BC, FUN_80016B6C, FUN_8005FB84
+pub const PACER_TAIL_CYCLES: [i64; 3] = [2960, 2916, 3020];
+
+/// [`PACER_TAIL_CYCLES`] on `clock`, in hblanks x 100.
+pub fn pacer_tail_x100(clock: CostClock) -> i64 {
+    let cycles = match clock {
+        CostClock::Interpreter => PACER_TAIL_CYCLES[0],
+        CostClock::Recompiler => PACER_TAIL_CYCLES[1],
+        CostClock::Console => PACER_TAIL_CYCLES[2],
+    };
+    cycles * 10_000 / CYCLES_PER_HBLANK_X100
+}
+
 /// The interrupt time, in hblanks x 100, of a frame whose work is
 /// `work_x100`: the count of vblanks its time `work + interrupts` spans,
 /// solved upward from none. With `from_return` the time counts from the
@@ -2251,6 +2272,10 @@ pub fn record_op_cycles(code: &[u8]) -> u32 {
             3 => 6148,
             _ => 245,
         },
+        // Sub-op 1 prints the track's name (`FUN_800567A8` at `0x801E0128`),
+        // sub-op 2 is priced less the stop it calls (`BGM_SLOT_STOP_CYCLES`).
+        0x35 if operand(2) == 1 => 10_361,
+        0x35 if operand(2) == 2 => 165,
         0x35 => 190,
         0x36 => 240,
         0x40 => 128,

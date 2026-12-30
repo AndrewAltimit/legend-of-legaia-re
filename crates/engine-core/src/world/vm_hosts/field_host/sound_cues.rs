@@ -36,6 +36,9 @@ impl FieldHostImpl<'_> {
         // REF: FUN_800266E0
         if sub_op == 2 {
             self.world.audio.bgm_slot_stops = self.world.audio.bgm_slot_stops.wrapping_add(1);
+            if self.world.field_bgm_source_open() {
+                self.world.note_field_bgm_stopped();
+            }
         }
         // The stop (sub-op 2's `FUN_800266E0`), the replay (sub-op 4's
         // `FUN_80026478`) and the commit (sub-op `0xA`'s `FUN_800266E0`)
@@ -103,6 +106,13 @@ impl FieldHostImpl<'_> {
                 // stage-4 pass, a game frame on, is the one that raises bit 3.
                 let step = u16::from(self.world.clock.frame_step.max(1));
                 let read = self.world.bgm_swap_read_vsyncs();
+                // A walk past its own stage 2 left the slot closed, unless
+                // a sub-op 9 holds the occupant.
+                let audio = &self.world.audio;
+                self.world.audio.bgm_slot_close_due = sub_op == 1
+                    && !audio.start_pending_commit
+                    && self.world.field_bgm_source_open()
+                    && (!audio.bgm_swap.in_flight() || audio.bgm_slot_close_due);
                 self.world.audio.bgm_swap.start(read + step);
                 self.world.audio.bgm_install_price_owed = Some(text_id);
                 // Stage 2 tears the slot down (`FUN_800266E0` at

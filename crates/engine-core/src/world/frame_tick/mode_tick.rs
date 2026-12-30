@@ -580,6 +580,9 @@ impl World {
                 self.audio.sound_release.tick(step, true, false)
             {
                 self.audio.pending_sound_release = true;
+                if self.field_bgm_source_open() {
+                    self.note_field_bgm_stopped();
+                }
                 self.audio.bgm_slot_stops = self.audio.bgm_slot_stops.wrapping_add(1);
                 self.audio.bgm_fade_vsyncs = 0;
                 // What the expiry does is the field-BGM detach, inline: the

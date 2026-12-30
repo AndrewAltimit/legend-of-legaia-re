@@ -52,7 +52,8 @@ impl SceneHost {
                 {
                     hold = hold.behind_the_walk();
                 }
-                hold.stream_vsyncs = self.departure_chunk_vsyncs(&hold.request);
+                (hold.stream_vsyncs, hold.stream_sectors) =
+                    self.departure_chunk_read(&hold.request);
             }
             self.world.scene_transition_hold = Some(hold);
         }
@@ -133,13 +134,14 @@ impl SceneHost {
     /// `define + 3` (`DAT_8007B768 + 3`), the fourth of the destination's
     /// extraction block, read at
     /// [`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`].
-    /// `0` for a destination the index cannot place.
+    /// With it, the chunk's sectors. `0` for a destination the index cannot
+    /// place.
     ///
     /// REF: FUN_80021934 (state 2 `0x800219BC`, states 1 / 3 `0x800219FC`)
-    fn departure_chunk_vsyncs(
+    fn departure_chunk_read(
         &self,
         request: &legaia_engine_field::scene_transition_actor::HeldTransition,
-    ) -> u32 {
+    ) -> (u32, u16) {
         use legaia_engine_field::scene_transition_actor::{HeldTransition, chunk_stream_vsyncs};
         let name = match request {
             HeldTransition::Named(n, ..) => Some(n.clone()),
@@ -155,21 +157,23 @@ impl SceneHost {
         };
         name.and_then(|n| self.index.block_range_extraction(&n))
             .and_then(|(start, _)| self.index.entries().get(start as usize + 3))
-            .map_or(0, |e| {
+            .map_or((0, 0), |e| {
+                let sectors = u16::try_from(e.size_sectors).unwrap_or(u16::MAX);
                 if !self.field_drive_seeks() {
-                    return chunk_stream_vsyncs(e.size_sectors);
+                    return (chunk_stream_vsyncs(e.size_sectors), sectors);
                 }
                 // The head stands in the party's battle files, where the
                 // field's pre-stage left it: `town01` -> `map01` reads its
                 // `129` sectors in `77.1` vsyncs, `map01` -> `keikoku` its
                 // `95` in `63.5`, against PCSX-Redux's `64.1` and `50.5`.
                 const PRESTAGE_LBA: u32 = 29_000;
-                legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli(
+                let vsyncs = legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli(
                     PRESTAGE_LBA,
                     242 + e.start_lba,
                     e.size_sectors,
                 )
-                .div_ceil(1000)
+                .div_ceil(1000);
+                (vsyncs, sectors)
             })
     }
 
