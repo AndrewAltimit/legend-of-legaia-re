@@ -652,6 +652,34 @@ impl FieldFrameFeatures {
         price.x10 as u64
     }
 
+    fn sweep_counts(&self) -> SweepCounts {
+        SweepCounts {
+            draws: self.decoration_draws,
+            draw_cycles: self.decoration_draw_cycles,
+            prims: self.decoration_prims,
+            verts: self.decoration_verts,
+            quads: self.decoration_quads,
+            lit: self.decoration_lit,
+            groups: self.decoration_groups,
+            group_extra: self.decoration_group_extra,
+            kinds: self.decoration_kinds,
+            drop_cycles: self.decoration_drop_cycles,
+        }
+    }
+
+    fn take_sweep_counts(&mut self, c: &SweepCounts) {
+        self.decoration_draws = c.draws;
+        self.decoration_draw_cycles = c.draw_cycles;
+        self.decoration_prims = c.prims;
+        self.decoration_verts = c.verts;
+        self.decoration_quads = c.quads;
+        self.decoration_lit = c.lit;
+        self.decoration_groups = c.groups;
+        self.decoration_group_extra = c.group_extra;
+        self.decoration_kinds = c.kinds;
+        self.decoration_drop_cycles = c.drop_cycles;
+    }
+
     fn add_morph(&mut self, [cycles, copied, verts]: [u32; 3]) {
         self.morph_call_cycles += cycles;
         self.morph_copied += copied;
@@ -3339,7 +3367,10 @@ impl World {
             cells,
             bend,
             exact_paths: self.toggles.field_cost_exact_paths,
+            counted_paths: self.toggles.field_cost_counted_paths,
+            console: f.console,
             lut: self.terrain.floor_height_lut,
+            baked: self.terrain.floor_height_lut_header,
         });
         let (mut ground_row, last_sweep, mut held_ground, mut ground_corners, mut prices) = {
             let mut s = self.field_cost_scratch.borrow_mut();
@@ -3357,6 +3388,7 @@ impl World {
             f.decoration_outcome_kinds = s.outcome_kinds;
             f.console_path_delta_x10 = s.console_delta_x10;
             f.gpu_units = s.gpu_units;
+            f.take_sweep_counts(&s.counts);
         }
         // The camera a facing cell's matrix is rebuilt off, and that matrix by
         // the turns the cell leaves out.
@@ -3377,12 +3409,16 @@ impl World {
                 )
             })
             .flatten();
-        for d in &table.decorations {
+        let decorations = match held_sweep {
+            Some(_) => &[][..],
+            None => &table.decorations[..],
+        };
+        for d in decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
-                    outcome_gte.as_ref().filter(|_| {
-                        held_sweep.is_none() && (d.view_skip == 0 || facing_cells.is_some())
-                    }),
+                    outcome_gte
+                        .as_ref()
+                        .filter(|_| d.view_skip == 0 || facing_cells.is_some()),
                     table.decoration_geoms.get(d.geom as usize).map(|g| &**g),
                 ) {
                     use super::field_deco_outcomes::DecoTransform;
@@ -3533,6 +3569,7 @@ impl World {
                 ground_cycles: f.overworld_ground_cycles,
                 console_delta_x10: f.console_path_delta_x10,
                 gpu_units: f.gpu_units,
+                counts: f.sweep_counts(),
             })
         });
         if !table.ground.is_empty() {
@@ -5413,6 +5450,7 @@ pub struct SweepCost {
     ground_cycles: u32,
     console_delta_x10: i64,
     gpu_units: u64,
+    counts: SweepCounts,
 }
 
 /// What a ground cell's quad keeps the GPU, in half CPU cycles: a flat
@@ -5450,7 +5488,27 @@ struct SweepView {
     cells: legaia_engine_scene::field_view_window::ViewCells,
     bend: Option<i16>,
     exact_paths: bool,
+    counted_paths: bool,
+    console: bool,
     lut: [i16; 16],
+    /// The ladder the cells were baked on, which [`Self::lut`] is read against.
+    baked: [i16; 16],
+}
+
+/// What the decoration sweep's walk of the scene's cells counts, whatever the
+/// frame: [`FieldFrameFeatures`]' fields of the same names.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SweepCounts {
+    draws: u32,
+    draw_cycles: u32,
+    prims: u32,
+    verts: u32,
+    quads: u32,
+    lit: u32,
+    groups: u32,
+    group_extra: i32,
+    kinds: [u32; 12],
+    drop_cycles: u32,
 }
 
 /// What a field frame priced at `work` hblanks (interrupts in) costs while
@@ -6155,6 +6213,78 @@ mod tests {
         let lifted = price(&w);
         assert_ne!(lifted, at_rest, "off the top of the screen");
         assert_eq!(lifted, price(&world(-4000)));
+    }
+
+    /// Every figure of a frame whose sweep is held is the one a fresh sweep
+    /// gives, under a view, a camera and a path count that each move.
+    #[test]
+    fn a_held_sweep_counts_what_a_fresh_one_does() {
+        let geom = super::super::field_deco_outcomes::DecoGeom {
+            verts: vec![[-90, 0, 0], [90, 0, 0], [-90, -200, 0], [90, -200, 0]],
+            prims: [(17, true), (16, false), (19, true)]
+                .map(|(kind, quad)| super::super::field_deco_outcomes::DecoPrim {
+                    v: [0, 1, 2, 3],
+                    quad,
+                    kind,
+                    uv: [[0, 0], [31, 0], [0, 31], [31, 31]],
+                    page: 0,
+                })
+                .to_vec(),
+            ..Default::default()
+        };
+        let cell = |i: u8| CostCell {
+            col: 22 + i % 20,
+            row: 80 + i / 20,
+            radius: i % 3,
+            pos: [
+                (22 + i32::from(i % 20)) * 128,
+                0,
+                (80 + i32::from(i / 20)) * 128,
+            ],
+            prims: 3,
+            verts: 4,
+            quads: 2,
+            lit: u16::from(i.is_multiple_of(5)),
+            view_skip: if i.is_multiple_of(7) { 0x80 } else { 0 },
+            ..CostCell::default()
+        };
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable {
+            decorations: (0..200).map(cell).collect(),
+            decoration_geoms: vec![std::sync::Arc::new(geom)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.cull_view = Some(town01_view());
+        w.npcs.cull_camera = Some(vahn_camera());
+        let mut seen = Vec::new();
+        for step in 0..6 {
+            match step {
+                1 => w.npcs.cull_camera.as_mut().unwrap().0[5] += 900,
+                2 => w.npcs.cull_view.as_mut().unwrap().focus_stored = [-3600, -11600],
+                3 => w.toggles.field_cost_counted_paths ^= true,
+                4 => w.toggles.field_console_frame_cost ^= true,
+                5 => w.toggles.field_cost_exact_paths ^= true,
+                _ => {}
+            }
+            let first = w.field_frame_features().unwrap();
+            assert!(w.field_cost_scratch.borrow().sweep.is_some());
+            assert_eq!(
+                w.field_frame_features().unwrap(),
+                first,
+                "step {step}, held"
+            );
+            w.field_cost_scratch.borrow_mut().sweep = None;
+            assert_eq!(
+                w.field_frame_features().unwrap(),
+                first,
+                "step {step}, fresh"
+            );
+            assert!(first.decoration_draws > 0 && first.decoration_prims > 0);
+            seen.push(first);
+        }
+        assert!(seen.windows(2).filter(|p| p[0] != p[1]).count() >= 3);
     }
 
     /// A frame priced again through the same view takes the last sweep's

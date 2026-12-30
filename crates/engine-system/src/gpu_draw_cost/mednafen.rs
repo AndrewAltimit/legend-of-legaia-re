@@ -307,6 +307,8 @@ impl EdgeRows {
 fn span_rows([a, b, c]: [[i32; 2]; 3], core: usize, kind: PolyKind, clip: Clip) -> u64 {
     let [cx0, cy0, cx1, cy1] = clip;
     let mut units = 0u64;
+    // Every row of a triangle past the left or the right edge is empty.
+    let beside = a[0].max(b[0]).max(c[0]) <= cx0 || a[0].min(b[0]).min(c[0]) > cx1;
     for (from, to, dec) in [(a, b, core != 0), (b, c, core == 2)] {
         let (ya, yb) = (from[1], to[1]);
         let (lo, hi) = (ya.max(cy0), yb.min(cy1 + 1));
@@ -317,7 +319,7 @@ fn span_rows([a, b, c]: [[i32; 2]; 3], core: usize, kind: PolyKind, clip: Clip) 
             yb.min(cy0) - ya
         };
         units += 2 * passed.max(0) as u64;
-        if lo >= hi {
+        if lo >= hi || beside {
             continue;
         }
         let mut long = EdgeRows::new(a, c, lo);

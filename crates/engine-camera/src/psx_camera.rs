@@ -403,10 +403,17 @@ impl GteOwnMatrix {
     /// `MVMVA` / `RTPT`'s `MAC1..3` of a whole vertex: `TR + R * v`, the sum
     /// shifted right by twelve arithmetically.
     pub fn view(&self, v: [i32; 3]) -> [i64; 3] {
-        std::array::from_fn(|i| {
-            let turned: i64 = (0..3).map(|j| self.rot[i][j] * i64::from(v[j])).sum();
-            ((self.tr[i] << 12) + turned) >> 12
-        })
+        std::array::from_fn(|i| self.row(i, v))
+    }
+
+    /// [`Self::view`]'s `MAC3` alone.
+    pub fn depth(&self, v: [i32; 3]) -> i64 {
+        self.row(2, v)
+    }
+
+    fn row(&self, i: usize, v: [i32; 3]) -> i64 {
+        let turned: i64 = (0..3).map(|j| self.rot[i][j] * i64::from(v[j])).sum();
+        ((self.tr[i] << 12) + turned) >> 12
     }
 
     /// `RTPT`'s `SXY` of a whole vertex under the battle's projection words

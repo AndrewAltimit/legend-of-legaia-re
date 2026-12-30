@@ -766,16 +766,10 @@ fn price_projected(
     } else {
         (cued, far)
     };
+    // A corner's screen pair stands in `-0x400..=0x3FF`, as the GTE saturates
+    // it, so the products fit.
     let nclip = |a: (i32, i32, i64), b: (i32, i32, i64), d: (i32, i32, i64)| -> i32 {
-        let (ax, ay, bx, by, cx, cy) = (
-            i64::from(a.0),
-            i64::from(a.1),
-            i64::from(b.0),
-            i64::from(b.1),
-            i64::from(d.0),
-            i64::from(d.1),
-        );
-        (ax * by + bx * cy + cx * ay - ax * cy - bx * ay - cx * by) as i32
+        (b.0 - a.0) * (d.1 - a.1) - (d.0 - a.0) * (b.1 - a.1)
     };
     let mut out = PrimPrice::default();
     for p in prims {
@@ -800,15 +794,6 @@ fn price_projected(
             (true, _) => Leaf::QuadStrict,
         };
         let first = nclip(k[0], k[1], k[2]);
-        // The screen corners the off-screen test reads.
-        let seen: [(i32, i32); 4] = std::array::from_fn(|i| {
-            k.get(i).map_or((0, 0), |x| {
-                let bend = t.bend.map_or(0, |bias| {
-                    legaia_render_kernels::overworld_curvature::curvature_at(x.2 as i32) + bias
-                });
-                (x.0, x.1 + bend)
-            })
-        });
         let faced = match leaf {
             Leaf::QuadStrict if t.double_sided => first != 0,
             _ if t.double_sided => true,
@@ -818,6 +803,17 @@ fn price_projected(
             Leaf::QuadFirst => first >= 0,
             Leaf::QuadSecond => nclip(k[1], k[3], k[2]) >= 0,
         };
+        // The screen corners the off-screen test and the GPU read, which a
+        // primitive the winding drops reaches neither of.
+        let mut seen = [(0, 0); 4];
+        if faced {
+            for (s, x) in seen.iter_mut().zip(k) {
+                let bend = t.bend.map_or(0, |bias| {
+                    legaia_render_kernels::overworld_curvature::curvature_at(x.2 as i32) + bias
+                });
+                *s = (x.0, x.1 + bend);
+            }
+        }
         let sum: i64 = k.iter().map(|x| x.2).sum();
         let otz = if p.quad {
             (ZSF4 * sum) >> 12

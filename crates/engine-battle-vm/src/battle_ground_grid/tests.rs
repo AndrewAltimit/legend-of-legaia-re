@@ -446,3 +446,43 @@ fn the_census_counts_the_cells_standing_at_the_focus() {
         );
     }
 }
+
+/// The walk projects a corner once for the cells that share it, and takes the
+/// class off the depth alone: the kept cells and the cycles are those of each
+/// cell on its own.
+#[test]
+fn the_walk_is_each_cell_on_its_own() {
+    let mut in_range = 0;
+    for n in 0..240i32 {
+        // Whole angles and words stand at the GTE's precision; every fifth pose
+        // is one between two ticks.
+        let part = if n % 5 == 0 { 0.375 } else { 0.0 };
+        let pose = legaia_engine_camera::projection::BattleCamPose {
+            pitch: (n * 37 % 500) as f32,
+            yaw: (n * 613 % 4096) as f32 + part,
+            roll: if n % 7 == 0 { 90.0 } else { 0.0 },
+            tr: [
+                0.0,
+                (n * 131 % 2600) as f32,
+                (600 + n * 997 % 14_000) as f32,
+            ],
+            focus: [(n * 211 % 1800 - 900) as f32, 0.0, (n * 97 % 900) as f32],
+        };
+        for (w, h) in [(28, 28), (5, 9)] {
+            let camera = GridCamera::new(&pose, 4.0, grid_focus_shift(pose.focus));
+            let mut plain = GridWalk::open(h);
+            for (row, col) in (0..i32::from(h)).flat_map(|r| (0..i32::from(w)).map(move |c| (r, c)))
+            {
+                let (x, z) = probe_point(w, h, col, row);
+                let ir3 = camera.view(x, z)[2].clamp(-32768.0, 32767.0);
+                plain.cell(classify_cell(ir3.floor() as i32), || {
+                    in_range += 1;
+                    let l = cell_lattice(w, h, col, row);
+                    [l[0][0], l[0][2], l[2][0], l[2][2]].map(|p| camera.sxy(p))
+                });
+            }
+            assert_eq!(grid_walk(&pose, 4.0, w, h), plain, "{pose:?} {w}x{h}");
+        }
+    }
+    assert!(in_range > 20_000, "{in_range}");
+}
