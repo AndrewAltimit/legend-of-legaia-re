@@ -61,7 +61,7 @@ This explains the dev paths visible in `SCUS_942.54` strings (`H:\PROT\FIELD\<st
 | SCPS-91246 | ? | "PlayStation The Best" reissue |
 | SCPS-45340 | ? | Unknown JP variant |
 
-The FR / DE / IT / ES discs have the same PROT layout and the same monster records as the USA disc, but their executables contain different game code as well as different text: they have no battle-load stat boost and pay half the record gold + the whole record EXP where NTSC-U pays a quarter + three quarters. Details in [pal-localizations.md](../tooling/pal-localizations.md#what-the-executables-do-not-share). The JP original (SCPS-10059) matches the PAL behaviour on both counts, so both are NTSC-U additions. The EU English disc is unmeasured. The measured layout of the four PAL discs, and what runs on them (the engine plays all four as an experiment), is on [pal-builds.md](pal-builds.md).
+The FR / DE / IT / ES discs have the same PROT layout and the same monster records as the USA disc, but their executables contain different game code as well as different text: they have no battle-load stat boost and pay half the record gold + the whole record EXP where NTSC-U pays a quarter + three quarters. Details in [pal-localizations.md](../tooling/pal-localizations.md#what-the-executables-do-not-share). The JP original (SCPS-10059) matches the PAL behaviour on both counts, so both are NTSC-U additions. The EU English disc is unmeasured. The measured layout of the four PAL discs, and what runs on them (the engine plays all four), is on [pal-builds.md](pal-builds.md).
 Cross-region testing priority: SCPS-10059 (original JP) → SCUS-94254 (anchor) → SCES-01752 (EU English).
 
 ## Debug flags

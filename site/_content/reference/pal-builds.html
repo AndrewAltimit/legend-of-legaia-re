@@ -6,16 +6,16 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
-  <p>The four discs have the USA archive with translated text and the USA program re-linked. Extraction and viewing work as they do on the USA disc. The desktop engine starts on them through a relocation map and shows the disc's own language; that path is experimental.</p>
+  <p>The four discs have the USA archive with translated text and the USA program re-linked. Extraction and viewing work as they do on the USA disc. The engine plays them through a relocation map, in the disc's own language, from New Game to the credits. The port's own menus are in English, and the patcher, the randomizer and translations need the USA disc.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Build</th><th>Executable</th><th>Language</th><th>Support</th></tr></thead>
     <tbody>
       <tr><td>USA</td><td><code>SCUS_942.54</code></td><td>English</td><td>Full</td></tr>
-      <tr><td>France</td><td><code>SCES_019.44</code></td><td>French</td><td>Extract and view; engine experimental</td></tr>
-      <tr><td>Germany</td><td><code>SCES_019.45</code></td><td>German</td><td>Extract and view; engine experimental</td></tr>
-      <tr><td>Italy</td><td><code>SCES_019.46</code></td><td>Italian</td><td>Extract and view; engine experimental</td></tr>
-      <tr><td>Spain</td><td><code>SCES_019.47</code></td><td>Spanish</td><td>Extract and view; engine experimental</td></tr>
+      <tr><td>France</td><td><code>SCES_019.44</code></td><td>French</td><td>Extract, view and play</td></tr>
+      <tr><td>Germany</td><td><code>SCES_019.45</code></td><td>German</td><td>Extract, view and play</td></tr>
+      <tr><td>Italy</td><td><code>SCES_019.46</code></td><td>Italian</td><td>Extract, view and play</td></tr>
+      <tr><td>Spain</td><td><code>SCES_019.47</code></td><td>Spanish</td><td>Extract, view and play</td></tr>
       <tr><td>Europe</td><td><code>SCES_017.52</code></td><td>English</td><td>Recognised; no map measured</td></tr>
       <tr><td>Japan</td><td><code>SCPS_100.59</code>, <code>SCPS_912.46</code></td><td>Japanese</td><td>Recognised; another text codec</td></tr>
     </tbody>
@@ -46,7 +46,8 @@
       <tr><td>Status, magic, equipment, options and load pages</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Fishing, slot machine, Baka Fighter, Muscle Dome, dance: menus, rules, HUD</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>An inn stay, the staff roll</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Chests, the story played from end to end</td><td>not verified</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
+      <tr><td>The story from New Game to the credits, on the pad</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Chests, gifts, counters and inns: the USA disc's items and prices, in the disc's words</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Legaia Explorer</td><td>read through the map</td><td>same</td><td>same</td><td>launched and looked at</td></tr>
       <tr><td>Browser asset pages: viewer, characters, NPCs, bestiary, magic, arts, shops, media, minigames</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Browser play page: pause menu, magic page, shop, a battle's menus, the five minigames</td><td>yes</td><td>yes, and the overworld</td><td>yes</td><td>yes, and the title and opening narration</td></tr>
@@ -56,6 +57,8 @@
   </table>
   </div>
   <p class="hint">A "yes" is backed by a run or a disc-gated test. "Against a retail recording" means the engine's screen was compared by eye with the same screen of that disc running in PCSX-Redux: the Spanish disc from the publisher logos to the first pause menu, the German disc at the opening narration, the name entry, the first dialog and the pause menu, the French and Italian discs through the opening narration, and one Spanish battle. For the other battle rows only the engine's own screen was checked.</p>
+  <p>The story row is the <a href="../tooling/full-game-ladder.html">full-game ladder's</a> continuous run on each disc: all 35 milestones on pad input, without reloading a save. The chest row is a test that enters every scene on the USA disc and the PAL one, touches every character and object that speaks, and compares what each gives, sells and charges. All chests and counters are reached. Gifts that the story has to lead up to, and items that a story scene gives, are covered only as far as the story run takes them.</p>
+  <p>The French text writes <code>&Icirc;</code> in seven talks and the Italian text <code>&deg;</code> in one, and neither disc's font has a drawing for it, so an empty box shows there, as it does on the console. French talks give prices as a number without the <code>G</code>.</p>
 </section>
 
 <section class="doc-section" id="disc-layout" data-doc="disc-layout">

@@ -5143,9 +5143,8 @@ impl App {
                                     ),
                                     (
                                         "Play",
-                                        "Start the game itself on the open disc (the USA \
-                                         disc; the French, German, Italian and Spanish \
-                                         ones are experimental). F5. Game options (Shift+F5) sets its \
+                                        "Start the game itself on the open disc (the USA, \
+                                         French, German, Italian or Spanish one). F5. Game options (Shift+F5) sets its \
                                          look, keys and saves.",
                                     ),
                                 ] {

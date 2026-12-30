@@ -55,22 +55,22 @@
     'SCES-01944': {
       title: 'Legend of Legaia', region: 'PAL', locale: 'France, French',
       kind: 'EU retail', date: '2000-04-05', cover: 'Legend of Legaia (France)',
-      note: 'plays in the port as an experiment',
+      note: 'plays in the port',
     },
     'SCES-01945': {
       title: 'Legend of Legaia', region: 'PAL', locale: 'Germany, German',
       kind: 'EU retail', date: '2000-05-10', cover: 'Legend of Legaia (Germany)',
-      note: 'plays in the port as an experiment',
+      note: 'plays in the port',
     },
     'SCES-01946': {
       title: 'Legend of Legaia', region: 'PAL', locale: 'Italy, Italian',
       kind: 'EU retail', date: '2000-04-26', cover: 'Legend of Legaia (Italy)',
-      note: 'plays in the port as an experiment',
+      note: 'plays in the port',
     },
     'SCES-01947': {
       title: 'Legend of Legaia', region: 'PAL', locale: 'Spain, Spanish',
       kind: 'EU retail', date: '2000', cover: 'Legend of Legaia (Spain)',
-      note: 'plays in the port as an experiment',
+      note: 'plays in the port',
     },
     'SCPS-10059': {
       title: 'Legaia Densetsu', region: 'NTSC-J', locale: 'Japan, Japanese',

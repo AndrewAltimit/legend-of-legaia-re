@@ -484,9 +484,9 @@ impl DiscInfo {
     }
 
     /// `true` for a build the engine runs through a relocation map rather
-    /// than natively: experimental, and not a base for USA disc patches.
-    pub fn is_experimental(&self) -> bool {
-        self.version().support() == legaia_prot::Support::Experimental
+    /// than natively. It is not a base for USA disc patches.
+    pub fn is_mapped_build(&self) -> bool {
+        self.version().support() == legaia_prot::Support::Playable
     }
 }
 
@@ -5960,7 +5960,7 @@ mod tests {
                 Ok(i) => {
                     assert_eq!(i.path, p);
                     assert_eq!(i.version().executable(), i.executable);
-                    assert_eq!(i.is_experimental(), i.executable != USA_EXECUTABLE);
+                    assert_eq!(i.is_mapped_build(), i.executable != USA_EXECUTABLE);
                     eprintln!("[ran] {} -> {}", p.display(), i.bin.display());
                 }
                 Err(e @ DiscProblem::WrongDisc { .. }) => eprintln!("[ran] refused: {e}"),
@@ -5975,11 +5975,11 @@ mod tests {
         }
     }
 
-    /// A French, German or Italian disc validates as an experimental build,
+    /// A French, German or Italian disc validates as a mapped build,
     /// its dialog font builds, and it is no base for a USA disc patch
     /// (disc-gated: skips and passes without `LEGAIA_PAL_DISC_BIN`).
     #[test]
-    fn a_mapped_pal_disc_validates_as_experimental() {
+    fn a_mapped_pal_disc_validates() {
         let Some(disc) = std::env::var_os("LEGAIA_PAL_DISC_BIN")
             .map(PathBuf::from)
             .filter(|p| p.is_file())
@@ -5989,7 +5989,7 @@ mod tests {
         };
         let info = validate_disc(&disc).expect("a mapped PAL disc validates");
         assert_ne!(info.executable, USA_EXECUTABLE);
-        assert!(info.is_experimental());
+        assert!(info.is_mapped_build());
         assert!(info.version().is_pal());
         assert!(info.version().support_note().contains(&info.executable));
         let font = disc_font(&disc).expect("the PAL dialog font builds from the disc");

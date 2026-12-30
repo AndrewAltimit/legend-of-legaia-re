@@ -10,12 +10,12 @@ use std::path::PathBuf;
     version = legaia_release_version::VERSION,
     about = "From-scratch engine port of Legend of Legaia. Bring your own disc: every \
              subcommand that reads game data takes a Legend of Legaia .bin via --disc (the USA disc; \
-             the French, German, Italian and Spanish discs play as an experiment), or an \
+             the French, German, Italian and Spanish discs play too), or an \
              extracted/ tree produced by legaia-extract.",
     long_about = "From-scratch engine port of Legend of Legaia.\n\n\
         Bring your own disc: every subcommand that reads game data takes a \
         Legend of Legaia `.bin` disc image via `--disc <PATH>` (the USA disc, SCUS-94254; the \
-        French, German, Italian and Spanish discs play as an experiment), or an `extracted/` tree \
+        French, German, Italian and Spanish discs play too), or an `extracted/` tree \
         produced by `legaia-extract` (the `--extracted-root` default `extracted` resolves \
         against the current directory).\n\n\
         Start here:\n  \

@@ -9,7 +9,7 @@ image made from your own copy of the game.
 The port runs as a program on Windows, macOS and Linux, and in a web browser.
 Both read the game from your own disc image, a `.bin` file, with or without
 its `.cue`. The USA release and randomized or translated copies of it work.
-The French, German, Italian and Spanish discs also play, experimentally
+The French, German, Italian and Spanish discs also play
 ([accepted discs](launcher.md#accepted-discs)).
 
 ### On a computer

@@ -2,7 +2,7 @@
 
 The French, German, Italian and Spanish discs of *Legend of Legaia* against the USA disc the project is written for: what is on them, where they differ, and how far each tool and the engine gets with one. Every figure here is measured from the retail images; the European-English disc is listed but unmeasured.
 
-In short, the four discs have the USA archive with translated text and the USA program re-linked. Extraction and viewing work as they do on the USA disc. The desktop engine starts on them through a relocation map and shows the disc's own language; that path is experimental.
+In short, the four discs have the USA archive with translated text and the USA program re-linked. Extraction and viewing work as they do on the USA disc. The engine plays them through a relocation map, in the disc's own language, from New Game to the credits. The port's own menus are in English, and the patcher, the randomizer and translations need the USA disc.
 
 | If you want | Go to |
 |---|---|
@@ -20,10 +20,10 @@ The text encoding, the accent cells and the way to transfer an official translat
 | Build | Executable | Language | `legaia_prot::DiscVersion` | Support |
 |---|---|---|---|---|
 | USA | `SCUS_942.54` | English | `Usa` | Full |
-| France | `SCES_019.44` | French | `France` | Extract and view; engine experimental |
-| Germany | `SCES_019.45` | German | `Germany` | Extract and view; engine experimental |
-| Italy | `SCES_019.46` | Italian | `Italy` | Extract and view; engine experimental |
-| Spain | `SCES_019.47` | Spanish | `Spain` | Extract and view; engine experimental |
+| France | `SCES_019.44` | French | `France` | Extract, view and play |
+| Germany | `SCES_019.45` | German | `Germany` | Extract, view and play |
+| Italy | `SCES_019.46` | Italian | `Italy` | Extract, view and play |
+| Spain | `SCES_019.47` | Spanish | `Spain` | Extract, view and play |
 | Europe | `SCES_017.52` | English | `EuropeEnglish` | Recognised; no map measured |
 | Japan | `SCPS_100.59`, `SCPS_912.46` | Japanese | `Japan` | Recognised; another text codec |
 
@@ -51,7 +51,8 @@ The text encoding, the accent cells and the way to transfer an official translat
 | Status, magic, equipment, options and load pages | yes | yes | yes | yes |
 | Fishing, slot machine, Baka Fighter, Muscle Dome, dance: menus, rules, HUD | yes | yes | yes | yes |
 | An inn stay, the staff roll | yes | yes | yes | yes |
-| Chests, the story played from end to end | not verified | not verified | not verified | not verified |
+| The story from New Game to the credits, on the pad | yes | yes | yes | yes |
+| Chests, gifts, counters and inns: the USA disc's items and prices, in the disc's words | yes | yes | yes | yes |
 | Legaia Explorer | read through the map | same | same | launched and looked at |
 | Browser asset pages: viewer, characters, NPCs, bestiary, magic, arts, shops, media, minigames | yes | yes | yes | yes |
 | Browser play page: pause menu, magic page, shop, a battle's menus, the five minigames | yes | yes, and the overworld | yes | yes, and the title and opening narration |
@@ -59,6 +60,13 @@ The text encoding, the accent cells and the way to transfer an official translat
 | 50 Hz timing (*PAL speed* row, `--pal-50hz`; off by default) | yes | yes | yes | yes, ticks and music timed |
 
 "Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
+
+Two tests cover the game as a whole:
+
+- **The story.** The [full-game ladder](../tooling/full-game-ladder/running.md#selecting-what-runs) plays a disc's extracted tree when `LEGAIA_FGL_EXTRACTED_DIR` names it. On each of the four discs its continuous run goes from New Game to the credits on pad input, through all 35 milestones, without reloading a save.
+- **Chests and talks.** `crates/parity/tests/pal_walk_disc.rs` enters every scene on the USA disc and on the PAL one, touches every character and object that speaks, and compares what each touch gives, sells and charges. It also checks that the text is translated and that the disc's font has a drawing for every letter. All chests and all counters are reached. A few gifts are not, because the story has to lead up to them; the test prints their list. What a placed object or a story beat gives without a talk, such as the Point Card, is covered only as far as the story run takes it.
+
+The letters without a drawing are the discs' own. The French text writes `Î` as `0xD7` in seven talks and the Italian text writes `°` as `0xF8` in one; both fonts have the unused-cell box there, and [the console draws the box too](../formats/dialog-font.md#the-pal-page). The French talks also write `@` where the USA ones put the `G` after a price. That cell is empty and has no width on every disc, so a French price in a talk shows the number alone.
 
 "Against a retail recording" means the engine's screen was compared by eye with the same screen of that disc running in PCSX-Redux; on the Spanish disc that is the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#retail-recording) lists the differences it found.
 
