@@ -116,6 +116,15 @@
 --                    word +0x16E on the attacker / a living opponent),
 --                    `back` / `preemptive` (the round's advantage
 --                    ctx[+0x291] 1 / 2). Read-only.
+--   LEGAIA_WANT_CLIPS  `;`-separated `<monster id>:<clip entry>` pairs in decimal
+--                    (`4:6;31:6`), for the clips no seat commits on demand: a
+--                    block, a flinch, a get-up, a knockout taunt. The probe holds
+--                    one emulator state per action, taken LEGAIA_CLIP_LEAD vsyncs
+--                    (default 2) into it, and writes it once a monster of that id
+--                    commits the entry (+0x1D9) before the action ends:
+--                    clip_m<id>_e<entry>_by<actor>_..., LEGAIA_PER_KEY states per
+--                    pair. Every other capture is off; the run ends with the last
+--                    pair. Read-only.
 --   LEGAIA_ROUND_COUNTER  write this into the round counter ctx[+0x28A] at the
 --                    first round prompt: a boss script past the rounds a fight
 --                    normally lasts (say so in the state's description)
@@ -269,6 +278,12 @@ for m, e in string.gmatch(os.getenv("LEGAIA_WANT_CASTS") or "", "(%d+):(%x+)") d
     P.casts_left = P.casts_left + 1
 end
 P.WANT_CASTS = P.casts_left > 0
+P.CLIPS = { left = 0, want = {}, lead = probe.getenv_num("LEGAIA_CLIP_LEAD", 2) }
+for m, e in string.gmatch(os.getenv("LEGAIA_WANT_CLIPS") or "", "(%d+):(%d+)") do
+    P.CLIPS.want[tonumber(m) * 256 + tonumber(e)] = PER_KEY
+    P.CLIPS.left = P.CLIPS.left + PER_KEY
+end
+P.CLIPS.on = P.CLIPS.left > 0
 P.MONSTER_MP = probe.getenv_num("LEGAIA_MONSTER_MP", 0) == 1
 P.PARTY_SPD = probe.getenv_num("LEGAIA_PARTY_SPD", 0)
 P.WOUND_DIV = probe.getenv_num("LEGAIA_WOUND_DIV", 3)
@@ -456,6 +471,47 @@ local function round_pokes(round)
             end
         end
     end
+end
+
+-- LEGAIA_WANT_CLIPS: one vsync of the action state machine. Returns true once
+-- every wanted pair has its states.
+function P.CLIPS.tick(st, seat, vsync)
+    local C = P.CLIPS
+    -- 0x14 opens an attack, 0x28 a cast, 0x3C an item or a heal; 0x50 on is
+    -- the clean-up, whose passes still show the action's last clips.
+    local acting = st >= 0x14 and st < 0x50 or st >= 0x6E and st <= 0x71
+    if not acting and st < 0x50 or C.seat ~= seat then
+        C.state, C.since, C.seat, C.hit, C.done = nil, nil, seat, {}, false
+    end
+    if acting and C.since == nil then C.since = vsync end
+    if acting and C.state == nil and not C.done and vsync - C.since >= C.lead then
+        C.state, C.st, C.at = PCSX.createSaveState(), st, vsync
+    end
+    if C.state == nil then return false end
+    for s = 3, 6 do
+        local a = seat_actor(s)
+        local id = probe.read_u8(MONSTER_IDS + s - 3) or 0
+        if a ~= nil and id ~= 0 then
+            local clip = probe.read_u8(a + 0x1D9) or 0
+            local key = id * 256 + clip
+            if (C.want[key] or 0) > 0 and not C.hit[key] then
+                C.hit[key] = true
+                C.want[key] = C.want[key] - 1
+                C.left = C.left - 1
+                local who = seat < 3 and string.format("p%d", probe.read_u8(0x8007BD10 + seat) or 0)
+                    or string.format("m%03d", probe.read_u8(MONSTER_IDS + seat - 3) or 0)
+                local name = string.format("%s_clip_m%03d_e%02d_by_%s_%s_v%d", PREFIX, id, clip, who, scene_name(), C.at)
+                local fh = Support.File.open(probe.out_path(name .. ".rawsstate"), "TRUNCATE")
+                fh:writeMoveSlice(C.state)
+                fh:close()
+                logf("CKPT %s st=0x%02x seat=%d on=%d seen_at=%d", name, C.st, seat, s, vsync)
+                -- The slice moved into the file: this action has no more to give.
+                C.state, C.done = nil, true
+                return C.left == 0
+            end
+        end
+    end
+    return false
 end
 
 -- LEGAIA_STATUS: the status words written at a round prompt.
@@ -830,6 +886,10 @@ probe.run({
         if flow == 0xFF then
             -- The action SM runs: watch for a monster's action on screen.
             local b = band(st)
+            if P.CLIPS.on then
+                if P.CLIPS.tick(st, seat, vsync) then ctx.request_quit = true end
+                return
+            end
             if P.TRACE and (st >= 0x14 and st <= 0x20) and seat < 3 then
                 local ap = probe.read_u32(ACTORS + seat * 4)
                 if ok_ptr(ap) then

@@ -1,0 +1,63 @@
+# Enemy blocks, flinches, walks, get-ups and taunts that no other set shows, one film per clip:
+# a party member's own swing on the monster, or the monster's own on a party at 1 HP. From retail
+# save states harvested at the clip (`LEGAIA_WANT_CLIPS`).
+map01_gobu_gobu_block_m4 --physical --state battle_map01_gobu_gobu_block_m4 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/map01_gobu_gobu_block_m4/retail
+dolk_skeleton_block_m13 --physical --state battle_dolk_skeleton_block_m13 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/dolk_skeleton_block_m13/retail
+dolk_drake_ghost_walk_m16 --physical --state battle_dolk_drake_ghost_walk_m16 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/dolk_drake_ghost_walk_m16/retail
+map01_frog_block_m43 --physical --state battle_map01_frog_block_m43 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/map01_frog_block_m43/retail
+rikuroa_pump_bat_block_m46 --physical --state battle_rikuroa_pump_bat_block_m46 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/rikuroa_pump_bat_block_m46/retail
+vozz_nighto_block_m49 --physical --state battle_vozz_nighto_block_m49 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/vozz_nighto_block_m49/retail
+ropeway_mad_mantis_block_m53 --physical --state battle_ropeway_mad_mantis_block_m53 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/ropeway_mad_mantis_block_m53/retail
+rikuroa_caruban_block_m73 --physical --state battle_rikuroa_caruban_block_m73 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/rikuroa_caruban_block_m73/retail
+vozz_viguro_block_m74 --physical --state battle_vozz_viguro_block_m74 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/vozz_viguro_block_m74/retail
+garmel_zeto_block_m75 --physical --state battle_garmel_zeto_block_m75 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/garmel_zeto_block_m75/retail
+garmel_songi_big_flinch_m76 --physical --state battle_garmel_songi_big_flinch_m76 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/garmel_songi_big_flinch_m76/retail
+garmel_songi_block_m76 --physical --state battle_garmel_songi_block_m76 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/garmel_songi_block_m76/retail
+teien_berserker_block_m77 --physical --state battle_teien_berserker_block_m77 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/teien_berserker_block_m77/retail
+tower_swordie_block_m86 --physical --state battle_tower_swordie_block_m86 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/tower_swordie_block_m86/retail
+korb2_mage_block_m89 --physical --state battle_korb2_mage_block_m89 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/korb2_mage_block_m89/retail
+dohaty_nova_2_big_flinch_m96 --physical --state battle_dohaty_nova_2_big_flinch_m96 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/dohaty_nova_2_big_flinch_m96/retail
+dohaty_nova_2_block_m96 --physical --state battle_dohaty_nova_2_block_m96 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/dohaty_nova_2_block_m96/retail
+dohaty_mushura_block_m101 --physical --state battle_dohaty_mushura_block_m101 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/dohaty_mushura_block_m101/retail
+map03_grude_block_m104 --physical --state battle_map03_grude_block_m104 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/map03_grude_block_m104/retail
+map02_mad_ogre_block_m108 --physical --state battle_map02_mad_ogre_block_m108 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/map02_mad_ogre_block_m108/retail
+tunnelb_stone_lizard_block_m122 --physical --state battle_tunnelb_stone_lizard_block_m122 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/tunnelb_stone_lizard_block_m122/retail
+rikuroa_golem_block_m128 --physical --state battle_rikuroa_golem_block_m128 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/rikuroa_golem_block_m128/retail
+korb2_medusa_walk_m131 --physical --state battle_korb2_medusa_walk_m131 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/korb2_medusa_walk_m131/retail
+dohaty_dohati_block_m138 --physical --state battle_dohaty_dohati_block_m138 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/dohaty_dohati_block_m138/retail
+tunnelc_xain_block_m139 --physical --state battle_tunnelc_xain_block_m139 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/tunnelc_xain_block_m139/retail
+korb2_spoon_block_m147 --physical --state battle_korb2_spoon_block_m147 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/korb2_spoon_block_m147/retail
+korb2_spoon_flinch_m147 --physical --state battle_korb2_spoon_flinch_m147 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/korb2_spoon_flinch_m147/retail
+korb2_spoon_get_up_m147 --physical --state battle_korb2_spoon_get_up_m147 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/korb2_spoon_get_up_m147/retail
+deroa_iota_2_big_flinch_m154 --physical --state battle_deroa_iota_2_big_flinch_m154 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/deroa_iota_2_big_flinch_m154/retail
+deroa_iota_2_block_m154 --physical --state battle_deroa_iota_2_block_m154 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/deroa_iota_2_block_m154/retail
+deroa_gilium_walk_m159 --physical --state battle_deroa_gilium_walk_m159 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/deroa_gilium_walk_m159/retail
+deroa_gilium_block_m159 --physical --state battle_deroa_gilium_block_m159 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/deroa_gilium_block_m159/retail
+nilboa_gi_delilas_big_flinch_m162 --physical --state battle_nilboa_gi_delilas_big_flinch_m162 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/nilboa_gi_delilas_big_flinch_m162/retail
+nilboa_lu_delilas_big_flinch_m164 --physical --state battle_nilboa_lu_delilas_big_flinch_m164 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/nilboa_lu_delilas_big_flinch_m164/retail
+kor_gaza_block_m165 --physical --state battle_kor_gaza_block_m165 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/kor_gaza_block_m165/retail
+kor_gaza_walk_m166 --physical --state battle_kor_gaza_walk_m166 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/kor_gaza_walk_m166/retail
+kor_gaza_big_flinch_m166 --physical --state battle_kor_gaza_big_flinch_m166 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/kor_gaza_big_flinch_m166/retail
+kor_gaza_block_m166 --physical --state battle_kor_gaza_block_m166 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/kor_gaza_block_m166/retail
+deene_lapis_big_flinch_m167 --physical --state battle_deene_lapis_big_flinch_m167 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/deene_lapis_big_flinch_m167/retail
+taiku_zora_block_m169 --physical --state battle_taiku_zora_block_m169 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/taiku_zora_block_m169/retail
+deroa_jette_block_m170 --physical --state battle_deroa_jette_block_m170 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/deroa_jette_block_m170/retail
+town0d_tetsu_flinch_m175 --physical --state battle_town0d_tetsu_flinch_m175 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/town0d_tetsu_flinch_m175/retail
+town0d_tetsu_big_flinch_m175 --physical --state battle_town0d_tetsu_big_flinch_m175 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/town0d_tetsu_big_flinch_m175/retail
+jou_cort_walk_m181 --physical --state battle_jou_cort_walk_m181 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/jou_cort_walk_m181/retail
+map01_twin_tomb_block_m52 --physical --state battle_map01_twin_tomb_block_m52 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/map01_twin_tomb_block_m52/retail
+map02_killer_bison_block_m58 --physical --state battle_map02_killer_bison_block_m58 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/map02_killer_bison_block_m58/retail
+korb2_kemaro_block_m144 --physical --state battle_korb2_kemaro_block_m144 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/korb2_kemaro_block_m144/retail
+nilboa_gi_delilas_block_m162 --physical --state battle_nilboa_gi_delilas_block_m162 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/nilboa_gi_delilas_block_m162/retail
+nilboa_che_delilas_block_m163 --physical --state battle_nilboa_che_delilas_block_m163 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/nilboa_che_delilas_block_m163/retail
+nilboa_lu_delilas_block_m164 --physical --state battle_nilboa_lu_delilas_block_m164 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/nilboa_lu_delilas_block_m164/retail
+town0d_tetsu_block_m175 --physical --state battle_town0d_tetsu_block_m175 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/town0d_tetsu_block_m175/retail
+nilboa_koru_block_m182 --physical --state battle_nilboa_koru_block_m182 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/nilboa_koru_block_m182/retail
+ropeway_curry_devil_block_b_m116 --physical --state battle_ropeway_curry_devil_block_b_m116 --hit-trace --strike-deal --retail-from captures/film-retail/enemy-clips/ropeway_curry_devil_block_b_m116/retail
+retona_lip_king_taunt_m33 --physical --state battle_retona_lip_king_strike --hit-trace --strike-deal --party-hp 1 --retail-from captures/film-retail/enemy-clips/retona_lip_king_taunt_m33/retail
+jou_slippery_taunt_m152 --physical --state battle_jou_slippery_v3_strike --hit-trace --strike-deal --party-hp 1 --retail-from captures/film-retail/enemy-clips/jou_slippery_taunt_m152/retail
+jou_nighto_taunt_m51 --physical --state battle_jou_nighto_v3_strike --hit-trace --strike-deal --party-hp 1 --retail-from captures/film-retail/enemy-clips/jou_nighto_taunt_m51/retail
+garmel_nighto_taunt_m49 --physical --state battle_garmel_approach_m049 --hit-trace --strike-deal --party-hp 1 --retail-from captures/film-retail/enemy-clips/garmel_nighto_taunt_m49/retail
+jou_mad_golem_taunt_m130 --physical --state battle_jou_mad_golem_forced_strike --hit-trace --strike-deal --party-hp 1 --retail-from captures/film-retail/enemy-clips/jou_mad_golem_taunt_m130/retail
+chitei2_cort_wipe_m180 --spell 0xAD --state chitei2_cort_pre_mystic_circle --caster 3 --target 8 --pin-seed 0x12345678 --hit-trace --party-hp 1 --battle-end 180 --frames 12000 --retail-from captures/film-retail/enemy-clips/chitei2_cort_wipe_m180/retail
+garmel_songi_wipe_c_m076 --physical --state battle_garmel_songi_hyper_wave_mid_cast --caster 3 --target 0 --pin-seed 0x12345678 --party-hp 1 --battle-end 180 --frames 12000 --retail-from captures/film-retail/enemy-clips/garmel_songi_wipe_c_m076/retail

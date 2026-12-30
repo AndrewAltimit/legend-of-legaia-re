@@ -89,7 +89,7 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
   <table class="compact">
     <thead><tr><th>Probe</th><th>What it captures</th></tr></thead>
     <tbody>
-      <tr><td><code>autorun_battle_harvest.lua</code></td><td>Walks from a field state until an encounter, plays rounds with Spirit so the monsters act, and saves a state whenever a monster's action is mid-way. <code>LEGAIA_WANT</code> names a formation by its monster ids and lets retail&rsquo;s own encounter roll pick it. Other options keep a low-level party alive, wound the monsters so that they cast healing spells, keep the state from before the monster picks its action for the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>, or resume a fight from one of its own states and save the frames before an existing capture.</td></tr>
+      <tr><td><code>autorun_battle_harvest.lua</code></td><td>Walks from a field state until an encounter, plays rounds with Spirit so the monsters act, and saves a state whenever a monster's action is mid-way. <code>LEGAIA_WANT</code> names a formation by its monster ids and lets retail&rsquo;s own encounter roll pick it. Other options keep a low-level party alive, wound the monsters so that they cast healing spells, keep the state from before the monster picks its action for the <a href="cast-sequence-oracle.html">cast-sequence oracle</a>, or resume a fight from one of its own states and save the frames before an existing capture. <code>LEGAIA_WANT_CLIPS</code> names clips that no command stages on demand, such as a block or a get-up, and keeps the state from the start of the action that shows one.</td></tr>
       <tr><td><code>plan_walk_route.py</code> + <code>autorun_walk_route.lua</code></td><td>A planned walk for scenes a random walk never reaches: the planner searches each scene's collision grid with the teleports as edges and writes a route; the probe walks it on the pad, fights what it meets, and saves a state in every scene it enters. <code>ACT</code> and <code>TALK</code> lines operate cabinets and shop counters and hold the conversations that a route needs.</td></tr>
       <tr><td><code>autorun_door_hop.lua</code></td><td>Crosses a chain of doors by holding the player on each door's walk-on tile; the door&rsquo;s own script runs with its story conditions, so a door that is still closed ends the run.</td></tr>
       <tr><td><code>autorun_screen_walk.lua</code></td><td>A list of waits, presses and saves gated on the game mode or the sub-screen word, for screens behind a conversation or a menu path, such as a shop's lists.</td></tr>
@@ -113,6 +113,18 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
     <dt>The door hop</dt><dd>Crosses a chain of doors by holding the player on each door&rsquo;s walk-on tile. The door&rsquo;s own script runs with its conditions and flag writes. A door that the story has not opened ends the run, unless the scenario lists the flags that the probe should set.</dd>
     <dt>The movie probe</dt><dd>Writes the values that op <code>4C E2</code> stores, from a field state, and saves states during the movie.</dd>
   </dl>
+</section>
+
+<section class="doc-section" id="never-played" data-doc="attacks-and-clips-the-game-never-plays">
+  <h2>Attacks and clips the game never plays</h2>
+  <p>Some monster records contain an attack or a clip that no fight reaches. The film counts leave these out, and the report lists each one with its reason.</p>
+  <ul class="bullets">
+    <li><strong>Monsters no fight uses.</strong> Comm, four of the Evil Bat records and four copies of Cort are in no formation row of any scene and not in the Muscle Dome roster.</li>
+    <li><strong>Two physical attacks.</strong> Rogue and Cort (<code>180</code>) choose a spell every round, so their physical attacks and their walks never play.</li>
+    <li><strong>Clips replaced by the cast.</strong> A cast module sets the caster&rsquo;s clip itself or leaves the monster idle. Clips tagged for those spells are unused.</li>
+    <li><strong>The worm family&rsquo;s close-in.</strong> The game looks for it only after a walk, and these records have no walk.</li>
+  </ul>
+  <p>The taunt of a monster that only casts, or that fights a lone member, does play: the results sequence stages it when the party is wiped.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">

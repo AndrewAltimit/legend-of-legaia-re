@@ -21420,3 +21420,597 @@ expected_game_mode = 0x15
 expected_active_scene = "map01"
 ram_poked = ["formation row 0 of the live MAN rewritten (a synthetic fight)", "party HP at round prompts"]
 topics = ["battle", "approach", "Cort", "form change", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_gobu_gobu_block_m4"
+backup_fingerprint = "25edbeca4ea2dac449283b37c789a018d9ba266bbeac5ac3930fadce15ea53ff"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, two vsyncs into Vahn's attack; Gobu Gobu shows its block clip (monster id 4, clip entry 6). RETAIL disc: party_basic_attack_vs_gobu_gobu played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_dolk_skeleton_block_m13"
+backup_fingerprint = "8f7eba9c31ae74ab2ab42090cb82c9a350be341913cccd9670328fe0a0da8b10"
+film_only = "Starts a film; no still is scored from it."
+description = "dolk battle, two vsyncs into Vahn's attack; Skeleton shows its block clip (monster id 13, clip entry 2). RETAIL disc: drake_castle_to_worldmap played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dolk"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "dolk", "harvest"]
+
+[[scenarios]]
+label = "battle_dolk_drake_ghost_walk_m16"
+backup_fingerprint = "f5dc624d6e6c9035478da13c4d294698ec56656a29cbd5fadd3fc41b755d243a"
+film_only = "Starts a film; no still is scored from it."
+description = "dolk battle, two vsyncs into Drake Ghost (seat 3, monster id 16)'s attack; Drake Ghost shows its walk clip (monster id 16, clip entry 1). RETAIL disc: drake_castle_to_worldmap played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dolk"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "dolk", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_frog_block_m43"
+backup_fingerprint = "260b3f137d471f6494741c2d505fad4ff470cf4037bd692d23ee5fb642ffc5d6"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, two vsyncs into Vahn's attack; Frog shows its block clip (monster id 43, clip entry 2). RETAIL disc: map01_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_rikuroa_pump_bat_block_m46"
+backup_fingerprint = "bb5918e9f20123211712a77f25d0a72b6d0fa874469bf71a29db965eff9472ad"
+film_only = "Starts a film; no still is scored from it."
+description = "rikuroa battle, two vsyncs into Vahn's attack; Pump Bat shows its block clip (monster id 46, clip entry 2). RETAIL disc: rikuroa_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "rikuroa", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_nighto_block_m49"
+backup_fingerprint = "eed19a0eae07cec73b10ef0083f6a942e41e8497d8a86d54cde2e60830e1cdb3"
+film_only = "Starts a film; no still is scored from it."
+description = "vozz battle, two vsyncs into Vahn's attack; Nighto shows its block clip (monster id 49, clip entry 2). RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_mad_mantis_block_m53"
+backup_fingerprint = "5e94a80034e4daaa0e79cdbb6c36409a26809f49cf027faded69b70b6993ee46"
+film_only = "Starts a film; no still is scored from it."
+description = "ropeway battle, two vsyncs into Gala's attack; Mad Mantis shows its block clip (monster id 53, clip entry 2). RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_rikuroa_caruban_block_m73"
+backup_fingerprint = "8090ee78c274b27d0eb6e0e78f652e336769132dd6251d2041cbd2850d9207c6"
+film_only = "Starts a film; no still is scored from it."
+description = "rikuroa battle, two vsyncs into Vahn's attack; Caruban shows its block clip (monster id 73, clip entry 2). RETAIL disc: rikuroa_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "rikuroa", "harvest"]
+
+[[scenarios]]
+label = "battle_vozz_viguro_block_m74"
+backup_fingerprint = "542471959f7f4cc5ddc8d95331f996404741b65e3b381ce4dd239f6f1ef90368"
+film_only = "Starts a film; no still is scored from it."
+description = "vozz battle, two vsyncs into Noa's attack; Viguro shows its block clip (monster id 74, clip entry 2). RETAIL disc: vozz_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "vozz"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "vozz", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_zeto_block_m75"
+backup_fingerprint = "67e484653bda54cd452a07da994136aa552d0b7a47c8774defba178c84f7b352"
+film_only = "Starts a film; no still is scored from it."
+description = "garmel battle, two vsyncs into Gala's attack; Zeto shows its block clip (monster id 75, clip entry 2). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_songi_big_flinch_m76"
+backup_fingerprint = "94a704f45d1847c184de3ca4f85a1d59556e4448c29813586ac40292f87a1798"
+film_only = "Starts a film; no still is scored from it."
+description = "garmel battle, two vsyncs into Noa's attack; Songi shows its heavy flinch clip (monster id 76, clip entry 3). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_garmel_songi_block_m76"
+backup_fingerprint = "1807ca208d49cf23c4f75333151c07e0da70d2a56d27817957b43e6779909fdf"
+film_only = "Starts a film; no still is scored from it."
+description = "garmel battle, two vsyncs into Gala's attack; Songi shows its block clip (monster id 76, clip entry 6). RETAIL disc: garmel_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "garmel"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "garmel", "harvest"]
+
+[[scenarios]]
+label = "battle_teien_berserker_block_m77"
+backup_fingerprint = "c6f276b1cfad480c65918c3310fcce9cf7ef6f0987b5a973c99939a69aec9977"
+film_only = "Starts a film; no still is scored from it."
+description = "teien battle, two vsyncs into Gala's attack; Berserker shows its block clip (monster id 77, clip entry 5). RETAIL disc: teien_field_run played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "teien"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "teien", "harvest"]
+
+[[scenarios]]
+label = "battle_tower_swordie_block_m86"
+backup_fingerprint = "5a19650bfb791e2dc7bdcf889233b1be9b44a07b4d0db9109501411a5a99e138"
+film_only = "Starts a film; no still is scored from it."
+description = "tower battle, two vsyncs into Gala's attack; Swordie shows its block clip (monster id 86, clip entry 6). RETAIL disc: tower_field_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tower"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "tower", "harvest"]
+
+[[scenarios]]
+label = "battle_korb2_mage_block_m89"
+backup_fingerprint = "8de5ae3277ba6460144960d11b7205df90729dff1656cd2d9f54fe013279ad4c"
+film_only = "Starts a film; no still is scored from it."
+description = "korb2 battle, two vsyncs into Noa's attack; Mage shows its block clip (monster id 89, clip entry 6). RETAIL disc: korb2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb2"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "korb2", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_nova_2_big_flinch_m96"
+backup_fingerprint = "e457ccdc160e9fa011929404109dd6dccd379c0ef79d0189c288c0c05b68d80c"
+film_only = "Starts a film; no still is scored from it."
+description = "dohaty battle, two vsyncs into Noa's attack; Nova $2 shows its heavy flinch clip (monster id 96, clip entry 3). RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_nova_2_block_m96"
+backup_fingerprint = "ccac4fe9e027ca3ff7afd1c6feddbd99f7a028e4d65ecc25b0d041362e0537f6"
+film_only = "Starts a film; no still is scored from it."
+description = "dohaty battle, two vsyncs into Gala's attack; Nova $2 shows its block clip (monster id 96, clip entry 6). RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_mushura_block_m101"
+backup_fingerprint = "000f1c5fa154857a662730d1a90543fbfef4086639bc77521dc0bb75298937db"
+film_only = "Starts a film; no still is scored from it."
+description = "dohaty battle, two vsyncs into Vahn's attack; Mushura shows its block clip (monster id 101, clip entry 2). RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_map03_grude_block_m104"
+backup_fingerprint = "b53531b81f0877f2475e00f96bc57ac686cdb42dffae6be5af70c85015706203"
+film_only = "Starts a film; no still is scored from it."
+description = "map03 battle, two vsyncs into Gala's attack; Grude shows its block clip (monster id 104, clip entry 6). RETAIL disc: map03_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map03"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "map03", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_mad_ogre_block_m108"
+backup_fingerprint = "ba29f0038b220fc5b5fc1683e62c7bd158e99ed070bae2e1be4d77d2e7cb6644"
+film_only = "Starts a film; no still is scored from it."
+description = "map02 battle, two vsyncs into Gala's attack; Mad Ogre shows its block clip (monster id 108, clip entry 6). RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_curry_devil_block_m116"
+backup_fingerprint = "c39afd43bbb8b10cf9454a2806f78cf2e504b68f952f1631689f57a2ce8e3365"
+film_only = "Starts a film; no still is scored from it."
+description = "ropeway battle, two vsyncs into Noa's attack; Curry Devil shows its block clip (monster id 116, clip entry 2). RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelb_stone_lizard_block_m122"
+backup_fingerprint = "db1f567de0da91474cb758c0f92cdf5b40f6d767bf1d263768b41794d98facaa"
+film_only = "Starts a film; no still is scored from it."
+description = "tunnelb battle, two vsyncs into Gala's attack; Stone Lizard shows its block clip (monster id 122, clip entry 2). RETAIL disc: tunnelb_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelb"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "tunnelb", "harvest"]
+
+[[scenarios]]
+label = "battle_rikuroa_golem_block_m128"
+backup_fingerprint = "af03c46390536c6b3be1b12a1ae60aef80612147b0adad094f69f2654d16f6c7"
+film_only = "Starts a film; no still is scored from it."
+description = "rikuroa battle, two vsyncs into Vahn's attack; Golem shows its block clip (monster id 128, clip entry 2). RETAIL disc: rikuroa_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "rikuroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "rikuroa", "harvest"]
+
+[[scenarios]]
+label = "battle_korb2_medusa_walk_m131"
+backup_fingerprint = "90f4944458cf7022ad969f37dcf16450fba78fd5bca57c6c3f440e8d9085a4e1"
+film_only = "Starts a film; no still is scored from it."
+description = "korb2 battle, two vsyncs into Medusa (seat 3, monster id 131)'s attack; Medusa shows its walk clip (monster id 131, clip entry 1). RETAIL disc: korb2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb2"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "korb2", "harvest"]
+
+[[scenarios]]
+label = "battle_dohaty_dohati_block_m138"
+backup_fingerprint = "6725bdc996ed2dbcca7732f3fb4646426ddf691c485b54f0f2476f6820049ce8"
+film_only = "Starts a film; no still is scored from it."
+description = "dohaty battle, two vsyncs into Noa's attack; Dohati shows its block clip (monster id 138, clip entry 2). RETAIL disc: dohaty_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "dohaty"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "dohaty", "harvest"]
+
+[[scenarios]]
+label = "battle_tunnelc_xain_block_m139"
+backup_fingerprint = "4de0592618ce3045962a07a3c410e8f003910977c12bae45b48d102354da3fd2"
+film_only = "Starts a film; no still is scored from it."
+description = "tunnelc battle, two vsyncs into Gala's attack; Xain shows its block clip (monster id 139, clip entry 2). RETAIL disc: tunnelc_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "tunnelc"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "tunnelc", "harvest"]
+
+[[scenarios]]
+label = "battle_korb2_spoon_block_m147"
+backup_fingerprint = "7501be3e2034b5ce87144f468a790873fab5af5879dac650f5c6d27bf7c22ca4"
+film_only = "Starts a film; no still is scored from it."
+description = "korb2 battle, two vsyncs into Gala's attack; Spoon shows its block clip (monster id 147, clip entry 2). RETAIL disc: korb2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb2"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "korb2", "harvest"]
+
+[[scenarios]]
+label = "battle_korb2_spoon_flinch_m147"
+backup_fingerprint = "e500c6ea1bc36deec90c5047084ce290116240ed44674469317f4c0919acc057"
+film_only = "Starts a film; no still is scored from it."
+description = "korb2 battle, two vsyncs into Gala's attack; Spoon shows its light flinch clip (monster id 147, clip entry 3). RETAIL disc: korb2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb2"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "korb2", "harvest"]
+
+[[scenarios]]
+label = "battle_korb2_spoon_get_up_m147"
+backup_fingerprint = "d3ae408d48741807de113806c5ac6d9de496171ab48cc60e5251514244c19ea5"
+film_only = "Starts a film; no still is scored from it."
+description = "korb2 battle, two vsyncs into Vahn's attack; Spoon shows its get-up clip (monster id 147, clip entry 5). RETAIL disc: korb2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb2"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "korb2", "harvest"]
+
+[[scenarios]]
+label = "battle_deroa_iota_2_big_flinch_m154"
+backup_fingerprint = "39df257074affe4e851063409e54ed7d01577235b8169e0bc8060c89e4fc4359"
+film_only = "Starts a film; no still is scored from it."
+description = "deroa battle, two vsyncs into Vahn's attack; Iota $2 shows its heavy flinch clip (monster id 154, clip entry 3). RETAIL disc: deroa_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "deroa", "harvest"]
+
+[[scenarios]]
+label = "battle_deroa_iota_2_block_m154"
+backup_fingerprint = "33928300ac47c857cd62ed0985315b6dceba71977971479dc7b9e99b42ef3f07"
+film_only = "Starts a film; no still is scored from it."
+description = "deroa battle, two vsyncs into Gala's attack; Iota $2 shows its block clip (monster id 154, clip entry 6). RETAIL disc: deroa_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "deroa", "harvest"]
+
+[[scenarios]]
+label = "battle_deroa_gilium_walk_m159"
+backup_fingerprint = "532bec77307f1eb7018cf50afbb5a43e315f9c16c510247dc60205938788f125"
+film_only = "Starts a film; no still is scored from it."
+description = "deroa battle, two vsyncs into Gilium (seat 3, monster id 159)'s attack; Gilium shows its walk clip (monster id 159, clip entry 1). RETAIL disc: deroa_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "deroa", "harvest"]
+
+[[scenarios]]
+label = "battle_deroa_gilium_block_m159"
+backup_fingerprint = "cc1fb0b0490ea87584cc6d8d446c2c8821ba12cd8fffbd1fbb91762042b1ec95"
+film_only = "Starts a film; no still is scored from it."
+description = "deroa battle, two vsyncs into Gala's attack; Gilium shows its block clip (monster id 159, clip entry 5). RETAIL disc: deroa_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "deroa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_gi_delilas_big_flinch_m162"
+backup_fingerprint = "859ee12cf274b19c969c392bd81795e3f9ace7547ba52815924da024f1ba09f0"
+film_only = "Starts a film; no still is scored from it."
+description = "nilboa battle, two vsyncs into Vahn's attack; Gi Delilas shows its heavy flinch clip (monster id 162, clip entry 2). RETAIL disc: nilboa_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=4000) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_lu_delilas_big_flinch_m164"
+backup_fingerprint = "627f3be512940ffd1d95568bc40048df977ef90726e86cda6efa24ab0742978b"
+film_only = "Starts a film; no still is scored from it."
+description = "nilboa battle, two vsyncs into Vahn's attack; Lu Delilas shows its heavy flinch clip (monster id 164, clip entry 3). RETAIL disc: nilboa_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=4000) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_gaza_block_m165"
+backup_fingerprint = "6ae8c17c545ba4d9795b194aa45150479ec9add52eefc698c05064b33d875b81"
+film_only = "Starts a film; no still is scored from it."
+description = "kor battle, two vsyncs into Gala's attack; Gaza shows its block clip (monster id 165, clip entry 6). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_gaza_walk_m166"
+backup_fingerprint = "167b0347a9b3c04efc917d057c821959353fdf6990a6d5fc4eff331bfcaa3420"
+film_only = "Starts a film; no still is scored from it."
+description = "kor battle, two vsyncs into Gaza (seat 3, monster id 166)'s attack; Gaza shows its walk clip (monster id 166, clip entry 1). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_gaza_big_flinch_m166"
+backup_fingerprint = "6496e4724623a84e8f3ec2355ff7c46dd7922fb7ae56c31dfd038e8251220e5e"
+film_only = "Starts a film; no still is scored from it."
+description = "kor battle, two vsyncs into Noa's attack; Gaza shows its heavy flinch clip (monster id 166, clip entry 3). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_kor_gaza_block_m166"
+backup_fingerprint = "480311cd647ce101ff3e5993fab9f39e6f15e7cd7e7f808fe530e5ac2ed7df8e"
+film_only = "Starts a film; no still is scored from it."
+description = "kor battle, two vsyncs into Gala's attack; Gaza shows its block clip (monster id 166, clip entry 6). RETAIL disc: kor_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "kor"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "kor", "harvest"]
+
+[[scenarios]]
+label = "battle_deene_lapis_big_flinch_m167"
+backup_fingerprint = "7b5ec71ef0fe73a2c000abf629de5b6bda6127ec882d382cabf840957f496474"
+film_only = "Starts a film; no still is scored from it."
+description = "deene battle, two vsyncs into Vahn's attack; Lapis shows its heavy flinch clip (monster id 167, clip entry 2). RETAIL disc: deene_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=20000) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deene"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "deene", "harvest"]
+
+[[scenarios]]
+label = "battle_taiku_zora_block_m169"
+backup_fingerprint = "b22784cf41944e40313dc963cafaf6fe05d250b5f6869c347661410b38adcb5c"
+film_only = "Starts a film; no still is scored from it."
+description = "taiku battle, two vsyncs into Noa's attack; Zora shows its block clip (monster id 169, clip entry 2). RETAIL disc: taiku_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "taiku"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "taiku", "harvest"]
+
+[[scenarios]]
+label = "battle_deroa_jette_block_m170"
+backup_fingerprint = "7c4abb94b2e0f7e33ca436255757eed8b9be221672978b110a576ba25a327945"
+film_only = "Starts a film; no still is scored from it."
+description = "deroa battle, two vsyncs into Gala's attack; Jette shows its block clip (monster id 170, clip entry 2). RETAIL disc: deroa_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "deroa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "deroa", "harvest"]
+
+[[scenarios]]
+label = "battle_town0d_tetsu_flinch_m175"
+backup_fingerprint = "823e3a052c591b0fe165aa5fac322c21b15ec5e7319e6d415505489f0b3f90f4"
+film_only = "Starts a film; no still is scored from it."
+description = "town0d battle, two vsyncs into Vahn's attack; Tetsu shows its light flinch clip (monster id 175, clip entry 2). RETAIL disc: town0d_house_free played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=4000) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town0d"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "town0d", "harvest"]
+
+[[scenarios]]
+label = "battle_town0d_tetsu_big_flinch_m175"
+backup_fingerprint = "19f4c4161337c162e1510dd4256e6b71bdf49124fef740927fcaf5f35758d2de"
+film_only = "Starts a film; no still is scored from it."
+description = "town0d battle, two vsyncs into Vahn's attack; Tetsu shows its heavy flinch clip (monster id 175, clip entry 3). RETAIL disc: town0d_house_free played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=4000) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town0d"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "town0d", "harvest"]
+
+[[scenarios]]
+label = "battle_jou_cort_walk_m181"
+backup_fingerprint = "04661f0d3786fe76223a762ccad2dccddef2ba590c2336dbfa58300fd9f39078"
+film_only = "Starts a film; no still is scored from it."
+description = "jou battle, two vsyncs into Cort (seat 3, monster id 181)'s attack; Cort shows its walk clip (monster id 181, clip entry 1). RETAIL disc: jou_field_card_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "jou"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "jou", "harvest"]
+
+[[scenarios]]
+label = "battle_ropeway_curry_devil_block_b_m116"
+backup_fingerprint = "7bb058f866b6380cb1e23ecbfb360d3d6acd78b53b5dc3beafbbbf9e13b111df"
+film_only = "Starts a film; no still is scored from it."
+description = "ropeway battle, two vsyncs into Gala's attack; Curry Devil shows its block clip (monster id 116, clip entry 2). RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "ropeway"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "monster clip", "ropeway", "harvest"]
+
+[[scenarios]]
+label = "battle_map01_twin_tomb_block_m52"
+backup_fingerprint = "d748a4e72b88ac8d72011b474ece59889ea2a00d61a066bf5ae52cac010e1e46"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, two vsyncs into Vahn's attack; Twin Tomb shows its block clip (monster id 52, clip entry 2). RETAIL disc: battle_map01_party_vahn_3412_vs_31_43_43 played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_MONSTER_TOUGH=0) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts"]
+topics = ["battle", "monster clip", "map01", "harvest"]
+
+[[scenarios]]
+label = "battle_map02_killer_bison_block_m58"
+backup_fingerprint = "f3511d582b33d429b19c8f30ac2ee44988a2c7530549be7b8b0237fdc911304d"
+film_only = "Starts a film; no still is scored from it."
+description = "map02 battle, two vsyncs into Gala's attack; Killer Bison shows its block clip (monster id 58, clip entry 2). RETAIL disc: map02_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_PARTY_SPD=1 LEGAIA_TOUGH=2) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map02"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "map02", "harvest"]
+
+[[scenarios]]
+label = "battle_korb2_kemaro_block_m144"
+backup_fingerprint = "dfae5a11eb690afd4f1c28980209c1bac064cc99f2dde71613bf7f5b97196337"
+film_only = "Starts a film; no still is scored from it."
+description = "korb2 battle, two vsyncs into Vahn's attack; Kemaro shows its block clip (monster id 144, clip entry 2). RETAIL disc: korb2_field_card_boot played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_PARTY_SPD=1 LEGAIA_TOUGH=2) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "korb2"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "korb2", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_gi_delilas_block_m162"
+backup_fingerprint = "d93032058c0c839d6fb2898a4ee9794eea21dc6c921da2e7d927a341d0127df7"
+film_only = "Starts a film; no still is scored from it."
+description = "nilboa battle, two vsyncs into Vahn's attack; Gi Delilas shows its block clip (monster id 162, clip entry 6). RETAIL disc: nilboa_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=1) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_che_delilas_block_m163"
+backup_fingerprint = "d26319eb7e09448869b595aaf75b3998c1b2b253364146bf3c07460da337ebb4"
+film_only = "Starts a film; no still is scored from it."
+description = "nilboa battle, two vsyncs into Vahn's attack; Che Delilas shows its block clip (monster id 163, clip entry 5). RETAIL disc: nilboa_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=1) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_lu_delilas_block_m164"
+backup_fingerprint = "b9657ae364f4f80530abe287b542530b6d9fa6f88cee2e27f77d8f42adea3117"
+film_only = "Starts a film; no still is scored from it."
+description = "nilboa battle, two vsyncs into Vahn's attack; Lu Delilas shows its block clip (monster id 164, clip entry 6). RETAIL disc: nilboa_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=1) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "nilboa", "harvest"]
+
+[[scenarios]]
+label = "battle_town0d_tetsu_block_m175"
+backup_fingerprint = "958e95efdd1096cdfb1add780cb09d0ee1c3675a82d91ace96561df9a16a11d6"
+film_only = "Starts a film; no still is scored from it."
+description = "town0d battle, two vsyncs into Vahn's attack; Tetsu shows its block clip (monster id 175, clip entry 6). RETAIL disc: town0d_house_free played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=1) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "town0d"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "town0d", "harvest"]
+
+[[scenarios]]
+label = "battle_nilboa_koru_block_m182"
+backup_fingerprint = "c8e46577b2d7131cafb2e92a1495b2d3e2f49618894d565268975064b6a17b69"
+film_only = "Starts a film; no still is scored from it."
+description = "nilboa battle, two vsyncs into Vahn's attack; Koru shows its block clip (monster id 182, clip entry 3). RETAIL disc: nilboa_field_door_hop played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH LEGAIA_TOUGH=2 LEGAIA_PARTY_SPD=1) until the action showed the clip."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "nilboa"
+ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "party maximum HP 9999", "monster HP at round prompts", "party battle speed"]
+topics = ["battle", "monster clip", "nilboa", "harvest"]
