@@ -92,7 +92,7 @@ The model prices the emitter beat (vsyncs `718..810` of `P2[34]`) `4..12` hblank
 | Ground | `162` | `163.5` |
 | Work outside the passes | `4` | `6` |
 
-In the other direction, a frame that spans two vblanks costs `19.5..20` hblanks over its interrupt-free work in these films, and the model charges `22.6`. Grade `capture`.
+In the other direction, a frame that spans two vblanks costs `19.5..20` hblanks over its interrupt-free work in these films, and the model charges `25.8` on the recompiler's clock. Grade `capture`.
 
 ## Frames that decide the `uru` films
 

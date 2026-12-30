@@ -266,7 +266,11 @@ def film(job, seats=(), early=0):
                LEGAIA_RC_WALK_FILM=f"{press}-{press + 4}:CROSS",
                LEGAIA_RC_WALK_POKE=poke,
                LEGAIA_RC_WALK_PAGE=str(PAGE_AFTER), LEGAIA_RC_WALK_TICKS=str(n + 1),
-               LEGAIA_RC_WALK_OUT=str(dst / f"{flat}.csv"))
+               LEGAIA_RC_WALK_OUT=str(dst / f"{flat}.csv"),
+               # Every recording here ran on the interpreter: the recorder
+               # sets a breakpoint. One made with `--fast` is priced on the
+               # recompiler, off its own log.
+               **lane_guards.frame_price_env(src, "npc-talks"))
     env.update({f"LEGAIA_SEAT_WALK_{k}": str(src / f"{flat}.p.csv") for k in seats if k != "PRESS"})
     library, manifest = LIBRARY, MANIFEST
     if "@" in label:

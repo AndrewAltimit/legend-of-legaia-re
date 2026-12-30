@@ -20,6 +20,11 @@ Imported by the film and comparison drivers (`retail-compare.py`,
   `cargo test` rebuilds one) fails each film with an unhelpful clap error, or
   leaves a stale binary behind. The guard asks the binary for
   `retail-compare --help` and stops with the build command when it is missing.
+- `recorded_core(folder)` / `frame_price_env(folder, tool)` - PCSX-Redux runs
+  its interpreter under a breakpoint and its recompiler under `--fast`, and
+  the two charge a frame differently, so a film's frames are priced on the
+  core its recording ran on. The recorder's `pcsx.log` names it; a folder
+  with no such line is refused.
 - `foreign_target_dir()` - a `CARGO_TARGET_DIR` inside another worktree
   reuses that tree's artefacts, because workspace members are keyed by
   relative path. The guard names the other worktree.
@@ -31,6 +36,7 @@ from __future__ import annotations
 
 import functools
 import os
+import re
 import subprocess
 import sys
 import tomllib
@@ -156,6 +162,24 @@ def require_oracles(exe: str | Path, tool: str) -> None:
     sys.exit(2)
 
 
+def recorded_core(folder: Path) -> str | None:
+    """The PCSX-Redux core a recording ran on, `interpreter` or `recompiler`,
+    off the last `CPU type:` line of the folder's `pcsx.log`."""
+    log = Path(folder) / "pcsx.log"
+    named = re.findall(rb"CPU type: (\w+)", log.read_bytes()) if log.is_file() else []
+    return {b"Interpreted": "interpreter", b"Dynarec": "recompiler"}.get(named[-1]) if named else None
+
+
+def frame_price_env(folder: Path, tool: str) -> dict[str, str]:
+    """The engine's variables that price a film's field frames as its recorder
+    did: on that core's clock, and on no offset from the state's ring, which
+    the core that saved the state filled."""
+    core = recorded_core(folder)
+    if core is None:
+        raise SystemExit(f"[{tool}] {folder}: pcsx.log names no CPU type, so its frames cannot be priced; record it again")
+    return {"LEGAIA_FIELD_COST_RECOMPILER_CORE": str(int(core == "recompiler")), "LEGAIA_RC_NO_COST_ANCHOR": "1"}
+
+
 def worktrees(repo: Path = REPO) -> list[Path]:
     """Every worktree of the repository, the main checkout included."""
     try:
@@ -222,6 +246,14 @@ def selftest() -> int:
     check(retail_only_filter("_", by_label) == ("=town01_walk", ["seed_bag", "delilas_gi_x"]),
           "patched states leave a mixed filter")
     check(retail_only_filter("=seed_bag", by_label) == (None, ["seed_bag"]), "a patched-only filter is refused")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "pcsx.log"
+        check(recorded_core(Path(tmp)) is None, "no log names no core")
+        log.write_bytes(b"CPU type: Interpreted\n")
+        check(frame_price_env(Path(tmp), "t")["LEGAIA_FIELD_COST_RECOMPILER_CORE"] == "0", "an interpreter's film")
+        log.write_bytes(b"CPU type: Interpreted\nCPU type: Dynarec (arm64)\n")
+        check(frame_price_env(Path(tmp), "t")["LEGAIA_FIELD_COST_RECOMPILER_CORE"] == "1", "the last run's core counts")
 
     # The real manifest: every mod-family label carries a resident_patch.
     real = scenarios()
