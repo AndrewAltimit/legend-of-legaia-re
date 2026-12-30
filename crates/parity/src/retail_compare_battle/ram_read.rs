@@ -2588,6 +2588,12 @@ impl RetailBattle {
                     game_anchors::u16_at(ram, p + 0x156),
                 )
             }),
+            acting_spd: active.map(|p| {
+                (
+                    game_anchors::u16_at(ram, p + 0x164),
+                    game_anchors::u16_at(ram, p + 0x166),
+                )
+            }),
             span_gate: span_gate(ram, ctx),
             // A win's pose byte: on a party wipe the sequencer frames the
             // monster that landed the blow and picks no pose (the pick is

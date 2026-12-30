@@ -871,6 +871,8 @@ pub struct RetailBattle {
     /// (`(base * 7) / 5 + 8`), and the extension decides both the arts
     /// entry's AP pool and which saved command band it preseeds.
     pub acting_gauge: Option<(u16, u16)>,
+    /// The acting seat's SPD, working `+0x164` over base `+0x166`.
+    pub acting_spd: Option<(u16, u16)>,
     /// The battle-end sequence's position, when the capture is past the end
     /// signal ([`SpanGate`]).
     pub span_gate: SpanGate,

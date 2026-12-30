@@ -249,6 +249,11 @@ pub struct ActionSteer {
     pub plate_cleared: bool,
     pub arts: bool,
     pub gauge: Option<u16>,
+    /// The acting seat's working SPD `+0x164` where the state holds it off
+    /// its base `+0x166` (a harvest writes `1` at each prompt so the monsters
+    /// act first). The block roll reads it (`0x801EC620`). It lands at the
+    /// action seed, behind the round's turn order.
+    pub spd: Option<u16>,
     pub clip: Option<u8>,
     pub aim: Option<u8>,
     pub queue: Option<[u8; 16]>,
@@ -1003,6 +1008,9 @@ impl BattleDrive {
                 if let Some(g) = steer.gauge {
                     s.push_str(&format!(",g{g}"));
                 }
+                if let Some(v) = steer.spd {
+                    s.push_str(&format!(",S{v}"));
+                }
                 if steer.arts {
                     s.push_str(",a");
                 }
@@ -1168,6 +1176,8 @@ impl BattleDrive {
                 steer.latched = Some(l.parse().ok()?);
             } else if let Some(g) = last.strip_prefix('g') {
                 steer.gauge = Some(g.parse().ok()?);
+            } else if let Some(v) = last.strip_prefix('S') {
+                steer.spd = Some(v.parse().ok()?);
             } else if let Some(k) = last.strip_prefix('k') {
                 steer.clip = Some(k.parse().ok()?);
             } else if let Some(p) = last.strip_prefix('p') {
@@ -1725,6 +1735,21 @@ impl BattleDrive {
             let n = a.battle.params.len().min(queue.len());
             a.battle.params[..n].copy_from_slice(&queue[..n]);
         }
+        // An art the captured action learned: the state's list already holds
+        // it, so the replay's build loop takes it for a known one and stamps
+        // `0x19` where retail stamped `0x1A` (`0x801EF6F0`). Stand the
+        // starter and its side-array mark back on the captured verdict.
+        if seat < 3
+            && steer.arts
+            && world.mode == SceneMode::Battle
+            && world.battle_ctx.active_actor == slot
+            && (0x0A..0x1E).contains(&state)
+            && let Some(queue) = steer.queue
+            && let Some(a) = world.actors.get_mut(usize::from(slot))
+            && a.battle.strike_index == 0
+        {
+            learned_art_starters(&queue, &mut a.battle.params, &mut a.battle.starter_marks);
+        }
     }
 
     /// Per-tick world steering the drive owns besides the pad: a
@@ -1890,6 +1915,9 @@ impl BattleDrive {
         let ours = world.mode == SceneMode::Battle
             && world.battle_ctx.active_actor == engine_seat(seat, pc);
         let state = world.battle_ctx.action_state;
+        if seat >= 3 {
+            hold_fatal_party_hp(world, ours && state >= ACTION_SEED_STATE);
+        }
         // The target's idle loop at the action seed
         // ([`ActionSteer::approach_idle`]): once, on the first tick the
         // driven seat's action sits in the seed state `0x0C`.
@@ -2008,6 +2036,16 @@ impl BattleDrive {
             && !CAPTURE_BAND.contains(&state)
         {
             world.battle_ctx.camera_variant = style;
+        }
+        if let Some(spd) = steer.spd
+            && ours
+            && (ACTION_SEED_STATE..=want).contains(&state)
+            && let Some(v) = world
+                .battle
+                .speed
+                .get_mut(usize::from(engine_seat(seat, pc)))
+        {
+            *v = spd;
         }
         // The stamp above lands on the tick after it is made, and the seed
         // pass `0x0C` rolls its own variant on the very tick that hands the
@@ -2620,6 +2658,35 @@ pub fn entry_sweep_reached(world: &legaia_engine_core::world::World, entry: u8) 
     })
 }
 
+/// Turn every known-art starter (`0x19`) of `params` whose captured byte is
+/// the learned one (`0x1A`) into it, with the build loop's mark. Streams that
+/// differ anywhere else are another action's and stay as they are.
+fn learned_art_starters(
+    queue: &[u8],
+    params: &mut [u8],
+    marks: &mut Option<[u32; legaia_engine_battle_vm::battle_action::ACTION_QUEUE_CAP]>,
+) {
+    use legaia_engine_battle_vm::battle_action::{BUILD_STARTER_MARK, SPECIAL_STARTER};
+    const KNOWN_STARTER: u8 = 0x19;
+    let learned = |(q, p): (&u8, &u8)| *q == SPECIAL_STARTER && *p == KNOWN_STARTER;
+    if !queue
+        .iter()
+        .zip(params.iter())
+        .all(|(q, p)| q == p || learned((q, p)))
+    {
+        return;
+    }
+    for (k, (q, p)) in queue.iter().zip(params.iter_mut()).enumerate() {
+        if learned((q, p)) {
+            *p = SPECIAL_STARTER;
+            let marks = marks.get_or_insert_with(Default::default);
+            if let Some(m) = marks.get_mut(k) {
+                *m = BUILD_STARTER_MARK;
+            }
+        }
+    }
+}
+
 /// The engine battle ordinal of retail pool slot `seat`: party slots are
 /// shared, but retail's monsters sit at fixed pool slots `3..` whatever the
 /// party size while the engine seats them straight after the party.
@@ -2678,6 +2745,33 @@ pub(crate) fn unlearn_spell(record: &mut legaia_save::CharacterRecord, spell_id:
 
 #[cfg(test)]
 mod tests;
+
+/// A film of a monster's killing blow stands every party member on `1` HP
+/// from the first battle tick, where another monster's turn ahead of the
+/// driven one would end the fight. The seats stand on their maximum until the
+/// driven action's seed (`landed`), then back on `1`. A harness seat; a fight
+/// that did not open on `1` HP all round is left alone.
+fn hold_fatal_party_hp(world: &mut legaia_engine_core::world::World, landed: bool) {
+    if world.mode != SceneMode::Battle || world.battle.fatal_hp_held == Some(false) {
+        return;
+    }
+    let pc = usize::from(world.party.party_count.clamp(1, 3));
+    let armed = world.battle.fatal_hp_held.is_some();
+    let party = world.actors.iter_mut().take(pc);
+    if !armed && !party.map(|a| &a.battle).all(|b| b.hp == 1 && b.max_hp > 1) {
+        return;
+    }
+    world.battle.fatal_hp_held = Some(!landed);
+    for a in world.actors.iter_mut().take(pc) {
+        let b = &mut a.battle;
+        b.hp = if landed { 1 } else { b.max_hp };
+        b.liveness = b.hp;
+        if b.hp_display.is_some() {
+            b.hp_display = Some(b.hp);
+        }
+        b.damage_accum = 0;
+    }
+}
 
 /// The harvest probe's `LEGAIA_TOUGH` writes at a round prompt
 /// ([`ActionSteer::tough`]): every standing party seat's HP back to its

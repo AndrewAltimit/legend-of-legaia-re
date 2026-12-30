@@ -2822,6 +2822,12 @@ impl RetailBattle {
                             seat < 3 && self.queued_category == 3 && self.arts_queue && live > base
                         })
                         .map(|(live, _)| live),
+                    spd: self
+                        .acting_spd
+                        .filter(|&(live, base)| {
+                            seat < 3 && self.queued_category == 3 && live != base
+                        })
+                        .map(|(live, _)| live),
                     clip: ((seat < 3
                         // Gate on the direction swing clips 0x0C..=0x0F only:
                         // retail can sit on the dynamic art slot 0x10 / 0x11

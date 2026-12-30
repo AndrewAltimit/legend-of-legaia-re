@@ -829,6 +829,10 @@ pub struct BattleState {
     /// (`ActionSteer::approach_idle`), so the seat lands once. `false` on
     /// every ordinary fight.
     pub approach_idle_seated: bool,
+    /// HARNESS: whether a film's `1`-HP party stands on its maximum ahead of
+    /// the driven action (`battle_drive::BattleDrive::steer`): `None` until
+    /// one is found, `Some(false)` once it is back on `1`.
+    pub fatal_hp_held: Option<bool>,
     /// Party melee hits that reached the damage body this battle - each one
     /// a push of retail's damage-number ring (`ctx[+0x273]`, the push at
     /// `0x801EDDE4`), which a blocked hit skips (`bne s7,zero,0x801EE6D4` at
@@ -1692,6 +1696,10 @@ pub struct BattleState {
     /// that stores the word after its own framing call frames on this one
     /// (the Spirit / Item band's exit, `battle_cam_inputs::framing_depth`).
     pub sm_ran_frame_height: Option<i16>,
+    /// The framing variant `ctx[+0xD]` as that pass began, which its own
+    /// framing call reads: the approach's in-range exit narrows the byte
+    /// after it (`0x801E305C` ahead of `0x801E321C..0x801E322C`).
+    pub sm_ran_camera_variant: Option<u8>,
     /// The acting seat `ctx[+0x13]` that pass ran on. A pass that ends an
     /// actor's turn (the Done band, the gate `0x5A`) frames that actor, and
     /// the host may arm the next one before the camera steps on the pass.
@@ -2590,6 +2598,7 @@ impl BattleState {
             forced_melee_own_clip: None,
             approach_hold: None,
             approach_idle_seated: false,
+            fatal_hp_held: None,
             party_melee_pushes: 0,
             forced_absorb: false,
             forced_victory_seat: None,
@@ -2774,6 +2783,7 @@ impl BattleState {
             sm_ran_state: None,
             turn_gate_seat: None,
             sm_ran_frame_height: None,
+            sm_ran_camera_variant: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
             seeded_seat: None,
