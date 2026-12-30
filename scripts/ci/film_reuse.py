@@ -69,11 +69,25 @@ def tree(root: Path, by_stat=lambda p: True) -> str:
         return "absent"
     rows = []
     for d, _, names in os.walk(root, followlinks=True):
+        here = os.path.relpath(d, root)
         for n in names:
             p = Path(d) / n
             # A link to nothing is part of the tree too.
-            rows.append(f"{p.relative_to(root)} {(_stat(p) if by_stat(p) else content(p)) if p.exists() else 'dangling'}")
+            rows.append(f"{here}/{n} "
+                        f"{(_stat(p) if by_stat(p) else content(p)) if p.exists() else 'dangling'}")
     return _sha(*sorted(rows))
+
+
+@functools.lru_cache(maxsize=None)
+def _imports(path: str, stat: str) -> tuple[str, ...]:
+    """The modules a script imports, wherever in it the statement stands."""
+    names: dict[str, None] = {}
+    for node in ast.walk(ast.parse(Path(path).read_text())):
+        if isinstance(node, ast.Import):
+            names.update((a.name.split(".")[0], None) for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            names[(node.module or "").split(".")[0]] = None
+    return tuple(names)
 
 
 def scripts(first: list[Path], dirs: list[Path]) -> list[Path]:
@@ -85,10 +99,7 @@ def scripts(first: list[Path], dirs: list[Path]) -> list[Path]:
         if p in seen:
             continue
         seen[p] = None
-        for node in ast.walk(ast.parse(p.read_text())):
-            names = ([a.name for a in node.names] if isinstance(node, ast.Import)
-                     else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
-            todo += [f for n in names for d in dirs if (f := d / f"{n.split('.')[0]}.py").is_file()]
+        todo += [f for n in _imports(str(p), _stat(p)) for d in dirs if (f := d / f"{n}.py").is_file()]
     return sorted(seen)
 
 
