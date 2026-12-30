@@ -1135,6 +1135,28 @@ pub(super) fn battle_image(
             legaia_engine_capture::field_seeds::part_vm_env(&retail.return_part_vm),
         ));
     }
+    // ... its live sheets and posed parts whole (`retail_stashed_whole_parts`).
+    if !retail.return_whole_parts.is_empty() {
+        env.push((
+            "LEGAIA_DIAG_RETURN_PARTS",
+            legaia_engine_capture::field_seeds::whole_parts_env(&retail.return_whole_parts),
+        ));
+    }
+    if !retail.return_part_keyframes.is_empty() {
+        env.push((
+            "LEGAIA_DIAG_RETURN_PART_KEYFRAMES",
+            legaia_engine_capture::field_seeds::part_keyframes_env(&retail.return_part_keyframes),
+        ));
+    }
+    if let Some(w) = retail
+        .return_view_window
+        .filter(|_| !retail.return_part_vm.is_empty())
+    {
+        env.push((
+            "LEGAIA_DIAG_RETURN_VIEW_WINDOW",
+            legaia_engine_capture::field_seeds::view_window_env(&w),
+        ));
+    }
     // ... and its placements' seats and motion streams
     // (`retail_stashed_streams`).
     if !retail.return_streams.is_empty() {

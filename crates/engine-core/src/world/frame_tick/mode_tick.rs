@@ -522,6 +522,7 @@ impl World {
         self.charge_score_vblank();
         self.seat_field_pad_sample(false);
         self.stretch_frame_for_xa_start();
+        self.seat_film_field_frame(runs_master_driver);
         let actor_tick_fired =
             self.opens_game_frame(self.clock.actor_vsync_accum) && runs_master_driver;
         if actor_tick_fired {

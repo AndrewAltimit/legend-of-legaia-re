@@ -65,6 +65,21 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-end films in the window: seats the field ambient parts a battle state parked in VRAM on the first field frame after the return (retail's own program words); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_PARTS",
+        "additive": False,
+        "note": "battle-end films in the window: stands up the field's live sheets a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_VIEW_WINDOW",
+        "additive": False,
+        "note": "battle-end films in the window: seats the visible-tile window a battle state's field had on the first field frame after the return (retail's own scratchpad words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_PART_KEYFRAMES",
+        "additive": False,
+        "note": "battle-end films in the window: seats the posed parts' blocks a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_RETURN_STREAMS",
         "additive": False,
         "note": "battle-end films in the window: seats the placements' motion streams and seats a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",

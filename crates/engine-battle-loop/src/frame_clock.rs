@@ -2026,7 +2026,14 @@ pub struct RetailStepTrack {
     wall_total: u64,
     /// The last handed-out frame's.
     wall_last: u16,
+    /// Past the battle: the vsyncs left of the field frame in flight, the
+    /// step of the one after it and how many of the first are past the
+    /// frame's own step ([`Self::field_vsync`]).
+    field: Option<(u8, u8, u8)>,
 }
+
+/// The state byte a film's rows carry for the field behind a battle's return.
+pub const FILM_FIELD_STATE: u8 = 0xE9;
 
 impl RetailStepTrack {
     /// Parse `state phase step [cost]` lines, one retail frame each, in film
@@ -2140,6 +2147,39 @@ impl RetailStepTrack {
     /// and up).
     pub fn names_the_end(&self) -> bool {
         self.frames.keys().any(|&(state, _)| state >= 0xE0)
+    }
+
+    /// One vsync of the field behind the battle's return on the recording's
+    /// own frames: whether a frame opens on it, and the step in force. `free`
+    /// is the engine's own answer for the first one: whether it opens on this
+    /// vsync, and the step the battle left it. That frame credits the
+    /// battle's step and lasts as long as the pacer then measured it, which
+    /// is the step it hands the next frame; every later frame lasts its own.
+    /// `None` before the first frame, and for a film without field rows.
+    pub fn field_vsync(&mut self, free: (bool, u8)) -> Option<(bool, u8)> {
+        if !self.armed || !self.frames.contains_key(&(FILM_FIELD_STATE, 0)) {
+            return None;
+        }
+        let (left, step, next) = match self.field {
+            None if !free.0 => return None,
+            None => {
+                let next = self.next_step(FILM_FIELD_STATE, 0)?;
+                (free.1.max(next), free.1, next)
+            }
+            Some((left, next, over)) if left > 1 => {
+                self.field = Some((left - 1, next, over));
+                return Some((false, free.1));
+            }
+            Some((_, step, _)) => (step, step, self.next_step(FILM_FIELD_STATE, 0)?),
+        };
+        self.field = Some((left.max(1), next, left.saturating_sub(step.max(1))));
+        Some((true, step.max(1)))
+    }
+
+    /// Whether the last [`Self::field_vsync`] fell past its frame's own step,
+    /// so the film's clock does not count it.
+    pub fn field_over(&self) -> bool {
+        self.field.is_some_and(|(left, _, over)| left <= over)
     }
 
     /// The pass [`Self::next_step`] last counted left the action SM under
@@ -2734,6 +2774,33 @@ mod tests {
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(81, 0), Some(2));
+    }
+
+    /// The field behind the return: the first frame credits the battle's step
+    /// and lasts the recording's, every later one opens on its own.
+    #[test]
+    fn the_step_track_paces_the_field_behind_the_return() {
+        let mut t = RetailStepTrack::parse("81 0 2\n233 0 4\n233 0 3\n233 0 2\n");
+        assert_eq!(t.field_vsync((true, 2)), None, "not before the film begins");
+        t.arm(81, 0);
+        assert_eq!(t.field_vsync((false, 2)), None);
+        let opens: Vec<(usize, u8)> = (0..14)
+            .filter_map(|v| Some((v, t.field_vsync((true, 2))?)))
+            .filter_map(|(v, (opens, step))| opens.then_some((v, step)))
+            .collect();
+        assert_eq!(opens, [(0, 2), (4, 4), (8, 3), (11, 2), (13, 2)]);
+        let mut late = RetailStepTrack::parse("81 0 2\n233 0 4\n233 0 3\n");
+        late.arm(81, 0);
+        let over: Vec<bool> = (0..6)
+            .map(|_| {
+                late.field_vsync((true, 2));
+                late.field_over()
+            })
+            .collect();
+        assert_eq!(over, [false, false, true, true, false, false]);
+        let mut bare = RetailStepTrack::parse("81 0 2\n");
+        bare.arm(81, 0);
+        assert_eq!(bare.field_vsync((true, 2)), None);
     }
 
     /// The frames ahead of the film's first are spent when it begins.

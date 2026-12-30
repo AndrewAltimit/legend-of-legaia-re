@@ -76,6 +76,10 @@ pub struct RetailObs {
     /// [`RetailObs::seat_view_window`] from the state's scratchpad, on a
     /// field state only - `None` when the state carries no scratchpad.
     pub view_window: Option<[i8; 4]>,
+    /// The same window on a battle state: the fight leaves the field's bytes
+    /// alone, so it is the one the field it returns to had. Handed to the
+    /// child as `LEGAIA_DIAG_RETURN_VIEW_WINDOW`.
+    pub return_view_window: Option<[i8; 4]>,
     /// The walk-region box, scratchpad `0x1F800384..87`, as the last
     /// re-centre latched it (`FUN_800180EC`), on a field state. Not always
     /// the box of the player's tile: a state whose player was moved by a
@@ -426,6 +430,11 @@ pub struct RetailObs {
     /// `LEGAIA_DIAG_RETURN_PART_VM` and seated on the field's first frame
     /// after the return.
     pub return_part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// ... with its live sheets whole and its posed parts' blocks
+    /// ([`super::seeds::retail_stashed_whole_parts`]), handed over as
+    /// `LEGAIA_DIAG_RETURN_PARTS` / `_PART_KEYFRAMES`.
+    pub return_whole_parts: Vec<legaia_engine_core::world::ambient::AmbientPartSeed>,
+    pub return_part_keyframes: Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed>,
     /// A battle state's field placements as the battle parked them
     /// ([`retail_stashed_streams`]), handed to the child as
     /// `LEGAIA_DIAG_RETURN_STREAMS` beside [`Self::return_part_vm`].
@@ -814,6 +823,7 @@ impl RetailObs {
                 rd32(ram, ENTRY_OPERAND + 4) as i16,
             ),
             view_window: None,
+            return_view_window: None,
             region_box: None,
             score_ram: None,
             menu_lock: false,
@@ -1042,6 +1052,8 @@ impl RetailObs {
             },
             clut_walk: Default::default(),
             return_part_vm: Vec::new(),
+            return_whole_parts: Vec::new(),
+            return_part_keyframes: Vec::new(),
             return_streams: Vec::new(),
             return_field: RetailStashedField::default(),
             emitters: if matches!(class, StateClass::Field | StateClass::WorldMap) {
@@ -1707,6 +1719,8 @@ impl RetailObs {
                 || self.minigame.as_ref().is_some_and(|m| m.dome_end.is_some()))
         {
             self.return_part_vm = retail_stashed_part_vm(ram, v);
+            (self.return_whole_parts, self.return_part_keyframes) =
+                super::seeds::retail_stashed_whole_parts(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);
             self.return_field = retail_stashed_field(ram, v);
         }
@@ -2652,12 +2666,14 @@ impl RetailObs {
 
     /// Read the visible-tile window off a state's 1 KiB scratchpad image
     /// (index `0` = `0x1F800000`). Field states only: the overworld draws
-    /// through its own terrain pass and a battle leaves the bytes stale.
+    /// through its own terrain pass, and a battle's bytes are its field's
+    /// ([`Self::return_view_window`]).
     pub fn seat_view_window(&mut self, scratchpad: Option<&[u8]>) {
-        self.view_window = (self.class == StateClass::Field)
-            .then(|| scratchpad?.get(0x3E8..0x3EC))
-            .flatten()
+        let window = scratchpad
+            .and_then(|s| s.get(0x3E8..0x3EC))
             .map(|b| [b[0] as i8, b[1] as i8, b[2] as i8, b[3] as i8]);
+        self.view_window = window.filter(|_| self.class == StateClass::Field);
+        self.return_view_window = window.filter(|_| self.class == StateClass::Battle);
 
         self.floor_ladder = (self.class == StateClass::Field)
             .then(|| scratchpad?.get(0x35C..0x37C))

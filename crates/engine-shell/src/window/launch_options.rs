@@ -862,6 +862,9 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_SEAT_VIEW_WINDOW=<x0:z0:x1:z1>`: a retail state's visible-tile
     /// window (`Camera::seat_unset_view_window`).
     pub seat_view_window: Option<[i8; 4]>,
+    /// `LEGAIA_DIAG_RETURN_VIEW_WINDOW`: the same words off a battle state,
+    /// seated on the first field frame after the return; taken once.
+    pub seat_return_view_window: std::cell::Cell<Option<[i8; 4]>>,
     /// `LEGAIA_SEAT_REGION_BOX=<x0:z0:x1:z1>`: a retail state's latched
     /// walk-region box (`World::seat_region_box`).
     pub seat_region_box: Option<[u8; 4]>,
@@ -1009,6 +1012,14 @@ pub struct ScreenshotConfig {
     /// return (`World::seat_ambient_part_vm`); taken once.
     pub seat_return_part_vm:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::ambient::AmbientVmSeed>>>,
+    /// `LEGAIA_DIAG_RETURN_PARTS` / `_PART_KEYFRAMES`: the same field's live
+    /// sheets and posed parts whole (`retail_stashed_whole_parts`), seated
+    /// with [`Self::seat_return_part_vm`]: a sheet whose spawner waits longer
+    /// than the replay's field ran has no part to take the program words.
+    pub seat_return_whole_parts:
+        std::cell::Cell<Vec<legaia_engine_core::world::ambient::AmbientPartSeed>>,
+    pub seat_return_part_keyframes:
+        std::cell::Cell<Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed>>,
     /// `LEGAIA_DIAG_RETURN_STREAMS`: the same field's placements, their seats
     /// and motion streams (`retail_stashed_streams`), seated on the same
     /// frame (`World::seed_ambient_stream`); taken once.
@@ -2410,6 +2421,16 @@ impl ScreenshotConfig {
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::part_vm_from_env(&v)),
             ),
+            seat_return_whole_parts: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_PARTS")
+                    .map(|v| legaia_engine_capture::field_seeds::whole_parts_from_env(&v))
+                    .unwrap_or_default(),
+            ),
+            seat_return_part_keyframes: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_PART_KEYFRAMES")
+                    .map(|v| legaia_engine_capture::field_seeds::part_keyframes_from_env(&v))
+                    .unwrap_or_default(),
+            ),
             seat_return_streams: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_RETURN_STREAMS")
                     .ok()
@@ -2525,6 +2546,11 @@ impl ScreenshotConfig {
             seat_view_window: std::env::var("LEGAIA_SEAT_VIEW_WINDOW")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::view_window_from_env(&v)),
+            seat_return_view_window: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_VIEW_WINDOW")
+                    .ok()
+                    .and_then(|v| legaia_engine_capture::field_seeds::view_window_from_env(&v)),
+            ),
             seat_region_box: std::env::var("LEGAIA_SEAT_REGION_BOX")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::region_box_from_env(&v)),

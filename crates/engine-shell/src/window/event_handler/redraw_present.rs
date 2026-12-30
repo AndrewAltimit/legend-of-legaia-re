@@ -2118,7 +2118,13 @@ impl PlayWindowApp {
         // skips retail's slow vsyncs (`cast_sequence::Side::live_clock`).
         let over = {
             let fc = &w.battle.frame_clock;
-            u8::from(fc.ticks_into_frame(w.clock.display_frames) >= u64::from(fc.step.max(1)))
+            let field = w
+                .battle
+                .retail_step_track
+                .as_ref()
+                .is_some_and(|t| t.field_over());
+            let into = fc.ticks_into_frame(w.clock.display_frames);
+            u8::from(field || into >= u64::from(fc.step.max(1)))
         };
         if tick == start {
             let _ = std::fs::write(rec.dir.join("config.txt"), self.cast_seq_config(r));

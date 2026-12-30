@@ -195,6 +195,36 @@ impl World {
         }
     }
 
+    /// Pace the field behind a battle's return on the recording a film plays
+    /// against ([`RetailStepTrack::field_vsync`]). A harness seat: without a
+    /// step track the field keeps its own price.
+    ///
+    /// [`RetailStepTrack::field_vsync`]: legaia_engine_battle_loop::frame_clock::RetailStepTrack::field_vsync
+    pub(in crate::world) fn seat_film_field_frame(&mut self, runs: bool) {
+        let field = matches!(
+            self.mode,
+            legaia_engine_mode::mode::SceneMode::Field
+                | legaia_engine_mode::mode::SceneMode::WorldMap
+        );
+        if self.battle.retail_step_track.is_none() || !runs || !field {
+            return;
+        }
+        self.seated_frame = None;
+        let opens = self.opens_game_frame(self.clock.actor_vsync_accum);
+        let left = self.clock.carried_frame_step;
+        let step = left.unwrap_or(self.clock.frame_step);
+        self.seated_frame = self
+            .battle
+            .retail_step_track
+            .as_mut()
+            .and_then(|t| t.field_vsync((opens, step)))
+            .map(|(opens, step)| SeatedFrame {
+                opens,
+                step,
+                cost: None,
+            });
+    }
+
     /// Stand the adaptive resolver on a capture's frame-time ring and run it
     /// from here on at `cost` hblanks a frame: `history` is `DAT_80084098`,
     /// `cursor` the write cursor `gp+0x440`, `step` the step the capture was

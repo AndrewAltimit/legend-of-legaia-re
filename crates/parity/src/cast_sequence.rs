@@ -490,6 +490,15 @@ impl Side {
             });
             let w = match (drawn, out.last()) {
                 (Some(r), _) => r - 1,
+                // The first field frame behind a return, in a scene that draws
+                // no word: the load ahead of it leaves nothing to count from.
+                // A bump seen on the first field row itself stands a row
+                // ahead of the wait's end, one seen a row later on it: so
+                // read the scenes that do draw (`garmel`, `taiku` against
+                // `kor`, `balden`).
+                (None, Some(&(p, _))) if p + usize::from(paced) < i && self.opens_the_field(i) => {
+                    (i + 1).min(j - 1)
+                }
                 // No word to read: the wait ends on the bump's row when the
                 // pass ran past its step, otherwise that step after the wait
                 // end before it.
@@ -530,6 +539,12 @@ impl Side {
             out.push((w, own));
         }
         Some(out)
+    }
+
+    /// Whether row `i` is the first of the field behind a battle's return.
+    fn opens_the_field(&self, i: usize) -> bool {
+        let field = |r: usize| self.rows[r].st7 == 0xE9;
+        i > 0 && field(i) && !field(i - 1)
     }
 
     /// The game clock (`clock`, [`Self::game_clock`]) at the head of the pass
@@ -2244,6 +2259,22 @@ mod tests {
         assert_eq!(s.pass_head_clock(&c, &w, 118), Some(12));
         assert_eq!(s.pass_head_clock(&c, &w, 119), Some(16));
         assert_eq!(s.pass_head_clock(&c, &w, 999), None);
+    }
+
+    /// The field behind a return, without a word to read: the counter's bump
+    /// on the first field row stands a row ahead of the wait's end, one a row
+    /// later stands on it.
+    #[test]
+    fn a_wordless_field_opens_on_its_first_wait_end() {
+        let film = |field: usize| {
+            let mut s = side(&[(1, 2, 2), (0, 2, 9), (1, 2, 2), (2, 2, 2), (3, 2, 2)]);
+            for r in &mut s.rows[field..] {
+                r.st7 = 0xE9;
+            }
+            s.wait_end_rows()
+        };
+        assert_eq!(film(11)[2..4], [12, 14], "the bump on the first field row");
+        assert_eq!(film(10)[2..4], [11, 13], "the bump a row later");
     }
 
     /// No frame counter, no game clock: the pairing stays on wall vsyncs.

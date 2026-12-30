@@ -587,7 +587,11 @@ the scene's own record offsets (`World::rebase_part_vm_seeds`). The retail compa
 reads them (`retail_stashed_part_vm`). The child process writes them over its new tree
 on the first field frame after the return (`LEGAIA_DIAG_RETURN_PART_VM`,
 `World::seat_ambient_part_vm`): the program words, and for a mode-3 cycler its adds,
-rates, white and gate, which the torch rows use. With this the `rugi_flee` battle-end
+rates, white and gate, which the torch rows use. A part the new tree has no twin for, such
+as a mist sheet that a spent record launched, is stood up whole from the saved words and its
+move buffer (`LEGAIA_DIAG_RETURN_PARTS`, `LEGAIA_DIAG_RETURN_PART_KEYFRAMES`), the parts take the saved angles, and a part of
+the new tree whose record the saved pool does not hold is retired
+(`World::retire_unparked_ambient_parts`). With this the `rugi_flee` battle-end
 film's field state reads `.992`, with rock and purple flames on both sides.
 
 ### The VRAM-rect scroller (render mode 4)

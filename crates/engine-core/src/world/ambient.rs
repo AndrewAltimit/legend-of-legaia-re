@@ -962,6 +962,22 @@ impl World {
         stood
     }
 
+    /// Retire the live parts whose record no seed names: the parked pool of a
+    /// battle state is every part the field ran, so a sheet of the engine's
+    /// own entry that it lacks had already left. Returns how many retired.
+    pub fn retire_unparked_ambient_parts(&mut self, seeds: &[AmbientVmSeed]) -> usize {
+        let held: std::collections::HashSet<usize> =
+            seeds.iter().map(|s| s.record_off as usize).collect();
+        let mut retired = 0;
+        for part in self.ambient.fx.iter_mut() {
+            if !part.finished && !held.contains(&part.record_off) {
+                part.finished = true;
+                retired += 1;
+            }
+        }
+        retired
+    }
+
     /// Put a retail state's own words on the live sprite sheets
     /// ([`AmbientPartSeed`]), record by record in list order, behind
     /// [`Self::seat_ambient_part_vm`]. A flipbook sheet's program adds one
@@ -993,6 +1009,33 @@ impl World {
             *n += 1;
             if let Some(part) = part {
                 part.state.load_actor_words(word);
+                seated += 1;
+            }
+        }
+        seated
+    }
+
+    /// Turn the live parts to a retail state's own angles (`+0x24..+0x28`),
+    /// record by record in list order, behind [`Self::seat_ambient_part_vm`]:
+    /// a mesh that spins for the scene's life (`noaru`'s water) stands at the
+    /// time since the entry. Returns how many were seated.
+    pub fn seat_ambient_part_turns(&mut self, seeds: &[AmbientPartSeed]) -> usize {
+        let mut used: std::collections::HashMap<usize, usize> = Default::default();
+        let mut seated = 0;
+        for seed in seeds {
+            let word = |off: usize| seed.words.get(off / 2).copied().unwrap_or(0) as i16;
+            let off = seed.record_off as usize;
+            let n = used.entry(off).or_insert(0);
+            let part = self
+                .ambient
+                .fx
+                .iter_mut()
+                .filter(|p| !p.finished && p.record_off == off)
+                .nth(*n);
+            *n += 1;
+            if let Some(part) = part {
+                let st = &mut part.state;
+                [st.render_24, st.render_26, st.render_28] = [word(0x24), word(0x26), word(0x28)];
                 seated += 1;
             }
         }
@@ -2673,6 +2716,37 @@ mod part_vm_seat_tests {
             "each part stands where the state holds it"
         );
         assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
+    }
+
+    /// Two parts of one record take the state's angles in list order.
+    #[test]
+    fn a_states_parts_stand_at_its_own_angles() {
+        let mut w = World::new();
+        w.ambient.fx = vec![part(0x40), part(0x80), part(0x40)];
+        let seed = |record_off: u32, yaw: i16| {
+            let mut words = vec![0u16; 0xD8 / 2];
+            words[0x26 / 2] = yaw as u16;
+            AmbientPartSeed { record_off, words }
+        };
+        let seeds = [seed(0x40, -257), seed(0x40, 90), seed(0x99, 7)];
+        assert_eq!(w.seat_ambient_part_turns(&seeds), 2);
+        let yaws: Vec<i16> = w.ambient.fx.iter().map(|p| p.state.render_26).collect();
+        assert_eq!(yaws, [-257, 0, 90]);
+    }
+
+    /// A battle's parked pool is the field's whole part list, so a part it
+    /// does not name had left before the fight.
+    #[test]
+    fn a_part_the_parked_pool_lacks_retires() {
+        let mut w = World::new();
+        w.ambient.fx = vec![part(0x40), part(0x80), part(0x40)];
+        let seeds = [AmbientVmSeed {
+            record_off: 0x40,
+            ..Default::default()
+        }];
+        assert_eq!(w.retire_unparked_ambient_parts(&seeds), 1);
+        let live: Vec<bool> = w.ambient.fx.iter().map(|p| !p.finished).collect();
+        assert_eq!(live, [true, false, true]);
     }
 
     /// A flipbook sheet turns by adding to its cell, so it takes the state's
