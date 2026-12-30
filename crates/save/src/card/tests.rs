@@ -671,6 +671,16 @@ fn a_release_names_and_lists_its_own_files() {
     assert_eq!(legaia_save_number(b"BASLUS-00000ABCD07"), None);
 }
 
+/// Another game's file is not a Legaia save for ending in `PRO-NN`: the save
+/// screen would offer to write over it.
+#[test]
+fn another_games_pro_file_is_not_a_legaia_save() {
+    for name in ["BASLUS-01234PRO-01", "BESLES-01944PRO-01", "BPRO-"] {
+        assert_eq!(legaia_save_number(name.as_bytes()), None, "{name}");
+        assert!(!names_a_legaia_save(name), "{name}");
+    }
+}
+
 /// The same hour is fewer vsyncs in a European file.
 #[test]
 fn a_european_file_counts_fifty_vsyncs_a_second() {

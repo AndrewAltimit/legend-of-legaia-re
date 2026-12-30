@@ -487,4 +487,76 @@ mod tests {
         assert_eq!(w.save_slot, 2);
         assert!(!w.claimed);
     }
+
+    /// The play-clock word of `block`, the way retail's save screen reads it.
+    fn clock_ticks(card: &MountedCard, block: u8) -> u32 {
+        let at = card::RETAIL_PLAY_COUNTER_OFFSET;
+        let sc = card.view.sc_block(&card.bytes, block).unwrap();
+        u32::from_le_bytes(sc[at..at + 4].try_into().unwrap())
+    }
+
+    /// The engine once filed a European disc's saves under the USA name, at
+    /// 60 ticks a second. Loaded and saved again on that disc, such a save
+    /// keeps its play time to the second, its file takes the disc's name and
+    /// its clock counts 50.
+    #[test]
+    fn a_save_filed_under_the_usa_name_keeps_its_time_on_a_european_disc() {
+        let resume = SaveResume::default();
+        let mut sf = a_save();
+        sf.ext_v2.play_time_seconds = 36_061;
+        let mut card = blank_card();
+        write_save_into_cell(&mut card, 2, &sf, &resume, None).unwrap();
+        let block = card.block_of_save_number(2).unwrap();
+        assert_eq!(clock_ticks(&card, block) / 60, 36_061);
+
+        card.name_for("SCES-01945");
+        let (loaded, _) = card.save_numbered(2).expect("still listed");
+        assert_eq!(loaded.ext_v2.play_time_seconds, 36_061);
+        let wrote = write_save_into_cell(&mut card, 2, &loaded, &resume, None).unwrap();
+        assert!(!wrote.claimed, "the same block, not a second copy");
+        assert_eq!(card.block_of_save_number(2), Some(block));
+        assert!(card.file_name(block).starts_with(b"BESCES-01945PRO-02\0"));
+        assert_eq!(clock_ticks(&card, block) / 50, 36_061);
+        let (again, _) = card.save_numbered(2).unwrap();
+        assert_eq!(again.ext_v2.play_time_seconds, 36_061);
+    }
+
+    /// Two regions' files of one number: the disc's own is the one read and
+    /// written, and the other stays byte for byte.
+    #[test]
+    fn a_save_never_touches_another_regions_file_of_its_number() {
+        let resume = SaveResume::default();
+        let mut card = blank_card();
+        write_save_into_cell(&mut card, 0, &a_save(), &resume, None).unwrap();
+        let usa = card.block_of_save_number(0).unwrap();
+        card.name_for("SCES-01944");
+        let own = card.first_free_block().unwrap();
+        card.view
+            .claim_block(&mut card.bytes, own, "BESCES-01944PRO-00")
+            .unwrap();
+        let before = card.sc_block(usa).unwrap().to_vec();
+        write_save_into_cell(&mut card, 0, &a_save(), &resume, None).unwrap();
+        assert_eq!(card.block_of_save_number(0), Some(own));
+        assert_eq!(card.sc_block(usa).unwrap(), before);
+        assert!(card.file_name(usa).starts_with(b"BASCUS-94254PRO-00\0"));
+    }
+
+    /// A full card refuses a new number and changes nothing; the numbers it
+    /// holds can still be saved over.
+    #[test]
+    fn a_full_card_refuses_a_new_save_and_keeps_every_byte() {
+        let resume = SaveResume::default();
+        let mut card = blank_card();
+        card.name_for("SCES-01947");
+        for block in 1..=DIR_FRAMES as u8 {
+            let name = format!("BESCES-01947PRO-{:02}", block + 20);
+            card.view
+                .claim_block(&mut card.bytes, block, &name)
+                .unwrap();
+        }
+        let before = card.bytes.clone();
+        assert!(write_save_into_cell(&mut card, 0, &a_save(), &resume, None).is_err());
+        assert!(card.bytes == before, "a refused save wrote to the card");
+        assert!(write_save_into_cell(&mut card, 21, &a_save(), &resume, None).is_ok());
+    }
 }

@@ -159,15 +159,30 @@ pub fn legaia_save_number(name: &[u8]) -> Option<usize> {
     })
 }
 
-/// A twelve-character product code and `PRO-`: the shape of every release's
-/// save-file prefix.
+/// Product codes the releases of the game file their saves under: USA, the
+/// Japanese disc and its reissue, and the English, French, German, Italian
+/// and Spanish discs of Europe.
+const SAVE_PRODUCT_CODES: [&[u8]; 8] = [
+    b"BASCUS-94254",
+    b"BISCPS-10059",
+    b"BISCPS-91246",
+    b"BESCES-01752",
+    b"BESCES-01944",
+    b"BESCES-01945",
+    b"BESCES-01946",
+    b"BESCES-01947",
+];
+
+/// One of the game's product codes and `PRO-`. The code is compared whole:
+/// another game may end its own names in `PRO-NN`, and a block taken for a
+/// Legaia save is one the save screen offers to write over.
 fn is_save_prefix(prefix: &[u8]) -> bool {
-    prefix.first() == Some(&b'B') && prefix.get(12..16) == Some(b"PRO-")
+    prefix.get(12..16) == Some(b"PRO-") && SAVE_PRODUCT_CODES.contains(&&prefix[..12])
 }
 
 /// Whether a directory-frame filename is some region's Legaia save: the
-/// sixteen-byte prefix every build uses, a twelve-character product code and
-/// `PRO-`, whatever the region in it. Another game's file on the same card is
+/// sixteen-byte prefix every build uses, one of the releases' product codes
+/// and `PRO-`. Another game's file on the same card is
 /// not one, and its block read as a Legaia save is garbage. A raw single save
 /// carries no name (`""`) and is taken on its contents alone.
 pub fn names_a_legaia_save(name: &str) -> bool {

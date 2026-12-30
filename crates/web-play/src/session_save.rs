@@ -359,7 +359,8 @@ impl LegaiaRuntime {
         let sc = view
             .sc_block(bytes, block)
             .ok_or_else(|| "import_card_save: block out of range".to_string())?;
-        let sf = SaveFile::from_retail_sc_block(sc, legaia_save::RETAIL_SC_PARTY_RECORDS)
+        let sf = view
+            .read_save(bytes, block)
             .map_err(|e| format!("import_card_save: not a valid retail save: {e}"))?;
         if sf.party.members.is_empty() {
             return Err("import_card_save: save block holds no character records".to_string());
@@ -606,6 +607,30 @@ mod tests {
         rt.resume_parked_save().expect("a parked save");
         assert_eq!(rt.world_mut().party.money, 900);
         assert_eq!(rt.world_mut().party.roster.members.len(), 1);
+    }
+
+    /// A card save off a European disc comes in with its own play time: its
+    /// clock counts 50 ticks a second.
+    #[test]
+    fn a_european_card_save_is_imported_with_its_play_time() {
+        let mut card = vec![0u8; legaia_save::CARD_SIZE];
+        card[..2].copy_from_slice(&legaia_save::CARD_MAGIC);
+        let f = 0x80;
+        card[f..f + 4].copy_from_slice(&0x51u32.to_le_bytes());
+        card[f + 8..f + 10].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        card[f + 10..f + 28].copy_from_slice(b"BESCES-01946PRO-00");
+        let sc = &mut card[legaia_save::BLOCK_SIZE..2 * legaia_save::BLOCK_SIZE];
+        sc[..2].copy_from_slice(&legaia_save::SAVE_BLOCK_MAGIC);
+        let mut rec = legaia_save::CharacterRecord::zeroed();
+        rec.set_name("Vahn");
+        legaia_save::write_retail_char_records(sc, std::slice::from_ref(&rec.raw)).unwrap();
+        let at = legaia_save::card::RETAIL_PLAY_COUNTER_OFFSET;
+        sc[at..at + 4].copy_from_slice(&(7200u32 * 50).to_le_bytes());
+
+        let mut rt = roundtrip_runtime();
+        rt.import_card_save_core(&card, 1).expect("card import");
+        rt.resume_parked_save().expect("a parked save");
+        assert_eq!(rt.world_mut().save_full().ext_v2.play_time_seconds, 7200);
     }
 
     #[test]
