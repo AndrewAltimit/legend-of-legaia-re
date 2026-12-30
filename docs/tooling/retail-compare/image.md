@@ -149,6 +149,23 @@ The driver runs the image corpus in accuracy mode, or takes a finished run with
 --render <mode> --smoke-check <baseline> --smoke-reference <accuracy run>` and
 writes its report to `captures/retail-compare-smoke-<mode>/`.
 
+<a id="one-process-three-pictures"></a>
+
+### One process, three pictures
+
+Most of a still's time goes to seating the save state, and the seat is the same in every mode. With `--looks` the accuracy run's process draws its captured tick again as clean and as enhanced, with the world standing still, and the smoke check then reads those pictures:
+
+```bash
+scripts/ci/retail-compare.py --all --images --check --looks --out D
+scripts/ci/retail-compare.py --all --smoke clean --drawn --smoke-reference D
+```
+
+The pictures go to `D/clean/` and `D/enhanced/`, and are the files that a run in that mode writes. `--drawn` refuses a directory whose `--looks` run did not finish or was drawn by another engine binary (`D/looks.txt` holds the digest of the one that drew it). Three kinds of tick draw no looks there, and get a process of their own in each mode: a cast whose frame builds on the frames before it, a minigame, and a tick the process has to take again.
+
+Run it on a virtual display (`xvfb-run -s "-screen 0 1920x1440x24"`), as any smoke run. A desktop that cannot give the `960x720` window its height shrinks it, and the picture has another size. The `320x240` accuracy frame is the same on either display.
+
+A change that keeps state from one draw to the next can make a second picture differ from a first one. The full gate's `looks-agree` draws every fortieth state in processes of their own and compares the files byte for byte (`--same-pictures`).
+
 The frames are compared with the same engine's accuracy frame and not with retail's,
 because these modes are meant to differ from retail. A frame counts as broken when any of
 these holds (`SmokeFrame::broken`):

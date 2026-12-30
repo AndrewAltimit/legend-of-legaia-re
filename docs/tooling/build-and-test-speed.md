@@ -153,21 +153,22 @@ scripts/ci/full-gate.py --list                # the gates, their groups and comm
 scripts/ci/full-gate.py --only repo,lint-*    # gate names, globs or groups; needs come along
 scripts/ci/full-gate.py --skip 'ladder-seed-*'
 scripts/ci/full-gate.py --resume              # rerun what did not pass, on the same tree
+scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? (below)
 ```
 
 | Group | What runs |
 |---|---|
 | `repo` | Every `run:` step of `main-ci.yml`'s Repo Gates job, in a clean `git worktree add HEAD`, with no disc in the environment and none of the gitignored data; and `git ls-files site \| git check-ignore --no-index --stdin`. |
 | `tree` | `fmt`, both clippy passes and the wasm type-check, read from the PR Lint job; Repo Gates' ratchet steps again where the data is; `byte-sweep`, which writes the sweep the byte-accounting ratchet reads; `check-baseline-loosening.py --base`; [`revert-scan.py`](../../scripts/ci/revert-scan.py). |
-| `build` | One build of `legaia-engine` (with `pcsxr-state`, which the film runner reads states with) and one of the ladder's test binary, each copied aside so the gates below it read one binary whatever cargo relinks later. |
+| `build` | `graphics`, which fills the engine's [pipeline cache](#displays-and-the-graphics-driver). One build of `legaia-engine` (with `pcsxr-state`, which the film runner reads states with) and one of the ladder's test binary, each copied aside so the gates below it read one binary whatever cargo relinks later. |
 | `tests` | The Disc-Gated Tests job's `run-disc-tests.sh`. `tests-no-disc`, PR Lint's disc-free suite in the clean tree, runs only when named: it is a second whole build. |
 | `ladder` | Part B, part C on the default stream, and each seed `[continuous_seeds]` lists. |
-| `retail` | `retail-compare.py --images --check` and its two [smoke tiers](retail-compare/image.md#the-smoke-tier), the audio sweep, the [cue and sequencer differentials](../subsystems/audio/differentials.md#the-cue-differential), the PCM check, the [film cue gate](cast-sequence-oracle/sound.md#the-gate-set), the [strict films](cast-sequence-oracle.md#the-strict-film-score), the [pixel reasons check](pixel-reasons.md), the [walk films' rand ratchet](walk-film.md#the-rand-ratchet), the [battle-end](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet), [field sound](walk-film.md#the-field-sound-ratchet), [minigame sound](minigame-film.md#the-sound-set) and [cutscene](walk-film.md#cutscene-films) film sets, capture coverage. |
+| `retail` | `retail-compare.py --images --check --looks`, the two [smoke tiers](retail-compare/image.md#the-smoke-tier) read from its pictures, `looks-agree`, the audio sweep, the [cue and sequencer differentials](../subsystems/audio/differentials.md#the-cue-differential), the PCM check, the [film cue gate](cast-sequence-oracle/sound.md#the-gate-set), the [strict films](cast-sequence-oracle.md#the-strict-film-score), the [pixel reasons check](pixel-reasons.md), the [walk films' rand ratchet](walk-film.md#the-rand-ratchet), the [battle-end](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet), [field sound](walk-film.md#the-field-sound-ratchet), [minigame sound](minigame-film.md#the-sound-set) and [cutscene](walk-film.md#cutscene-films) film sets, capture coverage. |
 | `wasm` | `build-wasm.sh`, `check-wasm-freshness.py --strict`, `play-disc-check.mjs --disc`, `play-loading-check.mjs`, [`check-pages.mjs`](../../scripts/ci/check-pages.mjs), `quality-ladder-web.mjs`, `pack-modes-web.mjs`, `site-flows-web.mjs`, the [cost ratchet](frame-bench.md#cost-ratchet). |
 
 The workflow's steps are read from the file on every run, so a step added there is a gate here with no edit; the Repo Gates job runs `full-gate.py --selftest`, which fails on a step the reader cannot read or one carrying a forbidden command. An Actions expression has no value outside Actions, so a step's `${{ ... }}` variable is empty: `BASE_SHA`'s step takes its self-test branch, and `loosening-base` does the comparison, without the step's `git fetch --depth=1`, which would turn the shared repository shallow. The runner's `CARGO_TARGET_DIR` is replaced by a directory under `--out`, because `select-ci-target-dir.sh` prunes around whatever it is given.
 
-Every failure is reported with its log, not the first: a gate whose prerequisite failed shows as `BLOCKED`, and the rest still run. A driver's `[skip]` line reads as `SKIP` and the verdict as `PARTIAL`, since a skip is not a pass; only the `repo` group is exempt, where a ratchet skipping for want of the disc is what the runner does. `preflight` fails when the extracted disc, the save library, the captures, the dump corpus, the disc image or a display is missing, because each of those otherwise makes a gate pass without measuring. `tree-unchanged` runs last and fails if a tracked file moved during the run.
+Every failure is reported with its log, not the first: a gate whose prerequisite failed shows as `BLOCKED`, and the rest still run. A gate that only reads another's output (the smokes, the pixel reasons) waits for that gate and runs whatever its verdict. A driver's `[skip]` line reads as `SKIP` and the verdict as `PARTIAL`, since a skip is not a pass; only the `repo` group is exempt, where a ratchet skipping for want of the disc is what the runner does. `preflight` fails when the extracted disc, the save library, the captures, the dump corpus, the disc image or a display is missing, because each of those otherwise makes a gate pass without measuring. Its log names the displays the run will use. `tree-unchanged` runs last and fails if a tracked file moved during the run.
 
 Output goes under `--out` (default `target/full-gate`): `logs/<gate>.log`, `timing.md` and `state.json`. `timing.md` gives each gate's start, length and CPU seconds, from which you can work out the critical path and each gate's real share of the budget. `--resume` refuses a tree that has changed since the run it would resume.
 
@@ -177,22 +178,42 @@ The machine is also the CI runner, so the defaults come from its core count and 
 
 | Flag | What it sets | Default, on 20 cores |
 |---|---|---|
-| `--max-cpu` | The budget every gate but the ladder's is weighed against. | Three fifths of the cores: 12 |
-| `--ladder-cpu` | How many ladder runs go at once, beside that budget, at `nice 10`. | Two fifths: 8 |
+| `--max-cpu` | The budget every gate but the ladder's is weighed against. | Nine tenths of the cores: 18 |
+| `--ladder-cpu` | How many ladder runs go at once, beside that budget, at `nice 10`. | Four fifths: 16 |
 | `--jobs` | The audio gates and libtest, and the weight of each heavy gate. | 6 |
 | `--cargo-jobs` | `CARGO_BUILD_JOBS`. | 6 |
 | `--memory-max` | The `systemd-run --user --scope` cap on each engine-looping gate, every ladder run among them. | 24G |
 
-The ladder has its own budget because it is a different kind of load: one core and about 300 MB a run, twenty-odd minutes, nothing waiting on it. Weighed with the rest, the runs filled whatever a finished heavy gate gave back, and the next heavy gate waited for several of them to end. At `nice 10` they take the cores nobody else wants, so a CI job or a person at the desk gets those back at once and the ladder is what slows. A gate wider than its budget starts once nothing else draws on it.
+The two budgets add up to more than the cores on purpose. A heavy gate weighs `--jobs` and keeps three to five cores busy, because its processes wait on the disc and the graphics driver, so three of them leave cores over. The ladder is a different kind of load: one core and about 370 MB a run, nothing waiting on it. At `nice 10` its runs take the cores nobody else wants, so a CI job or a person at the desk gets those back at once and the ladder is what slows. A gate wider than its budget starts once nothing else draws on it.
 
-At twelve and six, two heavy gates run side by side; a job count above six makes each run alone. `retail-compare` and the smokes get five thirds of `--jobs` as their own count and still weigh `--jobs`, because an image child spends about half its life waiting on the Vulkan driver.
+At eighteen and six, three heavy gates run side by side. `retail-compare` and the smokes get five thirds of `--jobs` as their own count and still weigh `--jobs`, because an image child spends about half its life waiting on the Vulkan driver.
 
 ### What sets the wall clock
 
-The total time depends on two parts of about equal length. One is the set of gates that must run one at a time because they share the `display` lock: `retail-compare`, the two smokes, the film gates, `pages`, `quality-ladder`, `cost-ratchet`. The other is two rounds of ladder runs. The binaries that these need are built first, and the display chain goes widest first, each gate handing its share to the next. The tests and the lints come after, then `audio-pcm`, which fits beside the chain. The order is `START_FIRST` in the script; `timing.md` keeps plan order.
+The machine's cores set it: no chain of gates is as long as the CPU time of all of them divided by the cores. Below that, the shortest possible run is one ladder run, which cannot be split. So the binaries are built first and the long gates start ahead of the short ones, which then fill the gaps. The order is `START_FIRST` in the script; `timing.md` keeps plan order.
+
+Two gates run only when nothing else on the main budget does: `pages`, which plays the game in a page and waits a fixed time for each answer, and `cost-ratchet`, which measures the cost of frames. The scheduler stops the ladder's processes (`SIGSTOP`) while one of them runs and lets them go on afterwards. The browser steps go one at a time, because each opens a graphics context of its own on the real display.
+
+<a id="displays-and-the-graphics-driver"></a>
+
+### Displays and the graphics driver
+
+Each gate that opens a window says which display it needs:
+
+| Display | Gates | Why |
+|---|---|---|
+| Its own `Xvfb`, `1920x1440x24`, started and stopped by the scheduler | The stills, the films, `audio-pcm`, `tests-disc` | The clean and enhanced frames are `960x720`, and a desktop whose free area is smaller shrinks the window and the picture with it. Several such gates can run at once, and nothing opens on the desk's screen. |
+| The machine's own (`DISPLAY`, or `:0` when the gate itself was started under an `Xvfb`) | The browser steps | Chromium under an `Xvfb` draws several times slower. The steps take three to ten times as long, and those that wait for the page can fail. |
+
+The engine keeps compiled pipelines in `~/.cache/legaia-engine/pipeline-cache/`. With a cold cache one mesh pipeline takes the driver many seconds, and a run of stills starts thousands of processes. `graphics` runs `legaia-engine prepare-graphics`, which builds all of them once before any gate draws. A capture process also saves a pipeline that was slow to build, since it exits without closing its window.
+
+### A check between two pieces of work
+
+`--only checkpoint` answers whether a merged tree is sound, and leaves the long measurements to the full gate. It runs the `repo` group, the lints, the ratchets, the wasm build and `site-flows`, the audio sweep, the cue films, two NPC sets, and every sixteenth still with both smoke tiers (`retail-compare.py --sample 16`). It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. The preset is `PRESETS` in the script. Add gates that belong to the change: `--only checkpoint,tests-disc`.
 
 ### What runs once
 
+- **A still** is seated once and drawn three times: retail's picture for the score, then the two smoke tiers' ([how](retail-compare/image.md#one-process-three-pictures)). `looks-agree` draws a sample of them in processes of their own and compares the files byte for byte.
 - **The ladder** leaves the suite when `ladder-b` and `ladder-c` are both in the run. Inside `tests-disc` part C would run alone after every other test is done. The gate passes `run-disc-tests.sh` the module as `LEGAIA_DISC_TEST_SKIP`, and the two ladder gates run all of it between them. With either left out (`--only tests-disc`, `--skip ladder-c`) the suite keeps the whole module, and `--resume` reruns a suite whose left-out tests the new run does not hold. No workflow sets the variable, and `--selftest` fails if one does.
 - **The ladder's binary** is shared by every run, which also skips cargo's lock.
 - **`wasm-build`** is answered by a freshness stamp that vouches for a shipped-profile bundle from this tree. The site's pages are generated again either way.

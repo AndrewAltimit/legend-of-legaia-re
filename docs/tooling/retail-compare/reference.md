@@ -32,6 +32,7 @@ scripts/ci/retail-compare.py --filter =battle_gaza2_park_0x19  # that label exac
 scripts/ci/retail-compare.py --filter delilas --allow-patched  # keep the patched-disc states a filter selects
 scripts/ci/retail-compare.py --all --smoke clean    # smoke tier: clean 3x frames, loose check
 scripts/ci/retail-compare.py --all --smoke enhanced # smoke tier: + enhanced lighting
+scripts/ci/retail-compare.py --sample 16 --images --check # every sixteenth baselined state
 scripts/ci/retail-compare.py --all --images --jobs 12 # more states at once
 scripts/ci/retail-compare.py --all --images --fresh # measure every state, reuse nothing
 
@@ -59,7 +60,8 @@ The subcommand is `legaia-engine retail-compare`, which takes `--library`,
 `--extracted-root`, `--manifest`, `--out`, `--images`, `--filter`,
 `--flags-first`, `--write-baseline` (the driver's `--bless`),
 `--check-baseline` (the driver's `--check`), `--render` / `--smoke-check`
-(the driver's `--smoke`, [the smoke tier](image.md#the-smoke-tier)), and `--jobs`, `--cache` and
+(the driver's `--smoke`, [the smoke tier](image.md#the-smoke-tier)), `--looks` / `--drawn`
+([its frames drawn beside the accuracy frame](image.md#one-process-three-pictures)), and `--jobs`, `--cache` and
 `--progress`, which the driver sets. It builds only with
 `engine-shell`'s `oracles` feature, which the driver passes to its own
 `cargo build`; a binary built without it names the feature instead of

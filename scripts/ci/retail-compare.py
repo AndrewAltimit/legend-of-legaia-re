@@ -13,6 +13,9 @@ directory. See `docs/tooling/retail-compare.md`.
     scripts/ci/retail-compare.py --all --images --check  # the whole corpus against the committed ratchet
     scripts/ci/retail-compare.py --all --bless           # update the baseline (merges: unmeasured states/channels keep their values)
     scripts/ci/retail-compare.py --all --smoke clean     # smoke tier: clean 3x frames, broken-frame check, no ratchet
+    scripts/ci/retail-compare.py --all --images --check --looks --out D       # the smoke tier's frames drawn beside
+    scripts/ci/retail-compare.py --all --smoke clean --drawn --smoke-reference D   # ... and checked, no state run again
+    scripts/ci/retail-compare.py --sample 16 --images --check     # every sixteenth state: a check between two pieces of work
     scripts/ci/retail-compare.py --jobs 1        # one state at a time (default: several, same report)
     scripts/ci/retail-compare.py --fresh         # measure every state, ignoring the result cache
     scripts/ci/retail-compare.py --check-split   # disc-free: the baseline's retail / patched-disc lists match the manifest
@@ -169,6 +172,21 @@ def retail_filter(spec: str, allow_patched: bool) -> str | None:
     return kept
 
 
+def same_pictures(run: Path, other: Path) -> int:
+    names = sorted(p.name for p in run.glob("*.png"))
+    differ = [n for n in names if not (other / n).is_file() or (other / n).read_bytes() != (run / n).read_bytes()]
+    print(f"[same-pictures] {len(names) - len(differ)} of {len(names)} the same as in {other}")
+    for n in differ:
+        print(f"  [differs] {n}" + ("" if (other / n).is_file() else ": missing there"))
+    return 1 if differ or not names else 0
+
+
+def sampled(baseline: dict, step: int) -> list[str]:
+    """Every `step`th retail state, taken class by class so that each class has its share."""
+    classes = baseline["classes"]
+    return sorted(baseline["states"], key=lambda name: (classes.get(name, ""), name))[::step]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--images", action="store_true", help="score frames too")
@@ -185,6 +203,10 @@ def main() -> int:
     )
     ap.add_argument("--smoke-reference",
                     help="--smoke: an accuracy run's output from this engine, instead of running one first")
+    ap.add_argument("--looks", action="store_true",
+                    help="--images: each child also draws its tick in the smoke tier's modes, into <out>/clean and <out>/enhanced")
+    ap.add_argument("--drawn", action="store_true",
+                    help="--smoke: check the frames the --looks run at --smoke-reference drew, and run no state")
     ap.add_argument("--jobs", type=int, default=default_jobs(),
                     help="states run at once; report.json is the same at any count (default %(default)s)")
     ap.add_argument("--fresh", action="store_true",
@@ -194,11 +216,21 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true", help="--check-split: list the patched-disc states")
     ap.add_argument("--all", action="store_true",
                     help="run the whole corpus (the end gate's run); a run without --filter needs it")
+    ap.add_argument("--sample", type=int, metavar="N",
+                    help="run every Nth state of the baseline's retail list, spread over the classes")
+    ap.add_argument("--same-pictures", nargs=2, type=Path, metavar=("RUN", "OTHER"),
+                    help="compare every picture of RUN with OTHER's of that name, byte for byte, and run nothing")
     ap.add_argument("--allow-patched", action="store_true",
                     help="keep the patched-disc (resident_patch) states a --filter selects")
     a = ap.parse_args()
     if a.check_split:
         return check_split(a.verbose)
+    if a.same_pictures:
+        return same_pictures(*a.same_pictures)
+    if a.sample:
+        if a.all or a.filter or a.sample < 1:
+            ap.error("--sample takes a count of 1 or more, and neither --all nor --filter")
+        a.filter = ",".join("=" + name for name in sampled(json.loads(BASELINE.read_text()), a.sample))
     if a.all and a.filter:
         ap.error("--all and --filter exclude each other")
     if not a.all and not a.filter:
@@ -212,6 +244,10 @@ def main() -> int:
         ap.error("--bless always builds: a baseline must come from the tree it is committed with")
     if a.smoke and (a.bless or a.check):
         ap.error("--smoke is the smoke tier: it never blesses or checks the ratchet")
+    if a.looks and (a.smoke or not a.images):
+        ap.error("--looks belongs to an accuracy run with --images")
+    if a.drawn and not (a.smoke and a.smoke_reference):
+        ap.error("--drawn needs --smoke and --smoke-reference")
     if a.smoke and a.out == str(REPO / "captures" / "retail-compare"):
         a.out = str(REPO / "captures" / f"retail-compare-smoke-{a.smoke}")
 
@@ -237,7 +273,13 @@ def main() -> int:
            "--library", str(library), "--extracted-root", str(extracted),
            "--manifest", str(REPO / "scripts" / "scenarios.toml"),
            "--jobs", str(a.jobs), "--progress"]
-    if not (a.fresh or a.bless or a.check or a.smoke):
+    if a.drawn:
+        cmd += ["--images", "--render", a.smoke, "--drawn", "--smoke-check", str(BASELINE),
+                "--smoke-reference", a.smoke_reference]
+        return subprocess.run(cmd, cwd=REPO).returncode
+    if a.looks:
+        cmd.append("--looks")
+    if not (a.fresh or a.bless or a.check or a.smoke or a.looks):
         cmd += ["--cache", str(CACHE)]
     if a.images or a.smoke:
         cmd.append("--images")
