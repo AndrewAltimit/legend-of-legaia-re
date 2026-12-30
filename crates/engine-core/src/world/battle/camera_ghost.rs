@@ -107,8 +107,14 @@ impl World {
         let ctx_was = (self.battle_ctx.active_actor, self.battle_ctx.action_state);
         self.battle_ctx.active_actor = seat;
         self.battle_ctx.action_state = 0x51;
+        // The tail ran on its own actor, whichever seat the turn waiting now
+        // was opened on.
+        let ran_was = self.battle.sm_ran_state.replace(0x51);
+        let gate_was = self.battle.turn_gate_seat.take();
         let pose = self.battle_cam_pose();
         self.camera_ghost_pass_on(pose);
+        self.battle.sm_ran_state = ran_was;
+        self.battle.turn_gate_seat = gate_was;
         (self.battle_ctx.active_actor, self.battle_ctx.action_state) = ctx_was;
         let a = &mut self.actors[usize::from(seat)];
         (a.battle.action_category, a.battle.active_target) = actor_was;

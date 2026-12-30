@@ -289,6 +289,16 @@ impl PlayWindowApp {
             if due && sc.seat_arrival_gone.take() {
                 self.session.host.world.retire_stage_spawns();
             }
+            // ... and the party's rotted limbs on the capture's status words.
+            if due && sc.sweep.is_none() {
+                for b in sc.battle_bars.iter().filter(|b| b.slot < 3) {
+                    legaia_engine_capture::bar_seeds::reseat_rot(
+                        &mut self.session.host.world,
+                        b.slot,
+                        b.status,
+                    );
+                }
+            }
             // ... and the effect pool's billboards where retail's walker had
             // put them (`LEGAIA_SEAT_EFFECT_CHILDREN`).
             if due && let Some(children) = sc.seat_effect_children.take() {
@@ -2076,8 +2086,9 @@ impl PlayWindowApp {
             // them (`LEGAIA_BATTLE_SEAT_TARGETS`), the far end of a struck
             // body's root-motion range poll (`jal 0x8004E2F0` at
             // `0x80047D50`). A gate film's land with its ground instead
-            // (`release_battle_drive_at_gate`). A harness seat.
-            if seat_now && !on_gate {
+            // (`release_battle_drive_at_gate`), and a still's bystanders keep
+            // the replay's own. A harness seat.
+            if seat_now && !on_gate && std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some() {
                 for &(slot, target) in &sc.battle_seat_targets {
                     if let Some(a) = world.actors.get_mut(usize::from(slot)) {
                         a.battle.active_target = target;

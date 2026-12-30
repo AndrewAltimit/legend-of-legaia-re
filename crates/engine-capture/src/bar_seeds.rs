@@ -277,11 +277,33 @@ pub fn reseat_bar_status(world: &mut legaia_engine_core::world::World, seeds: &[
                 world.actors[usize::from(s.slot)].battle.field_flags &= !bit;
             }
         }
+        reseat_rot(world, s.slot, s.status);
         // A monster's delegation group (Nighto's Confuse): the tint and the
         // seed's retarget read it.
         if s.slot >= world.party.party_count {
             let flags = &mut world.actors[usize::from(s.slot)].battle.field_flags;
             *flags = *flags & !f::CONFUSE_GROUP | s.status & f::CONFUSE_GROUP;
+        }
+    }
+}
+
+/// Stand one seat's rotted limbs on the capture's status word: a lead-in blow
+/// can rot a limb retail holds sound, which then draws dimmed. A film's gate
+/// takes it with the other ailments ([`reseat_bar_status`]), a still alone on
+/// the frame it compares (`battle_teien_berserker_strike`).
+pub fn reseat_rot(world: &mut legaia_engine_core::world::World, slot: u8, word: u16) {
+    use legaia_engine_battle_vm::status_effects::{StatusKind, display_flags as f};
+    if (world.raw_status_word(slot) ^ word) & f::ROT_MASK == 0 {
+        return;
+    }
+    world.battle.status_effects.strip(slot, StatusKind::Rot);
+    if let Some(a) = world.actors.get_mut(usize::from(slot)) {
+        a.battle.field_flags &= !f::ROT_MASK;
+    }
+    for (limb, bit) in f::ROT_LIMBS.iter().enumerate() {
+        if word & bit != 0 {
+            world.battle.status_effects.apply(slot, StatusKind::Rot);
+            world.battle.status_effects.set_rot_limb(slot, limb as u8);
         }
     }
 }

@@ -1438,6 +1438,37 @@ fn the_wait_pass_keeps_the_finished_actors_target_solid() {
     assert!(ghosted(0x0C), "the seed names the next actor");
 }
 
+/// The Done tail a capture replays ran on the finished actor: its target stays
+/// solid, whichever seat the turn now waiting was opened on.
+/// REF: FUN_8004DC68
+#[test]
+fn a_replayed_done_tail_reads_the_finished_actor() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    let ghosted = |z: i16, prior_target: u8, waiting: Option<u8>| {
+        let mut world = World::new();
+        world.enter_battle(3, 2);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        world.battle_ctx.action_state = 0x0A;
+        world.battle.sm_ran_state = Some(0x0A);
+        world.battle.seeded_seat = waiting;
+        world.actors[2].battle.active_target = 4;
+        world.actors[2].battle.action_category = 3;
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].move_state.world_x = 0;
+        world.actors[3].move_state.world_z = z;
+        world.refresh_prior_action_ghost(0, 3, prior_target);
+        assert_eq!(world.battle.sm_ran_state, Some(0x0A));
+        world.actors[3].battle.flag_word & 0x8300_0000 != 0
+    };
+    let near = (-4096..4096)
+        .step_by(64)
+        .find(|&z| ghosted(z, 4, None))
+        .expect("a place the camera's test point reaches");
+    assert!(ghosted(near, 4, Some(2)), "not the finished actor's target");
+    assert!(!ghosted(near, 3, None));
+    assert!(!ghosted(near, 3, Some(2)), "a round opened on seat 2");
+}
+
 /// The pass that ends an action leaves the gate `0x5A` in the state byte, so
 /// a body the finished actor's shot stands in is a ghost on it, although the
 /// port has armed the next turn. The gate's own pass clears it.

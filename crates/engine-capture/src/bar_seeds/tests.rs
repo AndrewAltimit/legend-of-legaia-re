@@ -383,3 +383,19 @@ fn the_states_cue_ring_lands_on_every_slot() {
     );
     assert_eq!(parse_cue_ring("1:0,2:0"), None);
 }
+
+/// The lead-in's own Rot goes and the capture's stands, limb by limb.
+#[test]
+fn rotted_limbs_stand_on_the_captures_word() {
+    use legaia_engine_battle_vm::status_effects::display_flags::ROT_MASK;
+    let mut world = legaia_engine_core::world::World::new();
+    while world.actors.len() < 2 {
+        world.actors.push(Default::default());
+    }
+    seed_status(&mut world, 0, 0x08);
+    seed_status(&mut world, 1, 0x38);
+    reseat_rot(&mut world, 0, 0);
+    reseat_rot(&mut world, 1, 0x18);
+    assert_eq!(world.raw_status_word(0) & ROT_MASK, 0);
+    assert_eq!(world.raw_status_word(1) & ROT_MASK, 0x18);
+}
