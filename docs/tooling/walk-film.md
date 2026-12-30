@@ -1225,6 +1225,7 @@ the port's frame of the same pass, at the native 320x240 in PSX mode.
 ```bash
 scripts/ci/motion-films.py --iso <scratch disc> --record    # film retail's side of the films with no recording
 scripts/ci/motion-films.py --only town_menu --worst 3       # one film, its three worst passes as pictures
+scripts/ci/motion-films.py --check --jobs 3                 # three films at once, the same scores
 scripts/ci/motion-films.py --propose /tmp/motion.json       # score the set, write a candidate baseline
 scripts/ci/motion-films.py --check                          # score the set against the baseline
 scripts/ci/motion-films.py --selftest

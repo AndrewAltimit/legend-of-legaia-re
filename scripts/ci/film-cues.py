@@ -88,7 +88,7 @@ def owed(names: list[str], base: dict[str, dict], films: dict[str, dict]) -> lis
     return out
 
 
-def film_set(path: Path, out: Path) -> int | None:
+def film_set(path: Path, out: Path, jobs: int = 1) -> int | None:
     """Film a gate set into `out`, engine side only. `None` when no recording
     of the set is on this machine (a skip), 1 when the set cannot be filmed."""
     films = read_set(path)
@@ -119,7 +119,8 @@ def film_set(path: Path, out: Path) -> int | None:
         (out / name / "report.json").unlink(missing_ok=True)
     env = dict(os.environ)
     env.setdefault("XMODIFIERS", "@im=none")
-    rc = subprocess.run([sys.executable, str(BATCH), str(path), "--out", str(out), "--no-build"],
+    rc = subprocess.run([sys.executable, str(BATCH), str(path), "--out", str(out), "--no-build",
+                         "--engine-jobs", str(jobs)],
                         cwd=REPO, env=env).returncode
     if rc != 0:
         print(f"  [batch] cast-sequence-batch.py exited {rc}")
@@ -275,6 +276,7 @@ def main() -> int:
                     help="a batch file whose films must all be measured, baselined and on the baseline's recording")
     ap.add_argument("--gate", type=Path, metavar="FILE",
                     help="film this batch file into --out (engine side only), then --check it under --set")
+    ap.add_argument("--jobs", type=int, default=1, help="with --gate: films at once")
     ap.add_argument("--out", type=Path, help="with --gate: where the films go")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
@@ -283,7 +285,7 @@ def main() -> int:
     if a.gate:
         if not a.out:
             sys.exit("--gate needs --out")
-        filmed = film_set(a.gate, a.out)
+        filmed = film_set(a.gate, a.out, a.jobs)
         if filmed is None:
             return 0
         if filmed:

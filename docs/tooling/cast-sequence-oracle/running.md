@@ -16,7 +16,8 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
 To record several casts, use
 [`cast-sequence-batch.py`](../../../scripts/ci/cast-sequence-batch.py) with a file of
 `<name> <arguments>` lines. It makes the retail recordings in parallel (`--jobs`), then
-runs the engine one cast at a time. A retail recording runs in a
+runs the engine one cast at a time, or `--engine-jobs` at once (`film-cues.py --gate --jobs` and
+`battle-end-films.py --engine-jobs` pass it on). A retail recording runs in a
 [headless](../pcsx-redux-automation.md#headless-runs) emulator at 1x (`--window` opens a
 window) and holds no display lock.
 
