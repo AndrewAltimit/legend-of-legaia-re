@@ -1978,10 +1978,22 @@ impl BattleDrive {
         // The capture's counterattack HUD, on the frame the engine holds its
         // state ([`ActionSteer::message`] / [`ActionSteer::plate_cleared`]).
         if ours && state == want {
-            if let Some((va, hold)) = steer.message
-                && world.battle.message_banner.is_none()
-            {
-                world.raise_timed_message(va, i32::from(hold));
+            if let Some((va, hold)) = steer.message {
+                match world.battle.message_banner.as_mut() {
+                    None => {
+                        world.raise_timed_message(va, i32::from(hold));
+                    }
+                    // The state can be held for longer than the line has left
+                    // to run: it stands on the capture's own time up to there.
+                    Some(b)
+                        if b.element
+                            == legaia_engine_battle_loop::message_banner::TIMED_MESSAGE_ELEMENT
+                            && !b.leaving() =>
+                    {
+                        b.hold = i32::from(hold);
+                    }
+                    Some(_) => {}
+                }
             }
             if steer.plate_cleared {
                 world.battle.target_plate_cleared = true;
