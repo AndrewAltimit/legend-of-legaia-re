@@ -618,6 +618,14 @@ async function main() {
         if (!pad) {
           failures.push('play.html: no on-screen pad on a touch-only device');
         } else {
+          // The disc's lines above the picture fill in after the game has scrolled to it: it
+          // comes back to the middle of the room under the top bar, its pad with it.
+          const off = await page.evaluate(() => {
+            const r = document.querySelector('.play-canvas').getBoundingClientRect();
+            const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+            return Math.round((r.top + r.bottom) / 2 - (top + innerHeight) / 2);
+          });
+          if (Math.abs(off) > 40) failures.push(`play.html: a game opened ${off} px off the middle of the screen`);
           const cdp = await context.newCDPSession(page);
           const touch = async (x, y, ms) => {
             await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });

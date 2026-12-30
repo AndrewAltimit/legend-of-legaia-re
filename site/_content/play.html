@@ -1952,6 +1952,42 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   function showStage() {
     if (stageEl.style.display === 'grid') return;
     stageEl.style.display = 'grid';
+    followPicture();
+  }
+
+  /* A game that opens takes the focus, which scrolls the picture into view. The
+   * disc's lines above it are still filling in then (the cover, the note that
+   * the disc is stored for the next visit), and each one pushes the picture and
+   * the on-screen pad down. Bring it back until they have stood still, or
+   * until the visitor does anything. */
+  function followPicture() {
+    const above = document.querySelector('.disc-bar');
+    if (!above || typeof ResizeObserver !== 'function') return;
+    const acts = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    let height = above.getBoundingClientRect().height, idle = 0;
+    const end = () => {
+      clearTimeout(idle);
+      grown.disconnect();
+      for (const act of acts) window.removeEventListener(act, end, true);
+    };
+    const settle = () => { clearTimeout(idle); idle = setTimeout(end, 4000); };
+    const grown = new ResizeObserver(() => {
+      const now = above.getBoundingClientRect().height;
+      if (now === height) return;
+      height = now;
+      settle();
+      if (document.fullscreenElement) return;
+      /* To the middle of the room under the top bar, or right under the bar
+       * where the picture fills it (a phone on its side). Not by
+       * `scrollIntoView`: its scroll margins hold the title's pad band. */
+      const r = canvas.getBoundingClientRect();
+      const bar = document.querySelector('.topbar');
+      const top = bar ? bar.getBoundingClientRect().bottom : 0;
+      window.scrollTo({ top: window.scrollY + r.top - top - Math.max(2, (window.innerHeight - top - r.height) / 2) });
+    });
+    for (const act of acts) window.addEventListener(act, end, { capture: true, passive: true });
+    grown.observe(above);
+    settle();
   }
 
   const hud = { rows: document.getElementById('hud-rows') };
