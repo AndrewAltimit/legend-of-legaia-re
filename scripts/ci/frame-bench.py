@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -76,25 +77,29 @@ def run_one(exe, extracted, name, mode, frames, skip, workdir):
     (Path(workdir) / "legaia-options.toml").write_text("")
     # Run by hand rather than through `subprocess.run`, for the child's own rusage: a
     # peak read from RUSAGE_CHILDREN would be the worst of every run so far.
-    with tempfile.TemporaryFile() as err:
-        p = subprocess.Popen(cmd, cwd=workdir, env=e, stdout=subprocess.DEVNULL, stderr=err)
-        peak_rss_kb = 0.0  # stays 0 where the platform has no rusage (Windows)
-        deadline = time.monotonic() + 900
-        while True:
-            if hasattr(os, "wait4"):
-                pid, status, usage = os.wait4(p.pid, os.WNOHANG)
-                if pid:
-                    p.returncode = os.waitstatus_to_exitcode(status)
-                    peak_rss_kb = usage.ru_maxrss
-                    break
-            elif p.poll() is not None:
+    # Its output is read as it comes: written to a file, a line waits for the disk's
+    # journal on the window's own thread, which is a long frame of the bench's making.
+    p = subprocess.Popen(cmd, cwd=workdir, env=e, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    lines = []
+    reader = threading.Thread(target=lambda: lines.extend(p.stderr), daemon=True)
+    reader.start()
+    peak_rss_kb = 0.0  # stays 0 where the platform has no rusage (Windows)
+    deadline = time.monotonic() + 900
+    while True:
+        if hasattr(os, "wait4"):
+            pid, status, usage = os.wait4(p.pid, os.WNOHANG)
+            if pid:
+                p.returncode = os.waitstatus_to_exitcode(status)
+                peak_rss_kb = usage.ru_maxrss
                 break
-            if time.monotonic() > deadline:
-                p.kill()
-                raise RuntimeError(f"{name}/{mode}: still running after 900 s")
-            time.sleep(0.05)
-        err.seek(0)
-        stderr = err.read().decode(errors="replace")
+        elif p.poll() is not None:
+            break
+        if time.monotonic() > deadline:
+            p.kill()
+            raise RuntimeError(f"{name}/{mode}: still running after 900 s")
+        time.sleep(0.05)
+    reader.join()
+    stderr = b"".join(lines).decode(errors="replace")
     m = re.search(r"^\[bench\] (\{.*\})$", stderr, re.M)
     if not m:
         tail = "\n".join(stderr.splitlines()[-5:])
