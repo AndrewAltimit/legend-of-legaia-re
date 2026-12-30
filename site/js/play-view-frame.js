@@ -33,7 +33,12 @@
       if (this.editorNoPlayer) { pad = 0; this.pulse.clear(); }
       if (this._vrDrive) {
         rt.set_camera_azimuth(this._vrDrive.azimuth);
-        pad = this.pad | this._vrDrive.pad;
+        const vr = this._vrDrive.pad;
+        pad = this.pad | vr;
+        /* A menu reads presses, not levels: a controller's are kept, as a
+         * key's are, for the next tick to take. */
+        this._vrPulse = (this._vrPulse || 0) | (vr & ~(this._vrHeld || 0));
+        this._vrHeld = vr;
       } else if (this.debugCamera || !this.cam.vp) {
         rt.set_camera_azimuth(azimuthUnits(this.cam.yaw));
       }
@@ -54,7 +59,7 @@
       const again = [...this.pulse].filter((k) => this._tickHeld && this._tickHeld.has(k));
       const up = padMaskOf(again);
       let r;
-      try { r = JSON.parse(rt.play_frame_ticks(steps, padMaskOf(this.pulse) & ~up, pad & ~up)); } catch (e) {
+      try { r = JSON.parse(rt.play_frame_ticks(steps, (padMaskOf(this.pulse) & ~up) | (this._vrPulse || 0), pad & ~up)); } catch (e) {
         this._onEngineTrap('engine tick', e);
         return false;
       }
@@ -63,6 +68,7 @@
       if (r.ticks > 0) {
         this._tickHeld = new Set([...this.held, ...this.pulse]);
         this.pulse.clear();
+        this._vrPulse = 0;
         for (const k of again) { this.pulse.add(k); this._tickHeld.delete(k); }
         this._repack();
       }
@@ -980,9 +986,11 @@
       }
 
       /* The retail pause menu / dialog reading box overlay: engine-driven,
-       * blitted onto the 2D overlay canvas over the GL view. Skipped while VR
-       * presents. */
-      if (presenting && !introHeld) this._drawOverlay();
+       * blitted onto the 2D overlay canvas over the GL view. A headset does
+       * not show that canvas: its frame puts the same picture on a panel. */
+      const vrShows = this._vrShows();
+      if (vrShows) this._drawVrPanel(rt);
+      else if (presenting && !introHeld) this._drawOverlay();
       /* ... and the screen primitives that cover it. */
       if (!introHeld) this._drawScreenPrimsOver(presenting);
 
@@ -1597,6 +1605,7 @@
      * canvas (`_psxWideStage`), or the slot machine's 640-wide display
      * (`play_screen_display_width`). */
     _psxNativePrims() {
+      if (this._vrShows()) return false;
       return !!(this.psxRender && this.canvas && this.canvas.width === (this.displayW || 320)
         && this.canvas.height === (this.displayH || 240)) || this._psxWideStage() > 0;
     }
@@ -1752,6 +1761,75 @@
           if (c) c.style.visibility = inGl ? 'hidden' : '';
         }
       }
+    }
+
+    /* Whether a headset is showing the game. */
+    _vrShows() { return !!(this.vr && this.vr.isActive()); }
+
+    /* The 2D layer for the headset's panel (`LegaiaVr`'s `panel` hook): the
+     * overlay canvas, and in a fight the screen primitives that draw over it
+     * (the damage and heal numerals), composed into `_vrPanel` with the
+     * background left clear. The full-screen fades and bars of the other
+     * modes stay off it: on a panel they are a slab in the air. */
+    _drawVrPanel(rt) {
+      const fight = !!this._battle;
+      const sp = fight ? this._stageScreenPrims(rt) : null;
+      this._screenStaged = false;
+      const over = sp && sp.split < sp.total ? [sp.split, sp.total] : null;
+      /* `_applyTextWash` leaves the canvas alone when the primitives wash it. */
+      this._screenOver = over;
+      this._drawOverlay();
+      this._screenOver = null;
+      const ov = this.menuOverlay;
+      this._vrPanelShown = !!ov && ov.width > 0 && ov.height > 0 && (this._overlayActive || !!over);
+      if (!this._vrPanelShown) return;
+      /* The canvas keeps its pixels while the layers paint the same answer. */
+      const p = this._vrPanel;
+      if (p && !over && !p.over && this._overlayPainted && p.painted === this._overlayPainted) return;
+      try {
+        this._composeVrPanel(ov, over);
+      } catch (e) {
+        this._vrPanelShown = false;
+        if (!this._vrPanelWarned) { this._vrPanelWarned = true; try { console.warn('VR panel:', e); } catch (_) { /* no console */ } }
+      }
+    }
+
+    _composeVrPanel(ov, over) {
+      const gl = this.renderer.gl;
+      if (!this._screenPrims) this._screenPrims = new ScreenPrimPass(this.renderer);
+      let p = this._vrPanel;
+      if (!p) p = this._vrPanel = { tex: gl.createTexture(), fbo: gl.createFramebuffer(), w: 0, h: 0 };
+      gl.activeTexture(gl.TEXTURE0);
+      if (p.w !== ov.width || p.h !== ov.height) {
+        p.w = ov.width; p.h = ov.height;
+        gl.bindTexture(gl.TEXTURE_2D, p.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, p.w, p.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, p.fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p.tex, 0);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, p.fbo);
+      gl.viewport(0, 0, p.w, p.h);
+      try {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        this._screenPrims.drawLayer(ov);
+        if (over) {
+          this._screenPrims.keepAlpha = true;
+          this._screenPrims.drawRuns(over[0], over[1]);
+        }
+      } finally {
+        this._screenPrims.keepAlpha = false;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, p.tex);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      p.over = !!over;
+      p.painted = this._overlayPainted;
     }
 
     /* One frame of the volumetric ground fog. The engine owns the bank and
@@ -1978,7 +2056,7 @@
     _stageFrameState(rt) {
       /* A headset's eyes are not the game's camera: the terms below that stand
        * for its screen (the overworld's bend, the whole-primitive near reject,
-       * the GTE's limits) are off for them. A near reject in particular took
+       * the GTE's limits, PSX rasterisation's 320 x 240 grid) are off for them. A near reject in particular took
        * whole ground cells and bodies away from around the viewer. */
       const vr = !!(this.vr && this.vr.isActive());
       /* No GTE draw camera until the field branch stages this frame's
@@ -1988,7 +2066,7 @@
       /* The two opt-in render toggles (PSX rasterisation, dynamic light):
        * page-wide presentation choices, so every branch draws under the
        * checkbox state. Both off unless the player ticked them. */
-      if (this.renderer.setPsxMode) this.renderer.setPsxMode(!!this.psxRender);
+      if (this.renderer.setPsxMode) this.renderer.setPsxMode(!!this.psxRender && !vr);
       /* PSX mode's camera turns by the GTE's fixed-point matrix. */
       if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(!!this.psxRender);
       /* The game's own dither word (field op `4C ED`), under the PSX box. */

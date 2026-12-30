@@ -228,10 +228,34 @@ picked mode places the viewer again, on the player in first-person and behind th
 
 | Mode | Controllers in a fight |
 |---|---|
-| First-person | Left stick = D-pad, trigger or A = Cross, B = Circle |
+| First-person | Left stick = D-pad, trigger or A = Cross, B = Circle, X = Triangle, Y = Start |
 | Spectator | Free flight as in the field; A returns to the opening place. The keyboard drives the menus |
 
-The battle HUD is on the page's 2D overlay, which a headset does not show.
+The battle menus and gauges are on the [panel](#the-2d-panel).
+
+## The 2D panel
+
+The play page draws the game's 2D layer (battle menus and gauges, talk windows, the pause menu,
+shops) on an overlay canvas, which a headset does not show. In both viewing modes the same picture
+stands in the headset on a flat panel with a clear background, 2 metres in front of the viewer and
+1.3 metres high. It is drawn over the scene, so no wall or fighter hides it.
+
+The panel is placed in the room and does not follow the head, so it can be read by looking around on
+it, and a snap turn or a walk leaves it in front of the viewer. When the viewer turns more than 50
+degrees away from it or steps more than 0.6 metres, it is placed again in front of them.
+
+`_drawVrPanel` (`site/js/play-view-frame.js`) composes the overlay canvas into a texture, and in a
+fight the damage and heal numerals over it, since those are screen primitives and not on the canvas.
+The VR handle's `panel` hook hands the texture to `PanelPass` in `site/js/vr-mode.js`, which draws it
+into each eye after the scene. A frame whose 2D layer did not change keeps the texture.
+
+In first-person the left stick is the D-pad while a talk window, a menu or a shop is up, and Y opens
+the pause menu. In Spectator the keyboard drives them.
+
+The PlayStation pixel look is off in the headset: its 320 x 240 grid is the flat screen's.
+
+These are not on the panel: the full-screen fades and bars of the field, the transition into a fight,
+the minigames' own screens (their pieces are screen primitives), and movies.
 
 ## Spawn placement
 
@@ -277,7 +301,7 @@ Free-fly modes (spectator / diorama / the full-map view):
 
 Play-page first-person swaps the contract: left stick = drive the player
 through the engine (gaze-relative), right stick X = snap turn, trigger or
-A = Cross (talk / confirm), B = Circle (cancel); altitude, rescale and the
+A = Cross (talk / confirm), B = Circle (cancel), X = Triangle, Y = Start; altitude, rescale and the
 home reset are inert (the rig is anchored to the player).
 
 Axes are read `xr-standard`-first (thumbstick on axes 2/3), falling back to
