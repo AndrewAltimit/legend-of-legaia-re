@@ -86,7 +86,7 @@ fn every_format(coins: u32) -> Vec<(Format, Vec<u8>, u8)> {
         .into_iter()
         .filter(|f| !f.is_signed())
         .map(|f| {
-            let bytes = export(&src, f.label(), BLOCK).unwrap();
+            let bytes = export(&src, f.label(), BLOCK, "").unwrap();
             (f, bytes, if f.is_card() { BLOCK } else { 1 })
         })
         .collect()
@@ -127,7 +127,7 @@ fn changed(a: &[u8], b: &[u8]) -> Vec<usize> {
 #[test]
 fn a_card_lists_its_legaia_save_and_skips_the_other() {
     let c = card(777);
-    let l = open(&c).unwrap();
+    let l = open(&c, "").unwrap();
     assert_eq!(l["format"], "mcr");
     let s = save_of(&l, BLOCK);
     assert_eq!(s["legaia"], true);
@@ -166,16 +166,16 @@ fn every_format_round_trips_untouched_and_edits_only_two_words() {
     {
         // Load, no edit, export in the same format: byte-identical.
         assert_eq!(
-            export(&apply(&bytes, &[]).unwrap(), format.label(), block).unwrap(),
+            export(&apply(&bytes, &[]).unwrap(), format.label(), block, "").unwrap(),
             bytes,
             "{format:?}"
         );
-        let l = open(&bytes).unwrap();
+        let l = open(&bytes, "").unwrap();
         assert_eq!(l["format"], format.label());
         assert_eq!(field(save_of(&l, block), id), was, "{format:?}");
 
         let edited = apply(&bytes, &[edit(block, id, now)]).unwrap();
-        let out = export(&edited, format.label(), block).unwrap();
+        let out = export(&edited, format.label(), block, "").unwrap();
         let view = emu::detect(&out).unwrap();
         let base = view.sc_block_offset(out.len(), block).unwrap();
         let sc = view.sc_block(&out, block).unwrap();
@@ -190,7 +190,7 @@ fn every_format_round_trips_untouched_and_edits_only_two_words() {
                 .all(|&i| (word..word + 4).contains(&i) || (ck..ck + 4).contains(&i)),
             "{format:?}: only the {id} and checksum words move: {diffs:?}"
         );
-        let s2 = open(&out).unwrap();
+        let s2 = open(&out, "").unwrap();
         assert_eq!(field(save_of(&s2, block), id), now);
         assert!(
             save_of(&s2, block)["warnings"]
@@ -210,20 +210,20 @@ fn an_edited_save_converts_to_every_format_and_back() {
         .unwrap()
         .to_vec();
     for target in Format::ALL.into_iter().filter(|f| !f.is_signed()) {
-        let out = export(&src, target.label(), BLOCK).unwrap();
+        let out = export(&src, target.label(), BLOCK, "").unwrap();
         let block = if target.is_card() { BLOCK } else { 1 };
         let view = emu::detect(&out).unwrap();
         assert_eq!(view.format, target);
         assert_eq!(view.sc_block(&out, block).unwrap(), &want[..], "{target:?}");
         // And back to a raw card.
-        let back = export(&out, "mcr", block).unwrap();
+        let back = export(&out, "mcr", block, "").unwrap();
         let bview = emu::detect(&back).unwrap();
         assert_eq!(
             bview.sc_block(&back, block).unwrap(),
             &want[..],
             "{target:?}"
         );
-        let l = open(&back).unwrap();
+        let l = open(&back, "").unwrap();
         assert_eq!(field(save_of(&l, block), "gold"), 99_000, "{target:?}");
     }
 }
@@ -232,7 +232,7 @@ fn an_edited_save_converts_to_every_format_and_back() {
 fn the_delilas_overflow_warns_and_its_fix_restores_the_bank() {
     let broken = 1234u32.wrapping_add(DELILAS_COIN_OVERFLOW);
     for (format, bytes, block) in every_format(broken) {
-        let l = open(&bytes).unwrap();
+        let l = open(&bytes, "").unwrap();
         let s = save_of(&l, block);
         let w = &s["warnings"].as_array().unwrap();
         assert_eq!(w.len(), 1, "{format:?}");
@@ -242,7 +242,7 @@ fn the_delilas_overflow_warns_and_its_fix_restores_the_bank() {
         assert_eq!(fix, 1234 + 5000);
 
         let fixed = apply(&bytes, &[edit(block, "coins", fix)]).unwrap();
-        let s2 = open(&fixed).unwrap();
+        let s2 = open(&fixed, "").unwrap();
         assert_eq!(save_of(&s2, block)["warnings"].as_array().unwrap().len(), 0);
         let d = diff(&bytes, &fixed).unwrap();
         assert_eq!(d["changes"].as_array().unwrap().len(), 1);
@@ -257,7 +257,7 @@ fn the_delilas_overflow_warns_and_its_fix_restores_the_bank() {
 #[test]
 fn an_unexplained_bank_clamps_to_the_cap() {
     let c = card(0x7FFF_FFFF);
-    let l = open(&c).unwrap();
+    let l = open(&c, "").unwrap();
     assert_eq!(save_of(&l, BLOCK)["warnings"][0]["fix"], 9_999_999);
 }
 
@@ -268,7 +268,7 @@ fn points_past_the_games_most_warn_and_the_fix_clamps_them() {
     let at = base + RETAIL_FISHING_POINTS_OFFSET;
     c[at..at + 4].copy_from_slice(&5_000_000i32.to_le_bytes());
     restamp_sc_block_checksum(&mut c[base..base + BLOCK_SIZE]);
-    let l = open(&c).unwrap();
+    let l = open(&c, "").unwrap();
     let w = save_of(&l, BLOCK)["warnings"].as_array().unwrap();
     assert_eq!(w.len(), 1);
     assert_eq!(w[0]["field"], "fishing_points");
@@ -321,7 +321,7 @@ fn hp_above_its_maximum_and_a_stale_checksum_warn() {
     let base = BLOCK as usize * BLOCK_SIZE;
     let hp = base + record(0) + 0x106;
     c[hp..hp + 2].copy_from_slice(&400u16.to_le_bytes());
-    let s = open(&c).unwrap();
+    let s = open(&c, "").unwrap();
     let w: Vec<&Value> = save_of(&s, BLOCK)["warnings"]
         .as_array()
         .unwrap()
@@ -338,7 +338,7 @@ fn hp_above_its_maximum_and_a_stale_checksum_warn() {
     .unwrap();
     assert!(sc_block_checksum_valid(&fixed[base..base + BLOCK_SIZE]));
     assert!(
-        save_of(&open(&fixed).unwrap(), BLOCK)["warnings"]
+        save_of(&open(&fixed, "").unwrap(), BLOCK)["warnings"]
             .as_array()
             .unwrap()
             .is_empty()
@@ -351,7 +351,7 @@ fn a_signed_card_is_edited_into_another_format_only() {
     let mut vmp = vec![0u8; VMP_HEADER_SIZE];
     vmp[..4].copy_from_slice(VMP_MAGIC);
     vmp.extend_from_slice(&raw);
-    let l = open(&vmp).unwrap();
+    let l = open(&vmp, "").unwrap();
     assert_eq!(l["signed"], true);
     assert!(
         l["targets"]
@@ -361,9 +361,12 @@ fn a_signed_card_is_edited_into_another_format_only() {
             .all(|t| t["label"] != "vmp")
     );
     let fixed = apply(&vmp, &[edit(BLOCK, "coins", 5050)]).unwrap();
-    assert!(export(&fixed, "vmp", BLOCK).is_err());
-    let out = export(&fixed, "mcr", BLOCK).unwrap();
-    assert_eq!(field(save_of(&open(&out).unwrap(), BLOCK), "coins"), 5050);
+    assert!(export(&fixed, "vmp", BLOCK, "").is_err());
+    let out = export(&fixed, "mcr", BLOCK, "").unwrap();
+    assert_eq!(
+        field(save_of(&open(&out, "").unwrap(), BLOCK), "coins"),
+        5050
+    );
     // The card under the header is the raw card plus exactly the coin edit.
     let want = apply(&raw, &[edit(BLOCK, "coins", 5050)]).unwrap();
     assert_eq!(out, want);
@@ -389,7 +392,7 @@ fn the_edit_list_parses_from_the_page_json() {
 #[test]
 fn item_rows_carry_their_item_id() {
     let c = card(777);
-    let l = open(&c).unwrap();
+    let l = open(&c, "").unwrap();
     let s = save_of(&l, BLOCK);
     let row = |id: &str| {
         s["fields"]
@@ -409,4 +412,85 @@ fn item_rows_carry_their_item_id() {
     let ch = &d["changes"][0];
     assert_eq!(ch["field"], "item.1");
     assert_eq!(ch["item"], 0x78);
+}
+
+/// [`card`] with its save filed as another release's and Vahn named with two
+/// of the accents a European disc types.
+fn european_card(name: &str) -> Vec<u8> {
+    let mut c = formatted_card_image();
+    let view = emu::detect(&c).unwrap();
+    view.claim_block(&mut c, BLOCK, name).unwrap();
+    let mut sc = legaia_block(777);
+    let at = record(0) + legaia_save::character::NAME_OFFSET;
+    sc[at..at + 4].copy_from_slice(&[b'R', 0x82, 0x81, 0]);
+    restamp_sc_block_checksum(&mut sc);
+    let b = BLOCK as usize * BLOCK_SIZE;
+    c[b..b + BLOCK_SIZE].copy_from_slice(&sc);
+    c
+}
+
+/// Every European release's save opens under its own name, its accents and its
+/// 50 Hz clock, takes an edit, and leaves in every format under that name.
+#[test]
+fn the_four_european_releases_open_and_keep_their_names() {
+    let ticks = |c: &[u8]| {
+        let sc = emu::detect(c).unwrap().sc_block(c, BLOCK).unwrap().to_vec();
+        card::read_retail_play_counter(&sc).unwrap()
+    };
+    for (n, label) in [(4, "France"), (5, "Germany"), (6, "Italy"), (7, "Spain")] {
+        let name = format!("BESCES-0194{n}PRO-03");
+        let c = european_card(&name);
+        let l = open(&c, "").unwrap();
+        let s = save_of(&l, BLOCK);
+        assert_eq!(s["legaia"], true, "{label}");
+        assert_eq!(s["release"], label);
+        assert_eq!(s["exe"], format!("SCES_019.4{n}"));
+        assert_eq!(s["party"], serde_json::json!(["R\u{e9}\u{fc}", "Noa"]));
+        let secs = ticks(&c) / 50;
+        let want = format!("{}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60);
+        assert_eq!(s["play_time"], want, "{label}");
+
+        let edited = apply(&c, &[edit(BLOCK, "coins", 42)]).unwrap();
+        assert_eq!(diff(&c, &edited).unwrap()["other_bytes"], 0);
+        for target in Format::ALL.into_iter().filter(|f| !f.is_signed()) {
+            let out = export(&edited, target.label(), BLOCK, "").unwrap();
+            let block = if target.is_card() { BLOCK } else { 1 };
+            // A raw save has no room for its name; the page hands it back.
+            let back = export(&out, "mcr", block, &name).unwrap();
+            for (bytes, raw_name) in [(&out, &name[..]), (&back, "")] {
+                let l = open(bytes, raw_name).unwrap();
+                let s = save_of(&l, block);
+                assert_eq!(s["release"], label, "{target:?}");
+                assert_eq!(s["play_time"], want, "{target:?}");
+                assert_eq!(field(s, "coins"), 42, "{target:?}");
+            }
+            let saves = emu::detect(&back).unwrap().saves(&back).unwrap();
+            assert_eq!(saves[0].product_code, name, "{target:?}");
+        }
+    }
+}
+
+/// A raw save nobody named stays a USA one, and says that it has no name.
+#[test]
+fn a_raw_save_says_it_has_no_name() {
+    let raw = export(&card(5), "raw", BLOCK, "").unwrap();
+    let l = open(&raw, "").unwrap();
+    assert_eq!(l["nameless"], true);
+    assert_eq!(l["releases"].as_array().unwrap().len(), 5);
+    assert_eq!(save_of(&l, 1)["legaia"], true);
+    assert!(save_of(&l, 1)["release"].is_null());
+    assert_eq!(open(&card(5), "").unwrap()["nameless"], false);
+}
+
+/// The Japanese save is the game's and is not edited; another game's is neither.
+#[test]
+fn a_release_nobody_read_is_told_from_another_game() {
+    let l = open(&european_card("BISCPS-10059PRO-00"), "").unwrap();
+    let s = save_of(&l, BLOCK);
+    assert_eq!(s["legaia"], false);
+    assert_eq!(s["other_release"], true);
+    assert_eq!(
+        save_of(&open(&card(5), "").unwrap(), 5)["other_release"],
+        false
+    );
 }
