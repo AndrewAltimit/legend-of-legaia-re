@@ -28,12 +28,34 @@ pub(super) struct CheckJob {
     shown: u8,
     stop: Arc<AtomicBool>,
     disc: DiscInfo,
+    /// The image file as the read began.
+    stamp: Option<Stamp>,
     /// The player asked: say the result either way.
     asked: bool,
 }
 
-/// What the last whole read of a disc found, by its image file.
-pub(super) type Checked = (PathBuf, Check);
+/// What the last whole read of a disc found, and which file it read.
+pub(super) struct Checked {
+    bin: PathBuf,
+    stamp: Option<Stamp>,
+    check: Check,
+}
+
+impl Checked {
+    /// Whether this is about the file at `bin` as it is now: a disc copied
+    /// again to the same place has not been read.
+    fn is_of(&self, bin: &Path) -> bool {
+        self.bin == bin && self.stamp.is_some() && self.stamp == stamp_of(bin)
+    }
+}
+
+/// A file's size and time of its last change.
+type Stamp = (u64, std::time::SystemTime);
+
+fn stamp_of(path: &Path) -> Option<Stamp> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()?))
+}
 
 fn is_patched(d: &DiscInfo) -> bool {
     d.text != launcher::DiscText::Release
@@ -59,6 +81,17 @@ fn check_word(check: &Check, patched: bool) -> (&'static str, Role) {
 fn check_status(check: &Check, patched: bool) -> Vec<Message> {
     let v = check.verdict(patched);
     vec![(v.what, if v.good { GOOD } else { WARN }), (v.more, DIM)]
+}
+
+/// The help box when the read itself failed.
+fn unread_status(e: &std::io::Error) -> Vec<Message> {
+    vec![
+        (
+            format!("The disc copy could not be read to its end ({e})."),
+            WARN,
+        ),
+        ("Check that its drive is connected and working.".into(), DIM),
+    ]
 }
 
 impl LauncherApp {
@@ -92,6 +125,7 @@ impl LauncherApp {
             let _ = done.send(r);
         });
         self.checking = Some(CheckJob {
+            stamp: stamp_of(&disc.bin),
             answer,
             percent,
             shown: 0,
@@ -100,6 +134,15 @@ impl LauncherApp {
             asked,
         });
         self.win.request_redraw();
+    }
+
+    /// Back from a game: Play stops a read under way, so a disc that was
+    /// not read to its end is read now.
+    pub(super) fn check_unread_disc(&mut self) {
+        let read = matches!((&self.checked, &self.disc), (Some(c), Some(d)) if c.is_of(&d.bin));
+        if !read {
+            self.check_disc(false);
+        }
     }
 
     pub(super) fn stop_checking(&mut self) {
@@ -125,8 +168,8 @@ impl LauncherApp {
         let running = self.checking.as_ref().filter(|j| j.asked);
         let (label, value, value_ink, help) = match (running, &self.checked) {
             (Some(j), _) => (STOP_LABEL, format!("{}%", j.shown), ACCENT, RUNNING_HELP),
-            (None, Some((p, c))) if Some(p.as_path()) == bin => {
-                let (word, ink) = check_word(c, self.disc.as_ref().is_some_and(is_patched));
+            (None, Some(c)) if bin.is_some_and(|b| c.is_of(b)) => {
+                let (word, ink) = check_word(&c.check, self.disc.as_ref().is_some_and(is_patched));
                 (CHECK_LABEL, word.into(), ink, CHECK_HELP)
             }
             _ => (CHECK_LABEL, String::new(), DIM, CHECK_HELP),
@@ -156,8 +199,8 @@ impl LauncherApp {
 
     /// Whether the disc in use was read whole and found damaged.
     pub(super) fn disc_is_damaged(&self) -> bool {
-        matches!((&self.checked, &self.disc), (Some((p, c)), Some(d))
-            if *p == d.bin && is_damage(c, is_patched(d)))
+        matches!((&self.checked, &self.disc), (Some(c), Some(d))
+            if c.is_of(&d.bin) && is_damage(&c.check, is_patched(d)))
     }
 
     /// Follow the run, and say what it found.
@@ -200,20 +243,20 @@ impl LauncherApp {
                     }
                     self.status = Some(lines);
                 }
-                self.checked = Some((job.disc.bin, check));
+                self.checked = Some(Checked {
+                    bin: job.disc.bin,
+                    stamp: job.stamp,
+                    check,
+                });
             }
             Ok(None) => {}
             Err(e) => {
                 log::warn!("launcher: reading {}: {e}", job.disc.bin.display());
-                if job.asked {
-                    self.status = Some(vec![
-                        (
-                            format!("The disc copy could not be read to its end ({e})."),
-                            WARN,
-                        ),
-                        ("Check that its drive is connected and working.".into(), DIM),
-                    ]);
+                let mut lines = unread_status(&e);
+                if !job.asked && self.failure_report.is_some() {
+                    lines.extend(self.status.take().unwrap_or_default());
                 }
+                self.status = Some(lines);
             }
         }
         self.refresh_check_row();
@@ -336,5 +379,28 @@ mod tests {
         assert_eq!(check_word(&check(1), false).0, "Damaged");
         assert_eq!(check_word(&check(1), true).0, "Changed by a patch");
         assert_eq!(check_word(&check(0), true).0, "No damage");
+    }
+
+    /// A disc copied again to the same path is not the one that was read.
+    #[test]
+    fn a_disc_copied_again_is_unread() {
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("disc.bin");
+        std::fs::write(&bin, [0u8; 8]).unwrap();
+        let read = Checked {
+            bin: bin.clone(),
+            stamp: stamp_of(&bin),
+            check: Check {
+                sectors: 9,
+                bad: 0,
+                bad_files: Vec::new(),
+                sha256: String::new(),
+            },
+        };
+        assert!(read.is_of(&bin));
+        std::fs::write(&bin, [0u8; 16]).unwrap();
+        assert!(!read.is_of(&bin));
+        std::fs::remove_file(&bin).unwrap();
+        assert!(!read.is_of(&bin));
     }
 }

@@ -474,6 +474,8 @@ pub struct App {
     randomizer: randomize_ui::RandomizeState,
     /// The open disc being read for damage ([`check_ui`]).
     checking: Option<crate::disc_check::DiscCheck>,
+    /// The disc opened last while its file is gone ([`check_ui`]).
+    gone: Option<check_ui::GoneDisc>,
     /// The library [`Self::actors`] and [`Self::media`] list from
     /// ([`Self::forget_old_disc`]).
     listed_disc: Option<std::sync::Arc<crate::Library>>,
@@ -618,16 +620,15 @@ impl App {
         // A disc that moved is looked for under its own name in the usual
         // folders, as the game's launcher looks for its remembered disc: found,
         // it takes the start page's main button in place of the warning.
-        let mut moved = None;
+        let (mut moved, mut gone) = (None, None);
         if open.is_none()
-            && let Some(gone) = last.filter(|p| !p.exists())
+            && let Some(last) = last.filter(|p| !p.exists())
         {
-            moved = crate::launch::moved_disc_offer(&gone);
+            moved = crate::launch::moved_disc_offer(&last);
             if moved.is_none() {
-                explorer.error = Some(format!(
-                    "The disc opened last is not at {}. Connect its drive, or open it where it is now.",
-                    gone.display()
-                ));
+                let looked = check_ui::GoneDisc::new(last);
+                explorer.error = Some(looked.banner().into());
+                gone = Some(looked);
             }
         }
         let path_text = open
@@ -699,6 +700,7 @@ impl App {
             map: None,
             actors: actors_ui::ActorsState::default(),
             media: media_ui::MediaState::default(),
+            gone,
             listed_disc: None,
             history: Default::default(),
             reveal: None,
@@ -4465,6 +4467,7 @@ impl eframe::App for App {
         self.poll_export(ctx);
         self.poll_randomize(ctx);
         self.poll_check(ctx);
+        self.poll_gone(ctx);
         // A sound that has played out stops reading as playing.
         self.player.poll();
         self.forget_old_disc();

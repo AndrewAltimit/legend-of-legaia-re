@@ -2885,6 +2885,7 @@ impl LauncherApp {
                     self.read_back_settings();
                     self.status = None;
                     self.offer_kept_game();
+                    self.check_unread_disc();
                     evl.set_control_flow(ControlFlow::Wait);
                     self.open_window(evl);
                     return;
