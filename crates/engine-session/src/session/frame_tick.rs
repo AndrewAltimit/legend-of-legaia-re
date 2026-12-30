@@ -109,10 +109,15 @@ impl<S: AudioSink> BootSession<S> {
     /// so the frame draws retail's sheets aged and drifted by its own step.
     /// The tick has already stepped the engine's own records; the snapshot
     /// replaces them, so the frame's quads are the installed pool's alone.
-    /// Same camera and guards as [`Self::step_field_fog`].
+    /// Same guards as [`Self::step_field_fog`]. `shot` is the scripted shot
+    /// the frame is drawn through (`None` under the follow camera), with the
+    /// capture's own seats on it: a frame saved while the screen shook stands
+    /// on the eye the recording's pass had, which the camera's globals do not
+    /// hold.
     pub fn seat_field_fog(
         &mut self,
         particles: &[legaia_engine_field::fog_particles::FogParticle],
+        shot: Option<legaia_engine_camera::psx_camera::FieldCameraView>,
         centre: [f32; 2],
     ) {
         let world = &mut self.host.world;
@@ -120,7 +125,6 @@ impl<S: AudioSink> BootSession<S> {
         if !legaia_engine_core::world::World::fog_mode(world.mode) || !world.fog.gate {
             return;
         }
-        let shot = fog_shot(world, &self.camera, centre);
         let frame = legaia_engine_world_views::camera_view::resolve_field_camera(
             world,
             &self.camera,

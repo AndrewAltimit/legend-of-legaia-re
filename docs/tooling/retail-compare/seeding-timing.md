@@ -239,7 +239,10 @@ which no seed reproduces. The image child installs the state's own live records 
 (`FogPool::install_snapshot`), and the frame's render step ages, moves and draws them
 as retail's did. The tick has already stepped the
 engine's own pool by then, so the frame's fog draw installs the records and runs that step again
-over them (`BootSession::seat_field_fog`). With the records installed, the overworld mist of
+over them (`BootSession::seat_field_fog`), through the shot the frame is drawn with. That shot has the
+capture's own seats on it: a frame saved while the screen shook stands on the eye the displayed
+pass recorded, which the camera's globals do not hold
+(`conc3_ceremony_mist_monsters_displayed`: `.9943`, and `.9175` with the sheets on the globals). With the records installed, the overworld mist of
 `field_walled_collision_pin` matches retail's frame to within the metric's noise, so the sheet
 renderer is right. The headless half keeps its own pool, because its spawns draw the stream that
 the battle half aligns on.

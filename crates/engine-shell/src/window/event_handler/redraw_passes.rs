@@ -1948,7 +1948,8 @@ impl PlayWindowApp {
             if let Some(dt) = sc.seat_fog_dt {
                 self.session.host.world.fog.last_dt = dt;
             }
-            self.session.seat_field_fog(&fog, centre);
+            let shot = self.frame_cutscene_view;
+            self.session.seat_field_fog(&fog, shot, centre);
         }
         let link_entries = self.field_frame_links_entries();
         let view = self.host_view();
