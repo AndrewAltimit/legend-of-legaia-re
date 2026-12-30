@@ -197,10 +197,13 @@ pub struct PrepareJob {
     phase: Phase,
 }
 
+/// Vertices and quads of the ground painted a step.
+const GROUND_A_STEP: usize = 8192;
+
 enum Phase {
     /// The base scene's field layer, and the mesh library begun.
     Library,
-    /// The ground the library paints.
+    /// The ground the library paints, a few rows a step.
     Ground(Box<(LibraryDone, LibraryJob)>),
     /// The library's meshes.
     Meshes(Box<(LibraryDone, LibraryJob)>),
@@ -271,9 +274,13 @@ impl PrepareJob {
                 (l, None) => Phase::Tiles(Box::new(l)),
             },
             Phase::Ground(mut l) => {
-                l.1.lay_ground(def)
+                let more = (l.1.lay_ground(def, GROUND_A_STEP))
                     .with_context(|| format!("map '{map_id}' meshes"))?;
-                Phase::Meshes(l)
+                if more {
+                    Phase::Ground(l)
+                } else {
+                    Phase::Meshes(l)
+                }
             }
             Phase::Meshes(l) => {
                 let (mut l, job) = *l;

@@ -631,7 +631,7 @@ fn the_surface_after_an_edit_is_the_whole_build() {
             };
             kept += usize::from(surface_memo_near(&key).is_some());
             let field = heightfield(&m, t, &grid).unwrap();
-            let whole = surface(&m, t, &grid, field, None).surface;
+            let whole = painted(&m, t, &grid, field);
             assert_eq!(
                 m.terrain_surface().unwrap().unwrap(),
                 whole,
@@ -640,6 +640,37 @@ fn the_surface_after_an_edit_is_the_whole_build() {
         }
     }
     assert!(kept > 100, "most builds had one before them: {kept}");
+}
+
+fn painted(def: &MapDef, t: &TerrainDef, grid: &TileGrid, field: Heightfield) -> TerrainSurface {
+    let mut progress = SurfaceProgress::default();
+    let built = surface(def, t, grid, field, None, &mut progress, usize::MAX);
+    built.expect("no bound on the points").surface
+}
+
+/// A ground painted a few rows a call is the one painted in one call.
+#[test]
+fn a_ground_painted_in_steps_is_the_whole_one() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/sample");
+    let pack = crate::ExpansionPack::from_dir(&root).expect("the sample loads");
+    let mut n = 0;
+    for def in pack.maps.values() {
+        let Some(t) = &def.terrain else { continue };
+        let grid = def.tile_grid().unwrap();
+        let field = def.terrain_heightfield().unwrap().unwrap();
+        let (mut progress, mut steps) = (SurfaceProgress::default(), 1);
+        let built = loop {
+            let f = field.clone();
+            match surface(def, t, &grid, f, None, &mut progress, 4096) {
+                Some(b) => break b.surface,
+                None => steps += 1,
+            }
+        };
+        assert!(steps > 1);
+        assert_eq!(built, painted(def, t, &grid, field));
+        n += 1;
+    }
+    assert!(n > 0);
 }
 
 /// Every ground of the sample pack is painted the same with and without
@@ -655,7 +686,7 @@ fn a_ground_of_one_material_is_painted_as_the_scored_one() {
         let build = |all: bool| {
             SCORE_ALL.set(all);
             let field = def.terrain_heightfield().unwrap().unwrap();
-            surface(def, t, &grid, field, None).surface
+            painted(def, t, &grid, field)
         };
         assert_eq!(build(false), build(true));
         n += 1;

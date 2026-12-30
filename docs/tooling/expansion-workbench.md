@@ -992,7 +992,9 @@ entry and the page's scene build.
 `isles_map_entry_cost` does the same for the Lantern Isles maps, with a hash of
 the arrays the page uploads. The pair search takes 0.12 s of a native entry on Thornwood
 (262 087 planes) and 0.02 to 0.04 s on the village, the beach and the grotto. The page
-runs it in steps between frames.
+runs it in steps between frames. The ground is painted and meshed in
+steps as well (`MapDef::terrain_surface_step`, `mesh_library_tiles`); the field image, which
+bakes the decorations, is one step.
 
 ## Sharing
 

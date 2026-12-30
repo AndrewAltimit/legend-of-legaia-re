@@ -998,8 +998,20 @@ impl MapDef {
     /// ([`SURFACE_MEMO`]) and handed back for an equal input. A caller that
     /// wants only the heights asks [`Self::terrain_field`].
     pub fn terrain_surface(&self) -> Result<Option<TerrainSurface>> {
+        self.terrain_surface_step(&mut SurfaceProgress::default(), usize::MAX)
+            .map(|s| s.flatten())
+    }
+
+    /// [`Self::terrain_surface`] over several calls, each painting about
+    /// `points` more of the vertices and quads into `progress`: `None` while
+    /// some are left. Progress made on another terrain is dropped.
+    pub fn terrain_surface_step(
+        &self,
+        progress: &mut SurfaceProgress,
+        points: usize,
+    ) -> Result<Option<Option<TerrainSurface>>> {
         let Some(t) = &self.terrain else {
-            return Ok(None);
+            return Ok(Some(None));
         };
         let key = SurfaceKey {
             terrain: t.clone(),
@@ -1008,14 +1020,21 @@ impl MapDef {
             ladder: self.floor_ladder(),
         };
         if let Some(s) = surface_memo_get(&key) {
-            return Ok(Some(s.surface.clone()));
+            return Ok(Some(Some(s.surface.clone())));
+        }
+        if progress.key.as_ref() != Some(&key) {
+            *progress = SurfaceProgress::default();
         }
         let grid = self.tile_grid()?;
         let field = (*memoed_heightfield(self, t, &grid)?).clone();
-        let built = surface(self, t, &grid, field, surface_memo_near(&key).as_deref());
+        let last = surface_memo_near(&key);
+        let Some(built) = surface(self, t, &grid, field, last.as_deref(), progress, points) else {
+            progress.key = Some(key);
+            return Ok(None);
+        };
         let s = built.surface.clone();
         surface_memo_put(key, std::sync::Arc::new(built));
-        Ok(Some(s))
+        Ok(Some(Some(s)))
     }
 
     /// The wall quarters the terrain adds to each tile (row-major, the
@@ -1127,6 +1146,18 @@ struct SurfaceKey {
     size: Option<[u16; 2]>,
     /// The floor heights with the ground motions' rungs in them.
     ladder: Option<[i16; FLOOR_TIERS]>,
+}
+
+/// How far [`MapDef::terrain_surface_step`] has come.
+#[derive(Default)]
+pub struct SurfaceProgress {
+    /// The terrain the rest was painted from.
+    key: Option<SurfaceKey>,
+    /// Whole rows of [`TerrainSurface::colors`].
+    colors: Vec<[u8; 3]>,
+    /// Whole rows of [`TerrainSurface::paint`].
+    paint: Vec<[Option<QuadPaint>; 2]>,
+    fine: std::collections::BTreeMap<usize, Vec<[Option<QuadPaint>; 2]>>,
 }
 
 /// How many built surfaces [`MapDef::terrain_surface`] and built fields
@@ -1883,14 +1914,17 @@ thread_local! {
 
 /// Build the surface. `last`, a surface of a terrain with these settings on a
 /// map of this size ([`surface_memo_near`]), gives back the vertices and quads
-/// nothing changed for.
+/// nothing changed for. Goes on from `progress` and stops after the row that
+/// makes `points` more, with `None` while rows are left.
 fn surface(
     def: &MapDef,
     t: &TerrainDef,
     grid: &TileGrid,
     field: Heightfield,
     last: Option<&BuiltSurface>,
-) -> BuiltSurface {
+    progress: &mut SurfaceProgress,
+    points: usize,
+) -> Option<BuiltSurface> {
     let (mats, per_tile) = tile_materials(t, def, grid);
     let reach_of = walkable_distance(grid, t.detail_reach);
     let kept = last
@@ -1922,8 +1956,14 @@ fn surface(
         t.sun[1].clamp(1.0, 90.0).to_radians(),
     );
     let sun = [az.sin() * el.cos(), el.sin(), az.cos() * el.cos()];
-    let mut colors = Vec::with_capacity(cols * rows);
-    for j in 0..rows {
+    let mut left = points;
+    let colors = &mut progress.colors;
+    colors.reserve_exact(cols * rows - colors.len());
+    for j in colors.len() / cols..rows {
+        if left == 0 {
+            return None;
+        }
+        left = left.saturating_sub(cols);
         for i in 0..cols {
             if let Some(k) = &kept
                 && k.same(
@@ -2030,10 +2070,15 @@ fn surface(
             rank(u, v).first().map(|&(m, _)| m)
         })
     };
-    let mut fine = std::collections::BTreeMap::new();
+    let fine = &mut progress.fine;
     let cliff_slope = t.cliff.as_ref().map(|c| c.slope);
-    let mut paint = Vec::with_capacity((cols - 1) * (rows - 1));
-    for j in 0..rows - 1 {
+    let paint = &mut progress.paint;
+    paint.reserve_exact((cols - 1) * (rows - 1) - paint.len());
+    for j in paint.len() / (cols - 1)..rows - 1 {
+        if left == 0 {
+            return None;
+        }
+        left = left.saturating_sub(cols);
         for i in 0..cols - 1 {
             if let Some(k) = &kept
                 && k.same(i, j, i..i + 2, j..j + 2)
@@ -2165,19 +2210,20 @@ fn surface(
         }
     }
     drop(kept);
-    BuiltSurface {
+    let done = std::mem::take(progress);
+    Some(BuiltSurface {
         surface: TerrainSurface {
             field,
             materials: mats,
-            colors,
-            paint,
+            colors: done.colors,
+            paint: done.paint,
             detail,
-            fine,
+            fine: done.fine,
             water: t.water.clone(),
         },
         per_tile,
         reach_of,
-    }
+    })
 }
 
 #[cfg(test)]

@@ -395,17 +395,18 @@ pub fn resolve_mesh_library(
     base_entry: Option<u32>,
 ) -> Result<MeshLibrary> {
     let mut job = LibraryJob::new(index, def, base)?;
-    job.lay_ground(def)?;
+    while job.lay_ground(def, usize::MAX)? {}
     job.finish(index, def, assets, base, base_entry)
 }
 
-/// [`resolve_mesh_library`] in three steps, for a host that draws between them:
+/// [`resolve_mesh_library`] in steps, for a host that draws between them:
 /// the base scene ([`Self::new`]), [`Self::lay_ground`], [`Self::finish`].
 pub struct LibraryJob {
     res: std::sync::Arc<SceneResources>,
     base_vram: psx_tim::Vram,
     alloc: VramAlloc,
     lib: MeshLibrary,
+    ground: legaia_expansion_format::terrain::SurfaceProgress,
 }
 
 impl LibraryJob {
@@ -449,28 +450,34 @@ impl LibraryJob {
             base_vram,
             alloc,
             lib,
+            ground: Default::default(),
         })
     }
 
     /// The ground resolved for drawing, and the palettes it blends through.
-    pub fn lay_ground(&mut self, def: &MapDef) -> Result<()> {
+    /// Paints about `points` more of its vertices and quads; `true` while some
+    /// are left.
+    pub fn lay_ground(&mut self, def: &MapDef, points: usize) -> Result<bool> {
         let Self {
             base_vram,
             alloc,
             lib,
+            ground,
             ..
         } = self;
         let terrain_def = lib.terrain.as_ref().map(|t| MapDef {
             terrain: Some(t.clone()),
             ..def.clone()
         });
-        if let Some(surface) = terrain_def
+        let Some(surface) = terrain_def
             .as_ref()
             .unwrap_or(def)
-            .terrain_surface()
+            .terrain_surface_step(ground, points)
             .context("the terrain")?
-            .map(std::sync::Arc::new)
-        {
+        else {
+            return Ok(true);
+        };
+        if let Some(surface) = surface.map(std::sync::Arc::new) {
             lib.terrain_surface = Some(surface.clone());
             // The blend palettes copy what the map's VRAM will hold: the base
             // scene's words under the copies made so far.
@@ -480,7 +487,7 @@ impl LibraryJob {
                 super::terrain::stp_palettes(&surface, &vram, alloc, &mut lib.vram_patches)
                     .context("the terrain's blend palettes")?;
         }
-        Ok(())
+        Ok(false)
     }
 
     /// The meshes the map names.
@@ -497,6 +504,7 @@ impl LibraryJob {
             base_vram,
             mut alloc,
             mut lib,
+            ground: _,
         } = self;
         // Group the carried-in meshes by source scene so each scene relocates
         // once.
