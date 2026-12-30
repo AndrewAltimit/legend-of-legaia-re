@@ -1041,6 +1041,9 @@ pub struct FieldFrameFeatures {
     pub sprite_sheets_ticked: u32,
     /// The screen-mask widget is up.
     pub mask_widget: bool,
+    /// The property-ramp pool's walk over its live slots
+    /// (`World::field_ramp_walk_cycles`).
+    pub ramp_walk_cycles: u32,
     /// The ambient emitter's loop ran in the frame's tick pass.
     pub emitter_up: bool,
     pub sprite_sheets_pathed: u32,
@@ -1198,6 +1201,13 @@ pub struct FieldFrameFeatures {
     /// The box register's frame style is `1`: the pager draws the rows and
     /// skips the frame's emitter (`beq a1,v0` at `0x801D9960`).
     pub box_unframed: bool,
+    /// A closed box's collapse ramp on the frame its fold draws
+    /// (`_DAT_801F274C`, `0x1000` the last), `0` on any other: the skin
+    /// links fewer side tiles as it folds.
+    pub box_fold_ramp: u32,
+    /// The pager's call returns on the rest behind a closed box
+    /// ([`PagerRest::resting`](legaia_engine_dialog::dialog_window::PagerRest::resting)).
+    pub pager_resting: bool,
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
@@ -1613,21 +1623,23 @@ impl World {
     /// A spawned record's slice reached the op at `code`: its dispatch goes
     /// into the price of the frame in flight.
     ///
-    /// The runner's loop and the dispatcher's own path cost about the same
-    /// whatever the op; the slice's `first` op is in the record actor's own
-    /// tick, priced as a script context's. An op
-    /// addressed to another actor (`0x80` up), the first one too, walks the
-    /// script-actor list from its head for the target's id (`FUN_8003C83C`,
-    /// `18` cycles an actor passed, [`Self::actors_ahead_of`]). `kor5`
-    /// `P2[5]`'s raise runs sixteen such ops on one frame, `16547` cycles
-    /// over the frame before it, `9952` of them in the walk, which carries
-    /// the frame past the `0x2D0` rung; `town01`'s attack record runs seven
-    /// at targets near the list's tail, `88` actors a walk.
+    /// The runner's loop is the same around every op and the dispatcher's
+    /// path goes by the opcode
+    /// ([`record_op_cycles`](super::field_frame_units::record_op_cycles));
+    /// the slice's `first` op is in the record actor's own tick, priced as a
+    /// script context's. An op addressed to another actor (`0x80` up), the
+    /// first one too, walks the script-actor list from its head for the
+    /// target's id (`FUN_8003C83C`, `18` cycles an actor passed,
+    /// [`Self::actors_ahead_of`]). `town01`'s attack record runs seven at
+    /// targets near the list's tail, `88` actors a walk. Op `0x23` samples
+    /// the floor under the actor it places (`0x801DEC60`), which on a stair
+    /// tile scans the elevation table: `uru` `P2[32]` places eight in one
+    /// frame, `1154..3651` cycles a sample.
     ///
     /// `channels` is the scene's channel set, which the runner holds out of
     /// the world while a slice runs.
     ///
-    // REF: FUN_801DE840, FUN_80039B7C, FUN_8003C83C
+    // REF: FUN_801DE840, FUN_80039B7C, FUN_8003C83C, FUN_80019278
     pub(in crate::world) fn note_record_op(
         &mut self,
         channels: &[legaia_engine_field::field_channels::FieldChannel],
@@ -1641,7 +1653,23 @@ impl World {
         let Some(&op) = code.first() else {
             return;
         };
-        let mut cycles = if first { 0 } else { u::RECORD_OP_CYCLES };
+        let mut cycles = if first {
+            0
+        } else {
+            u::RECORD_OP_LOOP_CYCLES + u::record_op_cycles(code)
+        };
+        if op == 0xA3
+            && let &[_, target, x, z, ..] = code
+            && let Some(c) = channels
+                .iter()
+                .find(|c| c.ctx.script_id == u16::from(target))
+            && c.ctx.flags & 0x2000_0000 == 0
+            && (c.ctx.flags & 0x0002_0200 != 0 || self.party.scene_save_allowed)
+        {
+            // `grid_to_world`'s seat, which the arm stores ahead of the call.
+            let seat = |b: u8| i16::from(b & 0x7F) * 128 + 64 + i16::from(b >> 7) * 64;
+            cycles += self.floor_sample_cycles(seat(x), seat(z), c.ctx.flags);
+        }
         if op & 0x80 != 0
             && let Some(&target) = code.get(1)
             && target < 0xF8
@@ -1809,6 +1837,67 @@ impl World {
         (labels.len() as u32, glyphs)
     }
 
+    /// Cycles the ramp pool's ticker `FUN_80036D80` spends on its live slots
+    /// this frame
+    /// ([`RampKind::walk_cycles`](legaia_engine_motion_vm::ambient_motion::RampKind::walk_cycles)).
+    /// Retail runs every script tween through the one pool `0x801C66A0`; the
+    /// port keeps each family's beside the state it moves. `taiku` `P2[13]`'s
+    /// `21` slots cost `2692` cycles, over an hblank.
+    ///
+    /// REF: FUN_80036D80, FUN_8003C5F0
+    fn field_ramp_walk_cycles(&self) -> u32 {
+        use legaia_engine_field::object_tint::ObjectRampSlot;
+        use legaia_engine_motion_vm::ambient_motion::RampKind;
+        let speed = self.clock.frame_step;
+        let last = |remaining: i32| remaining <= i32::from(speed);
+        let objects: u32 = self
+            .field_vm
+            .object_slot_ramps
+            .iter()
+            .map(|r| {
+                let kind = match r.slot {
+                    ObjectRampSlot::TintColour => RampKind::Rgb,
+                    _ => RampKind::U16,
+                };
+                kind.walk_cycles(last(r.remaining))
+            })
+            .sum();
+        let tints: u32 = self
+            .field_vm
+            .actor_tints
+            .values()
+            .map(|t| {
+                let lane = |r: Option<legaia_engine_field::object_tint::TintRamp>,
+                            kind: RampKind| {
+                    r.map_or(0, |r| kind.walk_cycles(last(r.remaining)))
+                };
+                lane(t.colour_ramp, RampKind::Rgb) + lane(t.blend_ramp, RampKind::U16)
+            })
+            .sum();
+        let streams: u32 = self
+            .npcs
+            .ambient
+            .values()
+            .map(|a| a.vm.ramps.walk_cycles(speed))
+            .sum();
+        let pools = [
+            &self.camera.offset_ramps,
+            &self.terrain.floor_ladder_ramps,
+            &self.npcs.heading_ramps,
+            &self.npcs.slot_ramps,
+            &self.npcs.face_ramps,
+            &self.locomotion.player_scale_ramps,
+            &self.locomotion.player_slot_ramps,
+        ];
+        objects
+            + tints
+            + streams
+            + pools.iter().map(|p| p.walk_cycles(speed)).sum::<u32>()
+            + self.npcs.looks.walk_cycles(speed)
+            + self.rumble.ramp_walk_cycles(speed)
+            + self.field_ripple.ramp_walk_cycles(speed)
+    }
+
     /// The dialogue box the pager draws this frame, for
     /// [`FieldFrameFeatures::box_drawn`]: the box both hosts draw (a title
     /// card's pager first, then the script panel, a card's held rows and the
@@ -1884,6 +1973,11 @@ impl World {
         if !reprice {
             self.field_cost_open_cyclers = self.field_cost_cycler_uploads();
             self.field_cost_open_xa_left = self.audio.field_xa_busy_frames;
+            self.field_cost_open_ramp_walk = if self.toggles.field_cost_counted_paths {
+                self.field_ramp_walk_cycles()
+            } else {
+                0
+            };
         }
         self.field_cost_repricing = reprice;
         let features = self.field_frame_features();
@@ -1897,6 +1991,7 @@ impl World {
             f.cycler_grey_texels,
             f.cycler_cycles,
         ) = self.field_cost_open_cyclers;
+        f.ramp_walk_cycles = self.field_cost_open_ramp_walk;
         self.field_cost_last_priced = Some(f);
         let x100 = self.field_price_x100(&f) + i64::from(self.field_cost_offset) * 100;
         self.field_cost_exact_x100 = x100;
@@ -3077,6 +3172,13 @@ impl World {
             box_typing: dialog_box.is_some_and(|b| b.2),
             box_mark: dialog_box.is_some_and(|b| b.3),
             box_unframed: dialog_box.is_some() && self.dialog.box_register.frame_skin().is_none(),
+            box_fold_ramp: dialog_box
+                .filter(|b| b.0 == 0 && self.field_cost_live_panel().is_none())
+                .and_then(|_| self.dialog.pager_rest.box_ramp())
+                .map_or(0, |r| r as u32),
+            pager_resting: self.toggles.field_cost_box
+                && dialog_box.is_none()
+                && self.dialog.pager_rest.resting(),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
             box_spaces: dialog_box.map_or(0, |b| b.5),
             box_walked: self.toggles.field_cost_counted_paths.then(|| {

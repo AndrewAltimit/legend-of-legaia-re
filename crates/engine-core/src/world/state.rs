@@ -148,6 +148,10 @@ pub struct World {
     /// (`World::reprice_field_frame_in_flight`): the stop watch's `Pause`
     /// falls that far into the frame, whichever vsync prices it.
     pub field_cost_open_xa_left: u16,
+    /// The ramp pool's walk as the field frame in flight opened, in cycles
+    /// (`World::field_ramp_walk_cycles`): a ramp its own scripts install
+    /// takes its first visit on the next frame.
+    pub field_cost_open_ramp_walk: u32,
     /// See [`Self::field_cost_open_xa_left`]; `Some` only inside a re-price.
     pub field_cost_xa_left_open: Option<u16>,
     /// The cycles of the one-off tick work owed to the frame in flight's
@@ -690,6 +694,7 @@ impl World {
             field_cost_open_cyclers: (0, 0, 0, 0, 0, None),
             field_cost_repricing: false,
             field_cost_open_xa_left: 0,
+            field_cost_open_ramp_walk: 0,
             field_cost_xa_left_open: None,
             field_cost_event_cycles: 0,
             field_table_built: 0,

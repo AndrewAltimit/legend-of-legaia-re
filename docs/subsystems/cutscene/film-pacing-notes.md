@@ -10,13 +10,13 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `491` of `194607` vsyncs, on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
+Over the set the camera is off on `442` of `194607` vsyncs, on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
 
 | Film | Camera off | Where it differs |
 |---|---|---|
-| `korb3` `P2[2]` | `290` | vsyncs `668..804`; [below](#korb3-on-its-own-anchor) |
-| `uru` `P2[32]` | `105` | vsync `1403`, `721` hblanks against retail's `719` |
-| `uru` `P2[30]` | `84` | [frames near a rung](#frames-that-decide-the-uru-films) |
+| `korb3` `P2[2]` | `216` | vsyncs `668..804`; [below](#korb3-on-its-own-anchor) |
+| `uru` `P2[32]` | `209` | vsync `1434`, `721` hblanks against retail's `720`; [below](#frames-that-decide-the-uru-films) |
+| `uru` `P2[30]` | `5` | [frames near a rung](#frames-that-decide-the-uru-films) |
 
 ### Price against retail's frames
 
@@ -103,6 +103,12 @@ On the model's own price, run on retail's frames, these are the frames of the th
 | `P2[30]` | vsync `543` | `514` | `506` |
 | `P2[32]` | vsyncs `756` and `758` | `507` | `511` and `513` |
 | `P2[34]` | vsync `459` | `510`, one vblank | `528`, two |
+
+`P2[32]` cuts its scene at vsync `1377` and closes its box over the eight frames behind it, and from there to vsync `1499` its frames stand between `717` and `728` hblanks, on both sides of the `720` where the ring stores the clamp and the `721` where the step grows.
+
+Two terms decided that stretch while they were priced by a mean. The cut runs `14` record ops, two of them the actor placement `0x23`, which samples the floor and costs up to `3,651` cycles more than a flag or a jump. The folding box was priced with its rows. Both are now [counted](../engine/derived-frame-cost.md#record-ops-a-folding-box-and-the-ramp-pool).
+
+What is left is the frame at vsync `1434`: retail's own code run from the state before it reads `720` (`retail-exec frame-cost --recompiler-clock --interrupts --pad-exchange --gpu-dma`), the port `721` by less than a tenth of a hblank, and its longer step holds the camera a vsync apart for `209` vsyncs.
 
 The `P2[34]` frame at vsync `716`, which prices `513` against the film's `528`, shows a difference between two emulator cores. The film was recorded on PCSX-Redux's recompiler, which charges the heavier frames `8..14` hblanks more than the interpreter does. The port stays within `5` hblanks of the interpreter through the beat. The interpreter figures come from `retail-exec frame-cost --interrupts` on the film's own states (`captures/film-retail/_w81-s3/uru_p2_34_states`). Costs of the beat's frames from vsync `701`:
 

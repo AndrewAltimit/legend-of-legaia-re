@@ -504,7 +504,7 @@ impl World {
     /// `+0x10` word is `flags`, counted by its path: the near-bucket
     /// rewrite, then a stair tile's record scan and mean, a flat tile's
     /// early out or the four-corner blend.
-    fn floor_sample_cycles(&self, x: i16, z: i16, flags: u32) -> u32 {
+    pub(super) fn floor_sample_cycles(&self, x: i16, z: i16, flags: u32) -> u32 {
         let (tx, tz) = ((i32::from(x) >> 6) / 2, (i32::from(z) >> 6) / 2);
         let cell = self
             .terrain

@@ -1329,11 +1329,45 @@ const BOX_TYPING_CYCLES: i64 = 300;
 const BOX_TYPING_BYTE_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
 
+/// A side tile of the box's border, one a side for each started `16` lines of
+/// the centre rect, and the two quads of its fill, which a rect folded to no
+/// height drops: the skin emitter `FUN_8002C69C` costs `6197` cycles on the
+/// recompiler's clock at three rows (`42` lines), `5825` folded to `21`,
+/// `5453` at `5` and `4570` at none (`retail-exec frame-cost --calls --funcs
+/// 8002C69C,801D84D0` over the fold behind `uru` `P2[32]`'s box at vsync
+/// `1377`).
+const BOX_SIDE_TILE_CYCLES: i64 = 186;
+const BOX_FILL_CYCLES: i64 = 511;
+/// The pager around a folding box's emitter, over its idle call.
+const BOX_FOLD_PAGER_CYCLES: i64 = -38;
+/// What the pager's call on the rest behind a box spares of its idle call:
+/// it returns ahead of its dispatch (`457` cycles against `937`).
+const PAGER_REST_SAVED_CYCLES: i64 = 480;
+
+/// What a closed box's fold adds to the pager's tick at collapse `ramp`: the
+/// skin alone, on a centre rect three rows tall less the ramp's share.
+fn box_fold_cycles(ramp: i64) -> i64 {
+    use legaia_engine_dialog::dialog_window::WINDOW_ROWS;
+    let full = WINDOW_ROWS as i64 * 0xF - 3;
+    let height = (full * (0x1000 - ramp)) >> 12;
+    let tiles = |h: i64| h.div_euclid(16) + i64::from(h % 16 != 0);
+    BOX_SKIN_CYCLES + BOX_FOLD_PAGER_CYCLES
+        - 2 * (tiles(full) - tiles(height)) * BOX_SIDE_TILE_CYCLES
+        - if height == 0 { BOX_FILL_CYCLES } else { 0 }
+}
+
 /// What the dialogue box adds to the pager's tick.
 fn box_cycles(f: &FieldFrameFeatures) -> i64 {
     let n = i64::from;
     if f.box_drawn == 0 {
-        return 0;
+        return if f.pager_resting {
+            -PAGER_REST_SAVED_CYCLES
+        } else {
+            0
+        };
+    }
+    if f.box_fold_ramp > 0 && !f.box_unframed {
+        return box_fold_cycles(n(f.box_fold_ramp));
     }
     let first = f.box_typing && f.box_glyphs <= 1;
     let (glyphs, hidden) = if first {
@@ -1630,7 +1664,12 @@ fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
             })
         + if f.emitter_up { 180 } else { 0 }
         + 31
-        + if f.box_drawn > 0 { 336 } else { 34 }
+        + match (f.box_drawn, f.box_fold_ramp) {
+            (0, _) => 34,
+            (_, 0) => 336,
+            // The emitter's `51` beside the idle call's.
+            _ => 34 + 51,
+        }
         + n(f.parts) * 5
         + n(f.cycler_parts) * 90
         + n(f.part_image_moves) * 75
@@ -2165,11 +2204,116 @@ pub const FLOOR_SCAN_MISS_CYCLES: u32 = 17;
 pub const FLOOR_SCAN_COLUMN_CYCLES: u32 = 26;
 pub const FLOOR_SCAN_HIT_CYCLES: u32 = 22;
 
-/// One more field-VM op in a record's slice: the runner's loop
-/// (`FUN_80039B7C`, `214` cycles) and the dispatcher's path less its actor
-/// find (`FUN_801DE840`, `170..413`, mean `245`), on `kor5` `P2[5]`'s
-/// sixteen-op raise.
-pub const RECORD_OP_CYCLES: u32 = 214 + 245;
+/// The runner's own loop around one more op of a slice (`FUN_80039B7C`,
+/// `0x80039C84..0x80039D64` and back): the gap between one dispatcher call's
+/// return and the next one's entry on the recompiler clock.
+pub const RECORD_OP_LOOP_CYCLES: u32 = 43;
+/// Op `0x23`'s arm (`0x801DEBBC..0x801DECE4`) less the floor sample it takes
+/// for an actor: the seat, the tile bytes and the relink `FUN_801D81E0`.
+pub const PLACE_ACTOR_OP_CYCLES: u32 = 571;
+
+/// One call of the field VM's dispatcher `FUN_801DE840` on the op at `code`,
+/// less its actor find and less what an arm hands to a routine priced on its
+/// own (op `0x23`'s floor sample, op `0x35`'s replay, a re-centre).
+///
+/// Read call by call off film and save states with `retail-exec frame-cost
+/// --recompiler-clock --calls --funcs 801DE840,8003C83C`, over `4,500` ops of
+/// town, dungeon and cutscene scripts. The cost follows the opcode: the flag
+/// families, the jumps, the waits and the tests each read one value whatever
+/// the scene. Where an arm has several paths the entry is the common one
+/// (`0x22` reads `393..702`, `4C 51` `813..1141`, `4C 70` `230..1468`).
+/// An op not sampled takes `245`, the mean of a plain arm.
+///
+/// REF: FUN_801DE840
+pub fn record_op_cycles(code: &[u8]) -> u32 {
+    let Some(&op) = code.first() else {
+        return 0;
+    };
+    let operand = |i: usize| {
+        code.get(1 + usize::from(op & 0x80 != 0) + i)
+            .copied()
+            .unwrap_or(0)
+    };
+    match op & 0x7F {
+        0x21 => 123,
+        0x22 => 410,
+        0x23 => PLACE_ACTOR_OP_CYCLES,
+        0x26 => 135,
+        0x2B..=0x2D => 188,
+        0x2E | 0x2F => 141,
+        0x31 | 0x32 | 0x38 => 200,
+        0x33 => 154,
+        // The spawn by the operand's class.
+        0x34 => match operand(0) >> 4 {
+            0 => 2069,
+            1 => 2363,
+            3 => 6148,
+            _ => 245,
+        },
+        0x35 => 190,
+        0x36 => 240,
+        0x40 => 128,
+        0x42 => 145,
+        0x43 if operand(0) == 0x0A => 2348,
+        0x43 if operand(0) == 0x17 => 11_470,
+        0x44 => 2821,
+        // A camera snap or a glide of the masked fields; a mask with the
+        // `0x80` bit writes one pair more on the snap's path.
+        0x45 => match (
+            u16::from_le_bytes([operand(2), operand(3)]),
+            operand(1) & 0x80,
+        ) {
+            (0, 0) => 1291,
+            (0, _) => 1732,
+            (_, 0) => 2370,
+            (_, _) => 2483,
+        },
+        0x46 => 172,
+        0x47 => 215,
+        0x49 => 131,
+        0x4A => 159,
+        0x4B => 448,
+        0x4C => match operand(0) {
+            0x13 => 237,
+            0x14 => 1612,
+            0x20 => 161,
+            0x25 | 0x26 => 174,
+            0x30 | 0x31 => 180,
+            0x38 => 2081,
+            0x40 | 0x49 => 271,
+            0x42 => 287,
+            0x45 => 526,
+            0x48 => 388,
+            0x50 => 599,
+            0x51 => 1029,
+            0x53 => 265,
+            0x60 => 1606,
+            0x61 => 967,
+            0x70 => 330,
+            0x71 => 253,
+            0x72 => 245,
+            0x73 => 520,
+            // A light write of no colour returns early.
+            0x81 if code.get(3..6).is_some_and(|c| c == [0, 0, 0]) => 299,
+            0x81 => 593,
+            0x83 => 438,
+            0x85 => 268,
+            0xC0 => 501,
+            0xC2 => 228,
+            0xC6 => 235,
+            0xCB => 219,
+            0xCD => 418,
+            0xCF => 206,
+            _ => 245,
+        },
+        0x4D => 237,
+        0x4E => 252,
+        0x50..=0x5F => 161,
+        0x60..=0x6F => 167,
+        0x70..=0x7F => 172,
+        _ => 245,
+    }
+}
 /// The actor find `FUN_8003C83C`: its fixed path and an actor it passes.
 pub const ACTOR_FIND_CYCLES: u32 = 37;
 pub const ACTOR_FIND_STEP_CYCLES: u32 = 18;
@@ -2252,7 +2396,7 @@ pub(super) fn part_halting_tick_cycles(sprite: bool, ops: u16) -> u32 {
 /// while the record is parked on its text (`retail-exec actor-ticks` over
 /// `1200` film states' frames: every one of the `156` at `259` with a box up,
 /// the box-less ones at `508` and a multiple of an op more). The ops past the
-/// first are [`RECORD_OP_CYCLES`]'s.
+/// first are [`record_op_cycles`]'s.
 const RECORD_CONTEXT_CYCLES: i64 = 508;
 const RECORD_CONTEXT_TEXT_CYCLES: i64 = 259;
 
@@ -2918,7 +3062,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     // The frame's mid-scene camera re-centres, whose sweep the field VM runs
     // inside the tick pass.
     let tick = tick + k(n(f.event_cycles), fc::EVENT);
-    let tick = tick + k(n(f.floor_scan_cycles), 1000);
+    let tick = tick + k(n(f.floor_scan_cycles) + n(f.ramp_walk_cycles), 1000);
     let tick = tick
         + if f.mask_widget && f.counted_paths {
             k(TICK_MASK_WIDGET_CYCLES, 1000)
@@ -3089,6 +3233,41 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A record op is charged by its opcode, past an extended op's target
+    /// byte, and never by one figure for all.
+    #[test]
+    fn a_record_op_costs_what_its_arm_does() {
+        assert_eq!(record_op_cycles(&[]), 0);
+        assert_eq!(record_op_cycles(&[0x26, 0, 0]), 135);
+        assert_eq!(record_op_cycles(&[0x23, 1, 2, 3, 4]), PLACE_ACTOR_OP_CYCLES);
+        assert_eq!(
+            record_op_cycles(&[0x4C, 0x51, 0]),
+            record_op_cycles(&[0xCC, 0xF8, 0x51, 0])
+        );
+        assert_eq!(record_op_cycles(&[0x4C, 0x81, 0, 0, 0, 0]), 299);
+        assert_eq!(record_op_cycles(&[0x4C, 0x81, 0, 8, 8, 8]), 593);
+    }
+
+    /// A folding box costs the skin emitter's walk of the rect left: a tile a
+    /// side less as each `16` lines go, and no fill at no height. The totals
+    /// are `FUN_8002C69C`'s over `uru` `P2[32]`'s fold.
+    #[test]
+    fn a_folding_box_costs_the_rect_it_has_left() {
+        let open = box_fold_cycles(1);
+        assert_eq!(open - box_fold_cycles(0x800), 6197 - 5825);
+        assert_eq!(open - box_fold_cycles(0xE00), 6197 - 5453);
+        assert_eq!(open - box_fold_cycles(0x1000), 6197 - 4570);
+        let f = |fold: u16, rest| FieldFrameFeatures {
+            box_drawn: u32::from(fold > 0),
+            box_fold_ramp: fold.into(),
+            pager_resting: rest,
+            ..Default::default()
+        };
+        assert_eq!(box_cycles(&f(0x800, false)), box_fold_cycles(0x800));
+        assert_eq!(box_cycles(&f(0, true)), -PAGER_REST_SAVED_CYCLES);
+        assert_eq!(box_cycles(&f(0, false)), 0);
+    }
 
     /// The fade lengths the cutscene films' retail sides read off the
     /// libsnd play flags (`0x21` from the arm to the floor): `korb3` `P2[2]`'s

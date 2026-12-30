@@ -135,8 +135,27 @@ Against the interpreter's own ticks on `63` talk states, the actor count is reta
 passes' cycles are `.9` of a hblank off at the mean, `.2` over at the median. Grade `disassembly`
 for the arms, `capture` (runner) for the cycles.
 
-The dialogue box is priced while it folds shut too: its rows without the page mark on the press's
-own frame, its skin and the pager after that.
+### Record ops, a folding box and the ramp pool
+
+A record's ops past the slice's first are priced by opcode (`record_op_cycles`). One dispatcher call
+costs `123` to `410` cycles on most arms, `1,029` on a widget's (`4C 51`), about `2,400` on a camera
+glide and `11,470` on `43 17`, with `43` more for the runner's loop. Op `0x23` (place an actor) also
+samples the floor through `FUN_80019278`, a `571`-cycle arm around a sample of up to some `3,000`. The
+table is read call by call off `4,500` ops of recorded states
+(`retail-exec frame-cost --recompiler-clock --calls --funcs 801DE840,8003C83C`).
+
+A dialogue box is priced while it folds shut: its rows without the page mark on the press's own frame,
+then the skin emitter `FUN_8002C69C` alone on the rect that is left. The emitter draws a border tile on
+each side for every started `16` lines (`186` cycles each) and drops its two fill quads (`511`) once the
+rect has no height. While the pager rests behind a closed box its tick returns ahead of its dispatch,
+`480` cycles under its idle call.
+
+The ramp pool's ticker `FUN_80036D80` walks every live tween of the scene. An empty walk is `56`
+cycles; a live slot adds `116` for a halfword, `123` for a byte, `130` for a word and `206` for a
+colour, and less on the visit that retires it (`RampKind::walk_cycles`). The port keeps the tweens in
+one pool a family and sums them. `taiku` `P2[13]` holds `21` slots at once, over an hblank.
+
+Grade `disassembly` for the arms, `capture` (runner) for the cycles.
 
 ## The first frame behind another mode
 
