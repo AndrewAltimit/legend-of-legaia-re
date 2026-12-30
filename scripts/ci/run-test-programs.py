@@ -170,6 +170,16 @@ def run_all(programs: list[Program], jobs: int, held: "callable") -> None:
     """Run every program, `jobs` test threads at a time. `held()` is what cargo's
     own doc tests use of them at the moment."""
     waiting, running = list(programs), {}
+    try:
+        _run_all(waiting, running, jobs, held)
+    finally:
+        for _, child, _ in running.values():
+            child.kill()
+    for p in programs:
+        judge(p)
+
+
+def _run_all(waiting: list[Program], running: dict, jobs: int, held: "callable") -> None:
     while waiting or running:
         free = jobs - held() - sum(p.threads for p, _, _ in running.values())
         # In order, never past one that waits: the shorter ones would keep the
@@ -191,8 +201,6 @@ def run_all(programs: list[Program], jobs: int, held: "callable") -> None:
                 done = True
         if running and not done:
             time.sleep(0.05)
-    for p in programs:
-        judge(p)
 
 
 def merge(cargo_log: str, programs: list[Program]) -> tuple[str, list[str]]:
@@ -351,6 +359,8 @@ def main() -> int:
     a = ap.parse_args(argv[:cut])
     if a.self_test:
         return self_test()
+    # A stopped run takes its programs with it, and the notes, which hold an environment.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     if not a.log or a.jobs < 1 or a.threads < 1:
         ap.error("--log is required, and --jobs and --threads are at least 1")
     return run(a, argv[cut + 1 :])
