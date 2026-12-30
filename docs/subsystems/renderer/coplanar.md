@@ -128,14 +128,15 @@ one ring tile twice, as terrain cells `241` and `245` (retail links both
 at `1 / 4096` of view depth cell `245`'s copy, a tenth of a unit nearer at a
 depth of `426`, painted over the lifted one.
 
-The candidate pairs come from buckets of quantized plane (normal and
-distance). A bucket can hold thousands of planes - every ground cell of a
-large expansion-pack map lies on one plane - so within a bucket whose
-members share an in-plane axis the pairs are swept along it, and a pair
-further apart on that axis than the lifts' slide reach is never formed: it
-could be neither a conflict nor an abutment. The pairs kept are walked in
-the order of the full walk, so the offsets are the same (the
-`pruned_walk_matches_the_full_walk` test pins it).
+Two planes are candidates when they share a bucket of quantized plane (normal and
+distance), and the order in which the buckets are met decides the offsets. The buckets
+are not built: a decorated map has millions of them, nearly all with one plane.
+`coplanar_draws::PairSearch` finds the same pairs by where the planes lie. It bins them by
+coarse normal and by the 256-unit squares each covers in its own plane, compares the planes of a
+bin, and computes for every pair the first bucket the two share. Sorting the pairs by that
+bucket gives the order of the bucket walk, so the offsets are the same (the
+`binned_walk_matches_the_bucket_walk_*` tests pin it, one of them on every field scene of
+the disc).
 
 Five properties of the kernel each prevent a z-fight that appears only from some view
 angles:

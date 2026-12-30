@@ -72,6 +72,13 @@ scripts/ci/frame-bench.py --exe new --base-exe old --repeat 5   # the two builds
   </div>
   <p><code>LEGAIA_DIAG_GPU_TIME=1</code> on a <code>play-window</code> run by hand adds the graphics card's side: the mean time of each render pass. At 1920x1080 ambient occlusion is the largest single cost of a field frame in the default picture, from a third to two thirds of it by card and scene, and the lamp shadows are a few percent. In Rim Elm under the Mist the frame pass itself costs from one and a half times to twice what it does by day. Drawing 720 lines instead of 1080 takes the whole frame to about a third. <code>LEGAIA_DIAG_FRAME_SIZE=3840x2160</code> draws the frame at that size in a window of any size, so a 4K frame can be timed on a smaller display.</p>
   <p>The stages are the <a href="../subsystems/renderer-port.html#profiler">frame profiler&rsquo;s</a>. The worst frame&rsquo;s own stage breakdown goes to stderr beside each row, which shows the cause of a slow frame. <code>LEGAIA_PROFILE_ALLOC_SITES=1</code> on a <code>bench-alloc</code> binary samples allocation call stacks and prints the heaviest at the end, as <code>[alloc-site]</code> lines.</p>
+  <p>A single long frame can come from outside the engine. Three causes give frames of 40 to 300 ms on a busy machine, and each is seen in what the window's thread waits for (<code>/proc/&lt;pid&gt;/task/&lt;pid&gt;/wchan</code> and <code>schedstat</code>, sampled beside a <code>LEGAIA_DIAG_STALL_TRACE</code> run):</p>
+  <ul class="bullets">
+    <li><code>os_acquire_rwlock_*</code>: the NVIDIA kernel module's lock, taken by every program that opens or closes the graphics card. The time is in the <code>present</code> stage.</li>
+    <li>a poll, with little CPU time: the card is drawing for another program. The time is in <code>present</code> as well.</li>
+    <li>a runnable thread with a large run delay: no free CPU core.</li>
+  </ul>
+  <p>Compare two builds with other GPU programs stopped, or read the median and not the worst frame.</p>
   <h3 id="entry">Scene entry</h3>
   <div class="cli"><code>scripts/ci/frame-bench.py --entry --base-exe old --repeat 7   # paired against another build
 scripts/ci/frame-bench.py --entry --entry-scenes town01,koin1</code></div>

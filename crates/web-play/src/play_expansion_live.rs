@@ -1284,6 +1284,7 @@ mod tests {
         m.edges.clear();
         m.decals.clear();
         m.emitters.clear();
+        m.ceiling = None;
         m.scatter.truncate(1);
         let decorated = !m.scatter.is_empty();
         if let Some(b) = m.scatter.first_mut() {
