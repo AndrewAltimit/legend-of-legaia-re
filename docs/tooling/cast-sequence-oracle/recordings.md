@@ -73,7 +73,6 @@ the recorder on:
 | `LEGAIA_DIAG_CAST_SEQ` | the recording directory |
 | `LEGAIA_DIAG_CAST_SEQ_SEAT` | only a cast by this seat (retail numbering) starts the recording |
 | `LEGAIA_DIAG_CAST_SEQ_EVERY` / `_TAIL` / `_MAX` | frame cadence in ticks (`1`; `0` writes the rows and draws nothing), ticks past the Done band before exit (`60`), frame cap (`2000`; the driver passes `4000`, past the retail side's span) |
-| `LEGAIA_DIAG_CAST_SEQ_SETTLED` | `1` draws each frame until two readbacks agree. By default a frame is drawn once, and drawn again only if a texel came back transparent |
 | `LEGAIA_DIAG_PIPELINE_THREADS` | `0`: the child builds a pipeline when it first draws with it, and does not warm up the ones it never uses |
 
 The engine child starts from a replay of the state, so several values have to be copied from

@@ -708,7 +708,7 @@ impl PlayWindowApp {
         self.record_audio_wav();
         #[cfg(feature = "oracles")]
         self.record_film_frame(r, &|| target(scene));
-        let kept = self.capture_cast_sequence_frame(r, &|| target(scene));
+        self.capture_cast_sequence_frame(r, &|| target(scene));
         #[cfg(feature = "oracles")]
         self.record_cast_voices();
         self.record_sfx_log();
@@ -803,7 +803,7 @@ impl PlayWindowApp {
         if capture_child_skips_present() {
             if cast_seq_rows_only() || !self.session.host.world.battle_frame_ring_keep() {
                 r.flush_frame_uploads();
-            } else if !kept && let Err(e) = r.draw_kept_frame(target(scene)) {
+            } else if let Err(e) = r.draw_kept_frame(target(scene)) {
                 log::error!("kept frame: {e:#}");
             }
             return;
@@ -828,14 +828,6 @@ fn capture_child_skips_present() -> bool {
 fn cast_seq_rows_only() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("LEGAIA_DIAG_CAST_SEQ_EVERY").as_deref() == Ok("0"))
-}
-
-/// `LEGAIA_DIAG_CAST_SEQ_SETTLED=1`: draw each filmed frame until two
-/// readbacks agree (`Renderer::capture_rgba_settled`), not once.
-#[cfg(feature = "oracles")]
-fn cast_seq_settled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LEGAIA_DIAG_CAST_SEQ_SETTLED").is_some())
 }
 
 /// The `LEGAIA_DIAG_CAST_SEQ` recorder's run state
@@ -1706,14 +1698,11 @@ impl PlayWindowApp {
             .collect()
     }
 
-    /// Films one tick (`LEGAIA_DIAG_CAST_SEQ`). Returns whether it drew the
-    /// frame into the renderer's ring, which leaves [`Self::present_frame`]
-    /// nothing to draw.
     fn capture_cast_sequence_frame<'a>(
         &self,
         r: &legaia_engine_render::Renderer,
         target: &dyn Fn() -> RenderTarget<'a>,
-    ) -> bool {
+    ) {
         static REC: std::sync::OnceLock<Option<std::sync::Mutex<CastSeqRecorder>>> =
             std::sync::OnceLock::new();
         let Some(rec) = REC.get_or_init(|| {
@@ -1781,10 +1770,10 @@ impl PlayWindowApp {
                 end_csv: None,
             }))
         }) else {
-            return false;
+            return;
         };
         let Ok(mut rec) = rec.lock() else {
-            return false;
+            return;
         };
         // The cues the director was handed since the last tick: the due
         // halves (`SfxDue` off the delay scheduler, `RingDue` off the retail
@@ -1825,7 +1814,7 @@ impl PlayWindowApp {
         // An end film runs on past the battle, once it has its Done band.
         let past_battle = w.mode != SceneMode::Battle;
         if past_battle && !(rec.end_film.is_some() && rec.done.is_some()) {
-            return false;
+            return;
         }
         let st = w.battle_ctx.action_state;
         // The engine packs the party ahead of the monsters; retail seats the
@@ -1864,7 +1853,7 @@ impl PlayWindowApp {
                             a.battle.strike_index,
                         );
                     }
-                    return false;
+                    return;
                 }
                 eprintln!("cast sequence: the capture's gate at tick {tick} (seat {acting})");
                 rec.start = Some(tick);
@@ -1877,7 +1866,7 @@ impl PlayWindowApp {
                 // taps Run again. The roll's two `rand()` draws are the
                 // stream's, which the replay does not carry to retail's.
                 if st != 0x65 || w.battle_ctx.absorbed_seru == 0 {
-                    return false;
+                    return;
                 }
                 eprintln!("cast sequence: granted flee at tick {tick}");
                 rec.start = Some(tick);
@@ -1890,7 +1879,7 @@ impl PlayWindowApp {
                 CAST_SEQ_STARTED.store(true, std::sync::atomic::Ordering::Relaxed);
                 tick
             }
-            None => return false,
+            None => return,
         };
         // `0x65`: the Spikefish flute's flee leaves the band for the run band.
         if rec.done.is_none() && matches!(st, 0x50 | 0x51 | 0x5A | 0x65) {
@@ -2034,26 +2023,12 @@ impl PlayWindowApp {
         // without it the recorder writes `meta.csv` / `cam.csv` only.
         #[cfg_attr(not(feature = "oracles"), allow(unused_mut))]
         let mut shot = String::new();
-        #[cfg_attr(not(feature = "oracles"), allow(unused_mut))]
-        let mut kept = false;
         #[cfg(not(feature = "oracles"))]
         let _ = (r, target);
         #[cfg(feature = "oracles")]
         if (tick - start).is_multiple_of(rec.every) && rec.shots < rec.max {
             diag_stage_effects(r, target, tick);
-            // A frame the coming ones build on is drawn into the kept target
-            // and read from there: once, and not presented.
-            let on_kept = (capture_child_skips_present()
-                && !cast_seq_settled()
-                && self.session.host.world.battle_frame_ring_keep())
-            .then(|| r.capture_kept_frame(target))
-            .flatten();
-            kept = on_kept.is_some();
-            let capture = match on_kept {
-                Some(img) => img,
-                None if cast_seq_settled() => r.capture_rgba_settled(target),
-                None => r.capture_rgba_opaque(target),
-            };
+            let capture = r.capture_rgba_settled(target);
             match capture.and_then(|img| {
                 legaia_parity::retail_compare_image::Frame::from_engine_capture(
                     &img.rgba,
@@ -3109,11 +3084,10 @@ impl PlayWindowApp {
             );
             #[cfg(feature = "oracles")]
             if crate::window::film_host::end_after_hook() {
-                return kept;
+                return;
             }
             crate::window::exit_process(0);
         }
-        kept
     }
 
     /// A lagged battle drive's gate ([`ScreenshotConfig::display_lag`]):
