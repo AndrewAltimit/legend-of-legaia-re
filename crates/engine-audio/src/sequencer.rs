@@ -261,9 +261,9 @@ pub fn vsync_hz() -> u32 {
 /// event from a dear one is how many records match.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VoiceWalks {
-    /// Busy voices the allocation scan `FUN_80066B00` passed ahead of the
-    /// ones it returned.
-    pub scanned: u32,
+    /// The cycles the allocation scan `FUN_80066B00` spent on the busy voices
+    /// ahead of the ones it returned.
+    pub scan_cycles: u32,
     /// Voices the volume and pan changes re-mixed (`FUN_8006861C`).
     pub remixed: u32,
     /// Voices the note-offs released (`FUN_80067480`, one call each).

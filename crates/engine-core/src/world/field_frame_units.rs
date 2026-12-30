@@ -1786,8 +1786,9 @@ pub struct ScoreEvents {
     /// Voice records a start or replay of the score re-levelled ahead of
     /// this calc ([`SCORE_REATTACH_FLUSH_CYCLES`]).
     pub reattached: u32,
-    /// Busy voices the note-ons' allocation scans passed.
-    pub scanned: u32,
+    /// The cycles the note-ons' allocation scans spent on busy voices
+    /// (`Sequencer::vsync_walks`).
+    pub scan_cycles: u32,
     /// Voices the volume and pan changes re-mixed.
     pub remixed: u32,
     /// Voices the note-offs released.
@@ -1802,8 +1803,8 @@ pub struct ScoreEvents {
 /// - `NOTE`: a one-tone note-on outside its voice scan (`2544`) and the scan
 ///   `FUN_80066B00` returning the first voice (`994`).
 /// - `LAYER`: a further tone (`2084`) and its scan.
-/// - `SCANNED`: each busy voice a scan passes (`62..124`, by which of its
-///   comparisons the record takes).
+/// - The busy voices a scan passes are counted by path as it runs
+///   ([`ScoreEvents::scan_cycles`]).
 /// - `FLUSH`: a keyed voice in the next calc's flush `FUN_80065BAC`.
 /// - `MIX`, `REMIXED`: a volume or pan change that matches no record, and
 ///   each record it re-mixes in `FUN_8006861C`.
@@ -1814,7 +1815,6 @@ pub struct ScoreEvents {
 mod recompiler_score {
     pub const NOTE: i64 = 2_544 + 994 + 11;
     pub const LAYER: i64 = 2_084 + 994;
-    pub const SCANNED: i64 = 96;
     pub const FLUSH: i64 = 995;
     pub const MIX: i64 = 1_950 + 11;
     pub const REMIXED: i64 = 450;
@@ -1853,7 +1853,7 @@ pub fn score_event_cycles_on(ev: ScoreEvents, clock: CostClock) -> u32 {
         + n(ev.programs) * r::PROGRAM
         + n(ev.controls) * r::CONTROL
         + n(ev.extra_layers) * r::LAYER
-        + n(ev.scanned) * r::SCANNED
+        + n(ev.scan_cycles)
         + n(ev.reattached) * SCORE_REATTACH_FLUSH_CYCLES)
         .clamp(0, i64::from(u32::MAX)) as u32
 }

@@ -1356,3 +1356,40 @@ fn an_open_on_a_closed_slot_rebuilds_the_old_release() {
     assert!(cut.voice_note[voice].is_none());
     assert!(!cut.master_vol_dirty, "nothing adopted, no walk");
 }
+
+/// A released voice keeps its record until something else is keyed on it, so
+/// a second note-off of the key walks it again (`FUN_80067480` each time),
+/// though there is nothing left to key off.
+#[test]
+fn a_released_voice_is_found_by_the_next_note_off() {
+    let mut seq = Sequencer::new(synthetic_seq(), empty_bank());
+    let mut spu = Spu::new();
+    let ram = spu.ram.clone();
+    spu.voices[0].key_on(&ram);
+    occupy(&mut seq, 0);
+    seq.active.last_mut().unwrap().key_on_stamp = 1;
+    seq.voice_note[0] = record(0, 60, 1);
+    assert_eq!(seq.note_off(&mut spu, 0, 60), 1);
+    assert_eq!(seq.vsync_walks.released, 1);
+    assert_eq!(seq.note_off(&mut spu, 0, 60), 0);
+    assert_eq!(seq.vsync_walks.released, 2);
+}
+
+/// The allocation scan's cycles by the path each busy voice takes, as
+/// `retail-exec frame-cost --recompiler-clock --marks 80066B4C,80066C50`
+/// reads them on an `uru` state: a held voice below the threshold `92`, one
+/// above it `62`, an equal louder one `83`.
+#[test]
+fn the_allocation_scan_is_priced_by_path() {
+    use super::voices::scan_voices;
+    let scan = |env: &[u16], prio: &[u8]| {
+        let (env, prio) = ([env, &[0]].concat(), [prio, &[0]].concat());
+        let held = (1 << (env.len() - 1)) - 1;
+        scan_voices(held, &env, &prio, &vec![0; env.len()], 64)
+    };
+    assert_eq!(scan(&[], &[]).1, 0, "the first voice free");
+    assert_eq!(scan(&[9], &[10]), ((Some(1), Some(0)), 92));
+    assert_eq!(scan(&[9, 9], &[10, 20]).1, 92 + 62);
+    assert_eq!(scan(&[9, 12], &[10, 10]).1, 92 + 83);
+    assert_eq!(scan(&[9, 5], &[10, 10]).1, 92 + 92);
+}
