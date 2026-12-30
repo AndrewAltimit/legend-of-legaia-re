@@ -261,6 +261,7 @@ fn a_contest_from_the_list_pays_and_leaves_the_story_alone() {
             .collect::<Vec<_>>()
     };
     let before = flags(&w.session().host.world);
+    w.session_mut().host.world.choose_host_muscle_course(1);
     w.session_mut()
         .host
         .world

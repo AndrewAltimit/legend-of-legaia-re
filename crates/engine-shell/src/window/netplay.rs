@@ -157,8 +157,17 @@ impl NetHost {
         link: Box<dyn legaia_netplay::transport::Transport>,
         code: RoomCode,
     ) -> Self {
+        Self::of(NetPlay::join(link, "Window", code, None))
+    }
+
+    /// A window that opens its own room over `link`.
+    pub(in crate::window) fn hosting(link: Box<dyn legaia_netplay::transport::Transport>) -> Self {
+        Self::of(NetPlay::host(link, "Host", None))
+    }
+
+    fn of(net: NetPlay) -> Self {
         Self {
-            net: NetPlay::join(link, "Window", code, None),
+            net,
             _relay: None,
             props_scene: None,
             logged_room: false,
