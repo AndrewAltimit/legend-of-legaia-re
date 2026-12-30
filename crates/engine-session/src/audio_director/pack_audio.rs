@@ -21,11 +21,25 @@ const CUT_FADE_SAMPLES: u32 = 1_470;
 pub(super) struct PackAudioState {
     /// Decoded clips by `(pack, file, looped)`; `None` for a file that did
     /// not decode (logged once, not retried).
-    clips: BTreeMap<(String, String, bool), Option<Arc<PcmClip>>>,
+    clips: BTreeMap<(String, String, bool), DecodedClip>,
+    /// The pack last driven, held so that no other bytes come to lie where a
+    /// clip's were ([`DecodedClip::at`]).
+    seen: Option<Arc<legaia_expansion_format::ExpansionPack>>,
     /// A retail start waiting for the outgoing track's fade-out.
     deferred: Option<DeferredStart>,
     /// Ambient sources were sounding last frame.
     ambient_live: bool,
+}
+
+/// A decoded clip and what it was decoded from: a reload of the pack can bring
+/// other bytes, or another gain or loop, under the same name.
+#[derive(Debug)]
+struct DecodedClip {
+    pcm: Option<Arc<PcmClip>>,
+    def: legaia_expansion_format::audio::ClipDef,
+    /// Where the bytes lay, which answers for them while the pack stands.
+    at: (usize, usize),
+    hash: u64,
 }
 
 #[derive(Debug)]
@@ -35,9 +49,9 @@ struct DeferredStart {
     frames_left: u16,
 }
 
-/// A stable hash of a sound key, for the command record.
-fn key_hash(key: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
+/// A stable hash, of a sound key for the command record or of a clip's bytes.
+fn key_hash<K: std::hash::Hash + ?Sized>(key: &K) -> u64 {
+    use std::hash::Hasher;
     let mut h = std::collections::hash_map::DefaultHasher::new();
     key.hash(&mut h);
     h.finish()
@@ -49,8 +63,13 @@ impl<S: AudioSink> AudioDirector<S> {
     /// plays once unless its `loop` says otherwise.
     fn pack_pcm(&mut self, clip: PackClip<'_>, track: bool, looped: bool) -> Option<Arc<PcmClip>> {
         let key = (clip.pack_id.to_string(), clip.def.file.clone(), looped);
-        if let Some(c) = self.pack.clips.get(&key) {
-            return c.clone();
+        let at = (clip.bytes.as_ptr() as usize, clip.bytes.len());
+        if let Some(c) = self.pack.clips.get_mut(&key)
+            && c.def == *clip.def
+            && (c.at == at || c.hash == key_hash(clip.bytes))
+        {
+            c.at = at;
+            return c.pcm.clone();
         }
         let decoded = match legaia_expansion_format::audio_clip::decode(clip.bytes) {
             Ok(d) => {
@@ -76,7 +95,13 @@ impl<S: AudioSink> AudioDirector<S> {
                 None
             }
         };
-        self.pack.clips.insert(key, decoded.clone());
+        let made = DecodedClip {
+            pcm: decoded.clone(),
+            def: clip.def.clone(),
+            at,
+            hash: key_hash(clip.bytes),
+        };
+        self.pack.clips.insert(key, made);
         decoded
     }
 
@@ -179,6 +204,10 @@ impl<S: AudioSink> AudioDirector<S> {
             }
             return;
         };
+        if !(self.pack.seen.as_ref()).is_some_and(|p| Arc::ptr_eq(p, &pack)) {
+            self.pack.clips.values_mut().for_each(|c| c.at = (0, 0));
+            self.pack.seen = Some(pack.clone());
+        }
         for s in sounds {
             self.commands
                 .push(super::AudioCommand::PackSound(key_hash(&s.key)));
@@ -336,6 +365,25 @@ mod tests {
         d.start_pack_track(0xE000, clip(b"RIFF\0\0\0\0WAVEjunk", &da), 0);
         assert!(!d.pack_music_playing());
         assert_eq!(d.pack.clips.len(), 1, "remembered as failed");
+    }
+
+    #[test]
+    fn a_reloaded_file_is_decoded_again_only_when_it_changed() {
+        let mut d = headless();
+        let (da, a) = (def("a.wav"), tone(22050, 22050, 0.2));
+        let first = d.pack_pcm(clip(&a, &da), true, false).unwrap();
+        // Held, as the director holds the pack: another file must not come to
+        // lie where this one did.
+        let again = a.clone();
+        let same = d.pack_pcm(clip(&again, &da), true, false).unwrap();
+        assert!(Arc::ptr_eq(&first, &same));
+        let louder = tone(22050, 22050, 0.4);
+        let other = d.pack_pcm(clip(&louder, &da), true, false).unwrap();
+        assert!(!Arc::ptr_eq(&first, &other));
+        let mut quiet = da.clone();
+        quiet.gain = 0.5;
+        let gain = d.pack_pcm(clip(&louder, &quiet), true, false).unwrap();
+        assert!(!Arc::ptr_eq(&gain, &other));
     }
 
     #[test]

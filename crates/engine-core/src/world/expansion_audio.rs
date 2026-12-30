@@ -45,7 +45,76 @@ fn mode_kind_key(kind: legaia_engine_modes::active::ModeKind) -> &'static str {
     }
 }
 
+/// A map's soundscape as a reload of the pack finds it
+/// ([`World::expansion_soundscape`]).
+#[derive(Debug, Clone)]
+pub struct HeldSoundscape {
+    pack: std::sync::Arc<legaia_expansion_format::ExpansionPack>,
+    ambient: Vec<legaia_expansion_format::audio::AmbientSource>,
+    /// The base scene the map stands on: a retail track number can be the
+    /// scene's own.
+    scene: String,
+    music: Option<u16>,
+    runtime: xa::AudioRuntime,
+}
+
 impl World {
+    /// The soundscape of the pack map the player is on, to hand to
+    /// [`Self::resume_expansion_soundscape`] once a reload has put them back.
+    /// `None` when the music slot holds something the map did not put there.
+    pub fn expansion_soundscape(&self) -> Option<HeldSoundscape> {
+        let map = self.expansion.map.as_ref()?;
+        let runtime = &self.expansion.audio;
+        (runtime.keyed_map.as_ref() == Some(&map.map_id)
+            && runtime.mode.is_none()
+            && runtime.applied == Applied::Music(self.audio.current_bgm))
+        .then(|| HeldSoundscape {
+            pack: self.expansion.pack.clone().expect("a map has its pack"),
+            ambient: map.def.audio.ambient.clone(),
+            scene: self.active_scene_label.clone(),
+            music: self.audio.current_bgm,
+            runtime: runtime.clone(),
+        })
+    }
+
+    /// Go on with the soundscape `held` from before a reload, on the same map
+    /// entered again: its music plays through, and a map given other music by
+    /// the edit cross-fades to it. `false`, with nothing changed, when what
+    /// plays is not what the new pack calls by that name, and the music has to
+    /// start afresh.
+    pub fn resume_expansion_soundscape(&mut self, held: HeldSoundscape) -> bool {
+        use legaia_engine_field::field_events::FieldEvent;
+        let (Some(pack), Some(map)) = (self.expansion.pack.as_ref(), self.expansion.map.as_ref())
+        else {
+            return false;
+        };
+        let same_track = held.music.is_none_or(|id| {
+            !xa::is_pack_track(id)
+                || match (xa::track_clip(&held.pack, id), xa::track_clip(pack, id)) {
+                    (Some(a), Some(b)) => {
+                        (a.pack_id, a.def, a.bytes) == (b.pack_id, b.def, b.bytes)
+                    }
+                    _ => false,
+                }
+        });
+        if !same_track
+            || held.scene != self.active_scene_label
+            || held.runtime.keyed_map.as_ref() != Some(&map.map_id)
+        {
+            return false;
+        }
+        let same_sources = map.def.audio.ambient == held.ambient;
+        // The base scene's own start, which the map's music stands over.
+        self.pending_field_events
+            .retain(|e| !matches!(e, FieldEvent::Bgm { .. }));
+        self.audio.current_bgm = held.music;
+        self.expansion.audio = held.runtime;
+        if !same_sources {
+            self.release_ambient_cues();
+        }
+        true
+    }
+
     /// What `m` plays against the active pack: `Some(Some(id))` a music id,
     /// `Some(None)` silence, `None` without a pack or for a track the pack
     /// does not have.

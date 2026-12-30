@@ -385,7 +385,7 @@ impl LegaiaRuntime {
             return v;
         }
         let mut reentered = false;
-        if let ExpansionReloadSeat::Field { map, seat } = before {
+        if let ExpansionReloadSeat::Field { map, seat, sound } = before {
             let has = self
                 .scene_host
                 .host()
@@ -399,9 +399,12 @@ impl LegaiaRuntime {
                     Ok(_) => {
                         reentered = true;
                         *self.scene_host.camera_mut() = camera;
-                        // A reload is not an arrival: no banner, no fade.
-                        if let Some(h) = self.scene_host.host_mut() {
-                            h.settle_expansion_reload();
+                        // A reload is not an arrival: no banner, no fade, and
+                        // the music plays on.
+                        let plays_on = (self.scene_host.host_mut())
+                            .is_some_and(|h| h.settle_expansion_reload(sound));
+                        if !plays_on && let Some(d) = self.scene_host.director_mut() {
+                            d.last_started = None;
                         }
                     }
                     Err(e) => {

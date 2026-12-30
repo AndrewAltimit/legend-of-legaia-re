@@ -508,7 +508,7 @@ pub(super) struct PlayWindowApp {
     pub(super) meshes: Vec<UploadedVramMesh>,
     /// Retained TMD data (struct + raw bytes) parallel to `meshes`, used to
     /// re-pose animated actor meshes each frame via `tmd_to_vram_mesh_posed`.
-    pub(super) scene_tmd_data: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
+    pub(super) scene_tmd_data: Vec<(std::sync::Arc<legaia_tmd::Tmd>, std::sync::Arc<[u8]>)>,
     /// Field static-geometry draws: `(index into `meshes`, world model matrix)`
     /// per placed environment object, resolved at scene load from the field
     /// map's object table (`legaia_scene_formats::field_objects`). Empty for non-field
@@ -534,7 +534,7 @@ pub(super) struct PlayWindowApp {
     /// by `upload_assets`, so the field-FX render path keeps its own clone). Used
     /// to draw op-0x34-sub-3 field effects against the SCENE meshes, not the
     /// battle `global_tmd_pool`.
-    pub(super) field_stager_tmds: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
+    pub(super) field_stager_tmds: Vec<(std::sync::Arc<legaia_tmd::Tmd>, std::sync::Arc<[u8]>)>,
     /// Per env-pack-slot uploaded-mesh index (`meshes`), for the VDF morph
     /// substitution: `field_pack_mesh_idx[pack_slot]` names the static mesh
     /// a live morph rebuild stands in for. `None` for pack TMDs with no
@@ -1284,6 +1284,9 @@ pub(super) struct PlayWindowApp {
     /// their upload): a mesh of the PlayStation look keeps its coplanar
     /// primitives in place (`legaia_tmd::mesh::set_coplanar_nudge`).
     pub(super) scene_meshes_psx: bool,
+    /// The scene's own meshes in [`Self::meshes`], which the next scene upload
+    /// takes over where they did not change.
+    pub(super) env_mesh_slots: super::assets::EnvMeshSlots,
     /// `--fullscreen` / `--windowed` / `--window-scale`, over the persisted
     /// `OptionsState::fullscreen` / `window_scale` ([`Self::window_setup`]).
     pub(super) window_launch: crate::window::WindowLaunch,

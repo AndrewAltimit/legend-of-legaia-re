@@ -179,6 +179,8 @@ impl ApplicationHandler for PlayWindowApp {
                     || redraw_gpu_cost::battle_prims_diag_path().is_some(),
             );
         }
+        // Meshes of a renderer before this one are not this one's to draw.
+        self.env_mesh_slots = Default::default();
         self.upload_assets();
         self.win.request_redraw();
     }

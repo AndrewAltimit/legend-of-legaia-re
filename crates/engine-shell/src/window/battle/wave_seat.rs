@@ -59,7 +59,8 @@ impl PlayWindowApp {
                     let idx = self.meshes.len();
                     self.meshes.push(m);
                     self.battle_rest_vmesh.insert(idx, vmesh);
-                    self.scene_tmd_data.push((tmd, mesh.tmd_bytes().to_vec()));
+                    self.scene_tmd_data
+                        .push((tmd.into(), mesh.tmd_bytes().into()));
                     if let Some(a) = self.session.host.world.actors.get_mut(seat.actor) {
                         a.tmd_binding = Some(idx);
                     }

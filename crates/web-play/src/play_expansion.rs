@@ -624,7 +624,10 @@ impl LegaiaRuntime {
                 .map_err(|_| "enter_expansion_map: the scene build failed".to_string())?;
         }
         self.on_scene_change_audio();
-        if let Some(d) = self.scene_host.director_mut() {
+        // A reload keeps the music going, and says so once the map is in.
+        if seat.is_none()
+            && let Some(d) = self.scene_host.director_mut()
+        {
             d.last_started = None;
         }
         Ok(self.state_json())

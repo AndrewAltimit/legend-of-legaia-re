@@ -18,6 +18,7 @@
 //! (`World::expansion_encounter_key`).
 
 use super::*;
+use legaia_engine_core::world::HeldSoundscape;
 use legaia_engine_expansion::modes::ModeReturnPlace;
 
 use legaia_engine_expansion::map::{ActiveMap, FiredTrigger};
@@ -28,7 +29,7 @@ use legaia_expansion_format::map::{ExitTarget, MapEvent};
 use legaia_expansion_format::refs::DiscRef;
 
 /// What [`SceneHost::expansion_reload_seat`] reads off the running world.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum ExpansionReloadSeat {
     /// Not on a pack map: the reload re-activates the pack and enters
     /// nothing.
@@ -46,6 +47,8 @@ pub enum ExpansionReloadSeat {
         map: String,
         /// `(x, z, facing)`.
         seat: (i16, i16, u16),
+        /// What the map sounds like, which plays through the reload.
+        sound: Option<Box<HeldSoundscape>>,
     },
 }
 
@@ -198,7 +201,8 @@ impl SceneHost {
             p.move_state.world_z,
             (p.move_state.render_26 as u16) & 0x0FFF,
         );
-        ExpansionReloadSeat::Field { map, seat }
+        let sound = self.world.expansion_soundscape().map(Box::new);
+        ExpansionReloadSeat::Field { map, seat, sound }
     }
 
     /// Settle a hot reload's re-entry of the map the player stood on
@@ -208,9 +212,14 @@ impl SceneHost {
     /// free rather than out of the installer's fade to black
     /// ([`legaia_engine_core::world::World::retire_map_install_tail`]) - the
     /// workbench re-enters on every edit. Both hosts' reloads call it.
-    pub fn settle_expansion_reload(&mut self) {
+    ///
+    /// `sound` is the seat's. `true` when it plays on
+    /// ([`legaia_engine_core::world::World::resume_expansion_soundscape`]);
+    /// otherwise the host starts the map's music as an entry does.
+    pub fn settle_expansion_reload(&mut self, sound: Option<Box<HeldSoundscape>>) -> bool {
         self.world.cutscene.text_balloon = None;
         self.world.retire_map_install_tail();
+        sound.is_some_and(|s| self.world.resume_expansion_soundscape(*s))
     }
 
     /// Enter map `map_id` of the active pack as a playable field scene, the

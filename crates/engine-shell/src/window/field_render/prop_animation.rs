@@ -104,7 +104,7 @@ impl PlayWindowApp {
             raw.len(),
         ];
         let mut scratch = self.morph_tmd_scratch.borrow_mut();
-        let morphed = scratch.entry(source).or_insert_with(|| tmd.clone());
+        let morphed = scratch.entry(source).or_insert_with(|| (**tmd).clone());
         let mut any = false;
         for (group, (obj, rest)) in morphed.objects.iter_mut().zip(&tmd.objects).enumerate() {
             obj.vertices.clear();

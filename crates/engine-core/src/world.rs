@@ -213,6 +213,7 @@ mod encounters;
 mod expansion;
 mod expansion_arts;
 mod expansion_audio;
+pub use expansion_audio::HeldSoundscape;
 mod expansion_beams;
 mod expansion_boss;
 mod expansion_cards;

@@ -691,7 +691,7 @@ impl PlayWindowApp {
             let slot = slot_of(*mi)?;
             let (tmd, _) = self.scene_tmd_data.get(*mi)?;
             let t = model.w_axis;
-            Some((slot, [t.x as i32, t.y as i32, t.z as i32], tmd))
+            Some((slot, [t.x as i32, t.y as i32, t.z as i32], &**tmd))
         });
         legaia_engine_netplay::field_hunt::prop_catalog(placed)
     }

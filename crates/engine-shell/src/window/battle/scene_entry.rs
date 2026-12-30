@@ -371,12 +371,14 @@ impl PlayWindowApp {
             if let Some(m) = up.fixed {
                 self.battle_stage_mesh = Some(self.meshes.len());
                 self.meshes.push(m);
-                self.scene_tmd_data.push((tmd.clone(), raw.clone()));
+                self.scene_tmd_data
+                    .push((tmd.clone().into(), raw.clone().into()));
                 if let Some(spun) = up.spun {
                     self.battle_stage_spun_mesh = Some(self.meshes.len());
                     for m in spun {
                         self.meshes.push(m);
-                        self.scene_tmd_data.push((tmd.clone(), raw.clone())); // keep meshes/data aligned
+                        self.scene_tmd_data
+                            .push((tmd.clone().into(), raw.clone().into())); // keep meshes/data aligned
                     }
                 }
                 if let Some(spun) = up.spun_color {
@@ -409,7 +411,8 @@ impl PlayWindowApp {
                         // time (see the redraw grid push).
                         self.battle_ground_cue_far = Some(*grid_far);
                         self.meshes.push(gm);
-                        self.scene_tmd_data.push((tmd.clone(), raw.clone())); // keep meshes/data aligned
+                        self.scene_tmd_data
+                            .push((tmd.clone().into(), raw.clone().into())); // keep meshes/data aligned
                     }
                     Err(e) => log::warn!("play-window: battle ground grid upload: {e:#}"),
                 }
@@ -459,7 +462,8 @@ impl PlayWindowApp {
                     self.meshes.push(m);
                     self.battle_rest_vmesh.insert(idx, vmesh);
                     // Keep `scene_tmd_data` length-parallel with `meshes`.
-                    self.scene_tmd_data.push((tmd, mesh.tmd_bytes().to_vec()));
+                    self.scene_tmd_data
+                        .push((tmd.into(), mesh.tmd_bytes().into()));
                     self.session.host.world.actors[actor_idx].tmd_binding = Some(idx);
                     registered.push(actor_idx);
                     // The texture slot and idle clip are the world's,
@@ -557,7 +561,8 @@ impl PlayWindowApp {
                                 form.art_face_tracks,
                             ));
                         }
-                        self.scene_tmd_data.push((form.tmd, form.tmd_bytes));
+                        self.scene_tmd_data
+                            .push((form.tmd.into(), form.tmd_bytes.into()));
                         party_bound += 1;
                     }
                     Err(e) => log::warn!("play-window: party {} mesh upload: {e:#}", form.cslot),

@@ -245,7 +245,7 @@ impl PlayWindowApp {
                     let new_idx = self.meshes.len();
                     self.meshes.push(m);
                     self.scene_tmd_data
-                        .push((gtmd.tmd.clone(), gtmd.raw.clone()));
+                        .push((gtmd.tmd.clone().into(), gtmd.raw.clone().into()));
                     self.session.host.world.actors[slot as usize].tmd_binding = Some(new_idx);
                     self.drained_spawn_slots.insert(slot);
                     log::info!("play-window: spawn slot {slot} -> mesh slot {new_idx}");
@@ -324,7 +324,7 @@ impl PlayWindowApp {
                         .iter()
                         .enumerate()
                         .filter_map(|(i, (_, b))| {
-                            (i != mesh_idx && rest.as_ref().is_some_and(|g| g.raw == *b))
+                            (i != mesh_idx && rest.as_ref().is_some_and(|g| *g.raw == **b))
                                 .then_some(i)
                         }),
                 )
@@ -341,6 +341,7 @@ impl PlayWindowApp {
                     Ok(m) => {
                         if let Some(entry) = self.meshes.get_mut(target) {
                             *entry = m;
+                            self.env_mesh_slots.forget(target);
                         }
                     }
                     Err(e) => log::warn!("morph mesh upload: {e:#}"),

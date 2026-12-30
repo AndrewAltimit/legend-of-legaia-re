@@ -4,7 +4,78 @@
 
 use super::*;
 use legaia_engine_render::Renderer;
+use legaia_engine_scene::mesh_memo::ContentKey;
 use legaia_engine_scene::scene_resources::ResolvedTmd;
+use legaia_render_kernels::scene_lighting::EmitterSample;
+use std::sync::Arc;
+
+/// What a scene mesh left besides its uploads.
+#[derive(Debug, Default)]
+struct EnvMeshSide {
+    color_emitters: Vec<EmitterSample>,
+    vram_emitters: Vec<EmitterSample>,
+    sky: Option<legaia_render_kernels::sky_fill::SkyShell>,
+    census: Option<legaia_engine_system::draw_census::MeshCensus>,
+}
+
+/// One scene mesh as uploaded: its place in the window's lists, by the mesh and
+/// the texels it samples.
+#[derive(Debug)]
+pub(in crate::window) struct EnvMeshSlot {
+    key: ContentKey,
+    vram: Option<usize>,
+    color: Option<usize>,
+    side: Arc<EnvMeshSide>,
+}
+
+/// The scene meshes the window holds, for the next upload to take over the
+/// ones that did not change: an edit to a pack map, or a model re-bound in the
+/// middle of a scene, leaves nearly all of them.
+#[derive(Debug, Default)]
+pub(in crate::window) struct EnvMeshSlots(Vec<EnvMeshSlot>);
+
+impl EnvMeshSlots {
+    /// The mesh at `at` of the textured list is no longer what was uploaded
+    /// there.
+    pub(in crate::window) fn forget(&mut self, at: usize) {
+        self.0.retain(|s| s.vram != Some(at));
+    }
+}
+
+/// A scene mesh taken over from the last upload.
+struct KeptEnvMesh {
+    vram: Option<UploadedVramMesh>,
+    color: Option<UploadedColorMesh>,
+    side: Arc<EnvMeshSide>,
+}
+
+/// The meshes [`EnvMeshSlots`] names, out of the lists they stood in.
+#[derive(Default)]
+pub(super) struct KeptEnvMeshes(std::collections::HashMap<ContentKey, Vec<KeptEnvMesh>>);
+
+impl KeptEnvMeshes {
+    pub(super) fn take(
+        slots: EnvMeshSlots,
+        meshes: Vec<UploadedVramMesh>,
+        colors: Vec<UploadedColorMesh>,
+    ) -> Self {
+        let mut meshes: Vec<_> = meshes.into_iter().map(Some).collect();
+        let mut colors: Vec<_> = colors.into_iter().map(Some).collect();
+        let mut kept = Self::default();
+        for s in slots.0 {
+            let vram = s.vram.and_then(|i| meshes.get_mut(i)?.take());
+            let color = s.color.and_then(|i| colors.get_mut(i)?.take());
+            if vram.is_some() == s.vram.is_some() && color.is_some() == s.color.is_some() {
+                kept.0.entry(s.key).or_default().push(KeptEnvMesh {
+                    vram,
+                    color,
+                    side: s.side,
+                });
+            }
+        }
+        kept
+    }
+}
 
 /// The CPU half of one env mesh's build in [`PlayWindowApp::upload_env_meshes`]:
 /// everything before its GPU upload, a function of the TMD and the scene
@@ -108,7 +179,7 @@ pub(super) struct SceneGeometry {
     /// `LEGAIA_DIAG_DRAWS`: the census beside each pushed mesh.
     pub(super) census: Vec<Option<legaia_engine_system::draw_census::MeshCensus>>,
     census_on: bool,
-    pub(super) tmd_data: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
+    pub(super) tmd_data: Vec<(std::sync::Arc<legaia_tmd::Tmd>, std::sync::Arc<[u8]>)>,
     /// `res.tmds` index for each pushed mesh (meshes skip empty-prim
     /// TMDs, so this is the bridge back to a `ResolvedTmd`).
     pub(super) tmd_src_index: Vec<usize>,
@@ -147,6 +218,8 @@ pub(super) struct SceneGeometry {
     /// list from (`ground_crop` in `handle_redraw`).
     pub(super) ground_src: Option<GroundSource>,
     pub(super) ground_census: Option<legaia_engine_system::draw_census::MeshCensus>,
+    /// Where each scene mesh went, for the next upload to take it from.
+    pub(super) slots: EnvMeshSlots,
 }
 
 impl SceneGeometry {
@@ -170,6 +243,7 @@ impl SceneGeometry {
             world_map_hf: None,
             ground_src: None,
             ground_census: None,
+            slots: EnvMeshSlots::default(),
         }
     }
 }
@@ -265,11 +339,13 @@ impl PlayWindowApp {
     /// Upload every resolved scene TMD: its untextured half to the colour
     /// pipeline, its VRAM-filtered textured half to the textured one, with
     /// the coplanar resolution, emissive tagging and light-emitter samples
-    /// each mesh takes on the way.
+    /// each mesh takes on the way. One `kept` from the last upload is taken
+    /// over as it is.
     pub(super) fn upload_env_meshes(
         &self,
         r: &Renderer,
         res: &SceneResources,
+        mut kept: KeptEnvMeshes,
         geo: &mut SceneGeometry,
     ) {
         let census_on = geo.census_on;
@@ -285,6 +361,7 @@ impl PlayWindowApp {
             tmd_color_emitters,
             lit_sources,
             sky_shells,
+            slots,
             ..
         } = geo;
         // The CPU half of every mesh's build runs in parallel - each reads
@@ -292,12 +369,56 @@ impl PlayWindowApp {
         // in `res.tmds` order, so the upload sequence (and every index the
         // later stages key on) is the serial build's.
         use rayon::prelude::*;
-        let preps: Vec<EnvMeshPrep> = res
+        let keys: Vec<ContentKey> = res
             .tmds
             .par_iter()
-            .map(|rtmd| EnvMeshPrep::build(rtmd, &res.vram))
+            .map(|t| ContentKey::of_mesh_in_vram(&t.tmd, &t.raw, &res.vram))
             .collect();
-        for (src_i, (rtmd, prep)) in res.tmds.iter().zip(preps).enumerate() {
+        let from: Vec<Option<KeptEnvMesh>> = keys
+            .iter()
+            .map(|k| kept.0.get_mut(k).and_then(Vec::pop))
+            .collect();
+        let preps: Vec<Option<EnvMeshPrep>> = (res.tmds.par_iter().zip(&from))
+            .map(|(rtmd, from)| from.is_none().then(|| EnvMeshPrep::build(rtmd, &res.vram)))
+            .collect();
+        let meshes_of = res.tmds.iter().zip(keys).zip(from.into_iter().zip(preps));
+        for (src_i, ((rtmd, key), (from, prep))) in meshes_of.enumerate() {
+            if let Some(from) = from {
+                let side = &from.side;
+                tmd_color_emitters[src_i].clone_from(&side.color_emitters);
+                tmd_vram_emitters[src_i].clone_from(&side.vram_emitters);
+                let color = from.color.map(|m| {
+                    color_meshes.push(m);
+                    color_tmd_src_index.push(src_i);
+                    color_meshes.len() - 1
+                });
+                let vram = from.vram.map(|m| {
+                    if let Some(shell) = &side.sky {
+                        sky_shells.insert(meshes.len(), shell.clone());
+                    }
+                    tmd_data.push((rtmd.tmd.clone(), rtmd.raw.clone()));
+                    census.resize(meshes.len(), None);
+                    census.push(side.census.clone());
+                    meshes.push(m);
+                    tmd_src_index.push(src_i);
+                    meshes.len() - 1
+                });
+                slots.0.push(EnvMeshSlot {
+                    key,
+                    vram,
+                    color,
+                    side: from.side,
+                });
+                continue;
+            }
+            let Some(prep) = prep else { continue };
+            let mut slot = EnvMeshSlot {
+                key,
+                vram: None,
+                color: None,
+                side: Default::default(),
+            };
+            let mut side = EnvMeshSide::default();
             let EnvMeshPrep {
                 cmesh,
                 vmesh,
@@ -316,6 +437,7 @@ impl PlayWindowApp {
             }
             let (walk, color_walk) = walks.unzip();
             if !cmesh.is_empty() {
+                side.color_emitters.clone_from(&color_emitters);
                 tmd_color_emitters[src_i] = color_emitters;
                 match r.upload_color_mesh_linked(
                     &cmesh.positions,
@@ -325,6 +447,7 @@ impl PlayWindowApp {
                     color_walk,
                 ) {
                     Ok(m) => {
+                        slot.color = Some(color_meshes.len());
                         color_meshes.push(m);
                         color_tmd_src_index.push(src_i);
                     }
@@ -337,6 +460,10 @@ impl PlayWindowApp {
                 }
                 // No textured prims survived the VRAM filter; the colour prims
                 // (if any) were already uploaded above.
+                if slot.color.is_some() == !cmesh.is_empty() {
+                    slot.side = Arc::new(side);
+                    slots.0.push(slot);
+                }
                 continue;
             }
             // Diag: `LEGAIA_DIAG_MESHTEX=<res index>` dumps a KEPT mesh's
@@ -357,6 +484,7 @@ impl PlayWindowApp {
                     legaia_render_kernels::scene_lighting::curated_mesh_sample(&hit),
                 );
             }
+            side.vram_emitters.clone_from(&tmd_vram_emitters[src_i]);
             match r.upload_vram_mesh_linked(
                 &vmesh.positions,
                 &vmesh.uvs,
@@ -374,17 +502,26 @@ impl PlayWindowApp {
                     // legs included: their dim ambient is the scene-load
                     // back colour the light kernel already carries, not a
                     // second staging.
-                    if lit_vertices.len() == vmesh.colors.len()
-                        && legaia_engine_field::field_lit_mesh::has_lit_rows(&lit_vertices)
-                    {
+                    let lit = lit_vertices.len() == vmesh.colors.len()
+                        && legaia_engine_field::field_lit_mesh::has_lit_rows(&lit_vertices);
+                    if lit {
                         lit_sources.insert(meshes.len(), (vmesh.clone(), lit_vertices));
                     }
-                    if let Some(shell) = legaia_engine_scene::scene_assembly::sky_shell(&vmesh) {
-                        sky_shells.insert(meshes.len(), shell);
+                    side.sky = legaia_engine_scene::scene_assembly::sky_shell(&vmesh);
+                    if let Some(shell) = &side.sky {
+                        sky_shells.insert(meshes.len(), shell.clone());
                     }
-                    tmd_data.push(((*rtmd.tmd).clone(), rtmd.raw.to_vec()));
+                    tmd_data.push((rtmd.tmd.clone(), rtmd.raw.clone()));
                     census.resize(meshes.len(), None);
-                    census.push(mesh_census(&vmesh));
+                    side.census = mesh_census(&vmesh);
+                    census.push(side.census.clone());
+                    slot.vram = Some(meshes.len());
+                    // A lit mesh leaves its CPU copy with the window, which
+                    // the next upload makes again.
+                    if !lit && slot.color.is_some() == !cmesh.is_empty() {
+                        slot.side = Arc::new(side);
+                        slots.0.push(slot);
+                    }
                     meshes.push(m);
                     tmd_src_index.push(src_i);
                 }
@@ -524,7 +661,7 @@ impl PlayWindowApp {
                             census.resize(meshes.len(), None);
                             census.push(mesh_census(&vmesh));
                             meshes.push(m);
-                            tmd_data.push(((*rtmd.tmd).clone(), rtmd.raw.to_vec()));
+                            tmd_data.push((rtmd.tmd.clone(), rtmd.raw.clone()));
                         }
                         Err(e) => log::warn!("posed placement mesh upload skipped: {e:#}"),
                     }

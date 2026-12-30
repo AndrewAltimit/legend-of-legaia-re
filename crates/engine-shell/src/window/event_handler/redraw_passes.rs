@@ -1853,7 +1853,7 @@ impl PlayWindowApp {
             &|slot| {
                 self.field_stager_tmds
                     .get(slot)
-                    .map(|(tmd, raw)| (tmd, raw.as_slice()))
+                    .map(|(tmd, raw)| (&**tmd, &raw[..]))
             },
         );
         let field_fx_color_draws = lists

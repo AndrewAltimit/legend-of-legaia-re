@@ -7,8 +7,8 @@
 //! from where `--expansion` named it, check it, activate it through the one
 //! activation path, and - when the player stands on one of its maps - re-enter
 //! that map with them seated where they stood
-//! (`SceneHost::enter_expansion_map_seated`), the follow camera's framing kept,
-//! no place-name banner and no entry fade
+//! (`BootSession::reenter_expansion_map_live`), the follow camera's framing and
+//! the music kept, no place-name banner and no entry fade
 //! (`SceneHost::settle_expansion_reload`). Both hosts read the seat through
 //! `SceneHost::expansion_reload_seat` and word the outcome through
 //! `hotkeys::pack_reload_notice`.
@@ -430,22 +430,20 @@ impl PlayWindowApp {
             return PackReloadOutcome::Refused(format!("{e:#}"));
         }
         let mut map = None;
-        if let ExpansionReloadSeat::Field { map: id, seat } = seat
+        if let ExpansionReloadSeat::Field {
+            map: id,
+            seat,
+            sound,
+        } = seat
             && pack.maps.contains_key(&id)
         {
-            // The map entry resets the follow camera; a reload keeps the
-            // framing the player had.
-            let camera = self.session.camera.clone();
             let opts = self.field_live_opts.clone();
             if let Err(e) = self
                 .session
-                .enter_expansion_map_live_seated(&id, "", Some(seat), &opts)
+                .reenter_expansion_map_live(&id, seat, sound, &opts)
             {
                 return PackReloadOutcome::Refused(format!("{e:#}"));
             }
-            self.session.camera = camera;
-            // A reload is not an arrival: no banner, no fade.
-            self.session.host.settle_expansion_reload();
             self.rebuild_scene_render_state();
             map = Some(id);
         }
