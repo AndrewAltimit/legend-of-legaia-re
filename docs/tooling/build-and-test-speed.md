@@ -226,6 +226,8 @@ Ratchet modes measure fresh whatever the flags: `--check` reads no result cache.
 
 A battle film starts the engine twice: once to get the replay's command from `retail-compare`, and once to record. A short film spends most of its time on those two starts, and a long one on simulating and drawing its frames. Scoring decodes each frame once and skips the arithmetic for a pair whose bytes are equal.
 
+Each recorded frame is drawn and read back until two readbacks agree, so at least twice, and the second drawing cannot be saved. On a busy GPU, about one readback in ten thousand has the previous frame's pixels in its top rows. They are opaque and look like a picture, so a check for unwritten texels misses them, and the film loses an identical frame on one run and not on the next.
+
 Between merges, `film-strict.py --gate --reuse DIR` films only what an engine or script change can have moved ([reusing an earlier run](cast-sequence-oracle/strict-score.md#reusing-an-earlier-run)).
 
 ## Profiling without perf
