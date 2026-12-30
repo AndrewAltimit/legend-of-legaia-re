@@ -42,6 +42,19 @@ impl CaptureImage {
 /// How many readbacks [`Renderer::capture_rgba_settled`] takes at most.
 pub const SETTLED_CAPTURE_TRIES: usize = 8;
 
+/// The first of [`SETTLED_CAPTURE_TRIES`] readbacks with every texel written,
+/// else the last one.
+fn first_opaque(mut read: impl FnMut() -> Result<CaptureImage>) -> Result<CaptureImage> {
+    let mut img = read()?;
+    for _ in 1..SETTLED_CAPTURE_TRIES {
+        if !img.has_unwritten_texels() {
+            break;
+        }
+        img = read()?;
+    }
+    Ok(img)
+}
+
 impl Renderer {
     /// Render one frame offscreen and land it in the **software PSX VRAM** at
     /// `dst`, quantised to BGR555 - the port's equivalent of the console's
@@ -173,10 +186,85 @@ impl Renderer {
     /// those writes and retires the buffers the last frame dropped: a capture
     /// child that skips [`Self::render`] for thousands of frames calls this
     /// instead, or it holds every frame's meshes until its capture.
+    ///
+    /// It opens a frame of the buffer pool as [`Self::render`] does. A pool
+    /// left on one frame takes no dropped mesh buffer back into use: every
+    /// frame makes its buffers anew, and the pool holds the old ones up to its
+    /// cap, a quarter of a gigabyte of graphics memory a child.
     pub fn flush_frame_uploads(&self) {
+        self.mesh_buffers.next_frame();
         self.flush_mesh_rewrites();
         self.submit(std::iter::empty());
         let _ = self.device.poll(wgpu::PollType::Poll);
+    }
+
+    /// [`Self::capture_rgba`] drawn once: the first readback that is opaque
+    /// everywhere, within [`SETTLED_CAPTURE_TRIES`]. A recorder that takes
+    /// every frame of a film reads here, where [`Self::capture_rgba_settled`]
+    /// would draw each frame at least twice. The damage that function
+    /// describes leaves transparent texels, which this one retries on too; what
+    /// it gives up is the comparison of two drawings.
+    pub fn capture_rgba_opaque<'a>(
+        &self,
+        target: &dyn Fn() -> RenderTarget<'a>,
+    ) -> Result<CaptureImage> {
+        first_opaque(|| self.capture_rgba(target()))
+    }
+
+    /// Whether [`Self::draw_kept_frame`] stands in for [`Self::render`]: the
+    /// frame draws into the native target, and PSX mode keeps it for the
+    /// frames that build on it ([`Self::set_frame_ring_keep`]).
+    fn keeps_frames_unpresented(&self) -> bool {
+        self.native.is_some()
+            && self.psx_mode.get()
+            && (self.frame_persist.get() || self.frame_ring_keep.get())
+    }
+
+    /// Draw a frame as [`Self::render`] does and keep it for the frames that
+    /// build on it, without showing it: a capture child's window is seen by
+    /// nobody, and its present waits for the display's refresh. Where no frame
+    /// is kept (no native target, or PSX mode off) this is [`Self::render`].
+    pub fn draw_kept_frame(&self, target: RenderTarget<'_>) -> Result<()> {
+        match &self.native {
+            Some(native) if self.keeps_frames_unpresented() => {
+                self.mesh_buffers.next_frame();
+                if self.frame_persist.get() {
+                    self.load_persisted_frame(&native.texture);
+                }
+                self.encode_frame(target, &native.view)?;
+                self.store_persisted_frame();
+                super::super::gpu_time::end_frame(&self.device, &self.queue);
+                Ok(())
+            }
+            _ => self.render(target),
+        }
+    }
+
+    /// [`Self::draw_kept_frame`] and the frame it drew, read back as
+    /// [`Self::capture_rgba_opaque`] reads one: one drawing where a capture
+    /// and a kept frame are two. `None` where no frame is kept, with nothing
+    /// drawn.
+    pub fn capture_kept_frame<'a>(
+        &self,
+        target: &dyn Fn() -> RenderTarget<'a>,
+    ) -> Option<Result<CaptureImage>> {
+        let native = self
+            .native
+            .as_ref()
+            .filter(|_| self.keeps_frames_unpresented())?;
+        self.mesh_buffers.next_frame();
+        // The ring takes the frame after it is read: a second try starts from
+        // the same earlier frame.
+        let img = first_opaque(|| {
+            if self.frame_persist.get() {
+                self.load_persisted_frame(&native.texture);
+            }
+            self.encode_frame(target(), &native.view)?;
+            self.read_drawn_frame(&native.texture, native.width, native.height)
+        });
+        self.store_persisted_frame();
+        super::super::gpu_time::end_frame(&self.device, &self.queue);
+        Some(img)
     }
 
     /// Render one frame into an offscreen texture at the current surface
@@ -211,6 +299,16 @@ impl Renderer {
             self.load_persisted_frame(&tex);
         }
         self.encode_frame(target, &view)?;
+        self.read_drawn_frame(&tex, width, height)
+    }
+
+    /// The frame just submitted into `tex`, as the window presents it.
+    fn read_drawn_frame(
+        &self,
+        tex: &wgpu::Texture,
+        width: u32,
+        height: u32,
+    ) -> Result<CaptureImage> {
         // Let the frame's own submission finish before the copy is encoded.
         // The queue orders the two, but under heavy GPU contention a
         // retail-compare readback has come back with whole 32-px-wide tile
@@ -223,7 +321,7 @@ impl Renderer {
             .poll(wgpu::PollType::wait_indefinitely())
             .context("poll device for the captured frame")?;
 
-        let mut rgba = self.read_texture(&tex, width, height, self.view_format)?;
+        let mut rgba = self.read_texture(tex, width, height, self.view_format)?;
         // The frame as the window presents it (`fs_scanout15`).
         if self.scanout_15bit() {
             for px in rgba.as_chunks_mut::<4>().0 {

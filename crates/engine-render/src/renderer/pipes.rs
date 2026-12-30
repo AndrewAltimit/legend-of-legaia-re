@@ -265,13 +265,26 @@ impl Drop for WarmingMark {
 
 /// Create a pipeline outside [`Pipes`], under [`driver_lock`]: the passes
 /// made when an effect is first drawn, which can be while the warm-up runs.
+/// It goes through the device's pipeline cache like the declared ones: a
+/// driver's own cache takes nothing more once it is full, and each of these
+/// was then compiled anew by every process that drew with it, over a second
+/// apiece for the mesh shaders.
 pub(crate) fn create_pipeline(
     device: &wgpu::Device,
     desc: &wgpu::RenderPipelineDescriptor<'_>,
 ) -> wgpu::RenderPipeline {
     let t = Instant::now();
-    let _driver = driver_lock();
-    let p = device.create_render_pipeline(desc);
+    let cache = cache_of(device);
+    let p = {
+        let _driver = driver_lock();
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            cache: cache.as_ref().and_then(|c| c.cache.get()),
+            ..desc.clone()
+        })
+    };
+    if let Some(c) = &cache {
+        c.note_late(t.elapsed());
+    }
     log::debug!(
         "pipeline {}: {:.1} ms on first use",
         desc.label.unwrap_or("?"),
@@ -279,6 +292,26 @@ pub(crate) fn create_pipeline(
     );
     p
 }
+
+/// The open caches, each with the device it was made on.
+#[cfg(not(target_arch = "wasm32"))]
+static CACHES: Mutex<Vec<(wgpu::Device, std::sync::Weak<Cache>)>> = Mutex::new(Vec::new());
+
+/// The cache of the renderer on `device`, if it has one.
+#[cfg(not(target_arch = "wasm32"))]
+fn cache_of(device: &wgpu::Device) -> Option<Arc<Cache>> {
+    let all = CACHES.lock().unwrap_or_else(|e| e.into_inner());
+    all.iter().find(|(d, _)| d == device)?.1.upgrade()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn cache_of(_: &wgpu::Device) -> Option<Arc<Cache>> {
+    None
+}
+
+/// A pipeline found in the cache takes a few milliseconds; one built on first
+/// use that took this long was compiled, and is worth writing back.
+const LATE_BUILD: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// A render pipeline built on first use ([`Deref`]) or by a warm-up thread.
 #[derive(Clone)]
@@ -436,6 +469,9 @@ struct Cache {
     stored: Mutex<store::Stored>,
     /// Off on a salted run ([`pipeline_salt`]): nothing is written.
     keep: bool,
+    /// A pipeline was compiled on first use since the file was written
+    /// ([`Self::note_late`]).
+    late: AtomicBool,
 }
 
 /// A file's length and time: another process has written it when they change.
@@ -544,6 +580,7 @@ impl Cache {
             seen: Mutex::new(None),
             stored: Mutex::default(),
             keep: pipeline_salt().is_none(),
+            late: AtomicBool::new(false),
         })
     }
 
@@ -581,6 +618,15 @@ impl Cache {
         );
         if self.keep {
             store::tidy(&self.file);
+        }
+    }
+
+    /// A pipeline built outside the warm-up took `took`. One that was compiled
+    /// is written back when the process leaves ([`stop_pipeline_warmup`]),
+    /// which may be before the warm-up ends or with none running.
+    fn note_late(&self, took: std::time::Duration) {
+        if took >= LATE_BUILD {
+            self.late.store(true, Ordering::Relaxed);
         }
     }
 
@@ -850,6 +896,11 @@ impl Pipes {
             let p = crate::profile::uncounted(|| build(&device, cache.and_then(|c| c.cache.get())));
             drop(driver);
             drop(marker);
+            if let Some(c) = cache
+                && !WARMING.get()
+            {
+                c.note_late(t.elapsed());
+            }
             log::debug!(
                 "pipeline {label}: {:.1} ms on {}",
                 t.elapsed().as_secs_f64() * 1e3,
@@ -930,6 +981,12 @@ impl Pipes {
         let mark = Arc::new(mark);
         if let Some(c) = &cache {
             c.open(&self.device, from_file);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let mut all = CACHES.lock().unwrap_or_else(|e| e.into_inner());
+                all.retain(|(_, c)| c.strong_count() > 0);
+                all.push((self.device.clone(), Arc::downgrade(c)));
+            }
         }
         let _ = self.cache.set(cache.clone());
         let stop = Arc::new(AtomicBool::new(false));
@@ -1174,9 +1231,22 @@ fn stop_warmups(which: impl Fn(&Arc<AtomicBool>) -> bool) {
 /// driver. Call before `std::process::exit` while a renderer is alive: an
 /// exit under a pipeline compile runs the driver's destructors beneath it,
 /// which faults (see the module notes). A renderer's own drop does the same
-/// for its thread.
+/// for its thread, and writes its cache back; here a cache with a pipeline
+/// compiled on first use is written.
 pub fn stop_pipeline_warmup() {
     stop_warmups(|_| true);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let caches: Vec<_> = {
+            let all = CACHES.lock().unwrap_or_else(|e| e.into_inner());
+            all.iter().filter_map(|(_, c)| c.upgrade()).collect()
+        };
+        for c in caches {
+            if c.late.swap(false, Ordering::Relaxed) {
+                c.save();
+            }
+        }
+    }
 }
 
 #[cfg(test)]
