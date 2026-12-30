@@ -667,6 +667,17 @@ its inner layer samples on page `(448, 0)` through CLUT `(208, 476)`. In
 `gimard_burning_attack` the part is on the effect list with `+0xCE = 1`, and the band is
 rotated compared with the copy at the start of the summon.
 
+A strip with an odd number of texels ends in a half-filled 32-bit word. PCSX-Redux
+answers that word's `StoreImage` read with `0x0400` instead of the texel, and the
+`LoadImage` puts it back at the rect's far corner. Queen Twister's ray texture
+(`63` texels wide, one row a vsync) gets a wrong halfword on each pass that spans three
+vsyncs, and the rays that sample it differ by a pixel here and there. The evolved Cort's
+arena rect `(832, 0, 63, 191)` ends up with `0x0400` in its whole last column. Mednafen
+states of the same arena keep their texels there, so this is the emulator's read and not
+the game's. The port keeps the texel, and repeats the loss only when it is compared with
+a PCSX-Redux capture (`vram_scroll::set_pcsx_odd_readback`, under
+`LEGAIA_PSX_CAPTURE_RASTER`).
+
 The engine runs the same integrator over every live part of the battle effect scenes
 (`World::queue_battle_part_scrolls`, after each scene's tick). It applies the resulting
 rotations to the battle VRAM with the stage module's `MoveImage`s
