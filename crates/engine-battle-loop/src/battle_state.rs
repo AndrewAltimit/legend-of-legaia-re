@@ -1244,6 +1244,11 @@ pub struct BattleState {
     pub part_work: legaia_engine_effects::part_cost::PartWork,
     /// See [`Self::part_work`].
     pub part_work_priced: legaia_engine_effects::part_cost::PartWork,
+    /// The actors whose node colour (`+0x74`) is zero as the last priced pass
+    /// left it, a bit an actor slot. Only a draw tick the dispatcher calls
+    /// writes the word (`FUN_8004A908` from `FUN_800480D8`), so a body hidden
+    /// while the camera drops it keeps the colour it was last drawn with.
+    pub dark_nodes: u16,
     /// Halted parts whose nodes the walk still holds: those that halted on
     /// the last priced pass, and on the one before it.
     pub parts_dying: [u32; 2],
@@ -2695,6 +2700,7 @@ impl BattleState {
             reach_snap_polls: 0,
             part_work: Default::default(),
             part_work_priced: Default::default(),
+            dark_nodes: 0,
             parts_dying: [0; 2],
             numerals_drawn: 0,
             pass_opened_on: None,

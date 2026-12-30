@@ -1258,6 +1258,7 @@ pub fn battle_link_count(
                 && plan.dispatched
             {
                 units.grounded.dark_ticks[usize::from((3..7).contains(&plan.seat))] += 1;
+                units.grounded.tinted_nodes[1] |= 1u16.checked_shl(i as u32).unwrap_or(0);
             }
             continue;
         }
@@ -1274,9 +1275,11 @@ pub fn battle_link_count(
         if !plan.drawn {
             if plan.dispatched {
                 units.grounded.dark_ticks[usize::from((3..7).contains(&plan.seat))] += 1;
+                units.grounded.tinted_nodes[1] |= 1u16.checked_shl(i as u32).unwrap_or(0);
             }
             continue;
         }
+        units.grounded.tinted_nodes[0] |= 1u16.checked_shl(i as u32).unwrap_or(0);
         if a.active && casts_shadow(a, &plan) {
             out.shadows += SHADOW_COLUMNS;
             // The disc is a shape-`0` build inside the body draw, linked

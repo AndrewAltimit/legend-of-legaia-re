@@ -327,6 +327,7 @@ impl World {
             self.battle.reach_snap_polls = 0;
             self.battle.part_work = Default::default();
             self.battle.part_work_priced = Default::default();
+            self.battle.dark_nodes = 0;
             self.battle.parts_dying = [0; 2];
             self.battle.numerals_drawn = 0;
             self.battle.part_births = 0;

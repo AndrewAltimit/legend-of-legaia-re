@@ -193,7 +193,16 @@ The `rand()` and length rows of the garmel and ropeway films still differ. Compa
 - The ropeway: the Done band prices a flat `506..510` where retail's entries scatter `498..532` around the same mean. The ring keeps the maximum of sixteen entries, so retail's step stays at `3` while the port's falls to `2` sixty-three vsyncs in. The scatter is not a read, since the `--cd-trace` recording starts none between the band's first pass and the stream request. The retail interpreter with GPU DMA timed (`--mode dma`) prices the same frames `488..496` from a state inside them.
 - `jou_gala_ironhead_kill`: the shout's polled frames (`p_kind` loaded) take their length from the census work under the polls. `11` hblanks less closes one a vsync early (tick `417` against `418`), which moves every later `rand()` draw by a vsync.
 - `gaza2_s81_kill`: the results hold is a vsync short with any pricing, and the recording is the reason. The hold's second pass, the results frame, costs the port `1034` hblanks and takes four vsyncs at the span law's end of `6` (five at `20`). On the cached recording retail's takes five (its ring stores the clamp `0x2BC`) and the hold `256`. On a fresh `--cd-trace` recording (`captures/film-retail/_w75-s2b/gaza2-cd`) the same frame ends its work at `844.6` hblanks and takes four, and the hold reads the port's `255`.
-- `rugi_flee`: the return load is two vsyncs short. Once the run-away succeeds the three monsters have no node, and retail runs the animation tick `FUN_80047430` for the three party seats alone (`retail-exec battle-cost` on states at vsyncs `808`, `838`, `858`, `918` and `988` of a fresh recording). Priced so, the exit's last passes read `502..506`, as the runner's do from vsync `988` (`498..506`), and the port leaves the battle at step `2`. The recorder's ring scatters over the same passes, `504..534`, and holds step `3`. Charging the monsters' ticks adds `4.5` hblanks, which happens to reach the threshold. The cause of the scatter is not traced.
+- `rugi_flee`: the return load is two vsyncs short, for want of the field's reads in the price.
+  Once the run-away succeeds the three monsters have no node, and retail runs the animation tick
+  `FUN_80047430` for the three party seats alone. Priced so, the exit's last passes read `502..506`,
+  as the retail runner's do (`498..506`), and the port leaves the battle at step `2`. The recorder's
+  ring reads `504..534` there and holds step `3`. A `--cd-trace` recording with marks shows why: the
+  exit loads five files, the last of `145` sectors, and a sector's interrupt lands every `105`
+  hblanks at about `2.5` each, four or five a pass. That carries the pass past `508.8`, where the
+  second vertical blank's handler adds its own `12` or more. The port has no schedule for these
+  reads. Charging three monster ticks that retail does not run adds `4.5` hblanks and happens to
+  reach the same step. Grade `capture`.
 - `map01_gobu_wipe`: the wipe's polled frames cost the port `1298` and `1290` hblanks. Retail's take five vsyncs, so they end past the edge at `1303`. The port takes four on each.
 
 ## Frames under a module's voice line

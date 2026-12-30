@@ -458,8 +458,13 @@ Whether they run depends on how the bodies are hidden:
 | Hidden by `+0x10 & 8`, or dropped at the near plane | nothing: the dispatcher `FUN_8001ADA4` never calls the draw tick, and the frame is `5` hblanks shorter | no body, no ghost |
 | Faded to a zero colour word | the walker and the rest, then the tick leaves on its colour test (`0x800481C0..0x800481CC`): `167` cycles a party seat or the creature, `181` a monster seat | `GroundedCounts::dark_ticks` |
 
-A monster seat with a zero colour word also leaves its animation tick `FUN_80047430` at the head
-(`0x800474D4..0x800474E0`), alive or not. A party seat never does.
+A monster seat whose node colour `+0x74` is zero also leaves its animation tick `FUN_80047430` at
+the head (`0x800474D4..0x800474E0`), alive or not. A party seat never does. Only a draw tick writes
+that word (`FUN_8004A908` from `FUN_800480D8`), so it is the colour the body was last dispatched
+with, not the state of its hide. In Swordie's states (`summon-frame-states/s88`) the dispatcher drops
+the hidden monster, its node still reads `0x7F7F7F` and its tick runs in full; in Nova's (`s8B`)
+the word is zero and the tick leaves. The port latches the word per body as
+`BattleState::dark_nodes`.
 
 Gaza's second fight turns on this. Spell `0x81` fades every body, and the frame at vsync `823`
 costs `241` hblanks, the last that reaches the step threshold. Without the walker the port priced

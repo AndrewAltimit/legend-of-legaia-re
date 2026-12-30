@@ -607,6 +607,11 @@ impl World {
             self.battle.leaf_terms_diag = leaf_terms;
             self.battle.grounded_diag = grounded_diag;
             self.battle.parts_priced = Some(self.priced_parts());
+            // The pass's draws run behind the ticks priced above.
+            if let Some(units) = self.battle.derived_units {
+                let [lit, dark] = units.grounded.tinted_nodes;
+                self.battle.dark_nodes = self.battle.dark_nodes & !lit | dark;
+            }
         }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
@@ -1142,9 +1147,14 @@ impl World {
             let shown = self.battle_body_drawn(i);
             actors += 1;
             drawn += u32::from(shown);
-            // A monster seat's tick leaves at its head on a zero colour word
+            // A monster seat's tick leaves at its head on a zero node colour
             // (`FUN_80047430` `0x800474D4..0x800474E0`), a party seat's never.
-            living += u32::from(shown || (a.battle_monster_id.is_none() && a.battle.hp > 0));
+            // The colour is the one the last draw tick left.
+            let dark = a.battle_monster_id.is_some()
+                && 1u16
+                    .checked_shl(i as u32)
+                    .is_some_and(|bit| self.battle.dark_nodes & bit != 0);
+            living += u32::from(shown || (a.battle.hp > 0 && !dark));
         }
         // Parts already up on a fight's first priced pass were not born on it.
         let before = self.battle.parts_priced.unwrap_or(parts);
@@ -5644,6 +5654,46 @@ mod tests {
         assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
     }
 
+    /// A hidden monster's animation tick leaves at its head only once a draw
+    /// tick has written its node's colour as zero: one the camera drops as it
+    /// is hidden keeps its last colour and ticks in full, and so does one on
+    /// the very pass that darkens it.
+    #[test]
+    fn a_hidden_monster_ticks_until_its_node_goes_dark() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_battle_loop::grounded_cost::GroundedCounts;
+        use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 1;
+        w.toggles.battle_poly_frame_cost = true;
+        for i in 0..2 {
+            w.actors[i].active = true;
+            w.actors[i].tmd_binding = Some(0);
+            w.actors[i].battle.hp = 10;
+            w.actors[i].battle.render_flag = RENDER_FLAG_HIDDEN;
+            w.actors[i].battle.render_color = 0;
+        }
+        w.actors[1].battle_monster_id = Some(1);
+        let mut living = |tinted_nodes: [u16; 2]| {
+            w.note_linked_polys(100);
+            w.note_derived_units(DerivedUnits {
+                grounded: GroundedCounts {
+                    tinted_nodes,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            w.battle.grounded_diag.expect("recorded").2.living
+        };
+        assert_eq!(living([0, 0]), 2, "dropped by the dispatcher");
+        assert_eq!(living([0, 0b11]), 2, "the pass that darkens both");
+        assert_eq!(living([0, 0]), 1, "the monster's node stays dark");
+        assert_eq!(living([0b10, 0]), 1);
+        assert_eq!(living([0, 0]), 2, "lit again");
+    }
+
     /// The grounded pricing takes the census's units in place of the fitted
     /// leaves and ahead of the derived table, an art's decode in its cycles,
     /// and records its terms whichever pricing the push took.
@@ -5676,6 +5726,7 @@ mod tests {
                 ghost_draws: 0,
                 part_walk_cycles: 0,
                 dark_ticks: [0; 2],
+                tinted_nodes: [0; 2],
             },
             ..Default::default()
         };

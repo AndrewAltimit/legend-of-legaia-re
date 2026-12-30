@@ -1013,6 +1013,11 @@ pub struct GroundedCounts {
     /// then drops, party seats and the creature first, monster seats second
     /// ([`DARK_DRAW_TICK_CYCLES`]).
     pub dark_ticks: [u32; 2],
+    /// The actors whose draw tick the render dispatcher calls, a bit an actor
+    /// slot: those it leaves with a colour first, with a zero colour second.
+    /// A node the dispatcher drops is in neither and keeps its last colour
+    /// (`BattleState::dark_nodes`).
+    pub tinted_nodes: [u16; 2],
     /// The live move-VM parts' nodes in the list walk, each by its path
     /// ([`legaia_engine_effects::part_cost::NodePath`]).
     pub part_walk_cycles: u32,
