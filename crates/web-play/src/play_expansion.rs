@@ -577,6 +577,20 @@ impl LegaiaRuntime {
         spawn: &str,
         seat: Option<(i16, i16, u16)>,
     ) -> Result<String, String> {
+        let entered = self.enter_expansion_map_in_world(map_id, spawn, seat);
+        // No second call follows an entry that failed. Left set, the next
+        // resume or map entered in one call would wait for it and keep the
+        // old map's picture.
+        self.load_split_entry &= entered.is_ok();
+        entered
+    }
+
+    fn enter_expansion_map_in_world(
+        &mut self,
+        map_id: &str,
+        spawn: &str,
+        seat: Option<(i16, i16, u16)>,
+    ) -> Result<String, String> {
         let host = self
             .scene_host
             .host_mut()
@@ -667,6 +681,16 @@ mod tests {
         );
         f.insert("dialog.toml".into(), dialog.as_bytes().to_vec());
         legaia_expansion_format::bundle::write_bundle(&f).expect("bundle")
+    }
+
+    /// A split entry that failed leaves nothing for a second call. A later
+    /// resume or map entry in one call then builds its own picture.
+    #[test]
+    fn a_failed_map_entry_ends_the_split() {
+        let mut rt = LegaiaRuntime::new();
+        rt.play_load_split_entry();
+        assert!(rt.enter_expansion_map_core("no_such_map", "").is_err());
+        assert!(!rt.load_split_entry);
     }
 
     /// The page's pack set: an add-on that requires the sample pack loads
