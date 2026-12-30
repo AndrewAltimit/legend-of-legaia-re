@@ -69,6 +69,7 @@ impl PlayWindowApp {
         // prompts name the on-screen buttons.
         if self.last_pad.is_none() {
             self.last_pad = Some(TOUCH_STYLE);
+            self.pad_identified = None;
         }
         self.mobile.fps_count += 1;
         let since = *self.mobile.fps_since.get_or_insert_with(Instant::now);
@@ -98,6 +99,7 @@ impl PlayWindowApp {
                 self.cursor_x = f64::from(x);
                 self.cursor_y = f64::from(y);
                 self.last_pad = Some(TOUCH_STYLE);
+                self.pad_identified = None;
                 self.panel_tap(if matches!(e, Ui::LongPress(..)) {
                     winit::event::MouseButton::Right
                 } else {

@@ -19,6 +19,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod button_pictures;
 pub mod card_bu_io;
 pub mod card_flow;
 pub mod debug_char_editor;

@@ -62,6 +62,7 @@ These start the game with a setting that a
 | `--no-occlusion-fade` | `F4` | See-through walls off |
 | `--no-volumetric-fog` | `F9` | Ground fog off |
 | `--no-ssao` | `Home` | Ambient occlusion off |
+| `--no-script-walk` | - | A scene that moves your character slides them in a standing pose, as the original does |
 | `--temporal-aa` | `Insert` | Temporal anti-aliasing |
 | `--no-audio` | `F2` | Sound off |
 | `--fullscreen`, `--windowed` | `F11` | Fullscreen or a window |

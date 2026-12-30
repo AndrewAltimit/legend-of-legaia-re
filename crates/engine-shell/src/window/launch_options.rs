@@ -40,6 +40,9 @@ pub struct LaunchFidelity {
     pub pacing: legaia_engine_session::session_switches::Pacing,
     /// The camera-occlusion fade around the player.
     pub occlusion_fade: bool,
+    /// The player walks while a script slides them (`--no-script-walk` keeps
+    /// the standing pose for the session).
+    pub script_walk: bool,
     /// `--pal-50hz`: on a PAL disc, run the sim and the music sequencer on
     /// the PAL console's 50 Hz vsync (`frame_step::VsyncRate::Pal`), five
     /// sixths of the NA pace, as the PAL game plays: pins
@@ -214,6 +217,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             occlusion_fade: true,
+            script_walk: true,
             pal_clock: false,
             volumetric_fog: true,
             ssao: true,
@@ -236,6 +240,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::retail(),
             pacing: legaia_engine_session::session_switches::Pacing::retail(),
             occlusion_fade: false,
+            script_walk: false,
             pal_clock: false,
             volumetric_fog: false,
             ssao: false,

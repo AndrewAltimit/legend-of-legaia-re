@@ -33,7 +33,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 67] = [
+pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 69] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
@@ -62,6 +62,7 @@ pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 67] = [
     OptionRow::CameraDistance,
     OptionRow::SeeThroughWalls,
     OptionRow::SmoothMotion,
+    OptionRow::ScriptWalk,
     OptionRow::EntryPulse,
     OptionRow::PreciseMovement,
     OptionRow::ActionMovement,
@@ -74,6 +75,7 @@ pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 67] = [
     OptionRow::ReduceFlashing,
     OptionRow::PauseOnFocusLoss,
     OptionRow::StickDeadZone,
+    OptionRow::ButtonPictures,
     OptionRow::ShinySeru,
     OptionRow::FleeExp,
     OptionRow::BonusDrop,
@@ -1742,7 +1744,7 @@ pub(super) fn copy_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    const SETTINGS_ROWS: [OptionRow; 67] = SETTINGS_ROWS_DESKTOP;
+    const SETTINGS_ROWS: [OptionRow; 69] = SETTINGS_ROWS_DESKTOP;
 
     /// A controller line names the buttons the game's Cross and Circle are on.
     #[test]

@@ -92,7 +92,7 @@ In the port, which clip plays is a function of whether an actor **moved**, not o
 
 The pad and nav-walk paths also raise that flag directly, because a wall-blocked pad step walks in place as retail does and a position diff cannot see it. An actor first appearing in the tracked set seeds the snapshot without reporting motion, and the snapshot clears on scene entry so a warp does not read as one enormous step.
 
-A script walk of the player keeps the motion-derived walk for a party-bank pick; a scene-bank pick binds whoever moved the player, as retail's selector does.
+A script walk of the player gets the motion-derived walk for a party-bank pick while `World::locomotion.script_walk` is set ([the script walk](clip-base-settle.md)); with it clear the player slides in the standing pose, as in retail. A scene-bank pick binds whoever moved the player, as retail's selector does.
 
 <a id="the-npc-half-is-signal-only"></a>
 

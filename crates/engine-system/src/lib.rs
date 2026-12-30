@@ -28,6 +28,7 @@ pub mod movie;
 pub mod music_labels;
 pub mod option_values;
 pub mod pad;
+pub mod pad_identity;
 pub mod pause_wipe;
 pub mod prim_census;
 pub mod ram_map;

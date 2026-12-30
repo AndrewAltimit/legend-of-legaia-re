@@ -180,6 +180,20 @@ impl PlayWindowApp {
     /// since the last poll to the tap latch, the keyboard's sub-frame rule.
     /// A change to the combined word is a replay transition, as a key's is.
     pub(in crate::window) fn poll_gamepad(&mut self) {
+        self.read_controllers();
+        // The set the prompts name: the player's choice over what the pad
+        // was identified as. The buttons drawn inside the disc's own text
+        // follow the words, and in retail mode stay the disc's.
+        if let (Some(style), Some(pad)) = (self.last_pad.as_mut(), self.pad_identified) {
+            style.glyphs = self.options_state.button_pictures.resolve(pad);
+        }
+        let pictured = self.last_pad.filter(|_| !self.options_pins.retail());
+        legaia_font::button_pictures::set_button_pictures(
+            legaia_engine_menus::button_pictures::button_pictures(&self.mapping, pictured),
+        );
+    }
+
+    fn read_controllers(&mut self) {
         let Some(gp) = self.gamepad.as_mut() else {
             return;
         };
@@ -196,6 +210,7 @@ impl PlayWindowApp {
         // waits) and makes the controller the input prompts name.
         if let Some((name, glyphs)) = poll.capture {
             self.pending_key_name = Some(name);
+            self.pad_identified = Some(glyphs);
             self.last_pad = Some(legaia_engine_system::gamepad::PadStyle {
                 glyphs,
                 space: legaia_engine_system::gamepad::parse_capture_name(name)
@@ -203,6 +218,7 @@ impl PlayWindowApp {
             });
         } else if poll.touched {
             self.last_pad = Some(crate::window::mobile::TOUCH_STYLE);
+            self.pad_identified = None;
         }
         for name in &poll.connected {
             self.show_notice(format!("Controller connected: {name}"));

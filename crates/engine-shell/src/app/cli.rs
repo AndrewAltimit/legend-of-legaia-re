@@ -1572,6 +1572,12 @@ pub(crate) enum Cmd {
         /// the `F4` key.
         #[arg(long, default_value_t = false)]
         no_occlusion_fade: bool,
+        /// Keep the player's standing pose while a script slides them, as
+        /// the original does, for this session, whatever the options file
+        /// says. By default they walk. Picture only: the slide itself is the
+        /// same.
+        #[arg(long, default_value_t = false)]
+        no_script_walk: bool,
         /// On a French, German, Italian or Spanish disc, run at the PAL
         /// console's pace: 50 game frames a second and the music sequencer
         /// on the 50 Hz tick, as the PAL game plays (every frame-counted
@@ -1728,7 +1734,7 @@ pub(crate) enum Cmd {
             long,
             default_value_t = false,
             conflicts_with_all = ["no_dynamic_lighting", "no_dyn_shadows",
-                "no_entry_pulse", "no_occlusion_fade", "no_volumetric_fog", "no_ssao", "temporal_aa",
+                "no_entry_pulse", "no_occlusion_fade", "no_script_walk", "no_volumetric_fog", "no_ssao", "temporal_aa",
                 "spatial_aa", "sharpen", "color_grade", "display_filter", "texture_filter",
                 "smart_monsters",
                 "arts_saved_list", "no_smooth_motion", "load_pauses", "no_instant_controls",

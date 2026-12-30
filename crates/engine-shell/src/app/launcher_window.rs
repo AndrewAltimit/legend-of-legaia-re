@@ -2750,7 +2750,8 @@ impl LauncherApp {
                 .capture
                 .and_then(|(n, _)| legaia_engine_system::gamepad::parse_capture_name(n))
                 .map_or_else(Default::default, |(s, _)| s);
-            self.rebind.set_pad_style(glyphs, space);
+            self.rebind
+                .set_pad_style(self.options.button_pictures.resolve(glyphs), space);
         }
         if self.opened_at.elapsed() < Duration::from_millis(300) {
             return;
@@ -3909,7 +3910,7 @@ impl LauncherApp {
     /// `button`, on a pad with `glyphs`.
     fn pad_label(&self, button: &str, glyphs: legaia_engine_system::gamepad::GlyphSet) -> String {
         let style = legaia_engine_system::gamepad::PadStyle {
-            glyphs,
+            glyphs: self.options.button_pictures.resolve(glyphs),
             space: legaia_engine_system::gamepad::ButtonSpace::Standard,
         };
         self.rebind

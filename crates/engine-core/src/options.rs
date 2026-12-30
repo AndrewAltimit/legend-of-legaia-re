@@ -19,6 +19,7 @@ use legaia_engine_system::option_values::FieldMoveOpt;
 /// the device.
 pub fn apply_to_world(opts: &OptionsState, world: &mut World) {
     world.locomotion.precise_movement = opts.precise_movement;
+    world.locomotion.script_walk = opts.script_walk;
     world.locomotion.run_default = opts.field_move == FieldMoveOpt::Run;
     world.toggles.reduce_flashing = opts.reduce_flashing;
     world.toggles.select_attack = opts.battle_select_attack;

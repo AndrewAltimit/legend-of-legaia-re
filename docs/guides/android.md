@@ -108,8 +108,9 @@ stays.
 Built-in buttons and USB or Bluetooth controllers work without setup, and you can connect
 one during a game. Buttons work by position and not by their label: the bottom face button
 is Cross and the right one is Circle. The
-prompts show the labels of the controller you last pressed, such as A and B on
-an Xbox controller.
+prompts show the buttons of the controller you last pressed, such as A and B on
+an Xbox controller, or PlayStation buttons when the game is not sure which
+controller it is.
 
 - The left stick moves, like the d-pad.
 - **Back** (or Select) together with **Start** opens the settings.

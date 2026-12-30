@@ -112,7 +112,7 @@ pub fn family(d: &Device) -> Family {
 pub fn glyphs(d: &Device) -> GlyphSet {
     match family(d) {
         Family::Other => {
-            GlyphSet::from_name(&format!("{} ({:04x}:{:04x})", d.name, d.vendor, d.product))
+            legaia_engine_system::pad_identity::identify(Some(d.vendor), Some(d.product), &d.name)
         }
         _ => GlyphSet::Nintendo,
     }

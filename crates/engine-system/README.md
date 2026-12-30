@@ -28,7 +28,8 @@ code spans, since rustdoc cannot resolve a link into a dependent crate.
   DOM key-code vocabulary), `gamepad` (the rebindable controller table every
   host folds a gamepad through - W3C standard mapping by default, a raw half
   and hat finder for browser pads without it - plus Key Config capture names
-  and the makers' button labels), `retail_pad` (the per-frame libpad report to
+  and the makers' button labels), `pad_identity` (which maker a controller's
+  ids and name prove, and whose buttons the prompts show), `retail_pad` (the per-frame libpad report to
   packed Legaia pad words, `FUN_8001822C`) and `menu_input` (the shared menu
   cursor navigation `FUN_801D688C`).
 - **Random numbers** - `rand` (`BiosRand`, `psyq_rand_step` and

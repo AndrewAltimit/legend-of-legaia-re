@@ -1129,6 +1129,10 @@ pub(super) struct PlayWindowApp {
     /// (or nothing yet): the prompts that name a button's key name the
     /// controller's button instead while this is set.
     pub(super) last_pad: Option<legaia_engine_system::gamepad::PadStyle>,
+    /// What the controller behind [`Self::last_pad`] was identified as
+    /// (`pad_identity::identify`), before the *Controller buttons* option:
+    /// a change of the option relabels the prompts at the next poll.
+    pub(super) pad_identified: Option<legaia_engine_system::gamepad::GlyphSet>,
     /// The `F12` panel's auto-repeat for a held controller direction, on a
     /// clock from [`Self::started_at`].
     pub(super) panel_pad_repeat: legaia_engine_system::gamepad::NavRepeat,

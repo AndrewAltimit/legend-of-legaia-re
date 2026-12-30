@@ -93,10 +93,20 @@ mapping. A browser pad without that mapping is converted through the table's raw
 | rebinding a controller button | capture names (`gamepad::capture_name`), `KeyRebindSession`'s wait, the keys' swap rule (`GamepadMapping::bind`) | `GamepadPoll::capture` into `pending_key_name`; the launcher's `bind_capture` | `play_menu_pad_button` from `pad-bindings.js`'s capture flush |
 | the button that made a bind | ignored until released, so that the changed table does not read it as its new button | `GamepadHost::swallow_held` until released | `swallowHeldPads` on the rebind revision |
 | several pads, hot-plug | every connected pad's word ORed into the one player | `GamepadPoll::connected` / `disconnected` on the notice line | `gamepadconnected` / `gamepaddisconnected` on the notice line and `#play-pad-status` |
-| prompts naming a button | `Mapping::prompt_label` over the last pressed pad's `PadStyle` (`GlyphSet` by maker) | `last_pad`: start-up hint, fishing caption | `pad_prompt_label`: fishing caption, the minigames page's hints |
+| whose buttons are shown | `pad_identity::identify` (vendor and product ids, then name), `ButtonPictures::resolve` over the player's choice | `poll_gamepad`; the launcher's *Controller buttons* row | `last_pad` in `pad_bindings`; `#play-button-pictures` |
+| prompts naming a button | `Mapping::prompt_label` over the last pressed pad's `PadStyle` | `last_pad`: start-up hint, fishing caption | `pad_prompt_label`: fishing caption, the minigames page's hints |
+| button pictures in the game's text | `button_pictures` (engine-menus) into `legaia_font::button_pictures::set_button_pictures` | `poll_gamepad` | `draw_button_pictures` in `pad_bindings` |
 | press / release edges, focus-loss reset | `StandardGamepad::update`, `reset` | `poll_gamepad` once per redraw, ahead of the ticks; `Focused(false)` | `legaiaPollGamepad` (play page, title card), `legaiaGamepadEdges` (minigames page) |
 | destination of the pad word | the tick's pad word | `gamepad_held`, ORed with the keyboard's held word each tick; a press since the last poll goes through `PadTapLatch` | `Gamepad:<Button>` entries in the `held` / `pulse` sets; on the minigames page an edge event naming its button through the key handlers |
 | rumble | `legaia_engine_system::rumble` over `World::rumble`, read through `BootSession::rumble_frame` (a `SIM_PAIRS` row) | `GamepadHost::set_rumble`: two endless gilrs force-feedback effects whose gains are the levels, once per redraw after its ticks | `legaiaSetRumble` (`pad-bindings.js`): a `dual-rumble` effect on every pad with a `vibrationActuator`, re-sent while a level holds |
+
+A controller shows its own buttons only when `pad_identity`'s table is sure who made it. Many
+generic pads report an Xbox 360 id (`045e:028e`), the name `Xbox 360 Controller` or `XInput`, or
+only the browser's standard mapping, so none of those counts, and such a pad shows PlayStation
+buttons. The words in a hint, and the button pictures in the game's own lines (`0xCE` codes 0 to
+7, such as the triangle in the Hyper Arts line), use the same answer. The player's *Controller
+buttons* choice overrides it, a keyboard or the on-screen pad keeps the disc's pictures, and
+retail mode always draws the disc's.
 
 Tests: `controller_input::a_rebound_button_and_the_stick_walk_like_the_keys`
 (disc-gated, the window's real frame path), `window::gamepad::table_tests`,

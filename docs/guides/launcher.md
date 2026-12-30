@@ -144,8 +144,9 @@ with the checksums on the disc. It takes a few seconds and says nothing if the
 copy is good. If it is not, the card reads *damaged copy* and the help box
 says how many sectors are bad and in which file. You can still play it, but
 [make the image again](getting-started.md#making-the-disc-image) before a long
-game. If you start the game before the check is done, the check stops. The
-phone app does not check by itself.
+game. If you start the game before the check is done, the check stops, and
+starts again when you come back to the launcher. If the copy cannot be read to
+its end, the help box says why. The phone app does not check by itself.
 
 *Check the disc for damage* on the *Recent* page does the same check at any
 time and also says when the copy is good. A patched disc is checked only from
@@ -277,7 +278,8 @@ columns, up to a 16:9 layout.
 ## Keys and buttons in the launcher
 
 You can use the mouse, the keyboard or a controller. The on-screen hints show
-the labels of the controller you last used, or the keys if you last pressed a
+the buttons of the controller you last used (PlayStation buttons when the
+launcher is not sure which controller it is), or the keys if you last pressed a
 key.
 
 | Key or mouse | Does |

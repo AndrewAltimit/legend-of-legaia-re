@@ -81,8 +81,9 @@ link into a dependent crate.
   edges fire), `menu_glyph_atlas`, `save_menu_atlas` (the shared 256x256
   save / pause / battle-badge sprite bake), `debug_char_editor` (the
   developer character editor), `dev_menu_host` (the developer menu screen
-  it sits on; engine-menu-runtime's `DevMenuWorldExt` runs it against a `World`) and
-  `key_rebind`.
+  it sits on; engine-menu-runtime's `DevMenuWorldExt` runs it against a `World`),
+  `key_rebind` and `button_pictures` (the picture each button code of the
+  game's text draws for the controller in use).
 - **Naming + game over** - `name_entry` (the `town01` naming screen) and
   `game_over` (party wipe to the title). The publisher logos and the title
   screen are [`legaia-engine-title`](../engine-title/README.md).

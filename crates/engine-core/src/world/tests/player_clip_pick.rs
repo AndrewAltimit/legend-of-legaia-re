@@ -592,6 +592,24 @@ fn a_scripted_seat_does_not_start_the_walk() {
     assert!(w.locomotion.actor_moving.contains(&slot));
 }
 
+/// A move a script makes keeps the standing clip, as in retail, until the
+/// script walk is on.
+#[test]
+fn a_scripted_slide_walks_only_with_the_script_walk_on() {
+    for on in [false, true] {
+        let mut w = world_with_bank();
+        assert!(!w.locomotion.script_walk, "a bare world is retail's");
+        w.locomotion.script_walk = on;
+        w.detect_field_actor_motion();
+        let slot = w.player_actor_slot.unwrap();
+        w.actors[usize::from(slot)].move_state.world_x += 16;
+        w.detect_field_actor_motion();
+        assert!(w.locomotion.actor_moving.contains(&slot));
+        let anim = w.locomotion.player_anim.as_ref().unwrap();
+        assert_eq!(anim.moved_this_frame, on);
+    }
+}
+
 /// The follow focus' pin is the player's place on a game frame's own tick, on
 /// the overworld as in a field; a vsync between two frames keeps the last.
 #[test]

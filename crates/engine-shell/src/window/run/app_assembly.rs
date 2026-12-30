@@ -215,6 +215,7 @@ impl PlayWindowApp {
             pad_taps: Default::default(),
             gamepad: None,
             last_pad: None,
+            pad_identified: None,
             panel_pad_repeat: Default::default(),
             started_at: std::time::Instant::now(),
             gamepad_held: 0,
@@ -431,6 +432,13 @@ impl PlayWindowApp {
                 legaia_engine_menus::options::options_pin::OCCLUSION_FADE,
             );
             self.options_state.occlusion_fade = false;
+        }
+        if !fidelity.script_walk {
+            self.options_pins.pin(
+                &self.options_state,
+                legaia_engine_menus::options::options_pin::SCRIPT_WALK,
+            );
+            self.options_state.script_walk = false;
         }
         if !fidelity.ssao {
             self.options_pins.pin(

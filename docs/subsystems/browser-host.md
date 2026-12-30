@@ -436,8 +436,8 @@ the page keeps every held button out of the fold until it is let go
 (`swallowHeldPads`), since the button that made the bind is a different PSX
 button through the new table. `gamepadconnected` / `gamepaddisconnected` are said
 on the notice line and listed in `#play-pad-status`. The last device pressed
-drives the prompts: a fold that holds anything notes the pad (its maker's labels
-from `Gamepad.id`), a keydown notes the keyboard, and `pad_prompt_label` answers
+drives the prompts: a fold that holds anything notes the pad (its own buttons only
+when `pad_identity` is sure of `Gamepad.id`), a keydown notes the keyboard, and `pad_prompt_label` answers
 for either. A bundle without `gamepad_fold` falls back to the fixed default
 layout (`gamepad_layout_json`) for every pad.
 

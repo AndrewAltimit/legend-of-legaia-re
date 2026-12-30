@@ -937,6 +937,14 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
             Stick dead zone <input type="range" id="play-stick-dead-zone" min="20" max="80" step="10" value="50">
             <span id="play-stick-dead-zone-value">50%</span>
           </label>
+          <label class="play-volume" title="Whose buttons the game's hints show. Automatic: your controller's own if the game is sure of it, and PlayStation buttons if not (many controllers say they are an Xbox 360 one). No enhancements shows PlayStation buttons. Remembered for your next visit.">
+            Controller buttons <select id="play-button-pictures">
+              <option value="Automatic">Automatic</option>
+              <option value="PlayStation">PlayStation</option>
+              <option value="Xbox">Xbox</option>
+              <option value="Nintendo">Nintendo</option>
+            </select>
+          </label>
         </div>
         <div class="play-btn-row play-touch-look" id="play-touch-look"
              title="The on-screen controls of a touch screen: how transparent and how big they are, and a short vibration with each press if the browser supports it. Remembered for your next visit.">
@@ -1073,6 +1081,10 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
           <label class="play-dev-menu"
                  title="Cast speed controls (on by default): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn. Damage and results are the same. No enhancements turns it off. Remembered for your next visit.">
             <input type="checkbox" id="play-cast-speed" checked> Cast speed controls
+          </label>
+          <label class="play-dev-menu"
+                 title="Walk in scenes (on by default): your character walks when a scene moves them. Off: they slide in a standing pose, as in the original. No enhancements turns it off. Remembered for your next visit.">
+            <input type="checkbox" id="play-script-walk" checked> Walk in scenes
           </label>
           <label class="play-dev-menu"
                  title="Photosensitivity guard: softens flashing colours, so that scenes like the Sol Tower dance floor (koin3) do not strobe. Off shows the original's full flashes. Remembered for your next visit.">
@@ -5875,8 +5887,18 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * wherever the movement box is (a rebuild, No enhancements, a preset). */
   const castSpeedEl = document.getElementById('play-cast-speed');
   castSpeedEl.addEventListener('change', () => { rtCall('set_cast_speed_controls', !!castSpeedEl.checked); canvas.focus(); });
+  const scriptWalkEl = document.getElementById('play-script-walk');
+  scriptWalkEl.addEventListener('change', () => { rtCall('set_script_walk', !!scriptWalkEl.checked); canvas.focus(); });
+  const buttonPicturesEl = document.getElementById('play-button-pictures');
+  buttonPicturesEl.addEventListener('change', () => { rtCall('set_button_pictures', buttonPicturesEl.value); canvas.focus(); });
   function syncPreciseMove() {
     const rt = window.__playRuntime;
+    if (rt && typeof rt.script_walk === 'function') {
+      try { scriptWalkEl.checked = !!rt.script_walk(); } catch (e) {}
+    }
+    if (rt && typeof rt.button_pictures === 'function') {
+      try { buttonPicturesEl.value = rt.button_pictures(); } catch (e) {}
+    }
     if (rt && typeof rt.cast_speed_controls === 'function') {
       try { castSpeedEl.checked = !!rt.cast_speed_controls(); } catch (e) {}
     }
@@ -6406,7 +6428,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   /* Any other setting box moved: the preset may now read Custom. */
   document.addEventListener('change', (e) => {
     if (e.target !== lookEl && e.target.closest &&
-        e.target.closest('#play-visuals, #play-gameplay-tweaks, #play-battle-tuning, #play-battle-tools, #play-precise-move, #play-cast-speed, #play-reduce-flashing')) {
+        e.target.closest('#play-visuals, #play-gameplay-tweaks, #play-battle-tuning, #play-battle-tools, #play-precise-move, #play-cast-speed, #play-script-walk, #play-reduce-flashing')) {
       setTimeout(syncLookAndFeel, 0);
       if (e.target !== pictureEl) setTimeout(syncPicture, 0);
     }

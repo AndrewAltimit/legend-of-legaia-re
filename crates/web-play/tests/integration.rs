@@ -86,6 +86,7 @@ mod rim_elm_variety_store_page;
 mod scene_pick_over_minigame;
 mod scene_select_cutscene_page;
 mod screen_effect_page_prims;
+mod script_walk_page_disc;
 mod shop_overlay_parity;
 mod showcase_bgm_switches;
 mod showcase_skip_disc;
