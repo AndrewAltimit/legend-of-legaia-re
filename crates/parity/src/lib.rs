@@ -41,6 +41,7 @@ pub mod cast_sequence_voices;
 pub mod cue_differential;
 pub mod mode_trace_oracle;
 pub mod parallel;
+pub mod pcm_lag;
 pub mod pcm_oracle;
 pub mod pcm_retail;
 pub mod retail_compare;
