@@ -176,6 +176,35 @@ impl World {
         self.shops.shop_open = false;
     }
 
+    /// Abandon the screens the departing scene's scripts opened, when a load
+    /// sends the world somewhere else - the script screens' twin of
+    /// [`Self::abandon_live_battle`] and [`Self::abandon_live_minigame`].
+    ///
+    /// Retail runs no scene change under a shop, a prize counter, an inn or
+    /// coin-counter panel, a tile board or a sparring menu, so its scripts
+    /// always close them first. A host's scene list can load a scene over any
+    /// of them, and each stood on over the new scene with the pad, waiting
+    /// for a script that was gone. The shop and the counter are drawn from
+    /// the host's menu runtime, which reads
+    /// [`legaia_engine_menus::shop_state::ShopState::screen_abandoned`].
+    pub fn abandon_scene_screens(&mut self) {
+        let shops = &mut self.shops;
+        shops.screen_abandoned |= shops.shop_open || shops.prize_exchange_open;
+        shops.pending_shop = None;
+        shops.shop_armed = false;
+        shops.shop_open = false;
+        shops.pending_prize_exchange = None;
+        shops.prize_exchange_armed = false;
+        shops.prize_exchange_open = false;
+        self.field_vm.submode_screen = Default::default();
+        if self.board.grid.is_some() {
+            self.tile_board_teardown();
+        }
+        self.board.armed = false;
+        self.carriers.menu = None;
+        self.carriers.pending_engage = None;
+    }
+
     /// Recognise + stage a casino **prize-exchange** counter (field-VM op
     /// `0x49` sub-op 7 - koin1's `49 07 00` / balden's `49 07 01`).
     ///

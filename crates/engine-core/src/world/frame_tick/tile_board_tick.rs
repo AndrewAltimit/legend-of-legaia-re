@@ -337,7 +337,7 @@ impl World {
     /// reads `Done` and resumes past the install op - the engine form of
     /// retail zeroing the controller's `+0x3E`, which the op-49 handler reads
     /// to raise `_DAT_8007B450 = 1`.
-    pub(super) fn tile_board_teardown(&mut self) {
+    pub(in crate::world) fn tile_board_teardown(&mut self) {
         // Put the incoming pad-rotation octant back (`0x801EFE7C`).
         self.locomotion.pad_octant = self.board.saved_octant;
         self.board.grid = None;

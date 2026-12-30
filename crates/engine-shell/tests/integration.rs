@@ -72,6 +72,7 @@ mod ropeway_gondola_walk_off_disc;
 mod rules_screen_input_disc;
 mod run_rules_random_live_disc;
 mod scenarios;
+mod scenes_page_windows_disc;
 mod shop_slide_wide_layout_native;
 mod soak_harness;
 mod station_lift_gate_disc;

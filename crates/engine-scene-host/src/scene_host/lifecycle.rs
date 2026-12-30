@@ -208,6 +208,9 @@ impl SceneHost {
         self.world.abandon_live_battle();
         // The same for a minigame left up.
         self.world.abandon_live_minigame();
+        // And for a window one of the departing scene's scripts opened: a
+        // shop, a prize counter, an inn or coin panel.
+        self.world.abandon_scene_screens();
         // Scene-to-scene teardown sweep over the actor pool. Retail's field
         // initialiser `FUN_801D6704` runs `FUN_801D7518` once per actor list
         // on a **warp** entry (`_DAT_8007B8B8 == 2`) and not on a cold one -
