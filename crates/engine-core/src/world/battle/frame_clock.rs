@@ -1142,7 +1142,9 @@ impl World {
             let shown = self.battle_body_drawn(i);
             actors += 1;
             drawn += u32::from(shown);
-            living += u32::from(shown || a.battle.hp > 0);
+            // A monster seat's tick leaves at its head on a zero colour word
+            // (`FUN_80047430` `0x800474D4..0x800474E0`), a party seat's never.
+            living += u32::from(shown || (a.battle_monster_id.is_none() && a.battle.hp > 0));
         }
         // Parts already up on a fight's first priced pass were not born on it.
         let before = self.battle.parts_priced.unwrap_or(parts);
@@ -5673,6 +5675,7 @@ mod tests {
                 shadow_builds: 4,
                 ghost_draws: 0,
                 part_walk_cycles: 0,
+                dark_ticks: [0; 2],
             },
             ..Default::default()
         };

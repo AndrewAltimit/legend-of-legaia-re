@@ -450,10 +450,21 @@ A part whose mesh morphs is counted at its morphed corners, the ones it is drawn
 
 The effect walker `FUN_801E0080`, the cast effects' census `FUN_801E09F8`, the numeral renderer
 `FUN_801DF6B8` and `FUN_801E2524` are called from inside `FUN_800480D8`, the draw tick of
-a battle body's node, by the first one of the frame (`0x80048100..0x800481B0`, `ctx[+0x272]`). A
-hidden body returns ahead of them (`+0x10 & 8`). While a cast hides every body none of them runs,
-and the frame is `5` hblanks shorter. The table charges them only on a frame that draws a body or a
-ghost. Grade `disassembly`, with two states of summon `0x87` on the interpreter.
+a battle body's node, by the first one of the frame (`0x80048100..0x800481B0`, `ctx[+0x272]`).
+Whether they run depends on how the bodies are hidden:
+
+| Bodies | What runs | Port |
+|---|---|---|
+| Hidden by `+0x10 & 8`, or dropped at the near plane | nothing: the dispatcher `FUN_8001ADA4` never calls the draw tick, and the frame is `5` hblanks shorter | no body, no ghost |
+| Faded to a zero colour word | the walker and the rest, then the tick leaves on its colour test (`0x800481C0..0x800481CC`): `167` cycles a party seat or the creature, `181` a monster seat | `GroundedCounts::dark_ticks` |
+
+A monster seat with a zero colour word also leaves its animation tick `FUN_80047430` at the head
+(`0x800474D4..0x800474E0`), alive or not. A party seat never does.
+
+Gaza's second fight turns on this. Spell `0x81` fades every body, and the frame at vsync `823`
+costs `241` hblanks, the last that reaches the step threshold. Without the walker the port priced
+`240` and left step `2` a pass early. Grade `disassembly`, with states of summon `0x87` and of that
+fight on the interpreter.
 
 ## Battle routines the census does not see
 

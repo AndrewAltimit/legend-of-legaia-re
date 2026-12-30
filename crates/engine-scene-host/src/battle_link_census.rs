@@ -1246,7 +1246,19 @@ pub fn battle_link_count(
     let actor_cam = cam * Mat4::from_scale(Vec3::splat(BATTLE_WORLD_SCALE));
     let outdoor = world.battle.stage_outdoor;
     for (i, a) in world.actors.iter().enumerate() {
-        if a.tmd_binding.is_none() || !world.actor_slot_drawn(i) || world.battle_body_hidden(i) {
+        if a.tmd_binding.is_none() || !world.actor_slot_drawn(i) {
+            continue;
+        }
+        if world.battle_body_hidden(i) {
+            // Off screen on a zero colour word, which its draw tick tests
+            // behind the frame's effect walker.
+            if world.battle_body_node_dark(i)
+                && let Some(plan) =
+                    world.battle_actor_draw_plan(i, Some(&pose), BATTLE_WORLD_SCALE, outdoor)
+                && plan.dispatched
+            {
+                units.grounded.dark_ticks[usize::from((3..7).contains(&plan.seat))] += 1;
+            }
             continue;
         }
         let Some(key) = body_key(world, i) else {
@@ -1260,6 +1272,9 @@ pub fn battle_link_count(
             continue;
         };
         if !plan.drawn {
+            if plan.dispatched {
+                units.grounded.dark_ticks[usize::from((3..7).contains(&plan.seat))] += 1;
+            }
             continue;
         }
         if a.active && casts_shadow(a, &plan) {

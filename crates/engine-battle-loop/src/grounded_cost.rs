@@ -323,6 +323,15 @@ pub const GRID_CALL_CYCLES: u32 = 2130;
 /// `170` a frame the draws' own calls stand over [`body_draw_cycles`].
 pub const DRAW_TICKS_CYCLES: (u32, u32, u32) = (3240, 1227, 42);
 
+/// The draw tick of a body whose colour word is zero: the node flag and
+/// latch tests, the grey gate and the colour test it leaves on
+/// (`0x800480D8..0x800480F4`, `0x800481B4..0x800481CC`), counted off the
+/// instructions. A party seat's or the creature's, then a monster seat's,
+/// which reads the no-escape word on the way.
+///
+/// REF: FUN_800480D8
+pub const DARK_DRAW_TICK_CYCLES: (u32, u32) = (167, 181);
+
 /// The actor tick pass `FUN_8002519C` with the per-actor tick
 /// `FUN_80047430` and everything under it but the move-VM parts, over the
 /// action state's fixed part ([`state_fixed_cycles`]): a live body's tick, a
@@ -1000,6 +1009,10 @@ pub struct GroundedCounts {
     pub shadow_builds: u32,
     /// Ghosts drawn.
     pub ghost_draws: u32,
+    /// Bodies whose draw tick the render dispatcher calls and the colour word
+    /// then drops, party seats and the creature first, monster seats second
+    /// ([`DARK_DRAW_TICK_CYCLES`]).
+    pub dark_ticks: [u32; 2],
     /// The live move-VM parts' nodes in the list walk, each by its path
     /// ([`legaia_engine_effects::part_cost::NodePath`]).
     pub part_walk_cycles: u32,
@@ -1056,7 +1069,9 @@ pub struct GroundedWorld {
     pub actors: u32,
     /// Party seats among them.
     pub party: u32,
-    /// Seated actors that still tick: standing, or down and still drawn.
+    /// Seated actors whose tick runs: a party seat standing or drawn, a
+    /// monster seat while its colour word is not zero. `FUN_80047430` leaves
+    /// a dark monster at its head (`0x800474D4..0x800474E0`), alive or not.
     pub living: u32,
     /// Seated actors whose colour word lets the separation driver read them
     /// (`World::battle_body_drawn`), up to its seven seats.
@@ -1232,10 +1247,11 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
     let g = &u.grounded;
     let (tick_fixed, driver) = driver_cycles_of(w);
-    // The effect walker and the numeral renderer run from the
-    // first body's draw tick of the frame (`FUN_800480D8`
-    // `0x80048100..0x800481B0`): with every body hidden none of them runs.
-    let body_ticks = u.bodies > 0 || g.ghost_draws > 0;
+    // The effect walker and the numeral renderer run from the first body's
+    // draw tick of the frame (`FUN_800480D8` `0x80048100..0x800481B0`), ahead
+    // of the tick's colour test (`0x800481C0..0x800481CC`): a body faded to a
+    // zero word runs them, one the dispatcher drops does not.
+    let body_ticks = u.bodies > 0 || g.ghost_draws > 0 || g.dark_ticks != [0; 2];
     // The streak ribbon's calls and packets at its own law; the swept
     // bands that are neither a weapon trail's nor a ribbon's (the move-FX
     // afterimage) keep a linked triangle's price a packet.
@@ -1293,6 +1309,8 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
                 0
             }
             + c(u.bodies, DRAW_TICKS_CYCLES.1)
+            + c(g.dark_ticks[0], DARK_DRAW_TICK_CYCLES.0)
+            + c(g.dark_ticks[1], DARK_DRAW_TICK_CYCLES.1)
             + c(g.ghost_draws, DRAW_TICKS_CYCLES.2),
         walker: match w.end {
             Some(_) => 0,
@@ -1374,7 +1392,8 @@ mod tests {
     }
 
     /// The first body's draw tick calls the effect walker, so a frame that
-    /// draws no body pays neither.
+    /// dispatches no body pays neither, and one whose bodies are all faded to
+    /// a zero colour word pays both.
     #[test]
     fn a_frame_with_no_body_runs_no_walker() {
         let w = GroundedWorld::default();
@@ -1385,6 +1404,15 @@ mod tests {
             ..Default::default()
         };
         assert!(frame_terms(&drawn, &w).walker > 0);
+        let mut dark = DerivedUnits::default();
+        dark.grounded.dark_ticks = [1, 1];
+        let dark = frame_terms(&dark, &w);
+        assert_eq!(dark.walker, frame_terms(&drawn, &w).walker);
+        let tick = |n: u32| u64::from(n);
+        assert_eq!(
+            dark.lists - bare.lists,
+            tick(DRAW_TICKS_CYCLES.0 + DARK_DRAW_TICK_CYCLES.0 + DARK_DRAW_TICK_CYCLES.1)
+        );
     }
 
     /// Bank 0 prices kinds 18 and 19 only, under bank 1's leaves.

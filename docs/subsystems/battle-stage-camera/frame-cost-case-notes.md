@@ -1463,14 +1463,12 @@ at single passes:
 |---|---:|---|
 | `garmel` (two ends) | `4` | pass `71` prices `719`, retail runs `720` or more |
 | `ropeway_noa_javelin_kill` | `15` | the killed monster's sink starts a pass late, and three passes hold step `4` for it |
-| `gaza2_s81_kill` | `7` | the step falls a pass early on a cost of `240` for `241`, with either price |
 | `map01_gobu_wipe` | `2` | two polled passes end ahead of the edge at `1303`, with either price |
 
 - **Garmel.** The `rand()` word differs through the end gate and the stream hold. Every hold runs retail's vsyncs.
 - **The ropeway.** The victim's clip is seated half a pass off, so its fourth cue fires on pass `44` for retail's `43`. That is a phase in the seating and not a price. The results hold then parts by a vsync from retail's `255`, with the streamer's read frames priced `504` to `509` where retail's reach `540`.
 
-The gate reads `15` rows over their baseline with the table on, `gaza2_s81_kill` and `rugi_flee` among
-them. With the default price it reads the `9` rows of `gaza2_s81_kill` and `map01_gobu_wipe` under
+With either price the gate reads the rows of `map01_gobu_wipe` under their baseline
 ([the two passes](frame-cost-fight-offset.md#rows-still-off-under-the-regrounded-price)).
 
 The streamer's own work on what it read is not priced: it differs by scene, and the
