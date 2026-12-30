@@ -64,6 +64,12 @@ jobs:
         if: steps.fresh.outputs.run == 'true'
         run: scripts/ci/select-ci-target-dir.sh
 
+      # The tests that read `extracted/` skip without it. The tree lives in the
+      # runner's cache, never in the checkout, and nothing here uploads it.
+      - name: Extract the disc
+        if: steps.fresh.outputs.run == 'true'
+        run: scripts/ci/extract-for-tests.sh /home/mikunpc/.cache/legaia-ci-extracted
+
       - name: Run disc-gated test suite
         if: steps.fresh.outputs.run == 'true'
         run: scripts/ci/run-disc-tests.sh
