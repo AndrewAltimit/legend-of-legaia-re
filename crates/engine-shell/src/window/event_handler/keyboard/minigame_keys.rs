@@ -22,11 +22,17 @@ impl PlayWindowApp {
     /// screen where the world refuses it (`World::host_launch_refusal`), and
     /// the reason goes on screen. The keys that leave a running one pass.
     pub(in crate::window) fn launch_refused(&mut self, code: KeyCode, state: ElementState) -> bool {
-        use KeyCode::*;
-        let launches = matches!(code, Backquote | Backslash)
-            || [KeyK, KeyU, KeyL, KeyO, KeyM, KeyB]
-                .into_iter()
-                .any(|key| self.chord(code, key));
+        let launches = matches!(code, KeyCode::Backquote | KeyCode::Backslash)
+            || [
+                KeyCode::KeyK,
+                KeyCode::KeyU,
+                KeyCode::KeyL,
+                KeyCode::KeyO,
+                KeyCode::KeyM,
+                KeyCode::KeyB,
+            ]
+            .into_iter()
+            .any(|key| self.chord(code, key));
         let world = &self.session.host.world;
         if !launches
             || state != ElementState::Pressed
