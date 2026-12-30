@@ -547,8 +547,8 @@ impl DecoTransform {
             uv: [[0; 2]; 4],
             page: 0,
         };
-        let mut scratch = Vec::with_capacity(4);
-        price_prims(&verts, &[prim], self, true, true, Some(far), &mut scratch)
+        let corners = verts.map(|v| self.project(v));
+        price_projected(&corners, &[prim], self, true, true, Some(far))
     }
 
     /// `RTPS` of an object-local vertex: the screen pair and `SZ`.

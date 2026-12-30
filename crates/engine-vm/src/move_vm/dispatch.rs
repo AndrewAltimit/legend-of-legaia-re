@@ -1027,33 +1027,36 @@ pub fn advance_keyframe_cursor(state: &mut ActorState, frame_step: u8) {
 /// `+0x4C != 0` gate).
 ///
 /// PORT: FUN_80021DF4 (`0x80022EFC..0x8002303C`, the mode-`6` pack)
-pub fn keyframe_pose_entries(state: &ActorState) -> Vec<[u8; 8]> {
-    if state.move_submode != 6 {
-        return Vec::new();
-    }
+pub fn keyframe_pose_iter(state: &ActorState) -> impl Iterator<Item = [u8; 8]> + '_ {
     let cursor = i32::from(state.y_rot);
-    state
-        .keyframe_pose
-        .iter()
-        .map(|kf| {
-            let c = |k: usize| -> i32 {
-                let (cur, tgt) = (i32::from(kf[k]), i32::from(kf[6 + k]));
-                cur + ((tgt - cur).wrapping_mul(cursor) >> 12)
-            };
-            let (r_xz, r_y) = (c(1) >> 4, c(2) >> 4);
-            let (x, y, z) = (c(3), c(4), c(5));
-            [
-                x as u8,
-                y as u8,
-                (((x >> 8) & 0xF) + ((y >> 4) & 0xF0)) as u8,
-                z as u8,
-                ((z >> 8) & 0xF) as u8,
-                r_xz as u8,
-                r_y as u8,
-                r_xz as u8,
-            ]
-        })
-        .collect()
+    let poses = if state.move_submode == 6 {
+        &state.keyframe_pose[..]
+    } else {
+        &[]
+    };
+    poses.iter().map(move |kf| {
+        let c = |k: usize| -> i32 {
+            let (cur, tgt) = (i32::from(kf[k]), i32::from(kf[6 + k]));
+            cur + ((tgt - cur).wrapping_mul(cursor) >> 12)
+        };
+        let (r_xz, r_y) = (c(1) >> 4, c(2) >> 4);
+        let (x, y, z) = (c(3), c(4), c(5));
+        [
+            x as u8,
+            y as u8,
+            (((x >> 8) & 0xF) + ((y >> 4) & 0xF0)) as u8,
+            z as u8,
+            ((z >> 8) & 0xF) as u8,
+            r_xz as u8,
+            r_y as u8,
+            r_xz as u8,
+        ]
+    })
+}
+
+/// [`keyframe_pose_iter`] as a list.
+pub fn keyframe_pose_entries(state: &ActorState) -> Vec<[u8; 8]> {
+    keyframe_pose_iter(state).collect()
 }
 
 /// The 24-bit packed word ops `0x13` / `0x23` / `0x42` build from three

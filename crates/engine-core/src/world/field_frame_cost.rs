@@ -4446,6 +4446,8 @@ impl World {
                 .sum();
         }
         if f.sprite_split {
+            // One list for every sheet part: an overworld frame draws dozens.
+            let mut poses: Vec<([i16; 3], [i16; 3])> = Vec::new();
             for p in self.ambient.fx.iter().filter(|p| {
                 !p.finished
                     && p.state.move_substate == 4
@@ -4495,16 +4497,14 @@ impl World {
                         .bent(bend)
                         .mode(mode)
                         .timed(f.console);
-                        let poses: Vec<_> = legaia_engine_vm::move_vm::keyframe_pose_entries(st)
-                            .iter()
-                            .map(|e| {
-                                let b = legaia_actor_formats::player_anm::BoneTransform::decode(e);
-                                (
-                                    [b.t_x as i16, b.t_y as i16, b.t_z as i16],
-                                    [b.r_x as i16, b.r_y as i16, b.r_z as i16],
-                                )
-                            })
-                            .collect();
+                        poses.clear();
+                        poses.extend(legaia_engine_vm::move_vm::keyframe_pose_iter(st).map(|e| {
+                            let b = legaia_actor_formats::player_anm::BoneTransform::decode(&e);
+                            (
+                                [b.t_x as i16, b.t_y as i16, b.t_z as i16],
+                                [b.r_x as i16, b.r_y as i16, b.r_z as i16],
+                            )
+                        }));
                         let mut leaves = 0;
                         for pose in &poses {
                             let price = t.at_bone(0, pose).sprite_quad_price(
