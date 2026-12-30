@@ -790,8 +790,8 @@ pub fn engine_frame_with(
     // The harvests ran on PCSX-Redux's recompiler, whose clip polls take a
     // slightly smaller share of a frame than its interpreter's
     // (`CastFxState::recompiler_seat`). A film names its own core
-    // (`cast-sequence.py`).
-    if pcsx_redux {
+    // (`cast-sequence.py`), and a sound run keeps the default.
+    if pcsx_redux && std::env::var_os("LEGAIA_DIAG_AUDIO_WAV").is_none() {
         cmd.env("LEGAIA_SEAT_RECOMPILER", "1");
     }
     cmd.env("LEGAIA_CAPTURE_NO_PRESENT", "1");

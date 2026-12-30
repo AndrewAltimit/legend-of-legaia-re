@@ -69,6 +69,8 @@ DROP_ENV = {
     "LEGAIA_BATTLE_INFLIGHT", "LEGAIA_BATTLE_MONSTER_CAST", "LEGAIA_DIAG_CAPTURE_TICK",
     "LEGAIA_BATTLE_CAM_ALIGN", "LEGAIA_BATTLE_FRAME_STEP", "LEGAIA_BATTLE_FRAME_STEP_AFTER_ACCUM",
     "LEGAIA_SEAT_HUD_GLIDES",
+    # The core a still's state was harvested on; a film's recording names its own.
+    "LEGAIA_SEAT_RECOMPILER",
     # One capture instant's cycler state: seated for a whole run it holds the
     # arena's palette still (the Cort fight's flesh). The scroller rects stay,
     # held only until the cast's first action pass
