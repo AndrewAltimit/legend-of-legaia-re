@@ -92,7 +92,9 @@ struct Plane {
 /// world transform. Build once per distinct `res_tmd` via [`mesh_planes`].
 #[derive(Debug, Clone, Default)]
 pub struct MeshPlanes {
-    planes: Vec<Plane>,
+    /// Shared: a dense map's come to tens of megabytes, and every build
+    /// takes them from the memo.
+    planes: std::sync::Arc<[Plane]>,
     /// The content key of the mesh the planes were read from, when
     /// [`draw_plane_summaries_with`] built them: what lets
     /// [`coplanar_draw_offsets`] recognise a draw list it has walked.
@@ -100,7 +102,7 @@ pub struct MeshPlanes {
 }
 
 /// Each mesh's planes by its bytes ([`crate::mesh_memo`]).
-static PLANES_MEMO: MeshMemo<MeshPlanes> = MeshMemo::new(32 << 20).keeping(KEEP_BUILDS);
+static PLANES_MEMO: MeshMemo<MeshPlanes> = MeshMemo::new(64 << 20).keeping(KEEP_BUILDS);
 
 /// The lifts of the last draw lists walked, by the draws and their meshes.
 static OFFSETS_MEMO: MeshMemo<HashMap<EnvDraw, [f32; 3]>> =
@@ -1346,7 +1348,7 @@ fn world_planes(draws: &[EnvDraw], planes_of: &HashMap<usize, MeshPlanes>) -> Ve
         let Some(mp) = planes_of.get(&d.res_tmd) else {
             continue;
         };
-        for p in &mp.planes {
+        for p in mp.planes.iter() {
             let mut wp = instance_plane(p, d);
             wp.draw = di;
             world.push(wp);

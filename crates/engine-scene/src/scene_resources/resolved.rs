@@ -106,6 +106,16 @@ impl ResolvedTmd {
         )
     }
 
+    /// [`ResolvedTmd::build_filtered_vram_mesh`] without the normals, for a
+    /// caller that reads the triangles only.
+    pub fn build_filtered_vram_mesh_no_normals(&self, vram: &Vram) -> legaia_tmd::mesh::VramMesh {
+        legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(
+            &self.tmd,
+            &self.raw,
+            |cba, tsb, uvs| vram.prim_has_texture_data(cba, tsb, uvs),
+        )
+    }
+
     /// Same as [`ResolvedTmd::build_filtered_vram_mesh`] but also
     /// returns [`legaia_tmd::mesh::FilterStats`] so callers can report
     /// how many prims fell through the VRAM-coverage filter. Engines
