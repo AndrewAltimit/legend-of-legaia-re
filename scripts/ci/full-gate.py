@@ -706,10 +706,10 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "film-cues",
             "retail",
-            f"python3 scripts/ci/film-cues.py --gate scripts/ci/film-sets/gate.txt --out \"{drop('film-cues')}\"",
+            f"python3 scripts/ci/film-cues.py --jobs {film_jobs(a.jobs)} --gate scripts/ci/film-sets/gate.txt --out \"{drop('film-cues')}\"",
             # The runner takes the engine from this variable and opens a window per film.
             env={"LEGAIA_CAST_SEQ_EXE": str(p.bin / "legaia-engine")},
-            cpu=2,
+            cpu=film_jobs(a.jobs),
             display=OWN,
             scope=True,
             needs=("engine-bin", "graphics"),
@@ -809,10 +809,10 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "battle-end-films",
             "retail",
-            f"python3 scripts/ci/battle-end-films.py --gate --out \"{drop('battle-end-films')}\"",
+            f"python3 scripts/ci/battle-end-films.py --engine-jobs {film_jobs(a.jobs)} --gate --out \"{drop('battle-end-films')}\"",
             # The runner takes the engine from this variable and opens a window per film.
             env={"LEGAIA_CAST_SEQ_EXE": str(p.bin / "legaia-engine")},
-            cpu=2,
+            cpu=film_jobs(a.jobs),
             display=OWN,
             scope=True,
             needs=("engine-bin", "graphics"),
@@ -867,10 +867,10 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "motion-films",
             "retail",
-            f"python3 scripts/ci/motion-films.py --check --no-build --out \"{drop('motion-films')}\"",
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --check --no-build --out \"{drop('motion-films')}\"",
             env=engine_env,
             # The play window draws each film.
-            cpu=2,
+            cpu=film_jobs(a.jobs),
             display=OWN,
             scope=True,
             needs=("engine-bin", "graphics"),
@@ -881,11 +881,11 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "entrance-films",
             "retail",
-            "python3 scripts/ci/motion-films.py --set scripts/ci/film-sets/entrances.txt "
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --set scripts/ci/film-sets/entrances.txt "
             "--baseline scripts/ci/entrance-films-baseline.json --retail captures/film-retail/uncompared "
             f"--check --no-build --out \"{drop('entrance-films')}\"",
             env=engine_env,
-            cpu=2,
+            cpu=film_jobs(a.jobs),
             display=OWN,
             scope=True,
             needs=("engine-bin", "graphics"),
@@ -896,11 +896,11 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "title-films",
             "retail",
-            "python3 scripts/ci/motion-films.py --set scripts/ci/film-sets/title.txt "
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --set scripts/ci/film-sets/title.txt "
             "--baseline scripts/ci/title-films-baseline.json --retail captures/film-retail/situations "
             f"--check --no-build --out \"{drop('title-films')}\"",
             env=engine_env,
-            cpu=2,
+            cpu=film_jobs(a.jobs),
             display=OWN,
             scope=True,
             needs=("engine-bin", "graphics"),
@@ -911,11 +911,11 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "field-situation-films",
             "retail",
-            "python3 scripts/ci/motion-films.py --set scripts/ci/film-sets/field-situations.txt "
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --set scripts/ci/film-sets/field-situations.txt "
             "--baseline scripts/ci/field-situations-baseline.json --retail captures/film-retail/field-situations "
             f"--check --no-build --out \"{drop('field-situation-films')}\"",
             env=engine_env,
-            cpu=2,
+            cpu=film_jobs(a.jobs),
             display=OWN,
             scope=True,
             needs=("engine-bin", "graphics"),
@@ -1454,6 +1454,12 @@ def default_budgets(cores: int | None) -> dict[str, int]:
     side by side on 20 cores; the ladder, at nice 10, has what they leave."""
     n = cores or 1
     return {MAIN: max(1, n * 9 // 10), LADDER: max(1, n * 4 // 5)}
+
+
+def film_jobs(jobs: int) -> int:
+    """How many films of a small set go at once. Few: these sets run beside the strict films,
+    and all of them share the graphics card's memory."""
+    return max(1, min(3, jobs))
 
 
 def image_jobs(jobs: int) -> int:

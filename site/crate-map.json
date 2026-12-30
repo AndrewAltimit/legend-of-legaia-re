@@ -2041,6 +2041,7 @@
    "bins": [],
    "lib": true,
    "modules": [
+    "button_pictures",
     "card_bu_io",
     "card_flow",
     "debug_char_editor",
@@ -2964,6 +2965,7 @@
     "music_labels",
     "option_values",
     "pad",
+    "pad_identity",
     "pause_wipe",
     "prim_census",
     "ram_map",
@@ -3468,6 +3470,7 @@
    "modules": [
     "accent_font",
     "builtin",
+    "button_pictures",
     "cell_text",
     "escape_icons",
     "glyph_count",
