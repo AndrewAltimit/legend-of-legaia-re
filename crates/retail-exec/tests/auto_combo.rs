@@ -566,6 +566,8 @@ fn the_seed_tokenizes_what_the_assembler_built() {
                     target: r.target[i],
                 },
             );
+            // The action's seed pass, where retail calls the builder.
+            w.build_auto_seed_queue(s as u8);
             let retail: Vec<u8> = cpu
                 .mem
                 .read(actor(s) + 0x1DF, 19)

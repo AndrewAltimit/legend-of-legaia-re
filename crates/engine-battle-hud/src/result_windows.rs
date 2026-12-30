@@ -34,6 +34,9 @@ pub struct BattleSpoilsBanner {
     /// line per character. The new level is not on the line (the status
     /// screen carries it).
     pub level_ups: Vec<String>,
+    /// The figures' seats on the report's sentence, off the executable
+    /// (`MenuTextTables::report_figures`).
+    pub figures: Option<[i32; 2]>,
     /// Who the victory line names: the lead alone when the second party seat
     /// is empty, else the lead's team (`FUN_801D84C0`'s two build arms).
     pub subject: legaia_engine_battle_vm::battle_party_panel::ResultSubject,
@@ -138,6 +141,7 @@ pub fn battle_spoils_banner(world: &World) -> Option<BattleSpoilsBanner> {
         gold: r.gold,
         drops,
         level_ups,
+        figures: world.menu.text.as_ref().and_then(|t| t.report_figures),
         subject: battle_result_subject(world),
         slide: world
             .battle
@@ -382,6 +386,7 @@ mod tests {
             window_opened: true,
             stream_landed_at: 0,
             stream_cleared: false,
+            signal_step: 2,
             rest_after_pick: 0,
             reward_wait: 0,
             teardown_load: None,

@@ -114,10 +114,10 @@ impl GteDrawCamera {
         // has no rotation of whole entries under this camera: its `RT` is the
         // skip arm's own product, and stands in the eye rows whole. Its point
         // goes through the camera like any other's.
-        let rt = match entries(&|c| inv * col(c)) {
-            Some(rot) if placement == GtePlacement::Cell => cell_rotation(&self.view.rot, &rot),
-            Some(rot) => self.view.rot.mul(&rot),
-            None => entries(&|c| col(c))?,
+        let own = entries(&|c| inv * col(c));
+        let facing = match own {
+            Some(_) => None,
+            None => Some(entries(&|c| col(c))?),
         };
         let at = inv * (col(3) - DVec3::from_array(self.eye.map(f64::from)))
             + DVec3::from_array(self.focus.map(f64::from));
@@ -125,14 +125,43 @@ impl GteDrawCamera {
         for (r, p) in pos.iter_mut().enumerate() {
             *p = i16::try_from(whole(at[r])?).ok()?;
         }
-        let tr = match placement {
-            GtePlacement::Actor => mvmva(&self.view.rot, self.view.tr, pos),
-            GtePlacement::Cell => {
-                let rel = std::array::from_fn(|r| (i32::from(pos[r]) - self.focus[r]) as i16);
-                mvmva(&self.view.rot, self.eye, rel)
-            }
+        let tr = self.placed_translation(pos, placement);
+        let rt = match (own, facing) {
+            (Some(rot), _) => self.placed_rotation(&rot, placement),
+            (None, rt) => rt?,
         };
         Some((rt, tr))
+    }
+
+    /// The `RT` of an object whose own rotation is `rot`.
+    fn placed_rotation(&self, rot: &GteMat3, placement: GtePlacement) -> GteMat3 {
+        match placement {
+            GtePlacement::Actor => self.view.rot.mul(rot),
+            GtePlacement::Cell => cell_rotation(&self.view.rot, rot),
+        }
+    }
+
+    /// The `TR` of an object standing at world position `pos` (raw, Y down).
+    fn placed_translation(&self, pos: [i16; 3], placement: GtePlacement) -> [i32; 3] {
+        match placement {
+            GtePlacement::Actor => mvmva(&self.view.rot, self.view.tr, pos),
+            GtePlacement::Cell => self.ground_eye_point(pos),
+        }
+    }
+
+    /// `RT` and `TR` of a record at the whole-unit place `pos` with the q3.12
+    /// rotation `rot`, for a host that holds the record rather than a clip
+    /// matrix ([`Self::draw_registers`]).
+    pub fn placed_registers(
+        &self,
+        rot: &GteMat3,
+        pos: [i16; 3],
+        placement: GtePlacement,
+    ) -> (GteMat3, [i32; 3]) {
+        (
+            self.placed_rotation(rot, placement),
+            self.placed_translation(pos, placement),
+        )
     }
 
     /// `mvp` with its `x`, `y` and `w` rows rebuilt from
@@ -383,6 +412,11 @@ mod tests {
             );
             let m = vp * model;
             assert_eq!(cam.draw_registers(&m, GtePlacement::Actor), Some(want));
+            assert_eq!(cam.placed_registers(&rot, pos, GtePlacement::Actor), want);
+            assert_eq!(
+                cam.draw_registers(&m, GtePlacement::Cell),
+                Some(cam.placed_registers(&rot, pos, GtePlacement::Cell))
+            );
             let rel = std::array::from_fn(|r| pos[r] - v.focus[r] as i16);
             assert_eq!(
                 cam.draw_registers(&m, GtePlacement::Cell),

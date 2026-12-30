@@ -122,14 +122,23 @@ The extra time a loaded frame takes is interrupt accounting, not work. Profiled 
 ([`autorun_field_frame_profile.lua`](../../../scripts/pcsx-redux/autorun_field_frame_profile.lua):
 the frame driver `FUN_80016444`'s inclusive cycles against every interrupt that lands inside it),
 a loaded frame's own work, interrupts out, is what its passes cost unloaded, and the frame's time
-is that work times one ratio, between `3.316` and `3.369` on the three lines measured. The CD's
-interrupts and the vblanks taken inside them leave the work `79` hblanks a vsync (the field-CD
-trace's `516` for Zeto's frames counts the vblanks as work); no dialogue, typewriter or XA-driven
-pass grows in the loaded frames.
+is `3.316` to `3.369` times that work on the three lines measured. No dialogue, typewriter or
+XA-driven pass grows in the loaded frames.
 
-The engine prices a loaded frame as its work less the interrupts its unloaded price carries, times
-`263 / 79` (`FIELD_XA_CD_HBLANKS_PER_VSYNC` `184`, `field_xa_loaded_frame_cost`,
-`frame_interrupt_in_x100`).
+The engine takes the interrupts out of the unloaded price (`frame_interrupt_in_x100`) and prices the
+rest by the battle's law (`field_xa_loaded_frame_cost`):
+
+- The stop watch's polls take a fixed share of the time, `.684` on PCSX-Redux's recompiler and
+  `.688` on its interpreter ([how the share is
+  read](../battle-stage-camera/frame-cost-grounded.md#polls-share-of-the-time)). The work stretches
+  by what they leave.
+- Each vblank the frame reaches adds its handler whole and unstretched, because the kernel masks the
+  CD while a handler runs. The first lands about `252` hblanks in, and the others every `263`.
+
+The share comes from battle recordings only. On the field it reads the measured time of `266` loaded
+frames within `2.1` hblanks in the mean on each of three lines (Zeto's defeat, `juui1`'s vortex and
+`rugi`'s flight in, frames of `1073` to `2672` hblanks), and within `6` to `10` a frame. Grade
+`capture`.
 
 <a id="a-loaded-frames-span"></a>
 ### Span of a loaded frame
@@ -162,6 +171,8 @@ Two more rules set a voiced record's timing:
   word holds for). In the last frame the polls load only the frame's first vsyncs and its work
   past them runs at full speed (`frame_clock::xa_poll_tail_cost`, from
   `World::field_xa_polled_cost`).
+- **The start frame.** The polls begin when the record calls `FUN_8003D53C`, so the frame's work
+  ahead of the call runs at full speed (`field_frame_units::cycles_before_records`).
 
 Both are measured on the `garmel` lines ([case notes](case-notes.md#zetos-lines)).
 

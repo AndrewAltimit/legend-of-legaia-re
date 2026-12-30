@@ -26,28 +26,8 @@ pub struct EntryMeta {
 ///   header[8..12]  - i32 `header_sectors` (TOC sector count)
 ///   header[12..]   - TOC u32 array
 pub fn parse_prot_toc(buf: &[u8]) -> Option<Vec<EntryMeta>> {
-    let mut header_offset = None;
-    for &off in &[0x000usize, 0x800] {
-        if off + 12 > buf.len() {
-            continue;
-        }
-        let file_num_minus_1 = i32::from_le_bytes(buf[off + 4..off + 8].try_into().ok()?);
-        let header_sectors = i32::from_le_bytes(buf[off + 8..off + 12].try_into().ok()?);
-        if file_num_minus_1 <= 0 || header_sectors <= 0 || header_sectors > 0x100 {
-            continue;
-        }
-        let header_end = off + (header_sectors as usize) * SECTOR as usize;
-        if header_end > buf.len() {
-            continue;
-        }
-        header_offset = Some((off, file_num_minus_1 as u32 + 1, header_sectors as u32));
-        break;
-    }
-    let (hoff, file_num, header_sectors) = header_offset?;
-
-    let toc_start = hoff + 8;
-    let toc_end = hoff + (header_sectors as usize) * SECTOR as usize;
-    let toc: Vec<u32> = buf[toc_start..toc_end]
+    let (file_num, words) = header(buf)?;
+    let toc: Vec<u32> = buf[words]
         .as_chunks::<4>()
         .0
         .iter()
@@ -100,4 +80,29 @@ pub fn parse_prot_toc(buf: &[u8]) -> Option<Vec<EntryMeta>> {
         return None;
     }
     Some(entries)
+}
+
+/// The bytes of `buf` the TOC's words take, first start sector (word 0) on.
+pub(crate) fn toc_words(buf: &[u8]) -> Option<std::ops::Range<usize>> {
+    header(buf).map(|h| h.1)
+}
+
+/// The row count and the TOC's byte range.
+fn header(buf: &[u8]) -> Option<(u32, std::ops::Range<usize>)> {
+    for &off in &[0x000usize, 0x800] {
+        if off + 12 > buf.len() {
+            continue;
+        }
+        let file_num_minus_1 = i32::from_le_bytes(buf[off + 4..off + 8].try_into().ok()?);
+        let header_sectors = i32::from_le_bytes(buf[off + 8..off + 12].try_into().ok()?);
+        if file_num_minus_1 <= 0 || header_sectors <= 0 || header_sectors > 0x100 {
+            continue;
+        }
+        let header_end = off + (header_sectors as usize) * SECTOR as usize;
+        if header_end > buf.len() {
+            continue;
+        }
+        return Some((file_num_minus_1 as u32 + 1, off + 8..header_end));
+    }
+    None
 }

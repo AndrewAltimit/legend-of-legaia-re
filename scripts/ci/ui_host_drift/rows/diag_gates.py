@@ -25,6 +25,16 @@ from ui_host_drift.roots import REPO
 # the env name on both sides.
 DIAG_GATES: list[dict[str, object]] = [
     {
+        "env": "LEGAIA_DIAG_FRESH_MAP",
+        "additive": False,
+        "note": "test only: the staged-edits test's child process builds the named map and pack from nothing, to compare with the edited one; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_STAGED_ROUNDS",
+        "additive": False,
+        "note": "test only: how many random edits the staged-edits test makes on each map; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_ALLOC_SITE_EVERY",
         "additive": False,
         "note": "bench-alloc builds: the allocation-site sampler keeps one stack in N (1 = all), eight frames deep; draws nothing",
@@ -90,6 +100,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_WALK_PARTS",
+        "additive": False,
+        "note": "walk films: writes every move-VM part's counters per tick to engine.parts.csv; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_WALK_PORT_LOADS",
         "additive": False,
         "note": "walk films: the port's instant loads in place of the seeded retail holds; draws nothing",
@@ -97,7 +112,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {
         "env": "LEGAIA_DIAG_INFLIGHT_CATEGORY",
         "additive": False,
-        "note": "cast-sequence oracle: the seeded action is an item or the Spirit turn instead of a spell; draws nothing",
+        "note": "cast-sequence oracle: the seeded action is an item, the Spirit turn or a run instead of a spell; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_S5_BOXLEAN",
@@ -393,6 +408,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "env": "LEGAIA_DIAG_FILM_TURN_KEYS",
         "additive": False,
         "note": "cast-sequence oracle: stands the initiative keys +0x16C a --physical film's state held on the seats at the capture's gate; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_FILM_TURNS",
+        "additive": False,
+        "note": "cast-sequence oracle: stands the round counter, each seat's AGL and the party's unplayed commands a --physical film's state held on the battle at the capture's gate, for a film of several actions; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_FILM_CUE_RING",

@@ -59,6 +59,7 @@ impl PlayWindowApp {
             chrome_atlas: None,
             stall_trace: super::super::stall_trace::StallTrace::from_env(),
             pipelines_ready: false,
+            resized: None,
             screen_gate: Default::default(),
             gates_when_scripted: false,
             loading_shown: false,
@@ -289,6 +290,7 @@ impl PlayWindowApp {
             debug_orbit_pitch: 0.85f32.atan(),
             debug_orbit_zoom: 1.0,
             cursor_x: 0.0,
+            idle_cursor: Default::default(),
             cursor_y: 0.0,
             field_party_hud: Default::default(),
             #[cfg(feature = "oracles")]

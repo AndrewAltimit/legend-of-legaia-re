@@ -16,6 +16,7 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
     <dt><code>--only &lt;op&gt;</code></dt><dd>Lists the carriers of one op. <code>4C CF</code>, <code>4CCF</code> and <code>39</code> all parse.</dd>
     <dt><code>--context</code></dt><dd>Prints the decoded instructions around each clean hit.</dd>
     <dt><code>--csv</code></dt><dd>Writes the whole carrier &times; op table.</dd>
+    <dt><code>--sites</code></dt><dd>Writes one row per instruction: its scene, record and offset, where it can jump, and its bytes. The <a href="capture-coverage.html#field-situations">field situations</a> list is made from it.</dd>
   </dl>
   <p>The output can be produced again from the disc and is never committed.</p>
   <p>Three older censuses each cover one family of ops (system flags, motion flags, the op-<code>0x49</code> windows). This one covers every op.</p>

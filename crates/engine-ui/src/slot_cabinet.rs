@@ -91,6 +91,8 @@ pub struct SlotCabinetAssets {
     /// The per-symbol line payouts the second rules page charts
     /// (`DAT_801d3598`, [`legaia_minigame_formats::slot_payout`]).
     pub payouts: [u8; 10],
+    /// The quit menu's and the coin prompt's seats on this disc.
+    pub menu: legaia_minigame_formats::minigame_slot_scene::SlotMenuLayout,
     /// Whether the boot-resident system-UI sheet is in [`Self::vram`]
     /// ([`Self::with_system_ui`]) - the menu box border's texels.
     pub system_ui: bool,
@@ -129,6 +131,7 @@ impl SlotCabinetAssets {
             vram,
             rules,
             payouts,
+            menu: sc::SlotMenuLayout::from_overlay(&overlay),
             system_ui: false,
         })
     }
@@ -807,7 +810,8 @@ fn ft4(
 /// machine's own list ([`slot_cabinet_prims`]) - or, on a rules page, over a
 /// black screen in its place - plus the state's screen fade.
 ///
-/// - the picker (state `0x32`): the box `FUN_8002C69C(0xDC, 0x68, 0xD2, 0x27)`,
+/// - the picker (state `0x32`), at the NTSC-U seats a PAL overlay moves
+///   ([`sc::SlotMenuLayout`]): the box `FUN_8002C69C(0xDC, 0x68, 0xD2, 0x27)`,
 ///   the 80x48 words image `FUN_801D317C(0xEC, 0x62)` (page `(832, 256)`,
 ///   `uv (0, 160)`, CLUT `0x7B43`, stretched to 168 framebuffer columns) and
 ///   the cursor, HUD widget 2 at `(0xDC, row * 0x10 + 0x6C)` doubled across;
@@ -856,38 +860,44 @@ fn menu_frame_prims(
     match screen {
         sc::SlotScreen::Machine => {}
         sc::SlotScreen::Picker { row } => {
-            out.push(ft4(
-                (0xEC, 0x62, 0xA8, 0x30),
-                (0x00, 0xA0, 0x50, 0x30),
-                0x7B43,
-                0x1D,
-                false,
-            ));
+            let menu = &assets.menu;
+            let h = 0x30 / menu.word_widths.len().max(1) as i32;
+            for (i, &w) in menu.word_widths.iter().enumerate() {
+                let y = i as i32 * h;
+                // One piece is stretched to 0xA8 columns, the PAL rows to
+                // twice their texels.
+                let across = if h == 0x30 { 0xA8 } else { i32::from(w) * 2 };
+                out.push(ft4(
+                    (menu.words.0, menu.words.1 + y, across, h),
+                    (0x00, 0xA0 + y as u8, w, h as u8),
+                    0x7B43,
+                    0x1D,
+                    false,
+                ));
+            }
             if let Some(w) = assets.hud.get(2) {
                 out.push(hud_widget_scaled(
                     w,
-                    0xDC,
+                    menu.hand_x,
                     row as i32 * 0x10 + 0x6C,
                     (0x2000, 0x1000),
                     MENU_OT,
                 ));
             }
             if assets.system_ui {
-                box_border((0xDC, 0x68, 0xD2, 0x27), false, MENU_BOX_OT, &mut out);
-                box_marble((0xDC, 0x68, 0xD2, 0x27), false, MENU_BOX_OT, &mut out);
+                box_border(menu.frame, false, MENU_BOX_OT, &mut out);
+                box_marble(menu.frame, false, MENU_BOX_OT, &mut out);
             } else {
-                box_fill((0xDC, 0x68, 0xD2, 0x27), true, MENU_BOX_OT, &mut out);
+                box_fill(menu.frame, true, MENU_BOX_OT, &mut out);
             }
         }
         sc::SlotScreen::NoCoins => {
-            // `SPRT` 256x48: the last texel column / row is the u8 edge.
+            // `SPRT` 256x48 (a wider quad on a PAL disc): the last texel
+            // column / row is the u8 edge.
+            let x0 = assets.menu.no_coins_x as f32;
+            let x1 = 640.0 - x0;
             out.push(textured(
-                [
-                    (192.0, 100.0),
-                    (448.0, 100.0),
-                    (192.0, 148.0),
-                    (448.0, 148.0),
-                ],
+                [(x0, 100.0), (x1, 100.0), (x0, 148.0), (x1, 148.0)],
                 [(0, 0xD0), (0xFF, 0xD0), (0, 0xFF), (0xFF, 0xFF)],
                 0x7A8D,
                 REEL_TPAGE,
@@ -1199,6 +1209,7 @@ mod tests {
                 ..Default::default()
             }),
             payouts: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+            menu: Default::default(),
             system_ui: false,
         }
     }

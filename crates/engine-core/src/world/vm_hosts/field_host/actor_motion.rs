@@ -142,12 +142,21 @@ impl FieldHostImpl<'_> {
         // Sub-8: a heading tween on a placement, from its live heading
         // (retail space) - the `FUN_8003C5F0` ramp the scheduler lerps.
         if sub == 8 {
+            if let Some(record) = self.world.field_vm.executing_object {
+                self.world.schedule_object_ramp(
+                    record,
+                    legaia_engine_field::object_tint::ObjectRampSlot::Heading26,
+                    i32::from(ctx.field_26 as i16),
+                    i32::from(target),
+                    ticks,
+                );
+                return;
+            }
             if let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx) {
                 use legaia_engine_motion_vm::ambient_motion::{RAMP_DEST_HEADING, Ramp, RampKind};
                 let start = i32::from(self.world.npcs.heading(slot).wrapping_sub(0x800));
                 let total = legaia_engine_motion_vm::ambient_motion::script_ramp_ticks(ticks);
-                self.world.npcs.heading_ramps.free_owner(u32::from(slot));
-                self.world.npcs.heading_ramps.install_held(Ramp {
+                self.world.npcs.heading_ramps.install(Ramp {
                     dest: RAMP_DEST_HEADING,
                     owner: u32::from(slot),
                     start,
@@ -201,19 +210,11 @@ impl FieldHostImpl<'_> {
             };
             match self.world.heading_owner(ctx) {
                 Some(HeadingOwner::Placement(slot)) => {
-                    self.world
-                        .npcs
-                        .slot_ramps
-                        .install_held(ramp(u32::from(slot)));
+                    self.world.npcs.slot_ramps.install(ramp(u32::from(slot)));
                 }
                 Some(HeadingOwner::Player) => {
                     let owner = u32::from(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET);
-                    // Ticked after the scripts (`World::tick_player_scale_ramp`):
-                    // no step on the op's own frame.
-                    self.world
-                        .locomotion
-                        .player_slot_ramps
-                        .install_held(ramp(owner));
+                    self.world.locomotion.player_slot_ramps.install(ramp(owner));
                 }
                 None => {}
             }
@@ -237,7 +238,7 @@ impl FieldHostImpl<'_> {
                 );
             } else if let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx) {
                 let total = legaia_engine_motion_vm::ambient_motion::script_ramp_ticks(ticks);
-                self.world.npcs.slot_ramps.install_held(Ramp {
+                self.world.npcs.slot_ramps.install(Ramp {
                     dest: RAMP_DEST_RATE,
                     owner: u32::from(slot),
                     start: i32::from(ctx.field_6a),
@@ -272,7 +273,7 @@ impl FieldHostImpl<'_> {
                     ticks,
                 );
             } else if let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx) {
-                self.world.npcs.slot_ramps.install_held(Ramp {
+                self.world.npcs.slot_ramps.install(Ramp {
                     dest: RAMP_DEST_SCALE,
                     owner: u32::from(slot),
                     start: i32::from(ctx.field_72),
@@ -284,7 +285,7 @@ impl FieldHostImpl<'_> {
             }
             return;
         }
-        self.world.locomotion.player_scale_ramps.install_held(Ramp {
+        self.world.locomotion.player_scale_ramps.install(Ramp {
             dest: RAMP_DEST_SCALE,
             owner: u32::from(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET),
             start: i32::from(ctx.field_72),
@@ -451,6 +452,14 @@ impl FieldHostImpl<'_> {
                     actor.move_state.world_y = y;
                 }
             }
+            // A seat is not a step: the motion diff starts over from it, so
+            // the port's walk for a script-moved body does not start. In
+            // `station3` `P2[54]` (`A3 F8 4F 35`, one tile over) the retail
+            // film keeps the idle clip running through the seat.
+            self.world
+                .locomotion
+                .motion_prev
+                .insert(slot, (world_x as i16, world_z as i16));
         }
         // The player arm's camera re-centre, `FUN_80017EC8(op[1] & 0x7F,
         // op[2] & 0x7F, ..)` at `0x801DEC9C`: re-latch the region box on the
@@ -459,6 +468,7 @@ impl FieldHostImpl<'_> {
         // only adds `+0x40`).
         // REF: FUN_80017EC8
         if is_player {
+            self.world.settle_player_motion();
             self.world.recentre_field_window(
                 (i32::from(world_x) - 0x40) >> 7,
                 (i32::from(world_z) - 0x40) >> 7,
@@ -501,6 +511,11 @@ impl FieldHostImpl<'_> {
             // restarts even when it is the one playing.
             self.restart_run_clip(ctx, slot, move_id, true);
             self.world.seat_npc_run_anim(slot, move_id);
+            if self.world.field_vm.entry_prerun && !self.world.field_vm.respawn_rerun {
+                // The arm's own consumer call (`0x801DEAB4`).
+                self.world
+                    .note_prologue_seat_step(slot, move_id, ctx.local_flags, ctx.field_6a);
+            }
             if move_id != 0 {
                 self.world
                     .npcs
@@ -661,6 +676,12 @@ impl FieldHostImpl<'_> {
                     self.bind_run_clip(ctx, slot, move_id);
                 } else {
                     self.restart_run_clip(ctx, slot, move_id, false);
+                    self.world.note_prologue_seat_step(
+                        slot,
+                        move_id,
+                        ctx.local_flags,
+                        ctx.field_6a,
+                    );
                     if move_id == 0 {
                         self.world.stop_npc_move(slot);
                     }
@@ -785,6 +806,7 @@ impl FieldHostImpl<'_> {
                     actor.move_state.render_26 = heading;
                 }
             }
+            self.world.settle_player_motion();
             // The same re-centre the `0x23` player arm makes, from the `4C 51`
             // player arm: `FUN_80017EC8(op[1] & 0x7F, op[2] & 0x7F, ..)` at
             // `0x801E1A58`.

@@ -116,6 +116,79 @@ impl Camera {
         }
     }
 
+    /// The live mover's step of a frame whose list-`2` context is about to
+    /// write the camera: the walk reached the mover, on list `0`, first.
+    ///
+    // REF: FUN_801DC0BC, FUN_8002519C, FUN_801DD310
+    pub(super) fn walk_mover_ahead_of_op<W: CameraWorld + ?Sized>(&mut self, world: &W) {
+        let dt = world
+            .credited_frames()
+            .saturating_sub(self.last_field_frame) as i32;
+        if self.mover.is_some() && dt > 0 && !self.mover_walked {
+            self.walk_mover(world, dt);
+            self.mover_walked = true;
+        }
+    }
+
+    /// One frame of the actor walk's camera half: the player's held shake,
+    /// then the in-flight mover's step of `dt` credited frames. Answers
+    /// whether a mover was live.
+    fn walk_mover<W: CameraWorld + ?Sized>(&mut self, world: &W, dt: i32) -> bool {
+        let frame_open = dt > 0;
+        // The spawn frame's ease ran ahead of the record's camera beat
+        // ([`Self::ease_ahead_of_spawn_slice`]) and took the tick's shake
+        // step with it.
+        let spawn_eased = std::mem::take(&mut self.zone.spawn_eased);
+        if frame_open && !spawn_eased {
+            self.zone.h_before_ease = None;
+        }
+        if frame_open
+            && !spawn_eased
+            && self.mover.is_some()
+            && world.scene_mode() != legaia_engine_mode::mode::SceneMode::Menu
+            && zone_camera_scene(world)
+        {
+            self.held_shake(world);
+        }
+        if let Some(mv) = self.mover.as_mut() {
+            // A mover the walk had already passed when it was linked steps
+            // from the next frame (`FUN_8002519C` reads the next pointer
+            // before each tick, `0x800251D8`).
+            let dt = if std::mem::take(&mut self.mover_first_step_waits) {
+                0
+            } else {
+                dt
+            };
+            let arrived = mv.tick(dt);
+            if dt > 0 {
+                self.zone.h_before_ease = None;
+            }
+            // A mover the walk did not reach this vsync stores nothing.
+            if dt > 0 {
+                match self.zone.mover_shake_draws.take() {
+                    Some(draws) => mv.store_frame_drawn(
+                        &mut self.globals.0,
+                        &mut self.zone.shake_offset,
+                        u32::from(world.camera_shake_amplitude()),
+                        draws,
+                    ),
+                    None => mv.store_frame(
+                        &mut self.globals.0,
+                        &mut self.zone.shake_offset,
+                        u32::from(world.camera_shake_amplitude()),
+                        &mut self.zone.shake_seed,
+                    ),
+                }
+            }
+            if arrived {
+                self.mover = None;
+            }
+            true
+        } else {
+            false
+        }
+    }
+
     /// Advance the retail camera globals one frame: run any in-flight mover
     /// glide, then let the follow camera write the focus it owns.
     ///
@@ -156,51 +229,13 @@ impl Camera {
         // values a frame under its glide (the player's pair, then the
         // mover's) and two once it lands.
         let frame_open = dt > 0;
-        // The spawn frame's ease ran ahead of the record's camera beat
-        // ([`Self::ease_ahead_of_spawn_slice`]) and took the tick's shake
-        // step with it.
-        let spawn_eased = std::mem::take(&mut self.zone.spawn_eased);
-        if frame_open
-            && !spawn_eased
-            && self.mover.is_some()
-            && world.scene_mode() != legaia_engine_mode::mode::SceneMode::Menu
-            && zone_camera_scene(world)
-        {
-            self.held_shake(world);
-        }
-        let gliding = if let Some(mv) = self.mover.as_mut() {
-            // A mover the walk had already passed when it was linked steps
-            // from the next frame (`FUN_8002519C` reads the next pointer
-            // before each tick, `0x800251D8`).
-            let dt = if std::mem::take(&mut self.mover_first_step_waits) {
-                0
-            } else {
-                dt
-            };
-            let arrived = mv.tick(dt);
-            // A mover the walk did not reach this vsync stores nothing.
-            if dt > 0 {
-                match self.zone.mover_shake_draws.take() {
-                    Some(draws) => mv.store_frame_drawn(
-                        &mut self.globals.0,
-                        &mut self.zone.shake_offset,
-                        u32::from(world.camera_shake_amplitude()),
-                        draws,
-                    ),
-                    None => mv.store_frame(
-                        &mut self.globals.0,
-                        &mut self.zone.shake_offset,
-                        u32::from(world.camera_shake_amplitude()),
-                        &mut self.zone.shake_seed,
-                    ),
-                }
-            }
-            if arrived {
-                self.mover = None;
-            }
-            true
+        // A talk's camera op this frame ran behind the mover, which has
+        // taken the frame's step already.
+        let gliding = if std::mem::take(&mut self.mover_walked) {
+            self.mover_first_step_waits = false;
+            self.mover.is_some()
         } else {
-            false
+            self.walk_mover(world, dt)
         };
 
         // The pause menu freezes the field under it: retail swaps the field
@@ -479,6 +514,22 @@ impl Camera {
             && !self.zone.script_snapped
     }
 
+    /// The frame a step posted a touch on an object whose record opens on a
+    /// camera beat. The object ticks behind the player in the same walk, so
+    /// his ease ran first, as ahead of a walk-on record: `tower`'s rapid
+    /// elevator (`P0[4]`) opens on the step that touches it, and its
+    /// `45 07 .. 64 00` glide starts from focus Z `-9010`, the step's landing,
+    /// not from the `-9008` of the pass before.
+    fn touch_frame<W: CameraWorld + ?Sized>(&self, world: &W) -> bool {
+        !world.cutscene_timeline_active()
+            && world.field_player_movement_locked()
+            && !world.field_player_locked_at_walk_gate()
+            && !self.zone.script_snapped
+            && world
+                .player_pos_at_player_tick()
+                .is_some_and(|p| Some(p) != self.zone.prev_player)
+    }
+
     /// Run the spawn frame's follow ease ([`Self::walk_on_spawn_frame`]) as
     /// the record's first camera beat routes, so the beat stages from the
     /// pose the ease left: the player tick's pass runs ahead of the record's
@@ -499,7 +550,7 @@ impl Camera {
             || self.mode != CameraMode::Follow
             || world.scene_mode() == legaia_engine_mode::mode::SceneMode::Menu
             || !zone_camera_scene(world)
-            || !self.walk_on_spawn_frame(world)
+            || !(self.walk_on_spawn_frame(world) || self.touch_frame(world))
         {
             return;
         }
@@ -563,6 +614,20 @@ impl Camera {
         );
         self.globals.0[6] = clamped[0];
         self.globals.0[8] = clamped[1];
+    }
+
+    /// The projection distance the GTE draws this frame with.
+    ///
+    /// The main loop loads `H` from `_DAT_8007B6F4` ahead of the mode handler
+    /// (`0x80016170..0x80016174`), and so do the camera's snap
+    /// (`0x801DB998`), a script's commit (`0x801DE170`) and a glide's tick
+    /// (`0x801DD230`). The follow ease `FUN_801DB510` moves the word and
+    /// loads nothing, so a pass it eased `H` on is drawn with the angles it
+    /// eased to and the `H` of the pass before.
+    ///
+    /// REF: FUN_80015E90, FUN_8003D254, FUN_801DB510
+    pub fn gte_h(&self) -> i32 {
+        self.zone.h_before_ease.unwrap_or(self.globals.h())
     }
 
     fn held_shake_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W, skip: bool) {

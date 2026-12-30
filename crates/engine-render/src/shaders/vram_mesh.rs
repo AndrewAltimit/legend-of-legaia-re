@@ -120,6 +120,9 @@ struct VsOut {
 const QUAD_C_STAGED: u32 = 0x100u;
 // Bit of the same word: the primitive's halves are drawn apart (`pcsx_halves_apart`).
 const QUAD_HALVES_APART: u32 = 0x200u;
+// `wound.x` bit: the quad's lone corners `v0` and `v3` are one vertex, so none of
+// its vertices carries the last corner's weight (`prim_corner_weight`).
+const QUAD_LONE_CORNERS_ONE: u32 = 0x400u;
 
 // `z = a * w + b` of `m`'s depth row over its `w` row, read the way
 // `legaia_engine_field::overworld_draw_order::depth_affine` reads it: the
@@ -507,6 +510,9 @@ fn vs_main(
     let dropped = out.wound.x == WOUND_DROPPED;
     if apart {
         out.wound.x = out.wound.x | QUAD_HALVES_APART;
+        if prim_c0.w > 3.5 && all(prim_c0.xyz == prim_c3) {
+            out.wound.x = out.wound.x | QUAD_LONE_CORNERS_ONE;
+        }
     }
     if dropped || (ground && overworld_ground_dropped(flat_a, flat_b)) {
         gone = 1.0;
@@ -668,14 +674,14 @@ fn apart_second(in: VsOut) -> bool {
 // halves both blend one pixel: an average keeps half of whichever came last. A
 // half drawn apart offers the whole packet's pixels and its texel is read from
 // the packet's corners (`quad_split_known`), so either host triangle can draw
-// either half. Not where the lone corners stand on one point: a vertex finds its
-// corner by its place (`pcsx_half_corner`), so no fragment carries the last
-// corner's weight there and both host triangles stand for one half
-// (`apart_second`), the first. A blended quad of that shape is therefore not
-// exact: its second half's colour never lands.
+// either half. Not where the lone corners are one vertex: a vertex finds its
+// corner by its place, so no fragment carries the last corner's weight there and
+// both host triangles stand for one half (`apart_second`), the first. A blended
+// quad of that shape is therefore not exact: its second half's colour never
+// lands. Two corners that only share a screen point keep their own weights.
 fn apart_swapped(in: VsOut) -> bool {
     return (in.wound.x & QUAD_HALVES_APART) != 0u && (in.cba_tsb.y & 0x8000u) != 0u
-        && !(in.quad_x.x == in.quad_x.w && in.quad_y.x == in.quad_y.w)
+        && (in.wound.x & QUAD_LONE_CORNERS_ONE) == 0u
         && quad_split_known(in) && quad_folded(in.quad_x, in.quad_y, in.prim_n);
 }
 
@@ -1397,6 +1403,20 @@ fn gt4_half_edge_on(in: VsOut) -> bool {
         && any(quad_halves_edge_on(in.quad_x, in.quad_y));
 }
 
+// Whether the fragment is of the copy of a double-sided pair (CBA bit 15) that
+// faces away. A pair whose halves face opposite ways on the snapped stage shows
+// both copies: the quad leaves link a packet on either half, and each copy has
+// one that faces the eye (`quad_folded`). The dance hall's light beams, seen
+// near edge-on, are such pairs. The clean frame keeps one copy, as its
+// per-pixel depth cannot order two coincident ones. So does a battle frame
+// (`sz_per_w` 1): its backdrop's reversed twins are one packet, which the port
+// uploads twice.
+fn pair_copy_hidden(in: VsOut, front_facing: bool) -> bool {
+    return (in.cba_tsb.x & 0x8000u) != 0u && front_facing
+        && !(u.psx_params.z >= 0.5 && gte_sat_params().x > 1.5
+            && quad_folded(in.quad_x, in.quad_y, in.prim_n));
+}
+
 // Whether the fragment's packet is a `POLY_FT4` the PCSX-Redux instrument
 // walks along its outline, its corner UVs staged (`quad_walk_stage`), or an
 // opaque flat triangle staged the same way. A split quad's UVs are staged too
@@ -1717,7 +1737,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) host_facing: bool) -> @location(0) 
     // reflection (camera-side Y flip), so retail's visible faces arrive CW
     // in framebuffer space = NOT front_facing under the pipelines' default
     // Ccw front-face (same parity as the cutscene NCLIP mode 2 above).
-    if (in.cba_tsb.x & 0x8000u) != 0u && front_facing {
+    if pair_copy_hidden(in, front_facing) {
         discard;
     }
     // Camera-occlusion fade (opt-in see-through-walls enhancement):
@@ -1946,7 +1966,7 @@ fn blend_pass_color(in: VsOut, host_facing: bool, mode: u32) -> vec4<f32> {
     }
     // Double-sided pair copies: blend only the camera-facing one (see
     // fs_main - same rule so a flagged semi prim can't double-blend).
-    if (in.cba_tsb.x & 0x8000u) != 0u && front_facing {
+    if pair_copy_hidden(in, front_facing) {
         discard;
     }
     // Camera-occlusion fade: same screen-door as the opaque pass, so a

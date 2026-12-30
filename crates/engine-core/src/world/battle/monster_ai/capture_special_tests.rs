@@ -108,20 +108,27 @@ fn a_shielded_cort_does_not_react_to_a_hit() {
 #[test]
 fn a_summons_hit_on_a_broken_shield_stages_one_knockdown() {
     use legaia_engine_battle::spells::{SpellElement, SpellOutcome};
-    let mut world = cort_under_shield(0xB4, 25_000);
-    seat_cort_reactions(&mut world);
-    world.tick_mystic_shield();
-    assert_eq!(world.actors[3].battle.params[0x1F1 - 0x1DF], 4);
-    world.casting.module_fold_knocks_down = true;
-    world.fold_spell_outcome(SpellOutcome::Damage {
-        target: 3,
-        amount: 100,
-        element: SpellElement::Neutral,
-        weakness: false,
-    });
-    assert_eq!(world.actors[3].battle.hp, 24_900);
-    assert_eq!(world.actors[3].battle.queued_anim, 0);
-    assert_eq!(world.actors[3].battle_reaction_entry, Some(4));
+    for cadence in [false, true] {
+        let mut world = cort_under_shield(0xB4, 25_000);
+        world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        world.toggles.battle_sm_frame_cadence = cadence;
+        seat_cort_reactions(&mut world);
+        world.tick_mystic_shield();
+        assert_eq!(world.actors[3].battle.params[0x1F1 - 0x1DF], 4);
+        world.casting.module_fold_knocks_down = true;
+        world.fold_spell_outcome(SpellOutcome::Damage {
+            target: 3,
+            amount: 100,
+            element: SpellElement::Neutral,
+            weakness: false,
+        });
+        assert_eq!(world.actors[3].battle.hp, 24_900);
+        assert_eq!(world.actors[3].battle.queued_anim, 0, "cadence {cadence}");
+        // On retail's cadence the seat's own tick commits the stage.
+        let staged = world.actors[3].battle_reaction_stage.map(|(e, _)| e);
+        assert_eq!(staged.is_some(), cadence);
+        assert_eq!(world.actors[3].battle_reaction_entry.or(staged), Some(4));
+    }
 }
 
 /// Cort's Mystic Shield holds until he is worn to half HP

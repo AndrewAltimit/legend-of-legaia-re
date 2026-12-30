@@ -1320,6 +1320,7 @@ mod tests {
         let mut spu = psx_pcsx_redux::SpuView {
             ram: vec![0u8; psx_pcsx_redux::SPU_RAM_LEN],
             voice_start: [0; 24],
+            ports: Vec::new(),
         };
         spu.ram[0x1000 + 0x20 + 1] = 3;
         spu.ram[0x2000 + 0x40 + 1] = 1;

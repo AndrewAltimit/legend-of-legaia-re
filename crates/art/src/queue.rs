@@ -75,6 +75,13 @@ impl Command {
             Command::Up => ActionConstant::Up,
         }
     }
+
+    /// The command whose directional queue byte ([`Self::as_action`]) is `b`.
+    pub fn from_action_byte(b: u8) -> Option<Self> {
+        [Command::Left, Command::Right, Command::Down, Command::Up]
+            .into_iter()
+            .find(|c| c.as_action().as_byte() == b)
+    }
 }
 
 /// Battle action queue values, full retail range `0x00–0x32`.

@@ -15,6 +15,7 @@
     <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="540" alt="Legaia Explorer's start page on a first run: the title, a blue Open Legend of Legaia (USA).bin button for a disc found in Downloads, beside Another disc image and Open extracted folder, the folder it was found in under them, and a list of what each view does" loading="lazy">
     <figcaption>The start page when Explorer has found a disc image in Downloads. If it finds none, the blue button is <em>Open disc image...</em>.</figcaption>
   </figure>
+  <p><em>Check this disc for damage</em> in the <em>Open</em> menu compares every part of the image with the checksums on the disc and says how many parts are bad and in which file. It takes a few seconds.</p>
   <p>You can also drop the <code>.bin</code> or <code>.cue</code> on the window, or type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>). <em>Open extracted folder...</em> opens a folder written by <code>legaia-extract</code>, or the disc image inside a folder you keep one in. While a disc is open, the same choices and the recent list are in the <em>Open</em> menu in the top bar. The next time you start Explorer, it opens the last disc again.</p>
   <h3 id="explorer-offers">Discs that Explorer offers</h3>
   <ul class="bullets">
@@ -37,7 +38,8 @@
   <p>The left panel lists the entries of the game's main archive (<code>PROT.DAT</code>), with the kind of data in each and its size. They are grouped by their name on the disc and the place they belong to (<code>town01 - Rim Elm</code>).</p>
   <ul class="bullets">
     <li>With nothing selected, the right side has buttons for the first things to look at: Rim Elm in 3D, the characters and monsters, the people of Rim Elm, and the music.</li>
-    <li>Search (<kbd>Ctrl</kbd>+<kbd>F</kbd>) matches the disc name, the place, the kind of data and the entry number. Above the matches are links to the characters, monsters, songs and people of a place with that name. <kbd>Esc</kbd> or the <em>x</em> clears it, and <kbd>Down</kbd> goes to the first match. <em>Characters &amp; monsters</em> and <em>Music &amp; movies</em> have the same search.</li>
+    <li>Search (<kbd>Ctrl</kbd>+<kbd>F</kbd>) matches the disc name, the place, the kind of data and the entry number. Above the matches are links to the characters, monsters, songs and people of a place with that name. <kbd>Esc</kbd> or the <em>x</em> clears it, and <kbd>Enter</kbd> or <kbd>Down</kbd> opens the first match. <em>Characters &amp; monsters</em> and <em>Music &amp; movies</em> have the same search.</li>
+    <li>The two arrows beside the disc's name (<kbd>Alt</kbd>+<kbd>Left</kbd> and <kbd>Alt</kbd>+<kbd>Right</kbd>, or the side buttons of a mouse) go back to what you had open before, in any view, and forward again.</li>
     <li>The category menu shows one kind of data. <em>Show all</em> clears the search and the category.</li>
     <li>The arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move through the list.</li>
     <li><em>Disc files</em> at the bottom lists the files on the disc, each with a save button.</li>
@@ -112,7 +114,7 @@
     <figcaption>The songs, named for where they play.</figcaption>
   </figure>
   <ul class="bullets">
-    <li>Songs are named for where they play (<em>Rim Elm theme</em>, <em>Battle theme 1</em>). Press <kbd>Space</kbd> to play one, drag the slider to move through it, and use <em>Save as WAV...</em> to export it.</li>
+    <li>Songs are named for where they play (<em>Rim Elm theme</em>, <em>Battle theme 1</em>). Double-click one, or press <kbd>Enter</kbd> or <kbd>Space</kbd>, to play it, drag the slider to move through it, and use <em>Save as WAV...</em> to export it.</li>
     <li>Movies play with their soundtrack, or one frame at a time with PNG export. Each entry says where in the game it plays and where the story continues.</li>
     <li>The voices (streamed CD-XA audio) are listed by file and channel. You can play each one and export it as WAV.</li>
   </ul>
@@ -136,7 +138,7 @@
 <section class="doc-section" id="explorer-randomize">
   <h2>Making a randomized game</h2>
   <figure class="screenshot">
-    <img src="../img/desktop/explorer-randomize.jpg" width="1280" height="800" alt="The Randomize view: a seed with a New seed button, the presets Item Mix-up, Balanced, Full Chaos and All off, the groups Items, Heroes, Monsters and battles and World with Off, Shuffle and Random for each part, and Make the game at the bottom" loading="lazy">
+    <img src="../img/desktop/explorer-randomize.jpg" width="1280" height="800" alt="The Randomize view: a seed with the buttons New seed, Copy seed and choices and Paste a friend's seed, the presets Item Mix-up, Balanced, Full Chaos and All off, the groups Items, Heroes, Monsters and battles and World with Off, Shuffle and Random for each part, and Make the game at the bottom" loading="lazy">
     <figcaption>The <em>Randomize</em> view on the <em>Balanced</em> preset.</figcaption>
   </figure>
   <ol>
@@ -145,7 +147,7 @@
     <li>Press <em>Make the game</em>. It takes a few seconds, and <em>Stop</em> ends it without leaving a file.</li>
     <li>Press <em>Play it</em>. The launcher puts the patch on a copy of your disc (about 470&nbsp;MB) and is ready to play.</li>
   </ol>
-  <p>The result is a small <code>.ppf</code> file in the export folder. You can send it to anyone who has their own USA disc, or use it with an emulator. The same seed and choices always make the same game, and <em>Copy seed and choices</em> copies both for a friend. A seed can be a number or any word. Your own disc image is never changed.</p>
+  <p>The result is a small <code>.ppf</code> file in the export folder. You can send it to anyone who has their own USA disc, or use it with an emulator. The same seed and choices always make the same game, so a friend can play yours: <em>Copy seed and choices</em> copies one line, and <em>Paste a friend's seed</em> in their Explorer sets everything from it. Use the same version of Explorer. A seed can be a number or any word. Your own disc image is never changed.</p>
   <p>The group <em>On an emulator or a PlayStation only</em> holds changes to the game's own code, which this port does not run. The port has its own options for most of them (<em>Bonus equipment drops</em>, <em>Run-away EXP</em> and the bug fixes).</p>
   <p>Only the USA disc can be randomized. The <a href="../tooling/rom-patcher.html">ROM patcher page</a> has more options.</p>
 </section>
@@ -185,7 +187,9 @@
       <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>5</kbd></td><td>Switch between Browse, Characters &amp; monsters, Music &amp; movies, Extract and Randomize</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Step through the preview tabs</td></tr>
       <tr><td>Arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></td><td>Move through the archive, the character and monster list and the movie list</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd>, then <kbd>Down</kbd> or <kbd>Esc</kbd></td><td>Search the list, then go to the first match or clear the search</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd>, then <kbd>Enter</kbd> or <kbd>Esc</kbd></td><td>Search the list, then open the first match or clear the search</td></tr>
+      <tr><td><kbd>Alt</kbd>+<kbd>Left</kbd>, <kbd>Alt</kbd>+<kbd>Right</kbd></td><td>Go back to what you had open before, and forward again</td></tr>
+      <tr><td><kbd>Enter</kbd> on a song or movie</td><td>Play it</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Save what the view shows</td></tr>
       <tr><td><kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>F5</kbd></td><td>Play / Game options</td></tr>
       <tr><td><kbd>?</kbd></td><td>List every shortcut</td></tr>

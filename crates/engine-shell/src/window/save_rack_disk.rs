@@ -274,6 +274,7 @@ impl PlayWindowApp {
             resume.scene.clone()
         };
         let mark = crate::launcher::SaveMark::of(&sf, &resume.scene);
+        let cold = self.session.host.world.title_is_cold();
         let landing = self.session.resume_save(sf, &scene, &self.field_live_opts);
         log::info!(
             "play-window: save {name} landed {} ({:?})",
@@ -284,6 +285,7 @@ impl PlayWindowApp {
             return Err(format!("{name} did not load"));
         }
         self.begin_play(Some(&mark));
+        self.leave_title_vram(cold);
         self.rebuild_scene_render_state();
         self.hand_score_to_landing();
         self.boot_ui = BootUiState::Inactive;
@@ -325,6 +327,8 @@ impl PlayWindowApp {
             .and_then(|_| std::fs::rename(&tmp, &path));
         if let Err(e) = wrote {
             log::warn!("play-window: quick save to {} failed: {e}", path.display());
+            // What a full disk took of it would only hold the room.
+            let _ = std::fs::remove_file(&tmp);
             return Err(refused_notice(QuickOp::Save, "the saves folder refused it"));
         }
         self.note_save_written(&sf, &resume.scene);

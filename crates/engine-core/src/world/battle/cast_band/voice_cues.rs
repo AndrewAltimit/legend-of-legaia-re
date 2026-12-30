@@ -26,8 +26,18 @@ impl World {
         let Some(module) = pool.module(entry) else {
             return;
         };
-        self.audio.xa_parked_clip =
-            legaia_engine_battle_vm::battle_cast_cue::module_head_seek(&module.bytes);
+        // A capture-band module seeks nothing itself: state `0x6E` has parked
+        // the head on the acting monster's own voice file, which is not always
+        // the file the special's line lies in.
+        self.audio.xa_parked_clip = legaia_engine_battle_vm::battle_cast_cue::module_head_seek(
+            &module.bytes,
+        )
+        .or_else(|| {
+            self.battle_drive_seeks()
+                .then(|| self.monster_voice_clip(self.battle_ctx.active_actor))
+                .flatten()
+                .map(u32::from)
+        });
         self.arm_module_drive(&module.bytes, spell_id);
         // PROT 0924 draws its kill roll on arm 0, ahead of the cue's arm.
         if entry == legaia_engine_cast::cast_module_ticks::ULTIMATE_RAVE_ENTRY {
@@ -63,6 +73,9 @@ impl World {
             ..cd::CdDrive::at(cd::SIDE_BAND_LBA)
         };
         self.casting.selector_seek = None;
+        self.casting.selector_seek_sent = false;
+        self.casting.pcsx_seek = None;
+        self.casting.drive_hold_cycles = 0;
         let body = legaia_engine_cast::cast_module_ticks::capture_tick_body(
             self.cast_module_for(spell_id).unwrap_or(0),
             spell_id,
@@ -102,6 +115,9 @@ impl World {
 
     fn drive_vsync(&mut self) {
         self.casting.drive.tick();
+        if self.pcsx_cast_drive() {
+            return;
+        }
         let invoking = self.battle_ctx.action_state
             == legaia_engine_battle_vm::battle_action::ActionState::SummonInvoke.as_byte();
         if !invoking
@@ -109,7 +125,106 @@ impl World {
             && let Some(lba) = self.casting.selector_seek.take()
         {
             self.casting.drive.seek(lba);
+            self.casting.selector_seek_sent = true;
         }
+    }
+
+    /// Whether the cast's drive is PCSX-Redux's, timed in its own cycles
+    /// ([`legaia_engine_battle_vm::battle_cd_drive::PcsxSeek`]). A module
+    /// stepped without the world's tick has no pass clock to time one on.
+    fn pcsx_cast_drive(&self) -> bool {
+        self.toggles.battle_pcsx_cast_drive
+            && self.casting.drive_vsync_done
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.casting.drive_arms.is_some()
+    }
+
+    /// CPU cycles of PCSX-Redux's vsync clock at `offset` into the running
+    /// battle pass.
+    fn pcsx_pass_cycles(&self, offset: u64) -> u64 {
+        let opened = self.battle.frame_start_ticks[0].unwrap_or(self.clock.display_frames);
+        // The handler of the blank a pass opens on holds its start back.
+        let held = u64::from(self.battle.pass_open_score_cycles)
+            + u64::from(self.battle.pass_open_level_cycles);
+        // A frame whose seek command blocks runs past its step, and a film on
+        // a recording's steps spends the step alone (`wall=n`): the drive ran
+        // on through the rest.
+        let lead = self
+            .battle
+            .retail_step_track
+            .as_ref()
+            .map_or(0, |t| t.wall_vsyncs());
+        (opened + lead) * legaia_engine_battle_vm::battle_cd_drive::PCSX_VSYNC_CYCLES
+            + held
+            + offset
+    }
+
+    /// The seek-ahead selector's turn at the end of a pass on PCSX-Redux's
+    /// drive: `FUN_8004DA00` runs behind the side-band applier, so its seek
+    /// goes out on the pass whose applier drops the stage, and a module's seek
+    /// on the next pass finds it running.
+    ///
+    /// REF: FUN_8004DA00
+    pub(in crate::world) fn close_pcsx_selector_pass(&mut self) {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if self.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || self.casting.selector_seek.is_none()
+            || self.battle_ctx.menu_open != 0
+            || self.battle_ctx.action_state
+                == legaia_engine_battle_vm::battle_action::ActionState::SummonInvoke.as_byte()
+            || !self.pcsx_cast_drive()
+            || !self.battle_sm_pass_due_next_tick()
+        {
+            return;
+        }
+        if let Some(lba) = self.casting.selector_seek.take() {
+            let at = self.pcsx_pass_cycles(cd::PCSX_SELECTOR_SEEK_CYCLES);
+            self.casting.pcsx_seek = Some(cd::PcsxSeek::sent(self.casting.pcsx_seek, lba, at));
+            self.casting.drive.lba = lba;
+            self.casting.selector_seek_sent = true;
+            if self.battle.selector_seek_cycles == 0 {
+                self.battle.selector_seek_cycles =
+                    legaia_engine_battle_loop::grounded_cost::SELECTOR_SEEK_CYCLES.0;
+                // The selector's own step arms on the next vsync, and this is
+                // the pass that pays (`World::tick_voice_seek_selector`).
+                self.battle.selector_seek_charged = true;
+            }
+        }
+    }
+
+    /// A module's seek to `lba` goes out. On PCSX-Redux's drive its
+    /// `CdlSetloc` holds the pass until the seek before it has answered.
+    ///
+    /// REF: FUN_8003EAE4
+    fn send_module_seek(&mut self, lba: u32) {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if !self.pcsx_cast_drive() {
+            self.casting.drive.seek_when_ready(lba);
+            return;
+        }
+        let at = self.pcsx_pass_cycles(cd::PCSX_MODULE_COMMAND_CYCLES);
+        let held = self.casting.pcsx_seek.map_or(0, |s| s.holds(at));
+        self.casting.drive_hold_cycles += held;
+        // The same three commands a clip's player sends.
+        self.battle.clip_issue_cycles +=
+            legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
+        self.casting.pcsx_seek = Some(cd::PcsxSeek::sent(
+            self.casting.pcsx_seek,
+            lba,
+            at + held + cd::PCSX_MODULE_SEEK_ISSUE_CYCLES,
+        ));
+        self.casting.drive.lba = lba;
+    }
+
+    /// The poll arm's `FUN_8003F2B8(1)`.
+    fn module_drive_poll_busy(&self) -> bool {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if !self.pcsx_cast_drive() {
+            return self.casting.drive.poll_busy();
+        }
+        let now = self.pcsx_pass_cycles(cd::PCSX_MODULE_COMMAND_CYCLES);
+        self.casting.pcsx_seek.is_some_and(|s| s.busy(now))
     }
 
     /// The module's pass on `arm` with its drive: the seek arm polls the
@@ -134,9 +249,20 @@ impl World {
             && self.module_seek_ready()
             && let Some(lba) = legaia_engine_battle_vm::battle_cd_drive::clip_lba(a.slot)
         {
-            self.casting.drive.seek_when_ready(lba);
+            if !self.module_seek_stands_down() {
+                self.send_module_seek(lba);
+            }
             self.casting.drive_arms = Some((a, true));
         }
+    }
+
+    /// Whether the resident module leaves the seek to the selector. PROT
+    /// 0903's arm 2 sends its own only while the selector's latch
+    /// `0x8007BDB0` reads `-1` (`lw v1,-0x4250(s0)` / `bne` at
+    /// `0x801F6CD4..0x801F6CDC`), and leaves once the latch holds clip `7`.
+    /// The other summon modules test the side-band stage alone.
+    fn module_seek_stands_down(&self) -> bool {
+        self.casting.module_running_entry == Some(903) && self.casting.selector_seek_sent
     }
 
     /// Whether the resident module's seek call sits at its seek arm's way out
@@ -161,7 +287,7 @@ impl World {
             && self.module_seek_on_arm_exit()
             && let Some(lba) = legaia_engine_battle_vm::battle_cd_drive::clip_lba(a.slot)
         {
-            self.casting.drive.seek_when_ready(lba);
+            self.send_module_seek(lba);
             self.casting.drive_arms = Some((a, true));
         }
     }
@@ -171,7 +297,7 @@ impl World {
     fn module_seek_ready(&self) -> bool {
         self.battle_ctx.menu_open == 0
             && self.casting.selector_seek.is_none()
-            && self.casting.drive.ready()
+            && (self.pcsx_cast_drive() || self.casting.drive.ready())
     }
 
     /// Whether retail's game loop is held inside the seek arm's `CdlSetloc`
@@ -184,11 +310,13 @@ impl World {
         self.mode == legaia_engine_mode::mode::SceneMode::Battle
             && self.casting.drive_ticked_at + 1 >= self.clock.display_frames
             && self.battle_ctx.menu_open == 0
+            && !self.pcsx_cast_drive()
             && self.casting.drive_arms.is_some_and(|(a, issued)| {
                 !issued
                     && self.casting.module_phase == a.seek_arm
                     && !self.casting.drive.ready()
                     && !self.module_seek_on_arm_exit()
+                    && !self.module_seek_stands_down()
             })
     }
 
@@ -229,7 +357,7 @@ impl World {
             return false;
         };
         (arm == a.seek_arm && !issued && !self.module_seek_on_arm_exit())
-            || (arm == a.poll_arm && issued && self.casting.drive.poll_busy())
+            || (arm == a.poll_arm && issued && self.module_drive_poll_busy())
     }
 
     /// The module's pass on `arm` makes the head cue's call once `arm` has
@@ -426,7 +554,11 @@ impl World {
             if self.casting.drive_arms.is_some() && self.battle.summon_own_cost {
                 // The clip's own span: the busy word holds the read tail by
                 // now.
-                self.time_summon_line(req.duration_sectors.min(u16::MAX as u32) as u16);
+                let span = req.duration_sectors.min(u16::MAX as u32) as u16;
+                self.time_summon_line(req.clip_slot, span);
+            }
+            if self.casting.drive_arms.is_none() && self.battle_drive_seeks() {
+                self.time_capture_line(req.clip_slot);
             }
             self.audio
                 .battle_xa_cues
@@ -435,6 +567,32 @@ impl World {
                     channel: req.channel,
                     duration_sectors: req.duration_sectors,
                 });
+        }
+    }
+
+    /// Whether the fight's drive takes time to seek: PCSX-Redux's does not.
+    fn battle_drive_seeks(&self) -> bool {
+        !matches!(
+            self.toggles.battle_cd_timing,
+            legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        )
+    }
+
+    /// Time a capture-band line whose file is not the one state `0x6E` parked
+    /// the head on: the drive travels to it before the line sounds. Earthquake
+    /// queued on a Gobu Gobu (`XA9` to `XA20`) sends its seek on vsync `64` of
+    /// the Mednafen recording and reads on `92`; this law gives `27.5` vsyncs.
+    /// Twenty monsters hold such a special, Gizam, Nova, Medusa and Cort
+    /// among them.
+    fn time_capture_line(&mut self, clip: u32) {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let Some(parked) = self.audio.xa_parked_clip.filter(|&p| p != clip) else {
+            return;
+        };
+        if let (Some(from), Some(to)) = (cd::clip_lba(parked), cd::clip_lba(clip)) {
+            self.audio.battle_xa_start_cycles = Some(
+                cd::mednafen_clip_open_cycles(from, to) + cd::MEDNAFEN_CLIP_FIRST_SECTOR_CYCLES,
+            );
         }
     }
 
@@ -573,6 +731,21 @@ mod tests {
             w.casting.drive.tick();
         }
         assert!(!w.module_drive_holds(3));
+    }
+
+    /// PROT 0903 leaves the seek to a selector that has sent its own; every
+    /// other module sends a second one.
+    #[test]
+    fn gimards_seek_stands_down_behind_the_selectors() {
+        for (entry, selector_sent, sends) in
+            [(903, true, false), (903, false, true), (904, true, true)]
+        {
+            let mut w = armed(entry);
+            w.casting.selector_seek_sent = selector_sent;
+            w.step_module_drive(2);
+            assert_eq!(w.casting.drive_arms.map(|(_, issued)| issued), Some(true));
+            assert_eq!(!w.casting.drive.idle(), sends, "{entry} {selector_sent}");
+        }
     }
 
     /// The drive takes one vsync a world tick, not one a module pass.

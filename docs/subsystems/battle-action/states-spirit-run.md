@@ -136,6 +136,8 @@ This state holds the "acquired the power of" banner (`0x59`) that the `0x51` swe
 
 It calls `FUN_801D5854(actor, 8)` (action-end pose) and decrements `ctx[+0x6D8]`. A press shortens the wait: if the timer is above 0x13 and a button was newly pressed (`_DAT_8007B874`, the pad's newly-pressed edge, not a screen-shake word; `0x801E63A8`), the timer is clamped at 0x13. Below 0x14, with `ctx[+0x17]` non-zero (the `0x51` block's own latch, not an actor byte), it closes the banner: `FUN_801D99BC`, unload `0x59`, clear the latch. Below 0 it clears `ctx[+0x269]` and advances to `0x5A`. Port `done::done_seru_absorb`.
 
+The pad builder latches the edge word once a battle frame, so a pass reads a press made on any vsync of the frame before it. In a step recording of `rim_elm_gimard_seru_capture_before` with Cross tapped every `40` vsyncs, the state opens on vsync `114`, the tap falls on `140` and the state ends on `164` (grade: capture). The port ticks once a vsync, so `World::live_battle_tick` gathers the presses since the state machine's last pass (`BattleState::sm_pressed`) for the pass to read. The level-up banner in `0x51` and the message of a failed run read the same word.
+
 **Next:** `0x5A`.
 
 ## State `0x5A` - End-of-action gate
@@ -184,27 +186,27 @@ It also sets `DAT_8007BD71 = 0xFE`, the battle-end signal that the `0x5A` wipe g
 
 **Next:** `0x67`, a terminal hold with no case body (it falls through to the default no-op).
 
-## State `0x68` - Capture - start
+## State `0x68` - Monster flight - start
 
-This state begins the capture of a Seru. It clears the style `ctx[+0xD]` in the delay slot of the `rand()` call (`0x801E5AA4`), so the flight frames from the default side. It adds `0x780 + (rand%2)*0x80` to `ctx[+0x6DA]` (RNG via `func_0x80056798`). It then calls `FUN_801D5854(actor, 6)`, `FUN_801E7824(actor)` (the captured-monster takedown) and `FUN_801DABA4`, and sets `ctx[+0x6D8] = 0x1E`.
+A monster whose category is Run enters here from the seed. The state clears the style `ctx[+0xD]` in the delay slot of the `rand()` call (`0x801E5AA4`), so the flight frames from the default side. It adds `0x780 + (rand%2)*0x80` to `ctx[+0x6DA]` (RNG via `func_0x80056798`). It then calls `FUN_801D5854(actor, 6)`, `FUN_801E7824(actor)` (the takedown, which also composes the line `<name> ran away.` and raises it on record `0x43`) and `FUN_801DABA4`, and sets `ctx[+0x6D8] = 0x1E`.
 
 **Next:** `0x69`.
 
-## State `0x69` - Capture - wait
+## State `0x69` - Monster flight - wait
 
 This state waits out the `0x1E` count with `FUN_801D5854(actor, 6)` each pass. Below 0 it sets `ctx[+0x6D8] = 0x5A`, `actor[+0x225] = 2` and `+0x21C = 2`.
 
 **Next:** `0x6A`.
 
-## State `0x6A` - Capture - sustain
+## State `0x6A` - Monster flight - hold
 
-This state holds while the capture plays and the screen rotates. It decrements `ctx[+0x6D8]`. Only a count that has gone negative is tested against the stream: it is set back to `1` while `ctx[+0x276] != 0`, so for any frame step the band does not end while a stream is in flight.
+This state holds while the monster runs and fades. It frames nothing. It decrements `ctx[+0x6D8]`. Only a count that has gone negative is tested against the stream: it is set back to `1` while `ctx[+0x276] != 0`, so for any frame step the band does not end while a stream is in flight.
 
 Below 0 with no stream, it sets `ctx[+0x6D8] = 0x3C`, calls `FUN_801D99BC` and `FUN_801D8DE8(0x43, 1)` (run-UI close), sets `actor[+0x4] = 0` and calls `FUN_801D5854(0, 9)`. Case 9 is the group framing, a camera program that stores to no actor field (`0x801D6EF4..0x801D7134`).
 
 **Next:** `0x6B`.
 
-## State `0x6B` - Capture - end
+## State `0x6B` - Monster flight - end
 
 This state waits out the second count on the group framing (`FUN_801D5854(0, 9)`), with the screen still rotating. Below 0 it goes to `0x5A` (end of action).
 
@@ -213,6 +215,8 @@ This state waits out the second count on the group framing (`FUN_801D5854(0, 9)`
 ## State `0x6E` - Magic-capture branch
 
 This state starts a capture-class cast, which runs in its own code module. It calls `FUN_801D5854(actor, 6)` and waits on `func_0x8003DE7C(1)` (CD ready). When ready, it seeks the drive to the acting monster's voice file, `FUN_8003EAE4(0, clip)` (`CdlSetloc` + `CdlSeekL`, `0x801E4F40`) with `clip = 0x800787AF[DAT_8007BD09[seat]]` (`0x801E4F18..0x801E4F3C`), and stores `clip` in `_DAT_8007BDB0`.
+
+The drive is not ready until the cast module's read has landed, and that read starts with a seek away from the voice file where the pre-action wait left the head. Three specials recorded on Mednafen spend `28` vsyncs here and `24` in `0x6F` (grade: capture, [audio](../audio/pcm-drive.md#the-capture-bands-seek)).
 
 **Next:** `0x6F`.
 

@@ -850,6 +850,7 @@ fn score_rows_accumulate_once_the_tables_are_supplied() {
     let mut f = fight().with_score_tables(BakaScoreTables {
         combo_bonus: (0..20).map(|i| i * 10).collect(),
         health_bonus: vec![0; 16],
+        ..Default::default()
     });
     f.f[1].combo = 6;
     f.tick(1);

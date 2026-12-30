@@ -18,7 +18,9 @@ This state waits for the CD drive to finish its last command. It calls `func_0x8
 
 It sets no camera framing. While it waits the camera yaw turns: by the orbit's `-2 * step` on the round's first turn (`0x801E5BE4..0x801E5C04`), and by the yaw counter's `4 * step / 3` on later turns. The choice is made on the turns-begun counter `0x801F69D0` at `0x801E2B9C` ([battle-stage-camera](../battle-stage-camera/camera-framing.md#how-a-frames-camera-is-chosen)).
 
-Port: `World::tick_voice_seek_selector` runs the selector every battle frame and `World::voice_seek_busy` answers this poll.
+The seek of a round's first turn normally runs under the command menu. The selector declines only while the action state reads `0x5A` (`beq v1,v0` at `0x8004DA68`), and a round's end leaves `0xFF` there until the next round executes. In a step recording of `overworld_battle_bg_angle_a` the drive takes the seek at vsync `758` with the menu open, and the round's first turn spends one pass in `0x0A` at `860`.
+
+Port: `World::tick_voice_seek_selector` runs the selector every battle frame and `World::voice_seek_busy` answers this poll. The port's state byte rests on `0x5A` under the menu, so the selector is given `0xFF` in the command band (`World::voice_seek_phase`).
 
 **Next:** `0x0C` when ready, else stays.
 
@@ -169,6 +171,8 @@ This state runs `FUN_801DC0A0` on the byte under the cursor while `ctx[+0x24D] !
 ## State `0x2E` - Magic - exit
 
 This state waits for `ctx[+0x249] == 0`, so a victim's knockdown and get-up clips hold the band. In `battle_korb2_aluru_strike` replayed with Aluru Cannon, the victim plays clip `4` then `5` for `85` vsyncs, `0x2E` lasts `60`, and it leaves on the pass after the victim's clip reads `0`.
+
+Cort's hit reaction reaches the port on two channels, the reaction clip and the action channel his shield's break writes. The port drops the action copy as it stages the reaction (`outcome_fold.rs`), or the copy would play in place of his get-up and its cue would never sound.
 
 On the way out, a cast camera left pitched past `400` (`_DAT_8007B790`, `slti 0x191` at `0x801E4964`) snaps back to pitch `0` and eye Y `0x800840BC = 0x500`. These are camera words, not a screen shake.
 

@@ -12,6 +12,8 @@ use super::*;
 pub struct BakaScoreTables {
     pub combo_bonus: Vec<i32>,
     pub health_bonus: Vec<i16>,
+    /// The screens' seats on this disc.
+    pub seats: legaia_minigame_formats::baka_opponents::BakaSeats,
 }
 
 /// Runtime VA of the combo-bonus table `&DAT_801D70C4`.
@@ -57,6 +59,7 @@ impl BakaScoreTables {
         Some(Self {
             combo_bonus,
             health_bonus,
+            seats: legaia_minigame_formats::baka_opponents::BakaSeats::from_overlay(overlay_0976),
         })
     }
 }

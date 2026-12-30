@@ -138,7 +138,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     /// (`legaia_engine_system::retail_pad::RetailPadState::pressed`). Only
     /// tested for zero, so the pump's raw layout needs no packing here.
     fn pad_word(&self) -> u16 {
-        self.world.input.retail_pad().pressed as u16
+        self.world.input.retail_pad().pressed as u16 | self.world.battle.sm_pressed
     }
     /// `_DAT_8007B938`, the same pump's 32-vsync AND window
     /// (`RetailPadState::held_32`), which the banner skip and the failed-run
@@ -483,6 +483,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         // module prints outlives the band.
         self.world.casting.module_caption = None;
     }
+    fn camera_yaw_add(&mut self, add: i16) {
+        if let Some(cam) = self.world.battle.camera.as_mut() {
+            let yaw = cam.action_yaw_in_pass() + i32::from(add);
+            cam.store_action_yaw_in_pass(yaw);
+        }
+    }
     fn camera_frame_height(&mut self, height: i16) {
         self.world.battle.camera_frame_height = height;
         self.world
@@ -498,6 +504,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         self.world
             .pending_battle_events
             .push(BattleEvent::PartySetup { actor_slot });
+        self.world.build_auto_seed_queue(actor_slot);
     }
     fn monster_setup(&mut self, actor_slot: u8) {
         self.world
@@ -1029,6 +1036,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     }
 
     fn rest_audio_level(&mut self) {
+        self.world.battle.audio_level_live = None;
         self.world
             .pending_battle_events
             .push(BattleEvent::RestAudioLevel);

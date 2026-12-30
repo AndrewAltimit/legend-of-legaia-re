@@ -496,6 +496,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
 801e02b0  and v0,v0,v1          ; clear bit 1 (the pause bit sub-op 2 set)
 801e02b8  sw v0,-18608(s1)</code></pre>
   <p><strong>Bit 3 is set in only one place</strong> in the dumped code: <code>0x800246D0</code> inside <code>FUN_800243F0</code>, the BGM resolver and poller. It fires when a track swap&rsquo;s payload is staged and the settle delay has elapsed.</p>
+  <p>The wait has no other way out. When the track sub-op 9 names is already the loaded one, the poller starts no swap, bit 3 never rises and the record stays on its <code>0xA</code>. <code>doman</code> <code>P2[7]</code> does this if its lift is ridden with track <code>2022</code> loaded. The story cannot reach that state, because <code>P2[1]</code> selects <code>2017</code> first. The port lets such a <code>0xA</code> through.</p>
   <p>After setting it, the poller <strong>stalls its own install</strong> while bit 0 (set by sub-op 9) is set and bit 4 is not (<code>0x800246E0..E8</code>). During a scripted swap the old, paused track therefore keeps the slot until this op releases it. The cutscene decides in this way when the old music stops.</p>
   <p>The full protocol, the flag word&rsquo;s bit map and the split between <code>FUN_800266E0</code> and <code>FUN_80026520</code> are under <a href="audio.html#track-swap">the track-swap handshake</a> on the audio page.</p>
   <p><strong>The early return on <code>_DAT_8007B868</code></strong> matches the called functions: all actor-sound functions do nothing when the word is non-zero. No code sets that word to a non-zero value (its lone store, in <code>FUN_8001DCF8</code>, clears a bit). It is the dev / dual-mode flag, zero in retail play.</p>
@@ -680,7 +681,7 @@ AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
 
   <h4 id="yield-outlives">Lifetime of a walk</h4>
   <p>The walk belongs to the target. Its <code>+0x94</code> and <code>0x400</code> drive the kernel from the target's own tick (<code>FUN_8003BC08</code>), independently of the calling record.</p>
-  <p>In the port, a record that ends before its NPC walks do passes them to <code>FieldNpcState::glide_legs</code> (<code>World::hand_npc_glides_to_kernel</code>), which the field tick steps from the next game frame.</p>
+  <p>In the port, a record that ends before its NPC walks do passes them to the placement legs of <code>FieldNpcState</code> (<code>World::hand_npc_legs_to_kernel</code>), which the field tick steps from the next game frame. Turns (<code>B8 &lt;id&gt;</code>) and face-ats (<code>CC &lt;id&gt; 85</code>) work the same way: <code>conc</code>&rsquo;s night guard starts his turn on the record&rsquo;s last op before <code>21</code> and turns for five passes after the record ends.</p>
   <p><code>juui1</code>&rsquo;s vortex exit (<code>P2[0]</code>) glides flats <code>9..=11</code> toward the player during its closing flash, then runs <code>3F</code> to <code>rugi</code> and stops on <code>26 FF FF</code>. The port ends the record there. If the walks ended with the record, the three flats would stop four passes short of their retail positions for the rest of the scene.</p>
 
   <h4 id="yield-routes">Walking another actor from a talk</h4>

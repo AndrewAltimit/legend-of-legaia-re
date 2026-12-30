@@ -426,3 +426,52 @@ fn a_door_entered_fishing_session_plays_the_venue_track() {
         "the venue's own SFX bank is installed"
     );
 }
+
+/// The minigames page reads the purse out of the framed game and hands a
+/// loaded save's record in: a running pond or cabinet answers with its own
+/// copy, and the carried record brings a rod and lures to fish with.
+#[test]
+fn the_purse_follows_the_running_game_and_takes_a_saves_record() {
+    let mut rt = LegaiaRuntime::new();
+    assert_eq!(rt.play_mg_wallet_json(), "null");
+    assert!(!rt.play_mg_set_fishing_record(1, 0, 0, 0, 0, 0, 0));
+    let Some(mut rt) = loaded_in_town() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let purse = |rt: &LegaiaRuntime| -> serde_json::Value {
+        serde_json::from_str(&rt.play_mg_wallet_json()).expect("wallet json")
+    };
+    // Out-of-range tackle is held to what the pond has.
+    assert!(rt.play_mg_set_fishing_record(4321, 9, 7, 250, 3, 12, 0b101));
+    let carried = serde_json::json!({
+        "points": 4321, "lure": 2, "rod": 2, "best": 250,
+        "best_fish": 3, "casts": 12, "purchased": 0b101,
+    });
+    assert_eq!(purse(&rt)["fishing"], carried);
+    {
+        use legaia_engine_fishing::fishing::{lure_item_id, rod_item_id};
+        let bag = &rt.scene_host.host().expect("host").world.party.inventory;
+        assert_eq!(bag.get(&(lure_item_id(2) as u8)), Some(&99));
+        assert_eq!(bag.get(&(rod_item_id(2) as u8)), Some(&1));
+    }
+    // The pond opens on the record, and its own copy is the one read.
+    assert!(rt.play_fishing_start());
+    assert_eq!(purse(&rt)["fishing"]["points"], 4321);
+    let world = &mut rt.scene_host.host_mut().expect("host").world;
+    world.minigames.fishing_points = 1;
+    assert_eq!(purse(&rt)["fishing"]["points"], 4321);
+    assert_eq!(rt.play_fishing_stop(), 4321);
+    // The same of the cabinet's coins.
+    let world = &mut rt.scene_host.host_mut().expect("host").world;
+    world.minigames.casino_coins = 777;
+    assert_eq!(purse(&rt)["coins"], 777);
+    assert!(rt.play_mg_debug_warp(3));
+    for _ in 0..2 {
+        rt.tick_frame().expect("tick");
+    }
+    assert_eq!(rt.scene_mode(), "SlotMachine");
+    let world = &mut rt.scene_host.host_mut().expect("host").world;
+    world.minigames.casino_coins = 5;
+    assert_eq!(purse(&rt)["coins"], 777);
+}

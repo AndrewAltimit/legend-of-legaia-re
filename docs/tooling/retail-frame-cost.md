@@ -103,6 +103,7 @@ every frame. Drawing never reaches VRAM.
 | `--pad-exchange` (`FrameRunner::answer_pad_exchange`) | Also charges the exchange with the controller once a blank ([the pad exchange](#the-pad-exchange)) |
 | `--cd-ack <cycles>` (`battle-cost --mode irq`) | Answers the CD-ROM from `LEGAIA_DISC_BIN`, each command that long after it is written, and the SPU's transfers at once. A pass that waits out its own commands or a sound bank's install runs to its end |
 | `--gpu-dma` | Also times the GPU's DMA channel ([below](#a-passs-window-and-its-interrupts)) |
+| `--irqs` | With `--interrupts`, lists each interrupt a frame took: its `I_STAT` bits, where it landed and how long it ran |
 
 With `--interrupts` alone the pad driver's verifier (`FUN_8006CFC8`, chained on the vblank)
 returns `0` at once. The kernel then never runs its handler `FUN_8006D030`, whose SIO exchange

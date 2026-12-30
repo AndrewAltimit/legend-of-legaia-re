@@ -12,18 +12,19 @@ own ([which track a scene plays](bgm-dispatch.md#which-track-a-scene-plays), sou
 
 A bank entry is normally one self-contained `[VAB][SEQ]` pair: a DATA_FIELD chunk stream whose
 type-`0` chunk is the `pBAV` header part, type-`1` the VAG bodies and type-`2` the `pQES` score,
-in `(0, 1, 2)` or `(0, 2, 1)` order. Six of the 81 slots have no pair to play
+in `(0, 1, 2)` or `(0, 2, 1)` order. Five of the 81 slots have no pair of their own
 (`engine-scene-host/tests/seq_chunk_walk_disc.rs`):
 
 | Slot | Contents |
 |---|---|
-| `72` | a score with no bank |
-| `76..=79` | one-sector placeholder fills |
-| `80` | a bank with no score |
+| `68` | the ending's bank, with no score |
+| `74` | the ending's score, with no bank |
+| `78..=80` | one-sector placeholder fills |
 
-In extraction space the bank is **piecewise**: index `i <= 67` is entry `988 + i` and `i >= 68` is
-`990 + i`, with a 2-entry gap at `1056`/`1057`. `music_labels::prot_entry_for_bgm_id` implements
-the mapping.
+Slot `i` is extraction entry `988 + i` for the whole bank. The field resolver and the debug music
+test in PROT 0974 use the same arithmetic ([track order on the
+disc](../../reference/music-tracks.md#track-order-on-the-disc)); `music_labels::prot_entry_for_bgm_id`
+is the port.
 
 Playing a track means uploading **that entry's own VAB** into SPU RAM and running the sequencer
 against it; the scene VAB of the field path is not used. Both play hosts run this through
@@ -31,7 +32,7 @@ against it; the scene VAB of the field path is not used. Both play hosts run thi
 `engine-system::chunk_install::owned_bank_offsets`, which takes the type-0 bank and the type-2
 score of the [installer walk](loading.md#vab-slots---one-installer-twelve-records) and does not
 search for the two magics. The disc-gated test checks that both readings agree on every slot,
-including which six have no pair.
+including which slots have no pair.
 
 ## Minigame music
 
@@ -43,7 +44,7 @@ render it. The sources are extraction constants pinned on the disc:
 | Game | Track |
 |---|---|
 | Baka Fighter | extraction 1043 (#55 `M112` "Sol disco fever"), loaded by its init |
-| Dance | extraction 1048/1054 (#60/#66, the Sol disco finals, selected by mode, see [`minigame-dance.md`](../minigame-dance.md)) |
+| Dance | extraction 1048/1054 (#60/#66, the Sol disco finals, selected by mode) and 1065 (#77 `M117` "Sol disco fever 2", free play), see [`minigame-dance.md`](../minigame-dance.md) |
 | Slot machine, fishing, Muscle Dome | none started; they inherit their host scene's op-`0x35` BGM |
 
 The `music01_bgm_render` WASM surface renders any bank slot for the dance's Sol-disco jukebox.
@@ -63,9 +64,9 @@ The field initialiser `FUN_801D6704` (PROT 0897) has an arm for the id. While
 and loads the track in three steps:
 
 1. Score: `FUN_8001FC00(0x428, ..)` reads raw TOC `0x428` (extraction `1062`, one type-2 SEQ
-   chunk, bank slot `72`) into the streaming buffer `*0x8007B85C`, and `FUN_8001E54C(10, ..)`
+   chunk, bank slot `74`) into the streaming buffer `*0x8007B85C`, and `FUN_8001E54C(10, ..)`
    installs it as slot 10's sequence.
-2. Bank: `FUN_8001FC00(0x422, ..)` reads raw `0x422` (extraction `1056`, the gap's VAB-only bank,
+2. Bank: `FUN_8001FC00(0x422, ..)` reads raw `0x422` (extraction `1056`, slot `68`'s VAB-only bank,
    53 programs), and the same walker opens its head as VAB `10` and sends the first part of the
    body. The body is larger than the `0x39800`-byte buffer and is a type-3 chunk, which ends the
    walk, so a second read in append mode and `FUN_8002630C(.., vab 10, 1, size)` (`0x801D72A8`)

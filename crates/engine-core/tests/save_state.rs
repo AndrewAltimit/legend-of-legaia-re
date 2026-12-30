@@ -75,13 +75,11 @@ fn load_party_caps_at_max_actors() {
 }
 
 #[test]
-fn step_name_entry_frame_owns_the_frame_only_while_the_prompt_is_open() {
+fn a_naming_prompt_holds_the_player_and_steps_only_while_it_is_open() {
     let mut world = World::new();
-    let f0 = world.frame;
-    assert!(!world.step_name_entry_frame(0));
-    assert_eq!(world.frame, f0, "no prompt: nothing advances");
+    assert!(!world.step_name_entry_pad(0));
+    assert!(!world.script_context_engages_player());
     world.open_name_entry(0);
-    assert!(world.step_name_entry_frame(0));
-    assert_eq!(world.frame, f0 + 1, "the caret clock advances");
-    assert!(world.name_entry_active());
+    assert!(!world.step_name_entry_pad(0), "no name yet");
+    assert!(world.script_context_engages_player());
 }

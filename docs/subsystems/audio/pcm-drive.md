@@ -67,12 +67,43 @@ with mednafen's `CdlSeekL` in flight to `XA23` and `XA22`'s first sectors, the f
 Evil Seru Magic's head cues then play from. `0x70` follows `20` and `31` vsyncs on, as the
 physical seek's cycles left (`9.64M`, `15.58M`) and the logical seek predict.
 
-PCSX-Redux answers any seek at once and holds `0x6F` for `4` vsyncs. The port uses the drive model
-from the module's head instead (`battle_cd_drive::capture_seek_vsyncs`, `CAPTURE_MODULE_LBA`),
-`33` vsyncs to `XA23` and `32` to `XA22`, the file read off the module's head cue
-(`voice_cue_clip`). Every capture child (film, retail comparison, this channel) keeps PCSX-Redux's
-hold, which its seeds depend on ([capture band's
-reads](../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads)).
+`0x6E` itself waits for the module's read. The head stands on the monster's voice file, where the
+pre-action wait left it, so the read pays the seek from there. Three specials recorded on Mednafen
+from a monster whose file is `XA9` (Earthquake, Big Wave, Scythe Wind) show the same course: a
+seek from sector `69273` to the module at `47713..=47769`, a few sectors and a pause, `28` vsyncs in
+all, then the seek back to `69273` under `0x6F`, `24` vsyncs.
+
+PCSX-Redux answers any seek at once and holds the two states for `14` and `4` vsyncs. The port uses
+the drive model for both:
+
+- **`0x6E`:** `World::capture_module_read_vsyncs`, the read law `seeking_read_vsyncs_milli` from the
+  voice file. With the load pauses skipped, which is the play default, it keeps the `14`.
+- **`0x6F`:** `battle_cd_drive::capture_seek_vsyncs` from the module's head (`CAPTURE_MODULE_LBA`),
+  `33` vsyncs to `XA23` and `32` to `XA22`.
+
+The file is the table's byte, or the one the module's head cue plays from where no executable is
+loaded (`voice_cue_clip`). A capture child (film, retail comparison, this channel) keeps
+PCSX-Redux's holds up to its gate, which its seeds depend on ([capture band's
+reads](../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads)). On another
+drive's battle timing it takes that drive's from the gate on.
+
+### A line in another file
+
+`0x6E` parks the head on the monster's own voice file, but `20` of the `43` pairs of a monster and
+a capture-class special play the special's line from another one: Earthquake (`0x4A`) queued on a
+Gobu Gobu goes from `XA9` to `XA20`, and Gizam, Nova, Medusa and Cort have such a special of their
+own. The module has no seek arm, so the drive travels once the head cue plays, and the line sounds
+behind that seek. The Mednafen recording of the Earthquake sends the seek on vsync `64` and reads
+on `92`.
+
+The port times it with the arts shout's law (`World::time_capture_line`: the logical seek from the
+parked file, then the first sector), which gives `27.5` vsyncs there. On PCSX-Redux's timing the
+line starts at once. Grade `disassembly` for the parked file, `capture` for the travel. Pinned by
+`cast_voice_head_cue_disc::a_special_in_another_file_waits_for_the_seek`.
+
+A special queued on a monster that does not own it is a usable recording only while the game runs.
+Megaton Press (`0x7A`) on a Gobu Gobu stops the game at vsync `336` and `0x2D` stops it at `576`:
+the frame counter and the sequencer stand still, and the CD plays the voice file on by itself.
 
 ### Seating a seek in flight
 

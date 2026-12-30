@@ -3,6 +3,31 @@
 use super::*;
 
 impl SceneHost {
+    /// A game leaves the title: its next scene entry loads over the title's
+    /// VRAM. A scene load keeps the words it does not upload, as the
+    /// GPU does (`WorldToggles::field_vram_carry`), and the opening's palette
+    /// cyclers read them back.
+    ///
+    /// At a `cold` title ([`legaia_engine_core::world::World::title_is_cold`],
+    /// read before the title's random word is taken) the image of whatever the
+    /// host ran behind the menu goes: no console has loaded a scene before it.
+    /// After a game, that game's words stand wherever the title's own pages do
+    /// not cover them.
+    ///
+    /// The image is staged, not written into the running scene's: a load that
+    /// enters no scene leaves the player in one that still draws its own.
+    pub fn leave_title_vram(&mut self, cold: bool) {
+        let mut vram = match self.resources.as_ref() {
+            Some(res) if !cold => res.vram.clone(),
+            _ => psx_tim::Vram::new(),
+        };
+        if let Err(err) = legaia_engine_scene::scene::upload_title_textures(&self.index, &mut vram)
+        {
+            log::warn!("title textures not uploaded: {err:#}");
+        }
+        self.entry_vram = Some(vram);
+    }
+
     /// Where a save written now would resume: the loaded scene's CDNAME
     /// label and its banner name (the scene MAN's section 2, the string
     /// retail's `FUN_8003AEB0` installs as the entry banner and copies into
@@ -45,6 +70,7 @@ impl SceneHost {
             scene: None,
             assets: None,
             resources: None,
+            entry_vram: None,
             model_bank: legaia_engine_scene::model_bank::SceneModelBank::default(),
             frame_time: legaia_engine_core::FrameTime::new(),
             map_resolver: Box::new(NullMapIdResolver),
@@ -92,6 +118,7 @@ impl SceneHost {
             bgm_latched: None,
             bgm_door_close: None,
             door_track_read: 0,
+            door_seek_poll: None,
             bgm_battle_return: None,
             bgm_return_kept_source: false,
             bgm_ending_source: false,

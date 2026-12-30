@@ -39,6 +39,19 @@ pub(crate) struct FaceReaim {
     pub frame: u64,
 }
 
+/// One clip step a spawn prologue's seat op took inside the field init.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PrologueSeatStep {
+    /// The clip the seat named (`+0x5C`).
+    pub clip: u8,
+    /// The actor's control word `+0x62` as the op saw it.
+    pub flags: u16,
+    /// The actor's clip rate `+0x6A` as the op saw it.
+    pub rate: i16,
+    /// The frame step `DAT_1F800393` the init ran under.
+    pub step: u16,
+}
+
 /// Field NPC state: positions, headings, motions, ambient anims, dialog bindings and the solid / animate toggles.
 #[derive(Debug)]
 pub struct FieldNpcState {
@@ -255,13 +268,20 @@ pub struct FieldNpcState {
     /// behind it, and the ambient channels between the two
     /// (`World::note_talk_hand_off`).
     pub(crate) talk_passed_at: Option<(u64, std::collections::BTreeSet<u8>)>,
+    /// The talker whose record wrote the system-flag bank this pass, and the
+    /// bank as it was. The record runs on the talker's own node of the walk
+    /// `FUN_8002519C` makes, so the streams ahead of it pick their variant on
+    /// the bank before the write and those behind it on the bank after. Taken
+    /// by the next stream tick.
+    pub(crate) flags_ahead_of_talker: Option<(u8, Vec<u8>)>,
     pub(crate) glide_legs:
         std::collections::BTreeMap<u8, legaia_engine_field::cutscene_timeline::TimelineNpcGlide>,
-    /// Slots of [`Self::glide_legs`] a record that ended this tick handed
-    /// over ([`crate::world::World::hand_npc_glides_to_kernel`]): the
+    /// Slots whose leg ([`Self::glide_legs`], [`Self::rotate_legs`],
+    /// [`Self::face_legs`]) a record that ended this tick handed over
+    /// ([`crate::world::World::hand_npc_legs_to_kernel`]): the
     /// record's own frame already stepped them, so the field tick that
     /// follows in the same world tick leaves them for the next game frame.
-    pub(crate) glide_legs_handed: std::collections::BTreeSet<u8>,
+    pub(crate) legs_handed: std::collections::BTreeSet<u8>,
     /// **Live per-slot model id**, keyed by placement `slot`: what the
     /// scripted-motion VM's op `0x0E` re-bound this actor's mesh to, in the
     /// raw operand space both model-pool consumers share (`< 0xF0` = the
@@ -442,6 +462,10 @@ pub struct FieldNpcState {
     /// clip zeroes `+0x68` over the seated phase
     /// ([`crate::world::World::randomize_npc_clip_phase`]).
     pub(crate) phase_draws: std::collections::HashMap<u8, (u32, u8)>,
+    /// The step each spawn prologue's `4C 51` took on the clip it names,
+    /// waiting for the host's bind of that clip
+    /// ([`crate::world::World::note_prologue_seat_step`]).
+    pub(crate) prologue_steps: std::collections::HashMap<u8, PrologueSeatStep>,
     /// Slots whose [`Self::clip_cursors`] entry the world bound itself, from
     /// the scene bundle's record header at the poke
     /// ([`crate::world::World::bind_npc_scene_clip`]): their cursor keeps the
@@ -454,6 +478,10 @@ pub struct FieldNpcState {
     /// slots whose clip the slice bound, each still owing the frame's own
     /// tick.
     pub(crate) owed_frame_ticks: Option<std::collections::BTreeSet<u8>>,
+    /// Each morph as its last envelope step found it; an arm drops its entry
+    /// ([`crate::world::World::step_morphs_behind_slice`]).
+    pub(crate) morphs_before_step:
+        std::collections::BTreeMap<crate::world::MorphOwner, crate::world::npc_morph::MorphStep>,
     /// The tiles whose kind-1 crossing spawns a record (the first record on
     /// the tile has a non-zero gate), seated by the scene host each tick
     /// ahead of the world's; empty on a bare world.
@@ -464,6 +492,9 @@ pub struct FieldNpcState {
     /// The frame's ambient streams wait behind the walk-on dispatch
     /// ([`crate::world::World::run_owed_field_npc_ambient`]).
     pub(crate) ambient_owed: bool,
+    /// The simulation tick the walk-to-tile legs last stepped on
+    /// ([`crate::world::World::tick_field_npc_motions`]).
+    pub(crate) motions_walked_tick: Option<u32>,
     /// The anim-control word `+0x62` and the rate `+0x6A` an `A2` poke's own
     /// consumer call saw (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
     /// bind at the cue drain: the bind's step runs under it, ahead of the
@@ -521,6 +552,28 @@ pub struct FieldNpcState {
 pub const SPAWN_HEADING: i16 = 0x800;
 
 impl FieldNpcState {
+    /// The view a frame's ground, scenery and placements are cropped to: the
+    /// one the camera's own tick left ([`Self::frame_view`]). Retail moves the
+    /// camera at the head of the frame (`FUN_801DB510`) and walks the draw
+    /// window behind it, so a player set down somewhere else shows the ground
+    /// there on the same frame. [`Self::cull_view`] is a tick older and
+    /// answers only before the first publish.
+    pub fn draw_view(&self) -> Option<&legaia_engine_field::camera::FieldCullView> {
+        match &self.frame_view {
+            Some((view, _)) => view.as_ref(),
+            None => self.cull_view.as_ref(),
+        }
+    }
+
+    /// Both published views ([`Self::cull_view`], [`Self::frame_view`]), for a
+    /// capture seat that corrects them in place.
+    pub fn published_views_mut(
+        &mut self,
+    ) -> impl Iterator<Item = &mut legaia_engine_field::camera::FieldCullView> {
+        let frame = self.frame_view.as_mut().and_then(|(view, _)| view.as_mut());
+        self.cull_view.iter_mut().chain(frame)
+    }
+
     /// The live heading of placement `slot`, the spawn default
     /// ([`SPAWN_HEADING`]) when nothing has written one.
     pub fn heading(&self, slot: u8) -> i16 {
@@ -564,8 +617,9 @@ impl FieldNpcState {
             talk_player_landed: None,
             talk_handed_at: None,
             talk_passed_at: None,
+            flags_ahead_of_talker: None,
             glide_legs: std::collections::BTreeMap::new(),
-            glide_legs_handed: std::collections::BTreeSet::new(),
+            legs_handed: std::collections::BTreeSet::new(),
             models: std::collections::BTreeMap::new(),
             ambient: std::collections::BTreeMap::new(),
             ambient_order: Vec::new(),
@@ -590,11 +644,14 @@ impl FieldNpcState {
             clip_cursors: std::collections::BTreeMap::new(),
             clip_players: std::collections::BTreeMap::new(),
             phase_draws: std::collections::HashMap::new(),
+            prologue_steps: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
             owed_frame_ticks: None,
+            morphs_before_step: std::collections::BTreeMap::new(),
             walk_on_spawn_tiles: Vec::new(),
             walk_on_last_tile: None,
             ambient_owed: false,
+            motions_walked_tick: None,
             poke_flags: std::collections::BTreeMap::new(),
             clip_bones: std::collections::HashMap::new(),
             node_objects: std::collections::HashMap::new(),

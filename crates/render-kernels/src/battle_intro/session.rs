@@ -507,6 +507,12 @@ impl BattleIntro {
     /// step of this module and stays with each host: the native window's
     /// `capture_rgba` re-render, the play page's `gl.readPixels`.
     pub fn land_capture_rgba(&mut self, rgba: &[u8], width: u32, height: u32, base: &Vram) {
+        self.land_capture(rgba, width, height, base, patch_is_captured());
+    }
+
+    /// [`Self::land_capture_rgba`] with the process-wide switch it reads named:
+    /// `patched` is [`patch_is_captured`].
+    fn land_capture(&mut self, rgba: &[u8], width: u32, height: u32, base: &Vram, patched: bool) {
         if self.captured.is_some() {
             return;
         }
@@ -540,7 +546,7 @@ impl BattleIntro {
         for rect in capture_rects_for(style) {
             blit(rgba, width, height, page, *rect, opts);
         }
-        if patch_is_captured() {
+        if patched {
             let r = crate::vram_capture::FIELD_CAPTURE_UNDRAWN;
             let zeros = vec![0u8; usize::from(r.w) * usize::from(r.h) * 2];
             page.write_block(r.x, r.y, r.w, r.h, &zeros);
@@ -906,7 +912,8 @@ mod capture_landing_tests {
         let junk = vec![0x55u8; 1024 * 512 * 2];
         base.write_block(0, 0, 1024, 512, &junk);
         let mut intro = bare_intro(IntroStyle::TileShatter);
-        intro.land_capture_rgba(&rgba, 320, 240, &base);
+        // Outside PSX mode; other tests raise that switch in this process.
+        intro.land_capture(&rgba, 320, 240, &base, false);
         let page = intro.captured_vram().expect("capture landed");
         let (px, py) = (FIELD_CAPTURE_PAGE.x as usize, FIELD_CAPTURE_PAGE.y as usize);
         let off = usize::from(FIELD_CAPTURE_V_OFFSET);

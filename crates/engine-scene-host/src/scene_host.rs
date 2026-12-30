@@ -271,6 +271,10 @@ pub struct SceneHost {
     /// `None` until the first `enter_field_scene` call. Use for rendering
     /// and for driving `World::init_scene_animations`.
     pub resources: Option<legaia_engine_scene::scene_resources::SceneResources>,
+    /// What the next field entry loads over in place of [`Self::resources`]'
+    /// VRAM: the title's image, staged by [`SceneHost::leave_title_vram`] and
+    /// spent by the entry, whether or not it succeeds.
+    pub(crate) entry_vram: Option<psx_tim::Vram>,
     /// The loaded scene's **model bank** - the window of the global
     /// registered-TMD pool (`DAT_8007C018`) this scene's loader fills, in
     /// registration order ([`legaia_engine_scene::model_bank::SceneModelBank`]).
@@ -510,6 +514,9 @@ pub struct SceneHost {
     /// Vsyncs of the held door's poll loop that read the scene's track, ahead
     /// of the side-band bank's share (`0` where the door keeps the music).
     pub(crate) door_track_read: u16,
+    /// The held door's poll loop on a drive that takes time to seek, until
+    /// its track is attached.
+    pub(crate) door_seek_poll: Option<scene_entry::DoorSeekPoll>,
     /// A battle's return holds the frame in the retail-faithful mode, and the
     /// close of the battle score and the field track's start wait for the
     /// init's own clock ([`scene_entry::BattleReturnBgm`]). `None` outside such a hold.

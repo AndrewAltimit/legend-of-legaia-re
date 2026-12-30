@@ -70,6 +70,17 @@ impl LineRule {
         matches!(self, Self::PcsxRedux { .. })
     }
 
+    /// Whether the GPU skips the line `a`-`b` for its extent.
+    fn drops(self, a: (i32, i32), b: (i32, i32)) -> bool {
+        let (dx, dy) = ((b.0 - a.0).abs(), (b.1 - a.1).abs());
+        match self {
+            Self::Console => dx >= 1024 || dy >= 512,
+            Self::PcsxRedux { .. } => {
+                (a.0.min(b.0) < 0 && dx > 1024) || (a.1.min(b.1) < 0 && dy > 512)
+            }
+        }
+    }
+
     /// Whether the GPU writes a walked pixel of the line `a`-`b`: the
     /// emulator leaves the drawing area's last column and row out of a sloped
     /// one.
@@ -84,10 +95,11 @@ impl LineRule {
 /// The pixels a line from `a` to `b` lights, in stepping order.
 ///
 /// The GPU skips a line whose horizontal extent reaches `1024` or vertical
-/// extent `512`; so does this.
+/// extent `512`. The emulator's test (`CheckCoordL`) lets an extent of
+/// exactly that much through, and any line whose corner nearer the origin is
+/// not negative: it draws a raindrop from `(68, 53)` to `(-179, 817)`.
 pub fn line_pixels(a: (i32, i32), b: (i32, i32), rule: LineRule) -> Vec<(i32, i32)> {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    if dx.abs() >= 1024 || dy.abs() >= 512 {
+    if rule.drops(a, b) {
         return Vec::new();
     }
     match rule {
@@ -534,6 +546,16 @@ mod tests {
     #[test]
     fn an_overlong_line_draws_nothing() {
         assert!(line_pixels((0, 0), (1024, 0), LineRule::Console).is_empty());
-        assert!(line_pixels((0, 0), (0, 512), LineRule::PCSX_STAGE).is_empty());
+        assert!(line_pixels((0, 0), (0, 512), LineRule::Console).is_empty());
+        assert!(line_pixels((0, -1), (0, 512), LineRule::PCSX_STAGE).is_empty());
+    }
+
+    /// `slippery_l7_vs_lucifer`'s table links the drop, and the recording
+    /// shows it.
+    #[test]
+    fn the_emulator_draws_an_overlong_line_that_starts_on_screen() {
+        let drop = ((-179, 817), (68, 53));
+        assert!(line_pixels(drop.0, drop.1, LineRule::Console).is_empty());
+        assert!(line_pixels(drop.0, drop.1, LineRule::PCSX_STAGE).contains(&(52, 103)));
     }
 }

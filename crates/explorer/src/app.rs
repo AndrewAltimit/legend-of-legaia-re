@@ -1,6 +1,8 @@
 //! The egui front end over [`Explorer`].
 
 mod actors_ui;
+mod check_ui;
+mod history;
 mod media_ui;
 mod place_ui;
 mod randomize_ui;
@@ -316,19 +318,23 @@ pub(crate) fn search_id(view: &str) -> egui::Id {
 }
 
 /// The keys in and out of `view`'s search field: Ctrl+F goes to it, and Down
-/// in it goes on to the list it filtered - the field gives up the keyboard,
-/// and the caller, told `true`, starts the list at its first match with the
-/// same press ([`list_step`] from nothing).
+/// or Enter in it goes on to the list it filtered - the field gives up the
+/// keyboard, and the caller, told `true`, opens the first match with the same
+/// press. Called ahead of the field, which drops the focus on Enter itself.
 pub(crate) fn search_keys(ui: &egui::Ui, view: &str) -> bool {
     let id = search_id(view);
     if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
         ui.memory_mut(|m| m.request_focus(id));
     }
-    let down = ui.memory(|m| m.has_focus(id)) && ui.input(|i| i.key_pressed(egui::Key::ArrowDown));
-    if down {
+    let on = ui.memory(|m| m.has_focus(id))
+        && ui.input_mut(|i| {
+            i.key_pressed(egui::Key::ArrowDown)
+                || i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)
+        });
+    if on {
         ui.memory_mut(|m| m.surrender_focus(id));
     }
-    down
+    on
 }
 
 /// Esc in a search field clears it. egui takes the focus off the field
@@ -343,6 +349,10 @@ pub(crate) fn clear_on_escape(ui: &egui::Ui, field: &egui::Response, text: &mut 
 /// frame has such a key and it moves. A nothing-selected list starts at its
 /// top. Rows beyond `last` do not exist.
 pub(crate) fn list_step(ui: &egui::Ui, cur: Option<usize>, last: usize) -> Option<usize> {
+    // An open menu has the arrow keys.
+    if egui::Popup::is_any_open(ui.ctx()) {
+        return None;
+    }
     let to = ui.input(|i| {
         if i.key_pressed(egui::Key::ArrowDown) {
             Some(cur.map_or(0, |c| (c + 1).min(last)))
@@ -403,6 +413,8 @@ struct ModelView {
     /// The scene-cache key the view last drew with (`None` = entry VRAM).
     drawn_with: Option<String>,
     view: Viewport,
+    /// Drawn once: the shading is the player's from then on.
+    dark_seen: bool,
 }
 
 /// A scene VRAM build: in flight on a worker, or done.
@@ -460,9 +472,13 @@ pub struct App {
     actors: actors_ui::ActorsState,
     media: media_ui::MediaState,
     randomizer: randomize_ui::RandomizeState,
+    /// The open disc being read for damage ([`check_ui`]).
+    checking: Option<crate::disc_check::DiscCheck>,
     /// The library [`Self::actors`] and [`Self::media`] list from
     /// ([`Self::forget_old_disc`]).
     listed_disc: Option<std::sync::Arc<crate::Library>>,
+    /// What the window showed before ([`history`]).
+    history: history::History,
     /// Entry the browser should expand and scroll to on its next frame.
     reveal: Option<usize>,
     // Audio tab.
@@ -609,7 +625,7 @@ impl App {
             moved = crate::launch::moved_disc_offer(&gone);
             if moved.is_none() {
                 explorer.error = Some(format!(
-                    "The disc opened last is no longer at {} - open it from where it is now.",
+                    "The disc opened last is not at {}. Connect its drive, or open it where it is now.",
                     gone.display()
                 ));
             }
@@ -684,6 +700,7 @@ impl App {
             actors: actors_ui::ActorsState::default(),
             media: media_ui::MediaState::default(),
             listed_disc: None,
+            history: Default::default(),
             reveal: None,
             vab_sel: 0,
             seq_loop: false,
@@ -699,6 +716,7 @@ impl App {
             job: None,
             log_warnings_only: false,
             randomizer: randomize_ui::RandomizeState::new(engine.as_deref()),
+            checking: None,
             engine,
             game: None,
             game_is_launcher: false,
@@ -910,6 +928,7 @@ impl App {
             self.actors.forget_disc();
             self.media.forget_disc();
         }
+        self.forget_history();
         self.listed_disc = now;
     }
 
@@ -924,11 +943,18 @@ impl App {
 
     /// Under the search: the characters, monsters and songs it names, which
     /// the archive's entries do not (*Vahn* is a file of packed models there),
-    /// each a link into its own view.
-    fn found_elsewhere(&mut self, ui: &mut egui::Ui, lib: &Arc<crate::Library>, query: &str) {
+    /// each a link into its own view. `go` opens the first of them. `false`
+    /// when there are none.
+    fn found_elsewhere(
+        &mut self,
+        ui: &mut egui::Ui,
+        lib: &Arc<crate::Library>,
+        query: &str,
+        go: bool,
+    ) -> bool {
         const SHOWN: usize = 4;
         if query.chars().count() < 3 || query.chars().all(|c| c.is_ascii_digit()) {
-            return;
+            return false;
         }
         let actors = self.actors.named(lib, query);
         let songs: Vec<(String, String)> = self
@@ -939,6 +965,19 @@ impl App {
             .collect();
         let places = self.actors.places_named(lib, query);
         let (mut pick, mut song, mut people) = (None, None, None);
+        let (mut all_monsters, mut all_songs) = (false, false);
+        let any = !(actors.is_empty() && songs.is_empty() && places.is_empty());
+        if go {
+            pick = actors.first().map(|(_, p)| *p);
+            song = songs
+                .first()
+                .filter(|_| pick.is_none())
+                .map(|(_, k)| k.clone());
+            people = places
+                .first()
+                .filter(|_| pick.is_none() && song.is_none())
+                .map(|p| p.id);
+        }
         if !places.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("People of:").weak());
@@ -961,7 +1000,10 @@ impl App {
                     }
                 }
                 if actors.len() > SHOWN {
-                    ui.label(RichText::new(format!("+{}", actors.len() - SHOWN)).weak());
+                    all_monsters = ui
+                        .link(format!("+{} more", actors.len() - SHOWN))
+                        .on_hover_text("All of them, in Characters & monsters")
+                        .clicked();
                 }
             });
         }
@@ -974,13 +1016,24 @@ impl App {
                     }
                 }
                 if songs.len() > SHOWN {
-                    ui.label(RichText::new(format!("+{}", songs.len() - SHOWN)).weak());
+                    all_songs = ui
+                        .link(format!("+{} more", songs.len() - SHOWN))
+                        .on_hover_text("All of them, in Music & movies")
+                        .clicked();
                 }
             });
         }
         if let Some(p) = pick {
             self.mode = Mode::Actors;
-            self.actors.pick = Some(p);
+            self.actors.go_to(Some(p));
+        }
+        if all_monsters {
+            self.mode = Mode::Actors;
+            self.actors.search_monsters(query);
+        }
+        if all_songs {
+            self.mode = Mode::Media;
+            self.media.search(query);
         }
         if let Some(id) = people {
             self.mode = Mode::Actors;
@@ -989,6 +1042,7 @@ impl App {
         if let Some(key) = song {
             self.show_media(key);
         }
+        any
     }
 
     /// Browse with nothing picked: what there is to see, one click each,
@@ -1633,6 +1687,7 @@ impl App {
     /// The app-wide shortcuts that are not tied to a widget: Ctrl+O, F5
     /// (Play), Ctrl+1..5 (the views), Ctrl+E (save what the view shows).
     fn shortcuts(&mut self, ctx: &egui::Context) {
+        self.history_keys(ctx);
         let cmd = |k| egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k);
         if ctx.input_mut(|i| i.consume_shortcut(&cmd(egui::Key::O))) {
             self.pick_disc();
@@ -1730,6 +1785,18 @@ impl App {
                     action = Some(2);
                     ui.close();
                 }
+                if self.can_check_disc()
+                    && ui
+                        .button("Check this disc for damage")
+                        .on_hover_text(
+                            "Reads the whole disc image and compares every part with the disc's \
+                             own checksums. It takes a few seconds.",
+                        )
+                        .clicked()
+                {
+                    action = Some(3);
+                    ui.close();
+                }
                 ui.separator();
                 if self.explorer.settings.recent.is_empty() {
                     ui.label(RichText::new("Discs and folders you open are listed here.").weak());
@@ -1750,6 +1817,7 @@ impl App {
                     self.path_row = true;
                     self.path_focus = true;
                 }
+                Some(3) => self.start_check(),
                 _ => {}
             }
             if let Some(p) = picked {
@@ -1800,6 +1868,9 @@ impl App {
             });
         }
         ui.horizontal_wrapped(|ui| {
+            if self.explorer.library.is_some() {
+                self.history_buttons(ui);
+            }
             if let Some(p) = self.explorer.loading() {
                 ui.spinner();
                 ui.label(format!("Loading {} ...", p.display()));
@@ -1859,6 +1930,7 @@ impl App {
             _ => {}
         }
         self.asking_row(ui);
+        self.check_row(ui);
         if let Some(job) = &self.export_job {
             ui.horizontal(|ui| {
                 ui.spinner();
@@ -1866,6 +1938,8 @@ impl App {
             });
         }
         if let Some(e) = &self.explorer.error {
+            // What the system said, in plain words and with what to do.
+            let shown = legaia_app_theme::io_text::explain(e);
             // A banner that wraps, with its buttons first so a long message
             // (a path, a log tail) can never push them off the window.
             let red = ui.visuals().error_fg_color;
@@ -1891,7 +1965,7 @@ impl App {
                             ("Copy", "Copy this message to the clipboard")
                         };
                         if ui.small_button(label).on_hover_text(hint).clicked() {
-                            ui.ctx().copy_text(report.unwrap_or_else(|| e.clone()));
+                            ui.ctx().copy_text(report.unwrap_or_else(|| shown.clone()));
                         }
                         if report_is_game
                             && let Some(log) = &self.error_log
@@ -1908,7 +1982,7 @@ impl App {
                         // the horizontal row, every line past the first
                         // spilled out of the frame and off the panel.
                         ui.vertical(|ui| {
-                            ui.add(egui::Label::new(RichText::new(e).color(red)).wrap());
+                            ui.add(egui::Label::new(RichText::new(&shown).color(red)).wrap());
                         });
                     });
                 });
@@ -2471,6 +2545,7 @@ impl App {
             ui.label("Open a disc image to browse it.");
             return;
         };
+        let from_search = search_keys(ui, "archive");
         ui.horizontal(|ui| {
             ui.label("Search:");
             // The field takes the panel's width, less the clear button and
@@ -2569,9 +2644,21 @@ impl App {
                 }
             });
         }
-        self.found_elsewhere(ui, &lib, &filter);
+        // No entry of the archive to open: Enter opens the first thing the
+        // other views have under that name.
+        let go = from_search && visible.is_empty();
+        let elsewhere = self.found_elsewhere(ui, &lib, &filter, go);
         ui.separator();
-        if filtering && visible.is_empty() {
+        if filtering && visible.is_empty() && elsewhere {
+            ui.add_space(8.0);
+            ui.add(
+                egui::Label::new(
+                    "No archive entry has this name. The links above open what does (Enter: the \
+                     first one).",
+                )
+                .wrap(),
+            );
+        } else if filtering && visible.is_empty() {
             ui.add_space(8.0);
             ui.label(RichText::new("Nothing matches.").strong());
             ui.add(
@@ -2671,7 +2758,6 @@ impl App {
         // Keyboard: with no text field focused, the arrows, Page Up / Down,
         // Home and End walk the rows the search shows, opening a block and
         // scrolling to the entry as they go.
-        let from_search = search_keys(ui, "archive");
         let typing = ui.egui_wants_keyboard_input();
         if !typing && !visible.is_empty() {
             let cur = self
@@ -2680,7 +2766,8 @@ impl App {
                 .filter(|_| !from_search)
                 .and_then(|s| visible.iter().position(|&p| p == s));
             let last = visible.len() - 1;
-            if let Some(k) = list_step(ui, cur, last) {
+            let first = from_search.then_some(0);
+            if let Some(k) = first.or_else(|| list_step(ui, cur, last)) {
                 let pos = visible[k];
                 self.select(pos);
                 self.reveal = Some(pos);
@@ -3319,6 +3406,7 @@ impl App {
                 source,
                 drawn_with: None,
                 view: Viewport::new(Shading::Textured),
+                dark_seen: false,
             });
         }
         // One row at the minimum window width: the mesh picker, the shading
@@ -3513,23 +3601,42 @@ impl App {
             mv.view.version += 1;
         }
         let dark = model.dark_baked_share();
-        if mv.view.shading == Shading::Textured && dark >= legaia_tmd::mesh::MOSTLY_DARK_SHARE {
+        let dark = (dark >= legaia_tmd::mesh::MOSTLY_DARK_SHARE).then_some(dark);
+        if dark.is_some() && !mv.dark_seen {
+            // A black blot shows nothing: such a model opens as its shape.
+            mv.view.shading = Shading::Lit;
+        }
+        mv.dark_seen = true;
+        if let Some(dark) = dark
+            && mv.view.shading != Shading::Wireframe
+        {
+            let lit = mv.view.shading == Shading::Lit;
             // One line, the explanation on hover: as a paragraph it took
             // five rows from the view at the minimum window size.
             ui.horizontal(|ui| {
                 // The button first: the truncated line takes what is left.
-                if ui
-                    .small_button("Show the shape")
-                    .on_hover_text("Show the bare shape under a fixed light")
-                    .clicked()
-                {
-                    mv.view.shading = Shading::Lit;
+                let (button, hint, to) = if lit {
+                    (
+                        "Show its own colours",
+                        "Show the model as the disc colours it",
+                        Shading::Textured,
+                    )
+                } else {
+                    (
+                        "Show the shape",
+                        "Show the bare shape under a fixed light",
+                        Shading::Lit,
+                    )
+                };
+                if ui.small_button(button).on_hover_text(hint).clicked() {
+                    mv.view.shading = to;
                 }
                 ui.add(
                     egui::Label::new(
                         RichText::new(format!(
-                            "{:.0}% of this model is coloured nearly black on the disc.",
-                            dark * 100.0
+                            "{:.0}% of this model is coloured nearly black on the disc{}.",
+                            dark * 100.0,
+                            if lit { ", so its shape is shown" } else { "" }
                         ))
                         .color(crate::theme::warn(ui)),
                     )
@@ -4058,7 +4165,7 @@ impl App {
                     for (skip, label, hover) in [
                         (
                             &mut s.skip_verify,
-                            "Check the disc image against the known dumps",
+                            "Check the disc image for damage",
                             "Says whether your copy of the disc is complete and unchanged.",
                         ),
                         (
@@ -4357,6 +4464,7 @@ impl eframe::App for App {
         self.poll_game(ctx);
         self.poll_export(ctx);
         self.poll_randomize(ctx);
+        self.poll_check(ctx);
         // A sound that has played out stops reading as playing.
         self.player.poll();
         self.forget_old_disc();
@@ -4511,6 +4619,7 @@ impl App {
         if self.take_export_key() {
             self.explorer.status = Some(nothing_to_export(self.mode).into());
         }
+        self.note_spot();
     }
 }
 
@@ -4683,7 +4792,11 @@ fn pad_menu_button<R>(
     }
     let open = r.inner.is_some();
     ui.ctx().data_mut(|d| d.insert_temp(key, open));
-    if open && !was_open && r.response.has_focus() {
+    // One the mouse opened has nothing focused until an arrow key asks.
+    let arrow =
+        ui.input(|i| i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp));
+    let asked = was_open && arrow && ui.memory(|m| m.focused()).is_none();
+    if open && (asked || !was_open && r.response.has_focus()) {
         ui.ctx().data_mut(|d| {
             d.insert_temp(key.with("first"), true);
             d.insert_temp(key.with("keys"), true);
@@ -4716,8 +4829,12 @@ const KEYS: &[(&str, &str)] = &[
     ("Shift+F5", "the game's options, keys and saves"),
     ("Ctrl+E", "save the view's texture, model, entry or frame"),
     (
-        "Ctrl+F, then Down or Esc",
-        "search the list, go to the first match or clear",
+        "Ctrl+F, then Enter or Esc",
+        "search the list, open the first match or clear",
+    ),
+    (
+        "Alt+Left / Alt+Right",
+        "back and forward (mouse side buttons)",
     ),
     ("Ctrl+Tab, Ctrl+PgDn", "next preview tab"),
     ("Ctrl+Shift+Tab, Ctrl+PgUp", "previous preview tab"),
@@ -4728,6 +4845,10 @@ const KEYS: &[(&str, &str)] = &[
     (
         "Space, Left / Right",
         "play or pause, step a frame (movies, animations)",
+    ),
+    (
+        "Enter, double-click",
+        "play the song or movie chosen in the list",
     ),
     (
         "Tab to a 3D view, then arrows",
@@ -5529,6 +5650,19 @@ mod layout_tests {
             frame(&[egui::Key::F24]);
         }
         assert_eq!(focused(), button.get(), "Esc hands the focus back");
+
+        // Opened by the mouse: nothing is focused until an arrow key.
+        ctx.memory_mut(|m| m.surrender_focus(button.get().unwrap()));
+        egui::Popup::open_id(
+            &ctx,
+            egui::Popup::default_response_id(&ctx.read_response(button.get().unwrap()).unwrap()),
+        );
+        frame(&[egui::Key::F24]);
+        frame(&[egui::Key::F24]);
+        assert_eq!(focused(), None);
+        frame(&[egui::Key::ArrowDown]);
+        frame(&[egui::Key::F24]);
+        assert_eq!(focused(), first.get(), "an arrow key enters the menu");
     }
 
     /// Ctrl+F goes to the search field; Down leaves it for the list and
@@ -5551,8 +5685,11 @@ mod layout_tests {
             let mut stepped = None;
             let _ = ctx.run_ui(input, |ui| {
                 let from = search_keys(ui, "test");
-                assert_eq!(from, key.is_some_and(|k| k.0 == egui::Key::ArrowDown));
-                if !ui.egui_wants_keyboard_input() {
+                let on = [egui::Key::ArrowDown, egui::Key::Enter];
+                assert_eq!(from, key.is_some_and(|k| on.contains(&k.0)));
+                if from {
+                    stepped = Some(0);
+                } else if !ui.egui_wants_keyboard_input() {
                     stepped = list_step(ui, None, 4);
                 }
                 let field = ui.add(egui::TextEdit::singleline(&mut text).id(search_id("test")));
@@ -5567,6 +5704,11 @@ mod layout_tests {
         assert!(focused(), "Ctrl+F goes to the field");
         let down = Some((egui::Key::ArrowDown, egui::Modifiers::NONE));
         assert_eq!(frame(down), (Some(0), "rim".into()), "steps the list");
+        assert!(!focused());
+        frame(Some((egui::Key::F, egui::Modifiers::COMMAND)));
+        frame(None);
+        let enter = Some((egui::Key::Enter, egui::Modifiers::NONE));
+        assert_eq!(frame(enter), (Some(0), "rim".into()), "Enter does too");
         assert!(!focused());
         frame(Some((egui::Key::F, egui::Modifiers::COMMAND)));
         frame(None);

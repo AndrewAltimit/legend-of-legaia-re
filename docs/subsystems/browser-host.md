@@ -179,20 +179,19 @@ director's per-tick SFX routing. A track the script started before audio was
 up is started on `audio_init()` from `World::audio.current_bgm`. Off wasm the
 director runs over a headless `TestAudioSink`, so the tests exercise the same
 staging and firing path. `audio_resume()` (browsers open the context
-suspended), `audio_set_gain()`, and `audio_ready()` round out the JS surface.
+suspended), `audio_set_output_on()`, and `audio_ready()` round out the JS surface.
 
 ### Output level
 
-`BGM_DEFAULT_GAIN` is the gain the runtime parks on `WebAudioOut`'s post-mixer
-`GainNode` at `audio_init`, and the play page's volume slider is a live handle
-on the same node through `audio_set_gain`. It is **unity** - the level the
-native cpal path runs at, and the same default the media page's BGM auditioner
-hands its listener. An earlier revision baked in `5.0` on the claim that the
-mixer is near-inaudible at unity; listening said the opposite (unity is
-already on the loud side), and the hot default is how the page came to clip on
-peaks. Any further lift belongs to the listener: the slider spans 0x (mute) to
-10x, and its HTML `value` stays equal to the constant so the control starts
-where the audio actually is.
+The page plays at the level the desktop plays at: the finished mix times the master volume
+(`OptionsState::master_volume`, `0..=100` percent, default `25`). The page applies it on
+`WebAudioOut`'s `GainNode`. `set_gain` multiplies its argument by the site trim `WEB_MASTER_TRIM`
+(`0.25`), so `play_page_gain` divides the percentage by that trim first, and `25` percent gives a
+gain of `0.25`. The settings sheet's slider calls `set_master_volume`, which stores the value in the
+same options the other knobs use.
+
+The site's sound switch is separate. `audio_set_output_on(false)` sets the node's gain to 0 and the
+engine goes on mixing, so the music is further along when the switch is turned back on.
 
 ## Retail dialog reading box (`play_dialog`)
 
@@ -278,7 +277,7 @@ line at its program's seek-ahead, the vsyncs before that program starts it.
 
 **A file that is not a disc.** `disc_file_problem(name, head, size)` (`disc_problem`) says what a picked file is in the desktop programs' words, from its first sectors and its length: `psx_iso::sniff` for a compressed image, an archive, a patch or a 2048-byte `.iso`, `legaia_app_theme::disc_text` for an image cut short, with how much of the disc it holds, and `SYSTEM.CNF` for another region's disc, which the desktop programs also refuse.
 
-A file with no `PROT.DAT` in its root is asked before it is read whole, so an archive of several gigabytes is refused without reading it; an image whose `PROT.DAT` is whole but whose later files are missing is asked after that first read. A refused file leaves the disc cache (the `{ rejected: true }` an `onLoad` may answer in `RomCache.attach`), so the next visit does not fail on it again with nothing picked. A bare `PROT.DAT` is still taken.
+A file with no `PROT.DAT` in its root is asked before it is read whole, so an archive of several gigabytes is refused without reading it; an image whose `PROT.DAT` is whole but whose later files are missing is asked after that first read. A refused file leaves the disc cache (the `{ rejected: true }` an `onLoad` may answer in `RomCache.attach`), so the next visit does not fail on it again with nothing picked. A bare `PROT.DAT` is still taken. A wrong file picked while a game runs is refused before anything is touched, and the game goes on.
 
 **Failures.** A read that fails is tried three times, a quarter of a second and half a
 second apart. Then the window is reported failed until its release: the movie finishes
@@ -378,8 +377,12 @@ arbitrary file) is refused in words and leaves the picker usable; on a
 touch-only device the pad is up, its D-pad walks the lead and lets go, START
 opens the pause menu and the first touch has brought sound up; a controller
 on the standard mapping walks by D-pad and by stick and opens and closes the
-menu on Start; the Fullscreen button presents the 4:3 picture at the screen's
-height with the keyboard still on the canvas.
+menu on Start; the Fullscreen button fills the screen with the picture, with the
+keyboard still on the canvas. The checks hide `navigator.webdriver`, so the page
+they drive is the one a visitor gets.
+
+A disc or a patch picked during a game ends that game: the page disposes the old
+view before it takes the new disc, so no scene runs on the disc before it.
 
 ## The key hint on the picture
 
@@ -387,11 +390,14 @@ The status line that names the keys sits above the stage, scrolled past once the
 picture is in view. The page therefore lays a line of its own over the picture's
 foot (`#play-key-hint`), as the window's start-up hint does: the title's keys while
 the title card is up, *Hold Right Shift to skip the opening* while the skip would
-work, and the walking keys for the first seconds a visit walks free.
+work, and the walking keys at a game's first free step.
 `play_key_hint` says which of the last two applies, from the rule the window's
 own lines use (`legaia_engine_session::key_hint`); the names are the bound keys'
-or the controller's. The walking line shows for twelve seconds of frames that
-walk free, so the opening and a first cutscene do not spend it. A notice takes the line's place, and it is hidden with the
+or the controller's. The walking line shows once a game, for eight seconds: behind
+a New Game it waits for the first free step after the opening, and behind a loaded
+save it comes up as the player gets control. Rooms, fights and towns after that
+bring no second line. While the name of a place stands over the picture's foot the line waits for it, on both
+hosts. A notice takes the line's place, and it is hidden with the
 on-screen pad up.
 
 A hidden tab gets no display frames, so the game stands still; the page holds the
@@ -809,6 +815,7 @@ to hand to a rebuilt engine after a trap.
 | `expansion_info_json()` | The active pack, the map the player is on, `dormant` (the pack a loaded save names that is not loaded) and `compat` (what a save from another version of the active pack lost: `{ saved_version, pack_version, notice, lines }`). |
 | `enter_expansion_map(map, spawn)` | `SceneHost::enter_expansion_map` with `enter_field`'s staging around it; the scene build reads the map off the same `Scene`. |
 | `reload_expansion(bytes)` | The hot reload (`play_expansion_live`): activate as `load_expansion` does, then re-enter the map the player is on with them seated where they stood (`SceneHost::enter_expansion_map_seated`), the follow camera kept; JSON `{ ok, pack, errors, warnings, map, reentered, ms }`. |
+| `stage_expansion_reload(bytes, checked)`, `step_expansion_reload(ms)`, `commit_expansion_reload()` | The same reload in slices: the new version is prepared beside the running one, which goes on drawing, and takes its place in the commit. The workbench preview's edits use it ([`expansion-workbench.md`](../tooling/expansion-workbench.md#the-3d-preview)) |
 | `expansion_overlay_json()` | The active pack map for the editor overlay: tile rectangle and origin, each tile's wall mask and floor height (the world's floor sampler), spawns, exits, trigger and encounter zones, props, NPCs, the player. |
 | `expansion_seat_player(col, row)` | Stand the player on a map tile, on its floor. |
 | `expansion_place_npc(n, col, row, facing)` | Move pack NPC `n` to a tile and facing without a rebuild (its anchor and heading); refused for a scenery or patrolling NPC. |
@@ -932,15 +939,18 @@ steps its own picture down. The decision is `site/js/play-quality-ladder.js`, wi
 DOM or engine in it; `PlayView.armQualityLadder` feeds it one sample per animation frame
 and applies what it names.
 
-- **When.** Two 4-second windows in a row whose median frame gap is over 40 ms, which
-  leaves a 30 Hz display alone. A median means one stall cannot cause a step. A gap over a
+- **When.** Two 4-second windows in a row whose median frame gap misses the display's rate
+  by a quarter: over 20.8 ms at 60 Hz or more, over 40 ms on a 30 Hz display. The page times
+  its first sixty animation frames, before a game runs, for that rate; a page opened hidden
+  has none and uses 40 ms. A median means one stall cannot cause a step. A gap over a
   second (a hidden tab, a long load) restarts the count, and so does a paused view or a
   movie. A window whose frame function already takes half the gap is left alone, because
   the main thread is what is short and no rung relieves it.
-- **What, in order.** Ambient occlusion off, the 3D canvas at 75%, at 50%, lamp
-  shadows off. The order follows how much each saves under SwiftShader (a
-  software renderer), where ambient occlusion and the 50% canvas are each
-  worth about half the GPU's frame, 75% about a fifth, and lamp shadows a few percent.
+- **What, in order.** Ambient occlusion off, the 3D canvas at 720 lines, at 540, at 360,
+  lamp shadows off. A rung that would not lower the canvas is passed over. The order follows how much each saves under SwiftShader (a
+  software renderer), where ambient occlusion and the step from 720 lines to 360
+  are each worth about half the GPU's frame, 540 lines about a fifth, and lamp shadows a few
+  percent.
   SwiftShader is a proxy: a tiled phone GPU may rank them otherwise. The overlay canvas
   keeps its size, so text stays sharp.
 - **Down only.** Nothing steps back up on its own within a session, and the state ends with
@@ -1105,6 +1115,11 @@ between them (`site/js/play-loading.js`):
 5. the upload to the GPU;
 6. one frame drawn under the window with no tick.
 
+An entry into a pack map from the page's list has one step more in front: the map's
+preparation and warming ([`expansion-pack-maps.md`](../formats/expansion-pack-maps.md)),
+about 12 ms of it at a time with a frame of the window between
+(`play_load_prepare_map`). It is the work the native window's preload thread does.
+
 The page fills the audio queue to half a second before the first step, and to twice the
 longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). A
 visit's first load holds the page for seconds in one step on some drivers, so it queues
@@ -1194,8 +1209,8 @@ the retail-traced geometry, through the shared `name_entry_draws_for` +
 bridge and the draw-list JSON (`name_entry_draws_json`, the same two-layer
 chrome+font shape the pause menu uses). The bridge is per sim tick:
 the shared tick claim (`BootSession::claim_tick`) steps the prompt through
-the session's `step_name_entry_frame`, as it does for the native window (the
-edge, then one frame of caret and camera); `name_entry_input` stays for
+the session's `step_name_entry_frame`, as it does for the native window, and
+the field ticks around it with the pad at rest; `name_entry_input` stays for
 drivers that step the entry directly.
 
 The screen lands **with its state**, which is the whole point: the
@@ -1265,7 +1280,12 @@ prim by its primitive's mean corner `w` every frame (`semiPrimKey`: a split quad
 equal key later-submitted first (`orderSemiPrims`, the mirror of
 `psx_blend::sort_blend_list`), as the window's scene pass and retail's
 ordering table do; `renderAssembled` still blends a draw's prims by mode
-bucket. Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
+bucket. In a clean frame the prims of placements that overlap and stand still
+are drawn from one pooled vertex buffer and one sorted index list
+(`webgl-tmd-blend-pool.js`), so a pack map with blended ground over every tile
+does not cost a draw for each run of prims. The play page's opaque meshes draw
+from merged vertices in such a frame (`webgl-tmd-weld.js`,
+[what a frame draws](../tooling/expansion-workbench.md#cost-on-a-big-map)). Fountain water (Hunter's Spring) and house window light are therefore translucent instead of opaque grey. Disc-gated pin:
 `crates/web-viewer/tests/field_scene_blend.rs`.
 
 Two site pages drive it through the shared `site/js/field-scene-view.js`
@@ -1760,11 +1780,23 @@ Per game: `<g>_start` / a step or input method
 `muscle_contest_json`), so the browser walks the same ladder the native
 window does off the same `DomeContest` kernel. `load_disc` returns a status object naming which games'
 overlays resolved, so a disc that can't feed one game still plays the
-others. `dance_state_json` deliberately surfaces **both** halves of retail's
+others. A French, German, Italian or Spanish image is read through the build map
+(`build_map::usa_prot_dat` and `disc_files::executable`), as the viewer pages read it,
+so the parsers keep their USA addresses. The dome's monsters keep their recorded
+stats on those four, whose executables apply no battle boost. `dance_state_json` deliberately surfaces **both** halves of retail's
 split chart lookup - `judged` (what the hit judge matches, the step to
 press) and `displayed` (the display half's held-sequence substitution); see
 `docs/subsystems/minigame-dance.md`. Disc-gated oracle:
 `crates/web-minigames/tests/minigames_wasm_api.rs`.
+
+The page can also play each game in the engine, in a framed play page. That game
+starts from the page's session: the coins, and the record the pond keeps
+(`play_mg_set_fishing_record`). While it runs, the page reads the engine's purse
+(`play_mg_wallet_json`: coins, fishing points and the pond's record) four times a
+second, shows the change in a strip under the picture, and puts the coins into the
+session. A button there writes the pond's record into the browser's copy of the
+loaded save. Without a loaded save
+the coins wait for the next one. *Export* in the save bar writes the coins to the card.
 
 `fishing_web.rs` and `muscle_web.rs` are the fishing / Muscle
 Dome shells. Fishing drives [`legaia_engine_fishing::fishing::PondSession`] -

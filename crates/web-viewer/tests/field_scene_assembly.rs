@@ -351,6 +351,27 @@ fn world_map_scenes_include_the_walk_decoration_layer() {
         {
             field_env::pose_bound_landmarks(&mut expected, &binds);
         }
+        // A decoration draws its mesh's first object, a landmark all of them.
+        let whole = expected.clone();
+        field_env::draw_first_objects(&mut expected[landmark_draws.len()..], &pack.res);
+        for (cut, whole) in expected.iter().zip(&whole).skip(landmark_draws.len()) {
+            let objects = |d: &field_env::EnvDraw| &pack.res.tmds[d.res_tmd].tmd.objects;
+            let rest_is_empty = |d: &field_env::EnvDraw| {
+                objects(d)
+                    .iter()
+                    .skip(1)
+                    .all(|o| o.primitives_byte_size == 0)
+            };
+            assert!(
+                rest_is_empty(cut),
+                "{name}: a decoration draws a second object"
+            );
+            assert_eq!(
+                objects(cut)[0].primitives_byte_size,
+                objects(whole)[0].primitives_byte_size,
+                "{name}: a decoration's first object"
+            );
+        }
 
         assert_eq!(
             pack.placements, expected,

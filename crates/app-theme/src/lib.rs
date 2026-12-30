@@ -18,6 +18,9 @@
 //! [`disc_text`] is the wording they share for a disc image that was cut
 //! short.
 //!
+//! [`io_text`] puts what the system says about a failed read or write into a
+//! player's words.
+//!
 //! [`resolve_dark`] picks a palette for a program with a theme setting: the
 //! player's choice, else the desktop's preference.
 //!
@@ -54,6 +57,7 @@ pub mod drop_backend;
 pub mod folder_list;
 pub mod game_exit;
 pub mod icons;
+pub mod io_text;
 pub mod placement;
 pub mod portable;
 pub mod release_layout;

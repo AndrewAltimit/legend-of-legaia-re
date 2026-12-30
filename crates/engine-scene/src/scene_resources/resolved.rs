@@ -2,6 +2,8 @@
 
 use super::*;
 
+use std::sync::Arc;
+
 /// One TMD model the scene exposes, paired with its parsed structure.
 ///
 /// The retail asset chain registers each TMD into the per-scene mesh pointer
@@ -18,11 +20,13 @@ pub struct ResolvedTmd {
     pub offset: usize,
     /// Length of the TMD payload (bytes from magic to end of last primitive).
     pub byte_len: usize,
-    /// Parsed TMD ready for primitive walking + render upload.
-    pub tmd: legaia_tmd::Tmd,
+    /// Parsed TMD ready for primitive walking + render upload. Shared with
+    /// every copy of the scene's resources (a prepared map's, the running
+    /// scene's), like the bytes below: neither changes after the build.
+    pub tmd: Arc<legaia_tmd::Tmd>,
     /// Raw bytes of the TMD slice (same buffer passed to [`legaia_tmd::parse`]).
     /// Required by [`legaia_tmd::mesh::tmd_to_vram_mesh`] for primitive data reads.
-    pub raw: Vec<u8>,
+    pub raw: Arc<[u8]>,
 }
 
 impl ResolvedTmd {
@@ -56,7 +60,7 @@ impl ResolvedTmd {
     /// slot's morph stages several groups onto one clone, and it runs per
     /// slot per tick.
     pub fn stage_group_deltas(&mut self, group: u32, deltas: &[[i16; 3]]) {
-        if let Some(obj) = self.tmd.objects.get_mut(group as usize) {
+        if let Some(obj) = Arc::make_mut(&mut self.tmd).objects.get_mut(group as usize) {
             for (v, d) in obj.vertices.iter_mut().zip(deltas.iter()) {
                 v.x = v.x.wrapping_add(d[0]);
                 v.y = v.y.wrapping_add(d[1]);

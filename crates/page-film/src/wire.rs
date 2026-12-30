@@ -160,7 +160,7 @@ macro_rules! json_returns {
         }
     )*};
 }
-json_returns!(() bool u8 i8 u16 i16 u32 i32 u64 usize f32 f64 String Option<String>);
+json_returns!(() bool u8 i8 u16 i16 u32 i32 u64 usize f32 f64 String Option<String> Option<i32>);
 
 /// Off wasm a `JsValue` cannot be read, so an export's error is a failed call.
 impl<T: Return, E> Return for Result<T, E> {

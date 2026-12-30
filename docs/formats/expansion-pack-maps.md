@@ -746,8 +746,8 @@ world.
 by size (a prepared terrain map is tens of MiB, a tower floor one or two). Every entry
 adds to it, so a map the player has just left can be entered again quickly. With preloading on (`SceneHost::set_expansion_preload`,
 which both play hosts set), entering a map also starts preparing every map
-its exits lead to: on a worker thread natively, and on the browser page a
-step per tick once the player has stood idle on the field for half a second
+its exits lead to: on a worker thread natively, and on the browser page a few
+milliseconds a tick once the player has stood idle on the field for half a second
 (the wasm build has no threads). The steps are the mesh library, the
 terrain's tile meshes a run of tiles at a time
 (`expansion_map::terrain::mesh_library_tiles`), the field image, the
@@ -762,8 +762,11 @@ same products in the same order as a serial build.
 
 A prepared map is then warmed (`expansion_map::warm::WarmJob`): the
 occluders, fog surfaces, coplanar planes and lifts a host derives from the
-map's static draws are derived ahead of the entry, on the worker or a product
-a tick, into the content memos described below. The host's own build finds
+map's static draws are derived ahead of the entry, on the worker or between
+frames, into the content memos described below. A step takes a few meshes, or for the
+lifts one range of the plane search's normal keys (`coplanar_draws::LiftJob`), so
+none of them holds a frame for long. The two longest steps left are the mesh library and
+the field image of a large terrain, up to about 0.3 s in the browser. The host's own build finds
 them there; one whose draws or VRAM differ misses and derives its own.
 
 The preparation reads only the `ProtIndex` and the pack - no `World` state,

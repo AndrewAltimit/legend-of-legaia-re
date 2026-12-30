@@ -200,7 +200,6 @@ impl<S: AudioSink> BootSession<S> {
             score_blank_seat: None,
             cast_pace: Default::default(),
             frames: 0,
-            field_fog_shot: None,
             starting_party,
             starting_inventory,
             equip_modifier_table,
@@ -229,6 +228,7 @@ impl<S: AudioSink> BootSession<S> {
             camera_azimuth_override: None,
             host_owns_pause_menu: false,
             pause_opened_by_claim: false,
+            prompt_stepped: false,
             menu_buttons: super::MENU_BUTTONS,
         })
     }

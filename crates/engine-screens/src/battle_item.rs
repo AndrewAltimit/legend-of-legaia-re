@@ -97,6 +97,12 @@ pub fn with_battle_spell_frame_at<R>(
         cursor: model.cursor,
         description: &description,
         level_mp: model.level_mp,
+        tab_labels: std::array::from_fn(|i| {
+            model
+                .tab_labels
+                .as_ref()
+                .map_or(bii::SPELL_TAB_LABELS[i], |l| l[i].as_str())
+        }),
     };
     f(&frame)
 }

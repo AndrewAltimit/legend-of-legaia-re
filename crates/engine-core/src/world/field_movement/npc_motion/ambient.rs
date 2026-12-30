@@ -992,26 +992,34 @@ impl World {
                 .filter(|&s| self.actor_list_key(s) < at)
                 .collect();
         }
+        // The channels still in spawn order: up to the first one linked back
+        // at the tail. The streams' own order shows that link only where it
+        // steps down: `town0b`'s relinked walkers ascend, and its door
+        // (flat `1`) ends its record ahead of flat `84`, which steps on that
+        // pass.
+        let spawn_ordered = || {
+            let relinked = order
+                .iter()
+                .position(|s| self.npcs.tail_relinks.contains(s))
+                .unwrap_or(order.len());
+            order
+                .windows(2)
+                .position(|w| w[1] < w[0])
+                .map_or(relinked, |at| relinked.min(at + 1))
+        };
         let ahead = match owner {
             // An owner with no stream of its own has no entry here: it sits
             // where the spawn loop put it, among the channels still in spawn
             // order, behind the ones with a lower slot.
             Some(Owner::Placement(slot)) => {
                 order.iter().position(|&s| s == slot).unwrap_or_else(|| {
-                    let spawn_ordered = order
-                        .windows(2)
-                        .position(|w| w[1] < w[0])
-                        .map_or(order.len(), |at| at + 1);
-                    order[..spawn_ordered]
+                    order[..spawn_ordered()]
                         .iter()
                         .take_while(|&&s| s < slot)
                         .count()
                 })
             }
-            Some(Owner::Object) => order
-                .windows(2)
-                .position(|w| w[1] < w[0])
-                .map_or(order.len(), |at| at + 1),
+            Some(Owner::Object) => spawn_ordered(),
             None => 0,
         };
         order[..ahead].iter().copied().collect()
@@ -1080,6 +1088,11 @@ impl World {
     /// film holds three villagers mid-turn on the spawn frame; ticked ahead
     /// of the slice each took one more `0x80` step than retail's.
     ///
+    /// A scene's arrival is a crossing too: `town01`'s opening record sits on
+    /// the arrival tile, and retail's villagers hold the clip their prologue
+    /// seated from the first pass, where a free first pass put three of them
+    /// into their stream's standing clip.
+    ///
     /// The test is the dispatch's own, short of the record's install gate: a
     /// changed tile on a game frame, under no script, admitted by its cell
     /// and the player's movement lock, whose first kind-1 record has a
@@ -1089,9 +1102,6 @@ impl World {
         if self.npcs.walk_on_spawn_tiles.is_empty() || !self.clock.game_tick_fired {
             return false;
         }
-        let Some(last) = self.npcs.walk_on_last_tile else {
-            return false;
-        };
         let Some(actor) = self
             .player_actor_slot
             .and_then(|s| self.actors.get(usize::from(s)))
@@ -1106,7 +1116,9 @@ impl World {
             return false;
         }
         let tile = (tx as u8, tz as u8);
-        if tile == last || !self.npcs.walk_on_spawn_tiles.contains(&tile) {
+        if self.npcs.walk_on_last_tile == Some(tile)
+            || !self.npcs.walk_on_spawn_tiles.contains(&tile)
+        {
             return false;
         }
         let cell = self
@@ -1128,11 +1140,39 @@ impl World {
             && !self.script_context_engages_player()
     }
 
-    /// The streams [`Self::walk_on_spawn_due`] held for the walk-on dispatch:
-    /// the scene host runs them behind it, and a tick no host followed runs
-    /// them at the head of the next.
+    /// Whether the scene host runs the first slice of a record this pass
+    /// spawned (op `0x44`) behind this tick.
+    ///
+    /// Its node joins list `_DAT_8007C34C`, so the walk runs the slice ahead
+    /// of every placement's stream, as a walk-on's
+    /// ([`Self::walk_on_spawn_due`]): `map03` `P2[18]` seats the station
+    /// carts and sets the flag their streams pick a variant by, and retail's
+    /// carts pull out on that pass. A spawner that stands last on the list
+    /// leaves its record for the next walk.
+    // REF: FUN_8003BDE0, FUN_8002519C, FUN_80038158
+    pub(crate) fn record_spawn_due(&self) -> bool {
+        let vm = &self.field_vm;
+        self.clock.game_tick_fired
+            && vm
+                .pending_record_spawns
+                .iter()
+                .any(|r| !vm.late_record_spawns.contains(r))
+    }
+
+    /// The part walk [`Self::walk_on_spawn_due`] held and the streams it or
+    /// [`Self::record_spawn_due`] held for the host's record: the scene host
+    /// runs them behind it, and a tick no host followed runs them at the head
+    /// of the next.
+    ///
+    /// The new record's context is on list `0` and the parts on list `1`, so
+    /// a part its first slice seats takes its walk tick on the crossing's own
+    /// pass. `nilboa` stager record `13` plays cue `0x20D` and waits a random
+    /// time ahead of `0x20E`: retail runs that wait in `51` passes from the
+    /// crossing, one of them the crossing's.
     pub fn run_owed_field_npc_ambient(&mut self) {
         if std::mem::take(&mut self.npcs.ambient_owed) {
+            self.bank_part_walk_for_new_parts(true);
+            self.run_banked_ambient_part_ticks();
             self.tick_field_npc_ambient();
             self.tick_field_npc_heights();
         }
@@ -1241,6 +1281,15 @@ impl World {
             .take_if(|(at, _)| *at == self.frame)
             .map(|(_, slots)| slots)
             .unwrap_or_default();
+        // A flag the talker's record wrote this pass reaches the streams from
+        // its node on: `rugi`'s spinners (flats `40..=43`, `64` a pass) stop
+        // on the variant flag a talk with one of them sets, and the ones
+        // ahead of it take one more step.
+        // REF: FUN_80039B7C, FUN_8002519C, FUN_80038158 (0x800381F8)
+        let ahead_of_write = self.npcs.flags_ahead_of_talker.take().map(|(at, bank)| {
+            let slots = self.ambient_channels_ahead_of(Some(Owner::Placement(at)));
+            (slots, bank)
+        });
         for slot in slots {
             // A retired actor is off the list `FUN_8002519C` walks: no driver
             // tick, no stream. Its tail-section-1 record restarts if `4C D2`
@@ -1253,11 +1302,12 @@ impl World {
                 continue;
             }
             // Re-select against the live system-flag bank before stepping.
-            let pick = self
-                .npcs
-                .ambient
-                .get(&slot)
-                .and_then(|c| c.select_variant(|f| self.system_flag_test(f)));
+            let pick = self.npcs.ambient.get(&slot).and_then(|c| {
+                c.select_variant(|f| match &ahead_of_write {
+                    Some((ahead, bank)) if ahead.contains(&slot) => World::flag_in_bank(bank, f),
+                    _ => self.system_flag_test(f),
+                })
+            });
             let Some(pick) = pick else { continue };
             // The walker's own collision-exempt bits, off its live placement
             // context (op `0x31` sets them).
@@ -1916,6 +1966,16 @@ mod release_hold_tests {
     }
 
     #[test]
+    fn a_relinked_channel_is_behind_an_object_though_the_streams_ascend() {
+        // `town0b`: 59 and up were seated to the tail, behind the door.
+        let mut w = world_with_order(&[39, 50, 59, 84]);
+        w.npcs.tail_relinks = vec![58, 48, 59, 84];
+        w.npcs.ambient_engage_owner = Some(AmbientEngageOwner::Object);
+        let held = w.ambient_engage_release_held(false);
+        assert_eq!(held.into_iter().collect::<Vec<_>>(), vec![39, 50]);
+    }
+
+    #[test]
     fn no_owner_or_no_release_holds_nothing() {
         let mut w = world_with_order(&[1, 2, 3]);
         assert!(
@@ -1930,6 +1990,38 @@ mod release_hold_tests {
             "no transition, nothing held"
         );
         assert_eq!(w.npcs.ambient_engage_owner, None);
+    }
+
+    /// `rugi`'s spinners: a talk with the middle one raises the flag that
+    /// stops them all, and the one ahead of it on the list takes one more
+    /// step.
+    #[test]
+    fn a_talkers_flag_write_reaches_the_streams_from_its_node_on() {
+        let mut w = world_with_order(&[1, 2, 3]);
+        w.npcs.ambient_engaged = false;
+        for slot in [1u8, 2, 3] {
+            // `[05 10 01]` under the flag, `[04 02 10 01]` (a turn) without.
+            let stream = crate::world::FieldNpcAmbient {
+                defers: false,
+                walks: false,
+                variants: vec![
+                    (0x064A, vec![0x05, 0x10, 0x01]),
+                    (
+                        legaia_scene_formats::man_motion::SELECTOR_DEFAULT,
+                        vec![0x04, 0x02, 0x10, 0x01],
+                    ),
+                ],
+                live: Some(1),
+                vm: legaia_engine_motion_vm::ambient_motion::AmbientMotion::new(slot.into(), 0),
+            };
+            w.npcs.ambient.insert(slot, stream);
+        }
+        w.noting_flags_ahead_of(Some(2), |w| w.system_flag_set(0x064A));
+        w.tick_field_npc_ambient();
+        let live = |w: &World, s: u8| w.npcs.ambient[&s].live;
+        assert_eq!([1, 2, 3].map(|s| live(&w, s)), [Some(1), Some(0), Some(0)]);
+        w.tick_field_npc_ambient();
+        assert_eq!(live(&w, 1), Some(0));
     }
 
     #[test]
@@ -1963,7 +2055,11 @@ mod walk_on_spawn_tests {
 
     #[test]
     fn a_spawning_crossing_holds_the_streams_for_the_dispatch() {
-        let w = crossing_world();
+        let mut w = crossing_world();
+        assert!(w.walk_on_spawn_due());
+        // A scene's arrival has no tile stored yet, and its record runs ahead
+        // of the placements all the same.
+        w.npcs.walk_on_last_tile = None;
         assert!(w.walk_on_spawn_due());
     }
 
@@ -1975,9 +2071,6 @@ mod walk_on_spawn_tests {
         let mut w = crossing_world();
         w.npcs.walk_on_spawn_tiles = vec![(11, 12)];
         assert!(!w.walk_on_spawn_due(), "a tile with no spawning record");
-        let mut w = crossing_world();
-        w.npcs.walk_on_last_tile = None;
-        assert!(!w.walk_on_spawn_due(), "the entry's arrival compare");
         let mut w = crossing_world();
         w.clock.game_tick_fired = false;
         assert!(!w.walk_on_spawn_due(), "a vsync that opens no frame");

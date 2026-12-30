@@ -35,7 +35,8 @@ its mean:
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
-| A blank's score calc | the notes and events the score keys in that blank | the session's shadow sequencer, three vblanks ahead |
+| A blank's score calc | the notes and events the score keys in that blank | the session's shadow sequencer, fifteen vblanks ahead |
+| A changed audio level | the frame that applies it and the next blank's voice writes | the cast band's level, the voices the score owns |
 | The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects, behind the driver's own cycles | the census, the party seats |
 | A clip's polls | a fixed share of the time from the read's opening to the `Pause` | the clip's window |
 | A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
@@ -139,6 +140,15 @@ recordings send `CdlSetloc` `28_000` cycles into the second frame that leaves `0
 takes time to seek keeps the mean. Grade `capture` for the levels, `disassembly` for the walk. The
 levels are in the [case notes](frame-cost-case-notes.md#side-band-sectors).
 
+A summon reads a third slot, and a fourth where its base slot byte `ctx[+0x277]` is `0xCB` or above
+([side-band token](../cast-module/cast-voice.md#the-side-band-token)). With such a base, the pass
+whose applier takes the third slot in (`FUN_801F12D0` stage `6`) sets the transparency bits of a raw palette row, sends two
+`LoadImage` calls and copies `0x2188` words of the part pool out of the streaming buffer
+(`0x801F1754..0x801F1774`). It costs `146_050` cycles, `68` hblanks, on PCSX-Redux's timing and
+`112_610` on a console's (`grounded_cost::RAW_SLOT_COPY_CYCLES`), read by running the routine on the
+RAM of four summon states. The applier's other stages cost under a fifth of a hblank. Grade
+`disassembly` for the work, `capture` for the cycles.
+
 <a id="a-blanks-score-calc"></a>
 ### Score calc
 
@@ -154,8 +164,8 @@ The table charges each blank a frame reaches its own calc
 keyed and the other events it decodes, at the field model's prices ([a frame's
 interrupts](../engine/frame-cost-terms.md#a-frames-interrupts),
 `field_frame_units::score_vblank_cycles`), in place of the `0.9` hblanks of calc the handler's
-mean holds. A pass is priced as it opens, ahead of the blanks its time will span, so the session's
-shadow sequencer runs three vblanks ahead of the world and hands the calcs over
+mean holds. A blank with no count keeps the mean. A pass is priced as it opens, ahead of the blanks its time will span, so the session's
+shadow sequencer runs fifteen vblanks ahead of the world and hands the calcs over
 (`ScoreShadow::blank_cycles`, `World::note_score_blank_cycles`); what a step of it returns is
 unchanged.
 
@@ -202,6 +212,29 @@ three run `13_932` cycles from the first command to the last acknowledge's retur
 clip stand `6.5` hblanks over their film's level at the median, and `18` that open a polled stretch
 without one stand level with it. Grade `capture`.
 
+### Seek ahead of a summon's line
+
+A summon module parks the drive on its line's file with a `CdlSetloc` of its own, on the pass its
+seek arm runs. PCSX-Redux answers a `CdlSeekL` to another sector after `1_811_520` cycles and one
+to the parked sector after `6_175`, and the next command waits until the answer is in. On the
+summons with a side-band read (`0x9A` to `0x9D`, `0x9F` and `0xA0`) the selector has sent its seek
+one or two passes before, so the module's command waits it out inside the pass: `592` to `594`
+hblanks one vsync behind it, `337` to `339` two vsyncs behind. That entry holds the step for sixteen
+passes.
+
+The port runs both seeks on one clock (`battle_cd_drive::PcsxSeek`,
+`WorldToggles::battle_pcsx_cast_drive`, on; `LEGAIA_BATTLE_PCSX_CAST_DRIVE=0`). A line whose file is
+parked already sends its `CdlReadS` on the cue's own pass
+(`grounded_cost::summon_line_read_hblanks`). Grade `capture` (`--cd-trace` recordings of the
+summons).
+
+Gimard's module (PROT `0903`) sends no second seek. Its arm 2 sends its own only while the
+selector's latch `0x8007BDB0` reads `-1` (`0x801F6CD4..0x801F6CDC`) and leaves once the latch holds
+clip `7`, so a selector that has already sought the file leaves it nothing to do
+(`World::module_seek_stands_down`). The other summon modules test the side-band stage alone. This
+holds on every timing. Grade `disassembly`, with a `--cd-trace` recording of the Gaza fight that
+shows one seek.
+
 ### Commands of a cast's read
 
 A cast queues its module's read on the pass that leaves for `0x32` (a summon) or `0x6E` (an enemy's
@@ -221,11 +254,11 @@ On the interpreter a frame behind a change costs `1867 + 568 * n` cycles over a 
 voices owned; `45` states with `14`, `20` and `21` voices agree within `24` cycles. The first
 vertical blank behind it writes the marked voices, `829` cycles each.
 
-The table does not charge them. With both charged, the two films of spell `0x9A` come a vsync
-closer, but over the film sets the mean drift rises: Seru from `.641` to `.654` vsyncs, summons
-from `1.540` to `1.619`, and the ten level-3 recordings, from which no term was read, from `.673` to
-`.691`. Most films that fall first part from retail in `0x35`, where a duck starts. Which other cost
-of that state is out by as much is open. Grade `disassembly` for the compare, `capture` for the
+The setter compares the halved level, so an arm that moves the level by one a pass at step `1` pays
+every second pass, and retail's entries in state `0x35` alternate by `6` to `8` hblanks. The port
+charges both costs on PCSX-Redux's timing (`WorldToggles::battle_level_change_cost`, on;
+`LEGAIA_BATTLE_LEVEL_CHANGE_COST=0`; `World::note_level_change`), with the voices the session's
+shadow sequencer has seen the score key. Grade `disassembly` for the compare, `capture` for the
 cycles.
 
 <a id="a-shouts-window-counts-sectors"></a>
@@ -253,21 +286,53 @@ where the clip's read opens to where its `Pause` lands. It needs no ratio over a
 
 Interrupt handlers are not stretched. The kernel runs a handler with the other interrupts masked, so
 the CD's answer waits until it returns and no poll takes time from it. Each vertical blank the frame
-reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`. The frame's own
-interrupts add their time once. A frame that ends ahead of its first blank pays for none.
+reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`, with
+[the score's calc](#score-calc) of that blank. A full party's frame under a clip reaches ten or
+eleven. A frame that ends ahead of its first blank pays for none.
 
-The share is `.684` of the time that is left. It is read off `483` polled states of the Seru casts
-seated in the interpreter, whose work is retail's own:
+The frame's DMA interrupts add their time once, at its start: on a `--cd-trace` recording of Maximum
+Blow they fall `1.3` to `31.5` hblanks in. A shout's read that opens part way into the frame
+therefore finds less of the work done, and more of it runs under the polls.
 
-| Law | Entries under the clamp, median error | Longer frames on retail's vsync count |
-|---|---:|---:|
-| Handlers kept whole, share `.684` | `4.1` hblanks of `114` | `306` of `369` |
-| Handlers stretched, the best share for each column | `6.8` | `296` |
-| Handlers stretched, share `.658` | `11.7` | `252` |
+The share depends on the PCSX-Redux core that made the recording. A film that needs a breakpoint runs
+on the interpreter: the party arts, the strikes, the party's strings and every `--cd-trace`. The
+others run on the recompiler: the Seru casts, the summons, the items and most enemy casts.
 
-The enemy casts had no part in the reading and agree with it. Over their `193` films the casts whose
-game clock matches the recording throughout go from `90` to `106`, and the mean drift from `.42` to
-`.36` vsyncs. Grade `capture` (runner and films).
+| Core | Share | Read from |
+|---|---:|---|
+| Interpreter | `.688` | one poll's cycles, and the length of `415` traced frames polled from end to end (`16` hblanks rms) |
+| Recompiler | `.684` | the vsyncs that `55546` polled frames of `282` films span |
+
+- **Interpreter.** An answer is dispatched `4460` cycles behind its command, `1838` of them the
+  exception's entry. The callback sends the next command `756` or `956` cycles in and returns after
+  `1480` or `1680`. A poll therefore comes round every `5316` cycles on average, on all five
+  recordings read. The untraced films agree: over `1488` polled frames of `77` films, `.689` puts as
+  many a vsync long as short.
+- **Recompiler.** It takes no breakpoint, so the share is read from the vsyncs each frame spans. `.684` puts as many
+  frames a vsync long as short. The kinds of film agree within `.002`: `.684` on the summons and on
+  the Seru casts, `.683` on the enemy casts and `.682` on the items. The seven enemy casts recorded
+  on the interpreter give `.689`, so the core decides the share and not the action. Which of the recompiler's own rules makes its polls cheaper is not traced.
+
+The difference is worth `14` hblanks on a four-vsync frame, enough to move a pass over a vsync's edge.
+Fury Boost's frames in state `0x40` last five vsyncs on a trace and four on its film. The trace of
+`teien_berserker_pre_stone_circle__B9` stands `13.8` vsyncs from its film on average, and a second
+recording on the recompiler stands `1.2` from it. A trace of a recompiler film gives a frame's parts
+and not the film's pace.
+
+The port takes the interpreter's share unless the replay names the other core
+(`grounded_cost::clip_poll_share_milli`, `LEGAIA_SEAT_RECOMPILER`), which `cast-sequence.py` reads
+from the recording's own log.
+
+The game keeps each frame's unclamped length in `gp+0x3A8`, on both cores. `cast-sequence.py
+--gpu-cost` writes it to the `cpu` column of `gpu.csv`. Over `5760` passes of seven Seru casts on the
+recompiler, half of the port's lengths are within `1%` of the recording's and three quarters within
+`2%`. Retail does not repeat itself exactly either. Two more recordings of Seru cast `0x8B` differ
+from its film by `1.9` vsyncs on average, and two of `0x9D` by `1.2`.
+
+What is left is the blanks' own spread. One that lands inside a poll's handler skips the kernel's
+pad exchange and lasts about `4` hblanks in place of `11.6`. A polled frame whose length stands
+within some `16` hblanks of a vsync's edge can therefore run a vsync longer or shorter than the
+table says. Grade `capture`.
 
 A shout's read opens behind its commit's `"ME"` decode: the `CdlSetloc` goes out `17`, `20` or `27`
 hblanks into the pass by the party seat, plus the decode, and the clip's load opens `7` hblanks
@@ -307,14 +372,13 @@ notes](frame-cost-case-notes.md#battle-end-films).
 
 ### Passes of a summon's opening and tail
 
-States `0x33` and `0x34` ahead of a summon's band and `0x37` and `0x38` behind it hold rows measured
-in one fight under the default table. The grounded table prices them by their own census: over the
-Seru films its entries sit within `25` hblanks of retail's on every pass of `0x33` and `0x34`, where
-the measured rows do on `.48` and `.19`. In another fight the rows leave the ring a rung out for
-sixteen passes (Gaza's second fight steps `2` where retail steps `3`). The bands' own arms keep
-their tables, except Gimard's. Grade `capture`.
+States `0x33` and `0x34` ahead of a summon's arms and `0x37` and `0x38` behind them are priced by
+their own frames on PCSX-Redux's timing, with either table (`World::band_on_own_frames`). The arm
+table's rows for them were measured in one fight. In another fight those rows leave the ring a rung
+out for sixteen passes: Gaza's second fight steps `2` where retail steps `3`. Over the Seru films
+the frames' own work sits within `25` hblanks of retail's entry on every pass of `0x33` and `0x34`,
+where the measured rows do on `.48` and `.19`. Grade `capture`.
 
-<a id="what-a-rung-costs-a-film"></a>
 ## Effect of a single pass
 
 One pass priced across a rung changes sixteen frames, because the frame step is the ring's worst
@@ -335,6 +399,18 @@ Terms the recordings show and the table does not hold:
   through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
   `257` vsyncs for retail's `255`.
 
+<a id="the-table-renderers-fan"></a>
+## Fan of the table renderer
+
+A body under the floor clip, and a part whose `+0x42` is raised, draw through `FUN_8002735C`. Its fan
+`FUN_80027C6C` runs `AVSZ3` over each triangle it emits and leaves ahead of the packet's link where
+the depth is at or under the near floor `0x10` or at `0x4000` and up (`0x80027E50`, `0x80027E58`).
+Such a triangle costs `79` cycles less (`derived_cost::TABLE_FAN_UNLINKED_CYCLES`). On the
+interpreter a triangle's fan reads `270` or `191` cycles and a quad's `504`, `425` or `346`. On a
+state of summon `0x9E`, `815` of the `1414` triangles a frame emits stand outside the window, `30`
+hblanks in all. Grade
+`disassembly` for the test, `capture` (runner) for the cycles.
+
 <a id="a-parts-paths"></a>
 ## Paths of a part
 
@@ -351,6 +427,12 @@ a tick, a mean a node and a mean a spawn:
 - **Its way out.** A halted part walks two more frames hidden (`61` cycles a node) and is unlinked
   on the next.
 
+A node whose origin stands nearer than view depth `0xA0`, with a scale and without the exempt bit
+`+0x52 & 0x20`, leaves the walk behind its transform (`0x8001B1A8..0x8001B1DC`), ahead of the
+on-screen probe, the build and the draw. Only a node with `+0x10 & 0x80` is transformed. Any other,
+such as a part locked to the camera, stands at depth `0x7D0` and is never near. It costs `233` cycles against `1069` or more for a drawn
+sprite (`part_cost::NODE_NEAR_CYCLES`).
+
 Two more counts come with them: each damage numeral on screen costs `1430` cycles in
 `FUN_801DF6B8`, and the acting member's step onto the edge of its reach costs one commit and a
 range poll for each try (`REACH_SNAP_CYCLES`).
@@ -361,15 +443,49 @@ that work lands on the next priced one. Every figure is the interpreter's (`reta
 --mode nodes`, `258` states of forty frames). Grade `disassembly` for the branches, `capture`
 (runner) for the cycles.
 
+A part whose mesh morphs is counted at its morphed corners, the ones it is drawn at
+(`LinkMesh::at_corners_of`).
+
+## Frames with every body hidden
+
+The effect walker `FUN_801E0080`, the cast effects' census `FUN_801E09F8`, the numeral renderer
+`FUN_801DF6B8` and `FUN_801E2524` are called from inside `FUN_800480D8`, the draw tick of
+a battle body's node, by the first one of the frame (`0x80048100..0x800481B0`, `ctx[+0x272]`). A
+hidden body returns ahead of them (`+0x10 & 8`). While a cast hides every body none of them runs,
+and the frame is `5` hblanks shorter. The table charges them only on a frame that draws a body or a
+ghost. Grade `disassembly`, with two states of summon `0x87` on the interpreter.
+
+## Battle routines the census does not see
+
+Some routines cost a frame time and link nothing the census reads, or link a screen layer it does
+not count. Each adds its own cycles to the pass (`BattleState::uncounted_cycles`).
+
+| Routine | Cycles on PCSX-Redux | On a console |
+|---|---|---|
+| VRAM strip rotation of a mode-`4` part, an axis | `4617` and three DMA interrupts | `5747` |
+| Cross Beam's packets | `1258` a beam and `869` a segment | `.832` of them |
+
+- **Strip rotation.** A part in sub-mode `4` turns a strip of VRAM each pass
+  (`FUN_80021DF4`, `0x80022CB8..0x80022EE0`): a `StoreImage`, a `MoveImage` and a `LoadImage` an
+  axis. The two image transfers and the ordering-table one that follows them raise DMA interrupts
+  of their own. Juggernaut and summon `0x9E` run it on almost every pass, `5.7` hblanks each time.
+- **Cross Beam.** Arm 3 of PROT 0948 builds the two beams in `FUN_801F726C`, up to `774` packets
+  and `105` hblanks a pass (`cast_beam::cross_beam_cycles`). Twenty-one calls on the interpreter
+  stand within `1.2%` of the line.
+
+Grade `disassembly` for the routines, `capture` (runner) for the cycles.
+
 ## Film scores
 
-On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half.
-Filmed plain, no set scores lower with it, but [`20` of `850`
-films](frame-cost-case-notes.md#films-that-fall-with-the-table) fall past `.01` and the battle-end
-gate reads [`25` rows under its baseline](frame-cost-case-notes.md#battle-end-films) and `8` over
-it, so the table stays opt-in. The scores and what parts each film are in the [case
-notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames
-stand on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
+On retail's own trajectory the grounded table cuts the per-fight offset by a third to a half. On the
+port's own pace no set of films drifts more with it than with the default price: over all `823`
+films the mean drift is `1.049` vsyncs against `1.159`, and `362` films keep time throughout against
+`339` ([pace on the film sets](frame-cost-case-notes.md#pace-on-the-film-sets)).
+
+It stays opt-in for two reasons. `21` films drift more with it. The battle-end gate also reads [rows under its
+baseline](frame-cost-case-notes.md#battle-end-films). The image scores are in the [case
+notes](frame-cost-case-notes.md#grounded-table-on-the-film-sets). Frog's strike, whose frames stand
+on the second blank, has a [note of its own](frame-cost-case-notes.md#frogs-strike).
 
 <a id="the-three-strikes-against-the-runner"></a>
 ## Corrections from three strikes

@@ -21,6 +21,7 @@ impl Camera {
             self.globals.0[9] = RetailCamGlobals::FIELD_RESET.0[9];
         }
         self.mover = None;
+        self.under_minigame = None;
         // A cut: the smooth camera's draw lands on the new scene's pose.
         self.present = super::present::PresentLag::default();
         self.present_cut();
@@ -56,20 +57,21 @@ impl Camera {
     /// stamped the field default. A scene's region arms set the window as the
     /// player walks in, and a tile in no region keeps the last one's; a seed
     /// enters by the scene's own door and has none to keep. A window differing
-    /// from the default in its Z pair alone is left out: the decoration pass
-    /// steps those two bytes while it draws. `published` is the cull view this
+    /// from the default in its Z pair alone, and inside it, is left out: the
+    /// decoration pass steps those two bytes inward while it draws. `published` is the cull view this
     /// frame already handed the world, which its crop reads.
-    pub fn seat_unset_view_window(
+    pub fn seat_unset_view_window<'v>(
         &mut self,
-        published: Option<&mut FieldCullView>,
+        published: impl IntoIterator<Item = &'v mut FieldCullView>,
         window: [i8; 4],
     ) {
         let (x0, z0, x1, z1) =
             legaia_engine_system::mode_entry_init::field_draw_context().view_window;
         let unset = self.zone.view_window == [x0, z0, x1, z1];
-        if unset && (window[0], window[2]) != (x0, x1) {
+        let stepped = (window[0], window[2]) == (x0, x1) && window[1] >= z0 && window[3] <= z1;
+        if unset && !stepped {
             self.zone.view_window = window;
-            if let Some(v) = published {
+            for v in published {
                 v.window = window;
             }
         }
@@ -111,6 +113,24 @@ impl Camera {
         self.yaw = 0.0;
         self.pitch = 0.0;
         self.roll = 0.0;
+    }
+}
+
+impl Camera {
+    /// A minigame opened over the running scene takes the globals: keep the
+    /// field's pose for [`Self::restore_field_pose`].
+    pub fn keep_field_pose(&mut self) {
+        self.under_minigame = Some(self.globals);
+    }
+
+    /// The minigame is left with no scene entry behind it, so nothing else
+    /// seats the camera: the field's own follow only eases from where the
+    /// globals stand, and only once the player moves.
+    pub fn restore_field_pose(&mut self) {
+        if let Some(pose) = self.under_minigame.take() {
+            self.globals = pose;
+            self.present_cut();
+        }
     }
 }
 

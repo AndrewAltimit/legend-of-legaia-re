@@ -72,17 +72,11 @@ impl<S: AudioSink> BootSession<S> {
     /// Leave the title for a New Game: the random stream and the frame pacer
     /// ([`legaia_engine_core::world::World::leave_title_for_new_game`]).
     ///
-    /// At a cold title the VRAM of whatever the host ran behind the menu goes
-    /// too. A scene load keeps the words it does not upload, as the GPU does
-    /// (`WorldToggles::field_vram_carry`), and the opening's palette cyclers
-    /// read them back; but no console has loaded a scene before its title.
-    /// After a game, that game's words are still there.
+    /// The scene the game opens on loads over the title's VRAM
+    /// ([`legaia_engine_scene_host::scene_host::SceneHost::leave_title_vram`]).
     fn leave_title(&mut self) {
-        if !self.host.world.game_behind_title
-            && let Some(res) = self.host.resources.as_mut()
-        {
-            res.vram = psx_tim::Vram::new();
-        }
+        let cold = self.host.world.title_is_cold();
+        self.host.leave_title_vram(cold);
         self.host.world.leave_title_for_new_game();
     }
 
@@ -648,6 +642,10 @@ struct SessionCardLoad<'a, S: AudioSink> {
 impl<S: AudioSink> legaia_engine_scene_host::resume::CardLoadHost for SessionCardLoad<'_, S> {
     fn card_load_world(&mut self) -> &mut legaia_engine_core::world::World {
         &mut self.session.host.world
+    }
+
+    fn card_load_leave_title_vram(&mut self, cold: bool) {
+        self.session.host.leave_title_vram(cold);
     }
 
     fn card_load_running_scene(&self) -> Option<String> {

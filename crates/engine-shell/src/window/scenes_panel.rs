@@ -242,6 +242,9 @@ impl PlayWindowApp {
         if self.scene_jump_refusal().is_some() {
             return;
         }
+        // A picked scene is no leg of an opening the player was in, nor the
+        // far side of a door (the page's `play_cancel_start`).
+        self.session.host.world.abandon_opening_chain();
         if row.pack_map {
             // The pack map's own entry, the one `--expansion --map` and a
             // pack's exits take: the base scene under it, the first spawn.

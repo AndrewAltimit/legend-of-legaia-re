@@ -664,8 +664,9 @@ pub struct BattleState {
     /// in play.
     pub inject_separation_held: bool,
     /// The category `+0x1DE` an [`Self::inflight_seed`] stands on its caster:
-    /// `1` reads the seed's id as an item, `4` takes the Spirit turn, anything
-    /// else casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
+    /// `1` reads the seed's id as an item, `4` takes the Spirit turn, `5` runs
+    /// (with [`Self::forced_monster_cast`], the monster leaves), anything else
+    /// casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
     pub inflight_category: u8,
     /// The party's live AGL `+0x154` as the film's state holds it, seated with
     /// the seed (`0` keeps the replay's). A Spirit turn the round before
@@ -1014,10 +1015,9 @@ pub struct BattleState {
     /// The counterer whose strikes the counterattack swap is running, while
     /// the HUD still holds the elements the **monster's** action seed opened.
     /// The swap runs no seed pass, so retail keeps the readout bar the
-    /// monster's seed raised for its party target (the counterer) and never
-    /// opens the combo cluster: `battle_vahn_tri_somersault_super`'s widget
-    /// glide slots hold the bar at `(16, 192)` and the move name, and no
-    /// cluster record. Cleared with [`Self::target_plate_cleared`] by the
+    /// monster's seed raised for its party target (the counterer) and the
+    /// plate with the monster's name. The combo cluster opens on the
+    /// counterer's applied hit as on any other (`0x801EEA68`). Cleared with [`Self::target_plate_cleared`] by the
     /// next action seed's raise.
     pub counter_hud: Option<u8>,
     /// The battle side-band's state ([`legaia_engine_battle::battle_sideband`], retail
@@ -1059,6 +1059,10 @@ pub struct BattleState {
     /// (`World::tick_battle_camera_ghost`): once a pass, as the controller
     /// node runs it.
     pub ghost_pass_frame: Option<u64>,
+    /// A stage module took the camera over on this pass. It asks for its
+    /// framing through `FUN_801D829C` and the walker lands it behind the
+    /// ghost pass, which still reads the phase-scripted camera's pose.
+    pub stage_camera_cut: bool,
     /// A successful escape is staged, which raises the survived bit
     /// `0x8007BD60 & 0x80`: every seat past the party is off the stage
     /// (`FUN_80047430`, `0x80047484..0x800474C0`).
@@ -1267,6 +1271,8 @@ pub struct BattleState {
     /// [`Self::uncounted_cycles`] on a console's clock
     /// (`console_cost::CLUT_CELL_MILLI`, `RAIN_MILLI`).
     pub uncounted_console_cycles: u64,
+    /// The DMA interrupts those routines' own VRAM transfers raise.
+    pub uncounted_transfers: u32,
     /// Cycles the battle seek-ahead selector's seek commands block the pass
     /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
     /// the push takes them.
@@ -1274,6 +1280,18 @@ pub struct BattleState {
     /// Cycles the commands of a clip cued this pass block it for
     /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`), until the push takes them.
     pub clip_issue_cycles: u64,
+    /// The live audio level `_DAT_8007B910` as this fight's arms have moved
+    /// it, `None` at rest on the configured one, and the halved level the
+    /// frame-begin pass last applied (`grounded_cost::LEVEL_CHANGE_CYCLES`).
+    pub audio_level_live: Option<i32>,
+    pub audio_level_applied: Option<i32>,
+    /// The voices the score owned where the pass in progress opened on a
+    /// changed level.
+    pub level_change_voices: Option<u8>,
+    /// What the blank the pass in progress opened on spent writing the voices
+    /// the pass before marked, cycles
+    /// (`grounded_cost::LEVEL_CHANGE_BLANK_CYCLES`).
+    pub pass_open_level_cycles: u32,
     /// The pass whose own selector sends the seek has paid for it ahead of
     /// the port's arm (`World::charge_selector_seek_ahead`), which then
     /// charges no other.
@@ -1434,6 +1452,9 @@ pub struct BattleState {
     pub voice_seek_drive: legaia_engine_battle_vm::battle_cd_drive::CdDrive,
     /// See [`Self::voice_seek_drive`].
     pub voice_seek_drive_at: u64,
+    /// The start tick of the pass whose side-band applier dropped the stage
+    /// `ctx[+0x276]`, until the selector's seek behind the read takes it.
+    pub sideband_dropped_in: Option<u64>,
     /// The battle frame the frame driver's discarded `rand()` draw last ran
     /// on (`World::tick_battle_pass_draw`) - one draw a
     /// battle frame, however many vsyncs it spans.
@@ -1488,7 +1509,10 @@ pub struct BattleState {
     /// them, and the child slots they mirrored. The part tick runs behind the
     /// walker here and ahead of it in retail (`FUN_8002519C`'s tick walk, then
     /// `jal 0x801E0080` in the draw), so a stager that draws takes these words
-    /// first and the walker's are dealt again (`World::tick_summon`).
+    /// first and the walker's are dealt again (`World::tick_summon`). Kept for
+    /// a walk that drew nothing as well: on the pass that opens Spoon's
+    /// sparkles over three members the pool is idle, and the second member's
+    /// legs come ahead of the first one's mirror words.
     pub walker_mirror_deal: Option<(u32, u32, Vec<legaia_engine_vm::effect_vm::MirrorDeal>)>,
     /// Whether this tick's battle pass reached the anim tick's slot (its
     /// root motion and hit walk), which on retail's cadence run after the
@@ -1573,6 +1597,13 @@ pub struct BattleState {
     /// monster's hit turns draws the turn from the next pass. `None` while
     /// the node's copy is the seat's heading.
     pub node_yaw_hold: Vec<Option<u16>>,
+    /// The place a seat's draw node still holds where a cast module moved the
+    /// seat behind a skipped node tick (`World::hold_moved_black_nodes`): the
+    /// tick copies the live trio `+0x34..+0x3B` into the node's `+0x14..+0x1B`
+    /// beside the heading (`0x80048064..0x80048080`), and a seat past the party
+    /// on a zero colour word runs none of it. `None` while the node's copy is
+    /// the seat's place.
+    pub node_place_hold: Vec<Option<[i16; 3]>>,
     /// Each actor's display trio as the previous pass's draw stored it - the
     /// anchor the value readout projects a landed hit's numeral from
     /// (`World::battle_readout_trio`). Retail's readout `FUN_801DF6B8` runs
@@ -1589,6 +1620,12 @@ pub struct BattleState {
     /// status the pass's draw lands (an enemy special's proc in
     /// `FUN_801E09F8`) shows on the next pass. Empty where no pass has run.
     pub record_status: Vec<u16>,
+    /// Whether each seat had HP as its node tick last copied it to the
+    /// character record (`lhu 0x14C` / `sh 0x6CE` at
+    /// `0x80047FB4..0x80047FBC`), the zero-HP arm of the same element. A
+    /// member the pass's draw fells wears `Faint` on the next pass, with the
+    /// drawn `0`. Taken with [`Self::record_status`].
+    pub record_alive: Vec<bool>,
     /// Each actor's body pair `+0x3C` / `+0x40` as the previous pass's draw
     /// stored it, taken with [`Self::readout_trios`]: what a routine in the
     /// tick passes reads of a body, since only the draw's pose decode
@@ -1635,10 +1672,19 @@ pub struct BattleState {
     /// that leaves it hands the frame back to the ordinary step once and the
     /// passes after it to the arm tables and the ring. Not a retail field.
     pub frame_step_seed_in_state: bool,
+    /// The buttons that went down since the SM's last pass. Retail's edge word
+    /// `_DAT_8007B874` stands for a whole battle frame, so the pass reads a
+    /// press made on any of the frame's vsyncs.
+    pub sm_pressed: u16,
     /// The action state the SM's last pass ran (its state on entry), which
     /// the camera frames on retail's cadence
     /// (`World::battle_camera_state`).
     pub sm_ran_state: Option<u8>,
+    /// The seat whose action the turn change closed, until the next SM pass:
+    /// that pass runs retail's gate `0x5A`, where the port already holds the
+    /// next actor in state `0x00`. The gate frames the finished seat once more
+    /// (`0x801E6428..0x801E6470`) before it stores `0x0A`.
+    pub turn_gate_seat: Option<u8>,
     /// The framing depth `ctx[+0x6D0]` as that pass found it. A state arm
     /// that stores the word after its own framing call frames on this one
     /// (the Spirit / Item band's exit, `battle_cam_inputs::framing_depth`).
@@ -1647,6 +1693,16 @@ pub struct BattleState {
     /// actor's turn (the Done band, the gate `0x5A`) frames that actor, and
     /// the host may arm the next one before the camera steps on the pass.
     pub sm_ran_actor: Option<u8>,
+    /// The seat retail's `ctx[+0x13]` names once the pass's action SM has
+    /// run. The turn's seed `0x0C` stores the picked seat there
+    /// (`0x801E2C50..0x801E2C5C`), so over the states ahead of it the word
+    /// still names the seat that acted last, where the port's
+    /// `BattleActionCtx::active_actor` has moved on at the pick. A round's
+    /// first wait reads the member cursor's own store instead: the last
+    /// member to commit (`0x801D336C`). `None` before a fight's first round.
+    ///
+    /// REF: FUN_801E295C, FUN_801D32BC
+    pub seeded_seat: Option<u8>,
     /// The acting actor's target as the SM's last pass left it, ahead of
     /// that pass's anim tick: `(acting seat, on knockdown / get-up, on the
     /// death clip 7 / 8)`, the clip tests the post-strike arms hand `FUN_801D5854` case
@@ -1940,7 +1996,7 @@ pub struct BattleState {
     /// on, dealt on the module pass that made them
     /// (`World::deal_cast_ribbon_rands`): the draw replays each ribbon from
     /// its word. `None` while no pass has dealt the ring.
-    pub cast_ribbon_seeds: Option<[u32; 16]>,
+    pub cast_ribbon_seeds: Option<[u32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS]>,
     /// The packets [`Self::cast_ribbons`]' calls built on that pass, one
     /// quad list per point: retail builds each ribbon's packets inside the
     /// call, through the GTE view and off the point the pass holds then, and
@@ -1955,7 +2011,7 @@ pub struct BattleState {
     /// projection `FUN_800195A8` returned on the pass that built it
     /// (`jal 0x8003D2C4` at `0x801E20D8` / `0x801E2278`), so the packets sort
     /// at the building view's depth, not at the drawn camera's.
-    pub cast_ribbon_links: [f32; 16],
+    pub cast_ribbon_links: [f32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
     /// This pass's streak ribbons from a landed move projectile: on every
     /// pass a phase-`3` homing slot's counter runs, `FUN_801E09F8` calls
     /// `FUN_801E1D98(&ctx[+0x1144 + slot * 8], record[+0x0B])` once per
@@ -1967,12 +2023,12 @@ pub struct BattleState {
     /// The `rand()` word each of [`Self::flight_ribbons`] starts from, dealt
     /// on the pass that made them (`World::deal_flight_ribbon_rands_from`), as
     /// [`Self::cast_ribbon_seeds`] is for a module arm's ring.
-    pub flight_ribbon_seeds: Option<[u32; 16]>,
+    pub flight_ribbon_seeds: Option<[u32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS]>,
     /// The packets [`Self::flight_ribbons`]' calls built, as
     /// [`Self::cast_ribbon_quads`] is for a module arm's ring.
     pub flight_ribbon_quads: Option<Vec<Vec<legaia_render_kernels::afterimage::AfterimageQuad>>>,
     /// [`Self::cast_ribbon_links`] for [`Self::flight_ribbon_quads`].
-    pub flight_ribbon_links: [f32; 16],
+    pub flight_ribbon_links: [f32; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
     /// The packets this pass's move-FX streak emitter built
     /// (`FUN_801E09F8` phase 1: one afterimage, or four chained ribbons, on
     /// the game's stream), dealt by `World::deal_move_fx_streak` and drawn as
@@ -2405,12 +2461,26 @@ pub struct ClipRibbon {
 
 impl BattleState {
     /// Whether `state` is the action state a film of the seeded action opens
-    /// on: the Spirit band's `0x46` for a Spirit turn, else the cast begin
+    /// on: the Spirit band's `0x46` for a Spirit turn, a run's `0x64` (a
+    /// monster's `0x68`), else the cast begin
     /// `0x28` or the item / heal flow's `0x3C`.
     pub fn film_begins_on(&self, state: u8) -> bool {
         match self.inflight_category {
             4 => state == 0x46,
+            5 => matches!(state, 0x64 | 0x68),
             _ => matches!(state, 0x28 | 0x3C),
+        }
+    }
+
+    /// Whether `state` is the one a film's pose and step seats land on: the
+    /// opening state, but the action seed `0x0C` for a party member's run,
+    /// since the seed arms the run's one camera tween itself and the band
+    /// after it arms none. A harness rule.
+    pub fn film_seats_on(&self, state: u8, party: bool) -> bool {
+        if self.inflight_category == 5 && party {
+            state == 0x0C
+        } else {
+            self.film_begins_on(state)
         }
     }
 
@@ -2561,6 +2631,7 @@ impl BattleState {
             backdrop_slot_1_yaw: 0,
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
+            stage_camera_cut: false,
             stage_fled: false,
             flee_halted: 0,
             separation_frame: None,
@@ -2601,8 +2672,13 @@ impl BattleState {
             me_decode_cycles: 0,
             uncounted_cycles: 0,
             uncounted_console_cycles: 0,
+            uncounted_transfers: 0,
             selector_seek_cycles: 0,
             clip_issue_cycles: 0,
+            audio_level_live: None,
+            audio_level_applied: None,
+            level_change_voices: None,
+            pass_open_level_cycles: 0,
             selector_seek_charged: false,
             leadin_seek_unparked: false,
             selector_seek_after_read: false,
@@ -2649,6 +2725,7 @@ impl BattleState {
                 legaia_engine_battle_vm::battle_cd_drive::SIDE_BAND_LBA,
             ),
             voice_seek_drive_at: 0,
+            sideband_dropped_in: None,
             pass_draw_frame: None,
             sm_pass_frame: None,
             surface_pass_frame: None,
@@ -2678,8 +2755,10 @@ impl BattleState {
             anim_slice_roots: Vec::new(),
             anim_slice_skipped: Vec::new(),
             node_yaw_hold: Vec::new(),
+            node_place_hold: Vec::new(),
             readout_trios: Vec::new(),
             record_status: Vec::new(),
+            record_alive: Vec::new(),
             readout_pairs: Vec::new(),
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,
@@ -2688,10 +2767,13 @@ impl BattleState {
             frame_step_seed_phase_on_entry: false,
             frame_step_seed_in_state: false,
             frame_step_seed_until: None,
+            sm_pressed: 0,
             sm_ran_state: None,
+            turn_gate_seat: None,
             sm_ran_frame_height: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
+            seeded_seat: None,
             defeat_sink_frame: None,
             formation_second_cleared: false,
             vram_loads: Default::default(),
@@ -2735,11 +2817,11 @@ impl BattleState {
             cast_ribbons: None,
             cast_ribbon_seeds: None,
             cast_ribbon_quads: None,
-            cast_ribbon_links: [0.0; 16],
+            cast_ribbon_links: [0.0; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             flight_ribbons: None,
             flight_ribbon_seeds: None,
             flight_ribbon_quads: None,
-            flight_ribbon_links: [0.0; 16],
+            flight_ribbon_links: [0.0; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             move_fx_streak_quads: None,
             move_fx_streak_link: 0.0,
             burn_emit_accum: 0,

@@ -62,6 +62,13 @@ fn a_cell_draws_the_first_object_of_its_mesh() {
             if a.res_tmd != b.res_tmd {
                 assert_eq!(drawn.len(), 1);
                 assert_eq!(res.tmds[a.res_tmd].offset, b.res_tmd);
+                // The two share a file and make different products.
+                let key = |i: usize| {
+                    let t = &res.tmds[i];
+                    let k = legaia_engine_scene::mesh_memo::ContentKey::of_mesh_in_vram;
+                    k(&t.tmd, &t.raw, &res.vram)
+                };
+                assert_ne!(key(a.res_tmd), key(b.res_tmd), "{name}: one key");
                 moved.push((b.world_x / 128, b.world_z / 128));
             }
         }

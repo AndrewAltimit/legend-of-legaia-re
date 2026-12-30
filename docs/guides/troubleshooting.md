@@ -53,7 +53,8 @@ can copy them back by hand. Legaia Explorer does the same with its
 ## The game stopped with an error, or crashed
 
 The launcher comes back and says how the game ended. If the disc is missing,
-it asks for the disc.
+it asks for the disc. It also reads the whole disc image, and says so if [the
+copy is damaged](launcher.md#damaged-copies).
 
 ### Continue where you were
 

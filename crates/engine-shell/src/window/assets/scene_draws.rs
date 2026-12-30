@@ -125,7 +125,7 @@ impl PlayWindowApp {
             .map(|scene| {
                 legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
                     .into_iter()
-                    .map(|i| (res.tmds[i].tmd.clone(), res.tmds[i].raw.clone()))
+                    .map(|i| ((*res.tmds[i].tmd).clone(), res.tmds[i].raw.to_vec()))
                     .collect()
             })
             .unwrap_or_default();
@@ -309,7 +309,7 @@ impl PlayWindowApp {
                 .map(|&r| {
                     res.tmds
                         .get(r)
-                        .map(|t| std::sync::Arc::new((t.tmd.clone(), t.raw.clone())))
+                        .map(|t| std::sync::Arc::new(((*t.tmd).clone(), t.raw.to_vec())))
                 })
                 .collect()
         };

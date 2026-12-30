@@ -107,6 +107,11 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("talks/*/close", "down"),
         ("talks/*", "skip"),
     ],
+    # People over 45 idle seconds: the vsyncs a placement is off retail's fall.
+    "scripts/ci/npc-idle-baseline.json": [
+        ("people/*/off", "down"),
+        ("people/*", "skip"),
+    ],
     # An NPC cast: the placement parts that differ from retail's fall.
     "scripts/ci/npc-casts-baseline.json": [
         ("casts/*/parts", "down"),
@@ -190,6 +195,16 @@ RULES: dict[str, list[tuple[str, str]]] = {
         ("films/*", "skip"),
     ],
     "scripts/ci/entrance-films-baseline.json": [
+        ("films/*/exact", "up"),
+        ("films/*/step", "up"),
+        ("films/*/worst", "up"),
+        ("films/*/passes", "up"),
+        ("films/*/identical", "up"),
+        ("films/*/retail_alone", "down"),
+        ("films/*/engine_alone", "down"),
+        ("films/*", "skip"),
+    ],
+    "scripts/ci/field-situations-baseline.json": [
         ("films/*/exact", "up"),
         ("films/*/step", "up"),
         ("films/*/worst", "up"),

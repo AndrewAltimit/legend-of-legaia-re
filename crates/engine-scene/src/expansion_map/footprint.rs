@@ -13,9 +13,11 @@
 //! wall bit sits one byte row below its floor nibble (the wall probe's `+2`
 //! Z bias, [`field-locomotion/collision.md`](../../../../docs/subsystems/field-locomotion/collision.md#wall-probes)).
 
+use legaia_expansion_format::map_rest::Shape;
 use legaia_scene_formats::field_objects::{COLLISION_GRID_OFFSET, GRID_DIM};
 
 use super::tmd_ops::rotation_deg;
+use crate::mesh_memo::{ContentKey, MeshMemo};
 
 /// The share of a mesh's height, from its lowest vertex up, whose vertices
 /// make its footprint.
@@ -86,11 +88,36 @@ pub fn footprint(raw: &[u8], rotation: [f32; 3], scale: f32) -> Option<Footprint
 /// ([`legaia_expansion_format::map_rest`]): the floor-plane hull of every
 /// vertex (a table's top, not only its legs), and its lowest and highest
 /// point above the origin, once turned by `rotation` and scaled by `scale`.
-pub fn rest_shape(
-    raw: &[u8],
-    rotation: [f32; 3],
-    scale: f32,
-) -> Option<legaia_expansion_format::map_rest::Shape> {
+///
+/// Kept by content, the last [`SHAPES_KEPT`] or so: every check of a pack asks
+/// for each placed mesh of each map again.
+pub fn rest_shape(raw: &[u8], rotation: [f32; 3], scale: f32) -> Option<Shape> {
+    let mut placed = [0u8; 16];
+    for (at, v) in placed
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(rotation.iter().chain([&scale]))
+    {
+        at.copy_from_slice(&v.to_bits().to_le_bytes());
+    }
+    let key = ContentKey::of(&[raw, &placed]);
+    let shape = SHAPES.get_or(key, || {
+        if SHAPES.len() >= SHAPES_KEPT {
+            SHAPES.begin_build();
+        }
+        let s = placed_shape(raw, rotation, scale);
+        let bytes = 64 + s.as_ref().map_or(0, |s| s.hull.len() * 8);
+        (s, bytes)
+    });
+    (*shape).clone()
+}
+
+const SHAPES_KEPT: usize = 8192;
+
+static SHAPES: MeshMemo<Option<Shape>> = MeshMemo::new(8 << 20);
+
+fn placed_shape(raw: &[u8], rotation: [f32; 3], scale: f32) -> Option<Shape> {
     let tmd = legaia_tmd::parse(raw).ok()?;
     let m = rotation_deg(rotation);
     let pts: Vec<[f32; 3]> = tmd
@@ -110,7 +137,7 @@ pub fn rest_shape(
         (lo.min(p[1]), hi.max(p[1]))
     });
     let mut flat: Vec<[f32; 2]> = pts.iter().map(|p| [p[0], p[2]]).collect();
-    Some(legaia_expansion_format::map_rest::Shape {
+    Some(Shape {
         hull: convex_hull(&mut flat),
         bottom: -hi,
         top: -lo,

@@ -126,6 +126,9 @@ pub struct CastFxState {
     /// issued yet: `FUN_8004DA00` sends it once the side-band applier stage
     /// `ctx[+0x276]` has dropped back to `0`, so it waits out the token.
     pub selector_seek: Option<u32>,
+    /// The selector's seek has gone out in this cast: its latch
+    /// `0x8007BDB0` holds the clip, which PROT 0903's seek arm tests.
+    pub selector_seek_sent: bool,
     /// The world's tick runs the drive's vsyncs (`World::tick_cast_drive`),
     /// so no pass of the module runs one, however many a tick makes. Down for a
     /// module stepped without the world's tick.
@@ -134,6 +137,12 @@ pub struct CastFxState {
     /// pass closed (`World::cast_drive_blocks_frame`): that pass's frame ran
     /// over them, and its cost carries them.
     pub drive_held_vsyncs: u8,
+    /// The cast's last seek on PCSX-Redux's drive
+    /// (`WorldToggles::battle_pcsx_cast_drive`).
+    pub pcsx_seek: Option<legaia_engine_battle_vm::battle_cd_drive::PcsxSeek>,
+    /// CPU cycles the pass being priced has waited inside a module's
+    /// `CdlSetloc` for the seek before it.
+    pub drive_hold_cycles: u64,
     /// The head cue's call sits behind its arm's own gate as well as the
     /// drive poll (`battle_cast_cue::head_cue_waits_arm_gate`): it lands on
     /// the pass the arm's hold lets through.
@@ -222,6 +231,11 @@ pub struct CastFxState {
     /// A film recorded on another emulator's drive reads its own; no play path
     /// sets it.
     pub sideband_first_seek_seat: Option<u16>,
+    /// The recording under replay was made on PCSX-Redux's recompiler, whose
+    /// CD polls take a slightly smaller share of the time than the
+    /// interpreter's (`grounded_cost::clip_poll_share_milli`). A harness
+    /// seat; no play path sets it.
+    pub recompiler_seat: bool,
     /// A capture harness seat: the vsyncs the recording's side-band stage
     /// stayed up after the summon invoke, plus one, in place of the modelled
     /// slot reads. The drive answers a slot up to three vsyncs later in some
@@ -369,6 +383,13 @@ pub struct CastFxState {
     /// re-rolling per frame (which would make a resist flicker into a kill).
     /// `None` while no Nighto cast is resident.
     pub module_nighto_outcome: Option<legaia_engine_cast::seru_magic_ticks::NightoOutcome>,
+    /// The target code the caster still held when its module's closing arm
+    /// framed the way out, on a module that restores the byte behind the
+    /// framing: PROT 0904's arm `0xFF` calls case 8 on the caster (`jal
+    /// 0x801D5854` at `0x801F80E4`) with `+0x1DD` on the row code `9`, then
+    /// puts the victim back (`0x801F8124`). Case 8 frames the caster alone on
+    /// a row code, so the exit reads this and not the restored byte.
+    pub module_exit_target: Option<u8>,
     /// What the resident cast's own call to the side-effect stager
     /// (`FUN_801F3D3C`) decided: `None` until the module makes it, then the
     /// staged kind and percent, or `Some(None)` when nothing staged. The
@@ -560,6 +581,10 @@ pub struct CastFxState {
     /// own, cleared before it runs). An arm that hands over mid-pass owes the
     /// rest of the pass's drift (`World::module_pass`).
     pub module_tick_drift: Option<legaia_engine_cast::cast_module_camera::CaptureDrift>,
+    /// The drift of a tick whose one-frame shot stands over it: the camera
+    /// owes nothing more of it, but a backdrop origin the module's tail stores
+    /// ahead of the shot reads its whole pass (`World::module_pass`).
+    pub module_tick_cut_drift: Option<legaia_engine_cast::cast_module_camera::CaptureDrift>,
     /// The camera-global nudge the newest module tick wrote
     /// ([`legaia_engine_cast::cast_module_camera::ModuleNudge`], cleared
     /// before each tick): an arm whose nudge sits ahead of its gate drifts
@@ -798,8 +823,11 @@ impl CastFxState {
             drive_arms: None,
             drive_ticked_at: 0,
             selector_seek: None,
+            selector_seek_sent: false,
             drive_vsync_done: false,
             drive_held_vsyncs: 0,
+            pcsx_seek: None,
+            drive_hold_cycles: 0,
             module_voice_gated: false,
             module_ctx_278: 0,
             module_skips_fold: false,
@@ -820,6 +848,7 @@ impl CastFxState {
             sideband_read_left: None,
             sideband_turn_passes: None,
             sideband_first_seek_seat: None,
+            recompiler_seat: false,
             sideband_stage_seat: None,
             drive_seek_seat: None,
             capture_read_seat: None,
@@ -857,6 +886,7 @@ impl CastFxState {
             module_mule_backdrop_follow: false,
             module_settle_ticks: 0,
             module_nighto_outcome: None,
+            module_exit_target: None,
             module_side_effect: None,
             module_stager_calls: Vec::new(),
             stager_arm_calls_run: 0,
@@ -903,6 +933,7 @@ impl CastFxState {
             module_pass_repeat: false,
             breath_gauge_budget: 0,
             module_tick_drift: None,
+            module_tick_cut_drift: None,
             module_tick_nudge: None,
             module_tick_creature_pitch: 0,
             module_tick_rest: None,
@@ -947,6 +978,9 @@ impl Default for CastFxState {
 pub struct SidebandTurnPasses {
     /// Slots still to land, this one included.
     pub slots_left: u8,
+    /// Whether a CD-XA clip held the drive word `0x8007BC20` at the start of
+    /// the last pass stepped.
+    pub sounding: Option<bool>,
     /// The start tick of the pass that requested the slot being read.
     pub request: u64,
     /// The start tick of a summon invoke's own pass.

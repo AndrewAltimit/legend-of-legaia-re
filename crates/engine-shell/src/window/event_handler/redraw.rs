@@ -76,12 +76,16 @@ impl PlayWindowApp {
     /// counted from the begin) goes in beside it: a summon that kills frames
     /// the corpse from the side the coin names (`dead_target_yaw`), and the
     /// replay drew its own on the way. So do the initiative keys of the seats
-    /// still to act (`LEGAIA_DIAG_FILM_TURN_KEYS`), when the recording kept
+    /// still to act (`LEGAIA_DIAG_FILM_TURN_KEYS`) and, for a film of several
+    /// actions, their commands (`LEGAIA_DIAG_FILM_TURNS`), when the recording kept
     /// its RAM at the begin: the Done band is longer for a cast that closes
     /// its round. A harness seat.
     fn seat_spell_film_begin(&mut self) {
         if self.screenshot.as_ref().is_none_or(|sc| {
-            sc.film_tint.is_empty() && sc.film_coins.is_empty() && sc.film_turn_keys.is_none()
+            sc.film_tint.is_empty()
+                && sc.film_coins.is_empty()
+                && sc.film_turn_keys.is_none()
+                && sc.film_turns.is_none()
         }) || std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate")
             || std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_none()
             || !self.cast_film_begun()
@@ -94,10 +98,19 @@ impl PlayWindowApp {
         let tint = std::mem::take(&mut sc.film_tint);
         let coins = std::mem::take(&mut sc.film_coins);
         let keys = sc.film_turn_keys.take();
-        eprintln!("film at the cast begin: tint {tint:?}, coins {coins:?}, keys {keys:?}");
+        let turns = sc.film_turns.take();
+        eprintln!(
+            "film at the cast begin: tint {tint:?}, coins {coins:?}, keys {keys:?}, turns {turns:?}"
+        );
         let world = &mut self.session.host.world;
+        if let Some(turns) = turns {
+            legaia_engine_capture::bar_seeds::seat_state_turns(world, &turns);
+        }
         if let Some(keys) = keys {
             legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+            // The same image's ailments, which the bar seeds carry: a confused
+            // monster is drawn in their colour whenever the module shows it.
+            legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);
         }
         for (slot, blend, lanes, state) in tint {
             world.seat_film_tint(slot, blend, lanes, state);
@@ -341,6 +354,7 @@ impl PlayWindowApp {
                 && sc.film_approach.is_none()
                 && sc.film_target_ring.is_none()
                 && sc.film_turn_keys.is_none()
+                && sc.film_turns.is_none()
                 && sc.film_monsters.is_empty()
                 && sc.film_cue_ring.is_none()
                 && sc.film_make_way.is_none()
@@ -359,6 +373,7 @@ impl PlayWindowApp {
         let ring = sc.film_target_ring.take();
         let make_way = sc.film_make_way.take();
         let keys = sc.film_turn_keys.take();
+        let turns = sc.film_turns.take();
         let monsters = std::mem::take(&mut sc.film_monsters);
         let cue_ring = sc.film_cue_ring.take();
         let tint = std::mem::take(&mut sc.film_tint);
@@ -377,6 +392,10 @@ impl PlayWindowApp {
         if let Some(keys) = keys {
             eprintln!("film turn keys: {keys:?}");
             legaia_engine_capture::bar_seeds::seat_state_keys(world, keys);
+        }
+        if let Some(turns) = turns {
+            eprintln!("film turns: {turns:?}");
+            legaia_engine_capture::bar_seeds::seat_state_turns(world, &turns);
         }
         if let Some(ring) = cue_ring {
             eprintln!("film cue ring: {ring:?}");

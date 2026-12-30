@@ -514,6 +514,12 @@ pub struct ScreenshotConfig {
     /// (`FUN_801DABA4`) then takes the highest key left, ties drawn. Set by
     /// the cast-sequence oracle; `None` in play.
     pub film_turn_keys: Option<[u16; 7]>,
+    /// `LEGAIA_DIAG_FILM_TURNS=<round>;<agl,..>;<command,..>;<ap,..>` (HARNESS): the
+    /// rest of the round a `--physical` film's state held, stood on the battle
+    /// when the capture's gate opens, for a film that runs past its first
+    /// action (`legaia_engine_capture::bar_seeds::seat_state_turns`). Set by
+    /// the cast-sequence oracle; `None` in play.
+    pub film_turns: Option<legaia_engine_capture::bar_seeds::StateTurns>,
     /// `LEGAIA_DIAG_FILM_CUE_RING=<id>:<countdown>,..` (HARNESS): the sound
     /// cue ring's four slots a `--physical` film's state held, stood on the
     /// ring when the capture's gate opens
@@ -647,6 +653,10 @@ pub struct ScreenshotConfig {
     /// (`CastFxState::sideband_first_seek_seat`). Set by the cast-sequence
     /// driver for a PCSX-Redux recording.
     pub seat_sideband_seek: Option<u16>,
+    /// `LEGAIA_SEAT_RECOMPILER=1`: the recording was made on PCSX-Redux's
+    /// recompiler (`CastFxState::recompiler_seat`). Set by the cast-sequence
+    /// driver from the recording's own log.
+    pub seat_recompiler: bool,
     /// `LEGAIA_SEAT_SIDEBAND_STAGE=<vsyncs>`: how long the recording's
     /// side-band stage stayed up after the summon invoke
     /// (`CastFxState::sideband_stage_seat`). Set by the cast-sequence driver.
@@ -670,6 +680,10 @@ pub struct ScreenshotConfig {
     /// so without it the band leaves `0x6F` on its first pass. Set by the
     /// real-PCM cast channel (`scripts/ci/audio-pcm.py`).
     pub seat_capture_seek_left: std::cell::Cell<Option<u16>>,
+    /// The capture's gate was met on a seeking drive's timing: the recording
+    /// drive's short capture-band hold (`CastFxState::capture_seek_recorded`)
+    /// no longer applies.
+    pub recorded_seek_over: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_MOVE_LABEL_UNSEEN=1`: the retail capture's art-name
     /// label opened on a commit younger than its displayed frame, so the
     /// captured frame closes the engine's (`BattleState::move_label_closed`).
@@ -750,6 +764,10 @@ pub struct ScreenshotConfig {
     /// frame shows them; the captured frame seats the engine's on them.
     /// Set by the retail-compare image channel.
     pub seat_spirit_gauge: Option<(i16, i16)>,
+    /// `LEGAIA_SEAT_VOICE_HEAD=<clip>`: the voice file the drive stands on
+    /// where an injected item or Spirit turn begins, once: the seek-ahead
+    /// selector's own for the action the recording's state held.
+    pub seat_voice_head: Option<u32>,
     /// `LEGAIA_SEAT_ARTS_LIST=<page>,<slide>`: the arts entry's Triangle
     /// list open on the retail capture's page with its window's slide
     /// counter; the captured frame seats the engine's entry on them
@@ -1001,6 +1019,11 @@ pub struct ScreenshotConfig {
     /// counter `_DAT_8007B5FC` out of its RAM, seated on the replay's first
     /// battle frame. A harness seat.
     pub seat_return_step_counter: std::cell::Cell<Option<i32>>,
+    /// `LEGAIA_SEAT_RETURN_FOG_LIVE=n`: a battle state's live fog sheet count
+    /// `_DAT_8007BCA8` out of its RAM, seated beside the step counter. The
+    /// first pass back in the field compares the count the last field pass
+    /// left. A harness seat.
+    pub seat_return_fog_live: std::cell::Cell<Option<u32>>,
     /// Whether the run has been in a battle since start, which arms
     /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
     /// the return.
@@ -2041,6 +2064,9 @@ impl ScreenshotConfig {
             film_monsters: std::env::var("LEGAIA_DIAG_FILM_MONSTERS")
                 .map(|v| legaia_engine_capture::bar_seeds::parse_monster_states(&v))
                 .unwrap_or_default(),
+            film_turns: std::env::var("LEGAIA_DIAG_FILM_TURNS")
+                .ok()
+                .and_then(|v| legaia_engine_capture::bar_seeds::parse_state_turns(&v)),
             film_turn_keys: std::env::var("LEGAIA_DIAG_FILM_TURN_KEYS")
                 .ok()
                 .and_then(|v| {
@@ -2153,6 +2179,7 @@ impl ScreenshotConfig {
                         .collect()
                 })
                 .unwrap_or_default(),
+            seat_recompiler: std::env::var("LEGAIA_SEAT_RECOMPILER").is_ok_and(|v| v == "1"),
             seat_sideband_seek: std::env::var("LEGAIA_SEAT_SIDEBAND_SEEK")
                 .ok()
                 .and_then(|v| v.parse().ok()),
@@ -2168,6 +2195,7 @@ impl ScreenshotConfig {
             seat_capture_read: std::env::var("LEGAIA_SEAT_CAPTURE_READ")
                 .ok()
                 .and_then(|v| v.parse().ok()),
+            recorded_seek_over: std::cell::Cell::new(false),
             seat_capture_seek_left: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_CAPTURE_SEEK_LEFT")
                     .ok()
@@ -2175,6 +2203,9 @@ impl ScreenshotConfig {
             ),
             seat_move_label_unseen: std::env::var_os("LEGAIA_SEAT_MOVE_LABEL_UNSEEN").is_some(),
             seat_cam_behind_commit: std::env::var_os("LEGAIA_SEAT_CAM_BEHIND_COMMIT").is_some(),
+            seat_voice_head: std::env::var("LEGAIA_SEAT_VOICE_HEAD")
+                .ok()
+                .and_then(|v| v.trim().parse().ok()),
             seat_spirit_gauge: std::env::var("LEGAIA_SEAT_SPIRIT_GAUGE")
                 .ok()
                 .and_then(|v| {
@@ -2360,6 +2391,11 @@ impl ScreenshotConfig {
                 })
                 .unwrap_or_default(),
             seat_return_part_vm_armed: std::cell::Cell::new(false),
+            seat_return_fog_live: std::cell::Cell::new(
+                std::env::var("LEGAIA_SEAT_RETURN_FOG_LIVE")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok()),
+            ),
             seat_return_step_counter: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_RETURN_STEP_COUNTER")
                     .ok()

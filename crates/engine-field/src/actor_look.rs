@@ -150,13 +150,9 @@ impl ActorLooks {
     /// `4C 45` with `ticks != 0`: store the object now and ramp each angle
     /// that differs from its live value over `ticks` frames.
     ///
-    /// The slots install held (`RampScheduler::install_held`): both hosts
-    /// tick the looks after the frame's scripts, and retail's scheduler
-    /// `FUN_80036D80` runs ahead of them, so the angle holds its live value
-    /// until the next game frame's visit. An install on a tick between two
-    /// game frames (a runner whose passes fall a vsync off the pool's, such
-    /// as the touched record's inline runner) is released by that tick's
-    /// [`Self::tick`] at step `0`, so it too steps on the next frame.
+    /// The world ticks the looks ahead of the frame's scripts, as retail's
+    /// scheduler `FUN_80036D80` runs, so the angle holds its live value until
+    /// the next game frame's visit.
     pub fn ramp(&mut self, key: LookKey, object: u8, angles: [i16; 3], ticks: u16) {
         let live = self.get(key);
         self.looks.insert(
@@ -172,7 +168,7 @@ impl ActorLooks {
                 continue;
             }
             let total = i32::from(ticks);
-            pool.install_held(Ramp {
+            pool.install(Ramp {
                 dest: DEST[i],
                 owner: key.owner(),
                 start: i32::from(from),
@@ -186,13 +182,12 @@ impl ActorLooks {
 
     /// One frame of the ramp pool at frame step `speed`
     /// (`FUN_80036D80`'s halfword store); `0` on a tick between two game
-    /// frames, which steps nothing and releases the held installs.
+    /// frames, which steps nothing.
     pub fn tick(&mut self, speed: u8) {
         let Some(pool) = self.ramps.as_mut() else {
             return;
         };
         if speed == 0 {
-            pool.release_held();
             return;
         }
         for w in pool.tick(speed) {
@@ -336,15 +331,12 @@ mod tests {
     }
 
     /// The ramp path stores the object at once, ramps only the angles that
-    /// change, takes no step on its install frame, and lands on the target.
+    /// change, writes nothing at install, and lands on the target.
     #[test]
     fn ramps_land_on_their_targets() {
         let mut l = ActorLooks::default();
         l.write(LookKey::Npc(3), 0, [0, 200, 0]);
         l.ramp(LookKey::Npc(3), 0, [-120, 200, 0], 10);
-        assert_eq!(l.get(LookKey::Npc(3)).angles, [0, 200, 0]);
-        // The install frame's visit passes the slot over.
-        l.tick(5);
         assert_eq!(l.get(LookKey::Npc(3)).angles, [0, 200, 0]);
         l.tick(5);
         let mid = l.get(LookKey::Npc(3)).angles;

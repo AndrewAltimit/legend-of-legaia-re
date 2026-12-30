@@ -8,16 +8,39 @@ use super::*;
 /// placement's three angles composes the same matrix.
 // REF: FUN_80026988
 pub fn rotate_euler(rot: [u16; 3], v: [f32; 3]) -> [f32; 3] {
-    let a = |v: u16| f32::from(v & 0x0FFF) * (std::f32::consts::TAU / 4096.0);
-    let (sx, cx) = a(rot[0]).sin_cos();
-    let (sy, cy) = a(rot[1]).sin_cos();
-    let (sz, cz) = a(rot[2]).sin_cos();
-    let [x, y, z] = v;
-    // Rz, then Ry, then Rx: the product `Rx * Ry * Rz` applied to `v`.
-    let (x, y) = (x * cz - y * sz, x * sz + y * cz);
-    let (x, z) = (x * cy + z * sy, -x * sy + z * cy);
-    let (y, z) = (y * cx - z * sx, y * sx + z * cx);
-    [x, y, z]
+    EulerTurn::new(rot).apply(v)
+}
+
+/// [`rotate_euler`] with its angles' sines taken once, for a caller turning
+/// many points by one rotation.
+#[derive(Debug, Clone, Copy)]
+pub struct EulerTurn {
+    x: (f32, f32),
+    y: (f32, f32),
+    z: (f32, f32),
+}
+
+impl EulerTurn {
+    /// The turn of three authored PSX angles.
+    pub fn new(rot: [u16; 3]) -> Self {
+        let a = |v: u16| (f32::from(v & 0x0FFF) * (std::f32::consts::TAU / 4096.0)).sin_cos();
+        Self {
+            x: a(rot[0]),
+            y: a(rot[1]),
+            z: a(rot[2]),
+        }
+    }
+
+    /// `v` turned.
+    pub fn apply(&self, v: [f32; 3]) -> [f32; 3] {
+        let ((sx, cx), (sy, cy), (sz, cz)) = (self.x, self.y, self.z);
+        let [x, y, z] = v;
+        // Rz, then Ry, then Rx: the product `Rx * Ry * Rz` applied to `v`.
+        let (x, y) = (x * cz - y * sz, x * sz + y * cz);
+        let (x, z) = (x * cy + z * sy, -x * sy + z * cy);
+        let (y, z) = (y * cx - z * sx, y * sx + z * cx);
+        [x, y, z]
+    }
 }
 
 /// The rung(s) of the scene floor-height ladder one [`EnvDraw`]'s world Y was

@@ -309,6 +309,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 </table>
 </div>
 <p>The status word is battle actor <code>+0x16E</code> verbatim: <code>FUN_80047430</code> mirrors it with a paired <code>lhu</code> / <code>sh</code> on both its arms (<code>0x80047680</code>, <code>0x80048040</code>).</p>
+<p>The <code>Faint</code> arm tests the record's HP <code>+0x6CE</code>, which the same tick copies from <code>+0x14C</code> (<code>0x80047FB4..0x80047FBC</code>). A member felled during the draw therefore wears <code>Faint</code> one pass later, together with the drawn <code>0</code>.</p>
 <p>The port sets that word on each HUD row from <code>World::raw_status_word</code> (the raw half a cast or a hit's status arm writes, OR the tracker, <code>BattleHud::sync_status_word</code>), for this element and for the gauge colours below.</p>
 <p>The tracker alone is not enough. Without the raw half, a Curse written by a cast, an enemy special's Venom or a rotted limb would show no element and no tier <code>3</code>. The retail differential <code>battle_gauge</code> checks the colours against <code>FUN_80046A20</code>.</p>
 <div class="table-wrap">

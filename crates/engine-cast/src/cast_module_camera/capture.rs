@@ -305,11 +305,26 @@ pub struct CaptureCamArm {
     pub ribbons: Option<CastRibbonRing>,
 }
 
+/// The most streak-ribbon calls one pass makes. A module arm's ring is
+/// sixteen at most; a homing flight's slot loop makes up to eight for each of
+/// its four slots, the flight list's and the landing list's `0xFF` bytes on
+/// the pass that lands the slot (`FUN_801E09F8`, `0x801E1284..0x801E12D8` and
+/// `0x801E17EC..0x801E1834`). Thunder Burst landing on two party members at
+/// once beside one already struck makes twenty.
+pub const RIBBON_CALLS: usize = 32;
+
+/// `points` as a ring's fixed storage, the rest at the origin.
+pub fn ribbon_points(points: &[[i16; 3]]) -> [[i16; 3]; RIBBON_CALLS] {
+    let mut out = [[0; 3]; RIBBON_CALLS];
+    out[..points.len()].copy_from_slice(points);
+    out
+}
+
 /// One pass's streak-ribbon calls from a module arm: each point is a
 /// battle-world ground point handed to `FUN_801E1D98` with `trail_id`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CastRibbonRing {
-    pub points: [[i16; 3]; 16],
+    pub points: [[i16; 3]; RIBBON_CALLS],
     pub trail_id: u8,
     /// How many of [`Self::points`] the pass draws.
     pub count: u8,

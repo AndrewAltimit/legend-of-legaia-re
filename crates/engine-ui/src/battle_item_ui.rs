@@ -304,7 +304,10 @@ pub fn window_part(
     let list_left = list_x - LIST_HAND_REACH + slide.list.0;
     let between = (desc_x + desc_w + slide.desc.0 + list_left).div_euclid(2) * s;
     let right = d.dst.0 + d.dst.2 as i32 - origin.0;
-    if cx <= between || right <= (desc_x + desc_w + slide.desc.0) * s {
+    // A description's last glyph can start inside the frame's content and end
+    // past the frame, its cell being wider than its ink.
+    let starts_in_desc = d.dst.0 - origin.0 < (desc_x + desc_w - 8 + slide.desc.0) * s;
+    if cx <= between || starts_in_desc || right <= (desc_x + desc_w + slide.desc.0) * s {
         WindowPart::Desc
     } else {
         WindowPart::List
@@ -692,7 +695,12 @@ pub struct BattleSpellMenuFrame<'a> {
     /// The highlighted spell's level and MP cost - the two gold tabs at the
     /// top right.
     pub level_mp: Option<(u8, u16)>,
+    /// The tabs' labels ([`SPELL_TAB_LABELS`] on the USA disc).
+    pub tab_labels: [&'a str; 2],
 }
+
+/// The spell window's tab labels without a disc's records `0x64` and `0x1F`.
+pub const SPELL_TAB_LABELS: [&str; 2] = [" $", "MP"];
 
 impl BattleSpellMenuFrame<'_> {
     /// The page the cursor sits on (0-based).
@@ -828,7 +836,7 @@ pub fn battle_spell_window_text(
         // 0xD0)`, `0x80032108..0x80032130`) on the record's place walk.
         for ((((pen, _), label), (value, (dx, cells))), d) in [SPELL_LV_TAB, SPELL_MP_TAB]
             .into_iter()
-            .zip([" $", "MP"])
+            .zip(frame.tab_labels)
             .zip([
                 (u32::from(lv), SPELL_LV_FIGURE),
                 (u32::from(mp), SPELL_MP_FIGURE),
@@ -926,6 +934,21 @@ mod tests {
         let part = |y| window_part(&slide, &strip(y), (0, 0), 1);
         assert_eq!(part(LIST_WINDOW.1), WindowPart::List);
         assert_eq!(part(LIST_WINDOW.1 - 1), WindowPart::LvTab);
+    }
+
+    /// A description's last glyph cell runs past the frame when its line fills
+    /// the window; it is still the description's. The list's hand is not.
+    #[test]
+    fn a_full_lines_last_cell_is_the_descriptions() {
+        let cell = |x: i32| TextDraw {
+            dst: (x, DESC_SEAT.1 + DESC_LINE_PITCH, 14, 15),
+            src: (0, 0, 14, 15),
+            color: [1.0; 4],
+        };
+        let slide = WindowSlide::default();
+        let part = |x| window_part(&slide, &cell(x), (0, 0), 1);
+        assert_eq!(part(158), WindowPart::Desc);
+        assert_eq!(part(HAND_SEAT.0 - 4), WindowPart::List);
     }
 
     /// The frame prims exist: both packet-pinned windows are composed as
@@ -1230,6 +1253,7 @@ mod tests {
             cursor: Some(1),
             description: &desc,
             level_mp: Some((5, 240)),
+            tab_labels: SPELL_TAB_LABELS,
         };
         let sprites = battle_spell_window_sprites(&r, &frame, (0, 0), 1, (0, 0));
         let list = crate::menu_window_chrome_draws_for(&r, LIST_WINDOW, (0, 0), 1);
@@ -1265,6 +1289,7 @@ mod tests {
         let bare = BattleSpellMenuFrame {
             slide: Default::default(),
             level_mp: None,
+            tab_labels: SPELL_TAB_LABELS,
             ..frame
         };
         assert!(
@@ -1302,6 +1327,7 @@ mod tests {
             cursor: None,
             description: &[],
             level_mp: None,
+            tab_labels: SPELL_TAB_LABELS,
         };
         let text = battle_spell_window_text(&font, &frame, true, (0, 0), 1);
         let y = ROW_TEXT_SEAT.1;

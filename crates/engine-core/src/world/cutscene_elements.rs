@@ -34,6 +34,7 @@
 
 use crate::world::World;
 use legaia_engine_field::ambient_emitter::{AmbientEmitter, AmbientParticle, AmbientScene};
+use legaia_engine_field::field_events::FieldEvent;
 use legaia_engine_mode::mode::SceneMode;
 
 /// A borrow-free view of [`World::rng_state`], so the channel can feed the
@@ -183,6 +184,9 @@ impl World {
         self.cutscene
             .elements
             .retain(|el| !matches!(el.kind, ElementKind::AmbientEmitter { .. }));
+        // What the departing scene's emitter last ran is no work of the new
+        // one's, whose first frame is priced before it has ticked.
+        self.cutscene.element_frame = ElementFrame::default();
         self.spawn_ambient_emitter(AmbientScene {
             // `_DAT_8007B854`: cleared by SCUS, raised only by the field VM.
             enabled: false,
@@ -219,73 +223,187 @@ impl World {
         self.fog.gate = on;
     }
 
+    /// Note where the player's tick left him on this game frame, which is
+    /// where retail's pins the follow focus, on a field and on the overworld
+    /// alike.
+    // REF: FUN_801D1344, FUN_801DB510
+    pub(crate) fn note_player_pin(&mut self) {
+        if !self.clock.game_tick_fired {
+            return;
+        }
+        self.locomotion.player_pos_at_tick = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| {
+                let st = &a.move_state;
+                [st.world_x, st.world_y, st.world_z].map(i32::from)
+            });
+        self.locomotion.player_pins = [
+            self.locomotion.player_pins[1],
+            self.locomotion.player_pos_at_tick,
+        ];
+    }
+
+    /// Stand both pins on the player where he is now: a film's write of his
+    /// position that landed behind his tick, which no focus pin has read.
+    pub fn seat_player_pin_behind_tick(&mut self) {
+        let at = self.fog_player_world_pos();
+        self.locomotion.player_pins = [Some(at); 2];
+    }
+
     /// How far the player's walk of this pass, from `before`, carries the
     /// follow camera's stored focus. The port's camera ticks behind the world,
     /// so the focus the world holds is the last pass's; retail's player tick
     /// pins it (`FUN_801DB510`) before the nodes behind him run. An axis the
-    /// focus does not stand on him - a scripted shot, a region edge - holds.
+    /// focus does not stand on him - a scripted shot - holds.
+    ///
+    /// A record that moves him runs behind his tick, so its move is not in the
+    /// focus before the next pass's pin: `dohaty`'s wall climb crosses a tile
+    /// edge on such a move, and every fog sheet it spawned behind it stood a
+    /// tile short of retail's.
     pub(crate) fn follow_focus_step(&self, before: [i32; 3]) -> [i32; 2] {
-        let now = self.fog_player_world_pos();
         let Some(view) = self.npcs.cull_view.as_ref() else {
             return [0; 2];
         };
-        [(0, 0), (1, 2)].map(|(f, p)| {
-            if view.focus_stored[f] == -before[p] {
-                before[p] - now[p]
+        let (last, now) = match (
+            self.locomotion.player_pos_at_tick,
+            self.locomotion.player_pins,
+        ) {
+            (Some(now), [Some(last), _]) => (last, now),
+            (Some(now), _) => (before, now),
+            _ => (before, self.fog_player_world_pos()),
+        };
+        // The pin ends on the edge clamp (`FUN_801DAA50`): a player carried
+        // past a region's edge leaves the focus on it. `dohaty` stands him at
+        // `(3008, 5440)` with the focus at `(3008, 8128)`.
+        let attrs = &self.terrain.region_attributes;
+        let pin = |at: [i32; 3], attr_box| {
+            legaia_engine_field::camera_zone::clamp_focus(
+                [-at[0], -at[2]],
+                0,
+                attrs.kind != 0,
+                attr_box,
+                view.window,
+                self.party.scene_save_allowed,
+                self.camera.script_focus,
+            )
+        };
+        let was = [
+            pin(last, view.attr_box),
+            pin(before, view.attr_box),
+            [-before[0], -before[2]],
+        ];
+        let to = pin(now, attrs.box_bytes);
+        [0, 1].map(|f| {
+            let stood = view.focus_stored[f];
+            if was.iter().any(|w| w[f] == stood) {
+                to[f] - stood
             } else {
                 0
             }
         })
     }
 
-    /// How far a camera snap of this pass (op `0x45` with a zero trigger,
-    /// which `FUN_801DE084` writes straight into the globals) moves the stored
-    /// focus off the last published view's. The emitter's node stands behind
-    /// the scripts', so it centres on the focus the snap left:
-    /// `urudre2_jette` raises the particle gate and cuts from `(-14144,
-    /// -9792)` to `(-3904, -4032)` in one pass, and retail's emitter seats its
-    /// eleven sheets about the second.
+    /// [`Self::follow_focus_step`] with the camera snaps of this pass on it
+    /// ([`Self::with_snapped_focus`]): how far the stored focus stands off the
+    /// last published view's.
+    fn element_focus_step(&self, before: [i32; 3]) -> [i32; 2] {
+        self.with_snapped_focus(self.follow_focus_step(before))
+    }
+
+    /// `step` with the camera snaps of this pass so far on it (op `0x45` with
+    /// a zero trigger, which `FUN_801DE084` writes straight into the globals).
+    /// The emitter's node stands behind the system channel's, so it centres on
+    /// the focus the snap left: `urudre2_jette` raises the particle gate and
+    /// cuts from `(-14144, -9792)` to `(-3904, -4032)` in one pass, and
+    /// retail's emitter seats its eleven sheets about the second. The parts
+    /// walk behind the records too, and read their cuts as well.
     ///
     /// REF: FUN_801DE084, FUN_801D6058
-    pub(crate) fn snapped_focus_step(&self) -> [i32; 2] {
+    pub(crate) fn with_snapped_focus(&self, mut step: [i32; 2]) -> [i32; 2] {
         let Some(view) = self.npcs.cull_view.as_ref() else {
-            return [0; 2];
+            return step;
         };
-        let mut focus = view.focus_stored;
         for ev in &self.pending_field_events {
-            if let legaia_engine_field::field_events::FieldEvent::CameraConfigure {
+            if let FieldEvent::CameraConfigure {
                 params,
                 apply_trigger: 0,
                 ..
             } = ev
             {
                 for p in params {
+                    let to = i32::from(p.value as i16);
                     match p.slot {
-                        6 => focus[0] = i32::from(p.value as i16),
-                        8 => focus[1] = i32::from(p.value as i16),
+                        6 => step[0] = to - view.focus_stored[0],
+                        8 => step[1] = to - view.focus_stored[1],
                         _ => {}
                     }
                 }
             }
         }
-        [
-            focus[0] - view.focus_stored[0],
-            focus[1] - view.focus_stored[1],
-        ]
+        step
     }
 
-    /// The overworld's element pass, where the tick owes one: behind the walk
-    /// that started at `before`, as the field's
-    /// ([`Self::follow_focus_step`]).
+    /// The visible-tile window op `0x46` stored on this pass, which the camera
+    /// publishes with the next one.
+    fn element_window(&self) -> Option<[i8; 4]> {
+        self.pending_field_events
+            .iter()
+            .rev()
+            .find_map(|ev| match *ev {
+                FieldEvent::ViewWindowLong { b1, b2, b3, b4 } => {
+                    Some([b1, b2, b3, b4].map(|b| b as i8))
+                }
+                FieldEvent::ViewWindowShort { r, g, b, packed } => {
+                    Some([r, g, b, packed].map(|b| b as i8))
+                }
+                _ => None,
+            })
+    }
+
+    /// Whether a record's context stands behind the emitter's node. The port
+    /// steps the records ahead of the system channel, so the emitter's pass
+    /// then goes ahead of them. A record the load's install slice spawned
+    /// ([`CutsceneTimeline::ahead_of_emitter`]) was linked before the field
+    /// init seats the emitter, and its camera cuts are in the globals the
+    /// emitter reads on the same pass: `station3`'s arrival record cuts at
+    /// vsync `2153` of its film and retail's three puffs of that pass stand
+    /// about the new focus.
+    ///
+    /// [`CutsceneTimeline::ahead_of_emitter`]: legaia_engine_field::cutscene_timeline::CutsceneTimeline::ahead_of_emitter
+    ///
+    /// REF: FUN_801D6704, FUN_8003AEB0, FUN_801D6058
+    pub(crate) fn records_behind_emitter_live(&self) -> bool {
+        self.cutscene
+            .timeline
+            .iter()
+            .chain(&self.field_vm.helper_contexts)
+            .any(|tl| !tl.is_done() && !tl.ahead_of_emitter)
+    }
+
+    /// The element pass, where the tick owes one, on the inputs the nodes ahead
+    /// of the emitter's left. The list walk runs the player's tick
+    /// (`FUN_801D1344`), the system channel's with the scene script
+    /// (`FUN_801DA51C`), the emitter (`FUN_801D6058`), and then the record
+    /// contexts, the ambient parts and the placements. `before` is where the
+    /// player stood when his tick began. An arrival's first script slice moves
+    /// him off the door, widens the window and raises the gate, and the emitter
+    /// of that same pass reads all three (`rikuroa2` from `rikuroa`: focus
+    /// `(1600, 3584)` and window `(-7, -9, 11, 21)` in the pass that sets them).
+    ///
+    /// REF: FUN_801D6058, FUN_801D1344, FUN_801DA51C
     pub(crate) fn step_owed_element_pass(&mut self, before: [i32; 3]) {
         if !std::mem::take(&mut self.cutscene.element_pass_owed) {
             return;
         }
-        self.cutscene.element_focus_step = self.follow_focus_step(before);
+        self.cutscene.element_focus_step = self.element_focus_step(before);
+        if let Some(window) = self.element_window() {
+            self.fog.view_window = Some(window);
+        }
         let delta = self.clock.display_frame_step.min(u16::from(u8::MAX)) as u8;
         let mut rng = crate::world::WorldRng::new(self.rng_state);
         self.tick_cutscene_elements(delta, || rng.step());
-        self.diag_rand_span(self.rng_state, rng.state(), "worldmap:elements");
+        self.diag_rand_span(self.rng_state, rng.state(), "elements");
         self.rng_state = rng.state();
     }
 
@@ -459,9 +577,59 @@ mod tests {
         }
         assert!(total > 0, "the gate must let the scene arm emit");
 
-        // A second cold entry replaces rather than stacks.
+        // A second cold entry replaces rather than stacks, and the last
+        // scene's emitter run goes with its emitter.
+        assert!(w.cutscene.element_frame.emitter_cycles.is_some());
         w.install_field_scene_elements(FieldEntryMode::Cold, span);
         assert_eq!(w.cutscene.elements.len(), 1);
+        assert_eq!(w.cutscene.element_frame, ElementFrame::default());
+    }
+
+    /// The emitter's focus is the pin of this pass's player tick, clamped at
+    /// the region's edge. A record's move of the pass before is in it, though
+    /// the frame opened on the spot that move left.
+    #[test]
+    fn the_emitters_focus_follows_the_players_tick() {
+        let mut w = world();
+        w.terrain.region_attributes = legaia_engine_field::field_regions::RegionAttributes {
+            box_bytes: [0, 0, 127, 127],
+            kind: 1,
+        };
+        w.npcs.cull_view = Some(legaia_engine_field::camera::FieldCullView {
+            focus_stored: [-9000, -13952],
+            attr_box: [0, 0, 127, 127],
+            window: [-8, -6, 8, 12],
+        });
+        // The last tick left him at 13952, a record carried him to 13960, and
+        // this tick left him there.
+        w.locomotion.player_pins = [Some([9000, 0, 13952]), Some([9000, 0, 13960])];
+        w.locomotion.player_pos_at_tick = Some([9000, 0, 13960]);
+        assert_eq!(w.follow_focus_step([9000, 0, 13960]), [0, -8]);
+        // Carried to the map's near edge, the focus stops at the clamp.
+        w.locomotion.player_pins[1] = Some([9000, 0, 64]);
+        w.locomotion.player_pos_at_tick = Some([9000, 0, 64]);
+        let z = -13952 + w.follow_focus_step([9000, 0, 13960])[1];
+        assert_eq!(z, (4 - 6) * 128);
+        // A scripted shot's focus is not his to carry.
+        w.npcs.cull_view.as_mut().unwrap().focus_stored = [-400, -500];
+        assert_eq!(w.follow_focus_step([9000, 0, 13960]), [0, 0]);
+    }
+
+    /// Only a record spawned behind the emitter's node sends its pass ahead of
+    /// the records: one the load spawned runs first.
+    #[test]
+    fn a_record_the_load_spawned_runs_ahead_of_the_emitter() {
+        use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+        let mut w = world();
+        assert!(!w.records_behind_emitter_live());
+        let mut tl = CutsceneTimeline::new(vec![0x21], 0);
+        tl.ahead_of_emitter = true;
+        w.field_vm.helper_contexts.push(tl);
+        assert!(!w.records_behind_emitter_live());
+        w.field_vm
+            .helper_contexts
+            .push(CutsceneTimeline::new(vec![0x21], 0));
+        assert!(w.records_behind_emitter_live());
     }
 
     /// The focus a snap of this pass leaves is the emitter's; a glide's and
@@ -471,7 +639,7 @@ mod tests {
         use legaia_engine_field::field_events::FieldEvent;
         use legaia_engine_vm::field::CameraParam;
         let mut w = world();
-        assert_eq!(w.snapped_focus_step(), [0, 0], "no view, no step");
+        assert_eq!(w.element_focus_step([0; 3]), [0, 0], "no view, no step");
         w.npcs.cull_view = Some(legaia_engine_field::camera::FieldCullView {
             focus_stored: [-14144, -9792],
             attr_box: [0, 0, 127, 127],
@@ -486,9 +654,22 @@ mod tests {
             mode: 0,
         };
         w.pending_field_events = vec![beat(8, -100, 30)];
-        assert_eq!(w.snapped_focus_step(), [0, 0], "a glide has not moved it");
+        assert_eq!(
+            w.element_focus_step([0; 3]),
+            [0, 0],
+            "a glide has not moved it"
+        );
         w.pending_field_events = vec![beat(6, -3904, 0)];
-        assert_eq!(w.snapped_focus_step(), [10240, 0]);
+        assert_eq!(w.element_focus_step([0; 3]), [10240, 0]);
+        assert_eq!(w.element_window(), None);
+        let window = |b1| FieldEvent::ViewWindowLong {
+            b1,
+            b2: 0xF7,
+            b3: 11,
+            b4: 21,
+        };
+        w.pending_field_events = vec![window(0xF8), window(0xF9)];
+        assert_eq!(w.element_window(), Some([-7, -9, 11, 21]), "the last one");
     }
 
     #[test]

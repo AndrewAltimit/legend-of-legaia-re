@@ -61,7 +61,8 @@ wrong draw count from every later pass.
 
 A `--physical` film starts between two passes, and its recording's first row can already read the
 phase that pass moves to, so the state's own word stands on an `opening` line, which the first
-pass takes under any key. If the forced score is below the free one, the fault is in the track.
+pass takes under any key. The pass that deals the next fighter's action opens under `0x5A` in
+retail and under `0` in the port, so its word stands on a `turn` line. If the forced score is below the free one, the fault is in the track.
 
 <a id="the-one-configuration"></a>
 
@@ -98,7 +99,7 @@ retail's. One binary gives a film the same score on every run. The margin allows
 polygon's rounding. A film run on other words or steps than its baseline's fails.
 
 `film-strict.py --gate --out DIR` is the full gate's step. It films the Seru, enemy, arts, strike,
-item and reaction sets (`GATE_SETS`) forced, on retail's steps, from the recordings on the machine, and holds them to
+item, reaction and situations sets (`GATE_SETS`) forced, on retail's steps, from the recordings on the machine, and holds them to
 `scripts/ci/film-strict-baseline.json`, whose falls need a
 [ledger entry](../ratchet-integrity.md#a-baseline-may-not-loosen-silently) as any baseline's do. It
 keeps each film's report and `moments.png` and deletes its frames. `--propose JSON` writes the run
@@ -111,7 +112,7 @@ and every fight that a rule shared by many was read from. `--sets SET,..` films 
 `scripts/ci/film-sets/` the same way, so `--gate --sets strike` is the run to make after a change
 to a battle body, a reaction or a spark. A film with a baseline row is held to it, and one without
 is scored. The baseline also holds the sets the gate leaves out: `seru-level`, `monster-reaction`,
-`monster-death`, `enemy-gaps` and the rest of `strike`. The gate prints how many of its films it did
+`monster-death`, `enemy-gaps`, `enemy-seats` and the rest of `strike`. The gate prints how many of its films it did
 not run.
 
 ## The step agreement table

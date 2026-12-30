@@ -625,6 +625,28 @@ fn an_every_enemy_cast_on_a_lone_survivor_keeps_its_plaque() {
     );
 }
 
+/// The seed lists the living monsters once (`0x801E6E70..0x801E6F90`): a cast
+/// that fells one of them, or the whole row, keeps its value window.
+#[test]
+fn a_row_cast_that_fells_its_targets_keeps_its_window() {
+    use legaia_engine_battle_vm::battle_action::ActionCategory;
+    let mut w = battle_world(1);
+    w.tables.spell_catalog = legaia_engine_battle::spells::SpellCatalog::vanilla();
+    w.actors[3].active = true;
+    w.actors[4] = w.actors[3].clone();
+    arm_action(&mut w, 0, ActionCategory::Magic.as_byte(), 9);
+    w.actors[0].battle.params[0] = 0x21;
+    let mut hud = BattleHud::new();
+    sync_battle_hud_rows(&mut hud, &w);
+    for fallen in [3, 4] {
+        w.actors[fallen].battle.hp = 0;
+        w.actors[fallen].battle.liveness = 0;
+        sync_battle_hud_rows(&mut hud, &w);
+        let rows = &hud.multi_readout.as_ref().expect("the window stays").rows;
+        assert_eq!(rows, &[(3, 0), (4, 0)]);
+    }
+}
+
 /// The Done band's teardown wipes the handle list and re-spawns the target
 /// plaque on its closing glide: it slides from its row back under the
 /// screen over sixteen vsyncs and is then gone until the next action's seed.
@@ -788,7 +810,11 @@ fn a_finishers_label_keeps_the_fixed_measure_on_retails_law() {
         w.toggles.centre_finisher_label = true;
         assert_eq!(battle_move_name_measured_as(&w), None);
         w.toggles.centre_finisher_label = false;
-        assert_eq!(battle_move_name_measured_as(&w), measured, "{byte:#04x}");
+        assert_eq!(
+            battle_move_name_measured_as(&w).as_deref(),
+            measured,
+            "{byte:#04x}"
+        );
     }
 }
 
@@ -1200,6 +1226,33 @@ fn evil_seru_magic_names_its_creature_after_the_label_closes() {
     assert_eq!(battle_move_name(&w), None, "arm 27 took it down");
 }
 
+/// Nighto's attack name stands on the instant-death roll's own pen and row,
+/// whether or not the target resists it (`0x801F796C..0x801F79E8`).
+#[test]
+fn nightos_attack_name_takes_the_kill_rolls_row() {
+    use legaia_engine_battle_vm::battle_action::ActionCategory;
+    use legaia_engine_cast::cast_module_camera::{ModuleCaption, ModuleCaptionPen};
+    use legaia_engine_cast::seru_magic_ticks::NightoOutcome as O;
+    let mut w = battle_world(1);
+    arm_action(&mut w, 0, ActionCategory::Magic.as_byte(), 0);
+    w.battle_ctx.action_state = 0x36;
+    w.actors[0].battle.params[0] = 0x85;
+    w.casting.module_caption = Some(ModuleCaption::AttackName);
+    let mut at = |o| {
+        w.casting.module_nighto_outcome = Some(o);
+        (
+            battle_move_name_module_pen(&w),
+            battle_move_name_module_dy(&w),
+        )
+    };
+    for o in [O::Kill, O::KillResisted] {
+        assert_eq!(at(o), (Some(ModuleCaptionPen::Centred(0xA0)), 0x14));
+    }
+    for o in [O::Confuse, O::ConfuseResisted] {
+        assert_eq!(at(o).1, 0);
+    }
+}
+
 /// The next member's ring (step `0x0E`, a target confirm walking on) opens
 /// on the step table's glide like the first ring: the arms `168` right of
 /// their seats, the bar under the bottom edge, the plaque above the top
@@ -1594,4 +1647,20 @@ fn a_landed_closing_record_still_counts_among_the_linked_surfaces() {
     // The next wipe takes them all.
     w.battle.drop_closed_action_hud();
     assert_eq!(battle_hud_surfaces(&w), empty);
+}
+
+/// A party-wide cast's panels stand to the close and no further: the
+/// teardown wipes the list they are on.
+#[test]
+fn the_wiped_element_list_takes_the_party_panels_with_it() {
+    use legaia_engine_battle_vm::battle_action::ActionState;
+    let mut w = battle_world(3);
+    w.battle_ctx.active_actor = 3;
+    w.battle_ctx.action_state = ActionState::DoneCleanup.as_byte();
+    w.battle.action_panels_glide = Some(
+        legaia_engine_battle_vm::battle_commit_log::LogLaunch::new(false),
+    );
+    assert!(battle_panels_visible(&w));
+    w.battle.action_hud_wiped = true;
+    assert!(!battle_panels_visible(&w));
 }

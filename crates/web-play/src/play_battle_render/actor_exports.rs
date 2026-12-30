@@ -492,14 +492,9 @@ impl LegaiaRuntime {
         let view = self.battle_shatter_view(a.actor_idx);
         let bones = shatter_bones(&self.play_battle_actor_pose(i));
         let m = &a.mesh.mesh;
-        let mut corners = shatter_corners(
-            &m.positions,
-            &m.indices,
-            &a.object_ids,
-            &input,
-            &bones,
-            &view,
-        );
+        let positions = self.shatter_positions(i, &m.positions);
+        let mut corners =
+            shatter_corners(&positions, &m.indices, &a.object_ids, &input, &bones, &view);
         // The native window's depth window on a clean frame's shards.
         if let Some(eye) = self.scene_host.host().and_then(|h| {
             legaia_engine_world_views::battle_draws::battle_shard_eyes(
@@ -507,7 +502,7 @@ impl LegaiaRuntime {
                 a.actor_idx,
                 &self.battle_cam_pose(),
                 &bones,
-                (&m.positions, &m.indices, &a.object_ids),
+                (&positions, &m.indices, &a.object_ids),
                 &input,
                 |o| legaia_render_kernels::shatter::bone_sweep_frame(&bones, o, true, &view),
             )
@@ -547,7 +542,7 @@ impl LegaiaRuntime {
         }
         let node_t = place.eye_translation(pos);
         legaia_render_kernels::shatter::shatter_corners_placed(
-            &a.mesh.mesh.positions,
+            &self.shatter_positions(i, &a.mesh.mesh.positions),
             &a.mesh.mesh.indices,
             &a.object_ids,
             &input,
@@ -927,6 +922,22 @@ pub(crate) type BattleExact<'a> = (
     f32,
     &'a [([i16; 3], [i16; 3])],
 );
+
+impl LegaiaRuntime {
+    /// The local positions the shatter renderer takes battle actor `i`'s
+    /// triangles from: `rest`, with the playing clip's morph lanes blended in
+    /// where one is active ([`Self::play_battle_actor_morph`]). Retail blends
+    /// them ahead of either renderer (`jal 0x800495C8` at `0x80048A7C`, the
+    /// shatter's call at `0x80048FC0`).
+    fn shatter_positions(&self, i: u32, rest: &[[f32; 3]]) -> Vec<[f32; 3]> {
+        let morph = self.play_battle_actor_morph(i);
+        if morph.len() == rest.len() * 3 {
+            morph.as_chunks::<3>().0.to_vec()
+        } else {
+            rest.to_vec()
+        }
+    }
+}
 
 impl LegaiaRuntime {
     /// The channel each object of `a` is drawn in when that is not the stored

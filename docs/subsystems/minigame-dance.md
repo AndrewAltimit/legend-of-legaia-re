@@ -27,8 +27,7 @@ Sections of this page:
 [RAM state](#ram-state),
 [Key functions](#key-functions),
 [Engine port](#engine-port),
-[Negative findings](#negative-findings),
-[Open questions](#open-questions).
+[Negative findings](#negative-findings).
 
 ## At a glance
 
@@ -253,6 +252,8 @@ The Triangle button (`0x10`) has its own branch in the award routine and matches
 2. Decrement the stock.
 3. On a **combo slot** (`beat & 3 == 3`) inside the window (`phase < 0xd2`): set the landed flag `DAT_801d570c[player] = 1`, add `(lane + 1) * 0x19` (25) to the score, and step the gauge a full **`+1000`** - one whole lane. Otherwise clear the flag and add only `(lane + 1) * 3`.
 4. Return the move-clip index `lane*2 + 0x10` (the on-beat step clip, move pair `8 + lane`), set the spin counter `DAT_801d564c[player] = lane + 1`, latch `DAT_801d548c = 3` / `DAT_801d54cc = 0xf`, and arm the feedback window `DAT_801d5144 = 0x3c` (60).
+
+**Standing yaw.** The spawner `FUN_801D0190` writes no yaw, so every dancer starts at `+0x26 = 0`, and all three dancers read `0` in `minigame_dance_retail_ready` and `minigame_dance_retail_dancing`. The port's bodies stand at `0` too. Only the groovy move below turns one.
 
 **Input lockout.** After step 4 the dancer spins `lane + 1` full turns: `FUN_801d1358` advances its yaw by `(lane * 0x20 + 0x80) * frame_delta` per frame and decrements the spin counter every `0x1000`. The award routine is only called while the dancer's bound clip is its idle or dance loop, so nothing that dancer presses is judged until the move's clip ends.
 The spin itself lasts 32 / 51 / 64 frame-delta units by lane, but input is locked for the length of the clip. Noa's groovy-move clips (ids 15 / 16 / 17; 18 / 34 / 48 frames at step 4) lock it for 72 / 138 / 192 units (24 / 46 / 64 game frames at the hall's frame delta of 3), which is 2.56 / 4.91 / 6.83 beats. The cursor moves `4 * 3 = 12` per game frame, so a clip whose end value `frames * 16 - 1` is not a multiple of 12 rounds up to the next frame.
@@ -565,6 +566,14 @@ Each fades in over two hall frames, holds, and fades out over fifteen. Port: `da
 
 The hall (the raised stage, the yellow / black checkered floor, the portrait banners, the spotlight cones, the smoke columns, the speaker and lamp fixtures) is the field geometry of the `other7` scene module. The block is a full scene (65-mesh environment pack, `.MAP` placed-object and terrain-tile layers, walk-ground heightfield), and the qualifier spawn coordinates land mid-stage in its placement frame. Its texture pages are the `(512..832, 0/256)` rects of [PROT 1230](#the-art-pack-prot-1230).
 
+### Hall corners in PSX mode
+
+In PSX mode the hall takes three rules of retail's draw walks, on the native window and on the browser page:
+
+- each object of a posed prop transforms its corners through its own `RT` and `TR`, as a posed field prop does;
+- a double-sided pair whose two halves face opposite ways is drawn twice, because retail's quad leaves [link a quad when either half faces the eye](renderer/dispatch.md#winding-test). The additive spotlight beams have such quads and are too dark without the second copy. A battle backdrop's reversed copies are the port's own, one packet in retail, and stay drawn once;
+- the walk ground's cells use their emitter's registers. The clean frame draws them `0.4` units lower to avoid z-fighting; PSX mode does not.
+
 ### Hall shading
 
 <a id="how-the-hall-is-shaded"></a>
@@ -654,9 +663,9 @@ The overlay loads no textures or meshes directly. A sweep of the 32 KB image fin
 | `0x4D1` | **1231** | the dance's SFX sample bank (`VABp`) |
 | `0x41A` | **1048** | BGM (`music_01` #60 `M116` "Sol disco final 1") |
 | `0x420` | **1054** | alternate BGM (`music_01` #66 `M120` "Sol disco final 2") |
-| `0x42B` | **1065** | third song, free play only |
+| `0x42B` | **1065** | third song, free play only (`music_01` #77 `M117` "Sol disco fever 2") |
 
-The `music_01` bank map is piecewise (extraction = `988 + index` for sound-test index `<= 67`), which places the first two at #60 / #66; see [`music-tracks.md`](../reference/music-tracks.md). Both are short ~33-beat loops sized to the chart: extraction 1048 is 291 notes over 15 840 ticks, 1054 is 266 over 15 860, both at 480 ppqn - about one 32-beat chart cycle. The full Sol-disco floor set (`M112` / `M115` / `M116` / `M120`) is also the host casino scene's op-`0x35` BGM; the site's dance page offers it as a jukebox.
+The `music_01` bank holds track `i` at extraction `988 + i`, which gives #60, #66 and #77; see [`music-tracks.md`](../reference/music-tracks.md). The first two are short ~33-beat loops sized to the chart: extraction 1048 is 291 notes over 15 840 ticks, 1054 is 266 over 15 860, both at 480 ppqn - about one 32-beat chart cycle. The full Sol-disco floor set (`M112` / `M115` / `M116` / `M120`) is also the host casino scene's op-`0x35` BGM; the site's dance page offers it as a jukebox.
 
 PROT 1230 / 1231 are next to the PROT TOC's zeroed tail, where the indexed size formula `toc[p+5] - toc[p+3] + 4` underflows. The TOC readers use the LBA footprint for them instead (`legaia_prot::archive`).
 
@@ -674,7 +683,7 @@ PROT 1230 / 1231 are next to the PROT TOC's zeroed tail, where the indexed size 
 
 Free play reads the counter at `0x80084140 + 0x328`: `0x81D`, `0x80C` or `0x812` for counter `0`, `1`, `2`, less `0x3F2` (`addiu a0,a0,-0x3f2` at `0x801CFB6C`), giving `0x42B`, `0x41A`, `0x420`. It then bumps the counter and wraps it to `0` at `3` (`0x801CFB84..0x801CFBA0`). The counter is in the game-state window from which the save block is built, so the rotation continues across visits and saves. The port keeps it as `MinigameState::dance_free_play_song`; saves store it as the eleventh word of the `LGX7` block and at `0x328` of a retail block (`legaia_save::minigame_save::RETAIL_DANCE_FREE_PLAY_SONG_OFFSET`).
 
-Extraction 1065 is chart-sized like the other two: its SEQ (at `+0x1828`) runs 15 840 ticks. The piecewise map labels it sound-test #75, `M47B`; the bytes measured here do not test that label.
+Extraction 1065 is chart-sized like the other two: its SEQ (at `+0x1828`) runs 15 840 ticks.
 
 ### Staging calls in the init
 
@@ -1082,12 +1091,6 @@ The RAM of two qualifier states without input shows this: Noa's 60-frame groove 
 The sole consumer `FUN_801D1358` derives `s5 = desc + 0x28` (`0x801D140C`), and both of its indexed reads are floored at or above that (`bltz` guard at `0x801D16BC`; the other path's minimum is `s5 + 0x10`). Four of the five records repeat a neighbouring clip id at `+0x20`, and only kind 2's value names a record no other slot does. Consumer absence is graded `disassembly`; "dead data" is `inference`.
 
 The `Chicken!!` cell has no spawner. The cell exists in the art: PROT 1230 entry 6 at file `0x30D44` is the 4bpp HUD page, image rect `(512, 0, 64, 256)` / CLUT `(0, 500, 256, 1)`. In its decoded pixels `Chicken!!` is on the same row and has the same height as `Good!` and `Cool!`, at `u = 0x74..0xF6`. No widget record has a `u0` in that range on that row. A constant-propagating census of every `jal` into the two emitters - `FUN_801D2F38` and `FUN_801D3FD0` - shows that the highest possible id is `0x21`; the only two non-constant sites are the beat-track note cells (`0x801D289C`) and a re-emit of a part's own id (`0x801D3980`). This overlay never draws the banner. It could be drawn by a results screen elsewhere, but there is no evidence for that.
-
-## Open questions
-
-<a id="open"></a>
-
-- The dancers' **yaw** on the retail floor: the spawn tables give kind and world position but not the facing, and the live actor records have not been read from RAM.
 
 ## See also
 

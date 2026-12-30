@@ -126,6 +126,11 @@ otherwise) and caches the position. A match decrements it by `_DAT_1F800393` (`l
 `0x801D0EF8`, `t1 = 0x1F800314`; the soft-reset actor reads the same cell at `0x801EE02C`). The
 panel is built once it reaches zero.
 
+The call stands ahead of the pad controller and of every script record, so the routine
+compares where the frame found the player. A step the pad or a record makes in a frame
+restarts the countdown in the next one. The port keeps that position in
+`FieldLocomotion::player_pos_at_readout`.
+
 ### Scripts and scene entry
 
 While a script controls the player, or just after a scene load, the countdown keeps
@@ -158,6 +163,10 @@ once the post-load hold has reached zero. On an ordinary scene entry the readout
 once a game frame. `World::drain_player_holds` therefore subtracts it on the vsync that
 opens the frame, because subtracting it a vsync at a time ended a hold a frame early
 when it was set inside a frame.
+
+**A cutscene** holds this branch too: its record keeps the engaged bit up, and
+`_DAT_8007B868` stays `0`. The marker `_DAT_8007B5F4` therefore lives through a scene that
+follows a fight, and the readout comes up at once behind it (`kor5` `P2[5]`, capture).
 
 **After a fight** the readout appears on the first frame the pad works. The marker
 `_DAT_8007B5F4` has one non-zero writer, the encounter hand-off in `FUN_801DA51C`

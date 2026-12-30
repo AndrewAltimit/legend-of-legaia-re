@@ -1027,11 +1027,11 @@ impl LegaiaRuntime {
             self.frame_gte_camera.as_ref(),
             part_cam.as_ref(),
             &lists,
-            self.field.as_ref().map_or(0, |f| f.env_tmds.len()),
+            self.field.as_ref().map_or(0, |f| f.pack_count),
             &|slot| {
                 let i = *self.field.as_ref()?.env_tmds.get(slot)?;
                 let t = self.res()?.tmds.get(i)?;
-                Some((&t.tmd, t.raw.as_slice()))
+                Some((&*t.tmd, &t.raw[..]))
             },
         );
         for (i, fp) in lists.field_parts.iter().enumerate() {

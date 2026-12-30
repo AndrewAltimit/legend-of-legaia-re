@@ -433,8 +433,9 @@ impl LegaiaViewer {
             return Ok(ix.clone());
         }
         let prot_bytes = if psx_iso::image::is_mode2_2352_disc(&self.disc) {
-            extract_prot_dat(&self.disc)
+            disc_files::read(&self.disc)
                 .ok_or_else(|| "PROT.DAT not found in disc image".to_string())?
+                .prot
         } else {
             self.disc.clone()
         };

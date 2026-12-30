@@ -16,9 +16,7 @@ impl World {
         caster: u8,
         st: &mut legaia_engine_cast::cast_module_camera::ModuleCamState,
     ) {
-        use legaia_engine_battle_vm::battle_target_group::{
-            GroupSlot, MIN_GROUP_EXTENT, RENDER_FLAG_HIDDEN, target_group_aim,
-        };
+        use legaia_engine_battle_vm::battle_target_group::MIN_GROUP_EXTENT;
         st.live_yaw = self
             .battle
             .camera
@@ -47,36 +45,11 @@ impl World {
                 }
             })
         } else {
-            // `FUN_801DCEAC` walks retail numbering (party `0..3`, monsters
-            // `3..7`); the engine seats monsters straight after the party.
-            let seats = self.battle_seat_map();
             // PROT 0920's arm 8 shows every living monster of seats `3..7`
             // (`0x801F752C..0x801F755C`) before its `FUN_801DCEAC` call
             // (`0x801F7578`), so the aim counts the row the band hid.
             let row_shown_first = entry == 920 && self.casting.module_phase == 8;
-            let mut slots = [GroupSlot {
-                live: false,
-                x: 0,
-                z: 0,
-            }; 8];
-            for (retail, out) in slots.iter_mut().enumerate() {
-                let Some(engine) = seats.engine(retail as u8) else {
-                    continue;
-                };
-                let Some(t) = self.actors.get(usize::from(engine)) else {
-                    continue;
-                };
-                let live = seats.is_party(engine)
-                    || (t.battle_monster_id.is_some()
-                        && (t.battle.render_flag != RENDER_FLAG_HIDDEN
-                            || (row_shown_first && t.battle.hp != 0)));
-                *out = GroupSlot {
-                    live,
-                    x: t.move_state.world_x,
-                    z: t.move_state.world_z,
-                };
-            }
-            target_group_aim(code, &slots)
+            self.battle_group_aim(code, row_shown_first)
         };
         // The first monster seat's HP: PROT 0928's arm 3 lifts only the living
         // row and frames on that seat's height.

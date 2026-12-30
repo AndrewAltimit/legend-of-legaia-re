@@ -122,6 +122,9 @@ impl World {
             mode: 0,
         });
         self.dispatch_pending_party_action(counterer, action);
+        // The swap calls the builder itself (`jal 0x801EED1C` at `0x801E369C`):
+        // no seed pass follows for an Auto string.
+        self.build_auto_seed_queue(counterer);
         self.battle.target_plate_cleared = true;
         self.battle.counter_hud = Some(counterer);
         true

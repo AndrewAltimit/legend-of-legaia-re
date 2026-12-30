@@ -359,7 +359,7 @@ impl PlayWindowApp {
         } else {
             res.tmds
                 .get(p.model_index as usize)
-                .map(|t| (t.tmd.clone(), t.raw.clone()))
+                .map(|t| ((*t.tmd).clone(), t.raw.to_vec()))
         };
         let Some((mut tmd, raw)) = src else {
             // An unresolved mesh source means this placement can NEVER

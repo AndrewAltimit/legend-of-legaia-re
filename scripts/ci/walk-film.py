@@ -125,8 +125,10 @@ def main():
             LEGAIA_RC_WALK_POKE=a.poke,
             RUST_LOG="error",
         )
+        if poke_behind(out / "walk_film.csv", a.poke):
+            env["LEGAIA_RC_WALK_POKE_BEHIND"] = "1"
         if a.page:
-            env["LEGAIA_RC_WALK_PAGE"] = str(a.page)
+            env["LEGAIA_RC_WALK_PAGE"] = f"{a.page}:panels"
         if a.run:
             env["LEGAIA_RC_WALK_RUN"] = "1"
         if a.audio:
@@ -170,6 +172,27 @@ def main():
                                             "cues": cues or [], "music": music or [],
                                             "levels": levels, "score": score, "fight": fight}, indent=1) + "\n")
     return 0
+
+
+def poke_behind(path, poke):
+    """Whether the recording's focus never followed its one plain poke (`V:X:Z`).
+
+    The write lands on a vsync, anywhere in the game's frame. Behind the
+    player's tick, the door or record it sets off holds him before his next
+    one, and the focus stays where it stood; ahead of it, the tick pins the
+    focus on him first. Both occur over the film sets.
+    """
+    parts = poke.split(":") if poke and "," not in poke else []
+    if len(parts) != 3 or not path.is_file():
+        return False
+    at, x, z = map(int, parts)
+    rows = read(path)
+    if not rows or "focus_x" not in rows[0]:
+        return False
+    was = next(((r["focus_x"], r["focus_z"]) for r in rows if r["vsync"] == at - 1), None)
+    behind = [r for r in rows if at <= r["vsync"] <= at + 4]
+    return (was is not None and was != (-x, -z) and bool(behind)
+            and all((r["focus_x"], r["focus_z"]) == was for r in behind))
 
 
 def field_end(rows):
@@ -216,8 +239,13 @@ def music_events(rows, key, retail, until=None):
     ev, prev, await_key, recent = [], None, False, {}
     # A placed emitter's loop: any of voices 16..21 sounding on the cue side
     # (the field's one-shots roll over 22 and 23), debounced like a cue key.
+    # Retail's record drops for the vsync behind its key-on: a hole of one row
+    # between two sounding ones is not an end, as `cuekey` counts it.
     amb, amb_run = None, 0
-    for r in rows:
+    loop = [bool(mask(r["cv"]) & 0x3F0000) for r in rows]
+    if retail:
+        loop = [on or (0 < i < len(loop) - 1 and loop[i - 1] and loop[i + 1]) for i, on in enumerate(loop)]
+    for r, now in zip(rows, loop):
         v = r[key]
         if until is not None and v >= until:
             break
@@ -232,7 +260,6 @@ def music_events(rows, key, retail, until=None):
             cur = dict(word=r["word"], apart=bool(r["swap"]), track=r["track"], open=r["track"] != -1,
                        play=r["track"] != -1 and r["playing"] == 1,
                        mv=mask(r["mv"]), cv=mask(r["cv"]), side=r["side_req"] != r["side_ack"], sreq=r["side_req"])
-        now = bool(mask(r["cv"]) & 0x3F0000)
         if amb is None:
             amb = now
         elif now != amb:
@@ -312,20 +339,23 @@ def report_music(out, window=90):
     # levelling, an entry's pause of the source it is about to close - is on
     # screen as one black hold: those edges are not paired on either side.
     # The engine's load can end a few vsyncs off retail's, so its side of the
-    # rule runs past retail's last load vsync.
+    # rule runs past retail's last load vsync. A request the scene makes on its
+    # first field vsync stands inside that margin: the engine's edges there pair
+    # with a retail edge of the same value, and go unreported when none asks.
     # The source's close, the attach and the first key are heard, and are.
     in_load = set(loads)
     internal = ("word", "swap", "side", "ack", "stop")
     retail = [e for e in retail if not (e[0] in internal and e[1] in in_load)]
-    engine = [e for e in engine
-              if not (e[0] in internal
-                      and (e[1] in in_load or any(abs(e[1] - v) <= 12 for v in (loads[-1:] or []))))]
+    margin = {e for e in engine if e[0] in internal and any(abs(e[1] - v) <= 12 for v in loads[-1:])}
+    engine = [e for e in engine if e in margin or not (e[0] in internal and e[1] in in_load)]
     used, n_pair, n_miss, rows = set(), 0, 0, []
     print(f"music: retail {len(retail)} edges, engine {len(engine)}")
     for kind, v, val in retail:
         best = None
-        for k, (ek, t, _) in enumerate(engine):
+        for k, (ek, t, tv) in enumerate(engine):
             if k in used or ek != kind or abs(t - v) > window:
+                continue
+            if engine[k] in margin and tv != val:
                 continue
             if best is None or abs(t - v) < abs(engine[best][1] - v):
                 best = k
@@ -338,7 +368,7 @@ def report_music(out, window=90):
             n_pair += 1
             rows.append({"side": "retail", "kind": kind, "at": v, "value": str(val), "dt": engine[best][1] - v})
             print(f"  R {v:5} {kind:7} {val!s:14} engine: {engine[best][2]!s:14} dt {engine[best][1] - v:+d}")
-    extra = [e for k, e in enumerate(engine) if k not in used and e[0] != "fired"]
+    extra = [e for k, e in enumerate(engine) if k not in used and e[0] != "fired" and e not in margin]
     for kind, t, val in extra:
         rows.append({"side": "engine", "kind": kind, "at": t, "value": str(val), "dt": None})
         print(f"  E {t:5} {kind:7} {val!s:14} engine only")
@@ -495,16 +525,28 @@ def report_score(out, window=180):
 def cue_pushes(film):
     """Retail's cue pushes off the film's `cues` column: `(vsync, id)` for every
     id that newly fills a slot of the ring `0x8007B6D8` (the ager empties a
-    played slot to `-1` the frame after, so a re-push shows as a new fill)."""
-    out, prev = [], ["-1"] * 4
+    played slot to `-1` the frame after, so a re-push shows as a new fill).
+
+    A push inside the field init (mode 2) that is gone on the first field vsync
+    is left out: the init runs no drainer, and the first frame's ager
+    `FUN_8001698C` clears the slot ahead of the first drain, so it never sounds
+    (`World::settle_load_cues` is the port's side)."""
+    out, prev, loading, slots = [], ["-1"] * 4, False, {}
     for r in read(film):
         cur = str(r.get("cues", "")).split(";")
         if len(cur) != 4:
             continue
+        init = r.get("mode", 3) == 2
+        if loading and not init:
+            unheard = {id(p) for s, p in slots.items() if cur[s] != str(p[1])}
+            out = [p for p in out if id(p) not in unheard]
+            slots = {}
         for s in range(4):
             if cur[s] != prev[s] and cur[s] != "-1":
                 out.append((int(r["vsync"]), int(cur[s])))
-        prev = cur
+                if init:
+                    slots[s] = out[-1]
+        prev, loading = cur, init
     return out
 
 

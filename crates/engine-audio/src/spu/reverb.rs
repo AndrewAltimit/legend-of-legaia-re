@@ -122,6 +122,13 @@ impl ReverbMode {
         v
     }
 
+    /// The mode's 32 reverb registers in the SPU's own order
+    /// (`0x1F801DC0..0x1F801DFE`) and its work area's length in bytes; `None`
+    /// for [`ReverbMode::Off`].
+    pub fn registers(self) -> Option<([u16; 32], u32)> {
+        self.preset().map(|p| (p.regs, p.size))
+    }
+
     /// Resolve the hardware preset: work-area byte size + the 32 reverb
     /// registers in SPU layout order. `None` for [`ReverbMode::Off`] (the
     /// network is bypassed).

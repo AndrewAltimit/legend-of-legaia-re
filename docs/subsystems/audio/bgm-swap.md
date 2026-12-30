@@ -183,7 +183,10 @@ index rise with it. The track therefore plays three passes after the word first 
 behind a commit three passes after the commit's frame ([`kor5`](case-notes.md#commit-frames)).
 
 The read sets the length of the walk and the settle does not: stage 3 waits 56 vsyncs on every
-entry, from 27 sectors to 101, so the time does not follow the entry's size. The old track's slot
+entry, from 27 sectors to 101, so the time does not follow the entry's size. The poller looks once a
+game frame, so the 56 is the even pass a frame step of 2 falls on. Over the swaps of the recorded field
+cutscenes no pass 54 vsyncs in finds the read done and every pass 55 or more in does: `op_newgame`'s
+word `2054` is still reading at 53 and done at 55 (grade: capture). The old track's slot
 closes at stage 2, about six vsyncs in.
 
 <a id="a-seeking-drive"></a>
@@ -195,13 +198,22 @@ opening's `opurud`, goes from the scene's block (sector `25 967`) to the battle 
 seek and the read from the head's last place (`World::field_read_vsyncs`,
 `battle_cd_drive::seeking_read_cycles`) under a console's or Mednafen's timing
 (`WorldToggles::field_cd_timing`), for the swap and for the battle pre-stage's reads. With PCSX-Redux's
-timing, or with the load pauses skipped, it keeps the 56.
+timing, or with the load pauses skipped, it keeps the 55.
+
+A door's init waits on the same reads. Its poll takes the track (`105` sectors) and then the
+side-band bank, and the head's way from the scene's pack to each decides how long they take: from
+`town01` into `map01` the track is in `52` vsyncs after the poller starts, against `60` on average
+over the measured doors. The port prices both reads for the door at hand
+(`mode_entry_init::SeekingDoorPoll`), so the new track starts on retail's vsync as well as the load
+ending on it. The ending theme's three reads (PROT 1062, then 1056 in two parts) replace the
+poll, and are priced the same way (`seeking_ending_theme_vsyncs`): `181` vsyncs from the close to
+mode `3` on Mednafen, against `174` on PCSX-Redux.
 
 ### Port of the swap
 
 - **Clock.** `legaia_engine_system::sound_state::BgmSwapPoller` runs the walk on the vsync clock,
   stored at `AudioState::bgm_swap`. It uses the measured stage-4 time as
-  `World::BGM_SWAP_READ_VSYNCS` (56, from the stage-2 pass) and three poller passes to the attach
+  `World::BGM_SWAP_READ_VSYNCS` (55, from the stage-2 pass) and three poller passes to the attach
   (the settled pass, the install, the re-attach). The passes are counted, not timed, so on frames
   of three vsyncs or more the track still attaches on the frame retail attaches it.
 - **First calc.** The score's clock runs from the vblank that opens the frame after the attach

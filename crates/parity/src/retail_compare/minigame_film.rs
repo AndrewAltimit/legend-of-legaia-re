@@ -325,9 +325,11 @@ impl MinigameFilm {
             if let Some(&left) = repcd.get(i - usize::from(opens)) {
                 pond.seat_repeat_countdown(left as i32);
             }
-            if let Some((swell, party)) = mg.fishing_clock {
-                games.fishing_venue.seat_swell_clock(swell);
-                games.fishing_venue.party_seat = Some(party);
+            if let Some(clock) = &mg.fishing_clock {
+                let venue = &mut games.fishing_venue;
+                venue.seat_swell_clock(clock.swell);
+                venue.party_seat = Some(clock.party);
+                venue.seat_ripples(clock.dwell, &clock.ripples);
             }
         }
         pond.seat_frame(opens.then(|| dt.get(i + 1).or(dt.get(i)).map_or(2, |&s| s as u8)));

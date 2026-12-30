@@ -1,0 +1,219 @@
+# The field situations a player meets, and what shows each (scripts/ci/field-situations.py). A row is shown when a
+# scored recording runs one of its selectors: `scene:flat` (a record), `scene:flat@pc` (one of its instructions),
+# `op:HEX[@scene]` (an op, by its listed prefix), or `film:NAME` for a screen that leaves no trace in a script's
+# cursor. Flat indices and offsets are `asset field-op-census --sites`'s.
+
+# Moving about.
+[[situation]]
+name = "a hop down a ledge"
+shown_by = ["town01:101", "rikuroa:48"]
+[[situation]]
+name = "a jump past a waterfall"
+shown_by = ["deene:26"]
+[[situation]]
+name = "a hop over a gap in flesh"
+shown_by = ["jouind:36"]
+[[situation]]
+name = "a slide down an ice cliff"
+shown_by = ["nilboa:86"]
+[[situation]]
+name = "a climb up a wall"
+shown_by = ["dohaty:42"]
+[[situation]]
+name = "a block that carries the player"
+shown_by = ["deroa:45"]
+[[situation]]
+name = "a pad that warps"
+shown_by = ["rugi:51"]
+[[situation]]
+name = "a vortex that warps"
+shown_by = ["rugi:114"]
+[[situation]]
+name = "a turning room"
+shown_by = ["uru:60"]
+[[situation]]
+name = "an ice room"
+shown_by = ["nilboa:81"]
+[[situation]]
+name = "a passage through a sliding door"
+shown_by = ["station:79"]
+
+# Lifts and vehicles.
+[[situation]]
+name = "a lift platform"
+shown_by = ["film:lift_doman_up", "film:lift_ride"]
+[[situation]]
+name = "the tower elevator"
+shown_by = ["tower:2"]
+[[situation]]
+name = "the rapid elevator"
+shown_by = ["tower:4"]
+[[situation]]
+name = "the castle's elevator"
+shown_by = ["kor:68"]
+[[situation]]
+name = "the ropeway lift"
+shown_by = ["ropeway2:120"]
+[[situation]]
+name = "the ropeway's elevator button"
+shown_by = ["film:elevator_button", "balden:96@90"]
+[[situation]]
+name = "a flying train arriving"
+shown_by = ["film:train_arrive", "station3:54@30"]
+[[situation]]
+name = "a flying train leaving"
+shown_by = ["film:train_ride", "station:85", "station:86"]
+[[situation]]
+name = "the plant's transport"
+shown_by = ["chitei2:86"]
+[[situation]]
+name = "the cart to the castle"
+shown_by = ["film:cart_castle"]
+
+# Things to work.
+[[situation]]
+name = "a lever"
+shown_by = ["taiku:7"]
+[[situation]]
+name = "the wizard's lever"
+shown_by = ["jiji:3"]
+[[situation]]
+name = "the ice cavern's lever"
+shown_by = ["nilboa:6"]
+[[situation]]
+name = "the transport's switch"
+shown_by = ["chitei2:32"]
+[[situation]]
+name = "a wall's button"
+shown_by = ["bylon:0@48"]
+[[situation]]
+name = "a stone statue"
+shown_by = ["stone:2"]
+[[situation]]
+name = "a snowball"
+shown_by = ["nilboa:10"]
+[[situation]]
+name = "a healing spring"
+shown_by = ["izumi:4"]
+[[situation]]
+name = "the number lock"
+shown_by = ["film:code_lock", "film:code_lock_wrong", "doman:18@400"]
+[[situation]]
+name = "the incense"
+shown_by = ["film:incense"]
+[[situation]]
+name = "a genesis tree waking"
+shown_by = ["film:genesis_notice"]
+
+# People and events.
+[[situation]]
+name = "a night guard"
+shown_by = ["conc:119"]
+[[situation]]
+name = "the usual talk"
+shown_by = ["film:npc16_talk"]
+[[situation]]
+name = "a member joining or leaving mid-event"
+shown_by = ["op:3C", "op:3D"]
+[[situation]]
+name = "a script fight"
+shown_by = ["op:3EFF"]
+[[situation]]
+name = "a quiz"
+shown_by = ["film:quiz_usha"]
+
+# Chests, shops, inns and saving.
+[[situation]]
+name = "a chest with a consumable"
+shown_by = ["film:chest", "film:chest_open_trace_pcsx"]
+[[situation]]
+name = "a chest with a key item"
+shown_by = ["cave01:10@70"]
+[[situation]]
+name = "the item shop"
+shown_by = ["film:shop_items"]
+[[situation]]
+name = "the arms shop"
+shown_by = ["film:shop_arms"]
+[[situation]]
+name = "selling"
+shown_by = ["film:shop_sell"]
+[[situation]]
+name = "the prize counter"
+shown_by = ["film:prize_counter"]
+[[situation]]
+name = "an inn stay"
+shown_by = ["film:inn_stay"]
+[[situation]]
+name = "the save screen"
+shown_by = ["film:save_grid"]
+[[situation]]
+name = "a failed memory card load"
+shown_by = ["film:card_load_failed"]
+[[situation]]
+name = "the name entry"
+shown_by = ["town01:92@710"]
+
+# Random fights and places on foot.
+[[situation]]
+name = "a fight on the first overworld"
+shown_by = ["film:fight_map01"]
+[[situation]]
+name = "a fight on the second overworld"
+shown_by = ["film:fight_map02"]
+[[situation]]
+name = "a fight on the third overworld"
+shown_by = ["film:fight_map03"]
+[[situation]]
+name = "a fight on a mountain"
+shown_by = ["film:fight_mountain"]
+[[situation]]
+name = "a fight in a cave"
+shown_by = ["film:fight_cave"]
+[[situation]]
+name = "ruins on foot"
+shown_by = ["film:walk_ruins"]
+[[situation]]
+name = "a gate house on foot"
+shown_by = ["film:walk_gate"]
+[[situation]]
+name = "a body on foot"
+shown_by = ["film:walk_flesh"]
+[[situation]]
+name = "a town at night"
+shown_by = ["film:walk_night"]
+[[situation]]
+name = "a town under attack"
+shown_by = ["film:walk_attack"]
+[[situation]]
+name = "ice on foot"
+shown_by = ["film:walk_ice"]
+[[situation]]
+name = "a casino on foot"
+shown_by = ["film:walk_casino"]
+[[situation]]
+name = "a roof on foot"
+shown_by = ["film:walk_roof"]
+
+# Screens and games.
+[[situation]]
+name = "the status screen"
+shown_by = ["film:menu_status"]
+[[situation]]
+name = "the magic screen"
+shown_by = ["film:menu_magic"]
+[[situation]]
+name = "each character's status and Seru screens"
+shown_by = ["film:menu_status_members", "film:menu_magic_members"]
+[[situation]]
+name = "the fishing spot by Vidna"
+shown_by = ["film:fishing"]
+[[situation]]
+name = "the fishing spot by Buma"
+shown_by = ["film:fishing_buma"]
+[[situation]]
+name = "the slot machine"
+shown_by = ["film:slots"]
+[[situation]]
+name = "the dance floor"
+shown_by = ["film:dance"]

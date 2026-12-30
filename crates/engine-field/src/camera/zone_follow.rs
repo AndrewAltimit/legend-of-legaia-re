@@ -242,8 +242,15 @@ impl Camera {
             live_yaw: self.globals.0[1],
             half_eye_y: world.scene_save_allowed(),
         };
+        // A block a record loaded this frame waits for the next one
+        // ([`ZoneFollow::block_at_player_tick`]); a snap is the script's own.
+        let block = zone
+            .block_at_player_tick
+            .take()
+            .filter(|_| !zone.snap_pending)
+            .unwrap_or(zone.config);
         if !hold && !gated {
-            let composed = compose(&zone.config, &inputs);
+            let composed = compose(&block, &inputs);
             if let Some(ly) = composed.live_yaw {
                 self.globals.0[1] = i32::from(ly);
             }
@@ -271,11 +278,8 @@ impl Camera {
         if passes > 0 {
             zone.pass_player = Some([x, z]);
         }
-        let mode5 = zone.config.mode_nibble() == 5;
-        let focus_anchor = [
-            -(zone.config.anchor_x << 7) - 0x40,
-            -(zone.config.anchor_z << 7) - 0x40,
-        ];
+        let mode5 = block.mode_nibble() == 5;
+        let focus_anchor = [-(block.anchor_x << 7) - 0x40, -(block.anchor_z << 7) - 0x40];
         let t = zone.target;
         let g = &mut self.globals.0;
         // The free-roam writeback in [`Camera::tick_globals`] pins the focus
@@ -305,6 +309,7 @@ impl Camera {
             zone.ease_moved = false;
         } else if zone.snap_pending {
             snapped = true;
+            zone.h_before_ease = None;
             zone.ease_moved = false;
             let (p, yw, eye, h) = snap(&t);
             g[0] = p;
@@ -321,7 +326,7 @@ impl Camera {
             zone.snap_pending = false;
             self.present.cut = true;
         } else if (zone.ease_moved || forced) && passes > 0 || !zone.active {
-            let code = zone.config.ease_shift();
+            let code = block.ease_shift();
             // How far a step landed past its target, for the draw
             // ([`present::PresentLag::over`]).
             let mut over = [0.0; AXIS_COUNT];
@@ -331,6 +336,7 @@ impl Camera {
             };
             for _ in 0..passes.max(1) {
                 let from = *g;
+                zone.h_before_ease = Some(from[9]);
                 // The distance preset comes back on the ease's own law
                 // ([`Camera::knob_blend`]).
                 self.knob_blend =
@@ -355,6 +361,7 @@ impl Camera {
             self.present.eased = Some(over);
             zone.ease_moved = false;
         }
+        let staged_focus = [g[6], g[8]];
         // Any shot but a mode-5 fixed one falls into the pin leg `0x801DB820`
         // after the ease (`bne` at `0x801DB734`): the focus goes onto the
         // player on the frames the ease ran, which the walk's vsyncs refine.
@@ -406,12 +413,22 @@ impl Camera {
         }
         let clamped = crate::camera_zone::clamp_focus(
             [g[6], g[8]],
-            zone.config.mode_nibble(),
+            block.mode_nibble(),
             zone.attrs.kind != 0,
             zone.attrs.box_bytes,
             zone.view_window,
             world.scene_save_allowed(),
-            world.script_focus_override(),
+            // The ease's clamp is the player tick's: an override a script
+            // stages or drops behind it counts from the next pass. `uru`'s
+            // room-turn record (flat `60`) ends on the pass that hands the
+            // focus back, and retail holds the old room for that pass's
+            // successor before the shot slides to the new room's edge. A
+            // snap's clamp is the script's own.
+            if snapped {
+                world.script_focus_override()
+            } else {
+                world.script_focus_override_at_player_tick()
+            },
         );
         if snapped {
             zone.arrival_unclamped = arrived;
@@ -419,6 +436,16 @@ impl Camera {
         if !zone.arrival_unclamped {
             g[6] = clamped[0];
             g[8] = clamped[1];
+        }
+        // The pin and the clamp are the player tick's while a script carries
+        // the player; what the script staged after them stands.
+        if carried {
+            if zone.script_focus_written[0] {
+                g[6] = staged_focus[0];
+            }
+            if zone.script_focus_written[1] {
+                g[8] = staged_focus[1];
+            }
         }
         // A seat stands the player on the spot before its footing has
         // conformed, so the seat's own snap can compose at a height the
@@ -469,6 +496,7 @@ impl Camera {
                     g[0] = p;
                     g[1] = yw;
                     g[9] = hh;
+                    zone.h_before_ease = None;
                 }
             }
             if let Some(block) = zone.seat_block.take() {

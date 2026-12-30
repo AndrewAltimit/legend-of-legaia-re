@@ -28,6 +28,7 @@
  *   view()                the PlayView (or null)
  *   loadPack(bytes, from) load + activate a pack; the engine's info JSON
  *   enterMap(map, spawn)  enter a pack map through the page's entry path
+ *   openMap(map, spawn, progress)  the same in slices, as a promise
  *   status(text, bad)     the page's expansion status line
  *   adopted(bytes)        a hot reload took (the page keeps the bytes)
  */
@@ -64,25 +65,29 @@
         r = Object.assign({ reentered: false, map: null }, info || {});
       } else {
         try { r = v.reloadExpansion(bytes); } catch (e) { r = { ok: false, errors: [String(e && e.message ? e.message : e)] }; }
-        /* The edit changed the party (added, changed or dropped
-         * `party.toml`): the party is in the boot files, so the page's full
-         * load takes it - the disc re-installed, the game in progress
-         * ended - instead of a reload in place. */
-        if (!r.ok && (r.party_restore || r.party_needed)) {
-          const info = api.loadPack(bytes, from);
-          r = Object.assign({ reentered: false, map: null }, info || {});
-          r.totalMs = Math.round(performance.now() - t0);
-          return r;
-        }
-        if (r.ok) {
-          if (api.adopted) api.adopted(bytes);
-          api.status(`Reloaded ${from}${r.reentered ? ` on ${r.map}` : ''} (${Math.round(performance.now() - t0)} ms).`);
-        } else {
-          api.status(`${from} was not reloaded: ${(r.errors || []).slice(0, 2).join(' | ')}`, true);
-        }
+        r = reloaded(r, bytes, from, t0);
       }
       r.totalMs = Math.round(performance.now() - t0);
       if (v && typeof v.refreshEditorOverlay === 'function') v.refreshEditorOverlay();
+      return r;
+    }
+
+    /* The engine answered a reload of `bytes` with `r`: what the page does
+     * about it. */
+    function reloaded(r, bytes, from, t0) {
+      /* The edit changed the party (added, changed or dropped
+       * `party.toml`): the party is in the boot files, so the page's full
+       * load takes it - the disc re-installed, the game in progress
+       * ended - instead of a reload in place. */
+      if (!r.ok && (r.party_restore || r.party_needed)) {
+        return Object.assign({ reentered: false, map: null }, api.loadPack(bytes, from) || {});
+      }
+      if (r.ok) {
+        if (api.adopted) api.adopted(bytes);
+        api.status(`Reloaded ${from}${r.reentered ? ` on ${r.map}` : ''} (${Math.round(performance.now() - t0)} ms).`);
+      } else {
+        api.status(`${from} was not reloaded: ${(r.errors || []).slice(0, 2).join(' | ')}`, true);
+      }
       return r;
     }
 
@@ -129,6 +134,12 @@
     };
 
     let editBackdrop = null;
+    /* When the author last dragged or turned the wheel in the picture. */
+    let moved = 0;
+    /* Display frames to leave undrawn (viewReady). */
+    let rest = 0;
+    /* The rebuild under way (`rebuild`), or null. */
+    let building = null;
 
     function viewReady() {
       const v = api.view();
@@ -163,20 +174,33 @@
          * and the display rate. */
         v._xwFrameHooked = true;
         const inner = v._frame;
-        let acc = 0, n = 0, worst = 0, last = performance.now(), rest = 0;
+        let acc = 0, n = 0, worst = 0, last = performance.now(), seat = '';
+        for (const type of ['pointermove', 'pointerdown', 'wheel']) {
+          window.addEventListener(type, (e) => { if (type !== 'pointermove' || e.buttons) moved = performance.now(); }, { capture: true, passive: true });
+        }
         v._frame = function (skipDraw) {
           /* The frame shares the workbench's main thread (a same-origin
            * frame runs on its parent's), so a frame that cost more than a
-           * display frame buys idle frames after it: the editor keeps
-           * answering on a heavy map. The sim clock is wall time
+           * display frame buys idle frames after it while the picture
+           * stands: the editor keeps answering on a heavy map. The sim clock is wall time
            * (`play_drain_sim_steps`), so the world keeps its speed. */
+          if (building && building.held) return undefined;
           if (rest > 0 && !skipDraw) { rest--; return undefined; }
           const t = performance.now();
+          this.renderer.easyView = !!this.editorNoPlayer;
           const out = inner.call(this, skipDraw);
           const d = performance.now() - t;
-          /* At most every other display frame (30 fps on a 60 Hz screen):
+          /* The keys move the camera too, inside the frame. */
+          const c = this.cam;
+          const at = [c.yaw, c.pitch, c.centerX, c.centerY, c.centerZ, c.halfWidth].join();
+          if (at !== seat) { seat = at; moved = t; }
+          /* Every display frame while the camera turns or an object is
+           * dragged, whatever one costs: a frame left out then is what the
+           * author sees. Else at most every other (30 fps on a 60 Hz screen):
            * an editor's preview, not the game. */
-          rest = Math.max(1, Math.min(3, Math.floor(d / 16)));
+          rest = t - moved < 250 ? 0 : Math.max(1, Math.min(3, Math.floor(d / 16)));
+          /* A still picture leaves the thread to the rebuild. */
+          if (building && t - moved >= 250) rest = 8;
           acc += d; n++; if (d > worst) worst = d;
           if (t - last >= 1000) {
             /* A mode the workbench started that the player left (Start):
@@ -213,6 +237,7 @@
     }
 
     function applyCamera(v) {
+      setPreload(!wantOrbit);
       v.debugCamera = wantOrbit;
       /* The orbit camera is the editor's: no lead on the map and no key
        * reaching the pad (play-view-editor-gizmos.js takes the mouse and
@@ -246,6 +271,18 @@
       }
     }
 
+    /* The maps next door are prepared for a walk through an exit, on this
+     * thread, which is the editor's too: only while the author walks. */
+    let preloadOn = null;
+    let preloadRt = null;
+    function setPreload(on) {
+      const rt = api.runtime();
+      if (!rt || typeof rt.expansion_set_preload !== 'function' || (preloadOn === on && preloadRt === rt)) return;
+      rt.expansion_set_preload(on);
+      preloadOn = on;
+      preloadRt = rt;
+    }
+
     function setQuiet() {
       const rt = api.runtime();
       if (rt && typeof rt.expansion_set_quiet_arrivals === 'function') rt.expansion_set_quiet_arrivals(!arrival);
@@ -254,7 +291,13 @@
     function enter(map, spawn) {
       const t0 = performance.now();
       setQuiet();
+      setPreload(!wantOrbit);
       api.enterMap(map, spawn || '');
+      return entered(map, t0);
+    }
+
+    /* Map `map` is in: frame it for the editor. Returns the entry's time. */
+    function entered(map, t0) {
       if (packId(api.runtime()).map !== map) throw new Error(`map ${map} did not enter`);
       const v = viewReady();
       if (v) {
@@ -294,10 +337,15 @@
     function moveInPlace(rt, v, m) {
       if (!rt || !v || !v.staticDraws) return { ok: false, why: 'no map' };
       const picks = [];
+      const own = typeof rt.expansion_move_prop_draw === 'function';
       for (const p of m.props || []) {
-        const hits = v.staticDraws.filter((d) => d.placeIdx !== undefined
+        const at = own && Number.isInteger(p.i) ? rt.expansion_prop_placement(p.i) : -1;
+        const hits = v.staticDraws.filter((d) => d.placeIdx !== undefined && (at < 0 || d.placeIdx === at)
           && Math.abs(d.baseX - p.from[0]) <= 2 && Math.abs(d.baseZ - p.from[1]) <= 2);
-        if (hits.length !== 1 || hits[0].model || hits[0].liveModel) return { ok: false, why: `prop at ${p.from} has ${hits.length} draw(s)` };
+        /* An animated prop's model is the engine's, composed each frame from
+         * the placement moved below; a model the page baked is not. */
+        const baked = hits.length === 1 && (hits[0].liveModel ? at < 0 || !!hits[0].bakedModel : !!hits[0].model);
+        if (hits.length !== 1 || baked) return { ok: false, why: `prop at ${p.from} has ${hits.length} draw(s)` };
         picks.push([hits[0], p]);
       }
       const has = (f) => typeof rt[f] === 'function';
@@ -306,8 +354,12 @@
       const collision = has('expansion_place_prop');
       for (const [d, p] of picks) {
         const dx = p.to[0] - p.from[0], dz = p.to[1] - p.from[1];
+        /* The engine's own draw goes first, from where its definition still
+         * has the prop, and says how far the floor rose under it. */
+        const rise = own && p.tile ? rt.expansion_move_prop_draw(p.i, p.tile[0], p.tile[1], (p.offset && p.offset[0]) || 0, (p.offset && p.offset[2]) || 0, p.yaw || 0) : undefined;
+        const dy = rise == null ? p.dy : rise;
         d.x += dx; d.z += dz; d.baseX += dx; d.baseZ += dz;
-        if (p.dy) { d.y += p.dy; if (d.baseY !== undefined) d.baseY += p.dy; }
+        if (dy) { d.y += dy; if (d.baseY !== undefined) d.baseY += dy; }
         if (p.turn) d.rotY -= p.turn * Math.PI / 180;
         if (collision && p.tile && !rt.expansion_place_prop(p.i, p.tile[0], p.tile[1], (p.offset && p.offset[0]) || 0, (p.offset && p.offset[2]) || 0, p.yaw || 0)) {
           return { ok: false, why: `prop ${p.i} refused`, partial: true };
@@ -327,11 +379,127 @@
       return { ok: true, collision, props: picks.length, npcs: (m.npcs || []).length, spawns: (m.spawns || []).length, lamps: (m.lamps || []).length };
     }
 
+    /* The messages that came while a map was opening, in order. */
+    let waiting = null;
+
+    /* Another map of the pack, in slices: the editor answers while it opens
+     * and says how far it is (`xw-progress`). The frame takes no input
+     * meanwhile - its picture is still the last map's - and what the
+     * workbench sends waits its turn. */
+    async function open(m, t0) {
+      waiting = [];
+      document.documentElement.inert = true;
+      const r = { ok: false, errors: [], reentered: false };
+      try {
+        /* The status line of the last build has to be painted first. */
+        post({ type: 'xw-progress', map: m.map, what: 'pack', done: 0, total: 0 });
+        await new Promise((go) => setTimeout(go, 0));
+        const info = api.loadPack(m.bytes, `${m.id || 'pack'}.lxpack`) || {};
+        r.ok = !!info.ok;
+        r.errors = info.errors || [];
+        if (r.ok) {
+          setQuiet();
+          setPreload(!wantOrbit);
+          await api.openMap(m.map, m.spawn || '', (what, done, total) => post({ type: 'xw-progress', map: m.map, what, done, total }));
+          entered(m.map, t0);
+          r.map = m.map;
+          r.reentered = true;
+        }
+      } catch (e) {
+        r.ok = false;
+        r.errors = [String(e && e.message ? e.message : e)];
+      }
+      document.documentElement.inert = false;
+      loaded(r, t0);
+      takeWaiting();
+    }
+
+    function takeWaiting() {
+      const later = waiting || [];
+      waiting = null;
+      for (const l of later) {
+        /* One of them may open another map, or start a rebuild. */
+        if (waiting) hear(l); else take(l);
+      }
+    }
+
+    /* The next turn of the event loop: input and the display's frames get
+     * theirs in between. */
+    const turns = new MessageChannel();
+    let turnTaken = null;
+    turns.port1.onmessage = () => { const go = turnTaken; turnTaken = null; if (go) go(); };
+    const turn = () => new Promise((go) => { turnTaken = go; turns.port2.postMessage(0); });
+
+    /* The running map built again from the edited pack, in slices
+     * (`PlayView.reloadExpansionSlices`): the old map stays up, and the
+     * camera on it answers, until the new one is ready to take its place. */
+    async function rebuild(m, t0) {
+      const v = api.view(), from = `${m.id || 'pack'}.lxpack`;
+      const own = { held: false, next: null, moves: [] };
+      building = own;
+      const slice = () => (performance.now() - moved < 250 ? 8 : 40);
+      let r;
+      try {
+        const steps = v.reloadExpansionSlices(m.bytes, m.checked, slice);
+        for (;;) {
+          const { value, done } = steps.next();
+          if (done) { r = value; break; }
+          if (value && !own.held) { own.held = true; waiting = []; }
+          await turn();
+        }
+        r = reloaded(r, m.bytes, from, t0);
+      } catch (e) {
+        r = { ok: false, reentered: false, errors: [String(e && e.message ? e.message : e)] };
+        api.status(`${from} was not reloaded: ${r.errors[0]}`, true);
+      }
+      building = null;
+      rest = 0;
+      loaded(r, t0);
+      if (own.next) take(own.next);
+      /* What was moved since stands on the old map only. */
+      for (const mv of own.moves) take(mv);
+      if (own.held) takeWaiting();
+    }
+
+    /* A build went in, or was refused: show it and tell the workbench. */
+    function loaded(r, t0) {
+      const v = viewReady();
+      if (v) {
+        v.refreshEditorOverlay();
+        postCollision(v);
+        if (r.ok && typeof v.editorRebuilt === 'function') v.editorRebuilt();
+        applyCamera(v);
+      }
+      post({
+        type: 'xw-loaded', ok: !!r.ok, busy: !!r.busy, map: r.map || null, reentered: !!r.reentered,
+        errors: r.errors || [], engineMs: r.ms != null ? r.ms : null,
+        ms: Math.round(performance.now() - t0),
+      });
+    }
+
     window.addEventListener('message', (ev) => {
       if (ev.origin !== location.origin || ev.source !== parentWin) return;
-      const m = ev.data || {};
+      hear(ev.data || {});
+    });
+
+    function hear(m) {
+      if (!waiting) { take(m); return; }
+      /* A build holds every edit before it. */
+      if (m.type === 'xw-load' || m.type === 'xw-reload') {
+        waiting = waiting.filter((w) => !/^xw-(load|reload|move)$/.test(w.type));
+      }
+      waiting.push(m);
+    }
+
+    function take(m) {
       const rt = api.runtime();
       const v = api.view();
+      if (building && (m.type === 'xw-load' || m.type === 'xw-reload')) {
+        /* A build holds every edit before it. */
+        building.next = m;
+        building.moves = [];
+        return;
+      }
       if (m.type === 'xw-load' || m.type === 'xw-reload') {
         if (!rt) { post({ type: 'xw-loaded', ok: false, errors: ['the preview has no disc yet'] }); return; }
         const t0 = performance.now();
@@ -346,6 +514,10 @@
         let r;
         /* A first load, or the workbench moved to another map: activate and
          * enter it. Otherwise the same map hot-reloads where the player is. */
+        if (cur.id && v && m.map && cur.map !== m.map && api.openMap && typeof rt.play_load_prepare_map === 'function') {
+          open(m, t0);
+          return;
+        }
         if (m.type === 'xw-load' || !cur.id || !v || (m.map && cur.map !== m.map)) {
           const info = api.loadPack(m.bytes, `${m.id || 'pack'}.lxpack`) || {};
           r = { ok: !!info.ok, errors: info.errors || [], reentered: false };
@@ -359,24 +531,21 @@
           try {
             if (typeof rt.play_cards_json === 'function' && JSON.parse(rt.play_cards_json()).open) rt.play_cards_close();
           } catch (e) { /* no card screen */ }
+          if (typeof rt.stage_expansion_reload === 'function' && typeof v.reloadExpansionSlices === 'function') {
+            rebuild(m, t0);
+            return;
+          }
           r = reload(m.bytes, `${m.id || 'pack'}.lxpack`);
         }
-        const vv = viewReady();
-        if (vv) {
-          vv.refreshEditorOverlay();
-          postCollision(vv);
-          if (r.ok && typeof vv.editorRebuilt === 'function') vv.editorRebuilt();
-          applyCamera(vv);
-        }
-        post({
-          type: 'xw-loaded', ok: !!r.ok, busy: !!r.busy, map: r.map || null, reentered: !!r.reentered,
-          errors: r.errors || [], engineMs: r.ms != null ? r.ms : null,
-          ms: Math.round(performance.now() - t0),
-        });
+        loaded(r, t0);
       } else if (m.type === 'xw-move') {
         /* Object-only edit: move the drawn props and the NPCs where they
          * stand, without rebuilding the map (moveInPlace). */
-        post(Object.assign({ type: 'xw-moved', seq: m.seq }, moveInPlace(rt, v, m)));
+        const out = moveInPlace(rt, v, m);
+        /* A rebuild sent before it is under way: seen now where the old map
+         * can show it, and made again, and answered, on the new one. */
+        if (building) { building.moves.push(m); return; }
+        post(Object.assign({ type: 'xw-moved', seq: m.seq }, out));
       } else if (m.type === 'xw-edit') {
         if (v && typeof v.setEditorEdit === 'function') v.setEditorEdit(m);
         else pendingEdit = Object.assign(pendingEdit || {}, m);
@@ -425,7 +594,7 @@
          * stop the loop there rather than draw into a hidden frame. */
         if (v) { if (m.on) v.start(); else v.stop(); }
       }
-    });
+    }
 
     return {
       reload,

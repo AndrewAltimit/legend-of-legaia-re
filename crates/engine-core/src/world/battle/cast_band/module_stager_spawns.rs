@@ -22,9 +22,9 @@ use legaia_engine_cast::cast_module_ticks::{
     megaton_press_stager_spawns, plasma_strike_stager_spawns, rolling_flare_stager_spawns,
 };
 use legaia_engine_cast::cast_module_ticks::{
-    barra_stager_spawns, gola_gola_stager_spawns, iota_stager_spawns, jedo_stager_spawns,
-    meta_stager_spawns, mule_stager_spawns, mushura_stager_spawns, palma_stager_spawns,
-    terra_stager_spawns,
+    PALMA_SKY_HANDLE, PALMA_STAR_DISC_RECORD, barra_stager_spawns, gola_gola_stager_spawns,
+    iota_stager_spawns, jedo_stager_spawns, meta_stager_spawns, mule_stager_spawns,
+    mushura_stager_spawns, palma_stager_spawns, terra_stager_spawns,
 };
 use legaia_engine_cast::cast_module_ticks::{
     kemaro_stager_spawns, ozma_stager_spawns, ultimate_rave_stager_spawns,
@@ -427,6 +427,15 @@ impl World {
                     .as_ref()
                     .map_or(0, |sc| sc.parts.len());
                 self.casting.seat_stager_spawn(entry, s);
+                // PROT 0928's arm 4 parks the star disc's handle where arm
+                // `0x11`'s exit kills it: its program loops, so an unparked
+                // disc stayed on screen to the end of the battle.
+                if entry == 928 && s.record == PALMA_STAR_DISC_RECORD {
+                    self.casting.park_module_part(
+                        legaia_overlay_images::cast_presentation::HandleSlot::Abs(PALMA_SKY_HANDLE),
+                        s.record,
+                    );
+                }
                 // Retail's walk reaches what a caller with a node behind it
                 // seats (`SummonScene::seat_walk`).
                 if caller.walk_successor

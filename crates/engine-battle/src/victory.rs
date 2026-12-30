@@ -60,6 +60,48 @@ pub fn victory_load_window(seeking: bool) -> (u16, u16) {
     }
 }
 
+/// Sectors of the win-pose archive the end signal's request streams: one
+/// `readef.DAT` slot (`FUN_80055B4C(char * 3 - 1)`, `0x801E678C`).
+const VICTORY_STREAM_SECTORS: u32 = 33;
+
+/// First sector of the `readef.DAT` slot that holds 1-based character
+/// `char_id`'s win poses.
+pub fn victory_stream_lba(char_id: u8) -> u32 {
+    legaia_engine_battle_vm::battle_cd_drive::READEF_LBA
+        + (u32::from(char_id.max(1)) * 3 - 1) * VICTORY_STREAM_SECTORS
+}
+
+/// Where a read of [`victory_stream_lba`]'s slot leaves the head.
+pub fn victory_stream_end_lba(char_id: u8) -> u32 {
+    victory_stream_lba(char_id) + VICTORY_STREAM_SECTORS
+}
+
+/// [`victory_load_window`] on a drive that takes time to seek, with the head
+/// at `head` as the end signal goes up and the pose of 1-based character
+/// `char_id` to stream.
+///
+/// [`VICTORY_STREAM_FRAMES_SEEKING`] was read off fights whose selector had
+/// already sent the head to a voice file. Where it sent it nowhere, the head
+/// still stands behind the `0x51` band's read of the same slot and the
+/// request's read opens on no long seek: `minigame_muscle_dome` and
+/// `overworld_battle_bg_angle_a` start the pose's voice read `26` and `25`
+/// vsyncs past the signal, where a head on a voice file starts it `46` past
+/// (`frame-cost-film.py`, Mednafen). The window moves by the read law's own
+/// difference between the two heads.
+///
+/// PORT: FUN_8004E568 (the `ctx[+0x26B]` wait at `0x8004E5C0..0x8004E638`)
+pub fn victory_load_window_from(head: u32, char_id: u8) -> (u16, u16) {
+    use legaia_engine_battle_vm::battle_cd_drive as cd;
+    let slot = victory_stream_lba(char_id);
+    let read = |from| cd::seeking_read_vsyncs_milli(from, slot, VICTORY_STREAM_SECTORS);
+    let saved = read(cd::XA_FILE_LBA[0]).saturating_sub(read(head));
+    let saved = ((saved + 500) / 1000) as u16;
+    (
+        VICTORY_LOAD_FRAMES_SEEKING.saturating_sub(saved),
+        VICTORY_STREAM_FRAMES_SEEKING.saturating_sub(saved),
+    )
+}
+
 /// Vsyncs from the pass that runs phase 0 (the pose pick) to the results
 /// frame: the two CD waits the pick starts, the hero's `monster.snd` clip
 /// (`0x8004ECE4`, waited out at `0x8004ED4C`) and PROT 0889 (`0x8004ED98`,
@@ -83,6 +125,20 @@ pub const VICTORY_REST_FRAMES: u16 = VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES
 /// vsyncs a pass and the one after at two.
 pub const fn victory_cd_wait_vsyncs(sectors: u16) -> u16 {
     13 + sectors * 2 / 5
+}
+
+/// The load hold's count for a wait of `wait` vsyncs started on a pass of
+/// `step` vsyncs. The sequencer stands behind the pass's work, so it starts a
+/// read and polls it that far into the pass: across 47 end films with a frame
+/// counter the cause word moves one vsync past the pass's start at two vsyncs
+/// a pass and two past it at three, and the wait runs from the one poll to the
+/// other. The count takes the starting pass's step here and gives back the
+/// polling pass's, so only a pass length that changes in between moves the
+/// end: `preemptive_gala_theeder_end` starts its second read at two vsyncs a
+/// pass and opens the results `32` past that pass's start at three, where a
+/// count from start to start waited one more pass.
+pub fn victory_wait_from_pass(wait: u16, step: u8) -> u16 {
+    wait + u16::from(step)
 }
 
 /// Sectors of the load hold's second read, the one phase 2 starts and
@@ -278,6 +334,9 @@ pub struct VictorySequence {
     /// request down on the pass `30` vsyncs past the signal and the pose
     /// stored `33` past it; at two a pass, `28` and `30`.
     pub stream_cleared: bool,
+    /// The step of the pass that raised the signal and with it the stream's
+    /// request ([`Self::land_stream`]).
+    pub signal_step: u8,
     /// Vsyncs from the pass that runs phase 0 to the results frame
     /// ([`victory_rest_window`]); on PCSX-Redux's drive with the clip's
     /// sector count known, to the end of the voice clip's read alone
@@ -323,8 +382,16 @@ impl VictorySequence {
     /// The stream tick's half of a load-hold pass, behind the sequencer's:
     /// drop the request once the archive has landed, `frames_left` being the
     /// hold's count as the pass leaves it.
-    pub fn land_stream(&mut self, frames_left: u16) {
-        if frames_left <= self.stream_landed_at {
+    ///
+    /// `step` is the polling pass's step. The read starts and is polled at
+    /// the pass's own depth ([`victory_wait_from_pass`]), so a hold that opens
+    /// at three vsyncs a pass and drops to two waits one vsync longer: a
+    /// signal raised on a three-vsync pass reads the request still up on the
+    /// two-vsync pass `28` behind it and down on the next.
+    pub fn land_stream(&mut self, frames_left: u16, step: u8) {
+        if frames_left + u16::from(self.signal_step)
+            <= self.stream_landed_at + u16::from(step.max(1))
+        {
             self.stream_cleared = true;
         }
     }
@@ -570,6 +637,19 @@ mod tests {
         }
     }
 
+    /// A head left behind the round's last side-band read saves the request
+    /// its long seek; one on a voice file does not, whichever file it is.
+    #[test]
+    fn the_win_pose_read_is_short_from_the_side_band() {
+        use legaia_engine_battle_vm::battle_cd_drive::XA_FILE_LBA;
+        let (load, stream) = victory_load_window(true);
+        assert_eq!(victory_load_window_from(XA_FILE_LBA[1], 1), (load, stream));
+        assert_eq!(
+            victory_load_window_from(victory_stream_end_lba(1), 1),
+            (load - 18, stream - 18)
+        );
+    }
+
     #[test]
     fn the_side_band_request_covers_the_head_of_the_load_hold_only() {
         let seq = |cause, phase| VictorySequence {
@@ -582,6 +662,7 @@ mod tests {
             window_opened: false,
             stream_landed_at: VICTORY_LOAD_FRAMES - VICTORY_STREAM_FRAMES,
             stream_cleared: false,
+            signal_step: 2,
             rest_after_pick: VICTORY_REST_FRAMES,
             reward_wait: 0,
             teardown_load: None,
@@ -598,13 +679,14 @@ mod tests {
                     frames_left: VICTORY_LOAD_FRAMES,
                 },
             );
+            s.signal_step = step as u8;
             let mut cleared_at = None;
             for k in (step..=VICTORY_LOAD_FRAMES).step_by(usize::from(step)) {
                 assert!(
                     s.side_band_request_up(),
                     "step {step}: down ahead of pass {k}"
                 );
-                s.land_stream(VICTORY_LOAD_FRAMES - k);
+                s.land_stream(VICTORY_LOAD_FRAMES - k, step as u8);
                 if !s.side_band_request_up() {
                     cleared_at = Some(k);
                     break;
@@ -612,6 +694,20 @@ mod tests {
             }
             assert_eq!(cleared_at, Some(landed), "step {step}");
         }
+        // Four passes at three and the rest at two: the pass 28 in polls a
+        // vsync earlier in itself than the signal's pass asked, so the
+        // request stands until the pass 30 in.
+        let mut s = seq(
+            BattleEndCause::MonsterWipe,
+            VictoryPhase::Loading {
+                frames_left: VICTORY_LOAD_FRAMES,
+            },
+        );
+        s.signal_step = 3;
+        s.land_stream(VICTORY_LOAD_FRAMES - 28, 2);
+        assert!(s.side_band_request_up());
+        s.land_stream(VICTORY_LOAD_FRAMES - 30, 2);
+        assert!(!s.side_band_request_up());
         assert!(
             !seq(
                 BattleEndCause::MonsterWipe,

@@ -68,6 +68,9 @@ pub struct BattleSlotHud {
     /// reads ([`BattleHud::sync_record_status_word`]). `None` reads
     /// [`Self::status_word`].
     pub record_status_word: Option<u16>,
+    /// Whether the character record's copy of the HP is above zero
+    /// ([`BattleHud::sync_record_alive`]). `None` reads [`Self::alive`].
+    pub record_alive: Option<bool>,
     /// The readout draws `?` cells in place of the HP / MP figures: retail's
     /// readout spawner `FUN_801D8DE8` registers the four number records with
     /// type `5` instead of `2` for present-party character id `4` (Terra),
@@ -199,17 +202,17 @@ impl BattleSlotHud {
     /// The single status element retail draws for this slot, chosen by the
     /// `FUN_8002C2E4` priority ladder over [`Self::status_display_flags`].
     ///
-    /// Retail's `present` input is the display record's `+0x6CE`, i.e. the
-    /// actor's live HP (`+0x14C`); the engine's `alive` flag is the same
-    /// predicate, so a KO'd slot takes the `Sprite(0x20)` arm whatever else
-    /// is set. When nothing is set the arm is
+    /// Retail's `present` input is the character record's `+0x6CE`, the copy of
+    /// the actor's HP (`+0x14C`) its node tick last took
+    /// ([`Self::record_alive`]), so a KO'd slot takes the `Sprite(0x20)` arm
+    /// whatever else is set. When nothing is set the arm is
     /// [`StatusIcon::BaseWithCount`], whose "count" is [`Self::level`].
     // PORT: FUN_8002C2E4 (the selection; the kernel lives in engine-vm)
     pub fn status_element(&self) -> StatusIcon {
         legaia_engine_battle_vm::status_effects::status_icon(
             self.record_status_word
                 .unwrap_or_else(|| self.status_display_flags()),
-            self.alive,
+            self.record_alive.unwrap_or(self.alive),
         )
     }
 

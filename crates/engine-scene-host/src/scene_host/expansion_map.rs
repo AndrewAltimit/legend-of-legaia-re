@@ -86,6 +86,24 @@ impl SceneHost {
         self.expansion_preload.enabled = on;
     }
 
+    /// [`Self::set_expansion_preload`] while a map is on: turned off, the
+    /// preparations under way stop as well; turned on, the running map's
+    /// neighbours are asked for, as its entry would have. The workbench's 3D
+    /// preview prepares nothing while the map is being edited - the work
+    /// would run on the editor's own thread - and does once the author walks
+    /// the map.
+    pub fn switch_expansion_preload(&mut self, on: bool) {
+        self.set_expansion_preload(on);
+        if !on {
+            self.expansion_preload.cancel_background();
+        } else if let (Some(pack), Some(map)) = (
+            self.world.expansion.pack.clone(),
+            self.active_expansion_map().map(str::to_string),
+        ) {
+            self.expansion_preload.request_neighbours(&pack, &map);
+        }
+    }
+
     /// Move finished background preparations into the cache and, where no
     /// worker thread runs them (the browser build), run one phase of the
     /// next. `true` while stepped work remains. The play page calls it on
@@ -97,6 +115,40 @@ impl SceneHost {
         };
         let index = self.index.clone();
         self.expansion_preload.step(&index, &pack)
+    }
+
+    /// Stage a new version of the active pack for a reload in place: `map_id`
+    /// (the map the player is on) is prepared from it by
+    /// [`crate::expansion_preload::StagedReload::step`] while the running
+    /// version plays on. [`Self::adopt_expansion_reload`] activates it.
+    pub fn stage_expansion_reload(
+        &self,
+        pack: Arc<ExpansionPack>,
+        map_id: Option<&str>,
+    ) -> crate::expansion_preload::StagedReload {
+        self.expansion_preload.stage(pack, map_id)
+    }
+
+    /// Activate a staged version ([`Self::activate_expansion_pack`]), what it
+    /// prepared kept for the entry that follows.
+    pub fn adopt_expansion_reload(
+        &mut self,
+        staged: crate::expansion_preload::StagedReload,
+    ) -> Result<()> {
+        self.activate_expansion_pack(staged.pack().clone())?;
+        self.expansion_preload.adopt(staged);
+        Ok(())
+    }
+
+    /// Run a slice of pack map `map_id`'s preparation ahead of its entry
+    /// ([`crate::expansion_preload::MapPreloader::step_map`]). `true` while
+    /// more is left.
+    pub fn step_expansion_map_preparation(&mut self, map_id: &str) -> bool {
+        let Some(pack) = self.world.expansion.pack.clone() else {
+            return false;
+        };
+        let index = self.index.clone();
+        self.expansion_preload.step_map(&index, &pack, map_id)
     }
 
     /// The id of the pack map the player is in, if any.
@@ -383,9 +435,7 @@ impl SceneHost {
         let entered = self.enter_expansion_map(&map, &spawn);
         self.world.expansion.mode_seat = seat;
         if was == legaia_engine_mode::mode::SceneMode::Expansion {
-            self.world.mode = legaia_engine_mode::mode::SceneMode::Expansion;
-            // The game's HUD has the place-name banner's row.
-            self.world.cutscene.text_balloon = None;
+            self.world.give_screen_to_pack_mode();
         }
         if let Err(e) = entered {
             log::warn!("expansion: mode map '{map}' did not enter: {e:#}");
@@ -431,7 +481,7 @@ impl SceneHost {
         }
         let entered = self.enter_retail_scene(scene);
         self.world.expansion.mode_seat = Some(seat);
-        self.world.mode = legaia_engine_mode::mode::SceneMode::Expansion;
+        self.world.give_screen_to_pack_mode();
         if let Err(e) = entered {
             log::warn!("expansion: mode scene '{scene}' did not enter: {e:#}");
             self.failed_pack_mode_map = Some(scene.to_string());

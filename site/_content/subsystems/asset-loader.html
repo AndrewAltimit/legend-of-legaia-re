@@ -224,6 +224,7 @@
 
   <h3 id="drive-word">Voice lines and departures</h3>
   <p>State 0 of the transition actor waits while the CD drive is busy with a voice clip, and it restarts its 70-frame count on every frame it waits. A door taken while a voice line is being read therefore completes 70 frames after the line ends. The drive-state word and its writers are on <a href="asset-loader-internals.html#drive-word">asset loader internals</a>.</p>
+  <p>The actor&rsquo;s first tick depends on who sent the scene change. It joins the end of the actor list, so a record with other actors behind it sees it run in the same frame. A talk, a touched object, or a record that stands last on the list sees it run one frame later, which makes the departure two or three vsyncs longer.</p>
 
   <details class="disclosure">
     <summary>Scene change in the port</summary>
@@ -343,7 +344,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <p><code>SceneHost::enter_field_scene</code> uses <code>Field</code>, as retail does. <code>BuildOptions::default</code> is <code>Battle</code>, which is also the legacy default of <code>build_targeted</code>. It loads more, so it is the safer default for a caller that does not state a mode.</p>
 
   <h3 id="shared-blocks" data-doc-sub="field-shared-cdname-blocks">Shared blocks</h3>
-  <p><code>FIELD_SHARED_BLOCKS = ["init_data", "player_data"]</code> is the set of CDNAME blocks the retail field engine keeps in VRAM across scene transitions. <code>SceneHost::enter_field_scene</code> passes both to <code>build_targeted</code>, so the player's texture atlas stays in VRAM across scene changes.</p>
+  <p><code>FIELD_SHARED_BLOCKS = ["player_data"]</code> is the set of CDNAME blocks the retail field engine keeps in VRAM across scene transitions. <code>SceneHost::enter_field_scene</code> passes it to <code>build_targeted</code>.</p>
   <p>The field character meshes and textures both come from PROT 0874, the <code>player.lzs</code> container that <code>FUN_8001E890</code> loads by disc index <code>0x36c</code>. It has three sections:</p>
   <table class="data-table compact">
     <thead><tr><th>Section</th><th>Holds</th></tr></thead>
@@ -354,8 +355,8 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     </tbody>
   </table>
   <p>Details: <a href="../formats/character-mesh.html#textures">character mesh</a> (field-form textures) and <a href="../formats/world-map-overlay-draw.html#disc-side-source-of-04">world-map overlay</a> (the disc-side source of <code>[0..4]</code>).</p>
-  <p>The two block names do not match the extraction entries with the same names. PROT 876, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It contains neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
-    <p>The <code>init_data</code> block resolves through its legacy unshifted window to extraction entry 0, which is the retail twin of the development tree's <code>title.pak</code>: two TIMs at <code>(704,0)</code> / <code>(704,256)</code> and a pack of 29 TMDs. The UI tiles loaded at boot are raw TOC entry 0, which is CDNAME's own <code>init_data</code>, and are uploaded separately (<a href="boot-internals.html#system-ui-gap">boot internals</a>).</p>
+  <p>CDNAME's block names do not match the extraction entries with the same names. PROT 876, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It contains neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
+    <p>The <code>init_data</code> block is not in the set. It resolves through its legacy unshifted window to extraction entry 0, which is the retail twin of the development tree's <code>title.pak</code>: two TIMs at <code>(704,0)</code> / <code>(704,256)</code> and a pack of 29 TMDs. The boot reads that entry into memory and never uploads it. The UI tiles loaded at boot are raw TOC entry 0, which is CDNAME's own <code>init_data</code>, and are uploaded separately (<a href="boot-internals.html#system-ui-gap">boot internals</a>).</p>
 
   <details class="disclosure">
     <summary>Entries the sweep skips</summary>
@@ -385,7 +386,6 @@ handler =  table[type_size &gt;&gt; 24]</pre>
 bgm_id &lt;  2000:  test  _DAT_80084540 + 6 + bgm_id,   load  _DAT_8007BC64 + 2</pre>
   <p>There is no music table in <code>SCUS_942.54</code>, the main executable; the order of the <code>music_01</code> bank serves that purpose. The resolver is <code>FUN_800243F0</code>, documented with the <a href="script-vm.html">field VM</a>.</p>
   <p>Global id <code>2000+i</code> is sound-test track <code>i</code> and loads extraction <code>988+i</code>, a flat base.</p>
-  <p>The curated track list uses a piecewise map instead (<code>988+i</code> for <code>i &le; 67</code>, <code>990+i</code> for <code>i &ge; 68</code>, with a gap at 1056/1057). From track 68 it disagrees with what the resolver loads.</p>
   <p>Resolver: <code>engine-system::music_labels</code>; the full cue list is on <a href="../reference/music-tracks.html">music tracks</a>.</p>
 </section>
 

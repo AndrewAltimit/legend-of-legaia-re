@@ -396,6 +396,12 @@
         const objMorph = rt.field_object_morph_draws();
         if (objMorph.length) this._applyObjectMorphs(rt, objMorph);
       }
+      /* A placed object the op-`43 07` deformation is breaking up (Rugi's
+       * warp pads) draws its shards instead of its mesh. */
+      if (typeof rt.field_object_shatter_draws === 'function') {
+        const shards = rt.field_object_shatter_draws();
+        if (shards.length || this._objShards) this._applyObjectShards(rt, shards);
+      }
       const pt = rt.player_transform();
       let draws;
       /* In VR first-person there is no third-person lens: the eye IS the
@@ -1429,6 +1435,36 @@
         d.ownMorphId = id;
         d.meshId = id;
       }
+    }
+
+    /* Swap each named placement draw onto its de-indexed shard mesh
+     * (`field_object_shatter`), and hand the draws that are whole again back
+     * to theirs. Drawn both sides: the shatter renderer issues no NCLIP. */
+    _applyObjectShards(rt, idxs) {
+      const OBJ_SHARD_MESH_BASE = 1700000;
+      const live = this._objShards || (this._objShards = new Map());
+      for (const d of this.staticDraws) {
+        if (d.placeIdx === undefined) continue;
+        const held = d.shardOf;
+        const sp = idxs.includes(d.placeIdx) ? rt.field_object_shatter(d.placeIdx) : [];
+        if (!sp.length) {
+          if (held) { d.meshId = held.meshId; d.nclip = held.nclip; d.shardOf = undefined; }
+          continue;
+        }
+        let rec = live.get(d.placeIdx);
+        if (!rec || rec.out.length !== sp.length) {
+          /* `field_object_shatter` left the draw's mesh selected. */
+          rec = window.LegaiaFieldActors.shardMesh(this.renderer,
+            OBJ_SHARD_MESH_BASE + d.placeIdx, rt.field_mesh_indices(), rt.field_mesh_uvs(),
+            rt.field_mesh_shard_cba_tsb(d.placeIdx), rt.field_mesh_flat_rgba(), []);
+          live.set(d.placeIdx, rec);
+        }
+        this.renderer.updateSceneMeshPositions(rec.meshId, sp);
+        if (!held) d.shardOf = { meshId: d.meshId, nclip: d.nclip };
+        d.meshId = rec.meshId;
+        d.nclip = 0;
+      }
+      if (!idxs.length) this._objShards = null;
     }
 
     _morphBuild(rt, slot, reach) {

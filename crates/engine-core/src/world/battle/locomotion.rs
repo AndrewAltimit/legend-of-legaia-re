@@ -498,8 +498,27 @@ impl World {
             state,
             ActionState::AttackWindup | ActionState::AttackAdvance | ActionState::AttackShortStep
         );
-        if active < self.actors.len() {
-            self.drive_in_range_backoff(active, dt);
+        // The back-off asks `ctx[+0x13]`, which names the last seat to act
+        // until the seed state has run: a picked attacker already in reach
+        // stands still over the pre-action wait.
+        let unseeded = self.battle.round_flow.phase
+            == legaia_engine_battle_loop::round_flow::RoundPhase::Execute
+            && matches!(
+                state,
+                ActionState::Begin
+                    | ActionState::PreActionWait
+                    | ActionState::QueuedFromMenu
+                    | ActionState::ActionSeed
+            );
+        // A fight picked up from a capture inside those states has retail's
+        // own word in `active_actor`.
+        if !unseeded || self.battle.seeded_seat.is_none() {
+            self.battle.seeded_seat = Some(self.battle_ctx.active_actor);
+        }
+        if let Some(seat) = self.battle.seeded_seat.map(usize::from)
+            && seat < self.actors.len()
+        {
+            self.drive_in_range_backoff(seat, dt);
         }
         if approaching && active < self.actors.len() {
             self.drive_attack_approach(active, dt);
@@ -1431,6 +1450,49 @@ impl World {
             .is_some_and(|a| a.active && (a.battle.render_color != 0 || a.battle.render_flag == 0))
     }
 
+    /// `FUN_801DCEAC` over the live battle pool: the negated centroid and the
+    /// extent of target `code`. It walks retail numbering (party `0..3`,
+    /// monsters `3..7`); the engine seats monsters straight after the party.
+    ///
+    /// A party seat counts by its roster id `DAT_8007BD10[seat]`
+    /// (`0x801DCF34`), a monster seat by its colour word `+0x04`
+    /// (`0x801DCF54`), not by its HP: a monster faded out after its death
+    /// drops out of the group, one the running cast just felled stays in it
+    /// until it fades. `row_shown` counts every living monster whatever its
+    /// word, for a module that shows the row in the pass it measures it.
+    ///
+    /// REF: FUN_801DCEAC
+    pub(crate) fn battle_group_aim(
+        &self,
+        code: u8,
+        row_shown: bool,
+    ) -> Option<legaia_engine_battle_vm::battle_target_group::GroupAim> {
+        use legaia_engine_battle_vm::battle_target_group::{GroupSlot, target_group_aim};
+        let seats = self.battle_seat_map();
+        let mut slots = [GroupSlot {
+            live: false,
+            x: 0,
+            z: 0,
+        }; 8];
+        for (retail, out) in slots.iter_mut().enumerate() {
+            let Some(engine) = seats.engine(retail as u8) else {
+                continue;
+            };
+            let Some(t) = self.actors.get(usize::from(engine)) else {
+                continue;
+            };
+            let live = seats.is_party(engine)
+                || self.battle_body_drawn(usize::from(engine))
+                || (row_shown && t.battle_monster_id.is_some() && t.battle.hp != 0);
+            *out = GroupSlot {
+                live,
+                x: t.move_state.world_x,
+                z: t.move_state.world_z,
+            };
+        }
+        target_group_aim(code, &slots)
+    }
+
     /// PORT-adjacent driver for `FUN_80051078` / `FUN_80050BB8` (the kernels
     /// live in `legaia_engine_battle_vm::battle_separation`): one all-pairs
     /// separation pass, on the line after the action SM step - retail's exact
@@ -1925,6 +1987,40 @@ mod tests {
             tz_other - 100,
             "a non-Attack category stands still"
         );
+    }
+
+    /// The seat the back-off asks for is `ctx[+0x13]`, which the seed state
+    /// `0x0C` stores: a picked attacker inside its reach stands still over
+    /// the pre-action wait and steps back from the pass behind the seed.
+    #[test]
+    fn a_picked_attacker_stands_still_until_its_seed_runs() {
+        let mut w = battle_world();
+        w.actors[0].battle.active_target = 1;
+        w.actors[0].battle.action_category = 3;
+        w.actors[1].battle.active_target = 0;
+        w.actors[1].battle.action_category = 0;
+        w.actors[1].battle.liveness = 1;
+        w.battle.round_flow.phase = legaia_engine_battle_loop::round_flow::RoundPhase::Execute;
+        w.battle_ctx.active_actor = 1;
+        w.battle_ctx.action_state = ActionState::DoneCleanup.as_byte();
+        w.tick_battle_locomotion();
+        let tz = w.actors[1].move_state.world_z;
+        w.actors[0].move_state.world_x = w.actors[1].move_state.world_x;
+        w.actors[0].move_state.world_z = tz - 100;
+        w.actors[0].battle.facing_angle = 0;
+        w.battle_ctx.active_actor = 0;
+        for state in [
+            ActionState::Begin,
+            ActionState::PreActionWait,
+            ActionState::ActionSeed,
+        ] {
+            w.battle_ctx.action_state = state.as_byte();
+            w.tick_battle_locomotion_dt(2);
+            assert_eq!(w.actors[0].move_state.world_z, tz - 100, "{state:?}");
+        }
+        w.battle_ctx.action_state = ActionState::AttackFace.as_byte();
+        w.tick_battle_locomotion_dt(2);
+        assert!(w.actors[0].move_state.world_z < tz - 100);
     }
 
     /// `FUN_8004AD80`'s strike-loop tail: a commit by the acting actor in

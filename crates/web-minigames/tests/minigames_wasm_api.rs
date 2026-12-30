@@ -61,7 +61,7 @@ fn dance_jukebox_and_seamless_loop_render_from_a_real_disc() {
         return;
     };
     // The jukebox always carries the two tracks the dance overlay actually
-    // loads, at extraction 1048/1054. The bank map is piecewise, so those are
+    // loads, at extraction 1048/1054, which are
     // sound-test slots 60/66 (`988 + slot`) = global BGM 2060/2066 - both
     // "Sol disco final". The ids asserted here were 2058/2064 while the flat
     // `990 + slot` base was assumed, which resolved to extraction 1046/1052

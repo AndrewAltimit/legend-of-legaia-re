@@ -187,10 +187,13 @@ the party HUD, as the capture's frame shows it, sorted in one ordering-table
 list with the fog sheets and move strips (the page's single screen-prim pass;
 the native window's `under_overlay` list). Tested against retail and the engine by `crates/parity/tests/attached_light_retail_capture_disc.rs` and
 `crates/parity/tests/attached_light_cave01_retail_capture_disc.rs`.
-`jiji`'s one attached-light site (`P1[0]` `+0x73`, a white
-`B4 F8 11 FF FF FF ...`) is unpinned: it did not spawn on two retail entries
-from `map02` (story flag `0x2AD` set as the card left it, then cleared by a
-poke), and no `FUN_801E4470` actor sat in the lists.
+
+`jiji` has one such site, a white light on the player (`P1[0]` `+0x73`,
+`B4 F8 11 FF FF FF A0 0F E4 0C B1 FF 00 00`). The script takes the arm that spawns it while
+story flag `0x2AD` is clear (the test at `+0x56`), beside track `2005`; with the flag set it
+skips the light and plays `2002`. `jiji_field_door_hop` holds the actor with extents
+`(4000, 3300)`, and its rim, `172` by `142` px, is `H * ext / vz` on each axis, so the second
+extent sets the height. The engine's spawn matches every field.
 
 ### 0x35 BGM
 
@@ -285,6 +288,12 @@ track holds the slot until this op releases it. That is the whole design:
 the cutscene decides the exact beat the outgoing score dies on. The full
 protocol, the flag word's bit map, and the `FUN_800266E0`-vs-`FUN_80026520`
 split live in [`audio/bgm-swap.md`](../audio/bgm-swap.md#the-track-swap-handshake-fun_800243f0--op-0x35-sub-op-0xa).
+
+The wait has no other way out. When the track sub-op 9 names is already the loaded
+one, the poller starts no swap, bit 3 never rises and the record stays on its `0xA`.
+`doman` `P2[7]` does this if its lift is ridden with track `2022` loaded. The story
+cannot reach that state, because `P2[1]` selects `2017` first. The port lets such a
+`0xA` through.
 
 The `_DAT_8007B868` early-return mirrors the callees: the entire actor-sound
 family no-ops behind the same gate, and no static writer ever sets that word

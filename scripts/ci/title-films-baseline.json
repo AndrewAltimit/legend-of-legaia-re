@@ -2,8 +2,8 @@
  "films": {
   "att_hold": {
    "engine_alone": 0,
-   "exact": 0.9827,
-   "identical": 1671,
+   "exact": 1.0,
+   "identical": 1703,
    "passes": 1703,
    "recording": "23c551257071bb5c",
    "retail_alone": 0,
@@ -15,8 +15,8 @@
   },
   "att_loop": {
    "engine_alone": 0,
-   "exact": 0.9885,
-   "identical": 2525,
+   "exact": 1.0,
+   "identical": 2557,
    "passes": 2557,
    "recording": "b616a476beae72a1",
    "retail_alone": 0,

@@ -224,7 +224,6 @@ pub(crate) fn cmd_clut_trace(
 /// VRAM, not a per-scene town/field block.
 fn known_scene_block_for(scene_name: &str) -> Option<&'static str> {
     match scene_name {
-        "init_data" => Some("init_data"),
         "player_data" => Some("player_data"),
         "battle_data" => Some("battle_data"),
         "befect_data" => Some("befect_data"),

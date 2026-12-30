@@ -893,7 +893,10 @@ The permit `0x801F3EA4` is a handshake with the sequencer: `FUN_801CEFD4`
 stores it raised at `0x801CF160` and polls it back to zero at `0x801CF184`, and
 the boot loop `FUN_801CE9C0` raises it at `0x801CEC28` while `0x801F3EB0` bit 1
 is set, so the upload happens on a frame one of them grants. Nothing in PROT
-0895 or `SCUS_942.54` reads `0x801F3EBC` back (`lui` / `addiu` pair scan).
+0895 or `SCUS_942.54` reads `0x801F3EBC` back (`lui` / `addiu` pair scan), so
+extraction entry 0's two TIMs (images `(704, 0)` and `(704, 256)`, CLUTs on rows
+484 and 485) are never uploaded: no save state of the library, on PCSX-Redux or
+mednafen, holds one distinctive row of either page.
 
 Raw entry 1 has its own loader. The GAME OVER overlay's init (PROT 0902, slot-A
 base `0x801CE818`, file `+0x2C`) allocates `0x32000` bytes and, behind the same
@@ -1146,7 +1149,10 @@ already up (`for_front_end_returned`).
 - In the countdown's last 16 frames the arm skips the pad, and the tail shades the
   card by the count (`backdrop_shade`) while `_DAT_8007B910` takes `16 * count` as
   the audio level (`0x801DDCA8`), so card and theme fade out together.
-  `TitleSession::card_shade` and `music_level`.
+  `TitleSession::card_shade` and `music_level`. The arm that starts the movie clears
+  both frame buffers (`0x801DDD3C..0x801DDD60`) before the pictures of the last counts
+  are shown, so the last shade on the display is count `2`'s
+  (`ATTRACT_CLEARED_BELOW`).
 - The attract hand-off is opt-in per host (`TitleSession::attract_enabled`). The
   native window plays `fmv_id 0` through its MDEC path and the browser play page
   through its movie lane; a page without that lane finishes it at once.
@@ -1361,7 +1367,9 @@ Two functions carry the screen:
   and the box frames (`FUN_8002C69C`).
 - **`FUN_801F03F0`** (state machine) - substate at `struct+0x54`, dispatched
   through a 5-entry jump table at `0x801CF71C`:
-  - `0x801F0444` **init** - sets the active flag and advances to interactive.
+  - `0x801F0444` **init** - sets the active flag, saves the frame-step floor
+    (`0x801F0468`) and advances to interactive. The first interactive pass stores
+    `1` in the floor (`0x801F0488`), so frames under the screen run at their own price.
   - `0x801F0480` **interactive** - the arms are exclusive, in this order:
     the cancel mask (`0x800846D4`, read as `lw v0,0x594(s2)` at `0x801F055C`
     off the `0x80084140` window: Circle | L2 as the new-game init seeds it;
@@ -1436,10 +1444,13 @@ holds it and the renderer to retail call by call), driven on the world by
   Done after commit), and the timeline resumes with the walk-out once a name
   commits. Disc-gated `town01_opening_name_entry_wiring.rs` +
   `opening_full_chain_e2e.rs`.
-- **The prompt frame keeps the camera running**, matching retail:
-  `World::step_name_entry_frame` and `BootSession::step_name_entry_frame`
-  (which both play hosts reach through the shared tick claim) pass the frame
-  and run the camera half.
+- **The field runs around the prompt**, as in retail: the player's idle plays
+  and the camera glides beside the letter window, and the villagers behind the
+  black backdrop go on with their walks.
+  The shared tick claim gives the pad edge to the prompt
+  (`BootSession::step_name_entry_frame`), and the field's own tick follows with
+  the pad at rest (`World::rest_field_pad`), so a held direction moves the
+  prompt's cursor and not the player.
 - **Both hosts reach it.** The browser play page runs the same state machine
   and the same shared [`legaia_engine_ui`](../../crates/engine-ui/README.md)
   builders (`name_entry_draws_for` + `name_entry_chrome_sprite_draws_for`)

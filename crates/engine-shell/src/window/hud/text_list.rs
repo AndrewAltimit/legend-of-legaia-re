@@ -138,19 +138,21 @@ impl PlayWindowApp {
         }
         // The first steps of play: which keys walk, talk and open the menu,
         // the play page's walking line from the same rule
-        // (`legaia_engine_session::key_hint`). Its budget counts only the
-        // frames that walk, so the opening and the first cutscene keep it.
+        // (`legaia_engine_session::key_hint`): once behind a New Game, at the
+        // first free step, and once behind a loaded save.
         let walk_line;
         let walking = timed
             && self.startup_hint.armed()
             && !self.hotkey_help
             && !self.multiplayer_screen_up()
+            // The title keeps the world the player left behind it.
+            && !self.boot_ui.is_active()
             && rows.is_empty()
             && legaia_engine_session::key_hint::key_hint(&self.session.host.world)
                 == legaia_engine_session::key_hint::KeyHint::Walk;
         let mut clock = self.walk_hint.get();
         let now_ms = crate::window::app_state::hint_clock_ms();
-        if clock.shows(now_ms, walking) {
+        if clock.shows(now_ms, self.session.host.world.games_begun, walking) {
             let key = |b| {
                 self.mapping
                     .prompt_label(b, self.last_pad)
@@ -174,7 +176,11 @@ impl PlayWindowApp {
         // the press would work, as the play page's status line does. Timed
         // chrome: a capture shows it only under `--screenshot-chrome`.
         let skip_line;
-        if timed && !self.hotkey_help && self.session.host.world.prologue_skip_ready() {
+        if timed
+            && !self.hotkey_help
+            && !self.boot_ui.is_active()
+            && self.session.host.world.prologue_skip_ready()
+        {
             let select = self
                 .mapping
                 .prompt_label("Select", self.last_pad)
@@ -447,7 +453,11 @@ impl PlayWindowApp {
             && self.boot_ui.logos_session().is_none()
             && !self.pause_menu_foot_taken()
             && self.startup_hint.live()
-            && (self.boot_ui.title_session().is_none() || !other_rows)
+            // The title's copyright lines and the pause menu's clock stand
+            // where a second row would.
+            && !(other_rows
+                && (self.boot_ui.title_session().is_some()
+                    || matches!(self.boot_ui, BootUiState::FieldMenu { .. })))
             && (self.boot_ui.title_session().is_some()
                 || self.startup_hint.visible(std::time::Instant::now()))
             // Last, so its clock runs on behind the rules.

@@ -349,12 +349,41 @@ impl World {
         // `man_load_actor_reset`). Its body is the dispatcher `FUN_801F159C`
         // in `crate::field_submode_screen`, which retires the actor itself
         // when a screen hands back - hence before the retire sweep below.
+        //
+        // The driver returns before its handler unless the pager's state word
+        // reads free (`1`, `4` or `7`, `0x801F15AC..0x801F15C8`), so a screen
+        // armed behind a page's press opens once the box has folded shut
+        // (state `0xA`). `doman`'s password panel starts its slide ten vsyncs
+        // after the record reaches its `49 02` on the retail film.
         self.field_vm.submode_screen.retired_this_pass = false;
-        self.tick_submode_screen(frame_delta);
+        if self.dialog.pager_rest.box_ramp().is_none() {
+            self.tick_submode_screen(frame_delta);
+        }
         // The scripted-scene programs the MAN loader resumed
-        // (`FUN_801D4A60`); a closer retires itself, so before the sweep.
-        self.tick_scene_programs(frame_delta);
+        // (`FUN_801D4A60`); a closer retires itself, so before the sweep. A
+        // field pass steps them behind its scripts
+        // ([`Self::step_owed_program_pass`]).
+        if !self.cutscene.program_pass_owed {
+            self.tick_scene_programs(frame_delta);
+        }
         self.retire_yielded_actors()
+    }
+
+    /// The scripted-scene programs' step of a field pass, behind the ambient
+    /// emitter's.
+    ///
+    /// `FUN_801D5A24` links a program at the tail of list `0`, so its part
+    /// stages draw their `rand()` behind the emitter `FUN_801D6058`: a retail
+    /// film of the Door of Wind over `map03` that logs every caller reads the
+    /// emitter's draws first on every pass of the opener. Stepped ahead of
+    /// it, the opener's stars and the fog's sheets took each other's words.
+    ///
+    // REF: FUN_801D5A24, FUN_801D4A60, FUN_8002519C
+    pub(crate) fn step_owed_program_pass(&mut self) {
+        if std::mem::take(&mut self.cutscene.program_pass_owed) {
+            self.tick_scene_programs(self.clock.frame_step.max(1));
+            self.retire_yielded_actors();
+        }
     }
 
     /// Deactivate every active actor carrying the kill bit `+0x10 & 8`.
@@ -863,7 +892,8 @@ impl World {
     /// it spawned.
     ///
     /// The spawned actor is stepped by [`Self::tick_scene_programs`] from
-    /// the handler pass.
+    /// the handler pass, or behind the scripts of a field pass
+    /// ([`Self::step_owed_program_pass`]).
     ///
     /// Carries the same deliberate divergence as the scene-actor spawn above:
     /// a previous load's program actor is retired first, standing in for the

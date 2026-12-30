@@ -111,6 +111,12 @@ pub struct RetailObs {
     /// The position pair the HUD's countdown compares the player's against
     /// (`_DAT_801F3488` / `_DAT_801F348A`), beside [`Self::hud_countdown`].
     pub hud_cached: Option<(i16, i16)>,
+    /// The HUD's short-idle marker `_DAT_8007B5F4`, beside
+    /// [`Self::hud_countdown`].
+    pub hud_short_idle: Option<bool>,
+    /// The player's engaged bit (`+0x10 & 0x80000`), which holds the HUD's
+    /// countdown at its rearm.
+    pub player_engaged: bool,
     /// The field camera parameter block (`0x8007B607..0x8007B627`) on a
     /// walkable state: the camera-region record a script or a walk-on
     /// loader last installed. The seat composes its arrival snap from it
@@ -209,7 +215,9 @@ pub struct RetailObs {
     /// The credits latch (`_DAT_8007B9B8`): the ending theme is up and the
     /// chain's loads poll no track.
     pub credits_latch: bool,
-    /// The field-BGM source `0x8007052C` is open (`_DAT_80070534`).
+    /// The field-BGM source `0x8007052C` is open (`_DAT_80070534`, a
+    /// halfword: `lh` at `0x801D6A9C`; the next one is the sequence number,
+    /// which outlives the close).
     pub field_bgm_open: bool,
     /// The field VM's script-counter slot table (`0x801C6460`, signed
     /// halfwords). It sits outside the save window, so the card-load seed
@@ -358,8 +366,11 @@ pub struct RetailObs {
     /// Vsyncs left on a field CD-XA one-shot's read at the save: `0` with the
     /// drive word `0x8007BC20` clear, else the sectors from the head the
     /// stop watch last polled (`gp+0x970`, stored at `0x8003D9DC`) to the
-    /// clip's end (`gp+0x974`) at the drive's double speed, plus the vsync
-    /// the stop `FUN_8003EE00` takes to clear the word. `None` for a seek's
+    /// clip's end (`gp+0x974`) at the drive's double speed, what the polls
+    /// put the head behind that clock over them
+    /// ([`legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs`]'s
+    /// share a vsync), and the vsync the stop `FUN_8003EE00` takes to clear
+    /// the word. `None` for a seek's
     /// `1` ([`Self::xa_seek_parked`]).
     pub xa_drive_left: Option<u16>,
     /// The drive word reads `1`: a seek-ahead parked the head and no clip
@@ -704,6 +715,9 @@ pub struct ActorFacing {
     /// The stream's first heading op, for the `LEGAIA_RC_FACING_DUMP`
     /// diagnostic (a wander `0x18` is `rand()` history, a ramp `0x04` time).
     pub ambient_op: Option<u8>,
+    /// The flat index a script keeps the actor turned to
+    /// (`npc_census::retail_watch`), [`u16::MAX`] for none.
+    pub watch: u16,
 }
 
 /// The Field HP Display option (`_DAT_800845C4`), which picks the readout's
@@ -808,6 +822,12 @@ impl RetailObs {
             hud_countdown_shown: None,
             hud_cached: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| (rd16(ram, HUD_COUNTDOWN - 4), rd16(ram, HUD_COUNTDOWN - 2))),
+            hud_short_idle: matches!(class, StateClass::Field | StateClass::WorldMap)
+                .then(|| rd32(ram, 0x8007_B5F4) == 1),
+            player_engaged: matches!(class, StateClass::Field | StateClass::WorldMap) && {
+                let p = game_anchors::u32_at(ram, game_anchors::PLAYER_PTR_VA);
+                p != 0 && game_anchors::u32_at(ram, p + 0x10) & 0x0008_0000 != 0
+            },
             camera_block: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| camera_block_bytes(ram))
                 .flatten()
@@ -906,7 +926,10 @@ impl RetailObs {
                 2 => {
                     let cur = game_anchors::u32_at(ram, 0x8007_BC88) as i32;
                     let end = game_anchors::u32_at(ram, 0x8007_BC8C) as i32;
-                    Some((((end - cur).max(0) * 2 / 5) + 1).min(0x7FFF) as u16)
+                    let span = ((end - cur).max(0) * 2 / 5).min(0x7000) as u16;
+                    // The part of the read's tail that grows with it.
+                    use legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs as tail;
+                    Some(span + (tail(span) - tail(0)) + 1)
                 }
                 _ => None,
             },
@@ -1219,7 +1242,7 @@ impl RetailObs {
                 .map(|n| n.1)
                 .collect(),
             credits_latch: ram.get(0x7_B9B8..0x7_B9BC).is_some_and(|w| w != [0; 4]),
-            field_bgm_open: ram.get(0x7_0534..0x7_0538).is_some_and(|w| w != [0; 4]),
+            field_bgm_open: ram.get(0x7_0534..0x7_0536).is_some_and(|w| w != [0; 2]),
             object_exempt: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_object_exempt_bits(ram)
             } else {
@@ -1391,8 +1414,8 @@ pub(super) const SLOT_TABLE_VA: u32 = 0x801C_6460;
 /// Spawn the positional sound emitters retail holds that the seed's history
 /// never spawned ([`legaia_engine_core::world::World::seat_missing_emitters`]):
 /// a scene beat before the save installed them, which a card load does not
-/// replay. Run for an audio seed only - an emitter draws nothing. Returns the
-/// records seated, for
+/// replay. Run for an audio seed, which hears the emitter, and for a film,
+/// whose stagers' pool guard counts its slot. Returns the records seated, for
 /// [`legaia_engine_core::world::World::retire_seated_emitter_duplicates`].
 pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) -> Vec<usize> {
     session.host.world.seat_missing_emitters(&retail.emitters)
@@ -1570,6 +1593,8 @@ pub fn seat_battle_prestage(session: &mut NativeSession, retail: &RetailObs) {
         .host
         .world
         .seat_battle_prestage(stage, loader, settle, member, section, read_left);
+    let sectors = retail.cd_read_sectors.min(0xFFFF) as u16;
+    session.host.world.seat_battle_prestage_sectors(sectors);
 }
 
 pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
@@ -1677,7 +1702,7 @@ impl RetailObs {
         // contest hands back to.
         if let Some(v) = vram
             && (self.class == StateClass::Battle
-                || self.minigame.is_some_and(|m| m.dome_end.is_some()))
+                || self.minigame.as_ref().is_some_and(|m| m.dome_end.is_some()))
         {
             self.return_part_vm = retail_stashed_part_vm(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);

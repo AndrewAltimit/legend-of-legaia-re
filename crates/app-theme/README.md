@@ -37,8 +37,9 @@ from a short list of flat shapes and writes the SVG, the 256 px PNG, the
 | `portable` | `root`, `dir`, `trouble`: portable mode. A `portable.txt` in the program folder sends everything the programs write to `portable-data/` beside it; the engine's launcher, Explorer and the updater ask it before any per-user folder. `stored_path` / `loaded_path` keep paths inside the folder relative, so it can move. |
 | `startup_guard` | `guarded`: runs a program's event-loop creation with a restart armed. On an X11 display winit's `EventLoop::new` can die of `SIGSEGV` in libXi's first use; inside the guard the fault re-executes the program (same pid, arguments and streams), at most five times. The launcher, the play window, Explorer and every asset-viewer window create their event loops under it. |
 | `disc_text` | `incomplete_image` / `is_short_read`: the wording for a disc image cut short (an interrupted copy or download), which opens fine and fails only on a read past its end; the launcher and Explorer both report it through this. |
+| `io_text` | `plain` / `advice` / `explain`: a message that quotes a system error ("No space left on device (os error 28)") in a player's words, with what to do. The launcher's help box and Explorer's error banner pass every message through it. |
 
-`win_icon`, `release_layout`, `portable`, `drop_backend`, `settings_file`, `folder_list` and
+`win_icon`, `release_layout`, `portable`, `drop_backend`, `settings_file`, `folder_list`, `io_text` and
 `startup_guard` need `std` (processes, paths, files, the environment); the palette does
 not. Only `startup_guard` adds a dependency: `libc`, for `sigaction` and `execve`.
 

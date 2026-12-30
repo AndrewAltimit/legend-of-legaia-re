@@ -99,7 +99,7 @@ fn the_map_display_draws_a_spinning_pointer_on_the_player() {
         // All untextured: the field part pass must draw the colour half.
         assert!(colour_ix > 0, "{scene}: the pointer has untextured prims");
         assert_eq!(textured_ix, 0, "{scene}: and no textured ones");
-        meshes.push(mesh);
+        meshes.push(mesh.to_vec());
 
         // The walk frame draws no pointer.
         assert!(

@@ -381,7 +381,8 @@ fn the_finisher_lands_what_the_port_lands() {
 /// The finisher's readout arm: under target byte `9` each seat on the cast's
 /// list adds the landed value to its own running word, and the flag that puts
 /// the rows up is raised by a party caster or the summon body only; under a
-/// lone target the shared total takes it. The port's side is
+/// lone target the shared total takes it. The rows themselves come up on the
+/// pass behind the flag. The port's side is
 /// [`BattleHud`](legaia_engine_battle::battle_hud_state::BattleHud)'s value
 /// window and combo cluster, fed the popup of each hit.
 #[test]
@@ -435,6 +436,7 @@ fn the_finisher_counts_what_the_hud_counts() {
         let mut hud = BattleHud::new();
         hud.arm_combo((!multi).then_some(ComboStyle::Damage), attacker);
         hud.arm_multi_readout(attacker, multi.then(|| list[..living].to_vec()));
+        let (mut frame, mut opened) = (0, false);
         for hit in 0..1 + rng.below(6) {
             let defender = if multi {
                 seats[rng.below(4) as usize]
@@ -480,7 +482,16 @@ fn the_finisher_counts_what_the_hud_counts() {
                 assert_eq!(window.values(), want, "{ctx}");
                 let on = list[..living].contains(&defender);
                 assert_eq!(raised, on, "{ctx}");
-                assert!(window.open || !raised, "{ctx}");
+                // The controller answers the flag on the pass behind the hit
+                // (`0x801E80B4..0x801E818C`): the first listed hit leaves the
+                // window shut, and the next frame opens it.
+                assert!(opened || !window.open, "{ctx}");
+                hud.release_cast_open(frame);
+                hud.release_cast_open(frame + 1);
+                frame += 2;
+                opened |= raised;
+                let window = hud.multi_readout.as_ref().expect("armed");
+                assert_eq!(window.open, opened, "{ctx}");
                 if on {
                     listed += 1;
                 } else {

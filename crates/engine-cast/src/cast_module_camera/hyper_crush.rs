@@ -71,7 +71,7 @@ fn ring(c: ModuleSeat, w: i32) -> CastRibbonRing {
         ];
     }
     CastRibbonRing {
-        points,
+        points: super::capture::ribbon_points(&points),
         trail_id: RING_TRAIL,
         count: 16,
     }

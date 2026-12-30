@@ -68,6 +68,9 @@ import tomllib
 from collections import defaultdict
 from pathlib import Path
 
+import film_situations
+import film_variety
+
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "retail-compare-baseline.json"
 SCENES = REPO / "data" / "gamedata" / "scenes.toml"
@@ -75,7 +78,7 @@ FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
 # The sets whose films play a battle action start to end (`gate` repeats lines
 # of the others; `field-*` hold no battle action).
 ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction",
-                    "enemy-gaps", "seru-level", "monster-reaction", "monster-death")
+                    "enemy-gaps", "enemy-seats", "seru-level", "summon-whole", "monster-reaction", "monster-death", "battle-end", "situations")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,
@@ -250,6 +253,7 @@ def read_films():
     ap.add_argument("--spirit", action="store_true")
     ap.add_argument("--caster", type=int, default=255)
     ap.add_argument("--learned", type=int, default=0)
+    ap.add_argument("--level-up", default="")
     for stem in ACTION_FILM_SETS:
         path = FILM_SETS / f"{stem}.txt"
         if not path.exists():
@@ -295,9 +299,8 @@ def felled_slots(rec: Path) -> set[int]:
     return out
 
 
-def status_words(rec: Path, ram_of: dict) -> set[int]:
-    """The nonzero status halfwords of the battle seats in a recording's state
-    and in the RAM it kept at its cast begin."""
+def recording_ram(rec: Path, ram_of: dict):
+    """The RAM images of a recording's start: its state's, then those it kept."""
     cs = ram_of.get("module")
     if cs is None:
         spec = importlib.util.spec_from_file_location("cast_sequence", REPO / "scripts" / "ci" / "cast-sequence.py")
@@ -306,10 +309,16 @@ def status_words(rec: Path, ram_of: dict) -> set[int]:
     state = cs.read_kv(rec / "manifest.txt").get("sstate", "")
     if state not in ram_of:
         ram_of[state] = cs.state_ram(state)
+    images = [ram_of[state], *(p.read_bytes() for p in sorted(rec.glob("ram_*.bin")))]
+    return cs, [ram for ram in images if ram is not None and len(ram) >= cs.RAM_TOP - cs.RAM_BASE]
+
+
+def status_words(rec: Path, ram_of: dict) -> set[int]:
+    """The nonzero status halfwords of the battle seats in a recording's state
+    and in the RAM it kept at its cast begin."""
     out = set()
-    for ram in [ram_of[state], *(p.read_bytes() for p in rec.glob("ram_*.bin"))]:
-        if ram is None or len(ram) < cs.RAM_TOP - cs.RAM_BASE:
-            continue
+    cs, images = recording_ram(rec, ram_of)
+    for ram in images:
         for slot in range(7):
             p = cs.ram_u32(ram, 0x801C9370 + slot * 4)
             if cs.RAM_BASE <= p < cs.RAM_TOP - 0x220 and cs.ram_u32(ram, p + 0x14C) & 0xFFFF:
@@ -488,6 +497,13 @@ def build(census: dict, baseline: dict) -> dict:
     for bits, what in STATUS_BITS.items():
         ail.add(bits, f"0x{bits:03X} {what}")
 
+    sit = dims["situations"] = Coverage("battle situations (action, situation)")
+    for key, label in film_situations.items().items():
+        sit.add(key, label)
+    fp = dims["full_party_casts"] = Coverage("player casts with three members standing")
+    for sid, label in pc.items.items():
+        fp.add(sid, label)
+
     cm = dims["cast_modules"] = Coverage("slot-B cast modules")
     module_spells = defaultdict(list)
     for s in disc["spells"]:
@@ -631,7 +647,8 @@ def build(census: dict, baseline: dict) -> dict:
     # party member's `--item`), or the one its state holds (`--physical`).
     flute_spell = {item: spell for spell, item in FLUTE_CASTS.items()}
     by_label = {s["label"]: s for s in retail}
-    unread, ram_of = [], {}
+    unread, ram_of, variety = [], {}, film_variety.Variety()
+    monster_name = {m["id"]: m["name"] for m in disc["monsters"]}
     for name, film in read_films():
         st = by_label.get(film.state)
         b = st and st["battle"]
@@ -645,12 +662,43 @@ def build(census: dict, baseline: dict) -> dict:
                 for bits in STATUS_BITS:
                     if word & bits:
                         ail.cover(bits, film.state, False, film=name)
+            cs, images = recording_ram(film.recording, ram_of)
+            # The image a recording kept at its cast begin is nearest to the action.
+            kept = film.spell is not None or film.item is not None or film.spirit
+            shown = film_situations.of_recording(
+                film.recording, len(b["party"]), b["monster_ids"],
+                images[1 if kept and len(images) > 1 else 0] if images else None, cs.ram_u32,
+                2 if film.spell is not None else 1 if film.item is not None else 4 if film.spirit else None)
+            if film.level_up:
+                shown.add(("outcome", film_situations.LEVEL_UP))
+            for key in shown:
+                sit.cover(key, film.state, False, film=name)
+            if (film_situations.CAST, "a full party of three standing") in shown:
+                fp.cover(film.spell, film.state, False, film=name)
             for slot in felled_slots(film.recording):
                 if 0 <= slot - 3 < len(b["monster_ids"]):
                     dead.cover(b["monster_ids"][slot - 3], film.state, False, film=name)
         if film.spell is not None and film.learned:
             step = max((v for v in SIDE_EFFECT_LEVELS if v <= film.learned), default=None)
             sfx.cover((film.spell, step), film.state, False, film=name)
+        if film.recording:
+            seat = b["active_seat"] if film.caster == 255 or film.spell is None else film.caster
+            foe = b["monster_ids"][seat - 3] if seat is not None and 3 <= seat < 3 + len(b["monster_ids"]) else None
+            if film.spell is not None:
+                what = f"0x{film.spell:02X} {spell_name.get(film.spell)}"
+                kind = "player casts" if film.spell in PLAYER_CASTS or film.spell in FLUTE_CASTS else "enemy casts"
+            elif film.item is not None:
+                kind, what = "items", f"0x{film.item:02X}"
+            elif film.spirit:
+                kind, what = "Spirit turns", "Spirit"
+            elif foe is not None and b["category"] == 2:
+                kind, what = "enemy casts", f'0x{b["queued_action"]:02X} {spell_name.get(b["queued_action"])}'
+            elif foe is not None:
+                kind, what = "enemy strikes", f"{foe:3} {monster_name.get(foe)}"
+            else:
+                who = b["party"][seat] if seat is not None and seat < len(b["party"]) else None
+                kind, what = "party attacks", f'{roster.get(who, "?")}: {b.get("art") or "chain"}'
+            variety.add(kind, what, name, film_variety.one(film.recording, st["scene"], b["monster_ids"], film.learned))
         if film.spell is not None:
             seat = film.caster - 3
             ids = b["monster_ids"]
@@ -662,12 +710,12 @@ def build(census: dict, baseline: dict) -> dict:
         elif film.spirit:
             continue
         cover_action(b, film.state, False, film=name)
-    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw, sfx, dead, ail):
+    for d in (ea, es, pc, pa, ps, it, cm, ec, esw, pw, sfx, dead, ail, sit, fp):
         d.has_films = True
 
     dims["cutscenes"], table = cutscenes(disc, retail, scored)
 
-    return {"scene_parts": table, "dims": dims, "unread_films": unread, "retail_states": len(retail), "states": len(census["states"])}
+    return {"scene_parts": table, "variety": variety, "dims": dims, "unread_films": unread, "retail_states": len(retail), "states": len(census["states"])}
 
 
 def render(result: dict, worklist_rows: int) -> str:
@@ -703,6 +751,7 @@ def render(result: dict, worklist_rows: int) -> str:
         un = d.unfilmed()
         out += ["", f"## No film: {d.name} ({len(un)})", ""]
         out += [f"- {d.items[k]}" + ("" if d.held[k] else " [no still either]") for k in un] or ["none"]
+    out += result["variety"].render()
     out += ["", "## Scene parts", "",
             "`Variants` is how many settings of the spawn sections' story flags the corpus holds.", "",
             "| Scene | Stills | Scored | Placements | Moving | Tracks | CLUT | Morphs | Lights | Tints | Entry flags | Variants |",

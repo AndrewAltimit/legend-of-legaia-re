@@ -14,7 +14,8 @@ envelope.
 | Voice mask + sample start, one frame | mednafen save state (`.mc`) SPU section | music starts at all; master volume; reverb setup | hard floor, weak beyond it |
 | Per-vsync voice state | PCSX-Redux save-state dump per vsync | pitch / ADSR-word vocabulary of the sounding voices | good for register writes, not for envelopes |
 | Key-on census | PCSX-Redux breakpoint on `SpuSetKey` | every note the score keys, with timing | exact |
-| Per-voice programming | every library mednafen state | pitch, ADSR words, L/R volume, reverb send of each sequence voice; the duck's volume law | exact per state (`parity/tests/mednafen_voice_parity.rs`) |
+| Per-voice programming | every library state, mednafen and PCSX-Redux | pitch, ADSR words, L/R volume, reverb send of each sequence voice; the duck's volume law | exact per state (`parity/tests/mednafen_voice_parity.rs`) |
+| Global registers | every library PCSX-Redux state | reverb preset, depth and work area, master volume, `SPUCNT`, noise and pitch-modulation masks ([reverb setting](libspu.md#global-reverb-setting)) | exact per state (`parity/tests/spu_global_registers.rs`) |
 | CD input | every library mednafen state | CD audio enable, CD input volume, CD reverb send ([CD input](libspu.md#the-cd-input-enable-volume-and-reverb-send)) | exact per state (`parity/tests/cd_input_parity.rs`) |
 
 ## Capture shapes and the trace record

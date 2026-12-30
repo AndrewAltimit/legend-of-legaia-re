@@ -113,7 +113,7 @@
   font-family: var(--font-mono); font-size: 0.8rem;
   background: var(--bg-card); border: 1px solid var(--border);
   padding: 0.5rem 0.75rem; color: var(--text-muted);
-  flex: 1;
+  flex: 1 1 20rem;
 }
 .viewer-info b { color: var(--accent); font-weight: 500; }
 
@@ -380,6 +380,7 @@
 <script src="js/webgl-tmd.js"></script>
 <script src="js/webgl-tmd-frame-state.js"></script>
 <script src="js/webgl-tmd-assembled-scene.js"></script>
+<script src="js/webgl-tmd-blend-pool.js"></script>
 <!-- Assembled full-map view, shared with the game-world page's town navigator. -->
 <script src="js/field-actors.js"></script>
 <script src="js/field-scene-view.js"></script>
@@ -1196,6 +1197,14 @@
     });
   }
 
+  /* One listener for the page: a second file loaded must not step twice. */
+  let stepSlot = null;
+  window.addEventListener('keydown', (e) => {
+    if (!stepSlot || e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight' || e.key === 'n') stepSlot(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'p') stepSlot(-1);
+  });
+
   /* `f` is a File (fresh pick) or a cache-backed source from RomCache;
    * both expose name / size / arrayBuffer(), so this path is identical
    * either way. RomCache.attach wires the input change + auto-load. */
@@ -1310,11 +1319,7 @@
       document.getElementById('reset-btn').onclick = resetCamera;
       updateAutoRotateLabel();
 
-      window.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT') return;
-        if (e.key === 'ArrowRight' || e.key === 'n') nextSlot(1);
-        else if (e.key === 'ArrowLeft' || e.key === 'p') nextSlot(-1);
-      });
+      stepSlot = nextSlot;
     } catch (err) {
       status.textContent = `Couldn't load: ${err.message || err}.`;
       prog.fail(`Couldn't load: ${err.message || err}`);
@@ -1323,6 +1328,6 @@
   }
 
   /* Cache the picked disc and auto-load it on return visits / reloads. */
-  RomCache.attach(fileInput, { onLoad: loadAssetBrowser });
+  RomCache.attach(fileInput, { onLoad: loadAssetBrowser, uncached: /\.(tim|tmd)$/i });
 })();
 </script>

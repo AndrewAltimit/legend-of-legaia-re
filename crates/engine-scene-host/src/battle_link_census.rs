@@ -123,6 +123,23 @@ impl LinkMesh {
             .any(|p| !p.gpu.textured)
     }
 
+    /// The mesh at `tmd`'s corners: a part whose morph lanes are armed hands
+    /// the dispatcher the vertices `FUN_8001C604` staged, not its mesh at
+    /// rest.
+    ///
+    /// REF: FUN_8001C604
+    fn at_corners_of(&self, tmd: &legaia_tmd::Tmd) -> Self {
+        let mut out = self.clone();
+        for (o, m) in out.objects.iter_mut().zip(&tmd.objects) {
+            if o.verts.len() == m.vertices.len() {
+                for (v, w) in o.verts.iter_mut().zip(&m.vertices) {
+                    *v = [w.x, w.y, w.z].map(f32::from);
+                }
+            }
+        }
+        out
+    }
+
     /// Every object of `tmd`, textured and untextured primitives alike (the
     /// dispatcher links both kinds).
     pub fn from_tmd(tmd: &legaia_tmd::Tmd, raw: &[u8]) -> Self {
@@ -346,9 +363,8 @@ pub struct LinkScratch {
     /// under `WorldToggles::battle_derived_frame_cost` or
     /// `WorldToggles::battle_census_retail_culls`, set each count.
     retail_rules: bool,
-    /// The objects being counted are a ghost's, whose tint word sends the
-    /// body to handler bank 2 (`derived_cost::leaf_row`).
-    bank2: bool,
+    /// The handler bank the objects being counted run on.
+    bank: LeafBank,
     /// The objects being counted go to the tessellating bank, whose quad
     /// leaf `0x80045BB4` links sixteen `GT3` a quad at its own price.
     split: bool,
@@ -439,7 +455,7 @@ fn tally_object(
             &scratch.corners,
             faces,
             offscreen_reject,
-            scratch.bank2,
+            scratch.bank,
             scratch.split,
             LinkSinks {
                 packets: collect,
@@ -596,16 +612,19 @@ pub(crate) fn tally_retail(
     corners: &[(i32, i32, i32)],
     faces: Faces,
     quad_off_screen: bool,
-    bank2: bool,
+    bank: LeafBank,
     split: bool,
     mut sinks: LinkSinks,
 ) -> PrimTally {
-    use legaia_engine_battle_loop::grounded_cost::{LeafPath, leaf_pass_cycles, off_screen_test};
+    use legaia_engine_battle_loop::grounded_cost::{
+        LeafPath, leaf_pass_cycles, off_screen_test, plain_leaf_pass_cycles,
+    };
+    let bank2 = bank == LeafBank::Flat;
     let mut t = PrimTally {
         groups: obj.groups,
         // The tessellating bank's leaf (`0x80045BB4`) stands clear of the
-        // dispatcher's lines, as bank 2's do.
-        evicting_groups: if bank2 || split {
+        // dispatcher's lines, as bank 0's and bank 2's do.
+        evicting_groups: if bank != LeafBank::Cued || split {
             0
         } else {
             obj.gouraud_textured_groups
@@ -711,7 +730,11 @@ pub(crate) fn tally_retail(
             t.split_quads += u32::from(!dropped);
         } else if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
             let half = second_half && !matches!(path, LeafPath::Winding | LeafPath::Near);
-            let pass = leaf_pass_cycles(row, path, half);
+            let pass = match bank {
+                LeafBank::Plain => plain_leaf_pass_cycles(p.kind, path, half),
+                _ => None,
+            }
+            .unwrap_or_else(|| leaf_pass_cycles(row, path, half));
             t.path_cycles += pass;
             // The same pass on bank 1's leaf, which the kind would run there.
             if bank2
@@ -736,7 +759,10 @@ pub(crate) fn tally_retail(
                 (_, false) => w.untextured(None),
             }
         }
-        if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
+        // Bank 0's two leaves run on a console within a dozen cycles of what
+        // the flat triangle's and the cued quad's do, which stand in there.
+        let tallied = bank2 || (bank == LeafBank::Plain && p.kind == 18);
+        if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, tallied) {
             t.leaves[row][match fate {
                 Fate::Linked => 0,
                 Fate::OffScreen => 1,
@@ -777,12 +803,34 @@ fn linked_packet(p: &LinkPrim, c: &[(i32, i32, i32); 4], bank2: bool, semi: bool
     }
 }
 
-/// Whether a body drawn under colour word `word` runs handler bank 2: the
-/// dispatcher stages bank 2 (`0xA0`) for a word with `0x04000000` and without
-/// `0x20000000` (`0x800434D8..0x800434E8`), whose kind-18 / kind-19 leaves are
-/// `0x800457C4` / `0x80045988`.
-fn word_bank2(word: u32) -> bool {
-    word & 0x0400_0000 != 0 && word & 0x2000_0000 == 0
+/// The dispatcher's handler bank of a call.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum LeafBank {
+    /// Bank 0: no far colour and no weight, so no depth cue.
+    Plain,
+    /// Bank 1.
+    #[default]
+    Cued,
+    /// Bank 2, whose kind-18 / kind-19 leaves are the flat `0x800457C4` /
+    /// `0x80045988`.
+    Flat,
+}
+
+impl LeafBank {
+    /// The bank `FUN_80043390` stages for a body's word (`+0x74`) and weight
+    /// (`+0x78`): bank 0 where the word's top byte and the weight are both
+    /// zero (`0x800433C0..0x800433CC`, `0x80043494`), bank 2 (`0xA0`) for a
+    /// word with `0x04000000` and without `0x20000000`
+    /// (`0x800434D8..0x800434E8`).
+    fn of(word: u32, weight: u16) -> Self {
+        if word >> 24 == 0 && weight == 0 {
+            Self::Plain
+        } else if word & 0x0400_0000 != 0 && word & 0x2000_0000 == 0 {
+            Self::Flat
+        } else {
+            Self::Cued
+        }
+    }
 }
 
 /// How a census primitive leaves its leaf.
@@ -1124,7 +1172,7 @@ pub fn battle_link_count(
         );
         let rotate = a.battle_animation.is_some() || world.player_actor_slot == Some(i as u8);
         let bones = a.pose_frame.as_ref().map(|p| p.bone_outputs.as_slice());
-        scratch.bank2 = word_bank2(plan.draw_colour);
+        scratch.bank = LeafBank::of(plan.draw_colour, plan.tint.weight);
         let t = &world.toggles;
         scratch.collect = (t.battle_gpu_census_bodies
             && (t.battle_mednafen_gpu_wait() || t.battle_gpu_cost_step))
@@ -1138,7 +1186,7 @@ pub fn battle_link_count(
             Faces::of_word(plan.nclip_mode()),
             scratch,
         );
-        scratch.bank2 = false;
+        scratch.bank = LeafBank::default();
         scratch.collect = None;
         // The floor clip's test (`+0x42`) stands ahead of the shatter's
         // (`0x80048E9C`, then `0x80048EAC`).
@@ -1265,9 +1313,8 @@ pub fn battle_link_count(
         scratch.collect = (t.battle_gpu_census_bodies
             && (t.battle_mednafen_gpu_wait() || t.battle_gpu_cost_step))
             .then_some(true);
-        scratch.bank2 = word_bank2(legaia_engine_battle::battle_afterimage::ghost_draw_word(
-            g.color,
-        ));
+        let word = legaia_engine_battle::battle_afterimage::ghost_draw_word(g.color);
+        scratch.bank = LeafBank::of(word, 1);
         let own = scratch.packets.len();
         let (n, objects, tally) = count_body(
             mesh,
@@ -1278,7 +1325,7 @@ pub fn battle_link_count(
             Faces::of_word(g.nclip_mode()),
             scratch,
         );
-        scratch.bank2 = false;
+        scratch.bank = LeafBank::default();
         scratch.collect = None;
         for p in &mut scratch.packets[own..] {
             p.bucket += GHOST_BUCKETS;
@@ -1399,7 +1446,9 @@ fn part_probe(actor_cam: &Mat4, at: [i16; 3]) -> Option<u32> {
 /// The live move-VM parts' nodes in the actor render's list walk, each by
 /// its path (`legaia_engine_effects::part_cost::NodePath`).
 fn part_walk_cycles(world: &World, actor_cam: &Mat4) -> u32 {
-    use legaia_engine_effects::part_cost::{NODE_HIDDEN_CYCLES, NodePath};
+    use legaia_engine_effects::part_cost::{
+        NODE_HIDDEN_CYCLES, NODE_NEAR_CYCLES, NODE_NEAR_DEPTH, NodePath,
+    };
     world
         .battle_live_part_states()
         .map(|p| {
@@ -1408,11 +1457,25 @@ fn part_walk_cycles(world: &World, actor_cam: &Mat4) -> u32 {
             if s.flags & 0xA != 0 || !(kind4 || p.holds_mesh()) {
                 return NODE_HIDDEN_CYCLES;
             }
+            let at = [s.world_x, s.world_y, s.world_z];
+            let eye = *actor_cam
+                * Vec3::from(legaia_engine_battle::battle_afterimage::placement_pos(
+                    at.map(f32::from),
+                ))
+                .extend(1.0);
+            // Only a node with `+0x10 & 0x80` is put through the view; any other
+            // stands at depth `0x7D0` (`0x8001ADF8..0x8001AE48`). The seat raises
+            // the bit and a lock to the camera clears it
+            // (`0x80023574..0x80023594`).
+            let near = s.field_52 & 0x400 == 0 && eye.w < NODE_NEAR_DEPTH;
+            if near && s.field_72 != 0 && s.field_52 & 0x20 == 0 {
+                return NODE_NEAR_CYCLES;
+            }
             NodePath {
                 kind4,
                 scaled: s.field_72 != 0x1000,
                 placement: s.field_52,
-                probe: part_probe(actor_cam, [s.world_x, s.world_y, s.world_z]),
+                probe: part_probe(actor_cam, at),
             }
             .cycles()
         })
@@ -1479,6 +1542,10 @@ fn count_effects(
         let Some((_, mesh)) = geom.parts.get(&p.draw.model_index) else {
             continue;
         };
+        let morphed = world
+            .morphed_part_tmd(&p.draw)
+            .map(|g| mesh.at_corners_of(&g.tmd));
+        let mesh = morphed.as_ref().unwrap_or(mesh);
         let m = *fx_cam * Mat4::from_cols_array(&p.model);
         // A part with its `+0x42` raised leaves the prim dispatcher for the
         // model loop's far arm (`0x8001B454`): the table renderer
@@ -1974,6 +2041,14 @@ mod tests {
         0.0, 0.0, 0.0, 1.0, //
         0.0, 0.0, 0.0, 0.0,
     ];
+
+    #[test]
+    fn a_bodys_word_and_weight_pick_the_handler_bank() {
+        assert_eq!(LeafBank::of(0x0080_8080, 0), LeafBank::Plain);
+        assert_eq!(LeafBank::of(0x0080_8080, 1), LeafBank::Cued);
+        assert_eq!(LeafBank::of(0x0480_8080, 0), LeafBank::Flat);
+        assert_eq!(LeafBank::of(0x2480_8080, 0), LeafBank::Cued);
+    }
 
     fn quad_object(z: f32, half: f32, centre: [f32; 2]) -> LinkObject {
         let [cx, cy] = centre;

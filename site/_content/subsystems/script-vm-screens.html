@@ -96,7 +96,7 @@
 
   <h3 id="subsystem-resume">Resume / close: <code>FUN_801F159C(actor)</code></h3>
   <ul class="bullets">
-    <li>It is active only while submode state <code>DAT_801F2734 &isin; {1,4,7}</code>.</li>
+    <li>It is active only while the pager&rsquo;s state <code>DAT_801F2734 &isin; {1,4,7}</code>, so a screen opened behind a page&rsquo;s press waits for the box to fold shut.</li>
     <li>It starts again via <code>FUN_801F1278</code> when a pad flag is set.</li>
     <li>It dispatches the per-frame handler <code>PTR_FUN_801F33B4[actor+0x50]</code>.</li>
     <li>On confirm (<code>_DAT_801C6EA4+0x3E == 0</code>) it sets the actor yield bit (<code>+0x10 |= 8</code>), releases the pad latch, and drops the field / tile-board busy flag (<code>_DAT_8007B450</code> / <code>_DAT_8007C364+0x10 &amp;= ~0x80000</code>).</li>

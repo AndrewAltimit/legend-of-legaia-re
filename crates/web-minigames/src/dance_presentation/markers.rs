@@ -61,9 +61,59 @@ struct PropSpan {
     frames: Vec<Vec<f32>>,
     /// The same frames in the prop's own coordinates (the posed mesh).
     frames_local: Vec<Vec<f32>>,
+    /// What a PSX-mode frame poses the prop from
+    /// ([`DanceMarkers::props_through_gte`]).
+    gte: Option<PropPose>,
+}
+
+/// One prop's place, mesh and clip.
+struct PropPose {
+    venue_draw: dance_venue::VenueDraw,
+    rtmd: legaia_engine_scene::scene_resources::ResolvedTmd,
+    /// The clip's object transforms at each frame.
+    offsets: Vec<Vec<([i16; 3], [i16; 3])>>,
+    /// The prop's record in [`DanceMarkers::records`].
+    record: usize,
 }
 
 impl DanceMarkers {
+    /// This frame's props in raw world space, each corner through its object's
+    /// own GTE registers under `camera` (`VenueDraw::posed_gte`), the pose the
+    /// native window's PSX mode draws. A run per prop: its record, its first
+    /// vertex and its vertex count, then the corners. A prop the GTE's grid
+    /// does not hold brings no run and keeps its baked pose.
+    fn props_through_gte(
+        &self,
+        camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+        props: Option<&legaia_engine_minigames::dance::HallProps>,
+    ) -> Vec<f32> {
+        let place = legaia_render_kernels::gte::ActorGtePlace::new(camera);
+        let mut out = Vec::new();
+        for p in &self.props {
+            let key = dance_venue::prop_pose_key(p.anim_id, props);
+            let f = usize::try_from(key.cursor >> 4).unwrap_or(0);
+            let Some(g) = p.gte.as_ref() else {
+                continue;
+            };
+            let Some(offsets) = g.offsets.get(f).or_else(|| g.offsets.first()) else {
+                continue;
+            };
+            let Some(bones) = g.venue_draw.posed_gte(&place, camera, offsets) else {
+                continue;
+            };
+            let at = |object: usize, v: [i16; 3]| place.world(bones.get(object), v);
+            let corners = legaia_engine_scene::scene_assembly::hybrid_env_positions_posed_placed(
+                &g.rtmd, offsets, &at,
+            );
+            if corners.len() != p.frames.first().map_or(0, Vec::len) {
+                continue;
+            }
+            out.extend([g.record, p.start, corners.len() / 3].map(|n| n as f32));
+            out.extend(corners);
+        }
+        out
+    }
+
     fn is_empty(&self) -> bool {
         self.spans.is_empty() && self.props.is_empty()
     }
@@ -204,7 +254,17 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
                     .collect()
             })
             .collect();
+        let offsets = (0..clip.frame_count.max(1))
+            .filter_map(|f| {
+                let key = PropPoseKey {
+                    cursor: (f * 16) as i16,
+                    hold_at_end: false,
+                };
+                venue.prop_offsets_at(draw, key)
+            })
+            .collect();
         let start = out.positions.len() / 3;
+        let record = out.records.len();
         out.positions.extend_from_slice(&frames[0]);
         out.local.extend_from_slice(&frames_local[0]);
         out.records.push(super::DanceRecord {
@@ -243,6 +303,12 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
             start,
             frames,
             frames_local,
+            gte: Some(PropPose {
+                venue_draw: *vd,
+                rtmd: rtmd.clone(),
+                offsets,
+                record,
+            }),
         });
     }
     if let Some(anm) = venue.anm.as_ref() {
@@ -449,6 +515,20 @@ impl LegaiaMinigames {
             return Vec::new();
         }
         b.markers.live_positions_for(mesh_of, props).to_vec()
+    }
+
+    /// This frame's animated props placed through the GTE under `camera`
+    /// ([`DanceMarkers::props_through_gte`]), on the clip clock `props` or the
+    /// page's own.
+    pub fn dance_props_through_gte(
+        &self,
+        camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+        props: Option<&legaia_engine_minigames::dance::HallProps>,
+    ) -> Vec<f32> {
+        self.dance_bodies.as_ref().map_or_else(Vec::new, |b| {
+            let m = &b.markers;
+            m.props_through_gte(camera, props.or(Some(&m.prop_clock)))
+        })
     }
 
     /// The marker block's triangles the PSX GPU draws under `camera`, over
@@ -695,6 +775,7 @@ mod marker_mesh_tests {
                 start: 0,
                 frames: vec![vec![1.0, 1.0, 1.0], vec![2.0, 2.0, 2.0]],
                 frames_local: vec![vec![5.0, 5.0, 5.0], vec![6.0, 6.0, 6.0]],
+                gte: None,
             }],
             local: vec![0.0; 3],
             ..Default::default()

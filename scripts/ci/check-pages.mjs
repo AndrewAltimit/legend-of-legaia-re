@@ -54,6 +54,8 @@ const BUNDLE_CHECKS = [
   { page: 'tooling/rom-patcher.html', from: '/wasm/legaia_web_viewer_bg.wasm', exports: ['patch_rom'] },
   { page: 'tooling/expansion-workbench.html', from: '/wasm/legaia_web_viewer_bg.wasm', exports: ['ExpansionWorkbench'] },
 ];
+// The scene picked is on screen, behind no loading window.
+const IN_TOWN = () => !!window.__playState && JSON.parse(window.__playRuntime.state_json()).scene === 'town01';
 // The narrowest phone the site is laid out for, and what the phone pass measures there:
 // the document's width with the outermost elements past the right edge that no scroller
 // or fixed layer holds, then the drawer's zone strip against the top bar.
@@ -284,6 +286,15 @@ async function main() {
     : ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'];
   const browser = await chromium.launch({ executablePath: exe, headless: true,
     args: [...glArgs, '--enable-webgl', '--autoplay-policy=no-user-gesture-required'] });
+
+  // As a visitor's browser: with `navigator.webdriver` set the play page loads a map in one
+  // call, with no loading window, and lets presses through before a screen is up.
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (o) => {
+    const context = await newContext(o);
+    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+    return context;
+  };
 
   const failures = [];
   const want = (name) => !only || only.includes(name);
@@ -519,7 +530,10 @@ async function main() {
         const btn = document.querySelector('[data-scene="town01"]');
         if (!btn) return { error: 'no town01 scene button' };
         btn.click();
+        const up = performance.now();
+        while (!window.__playState && performance.now() - up < 120000) await new Promise((r) => setTimeout(r, 50));
         const view = window.__playView;
+        if (!view || !window.__playState) return { error: 'town01 did not open in two minutes' };
         const f = view._frame;
         let calls = 0;
         view._frame = function (...a) { calls++; return f.apply(this, a); };
@@ -585,7 +599,7 @@ async function main() {
         await (await page.$('#play-file')).setInputFiles(disc);
         await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000 });
         await page.evaluate(() => document.querySelector('[data-scene="town01"]').click());
-        await page.waitForFunction(() => window.__playView && window.__playView.scene, null, { timeout: 120000 });
+        await page.waitForFunction(IN_TOWN, null, { timeout: 120000 });
         await page.waitForTimeout(2500);
         return page;
       };
@@ -604,6 +618,14 @@ async function main() {
         if (!pad) {
           failures.push('play.html: no on-screen pad on a touch-only device');
         } else {
+          // The disc's lines above the picture fill in after the game has scrolled to it: it
+          // comes back to the middle of the room under the top bar, its pad with it.
+          const off = await page.evaluate(() => {
+            const r = document.querySelector('.play-canvas').getBoundingClientRect();
+            const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+            return Math.round((r.top + r.bottom) / 2 - (top + innerHeight) / 2);
+          });
+          if (Math.abs(off) > 40) failures.push(`play.html: a game opened ${off} px off the middle of the screen`);
           const cdp = await context.newCDPSession(page);
           const touch = async (x, y, ms) => {
             await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
@@ -673,10 +695,10 @@ async function main() {
         await page.waitForTimeout(1000);
         const fsq = await page.evaluate(() => {
           const r = document.querySelector('.play-canvas-wrap canvas').getBoundingClientRect();
-          return { el: document.fullscreenElement ? document.fullscreenElement.className : '', w: r.width, h: r.height, vh: innerHeight, focus: document.activeElement ? document.activeElement.className : '' };
+          return { el: document.fullscreenElement ? document.fullscreenElement.className : '', w: r.width, h: r.height, vh: innerHeight, vw: innerWidth, focus: document.activeElement ? document.activeElement.className : '' };
         });
         if (!/play-screen/.test(fsq.el)) failures.push(`play.html: the Fullscreen button presented "${fsq.el}"`);
-        else if (fsq.h < fsq.vh * 0.9 || Math.abs(fsq.w / fsq.h - 4 / 3) > 0.02) failures.push(`play.html: fullscreen picture is ${fsq.w | 0}x${fsq.h | 0} in a ${fsq.vh}px-high screen`);
+        else if (fsq.h < fsq.vh * 0.9 || fsq.w < fsq.vw * 0.9) failures.push(`play.html: fullscreen picture is ${fsq.w | 0}x${fsq.h | 0} on a ${fsq.vw}x${fsq.vh} screen`);
         else if (!/play-canvas/.test(fsq.focus)) failures.push(`play.html: fullscreen left the keyboard on "${fsq.focus}"`);
         // The native window's key for the same toggle: F11 leaves, and F11 comes back to
         // the stage, not the browser's whole-document full screen.

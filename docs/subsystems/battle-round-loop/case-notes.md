@@ -24,7 +24,13 @@ The three waits between the signal and the results, in vsyncs:
 
 **PCSX-Redux.** It answers a seek at once, so its figures are the read times. The voice wait follows the clip: Vahn's `0x12` reads `16`, his `0x14` and Gala's `0x11` `18`, and Noa's `0x12` `21` at three vsyncs a pass. The clip is the voice bank's span in `monster.snd`'s index table, and `--cd-trace` end films read it as `6`, `12`, `13` and `21` sectors for those four. Each read ends `13` vsyncs past its pass plus two for every five sectors (`victory::victory_cd_wait_vsyncs`): the first sector arrives after a seek's `12` or so, the rest at the double speed's `2.5` a vsync, and the wait ends on the first pass after it. PROT 0889's read is `50` sectors on all seven films and `33` vsyncs.
 
-**Mednafen.** Each wait starts with a seek of `19` to `23` vsyncs (`DriveStatus` `2`) ahead of its read (`scripts/mednafen/drive-timeline.py --end-out`, frame-stepped; `--tap KP_2:24` plays a state parked on a menu to its win). The same `noa_levelup_fight_pre` recording reads `119` from the `0x5A` store to the results frame's cue `0x50`, two vsyncs ahead of the signal and one behind the frame.
+**Mednafen.** Each wait starts with a seek of `19` to `23` vsyncs (`DriveStatus` `2`) ahead of its read (`scripts/mednafen/drive-timeline.py --end-out`, frame-stepped; `--tap KP_2:24` plays a state parked on a menu to its win).
+
+The first wait depends on where the head stands. The `0x51` band of the killing action has just read the win pose's own slot of `readef.DAT`, and the [seek-ahead selector](../battle-stage-camera/frame-cost-cd.md#an-arts-shouts-seek) then acts on the seat the round's last pick drew. With every turn spent that pick is a tie of the seven seats, so it can be an empty party seat, which has no voice file, and the head stays. `minigame_muscle_dome` and `overworld_battle_bg_angle_a` end that way: the pose's voice read starts `26` and `25` vsyncs past the signal, against `46` in the fights of the table, whose head had left for a voice file.
+
+The port shortens the wait by the read law's difference between the two heads (`victory::victory_load_window_from`).
+
+The same `noa_levelup_fight_pre` recording reads `119` from the `0x5A` store to the results frame's cue `0x50`, two vsyncs ahead of the signal and one behind the frame.
 
 ## Results hold and jingle
 

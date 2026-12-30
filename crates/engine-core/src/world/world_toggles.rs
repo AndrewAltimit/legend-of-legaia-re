@@ -446,6 +446,17 @@ pub struct WorldToggles {
     /// timing only. The native session lowers it from
     /// `LEGAIA_BATTLE_SELECTOR_SEEK_COST=0`.
     pub battle_selector_seek_cost: bool,
+    /// On by default, read by the grounded table and the cast bands it prices:
+    /// a frame that opens on a changed audio level pays for its apply
+    /// (`grounded_cost::LEVEL_CHANGE_CYCLES`). PCSX-Redux's timing only. The
+    /// native session lowers it from `LEGAIA_BATTLE_LEVEL_CHANGE_COST=0`.
+    pub battle_level_change_cost: bool,
+    /// On by default: a summon's drive on PCSX-Redux's timing answers a seek
+    /// after that machine's own count of cycles, and a module's seek sent
+    /// while the selector's runs holds its pass for the rest of it
+    /// (`battle_cd_drive::PcsxSeek`). The native session lowers it from
+    /// `LEGAIA_BATTLE_PCSX_CAST_DRIVE=0`.
+    pub battle_pcsx_cast_drive: bool,
     /// On by default: the battle census decides each primitive by the
     /// dispatcher leaves' own rules on the GTE's integer corners (the winding
     /// test with its zero kept, the near floor on `OTZ`, the off-screen test
@@ -547,6 +558,13 @@ pub struct WorldToggles {
     /// `LEGAIA_BATTLE_FUNNEL_CLIP_SEEK=0` lowers it. A console's timing reads
     /// none of it.
     pub battle_funnel_clip_seek: bool,
+    /// On PCSX-Redux's timing, a frame under any battle clip's polls costs its
+    /// own work on the grounded table over the share the polls leave
+    /// (`World::clip_frames_on_grounded_table`), as a cast module's band does
+    /// under its line. Off, a funnel clip's or a shout's polled frame is a
+    /// fitted multiple of the census's work. The frames no clip loads keep
+    /// the fight's own pricing. `LEGAIA_BATTLE_CLIP_FRAME_COST=0` lowers it.
+    pub battle_clip_frame_cost: bool,
     /// An enemy cast's band runs on its own frames' cost under the polls of
     /// the module's line, in place of the steps read off one recording
     /// (`World::band_on_own_frames`). `LEGAIA_BATTLE_CAPTURE_BAND_COST=0`
@@ -853,9 +871,10 @@ pub struct WorldToggles {
     /// default.
     pub field_cost_score_opening: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the sector
-    /// interrupts of a CD data read streaming through it (the BGM swap's
-    /// payload read): one data-ready interrupt a
-    /// double-speed sector (`World::field_cd_read_streaming`). A timing
+    /// interrupts of a CD data read streaming through it (the swap poller's
+    /// payload read, either slot's): one data-ready interrupt a
+    /// double-speed sector (`World::field_cd_read_streaming`, or the read's
+    /// own schedule on PCSX-Redux's drive). A timing
     /// model, so [`Self::pin_retail`] leaves it alone; the native session
     /// takes `LEGAIA_FIELD_COST_CD_SECTORS=0` / `=1` over the default.
     pub field_cost_cd_sectors: bool,
@@ -876,7 +895,7 @@ pub struct WorldToggles {
     /// burst. On by default; the native session takes
     /// `LEGAIA_FIELD_COST_CLONES=0` / `=1` over the default.
     pub field_cost_clones: bool,
-    /// Under [`Self::derived_frame_cost`], price a placement model whose
+    /// Under [`Self::derived_frame_cost`], price a placement model or placed object whose
     /// `+0x7A` is raised (field-VM `43 07`) through the shatter renderer
     /// `FUN_80029888` / `FUN_80029DD8` (`FUN_8001B964` at `0x8001BD70`)
     /// rather than the dispatcher: about five times a plain draw's work.
@@ -964,7 +983,8 @@ pub struct WorldToggles {
     pub field_cost_scroll_fire: bool,
     /// Under the field frame-cost model, price the swap poller's stage-6
     /// pass (the re-attach `FUN_80026478`) on the frame after a track's
-    /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]). On by
+    /// install ([`super::field_frame_cost::BGM_STAGE6_PASS_CYCLES`]), by the
+    /// voices a score has keyed. On by
     /// default; the native session takes `LEGAIA_FIELD_COST_BGM_REATTACH=0`.
     pub field_cost_bgm_reattach: bool,
     /// Under the field frame-cost model, price each live `4C 61` CLUT
@@ -1483,7 +1503,7 @@ pub struct WorldToggles {
 /// every host starts from: [`WorldToggles::new`], the native session's
 /// environment switch (`legaia_engine_session::native::apply_env_world_toggles`,
 /// which raises or lowers from here) and the browser play page's
-/// `PageToggles` with its "Retail battle cadence" box, which reads the runtime
+/// `PageToggles` with its "Original battle speed" box, which reads the runtime
 /// before its first write.
 pub const DEFAULT_BATTLE_SM_FRAME_CADENCE: bool = true;
 
@@ -1686,6 +1706,8 @@ impl WorldToggles {
             battle_score_blank_cost: true,
             battle_score_opening_blank: true,
             battle_selector_seek_cost: true,
+            battle_level_change_cost: true,
+            battle_pcsx_cast_drive: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_shatter: true,
@@ -1701,6 +1723,7 @@ impl WorldToggles {
             battle_summon_own_cost: true,
             battle_arm_step_floor: true,
             battle_funnel_clip_seek: true,
+            battle_clip_frame_cost: true,
             battle_capture_band_cost: true,
             battle_summon_band_cost: true,
             battle_summon_band_console: false,

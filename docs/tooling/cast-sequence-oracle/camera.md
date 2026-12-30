@@ -117,14 +117,20 @@ held (`prev_action_cleared` on `0x6F`, `sound_bank_ready` on `0x6E`). Nothing el
 them once the drive stops, and a state saved inside `0x6F`
 (`battle_map01_gomboo_steal_mid_cast`) would otherwise stay there.
 
-#### One action only
+#### One action, or several
 
-The score keeps the recording's first action
-(`Side::first_action_only`). A recording's tail can hold the next actors' whole turns, and
+The score keeps the recording's first action by default
+(`Side::first_action_only`); `--actions <n>` scores the first `n`. A recording's tail can hold the next actors' whole turns, and
 the alignment would prefer a later actor's complete run of states to a capture that starts
 inside the strike loop. The first action is the one that the first frame shows. An inject
 before an earlier actor's turn (`party_basic_attack_vs_gobu_gobu`, where Gobu Gobu acts
 before Vahn's cast) logs that turn's Done band before any frame, and it is not counted.
+
+With `--actions`, a segment is paired only with a segment of the same action. Two turns of a round
+run through the same states, and a state one side skipped would otherwise take the next turn's. The
+later turns also read values the first one does not, so the driver seats them from the state
+([the rest of the round](engine-seeds.md#the-rest-of-the-round)), and the hold that keeps the replay
+on the state's ground is released when the film's own action ends.
 
 #### Random choices
 

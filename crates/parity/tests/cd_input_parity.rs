@@ -15,8 +15,8 @@
 //!   clip starter `FUN_8003D53C` mutes it through `FUN_8003EE7C(0)`),
 //!   `127 * 0x102 = 0x7FFE` - one LSB under unity, which is the gain the
 //!   port mixes every XA stream at - and `117 * 0x102 = 0x75EA` in a set of
-//!   battle states whose writer is not located (no `SsSetSerialVol` or
-//!   `SpuSetCommonAttr` call site on the disc passes `117`). The test pins
+//!   battle states: the clip player `FUN_8003D764` calls
+//!   `FUN_8003EE7C(0x75)` at `0x8003D92C` once the drive reads. The test pins
 //!   that vocabulary, so a fourth value fails loudly.
 //!
 //! Skip-pass: `LEGAIA_DISC_BIN` unset, `extracted/` or the save library

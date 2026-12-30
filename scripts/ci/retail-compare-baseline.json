@@ -157,7 +157,7 @@
       "image": 1.0,
       "inventory": 1.0,
       "mode": 1.0,
-      "npcs": 0.918,
+      "npcs": 1.0,
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
@@ -173,7 +173,7 @@
       "image": 1.0,
       "inventory": 1.0,
       "mode": 1.0,
-      "npcs": 0.918,
+      "npcs": 1.0,
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
@@ -7149,7 +7149,7 @@
     "battle_rugi_approach_m148_07080807_displayed": {
       "battle_party": 1.0,
       "bgm": 1.0,
-      "camera": 0.995,
+      "camera": 0.996,
       "enemies": 1.0,
       "enemy_hp": 1.0,
       "flags": 1.0,
@@ -7162,7 +7162,7 @@
     "battle_rugi_approach_m150_0807070707_displayed": {
       "battle_party": 1.0,
       "bgm": 1.0,
-      "camera": 0.989,
+      "camera": 0.992,
       "enemies": 1.0,
       "enemy_hp": 1.0,
       "flags": 1.0,
@@ -7630,7 +7630,7 @@
     "battle_stone_party_noa_1243_vs_125_m125": {
       "battle_party": 1.0,
       "bgm": 1.0,
-      "camera": 0.852,
+      "camera": 0.855,
       "enemies": 1.0,
       "enemy_hp": 1.0,
       "flags": 1.0,
@@ -7682,7 +7682,7 @@
     "battle_taiku_approach_m112_06_displayed": {
       "battle_party": 1.0,
       "bgm": 1.0,
-      "camera": 0.997,
+      "camera": 0.995,
       "enemies": 1.0,
       "enemy_hp": 1.0,
       "flags": 1.0,
@@ -7695,7 +7695,7 @@
     "battle_taiku_approach_m127_0605_displayed": {
       "battle_party": 1.0,
       "bgm": 1.0,
-      "camera": 0.993,
+      "camera": 0.991,
       "enemies": 1.0,
       "enemy_hp": 1.0,
       "flags": 1.0,
@@ -8488,7 +8488,7 @@
     "battle_tunnelb_party_gala_3421_vs_95_122": {
       "battle_party": 1.0,
       "bgm": 1.0,
-      "camera": 0.998,
+      "camera": 0.997,
       "enemies": 1.0,
       "enemy_hp": 1.0,
       "flags": 1.0,
@@ -9743,7 +9743,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.999,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -14467,7 +14467,7 @@
       "view_window": 1.0
     },
     "doman_room_56_59": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
@@ -15515,7 +15515,7 @@
     "geremi_room_10_121": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.993,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15531,7 +15531,7 @@
     "geremi_room_12_81": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.993,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15547,7 +15547,7 @@
     "geremi_room_13_20": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.975,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15563,7 +15563,7 @@
     "geremi_room_13_32": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.975,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15579,7 +15579,7 @@
     "geremi_room_14_113": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.993,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15595,7 +15595,7 @@
     "geremi_room_33_121": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.993,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15611,7 +15611,7 @@
     "geremi_room_37_81": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.993,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15627,7 +15627,7 @@
     "geremi_room_41_19": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.975,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15643,7 +15643,7 @@
     "geremi_room_41_33": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.975,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15659,7 +15659,7 @@
     "geremi_room_64_115": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.993,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15673,9 +15673,9 @@
       "view_window": 1.0
     },
     "geremi_room_83_29": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.996,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15691,7 +15691,7 @@
     "geremi_room_86_121": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.993,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15707,7 +15707,7 @@
     "geremi_room_96_78": {
       "bgm": 1.0,
       "camera": 1.0,
-      "facing": 0.994,
+      "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
@@ -15981,7 +15981,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.996,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -15997,7 +15997,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.996,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -16013,7 +16013,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.996,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -16029,7 +16029,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.996,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -16996,7 +16996,7 @@
       "view_window": 1.0
     },
     "koin1_room_61_102": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
@@ -17012,7 +17012,7 @@
       "view_window": 1.0
     },
     "koin1_room_64_64": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
@@ -21465,7 +21465,7 @@
       "view_window": 1.0
     },
     "retockin_room_105_7": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
@@ -21658,7 +21658,7 @@
     },
     "retona_room_106_110": {
       "bgm": 1.0,
-      "camera": 0.861,
+      "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
@@ -21770,7 +21770,7 @@
     },
     "retona_room_16_48": {
       "bgm": 1.0,
-      "camera": 0.815,
+      "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
       "fog_gate": 1.0,
@@ -21849,7 +21849,7 @@
       "view_window": 1.0
     },
     "retona_room_62_70": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
@@ -21993,7 +21993,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.984,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22009,7 +22009,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.984,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22025,7 +22025,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.992,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22041,7 +22041,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.984,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22057,7 +22057,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.984,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22089,7 +22089,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.984,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22121,7 +22121,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.984,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22153,7 +22153,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.984,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -22837,7 +22837,7 @@
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
-      "view_window": 0.5
+      "view_window": 1.0
     },
     "ropeway_room_12_35": {
       "bgm": 1.0,
@@ -22885,7 +22885,7 @@
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
-      "view_window": 0.5
+      "view_window": 1.0
     },
     "ropeway_room_37_28": {
       "bgm": 1.0,
@@ -22917,7 +22917,7 @@
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
-      "view_window": 0.5
+      "view_window": 1.0
     },
     "ropeway_room_46_45": {
       "bgm": 1.0,
@@ -22965,7 +22965,7 @@
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
-      "view_window": 0.5
+      "view_window": 1.0
     },
     "ropeway_room_6_110": {
       "bgm": 1.0,
@@ -22981,7 +22981,7 @@
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
-      "view_window": 0.5
+      "view_window": 1.0
     },
     "ropeway_room_79_60": {
       "bgm": 1.0,
@@ -22997,7 +22997,7 @@
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
-      "view_window": 0.5
+      "view_window": 1.0
     },
     "rugi_berserker_2_pre_spore_gas": {
       "battle_party": 1.0,
@@ -24852,7 +24852,7 @@
       "view_window": 1.0
     },
     "town0c_room_32_83": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 1.0,
@@ -25922,7 +25922,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -25970,7 +25970,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -25986,7 +25986,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -26002,7 +26002,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -26018,7 +26018,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -26050,7 +26050,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -26098,7 +26098,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -26114,7 +26114,7 @@
       "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
-      "flags": 0.997,
+      "flags": 1.0,
       "fog_gate": 1.0,
       "footing": 1.0,
       "image": 1.0,
@@ -26220,7 +26220,7 @@
       "party": 1.0,
       "position": 1.0,
       "scene": 1.0,
-      "view_window": 0.5
+      "view_window": 1.0
     },
     "tunnelc_room_120_97": {
       "bgm": 1.0,
@@ -26358,7 +26358,7 @@
       "view_window": 1.0
     },
     "uru_room_119_91": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 0.941,
@@ -26406,7 +26406,7 @@
       "view_window": 1.0
     },
     "uru_room_31_90": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 0.941,
@@ -26454,7 +26454,7 @@
       "view_window": 1.0
     },
     "uru_room_83_4": {
-      "bgm": 0.0,
+      "bgm": 1.0,
       "camera": 1.0,
       "facing": 1.0,
       "flags": 0.941,
@@ -29008,7 +29008,7 @@
       "enemies": 1.0,
       "enemy_hp": 1.0,
       "flags": 1.0,
-      "image": 0.834,
+      "image": 0.832,
       "inventory": 1.0,
       "mode": 1.0,
       "phase": 1.0,
@@ -29603,7 +29603,7 @@
     "battle_ropeway_party_vahn_3412_vs_83_62": 1.0,
     "battle_ropeway_party_vahn_slash_kick_mid": 0.9956,
     "battle_rugi_approach_m148_07080807_displayed": 0.9999,
-    "battle_rugi_approach_m150_0807070707_displayed": 1.0,
+    "battle_rugi_approach_m150_0807070707_displayed": 0.9998,
     "battle_rugi_approach_m153_0708070909_displayed": 1.0,
     "battle_rugi_barra_strike": 1.0,
     "battle_rugi_barra_windcutter_mid_cast": 1.0,
@@ -29672,7 +29672,7 @@
     "battle_teien_approach_m077_0808_displayed": 1.0,
     "battle_teien_berserker_spore_gas_mid_cast": 1.0,
     "battle_teien_berserker_stone_circle_mid_cast": 1.0,
-    "battle_teien_berserker_strike": 1.0,
+    "battle_teien_berserker_strike": 0.9998,
     "battle_teien_party_gala_2143_vs_77_m77": 1.0,
     "battle_teien_party_vahn_2143_vs_77_m77": 1.0,
     "battle_tower_approach_m050_08_displayed": 1.0,
@@ -29843,7 +29843,7 @@
     "conc2_room_91_121": 1.0,
     "conc3_ceremony_gala_box": 1.0,
     "conc3_ceremony_lab": 1.0,
-    "conc3_ceremony_mist_monsters_displayed": 0.9943,
+    "conc3_ceremony_mist_monsters_displayed": 0.9175,
     "conc3_ceremony_mist_pillar_displayed": 1.0,
     "conc3_ceremony_nebular_box": 0.952,
     "conc3_ceremony_nebular_box_displayed": 1.0,
@@ -30367,7 +30367,7 @@
     "minigame_dance_retail_dancing": 0.9998,
     "minigame_dance_retail_dancing_displayed": 0.9997,
     "minigame_dance_retail_go_in": 1.0,
-    "minigame_dance_retail_go_out": 0.9999,
+    "minigame_dance_retail_go_out": 1.0,
     "minigame_dance_retail_judged": 0.9999,
     "minigame_dance_retail_ready": 1.0,
     "minigame_fishing": 0.9995,
@@ -30381,7 +30381,7 @@
     "minigame_fishing_retail_shore_displayed": 0.9996,
     "minigame_fishing_retail_tackle": 0.9999,
     "minigame_fishing_retail_tackle_row2": 0.9999,
-    "minigame_muscle_dome": 0.9993,
+    "minigame_muscle_dome": 1.0,
     "minigame_muscle_dome_retail_course_card": 1.0,
     "minigame_muscle_dome_retail_interval": 1.0,
     "minigame_muscle_dome_retail_red_piura_vahn_strike": 1.0,
@@ -30686,7 +30686,7 @@
     "s5_tetsu_battle": 0.9979,
     "save_grid_endgame_card_conc": 1.0,
     "save_select_idle": 1.0,
-    "sebucus_overworld_resident": 0.9989,
+    "sebucus_overworld_resident": 0.9999,
     "shop_arms_buy_retock_retail": 1.0,
     "shop_arms_recipient_retock_retail": 1.0,
     "shop_arms_root_retock_retail": 1.0,
@@ -30718,7 +30718,7 @@
     "taiku2_room_arrival": 1.0,
     "taiku_field_card_walk": 1.0,
     "taiku_room_100_32": 1.0,
-    "taiku_room_107_5": 0.9998,
+    "taiku_room_107_5": 1.0,
     "taiku_room_109_113": 1.0,
     "taiku_room_109_86": 1.0,
     "taiku_room_113_96": 1.0,
@@ -30786,7 +30786,7 @@
     "town0b_room_32_83": 1.0,
     "town0b_room_36_23": 1.0,
     "town0b_room_37_40": 1.0,
-    "town0b_room_97_10": 0.9999,
+    "town0b_room_97_10": 1.0,
     "town0c_room_117_5": 1.0,
     "town0c_room_120_34": 1.0,
     "town0c_room_122_77": 1.0,
@@ -30797,7 +30797,7 @@
     "town0c_room_36_23": 1.0,
     "town0c_room_37_40": 1.0,
     "town0c_room_73_66": 1.0,
-    "town0c_room_97_10": 0.9999,
+    "town0c_room_97_10": 1.0,
     "town0c_room_97_54": 1.0,
     "town0c_room_arrival": 0.9979,
     "town0d_arrival_narration": 1.0,
@@ -30896,7 +30896,7 @@
     "uru_room_83_4": 1.0,
     "uru_room_94_54": 1.0,
     "urudre1_house_cutscene": 1.0,
-    "urudre1_house_free": 0.9999,
+    "urudre1_house_free": 1.0,
     "urudre1_room_117_5": 0.9995,
     "urudre1_room_120_34": 0.9994,
     "urudre1_room_122_77": 0.9995,
@@ -30976,7 +30976,7 @@
     "v0_1_battle_command_submenu": 0.9999,
     "v0_1_battle_start_tetsu": 0.9999,
     "v0_1_post_battle_tetsu_town": 0.9988,
-    "v0_1_pre_battle_tetsu": 0.9998,
+    "v0_1_pre_battle_tetsu": 0.9999,
     "v0_1_tetsu_dialogue_accept": 0.9989,
     "vahn_walks_out": 0.9999,
     "vell_dead_genesis_tree": 1.0,

@@ -8,39 +8,31 @@
 //! the curated [`legaia_gamedata`] music table (sound-test id + context +
 //! OST title; see `docs/reference/music-tracks.md`).
 //!
-//! The **id** side of the join is linear: a global id `2000 + k` loads raw
-//! TOC index `_DAT_8007BC64 + k` (`0x80024448..0x80024458`), the bank base
-//! being the `music_01` define, `990` on every running image, so extraction
-//! `988 + k` for every slot of the bank ([`prot_entry_for_bgm_id`]). The
-//! retail kernel differential runs the poller and holds the port to it. The
-//! id's **label** is the curated row `k` ([`sound_test_index_for_bgm_id`]):
-//! the field overlay's debug sound test pairs each id with the row's `M`
-//! code, `2068..=2071` included.
+//! The join is one linear run, for ids and for sound-test rows alike:
 //!
-//! The curated table's own row-to-entry map below is not linear, and from row
-//! `68` it disagrees with the two facts above: the poller puts id `2068 + j`
-//! at `1056 + j` where the map puts row `68 + j` at `1058 + j`. The map is
-//! kept for the labels the asset tools print per entry; which entries rows
-//! `68..=80` hold is open.
+//! - a global id `2000 + k` loads raw TOC index `_DAT_8007BC64 + k`
+//!   (`0x80024448..0x80024458`), the bank base being the `music_01` define,
+//!   `990` on every running image, so extraction `988 + k`. The retail kernel
+//!   differential runs the poller and holds the port to it.
+//! - the debug music test in PROT 0974 loads row `i` from raw `i + 0x3DE`
+//!   (`addiu a0,a0,0x3de` at `0x801CEB28` and `0x801CEC5C`), which is the
+//!   same `990 + i`, for all 81 rows.
 //!
-//! The map, as curated:
+//! So id `2000 + i`, row `i` and extraction `988 + i` name one track. The
+//! ending (row `68`, `M50`) is split over two entries: its instruments are at
+//! `1056` and its score is in row `74`'s entry `1062`, which the test loads
+//! from raw `i + 0x3E4` (`0x801CEBA0`) when the row's kind word is `3`.
 //!
-//! - sound-test indices `0..=67`  -> extraction PROT `988 + index` (`988..=1055`);
-//! - a 2-entry gap - extraction `1056` (a VAB-only sound bank, no score) and
-//!   `1057` (an entry not in the sound-test list);
-//! - sound-test indices `68..=80` -> extraction PROT `990 + index` (`1058..=1070`).
-//!
-//! The low range starts at extraction **988**, not 990: the first two tracks
+//! The run starts at extraction **988**, not 990: the first two tracks
 //! (`M01`/`M02`) live in the entries whose `prot-extract` filename label reads
 //! `monster_test`, because the `music_01` CDNAME `#define` number is a *raw*
 //! TOC index and the named content sits two entries earlier (the +2 filename
-//! skew, see `docs/formats/cdname.md`). Pinned by the on-disc SEQ residency of
-//! every slot: the four pochi-filled dev slots (extraction `1066..=1069`) land
-//! exactly on the table's dev-leftover rows (#76..=79 - the M13 flute, `M117`,
-//! `MPIANO`, `LEVELUP`); the ten `sound_data2` battle-bank SEQ copies resolve
-//! to the ten battle/boss themes; the per-scene op-`0x35` census matches each
-//! id to its scene's known music; and the minigame BGM constants land on the
-//! Sol disco set (the dance loads #60/#66, extraction `1048`/`1054`).
+//! skew, see `docs/formats/cdname.md`). The bytes agree: rows `78..=80` (two
+//! dev leftovers and an untitled row) are the bank's placeholder fills, the
+//! ten `sound_data2` battle-bank SEQ copies resolve to the battle and boss
+//! themes, the per-scene op-`0x35` census matches each id to its scene's known
+//! music, and the dance's three songs (extraction `1048`/`1054`/`1065`) land
+//! on three disco rows (#60, #66, #77).
 //!
 //! Every SEQ stream on the disc lives in this bank + the `sound_data2`
 //! boot/battle banks (+ the dev `monster_test` / `teien` copies) - scenes
@@ -51,13 +43,9 @@ use std::sync::OnceLock;
 
 use legaia_gamedata::MusicTrack;
 
-/// Extraction-space PROT base for sound-test indices `0..=67` (`988 + index`).
-pub const MUSIC_BANK_LOW_BASE: u32 = 988;
-/// Extraction-space PROT base for sound-test indices `68..=80` (`990 + index`)
-/// - the high range, past the 2-entry gap at extraction `1056`/`1057`.
-pub const MUSIC_BANK_HIGH_BASE: u32 = 990;
-/// First sound-test index in the high range (the +2 gap starts here).
-pub const MUSIC_BANK_SPLIT_INDEX: u32 = 68;
+/// Extraction-space PROT base of the bank: sound-test row `i` and global id
+/// `2000 + i` are entry `988 + i`.
+pub const MUSIC_BANK_BASE: u32 = 988;
 /// Number of curated sound-test rows - indices `0..=80`.
 pub const MUSIC_TRACK_COUNT: u32 = 81;
 
@@ -120,17 +108,23 @@ pub fn battle_track_for_sound_set(set: i32, alt: bool, configured: u16) -> Optio
     }
 }
 
-/// The extraction-space PROT entry that holds a sound-test index's
-/// `[VAB][SEQ]` pair, honoring the 2-entry gap at index 68. `None` past the
-/// last row. This is the inverse of [`sound_test_index_for_prot_entry`] and
-/// the single source of truth for "which PROT entry plays sound-test track N".
+/// The extraction-space PROT entry the debug music test loads for row `index`
+/// (raw `index + 0x3DE`, `0x801CEB28` in PROT 0974). `None` past the last row.
+/// The inverse of [`sound_test_index_for_prot_entry`].
+///
+/// Row `68` is the ending's bank with no score; its score is entry
+/// [`ENDING_SCORE_ENTRY`].
 pub fn prot_entry_for_sound_test_index(index: u32) -> Option<u32> {
-    match index {
-        0..=67 => Some(MUSIC_BANK_LOW_BASE + index),
-        68..=80 => Some(MUSIC_BANK_HIGH_BASE + index),
-        _ => None,
-    }
+    (index < MUSIC_TRACK_COUNT).then_some(MUSIC_BANK_BASE + index)
 }
+
+/// Extraction entry of the ending theme's instruments (row `68`).
+pub const ENDING_BANK_ENTRY: u32 = 1056;
+
+/// Extraction entry of the ending theme's score: a SEQ chunk with no bank,
+/// which the music test loads beside row `68` (raw `68 + 0x3E4`) and the field
+/// initialiser loads for id `0x814`.
+pub const ENDING_SCORE_ENTRY: u32 = 1062;
 
 /// Global-pool BGM ids the `music_01` bank holds: `2000..2000 + MUSIC_BANK_SLOTS`
 /// (extraction `988..=1069`; `1070` on is the `vab_01` block).
@@ -141,16 +135,14 @@ pub const MUSIC_BANK_SLOTS: u32 = 82;
 /// raw `music_01` define (`990`, extraction `988`). `None` for scene-local
 /// ids or ids past the bank.
 ///
-/// It is not [`prot_entry_for_sound_test_index`] of the id's row: that map
-/// steps two entries past `1055`, the poller does not, so `2068` loads the
-/// VAB-only `1056` (the ending theme's instruments,
+/// `2068` loads the VAB-only `1056` (the ending theme's instruments,
 /// [`crate::mode_entry_init::FIELD_BGM_TWO_PART_ID`]) and `2071` loads `1059`,
 /// which a retail state shows loaded in `jouine`.
 ///
 /// PORT: FUN_800243F0 (the global id -> raw TOC index, `0x80024448..0x80024458`)
 pub fn prot_entry_for_bgm_id(bgm_id: u16) -> Option<u32> {
     let k = (bgm_id as u32).checked_sub(2000)?;
-    (k < MUSIC_BANK_SLOTS).then_some(MUSIC_BANK_LOW_BASE + k)
+    (k < MUSIC_BANK_SLOTS).then_some(MUSIC_BANK_BASE + k)
 }
 
 fn tracks() -> &'static [MusicTrack] {
@@ -170,15 +162,11 @@ pub fn sound_test_index_for_bgm_id(bgm_id: u16) -> Option<u32> {
     (idx < MUSIC_TRACK_COUNT).then_some(idx)
 }
 
-/// Map an extraction-space PROT entry index to its sound-test index, when
-/// the entry is a `music_01` bank slot. Honors the 2-entry gap - extraction
-/// `1056`/`1057` are not sound-test tracks and resolve to `None`.
+/// Map an extraction-space PROT entry index to its sound-test index, when the
+/// entry is one of the 81 rows' `music_01` slots.
 pub fn sound_test_index_for_prot_entry(entry: u32) -> Option<u32> {
-    match entry {
-        988..=1055 => Some(entry - MUSIC_BANK_LOW_BASE),
-        1058..=1070 => Some(entry - MUSIC_BANK_HIGH_BASE),
-        _ => None,
-    }
+    let index = entry.checked_sub(MUSIC_BANK_BASE)?;
+    (index < MUSIC_TRACK_COUNT).then_some(index)
 }
 
 /// The curated music-table row for a sound-test index.
@@ -262,29 +250,29 @@ mod tests {
         assert_eq!(prot_entry_for_bgm_id(2082), None);
     }
 
-    /// The bank is piecewise: indices 0..=67 sit at `988+i`, a 2-entry gap at
-    /// extraction 1056/1057, then indices 68..=80 at `990+i`. The forward and
-    /// inverse maps must round-trip and exclude the gap.
+    /// Every row is `988 + i`, the entry PROT 0974's music test loads, and the
+    /// inverse agrees with the poller's id arithmetic.
     #[test]
-    fn prot_entry_join_is_piecewise() {
-        // Low range: index 0 is extraction 988 (the first "monster_test"-
-        // labelled entry), the title #65 is extraction 1053, #67 is 1055.
+    fn prot_entry_join_is_one_linear_run() {
         assert_eq!(prot_entry_for_sound_test_index(0), Some(988));
         assert_eq!(sound_test_index_for_prot_entry(988), Some(0));
         assert_eq!(prot_entry_for_sound_test_index(65), Some(1053)); // title
-        assert_eq!(prot_entry_for_sound_test_index(67), Some(1055));
-        assert_eq!(sound_test_index_for_prot_entry(1055), Some(67));
-        // The 2-entry gap is not a sound-test track.
-        assert_eq!(sound_test_index_for_prot_entry(1056), None);
-        assert_eq!(sound_test_index_for_prot_entry(1057), None);
-        // High range resumes at index 68 = extraction 1058 (Credits).
-        assert_eq!(prot_entry_for_sound_test_index(68), Some(1058));
-        assert_eq!(sound_test_index_for_prot_entry(1058), Some(68));
-        assert_eq!(prot_entry_for_sound_test_index(80), Some(1070));
+        assert_eq!(prot_entry_for_sound_test_index(68), Some(ENDING_BANK_ENTRY));
+        assert_eq!(prot_entry_for_sound_test_index(80), Some(1068));
         // Out of range.
         assert_eq!(prot_entry_for_sound_test_index(81), None);
         assert_eq!(sound_test_index_for_prot_entry(987), None);
-        assert_eq!(sound_test_index_for_prot_entry(1071), None);
+        assert_eq!(sound_test_index_for_prot_entry(1069), None);
+        for i in 0..MUSIC_TRACK_COUNT {
+            assert_eq!(
+                prot_entry_for_sound_test_index(i),
+                prot_entry_for_bgm_id(2000 + i as u16),
+                "row {i}"
+            );
+        }
+        // The dance's third song is the "Disco" row.
+        let l = label_for_prot_entry(1065).expect("free play's third song");
+        assert!(l.starts_with("M117"), "got {l}");
         // Round-trip every row.
         for i in 0..MUSIC_TRACK_COUNT {
             let p = prot_entry_for_sound_test_index(i).unwrap();

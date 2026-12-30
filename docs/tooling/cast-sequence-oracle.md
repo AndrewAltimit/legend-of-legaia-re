@@ -160,9 +160,10 @@ park, and the engine's film, which stops on the Done band, runs until its time l
 `--engine-frames N` stops it after `N` frames, past the last arm, and the arms pair as any
 other cast's do.
 
-A long cast is cut at `LEGAIA_MAX_SHOTS` (default `1500` grabs). At `--every 2` that is
-3000 vsyncs, and the closing arms of Meta and Ozma have no pairs. Set the variable higher
-to score them.
+A long cast is cut at `LEGAIA_MAX_SHOTS`, `4000` grabs in a run of `cast-sequence.py` and `1500` in
+the probe on its own. At `--every 2` a film of 1500 is 3000 vsyncs, which ends inside the casts of
+Juggernaut and most Ra-Seru. The rows of `summon-whole.txt` film those casts to the end, and the
+report of [`capture-coverage.py`](capture-coverage.md#filmed-one-way) lists the films that stop early.
 
 ### Without a retail recording
 

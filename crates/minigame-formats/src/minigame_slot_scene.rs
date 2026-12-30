@@ -59,6 +59,7 @@
 use anyhow::{Result, bail};
 
 use crate::minigame_art::ClutId;
+use legaia_overlay_images::string_refs::{self, StrRef};
 
 mod cabinet;
 mod marquee;
@@ -320,6 +321,24 @@ pub const RULES_LINE_COUNT: usize = 14;
 pub const RULES_NEXT_VA: u32 = 0x801C_EAAC;
 /// The second rules page's footer string (state `0x36` / `0x38`).
 pub const RULES_END_VA: u32 = 0x801C_EAB4;
+/// The `lui` / `addiu` pair that loads each footer: a PAL disc keeps its
+/// longer words elsewhere.
+pub const RULES_FOOTER_REFS: [(u32, StrRef); 2] = [
+    (
+        RULES_NEXT_VA,
+        StrRef::Pair {
+            lui: 0x801C_FB7C,
+            lo: 0x801C_FB84,
+        },
+    ),
+    (
+        RULES_END_VA,
+        StrRef::Pair {
+            lui: 0x801C_FBD0,
+            lo: 0x801C_FBD4,
+        },
+    ),
+];
 /// Runtime VA of the payout chart's symbol order `FUN_801D2AA4` reads: ten
 /// bytes, five rows per column.
 pub const RULES_CHART_VA: u32 = 0x801D_3784;
@@ -337,6 +356,72 @@ pub struct SlotRules {
     pub end: Vec<u8>,
     /// The payout chart's symbol ids, column-major: `chart[col * 5 + row]`.
     pub chart: [u8; 10],
+}
+
+/// The quit menu's and the coin prompt's seats, which the PAL overlays move
+/// for their longer words. [`Default`] is the NTSC-U disc's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlotMenuLayout {
+    /// The box `FUN_8002C69C(x, y, w, h)`.
+    pub frame: (i32, i32, i32, i32),
+    /// The words image's corner (`FUN_801D317C`'s arguments).
+    pub words: (i32, i32),
+    /// The hand's x.
+    pub hand_x: i32,
+    /// The texel width of each piece of the words image, top to bottom, all
+    /// off one `0x30`-texel column: one piece on the NTSC-U disc, a row each
+    /// on a PAL one.
+    pub word_widths: Vec<u8>,
+    /// The not-enough-coins prompt's x; it is centred in the 640-wide mode.
+    pub no_coins_x: i32,
+}
+
+impl Default for SlotMenuLayout {
+    fn default() -> Self {
+        Self {
+            frame: (0xDC, 0x68, 0xD2, 0x27),
+            words: (0xEC, 0x62),
+            hand_x: 0xDC,
+            word_widths: vec![0x50],
+            no_coins_x: 0xC0,
+        }
+    }
+}
+
+impl SlotMenuLayout {
+    /// Read the seats off the overlay's own `li` instructions. The row
+    /// widths are the three words the PAL `FUN_801D317C` indexes; its
+    /// relocation map lays the pair that loads their table over two
+    /// instructions of the NTSC-U routine.
+    pub fn from_overlay(overlay: &[u8]) -> Self {
+        let d = Self::default();
+        let at = |va, usa| string_refs::addiu_constant(overlay, OVERLAY_BASE_VA, va).unwrap_or(usa);
+        let widths = StrRef::Pair {
+            lui: 0x801D_31AC,
+            lo: 0x801D_31B4,
+        }
+        .address(overlay, OVERLAY_BASE_VA)
+        .and_then(|va| {
+            overlay
+                .get(va.checked_sub(OVERLAY_BASE_VA)? as usize..)?
+                .get(..12)
+        })
+        .map(|b| [b[0], b[4], b[8]].to_vec())
+        .filter(|w| w.iter().all(|&w| w != 0))
+        .unwrap_or(d.word_widths);
+        Self {
+            frame: (
+                at(0x801C_FA10, d.frame.0),
+                at(0x801C_FA14, d.frame.1),
+                at(0x801C_FA18, d.frame.2),
+                at(0x801C_FA20, d.frame.3),
+            ),
+            words: (at(0x801C_F9AC, d.words.0), at(0x801C_F9B0, d.words.1)),
+            hand_x: at(0x801C_F9D4, d.hand_x),
+            word_widths: widths,
+            no_coins_x: at(0x801C_FCF8, d.no_coins_x),
+        }
+    }
 }
 
 /// Read [`SlotRules`] out of the **raw** PROT 0975 image.
@@ -381,10 +466,18 @@ pub fn parse_rules(overlay: &[u8]) -> Result<SlotRules> {
     }
     let mut chart = [0u8; 10];
     chart.copy_from_slice(&overlay[c..c + 10]);
+    let footer = |va| {
+        cstr(string_refs::resolve(
+            &RULES_FOOTER_REFS,
+            overlay,
+            OVERLAY_BASE_VA,
+            va,
+        ))
+    };
     Ok(SlotRules {
         lines,
-        next: cstr(RULES_NEXT_VA)?,
-        end: cstr(RULES_END_VA)?,
+        next: footer(RULES_NEXT_VA)?,
+        end: footer(RULES_END_VA)?,
         chart,
     })
 }

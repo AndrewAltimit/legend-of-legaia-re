@@ -35,6 +35,21 @@ const MOVE_NAME_ELEMENT: u8 = 0x4C;
 const ROSTER_PANEL_ELEMENT: u8 = 6;
 
 impl World {
+    /// Whether the acting member's cast stood its targets in a row: the
+    /// teardown then closes the row's own records and jumps the target
+    /// plaque's launch (`0x801E6248..0x801E630C`, past `0x801E6344`).
+    // REF: FUN_801E295C
+    fn acting_cast_opened_a_row(&self) -> bool {
+        let seat = self.battle_ctx.active_actor;
+        seat < self.party.party_count
+            && self.actors.get(usize::from(seat)).is_some_and(|a| {
+                a.battle.action_category
+                    == legaia_engine_battle_vm::battle_action::ActionCategory::Magic.as_byte()
+                    && legaia_engine_battle_vm::battle_cue_group::ROW_PLATE_SPELL_IDS
+                        .contains(&a.battle.params[0])
+            })
+    }
+
     /// Note a HUD element raise for the two action plates that glide in:
     /// `FUN_801D8DE8(0x44 | 0x51, 0)` from the action seed's banner plan
     /// starts that plate's glide from seat A.
@@ -53,7 +68,10 @@ impl World {
                 self.battle.landed_banner = None;
                 self.battle.target_plaque_glide = None;
                 self.battle.target_plaque_close_seat = None;
-            } else if element == HUD_TARGET_BANNER && self.battle.action_hud_wiped {
+            } else if element == HUD_TARGET_BANNER
+                && self.battle.action_hud_wiped
+                && !self.acting_cast_opened_a_row()
+            {
                 self.battle.target_plaque_glide = Some(LogLaunch::new(true));
                 // The record keeps the name it closes on: the actor's
                 // target, or the seat it opened on under a row code.
@@ -160,6 +178,18 @@ impl World {
         }
     }
 
+    /// The seat the action plaque (record `0x44`) names: the one the action
+    /// seed ran for. A counterattack's swap (`0x801E3664..0x801E36DC`) hands
+    /// `ctx[+0x13]` to the counterer without a seed and writes no plate, so
+    /// the plate goes on naming the attacker, which the swap aims the
+    /// counterer at.
+    pub fn action_plaque_seat(&self) -> u8 {
+        self.battle
+            .counter_hud
+            .and_then(|c| self.actors.get(usize::from(c)))
+            .map_or(self.battle_ctx.active_actor, |a| a.battle.active_target)
+    }
+
     /// Note one element of the Done band's teardown that leaves on a closing
     /// glide ([`legaia_engine_battle_loop::battle_state::ActionHudClose`]):
     /// `FUN_801D8DE8(id, 1)` re-spawns it at seat B and glides it to seat A.
@@ -172,6 +202,7 @@ impl World {
         use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
         use legaia_engine_battle_vm::battle_cue_group::HUD_CASTER_BANNER;
         let actor = self.battle_ctx.active_actor;
+        let plate = self.action_plaque_seat();
         let fresh = self
             .battle
             .action_hud_close
@@ -189,7 +220,7 @@ impl World {
             return;
         };
         match element {
-            HUD_CASTER_BANNER => c.plaque = Some(actor),
+            HUD_CASTER_BANNER => c.plaque = Some(plate),
             READOUT_BAR_ELEMENT => c.bar = Some(self.battle_ctx.readout_bar_member),
             ROSTER_PANEL_ELEMENT => c.panels = true,
             legaia_engine_battle_vm::battle_action::SPIRIT_AP_BAR_ELEMENT => c.spirit = Some(actor),

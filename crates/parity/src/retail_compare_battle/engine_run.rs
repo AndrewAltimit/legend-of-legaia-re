@@ -758,8 +758,17 @@ pub fn run_engine_battle(
                     status: (hp != 0 || slot < pc)
                         .then(|| status.get(slot).copied().flatten())
                         .flatten()
-                        .map_or(0, seedable_status_bits),
+                        .map_or(0, |w| {
+                            // A confused monster's group goes with it for a
+                            // film's gate (`bar_seeds::reseat_bar_status`).
+                            let group = if slot < pc { 0 } else { w & legaia_engine_battle_vm::status_effects::display_flags::CONFUSE_GROUP };
+                            seedable_status_bits(w) | group
+                        }),
                     init_key: keys.get(slot).copied().flatten(),
+                    decided_strike: slot
+                        .checked_sub(pc)
+                        .filter(|_| keys.get(slot).copied().flatten().is_some())
+                        .and_then(|m| battle.decided_strike_of(m)),
                     heal_latch: slot
                         == usize::from(engine_seat(battle.active_actor, battle.party_count))
                         && (battle.heal_gate_passed() || battle.caster_latch_raised()),

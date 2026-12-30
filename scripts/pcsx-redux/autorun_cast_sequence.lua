@@ -241,10 +241,12 @@ local FRAMES       = probe.getenv_num("LEGAIA_FRAMES", 4000)
 local SPELL        = probe.getenv_num("LEGAIA_SPELL", 0x86)
 local CASTER_SEAT  = probe.getenv_num("LEGAIA_CASTER_SEAT", 0)
 -- The injected category +0x1DE: 2 casts SPELL, 1 uses it as an item id, 4 takes
--- the Spirit turn (its recording begins on the Spirit band's 0x46).
+-- the Spirit turn (its recording begins on the Spirit band's 0x46), 5 runs (a
+-- party member's 0x64, a monster's 0x68).
 probe.inject_category = probe.getenv_num("LEGAIA_CATEGORY", 2)
 probe.begins_on = function(st7)
     if probe.inject_category == 4 then return st7 == 0x46 end
+    if probe.inject_category == 5 then return st7 == 0x64 or st7 == 0x68 end
     return st7 == 0x28 or st7 == 0x3C
 end
 local TARGET_SEAT  = probe.getenv_num("LEGAIA_TARGET_SEAT", 3)
@@ -1392,7 +1394,7 @@ probe.run({
                 if a == nil then return end
                 local was_cat, was_id = u8(a + 0x1DE), u8(a + 0x1DF)
                 if MP_TOPUP > 0 then probe.write_u16(a + 0x150, MP_TOPUP) end
-                probe.write_u8(a + 0x1DE, 2)
+                probe.write_u8(a + 0x1DE, probe.inject_category)
                 probe.write_u8(a + 0x1DF, SPELL)
                 probe.write_u8(a + 0x1DD, TARGET_SEAT)
                 for i, v in ipairs(CAST_QUEUE) do probe.write_u8(a + 0x1DF + i, v) end
@@ -1470,7 +1472,7 @@ probe.run({
                     if MP_TOPUP > 0 and probe.inject_category == 2 then probe.write_u16(a + 0x150, MP_TOPUP) end
                     probe.write_u8(a + 0x1DE, probe.inject_category)
                     -- The clip the command ring stamps at the commit.
-                    if probe.inject_category ~= 2 then
+                    if probe.inject_category == 1 or probe.inject_category == 4 then
                         probe.write_u8(a + 0x1E7, probe.inject_category == 4 and 0x10 or 9)
                     end
                     probe.write_u8(a + 0x1DF, SPELL)

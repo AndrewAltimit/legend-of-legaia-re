@@ -141,19 +141,30 @@ pub fn seq_chunk_offset(stream: &[u8]) -> Option<usize> {
 /// (`FUN_8001E54C`), which runs inside a field frame's tick pass.
 ///
 /// The copies are the byte loop `FUN_8001A8B0` (`0x8001A8BC..0x8001A8D0`, six
-/// instructions and two accesses a byte: `14` cycles); the VAB open and body
-/// transfer `FUN_8002630C`, whose SPU transfer is a DMA PCSX-Redux charges
-/// nothing for, and the release `FUN_8001FF58` and the SEQ open
-/// `FUN_80026410` are what a cycle-stamped profile read on `kor5`'s swap to
-/// its next track (`25000`, `355` and `950` cycles), and each chunk the walk
-/// steps costs its header read and dispatch. That swap's install read
-/// `242339` cycles less its interrupts.
+/// instructions and two accesses a byte: `14` cycles). The VAB open and body
+/// transfer `FUN_8002630C` opens the header, starts the body's DMA into the
+/// SPU and spins until it is over (`FUN_80069390(1)`), a cycle for each eight
+/// bytes. Profiles of three second-slot installs
+/// (`autorun_field_frame_profile.lua`, `uru`'s `2055`, `taiku`'s `2075` and
+/// `korb3`'s `2082`) read the call at `17629`, `13237` and `17970` cycles less
+/// its interrupt, bodies of `74768`, `46032` and `76496` bytes. The release
+/// `FUN_8001FF58` and the SEQ open `FUN_80026410` are `355` and `950` cycles
+/// there and on `kor5`'s swap to its next track, and each chunk the walk
+/// steps costs its header read and dispatch. The law prices those three
+/// installs at `67905`, `57152` and `61009` cycles against `68908`, `57348`
+/// and `62081`, and `kor5`'s and `garmel`'s swaps at `241936` and `231064`
+/// against `242339` and `231661`, all less the interrupt that ends the
+/// transfer. The DMA raises it inside the spin, `5362` cycles in the
+/// exception handler on a track's install (`garmel`) and on a bank's
+/// (`taiku`'s `2075`) alike, and the frame pays it with the call.
 ///
-/// REF: FUN_8001A8B0, FUN_8002630C, FUN_8001FF58, FUN_80026410
+/// REF: FUN_8001A8B0, FUN_8002630C, FUN_80069390, FUN_8001FF58, FUN_80026410
 pub fn install_cycles(stream: &[u8]) -> u32 {
     const COPY_BYTE: u32 = 14;
     const COPY_CALL: u32 = 12;
-    const VAB_OPEN: u32 = 24_657;
+    const VAB_OPEN: u32 = 7_455;
+    const TRANSFER_BYTES_PER_CYCLE: u32 = 8;
+    const TRANSFER_END_IRQ: u32 = 5_362;
     const SEQ_RELEASE: u32 = 355;
     const SEQ_OPEN: u32 = 950;
     const CHUNK: u32 = 80;
@@ -168,8 +179,9 @@ pub fn install_cycles(stream: &[u8]) -> u32 {
         fn raw_copy(&mut self, _dest: CopyDest, data: &[u8]) {
             self.cycles += CHUNK + COPY_CALL + COPY_BYTE * data.len() as u32;
         }
-        fn vab_upload(&mut self, _id: i8, _data: &[u8], _budget: Option<usize>) {
-            self.cycles += CHUNK + VAB_OPEN;
+        fn vab_upload(&mut self, _id: i8, data: &[u8], _budget: Option<usize>) {
+            self.cycles +=
+                CHUNK + VAB_OPEN + data.len() as u32 / TRANSFER_BYTES_PER_CYCLE + TRANSFER_END_IRQ;
         }
         fn seq_install(&mut self, _record: SeqRecord, _id: i8, data: &[u8]) {
             self.cycles += CHUNK + COPY_CALL + COPY_BYTE * data.len() as u32 + SEQ_OPEN;
@@ -345,6 +357,13 @@ mod tests {
         b.extend([0; 4]);
         assert_eq!(install_cycles(&b) - install_cycles(&a), 64 * 14);
         assert!(install_cycles(&a) > 950 + 96 * 14);
+        // A VAB waits out its body's transfer, a cycle for eight bytes.
+        let vab = |n: usize| {
+            let mut v = chunk(1, &vec![0; n]);
+            v.extend([0; 4]);
+            install_cycles(&v)
+        };
+        assert_eq!(vab(0x8000) - vab(0x4000), 0x800);
     }
 
     /// Records every leaf call so tests can assert routing + payloads.

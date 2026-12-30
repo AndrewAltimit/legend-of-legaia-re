@@ -160,6 +160,12 @@ impl CardLoadHost for PageCardLoad<'_> {
         self.0.world_mut()
     }
 
+    fn card_load_leave_title_vram(&mut self, cold: bool) {
+        if let Some(h) = self.0.scene_host.host_mut() {
+            h.leave_title_vram(cold);
+        }
+    }
+
     fn card_load_running_scene(&self) -> Option<String> {
         self.0.running_scene()
     }

@@ -1,24 +1,20 @@
-//! Disc-gated: prop walk-touch events post from real MAN placement scripts
-//! when the player's movement collides with the placement.
+//! Disc-gated: walking into a real MAN placement blocks the step and posts
+//! nothing.
 //!
-//! Retail's locomotion (`FUN_801d01b0`) runs a touch dispatch on every
-//! movement sub-step: a static-entity contact (the `FUN_801cfc40` probe's
-//! result bit `4`, the mutual `+0x98` partner link) posts the touched
-//! entity's event with **no button press** - `FUN_801d5b5c`, the same post
-//! kernel the button-gated interact uses - and the dispatched script runs.
-//! The engine mirrors the decoded script effects:
+//! Retail's locomotion (`FUN_801d01b0`) posts a contact (`FUN_801d5b5c`) on
+//! the probe's result bit `4` alone (`0x801D0750`), and the probe
+//! (`FUN_801cfc40`) answers bit `1` for a partner whose `+0x10` carries
+//! `0x40020000`. The placement seater `FUN_8003A1E4` raises `0x20000` on every
+//! partition-1 actor, so a casino clerk, a cabinet or a `cave01` Piura walked
+//! into waits for the button like anyone else:
 //!
-//! - a genuine `0x3E` door-warp placement (`koin1`'s casino cabinets) posts
-//!   the interact and **nothing else** - the decoded warp is the script's
-//!   terminal instruction, past a coin compare and a confirm the contact does
-//!   not clear, so entering the minigame on contact is not the retail effect;
-//! - a cross-context `0x23` player-channel MOVE_TO placement (`cave01`'s
-//!   throw-back guards) snaps the player to the decoded world position.
+//! - `koin1`'s cabinets carry a genuine `0x3E` warp as their script's terminal
+//!   instruction, past a coin compare and a confirm;
+//! - `cave01`'s Piuras carry a cross-context `0x23` MOVE_TO on the player deep
+//!   in the record their examine runs.
 //!
-//! Both post a `FieldEvent::FieldInteract` through the same
-//! `trigger_field_interact` dispatch the interact probe uses, once per
-//! contact. Structural assertions only (slots, coords, event shapes) - no
-//! Sony bytes. Skip-passes without `LEGAIA_DISC_BIN` / `extracted/`.
+//! Structural assertions only (slots, coords, event shapes) - no Sony bytes.
+//! Skip-passes without `LEGAIA_DISC_BIN` / `extracted/`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -82,7 +78,7 @@ fn walk_into(world: &mut World, target: (i16, i16), done: impl Fn(&World) -> boo
 }
 
 #[test]
-fn koin1_cabinet_walk_touch_posts_the_interact_but_does_not_enter() {
+fn koin1_cabinet_contact_posts_nothing_and_does_not_enter() {
     let Some(mut world) = world_for_scene("koin1") else {
         return;
     };
@@ -126,9 +122,7 @@ fn koin1_cabinet_walk_touch_posts_the_interact_but_does_not_enter() {
         "no touch post while far from every portal"
     );
 
-    // Walk into the cabinet's contact box. The touch posts once - retail's
-    // `FUN_801d5b5c` script resume - and that is ALL it does. It must reach
-    // neither warp channel:
+    // Walk into the cabinet's contact box. It must reach neither warp channel:
     //
     // - `pending_scene_transition`, because resolving a minigame sub-id
     //   through the map-id resolver warped the player to an unrelated scene;
@@ -158,18 +152,17 @@ fn koin1_cabinet_walk_touch_posts_the_interact_but_does_not_enter() {
         .iter()
         .filter(|e| matches!(e, FieldEvent::FieldInteract { slot: s, .. } if *s == slot))
         .count();
-    assert_eq!(posts, 1, "one touch post per contact (edge latch)");
+    assert_eq!(posts, 0, "a placement of the touch class posts no contact");
 }
 
 #[test]
-fn cave01_guard_walk_touch_teleports_the_player() {
+fn cave01_piura_contact_leaves_the_player_where_he_is() {
     let Some(mut world) = world_for_scene("cave01") else {
         return;
     };
 
-    // cave01's guard placements carry the cross-context player-channel
-    // MOVE_TO (`0xA3 0xF8 …`): touching one throws the player back to a
-    // fixed tile.
+    // cave01's Piuras carry the cross-context player-channel MOVE_TO
+    // (`0xA3 0xF8 ..`) in the record their examine runs.
     type Throw = (u8, (i16, i16), (i16, i16));
     let throws: Vec<Throw> = world
         .props
@@ -187,15 +180,17 @@ fn cave01_guard_walk_touch_teleports_the_player() {
         "cave01 derives several walk-touch player teleports (got {})",
         throws.len()
     );
-    // Every guard throws to the same gathering tile - a structural pin of
-    // the decoded target (all five retail guards converge on one spot).
+    // Every record moves the player to the same tile - a structural pin of
+    // the decoded target.
     let target = throws[0].2;
     assert!(
         throws.iter().all(|&(_, _, t)| t == target),
-        "all cave01 throw-backs target one world position"
+        "all cave01 records move the player to one world position"
     );
     let (slot, pos, _) = throws[0];
-    eprintln!("[cave01] walking into guard slot {slot} at {pos:?} (throws to {target:?})");
+    eprintln!(
+        "[cave01] walking into Piura slot {slot} at {pos:?} (its record moves to {target:?})"
+    );
 
     let _ = world.drain_field_events();
     walk_into(&mut world, pos, |w| {
@@ -205,19 +200,54 @@ fn cave01_guard_walk_touch_teleports_the_player() {
     });
     let slot_idx = world.player_actor_slot.unwrap() as usize;
     let ms = &world.actors[slot_idx].move_state;
-    assert_eq!(
+    assert_ne!(
         (ms.world_x, ms.world_z),
         target,
-        "the walk-touch snapped the player to the guard's throw-back tile"
+        "walking into a Piura does not run its record"
     );
     assert!(
-        world.drain_field_events().iter().any(|e| matches!(
-            e,
-            FieldEvent::MoveTo {
-                is_player: true,
-                ..
-            }
-        )),
-        "the teleport surfaced as a player MoveTo event"
+        world
+            .drain_field_events()
+            .iter()
+            .all(|e| !matches!(e, FieldEvent::FieldInteract { slot: s, .. } if *s == slot)),
+        "a placement of the touch class posts no contact"
     );
+}
+
+/// The class is read on every step: a clerk whose script drops the bit under
+/// a player pressed against him is touched on the next step, once.
+#[test]
+fn a_partner_that_leaves_the_touch_class_is_touched_without_stepping_back() {
+    let Some(mut world) = world_for_scene("koin1") else {
+        return;
+    };
+    let (slot, pos) = world
+        .props
+        .walk_touch
+        .iter()
+        .find_map(|(&slot, &(pos, event))| {
+            matches!(event, WalkTouchEvent::Warp { .. }).then_some((slot, pos))
+        })
+        .expect("a cabinet");
+    let _ = world.drain_field_events();
+    walk_into(&mut world, pos, |w| {
+        w.actors[0].move_state.world_z > pos.1 - 60
+    });
+    let posts = |w: &mut World| {
+        w.drain_field_events()
+            .iter()
+            .filter(|e| matches!(e, FieldEvent::FieldInteract { slot: s, .. } if *s == slot))
+            .count()
+    };
+    assert_eq!(posts(&mut world), 0);
+    for ch in &mut world.field_vm.channels {
+        if !ch.object_bind && ch.placement_index == usize::from(slot) {
+            ch.ctx.flags &= !0x4002_0000;
+        }
+    }
+    world.set_pad(PadButton::Up.mask());
+    for _ in 0..8 {
+        let _ = world.tick();
+    }
+    assert_eq!(posts(&mut world), 1, "one contact, one touch");
 }

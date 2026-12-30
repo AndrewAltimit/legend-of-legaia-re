@@ -8,9 +8,8 @@
 //!
 //! 1. **pre-pass** - the opaque scene draws (textured and untextured, the
 //!    same uniform slots and the same vertex entry as the main pass, so the
-//!    same fragment wins every pixel) into one `Rgba32Float` target:
-//!    `rgb` = the view-space face normal, `a` = the linear view depth
-//!    (clip `w`). The fragment entries repeat the opaque entries' discards
+//!    same fragment wins every pixel) into two targets: the
+//!    view-space face normal and the linear view depth (clip `w`). The fragment entries repeat the opaque entries' discards
 //!    (effect clip, NCLIP, double-sided copies, the occlusion fade's screen
 //!    door, transparent texels, the STP texels a semi prim defers), so the
 //!    G-buffer covers exactly the opaque fragments the frame shows. Actor
@@ -22,7 +21,7 @@
 //!    reconstructed view position - the TMDs author normals only on their
 //!    lit rows, and the depth tricks that keep retail's draw order
 //!    (`field_far_bucket_depth` and kin) move clip `z`, never `w`. The
-//!    depth goes into an `R32Float` target too, which the AO samples read;
+//!    depth stands apart because the AO samples read it alone;
 //! 2. **AO** - the Alchemy estimator over a golden-angle spiral at full
 //!    resolution up to a 540-row output (the native 320 x 240 target), half
 //!    above it, times the contact-shadow march toward enhanced lighting's
@@ -43,8 +42,11 @@ use super::*;
 
 pub use legaia_render_kernels::ssao::SsaoParams;
 
-/// The G-buffer's format: view normal + linear depth.
-pub(crate) const GBUF_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
+/// The pre-pass's normals. Half floats: the pre-pass writes every pixel of the
+/// picture, and full ones cost it twice the memory for the same shade.
+const NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+/// The words at the AO's size: view normal and linear depth in one read.
+const GBUF_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 /// The G-buffer's depth on its own, for the passes that read no normal: the AO
 /// samples are far apart, and each then costs a quarter of the memory.
@@ -104,10 +106,10 @@ fn ssao_view_pos(f: SsaoFrame, px: vec2<f32>, w: f32) -> vec3<f32> {
 }
 "#;
 
-/// What the pre-pass writes: the G-buffer word, and its depth once more.
+/// What the pre-pass writes: the G-buffer word as its normal and its depth.
 const SSAO_GBUFFER_OUT_WGSL: &str = r#"
 struct GBufferOut {
-    @location(0) word: vec4<f32>,
+    @location(0) normal: vec4<f32>,
     @location(1) depth: f32,
 };
 "#;
@@ -164,7 +166,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBuff
     if winding_dropped(in, front_facing) || folded_cell_covered(in) {
         discard;
     }
-    if (in.cba_tsb.x & 0x8000u) != 0u && front_facing {
+    if pair_copy_hidden(in, front_facing) {
         discard;
     }
     if ((u.flags.z % 2.0) > 0.75
@@ -186,7 +188,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBuff
         && ((word >> 15u) & 1u) == 1u {
         discard;
     }
-    return GBufferOut(g, g.w);
+    return GBufferOut(vec4<f32>(g.xyz, 0.0), g.w);
 }
 "#;
 
@@ -212,7 +214,7 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBuff
         && occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)) {
         discard;
     }
-    return GBufferOut(g, g.w);
+    return GBufferOut(vec4<f32>(g.xyz, 0.0), g.w);
 }
 "#;
 
@@ -220,7 +222,8 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBuff
 /// same name in `legaia_render_kernels::ssao`.
 pub(crate) const SSAO_PASS_WGSL: &str = r#"
 @group(0) @binding(0) var<uniform> f: SsaoFrame;
-@group(0) @binding(1) var t_gbuf: texture_2d<f32>;
+// The G-buffer's normals (`xyz`) at full size.
+@group(0) @binding(1) var t_normal: texture_2d<f32>;
 @group(0) @binding(2) var t_ao: texture_2d<f32>;
 // The G-buffer's depths alone.
 @group(0) @binding(3) var t_depth: texture_2d<f32>;
@@ -316,7 +319,7 @@ fn contact_from_hit(hit: f32, ndl: f32, strength: f32) -> f32 {
 }
 
 fn gbuf_dims() -> vec2<i32> {
-    return vec2<i32>(textureDimensions(t_gbuf));
+    return vec2<i32>(textureDimensions(t_depth));
 }
 
 fn ao_dims() -> vec2<i32> {
@@ -329,6 +332,11 @@ fn texel_pixel(t: vec2<i32>) -> vec2<i32> {
     return clamp(t * d + vec2<i32>(d / 2), vec2<i32>(0), gbuf_dims() - vec2<i32>(1));
 }
 
+// The G-buffer word of a full-resolution pixel.
+fn gbuf_word(px: vec2<i32>) -> vec4<f32> {
+    return vec4<f32>(textureLoad(t_normal, px, 0).xyz, textureLoad(t_depth, px, 0).r);
+}
+
 struct AoOut {
     @location(0) ao: vec4<f32>,
     @location(1) word: vec4<f32>,
@@ -337,7 +345,7 @@ struct AoOut {
 @fragment
 fn fs_ao(in: VOut) -> AoOut {
     let c = texel_pixel(vec2<i32>(in.pos.xy));
-    let g = textureLoad(t_gbuf, c, 0);
+    let g = gbuf_word(c);
     return AoOut(ao_texel(in, c, g), g);
 }
 
@@ -441,13 +449,20 @@ fn fs_blur(in: VOut) -> @location(0) vec4<f32> {
     return vec4<f32>(sum / wsum);
 }
 
-// The AO at a full-resolution pixel: the texel itself at full resolution,
-// a joint-bilateral blend of the four nearest texels at half (bilinear
-// weights times the blur's depth and normal terms against this pixel).
-fn ao_at(px: vec2<i32>, g: vec4<f32>) -> f32 {
+// The multiplier at a full-resolution pixel: 1 where the pre-pass left it
+// empty (sky, backdrops, the letterbox) and on an actor, else its AO - the
+// texel itself at full resolution, a joint-bilateral blend of the four nearest
+// texels at half (bilinear weights times the blur's depth and normal terms
+// against this pixel). Open ground answers 1 from the AO alone.
+fn ao_at(px: vec2<i32>) -> f32 {
     let d = f.pass_info.z;
     if (d < 1.5) {
-        return textureLoad(t_ao, px, 0).r;
+        let a = textureLoad(t_ao, px, 0).r;
+        if (a == 1.0) {
+            return 1.0;
+        }
+        let g = gbuf_word(px);
+        return select(a, 1.0, g.w <= 0.0 || ssao_is_actor(g));
     }
     let base = (vec2<f32>(px) + vec2<f32>(0.5)) / d - vec2<f32>(0.5);
     let i0 = vec2<i32>(floor(base));
@@ -458,7 +473,15 @@ fn ao_at(px: vec2<i32>, g: vec4<f32>) -> f32 {
     let a10 = textureLoad(t_ao, clamp(i0 + vec2<i32>(1, 0), vec2<i32>(0), hi), 0).r;
     let a01 = textureLoad(t_ao, clamp(i0 + vec2<i32>(0, 1), vec2<i32>(0), hi), 0).r;
     let a11 = textureLoad(t_ao, clamp(i0 + vec2<i32>(1, 1), vec2<i32>(0), hi), 0).r;
-    if (a00 == a10 && a00 == a01 && a00 == a11) {
+    let level = a00 == a10 && a00 == a01 && a00 == a11;
+    if (level && a00 == 1.0) {
+        return 1.0;
+    }
+    let g = gbuf_word(px);
+    if (g.w <= 0.0 || ssao_is_actor(g)) {
+        return 1.0;
+    }
+    if (level) {
         return a00;
     }
     let four = vec4<f32>(a00, a10, a01, a11);
@@ -479,15 +502,13 @@ fn ao_at(px: vec2<i32>, g: vec4<f32>) -> f32 {
 }
 
 // Apply: the multiplier the blend state multiplies the framebuffer by
-// (`dst * src`). Pixels the pre-pass left empty (sky, backdrops, the
-// letterbox) and actor pixels take 1.
+// (`dst * src`). A pixel at 1 stays as it is, unread and unwritten; the
+// AO-only debug view (`pass_info.w`) shows it white.
 @fragment
 fn fs_apply(in: VOut) -> @location(0) vec4<f32> {
-    let px = vec2<i32>(in.pos.xy);
-    let g = textureLoad(t_gbuf, px, 0);
-    var a = 1.0;
-    if (g.w > 0.0 && !ssao_is_actor(g)) {
-        a = ao_at(px, g);
+    let a = ao_at(vec2<i32>(in.pos.xy));
+    if (a == 1.0 && f.pass_info.w < 0.5) {
+        discard;
     }
     return vec4<f32>(a, a, a, 1.0);
 }
@@ -531,7 +552,7 @@ struct SsaoFrameUniform {
 struct SsaoTargets {
     size: (u32, u32),
     downscale: u32,
-    gbuf_view: wgpu::TextureView,
+    normal_view: wgpu::TextureView,
     depth_word_view: wgpu::TextureView,
     gsmall_view: wgpu::TextureView,
     a_view: wgpu::TextureView,
@@ -653,7 +674,7 @@ impl SsaoPass {
                     fragment: Some(wgpu::FragmentState {
                         module: &module,
                         entry_point: Some("fs_ssao_prepass"),
-                        targets: &[target(GBUF_FORMAT, None), target(DEPTH_WORD_FORMAT, None)],
+                        targets: &[target(NORMAL_FORMAT, None), target(DEPTH_WORD_FORMAT, None)],
                         compilation_options: Default::default(),
                     }),
                     primitive: wgpu::PrimitiveState {
@@ -789,7 +810,7 @@ impl SsaoPass {
         };
         let d = legaia_render_kernels::ssao::ao_downscale(w, h);
         let (aw, ah) = (w.div_ceil(d), h.div_ceil(d));
-        let gbuf_view = tex("ssao g-buffer", w, h, GBUF_FORMAT);
+        let normal_view = tex("ssao normals", w, h, NORMAL_FORMAT);
         let depth_word_view = tex("ssao depth words", w, h, DEPTH_WORD_FORMAT);
         let gsmall_view = tex("ssao g-buffer at ao size", aw, ah, GBUF_FORMAT);
         let a_view = tex("ssao ao a", aw, ah, AO_FORMAT);
@@ -805,7 +826,7 @@ impl SsaoPass {
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&gbuf_view),
+                        resource: wgpu::BindingResource::TextureView(&normal_view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
@@ -827,13 +848,13 @@ impl SsaoPass {
             downscale: d,
             // The AO pass reads no AO and writes the small G-buffer; B and
             // the full one are bound only to fill the slots.
-            bg_ao: bg(&self.ubufs[0], &b_view, &gbuf_view),
+            bg_ao: bg(&self.ubufs[0], &b_view, &normal_view),
             bg_h: bg(&self.ubufs[1], &a_view, &gsmall_view),
             bg_v: bg(&self.ubufs[2], &b_view, &gsmall_view),
             bg_apply: bg(&self.ubufs[3], &a_view, &gsmall_view),
             depth_word_view,
             gsmall_view,
-            gbuf_view,
+            normal_view,
             a_view,
             b_view,
         });
@@ -993,11 +1014,10 @@ impl Renderer {
         Some(full)
     }
 
-    /// The pre-pass G-buffer (`w` = linear view depth), the temporal pass's
-    /// motion source. `None` before the pass has run.
-    pub(super) fn ssao_gbuf_view(&self) -> Option<wgpu::TextureView> {
+    /// The pre-pass's linear view depth, the temporal pass's motion source. `None` before the pass has run.
+    pub(super) fn ssao_depth_view(&self) -> Option<wgpu::TextureView> {
         let slot = self.ssao_pass.borrow();
-        slot.targets.as_ref().map(|t| t.gbuf_view.clone())
+        slot.targets.as_ref().map(|t| t.depth_word_view.clone())
     }
 
     /// Encode the pre-pass and (with `full`) the AO + blur passes for
@@ -1028,7 +1048,7 @@ impl Renderer {
         {
             let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("ssao prepass"),
-                color_attachments: &[attach(&t.gbuf_view), attach(&t.depth_word_view)],
+                color_attachments: &[attach(&t.normal_view), attach(&t.depth_word_view)],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.depth_view,
                     depth_ops: Some(wgpu::Operations {
@@ -1196,10 +1216,13 @@ mod tests {
             "if (g0.w <= 0.0 || ssao_is_actor(g0))",
             "0.0, ssao_is_actor(g));",
             "0.0, ssao_is_actor(gt))",
-            "if (g.w > 0.0 && !ssao_is_actor(g))",
+            "select(a, 1.0, g.w <= 0.0 || ssao_is_actor(g))",
         ] {
             assert!(SSAO_PASS_WGSL.contains(gate), "passes lack {gate}");
         }
+        // The AO centre and the apply at half resolution.
+        let gate = "if (g.w <= 0.0 || ssao_is_actor(g))";
+        assert_eq!(SSAO_PASS_WGSL.matches(gate).count(), 2);
     }
 
     /// The pre-pass entries keep the opaque entries' discards: every
@@ -1211,7 +1234,7 @@ mod tests {
             "let front_facing = packet_facing(in, host_facing);",
             "if winding_dropped(in, front_facing) || folded_cell_covered(in)",
             "effect_clipped(in.world_pos)",
-            "(in.cba_tsb.x & 0x8000u) != 0u && front_facing",
+            "if pair_copy_hidden(in, front_facing) {",
             "occl_bayer(in.clip_pos.xy) >= occl_keep(in.clip_pos.xy, in.clip_pos.w, u.flags.z)",
             "((tsb & 0x8000u) != 0u || u.flags.y >= 1.5)\n        && ((word >> 15u) & 1u) == 1u",
         ];

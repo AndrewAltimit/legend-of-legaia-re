@@ -264,3 +264,23 @@ fn a_capture_drive_lands_the_read_only_in_the_command_band() {
     assert_eq!(world.battle_ctx.menu_open, 0);
     assert_eq!(world.casting.sideband_read_left, None);
 }
+
+/// The teardown behind a cast that stood its targets in a row closes the
+/// row's records and jumps the target plaque's launch
+/// (`0x801E6248..0x801E630C`).
+#[test]
+fn a_row_casts_teardown_launches_no_target_plaque() {
+    use legaia_engine_battle_vm::battle_action::ActionCategory;
+    use legaia_engine_battle_vm::battle_cue_group::HUD_TARGET_BANNER;
+    let mut world = auto_fight();
+    world.battle_ctx.active_actor = 0;
+    world.battle.action_hud_wiped = true;
+    world.actors[0].battle.action_category = ActionCategory::Magic.as_byte();
+    world.actors[0].battle.active_target = world.party.party_count;
+    for (spell, plaque) in [(0x82, false), (0x85, true)] {
+        world.battle.target_plaque_glide = None;
+        world.actors[0].battle.params[0] = spell;
+        world.note_action_plate_raise(HUD_TARGET_BANNER, 1);
+        assert_eq!(world.battle.target_plaque_glide.is_some(), plaque);
+    }
+}

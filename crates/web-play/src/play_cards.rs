@@ -68,8 +68,11 @@ impl LegaiaRuntime {
     }
 
     /// Take the card notices raised since the last call, as a JSON list of
-    /// lines (`["Got card: Mist Wisp (new!)", ...]`).
+    /// lines (`["Got card: Mist Wisp (new!)", ...]`), with the native window's
+    /// line for an ironman run that could not be saved.
     pub fn play_card_notices_json(&mut self) -> String {
+        let unsaved = std::mem::take(&mut self.run_unsaved)
+            .then(|| "Ironman: the run could not be saved".to_string());
         let lines: Vec<String> = self
             .scene_host
             .host_mut()
@@ -77,6 +80,7 @@ impl LegaiaRuntime {
             .unwrap_or_default()
             .iter()
             .map(|n| n.line())
+            .chain(unsaved)
             .collect();
         serde_json::to_string(&lines).unwrap_or_else(|_| "[]".into())
     }

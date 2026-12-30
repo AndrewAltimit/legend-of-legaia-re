@@ -2,6 +2,37 @@
 //! lit, morphed) and the mesh buffers the page uploads.
 
 use super::*;
+use legaia_engine_scene::mesh_memo::{KEEP_BUILDS, MeshMemo};
+
+/// The emitter samples of the meshes the page was handed, by
+/// [`LegaiaRuntime::field_mesh_key`]'s key: the lights of a scene built
+/// again come from the meshes kept as well as the new ones.
+static EMITTERS_MEMO: MeshMemo<Vec<legaia_render_kernels::scene_lighting::EmitterSample>> =
+    MeshMemo::new(8 << 20).keeping(KEEP_BUILDS);
+
+/// Whether each mesh has light-source rows that draw
+/// ([`LegaiaRuntime::field_mesh_has_lit_rows`]), by its bytes and VRAM.
+static LIT_ROWS_MEMO: MeshMemo<bool> = MeshMemo::new(1 << 20).keeping(KEEP_BUILDS);
+
+/// Start a scene build for this module's memos.
+pub(crate) fn begin_mesh_memos_build() {
+    EMITTERS_MEMO.begin_build();
+    LIT_ROWS_MEMO.begin_build();
+}
+
+/// What a plain env mesh is built from: the TMD's bytes, the texels and
+/// palettes it samples, and whether coplanar primitives are nudged apart.
+fn env_mesh_key(
+    rt: &legaia_engine_scene::scene_resources::ResolvedTmd,
+    vram: &psx_tim::Vram,
+) -> legaia_engine_scene::mesh_memo::ContentKey {
+    use legaia_engine_scene::mesh_memo::ContentKey;
+    let nudge = [u8::from(legaia_tmd::mesh::coplanar_nudge())];
+    ContentKey::pair(
+        ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, vram),
+        ContentKey::of_bytes(&nudge),
+    )
+}
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
@@ -110,7 +141,7 @@ impl LegaiaRuntime {
         match self.field.as_ref() {
             Some(f) => format!(
                 r#"{{"pack_count":{},"placements":{},"terrain":{},"ground_quads":{}}}"#,
-                f.env_tmds.len(),
+                f.pack_count,
                 f.placements.len(),
                 f.terrain.len(),
                 f.ground.as_ref().map(|h| h.quad_count()).unwrap_or(0),
@@ -121,12 +152,13 @@ impl LegaiaRuntime {
 
     /// The content key of env slot `slot`'s unposed mesh as
     /// [`Self::field_mesh`] builds it: its TMD's bytes, whether coplanar
-    /// primitives are nudged apart and the scene VRAM it samples, as hex. Two builds with one key make the same arrays, so the
+    /// primitives are nudged apart and the texels and palettes it samples
+    /// (`ContentKey::of_mesh_in_vram`: a VRAM word changed elsewhere, as when
+    /// a new ground texture moves the pack's own, leaves it), as hex. Two builds with one key make the same arrays, so the
     /// page keeps a mesh it uploaded for a scene it rebuilds (a pack map
     /// re-entered after an edit) instead of building it again. Empty for a
     /// slot out of range. Valid until the next tick.
     pub fn field_mesh_key(&mut self, slot: u32) -> String {
-        use legaia_engine_scene::mesh_memo::ContentKey;
         let Some(host) = self.scene_host.host() else {
             return String::new();
         };
@@ -136,11 +168,19 @@ impl LegaiaRuntime {
         let Some(rt) = f.env_tmds.get(slot as usize).and_then(|&i| res.tmds.get(i)) else {
             return String::new();
         };
-        let vram = *f
-            .mesh_key_vram
-            .get_or_insert_with(|| ContentKey::of_vram(&res.vram));
-        let nudge = [u8::from(legaia_tmd::mesh::coplanar_nudge())];
-        ContentKey::pair(ContentKey::of(&[&rt.raw, &nudge]), vram).to_hex()
+        let key = env_mesh_key(rt, &res.vram);
+        // A page that keeps the mesh never asks for it, so the light set
+        // takes the samples of the build that made it.
+        let res_idx = f.env_tmds[slot as usize];
+        match EMITTERS_MEMO.get(&key) {
+            Some(em) => {
+                f.emitters.insert((res_idx, 0), (*em).clone());
+            }
+            None => {
+                f.mesh_keys.insert(res_idx, key);
+            }
+        }
+        key.to_hex()
     }
 
     /// The env slots of the scene's sky meshes, placed objects and terrain
@@ -162,6 +202,9 @@ impl LegaiaRuntime {
                     .into_iter()
                     .filter_map(|slot| {
                         let rtmd = res.tmds.get(*f.env_tmds.get(slot)?)?;
+                        if !legaia_engine_scene::scene_assembly::may_be_sky(&rtmd.tmd) {
+                            return None;
+                        }
                         let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
                         let shell = legaia_engine_scene::scene_assembly::sky_shell(&mesh)?;
                         Some((slot, shell))
@@ -283,15 +326,17 @@ impl LegaiaRuntime {
                 }
                 None => legaia_engine_scene::scene_assembly::build_hybrid_env_mesh(rtmd, &res.vram),
             };
-            // Enhanced lighting's emissive tags (TSB bit 13) - the native
-            // window's env-mesh rule; the shaders read them only while the
-            // enhancement is on.
-            legaia_render_kernels::scene_lighting::tag_emissive_hybrid(
-                &rtmd.raw, &mut mesh, &flat, &res.vram,
-            );
-            (mesh, flat)
+            let emitters = crate::play_lighting::tagged_emitters(rtmd, &mut mesh, &flat, &res.vram);
+            (mesh, flat, emitters)
         };
         if let Some(f) = self.field.as_mut() {
+            if anim == 0
+                && let Some(key) = f.mesh_keys.remove(&res_idx)
+            {
+                let bytes = std::mem::size_of_val(&built.2[..]) + 64;
+                EMITTERS_MEMO.put(key, std::sync::Arc::new(built.2.clone()), bytes);
+            }
+            f.emitters.insert((res_idx, anim), built.2);
             f.cur = Some(((s, anim), built.0, built.1));
         }
         Ok(slot)
@@ -430,9 +475,42 @@ impl LegaiaRuntime {
             return false;
         };
         res.tmds.get(res_idx).is_some_and(|rtmd| {
-            let (_, lit) = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram);
-            legaia_engine_field::field_lit_mesh::has_lit_rows(&lit)
+            // Only a light-source group's corners are lit rows, and most
+            // meshes hold none: the headers answer for them.
+            let may_be = rtmd.tmd.objects.iter().any(|o| {
+                legaia_tmd::legaia_prims::group_headers_lenient_iter(
+                    &rtmd.raw,
+                    o.primitives_byte_offset,
+                    o.primitives_byte_size,
+                )
+                .any(|g| (0x10..=0x17).contains(&g.flags))
+            });
+            if !may_be {
+                return false;
+            }
+            let key = legaia_engine_scene::mesh_memo::ContentKey::of_mesh_in_vram(
+                &rtmd.tmd, &rtmd.raw, &res.vram,
+            );
+            *LIT_ROWS_MEMO.get_or(key, || {
+                let (_, lit) = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram);
+                (legaia_engine_field::field_lit_mesh::has_lit_rows(&lit), 64)
+            })
         })
+    }
+
+    /// The content key of env slot `slot`'s shaded copies less the draw's
+    /// rotation: [`Self::field_mesh_key`]'s bytes and the live field light.
+    /// Two builds with one key and one rotation make the same arrays from
+    /// [`Self::field_mesh_lit`] (or [`Self::field_mesh_cell_lit`]), so the page
+    /// keeps the upload across a scene rebuild. Empty for a slot out of range.
+    pub fn field_lit_mesh_key(&self, slot: u32) -> String {
+        let Some((rtmd, vram)) = self.res().and_then(|res| {
+            let at = *self.field.as_ref()?.env_tmds.get(slot as usize)?;
+            Some((res.tmds.get(at)?, &res.vram))
+        }) else {
+            return String::new();
+        };
+        env_mesh_key(rtmd, vram).to_hex() + ":" + &self.field_light_key()
     }
 
     /// The live field light as one comparable key (angles + back colour) -
@@ -661,6 +739,75 @@ impl LegaiaRuntime {
             &res.vram,
             &mut self.field_morph_memo,
         )
+    }
+
+    /// The placement draws whose object the op-`43 07` deformation is
+    /// breaking up this frame (`World::object_shatters`, the native window's
+    /// `PosedFrame::object_shattered`); empty while none is. The page asks
+    /// [`Self::field_object_shatter`] for each one's shards.
+    pub fn field_object_shatter_draws(&self) -> Vec<u32> {
+        let (Some(f), Some(h)) = (self.field.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let shatters = h.world.object_shatters();
+        if shatters.is_empty() {
+            return Vec::new();
+        }
+        let hit = |k: &Option<usize>| k.is_some_and(|k| shatters.contains_key(&k));
+        (f.placement_keys.iter().enumerate())
+            .filter(|(_, k)| hit(k))
+            .map(|(i, _)| i as u32)
+            .collect()
+    }
+
+    /// Placement draw `place_idx`'s shattered object-local corners, one per
+    /// index of its mesh; empty while it is whole. Selects the mesh the
+    /// object draws now, so the `field_mesh_*` readers then describe it, with
+    /// [`Self::field_mesh_shard_cba_tsb`] for its texture pages.
+    pub fn field_object_shatter(&mut self, place_idx: u32) -> Vec<f32> {
+        use legaia_render_kernels::shatter::{SweepFrame, shatter_local_triangles};
+        let i = place_idx as usize;
+        let picked = self.field.as_ref().zip(self.scene_host.host());
+        let Some((slot, input)) = picked.and_then(|(f, h)| {
+            let key = f.placement_keys.get(i).copied().flatten()?;
+            let input = *h.world.object_shatters().get(&key)?;
+            let models = h.world.object_live_models();
+            let swaps = field_env::placed_model_swaps(&f.placement_records, models);
+            let swapped = swaps.get(i).copied().flatten();
+            Some((swapped.unwrap_or(f.placements.get(i)?.env_slot), input))
+        }) else {
+            return Vec::new();
+        };
+        if self.field_mesh_posed(slot as u32, 0).is_err() {
+            return Vec::new();
+        }
+        let Some((_, m, _)) = self.field_cur() else {
+            return Vec::new();
+        };
+        // Every object measures along its own axes here, so the triangles
+        // need no object apart from another.
+        let ids = vec![0; m.positions.len()];
+        shatter_local_triangles(&m.positions, &m.indices, &ids, &input, |_| {
+            SweepFrame::MODEL
+        })
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// The selected mesh's CLUT / texture-page words as a shard of placement
+    /// draw `place_idx`'s object takes them (`shatter::shard_tpage`).
+    pub fn field_mesh_shard_cba_tsb(&self, place_idx: u32) -> Vec<u16> {
+        let word = (self.field.as_ref())
+            .and_then(|f| f.placement_keys.get(place_idx as usize).copied().flatten())
+            .zip(self.scene_host.host())
+            .and_then(|(k, h)| h.world.object_draw_tints().get(&k).copied())
+            .map_or(0, |(word, _)| word);
+        (self.field_cur().map(|(_, m, _)| m.cba_tsb.iter()))
+            .into_iter()
+            .flatten()
+            .flat_map(|&[cba, tsb]| [cba, legaia_render_kernels::shatter::shard_tpage(tsb, word)])
+            .collect()
     }
 
     pub fn field_mesh_uvs(&self) -> Vec<u8> {

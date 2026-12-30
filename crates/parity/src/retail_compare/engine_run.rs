@@ -149,6 +149,18 @@ pub fn run_engine(extracted: &Path, retail: &RetailObs) -> Result<EngineObs> {
     run_engine_with(extracted, retail, SeedOrder::Resume)
 }
 
+/// The track the engine plays where `retail` was entered as it was in play:
+/// through the door its scenario names, or by the entry alone. What a door's
+/// record did to the music is no part of a card load.
+pub fn arrival_bgm(
+    extracted: &Path,
+    retail: &RetailObs,
+    door: &psx_ram_image::scenarios::ScenarioArrival,
+) -> Result<(Option<u16>, bool)> {
+    let (obs, _) = run_engine_listening_through_door(extracted, retail, door)?;
+    Ok((obs.bgm_id, obs.bgm_held))
+}
+
 /// Seed the engine from a retail state in the given order and sample it
 /// after [`SETTLE_TICKS`].
 pub fn run_engine_with(
@@ -609,6 +621,65 @@ pub(super) fn route_bgm(
     Ok(())
 }
 
+/// The passes of the entry script that run with the player on the tile the
+/// scene was entered at.
+const ENTRY_TICKS: u64 = 8;
+
+/// Ticks past the seat before the view window is judged: the follow camera has
+/// snapped to the seated player and published its cull view.
+const ENTRY_WINDOW_TICKS: u64 = ENTRY_TICKS + 4;
+
+/// Clear the system flags the entry's passes raised that the state shows
+/// lowered since; `bank` is the bank ahead of them. A latch the entry lowered
+/// stays lowered, so the region the player is seated in runs its arm.
+fn drop_superseded_flags(session: &mut NativeSession, retail: &RetailObs, bank: &[u8]) {
+    let Some(save) = &retail.save else {
+        return;
+    };
+    let held = |i: usize| {
+        let first = (i * 8) as u16;
+        (0..8).fold(0u8, |bits, b| {
+            bits | (u8::from(super::system_flag_held(save, first + b)) << (7 - b))
+        })
+    };
+    let flags = &mut session.host.world.flags.system_flags;
+    for (i, byte) in flags.iter_mut().enumerate() {
+        *byte &= bank.get(i).copied().unwrap_or(0) | held(i);
+    }
+}
+
+/// Put the view window back to the field default where the seat still has the
+/// one the entry left (`entry`) and the state has another, for
+/// `CameraState::seat_unset_view_window` to set. The decoration pass steps the
+/// window's edges inward while it draws, so a state saved inside it has each
+/// edge between the stored window's and the finished pass's (`stepped`).
+/// Returns whether it did: the camera snapped inside the entry's window then,
+/// and is seated again.
+fn drop_superseded_window(session: &mut NativeSession, retail: &RetailObs, entry: [i8; 4]) -> bool {
+    let stepped = in_pass_window(session).unwrap_or(entry);
+    let window = &mut session.camera.zone.view_window;
+    let Some(w) = retail.view_window else {
+        return false;
+    };
+    if *window != entry || window_between(w, entry, stepped) {
+        return false;
+    }
+    let (x0, z0, x1, z1) = legaia_engine_system::mode_entry_init::field_draw_context().view_window;
+    *window = [x0, z0, x1, z1];
+    true
+}
+
+/// Whether every edge of `w` lies from `stored`'s to `stepped`'s.
+pub(super) fn window_between(w: [i8; 4], stored: [i8; 4], stepped: [i8; 4]) -> bool {
+    (0..4).all(|k| (stored[k].min(stepped[k])..=stored[k].max(stepped[k])).contains(&w[k]))
+}
+
+/// The window as the decoration pass leaves it on this tick's view.
+fn in_pass_window(session: &NativeSession) -> Option<[i8; 4]> {
+    let view = session.host.world.npcs.cull_view.as_ref()?;
+    Some(legaia_engine_scene::field_view_window::view_cells(view).window)
+}
+
 /// Stand the settled seed's player at `seat` with the heading and the camera
 /// zone the state holds; `arriving` leaves the seat's own walk-on tile to
 /// fire. A cast (`cast`) keeps the heading its entry gave it.
@@ -798,11 +869,6 @@ fn seed_and_settle_cut(
         .entry_flags
         .is_some()
         .then_some(super::npc_census::CAST_STAND_TICKS);
-    // The census reads what the entry script did with the scene, and a scene
-    // may test the player's box there ([`super::npc_census::run_entry`]).
-    if stand.is_none() && super::npc_census::enabled() {
-        super::npc_census::run_entry(&mut session, retail, &mut director)?;
-    }
     // Nothing but the scene's own scripts has moved a cast's player, so it
     // stands where the scene was entered and they move it again; the trigger
     // under the arrival has fired by the save, and fires here. A film that
@@ -815,17 +881,20 @@ fn seed_and_settle_cut(
     };
     // A scene's entry script ran where the scene was entered, not where the
     // state's player has walked to since: `koin1`'s and `doman`'s pick their
-    // track by a box test on the player, and a room behind an inner door lies
-    // outside both boxes. The first slice runs on the first tick, so the
-    // player stands on the state's own entry operand for it and takes his
-    // seat behind it.
-    let entry_at = (caller_listens
-        && door.is_none()
+    // track by a box test on the player, `balden2`'s retires the chests of the
+    // half he did not come in by, and `retona`'s region arm there installs the
+    // camera its rooms keep. The player stands on the state's own entry
+    // operand for the entry's first passes and takes his seat behind them. A
+    // state inside a running record is timed by its gate instead.
+    let entry_at = (door.is_none()
         && stand.is_none()
+        && gate.is_none()
         && matches!(retail.class, StateClass::Field)
         && retail.entry_operand != (0, 0))
         .then_some(retail.entry_operand)
         .filter(|&(x, z)| session.host.debug_seat_standing(x, z));
+    let entry_bank = session.host.world.flags.system_flags.clone();
+    let mut entry_window = None;
     if let Some(seat) = seat.filter(|_| entry_at.is_none()) {
         seat_player(&mut session, retail, seat, arriving, stand.is_some());
     }
@@ -905,11 +974,21 @@ fn seed_and_settle_cut(
         // unstepped keeps its context halted for the whole run.
         session.field_vram_tick();
         route_bgm(&mut session, &mut director)?;
+        if t == ENTRY_TICKS
+            && let (Some(_), Some(seat)) = (entry_at, seat)
+        {
+            drop_superseded_flags(&mut session, retail, &entry_bank);
+            entry_window = Some(session.camera.zone.view_window);
+            seat_player(&mut session, retail, seat, arriving, stand.is_some());
+        }
+        if t == ENTRY_WINDOW_TICKS
+            && let (Some(w), Some(seat)) = (entry_window, seat)
+            && drop_superseded_window(&mut session, retail, w)
+        {
+            seat_player(&mut session, retail, seat, arriving, stand.is_some());
+        }
         // The entry's first slice has started the scene's own track by now.
         if t == 1 {
-            if let (Some(_), Some(seat)) = (entry_at, seat) {
-                seat_player(&mut session, retail, seat, arriving, stand.is_some());
-            }
             kept_word = start_kept_bgm(&mut session, &mut director, retail)?;
         }
         // Once the swap has loaded the kept track, the scene's word latches
@@ -922,6 +1001,18 @@ fn seed_and_settle_cut(
             if started == Some(track) {
                 latch_bgm_word(&mut session, &mut director, word)?;
                 kept_word = None;
+            }
+        }
+        // A placement whose own record walks a compass leg onto the beat's
+        // tile takes the leg on the entry's first passes, from the seat it
+        // was stood on, and ends past it: `town0b` flat `76`
+        // (`4C 51 11 1D 06 21`, `41 06 01`) half a tile on.
+        if gate.is_none() && t == super::scripted_seats::SPAWN_SETTLE_TICKS as u64 {
+            for w in &retail.scripted_seats {
+                session
+                    .host
+                    .world
+                    .seed_placement_seat(w.flat, w.x, w.z, w.heading);
             }
         }
         // The emitters retail holds that the card load's history never
@@ -1196,9 +1287,10 @@ pub(super) fn sample_engine(
     menu_subscreen: Option<u8>,
 ) -> EngineObs {
     if let Some(w) = retail.view_window {
-        let view = session.host.world.npcs.cull_view.as_mut();
-        session.camera.seat_unset_view_window(view, w);
+        let views = session.host.world.npcs.published_views_mut();
+        session.camera.seat_unset_view_window(views, w);
     }
+    let view_window_in_pass = in_pass_window(session);
     let world = &mut session.host.world;
     // The ladder a region's record left installed (`4C 9E`), which a seed that
     // enters by the scene's own door never runs.
@@ -1364,13 +1456,7 @@ pub(super) fn sample_engine(
         bgm_held: director.held,
         fog_gate,
         view_window: session.camera.zone.view_window,
-        view_window_in_pass: session
-            .host
-            .world
-            .npcs
-            .cull_view
-            .as_ref()
-            .map(|v| legaia_engine_scene::field_view_window::view_cells(v).window),
+        view_window_in_pass,
         save,
         menu_subscreen,
         script: None,

@@ -350,8 +350,6 @@ pub const WIDGET_PRESS_SELECT: u8 = 0x14;
 pub const WIDGET_STAGE: u8 = 0x12;
 /// Combo digit / "HIT!" row's top scanline (`li s4,0x40`).
 pub const COMBO_Y: i16 = 0x40;
-/// Where each side's combo digits start, descending (`0x30` / `0x100`).
-pub const COMBO_X: [i16; 2] = [0x30, 0x100];
 
 /// One packet of the duel HUD, in retail's link order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -406,8 +404,8 @@ fn raw_cell(
 ///   one bucket, so the frames (linked later) draw first and the bars over
 ///   them;
 /// - per side, the combo count's digits (`(d*16, 0x20)` 16x16 via CLUT
-///   `0x7D82`, descending 16 px from [`COMBO_X`]) and the "HIT!" cell
-///   (`(0, 0x10)` 32x16 via `0x7D81`) 16 px right of the start, only while
+///   `0x7D82`, descending 16 px from `BakaSeats::combo_x`) and the "HIT!" cell
+///   (`(0, 0x10)` 32x16 via `0x7D81`, 64x16 on a PAL disc) 16 px right of the start, only while
 ///   the count is non-zero;
 /// - the round-win pips (`0x7D80`);
 /// - the attack-icon columns (`(row*16, 0x30)` via `0x7D83`) at their
@@ -425,6 +423,7 @@ pub fn duel_hud_packets(
     hud: &HudFrame,
     widgets: &[legaia_minigame_formats::baka_opponents::BakaHudWidget],
     frame_cells: &[legaia_minigame_formats::baka_opponents::BakaBarFrameCell],
+    seats: &legaia_minigame_formats::baka_opponents::BakaSeats,
 ) -> Vec<DuelHudPacket> {
     use crate::baka_fighter::{
         NUMBER_WIDGET, hud_widget_quad, right_aligned_number_cells, single_digit_cell,
@@ -460,7 +459,7 @@ pub fn duel_hud_packets(
         if count == 0 {
             continue;
         }
-        let start = COMBO_X[side];
+        let start = seats.combo_x[side];
         let mut x = start;
         let mut v = count;
         loop {
@@ -479,8 +478,8 @@ pub fn duel_hud_packets(
         }
         let hx = start + 0x10;
         out.push(raw_cell(
-            (hx, COMBO_Y, hx + 0x1F, COMBO_Y + 0xF),
-            (0, 0x10, 0x1F, 0x1F),
+            (hx, COMBO_Y, hx + i16::from(seats.hit_span), COMBO_Y + 0xF),
+            (0, 0x10, seats.hit_span, 0x1F),
             DUEL_HUD_CLUT_HIT,
             HUD_CELL_LEVEL,
         ));

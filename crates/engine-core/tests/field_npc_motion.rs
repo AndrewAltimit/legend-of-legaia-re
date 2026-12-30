@@ -174,8 +174,9 @@ fn start_field_npc_motion_requires_installed_slot() {
 /// shipped host could then leave.
 ///
 /// Two things are pinned here, and they fail for different reasons: the
-/// contact still posts exactly one `FieldInteract` (the script resume retail
-/// *does* model), and neither warp channel is touched. The entry lives on the
+/// contact of a placement with no context of its own posts exactly one
+/// `FieldInteract` (one whose context carries the touch class posts none,
+/// `field_walk_touch_disc`), and neither warp channel is touched. The entry lives on the
 /// button probe instead; the field-VM side is unchanged and pinned by
 /// `field_op_3e_warp_arms_the_minigame_door_not_a_scene_change`.
 #[test]

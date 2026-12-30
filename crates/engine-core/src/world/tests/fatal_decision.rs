@@ -60,6 +60,8 @@ fn hp_outcomes_land_on_the_victim_with_a_popup() {
     let mut w = fd_world();
     w.apply_fatal_outcome(CASTER, VICTIM, FatalOutcome::Death);
     assert_eq!(w.actors[0].battle.hp, 0);
+    // The seat no hit had moved yet counts down from the figure it showed.
+    assert_eq!(w.actors[0].battle.hp_display, Some(301));
 }
 
 #[test]

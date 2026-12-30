@@ -217,6 +217,7 @@ pub fn assemble_field_scene_with(
     // heightfield; field/town scenes draw the placed objects + the bulk
     // terrain-tile layer (mirrors the play-window's resolve_field_* /
     // resolve_world_map_* split in `engine-shell`).
+    let mut landmarks = 0;
     let (placement_records, terrain_records) = if is_world_map {
         // The walk `.MAP` carries the placed-flag landmarks (`FUN_8003A55C`,
         // flags & 0x4) AND a **decoration** layer - walk-visible cells with a
@@ -238,6 +239,7 @@ pub fn assemble_field_scene_with(
             let hidden = hidden_records(&scene, index);
             field_env::retain_visible_landmark_placements(&mut tiles, &binds, &hidden);
         }
+        landmarks = tiles.len();
         if let Ok(Some(deco)) = scene.walk_decoration_placements(index) {
             tiles.extend(deco);
         }
@@ -285,6 +287,12 @@ pub fn assemble_field_scene_with(
     // shell on `map03`), as the play hosts draw it.
     if is_world_map && let Ok(Some(wm_binds)) = scene.field_object_binds(index) {
         field_env::pose_bound_landmarks(&mut placements, &wm_binds);
+    }
+    if is_world_map {
+        // The decorations follow the landmarks.
+        let landmarks = &placement_records[..landmarks];
+        let (own, _) = field_env::resolve_placed_env_draws(&env_tmds, landmarks, floor_lut, None);
+        field_env::draw_first_objects(&mut placements[own.len()..], &res);
     }
     // Story-hidden placed objects: the `.MAP` table says where an object CAN
     // stand, its bind record's spawn prologue says whether it currently DOES
@@ -619,6 +627,20 @@ pub fn is_sky_mesh(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
     flat_plane || dome_shell
 }
 
+/// Whether a model's vertices reach far enough for [`sky_shell`] to make
+/// anything of a mesh built from it: every arm of that rule asks for 1900
+/// units on a level axis. A scene has hundreds of meshes and at most a few
+/// skies, and the build is what costs.
+pub fn may_be_sky(tmd: &legaia_tmd::Tmd) -> bool {
+    let span = |axis: fn(&legaia_tmd::Vector) -> i16| {
+        let (min, max) = (tmd.objects.iter().flat_map(|o| &o.vertices))
+            .map(|v| i32::from(axis(v)))
+            .fold((i32::MAX, i32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+        i64::from(max) - i64::from(min)
+    };
+    span(|v| v.x) >= 1900 || span(|v| v.z) >= 1900
+}
+
 /// The sky shell of a built mesh, for the reflected copy a view wider than
 /// retail's draws past its end (`legaia_render_kernels::sky_fill`); `None`
 /// for a mesh that is no sky: neither [`is_sky_mesh`] nor a flat upright
@@ -659,6 +681,54 @@ fn is_backdrop_panel(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
 mod tests {
     use super::{build_hybrid_pack_mesh, draw_rotation_quat, merge_hybrid_halves};
     use crate::field_env::{EnvDraw, FloorAnchor};
+
+    /// The page builds no mesh for a model this turns away, so it has to let
+    /// through every size some arm of [`super::sky_shell`] accepts, on either
+    /// level axis and however the vertices are shared between objects.
+    #[test]
+    fn a_model_as_wide_as_the_narrowest_sky_is_built() {
+        use legaia_tmd::{Header, Object, ObjectHeader, Tmd, Vector};
+        let tmd = |points: &[[i16; 3]]| Tmd {
+            header: Header {
+                id: 0x8000_0002,
+                flags: 0,
+                nobj: points.len() as u32,
+                flist_bit_set: false,
+            },
+            objects: points
+                .iter()
+                .map(|&[x, y, z]| Object {
+                    header: ObjectHeader {
+                        vert_top: 0,
+                        n_vert: 1,
+                        normal_top: 0,
+                        n_normal: 0,
+                        prim_top: 0,
+                        n_primitive: 0,
+                        scale: 0,
+                    },
+                    vertices: vec![Vector { x, y, z, _pad: 0 }],
+                    normals: Vec::new(),
+                    primitives_byte_offset: 0,
+                    primitives_byte_size: 0,
+                    claimed_n_primitive: 0,
+                    primitives_psx_walk: None,
+                })
+                .collect(),
+        };
+        let sky = |points: &[[i16; 3]]| super::may_be_sky(&tmd(points));
+        let mesh = |x: f32| legaia_tmd::mesh::VramMesh {
+            positions: vec![[0.0; 3], [x, -1200.0, 0.0]],
+            ..Default::default()
+        };
+        assert!(super::sky_shell(&mesh(1900.0)).is_some());
+        assert!(sky(&[[-950, 0, 0], [950, -1200, 0]]));
+        assert!(sky(&[[0, 0, -950], [0, -1200, 950]]));
+        assert!(!sky(&[[-950, 0, 0], [949, -1200, 0]]));
+        assert!(!sky(&[[0, 0, 0], [0, -4000, 0]]), "height alone is none");
+        assert!(!sky(&[]));
+        assert!(sky(&[[i16::MIN, 0, 0], [i16::MAX, 0, 0]]));
+    }
 
     fn draw(rot_x: u16, rot_y: u16, rot_z: u16) -> EnvDraw {
         EnvDraw {
@@ -853,8 +923,8 @@ mod tests {
             entry_idx: 0,
             offset: 0,
             byte_len: raw.len(),
-            tmd,
-            raw,
+            tmd: tmd.into(),
+            raw: raw.into(),
         };
         let vram = psx_tim::Vram::new();
         let (mesh, _) = build_hybrid_env_mesh(&rtmd, &vram);

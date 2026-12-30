@@ -7,6 +7,10 @@
 /// (`World::seat_empty_battle_seat`). Engine slots never reach it.
 pub const EMPTY_SEAT_SLOT_BASE: u8 = 0x80;
 
+/// Swing bytes a [`BarSeed::decided_strike`] carries: the queue
+/// `+0x1DF..+0x1EE` short of its terminator.
+pub const STRIKE_BYTES: usize = 15;
+
 /// One combatant's mid-fight bars as the capture read them: engine actor
 /// slot, HP, MP - and, where the seed places it, the live ground pair
 /// `+0x34` / `+0x38` (`RetailBattle::seeded_ground`). A slot from
@@ -43,6 +47,11 @@ pub struct BarSeed {
     /// A live key orders the replayed round as the capture's own remainder:
     /// the pick `FUN_801DABA4` takes the highest key first.
     pub init_key: Option<u16>,
+    /// The strike this monster had decided when the capture was taken: its
+    /// target `+0x1DD` and its swings `+0x1DF..`, zero-terminated. The round
+    /// start's pick (`FUN_801DABA4`) runs the picked monster's AI before the
+    /// party enters a command, so a menu capture already holds it.
+    pub decided_strike: Option<(u8, [u8; STRIKE_BYTES])>,
     /// The monster's self-heal latch `DAT_801C8FE0[index + 4]` stands raised
     /// for the replay's pick (`RetailBattle::heal_gate_passed`).
     pub heal_latch: bool,
@@ -58,7 +67,8 @@ pub struct BarSeed {
 /// The status-word bits a seed carries over: the ailments the engine tracks
 /// as [`legaia_engine_battle_vm::status_effects::StatusKind`]s. The AI-delegation
 /// group `0x380` is left out - it is Rage's equipment passive or a charm, not
-/// an ailment the tracker models as one.
+/// an ailment the tracker models as one. A confused monster's goes with its seed
+/// and stands at a film's gate alone ([`reseat_bar_status`]).
 pub fn seedable_status_bits(word: u16) -> u16 {
     use legaia_engine_battle_vm::status_effects::display_flags as f;
     word & (f::AILMENT_MASK & !f::CONFUSE_MASK)
@@ -121,6 +131,105 @@ pub fn seat_state_keys(world: &mut legaia_engine_core::world::World, keys: [u16;
     }
 }
 
+/// The round a film's state held, for a film that runs on past its first action
+/// ([`seat_state_turns`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StateTurns {
+    /// The round counter `ctx[+0x28A]`, which the monster picker forks on.
+    pub round: u8,
+    /// Each pool seat's live AGL `+0x154`, the gauge a monster's swings spend.
+    pub agl: [u16; 7],
+    /// Each party seat's command still to play: category `+0x1DE`, pool target
+    /// `+0x1DD` and queue `+0x1DF..`. `None` for a seat whose turn is spent.
+    pub commands: [Option<(u8, u8, [u8; 16])>; 3],
+    /// Each party seat's Auto flag `ctx[+0x266 + seat]`, which has the queue
+    /// builder draw for every art of the string.
+    pub auto: [bool; 3],
+    /// Each party seat's AP `+0x170`, a committed Spirit's charge included.
+    pub ap: [u16; 3],
+}
+
+/// Parse `<round>;<agl0>,..,<agl6>;<cmd0>,<cmd1>,<cmd2>;<ap0>,<ap1>,<ap2>`
+/// (`LEGAIA_DIAG_FILM_TURNS`), a command `<category>:<target>:<32 hex digits>`
+/// or `-`,
+/// with `:a` behind one an Auto pick built.
+pub fn parse_state_turns(v: &str) -> Option<StateTurns> {
+    let mut f = v.split(';');
+    let round = f.next()?.trim().parse().ok()?;
+    let agl: Vec<u16> = f
+        .next()?
+        .split(',')
+        .map_while(|s| s.trim().parse().ok())
+        .collect();
+    let mut commands = [None; 3];
+    let mut auto = [false; 3];
+    for ((cmd, held), auto) in f.next()?.split(',').zip(&mut commands).zip(&mut auto) {
+        let mut c = cmd.trim().split(':');
+        let (Some(cat), Some(target), Some(hex)) = (c.next(), c.next(), c.next()) else {
+            continue;
+        };
+        let mut queue = [0u8; 16];
+        for (i, b) in queue.iter_mut().enumerate() {
+            *b = u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()?;
+        }
+        *auto = c.next() == Some("a");
+        *held = Some((cat.parse().ok()?, target.parse().ok()?, queue));
+    }
+    let ap: Vec<u16> = f
+        .next()?
+        .split(',')
+        .map_while(|s| s.trim().parse().ok())
+        .collect();
+    Some(StateTurns {
+        ap: ap.try_into().ok()?,
+        round,
+        agl: agl.try_into().ok()?,
+        commands,
+        auto,
+    })
+}
+
+/// Stand the rest of a film's round on the state's own: the round counter, the
+/// AGL every seat has left, and the attacks and Spirit turns the party has
+/// committed and not played. The replay's drive commits commands of its own
+/// for the members it does not steer, and its earlier turns spent another
+/// share of each monster's gauge: `battle_vozz_party_vahn_2143_vs_52_23_23`'s
+/// Mushrin holds `78`, enough for two swings, where the replay's could afford
+/// none. A harness seat.
+pub fn seat_state_turns(world: &mut legaia_engine_core::world::World, turns: &StateTurns) {
+    use legaia_engine_battle_loop::round_flow::PendingPartyAction as Pending;
+    let seats = world.battle_seat_map();
+    world.battle.monster_ai_state.mode_flags = turns.round;
+    for (r, &agl) in turns.agl.iter().enumerate() {
+        if let Some(a) = seats
+            .engine(r as u8)
+            .and_then(|e| world.actors.get_mut(usize::from(e)))
+        {
+            a.battle.agl = agl;
+        }
+    }
+    let party = usize::from(world.party.party_count.min(3));
+    for (a, &ap) in world.actors.iter_mut().take(party).zip(&turns.ap) {
+        a.battle.spirit_gauge = ap;
+    }
+    for (seat, command) in turns.commands.iter().enumerate() {
+        let Some((category, target, queue)) = *command else {
+            continue;
+        };
+        let target = seats.engine(target).unwrap_or(target);
+        world.battle.round_flow.pending[seat] = match category {
+            3 => {
+                let len = queue.iter().position(|&b| b == 0).unwrap_or(queue.len());
+                world.battle.auto_combo.queues[seat] = Some(queue[..len].to_vec());
+                world.battle.auto_combo.flags[seat] = turns.auto[seat];
+                Some(Pending::Attack { target })
+            }
+            4 => Some(Pending::Spirit),
+            _ => continue,
+        };
+    }
+}
+
 /// Parse the sound cue ring's four `<id>:<countdown>` slots
 /// (`LEGAIA_DIAG_FILM_CUE_RING`), which a film's gate stands on the ring
 /// (`World::seat_sfx_ring`). A state can be saved between a cue's push and its
@@ -167,6 +276,34 @@ pub fn reseat_bar_status(world: &mut legaia_engine_core::world::World, seeds: &[
                 world.battle.status_effects.strip(s.slot, kind);
                 world.actors[usize::from(s.slot)].battle.field_flags &= !bit;
             }
+        }
+        reseat_rot(world, s.slot, s.status);
+        // A monster's delegation group (Nighto's Confuse): the tint and the
+        // seed's retarget read it.
+        if s.slot >= world.party.party_count {
+            let flags = &mut world.actors[usize::from(s.slot)].battle.field_flags;
+            *flags = *flags & !f::CONFUSE_GROUP | s.status & f::CONFUSE_GROUP;
+        }
+    }
+}
+
+/// Stand one seat's rotted limbs on the capture's status word: a lead-in blow
+/// can rot a limb retail holds sound, which then draws dimmed. A film's gate
+/// takes it with the other ailments ([`reseat_bar_status`]), a still alone on
+/// the frame it compares (`battle_teien_berserker_strike`).
+pub fn reseat_rot(world: &mut legaia_engine_core::world::World, slot: u8, word: u16) {
+    use legaia_engine_battle_vm::status_effects::{StatusKind, display_flags as f};
+    if (world.raw_status_word(slot) ^ word) & f::ROT_MASK == 0 {
+        return;
+    }
+    world.battle.status_effects.strip(slot, StatusKind::Rot);
+    if let Some(a) = world.actors.get_mut(usize::from(slot)) {
+        a.battle.field_flags &= !f::ROT_MASK;
+    }
+    for (limb, bit) in f::ROT_LIMBS.iter().enumerate() {
+        if word & bit != 0 {
+            world.battle.status_effects.apply(slot, StatusKind::Rot);
+            world.battle.status_effects.set_rot_limb(slot, limb as u8);
         }
     }
 }
@@ -284,6 +421,9 @@ pub fn seat_monster_states(
         a.battle_element = Some(s.element);
         world.battle.steal.stolen[m] = s.stolen;
         world.battle.steal.took[m] = s.took;
+        if s.stolen != 0 {
+            world.battle.monster_ai_state.dat[m] = i32::from(s.stolen);
+        }
     }
 }
 
@@ -379,9 +519,15 @@ pub fn apply_bar_seeds(world: &mut legaia_engine_core::world::World, seeds: &[Ba
             seed_status(world, s.slot, s.status);
         }
     }
+    for s in seeds {
+        if let Some((target, swings)) = s.decided_strike {
+            let n = swings.iter().position(|&b| b == 0).unwrap_or(swings.len());
+            world.seat_decided_strike(s.slot, target, &swings[..n]);
+        }
+    }
 }
 
-/// `slot:hp:mp[:x:z[:facing]][:d<lanes>][:s<status>][:k[<key>]][:m<max>][:g<gauge>][:v][:p|:l],...` for
+/// `slot:hp:mp[:x:z[:facing]][:d<lanes>][:s<status>][:k[<key>]][:a<target>/<swings>][:m<max>][:g<gauge>][:v][:p|:l],...` for
 /// `LEGAIA_BATTLE_BARS`.
 pub fn bar_seeds_to_env(seeds: &[BarSeed]) -> String {
     use legaia_engine_battle_vm::battle_action::SplitName;
@@ -404,6 +550,14 @@ pub fn bar_seeds_to_env(seeds: &[BarSeed]) -> String {
             let head = match s.init_key {
                 Some(0) => format!("{head}:k"),
                 Some(k) => format!("{head}:k{k}"),
+                None => head,
+            };
+            let head = match s.decided_strike {
+                Some((t, swings)) => {
+                    let n = swings.iter().position(|&b| b == 0).unwrap_or(swings.len());
+                    let hex: String = swings[..n].iter().map(|b| format!("{b:02x}")).collect();
+                    format!("{head}:a{t}/{hex}")
+                }
                 None => head,
             };
             let head = match s.hp_max {
@@ -460,6 +614,17 @@ pub fn bar_seeds_from_env(v: &str) -> Vec<BarSeed> {
                 Some((head, m)) => (head, Some(m.parse().ok()?)),
                 None => (e, None),
             };
+            let (e, decided_strike) = match e.rsplit_once(":a") {
+                Some((head, a)) => {
+                    let (t, hex) = a.split_once('/')?;
+                    let mut swings = [0u8; STRIKE_BYTES];
+                    for (i, b) in swings.iter_mut().enumerate().take(hex.len() / 2) {
+                        *b = u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()?;
+                    }
+                    (head, Some((t.parse().ok()?, swings)))
+                }
+                None => (e, None),
+            };
             let (e, init_key) = match e.rsplit_once(":k") {
                 Some((head, "")) => (head, Some(0)),
                 Some((head, k)) => (head, Some(k.parse().ok()?)),
@@ -496,6 +661,7 @@ pub fn bar_seeds_from_env(v: &str) -> Vec<BarSeed> {
                 defeat_lanes,
                 status,
                 init_key,
+                decided_strike,
                 heal_latch,
                 gauge,
                 split_name,

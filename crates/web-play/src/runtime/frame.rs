@@ -20,7 +20,7 @@ impl LegaiaRuntime {
         // A tick may animate the scene VRAM: the env meshes' content keys
         // (`field_mesh_key`) take it afresh.
         if let Some(f) = self.field.as_mut() {
-            f.mesh_key_vram = None;
+            f.mesh_keys.clear();
         }
         // The same for a score hand-off armed alongside it: with no entry to
         // run it, it runs now, over the scene still open.
@@ -33,13 +33,6 @@ impl LegaiaRuntime {
             self.world.tick();
             return Ok(String::new());
         };
-        // The naming prompt is modal: the field is frozen under it, and the
-        // page's overlay steps it (`play_name_entry`). A catch-up tick that
-        // lands while it is up runs nothing, so no stray pad edge reaches
-        // the prompt through the session's own name-entry arm.
-        if session.host.world.name_entry_active() {
-            return Ok(String::new());
-        }
         // A movie owns the frame. The native window freezes every world tick
         // under one (`run_ticks = 0` while its decoder handle is live), and so
         // does this host: under a movie the session does not tick. The FMV
@@ -201,8 +194,29 @@ impl LegaiaRuntime {
 /// neighbouring pack map: half a second of standing still.
 const PRELOAD_IDLE_TICKS: u32 = 30;
 
+/// How long one tick spends on it: the steps a slice takes until the clock
+/// has moved this far, in milliseconds. A step is mostly shorter
+/// (`legaia_engine_scene::expansion_map::warm`).
+const PRELOAD_SLICE_MS: f64 = 5.0;
+
+/// Run `step` until it answers `false`, or `ms` have gone by, or it has run 32
+/// times (a browser may hold its clock still for longer than a frame).
+/// Answers what the last step did.
+pub(crate) fn run_slice(ms: f64, mut step: impl FnMut() -> bool) -> bool {
+    let start = crate::play_expansion_live::now_ms();
+    for _ in 0..32 {
+        if !step() {
+            return false;
+        }
+        if crate::play_expansion_live::now_ms() - start >= ms {
+            break;
+        }
+    }
+    true
+}
+
 impl LegaiaRuntime {
-    /// One phase of the next neighbouring pack map's preparation, run once
+    /// A slice of the next neighbouring pack map's preparation, run once
     /// the player has stood on the map's field for [`PRELOAD_IDLE_TICKS`]
     /// with no button held: the slice of work lands where a long frame
     /// shows least. Reads nothing of the world beyond that gate.
@@ -220,7 +234,9 @@ impl LegaiaRuntime {
         } else {
             0
         };
-        if self.preload_idle_ticks >= PRELOAD_IDLE_TICKS && !h.step_expansion_preload() {
+        if self.preload_idle_ticks >= PRELOAD_IDLE_TICKS
+            && !run_slice(PRELOAD_SLICE_MS, || h.step_expansion_preload())
+        {
             // Nothing left to prepare: wait for the next entry's requests.
             self.preload_idle_ticks = 0;
         }

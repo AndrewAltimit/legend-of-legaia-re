@@ -67,45 +67,22 @@ fn spirit_band_target(world: &World, acting: u8) -> Option<u8> {
 /// REF: FUN_801D5854 (`0x801D6EF4..0x801D6F60`), FUN_801DCEAC
 fn spirit_band_group(world: &World) -> Option<script::GroupFraming> {
     let code = spirit_band_target(world, ran_pass_actor(world)).filter(|c| matches!(c, 8 | 9))?;
-    target_group_of(world, code).map(|g| script::GroupFraming {
-        centre: [g.centroid_x.wrapping_neg(), g.centroid_z.wrapping_neg()],
-        extent: g.extent,
-    })
+    world
+        .battle_group_aim(code, false)
+        .map(|g| script::GroupFraming {
+            centre: [g.centroid_x.wrapping_neg(), g.centroid_z.wrapping_neg()],
+            extent: g.extent,
+        })
 }
 
-/// `FUN_801DCEAC` over the live battle pool. It walks retail numbering (party
-/// `0..3`, monsters `3..7`); the engine seats monsters straight after the
-/// party.
-fn target_group_of(
-    world: &World,
-    code: u8,
-) -> Option<legaia_engine_battle_vm::battle_target_group::GroupAim> {
-    use legaia_engine_battle_vm::battle_target_group::{GroupSlot, target_group_aim};
-    let seats = world.battle_seat_map();
-    let mut slots = [GroupSlot {
-        live: false,
-        x: 0,
-        z: 0,
-    }; 8];
-    for (retail, out) in slots.iter_mut().enumerate() {
-        let Some(engine) = seats.engine(retail as u8) else {
-            continue;
-        };
-        let Some(t) = world.actors.get(usize::from(engine)) else {
-            continue;
-        };
-        // A party seat counts by its roster id `DAT_8007BD10[seat]`
-        // (`0x801DCF34`), a monster seat by its colour word `+0x04`
-        // (`0x801DCF54`): a monster faded out after its death drops
-        // out of the group, and one frozen in the ice stays in it.
-        let live = seats.is_party(engine) || world.battle_body_drawn(usize::from(engine));
-        *out = GroupSlot {
-            live,
-            x: t.move_state.world_x,
-            z: t.move_state.world_z,
-        };
-    }
-    target_group_aim(code, &slots)
+/// The pass that leaves a monster's flight hold `0x6A` frames the group
+/// itself (`FUN_801D5854(0, 9)` at `0x801E5BDC`, past the exit test), as every
+/// pass of `0x6B` after it does, so it frames as `0x6B`.
+///
+/// REF: FUN_801E295C
+fn flight_exit_state(world: &World) -> Option<u8> {
+    (world.battle.sm_ran_state == Some(0x6A) && world.battle_ctx.action_state == 0x6B)
+        .then_some(script::FLIGHT_END_STATE)
 }
 
 /// The acting seat of the pass the camera frames. The camera frames the state
@@ -169,7 +146,7 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
     let phase_state = if world.battle.round_flow.phase
         == legaia_engine_battle_loop::round_flow::RoundPhase::Execute
     {
-        world.battle_camera_state()
+        flight_exit_state(world).unwrap_or_else(|| world.battle_camera_state())
     } else {
         0xFF
     };
@@ -233,9 +210,10 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
     // So do the approach states: `0x14` (`0x801E3060` before `0x801E3088`)
     // frames the heading the attacker stood idle on, and the poll `0x19`
     // (`0x801E3560` before `0x801E3588`) the walk's, its arrival pass, which
-    // stores `0x1E`, included.
+    // stores `0x1E`, included. A monster's flight `0x68` frames its own heading
+    // (`0x801E5AD4`) ahead of the takedown that zeroes it (`0x801E5AE0`).
     let acting = match (acting, world.battle_camera_state()) {
-        (Some(mut a), 0x14..=0x19 | 0x1E | 0x1F) => {
+        (Some(mut a), 0x14..=0x19 | 0x1E | 0x1F | 0x68) => {
             if let Some(f) = world
                 .actors
                 .get(usize::from(acting_seat))
@@ -296,11 +274,19 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
         attack: battle_attack_channels(world, world.battle_ctx.active_actor),
         // The yaw counter `ctx[+0x6DA]` is re-seeded on the action SM's
         // state edges (`BattleCamera::observe_action_state`).
-        action_state: world.battle_camera_state(),
+        action_state: flight_exit_state(world).unwrap_or_else(|| world.battle_camera_state()),
         chain_exit_pass: world.battle.sm_ran_state == Some(0x2A)
             && world.battle_ctx.action_state == 0x2B,
+        wait_exit_pass: world.battle.sm_ran_state == Some(script::WAIT_ARM_STATE)
+            && world.battle_ctx.action_state != script::WAIT_ARM_STATE,
         return_exit_pass: world.battle.sm_ran_state == Some(0x20)
             && world.battle_ctx.action_state == 0x50,
+        seed_arms_nothing: world.battle_camera_state() == 0x0C
+            && acting_seat >= world.party.party_count
+            && world
+                .actors
+                .get(usize::from(acting_seat))
+                .is_some_and(|a| a.battle.action_category == script::DONE_CATEGORY_RUN),
         active_commits: world.battle_ctx.active_clip_commits,
         active_installs: world.battle_ctx.active_clip_installs,
         camera_option: world.toggles.battle_camera as u8,
@@ -661,7 +647,11 @@ pub fn battle_post_action_target(
     acting_slot: u8,
 ) -> Option<script::PostActionTarget> {
     let acting = world.actors.get(acting_slot as usize)?;
-    let slot = acting.battle.active_target;
+    let exit = world
+        .casting
+        .module_exit_target
+        .filter(|_| matches!(world.battle_ctx.action_state, 0x36..=0x38));
+    let slot = exit.unwrap_or(acting.battle.active_target);
     if usize::from(slot) >= 8 {
         return None;
     }
@@ -702,8 +692,11 @@ pub fn battle_post_action_target(
         // Retail's node test reads the low 24 bits of the colour word `+0x4`
         // (`0x801D6AA8..0x801D6AC0`): a body the defeat fade (`+0x21C = 2`)
         // has walked to black reads gone. The engine's resting word `0` is
-        // the neutral colour, so only the fade's zero counts.
-        node_gone: t.battle.render_flag == vm_formulas::STATE_DEFEAT_FADE
+        // the neutral colour, so only a fade's zero counts: the fade's own, or
+        // the one it leaves behind its cleared flag, whose blend still stands
+        // (Cort's form change clears `+0x21C` on the pass that frames him).
+        node_gone: (t.battle.render_flag == vm_formulas::STATE_DEFEAT_FADE
+            || t.battle.render_blend != 0)
             && t.battle.render_color & 0x00FF_FFFF == 0,
         // `0x8007BD0D == 0` is folded into the latch: its one writer raises
         // it only for a lone-monster formation.
@@ -876,12 +869,14 @@ pub fn spell_cam_inputs(world: &World, slot: u8, case: u8) -> script::SpellCamIn
                 }
             })
     } else {
-        target_group_of(world, code).map_or(script::SpellCamTarget::None, |g| {
-            script::SpellCamTarget::Group {
-                centroid: [-f32::from(g.centroid_x), -f32::from(g.centroid_z)],
-                extent: i32::from(g.extent),
-            }
-        })
+        world
+            .battle_group_aim(code, false)
+            .map_or(script::SpellCamTarget::None, |g| {
+                script::SpellCamTarget::Group {
+                    centroid: [-f32::from(g.centroid_x), -f32::from(g.centroid_z)],
+                    extent: i32::from(g.extent),
+                }
+            })
     };
     let streak = &world.casting.move_fx_streak;
     // `ctx[+0x1144]` - homing slot `0`, which the flight moves off the
@@ -1063,6 +1058,9 @@ impl World {
             self.battle.camera_frame_height,
             self.battle.round_flow.phase,
         ) = world_was;
+        // That gate's pass is the one stood here; the replay's own finished
+        // seat takes no second one behind it.
+        self.battle.turn_gate_seat = None;
     }
 
     /// Step the phase-scripted battle camera one tick through the shared
@@ -1558,6 +1556,87 @@ mod tests {
             battle_cam_inputs(&world).phase,
             BattleCamPhase::Menu,
             "the commit confirm is the far framing (case 9)"
+        );
+    }
+
+    /// A body's node reads gone under the fade's zero, and under the zero the
+    /// fade leaves behind its cleared flag; the resting word `0` is neutral.
+    #[test]
+    fn a_body_left_black_by_the_fade_reads_gone_behind_its_flag() {
+        let mut w = World::new();
+        while w.actors.len() < 8 {
+            w.actors.push(Default::default());
+        }
+        w.actors[0].battle.active_target = 3;
+        let gone = |w: &World| battle_post_action_target(w, 0).unwrap().node_gone;
+        assert!(!gone(&w));
+        w.actors[3].battle.render_flag = vm_formulas::STATE_DEFEAT_FADE;
+        assert!(gone(&w));
+        w.actors[3].battle.render_flag = 0;
+        assert!(!gone(&w));
+        w.actors[3].battle.render_blend = 0x1000;
+        assert!(gone(&w));
+        w.actors[3].battle.render_color = 0x0010_1010;
+        assert!(!gone(&w));
+    }
+
+    /// The passes that hand the camera something other than the state they
+    /// leave behind: the exits of the wait `0x0A` and of a monster's flight
+    /// hold `0x6A`, and the seed of a monster that runs.
+    #[test]
+    fn a_leaving_pass_frames_as_retails_pass_did() {
+        let mut w = World::new();
+        while w.actors.len() < 8 {
+            w.actors.push(Default::default());
+        }
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 3;
+        w.battle.round_flow.phase = legaia_engine_battle_loop::round_flow::RoundPhase::Execute;
+        w.battle_ctx.active_actor = 4;
+        w.actors[4].battle.action_category = script::DONE_CATEGORY_RUN;
+        let mut at = |ran: u8, now: u8| {
+            w.battle.sm_ran_state = Some(ran);
+            w.battle.sm_ran_actor = Some(4);
+            w.battle_ctx.action_state = now;
+            battle_cam_inputs(&w)
+        };
+        assert!(!at(0x0A, 0x0A).wait_exit_pass);
+        assert!(at(0x0A, 0x0B).wait_exit_pass);
+        assert!(!at(0x0B, 0x0C).wait_exit_pass);
+
+        let hold = at(0x6A, 0x6A);
+        assert_ne!(hold.action_state, script::FLIGHT_END_STATE);
+        assert_eq!(hold.phase, script::BattleCamPhase::Action);
+        let exit = at(0x6A, 0x6B);
+        assert_eq!(exit.action_state, script::FLIGHT_END_STATE);
+        assert_eq!(exit.phase, script::BattleCamPhase::Menu);
+
+        assert!(at(0x0C, 0x68).seed_arms_nothing);
+        assert!(!at(0x68, 0x68).seed_arms_nothing);
+        w.actors[4].battle.action_category = 3;
+        assert!(!battle_cam_inputs(&w).seed_arms_nothing);
+    }
+
+    /// A summon module that wrote its caster's target `+0x1DD` on the way out
+    /// has the states behind it frame that seat; an attack never reads it.
+    #[test]
+    fn a_modules_own_target_frames_the_summons_exit_alone() {
+        let mut w = World::new();
+        while w.actors.len() < 8 {
+            w.actors.push(Default::default());
+        }
+        for (i, a) in w.actors.iter_mut().enumerate() {
+            a.move_state.world_x = 100 * i as i16;
+        }
+        w.actors[0].battle.active_target = 3;
+        w.casting.module_exit_target = Some(5);
+        let mut x = |state: u8| {
+            w.battle_ctx.action_state = state;
+            battle_post_action_target(&w, 0).unwrap().world[0]
+        };
+        assert_eq!(
+            [0x35, 0x36, 0x37, 0x38, 0x20].map(&mut x),
+            [300.0, 500.0, 500.0, 500.0, 300.0]
         );
     }
 }

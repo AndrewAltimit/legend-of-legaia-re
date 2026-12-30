@@ -90,6 +90,8 @@ pub struct CatchHudState {
     /// `DAT_801d91b4` - set at the hook; gates the depth + tension gauge
     /// block of the catch HUD.
     pub gauges_visible: bool,
+    /// The columns on this disc.
+    pub pens: legaia_minigame_formats::fishing_captions::CatchHudPens,
 }
 
 /// The `DAT_801d9178` display term: `((x >> 8) + (x >>> 31)) >> 1` (an
@@ -135,15 +137,16 @@ pub fn catch_hud_draws(s: &CatchHudState) -> Vec<HudDraw> {
     let ext = extent_display(s.line_extent);
     let pct = cast_power_percent(s.cast_power);
     let b = HUD_BRIGHTNESS;
+    let p = s.pens;
     let mut d = vec![
         HudDraw::Number {
-            x: 0xda,
+            x: i32::from(p.whole),
             y: 0x30,
             value: len / 10,
             brightness: b,
         },
         HudDraw::Number {
-            x: 0xe8,
+            x: i32::from(p.tenths),
             y: 0x30,
             value: len % 10,
             brightness: b,
@@ -151,25 +154,25 @@ pub fn catch_hud_draws(s: &CatchHudState) -> Vec<HudDraw> {
         HudDraw::Glyph {
             layer: 1,
             id: 0xb,
-            x: 0xd4,
+            x: i32::from(p.caption),
             y: 0x30,
             brightness: b,
         },
         HudDraw::Glyph {
             layer: 1,
             id: 0x10,
-            x: 0x114,
+            x: i32::from(p.unit),
             y: 0x30,
             brightness: b,
         },
         HudDraw::Number {
-            x: 0xda,
+            x: i32::from(p.whole),
             y: 0xc0,
             value: ext / 10,
             brightness: b,
         },
         HudDraw::Number {
-            x: 0xe8,
+            x: i32::from(p.tenths),
             y: 0xc0,
             value: ext % 10,
             brightness: b,
@@ -177,12 +180,12 @@ pub fn catch_hud_draws(s: &CatchHudState) -> Vec<HudDraw> {
         HudDraw::Glyph {
             layer: 1,
             id: 0xa,
-            x: 0xd4,
+            x: i32::from(p.caption),
             y: 0xc0,
             brightness: b,
         },
         HudDraw::Number {
-            x: 0xe4,
+            x: i32::from(p.percent),
             y: 0xb0,
             value: pct,
             brightness: b,
@@ -190,7 +193,7 @@ pub fn catch_hud_draws(s: &CatchHudState) -> Vec<HudDraw> {
         HudDraw::Glyph {
             layer: 1,
             id: 0xe,
-            x: 0xd4,
+            x: i32::from(p.caption),
             y: 0xb0,
             brightness: b,
         },

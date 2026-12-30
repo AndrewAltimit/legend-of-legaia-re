@@ -141,7 +141,7 @@
   <h3 id="capture-band">Capture band, <code>0x6E..0x71</code></h3>
   <p>Seru capture, the capture item and the cinematic special attacks of bosses use this band.</p>
   <ol class="seq">
-    <li><strong><code>0x6E</code></strong>: waits for the CD drive and starts a seek to the acting monster&rsquo;s voice file.</li>
+    <li><strong><code>0x6E</code></strong>: waits until the cast module is read from the disc, about <code>28</code> frames with the drive&rsquo;s seek, and starts a seek back to the acting monster&rsquo;s voice file.</li>
     <li><strong><code>0x6F</code></strong>: lowers the audio level and waits for that seek.</li>
     <li><strong><code>0x70</code></strong>: calls the module every frame until it returns zero.</li>
     <li><strong><code>0x71</code></strong>: waits until the target has settled.</li>

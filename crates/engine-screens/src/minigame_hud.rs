@@ -298,6 +298,7 @@ pub struct MuscleHubQuads {
 pub fn muscle_hub_quads(
     world: &legaia_engine_core::world::World,
     table: &[legaia_engine_ui::muscle_dome_hud::HudSprite],
+    seats: legaia_engine_ui::muscle_dome_hud::CourseCardSeats,
 ) -> MuscleHubQuads {
     use legaia_engine_ui::muscle_dome_hud as hud;
     use legaia_engine_ui::ringside_backdrop as rb;
@@ -325,7 +326,7 @@ pub fn muscle_hub_quads(
                 .muscle_contest
                 .as_ref()
                 .map_or((0, 1), |c| (c.course() as i32, c.round() as i32 + 1));
-            let d = rb::first_visit_hub_draw(&mut table, &levels, course, round);
+            let d = rb::first_visit_hub_draw(&mut table, &levels, course, round, seats);
             quads.extend(d.tiles);
             shade = d.shade.map(|sh| (quads.len(), sh));
             quads.extend(d.hud);
@@ -460,6 +461,7 @@ pub enum HubDither {
 pub fn muscle_hub_sprites(
     world: &legaia_engine_core::world::World,
     table: &[legaia_engine_ui::muscle_dome_hud::HudSprite],
+    seats: legaia_engine_ui::muscle_dome_hud::CourseCardSeats,
     stp: &legaia_engine_ui::ringside_backdrop::HubPaletteStp,
 ) -> Vec<HubSprite> {
     use legaia_engine_ui::ringside_backdrop as rb;
@@ -467,7 +469,7 @@ pub fn muscle_hub_sprites(
         quads,
         shade,
         in_dome,
-    } = muscle_hub_quads(world, table);
+    } = muscle_hub_quads(world, table, seats);
     let mut out = Vec::new();
     let still = world.minigames.muscle_hub.reentry.as_ref().and_then(|h| {
         let level = h.frame().backdrop;
@@ -540,6 +542,20 @@ fn hub_quad_sprites(
     if px1 <= px0 || py1 <= py0 {
         return Vec::new();
     }
+    // The 15-bit frame takes each pixel's texel and colour from the packet's own
+    // triangles, by the interpolator of the GPU it stands for.
+    let pcsx = legaia_render_kernels::ui_tint::truncated_rows();
+    if pcsx || legaia_render_kernels::ui_tint::fill_rows() {
+        let sprite = |dst, src, color| HubSprite {
+            source,
+            dst,
+            src,
+            color,
+            abr,
+            dither,
+        };
+        return packet_runs(q, pcsx, (px0..px1, py0..py1), sprite);
+    }
     let columns = axis_runs(u0, u1, dw, px0..px1);
     // PSX texture modulation is `texel * c / 128`, with `c` the Gouraud
     // colour of the row: the per-vertex colours are a vertical two-stop
@@ -578,6 +594,50 @@ fn hub_quad_sprites(
                 abr,
                 dither,
             });
+        }
+    }
+    out
+}
+
+/// The pixels `shown` (columns and rows from the quad's corner) of a hub quad as
+/// one-row runs over which the texel steps one a pixel at one colour, each
+/// pixel's values those of the packet's triangle that draws it
+/// (`screen_prim_raster::upright_quad_values`).
+fn packet_runs(
+    q: &legaia_engine_ui::muscle_dome_hud::HudQuad,
+    pcsx: bool,
+    shown: (std::ops::Range<i32>, std::ops::Range<i32>),
+    sprite: impl Fn((i32, i32, u32, u32), (u32, u32, u32, u32), [u8; 3]) -> HubSprite,
+) -> Vec<HubSprite> {
+    let xy = q.xy.map(|(x, y)| (i32::from(x), i32::from(y)));
+    let values = [
+        q.uv.map(|t| i32::from(t.0)),
+        q.uv.map(|t| i32::from(t.1)),
+        q.rgb.map(|c| i32::from(c[0])),
+        q.rgb.map(|c| i32::from(c[1])),
+        q.rgb.map(|c| i32::from(c[2])),
+    ];
+    let mut out: Vec<HubSprite> = Vec::new();
+    for row in shown.1 {
+        let y = xy[0].1 + row;
+        let from = out.len();
+        for column in shown.0.clone() {
+            let x = xy[0].0 + column;
+            let [u, v, r, g, b] = legaia_render_kernels::screen_prim_raster::upright_quad_values(
+                xy,
+                values,
+                (x, y),
+                pcsx,
+            );
+            let (u, v) = ((u & 255) as u32, (v & 255) as u32);
+            let color = [r, g, b].map(|c| c.clamp(0, 255) as u8);
+            match out[from..].last_mut() {
+                Some(s) if s.color == color && s.src.1 == v && s.src.0 + s.src.2 == u => {
+                    s.dst.2 += 1;
+                    s.src.2 += 1;
+                }
+                _ => out.push(sprite((x, y, 1, 1), (u, v, 1, 1), color)),
+            }
         }
     }
     out
@@ -911,6 +971,56 @@ mod hub_sprite_tests {
             color: [0x80; 3],
             abr: None,
             dither: HubDither::Gouraud,
+        }
+    }
+
+    /// On the PSX picture a quad is cut into runs that cover each shown pixel
+    /// once, inside one row, with the texel and colour the packet's own
+    /// triangles give that pixel.
+    #[test]
+    fn packet_runs_carry_every_shown_pixel_once() {
+        use legaia_render_kernels::screen_prim_raster::upright_quad_values;
+        // 32 texels over 40 pixels, lit left to right, hanging off the left.
+        let q = legaia_engine_ui::muscle_dome_hud::HudQuad {
+            xy: [(-6, 10), (34, 10), (-6, 18), (34, 18)],
+            uv: [(8, 16), (40, 16), (8, 24), (40, 24)],
+            rgb: [[16, 128, 0], [32, 128, 0], [16, 128, 0], [32, 128, 0]],
+            tpage: 5,
+            clut: 0,
+            semi_transparent: false,
+        };
+        let xy = q.xy.map(|(x, y)| (i32::from(x), i32::from(y)));
+        let of = |f: fn(&(u8, u8)) -> u8| q.uv.each_ref().map(|t| i32::from(f(t)));
+        let red = q.rgb.map(|c| i32::from(c[0]));
+        for pcsx in [false, true] {
+            let sprite = |dst, src, color| HubSprite {
+                color,
+                ..page_sprite(dst, src)
+            };
+            let runs = packet_runs(&q, pcsx, (6..40, 0..8), sprite);
+            let mut seen = std::collections::BTreeSet::new();
+            for r in &runs {
+                assert_eq!((r.dst.2, r.dst.3), (r.src.2, 1), "one texel a pixel");
+                for i in 0..r.dst.2 as i32 {
+                    let at = (r.dst.0 + i, r.dst.1);
+                    assert!(seen.insert(at), "{at:?} twice");
+                    let want = upright_quad_values(
+                        xy,
+                        [of(|t| t.0), of(|t| t.1), red, red, red],
+                        at,
+                        pcsx,
+                    );
+                    let got = [r.src.0 as i32 + i, r.src.1 as i32, i32::from(r.color[0])];
+                    assert_eq!(got, want[..3], "{at:?}");
+                }
+            }
+            let shown = (10..18).flat_map(|y| (0..34).map(move |x| (x, y)));
+            assert!(seen.into_iter().eq({
+                let mut all: Vec<_> = shown.collect();
+                all.sort_unstable();
+                all
+            }));
+            assert!(runs.len() < 34 * 8, "pixels share runs");
         }
     }
 

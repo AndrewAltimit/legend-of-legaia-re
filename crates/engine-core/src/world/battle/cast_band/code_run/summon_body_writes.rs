@@ -872,13 +872,19 @@ impl World {
     /// a few texels from the port's on every pass of arms 3 to 5 (Meteor
     /// Cluster's starfield).
     pub(in crate::world::battle) fn store_palma_sky_origin(&mut self) {
-        use legaia_engine_cast::cast_module_camera::PALMA_ROLLED_RECORDS;
         let pose = self.battle_cam_pose();
-        let origin = self.casting.module_palma_sky.origin(
-            pose.pitch as i32,
-            pose.yaw as i32,
-            pose.tr[1] as i32,
-        );
+        self.store_palma_sky_origin_at(pose.pitch as i32, pose.yaw as i32, pose.tr[1] as i32);
+    }
+
+    /// [`Self::store_palma_sky_origin`] off camera globals the caller names.
+    pub(in crate::world::battle) fn store_palma_sky_origin_at(
+        &mut self,
+        pitch: i32,
+        yaw: i32,
+        tr_y: i32,
+    ) {
+        use legaia_engine_cast::cast_module_camera::PALMA_ROLLED_RECORDS;
+        let origin = self.casting.module_palma_sky.origin(pitch, yaw, tr_y);
         let wash = &mut self.casting.module_pres.wash;
         wash.u_base = origin.u;
         wash.v_base = origin.v;
@@ -1229,6 +1235,26 @@ impl World {
         self.write_cast_view(s, &v);
     }
 
+    /// PROT 0907's (Nighto) arms 13..15 store rate `1` on the victim on every
+    /// pass, ahead of their countdowns (`sb t1,0x21D(s4)` at `0x801F7DAC`,
+    /// `0x801F7EC4`, `0x801F7F04`): a clip that comes round in the arm commits
+    /// at rate `4` and goes back to `1` a pass later.
+    ///
+    /// REF: FUN_801F69E8 (PROT 0907)
+    pub(in crate::world) fn apply_nighto_victim_rate(&mut self, phase_in: u8, victim_slot: u8) {
+        use legaia_engine_cast::seru_magic_ticks as sm;
+        if !matches!(
+            phase_in,
+            sm::NIGHTO_FORK_ARM | sm::NIGHTO_KILL_SETTLE_ARM | sm::NIGHTO_CONFUSE_ARM
+        ) {
+            return;
+        }
+        let victim = self.casting.module_cam.victim_slot.unwrap_or(victim_slot);
+        if let Some(a) = self.actors.get_mut(usize::from(victim)) {
+            a.battle.anim_rate = legaia_engine_battle_vm::battle_anim_rate::AnimRate(1);
+        }
+    }
+
     /// PROT 0915's (Mushura) arms 0 and 1 show the latched victim on every
     /// pass (`sb zero,0x21C` / `sw 0x20080200,0x4` at `0x801F6BB8` /
     /// `0x801F6CB8`): the band's freeze hid it, and the opening framings are
@@ -1426,6 +1452,12 @@ impl World {
                         a.battle.render_flag = 0;
                         a.move_state.world_z = FAR_Z;
                         a.battle.facing_angle = 0;
+                        // ... and the node's heading with the seat's (`sh
+                        // zero,0x26(v0)` at `0x801F7FAC`): its tick is
+                        // skipped on this pass, and the draw faces ahead.
+                        let n = self.battle.node_yaw_hold.len().max(s + 1);
+                        self.battle.node_yaw_hold.resize(n, None);
+                        self.battle.node_yaw_hold[s] = Some(0);
                     } else if a.battle.facing_angle == 0 {
                         a.battle.facing_angle = 1;
                     }
@@ -1747,9 +1779,11 @@ mod palma_tests {
         w.actors[1].battle_monster_id = Some(1);
         w.actors[1].battle.hp = 10;
         w.actors[1].battle.render_flag = 0xFF;
+        w.battle.node_yaw_hold = vec![None, Some(0x400)];
         w.apply_palma_writes(0xE, true);
         assert_eq!(w.actors[1].battle.render_flag, 0);
         assert_eq!(w.actors[1].battle.render_color, 0x2008_0200);
+        assert_eq!(w.battle_node_yaw(1), Some(0));
         w.tick_battle_tint_sm(None);
         assert_eq!(w.actors[1].battle.render_color, 0x2008_0200);
     }

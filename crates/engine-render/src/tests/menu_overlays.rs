@@ -390,7 +390,15 @@ fn options_draws_render_rows() {
             advance: 14,
         },
     ];
-    let draws = options_draws_for(&font, &rows, 0, None, false, (24, 40));
+    let draws = options_draws_for(
+        &font,
+        &rows,
+        0,
+        None,
+        false,
+        (24, 40),
+        legaia_engine_ui::OPTIONS_VALUE_DX,
+    );
     assert!(!draws.is_empty());
     // Teal ink present (the Dual Shock sub-row label), gold value column,
     // and nothing below the last row (no footer hint).
@@ -424,7 +432,15 @@ fn options_draws_popup_lists_choices() {
         cursor: 1,
         left: false,
     };
-    let draws = options_draws_for(&font, &rows, 0, Some(&popup), false, (24, 40));
+    let draws = options_draws_for(
+        &font,
+        &rows,
+        0,
+        Some(&popup),
+        false,
+        (24, 40),
+        legaia_engine_ui::OPTIONS_VALUE_DX,
+    );
     // Popup choice text starts at the retail +0x14 inset with a 13-px
     // pitch (three choices: rows at y = 62 / 75 / 88).
     assert!(
@@ -465,8 +481,24 @@ fn options_popup_hides_the_settings_text_under_it() {
         cursor: 1,
         left: false,
     };
-    let bare = options_draws_for(&font, &rows, 0, None, false, (24, 40));
-    let with = options_draws_for(&font, &rows, 0, Some(&popup), false, (24, 40));
+    let bare = options_draws_for(
+        &font,
+        &rows,
+        0,
+        None,
+        false,
+        (24, 40),
+        legaia_engine_ui::OPTIONS_VALUE_DX,
+    );
+    let with = options_draws_for(
+        &font,
+        &rows,
+        0,
+        Some(&popup),
+        false,
+        (24, 40),
+        legaia_engine_ui::OPTIONS_VALUE_DX,
+    );
     let (fx, fy, fw, fh) = legaia_engine_ui::options_popup_frame(popup.rect);
     let inside = |d: &TextDraw| {
         let (x, y, w, h) = d.dst;
@@ -1083,6 +1115,7 @@ fn status_satellite_icons_pin_retail_positions() {
         (14, 38),
         (14, 92),
         (14, 134),
+        legaia_engine_ui::STATUS_PAGER_RIGHT_DX,
         (0, 0),
         1,
     );
@@ -1114,6 +1147,7 @@ fn status_satellite_icons_pin_retail_positions() {
         (14, 38),
         (14, 92),
         (14, 134),
+        legaia_engine_ui::STATUS_PAGER_RIGHT_DX,
         (0, 0),
         1,
     );

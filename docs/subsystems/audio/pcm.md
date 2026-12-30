@@ -229,19 +229,41 @@ Each film gives seven figures:
 - Aligned: Within on one alignment of the whole film, which may move by up to `25` seconds and pays for each move. A fight that lasts four seconds longer than retail's plays the field's track four seconds later, past the three seconds Within searches.
 - Clipped: samples at the SPU's clamp, retail then engine. It is printed and not held, because retail's own mix reaches the clamp in fights and minigames.
 
-A fight or a minigame plays by its own random draws once a button is pressed. Its cue times part from the recording's, so its Within is low while its level still agrees. Read Within on the field films and Level on the others.
+A fight or a minigame plays by its own random draws once a button is pressed. Where a roll differs, the cue times part from the recording's, and Within is low while the level still agrees. [Fights on retail's own turns](#fights-on-retails-own-turns) tells a roll apart from a fault in the sound.
 
 The cabinet film shows how much of such a gap is the draw. The port held the opponent's install for the `26` vsyncs PCSX-Redux takes, where mednafen's drive takes `51` ([frame pacing](../minigame-baka-fighter.md#frame-pacing)), and the duel drew from a stream of its own seed. Each press then met another exchange. With the drive's own hold and the state's `rand()` word, Within goes from `0.759` to `0.983` with no change to the mixer.
 
 A film that plays through scene loads carries `follow` at the end of its line: retail reads the disc for seconds there and the engine does not, so each second is searched about the lag of the last one that fitted. `opening` is that film. The engine is `1.8` s ahead of mednafen past its first scene change and `4.2` s past its second, and past each load the two mixes agree again. Most of the lag is the picture's and not the sound's: in `opstati` mednafen's frames wait on the GPU and run four vsyncs where the engine's run three, so the change's fade starts about `110` vsyncs later in the song and covers other notes. On retail's own frame steps the first fade's seconds agree. `--verbose` prints the lag of every second.
 
-The recordings are mednafen's, so the engine's field reads and voice lines run on mednafen's drive (`LEGAIA_FIELD_CD_TIMING`, which the script defaults to `mednafen`). `voiced_zeto` is the film of a voice line: Zeto's entrance in `garmel`, from the track swap ahead of it to the fight behind it. The line starts and ends on retail's vsync, its level and the score's behind it stand within `0.2` dB, and the score fades under the [transition into the fight](bgm-scene-entry.md#the-battle-music-timeline). `scripts/mednafen/play-words.py` logs the track word, the swap's stage, the sequence volume and the drive word of such a stretch.
+The recordings are mednafen's, so the engine's field reads, voice lines and fights run on mednafen's drive (`LEGAIA_FIELD_CD_TIMING` and `LEGAIA_BATTLE_CD_TIMING`, which the script defaults to `mednafen`). `voiced_zeto` is the film of a voice line: Zeto's entrance in `garmel`, from the track swap ahead of it to the fight behind it. The line starts and ends on retail's vsync, its level and the score's behind it stand within `0.2` dB, and the score fades under the [transition into the fight](bgm-scene-entry.md#the-battle-music-timeline). `scripts/mednafen/play-words.py` logs the track word, the swap's stage, the sequence volume and the drive word of such a stretch.
 
 A field film reads its voice clips and jingles off the disc (`LEGAIA_DISC_BIN`), as the window does.
 
 A cue that takes a voice still sounding cuts it within one sample, and a loud one pops. Retail's recordings hold the same pops, some larger than any the engine makes, so a jump in the waveform is a fault only where retail's cue at that instant has none.
 
 The set runs with retail's load times. `LEGAIA_DIAG_WALK_PORT_LOADS=1` with `LEGAIA_RC_PORT_PAD=1` films the field rows as the default mode plays them, with instant doors. The next track then starts earlier than in the recording, so the per-second figures of a film with a door no longer pair; listen to those for clicks and gaps.
+
+<a id="fights-on-retails-own-turns"></a>
+
+### Fights on retail's own turns
+
+Three things make a filmed fight take another course than its recording:
+
+- **The drive.** `tetsu_fight` keys the same cues in the same order on both sides. On PCSX-Redux's drive timing the port's battle entry is about `40` vsyncs shorter, so the first prompt opens in time for a button press that retail still ignores, and every later cue is one press early. On mednafen's timing the whole film agrees without any replay.
+- **The turn order.** A state saved over the command menu already holds the round's initiative keys. If the highest key is a monster's, it also holds that monster's strike, because retail picks the round's first actor before the menu opens ([round loop](../battle-round-loop.md#the-two-bands-of-a-round)). The comparison seeds both from the state.
+- **The rolls.** `--replay DIR` gives the engine each battle pass's frame step and `rand()` word from a recording of the same state under the same pad:
+
+```bash
+scripts/mednafen/frame-cost-film.py party_battle_gobu_gobu --pad CROSS@30+30 --frames 5200 \
+    --no-gpu-model --out captures/film-retail/<set>/party_battle_gobu_gobu.csv
+scripts/ci/played-sound-films.py --only party_fight --replay captures/film-retail/<set>
+```
+
+`party_fight` replayed this way agrees in every second of its `120`, within `0.05` dB of level. What the film shows on its own rolls is therefore the rolls, and not the sound.
+
+Two passes of a round do not exist on both sides, and the replay accounts for each. Between two turns retail's action byte reads `0x5A` for the pass that deals the next fighter's action, where the port's reads `0`; its word is a `turn` line in the track. At a round's start retail's menu closes on one pass and state `0x00` deals the Auto queues on the next. The port deals them on the closing pass, one `rand()` earlier in the stream, so the replay leaves one word out. The odds are the same either way.
+
+A film that starts from a driven battle state (`gimard_capture`, `levelup`) counts its presses from the state's instant (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`, anchor `g`), and they stop when the fight ends. The field behind a seeded fight does not hold the player where the recording does.
 
 ### One battle action
 

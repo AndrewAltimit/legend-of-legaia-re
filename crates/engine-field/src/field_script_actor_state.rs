@@ -11,14 +11,16 @@ use legaia_engine_vm::field_ledge_hop_arc::{HopArc, HopEmitter};
 
 /// The actor a field-script pool actor rides - retail's `+0x90` back-link.
 ///
-/// The engine has no field actor pool: the player is its actor slot and a
-/// field NPC is its placement slot, so the link names one of the two.
+/// The engine has no field actor pool: the player is its actor slot, a field
+/// NPC its placement slot and a placed object its bind channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ScriptActorRef {
     /// `_DAT_8007C364` - the player (extended channel `0xF8`).
     Player,
     /// A field NPC by placement slot (`World::npcs.positions` key).
     Npc(u8),
+    /// A placed object by its bind channel's key.
+    Object(u16),
 }
 
 /// One in-flight scripted arc: the `0x801F227C` arc helper and the

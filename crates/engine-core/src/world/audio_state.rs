@@ -88,8 +88,9 @@ pub struct AudioState {
     /// XA mixing path ([`crate::world::World::drain_battle_xa_cues`]).
     pub battle_xa_cues: Vec<legaia_engine_system::sound_state::XaVoiceClip>,
     /// The clip file a cast module's head seek parked the drive on
-    /// (`FUN_8003EAE4(0, slot)`), `None` outside one. A clip in another file
-    /// takes the seek before it sounds.
+    /// (`FUN_8003EAE4(0, slot)`), or state `0x6E`'s for a module that seeks
+    /// nothing itself (the acting monster's voice file). `None` outside a
+    /// cast. A clip in another file takes the seek before it sounds.
     pub xa_parked_clip: Option<u32>,
     /// CPU cycles from the opening of the pass that raised the last clip of
     /// [`Self::battle_xa_cues`] to its file's first sector at the CD input,
@@ -451,9 +452,16 @@ pub struct AudioState {
     /// The swap poller's stage 6 runs on the next frame to open: the frame
     /// after the install's.
     pub(crate) bgm_reattach_price_due: bool,
-    /// Game frames until the one whose tick runs stage 5, counted at each
-    /// frame's open (`0` none owed).
-    pub(crate) bgm_install_price_frames: u8,
+    /// What stage 4's install of the second slot's bank costs the CPU, as
+    /// [`Self::bgm_install_cycles`] is the track's
+    /// ([`crate::world::World::set_side_band_install_cycles`]).
+    pub(crate) side_band_install_cycles: u32,
+    /// A second-slot bank whose walk began and whose install no host has
+    /// priced yet (`World::take_side_band_install_price_owed`).
+    pub(crate) side_band_install_price_owed: Option<SideBandBank>,
+    /// The swap poller's last payload read, either slot's: its sectors and
+    /// the vsyncs since the frame that kicked it.
+    pub(crate) poller_read: Option<(u16, i32)>,
     /// The five `gp` cells retail's **arm** half writes alongside
     /// [`crate::world::AudioState::sound_release`] (`gp+0x80C`/`0x810`), latched by
     /// [`crate::world::World::arm_sound_release`]. `None` until the field VM's BGM op
@@ -700,7 +708,9 @@ impl AudioState {
             bgm_install_cycles: 0,
             bgm_install_price_owed: None,
             bgm_reattach_price_due: false,
-            bgm_install_price_frames: 0,
+            side_band_install_cycles: 0,
+            side_band_install_price_owed: None,
+            poller_read: None,
             bgm_install_due: false,
             bgm_swap_held_call: false,
             sound_arm: None,
@@ -1085,9 +1095,12 @@ impl World {
         } else if self.audio.sfx_forced_bank.is_some() || pair.requested == SIDE_BAND_PARK {
             self.land_side_band();
         } else if !self.audio.side_band_load.in_flight() {
-            let slot6 =
-                side_band_bank_for_request(pair.requested).is_some_and(|bank| bank.slot == 6);
+            let bank = side_band_bank_for_request(pair.requested);
+            let slot6 = bank.is_some_and(|bank| bank.slot == 6);
             self.audio.side_band_load.start(slot6);
+            // A slot-6 bank's two part installs are not measured.
+            self.audio.side_band_install_cycles = 0;
+            self.audio.side_band_install_price_owed = bank.filter(|_| !slot6);
         }
     }
 
@@ -1123,6 +1136,9 @@ impl World {
         // queue word `gp+0x988` up for `18` vsyncs, and stands at stage `0`
         // until it lands).
         let busy = self.battle_prestage_reading();
+        if game_frame && !bgm && self.audio.side_band_load.kicks_next() {
+            self.audio.poller_read = Some((self.side_band_read_sectors(), 0));
+        }
         if self
             .audio
             .side_band_load
@@ -1134,6 +1150,16 @@ impl World {
             self.rearm_battle_prestage();
             self.land_side_band();
         }
+    }
+
+    /// Sectors stage 2 asks for of the bank the second slot is loading: the
+    /// whole `0x34800`-byte window, or a slot-6 bank's first `0x25800`.
+    ///
+    /// REF: FUN_800243F0 (0x800249E4, 0x80024A0C)
+    pub(crate) fn side_band_read_sectors(&self) -> u16 {
+        let slot6 = side_band_bank_for_request(self.audio.sound_stream.requested)
+            .is_some_and(|bank| bank.slot == 6);
+        if slot6 { 0x4B } else { 0x69 }
     }
 
     /// The side-band slot's request and acknowledge words (`_DAT_8007BABC`,

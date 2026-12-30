@@ -52,7 +52,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     <li>Retail's <code>attach</code> is the play flag and not the open word, because the poller opens the source on one pass and plays it on the next (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio/bgm-swap.md#the-swap-takes-a-settle-and-a-read" target="_blank" rel="noopener">audio</a>). Pairing the open with the engine's attach would hide a frame.</li>
     <li>During one cue, a cue-slot record can be cleared for a vsync and set again. A bit that was set within the last three rows therefore counts as the same key-on.</li>
     <li>If the engine has no ring push for a retail cue, the cue is paired with the scheduler's key-on for that id.</li>
-    <li>Retail's <code>cuekey</code> does not show a cue whose voices are still sounding from the last one. Their records are never cleared, so there is no edge, and the engine's key-ons are counted as extra.</li>
+    <li>Retail's <code>cuekey</code> does not show a cue whose voices are still sounding from the last one. Their records are never cleared, so there is no edge, and the engine's key-ons are counted as extra. All 25 of <code>noaru_p2_31</code>'s extra keys are this case: a count of retail's own key-on calls gives the same 30 as the engine.</li>
     <li>The cue column is read for sixteen vsyncs after the end of the field, because the battle-start cue comes there.</li>
   </ul>
   <p>Two periods are left out of the pairing:</p>
@@ -61,6 +61,7 @@ scripts/ci/field-sound-films.py --iso &lt;scratch disc&gt; --out captures/films/
     <li><strong>The fight</strong>, for a film that continues into one. The film is scored up to the vsync on which retail leaves the field's modes (<code>2</code>, <code>3</code>, the menu overlay's <code>0x17</code>), because the battle's own cues use another queue.</li>
   </ul>
   <p>In a film that presses Cross repeatedly to page the dialogue, the cues also depend on the timing of the dialogue. If a box closes a few vsyncs sooner in the engine, it takes an earlier press, and the offset of every later cue changes by the interval between presses. In such a film, look at the order and number of cues first, and then at the offsets relative to the last box.</p>
+  <p>An emitter's first vsyncs often read as one sounding row, one silent row and then the loop. The start is dated on the first of these rows, which is the key-on.</p>
   <a id="music-set"></a>
   <h3 id="score-position-and-emitter-levels">Score position and emitter levels</h3>
   <p>Two checks compare values instead of edges:</p>

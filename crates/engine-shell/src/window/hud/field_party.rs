@@ -75,7 +75,7 @@ impl PlayWindowApp {
         let (sz_per_w, h) = legaia_engine_field::camera_frame::gte_saturation(
             world.mode,
             true,
-            self.session.camera.globals.0[9] as f32,
+            self.session.camera.gte_h() as f32,
             1.0,
             None,
         )?;

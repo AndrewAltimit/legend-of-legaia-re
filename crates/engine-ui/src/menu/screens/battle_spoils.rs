@@ -54,6 +54,10 @@ pub struct BattleSpoilsView<'a> {
     /// language pack's wording reaches the report. `None` on a disc-free
     /// host, which draws the port's English.
     pub victory: Option<&'a legaia_engine_battle_vm::battle_party_panel::VictoryText>,
+    /// The two figures' seats off the disc's own code, when they are given: other than the
+    /// NTSC-U pair ([`SPOILS_XP_FIELD_X`], [`SPOILS_GOLD_FIELD_X`]), the
+    /// sentence is then drawn whole under them. `None` keeps that pair.
+    pub figures: Option<[i32; 2]>,
 }
 
 /// Row pitch of the post-battle report - the dialog font's own line height,
@@ -238,7 +242,12 @@ pub fn battle_spoils_draws_for(
                 // retail's three columns, any other shape draws the line
                 // whole from the pen with the figures over it, the way
                 // retail draws the string.
-                let runs = view.victory.map(|v| v.report_runs());
+                let usa = [SPOILS_XP_FIELD_X, SPOILS_GOLD_FIELD_X];
+                let seats = view.figures.unwrap_or(usa);
+                let runs = view.victory.map(|v| match v.report_runs() {
+                    _ if seats != usa => Vec::new(),
+                    runs => runs,
+                });
                 let words: [&str; 3] = match runs.as_deref() {
                     Some([a, b, c]) => [a.as_str(), b.as_str(), c.as_str()],
                     Some(_) => ["", "", ""],
@@ -258,7 +267,7 @@ pub fn battle_spoils_draws_for(
                 out.extend(number_record_draws(
                     font,
                     view.xp,
-                    (pen.0 + SPOILS_XP_FIELD_X, pen.1 + SPOILS_FIGURE_Y),
+                    (pen.0 + seats[0], pen.1 + SPOILS_FIGURE_Y),
                     SPOILS_FIGURE_CELLS,
                     white,
                 ));
@@ -270,7 +279,7 @@ pub fn battle_spoils_draws_for(
                 out.extend(number_record_draws(
                     font,
                     view.gold,
-                    (pen.0 + SPOILS_GOLD_FIELD_X, pen.1 + SPOILS_FIGURE_Y),
+                    (pen.0 + seats[1], pen.1 + SPOILS_FIGURE_Y),
                     SPOILS_FIGURE_CELLS,
                     white,
                 ));
@@ -343,6 +352,7 @@ mod spoils_subject_tests {
             subject,
             slide: (0, 0),
             victory: None,
+            figures: None,
         };
         battle_spoils_windows(&view)
             .last()
@@ -374,6 +384,7 @@ mod spoils_subject_tests {
             subject: result_subject([1, 0, 0]),
             slide: (-38, 76),
             victory: None,
+            figures: None,
         };
         let w = battle_spoils_windows(&view);
         assert_eq!(w[0].rect.1, SPOILS_LEVELUP_RECT.1 - 38);
@@ -386,13 +397,13 @@ mod victory_text_tests {
     use super::*;
     use legaia_engine_battle_vm::battle_party_panel::{VictoryText, result_subject};
 
-    #[allow(clippy::type_complexity)]
-    fn draws(
-        victory: Option<&VictoryText>,
-    ) -> (
-        Vec<String>,
-        Vec<((i32, i32, u32, u32), (u32, u32, u32, u32))>,
-    ) {
+    type Drawn = Vec<((i32, i32, u32, u32), (u32, u32, u32, u32))>;
+
+    fn draws(victory: Option<&VictoryText>) -> (Vec<String>, Drawn) {
+        draws_at(victory, None)
+    }
+
+    fn draws_at(victory: Option<&VictoryText>, figures: Option<[i32; 2]>) -> (Vec<String>, Drawn) {
         let font = legaia_font::synthetic_for_tests();
         let view = BattleSpoilsView {
             xp: 120,
@@ -403,6 +414,7 @@ mod victory_text_tests {
             subject: result_subject([1, 2, 0]),
             slide: (0, 0),
             victory,
+            figures,
         };
         let w = battle_spoils_windows(&view);
         let d = battle_spoils_draws_for(&font, &view, &w);
@@ -423,6 +435,25 @@ mod victory_text_tests {
             report: "Gained           Experience and           G.".into(),
         };
         assert_eq!(draws(Some(&retail)), draws(None));
+    }
+
+    /// A build that seats its figures elsewhere draws the sentence whole from
+    /// the pen, with the two figures at its own seats.
+    #[test]
+    fn a_builds_own_seats_leave_the_sentence_whole() {
+        let fr = VictoryText {
+            team_tail: String::new(),
+            team_head: String::new(),
+            opening_tail: String::new(),
+            report: "AA       BB CC:".into(),
+        };
+        let (_, at) = draws_at(Some(&fr), Some([0x20, 0x94]));
+        let (_, moved) = draws_at(Some(&fr), Some([0x21, 0x94]));
+        assert_eq!(at.len(), moved.len());
+        // 120 is three cells: only they move with the first seat.
+        let shifted = at.iter().zip(&moved).filter(|(a, b)| a != b);
+        assert_eq!(shifted.clone().count(), 3);
+        assert!(shifted.into_iter().all(|(a, b)| b.0.0 - a.0.0 == 1));
     }
 
     /// A translated sentence reaches both lines.

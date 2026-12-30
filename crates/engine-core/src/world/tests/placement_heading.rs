@@ -53,8 +53,6 @@ fn a_ramped_heading_write_tweens_from_the_live_heading() {
         0,
     );
     w.move_vm.ramp_ratio = 1;
-    // The op's own frame takes no step (`RampScheduler::install_held`).
-    w.tick_npc_heading_ramps();
     for _ in 0..40 {
         w.tick_npc_heading_ramps();
     }
@@ -91,8 +89,6 @@ fn op_43_07_ramps_the_face_deformation_into_the_draw_pose() {
     assert_eq!(w.npcs.face_rows[&1].offset, [0, -32, 64, 0]);
     assert_eq!(w.npcs.face_rows[&1].flags, 4);
     w.move_vm.ramp_ratio = 1;
-    // The op's own frame takes no step (`RampScheduler::install_held`).
-    w.tick_npc_heading_ramps();
     for _ in 0..4 {
         w.tick_npc_heading_ramps();
     }
@@ -147,8 +143,6 @@ fn a_ramped_height_write_drops_a_held_height_placement() {
     let y = |w: &World| w.field_npc_render_y(4, 6 * 128 + 64, 2 * 128 + 64);
     w.tick_field_npc_heights();
     assert_eq!(y(&w), -320);
-    // The op's own frame takes no step (`RampScheduler::install_held`).
-    w.tick_npc_heading_ramps();
     for _ in 0..120 {
         w.tick_npc_heading_ramps();
     }
@@ -203,8 +197,6 @@ fn a_ramped_pitch_write_tilts_the_placement() {
     assert_eq!(c.ctx.field_28, -0x200);
     w.field_vm.channels.push(c);
     w.move_vm.ramp_ratio = 1;
-    // The op's own frame takes no step (`RampScheduler::install_held`).
-    w.tick_npc_heading_ramps();
     for _ in 0..20 {
         w.tick_npc_heading_ramps();
     }
@@ -292,8 +284,6 @@ fn a_player_height_tween_lifts_the_player() {
     assert_eq!(caller.flags, 0, "the caller's own word stays untouched");
     assert_ne!(w.actors[slot].move_state.flags & 0x2000_0000, 0);
     w.move_vm.ramp_ratio = 1;
-    // The op's own frame takes no step (`RampScheduler::install_held`).
-    w.tick_player_scale_ramp();
     assert_eq!(w.locomotion.player_8e, 0);
     for _ in 0..25 {
         w.tick_player_scale_ramp();
@@ -332,10 +322,10 @@ fn a_ramped_roll_write_turns_a_placed_object() {
     );
     w.field_vm.executing_object = None;
     w.field_vm.channels.push(c);
-    w.tick_object_actor_heights();
+    w.tick_ramp_pool();
     assert_eq!(w.object_draw_turns().get(&9), Some(&[0, 0, 0x100]));
-    w.tick_object_actor_heights();
-    w.tick_object_actor_heights();
+    w.tick_ramp_pool();
+    w.tick_ramp_pool();
     assert_eq!(w.object_draw_turns().get(&9), Some(&[0, 0, 0x300]));
 }
 
@@ -370,8 +360,6 @@ fn a_player_pitch_tween_and_roll_write_tilt_the_player_draw() {
     );
     assert_eq!(w.player_draw_tilt(), (0, 0xF00));
     w.move_vm.ramp_ratio = 1;
-    // The op's own frame takes no step (`RampScheduler::install_held`).
-    w.tick_player_scale_ramp();
     for _ in 0..16 {
         w.tick_player_scale_ramp();
     }

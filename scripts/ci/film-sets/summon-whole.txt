@@ -1,0 +1,9 @@
+# The Juggernaut and Ra-Seru summons to their last frame. The recordings of `seru` hold 1500 pictures,
+# which run out inside these casts, ahead of the finishing arms.
+s99_whole --spell 0x99 --state party_basic_attack_vs_gobu_gobu --target 9 --frames 12000 --retail-from captures/film-retail/summon-whole/s99_whole/retail
+s9A_whole --spell 0x9A --state party_basic_attack_vs_gobu_gobu --target 9 --frames 12000 --retail-from captures/film-retail/summon-whole/s9A_whole/retail
+s9B_whole --spell 0x9B --state party_basic_attack_vs_gobu_gobu --target 9 --frames 12000 --retail-from captures/film-retail/summon-whole/s9B_whole/retail
+s9D_whole --spell 0x9D --state party_basic_attack_vs_gobu_gobu --target 9 --frames 12000 --retail-from captures/film-retail/summon-whole/s9D_whole/retail
+s9E_whole --spell 0x9E --state party_basic_attack_vs_gobu_gobu --target 9 --frames 12000 --retail-from captures/film-retail/summon-whole/s9E_whole/retail
+s9F_whole --spell 0x9F --state party_basic_attack_vs_gobu_gobu --target 9 --frames 12000 --retail-from captures/film-retail/summon-whole/s9F_whole/retail
+sA0_whole --spell 0xA0 --state party_basic_attack_vs_gobu_gobu --target 9 --frames 12000 --retail-from captures/film-retail/summon-whole/sA0_whole/retail

@@ -32,11 +32,10 @@ impl LegaiaMinigames {
             // party template / growth curves / spell names out of it, and
             // the fishing point-exchange names its prize rows from the SCUS
             // item table. A raw PROT.DAT load plays with ids / fallbacks.
-            let scus = psx_iso::image::extract_scus(&bytes);
-            let prot = psx_iso::image::extract_prot_dat(&bytes).ok_or_else(|| {
+            let files = disc_files::read(&bytes).ok_or_else(|| {
                 JsValue::from_str("minigames: PROT.DAT not found in this disc image")
             })?;
-            (prot, scus)
+            (files.prot, files.exe)
         } else {
             (bytes, None)
         };

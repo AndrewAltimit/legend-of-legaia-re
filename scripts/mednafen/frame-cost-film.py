@@ -13,7 +13,8 @@ controller's counters (`PSRCounter`, the cycles its drive state has left), and `
 the vblank asserts inside an interrupt's service (the score's calc runs early that vsync), then
 the live camera, the cue ring's ids and countdowns, the acting seat and the `rand()` word. Numbers only: it changes nothing and gates
 nothing. Steps the emulator as `drive-timeline.py` does (advance-frame and save-state
-keys through xdotool on a private Xvfb).
+keys through xdotool on a private Xvfb). `--pad` plays a pad script from the state on, as
+`play-record.py` does: the words, steps and cues of one of its recordings, a vsync at a time.
 
     scripts/mednafen/frame-cost-film.py zenoir_summon_mid_cast --frames 500 --out zenoir.csv
 
@@ -28,6 +29,8 @@ from gpu_cost import ot_cost, HBLANK_CPU, med_ot_cost, MED_HBLANK_CPU  # noqa: E
 import importlib.util  # noqa: E402
 spec = importlib.util.spec_from_file_location("audio_pcm", REPO / "scripts" / "ci" / "audio-pcm.py")
 audio_pcm = importlib.util.module_from_spec(spec); sys.modules["audio_pcm"] = audio_pcm; spec.loader.exec_module(audio_pcm)
+play = importlib.util.spec_from_file_location("play_record", Path(__file__).resolve().parent / "play-record.py")
+play_record = importlib.util.module_from_spec(play); sys.modules["play_record"] = play_record; play.loader.exec_module(play_record)
 u32 = lambda r, a: struct.unpack_from('<I', r, a & 0x1FFFFF)[0]
 
 def row(path, image=None, gpu=True):
@@ -82,20 +85,21 @@ def in_irq(b):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('state'); ap.add_argument('--frames', type=int, default=120)
+    ap.add_argument('state', help='scenarios.toml label of a mednafen library state, or a .mcr file'); ap.add_argument('--frames', type=int, default=120)
     ap.add_argument('--out', required=True); ap.add_argument('--display', type=int, default=389)
     ap.add_argument('--no-gpu-model', action='store_true', help='leave the draw-time columns at 0: they take '
                     'most of a row, and the frame words, the camera and the cues need none of them')
     ap.add_argument('--past-done', type=int, default=0, metavar='N',
                     help="stop N rows into the action's Done band (0x51), whatever --frames has left")
     ap.add_argument('--settle', type=float, default=0.15)
+    ap.add_argument('--pad', default='', help="play a pad script (play-record.py's grammar) from the state on")
     ap.add_argument('--ram-from', type=int, default=0, metavar='ROW', help='keep no --ram-out image before this row')
     ap.add_argument('--ram-out', type=Path, help='also keep each frame\'s RAM + scratchpad here, '
                     '<row>.bin.gz (Sony-derived: a gitignored folder); see battle-cost --frame-image')
     a = ap.parse_args()
     disc = Path(os.environ["LEGAIA_DISC_BIN"])
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
-    state = audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
+    state = Path(a.state) if a.state.endswith('.mcr') else audio_pcm.state_file(a.state, REPO / "saves" / "library", manifest)
     if state is None: print('no state', a.state); return 1
     if a.ram_out: a.ram_out.mkdir(parents=True, exist_ok=True)
     image = lambda: a.ram_out / f'{len(rows):05d}.bin.gz' if a.ram_out and len(rows) >= a.ram_from else None
@@ -108,12 +112,18 @@ def main():
         fw = Path.home() / ".mednafen" / "firmware" / "scph5501.bin"
         shutil.copy(fw, home / "firmware" / fw.name)
         shutil.copy(state, home / "mcs" / "state.mca")
+        movie = []
+        if a.pad:
+            raw = state.read_bytes(); raw = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+            (home / "mcm").mkdir()
+            (home / "mcm" / "play.mcm").write_bytes(play_record.movie(raw, play_record.pad_words(a.pad, a.frames + 60)))
+            movie = ["-filesys.fname_movie", "play.%x", "-command.load_movie", "keyboard 0x0 68"]
         r0 = row(state, image(), not a.no_gpu_model); r0['src'] = 'state'; rows.append(r0)
         env = dict(os.environ, MEDNAFEN_HOME=str(home), SDL_AUDIODRIVER="dummy", MEDNAFEN_ALLOWMULTI="1", DISPLAY=f":{a.display}")
         server = subprocess.Popen(["Xvfb", f":{a.display}", "-screen", "0", "800x600x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1)
         emu = subprocess.Popen(["mednafen", "-autosave", "1", "-filesys.fname_state", "state.%X", "-sound.driver", "sdl",
-                                "-video.driver", "softfb", "-filesys.state_comp_level", "1", "-video.fs", "0", "-psx.input.port1", "gamepad",
+                                *movie, "-video.driver", "softfb", "-filesys.state_comp_level", "1", "-video.fs", "0", "-psx.input.port1", "gamepad",
                                 str(stage / disc.with_suffix(".cue").name)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         key = lambda k: subprocess.run(["xdotool", "key", k], env=env, capture_output=True)
         # The state runs from the moment it loads, so the pause goes out as soon as the window can
@@ -123,7 +133,12 @@ def main():
                 break
             time.sleep(0.05)
         time.sleep(0.2)
-        key("Pause"); time.sleep(0.2)
+        if a.pad:  # the movie loads the state again, and plays while the pause is on its way
+            time.sleep(2)
+            subprocess.run(["xdotool", "key", "F11", "key", "Pause"], env=env, capture_output=True)
+        else:
+            key("Pause")
+        time.sleep(0.2)
         saved, seen = home / "mcs" / "state.mc0", None
         try:
             for _ in range(a.frames):

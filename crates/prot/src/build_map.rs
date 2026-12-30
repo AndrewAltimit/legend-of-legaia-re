@@ -89,13 +89,36 @@ impl BlobMap {
             .map(|s| s.other + (usa - s.usa))
     }
 
-    /// Where the other build's offset `other` sits in the USA image, when a
-    /// run covers it.
+    /// Where the other build's offset `other` sits in the USA image, when an
+    /// alias or a run covers it.
     pub fn to_usa(&self, other: u32) -> Option<u32> {
-        self.segs
+        self.aliases
             .iter()
+            .chain(&self.segs)
             .find(|s| (s.other..s.other + s.len).contains(&other))
             .map(|s| s.usa + (other - s.other))
+    }
+
+    /// Whether a text starts at `other` in the other build's image and runs
+    /// past the end of the run that covers `other`.
+    fn cuts_string(&self, image: &[u8], other: u32) -> bool {
+        let Some(s) = (self.segs.iter()).find(|s| (s.other..s.other + s.len).contains(&other))
+        else {
+            return false;
+        };
+        let left = (s.other + s.len - other) as usize;
+        let Some(tail) = image.get(other as usize..) else {
+            return false;
+        };
+        let Some(end) = tail.iter().take(MAX_TEXT).position(|&b| b == 0) else {
+            return false;
+        };
+        // Text, not a table or code: glyph cells, and the argument byte of
+        // an escape after its lead byte. A function opens on `addiu sp,sp`.
+        end >= left
+            && tail.get(2..4) != Some(&[0xBD, 0x27][..])
+            && end >= 2
+            && (0..end).all(|i| tail[i] >= 0x20 || (i > 0 && tail[i - 1] >= 0xC0))
     }
 
     /// The other build's image laid out at USA offsets. Bytes no run covers
@@ -142,6 +165,9 @@ pub struct BuildMap {
 }
 
 const MAGIC: &str = "legaia-build-map 1";
+
+/// The longest text [`BlobMap::cuts_string`] follows.
+const MAX_TEXT: usize = 256;
 
 /// The NA advance table (`legaia_font::WIDTH_TABLE_VA`).
 const NA_WIDTH_TABLE_VA: u32 = 0x8007_3F1C;
@@ -380,7 +406,7 @@ impl BuildMap {
         // address of a re-packed one.
         let mut laid = self.exe.lay_out(&body);
         let text = (self.usa_data_start as usize).min(laid.len()) & !3;
-        self.rebase(EXE_TEXT, &BlobMap::default(), &mut laid[..text]);
+        self.rebase(EXE_TEXT, &BlobMap::default(), &body, &mut laid[..text]);
         out.extend_from_slice(&laid);
         out.extend_from_slice(&body);
         // The header's `t_size` covers both halves: readers bound a pointer
@@ -463,23 +489,78 @@ impl BuildMap {
             return None;
         }
         let mut out = m.lay_out(other);
-        if self.rebase(idx, m, &mut out) {
+        if self.rebase(idx, m, other, &mut out) {
             out.extend_from_slice(other);
         }
         Some(out)
+    }
+
+    /// A whole `PROT.DAT` with every mapped overlay replaced by its view
+    /// ([`Self::usa_view_of_entry`]), for a reader that slices one buffer by
+    /// the table of contents. A view longer than the entry's sectors pushes
+    /// what follows further on, and the start sectors after it move with it,
+    /// so an entry keeps its index and not its offset. The regions ahead of
+    /// the first overlay stay where they are.
+    ///
+    /// The archive comes back as it was when its table does not read.
+    pub fn usa_view_of_prot(&self, mut prot: Vec<u8>) -> Vec<u8> {
+        const SECTOR: usize = 0x800;
+        let Some(list) = crate::toc_index::parse_prot_toc(&prot) else {
+            return prot;
+        };
+        // `(row, start, own length, view)`, in archive order.
+        let mut views: Vec<(usize, usize, usize, Vec<u8>)> = list
+            .iter()
+            .filter_map(|e| {
+                let (at, len) = (e.byte_offset as usize, e.size_bytes as usize);
+                let mut view = self.usa_view_of_entry(e.index, prot.get(at..at + len)?)?;
+                view.resize(view.len().max(len).next_multiple_of(SECTOR), 0);
+                Some((e.index as usize, at, len, view))
+            })
+            .collect();
+        views.sort_unstable_by_key(|v| v.1);
+        let Some(toc) = crate::toc_index::toc_words(&prot) else {
+            return prot;
+        };
+        let mut end = prot.len();
+        let mut grown: usize = views.iter().map(|v| v.3.len() - v.2).sum();
+        prot.resize(end + grown, 0);
+        // From the last overlay back, so nothing is written over before it
+        // has moved.
+        for (_, at, len, view) in views.iter().rev() {
+            prot.copy_within(at + len..end, at + len + grown);
+            grown -= view.len() - len;
+            prot[at + grown..at + grown + view.len()].copy_from_slice(view);
+            end = *at;
+        }
+        for w in prot[toc].as_chunks_mut::<4>().0 {
+            let start = u32::from_le_bytes(*w);
+            let by: usize = views
+                .iter()
+                .filter(|v| v.1 / SECTOR < start as usize)
+                .map(|v| (v.3.len() - v.2) / SECTOR)
+                .sum();
+            *w = (start + by as u32).to_le_bytes();
+        }
+        prot
     }
 
     /// Where the address `va`, formed on the other build by overlay `idx`,
     /// points in USA coordinates, and whether that is into the entry's own
     /// trailing copy. `None` for an address outside every mapped image (a
     /// RAM cell, another slot's overlay).
-    fn translate(&self, idx: u32, m: &BlobMap, va: u32) -> Option<(u32, bool)> {
+    ///
+    /// `own` is the image being laid out. A string of it whose first bytes
+    /// are in a run and whose rest is not - a translation that opens like
+    /// the USA text, or shares a word with it - is read from the trailing
+    /// copy, where it is whole.
+    fn translate(&self, idx: u32, m: &BlobMap, own: &[u8], va: u32) -> Option<(u32, bool)> {
         let within = |b: &BlobMap| {
             b.other_base != 0 && (b.other_base..b.other_base + b.other_len).contains(&va)
         };
         if within(m) {
             let off = va - m.other_base;
-            return Some(match m.to_usa(off) {
+            return Some(match m.to_usa(off).filter(|_| !m.cuts_string(own, off)) {
                 Some(u) => (m.usa_base + u, false),
                 None => (m.usa_base + m.usa_len + off, true),
             });
@@ -492,7 +573,8 @@ impl BuildMap {
         }
         if (EXE_LOAD_VA..EXE_LOAD_VA + self.exe.other_len).contains(&va) {
             let off = va - EXE_LOAD_VA;
-            return Some(match self.exe.to_usa(off) {
+            let whole = |_: &u32| idx != EXE_TEXT || !self.exe.cuts_string(own, off);
+            return Some(match self.exe.to_usa(off).filter(whole) {
                 Some(u) => (EXE_LOAD_VA + u, false),
                 None => (va + self.pointer_shift(), false),
             });
@@ -506,7 +588,7 @@ impl BuildMap {
     /// users would need different high halves afterwards is left alone, as is
     /// any address [`Self::translate`] cannot place. Returns whether some
     /// address now points into the entry's trailing copy.
-    fn rebase(&self, idx: u32, m: &BlobMap, out: &mut [u8]) -> bool {
+    fn rebase(&self, idx: u32, m: &BlobMap, own: &[u8], out: &mut [u8]) -> bool {
         let n = out.len() / 4;
         let get = |out: &[u8], i: usize| {
             u32::from_le_bytes([out[i * 4], out[i * 4 + 1], out[i * 4 + 2], out[i * 4 + 3]])
@@ -528,7 +610,7 @@ impl BuildMap {
             let imm = w & 0xFFFF;
             if is_address_high(w >> 16) {
                 // A pointer word.
-                if let Some((to, copy)) = self.translate(idx, m, w) {
+                if let Some((to, copy)) = self.translate(idx, m, own, w) {
                     put(out, i, to);
                     needs_copy |= copy;
                 }
@@ -537,7 +619,7 @@ impl BuildMap {
             match op {
                 2 | 3 => {
                     let target = 0x8000_0000 | ((w & 0x03FF_FFFF) << 2);
-                    if let Some((to, _)) = self.translate(idx, m, target) {
+                    if let Some((to, _)) = self.translate(idx, m, own, target) {
                         put(out, i, (op << 26) | ((to >> 2) & 0x03FF_FFFF));
                     }
                 }
@@ -601,8 +683,10 @@ impl BuildMap {
             }
         }
         for (li, (hi, users)) in groups {
-            let moved: Vec<Option<(u32, bool)>> =
-                users.iter().map(|u| self.translate(idx, m, u.2)).collect();
+            let moved: Vec<Option<(u32, bool)>> = users
+                .iter()
+                .map(|u| self.translate(idx, m, own, u.2))
+                .collect();
             let halves = |to: u32, ori: bool| -> (u32, u32) {
                 if ori {
                     (to >> 16, to & 0xFFFF)
@@ -754,6 +838,20 @@ pub fn usa_executable(read: &dyn Fn(&str) -> Result<Vec<u8>>) -> Result<Vec<u8>>
                 )
             })
         }
+    }
+}
+
+/// The `PROT.DAT` a reader of USA overlay offsets should be handed for the
+/// same disc ([`BuildMap::usa_view_of_prot`]): `prot` itself on the USA disc
+/// and on a build nothing maps.
+pub fn usa_prot_dat(read: &dyn Fn(&str) -> Result<Vec<u8>>, prot: Vec<u8>) -> Vec<u8> {
+    let map = read("SYSTEM.CNF")
+        .ok()
+        .and_then(|cnf| DiscVersion::from_system_cnf(&cnf))
+        .and_then(BuildMap::for_version);
+    match map {
+        Some(map) => map.usa_view_of_prot(prot),
+        None => prot,
     }
 }
 
@@ -1066,6 +1164,66 @@ mod tests {
         assert!(map.usa_view_of_entry(5, &other).is_none());
     }
 
+    /// A string that opens like the USA one and goes on past the run is read
+    /// from the trailing copy; a function there is not taken for one, and an
+    /// alias names an address no run places.
+    #[test]
+    fn a_string_a_run_cuts_is_read_whole() {
+        const USA: u32 = 0x801C_E818;
+        const PAL: u32 = 0x801C_F0A8;
+        let mut own = vec![0u8; 0x200];
+        own[0x40..0x4F].copy_from_slice(b"Meta a acquis \xC2");
+        own[0x4F..0x52].copy_from_slice(b"\x05.\0");
+        own[0xFC..0x100].copy_from_slice(&0x27BD_FFE0u32.to_le_bytes());
+        own[0x100..0x103].copy_from_slice(b"abc");
+        let run = |usa, len, other| Seg { usa, len, other };
+        let m = BlobMap {
+            usa_len: 0x200,
+            other_len: 0x200,
+            segs: vec![run(0x40, 0x05, 0x40), run(0x80, 0x20, 0xE0)],
+            aliases: vec![run(0x180, 4, 0x1C0)],
+            usa_base: USA,
+            other_base: PAL,
+        };
+        assert!(m.cuts_string(&own, 0x40));
+        assert!(!m.cuts_string(&own, 0xFC));
+        let map = BuildMap::default();
+        let to = |off| map.translate(897, &m, &own, PAL + off);
+        assert_eq!(to(0x40), Some((USA + 0x200 + 0x40, true)));
+        assert_eq!(to(0xFC), Some((USA + 0x9C, false)));
+        assert_eq!(to(0x1C0), Some((USA + 0x180, false)));
+
+        // A text ends on its zero: a run that stops short of the zero cuts it,
+        // one that holds the zero does not. One letter is no text.
+        let cut = |text: &[u8], len: u32| {
+            let mut own = vec![0u8; 0x200];
+            own[0x40..0x40 + text.len()].copy_from_slice(text);
+            let segs = vec![run(0x40, len, 0x40)];
+            BlobMap { segs, ..m.clone() }.cuts_string(&own, 0x40)
+        };
+        assert!(cut(b"Oui", 3));
+        assert!(!cut(b"Oui", 4));
+        assert!(!cut(b"O", 1));
+        assert!(!cut(b"Ou\x05i", 2), "a control byte is no text");
+
+        // An address both a run and an alias place reads as the alias.
+        let mut both = m.clone();
+        both.aliases.push(run(0x190, 4, 0xF0));
+        assert_eq!(both.to_usa(0xF0), Some(0x190));
+
+        // An executable's own pointer is held to the rule; an overlay's
+        // pointer into the executable has no trailing copy to go to.
+        let mut map = BuildMap::default();
+        map.exe.other_len = 0x200;
+        map.exe.usa_len = 0x200;
+        map.exe.segs = vec![run(0x20, 5, 0x40)];
+        let none = BlobMap::default();
+        let exe = |idx| map.translate(idx, &none, &own, EXE_LOAD_VA + 0x40);
+        let laid = Some((EXE_LOAD_VA + 0x20, false));
+        assert_eq!(exe(897), laid);
+        assert_ne!(exe(EXE_TEXT), laid);
+    }
+
     /// A data pointer follows the build's own bytes into the trailing copy.
     #[test]
     fn the_view_moves_data_pointers_into_the_own_copy() {
@@ -1100,5 +1258,62 @@ mod tests {
         assert_eq!(view[target..target + 4], other[0x10..0x14]);
         // Not the image the map was measured from.
         assert!(map.usa_view_of_exe(&exe(&usa)).is_none());
+    }
+
+    /// An archive with two mapped entries: each reads as its view, the
+    /// others as they were, and the head of the archive keeps its place.
+    #[test]
+    fn an_archive_view_keeps_every_entry_at_its_index() {
+        const ROWS: usize = 140;
+        let sectors = |p: usize| 1 + p % 3;
+        let mut prot = vec![0u8; 0x1000];
+        prot[4..8].copy_from_slice(&(ROWS as u32 + 1).to_le_bytes());
+        let put = |b: &mut [u8], w: usize, v: usize| {
+            b[8 + w * 4..12 + w * 4].copy_from_slice(&(v as u32).to_le_bytes())
+        };
+        prot[8..12].copy_from_slice(&1u32.to_le_bytes());
+        for p in 0..ROWS {
+            let at = prot.len() / 0x800;
+            put(&mut prot, p + 2, at);
+            prot.extend(image(p as u32 + 1, sectors(p) * 0x200));
+        }
+        let end = prot.len() / 0x800;
+        put(&mut prot, ROWS + 2, end);
+        let list = crate::toc_index::parse_prot_toc(&prot).unwrap();
+        let own = |b: &[u8], e: &crate::toc_index::EntryMeta| {
+            b[e.byte_offset as usize..][..e.size_bytes as usize].to_vec()
+        };
+        let mut map = BuildMap::default();
+        // One longer than its sectors, one shorter, one as long.
+        for (idx, usa_len) in [(40u32, 0x2000u32), (50, 0x800), (90, 0x800)] {
+            let len = (sectors(idx as usize) * 0x800) as u32;
+            let segs = vec![Seg {
+                usa: 0,
+                len: len.min(usa_len) - 0x100,
+                other: 0x100,
+            }];
+            map.entries.insert(
+                idx,
+                BlobMap {
+                    usa_len,
+                    other_len: len,
+                    segs,
+                    ..Default::default()
+                },
+            );
+        }
+        let view = map.usa_view_of_prot(prot.clone());
+        let seen = crate::toc_index::parse_prot_toc(&view).unwrap();
+        assert_eq!(seen.len(), list.len());
+        assert_eq!(view.len(), prot.len() + 0x1000);
+        for (e, v) in list.iter().zip(&seen) {
+            assert_eq!(e.index, v.index);
+            let was = own(&prot, e);
+            let sectors = was.len();
+            let mut want = map.usa_view_of_entry(e.index, &was).unwrap_or(was);
+            want.resize(want.len().max(sectors), 0);
+            assert_eq!(own(&view, v), want, "entry {}", e.index);
+        }
+        assert_eq!(view[0x800..0x1000], prot[0x800..0x1000]);
     }
 }

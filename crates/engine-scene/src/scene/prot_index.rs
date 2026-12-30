@@ -51,6 +51,8 @@ pub struct ProtIndex {
     /// Lazy parse of the boot-resident system-UI TIM bundle (raw TOC
     /// entries 0/1). Populated on first `system_ui_bundle` call.
     system_ui_cache: Mutex<Option<Arc<legaia_ui_formats::system_ui_bundle::SystemUiBundle>>>,
+    /// The last few scenes' resources as [`Self::field_resources`] built them.
+    field_resources: Mutex<Vec<(String, Arc<crate::scene_resources::SceneResources>)>>,
     /// Retail region this index was opened against. Metadata only - the TOC
     /// formula and CDNAME layout are identical across regions.
     pub region: Region,
@@ -90,6 +92,7 @@ impl ProtIndex {
             entry_cache: Mutex::new(HashMap::new()),
             class_cache: Mutex::new(HashMap::new()),
             system_ui_cache: Mutex::new(None),
+            field_resources: Mutex::new(Vec::new()),
             region: Region::Na,
             disc_version: None,
             build_map: None,
@@ -113,6 +116,7 @@ impl ProtIndex {
             entry_cache: Mutex::new(HashMap::new()),
             class_cache: Mutex::new(HashMap::new()),
             system_ui_cache: Mutex::new(None),
+            field_resources: Mutex::new(Vec::new()),
             region: Region::Na,
             disc_version: None,
             build_map: None,
@@ -142,6 +146,35 @@ impl ProtIndex {
             self.region = v.region();
         }
         crate::lock_poison_tolerant(&self.entry_cache).clear();
+        crate::lock_poison_tolerant(&self.field_resources).clear();
+    }
+
+    /// The resources of CDNAME scene `name`, as `build` makes them off this
+    /// disc alone: the last few are kept, since a pack map prepared again
+    /// after an edit asks for the same scenes.
+    pub(crate) fn field_resources(
+        &self,
+        name: &str,
+        build: impl FnOnce() -> Result<crate::scene_resources::SceneResources>,
+    ) -> Result<Arc<crate::scene_resources::SceneResources>> {
+        const KEPT: usize = 4;
+        {
+            let mut kept = crate::lock_poison_tolerant(&self.field_resources);
+            if let Some(i) = kept.iter().position(|(n, _)| n == name) {
+                // Most recently used last.
+                let hit = kept.remove(i);
+                let res = hit.1.clone();
+                kept.push(hit);
+                return Ok(res);
+            }
+        }
+        let res = Arc::new(build()?);
+        let mut kept = crate::lock_poison_tolerant(&self.field_resources);
+        kept.push((name.to_string(), res.clone()));
+        if kept.len() > KEPT {
+            kept.remove(0);
+        }
+        Ok(res)
     }
 
     /// The disc's build, when the opener named it.

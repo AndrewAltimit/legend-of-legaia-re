@@ -43,10 +43,14 @@
       <tr><td>Shop: every shop found, its window in the disc's words</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Save and load from the pause menu</td><td>screens only</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Level-up and victory windows</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Minigames, inns, chests, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td><td>openings of four minigames</td></tr>
-      <tr><td>Legaia Explorer, asset viewer</td><td>read through the map</td><td>same</td><td>same</td><td>Explorer launched and looked at</td></tr>
-      <tr><td>Browser play page</td><td>by the same code</td><td>pause menu pages, overworld, a battle's menus</td><td>by the same code</td><td>title and opening narration</td></tr>
-      <tr><td>Patcher, randomizer, translation import, disc patches</td><td>USA only</td><td>USA only</td><td>USA only</td><td>USA only</td></tr>
+      <tr><td>Status, magic, equipment, options and load pages</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Fishing, slot machine, Baka Fighter, Muscle Dome, dance: menus, rules, HUD</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>An inn stay, the staff roll</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Chests, the story played from end to end</td><td>not verified</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
+      <tr><td>Legaia Explorer</td><td>read through the map</td><td>same</td><td>same</td><td>launched and looked at</td></tr>
+      <tr><td>Browser asset pages: viewer, characters, NPCs, bestiary, magic, arts, shops, media, minigames</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Browser play page: pause menu, magic page, shop, a battle's menus, the five minigames</td><td>yes</td><td>yes, and the overworld</td><td>yes</td><td>yes, and the title and opening narration</td></tr>
+      <tr><td>Patcher, randomizer, translation import and workbench, disc patches</td><td>USA only</td><td>USA only</td><td>USA only</td><td>USA only</td></tr>
       <tr><td>50 Hz timing (<em>PAL speed</em> row, <code>--pal-50hz</code>; off by default)</td><td>yes</td><td>yes</td><td>yes</td><td>yes, ticks and music timed</td></tr>
     </tbody>
   </table>
@@ -252,12 +256,14 @@
 
 <section class="doc-section" id="menu-text" data-doc="menu-text">
   <h2>Menu text</h2>
-  <p>A string from the disc is held as one character per font byte, so an accent is never dropped. Screens in a system font, such as the launcher, convert it. Four places depend on the build's own text:</p>
+  <p>A string from the disc is held as one character per font byte, so an accent is never dropped. Screens in a system font, such as the launcher, convert it. These places depend on the build's own text:</p>
   <ul class="bullets">
     <li><strong>Shop names</strong> may be longer than a USA one and carry accents; the shop finder accepts both, and a test checks that each disc has the USA disc's shops with the same goods.</li>
     <li><strong>Place names</strong> keep their accents on the save screen, in the saved block and on the map labels.</li>
     <li><strong>Memory-card notices</strong> of two rows get a box two rows tall, sized from the text's width in pixels where the USA one counts letters.</li>
     <li><strong>The block badge</strong> (<code>No. 1</code>) sits left of the line beside it by that line's width. The USA overlay has it at a fixed place, which the German and Italian write messages would run into.</li>
+    <li><strong>Columns</strong> that a translated word would run into sit at the build's own offsets: the Options values, the shop's detail rows, the minigames' HUDs and menus. The engine reads each off the instruction that sets it in the disc's code.</li>
+    <li><strong>The Italian status page</strong> stands its six stats in one column and its seven equipment rows in another beside them; the other builds have a two-column grid for each.</li>
   </ul>
 </section>
 
@@ -270,7 +276,7 @@
     <li><strong>The x-tab's typing pace.</strong> The pen escape types as two units of the typewriter, and its place is not compared with a retail recording.</li>
     <li><strong>Battle frames and labels.</strong> Only the Spanish battle was compared with a retail one. The Italian round prompt's <code>Esegui</code> is the disc's own word for the USA <code>Run</code> chip (its options screen calls the Field Move <code>Run</code> that too).</li>
     <li><strong>RAM addresses.</strong> A reader that recognises a routine by the address of a RAM cell does not match on a PAL disc.</li>
-    <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc; the play page's pack and patch tools are untested on one.</li>
+    <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc; the play page's pack and patch tools are untested on one. The ROM patcher and translation workbench pages name the release of a PAL disc and say that only the USA one can be changed.</li>
     <li><strong>Europe-English.</strong> No image was available to measure; it needs one map.</li>
   </ul>
 </section>

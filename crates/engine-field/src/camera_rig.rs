@@ -119,6 +119,13 @@ pub struct CameraRig {
     /// camera takes it with the glide it arms
     /// ([`crate::camera::CameraWorld::take_glide_arm_after_walk`]).
     pub glide_arm_after_walk: bool,
+    /// The op-`0x45` being routed ran in a list-`2` context (a talk's, a
+    /// placement's or an object's record). The walk had passed the camera
+    /// mover on list `0` by then, so one still live took this frame's step
+    /// toward its old target before the op, and steps toward the new one
+    /// from the next frame
+    /// ([`crate::camera::CameraWorld::take_glide_arm_behind_mover`]).
+    pub glide_arm_behind_mover: bool,
     /// The player's position as each op-`0x45` Apply staged in this tick
     /// found it, oldest first: the arm composes the follow shot inside the
     /// op (`FUN_801DAB90` at `0x801DF228`), before the walk kernel steps a
@@ -144,6 +151,7 @@ impl CameraRig {
             script_focus: [0, 0],
             focus_stored: [0, 0],
             glide_arm_after_walk: false,
+            glide_arm_behind_mover: false,
             apply_players: Vec::new(),
         }
     }

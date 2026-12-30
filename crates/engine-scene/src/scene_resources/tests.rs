@@ -66,7 +66,7 @@ fn build_filtered_vram_mesh_returns_empty_for_empty_tmd() {
         entry_idx: 0,
         offset: 0,
         byte_len: 0,
-        tmd: legaia_tmd::Tmd {
+        tmd: Arc::new(legaia_tmd::Tmd {
             header: legaia_tmd::Header {
                 id: 0x80000002,
                 flags: 0,
@@ -74,8 +74,8 @@ fn build_filtered_vram_mesh_returns_empty_for_empty_tmd() {
                 flist_bit_set: false,
             },
             objects: vec![],
-        },
-        raw: Vec::new(),
+        }),
+        raw: Vec::new().into(),
     };
     let vram = Vram::new();
     let mesh = rtmd.build_filtered_vram_mesh(&vram);
@@ -103,7 +103,7 @@ fn build_uploads_multiple_tims_at_distinct_slots() {
     assert_eq!(res.vram.pixel(128, 128), 0xAAAA);
 }
 
-/// Shared CDNAME blocks (e.g. `init_data`, `player_data`) must
+/// Shared CDNAME blocks (e.g. `player_data`) must
 /// populate VRAM at slots the per-scene block doesn't touch - this
 /// proves the order is shared-first then scene, so the scene wins
 /// any slot collision, but non-overlapping shared slots survive.
@@ -130,8 +130,8 @@ fn build_with_shared_uploads_shared_tims_into_distinct_slots() {
 
 /// Scene-local TIMs win when the shared and scene blocks both target
 /// the same VRAM slot. Mirrors the retail boot-then-scene ordering:
-/// init_data lays down the boot atlas, then a scene-specific TIM at
-/// the same slot overwrites it.
+/// the resident block lies first, then a scene-specific TIM at the same slot
+/// overwrites it.
 #[test]
 fn build_with_shared_scene_wins_overlapping_slots() {
     // Shared writes 0xAAAA at (0, 0); scene writes 0x5555 at (0, 0).
@@ -166,6 +166,47 @@ fn build_with_shared_scene_wins_overlapping_slots() {
         0x5555,
         "scene must win slot collision"
     );
+}
+
+/// The rects a scene's own uploads cover name a CLUT block as the row it
+/// lands on: `w * h` words from its corner, not `w` words on each of `h` rows.
+/// What a scene leaves alone keeps the scene before's words
+/// (`psx_tim::Vram::carry_unwritten`), the row under a two-palette block
+/// included.
+#[test]
+fn scene_tim_rects_name_a_clut_block_as_one_row() {
+    // A 4bpp TIM: a 16x2 CLUT at (128, 479), one image word at (0, 0).
+    let mut b = Vec::new();
+    b.extend_from_slice(&0x10u32.to_le_bytes());
+    b.extend_from_slice(&0x08u32.to_le_bytes());
+    b.extend_from_slice(&(12u32 + 64).to_le_bytes());
+    for v in [128u16, 479, 16, 2] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    for i in 0..32u16 {
+        b.extend_from_slice(&(0x100 + i).to_le_bytes());
+    }
+    b.extend_from_slice(&14u32.to_le_bytes());
+    for v in [0u16, 0, 1, 1, 0x1234] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    let scene = make_scene(vec![SceneEntry {
+        idx: 0,
+        class: Class::UnknownOther,
+        bytes: Arc::new(b),
+    }]);
+    let options = BuildOptions {
+        upload_all_tims: true,
+        ..Default::default()
+    };
+    let (mut res, _) = SceneResources::build_targeted_with_options(&scene, &[], options).unwrap();
+    assert_eq!(res.scene_tim_rects, [(0, 0, 1, 1), (128, 479, 32, 1)]);
+    assert_eq!(res.vram.pixel(144, 479), 0x110, "the second palette");
+
+    let mut prev = psx_tim::Vram::new();
+    prev.write_block(128, 480, 1, 1, &0x7FFFu16.to_le_bytes());
+    res.vram.carry_unwritten(&prev, &res.scene_tim_rects);
+    assert_eq!(res.vram.pixel(128, 480), 0x7FFF, "the row under the block");
 }
 
 #[test]

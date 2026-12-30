@@ -256,6 +256,20 @@ pub fn vsync_hz() -> u32 {
     VSYNC_HZ.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// What a vsync's score events cost by the voice records they touch: the
+/// handlers walk the driver's voice file, and most of what separates a cheap
+/// event from a dear one is how many records match.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VoiceWalks {
+    /// Busy voices the allocation scan `FUN_80066B00` passed ahead of the
+    /// ones it returned.
+    pub scanned: u32,
+    /// Voices the volume and pan changes re-mixed (`FUN_8006861C`).
+    pub remixed: u32,
+    /// Voices the note-offs released (`FUN_80067480`, one call each).
+    pub released: u32,
+}
+
 /// Sequencer state machine. One per playing SEQ.
 pub struct Sequencer {
     seq: Seq,
@@ -347,6 +361,9 @@ pub struct Sequencer {
     /// layered program runs the allocation scan and key-on once a covering
     /// tone ([`Self::vsync_extra_layers`]).
     vsync_extra_layers: u32,
+    /// The voice records the last vsync's pump walked for its events
+    /// ([`Self::vsync_walks`]).
+    vsync_walks: VoiceWalks,
 
     channels: [ChannelState; CHANNELS],
     /// Active note → voice mappings. Linear search; bounded by SPU voice

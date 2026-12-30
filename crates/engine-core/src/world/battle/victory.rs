@@ -121,7 +121,14 @@ impl World {
         // take the seeks' time ([`victory_load_window`]).
         let seeking = self.toggles.battle_cd_timing
             != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
-        let (load, stream) = victory_load_window(seeking);
+        // How long the first takes depends on where the selector left the head.
+        let (load, stream) = if seeking {
+            let char_id = self.victory_seat_char(self.victory_pose_seat(cause));
+            let head = self.voice_seek_head_at_victory(victory_stream_end_lba(char_id));
+            victory_load_window_from(head, char_id)
+        } else {
+            victory_load_window(false)
+        };
         let phase = match cause {
             BattleEndCause::MonsterWipe => VictoryPhase::Loading { frames_left: load },
             BattleEndCause::PartyWipe => VictoryPhase::Results { hold: 0 },
@@ -143,6 +150,7 @@ impl World {
             window_opened: false,
             stream_landed_at: load - stream,
             stream_cleared: false,
+            signal_step: self.battle.pass_step().max(1),
             rest_after_pick: victory_rest_window(seeking),
             reward_wait: 0,
             // A flee's exit waits out the teardown staging's read; the
@@ -418,21 +426,31 @@ impl World {
                     // the pick, not the signal: at three vsyncs a pass the
                     // pick falls three vsyncs later and the results with it.
                     if pass {
-                        frames_left = seq.rest_after_pick + 1;
+                        frames_left = legaia_engine_battle::victory::victory_wait_from_pass(
+                            seq.rest_after_pick,
+                            self.battle.pass_step(),
+                        ) + 1;
                     }
                 }
                 // The stream tick, behind the sequencer in the pass: the
                 // archive lands and the request drops, for the next pass's
                 // head to read (`VictorySequence::stream_cleared`).
                 if pass || frames_left <= 1 {
-                    seq.land_stream(frames_left.saturating_sub(1));
+                    seq.land_stream(frames_left.saturating_sub(1), self.battle.pass_step());
                 }
                 // `FUN_801D5854(seat, 8)` every load frame (`0x8004EE0C..`).
                 self.victory_frame_pose(
                     seq.pose_actor,
                     legaia_engine_battle_vm::battle_action::Pose::Recover,
                 );
-                if frames_left > 1 {
+                // The pass's own depth into its vsyncs comes off the count
+                // ([`victory_wait_from_pass`]).
+                let polled = if seq.phase_zero_ran {
+                    1 + u16::from(self.battle.pass_step())
+                } else {
+                    1
+                };
+                if frames_left > polled {
                     seq.phase = VictoryPhase::Loading {
                         frames_left: frames_left - 1,
                     };
@@ -445,7 +463,10 @@ impl World {
                         legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
                     );
                     seq.phase = VictoryPhase::Loading {
-                        frames_left: seq.reward_wait,
+                        frames_left: legaia_engine_battle::victory::victory_wait_from_pass(
+                            seq.reward_wait,
+                            self.battle.pass_step(),
+                        ),
                     };
                     seq.reward_wait = 0;
                 } else if self.battle.pass_step() != 0 {

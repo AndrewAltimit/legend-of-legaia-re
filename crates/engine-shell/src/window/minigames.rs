@@ -224,6 +224,9 @@ pub(super) struct VenueHallRecord {
     pub(super) textured: VenueTexturedBake,
     /// The untextured half.
     pub(super) untextured: VenueColorBake,
+    /// The walk ground's cells (`field_ground::flat_refs`) in PSX mode; empty
+    /// on every other record.
+    pub(super) ground_refs: Vec<[f32; 8]>,
     /// This frame's upload of [`Self::textured`], carrying only the
     /// triangles the PSX GPU draws under the venue camera
     /// (`dance_venue::psx_gpu_visible_indices`), and the index list it holds.
@@ -337,6 +340,9 @@ pub(super) struct VenuePropGpu {
         Vec<u32>,
         Vec<u32>,
     )>,
+    /// Whether they hold corners placed through the frame's GTE registers
+    /// (`VenueDraw::posed_gte`).
+    pub(super) gte_placed: bool,
     pub(super) textured_gpu: Option<UploadedVramMesh>,
     pub(super) untextured_gpu: Option<UploadedColorMesh>,
 }

@@ -2026,6 +2026,8 @@ pub struct RetailStepTrack {
     /// `(action state, module phase)` to the step of each retail frame under
     /// it, with the frame's measured time in hblanks where the track has it.
     frames: std::collections::BTreeMap<(u8, u8), Vec<TrackFrame>>,
+    /// Every frame's key, in film order.
+    order: Vec<(u8, u8)>,
     /// The frame time [`Self::next_step`] last handed out.
     last_cost: Option<u16>,
     /// Passes the engine has run under each key since the film began.
@@ -2062,6 +2064,8 @@ pub struct RetailStepTrack {
     /// The wall vsyncs of the frames that ended since
     /// [`Self::take_wall_vsyncs`].
     wall_due: u16,
+    /// The wall vsyncs of every frame that has ended.
+    wall_total: u64,
     /// The last handed-out frame's.
     wall_last: u16,
 }
@@ -2095,6 +2099,7 @@ impl RetailStepTrack {
             {
                 track.entry_steps.insert((state, phase), prev);
             }
+            track.order.push((state, phase));
             track
                 .frames
                 .entry((state, phase))
@@ -2160,6 +2165,7 @@ impl RetailStepTrack {
             .copied()
             .unwrap_or(0);
         self.wall_due = self.wall_due.saturating_add(self.wall_last);
+        self.wall_total += u64::from(self.wall_last);
         self.wall_last = self
             .wall
             .get(&(state, phase))
@@ -2205,6 +2211,14 @@ impl RetailStepTrack {
     /// caller to hand on. Every key counts from there.
     pub fn arm(&mut self, state: u8, phase: u8) -> Option<u8> {
         self.passes.clear();
+        // The recording's frames ahead of the film's first belong to passes the
+        // film does not run: a later visit to their keys takes the next ones
+        // (a second action's `0x0A` / `0x0C` behind a cast begun at `0x28`).
+        if let Some(lead) = self.order.iter().position(|&k| k == (state, phase)) {
+            for &key in &self.order[..lead] {
+                *self.passes.entry(key).or_default() += 1;
+            }
+        }
         self.armed = true;
         self.next_step(state, phase)
     }
@@ -2235,6 +2249,12 @@ impl RetailStepTrack {
     /// clock would end that much later on it than on the recording.
     pub fn take_wall_vsyncs(&mut self) -> u16 {
         std::mem::take(&mut self.wall_due)
+    }
+
+    /// The same over every frame of the film that has ended: how far the
+    /// recording's clock is ahead of the steps the film has spent.
+    pub fn wall_vsyncs(&self) -> u64 {
+        self.wall_total
     }
 
     /// Whether the film has begun.
@@ -2270,6 +2290,12 @@ pub struct RetailRandTrack {
     /// The word the film's first pass opens on, whatever key it opens under
     /// (an [`Self::OPENING`] line).
     opening: Option<u32>,
+    /// The words of the passes between two turns of a round
+    /// ([`Self::TURN`] lines), last first.
+    turns: Vec<u32>,
+    /// Whether a pass has opened under an action's key: `0` ahead of that is
+    /// the command menu's.
+    acted: bool,
 }
 
 impl RetailRandTrack {
@@ -2277,6 +2303,10 @@ impl RetailRandTrack {
     pub const EVERY_PASS: &'static str = "every-pass";
     /// The head of the line that holds the first pass's word.
     pub const OPENING: &'static str = "opening";
+    /// The head of a line that holds the word of a turn change: the pass
+    /// that deals the next fighter's action, where retail's action byte reads
+    /// `0x5A` and the port's `0`.
+    pub const TURN: &'static str = "turn";
 
     /// Parse `state phase word` lines, one retail frame each, in film order.
     pub fn parse(text: &str) -> Self {
@@ -2285,6 +2315,10 @@ impl RetailRandTrack {
             track.every_pass |= line.trim() == Self::EVERY_PASS;
             if let Some(word) = line.trim().strip_prefix(Self::OPENING) {
                 track.opening = word.trim().parse().ok();
+                continue;
+            }
+            if let Some(word) = line.trim().strip_prefix(Self::TURN) {
+                track.turns.extend(word.trim().parse::<u32>().ok());
                 continue;
             }
             let f: Vec<u32> = line
@@ -2297,6 +2331,7 @@ impl RetailRandTrack {
                 track.words.entry((state, phase)).or_default().push(word);
             }
         }
+        track.turns.reverse();
         track
     }
 
@@ -2347,7 +2382,14 @@ impl RetailRandTrack {
             if !self.armed {
                 return None;
             }
-            return self.opening.take().or_else(|| self.next_word(state, phase));
+            self.acted |= state != 0;
+            if let Some(word) = self.opening.take() {
+                return Some(word);
+            }
+            if state == 0 && self.acted && !self.turns.is_empty() {
+                return self.turns.pop();
+            }
+            return self.next_word(state, phase);
         }
         if band && !self.in_band {
             self.restart();
@@ -2398,6 +2440,7 @@ mod tests {
         assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 9));
         assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 0));
         assert_eq!((t.next_step(112, 6), t.take_wall_vsyncs()), (Some(4), 2));
+        assert_eq!(t.wall_vsyncs(), 11);
         let mut t = RetailStepTrack::parse("53 2 1 wall=3\n53 3 2\n");
         t.arm(53, 2);
         assert_eq!((t.rekey_last(53, 3), t.take_wall_vsyncs()), (Some(2), 0));
@@ -2757,6 +2800,15 @@ mod tests {
         assert_eq!(t.next_step(81, 0), Some(2));
     }
 
+    /// The frames ahead of the film's first are spent when it begins.
+    #[test]
+    fn the_step_track_skips_the_frames_ahead_of_the_films_first() {
+        let mut t = RetailStepTrack::parse("10 0 3\n12 0 3\n40 0 2\n10 0 1\n12 0 2\n");
+        assert_eq!(t.arm(40, 0), Some(2));
+        assert_eq!(t.next_step(10, 0), Some(1));
+        assert_eq!(t.next_step(12, 0), Some(2));
+    }
+
     /// A pass counted under the key it opened on, whose frame tail then
     /// stepped the module's phase, is counted under the key it left instead.
     #[test]
@@ -2827,6 +2879,16 @@ mod tests {
         assert_eq!(t.pass_word(0x51, 0, false), None);
         assert_eq!(t.pass_word(112, 4, true), Some(10));
         assert_eq!(t.pass_word(112, 4, true), Some(11));
+    }
+
+    /// Behind the first action `0` is a turn change, not the menu.
+    #[test]
+    fn a_turn_change_takes_its_own_word() {
+        let mut t =
+            RetailRandTrack::parse("every-pass\n0 0 1\n0 0 1\n0 0 1\n10 0 2\nturn 7\nturn 8\n");
+        t.arm();
+        let got: Vec<_> = [0, 0, 10, 0, 0].map(|s| t.pass_word(s, 0, false)).into();
+        assert_eq!(got, [1, 1, 2, 7, 8].map(Some));
     }
 
     #[test]

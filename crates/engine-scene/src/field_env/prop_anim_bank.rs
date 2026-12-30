@@ -315,10 +315,11 @@ impl PropAnimBank {
     /// `ExecMove` writing `ctx[+0x5C]` and calling the anim tick - onto
     /// `target`'s cursor.
     ///
-    /// This is the **binder** half of `FUN_800204F8`, and it is faithful about
-    /// the two things that matter to a following end-latch spin: the rebind is
-    /// skipped entirely when the id is unchanged (`lh v1,0x5c` / `lh v0,0x5e` /
-    /// `beq v1,v0`), and when it does run it zeroes the frame cursor
+    /// This is the **binder** half of `FUN_800204F8` as the op reaches it. The
+    /// routine skips the rebind of an unchanged id (`lh v1,0x5c` / `lh v0,0x5e` /
+    /// `beq v1,v0`), but the op stores `-2` over the bound id `+0x5E` ahead of
+    /// its call on both of its arms (`0x801DE9B4`, `0x801DEAAC`), so a poke of
+    /// the clip already playing starts it over. The bind zeroes the frame cursor
     /// (`sh zero,0x68(s0)`) and leaves `+0x62` alone - the script's own
     /// `2B`/`2C` ops own the hold / clamp / reverse bits, and clearing the end
     /// latch is the script's `AC <target> 08`, not the bind's.
@@ -350,9 +351,6 @@ impl PropAnimBank {
             .actor_clips
             .entry(target)
             .or_insert_with(|| PropAnim::cross_context(0, fallback_frames));
-        if entry.anim_id == anim_id {
-            return;
-        }
         let (frames, scaled, div) = meta.unwrap_or((fallback_frames.max(1), false, 0));
         entry.anim_id = anim_id;
         entry.frames = frames.max(1);

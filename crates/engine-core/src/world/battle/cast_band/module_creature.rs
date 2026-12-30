@@ -210,23 +210,12 @@ impl World {
             .map(|a| (a.move_state.world_x, a.move_state.world_z))
             .map(|pos| self.creature_range_metric(pos, size, victim) == 0)
             .map(|near| near || self.creature_ran_past(seat, victim));
-        // `FUN_801DCEAC(9, ..)`: the enemy row's live seats, laid out on
-        // retail's `3..7`.
-        let pc = usize::from(self.party.party_count);
-        let mut slots = [legaia_engine_battle_vm::battle_target_group::GroupSlot {
-            live: false,
-            x: 0,
-            z: 0,
-        }; 7];
-        for (k, a) in self.actors.iter().skip(pc).take(4).enumerate() {
-            slots[3 + k] = legaia_engine_battle_vm::battle_target_group::GroupSlot {
-                live: a.active && a.battle_monster_id.is_some() && a.battle.hp != 0,
-                x: a.move_state.world_x,
-                z: a.move_state.world_z,
-            };
-        }
-        self.casting.module_cam.row_aim =
-            legaia_engine_battle_vm::battle_target_group::target_group_aim(9, &slots);
+        // PROT 0909's arm 9 lights every living monster (`sw a1,0x4(v1)` at
+        // `0x801F7074`) ahead of its `FUN_801DCEAC` call (`0x801F7098`), so
+        // the aim counts the row the band hid.
+        let row_shown_first = self.casting.module_running_entry == Some(909)
+            && self.casting.module_phase == legaia_engine_cast::seru_magic_ticks::VIGURO_HIDE_PHASE;
+        self.casting.module_cam.row_aim = self.battle_group_aim(9, row_shown_first);
         self.casting.module_cam.creature_clip = clip;
         self.casting.module_cam.creature_word_up = seat
             .and_then(|s| self.actors.get(s as usize))
@@ -471,17 +460,33 @@ impl World {
         }
         // This is where retail's installer runs (`FUN_801F19EC` in the
         // stager, `0x801F7B2C`): the node is new, its clip at the top, the
-        // rate `2`. The port's early seat has been idling hidden since the
-        // stager armed, and a wrap there has already decayed its rate.
+        // rate `2`. The port's early seat stood hidden up to here
+        // (`World::seat_summon_actor`).
         if let Some(a) = self
             .casting
             .summon_actor_slot
             .and_then(|c| self.actors.get_mut(usize::from(c)))
         {
+            // `sb zero,0x21c(v0)` / `sw zero,0x4(v0)` (`0x801F7B68`,
+            // `0x801F7B74`): drawn from here, up from black.
+            a.battle.render_color = 0;
+            a.battle.render_flag = 0;
             a.battle.anim_rate =
                 legaia_engine_battle_vm::battle_anim_rate::AnimRate(SUMMON_SEAT_ANIM_RATE);
             if let Some(p) = a.battle_animation.as_mut() {
                 p.rewind();
+            }
+            // The new node's `+0x74` holds no pass's word yet, so the
+            // zero-colour skip (`0x800474D4..0x800474E0`) lets its first tick
+            // through.
+            a.battle_node_colour_zero = Some(false);
+        }
+        if let Some(c) = self.casting.summon_actor_slot.map(usize::from) {
+            if let Some(h) = self.battle.node_yaw_hold.get_mut(c) {
+                *h = None;
+            }
+            if let Some(h) = self.battle.node_place_hold.get_mut(c) {
+                *h = None;
             }
         }
     }

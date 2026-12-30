@@ -72,9 +72,11 @@ the queen-bee beat.
 The walk outlives the record that armed it. The leg is the target's: its
 `+0x94` and `0x400` drive the kernel from the target's own tick
 (`FUN_8003BC08`) and do not depend on what the poking record does next, so a record that
-ends while its NPC legs are in flight hands them to
-`FieldNpcState::glide_legs` (`World::hand_npc_glides_to_kernel`), which the
-field tick steps from the next game frame. `juui1`'s vortex exit (`P2[0]`)
+ends while its NPC legs are in flight hands them to the placement legs of
+`FieldNpcState` (`World::hand_npc_legs_to_kernel`), which the
+field tick steps from the next game frame. Turns (`B8 <id>`) and face-ats
+(`CC <id> 85`) work the same way: `conc`'s night guard starts his turn on the
+record's last op before `21` and turns for five passes after the record ends. `juui1`'s vortex exit (`P2[0]`)
 glides flats `9..=11` toward the player under its closing flash and then
 runs `3F` to `rugi` and parks on `26 FF FF`; the port ends the record there,
 and with the legs left on it the three stood four passes short of retail's

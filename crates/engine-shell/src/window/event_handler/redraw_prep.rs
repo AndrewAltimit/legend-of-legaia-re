@@ -95,6 +95,11 @@ impl PlayWindowApp {
                     self.session.host.world.set_encounter_step_counter(n);
                     log::info!("capture: seated the encounter step counter {n}");
                 }
+                // ... and its live fog sheets (`LEGAIA_SEAT_RETURN_FOG_LIVE`):
+                // only the field's render walk writes the count.
+                if let Some(n) = sc.seat_return_fog_live.take() {
+                    self.session.host.world.fog.live = n as _;
+                }
             } else if sc.seat_return_part_vm_armed.get()
                 && mode == legaia_engine_mode::mode::SceneMode::Field
                 && let Some(mut parts) = sc.seat_return_part_vm.take()
@@ -284,6 +289,16 @@ impl PlayWindowApp {
             if due && sc.seat_arrival_gone.take() {
                 self.session.host.world.retire_stage_spawns();
             }
+            // ... and the party's rotted limbs on the capture's status words.
+            if due && sc.sweep.is_none() {
+                for b in sc.battle_bars.iter().filter(|b| b.slot < 3) {
+                    legaia_engine_capture::bar_seeds::reseat_rot(
+                        &mut self.session.host.world,
+                        b.slot,
+                        b.status,
+                    );
+                }
+            }
             // ... and the effect pool's billboards where retail's walker had
             // put them (`LEGAIA_SEAT_EFFECT_CHILDREN`).
             if due && let Some(children) = sc.seat_effect_children.take() {
@@ -348,6 +363,9 @@ impl PlayWindowApp {
                     cam.stand_on_pose(drawn);
                 }
             }
+            if sc.seat_recompiler {
+                self.session.host.world.casting.recompiler_seat = true;
+            }
             if sc.seat_sideband_seek.is_some() {
                 self.session.host.world.casting.sideband_first_seek_seat = sc.seat_sideband_seek;
             }
@@ -369,7 +387,16 @@ impl PlayWindowApp {
             // and seats nothing (lane E): the host pair's page plays the
             // modelled seek, so a seated window left the `0x6F` hold
             // first and every seeded cast parted from the page there.
-            self.session.host.world.casting.capture_seek_recorded = sc.sweep.is_none();
+            // Past the gate nothing is seated any more, so a recording made on
+            // a drive that takes time to seek plays that drive's waits.
+            use legaia_engine_core::world::CdTiming;
+            if self.capture_gate_met()
+                && self.session.host.world.toggles.battle_cd_timing != CdTiming::PcsxRedux
+            {
+                sc.recorded_seek_over.set(true);
+            }
+            self.session.host.world.casting.capture_seek_recorded =
+                sc.sweep.is_none() && !sc.recorded_seek_over.get();
             // On the gate itself, not the frame a forced capture tick takes:
             // the seek runs from the state's instant.
             if self.capture_gate_met()
@@ -859,8 +886,8 @@ impl PlayWindowApp {
                     eprintln!("capture seat: walk region box {b:?}");
                 }
                 if let Some(w) = sc.seat_view_window {
-                    let view = self.session.host.world.npcs.cull_view.as_mut();
-                    self.session.camera.seat_unset_view_window(view, w);
+                    let views = self.session.host.world.npcs.published_views_mut();
+                    self.session.camera.seat_unset_view_window(views, w);
                 }
                 if let Some(ladder) = sc.seat_floor_ladder {
                     self.session.host.world.seed_floor_rungs(ladder);
@@ -958,9 +985,68 @@ impl PlayWindowApp {
             && self.cast_film_begun()
         {
             self.session.host.world.battle.burn_emit_accum = acc;
+            // ... with the colour-wash block the turns before the cast left in
+            // the battle context (`LEGAIA_SEAT_CAST_WASH=<offset>:<value>,..`).
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_CAST_WASH") {
+                let wash = &mut self.session.host.world.casting.module_pres.wash;
+                for (field, value) in v.split(',').filter_map(|e| e.split_once(':')) {
+                    if let (Ok(field), Ok(value)) = (field.trim().parse(), value.trim().parse()) {
+                        wash.store(field, value);
+                    }
+                }
+            }
+            // ... and what the thieves of the fight hold
+            // (`LEGAIA_SEAT_STOLEN=<monster>:<item>:<took>,..`, the band at
+            // `0x801C8FE0`), which a thief's death gives back with a caption.
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_STOLEN") {
+                let band = &mut self.session.host.world.battle.steal;
+                for cell in v.split(',') {
+                    let f: Vec<u32> = cell
+                        .split(':')
+                        .filter_map(|w| w.trim().parse().ok())
+                        .collect();
+                    if let [m, item, took] = f[..]
+                        && let Some(held) = band.stolen.get_mut(m as usize)
+                    {
+                        *held = item as u8;
+                        band.took[m as usize] = took;
+                    }
+                }
+            }
+            // ... and the other members' MP, live and shown
+            // (`LEGAIA_SEAT_PARTY_MP=<slot>:<+0x150>:<+0x174>,..`): the
+            // recorder tops the live word up and leaves the readout's.
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_PARTY_MP") {
+                for cell in v.split(',') {
+                    let f: Vec<u16> = cell
+                        .split(':')
+                        .filter_map(|w| w.trim().parse().ok())
+                        .collect();
+                    if let [slot, live, shown] = f[..]
+                        && let Some(a) = self.session.host.world.actors.get_mut(usize::from(slot))
+                    {
+                        a.battle.mp = live;
+                        a.battle.mp_display = Some(shown);
+                    }
+                }
+            }
             if let Some(sc) = self.screenshot.as_mut() {
                 sc.battle_burn_accum = None;
             }
+        }
+        // An injected turn's drive (`LEGAIA_SEAT_VOICE_HEAD`), where it begins.
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| sc.seat_voice_head.is_some())
+            && std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some()
+            && self.cast_film_begun()
+            && let Some(clip) = self
+                .screenshot
+                .as_mut()
+                .and_then(|sc| sc.seat_voice_head.take())
+        {
+            self.session.host.world.stand_voice_seek_head_on_clip(clip);
         }
         // ... and, once a cast capture's gate holds, the summon close-up's
         // accumulator (`PhaseGate::accum_align`).
@@ -1847,7 +1933,16 @@ impl PlayWindowApp {
         }
         if let Some(sc) = self.screenshot.as_ref() {
             let world = &mut self.session.host.world;
-            if seat_now
+            // Ahead of the seed for a run, which the seed itself frames.
+            let party = world.battle_ctx.active_actor < world.party.party_count;
+            let pose_now = if on_gate {
+                seat_now
+            } else {
+                world
+                    .battle
+                    .film_seats_on(world.battle_ctx.action_state, party)
+            };
+            if pose_now
                 && let Some(pose) = sc.cast_seq_seat_pose.take()
                 && let Some(cam) = world.battle.camera.as_mut()
             {
@@ -1985,6 +2080,19 @@ impl PlayWindowApp {
                     world.seat_battle_body_pairs(&pairs);
                 } else {
                     world.seat_battle_body_pairs_ahead_of_draw(&pairs);
+                }
+            }
+            // A spell film's target bytes as the image at its cast begin holds
+            // them (`LEGAIA_BATTLE_SEAT_TARGETS`), the far end of a struck
+            // body's root-motion range poll (`jal 0x8004E2F0` at
+            // `0x80047D50`). A gate film's land with its ground instead
+            // (`release_battle_drive_at_gate`), and a still's bystanders keep
+            // the replay's own. A harness seat.
+            if seat_now && !on_gate && std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some() {
+                for &(slot, target) in &sc.battle_seat_targets {
+                    if let Some(a) = world.actors.get_mut(usize::from(slot)) {
+                        a.battle.active_target = target;
+                    }
                 }
             }
             // ... and the passes behind the gate in the after-image history

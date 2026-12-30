@@ -49,7 +49,10 @@ gi_delilas_blazing_slash_mid_cast gi_delilas_blazing_slash_mid_cast 38 cast -
 che_delilas_megaton_press_mid_cast che_delilas_megaton_press_mid_cast 38 cast -
 lu_delilas_plasma_strike_mid_cast lu_delilas_plasma_strike_mid_cast 38 cast -
 cort_evolved_ultra_charge_mid_cast cort_evolved_ultra_charge_mid_cast 38 cast -
-cort_evolved_final_crisis_mid_cast cort_evolved_final_crisis_mid_cast 38 cast -
+# The state was saved in the debug menu's fight, with the front-end word clear, so
+# retail goes to game modes 0 and 1 (the debug menu) behind the wipe, near second 24.
+# The port has no such menu: past it the two films play different screens.
+cort_evolved_final_crisis_mid_cast cort_evolved_final_crisis_mid_cast 24 cast -
 # Strings, arts, an item, Spirit, a steal, a fight's last blow and a level-up.
 evil_medallion_rage_battle evil_medallion_rage_battle 38 cast -
 battle_melee_hit_spark battle_melee_hit_spark 38 cast -

@@ -16,8 +16,9 @@
 //!
 //! The browser play page runs the same rules in `play-quality-ladder.js`,
 //! ahead of any wasm; `the_pages_rules_are_these` holds the two together. The
-//! one difference is [`LadderConfig::miss_ms`]: a window knows its display's
-//! rate ([`miss_ms_for`]), a page does not and keeps the default.
+//! default of [`LadderConfig::miss_ms`] is only a page's that could not time
+//! its display: a window is told the rate ([`miss_ms_for`]), and a page
+//! counts its first animation frames and applies the same quarter.
 
 /// The rungs of the desktop window, in the order it spends them: what each
 /// pays on the default picture at 1920x1080, by the passes' own GPU times.

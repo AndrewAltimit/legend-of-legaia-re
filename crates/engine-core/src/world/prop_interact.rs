@@ -113,6 +113,8 @@ impl World {
         }
         let meta = self.props.bank.clip_meta(clip);
         let late = self.slice_after_prop_tick();
+        let op_steps = self.clock.game_tick_live;
+        let step = u16::from(self.clock.frame_step.max(1));
         // The move write a re-stage's hold waits on.
         if let Some(anchor) = self.object_key_anchor(usize::from(key)) {
             self.props.bank.restaged.remove(&anchor);
@@ -131,6 +133,17 @@ impl World {
             p.anim.flags = flags;
             if rate != 0 {
                 p.anim.rate = rate;
+            }
+            // The op's own consumer call (`jal 0x800204F8` at `0x801DEAB4`)
+            // steps the clip it just bound, and the object's own tick steps
+            // it again. `chitei2`'s transport switch (flat `32`) pokes its
+            // own lever (`A2 20 07`): retail's cursor reads `8`, two of the
+            // clip's `4` a pass, on that pass. A touched object's record
+            // runs behind the port's clip tick, so there the second step is
+            // the next pass's, as the end latch its `2D 08` waits on is.
+            // REF: FUN_801DE840 (0x801DEAAC..0x801DEAB4), FUN_800204F8
+            if op_steps {
+                p.anim.tick_scaled(step);
             }
             if late {
                 self.props.late_ticks.push(key);
@@ -687,7 +700,7 @@ impl World {
     /// [`Self::step_prop_interaction`], with `posted_now` set for the slice
     /// of the tick that posted the touch: it runs off the game-frame grid
     /// ([`Self::tick_prop_interactions`]).
-    fn step_prop_interaction_slice(&mut self, posted_now: bool) {
+    pub(crate) fn step_prop_interaction_slice(&mut self, posted_now: bool) {
         use legaia_engine_system::input::PadButton;
         let is_prop_run = self
             .dialog
@@ -738,13 +751,30 @@ impl World {
                 }
             }
         }
+        // A walk to a tile (`C7 F8`) is the same kernel's leg, on the same
+        // grid and with the same landing.
+        // REF: FUN_801DE840 (0x801DF034..0x801DF044), FUN_8003774C (case 0x47)
+        if let Some(mut walk) = id.player_walk.take() {
+            if grid == 0 {
+                id.player_walk = Some(walk);
+            } else {
+                walk.frames += 1;
+                let arrived =
+                    self.step_player_walk_leg(walk.target, walk.speed, grid, walk.approach);
+                if !arrived && walk.frames < WALK_PARK_TIMEOUT {
+                    id.player_walk = Some(walk);
+                } else {
+                    leg_landed = true;
+                }
+            }
+        }
         // The player's face-at turn a `CC F8 85|8E|8F` acquire started runs
         // from the player's actor tick, box or no box (the talk runner's
         // `InlineDialogue::face_ramp`).
         // REF: FUN_8003774C (the 0x4C arm), FUN_8003BC08
         self.step_talk_face_ramp(&mut id);
         if id.done {
-            if id.player_glide.is_none() {
+            if id.player_glide.is_none() && id.player_walk.is_none() {
                 self.finish_prop_interaction(&mut id, anchor);
             } else {
                 self.dialog.inline = Some(id);
@@ -850,10 +880,16 @@ impl World {
                     } else {
                         panel.advance_page();
                     }
+                    // The turn walks the talker's cursor past the page it leaves, as
+                    // the last page's press does, so it restarts the hold too. The
+                    // press that opens a picker leaves the cursor where it is.
+                    // REF: FUN_80039B7C (0x80039C78..0x80039C88)
+                    if !panel.menu_active() {
+                        self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                    }
                     if panel.is_done() {
                         id.pc = panel.pc;
                         let held = HeldBox::after_press(panel, post_page_byte(panel));
-                        self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                         self.dialog.close_box(&held);
                         id.held_box = Some(held);
                         id.panel = None;
@@ -868,7 +904,7 @@ impl World {
                     }
                 }
             }
-            if id.done && id.player_glide.is_none() {
+            if id.done && id.player_glide.is_none() && id.player_walk.is_none() {
                 self.finish_prop_interaction(&mut id, anchor);
                 return;
             }
@@ -883,19 +919,6 @@ impl World {
             // waits for the next one.
             // REF: FUN_80039B7C (0x80039C5C..0x80039C8C, 0x80039D64..0x80039E14)
             if !(dismissed && !id.done && id.panel.is_none()) {
-                self.dialog.inline = Some(id);
-                return;
-            }
-        }
-
-        // A player walk the record armed: the record stays parked on its
-        // `C7 F8` until the player lands, then resumes past the op.
-        // REF: FUN_801DE840 (0x801DF034..0x801DF044), FUN_8003774C (case 0x47)
-        if let Some(mut walk) = id.player_walk.take() {
-            walk.frames += 1;
-            let arrived = self.step_player_walk_leg(walk.target, walk.speed, 1, walk.approach);
-            if !arrived && walk.frames < WALK_PARK_TIMEOUT {
-                id.player_walk = Some(walk);
                 self.dialog.inline = Some(id);
                 return;
             }
@@ -1022,10 +1045,10 @@ impl World {
                     if b & 0x7F == 0x22
                         && let Some(&move_id) = id.bytecode.get(id.pc + 2)
                     {
-                        host.world.bind_player_script_clip(move_id);
+                        host.world.poke_player_clip_behind_tick(move_id);
                     }
                     let hint = host.world.player_clip_frames_hint();
-                    player_ctx.local_flags = host.world.props.bank.player_clip(hint).flags;
+                    player_ctx.local_flags = host.world.player_script_clip(hint).flags;
                 }
                 // A walk-to-tile on the player (`C7 F8 <tx> <tz> <mode>`)
                 // hands the leg to the walk kernel and parks the record until
@@ -1056,7 +1079,7 @@ impl World {
                 // after the last leg landed a pass early.
                 // REF: FUN_801DE840 (0x801DE90C..0x801DE944, 0x801DE8E0..0x801DE904), FUN_8003BC08
                 if player_target
-                    && (id.player_glide.is_some() || leg_landed)
+                    && (id.player_glide.is_some() || id.player_walk.is_some() || leg_landed)
                     && !(b == 0xB2 && id.bytecode.get(id.pc + 2) == Some(&0x0A))
                 {
                     break;
@@ -1144,14 +1167,30 @@ impl World {
                         let decode = |b: u8| -> i16 {
                             i16::from(b & 0x7F) * 0x80 + 0x40 + if b & 0x80 != 0 { 0x40 } else { 0 }
                         };
-                        id.player_walk =
-                            Some(legaia_engine_field::inline_dialogue::PropPlayerWalk {
-                                target: (decode(b0), decode(b1)),
-                                speed: crate::world::field_npc_walk_step_speed(0x80, b2 & 7),
-                                approach: b2 >> 4,
-                                frames: 0,
-                            });
-                        break;
+                        let walk = legaia_engine_field::inline_dialogue::PropPlayerWalk {
+                            target: (decode(b0), decode(b1)),
+                            speed: crate::world::field_npc_walk_step_speed(0x80, b2 & 7),
+                            approach: b2 >> 4,
+                            frames: 0,
+                        };
+                        // The kernel takes the first step behind the slice
+                        // that armed the leg, and the record runs on past the
+                        // op (`li s7,4` at `0x801DF030`): `tower`'s rapid
+                        // elevator walks the player `16` units on the pass
+                        // its `C7 F8 0E 47 32` runs.
+                        let grid = host.world.clock.script_frame_delta();
+                        if grid == 0
+                            || !host.world.step_player_walk_leg(
+                                walk.target,
+                                walk.speed,
+                                grid,
+                                walk.approach,
+                            )
+                        {
+                            id.player_walk = Some(walk);
+                        } else {
+                            leg_landed = true;
+                        }
                     }
                     continue;
                 }
@@ -1257,8 +1296,55 @@ impl World {
                 let npc_target = (other_target && object_target.is_none())
                     .then(|| npc_word_op_slot(host.world, &id.bytecode, id.pc))
                     .flatten();
+                // The object's other words - its height, scale, tilt or
+                // heading (`CC <id> 40..48`), its seat (`CC <id> 51`), its arc
+                // jump (`C3 <id> 0A`) - run on its bind channel, whose words
+                // its draw reads, as a talk's do. The record's own object is
+                // reached by the plain op as well. `taiku`'s lever (flat `7`)
+                // raises the hall's platform with `CC 06 42 ..`; stepped on
+                // the lever's own context, the tween was lost and the platform
+                // stayed under the floor. `nilboa`'s giant snowball throws
+                // itself over the edge with `C3 0A 0A ..`.
+                // REF: FUN_801DE840 (0x801DE894..0x801DE8B4), FUN_8003C83C
+                let object_channel = (npc_target.is_none() && object_target.is_none())
+                    .then(|| {
+                        object_channel_for_word_op(
+                            host.world,
+                            &id.bytecode,
+                            id.pc,
+                            own_record,
+                            player_target,
+                        )
+                    })
+                    .flatten();
+                // An op naming an object still in the air waits at the same
+                // halted-target early-out; `B2 <id> 0A` drops the halt.
+                // REF: FUN_801DE840 (0x801DE90C..0x801DE944)
+                let flying = other_target
+                    .then(|| vm::field::peek_extended(&id.bytecode, id.pc))
+                    .flatten()
+                    .and_then(|t| host.world.cross_context_object_prop(t))
+                    .and_then(|key| u16::try_from(key).ok())
+                    .map(legaia_engine_field::field_script_actor_state::ScriptActorRef::Object)
+                    .filter(|&a| host.world.script_arc_halts(a));
+                if let Some(actor) = flying {
+                    if b != 0xB2 || id.bytecode.get(id.pc + 2) != Some(&0x0A) {
+                        parked = true;
+                        break;
+                    }
+                    host.world.clear_script_arc_halt(actor);
+                }
                 let step = if let Some(slot) = npc_target {
                     step_npc_word_op(&mut host, &mut id, slot)
+                } else if let Some(ci) = object_channel {
+                    let caller = id.ctx.script_id;
+                    crate::world::step_on_resolved_channel(
+                        &mut host,
+                        ci,
+                        caller,
+                        &id.bytecode,
+                        id.pc,
+                    )
                 } else if let Some(key) = object_target {
                     let mut target_ctx = host.world.object_prop_ctx(key);
                     // The cursor test (`CC <id> 8C`) reads the named object's
@@ -1307,6 +1393,17 @@ impl World {
                                     id.bytecode.get(id.pc + 1),
                                     Some(&(0x50 | 0x81 | 0x8C))
                                 )));
+                    // So does the record's clip poke, plain or naming its own
+                    // object: `chitei2`'s switch (flat `32`) winds its lever
+                    // with `A2 20 05` / `A2 20 07`.
+                    // REF: FUN_801DE840 (0x801DE9A8..0x801DEAB4)
+                    let own_actor_op = own_actor_op
+                        || (!player_target
+                            && b & 0x7F == 0x22
+                            && vm::field::peek_extended(&id.bytecode, id.pc).is_none_or(|t| {
+                                own_record.is_some()
+                                    && host.world.cross_context_object_prop(t) == own_record
+                            }));
                     if own_actor_op {
                         host.world.field_vm.executing_object =
                             own_record.and_then(|k| u16::try_from(k).ok());
@@ -1346,7 +1443,7 @@ impl World {
                 }
                 if player_target && matches!(b & 0x7F, 0x2B..=0x2D) {
                     let hint = host.world.player_clip_frames_hint();
-                    host.world.props.bank.player_clip(hint).flags = player_ctx.local_flags;
+                    host.world.player_script_clip(hint).flags = player_ctx.local_flags;
                     host.world
                         .mirror_player_clip_control(player_ctx.local_flags);
                 }
@@ -1413,7 +1510,7 @@ impl World {
         } else {
             id.park_frames = 0;
         }
-        if id.done && id.player_glide.is_none() {
+        if id.done && id.player_glide.is_none() && id.player_walk.is_none() {
             self.restore_owed_player_scale(&id.bytecode, id.pc, &id.visited);
             self.finish_prop_interaction(&mut id, anchor);
         } else {
@@ -1921,6 +2018,48 @@ fn is_object_word_op(bytecode: &[u8], pc: usize) -> bool {
     }
 }
 
+/// The object-bind channel a prop run's op at `pc` steps on, when the op
+/// writes actor words that only the channel carries: an extended op naming a
+/// placed object that [`is_object_word_op`] leaves out, an arc jump (`43`
+/// sub `0` / `1` / `A` / `B`) or the shatter (`43` sub `7` / `8`) with it, or
+/// a plain nibble-4 slot write (`4C 40`, `42` .. `44`, `48`) or shatter on the
+/// record's own object (`vozz`'s `P0[1]` breaks itself up).
+///
+/// REF: FUN_801DE840 (0x801DE894..0x801DE8B4), FUN_8003C83C
+fn object_channel_for_word_op(
+    world: &World,
+    bytecode: &[u8],
+    pc: usize,
+    own_record: Option<usize>,
+    player_target: bool,
+) -> Option<usize> {
+    let channels = &world.field_vm.channels;
+    let &b = bytecode.get(pc)?;
+    if b & 0x80 == 0 {
+        let own = own_record?;
+        let sub = bytecode.get(pc + 1);
+        let slot_write = (b == 0x4C && matches!(sub, Some(0x40 | 0x42..=0x44 | 0x48)))
+            || (b == 0x43 && matches!(sub, Some(7 | 8)));
+        return slot_write
+            .then(|| {
+                channels
+                    .iter()
+                    .position(|c| c.object_bind && c.placement_index == own)
+            })
+            .flatten();
+    }
+    let routed = !is_object_word_op(bytecode, pc)
+        && (crate::world::is_resolved_actor_word_op(bytecode, pc)
+            || (b == 0xCC && bytecode.get(pc + 2) == Some(&0x51))
+            || (b == 0xC3 && matches!(bytecode.get(pc + 2), Some(0 | 1 | 7 | 8 | 0xA | 0xB))));
+    if player_target || !routed {
+        return None;
+    }
+    let target = vm::field::peek_extended(bytecode, pc)?;
+    legaia_engine_field::field_channels::resolve_target(channels, target)
+        .filter(|&ci| channels[ci].object_bind)
+}
+
 /// The actor-word ops a talk routes onto a placed object
 /// ([`World::cross_context_object_prop`]): the clip-control word `+0x62`
 /// (`2B` / `2C` / `2D`, `4C 35` / `4C 36`), the rate `+0x6A` (`4C 41`) and
@@ -2050,6 +2189,53 @@ impl World {
             .map(|a| a.cursor)
     }
 
+    /// The bank's player cursor for an op aimed at the player (`AB` / `AC` /
+    /// `AD F8 <bit>`), stood on the body's own cursor while the body plays
+    /// the clip it names: the standing loop no script has poked, or a poked
+    /// party-bank move. A script clip of the scene's bank keeps the copy's.
+    ///
+    /// Retail has one clip on one actor, so a record that clears the end
+    /// latch over the standing idle waits for the loop the player is in the
+    /// middle of: `doman` `P2[27]` runs `AC F8 08` / `AD F8 08` at cursor
+    /// `72` of `240` and goes on 42 vsyncs later. Left to itself this copy
+    /// ended the wait early: it was `64` ahead, having missed the rewind of a
+    /// second `A2 F8 02`.
+    ///
+    /// REF: FUN_800204F8, FUN_8003C83C (the `0xF8` arm)
+    pub(crate) fn player_script_clip(
+        &mut self,
+        hint: u16,
+    ) -> &mut legaia_engine_scene::field_env::PropAnim {
+        use legaia_engine_scene::field_env::{LOCOMOTION_MOVE_ID, PLAYER_ANCHOR_TARGET};
+        let live = self.locomotion.player_anim.as_ref().and_then(|a| {
+            let (source, id, cursor, frames) = a.playing_clip();
+            Some((
+                (source == "bank").then_some(id),
+                i16::try_from(cursor).ok()?,
+                u16::try_from(frames).ok().filter(|&f| f > 0)?,
+                i16::try_from(a.playing_step()?).ok()?,
+            ))
+        });
+        let word = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| a.move_state.local_flags);
+        let fresh = self.props.bank.actor_clip(PLAYER_ANCHOR_TARGET).is_none();
+        let clip = self.props.bank.player_clip(hint);
+        if let Some((bank, cursor, frames, step)) = live
+            && (clip.anim_id == LOCOMOTION_MOVE_ID
+                || bank.is_some_and(|slot| slot + 1 == usize::from(clip.anim_id)))
+        {
+            // The step is the clip's own a vsync, past its gate and divisor.
+            (clip.cursor, clip.frames, clip.rate) = (cursor, frames, step);
+            (clip.scaled_step, clip.step_div) = (false, 0);
+            if fresh && let Some(word) = word {
+                clip.flags |= word & legaia_engine_scene::field_env::ANIM_END;
+            }
+        }
+        clip
+    }
+
     /// Step the bank's player cursor at the player's own rate `+0x6A`
     /// ([`crate::world::FieldLocomotion::player_clip_rate`]): retail has one
     /// clip on one actor, and the port's end-latch spin reads this copy.
@@ -2066,6 +2252,37 @@ impl World {
         {
             clip.rate = rate;
         }
+    }
+
+    /// A touched record's `A2 F8 <id>` poke on the player: the bind, and the
+    /// step the op's own consumer call takes.
+    ///
+    /// The op (`jal 0x800204F8` at `0x801DEAB4`) re-points the clip and steps
+    /// it, whichever clip the player had (`-2` over `+0x5E` at `0x801DE9B4`),
+    /// and the player's tick ran ahead of the touched record in the
+    /// frame's walk: the poked clip takes this frame's step at the op.
+    /// `retock`'s innkeeper nods the player with `A2 F8 04` and retail's
+    /// cursor reads `16` (rate `8`, step `2`) on the op's frame, so the
+    /// `AD F8 08` spin behind it releases seven frames later, not eight;
+    /// `chitei2`'s transport switch (flat `32`) plays the same clip the same
+    /// way.
+    ///
+    /// REF: FUN_801DE840 (0x801DEAAC..0x801DEAB4), FUN_800204F8
+    pub(crate) fn poke_player_clip_behind_tick(&mut self, move_id: u8) {
+        let target = legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET;
+        self.bind_player_script_clip(move_id);
+        let grid = self.clock.script_frame_delta();
+        if self.clock.game_tick_live
+            && grid > 0
+            && let Some(a) = self.props.bank.actor_clip_mut(target)
+        {
+            a.tick_scaled(grid);
+        }
+        // The drawn clip takes the same consumer call, as a spawned record's
+        // poke does (`World::step_spawned_slice`).
+        self.clear_player_clip_end_latch();
+        let pick = self.field_player_script_clip(move_id);
+        self.seat_player_poked_party_clip(&pick);
     }
 
     pub(crate) fn bind_player_script_clip(&mut self, move_id: u8) {
@@ -2092,7 +2309,7 @@ impl World {
         );
         self.sync_player_script_clip_rate();
         if let Some(id) = self.player_move_cue(&pick) {
-            self.locomotion.player_move_cues.push(id);
+            self.queue_player_move_cue(id);
         }
     }
 
@@ -2958,6 +3175,14 @@ mod tests {
         w.tick_late_started_props();
         assert_eq!(door(&w).cursor, 5 * 16 + 3);
 
+        // A re-point (`A2 <id> <clip>`) steps the clip in the op's own
+        // consumer call.
+        w.props.late_slice = false;
+        w.clock.game_tick_live = true;
+        let clip = door(&w).anim_id;
+        w.play_object_prop_clip(0, clip, ANIM_CLAMP, 12);
+        assert_eq!(door(&w).cursor, 12);
+
         // The other record's prop stayed parked.
         let other = w.props.bank.props[&(2, 2)].anim;
         assert_eq!(
@@ -3210,5 +3435,118 @@ mod tests {
             Some(0x0C00),
             "facing the player's way"
         );
+    }
+
+    /// `taiku`'s lever raises the hall's platform, another placed object,
+    /// with `CC 06 42 ..`: the tween runs on that object's bind channel. A
+    /// plain `4C 42` reaches the record's own object the same way.
+    #[test]
+    fn a_prop_record_tweens_the_height_of_a_placed_object() {
+        let record = vec![
+            0x00, 0x00, // header
+            0xCC, 0x06, 0x42, 0x40, 0x00, 0x04, 0x00, // object 6: 64 in 4
+            0x4C, 0x42, 0x20, 0x00, 0x04, 0x00, // itself: 32 in 4
+            0xCC, 0x06, 0x48, 0x00, 0x04, 0x04, 0x00, // object 6 turns 0x400
+            0x21,
+        ];
+        let (mut w, anchor) = door_world(record, 0, 0);
+        w.field_vm
+            .channels
+            .push(legaia_engine_field::field_channels::FieldChannel {
+                placement_index: 6,
+                ctx: FieldCtx {
+                    script_id: 6,
+                    ..FieldCtx::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: true,
+                object_bind: true,
+            });
+        assert!(w.start_prop_interaction(anchor));
+        for _ in 0..3 {
+            w.step_prop_interaction();
+        }
+        let heights = |w: &World| {
+            let c = &w.field_vm.channels;
+            (c[0].ctx.field_8e, c[1].ctx.field_8e)
+        };
+        assert_eq!(heights(&w), (0, 0), "an install writes nothing");
+        for _ in 0..4 {
+            w.tick_ramp_pool();
+        }
+        assert_eq!(heights(&w), (32, 64));
+        assert_eq!(w.field_vm.channels[1].ctx.field_26, 0x400);
+    }
+
+    /// `nilboa`'s giant snowball throws itself over the edge with
+    /// `C3 0A 0A ..`: the arc flies the placed object, its height word
+    /// follows, and an op naming it waits for the landing.
+    #[test]
+    fn a_prop_record_arcs_its_own_object() {
+        // `C3 00 0A x z y(FF9C) frames 8 apex 0`, then a height write on it.
+        let record = vec![
+            0x00, 0x00, // header
+            0xC3, 0x00, 0x0A, 0x20, 0x18, 0x9C, 0xFF, 0x08, 0x00, 0x00, 0x00, //
+            0xCC, 0x00, 0x42, 0x07, 0x00, 0x00, 0x00, //
+            0x21,
+        ];
+        let (mut w, anchor) = door_world(record, 0, 0);
+        w.clock.frame_step = 1;
+        assert!(w.start_prop_interaction(anchor));
+        w.step_prop_interaction();
+        assert!(w.script_arc_live(
+            legaia_engine_field::field_script_actor_state::ScriptActorRef::Object(0)
+        ));
+        let from = w.field_vm.channels[0].ctx.world_x;
+        let mut moved = false;
+        for _ in 0..12 {
+            if !w.script_arc_live(
+                legaia_engine_field::field_script_actor_state::ScriptActorRef::Object(0),
+            ) {
+                break;
+            }
+            assert_ne!(w.field_vm.channels[0].ctx.field_8e, 7, "waits");
+            w.tick_field_script_arcs();
+            w.step_prop_interaction();
+            moved |= w.field_vm.channels[0].ctx.world_x != from;
+        }
+        assert!(moved);
+        assert!(!w.script_arc_live(
+            legaia_engine_field::field_script_actor_state::ScriptActorRef::Object(0)
+        ));
+        w.step_prop_interaction();
+        let c = &w.field_vm.channels[0].ctx;
+        assert_eq!((c.world_x, c.world_z), (0x20 * 128 + 64, 0x18 * 128 + 64));
+        assert_eq!(c.field_8e, 7);
+    }
+
+    /// A record that ends behind its `C7 F8` walk keeps the interaction until
+    /// the player stands on the tile.
+    #[test]
+    fn a_prop_record_ends_once_its_walk_has_landed() {
+        let record = vec![
+            0x00, 0x00, // header
+            0xC7, 0xF8, 0x12, 0x10, 0x33, // walk to tile (0x12, 0x10)
+            0x21,
+        ];
+        let (mut w, anchor) = door_world(record, 0, 0);
+        w.clock.frame_step = 1;
+        let slot = usize::from(w.player_actor_slot.unwrap());
+        w.actors[slot].move_state.world_x = 0x10 * 0x80 + 0x40;
+        w.actors[slot].move_state.world_z = 0x10 * 0x80 + 0x40;
+        let target = 0x12 * 0x80 + 0x40;
+        assert!(w.start_prop_interaction(anchor));
+        let mut held = 0;
+        for _ in 0..200 {
+            w.step_prop_interaction();
+            if w.dialog.inline.is_none() {
+                break;
+            }
+            held += 1;
+        }
+        assert!(w.dialog.inline.is_none(), "the record ends");
+        assert!(held > 2, "it waits for the walk: {held}");
+        assert_eq!(w.actors[slot].move_state.world_x, target);
     }
 }

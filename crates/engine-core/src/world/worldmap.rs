@@ -131,7 +131,7 @@ impl World {
         // engaged starts this frame, and a running one steps on the frame's
         // pad edges. Its ops do the rest - a fishing signboard's `0x3E` arms
         // the minigame warp exactly as a casino cabinet's does in a town.
-        self.drive_inline_dialogue();
+        self.with_list_two_context(Self::drive_inline_dialogue);
         if !self.dialogue_owns_input()
             && self.dialog.active_inline_prologue.is_none()
             && !self.interaction_timeline_holds_talk_facing()
@@ -142,9 +142,7 @@ impl World {
         // Move the player first, then auto-engage any portal the player just
         // walked onto (sets its SM to Transitioning), so the entity SM step
         // below fires the portal's transition the *same* tick.
-        let before_walk = self.fog_player_world_pos();
         self.step_world_map_locomotion();
-        self.step_owed_element_pass(before_walk);
         self.auto_engage_world_map_portals();
         // The overworld runs the field overlay's walk tick too (the frame
         // driver `FUN_801D1344` calls `FUN_801D0B90` right before the
@@ -171,12 +169,13 @@ impl World {
             Some(slot) => self.step_field_vertical(usize::from(slot)),
             None => self.field_settle_clip_tail(),
         }
-        self.tick_pause_session();
         self.tick_field_system_channel_clip_reset();
-        self.tick_player_scale_ramp();
-        self.npcs.looks.tick(self.ramp_pool_step());
         self.detect_field_actor_motion();
         self.tick_field_player_anim();
+        // As in the field arm: `map03` P2[13] grows the Soren from nothing
+        // (`CC 2A 40 D8 09 78 00`) and lifts it for `0x2D0` vsyncs
+        // (`CC 2A 42 2E 04 D0 02`).
+        self.tick_ramp_pool();
 
         if !self.world_map.entities.is_empty() {
             // Take the entity list out so the SM's host bridge can borrow the
@@ -729,7 +728,11 @@ impl World {
         }
         // A committed fight holds the player from the rolling step on, as
         // retail's trigger raises the engaged bit (`0x801DA2C0..0x801DA2D8`).
-        if self.actors[slot].move_state.flags & 0x0008_0000 != 0 || self.encounter_owns_player() {
+        // A cutscene record that engages him holds him the same way
+        // (`Self::field_player_movement_locked`): without it the released pad
+        // stored the idle over the walk `map01` `P2[40]` had named, and the
+        // figure of the epilogue slid across the map standing.
+        if self.field_player_movement_locked() || self.encounter_owns_player() {
             return;
         }
         // Free from here on: the clamp comes off his clip word ahead of the
@@ -1337,6 +1340,12 @@ impl World {
             && let Some(idx) = self.bio_castle_approach_cue(wx, wz)
         {
             to_engage.push(idx);
+        }
+        if !to_engage.is_empty() {
+            // The hit stands the player idle ahead of this pass's clip tail:
+            // the walk-on dispatcher is the call in front of it
+            // (`0x801D1D80`), and so is an object's touch post.
+            self.field_walk_on_clip_reset();
         }
         for idx in to_engage {
             self.engage_world_map_entity(idx);

@@ -239,8 +239,9 @@
     <summary>The ramp clock in the port, and the recordings behind it</summary>
     <div class="disclosure-body">
       <p>The port splits the pool into one scheduler per kind of value: rumble, the field ripple, NPC and player tweens, look angles, object tweens and tints, floor-ladder rungs and camera offsets. All of them step by the same clock, <code>World::ramp_pool_step</code>. It returns the frame step on the vsync that opens a game frame and zero in between, so values change on the same frames as in retail.</p>
-      <p>The port&rsquo;s player and NPC pools tick after the scripts. Their tweens, including an NPC’s <code>4C 48</code> heading and the <code>43 07</code> face and slot tweens, are therefore held back when installed and take their first step on the next frame.</p>
-      <p>The held first frame is visible in <code>ropeway</code>&rsquo;s ripple trace and in the player heights of the cutscene films. A cycle-stamped recording of <code>noaru</code> <code>P2[31]</code>&rsquo;s face tweens shows the order: the actor walk enters the scheduler, then in the same walk the record&rsquo;s op enters the installer, and the scheduler next runs on the following game frame.</p>
+      <p>The port ticks the tweens of players, NPCs and objects ahead of the scripts (<code>World::tick_ramp_pool</code>), so a tween installed by a script takes its first step on the next frame, and it starts from the value the scheduler has just stored.</p>
+      <p>Two tweens can drive one value. The newer one&rsquo;s value shows while it runs. The older one stays in the pool, and if it is still running when the newer one ends, its value shows again.</p>
+      <p>The first frame without a step is visible in <code>ropeway</code>&rsquo;s ripple trace and in the player heights of the cutscene films. A cycle-stamped recording of <code>noaru</code> <code>P2[31]</code>&rsquo;s face tweens shows the order: the actor walk enters the scheduler, then in the same walk the record&rsquo;s op enters the installer, and the scheduler next runs on the following game frame.</p>
     </div>
   </details>
   <h3 id="world-stream" data-doc-sub="the-draws-are-the-worlds-stream">Random walks</h3>

@@ -3,6 +3,14 @@
 
 use super::*;
 
+/// The field init's fixed read at the head of a scene's block, in sectors.
+const FIXED_SECTORS: u32 = 40;
+/// Each of the BGM poller's reads, a track or a side-band bank.
+const POLLER_SECTORS: u32 = 105;
+/// The first of a slot-`6` bank's two reads, `0x25800` bytes.
+// REF: FUN_800243F0 (0x80024A44..0x80024A4C)
+const SLOT6_FIRST_SECTORS: u32 = 75;
+
 impl SceneHost {
     /// Run the scene-transition hold for one tick. `true` while a transition
     /// is parked (the caller skips every drain this tick); `false` when there
@@ -19,7 +27,8 @@ impl SceneHost {
     /// `first_slice` says the request came out of a record's first slice, on
     /// the frame its tile spawned it
     /// (`SceneTransitionHold::behind_the_walk`); an overworld entrance's always
-    /// does.
+    /// does, and a packet sent from the end of the actor walk or past it says
+    /// so itself (`World::take_scene_packet_waits_a_walk`).
     fn advance_scene_transition_hold(&mut self, first_slice: bool) -> bool {
         use legaia_engine_field::scene_transition_actor::{HeldTransition, SceneTransitionHold};
         if self.world.scene_transition_hold.is_none() {
@@ -37,8 +46,10 @@ impl SceneHost {
                 };
             log::info!("scene transition parked behind the streaming actor: {request:?}");
             let mut hold = SceneTransitionHold::new(request);
+            let waits_a_walk = self.world.take_scene_packet_waits_a_walk();
             if !self.world.toggles.skip_load_holds {
-                if first_slice || matches!(hold.request, HeldTransition::Portal(..)) {
+                if first_slice || waits_a_walk || matches!(hold.request, HeldTransition::Portal(..))
+                {
                     hold = hold.behind_the_walk();
                 }
                 hold.stream_vsyncs = self.departure_chunk_vsyncs(&hold.request);
@@ -205,6 +216,7 @@ impl SceneHost {
             field_overlay_read: departure.movie,
             block_read_vsyncs: self.entered_scene_block_vsyncs(),
             seeking: self.field_drive_seeks(),
+            pcsx: self.battle_return_pcsx_reads(),
         };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
             self.world.audio.credits_latch,
@@ -216,6 +228,14 @@ impl SceneHost {
             legaia_engine_system::mode_entry_init::door_poll_vsyncs(door.keeps_music, door.seeking);
         self.world.field_init_side_band = side_band;
         self.door_track_read = poll.saturating_sub(side_band);
+        self.door_seek_poll =
+            (door.seeking && !self.world.audio.credits_latch && self.world.field_init_hold > poll)
+                .then_some(DoorSeekPoll {
+                    left: poll,
+                    keeps_music: door.keeps_music,
+                    overlay_swap: door.overlay_swap,
+                    bgm: None,
+                });
         // An entry slice that ran with the commit and parked the side-band
         // slot leaves the poll nothing to read on that slot: one pass finds
         // the pair level, a vsync, and the init returns. The scripted scene
@@ -226,6 +246,7 @@ impl SceneHost {
         // REF: FUN_801D6704 (0x801D72D4..0x801D7320), FUN_800243F0 (0x800244C0..0x800244F0)
         if self.world.field_init_hold > 0
             && !self.world.audio.credits_latch
+            && self.door_seek_poll.is_none()
             && self.world.field_init_side_band_parked()
         {
             self.world.field_init_hold = self
@@ -403,28 +424,19 @@ impl SceneHost {
         &self,
     ) -> Option<legaia_engine_system::mode_entry_init::SeekingReturnReads> {
         use legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli;
-        use legaia_engine_system::{mode_entry_init as init, music_labels};
-        /// Where `PROT.DAT` opens on the disc.
-        const PROT_LBA: u32 = 242;
+        use legaia_engine_system::mode_entry_init as init;
         /// The sound restore's two entries and their reads, in sectors.
         const RESTORE: (u32, u32) = (876, 110);
         const RESTORE_TAIL: (u32, u32) = (900, 5);
         /// The field overlay, PROT 0897.
         const OVERLAY: (u32, u32) = (897, 74);
-        /// The fixed read at the block's head, and each of the poller's.
-        const FIXED_SECTORS: u32 = 40;
-        const POLLER_SECTORS: u32 = 105;
         if !self.field_drive_seeks() {
             return None;
         }
         let (start, _) = self
             .index
             .block_range_extraction(&self.world.active_scene_label)?;
-        let entries = self.index.entries();
-        let place = |idx: u32| {
-            let e = entries.get(idx as usize)?;
-            Some((PROT_LBA + e.start_lba, e.size_sectors))
-        };
+        let place = |idx: u32| self.entry_place(idx);
         let (block, block_sectors) = place(start + 3)?;
         let mut head = block + block_sectors;
         let mut read = |lba: u32, sectors: u32| {
@@ -446,16 +458,7 @@ impl SceneHost {
         let track = if self.world.audio.sound_set_before_reset < 0 {
             0
         } else {
-            // A scene-local id streams the pool's fallback track.
-            let entry = self
-                .world
-                .audio
-                .current_bgm
-                .and_then(music_labels::prot_entry_for_bgm_id)
-                .or_else(|| {
-                    music_labels::prot_entry_for_bgm_id(super::SCENE_LOCAL_BGM_FALLBACK_ID)
-                })?;
-            read(place(entry)?.0, POLLER_SECTORS)
+            read(place(self.poller_track_entry()?)?.0, POLLER_SECTORS)
         };
         let bank = self
             .world
@@ -477,6 +480,182 @@ impl SceneHost {
             track,
             side_band: read(place(bank)?.0, POLLER_SECTORS),
         })
+    }
+
+    /// Where PROT entry `idx` opens on the disc, and its sectors.
+    fn entry_place(&self, idx: u32) -> Option<(u32, u32)> {
+        /// Where `PROT.DAT` opens on the disc.
+        const PROT_LBA: u32 = 242;
+        let e = self.index.entries().get(idx as usize)?;
+        Some((PROT_LBA + e.start_lba, e.size_sectors))
+    }
+
+    /// The PROT entry the BGM poller streams for the scene's track word; a
+    /// scene-local id streams the pool's fallback track.
+    fn poller_track_entry(&self) -> Option<u32> {
+        use legaia_engine_system::music_labels::prot_entry_for_bgm_id;
+        self.world
+            .audio
+            .current_bgm
+            .and_then(prot_entry_for_bgm_id)
+            .or_else(|| prot_entry_for_bgm_id(super::SCENE_LOCAL_BGM_FALLBACK_ID))
+    }
+
+    /// The reads of a door's poll loop on a drive that takes time to seek,
+    /// each from where the last left the head
+    /// ([`legaia_engine_system::mode_entry_init::SeekingDoorPoll`]). The entry
+    /// slice has run, so the two words name what the poller streams.
+    ///
+    /// `swap`: the door read the other field-menu overlay last
+    /// (`DoorFieldInit::overlay_swap`); otherwise the head stands behind the
+    /// scene's pack, or behind the fixed read of a scene that streams none.
+    // REF: FUN_801D6704 (0x801D72D4..0x801D7320), FUN_800243F0
+    fn door_poll_seeks(
+        &self,
+        keeps_music: bool,
+        swap: bool,
+    ) -> Option<legaia_engine_system::mode_entry_init::SeekingDoorPoll> {
+        use legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli;
+        let mut head = self.door_poll_head(swap)?;
+        let mut read = |lba: u32, sectors: u32| {
+            let t = seeking_read_vsyncs_milli(head, lba, sectors);
+            head = lba + sectors;
+            t
+        };
+        let latched = keeps_music
+            || self.world.audio.current_bgm == Some(legaia_engine_core::world::BGM_PARK_SENTINEL);
+        let track = if latched {
+            0
+        } else {
+            read(
+                self.entry_place(self.poller_track_entry()?)?.0,
+                POLLER_SECTORS,
+            )
+        };
+        let side_band = if self.world.field_init_side_band_parked() {
+            0
+        } else {
+            use legaia_engine_core::world as w;
+            let (requested, _) = self.world.side_band_pair();
+            let bank = w::side_band_bank_for_request(requested)
+                .or_else(|| w::side_band_bank_for_request(w::FIELD_INIT_SIDE_BAND_REQUEST))?;
+            let (lba, sectors) = self.entry_place(bank.prot_entry)?;
+            if bank.slot == 6 {
+                read(lba, SLOT6_FIRST_SECTORS)
+                    + read(
+                        lba + SLOT6_FIRST_SECTORS,
+                        sectors.saturating_sub(SLOT6_FIRST_SECTORS),
+                    )
+            } else {
+                read(lba, POLLER_SECTORS)
+            }
+        };
+        Some(legaia_engine_system::mode_entry_init::SeekingDoorPoll { track, side_band })
+    }
+
+    /// Where the loads ahead of a door's poll leave the head.
+    // REF: FUN_801D6704 (0x801D6A64..0x801D70E8), FUN_80025BA0
+    fn door_poll_head(&self, swap: bool) -> Option<u32> {
+        /// The field-menu overlays, PROT 0900 and 0901, `5` sectors each.
+        const MENU_OVERLAY: u32 = 900;
+        if swap {
+            let (lba, sectors) = self.entry_place(MENU_OVERLAY)?;
+            return Some(lba + sectors);
+        }
+        let (start, _) = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)?;
+        if self.entered_scene_pack_vsyncs() > 0 {
+            let (lba, sectors) = self.entry_place(start + 4)?;
+            Some(lba + sectors)
+        } else {
+            Some(self.entry_place(start)?.0 + FIXED_SECTORS)
+        }
+    }
+
+    /// The ending theme's three reads on the same drive: the score, the
+    /// bank's first part and its rest.
+    // REF: FUN_801D6704 (0x801D71A0..0x801D72CC)
+    fn ending_theme_seeks(&self, swap: bool) -> Option<[u32; 3]> {
+        use legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli;
+        use legaia_engine_system::mode_entry_init::FIELD_BGM_TWO_PART_STREAMS;
+        /// `0x39800` bytes.
+        const PART_SECTORS: u32 = 115;
+        let head = self.door_poll_head(swap)?;
+        let [score, bank] = FIELD_BGM_TWO_PART_STREAMS;
+        let score = self.entry_place(score - 2)?.0;
+        let (bank, bank_sectors) = self.entry_place(bank - 2)?;
+        Some([
+            seeking_read_vsyncs_milli(head, score, PART_SECTORS),
+            seeking_read_vsyncs_milli(score + PART_SECTORS, bank, PART_SECTORS),
+            seeking_read_vsyncs_milli(
+                bank + PART_SECTORS,
+                bank + PART_SECTORS,
+                bank_sectors.saturating_sub(PART_SECTORS),
+            ),
+        ])
+    }
+
+    /// A door's poll loop on a drive that takes time to seek. How long its
+    /// reads take depends on which track and bank the entry slice names, so
+    /// the slice runs as the loop opens, where retail's has run, and the hold
+    /// is taken from the drive's law. The slice's start waits for the end of
+    /// the track's read.
+    // REF: FUN_801D6704 (0x801D7198..0x801D7320), FUN_8003AB2C
+    fn step_door_seek_poll(&mut self) {
+        use legaia_engine_field::field_events::FieldEvent;
+        use legaia_engine_system::mode_entry_init as init;
+        let hold = self.world.field_init_hold;
+        let Some(poll) = self.door_seek_poll.as_mut() else {
+            return;
+        };
+        if let Some(bgm) = poll.bgm.as_mut() {
+            if init::field_init_track_settled(hold, self.world.field_init_side_band) {
+                let bgm = std::mem::take(bgm);
+                self.door_seek_poll = None;
+                self.world.pending_field_events.splice(0..0, bgm);
+            }
+            return;
+        }
+        if hold > poll.left {
+            return;
+        }
+        let (keeps_music, swap) = (poll.keeps_music, poll.overlay_swap);
+        let mut bgm = Vec::new();
+        if self.world.run_install_slice_in_load() {
+            self.settle_kept_source_starts();
+            // As in the tick's own arm: a record the slice spawns takes its
+            // first slice on the field's first frame.
+            self.install_pending_record_spawns(false);
+            let (starts, rest) = std::mem::take(&mut self.world.pending_field_events)
+                .into_iter()
+                .partition(|e| matches!(e, FieldEvent::Bgm { .. }));
+            self.world.pending_field_events = rest;
+            bgm = starts;
+        }
+        let vsyncs = if self.world.audio.credits_latch {
+            self.ending_theme_seeks(swap)
+                .map(|reads| (init::seeking_ending_theme_vsyncs(reads), 1))
+        } else {
+            self.door_poll_seeks(keeps_music, swap)
+                .map(init::SeekingDoorPoll::vsyncs)
+        };
+        if let Some((left, behind)) = vsyncs {
+            self.world.field_init_hold = left;
+            self.world.field_init_side_band = behind;
+            if let Some(close) = self.bgm_door_close.as_mut() {
+                close.close_left = left;
+            }
+        }
+        if !self.world.audio.credits_latch
+            && self.world.field_init_side_band_parked()
+            && self.door_polls_no_track()
+        {
+            self.world.note_idle_init_poll();
+        }
+        if let Some(poll) = self.door_seek_poll.as_mut() {
+            poll.bgm = Some(bgm);
+        }
     }
 
     /// [`super::main_entry_decode_steps`] of PROT entry `idx`.
@@ -908,7 +1087,9 @@ impl SceneHost {
                 .display_frame_step
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
+            self.world.run_score_fade(dt);
             self.step_battle_return_bgm();
+            self.step_door_seek_poll();
             let latched = self.world.audio.credits_latch;
             // The entry script's install slice runs inside the init, and the
             // track it starts is read and attached ahead of the side-band
@@ -972,6 +1153,7 @@ impl SceneHost {
         // A hold dropped from outside (a card load, a picked scene) takes the
         // return's commands with it; one that ran out has handed them over.
         self.bgm_battle_return = None;
+        self.door_seek_poll = None;
         self.world.release_load_slice_queues();
         let was_battle = matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Battle);
         // The pass the previous tick opened closes on the census of the frame
@@ -1418,6 +1600,21 @@ impl SceneHost {
             self.world.fog_volume.field_luma = Some((self.world.active_scene_label.clone(), l));
         }
     }
+}
+
+/// A held door's poll loop on a drive that takes time to seek
+/// ([`SceneHost::step_door_seek_poll`]).
+#[derive(Debug, Clone)]
+pub(crate) struct DoorSeekPoll {
+    /// Vsyncs of the hold left when the loop opens.
+    pub(crate) left: u16,
+    /// The door keeps the music, so the loop reads no track.
+    pub(crate) keeps_music: bool,
+    /// The init's last read ahead of the loop is a field-menu overlay's.
+    pub(crate) overlay_swap: bool,
+    /// The entry slice's music words, held until the track's read ends;
+    /// `None` until the loop opens.
+    pub(crate) bgm: Option<Vec<legaia_engine_field::field_events::FieldEvent>>,
 }
 
 /// A held door's close of the field-BGM source, on the init's clock.

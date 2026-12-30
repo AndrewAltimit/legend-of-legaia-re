@@ -274,6 +274,7 @@
   </details>
   <h3 id="flag-dispatched-spawns">Spawn sections that move an actor</h3>
   <p>An actor can be moved by its spawn section before the first frame draws. The same kind of install slice runs for every <strong>placement</strong> record (<code>FUN_8003A1E4</code>, with the same <code>0x24</code>/<code>0x25</code> condition on the first opcode). A chain of <code>SysFlag.Test</code> ops in the prologue selects a branch, and a branch ending in a move of its own context (<code>0x4C 0x51</code> NPC run, or a bare <code>0x23</code>) teleports the actor off its header tile.</p>
+  <p>A prologue that names a clip (op <code>22</code> or <code>4C 51</code>) also advances that clip by one step while the scene loads, because both ops call the clip routine <code>FUN_800204F8</code> themselves. The first field frame takes the second step.</p>
   <p>The header tile of such a <strong>flag-dispatched spawn</strong> is only a temporary position. town01 places its two running children on the tiles of the standing children and immediately sends them across town. It moves its developer flag-controller record off the map in the same way.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Header tiles without the pre-run</p>

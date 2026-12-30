@@ -192,6 +192,8 @@ Arm 10 retires the icons and applies one of sixteen effects through the jump tab
 - one bag item destroyed: the PROT 0941 draw over the whole 256-slot bag, written into the thief's cell and cleared in the same arm, so a slain caster hands nothing back;
 - a tenth of the gold.
 
+The HP arms add the loss to the bar word `+0x10` and take it off `+0x14C` (`0x801F7DF4..0x801F7E10`, `0x801F7E50..0x801F7E68`). They do not store the displayed HP `+0x172`, so the plate's number counts down to the new value as after a hit.
+
 The HP and MP arms do nothing to a petrified victim. Arm 11, the victim's reaction clip, is skipped by nothing, Numb, Stone and the full heal, by the HP / MP arms on a petrified victim, and by a steal that finds nothing.
 
 **Full heal.** On a party victim (`0x801F80A0..0x801F8114`) it reloads the seat's CLUT row from `ctx[+0x894 + seat * 0x1E0]` (`FUN_800583C8`), re-arms the four status latches `+0x220..+0x223` and expands cue group `2` on the seat (`FUN_801E22C8(0x808080, 0xFFFFF, seat, 2)`). In the port the reload is the status-word sync's restore: a mark leaving `+0x16E` uploads the pristine row and re-arms the latches, as `FUN_8005133C` does. `World::apply_fatal_outcome` expands the group through `battle_action::expand_cue_group_on`, the item applier's expander.

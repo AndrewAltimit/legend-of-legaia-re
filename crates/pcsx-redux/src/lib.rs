@@ -195,7 +195,14 @@ pub struct SpuView {
     pub ram: Vec<u8>,
     /// Each channel record's start pointer (byte address in sound RAM).
     pub voice_start: [u32; 24],
+    /// The register file `0x1F801C00..0x1F801E00` as the CPU last wrote it,
+    /// so unlike the channel records it is on the emulated clock
+    /// ([`Self::port`]).
+    pub ports: Vec<u8>,
 }
+
+/// Bytes of the SPU's register file.
+pub const SPU_PORTS_LEN: usize = 0x200;
 
 impl SpuView {
     /// Read the SPU out of a decompressed `.sstate` payload: the top-level
@@ -236,9 +243,26 @@ impl SpuView {
                     .map_or(0, |&(_, _, _, val)| val as u32);
             }
             let ram = payload.get(ram_at..ram_at + SPU_RAM_LEN)?.to_vec();
-            return Some(Self { ram, voice_start });
+            let ports = inner
+                .iter()
+                .find(|&&(f, w, _, l)| f == 2 && w == 2 && l == SPU_PORTS_LEN)
+                .and_then(|&(_, _, at, l)| payload.get(at..at + l))
+                .map_or_else(Vec::new, <[u8]>::to_vec);
+            return Some(Self {
+                ram,
+                voice_start,
+                ports,
+            });
         }
         None
+    }
+
+    /// The halfword last written to SPU register `va` (`0x1F801C00..`).
+    /// `None` past the file or where the state holds none.
+    pub fn port(&self, va: u32) -> Option<u16> {
+        let at = va.checked_sub(0x1F80_1C00)? as usize;
+        let b = self.ports.get(at..at + 2)?;
+        Some(u16::from_le_bytes([b[0], b[1]]))
     }
 
     /// Whether `voice`'s sample loops: its first block carrying the end flag
@@ -539,6 +563,9 @@ mod spu_view_tests {
         ram[0x2000 + 0x10 + 1] = 1;
         let mut spu = Vec::new();
         put_bytes(&mut spu, 1, &ram);
+        let mut ports = [0u8; SPU_PORTS_LEN];
+        ports[0x184..0x186].copy_from_slice(&0x3264u16.to_le_bytes());
+        put_bytes(&mut spu, 2, &ports);
         for v in 0..24u64 {
             let mut data = Vec::new();
             put_varint(&mut data, 7 << 3);
@@ -555,6 +582,8 @@ mod spu_view_tests {
         let view = SpuView::from_payload(&payload).expect("spu member");
         assert_eq!(view.voice_start[5], 0x1000);
         assert_eq!(view.voice_start[6], 0x2000);
+        assert_eq!(view.port(0x1F80_1D84), Some(0x3264));
+        assert_eq!(view.port(0x1F80_1E00), None);
         assert_eq!(view.sample_loops(5), Some(true));
         assert_eq!(view.sample_loops(6), Some(false));
         assert!(SpuView::from_payload(&payload[..payload.len() / 2]).is_none());

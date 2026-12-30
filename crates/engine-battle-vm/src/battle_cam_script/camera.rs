@@ -380,6 +380,8 @@ pub struct BattleCamera {
     /// The setup state the framing is held through, whose yaw turn is
     /// [`super::phase::setup_state_yaw_step`]'s.
     pub(super) held_state: u8,
+    /// [`BattleCamInputs::wait_exit_pass`].
+    pub(super) wait_exit_pass: bool,
     /// The last [`BattleCamInputs::active_commits`] seen; `None` until the
     /// first drive, so a camera created mid-action does not reset on its
     /// first frame.
@@ -584,9 +586,15 @@ pub struct BattleCamInputs {
     /// The action SM's newest pass ran `0x2A` and stored `0x2B`
     /// ([`BattleCamera::observe_chain_exit_pass`]).
     pub chain_exit_pass: bool,
+    /// The pass ran the wait arm `0x0A` with its poll read zero, so it stored
+    /// the seed `0x0C` and turned nothing (`0x801E2B80..0x801E2B98`).
+    pub wait_exit_pass: bool,
     /// The action SM's newest pass ran the return `0x20` and stored `0x50`
     /// ([`BattleCamera::observe_return_exit_pass`]).
     pub return_exit_pass: bool,
+    /// The newest pass is the action seed of a monster's Run, which calls no
+    /// framing case (`0x801E2D3C`, `0x801E2DE8`): the last tween walks on.
+    pub seed_arms_nothing: bool,
     pub active_commits: u32,
     /// The active actor's clip-**install** count
     /// (`BattleActionCtx::active_clip_installs`): the commits that change the
@@ -723,7 +731,8 @@ pub fn drive_on_stream(
     cam.set_action_framing(inputs.action);
     cam.observe_action_state(inputs.action_state);
     cam.observe_chain_exit_pass(inputs.chain_exit_pass);
-    cam.observe_return_exit_pass(inputs.return_exit_pass);
+    cam.wait_exit_pass = inputs.wait_exit_pass;
+    cam.observe_return_exit_pass(inputs.return_exit_pass || inputs.seed_arms_nothing);
     cam.set_results_sequencer(inputs.results_sequencer);
     cam.set_results_yaw_held(inputs.results_yaw_held);
     cam.observe_active_commits(inputs.active_commits);

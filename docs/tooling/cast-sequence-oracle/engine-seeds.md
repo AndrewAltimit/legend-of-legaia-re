@@ -217,6 +217,10 @@ The same seat covers three related cases:
 
 The Done band's re-pick (`FUN_801DABA4`, state `0x50`) takes the highest initiative key `+0x16C` left and draws a `rand()` word to break a tie. A monster's pick then draws about twenty-five more, and a party member's none, so the words every later effect reads depend on who is picked. The driver reads the seven keys off the state (`LEGAIA_DIAG_FILM_TURN_KEYS`). In `battle_tunnelc_party_vahn_2143_vs_139_m139` Gala and Xain are tied at `107`.
 
+### The rest of the round
+
+A film of several actions (`--actions`) goes on into turns whose inputs the replay's own fight did not produce. The driver reads them off the state (`LEGAIA_DIAG_FILM_TURNS`): the round counter `ctx[+0x28A]`, which the monster picker forks on, each seat's live AGL `+0x154`, which a monster's swings spend, the command of each party member still to act (`+0x1DE`, `+0x1DD`, `+0x1DF..+0x1EE`), and each member's AP `+0x170`. A member whose initiative key is spent keeps no command. A film that begins on a cast reads them off the RAM its recording kept at the cast begin, because the state was saved earlier in the round.
+
 ### Elements and stolen items at the gate
 
 Two values a fight changes are not in a fresh one. Rogue's Element Change rewrites the element of his record copy (`0x801C9348[m] + 0x1D`), which sets the affinity of every hit on him: `96` percent for Noa in `battle_rugi_party_noa_1243_vs_168_m168`. A thief's loot sits in the stolen band at `0x801C8FE0`, and his death returns it with a caption that covers the bottom of the frame (`battle_geremi_party_gala_2143_vs_107_67_m107`). The driver reads both off the state (`LEGAIA_DIAG_FILM_MONSTERS`).
@@ -242,10 +246,41 @@ the recording runs up to it (`LEGAIA_SEAT_VRAM_RECTS_LEAD`, with the shortest pa
 the rects landed this way the three films that hit the shielded Cort (Mushura, Swordie, Theeder)
 match retail on every frame.
 
+A recording that waits for its actor's turn (`--monster-pick`) opens on the end of the action
+before it (`0x50`, `0x51`, `0x5A`). The engine's film reaches those states only after its own
+cast, so a seed waiting for them would hold the page still through the whole cast.
+`turn_wait_lead` lands it on the pass that opens the cast, as above. Its lead is counted on the
+recording's vsyncs, because the step track starts at the turn the recording waited for. Thunder
+Storm's scrolling page `(640, 0, 64, 255)` is one such page. Grade `capture`.
+
 The turns played before the cast can also raise or cure an ailment. Each living seat's ailment bits
 (`+0x16E`) come from the RAM image at the cast begin where the recording has one
 (`bars_with_status`). In `tunnelb_approach_m024_07_death_m024` the Mush Mush curse Vahn, and a cursed
 seat's idle advances at half rate (`FUN_80047430`, `andi 0x1000`).
+
+Three more seats come from what the turns before the cast left:
+
+- **A fallen member.** A party seat with HP `0` at the cast begin stands at `0` on the engine's side
+  (`retail_cast_hp`).
+- **A shield raised after the state.** Cort's Mystic Shield can go up between the state and the cast.
+  `raised_shield_seat` reads the raise off the image and lands the shield and its texture page,
+  rolled on by the passes since.
+  A state that holds the shield up itself takes the page the same way when the recording has the
+  image: the page does not roll on every vsync between the state and the cast.
+- **The colour wash.** A cast clears neither the scroll `ctx[+0x32A]` nor the rest of the wash block,
+  so the second cast of a fight that uses the wash starts on the scroll the first one left. The
+  image's block lands with the puff accumulator (`LEGAIA_SEAT_CAST_WASH`).
+- **What the thieves hold.** A monster that stole keeps the item in the band at `0x801C8FE0` and gives
+  it back when it dies, under the caption "Recovered the stolen". The band lands at the same point
+  (`LEGAIA_SEAT_STOLEN`).
+
+The members' MP comes off the same image, the caster's aside (`LEGAIA_SEAT_PARTY_MP`). The recorder
+tops up the live word `+0x150` and leaves the shown one `+0x174`: the battle readout keeps the state's
+figure, and the one back in the field shows what the battle handed over.
+
+A film that runs on to the field also takes the number of live fog sheets `_DAT_8007BCA8` from the
+state (`LEGAIA_SEAT_RETURN_FOG_LIVE`). Only the field's render walk writes the word, and the first
+pass back in the field compares it with the cap before it accepts a sheet.
 
 A `--monster-hp` write lands as the recording opens. A monster it lowers keeps the state's HP until
 that pass (`LEGAIA_SEAT_CAST_MONSTER_HP`), because a rule can read the drop: Cort's Mystic Shield

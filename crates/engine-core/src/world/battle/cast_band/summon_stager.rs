@@ -80,6 +80,7 @@ impl World {
         // tick of the module, the way retail's arm 0 draws it. The ring sweep
         // starts from zero for the same reason.
         self.casting.module_nighto_outcome = None;
+        self.casting.module_exit_target = None;
         self.casting.module_side_effect = None;
         self.casting.module_stager_calls.clear();
         self.casting.module_barra_counter = 0;
@@ -101,7 +102,7 @@ impl World {
         self.casting.module_orb = Default::default();
         self.casting.module_settle_countdown = 0;
         self.casting.module_cam = Default::default();
-        self.casting.module_pres = Default::default();
+        self.casting.module_pres = self.casting.module_pres.for_next_cast();
         self.casting.module_saved_poses.clear();
         self.casting.module_creature_clip_kind = 0;
         self.casting.module_shake = 0;
@@ -334,7 +335,7 @@ impl World {
             if r.capture_drift_first || r.camera_shot.is_some_and(|s| s.frames > 1) {
                 self.casting.module_tick_after_drift = Some((None, r.camera_shot));
             } else {
-                self.casting.module_tick_drift = None;
+                self.casting.module_tick_cut_drift = self.casting.module_tick_drift.take();
                 self.casting.module_tick_rest = None;
             }
         }
@@ -356,6 +357,14 @@ impl World {
                 f32::from(g.yaw),
                 g.tr_y as f32,
                 g.tr_z as f32,
+                [f32::from(g.focus_xz[0]), f32::from(g.focus_xz[1])],
+            );
+        }
+        if let Some(g) = run.as_ref().and_then(|r| r.seat_store)
+            && let Some(cam) = self.battle.camera.as_mut()
+        {
+            cam.store_module_seat(
+                f32::from(g.yaw),
                 [f32::from(g.focus_xz[0]), f32::from(g.focus_xz[1])],
             );
         }

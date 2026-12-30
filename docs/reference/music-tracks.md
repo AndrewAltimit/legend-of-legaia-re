@@ -70,38 +70,40 @@ the scene MANs' scripts start gives the expected label in each scene. `town01` s
 `M100` Sol / `M112` disco, `geremi` starts `2047` = `M102` "Jeremi", the Bio-Castle interiors
 start `2013` = `M13`.
 
-The curated table's own row-to-entry map, however, is not a single linear PROT run, and from row
-`68` it disagrees with the resolver and the debug sound test above: they put row `68 + j` at
-`1056 + j`, the map at `1058 + j`. Which entries rows `68..=80` hold is open; the curated map puts
-the sound-test index onto two contiguous extraction ranges with a 2-entry gap between them:
+The debug music test itself loads by the same arithmetic. PROT 0974 passes `row + 0x3DE` to the
+loader `FUN_8001FC00` (`0x801CEB28`, `0x801CEC5C`), which is raw `990 + row`, for all 81 rows with
+no step anywhere. Row, id and entry therefore name one track throughout: `#i` = `2000 + i` =
+extraction `988 + i` (*disassembly*). Three groups of rows do not hold a bank and a score:
 
-- indices `0..=67`  -> extraction PROT `988 + index` (`988..=1055`);
-- a 2-entry gap - extraction `1056` (a VAB-only sound bank, no score: what
-  the resolver loads for the ending theme `2068`, whose score the field init
-  stages from another entry) and `1057` (a VAB and a score; the resolver's
-  `2069`);
-- indices `68..=80` -> extraction PROT `990 + index` (`1058..=1070`).
+- **#68, the ending.** Its kind word (the first word of its `0x84`-byte record) is `3`, the only
+  such row, and the test then loads two entries: raw `row + 0x3E4` (extraction `1062`,
+  `0x801CEBA0`), a score with no bank, and the row's own `1056`, a bank with no score. The field
+  initialiser loads the same pair for id `2068`
+  ([ending theme](../subsystems/audio/bgm-music-01.md#ending-theme)).
+- **#74, `ダミー`** ("Dummy"). Its entry is that score, `1062`.
+- **#78..=#80** (`MPIANO`, `LEVELUP`, `M26A`). Placeholder fills, extraction `1066..=1068`, as is
+  the entry after the last row, `1069`.
 
-The low range starts at extraction **988**, not 990: the first two tracks (`M01`/`M02`) are in the
+The run starts at extraction **988**, not 990: the first two tracks (`M01`/`M02`) are in the
 entries whose `prot-extract` filename label reads `monster_test`, because the `music_01` CDNAME
 `#define` number is a *raw* TOC index and the named content is two entries earlier (the +2 filename
 skew, see [`../formats/cdname.md`](../formats/cdname.md)). The evidence is the SEQ data found on the
 disc at each entry (`engine-system/tests/music_bank_residency_disc.rs`):
 
-- **Pochi alignment**: the four placeholder-filled slots (extraction `1066..=1069`) match the four
-  dev-leftover rows (#76..=79 - the `M130` flute piano, `M117`, `MPIANO` and the `獣衣` `LEVELUP`
-  row), which still have their sound-test slots on the retail NA disc.
+- **Placeholders**: the fills fall on the dev rows #78..=#80, and every other row except the
+  ending's split pair has a score.
+- **Dance songs**: the dance minigame loads extraction `1048`, `1054` and `1065`, which are the
+  three disco rows #60 `M116`, #66 `M120` and #77 `M117`.
 - **Battle-bank copies**: the ten `sound_data2` boot/battle-bank SEQ copies (extraction `877..886`)
-  resolve, under this map, to the ten battle/boss themes (#26 Battle 1, #27 Battle 2, #28 Boss 1,
-  #30 Songi, #31 Cort 1, #32 Boss 2, #51 Koru 2, #61 Juggernaut final, #67 Vahn-Saryu, #73 Wild
-  Arms) . The bank contains only battle music if the low range starts at 988 and not otherwise. (The
-  title #65 is at extraction `1053`; it is **not** in the battle bank.)
+  resolve to the battle and boss themes #26 Battle 1, #27 Battle 2, #28 Boss 1, #30 Songi, #31
+  Cort 1, #32 Boss 2, #51 Koru 2, #61 Juggernaut final, #67 Vahn-Saryu, and to #75 `M47B` "Super
+  spectacle B". (The title #65 is at extraction `1053`; it is **not** in the battle bank.)
 
 Scenes carry **no local SEQ data** - every SEQ stream on the disc is in this bank + the
 `sound_data2` banks (+ the `monster_test` dev bank and `teien`'s scene-local copy of `M01`) - so the
 scene-local id space (`< 2000`) is rarely used. The engine's resolver is
 `legaia_engine_system::music_labels` (`prot_entry_for_bgm_id` / `label_for_bgm_id` /
-`label_for_prot_entry`), which holds the piecewise map; the play-window HUD names the playing track
+`label_for_prot_entry`); the play-window HUD names the playing track
 and the asset-viewer `seq` command names a bank slot's file.
 
 Playthrough captures confirm the same correspondence **at runtime** wherever

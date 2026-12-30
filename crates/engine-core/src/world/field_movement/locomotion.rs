@@ -1195,6 +1195,9 @@ impl World {
     ) {
         self.locomotion.player_clip = pick.clip as i16;
         self.locomotion.player_party_bank = pick.party_flag;
+        if let Some(anim) = &mut self.locomotion.player_anim {
+            anim.set_stopped(pick.clip as i16 <= 0);
+        }
         if !pick.binds {
             return;
         }
@@ -1203,6 +1206,11 @@ impl World {
             Some((legaia_engine_field::field_player_clip::ClipBank::Scene, record)) => Some(record),
             _ => None,
         };
+        if scene.is_none() {
+            // A bank clip named behind a scene one in the same pass is the
+            // clip that stands.
+            self.locomotion.player_move_cues.clear();
+        }
         if let Some(anim) = &mut self.locomotion.player_anim {
             anim.select_retail_slot(slot);
             anim.select_scene_record(scene);
@@ -1363,8 +1371,7 @@ impl World {
     /// party-bank bit up - the id then strides into the leader's locomotion
     /// bank (`FUN_800204F8`'s party arm), which the settle tail's slot pick
     /// plays; queueing scene record `id - 1` there played a clip of another
-    /// skeleton over the hero, and the body came apart. Clips `1` / `2` (the
-    /// walk / idle moves) never queue.
+    /// skeleton over the hero, and the body came apart.
     ///
     /// REF: FUN_800204F8 (`0x80020524..0x800205A8`, the bank select)
     pub(crate) fn player_move_cue(
@@ -1375,7 +1382,17 @@ impl World {
         else {
             return None;
         };
-        u8::try_from(pick.clip).ok().filter(|&id| id > 2)
+        u8::try_from(pick.clip).ok().filter(|&id| id > 0)
+    }
+
+    /// Queue [`Self::player_move_cue`]'s one-shot, with the control word and
+    /// the clip rate the op's consumer call steps it under.
+    pub(crate) fn queue_player_move_cue(&mut self, id: u8) {
+        self.locomotion.player_move_cues.push(id);
+        self.locomotion.player_poke_word = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .map(|a| (a.move_state.local_flags, self.locomotion.player_clip_rate));
     }
 
     /// A script aiming a clip at the **player**: op `0x22` `EXEC_MOVE`

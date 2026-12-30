@@ -67,7 +67,7 @@ REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "film-strict-baseline.json"
 PAGE_BASELINE = REPO / "scripts" / "ci" / "film-page-baseline.json"
 DRIVER = REPO / "scripts" / "ci" / "cast-sequence.py"
-GATE_SETS = ("seru", "enemy", "arts", "strike", "item", "reaction")
+GATE_SETS = ("seru", "enemy", "arts", "strike", "item", "reaction", "situations")
 # The sets `PAGE_BASELINE`'s films come from.
 PAGE_SETS = (*GATE_SETS, "battle-end")
 # Of the strike set the gate films one fight a battle stage, and every fight a shared rule was read

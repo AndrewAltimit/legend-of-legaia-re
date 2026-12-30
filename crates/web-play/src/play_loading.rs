@@ -23,6 +23,10 @@ use wasm_bindgen::prelude::*;
 use crate::play_menu::quad_json;
 use crate::runtime::LegaiaRuntime;
 
+/// How long one call of [`LegaiaRuntime::play_load_prepare_map`] works, in
+/// milliseconds: most of a frame.
+const PREPARE_SLICE_MS: f64 = 12.0;
+
 #[wasm_bindgen]
 impl LegaiaRuntime {
     /// Whether this session may show the loading window: not under the
@@ -143,6 +147,18 @@ impl LegaiaRuntime {
         self.load_split_entry = true;
     }
 
+    /// Run a slice of pack map `map_id`'s preparation, ahead of the entry
+    /// that will use it: `true` while more is left, so the page paints the
+    /// window between two. The native window's preload worker does this work.
+    pub fn play_load_prepare_map(&mut self, map_id: &str) -> bool {
+        let Some(h) = self.scene_host.host_mut() else {
+            return false;
+        };
+        crate::runtime::run_slice(PREPARE_SLICE_MS, || {
+            h.step_expansion_map_preparation(map_id)
+        })
+    }
+
     /// The second half of a split entry. Throws when the scene cannot be
     /// drawn, as the entry itself does.
     pub fn play_load_build_render_state(&mut self) -> Result<(), JsValue> {
@@ -197,5 +213,109 @@ impl LegaiaRuntime {
     /// The load is `done` of `total` through, for the window's bar.
     pub fn play_load_progress(&mut self, done: u32, total: u32) {
         self.load_window.set_progress(done as usize, total as usize);
+    }
+}
+
+/// The sound held queued across the frame that loads the scene behind a door.
+///
+/// The page reads, decodes and uploads that scene on the thread that mixes
+/// its sound, so nothing tops the queue up until it is done. The engine says
+/// a door is coming: the departing scene stands behind its fade
+/// (`World::scene_transition_hold`) for the vsyncs before the load. The queue
+/// is filled then to the length of the last such load, and plays back down
+/// behind it, with nothing skipped.
+#[derive(Default)]
+pub(crate) struct DoorBrace {
+    /// The queue is held.
+    held: bool,
+    /// When the frame that loaded the scene began.
+    loading: Option<f64>,
+    /// How long the last load kept the thread, in milliseconds.
+    last_ms: Option<u32>,
+}
+
+impl DoorBrace {
+    /// The hold ahead of a session's first door, before one has been timed.
+    /// These are the loading window's own figures (`HOLD_MS` and its bounds
+    /// in `site/js/play-loading.js`).
+    const FIRST_MS: u32 = 500;
+    /// The least and the most a hold asks for. A cue struck between the hold
+    /// and the load sounds later by it, behind the fade.
+    const RANGE_MS: std::ops::RangeInclusive<u32> = 150..=1500;
+
+    /// The hold for the next load: twice what the last took.
+    fn hold_ms(&self) -> u32 {
+        self.last_ms
+            .map_or(Self::FIRST_MS, |ms| ms * 2)
+            .clamp(*Self::RANGE_MS.start(), *Self::RANGE_MS.end())
+    }
+
+    /// A display frame begins at `now`. The gap since the loading frame began
+    /// is what the load took, the page's own upload with it.
+    fn frame_begins(&mut self, now: f64) {
+        if let Some(from) = self.loading.take() {
+            self.last_ms = Some((now - from).clamp(0.0, 10_000.0) as u32);
+        }
+    }
+
+    /// The frame begun at `began` has run, leaving a door `pending` or not.
+    /// What the output is to be told, if anything: milliseconds to hold, `0`
+    /// to play back down.
+    fn frame_ran(&mut self, began: f64, pending: bool) -> Option<u32> {
+        match (self.held, pending) {
+            (false, true) => {
+                self.held = true;
+                Some(self.hold_ms())
+            }
+            (true, false) => {
+                self.held = false;
+                self.loading = Some(began);
+                Some(0)
+            }
+            _ => None,
+        }
+    }
+}
+
+impl LegaiaRuntime {
+    /// [`DoorBrace::frame_begins`], ahead of a display frame's ticks.
+    pub(crate) fn door_brace_before(&mut self, now: f64) {
+        self.door_brace.frame_begins(now);
+    }
+
+    /// [`DoorBrace::frame_ran`], behind a display frame's ticks: hold the
+    /// output's queue while a door is on its way, and let it play down once
+    /// the scene behind it is in.
+    pub(crate) fn door_brace_after(&mut self, began: f64) {
+        let pending = self
+            .scene_host
+            .host()
+            .is_some_and(|h| h.world.scene_transition_hold.is_some());
+        if let Some(ms) = self.door_brace.frame_ran(began, pending) {
+            self.play_load_hold_audio(ms);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DoorBrace;
+
+    /// A door holds the queue once, for the first figure and then for twice
+    /// the load before it, and lets go on the loading frame.
+    #[test]
+    fn a_door_holds_the_queue_for_the_length_of_the_last_load() {
+        let mut b = DoorBrace::default();
+        b.frame_begins(0.0);
+        assert_eq!(b.frame_ran(0.0, false), None);
+        assert_eq!(b.frame_ran(16.0, true), Some(500));
+        assert_eq!(b.frame_ran(33.0, true), None);
+        assert_eq!(b.frame_ran(50.0, false), Some(0));
+        b.frame_begins(450.0);
+        assert_eq!(b.frame_ran(450.0, false), None);
+        assert_eq!(b.frame_ran(700.0, true), Some(800));
+        assert_eq!(b.frame_ran(716.0, false), Some(0));
+        b.frame_begins(720.0);
+        assert_eq!(b.frame_ran(720.0, true), Some(150));
     }
 }

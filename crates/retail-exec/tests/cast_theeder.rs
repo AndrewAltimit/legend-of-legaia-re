@@ -661,6 +661,10 @@ mod walk {
         if let Some(z) = run.tr_z_store {
             tr[2] = z;
         }
+        if let Some(g) = run.seat_store {
+            ang[1] = i32::from(g.yaw);
+            focus = [-i32::from(g.focus_xz[0]), 0, -i32::from(g.focus_xz[1])];
+        }
         if run.capture_drift_after_shot {
             drift(&mut ang, &mut tr);
         }

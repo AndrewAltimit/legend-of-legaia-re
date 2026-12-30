@@ -253,6 +253,8 @@ Each party slot shows one status marker at a time, chosen by a fixed priority la
 
 The status word is battle actor `+0x16E` verbatim: `FUN_80047430` copies it with a paired `lhu` / `sh` on both its arms (`0x80047680`, `0x80048040`). The copy is the node tick's, ahead of the draw tick in which an enemy special's proc lands (`FUN_801E09F8`), so the element shows a fresh ailment one pass after the actor holds it. The port keeps the copy in `BattleState::record_status` and gives it to the element (`World::record_status_word`).
 
+The `Faint` arm tests the record's HP `+0x6CE`, which the same tick copies from `+0x14C` (`0x80047FB4..0x80047FBC`). A member felled during the draw therefore wears `Faint` one pass later, together with the drawn `0` (`World::record_alive`). Grade `disassembly` + `capture`.
+
 The port fills each HUD row's word from `World::raw_status_word` (the raw half a cast or a hit's status arm writes, OR the tracker, `BattleHud::sync_status_word`), for the gauge colours below. The tracker alone would miss a Curse a cast wrote, an enemy special's Venom or a rotted limb. The retail differential `battle_gauge` compares the colours with `FUN_80046A20`.
 
 | Condition | Draw |

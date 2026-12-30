@@ -49,7 +49,7 @@ Sections of this page:
 [The field sound ratchet](#the-field-sound-ratchet),
 [Picture films](#picture-films),
 [The rand ratchet](#the-rand-ratchet),
-[NPC talks](#npc-talks),
+[NPC talks](#npc-talks), [people over time](#people-over-time),
 [The frame-cost gates](#the-frame-cost-gates),
 [Findings](#findings).
 
@@ -317,7 +317,10 @@ retail's, and the first spawn after a record faded out would find a full pool wh
 room.
 
 `LEGAIA_RC_WALK_FOG=1` writes `engine.fog.csv`: the live count and every record's
-`slot:age:rate:x:z:y`, for each tick.
+`slot:age:rate:x:z:y`, for each tick. A film with frames (`LEGAIA_DIAG_FILM_WINDOW_FOG=1`, and
+`LEGAIA_FILM_FOG=1` for the recorder) writes `fog.csv` on both sides with one row per pass:
+`pass,live,cap,box,view,offset,curve,records`. Compare the view first: if it differs, the records
+are drawn from another camera.
 
 ### Morph envelopes
 
@@ -334,11 +337,14 @@ The film copies each live ambient part's program from the state (`retail_part_vm
 waits count game passes from its spawn, so the pass of its next `rand()` op depends on the time
 since the scene entry. Without the copy, `koin1`'s parts have other PCs and waits than in the state
 (`0x5EE` at PC `20`, wait `96`, against retail's `38`, `24`).
+A sprite sheet (`+0x56 == 4` with `+0x9E & 0x4000`) also takes the rest of its words (`World::seat_ambient_sheet_words`):
+its program adds one cell to its texture and palette words a turn, so the state's program over the port's own cell runs
+past the end of the strip.
 
 Each part's position `+0x14..+0x18` is copied as well, because the frame-cost model uses it to
 calculate the cost of a sprite part. In `doman_arrival_from_korb2`, thirty-nine sparks are all
 behind the camera in retail. With the engine's own positions they would be counted as drawn, `43`
-hblanks too much. Banks and render state are not copied. `LEGAIA_RC_PART_DIAG=1` prints both sides'
+hblanks too much. The banks and the render state of any other part are not copied. `LEGAIA_RC_PART_DIAG=1` prints both sides'
 parts.
 
 If the state has more live parts of a record than the engine created, the missing ones are added as
@@ -422,12 +428,18 @@ Other pairing rules:
   with the engine's attach would hide a frame.
 - During one cue, a cue-slot record can be cleared for a vsync and set again. A bit that was set
   within the last three rows therefore counts as the same key-on.
+- An emitter's first vsync often reads as one sounding row, one silent row and then the loop,
+  because the record is cleared once behind the key-on. The start is dated on the first of these
+  rows, the key-on itself, and not on the row where the loop settles.
 - If the engine has no ring push for a retail cue, the cue is paired with the scheduler's key-on for
   that id.
 - Retail's `cuekey` does not show a cue whose voices are still sounding from the last one. Their
   records are never cleared, so there is no edge, and the engine's key-ons are counted as extra. In
   `uru_p2_31`, voices `22` and `23` are still sounding from `1514` when cue `0x205` comes on vsync
   `1678`; an exec watch on `FUN_80065034` and `FUN_8006B854` shows retail keying both.
+  `noaru_p2_31`'s `25` extra keys are the same case: cue `0x207` sounds fifteen times between vsyncs
+  `6756` and `7290` on voices `22` and `23`, and a census of `FUN_80065034` over that span
+  (`autorun_keyon_census.lua`) counts retail's `30` calls on the vsyncs the engine keys them.
 - The cue column is read for sixteen vsyncs after the end of the field, because the battle-start cue
   comes there.
 
@@ -436,6 +448,16 @@ Two periods are left out of the pairing:
 - **The load of the field init** (all in game mode `2`). The script's first run stores the word and
   the side-band request, and the poller's pairs become different and equal again, all during one
   black screen. Only the close, the attach and the first key are paired there, on both sides.
+  A cue id pushed into retail's ring during the load is left out when its slot is empty on the first
+  field vsync. The init runs the scene's move scripts, and their op `0x1D` (`0x80023688`) pushes
+  `map03_concnow`'s `0x205` (vsync `211`) and `jouind_p2_4`'s `0x20C` (`2754`). Nothing reads the
+  ring during the init, and the first field frame ages the ring (`FUN_8001698C`) before it plays
+  from it, so neither cue sounds. The port drops the same cues in `World::settle_load_cues`.
+
+  The engine's load can end a few vsyncs after retail's, so an engine edge up to twelve vsyncs past
+  retail's last load vsync is not reported as extra. It still pairs with a retail edge of the same
+  kind and value, because a scene can make a request on its first field vsync, as `uru` and `jouind`
+  do.
 - **The fight**, for a film that continues into one. The film is scored up to the vsync on which
   retail leaves the field's modes (`2`, `3`, the menu overlay's `0x17`), because the battle's own
   cues use another queue.
@@ -1080,6 +1102,12 @@ and opens the map window. A film that starts from a state saved in the frame's p
   vsyncs.
 - `rand` writes retail's random seed before each tick.
 
+A run without `step` still takes one thing from the recording: how long a movie plays
+(`LEGAIA_SEAT_WALK_MOVIE`). The engine's own script starts the movie, and the load behind it is the
+engine's. The film runs no decoder, so without this the movie never ends, and the engine stays in the
+scene before it. `LEGAIA_DIAG_WALK_PARTS=1` writes `engine.parts.csv`: the program counter, wait and
+loop counters of every move-VM part on every tick, to compare with the part's node in a retail state.
+
 A mismatch that goes away is a frame-cost or a random-stream error. One that stays is in the script
 order, the camera or the actors. `--check` refuses a seated run.
 
@@ -1206,7 +1234,9 @@ scripts/ci/motion-films.py --selftest
 is refused with `--check`. [`ending.txt`](../../scripts/ci/film-sets/ending.txt) lists the
 epilogue and the credits' vignettes for it.
 [`entrances.txt`](../../scripts/ci/film-sets/entrances.txt) lists the doors, the two warps and the rides
-that `motion.txt` leaves out. [`title.txt`](../../scripts/ci/film-sets/title.txt) lists the title screen
+that `motion.txt` leaves out. [`field-situations.txt`](../../scripts/ci/film-sets/field-situations.txt) lists
+lifts, levers, hops, warps, random fights and places on foot ([its list](capture-coverage.md#field-situations)); its
+recordings are in `captures/film-retail/field-situations/`, which `--retail` names. [`title.txt`](../../scripts/ci/film-sets/title.txt) lists the title screen
 left alone ([below](#title-films)). A film that names a `card=` is recorded against a copy of that library
 card, so a film may write a save.
 
@@ -1299,6 +1329,10 @@ opens.
 After a poke, the camera and the ambient effects are still those of the old place until the scene
 moves them, so the field pixels differ while the windows can be compared. For such a film, look at
 the frames around a menu window and not only at the film's mean score.
+
+A film that passes through a scene load opens the new scene on the vsync when retail's mode word
+names the field, not on the vsync of its first drawn pass. The film's first pass there therefore
+has the footing, the fog count and the frame step that the load leaves behind.
 
 ### Pairing and score
 
@@ -1501,10 +1535,16 @@ did not take retail's path pose by pose: every seat, heading and animation, in o
 vsyncs. With those two inputs the same, a difference can only come from the port's walk speed, turn
 rate, route or pauses. If the frames around the press differ, a few placements are a step apart.
 
-The score of a talk ends eight vsyncs before its recording does, and a record that acts on that
-vsync can read as a difference. `town0b` 91 is the Genesis Tree's awakening (`P1[55]`): its record
-turns the player to heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in
-retail, with the score closing at `512`.
+The score of a talk ends eight vsyncs before its recording does. A value that only one side takes just
+before that point is read again at the end of the recording, and it counts as equal if both sides have
+it by then. `town0b` 91 is the Genesis Tree's awakening (`P1[55]`): its record turns the player to
+heading `0` at `CC F8 51` (`0x176`), on vsync `512` in the engine and `513` in retail, with the score
+closing at `512`.
+
+`son@chitei2_field_card_boot^001a` 20 searches the bag for item `0x9B` (`4C DC`). The search covers
+only the bag window of the current party (`0x8007B5EA`, `FUN_8004313C`). The recorder had replaced the
+party and kept the window of the state it started from, so retail did not find the item in slot `156`
+and the engine does. The recorder now writes the window of the party it installs.
 
 `ropeway_field_route_walk` 66 is the Cursed Book on a second reading (`P1[44]`). Retail's record
 stops at `B7 0F 87 02` (`0x20D`): the op starts a walk of object `15`, that state has no actor `15`,
@@ -1581,6 +1621,39 @@ vsyncs `171` and `201`, at a step of `2` and a cost of about `495`. On the step 
 then runs one frame more than retail. The [pacer columns](#pacer-columns) give the length of each
 frame. `captures/film-retail/npc-blocks-ring/` holds the films that need them, and
 `npc-blocks.py` uses these in place of the older ones.
+
+## People over time
+
+[`npc-idle.py`](../../scripts/ci/npc-idle.py) leaves a town alone for 45 seconds (2700 vsyncs) and
+compares the position, heading and animation of every placement on every vsync. The other placement
+checks compare one instant or the few seconds of a talk.
+
+```bash
+scripts/ci/npc-idle.py --record                     # retail side, only the films the cache lacks
+scripts/ci/npc-idle.py                              # engine side, then the table
+scripts/ci/npc-idle.py --only izumi_hunters_field   # one film
+scripts/ci/npc-idle.py --own-words                  # on the engine's own random words and frame steps
+scripts/ci/npc-idle.py --check                      # against the baseline
+```
+
+`scripts/ci/film-sets/npc-idle.txt` lists the films: the busiest field states by the number of
+placements that a motion stream moves, and one state of every other scene that has any. The retail
+side is `autorun_field_walk_film.lua` without a button press, kept in
+`captures/film-retail/npc-idle/`. The engine's film takes retail's random word and frame step on
+every vsync, so a wanderer makes the same choices on both sides.
+
+A vsync counts as different when retail does not have the engine's pose within four vsyncs of it,
+one game frame at the slowest step. A placement parked off the map at any time is left out, and so
+are placed objects, which the engine's film does not list. `--check` fails when a placement has more
+different vsyncs than its baseline row or is no longer compared.
+
+The visible-tile window (`0x1F8003E8`) has to be right for this check. The particle emitter of `jiji`
+picks its tiles from it, and each tile it accepts costs more `rand()` draws ahead of the wanderers'
+own. Drawing the map narrows the window and the next frame restores it, so `jiji_room_9_4` was saved
+on `(-8, -3, 9, 12)` while retail's emitter reads `(-9, -5, 9, 12)`: its tile `(16, 5)` on vsync `28`
+follows from the recorded random words with the full window only. On the narrowed window, placements
+`15` and `16` leave retail's path at that vsync. The engine's film therefore keeps the window of the
+scene's entry when the saved one lies between it and the narrowed one. Grade `capture`.
 
 ## The frame-cost gates
 

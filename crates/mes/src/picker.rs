@@ -206,11 +206,39 @@ fn decode_label(buf: &[u8], lead: usize) -> Option<(usize, Vec<u8>)> {
     }
 }
 
+/// Decode an option row the way retail walks the list: the row starts at
+/// `lead` with no test of its first byte, its text runs from `lead + 1` to the
+/// first byte below `0x1F`, and the next row starts one past the length
+/// `FUN_8003CA38` counts from `lead` (`0x801D9B60..0x801D9BA8`). Returns
+/// `(next_row, glyph_bytes)`.
+fn walk_label(buf: &[u8], lead: usize) -> (usize, Vec<u8>) {
+    let run = |mut at: usize, glyphs: &mut Vec<u8>| {
+        while let Some(&b) = buf.get(at).filter(|&&b| b >= 0x1F) {
+            if b & 0xF0 == 0xC0 {
+                at += 1;
+            } else {
+                glyphs.push(b);
+            }
+            at += 1;
+        }
+        at.min(buf.len())
+    };
+    let mut label = Vec::new();
+    run(lead + 1, &mut label);
+    (run(lead, &mut Vec::new()) + 1, label)
+}
+
 /// Attempt to decode a picker whose open byte sits at `open` in `buf`. Returns
 /// `None` if the bytes there don't form a structurally-valid picker (wrong open
 /// byte, missing continuation, or fewer than N decodable label segments) - this
 /// is the genuineness filter that rejects coincidental `0x27`/`0x28`/`0x29`
 /// glyph/data bytes.
+///
+/// A menu may declare more options than it has labels: the flag switches of
+/// `bubu2`, `jiji`, `koin1`, `koin3` and the `ropeway` scenes open a `0x29`
+/// with one label and then the record's stop `0x21`. Retail opens the menu
+/// whatever the rows hold, so the rows past the first label are taken as it
+/// walks them ([`walk_label`]).
 pub fn parse_picker_at(buf: &[u8], open: usize) -> Option<Picker> {
     let open_byte = *buf.get(open)?;
     let n = option_count(open_byte)?;
@@ -244,12 +272,18 @@ pub fn parse_picker_at(buf: &[u8], open: usize) -> Option<Picker> {
 
     let mut options = Vec::with_capacity(n);
     let mut cur = ls;
+    let mut short = false;
     for i in 0..n {
         let entry = open + 1 + i * 2;
         let lo = *buf.get(entry)?;
         let hi = *buf.get(entry + 1)?;
         let rel_jump = i16::from_le_bytes([lo, hi]);
-        let (end, label) = decode_label(buf, cur)?;
+        short |= i > 0 && buf.get(cur) == Some(&0x21);
+        let (end, label) = if short {
+            walk_label(buf, cur)
+        } else {
+            decode_label(buf, cur)?
+        };
         options.push(PickerOption {
             rel_jump,
             label,
@@ -351,6 +385,28 @@ mod tests {
         // option 1 entry at open+3 = 7; target = (4 + 1 + 2) + 0x20 = 7 + 32 = 39
         assert_eq!(p.jump_target(1), Some(7 + 0x20));
         assert_eq!(p.jump_target(2), None);
+    }
+
+    /// A flag switch: four jump entries, one label, then the record's stop
+    /// and the branches the entries land on.
+    #[test]
+    fn a_menu_with_fewer_labels_than_options_opens() {
+        let mut b = vec![0x1F, b'H', b'i', 0x00];
+        let open = b.len();
+        b.push(0x29);
+        for rel in [14i16, 12, 10, 8] {
+            b.extend_from_slice(&rel.to_le_bytes());
+        }
+        b.extend_from_slice(&[0x1F, b'E', b'n', b'd', 0x00, 0x21]);
+        b.extend_from_slice(&[0x53, 0xD3, 0x26, 0x07, 0x00, 0x63, 0xD3, 0x21, 0x21]);
+        let p = scan_pickers(&b);
+        assert_eq!(p.len(), 1);
+        assert_eq!((p[0].open, p[0].n, p[0].options.len()), (open, 4, 4));
+        assert_eq!(p[0].options[0].label, b"End");
+        assert_eq!(p[0].jump_target(0), Some(open + 1 + 14));
+        // The second row's text starts one past the stop, as retail draws it.
+        assert_eq!(p[0].options[1].lead, open + 14);
+        assert_eq!(p[0].options[1].label[0], 0x53);
     }
 
     #[test]

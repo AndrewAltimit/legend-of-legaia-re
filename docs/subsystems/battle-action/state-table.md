@@ -65,8 +65,8 @@ One line per handled state; the full per-state behaviour is under [State detail]
 | `0x64` | Run - begin | Runs the escape roll; a success floors party HP at 1 | `0x65` |
 | `0x65` | Run - wait | Camera orbit (failed) or back-off (escaped) while the timer runs | `0x50` (failed), `0x66` (escaped) |
 | `0x66` | Run - escape teardown | Fade to black, raises the battle-end signal | `0x67` (no body: terminal hold) |
-| `0x68` | Monster run - start | Captured-monster takedown `FUN_801E7824`, re-orders the round | `0x69` |
-| `0x69` | Monster run - wait | Timer, then marks the actor captured | `0x6A` |
+| `0x68` | Monster run - start | Removal of the monster `FUN_801E7824`, re-orders the round | `0x69` |
+| `0x69` | Monster run - wait | Timer, then marks the actor as gone | `0x6A` |
 | `0x6A` | Monster run - sustain | Timer, closes the run UI, hides the actor | `0x6B` |
 | `0x6B` | Monster run - end | Timer | `0x5A` |
 | `0x6E` | Capture module - load | Waits for the drive, pages the cast module in | `0x6F` |

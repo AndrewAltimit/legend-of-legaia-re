@@ -160,6 +160,8 @@ fn the_summon_return_guard_prints_only_for_a_level_three_spell() {
     assert_eq!(ctx.action_state, ActionState::SummonVerifyAlive.as_byte());
     assert!(host.ui.contains(&(0x66, 0)), "{:?}", host.ui);
     assert_eq!(ctx.message_id, 0x66);
+    // One byte on retail: the Done band's teardown closes the line by it.
+    assert_eq!(ctx.action_ui_element, 0x66);
 
     // Level 2: silent.
     let mut host = Host::new();

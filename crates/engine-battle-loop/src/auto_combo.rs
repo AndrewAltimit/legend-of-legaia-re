@@ -35,6 +35,10 @@ pub struct AutoComboState {
     /// The queue the round-start pool arm built per seat, played by the
     /// seat's dispatch.
     pub queues: [Option<Vec<u8>>; 3],
+    /// The Auto seat whose turn is armed and whose seed pass `0x0C` has not
+    /// run. Its stream `+0x1DF..` holds the raw string until the queue builder
+    /// walks it there (`jal 0x801EED1C` at `0x801E2C7C`).
+    pub seed_build: Option<u8>,
 }
 
 impl BattleState {

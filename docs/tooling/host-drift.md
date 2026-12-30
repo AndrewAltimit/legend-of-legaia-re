@@ -116,7 +116,10 @@ Four checks run both hosts and compare the result.
 | [Films of the page](cast-sequence-oracle/page-film.md) | A recorded cast's pictures, pixel by pixel at 320x240 | The window's game, lent to the page for each frame |
 
 The host pair needs a disc, a built page and a display, so it is not a CI gate.
-Its results are on [what the host pair run has found](host-drift/host-pair-findings.md),
+[Page sound](host-drift/page-sound.md) records the page's audio output while the page runs by
+itself, which the host pair run does not cover.
+
+The host pair run's results are on [what the host pair run has found](host-drift/host-pair-findings.md),
 and [pairing frames](host-drift/pairing-frames.md) covers screenshots.
 
 <a id="two-javascript-side-gates"></a>
@@ -142,6 +145,7 @@ The pages under `docs/tooling/host-drift/`:
 | [JavaScript gates, export reach and waivers](host-drift/js-gates.md) | The two JavaScript-side gates, page export reach and what a waiver may say. |
 | [The frame-body trace](host-drift/frame-body-trace.md) | The world-state trace both hosts write, launch switches against page settings and the presets. |
 | [The field image and the host pair run](host-drift/host-pair.md) | The field image check and the host pair run on the built page. |
+| [Page sound](host-drift/page-sound.md) | Recordings of the live page's audio output, against the blocks it was handed and the native mix. |
 | [What the host pair run has found](host-drift/host-pair-findings.md) | The differences the host pair run has found and the cross-mesh blend merge. |
 | [Pairing frames](host-drift/pairing-frames.md) | What a screenshot adds, native children that die or hang, and frames paired against retail. |
 

@@ -92,7 +92,7 @@ pub(super) fn seat_shadow(
 /// did.
 ///
 /// REF: FUN_80067E9C, FUN_80065FE8
-fn owned_voices(ram: &[u8]) -> u32 {
+pub(super) fn owned_voices(ram: &[u8]) -> u32 {
     const RECORDS: usize = 0x1C_DB50;
     const FIELD_SEQUENCE: u16 = 1;
     (0..24)
@@ -138,6 +138,10 @@ pub fn score_blank_cycles_after(host: &SceneHost, ram: &[u8], ahead: usize) -> O
                 programs: s.vsync_programs(),
                 controls: s.vsync_controls(),
                 extra_layers: s.vsync_extra_layers(),
+                reattached: 0,
+                scanned: s.vsync_walks().scanned,
+                remixed: s.vsync_walks().remixed,
+                released: s.vsync_walks().released,
             },
         )
     };
@@ -179,4 +183,15 @@ pub fn score_blank_cycles_after_state(
     }
     let st = psx_mednafen::SaveState::from_path(sstate).ok()?;
     score_blank_cycles_after(host, st.main_ram().ok()?, ahead)
+}
+
+/// The voices the score owns in a state file's main RAM ([`owned_voices`]),
+/// PCSX-Redux's or Mednafen's: what a level change marks until the replay's
+/// own score has keyed as many.
+pub fn score_voices_of_state(sstate: &std::path::Path) -> Option<u32> {
+    if let Ok(st) = psx_pcsx_redux::SaveState::from_path(sstate) {
+        return Some(owned_voices(st.main_ram()));
+    }
+    let st = psx_mednafen::SaveState::from_path(sstate).ok()?;
+    Some(owned_voices(st.main_ram().ok()?))
 }

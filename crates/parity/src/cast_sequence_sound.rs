@@ -137,7 +137,15 @@ fn read_cues(path: &Path, retail: bool) -> Result<Vec<Cue>> {
 /// Read both sides' `sfx.csv` and match them. `None` when either side has
 /// no `sfx.csv` (a recording made before the channel, or an engine run
 /// without an audio director).
-pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Option<SoundReport>> {
+///
+/// `actions` is how many turns of the round `retail` holds
+/// ([`Side::first_actions`]).
+pub fn compare_dirs(
+    retail: &Side,
+    engine: &Side,
+    tolerance: u64,
+    actions: usize,
+) -> Result<Option<SoundReport>> {
     let (rp, ep) = (retail.dir.join("sfx.csv"), engine.dir.join("sfx.csv"));
     if !rp.exists() || !ep.exists() {
         return Ok(None);
@@ -152,6 +160,7 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
         &read_cues(&ep, false)?,
         tolerance,
         physical,
+        actions,
     );
     let (rv, ev) = (retail.dir.join("sfxcall.csv"), engine.dir.join("xa.csv"));
     if rv.exists() && ev.exists() {
@@ -176,6 +185,7 @@ pub fn compare_dirs(retail: &Side, engine: &Side, tolerance: u64) -> Result<Opti
             &read_voice_clips(&ev)?,
             tolerance,
             physical,
+            actions,
         )));
     }
     Ok(Some(report))
@@ -269,6 +279,7 @@ pub fn compare(
     ecues: &[Cue],
     tolerance: u64,
     physical: bool,
+    actions: usize,
 ) -> SoundReport {
     // Retail logs from the inject; the window is the engine's, from cast
     // begin (the first retail frame row) to the end of the recording. A physical
@@ -281,10 +292,11 @@ pub fn compare(
         .find(|r| physical || r.shot.is_some())
         .map_or(0, |r| r.t);
     // The engine's physical recording stops past its first done band. Retail's
-    // runs on into the next seats' actions, whose states read the same.
+    // runs on into the next seats' actions, whose states read the same; a film
+    // of several actions has been cut at its last.
     let settled = retail.rows.iter().position(|r| r.st7 == DONE_BAND_LAST);
     let first_action_end = settled
-        .filter(|_| physical)
+        .filter(|_| physical && actions <= 1)
         .and_then(|at| retail.rows[at..].iter().find(|r| r.st7 != DONE_BAND_LAST))
         .map_or(u64::MAX, |r| r.t);
     let retail = Side {
@@ -643,7 +655,7 @@ mod tests {
         // 12 into module phase 3 on both sides.
         let rc = [cue(1000 + 30 + 12, 0x205)];
         let ec = [cue(4 + 13, 0x205)];
-        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false);
+        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false, 1);
         assert_eq!(s.matched.len(), 1);
         assert_eq!(s.matched[0].dt, 1);
         assert_eq!(s.score, 1.0);
@@ -662,7 +674,7 @@ mod tests {
         }
         let rc = [cue(1000 + 10, 0x205)];
         let ec = [cue(19, 0x205)];
-        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false);
+        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false, 1);
         assert_eq!(s.matched.len(), 1, "{s:?}");
         assert_eq!(s.matched[0].dt, 9);
     }
@@ -682,7 +694,7 @@ mod tests {
         let e = side(&[(0x1F, 0, 10), (0x51, 0, 5)], 0, true);
         let rc = [cue(1002, 0x51), cue(1020, 0x60)];
         let ec = [cue(2, 0x51)];
-        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, true);
+        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, true, 1);
         assert_eq!(s.score, 1.0, "{s:?}");
     }
 
@@ -694,7 +706,7 @@ mod tests {
         let e = side(&[(0x1E, 0, 10), (0x50, 0, 5)], 0, true);
         let rc = [cue(1002, 0x51), cue(1020, 0x60)];
         let ec = [cue(2, 0x51)];
-        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false);
+        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false, 1);
         assert_eq!(s.score, 1.0, "{s:?}");
         assert!(s.missing.is_empty());
     }
@@ -708,7 +720,7 @@ mod tests {
         let e = side(&[(0x35, 3, 100)], 0, true);
         let rc = [cue(1000 + 20, 0x16), cue(1000 + 28, 0x16)];
         let ec = [cue(14, 0x16), cue(22, 0x16)];
-        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false);
+        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false, 1);
         assert_eq!(s.matched.iter().map(|p| p.dt).collect::<Vec<_>>(), [-6, -6]);
         assert!(s.timing.is_empty());
     }
@@ -721,7 +733,7 @@ mod tests {
         let e = side(&[(0x28, 0, 200)], 0, true);
         let rc = [cue(10, 0x20), cue(50, 0x21)];
         let ec = [cue(40, 0x20), cue(50, 0x22)];
-        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false);
+        let s = compare(&r, &e, &rc, &ec, DEFAULT_TOLERANCE, false, 1);
         assert!(s.matched.is_empty());
         assert_eq!(s.timing.len(), 1);
         assert_eq!(s.timing[0].dt, 30);
@@ -736,7 +748,7 @@ mod tests {
     #[test]
     fn silence_scores_one() {
         let r = side(&[(0x28, 0, 10)], 0, true);
-        let s = compare(&r, &r, &[], &[], DEFAULT_TOLERANCE, false);
+        let s = compare(&r, &r, &[], &[], DEFAULT_TOLERANCE, false, 1);
         assert_eq!(s.score, 1.0);
     }
 }

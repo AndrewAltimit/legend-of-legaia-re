@@ -100,7 +100,7 @@ pub struct MeshLibrary {
     entries: Vec<(PropMesh, LibMesh)>,
     /// Meshes carried in from other scenes and model assets, texture words
     /// already pointing at [`Self::vram_patches`].
-    pub added: Vec<Vec<u8>>,
+    pub added: Vec<std::sync::Arc<[u8]>>,
     /// The base scene's geometry pack, in index order: the parts a baked
     /// decoration cell starts from.
     pub base_raw: Vec<Vec<u8>>,
@@ -275,7 +275,7 @@ impl MeshLibrary {
     pub fn raw(&self, mesh: &PropMesh) -> Option<&[u8]> {
         match self.lookup(mesh)? {
             LibMesh::Base(n) => self.base_raw.get(usize::from(n)).map(Vec::as_slice),
-            LibMesh::Added(k) => self.added.get(k).map(Vec::as_slice),
+            LibMesh::Added(k) => self.added.get(k).map(|m| &m[..]),
         }
     }
 
@@ -351,6 +351,15 @@ pub fn field_resources(index: &ProtIndex, scene: &Scene) -> Result<SceneResource
     Ok(res)
 }
 
+/// [`field_resources`], kept by the index for the next time where they are the
+/// disc's alone.
+fn disc_resources(index: &ProtIndex, scene: &Scene) -> Result<std::sync::Arc<SceneResources>> {
+    match scene.overrides {
+        Some(_) => Ok(std::sync::Arc::new(field_resources(index, scene)?)),
+        None => index.field_resources(&scene.name, || field_resources(index, scene)),
+    }
+}
+
 /// The VRAM a map's base scene runs with, for allocation: its field build
 /// over the resident texture pool the hosts layer under it (the effect
 /// textures and the field character atlas).
@@ -365,7 +374,7 @@ fn occupancy_vram(index: &ProtIndex, res: &SceneResources) -> Vram {
 fn geometry_pack(scene: &Scene, res: &SceneResources) -> Vec<Vec<u8>> {
     crate::field_env::env_pack_tmd_indices(scene, res)
         .into_iter()
-        .map(|i| res.tmds[i].raw.clone())
+        .map(|i| res.tmds[i].raw.to_vec())
         .collect()
 }
 
@@ -385,7 +394,7 @@ pub fn resolve_mesh_library(
     base: &Scene,
     base_entry: Option<u32>,
 ) -> Result<MeshLibrary> {
-    let res = field_resources(index, base).context("the base scene's resources")?;
+    let res = disc_resources(index, base).context("the base scene's resources")?;
     let base_raw = geometry_pack(base, &res);
     let base_vram = occupancy_vram(index, &res);
     let mut alloc = VramAlloc::from_vram(&base_vram);
@@ -493,7 +502,7 @@ pub fn resolve_mesh_library(
                     &mut lib.vram_patches,
                 )
                 .with_context(|| format!("model asset `{asset}`"))?;
-                lib.added.push(raw);
+                lib.added.push(raw.into());
                 lib.entries
                     .push((mesh.clone(), LibMesh::Added(lib.added.len() - 1)));
             }
@@ -502,7 +511,7 @@ pub fn resolve_mesh_library(
     for (scene_name, meshes) in by_scene {
         let src =
             Scene::load(index, &scene_name).with_context(|| format!("scene `{scene_name}`"))?;
-        let src_res = field_resources(index, &src)
+        let src_res = disc_resources(index, &src)
             .with_context(|| format!("scene `{scene_name}`'s resources"))?;
         let pack = geometry_pack(&src, &src_res);
         let mut raws = Vec::with_capacity(meshes.len());
@@ -556,8 +565,8 @@ pub fn resolve_mesh_library(
                     .filter(|&i| i < 0xF0)
                     .with_context(|| format!("npc {:?}: the map's model pool is full", npc.id))?;
                 b.models.insert(p.model_index, at);
-                b.tmds.push((t.entry_idx, t.raw.clone()));
-                raws.push(t.raw.clone());
+                b.tmds.push((t.entry_idx, t.raw.to_vec()));
+                raws.push(t.raw.to_vec());
             }
             bank = Some(b);
         }
@@ -578,7 +587,7 @@ pub fn resolve_mesh_library(
             lib.npc_bank = Some(b);
         }
         for ((mesh, _), raw) in meshes.into_iter().zip(raws) {
-            lib.added.push(raw);
+            lib.added.push(raw.into());
             lib.entries
                 .push((mesh, LibMesh::Added(lib.added.len() - 1)));
         }
@@ -610,7 +619,7 @@ pub fn borrow_terrain_cells(
     for name in scenes {
         let src = Scene::load(index, &name).with_context(|| format!("scene `{name}`"))?;
         let res =
-            field_resources(index, &src).with_context(|| format!("scene `{name}`'s resources"))?;
+            disc_resources(index, &src).with_context(|| format!("scene `{name}`'s resources"))?;
         // (page bits, tile) -> (new page bits, new tile); clut -> clut.
         let mut cells: BTreeMap<(u16, u8), (u16, u8)> = BTreeMap::new();
         let mut cluts: BTreeMap<(u16, u16), u16> = BTreeMap::new();

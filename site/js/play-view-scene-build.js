@@ -12,7 +12,123 @@
     A2R, PLAYER_MESH_ID, NPC_MESH_BASE, TILE_MESH_BASE,
   } = window.LegaiaPlayShared;
 
+  /* Where `envMeshSlices` keeps a mesh until the rebuild takes it, past
+   * every id a scene uses. */
+  const AHEAD_MESH_BASE = 9000000;
+
+  /* How much the meshes of the maps before may take, on the GPU and in the
+   * page together: about one large map's. A machine that says it has little
+   * memory keeps none. */
+  const PARKED_BYTES = (navigator.deviceMemory || 4) >= 8 ? 640 << 20
+    : (navigator.deviceMemory || 4) >= 4 ? 256 << 20 : 0;
+
+  /* What a mesh record holds, about: its streams in the page, and on the GPU
+   * them and, once sent, 52 bytes of corner words a vertex. */
+  function recordBytes(m) {
+    let n = 0;
+    for (const v of Object.values(m)) if (ArrayBuffer.isView(v)) n += v.byteLength;
+    return n + m.vertexCount * (m.primRefsDue ? 40 : 92) + (m.poolBuf ? m.poolPlan.verts * 52 : 0) + (m.weld ? m.weld.verts * 36 + m.indexCount * 4 : 0);
+  }
+
   window.LegaiaUtil.installMethods(window.PlayView, class {
+
+    /* The meshes are built for one of the two looks (`play_set_psx_camera`):
+     * this view's, or before the page has set it, the remembered one. */
+    _stageMeshLook() {
+      const rt = this.rt;
+      const psx = this.psxRender === undefined && typeof rt.psx_render === 'function'
+        ? rt.psx_render() : !!this.psxRender;
+      if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(psx);
+      this._meshPsx = psx;
+    }
+
+    /* Whether a rebuild keeps the meshes whose content it had (`_rebuild`). */
+    _keepsEnvMeshes() {
+      return typeof this.rt.field_mesh_key === 'function'
+        && typeof this.renderer.detachSceneMeshes === 'function';
+    }
+
+    /* Build the static meshes `_rebuild` is about to ask for, one a step
+     * (`[done, total]`), into the table it keeps meshes from: a scene of
+     * hundreds of large cells is seconds of mesh building, and this lets the
+     * page answer in between. Nothing here is drawn; what the rebuild does
+     * not take it frees. */
+    * envMeshSlices() {
+      if (!this._keepsEnvMeshes()) return;
+      const rt = this.rt, R = this.renderer;
+      this._stageMeshLook();
+      if (!this._envMeshKeys || this._envMeshKeys.renderer !== R) this._envMeshKeys = { renderer: R, byKey: new Map() };
+      const { byKey } = this._envMeshKeys;
+      const parked = this._parkedMeshes && this._parkedMeshes.renderer === R ? this._parkedMeshes.maps : [];
+      const slots = new Set(rt.field_terrain_slots());
+      const placed = rt.field_placement_slots(), anims = rt.field_placement_anim_ids();
+      for (let i = 0; i < placed.length; i++) if (!anims[i]) slots.add(placed[i]);
+      let done = 0;
+      for (const slot of slots) {
+        done++;
+        /* A lit mesh is built per rotation. */
+        if (rt.field_mesh_has_lit_rows(slot)) continue;
+        const key = rt.field_mesh_key(slot);
+        if (!key || byKey.has(key)) continue;
+        const id = AHEAD_MESH_BASE + done;
+        const was = parked.find((p) => p.has(key));
+        if (was) {
+          const rec = was.get(key);
+          was.delete(key);
+          R.adoptSceneMesh(id, rec);
+          byKey.set(key, rec);
+          continue;
+        }
+        if (this._uploadEnvMesh(id, slot)) byKey.set(key, R.sceneMeshRecord(id));
+        yield [done, slots.size];
+      }
+    }
+
+    /* Build env slot `slot`'s mesh, posed at the first frame of `anim` (0 for
+     * none), and upload it as `meshId`. False when it draws nothing. */
+    _uploadEnvMesh(meshId, slot, anim) {
+      const rt = this.rt;
+      try { rt.field_mesh_posed(slot, anim || 0); }
+      catch (e) { return false; }
+      const pos = rt.field_mesh_positions();
+      const idx = rt.field_mesh_indices();
+      if (!pos.length || !idx.length) return false;
+      const flat = rt.field_mesh_flat_rgba();
+      const R = this.renderer;
+      /* A posed mesh fills its corner words again every pose; another sends
+       * them when a draw first reads them. */
+      R.deferPrimRefs = !anim;
+      try {
+        R.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
+          rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
+      } finally { R.deferPrimRefs = false; }
+      if (!anim && !this._meshPsx) R.prepareBlends(R.sceneMeshRecord(meshId));
+      return true;
+    }
+
+    /* Keep the meshes of the map just left, by content, for the way back to
+     * it: what `prev` still holds. The oldest maps' go when they come to more
+     * than `PARKED_BYTES`. Returns the records kept. */
+    _parkEnvMeshes(prev) {
+      const R = this.renderer;
+      if (!this._parkedMeshes || this._parkedMeshes.renderer !== R) this._parkedMeshes = { renderer: R, maps: [] };
+      const maps = this._parkedMeshes.maps = this._parkedMeshes.maps.filter((p) => p.size);
+      const byKey = new Map();
+      /* A lit mesh is shaded for the light it stood in, and is not kept. */
+      for (const [key, rec] of prev) if (!key.startsWith('lit:')) byKey.set(key, rec);
+      if (byKey.size) maps.push(byKey);
+      const kept = new Set(byKey.values());
+      const sizes = maps.map((p) => [...p.values()].reduce((n, m) => n + recordBytes(m), 0));
+      let sum = sizes.reduce((n, b) => n + b, 0);
+      while (maps.length && sum > PARKED_BYTES) {
+        const old = maps.shift();
+        sum -= sizes.shift();
+        /* Freed with the rest of the last build's when they are of it. */
+        R.freeSceneMeshRecords([...old.values()].filter((m) => !kept.has(m)));
+        for (const m of old.values()) kept.delete(m);
+      }
+      return kept;
+    }
 
     /* Rebuild the GPU-side scene from whatever the engine currently holds.
      * Runs on entry and whenever the engine walks through a door. */
@@ -24,21 +140,16 @@
       this._fieldFx = { fxMeshes: new Map(), packMeshes: new Map() };
       this._dynActors = new Set();
       const rt = this.rt;
-      /* The meshes are built for one of the two looks (`play_set_psx_camera`):
-       * this view's, or before the page has set it, the remembered one. */
-      const psx = this.psxRender === undefined && typeof rt.psx_render === 'function'
-        ? rt.psx_render() : !!this.psxRender;
-      if (typeof rt.play_set_psx_camera === 'function') rt.play_set_psx_camera(psx);
-      this._meshPsx = psx;
+      this._stageMeshLook();
       /* The static env meshes the last build uploaded, by content key
-       * (`field_mesh_key`: the TMD's bytes and the VRAM it samples): a slot
+       * (`field_mesh_key`: the TMD's bytes and the texels it samples): a slot
        * whose key is unchanged keeps its upload instead of being built
        * again - a pack map rebuilt after an edit (the expansion workbench's
        * preview) re-enters mostly the same meshes. Every other mesh is
        * freed once the static layers are up. */
-      const keyOf = (typeof rt.field_mesh_key === 'function'
-        && typeof this.renderer.detachSceneMeshes === 'function')
-        ? (slot) => rt.field_mesh_key(slot) : null;
+      const keyOf = this._keepsEnvMeshes() ? (slot) => rt.field_mesh_key(slot) : null;
+      const litKeyOf = keyOf && typeof rt.field_lit_mesh_key === 'function'
+        ? (slot) => rt.field_lit_mesh_key(slot) : null;
       const prev = this._envMeshKeys && this._envMeshKeys.renderer === this.renderer
         ? this._envMeshKeys.byKey : new Map();
       const detached = keyOf ? this.renderer.detachSceneMeshes() : null;
@@ -99,14 +210,7 @@
           used.add(key);
           return meshId;
         }
-        try { rt.field_mesh_posed(slot, anim || 0); }
-        catch (e) { empty.add(key); return -1; }
-        const pos = rt.field_mesh_positions();
-        const idx = rt.field_mesh_indices();
-        if (!pos.length || !idx.length) { empty.add(key); return -1; }
-        const flat = rt.field_mesh_flat_rgba();
-        this.renderer.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
-          rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
+        if (!this._uploadEnvMesh(meshId, slot, anim)) { empty.add(key); return -1; }
         if (content && !envByKey.has(content)) envByKey.set(content, this.renderer.sceneMeshRecord(meshId));
         used.add(key);
         return meshId;
@@ -120,17 +224,7 @@
        * animated placement so two props sharing an env slot can sit on
        * different clip frames. */
       const ANIM_PROP_BASE = 800000;
-      const uploadPosedInstance = (meshId, slot, anim) => {
-        try { rt.field_mesh_posed(slot, anim); }
-        catch (e) { return false; }
-        const pos = rt.field_mesh_positions();
-        const idx = rt.field_mesh_indices();
-        if (!pos.length || !idx.length) return false;
-        const flat = rt.field_mesh_flat_rgba();
-        this.renderer.uploadSceneMesh(meshId, pos, rt.field_mesh_uvs(),
-          rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
-        return true;
-      };
+      const uploadPosedInstance = (meshId, slot, anim) => this._uploadEnvMesh(meshId, slot, anim);
       /* Kept for `_applyObjectModels`, which rebuilds a re-staged prop. */
       this._uploadPosedInstance = uploadPosedInstance;
       /* Light-source rows (TMD group flags 0x10..0x17): retail shades each
@@ -157,7 +251,15 @@
         const known = litIds.get(key);
         if (known !== undefined) return known;
         rec.meshId = LIT_MESH_BASE + this.litEnvMeshes.length;
-        if (!this._uploadLitEnvMesh(rt, rec)) return -1;
+        const light = litKeyOf ? litKeyOf(slot) : '';
+        rec.content = light ? `lit:${light}:${key}` : '';
+        const kept = rec.content ? prev.get(rec.content) : null;
+        if (kept) {
+          prev.delete(rec.content);
+          adopted.add(kept);
+          this.renderer.adoptSceneMesh(rec.meshId, kept);
+        } else if (!this._uploadLitEnvMesh(rt, rec)) return -1;
+        if (rec.content) envByKey.set(rec.content, kept || this.renderer.sceneMeshRecord(rec.meshId));
         this.litEnvMeshes.push(rec);
         litIds.set(key, rec.meshId);
         return rec.meshId;
@@ -300,8 +402,9 @@
         rt.field_placement_lifts ? rt.field_placement_lifts() : null);
       /* The last build's meshes this one did not keep. */
       if (detached) {
+        const parked = this._parkOnRebuild ? this._parkEnvMeshes(prev) : null;
         this.renderer.freeSceneMeshRecords(
-          Array.from(detached.values()).filter((m) => !adopted.has(m)));
+          Array.from(detached.values()).filter((m) => !adopted.has(m) && !(parked && parked.has(m))));
         /* Freed: a later model swap's upload must not adopt one. */
         prev.clear();
       }

@@ -579,16 +579,36 @@ impl FishingVenue {
         self.swell_angle = angle;
     }
 
-    /// One frame of the ripple parts' tick `FUN_80021DF4` (the move VM and
-    /// the channel / motion blocks), retiring the parts whose program halted.
-    fn tick_ripples(&mut self) {
+    /// Stand the lead's ripple clock and the live ring parts where a capture
+    /// has them: `left` is the dwell timer `0x801D9060`, each part its record
+    /// and the node's words by offset.
+    #[doc(hidden)]
+    pub fn seat_ripples(&mut self, left: i32, parts: &[(u32, Vec<(u16, u16)>)]) {
+        if let Some(w) = self.wander.as_mut() {
+            w.seat_dwell(left);
+        }
+        self.ripple_fx = None;
+        for (va, words) in parts {
+            if let Some(p) = self.seat_ring(*va, [0; 3], [0; 3]) {
+                for &(off, word) in words {
+                    p.poke(off, word);
+                }
+            }
+        }
+    }
+
+    /// One pass of the ripple parts' tick `FUN_80021DF4` (the move VM and
+    /// the channel / motion blocks) over `step` vsyncs, retiring the parts
+    /// whose program halted. The channels and the wait timers take the
+    /// product `DAT_1F800393 * DAT_1F80037D`.
+    fn tick_ripples(&mut self, step: i32) {
+        use legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA;
         let Some(scene) = self.ripple_fx.as_mut() else {
             return;
         };
-        scene.tick(
-            &mut RippleHost,
-            legaia_engine_effects::summon::RETAIL_CHANNEL_DELTA,
-        );
+        let delta = RETAIL_CHANNEL_DELTA * step.clamp(1, 255) as u16;
+        scene.channel_delta = delta;
+        scene.tick(&mut RippleHost, delta);
         scene.parts.retain(|p| !p.finished);
     }
 
@@ -898,11 +918,22 @@ pub struct VenueCameraWrites {
     /// The scripted camera's globals after the frame, every frame the venue
     /// is armed; written last, so they are what the host's camera holds.
     pub camera: Option<legaia_engine_fishing::fishing_actors::VenueCamera>,
+    /// The first frame after a pond that no return warp closes (the Tools
+    /// page's, over the scene the player stands in): the field's own pose
+    /// goes back. A pond behind a door is left through MAIN INIT, which
+    /// resets the globals itself.
+    pub left: bool,
 }
 
 impl VenueCameraWrites {
     /// Write these into the engine camera's retail globals.
     pub fn apply(&self, camera: &mut legaia_engine_field::camera::Camera) {
+        if self.reset.is_some() {
+            camera.keep_field_pose();
+        }
+        if self.left {
+            camera.restore_field_pose();
+        }
         let g = &mut camera.globals.0;
         if let Some(reset) = self.reset {
             g[0] = reset.rot[0] as i32;
@@ -986,8 +1017,12 @@ pub fn tick_fishing_venue(
     floor: impl FnOnce() -> Option<Vec<u8>>,
 ) -> VenueCameraWrites {
     if !in_fishing {
+        let left = mg.fishing_venue.armed() && !mg.entry_rerun_pending;
         mg.fishing_venue = FishingVenue::default();
-        return VenueCameraWrites::default();
+        return VenueCameraWrites {
+            left,
+            ..Default::default()
+        };
     }
     // The point exchange takes the D-pad for its list and its quantity.
     let held_packed = if mg.fishing_exchange.is_some() {
@@ -1039,9 +1074,14 @@ pub fn tick_venue_actors(
         v.floor = floor();
         out.reset = Some(fc::venue_camera_reset());
     }
+    // Retail ticks the ripple parts once a game frame, by the frame's step.
+    // PSX mode does the same; a clean frame spreads that step over its vsyncs.
+    let per_frame = legaia_engine_camera::psx_camera::fixed_point();
     if step == 0 {
         v.catch_flash.retain_mut(|f| f.step());
-        v.tick_ripples();
+        if !per_frame {
+            v.tick_ripples(1);
+        }
         if let Some(w) = v.wander.as_ref() {
             out.publish = Some(w.camera());
             out.camera = Some(*v.camera.camera());
@@ -1110,14 +1150,7 @@ pub fn tick_venue_actors(
                 None => v.line = None,
             },
             PondEvent::Snapped => v.line = None,
-            // The ring is seated on the water plane: `sh zero,0x16(a0)` at
-            // `0x801D39B8` on the in-water arm, the trio zeroed on landing.
-            PondEvent::LureRing(x, z) => {
-                if let Some(p) = v.seat_ring(LANDING_RING_RECORD_VA, [x, 0, z], [0, 0, 0]) {
-                    p.state.flags |= RING_NEAR_BIT;
-                }
-            }
-            PondEvent::Splash | PondEvent::Recast => {}
+            PondEvent::LureRing(..) | PondEvent::Splash | PondEvent::Recast => {}
         }
     }
     // The scripted camera: the retail write site this phase runs, over the
@@ -1156,7 +1189,18 @@ pub fn tick_venue_actors(
     // (`FUN_80025000` -> `FUN_80020C14`), each dropped once its ramp and
     // hold have run.
     v.catch_flash.retain_mut(|f| f.step());
-    v.tick_ripples();
+    v.tick_ripples(if per_frame { step } else { 1 });
+    // The lure's ring is seated on the water plane: `sh zero,0x16(a0)` at
+    // `0x801D39B8` on the in-water arm, the trio zeroed on landing. Its tick
+    // runs behind the parts' too: on `minigame_fishing_retail_shore`'s reel-in
+    // the newest ring holds `512` less one frame's drain, its seat run's.
+    for e in events {
+        if let PondEvent::LureRing(x, z) = *e
+            && let Some(p) = v.seat_ring(LANDING_RING_RECORD_VA, [x, 0, z], [0, 0, 0])
+        {
+            p.state.flags |= RING_NEAR_BIT;
+        }
+    }
     if let Some((variant, pos, rot)) = ripple {
         v.spawn_ripple(variant, pos, rot);
     }
@@ -1204,10 +1248,10 @@ pub fn tick_venue_actors(
 }
 
 /// This frame's fishing line on a world host: [`legaia_engine_fishing::fishing::PondSession::line_frame`]
-/// with the fish end projected through `view`, the scene camera the host
-/// resolved for the frame it draws (`camera_view::resolve_field_camera(..)
-/// .field_view()`), as retail's lure tick projects it through the scene
-/// view the field matrix build leaves in the GTE.
+/// with the fish end projected through the venue camera the lure's tick finds
+/// in the GTE, or through `view`, the scene camera the host resolved for the
+/// frame it draws (`camera_view::resolve_field_camera(..).field_view()`),
+/// where that is not the venue's own.
 ///
 /// The native window and the browser play page both call this and wrap the
 /// result with the one builder `legaia_engine_ui::fishing::line`. `None`
@@ -1224,12 +1268,22 @@ pub fn fishing_line_frame(
 ) -> Option<legaia_engine_fishing::fishing_actors::FishingLine> {
     let view = view?;
     let pond = mg.fishing.as_mut()?;
-    let project = |p| project_to_retail_screen(view, p);
-    if venue_camera {
-        pond.line_frame_retail(project)
-    } else {
-        pond.line_frame(project)
+    if !venue_camera {
+        return pond.line_frame(|p| project_to_retail_screen(view, p));
     }
+    // The lure's tick runs behind the lead's, whose sky strip rebuilds the
+    // view last (`jal 0x800172C0` at `0x801D2694`), so the line's fish end
+    // goes through the globals that tick saw and not the drawn frame's.
+    let seen = venue_camera_globals_view(mg.fishing_venue.camera.sky_camera());
+    let gte = legaia_render_kernels::gte::FieldGteView::from_field_view(
+        &seen,
+        legaia_engine_camera::projection::GTE_OFY as i32,
+    );
+    pond.line_frame_retail(|p| {
+        let point = p.map(|c| c as i16);
+        let (x, y) = gte.rtps(point).sxy;
+        (seen.eye_space(p.map(|c| c as f32))[2] > 0.0).then_some((x, y))
+    })
 }
 
 /// Project a raw retail-world point through a host camera pose into retail
@@ -1306,8 +1360,19 @@ mod tests {
         let w = tick_fishing_venue(&mut mg, true, 0, || None);
         assert!(w.reset.is_none(), "the reset is one-time");
         let w = tick_fishing_venue(&mut mg, false, 0, || None);
-        assert_eq!(w, VenueCameraWrites::default());
         assert!(!mg.fishing_venue.armed());
+        let left = VenueCameraWrites {
+            left: true,
+            ..Default::default()
+        };
+        assert_eq!(w, left);
+        let w = tick_fishing_venue(&mut mg, false, 0, || None);
+        assert_eq!(w, VenueCameraWrites::default(), "once");
+        // The return warp's field init seats the camera itself.
+        tick_fishing_venue(&mut mg, true, 0, || None);
+        mg.entry_rerun_pending = true;
+        let w = tick_fishing_venue(&mut mg, false, 0, || None);
+        assert_eq!(w, VenueCameraWrites::default());
     }
 
     #[test]
@@ -1513,14 +1578,20 @@ mod tests {
         let reset = fc::venue_camera_reset();
         let w = VenueCameraWrites {
             reset: Some(reset),
-            publish: None,
-            camera: None,
+            ..Default::default()
         };
+        let before = cam.globals;
         let before_y = cam.globals.0[4];
         w.apply(&mut cam);
         assert_eq!(cam.globals.0[3], reset.tr_x);
         assert_eq!(cam.globals.0[5], reset.tr_z);
         assert_eq!(cam.globals.0[4], before_y, "the reset leaves TR.y alone");
+        VenueCameraWrites {
+            left: true,
+            ..Default::default()
+        }
+        .apply(&mut cam);
+        assert_eq!(cam.globals, before, "the field's pose comes back");
     }
 
     /// The pond's camera is retail's scripted one: the shore view while

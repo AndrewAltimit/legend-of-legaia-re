@@ -347,21 +347,23 @@ the parser is `legaia_scene_formats::clut_walk`.
 
 ### `init_data` UI-tile pages and the `map03` texture column
 
-*Status:* resolved. In `keikoku` the difference came from content that other scenes leave in VRAM.
+*Status:* resolved. The pages are never uploaded, and in `keikoku` the difference came from content
+that other scenes leave in VRAM.
 For `map03`, the claim "engine fails to upload PROT 0392" is **falsified**: the engine does write
 the real terrain.
 
-`init_data` (PROT 0) has two UI-tile TIMs of 64 words x 256 at `(704, 0)` / `(704, 256)`. What is
-in those rectangles **depends on the scenes visited before**; they are not a stable shared
-texture.
+Extraction entry 0 (the name `init_data` resolves to it) has two UI-tile TIMs of 64 words x 256 at
+`(704, 0)` / `(704, 256)`. Retail never uploads them: the boot reads the entry into a buffer
+nothing reads back ([the loader](../../../subsystems/boot.md#the-loader-fun_801cecd0)). No save state
+of the library holds one distinctive row of either page, where the same comparison finds the boot
+system UI's font and menu atlas in every state it was run on. What is in those rectangles **depends on the scenes
+visited before**.
 
 - After the overworld, parts of the rectangle contain textures of the kingdom bundle. Every state
   from the Drake part of the game (`keikoku`, the field-menu states) has the same kingdom bytes at
-  `(704, 256)`, while `town01` states made just after boot have the tiles from the disc.
+  `(704, 256)`.
 - In towns this is not visible, because their own TIM overwrites the area. `keikoku` has no such
   TIM.
-- The parity test treats `scene::block_image_rects(index, "init_data")` like the befect textures
-  and compares captures of all scenes together.
 
 The `map03` terrain rectangle is `map03`'s own, and the engine writes it.
 

@@ -41,6 +41,7 @@ mod input_exports;
 mod options;
 mod scene_setup;
 mod state_json;
+pub(crate) use frame::run_slice;
 pub use frame_ticks::FrameTicksReport;
 pub use options::OPTIONS_STORAGE_KEY;
 pub(crate) use options::load_persisted_options;
@@ -75,6 +76,8 @@ pub struct LegaiaRuntime {
     pub(crate) world: World,
     pub(crate) menu: MenuRuntime,
     pub(crate) scene_host: crate::host_slot::HostSlot,
+    /// When the walking line shows ([`Self::play_key_hint`]).
+    pub(crate) walk_hint: legaia_engine_session::key_hint::WalkHintClock,
     /// Assembled static map for the current scene.
     pub(crate) field: Option<FieldRender>,
     /// Lead party member's field-form mesh.
@@ -351,6 +354,9 @@ pub struct LegaiaRuntime {
     /// The ironman run whose party fell last (`0` for none): the page erases
     /// the copies it kept of it ([`Self::play_fallen_run`]).
     pub(crate) fallen_run: u64,
+    /// An ironman autosave found no room on the card in port 1: a line for
+    /// the page's next look at the notices ([`Self::play_card_notices_json`]).
+    pub(crate) run_unsaved: bool,
     /// The page stores each written card and answers with
     /// [`Self::card_store_result`] before the save screen reports the Save
     /// ([`Self::card_store_handshake`]). Off for a host that never answers -
@@ -403,6 +409,9 @@ pub struct LegaiaRuntime {
     /// Monotonic battle-render build counter; the page re-uploads the battle
     /// scene when `play_battle_generation` changes.
     pub(crate) battle_render_generation: u32,
+    /// The sound queue's hold across a walked door's load
+    /// (`door_brace_before`, `door_brace_after`).
+    pub(crate) door_brace: crate::play_loading::DoorBrace,
     /// The next step of [`Self::step_battle_prewarm`], `usize::MAX` past the
     /// last; `None` outside an encounter transition.
     pub(crate) battle_prewarm_step: Option<usize>,
@@ -512,6 +521,12 @@ pub struct LegaiaRuntime {
     /// The next entry leaves its render state to a second call
     /// ([`LegaiaRuntime::play_load_split_entry`]).
     pub(crate) load_split_entry: bool,
+    /// A new version of the running pack being prepared, and its warnings
+    /// ([`LegaiaRuntime::stage_expansion_reload`]).
+    pub(crate) staged_reload: Option<(
+        legaia_engine_scene_host::expansion_preload::StagedReload,
+        Vec<String>,
+    )>,
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
@@ -560,6 +575,7 @@ impl LegaiaRuntime {
         let mut rt = Self {
             world,
             menu,
+            walk_hint: Default::default(),
             scene_host: crate::host_slot::HostSlot::new({
                 let mut c = legaia_engine_field::camera::Camera::new();
                 c.render_yaw_bias =
@@ -643,6 +659,7 @@ impl LegaiaRuntime {
             cards: [const { None }; crate::cards::CARD_SLOTS],
             cards_written: [false; crate::cards::CARD_SLOTS],
             fallen_run: 0,
+            run_unsaved: false,
             card_store_handshake: false,
             fishing_banners: Default::default(),
             fishing_banner_draws: Vec::new(),
@@ -660,6 +677,7 @@ impl LegaiaRuntime {
             battle_hud: legaia_engine_battle::battle_hud_state::BattleHud::new(),
             encounter_banner: None,
             prev_scene_mode: None,
+            door_brace: Default::default(),
             battle_prewarm_step: None,
             battle_render: None,
             battle_render_generation: 0,
@@ -681,6 +699,7 @@ impl LegaiaRuntime {
             bgm_handoff_pending: false,
             load_window: Default::default(),
             load_split_entry: false,
+            staged_reload: None,
             page_toggles: Default::default(),
             screen_gate: Default::default(),
             touch_layout: Default::default(),

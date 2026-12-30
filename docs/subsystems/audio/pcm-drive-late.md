@@ -406,8 +406,11 @@ vertical blank after the selector sends its command, four frame-stepped Mednafen
 | `battle_gimard_tail_fire_a`, `noa_levelup_fight_pre`, `overworld_gobu_gobu_strike_pre` | `20.67` | `+22` |
 | `tetsu_spar_vahn_string_pre` | `22.48` | `+24` |
 
-The port's selector runs a vsync behind the pass that reads the stage down, and its drive counts
-two vsyncs of logical seek, so it takes two off (`SELECTOR_SEEK_LEAD_VSYNCS`). Grade `capture`.
+The port sends the seek in the pass whose side-band applier takes the stage down, as retail's
+selector does, and `0x0A` waits for what is left of the seek's own length from that pass
+(`World::selector_seek_vsyncs`). On the second turns of the played `map_fight`, `dome` and
+`party_fight` recordings the state lasts `6` vsyncs in both, and `8` behind the longer seek of
+`tetsu`. Grade `capture`.
 
 Terra's turn has no such wait. The seed pass `0x0C` rolls the companion's action (`FUN_801EED1C`,
 called at `0x801E2C7C`), and `0x0A` polls the drive before it (`0x801E2B78`). Her category reads `0`

@@ -29,8 +29,12 @@ A film whose line ends in `follow` plays through scene loads: retail reads the d
 and the engine does not, so each second is searched about the lag of the last one that fitted. Its
 `within` says what plays after each load, and the lag column (`--verbose`) how long the load was.
 
-The recordings are Mednafen's, so the engine's field reads and voice lines run on its drive's timing
-(`LEGAIA_FIELD_CD_TIMING`, default `mednafen` here).
+The recordings are Mednafen's, so the engine's field reads, voice lines and fights run on its drive's
+timing (`LEGAIA_FIELD_CD_TIMING` and `LEGAIA_BATTLE_CD_TIMING`, default `mednafen` here).
+
+`--replay DIR` plays a `child` film on retail's own turns: `DIR/<state>.csv` is what
+`scripts/mednafen/frame-cost-film.py <state> --pad <the film's pad>` wrote, and the engine takes each
+pass's frame step and `rand()` word from it. What then still differs is not the fight's rolls.
 
 A `cast` film is one battle action: the state's own recording (`captures/audio-pcm/<state>.wav`,
 `audio-pcm.py --capture`), nobody on the pad, from the state to the action's end on the port. The
@@ -47,6 +51,7 @@ never commit it. See docs/subsystems/audio/pcm.md, "Played sound".
 """
 import argparse
 import concurrent.futures
+import csv
 import hashlib
 import importlib.util
 import json
@@ -226,6 +231,56 @@ def action_end(band):
     return len(states)
 
 
+def replay_tracks(rows: list[dict]) -> tuple[str, str]:
+    """The step track and the `rand()` track (`LEGAIA_CAST_STEP_TRACK`, `LEGAIA_CAST_RAND_TRACK`) of
+    a recorded fight, one line a battle pass, up to the pass that leaves the fight."""
+    passes: list[list[dict]] = []
+    for r in rows:
+        if not passes or passes[-1][0]["frame"] != r["frame"]:
+            passes.append([dict(r), r])
+        passes[-1][1] = r
+    band = [int(p[0]["st7"]) for p in passes]
+    # Past the action machine's last state the word is another mode's.
+    end = next((i for i, b in enumerate(band) if 0x90 < b < 0xFE), len(band))
+    passes = passes[:end]
+    # Between two turns of a round the port's byte reads 0 where retail's reads 0x5A, on the pass that
+    # deals the next fighter's action, and behind the first round it rests on 0x5A through the command
+    # menu where retail's reads 0xFF.
+    turns = {id(p) for i, p in enumerate(passes)
+             if band[i] == 0x5A and i + 1 < len(passes) and band[i + 1] not in (0x5A, 0xFF)}
+    for p in passes:
+        if p[0]["st7"] in ("254", "255"):
+            p[0]["st7"] = "90"
+    if not passes:
+        return "", ""
+
+    def key(r):
+        return f"{r['st7']} {r['phase'] if int(r['st7']) in (0x35, 0x36, 0x70) else 0}"
+
+    steps = [f"{key(p[0])} {p[0]['step']} {q[0]['newest']}" for p, q in zip(passes, passes[1:])
+             if id(p) not in turns]
+    first = passes[0][0]["rand"]
+    skip = 1 + (len(passes) > 1 and passes[1][0]["rand"] == first)
+    words = [f"{'turn' if id(p) in turns else key(p[0])} {p[0]['rand']}" for p in passes[skip:]]
+    # The port's menu runs another number of passes: hold the word the round's start opened on.
+    if menu := [i for i, w in enumerate(words) if w.startswith("0 0 ")]:
+        words[menu[-1] + 1:menu[-1] + 1] = [words[menu[-1]]] * 120
+    return "\n".join(steps) + "\n", "\n".join(["every-pass", f"opening {first}"] + words) + "\n"
+
+
+def replay_env(a, state: str, work: Path) -> dict[str, str]:
+    """The child's variables that play `state`'s fight on its recording under `--replay`."""
+    log = Path(a.replay) / f"{state}.csv" if a.replay else None
+    if log is None or not log.is_file():
+        return {}
+    with log.open() as f:
+        steps, words = replay_tracks(list(csv.DictReader(f)))
+    (work / "replay.step").write_text(steps)
+    (work / "replay.rand").write_text(words)
+    return {"LEGAIA_CAST_STEP_TRACK": str(work / "replay.step"),
+            "LEGAIA_CAST_RAND_TRACK": str(work / "replay.rand"), "LEGAIA_DIAG_AUDIO_WAV_LAG": "0"}
+
+
 def run_film(pcm, a, exe, film):
     name, state, seconds, kind, pad, follow = film
     retail = recording(a, film)
@@ -245,7 +300,8 @@ def run_film(pcm, a, exe, film):
         if kind == "cast":
             # As a play session prices it, off its own frames; a pad script lets go of the drive.
             own, pad = {"own_step": True}, "1-2:L2"
-        wav = pcm.engine_cast_wav(exe, state, work, library, Path(disc), mix_seconds=seconds, pad=pad, **own)
+        wav = pcm.engine_cast_wav(exe, state, work, library, Path(disc), mix_seconds=seconds, pad=pad,
+                                  extra=replay_env(a, state, work), **own)
     if wav is None:
         return None, "; ".join(pcm._task.lines) or "the engine wrote no recording"
     theirs, ours = samples(retail, pcm.MEDNAFEN_RECORD_GAIN), samples(wav, 1.0)
@@ -320,6 +376,10 @@ def self_test():
     got = {"a": row(within=0.88), "b": row(within=0.8), "c": row(missing=1), "d": row(level=-0.5), "e": row(within=1.0)}
     failures, rises = compare(base, got, {}, list("abcdef"))
     ok &= [f[0] for f in failures] == list("bcdf") and [f[0] for f in rises] == ["e"]
+    # The menu byte, a turn change's lone 0x5A pass and the mode behind the fight.
+    fight = [{"frame": i, "st7": b, "phase": 0, "step": 2, "newest": 9, "rand": i}
+             for i, b in enumerate(["0", "12", "90", "10", "90", "255", "10", "200"])]
+    ok &= [w[:-2] for w in replay_tracks(fight)[1].split("\n")[2:-1]] == ["12 0", "turn", "10 0", "90 0", "90 0", "10 0"]
     ok &= pad_spans("1-4:A,B@10+20", 40) == "1-4:A,10-13:B,30-33:B"
     print("self-test ok" if ok else f"self-test failed: {same} {quiet} {loud} {failures} {rises}")
     return 0 if ok else 1
@@ -336,6 +396,7 @@ def main():
     ap.add_argument("--verbose", action="store_true", help="print every second")
     ap.add_argument("--keep", action="store_true", help="keep the engine's recordings")
     ap.add_argument("--check", action="store_true", help="fail below the baseline or on an owed film")
+    ap.add_argument("--replay", metavar="DIR", help="play the fights on the steps and words recorded in DIR")
     ap.add_argument("--propose", metavar="PATH", help="write a candidate baseline (never the committed one)")
     ap.add_argument("--no-build", action="store_true", help="accepted for the gate's command shape; this never builds")
     ap.add_argument("--self-test", action="store_true")
@@ -365,6 +426,10 @@ def main():
     if any(f[3] == "cast" for f in todo):
         # An action is heard as it is played, on a console's drive.
         os.environ.setdefault("LEGAIA_BATTLE_CD_TIMING", "console")
+    else:
+        # A fight's too: its entry, voice waits and side-band reads otherwise run on PCSX-Redux's,
+        # and the first prompt opens a button press early.
+        os.environ.setdefault("LEGAIA_BATTLE_CD_TIMING", "mednafen")
     pcm, rows, errors = audio_pcm(), {}, {}
     wide = max(len(f[0]) for f in todo)
     print(f"{'film':{wide}} within steady aligned  level  missing  extra  clipped")

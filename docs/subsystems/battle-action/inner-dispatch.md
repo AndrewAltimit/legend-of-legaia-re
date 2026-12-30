@@ -130,6 +130,8 @@ The port folds at the same point. `World::settle_cast_band` leaves a monster's c
 
 The census reads the same slots (`World::homing_child_slots`), so the recovery state `0x2D` holds while a child is still in flight, as retail's `ctx[+0x24D]` gate does. Disc-gated oracle: `monster_special_anim_sweep_disc::tail_fire_lands_from_its_homing_flight`.
 
+A record whose lists hold `0xFF` bytes draws one streak ribbon for each such byte on every pass, from the flight list while the slot flies and from the landing list while its counter runs. A slot that lands draws both on that pass. Thunder Burst has four in each list, so a pass on which two slots land beside one that is already down draws twenty (`RIBBON_CALLS` bounds the port's ring at the four slots' `32`).
+
 The hit arm also turns its victim to face the caster. Unless the victim is Stoned (`+0x16E & 4`, `0x801E19FC..0x801E1A08`), it ORs `1` into `+0x1DC` and stores `FUN_80019B28(victim[+0x38], victim[+0x34], caster[+0x38], caster[+0x34])` to the victim's `+0x46` (`0x801E1A10..0x801E1A54`), the caster being `ctx[+0x13]` (`0x801E1850`). The bearing uses both live pairs, where the melee strike's turn reads the defender's body pair. Both Tail Fire captures hold Vahn at `4068`, turned toward Gimard. The port turns the victim after its fold (`World::fold_pending_cast_target`).
 
 ### Monster casts and the spell catalog

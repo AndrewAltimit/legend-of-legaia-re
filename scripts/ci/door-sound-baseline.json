@@ -179,7 +179,7 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 2,
+        "widest": 0,
         "engine_only": 0
       },
       "cuekey": {
@@ -321,7 +321,7 @@
     "map03_concnow": {
       "recording": "876553c15a3d",
       "cues": {
-        "retail": 2,
+        "retail": 1,
         "paired": 1,
         "widest": 0,
         "engine_only": 0
@@ -446,7 +446,7 @@
       "cues": {
         "retail": 13,
         "paired": 13,
-        "widest": 5,
+        "widest": 3,
         "engine_only": 0
       },
       "heard": {
@@ -470,7 +470,7 @@
       "cuekey": {
         "retail": 13,
         "paired": 13,
-        "widest": 4,
+        "widest": 5,
         "engine_only": 0
       },
       "score": {

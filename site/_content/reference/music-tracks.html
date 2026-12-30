@@ -13,7 +13,7 @@
     <dt>Purpose</dt><dd>Retail has no track-name table; a scene script starts music by number. This table gives those numbers names.</dd>
     <dt>Naming spaces</dt><dd>Debug sound-test ID + title &middot; in-game context &middot; official OST title &middot; proposed relocalization.</dd>
     <dt>Disc join</dt><dd>Global BGM id <code>2000 + i</code> plays sound-test track <code>i</code>, loaded from extraction entry <code>988 + i</code>, one linear run (the retail resolver <code>FUN_800243F0</code>).</dd>
-    <dt>Bank layout</dt><dd>As curated, piecewise: extraction entry <code>988 + i</code> for tracks <code>0..=67</code>, <code>990 + i</code> for <code>68..=80</code>, two-entry gap at <code>1056</code>/<code>1057</code>. From track 68 that disagrees with what the resolver loads; which entries those rows hold is open.</dd>
+    <dt>Bank layout</dt><dd>One bank and one score per entry, except the ending (#68), whose bank and score are two entries, and three placeholder rows (#78 to #80).</dd>
     <dt>Resolver</dt><dd><code>legaia_engine_system::music_labels</code> - the engine HUD and viewers get track names from it.</dd>
     <dt>Confidence</dt><dd><span class="tag tag-partial">Inferred</span>; OST columns <span class="tag tag-done">Confirmed</span> against the published listing.</dd>
   </dl>
@@ -59,30 +59,30 @@
       <tr><td>Bio-Castle interiors</td><td><code>2013</code></td><td>#13 <code>M13</code> - Bio-Castle</td></tr>
     </tbody>
   </table>
-  <h3>Curated row-to-entry map</h3>
-  <p>The curated table's own map from a row to the entry that holds it is not a single linear run. It maps the sound-test index to two contiguous extraction ranges with a two-entry gap between them:</p>
+  <h3>The debug music test</h3>
+  <p>The hidden music test in PROT 0974 loads by the same arithmetic. It passes <code>row + 0x3DE</code> to the loader <code>FUN_8001FC00</code> (<code>0x801CEB28</code>, <code>0x801CEC5C</code>), which is extraction <code>988 + row</code>, for all 81 rows. Row <code>i</code>, id <code>2000 + i</code> and entry <code>988 + i</code> are the same track throughout.</p>
   <figure class="diagram">
-    <div class="byte-map" role="img" aria-label="Sound-test tracks 0 to 67 at extraction 988 plus i, a gap at entries 1056 and 1057, then tracks 68 to 80 at extraction 990 plus i">
-      <div class="bm-cell bm-accent" style="--w:68"><span class="bm-off">988..=1055</span><span class="bm-name">tracks 0..=67</span><span class="bm-size">entry = 988 + i</span></div>
-      <div class="bm-cell bm-pad" style="--w:7"><span class="bm-off">1056, 1057</span><span class="bm-name">gap</span><span class="bm-size">not tracks</span></div>
-      <div class="bm-cell bm-accent" style="--w:20"><span class="bm-off">1058..=1070</span><span class="bm-name">tracks 68..=80</span><span class="bm-size">entry = 990 + i</span></div>
+    <div class="byte-map" role="img" aria-label="Tracks 0 to 77 at extraction 988 plus i, with the ending's bank at 1056 and its score at 1062, then placeholder rows 78 to 80 at 1066 to 1068">
+      <div class="bm-cell bm-accent" style="--w:32"><span class="bm-off">988..=1055</span><span class="bm-name">tracks 0..=67</span><span class="bm-size">bank + score</span></div>
+      <div class="bm-cell" style="--w:12"><span class="bm-off">1056</span><span class="bm-name">#68 ending</span><span class="bm-size">bank only</span></div>
+      <div class="bm-cell bm-accent" style="--w:18"><span class="bm-off">1057-1061</span><span class="bm-name">69..=73</span><span class="bm-size">bank + score</span></div>
+      <div class="bm-cell" style="--w:13"><span class="bm-off">1062</span><span class="bm-name">#74</span><span class="bm-size">score of #68</span></div>
+      <div class="bm-cell bm-accent" style="--w:18"><span class="bm-off">1063-1065</span><span class="bm-name">75..=77</span><span class="bm-size">bank + score</span></div>
+      <div class="bm-cell bm-pad" style="--w:18"><span class="bm-off">1066-1068</span><span class="bm-name">78..=80</span><span class="bm-size">filler</span></div>
     </div>
-    <figcaption>The map as curated. Global BGM ids <code>2000 + i</code> are continuous; the curated map puts their files in two runs. Entry 1056 is a VAB-only sound bank with no score, and 1057 holds a VAB and a score; the four placeholder-filled slots <code>1066..=1069</code> are the dev-leftover rows #76..=79.</figcaption>
+    <figcaption>The bank in sound-test order. The ending is the one track split over two entries; the music test marks its row with kind word <code>3</code> and loads both.</figcaption>
   </figure>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Open question: the entries of rows 68 to 80</p>
-    <p>From row <code>68</code> the curated map disagrees with the resolver and with the field overlay's sound test. They put row <code>68 + j</code> at entry <code>1056 + j</code>; the map puts it at <code>1058 + j</code>. Under the resolver's reading, <code>1056</code> is what loads for the ending theme <code>2068</code>, whose score the field init stages from another entry, and <code>1057</code> is <code>2069</code>. It is not known which entries those thirteen rows hold.</p>
-  </aside>
-  <p>The low range starts at extraction <strong>988</strong>: the first two tracks (<code>M01</code>/<code>M02</code>) are in the entries whose extraction filename reads <code>monster_test</code>, because CDNAME <code>#define</code> numbers are raw TOC indices and the named content is two entries earlier (<a href="../formats/cdname.html">the +2 filename skew</a>).</p>
+  <p>The run starts at extraction <strong>988</strong>: the first two tracks (<code>M01</code>/<code>M02</code>) are in the entries whose extraction filename reads <code>monster_test</code>, because CDNAME <code>#define</code> numbers are raw TOC indices and the named content is two entries earlier (<a href="../formats/cdname.html">the +2 filename skew</a>).</p>
   <p>Scenes carry <strong>no local SEQ data</strong>: apart from a dev bank and one scene-local copy of <code>M01</code>, every music sequence on the disc is in this bank or the boot/battle banks, so the scene-local ids (<code>&lt; 2000</code>) are rarely used.</p>
-  <p class="hint">In the port: <code>legaia_engine_system::music_labels</code> holds the piecewise map.</p>
+  <p class="hint">In the port: <code>legaia_engine_system::music_labels</code> holds the map.</p>
   <details class="disclosure" id="how-we-know">
     <summary>Evidence: script census, sequences on the disc, playthrough captures</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>Script census.</strong> The global pool resolves through <code>FUN_800243F0</code> (<a href="../subsystems/script-vm-decoding.html#bgm-table">script VM</a>). Collecting every field-VM op-<code>0x35</code> start in every scene and looking up each id in this table gives the expected label in each scene.</li>
-        <li><strong>Pochi alignment.</strong> The four placeholder-filled slots (extraction <code>1066..=1069</code>) match the four dev-leftover rows (#76..=79 - the <code>M130</code> flute piano, <code>M117</code>, <code>MPIANO</code> and the <code>獣衣</code> <code>LEVELUP</code> row), which still have their sound-test slots on the retail NA disc.</li>
-        <li><strong>Battle-bank copies.</strong> The ten boot/battle-bank SEQ copies (extraction <code>877..886</code>) resolve, under this map, to the ten battle/boss themes (#26, #27, #28, #30, #31, #32, #51, #61, #67, #73). The bank contains only battle music if the low range starts at 988 and not otherwise. The title theme #65 is at extraction <code>1053</code> and is <strong>not</strong> in the battle bank. The evidence is the SEQ data found on the disc at each entry.</li>
+        <li><strong>Placeholders.</strong> The placeholder fills fall on the dev rows #78 to #80, and every other row except the ending's split pair has a score.</li>
+        <li><strong>Dance songs.</strong> The dance minigame loads extraction <code>1048</code>, <code>1054</code> and <code>1065</code>, which are the three disco rows #60, #66 and #77.</li>
+        <li><strong>Battle-bank copies.</strong> The ten boot/battle-bank SEQ copies (extraction <code>877..886</code>) resolve to nine battle and boss themes (#26, #27, #28, #30, #31, #32, #51, #61, #67) and #75 <code>M47B</code>. The title theme #65 is at extraction <code>1053</code> and is <strong>not</strong> in the battle bank. The evidence is the SEQ data found on the disc at each entry.</li>
         <li><strong>Runtime check.</strong> Playthrough captures show that the live BGM global agrees with this table wherever the scene name itself names the track: <code>2022</code> in <code>doman</code> (#22 "Doctor Doman's laboratory"), <code>2054</code> in <code>nilboa</code> (#54 "Nivora"), <code>2021</code> in <code>dolk2</code> (#21 "Dolk Castle revived") against <code>2010</code> in mist-era <code>dolk</code> (#10 "mist outbreak"), <code>2063</code> in <code>opdeene</code> (#63 opening act 1), <code>2038</code> in <code>taiku</code> (#38 Soren flight). These are played values, independent of the script census.</li>
       </ul>
     </div>

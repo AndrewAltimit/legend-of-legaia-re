@@ -91,8 +91,8 @@ pub(crate) fn cmd_info(
         Scene::load(&index, scene_name).with_context(|| format!("load scene '{scene_name}'"))?;
     let assets = SceneAssets::build(&scene);
 
-    // Load the field-shared blocks (`init_data`, `player_data`) when we
-    // can, so the engine VRAM mirrors the retail boot-then-scene layout.
+    // Load the field-shared blocks (`FIELD_SHARED_BLOCKS`) when we can,
+    // so the engine VRAM mirrors the retail boot-then-scene layout.
     // Missing blocks (e.g. when running against a region whose CDNAME
     // doesn't carry one of the names) skip with a warning rather than
     // failing - the comparison still works against the rest.

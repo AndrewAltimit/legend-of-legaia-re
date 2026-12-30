@@ -69,6 +69,8 @@ DROP_ENV = {
     "LEGAIA_BATTLE_INFLIGHT", "LEGAIA_BATTLE_MONSTER_CAST", "LEGAIA_DIAG_CAPTURE_TICK",
     "LEGAIA_BATTLE_CAM_ALIGN", "LEGAIA_BATTLE_FRAME_STEP", "LEGAIA_BATTLE_FRAME_STEP_AFTER_ACCUM",
     "LEGAIA_SEAT_HUD_GLIDES",
+    # The core a still's state was harvested on; a film's recording names its own.
+    "LEGAIA_SEAT_RECOMPILER",
     # One capture instant's cycler state: seated for a whole run it holds the
     # arena's palette still (the Cort fight's flesh). The scroller rects stay,
     # held only until the cast's first action pass
@@ -154,11 +156,11 @@ def retail_cast_hp(out: Path, done: dict) -> dict[int, int]:
     the cast begins. The capture-class wrappers read the attacker's HP into
     the roll (`hp >> 8` at `0x801DD728`), so Bloody Horns' `595` read `605` on
     the state's bars. A harness seat, like the ground. Party seats re-key as
-    `engine_ground` does. A party seat at `0` HP on either side is left
-    alone; a monster the recording holds at `0` is returned as `0` (the
-    party's turns killed it before the pick: `battle_garmel_zenoir_strike`'s
-    harvest rounds left seat 3 dead where the state stands it at `279`), and
-    the caller seats it dead and faded."""
+    `engine_ground` does. A seat the recording holds at `0` is returned as `0`:
+    the party's turns killed a monster before the pick
+    (`battle_garmel_zenoir_strike`'s harvest rounds left seat 3 dead where the
+    state stands it at `279`), which the caller seats dead and faded, or the
+    monsters felled a member, who then lies out of the cast's own dim."""
     cast = int(done.get("cast", "-1"))
     if cast < 0:
         return {}
@@ -181,9 +183,23 @@ def retail_cast_hp(out: Path, done: dict) -> dict[int, int]:
     hp = {}
     for seat, slot in slots.items():
         v = row.get(f"hp{seat}")
-        if v and v.lstrip("-").isdigit() and (int(v) > 0 or seat >= 3):
+        if v and v.lstrip("-").isdigit():
             hp[slot] = int(v)
     return hp
+
+
+def party_mp_seat(ram: bytes, done: dict) -> str:
+    """`slot:live:shown` for each member but the caster: MP `+0x150` and the readout
+    word `+0x174` at the cast begin. The recorder tops the first up and leaves the
+    second, so the HUD keeps the state's figure and the field after the fight shows
+    the topped-up one. The caster's own is the inject's (`FILM_INJECT_MP`)."""
+    party = [s for s, g in enumerate(done.get("ground", "").split(",")[:3]) if g not in ("", "-")]
+    out = []
+    for slot, m in enumerate(party):
+        seat = ram_u32(ram, 0x801C9370 + 4 * m)
+        if m != int(done.get("caster", "-1")) and RAM_BASE <= seat < RAM_TOP - 0x200:
+            out.append(f"{slot}:{ram_u32(ram, seat + 0x150) & 0xFFFF}:{ram_u32(ram, seat + 0x174) & 0xFFFF}")
+    return ",".join(out)
 
 
 def seat_retail_from(a, out: Path) -> bool:
@@ -257,12 +273,13 @@ def run_retail(a, out: Path) -> bool:
         env["LEGAIA_PARTY_SPD"] = str(a.party_spd)
     if a.monster_pick:
         env["LEGAIA_MONSTER_PICK"] = "1"
+    if a.monster_pick or a.actions > 1 and not a.physical:
         # A pick played rounds on from the state: keep its RAM at the cast
         # begin, which the engine half reads clocks off the state cannot give
-        # ([`recording_cast_backdrop_yaw`]).
+        # ([`recording_cast_backdrop_yaw`]). The turns behind a cast are read there too.
         env.setdefault("LEGAIA_RAM_AT", "0")
-        if a.cast_queue:
-            env["LEGAIA_CAST_QUEUE"] = a.cast_queue
+    if a.monster_pick and a.cast_queue:
+        env["LEGAIA_CAST_QUEUE"] = a.cast_queue
     if a.physical:
         env["LEGAIA_PHYSICAL"] = "1"
         # A Miracle Art plays its whole queue inside the strike loop 0x1E,
@@ -270,10 +287,11 @@ def run_retail(a, out: Path) -> bool:
         env.setdefault("LEGAIA_PARK", "2400")
     if a.run_away:
         env["LEGAIA_RUN_AWAY"] = "1"
+    # The probe's own cap of 1500 pictures ends inside a Ra-Seru's cast.
+    env.setdefault("LEGAIA_MAX_SHOTS", "4000")
     if a.battle_end:
         env.setdefault("LEGAIA_PRESS_UNTIL", "4000")
         env["LEGAIA_END_FILM"] = str(a.battle_end)
-        env["LEGAIA_MAX_SHOTS"] = "4000"
         if a.end_presses:
             env["LEGAIA_END_PRESSES"] = a.end_presses
     if a.save_inject:
@@ -328,7 +346,7 @@ def run_retail(a, out: Path) -> bool:
     if not (a.battle_end or a.formation or a.monster_pick or a.sfx_callers or a.voice_log or a.rand_callers or a.fx_spawns or a.watch or a.prim_calls or a.pose_objects or a.body_decode
             or a.range_trace or a.hit_trace or a.wrapper_trace or a.ghost_trace or a.gte_at or a.ribbon_trace or a.popup_trace or a.calc_clock or a.cd_trace):
         cmd.insert(5, "--fast")
-    print(f"[retail] capturing {a.state} {'strike' if a.physical else {1: 'item', 4: 'Spirit'}.get(a.category, 'spell') + f' 0x{a.spell:02X}'} (an emulator run, minutes)")
+    print(f"[retail] capturing {a.state} {'strike' if a.physical else {1: 'item', 4: 'Spirit', 5: 'run'}.get(a.category, 'spell') + f' 0x{a.spell:02X}'} (an emulator run, minutes)")
     with open(rdir / "stdout.txt", "w") as log:
         rc = subprocess.run(cmd, cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
     done = read_kv(rdir / "done.txt")
@@ -463,6 +481,12 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
     if first_row and (pose := state_camera_pose(out)):
         return pose
     keep = (lambda r: True) if first_row else on_cast_begin(out)
+    if CAST_BEGIN == (0x64, 0x68) and int(read_kv(out / "retail" / "done.txt").get("caster", "0")) < 3:
+        # A party run's tween is the action seed's own: the pass ahead of it.
+        rows = list(csv.DictReader(open(out / "retail" / "cam.csv")))
+        begin = next((i for i, r in enumerate(rows) if keep(r)), 0)
+        before = rows[max(begin - 1, 0)]["vsync"]
+        keep = lambda r: r["vsync"] == before
     try:
         with open(out / "retail" / "cam.csv") as f:
             cam = next((r for r in csv.DictReader(f) if keep(r)), None)
@@ -701,38 +725,66 @@ def state_guard_seats(sstate: str) -> str | None:
 
 def recording_xa_left(out: Path) -> int | None:
     """The vsyncs a voice line's polls still run from the recording's first row,
-    when the recording opens inside them (`LEGAIA_SEAT_XA_LEFT`): the loaded
-    frames from the state on, each six vsyncs or longer where an unloaded battle
-    frame runs its step plus one at most, to the first frame that is not. `None`
-    for a recording whose opening frames are not loaded. The state's own RAM
-    holds no field of the drive's position, so the line's remaining span is read
-    off the frames retail ran. A harness seat."""
+    when the recording opens inside them (`LEGAIA_SEAT_XA_LEFT`), else `None`.
+
+    The stop watch `FUN_8003D764` keeps its place in the state's RAM: the arm it
+    is in at `gp+0x928` (`7` and `8` poll, `1` to `6` send the seek and the
+    read's commands), the head's last sector at `gp+0x970`
+    (`sw v0,0x970(gp)` at `0x8003D9DC`) and the clip's end sector at `gp+0x974`.
+    The sectors between them say when the `Pause` can go out: from their own
+    time on, up to the drive's wait for a read's second sector later, which a
+    state saved at the head's first sector still has ahead of it. Inside that
+    window the recording's frames say which one the polls end in: the first
+    whose entry falls under the clamp opens unloaded, and in a fight whose
+    unloaded frames clamp too, the last that outran its step was the last
+    loaded. A harness seat."""
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
             rows = list(csv.DictReader(f))
     except OSError:
         return None
-    starts = [int(r["vsync"]) for i, r in enumerate(rows) if i == 0 or r["frame"] != rows[i - 1]["frame"]]
-    frames = [(a, b - a) for a, b in zip(starts, starts[1:])]
-    # Inside the line from the first row: the frame the state was saved in
-    # already runs past its step, and the one after it is loaded too. A line
-    # cued after the state opens on an unloaded frame (Tornado Flame's cue
-    # pass is the recording's second frame).
-    if len(frames) < 3 or frames[0][1] <= int(rows[0]["step"]) or frames[1][1] < 6:
+    ram = state_ram(state_file(out) or "")
+    if ram is None or len(rows) < 2:
         return None
-    # The ring says whether the state's own frame was loaded: its entry, pushed
-    # where the second frame opens, reads the clamp `0x2BC` under a line's
-    # polls. A state saved a frame ahead of the cue runs that frame a vsync long
-    # too (Fire Blow's and Explosive Fist's open states: `570` and `578`), and
-    # the loaded frame behind it is the cue's own.
-    by_vsync = {int(r["vsync"]): r for r in rows}
-    cost = by_vsync[frames[1][0]].get("cost", "")
-    if cost.isdigit() and int(cost) < 0x2BC:
+    gp = 0x8007B318
+    arm, head, end = (ram_u32(ram, gp + k) for k in (0x928, 0x970, 0x974))
+    if not 1 <= arm <= 8 or not 0 <= end - head < 20_000:
         return None
-    for start, n in frames:
-        if n < 6 and start > frames[0][0]:
-            return start - 1
-    return None
+    # `frame_clock::ARTS_SHOUT_SECTOR_MILLI_HBLANKS` a sector and
+    # `ARTS_SHOUT_SECTOR_TAIL_HBLANKS` at a read's start.
+    first = (end - head) * 106.592 / 263
+    last = first + 3589 / 263 + (3.24 if arm < 7 else 0)
+    starts = [i for i, r in enumerate(rows) if i == 0 or r["frame"] != rows[i - 1]["frame"]]
+    zero, left = int(rows[0]["vsync"]), None
+    for i, j in zip(starts, starts[1:]):
+        at, over = int(rows[i]["vsync"]) - zero, int(rows[j]["vsync"]) - zero
+        if at > last:
+            break
+        cost = rows[j].get("cost", "")
+        if at >= first - 1 and cost.isdigit() and int(cost) < 0x2BC:
+            return at
+        if over - at > int(rows[max(0, i - 1)]["step"]):
+            left = over
+    return left if left is not None and left >= first - 1 else None
+
+
+def injected_voice_head(out: Path, seat: int) -> int | None:
+    """The voice file the drive stands on as an injected item or Spirit turn
+    cues its voice (`LEGAIA_SEAT_VOICE_HEAD`), or `None` where the state does not say.
+
+    The recorder swaps the member's action in at state `0x0A`. The seek-ahead
+    selector `FUN_8004DA00` has already sought for the action the state held:
+    an Attack's or a Spirit's file is the member's own bank `(char - 1) * 2`
+    (`0x8004DAFC`). A harness seat: a turn chosen in the menu parks the drive
+    for the action it is."""
+    ram = state_ram(state_file(out) or "")
+    if ram is None or not 0 <= seat < 3:
+        return None
+    actor = ram_u32(ram, 0x801C9370 + 4 * seat) - RAM_BASE
+    char = ram[0x8007BD10 - RAM_BASE + seat]
+    if not 0 <= actor < len(ram) - 0x200 or ram[actor + 0x1DE] not in (3, 4) or not 1 <= char <= 3:
+        return None
+    return (char - 1) * 2
 
 
 def state_cost_ring(out: Path) -> str | None:
@@ -1076,6 +1128,28 @@ def state_body_pairs(out: Path, at_cast: bytes = b"") -> str | None:
     return ",".join(f"{s if s < 3 else pc + s - 3}:{x}:{z}:{y}" for s, (x, z, y) in sorted(pairs.items())) or None
 
 
+def cast_seat_targets(ram: bytes, party: int, caster: int) -> str | None:
+    """Every seat's target byte `+0x1DD` but the caster's in the RAM image at a
+    spell film's cast begin, as `LEGAIA_BATTLE_SEAT_TARGETS`: the seat a
+    monster's own last action aimed at, which the replay's fresh fight never
+    set. A struck body whose reaction clip walks steps only while that seat is
+    out of its reach (`jal 0x8004E2F0` at `0x80047D50`). A byte that names no
+    seat is left alone. A harness seat."""
+    def slot(pool: int) -> int | None:
+        return pool if pool < party else party + pool - 3 if 3 <= pool < 8 else None
+
+    out = []
+    for pool in range(8):
+        a = ram_u32(ram, 0x801C9370 + 4 * pool)
+        if pool == caster or slot(pool) is None or not RAM_BASE <= a < RAM_TOP - 0x300 \
+                or ram[a - RAM_BASE + 0x14C:a - RAM_BASE + 0x14E] == b"\0\0":
+            continue
+        t = ram[a - RAM_BASE + 0x1DD]
+        if (target := 8 if t == 8 else slot(t)) is not None:
+            out.append(f"{slot(pool)}:{target}")
+    return ",".join(out) or None
+
+
 def state_rand_word(out: Path) -> int | None:
     """The BIOS `rand()` seed word `0x80009010` in the state's own RAM, for a
     `--physical` film's `LEGAIA_FILM_RAND`. The film's gate tick is the
@@ -1233,7 +1307,7 @@ def state_tint_blends(out: Path, dim: bool = False) -> str | None:
     return ",".join(ram_tint_blends(ram, dim)) or None
 
 
-def cast_tint_blends(out: Path, cast: int) -> str | None:
+def cast_tint_blends(out: Path, cast: int, beside: str | None = None) -> str | None:
     """[`state_tint_blends`] wound on to the cast begin, for a spell film's
     `LEGAIA_DIAG_FILM_TINT` (stood on the cast film's first tick). The decay
     arm drains `dt * 0x20` a battle pass (`FUN_80050120`, `0x800501C0..0x80050210`),
@@ -1243,11 +1317,11 @@ def cast_tint_blends(out: Path, cast: int) -> str | None:
     holds `0x17C0` in its state and its recording's tint rows read `0x1700` at
     the cast begin, two step-`3` passes on.
 
-    A recording that kept its RAM at the cast begin (`LEGAIA_RAM_AT=0`) is read
-    there instead: one that plays a round first meets the cast on a flash the
+    A recording with its RAM at the cast begin (`LEGAIA_RAM_AT=0`, or `beside`
+    from `--cast-ram`) is read there instead: one that plays a round first meets the cast on a flash the
     state never held (`taiku_approach_m127_0605_hit_m141`: `0xA00` on the
     monster that struck last and on the member it struck). A harness seat."""
-    at_cast = cast_ram_of(out, cast, None)
+    at_cast = cast_ram_of(out, cast, beside)
     if len(at_cast) >= RAM_TOP - RAM_BASE:
         return ",".join(b for b in ram_tint_blends(at_cast) if int(b.split(":")[1]) > 0) or None
     seats = state_tint_blends(out)
@@ -1309,6 +1383,33 @@ def state_turn_keys(out: Path, at_cast: bytes = b"") -> str | None:
         a = ram_u32(ram, 0x801C9370 + 4 * seat)
         keys.append(str(ram_u32(ram, a + 0x16C) & 0xFFFF) if RAM_BASE <= a < RAM_TOP - 0x300 else "0")
     return ",".join(keys)
+
+
+def state_turns(out: Path, at_cast: bytes = b"") -> str | None:
+    """The rest of the round in the state's own RAM, or a spell film's at the cast
+    begin (`at_cast`) where it has one, for a film of several actions (`LEGAIA_DIAG_FILM_TURNS`): the round counter
+    `ctx[+0x28A]`, each pool seat's live AGL `+0x154`, and the command of each
+    party member still to act (its key `+0x16C` unspent), as category `+0x1DE`,
+    target `+0x1DD`, queue `+0x1DF..+0x1EE` and Auto flag `ctx[+0x266 + seat]`,
+    and each member's AP `+0x170`. A harness seat."""
+    ram = at_cast or state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not RAM_BASE <= ctx < RAM_TOP - 0x400:
+        return None
+    agl, commands, ap = [], [], []
+    for seat in range(7):
+        a = ram_u32(ram, 0x801C9370 + 4 * seat)
+        live = RAM_BASE <= a < RAM_TOP - 0x300
+        agl.append(str(ram_u32(ram, a + 0x154) & 0xFFFF) if live else "0")
+        if seat < 3:
+            o = a - RAM_BASE
+            ap.append(str(ram_u32(ram, a + 0x170) & 0xFFFF) if live else "0")
+            auto = ":a" if ram[ctx - RAM_BASE + 0x266 + seat] else ""
+            commands.append(f"{ram[o + 0x1DE]}:{ram[o + 0x1DD]}:{ram[o + 0x1DF:o + 0x1EF].hex()}{auto}"
+                            if live and ram_u32(ram, a + 0x16C) & 0xFFFF else "-")
+    return f"{ram[ctx - RAM_BASE + 0x28A]};{','.join(agl)};{','.join(commands)};{','.join(ap)}"
 
 
 def state_cue_ring(out: Path) -> str | None:
@@ -1582,6 +1683,16 @@ def retail_summon_read_vsyncs(out: Path) -> int | None:
                 return v - first - 1 if st7 == 0x33 else None
             begun = begun or (st7 == 0x28 and begins(r))
     return None
+
+
+def retail_on_recompiler(out: Path) -> bool:
+    """Whether the recording ran on PCSX-Redux's recompiler, by the core its
+    own emulator log names. `False` where the log is gone."""
+    log = out / "retail/pcsx.log"
+    if not log.exists():
+        return False
+    with open(log, errors="replace") as f:
+        return any("CPU type: Dynarec" in line for line in f)
 
 
 def retail_sideband_stage_vsyncs(out: Path) -> int | None:
@@ -1949,6 +2060,17 @@ def state_step_counter(out: Path) -> int | None:
     return word - (1 << 32) if word >> 31 else word
 
 
+def state_fog_live(out: Path) -> int | None:
+    """The live fog sheet count `_DAT_8007BCA8` in the state's RAM, for a
+    film's `LEGAIA_SEAT_RETURN_FOG_LIVE`. Only the field's render walk writes
+    the word, so the first pass back in the field compares the count the last
+    field pass left with the cap: a state whose fight a capture script forced
+    before the mist rose holds `0`, and that pass seats its sheets. A harness
+    seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    return ram_u32(ram, 0x8007BCA8) if ram else None
+
+
 def state_key(ram: bytes) -> tuple[int, int] | None:
     """The action SM's `(state, module phase)` in a state's RAM: the battle
     context's `ctx[+0x07]` and `ctx[+0x279]`. `None` without a context."""
@@ -2238,6 +2360,12 @@ def retail_hit_words(out: Path) -> list[str]:
     return words
 
 
+# What the engine prints when a recording reached its end: the recorder's own,
+# or the deadline's for an action that never settles (a run, a boss's change
+# of form).
+RECORDED = ("[ok] cast sequence:", "capture at tick ")
+
+
 def run_engine(a, out: Path) -> bool:
     """Record the engine side. A `--physical` film whose child carries the
     still's pin to the default step (`LEGAIA_BATTLE_PARTY_STEP=0`) drops it,
@@ -2324,6 +2452,9 @@ def recording_first_vsync(out: Path) -> int | None:
 
 # The action states a fight's own intro and a turn's pick pass through.
 PRE_CAST_STATES = frozenset({0x00, 0x0A, 0x0B, 0x0C})
+# The states that close an action. A recording that waits for its actor's turn
+# opens on them, ahead of the pick.
+ACTION_END_STATES = frozenset({0x50, 0x51, 0x5A})
 
 
 def pre_cast_lead(out: Path) -> tuple[int, int, int] | None:
@@ -2335,8 +2466,16 @@ def pre_cast_lead(out: Path) -> tuple[int, int, int] | None:
     The step track's rows are the passes after the state's own instant, each
     under the state it opens on: the last row before the action state is the
     pass that sets it, on which the engine lands the rects ahead of its own
-    rolls, and the rows before that one are the lead."""
-    if recording_first_state(out) not in PRE_CAST_STATES:
+    rolls, and the rows before that one are the lead.
+
+    A recording that waited for its actor's turn opens on the end of the action
+    before it. The engine's film reaches that state only after its cast, so the
+    seed would hold the page still through the whole cast. Its lead is the
+    vsync of the pass that sets the action state, counted from the state."""
+    first = recording_first_state(out)
+    if first in ACTION_END_STATES:
+        return turn_wait_lead(out)
+    if first not in PRE_CAST_STATES:
         return None
     rows = [line.split() for line in retail_step_track(out).splitlines()]
     rows = [r for r in rows if len(r) >= 3 and r[0].isdigit()]
@@ -2347,6 +2486,22 @@ def pre_cast_lead(out: Path) -> tuple[int, int, int] | None:
     return int(rows[at][0]), sum(steps), min(steps, default=2)
 
 
+def turn_wait_lead(out: Path) -> tuple[int, int, int] | None:
+    """[`pre_cast_lead`] of a recording that opens on the end of the action
+    before its cast; `None` when no pick follows."""
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            rows = [(int(r["vsync"]), int(r["st7"]), int(r["step"])) for r in csv.DictReader(f)]
+    except (OSError, KeyError, ValueError):
+        return None
+    lead_in = PRE_CAST_STATES | ACTION_END_STATES
+    at = next((i for i, r in enumerate(rows) if r[1] not in lead_in), None)
+    if not at or rows[at - 1][1] not in PRE_CAST_STATES:
+        return None
+    vsync, state, step = rows[at]
+    return state, vsync - step, max(step, 1)
+
+
 def recording_first_step(out: Path) -> int | None:
     """The frame step `0x1F800393` on the recording's first row."""
     try:
@@ -2355,6 +2510,15 @@ def recording_first_step(out: Path) -> int | None:
         return int(row["step"]) if row and int(row["step"]) > 0 else None
     except (OSError, KeyError, ValueError):
         return None
+
+
+def recording_step_at(out: Path, vsync: int) -> int:
+    """The frame step `0x1F800393` on the recording's row for `vsync`, or 0."""
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            return next((int(r["step"]) for r in csv.DictReader(f) if int(r["vsync"]) == vsync), 0)
+    except (OSError, KeyError, ValueError):
+        return 0
 
 
 def cast_ram_of(out: Path, cast: int, beside: str | None) -> bytes:
@@ -2390,6 +2554,9 @@ def cast_ram_of(out: Path, cast: int, beside: str | None) -> bytes:
 
 # The ailments a bar seed carries (`bar_seeds::seedable_status_bits`).
 SEEDED_AILMENTS = 0x1C7F
+# A monster's Confuse group, which goes with its seat's seed for the film's
+# gate (`bar_seeds::reseat_bar_status`); a member's is Rage's, raised each tick.
+MONSTER_CONFUSE = 0x0380
 
 
 def bars_with_status(bars: str, ram: bytes, party: int) -> str:
@@ -2409,7 +2576,7 @@ def bars_with_status(bars: str, ram: bytes, party: int) -> str:
         actor = ram_u32(ram, 0x801C9370 + 4 * pool)
         if not 0x80000000 <= actor < 0x80200000 - 0x170:
             return e
-        word = ram_u32(ram, actor + 0x16E) & SEEDED_AILMENTS
+        word = ram_u32(ram, actor + 0x16E) & (SEEDED_AILMENTS | (MONSTER_CONFUSE if slot >= party else 0))
         f = [t for i, t in enumerate(f) if i < 3 or not re.fullmatch(r"s[0-9a-f]+", t)]
         if word:
             at = next((i for i, t in enumerate(f) if i >= 3 and t[:1] in "kmngvpl"), len(f))
@@ -2418,7 +2585,50 @@ def bars_with_status(bars: str, ram: bytes, party: int) -> str:
     return ",".join(seated(e) for e in bars.split(","))
 
 
-def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | None:
+# The texture rect the Mystic Shield's scroller rolls (`0x80078720`): x, y, w, h.
+MYSTIC_SHIELD_PAGE = (0x180, 0x100, 0x20, 0xFF)
+
+
+def holds_shield_page_alone(rects: str) -> bool:
+    """Whether a `LEGAIA_SEAT_VRAM_RECTS` file is the Mystic Shield's page and nothing else."""
+    x, y, w, h = MYSTIC_SHIELD_PAGE
+    try:
+        b = Path(rects).read_bytes() if rects else b""
+    except OSError:
+        return False
+    return len(b) == 8 + 2 * w * h and struct.unpack_from("<4H", b) == (x, y, w, h)
+
+
+def raised_shield_seat(out: Path, cast: int, ram: bytes) -> dict[str, str]:
+    """Cort's Mystic Shield raised between the state and the recording's cast:
+    the seed `retail-compare` gives a state that already holds one, with the
+    scroller's page off the VRAM of the emulator state beside the RAM image
+    (`LEGAIA_RAM_AT=0`). `{}` with the shield word `_DAT_8007BD84` null, or no
+    such state. The image stands past the roll of the pass that opened the
+    cast, a row a vsync, and the engine lands the page ahead of its own pass's
+    roll, so the page goes in that pass's step back. A harness seat."""
+    if not ram or not ram_u32(ram, 0x8007BD84):
+        return {}
+    sys.path.insert(0, str(REPO / "scripts/pcsx-redux"))
+    import sstate_vram
+    try:
+        image = (out / "retail" / f"state_{cast:05d}.rawsstate").read_bytes()
+    except OSError:
+        return {}
+    lo = sstate_vram.find(image, 0, len(image), 0)
+    if lo is None:
+        return {}
+    x, y, w, h = MYSTIC_SHIELD_PAGE
+    rows = [image[lo + 2 * (1024 * (y + r) + x):][:2 * w] for r in range(h)]
+    back = recording_step_at(out, cast)
+    rows = rows[-back:] + rows[:-back] if back else rows
+    path = out / "shield.vrect.bin"
+    path.write_bytes(struct.pack("<4H", x, y, w, h) + b"".join(rows))
+    return {"LEGAIA_BATTLE_MYSTIC_SHIELD": "1", "LEGAIA_SEAT_VRAM_RECTS": str(path),
+            "LEGAIA_SEAT_VRAM_RECTS_UNTIL_ACTION": "1", "LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE": str(0x28)}
+
+
+def recording_cast_backdrop_yaw(out: Path, beside: str | None = None, *, image: bool = True) -> int | None:
     """The backdrop's slot-1 angle in retail's RAM at the cast begin.
 
     `0x800891D2` winds `step >> 1` a battle pass from boot while the stage
@@ -2434,6 +2644,11 @@ def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | N
     ribbon of a step-`3` film fits `2` units past the seat less the lag, a
     step-`4` film's `4`.
 
+    A `--physical` film (`image=False`) opens on the state's own instant. Its
+    image is written later in the same vsync, and can hold the next pass's wind
+    already (`battle_taiku_puera_strike`: `6886` under the row's frame counter,
+    the state `6885`), so it takes the state's angle, as below.
+
     A recording with no such image winds the state's own angle on to the
     cast begin ([`wound_state_backdrop_yaw`]). `None` on a stage that drops
     the object, or when neither can be read.
@@ -2443,7 +2658,7 @@ def recording_cast_backdrop_yaw(out: Path, beside: str | None = None) -> int | N
         cast = int(done["cast"])
     except (KeyError, ValueError):
         return None
-    ram = cast_ram_of(out, cast, beside)
+    ram = cast_ram_of(out, cast, beside) if image else b""
     if len(ram) >= 0x0020_0000:
         if ram[0x7B64B] == 0:
             return None
@@ -2747,7 +2962,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # recording that played rounds to its pick met the cast on another
     # angle ([`recording_cast_backdrop_yaw`]). A harness seat.
     if "LEGAIA_BATTLE_BACKDROP_YAW" in env and (
-            yaw := recording_cast_backdrop_yaw(out, a.cast_ram)) is not None:
+            yaw := recording_cast_backdrop_yaw(out, a.cast_ram, image=not a.physical)) is not None:
         env["LEGAIA_BATTLE_BACKDROP_YAW"] = str(yaw)
     # The field picture the battle intro left in the party's texture pages, which
     # a corner texel past a character's atlas reads
@@ -2825,6 +3040,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # reads with no seek ahead of it; the engine's modelled drive (mednafen's)
     # holds the side-band stage nine vsyncs longer. A harness seat.
     env.setdefault("LEGAIA_SEAT_SIDEBAND_SEEK", "0")
+    # The core that made the recording: a clip's CD polls take slightly less of
+    # the time on the recompiler than on the interpreter.
+    if retail_on_recompiler(out):
+        env.setdefault("LEGAIA_SEAT_RECOMPILER", "1")
     # Its slots also land up to three vsyncs later in some recordings (`119` to
     # `133` vsyncs for four), and the module arm that polls the stage runs a
     # pass more or less for it. Seated on the recording's own fall.
@@ -2890,16 +3109,18 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_SCORE_STATE"] = score_state
     if (steps := state_step_counter(out)) is not None:
         env["LEGAIA_DIAG_RETURN_STEP_COUNTER"] = str(steps)
+    if (live := state_fog_live(out)) is not None and live < 0x100:
+        env["LEGAIA_SEAT_RETURN_FOG_LIVE"] = str(live)
     if (opening := recording_voice_opening(out)) is not None:
         env.setdefault("LEGAIA_DIAG_CAST_SEQ_VOICES", opening)
     if ring and "LEGAIA_BATTLE_COST_RING" not in env:
         env["LEGAIA_FILM_COST_RING"] = ring
     elif "LEGAIA_BATTLE_COST_RING" in env and (seated := ring_with_inflight_push(out, env["LEGAIA_BATTLE_COST_RING"])):
         env["LEGAIA_BATTLE_COST_RING"] = seated
-    # A party member's arts shout only: a monster's mid-cast film opens inside
-    # its module's line, whose frames the arm tables and the line's own
-    # retail count already span.
-    if a.physical and caster < 3 and (xa_left := recording_xa_left(out)) is not None:
+    if a.category in (1, 4) and (head := injected_voice_head(out, caster)) is not None:
+        env.setdefault("LEGAIA_SEAT_VOICE_HEAD", str(head))
+    # The film opens inside a clip the replay's lead-in cued on a pass of its own.
+    if a.physical and (xa_left := recording_xa_left(out)) is not None:
         env.setdefault("LEGAIA_SEAT_XA_LEFT", str(xa_left))
     cyclers = state_stage_cyclers(out)
     if cyclers:
@@ -2938,6 +3159,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         if 3 <= target < 8:
             target = pc + target - 3
         env["LEGAIA_BATTLE_MONSTER_CAST"] = f"{pc + caster - 3},{a.spell},p,t{target}" + (f";{ground}" if ground else "")
+        if a.category == 5:
+            env["LEGAIA_DIAG_INFLIGHT_CATEGORY"] = "5"
     if (pose := retail_opening_pose(out, first_row=a.physical)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_POSE"] = pose
         if not a.physical and (before := retail_ghost_pose(out)):
@@ -2955,6 +3178,9 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if not a.physical and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
         if (pairs := state_body_pairs(out, ram)):
             env["LEGAIA_SEAT_BODY_PAIRS"] = pairs
+        party = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
+        if (targets := cast_seat_targets(ram, party, caster)):
+            env["LEGAIA_BATTLE_SEAT_TARGETS"] = targets
         # The image holds the ghost pass's own answer. Worked back from the
         # recording's rows, the pose it tested stands off by whatever the
         # separation pushed the seat the shift is read off.
@@ -2972,9 +3198,9 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         "LEGAIA_DIAG_CAST_SEQ": str(edir),
         "LEGAIA_DIAG_CAST_SEQ_SEAT": str(caster),
         "LEGAIA_DIAG_CAST_SEQ_TAIL": str(a.tail),
-        # Past the retail side's own span (1500 grabs, every 2 vsyncs by
-        # default): the recorder's 2000-frame default stops a long summon
-        # (Mule) short of its last arms, and 4000 stopped Evil Seru Magic
+        # Past the retail side's own span (4000 grabs, every 2 vsyncs): the
+        # recorder's 2000-frame default stops a long summon (Mule) short of
+        # its last arms, and 4000 stopped Evil Seru Magic
         # (`4578` vsyncs of `0x70` on its recording) once its line's polled
         # arms ran retail's length.
         "LEGAIA_DIAG_CAST_SEQ_MAX": str(a.engine_frames),
@@ -3016,6 +3242,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if a.learned and caster < 3:
         env["LEGAIA_CAST_LEARN"] = f"{caster},{a.spell},{a.learned}"
     if (cast_hp := retail_cast_hp(out, done)) and env.get("LEGAIA_BATTLE_BARS"):
+        members = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
         def seated(e: str) -> str:
             f = e.split(":")
             slot = int(f[0])
@@ -3027,7 +3254,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
                 # A monster dead on retail's cast begin stands faded out
                 # (`d0`: the defeat fade's lanes at black), as the corpus
                 # seeds a monster a capture holds long dead.
-                if cast_hp[slot] == 0 and not any(t.startswith("d") for t in f[3:]):
+                if cast_hp[slot] == 0 and slot >= members and not any(t.startswith("d") for t in f[3:]):
                     at = next((i for i, t in enumerate(f) if i >= 3 and t[:1].isalpha()), len(f))
                     f.insert(at, "d0")
             return ":".join(f)
@@ -3035,6 +3262,43 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if env.get("LEGAIA_BATTLE_BARS") and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
         party = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
         env["LEGAIA_BATTLE_BARS"] = bars_with_status(env["LEGAIA_BATTLE_BARS"], ram, party)
+    if not a.physical and "LEGAIA_BATTLE_MYSTIC_SHIELD" not in env:
+        cast = int(done.get("cast", "-1"))
+        env.update(raised_shield_seat(out, cast, cast_ram_of(out, cast, None)))
+    elif not a.physical and holds_shield_page_alone(env.get("LEGAIA_SEAT_VRAM_RECTS", "")):
+        # The state holds the shield up too, and the turns between it and the
+        # cast roll the page only on the passes that draw it: the page itself
+        # at the cast begin, over the state's rolled on by the vsyncs between.
+        cast = int(done.get("cast", "-1"))
+        if seat := raised_shield_seat(out, cast, cast_ram_of(out, cast, None)):
+            env.pop("LEGAIA_SEAT_VRAM_RECTS_LEAD", None)
+            env.pop("LEGAIA_SEAT_VRAM_RECTS_LEAD_STEP", None)
+            env.update(seat)
+    # The colour-wash block an earlier cast of the fight left in the battle
+    # context: no cast start clears it, so the scroll `ctx[+0x32A]` a module
+    # does not store runs on from there (a second Big Wave's sky bands).
+    # Landed with the puff accumulator on the cast's begin. A harness seat.
+    if (not a.physical and "LEGAIA_BATTLE_BURN_ACCUM" in env and "LEGAIA_SEAT_CAST_WASH" not in env
+            and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram))):
+        ctx = ram_u32(ram, 0x8007BD24)
+        if RAM_BASE <= ctx < RAM_TOP - 0x400:
+            o = ctx - RAM_BASE
+            block = {f: ram[o + f] for f in range(0x27A, 0x287)}
+            block |= {f: struct.unpack_from("<h", ram, o + f)[0] for f in (0x32A, 0x32C)}
+            if any(block.values()):
+                env["LEGAIA_SEAT_CAST_WASH"] = ",".join(f"{f}:{v}" for f, v in block.items())
+    # What the fight's thieves hold (`0x801C8FE0`, a word a monster; the word
+    # eight on says the loot came off a monster): a thief that dies gives it
+    # back with a caption. A harness seat.
+    if (not a.physical and "LEGAIA_BATTLE_BURN_ACCUM" in env and "LEGAIA_SEAT_STOLEN" not in env
+            and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram))):
+        held = [(m, ram_u32(ram, 0x801C8FE0 + 4 * m) & 0xFF, ram_u32(ram, 0x801C9000 + 4 * m)) for m in range(5)]
+        if any(item for _, item, _ in held):
+            env["LEGAIA_SEAT_STOLEN"] = ",".join(f"{m}:{i}:{t}" for m, i, t in held if i)
+    if (not a.physical and "LEGAIA_BATTLE_BURN_ACCUM" in env and "LEGAIA_SEAT_PARTY_MP" not in env
+            and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram))
+            and (mp := party_mp_seat(ram, done))):
+        env["LEGAIA_SEAT_PARTY_MP"] = mp
     if ":g" in env.get("LEGAIA_BATTLE_BARS", "") and (ram := cast_ram_of(out, int(done.get("cast", "-1")), a.cast_ram)):
         # The first monster's Spirit gauge (`+0x170`), carried for Dohati
         # alone, whose body follows it: the turns before the cast fill it past
@@ -3084,6 +3348,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
     if a.physical and (k := state_turn_keys(out)) is not None:
         env["LEGAIA_DIAG_FILM_TURN_KEYS"] = k
+    turns_at = b"" if a.physical else cast_ram_of(out, int(done.get("cast", "0") or 0), a.cast_ram)
+    if (a.actions > 1 and (a.physical or len(turns_at) >= RAM_TOP - RAM_BASE)
+            and (t := state_turns(out, turns_at)) is not None):
+        env["LEGAIA_DIAG_FILM_TURNS"] = t
     if a.physical and (m := state_monsters(out)) is not None:
         env["LEGAIA_DIAG_FILM_MONSTERS"] = m
     if a.physical and (q := state_cue_ring(out)) is not None:
@@ -3096,7 +3364,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # wound on to the cast begin ([`cast_tint_blends`]).
     if (not a.physical and "LEGAIA_DIAG_FILM_TINT" not in env
             and (cast := int(read_kv(out / "retail" / "done.txt").get("cast", "0") or 0))
-            and (t := cast_tint_blends(out, cast)) is not None):
+            and (t := cast_tint_blends(out, cast, a.cast_ram)) is not None):
         env["LEGAIA_DIAG_FILM_TINT"] = t
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's
@@ -3187,9 +3455,20 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         shutil.rmtree(edir)
     seed = "pad drive" if a.physical else "inflight" if caster < 3 else "monster cast"
     print(f"[engine] recording the action ({seed} seed, seat {caster})")
-    r = subprocess.run([exe] + args, cwd=work, env=env, capture_output=True, text=True,
-                       timeout=a.engine_timeout)
-    (out / "engine.log").write_text(r.stdout + r.stderr)
+    for last in (False, True):
+        r = subprocess.run([exe] + args, cwd=work, env=env, capture_output=True, text=True,
+                           timeout=a.engine_timeout)
+        (out / "engine.log").write_text(r.stdout + r.stderr)
+        # A finished recording says so. One that began and did not (its window
+        # closed on the desktop, the process killed) is no film to score.
+        cut_short = any(edir.glob("e_*.png")) and not any(end in r.stdout + r.stderr for end in RECORDED)
+        if not cut_short:
+            break
+        if last:
+            print(f"[engine] FAILED: the recording ended early (status {r.returncode}); see {out / 'engine.log'}")
+            return False, 0, False
+        print("[engine] the recording ended early; recording it again")
+        shutil.rmtree(edir)
     if not (edir / "meta.csv").exists():
         print(f"[engine] FAILED: the action never began (status {r.returncode}); see {out / 'engine.log'}")
         return False, 0, False
@@ -3309,6 +3588,8 @@ def score(a, out: Path) -> int:
         cmd += ["--retail-lag", str(a.retail_lag)]
     if a.physical and (skip := gate_film_skip(out, a.run_away)):
         cmd += ["--engine-skip", str(skip)]
+    if a.actions > 1:
+        cmd += ["--actions", str(a.actions)]
     if a.sound_tolerance is not None:
         cmd += ["--sound-tolerance", str(a.sound_tolerance)]
     if a.strict_drive:
@@ -3495,6 +3776,9 @@ def main() -> int:
     ap.add_argument("--item", type=lambda v: int(v, 0), metavar="ID",
                     help="item id the party caster uses (category 1) in place of --spell; --target 8 is the whole "
                          "party, 9 every enemy")
+    ap.add_argument("--run", action="store_true",
+                    help="the caster runs (category 5) in place of --spell: a party member's Run command, granted "
+                         "or refused by the escape roll, or a monster leaving the fight (with --monster-pick)")
     ap.add_argument("--spirit", action="store_true",
                     help="the party caster takes the Spirit turn (category 4) in place of --spell")
     ap.add_argument("--physical", action="store_true",
@@ -3519,6 +3803,9 @@ def main() -> int:
     ap.add_argument("--party-spd", type=int, default=0, help="retail: write this SPD into the party seats")
     ap.add_argument("--every", type=int, default=2, help="retail vsyncs between frames")
     ap.add_argument("--tail", type=int, default=60, help="vsyncs / ticks past the Done band")
+    ap.add_argument("--actions", type=int, default=1, metavar="N",
+                    help="score the round's first N actions: with a --tail that covers them, the turns behind the "
+                         "film's own (both sides play on past its Done band)")
     ap.add_argument("--frames", type=int, default=6000, help="retail capture cap in vsyncs")
     ap.add_argument("--battle-end", type=int, default=0, metavar="VSYNCS", dest="battle_end",
                     help="film through the battle's end and this many vsyncs of what follows it: both sides "
@@ -3694,13 +3981,15 @@ def main() -> int:
                     help="score only the camera channel (camera.csv); frames are read only until the "
                          "recording's drive seat is settled (drive-seek.txt)")
     a = ap.parse_args()
-    if sum((a.spell is not None, a.item is not None, a.spirit, a.physical)) != 1:
-        ap.error("give one of --spell, --item, --spirit and --physical")
+    if sum((a.spell is not None, a.item is not None, a.spirit, a.run, a.physical)) != 1:
+        ap.error("give one of --spell, --item, --spirit, --run and --physical")
     a.category = 2
+    global CAST_BEGIN
     if a.item is not None:
         a.category, a.spell = 1, a.item
+    elif a.run:
+        a.category, a.spell, CAST_BEGIN = 5, 0, (0x64, 0x68)
     elif a.spirit:
-        global CAST_BEGIN
         a.category, a.spell, CAST_BEGIN = 4, 0, (0x46,)
     if a.battle_end and a.tail == 60:
         a.tail = 3000
@@ -3715,7 +4004,7 @@ def main() -> int:
               "retail states only (--allow-patched to measure it anyway)")
         return 2
 
-    out = Path(a.out) if a.out else REPO / "captures" / "cast-sequence" / f"{a.state}_{'strike' if a.physical else {1: 'item_', 4: 'spirit_'}.get(a.category, '') + format(a.spell, '02x')}"
+    out = Path(a.out) if a.out else REPO / "captures" / "cast-sequence" / f"{a.state}_{'strike' if a.physical else {1: 'item_', 4: 'spirit_', 5: 'run_'}.get(a.category, '') + format(a.spell, '02x')}"
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if not a.no_build and not a.retail_only:

@@ -258,6 +258,12 @@ impl World {
             if let Some(fx) =
                 legaia_engine_field::vram_scroll::mode4_integrate(&mut part.state, step)
             {
+                let (axes, irqs) = fx.cost_units();
+                self.battle.uncounted_cycles +=
+                    u64::from(axes) * legaia_engine_field::vram_scroll::STRIP_ROTATE_CYCLES;
+                self.battle.uncounted_console_cycles +=
+                    u64::from(axes) * legaia_engine_field::vram_scroll::STRIP_ROTATE_CONSOLE_CYCLES;
+                self.battle.uncounted_transfers += irqs;
                 self.battle.vram_scrolls.push(fx);
             }
         }
@@ -394,6 +400,9 @@ impl World {
         self.battle.uncounted_cycles += cycles;
         self.battle.uncounted_console_cycles +=
             cycles * legaia_engine_battle_loop::console_cost::CLUT_CELL_MILLI / 1000;
+        self.battle.uncounted_transfers += legaia_engine_field::vram_scroll::image_transfers(
+            u32::from(fx.rect.2) * u32::from(fx.rect.3),
+        );
         self.battle.cell_fx.push(fx);
     }
 
@@ -462,6 +471,30 @@ impl World {
         }
         t.elapsed += vsyncs;
         false
+    }
+
+    /// A strike film's gate: every tracked cycler goes back to the state its
+    /// capture held, drawn on this pass. A cast film's go back at the cast
+    /// begin ([`Self::track_stage_cycler`]); a strike film has none. A harness
+    /// seat.
+    pub fn land_stage_cyclers(&mut self) {
+        let tracks = std::mem::take(&mut self.battle.stage_cycler_tracks);
+        let mut scene = self.casting.stage_fx.take();
+        for t in tracks {
+            let part = scene
+                .iter_mut()
+                .flat_map(|s| s.parts.iter_mut())
+                .find(|p| !p.finished && p.state.keyframe_desc == t.rect);
+            if let (Some(part), Some(kept)) = (part, t.kept) {
+                part.state = *kept;
+                let mut shown = part.state.clone();
+                if let Some(fx) = legaia_engine_field::clut_cell_fx::mode3_integrate(&mut shown, 0)
+                {
+                    self.queue_battle_cell_fx(fx);
+                }
+            }
+        }
+        self.casting.stage_fx = scene;
     }
 
     /// Put back the cast-begin seeds [`Self::track_stage_cycler`] held over

@@ -200,6 +200,27 @@ pub fn cross_beam_prims(c: i32) -> Vec<ScreenPrim> {
     out
 }
 
+/// A beam's own cycles over its segments: half of what two beams read.
+const BEAM_CYCLES: u32 = 1258;
+/// A trail segment, its three packets.
+const SEGMENT_CYCLES: u32 = 869;
+/// The builder on a console's clock, in thousandths of its PCSX-Redux cycles.
+pub const CROSS_BEAM_CONSOLE_MILLI: u64 = 832;
+
+/// The builder's cycles for counter value `c`. Over twenty-one calls of a
+/// recorded Cross Beam in the interpreter, `110` to `256` segments, this
+/// stands within `1.2` percent of every one.
+///
+/// REF: FUN_801F726C
+pub fn cross_beam_cycles(c: i32) -> u32 {
+    let segments = |top: i32| top.clamp(0, 128) as u32;
+    let mut cycles = BEAM_CYCLES + segments(c) * SEGMENT_CYCLES;
+    if c >= CROSS_BEAM_RIGHT_LAG {
+        cycles += BEAM_CYCLES + segments(c - CROSS_BEAM_RIGHT_LAG) * SEGMENT_CYCLES;
+    }
+    cycles
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,6 +277,26 @@ mod tests {
         assert_eq!(
             heads[1].xy,
             [(0x141, 0xE0), (0x140, 0xE1), (0xF7, 0xE0), (0xF3, 0xE0)]
+        );
+    }
+
+    #[test]
+    fn the_builders_cycles_follow_its_segments() {
+        // The counter at a recorded call, and what the interpreter read there.
+        for (c, read) in [(71, 98_108), (119, 181_530), (200, 224_220)] {
+            let cycles = i64::from(cross_beam_cycles(c));
+            assert!((cycles - read).abs() * 80 < read, "{c}: {cycles} vs {read}");
+        }
+        let segments = |c| {
+            let n = cross_beam_prims(c)
+                .iter()
+                .filter(|p| p.ot_index() == CROSS_BEAM_BODY_OT)
+                .count() as u32;
+            (n - n % 3) / 3
+        };
+        assert_eq!(
+            cross_beam_cycles(100) - cross_beam_cycles(60),
+            (segments(100) - segments(60)) * SEGMENT_CYCLES
         );
     }
 

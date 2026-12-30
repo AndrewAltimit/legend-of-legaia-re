@@ -137,8 +137,8 @@ pub fn bind_scene_actors(host: &mut SceneHost) -> SceneActorBinding {
 /// from which the world's settle tail picks idle / walk / run / hop each tick.
 /// Anything else clears the clips. The lead's slot is marked bound.
 ///
-/// Runs at scene entry, and again when a script re-stages the lead's model
-/// (`World::take_player_rig_change`), on both hosts.
+/// Runs at scene entry, and from [`rebind_lead_rig`] when the lead changes, on
+/// both hosts.
 // REF: FUN_8001E890
 pub fn bind_lead_rig(host: &mut SceneHost, locomotion_anm: Option<&PlayerAnmBundle>) {
     let rig = host.player_rig_mesh().is_some();
@@ -175,6 +175,39 @@ pub fn bind_lead_rig(host: &mut SceneHost, locomotion_anm: Option<&PlayerAnmBund
         .filter(|_| roster_lead <= 2)
         .and_then(|bundle| FieldPlayerAnim::from_locomotion_bank(bundle, roster_lead));
     world.set_field_player_anim(anim);
+}
+
+/// The clips' half of a rig change mid-scene (`World::take_player_rig_change`):
+/// a lead of another roster slot gets his own bank ([`bind_lead_rig`]), and
+/// the same lead under a new mesh keeps the clip he is in. Retail's mesh ops
+/// (`4C 33` after an equipment write, `CC F8 50`) leave the bound id `+0x5E`
+/// and the cursor `+0x68` alone (`FUN_80024E08`), so `genesis_map01`'s Vahn
+/// breathes on through the arm swap of `vozz` `P2[17]`.
+///
+/// REF: FUN_80024E08
+pub fn rebind_lead_rig(host: &mut SceneHost, locomotion_anm: Option<&PlayerAnmBundle>) {
+    let same = host
+        .world
+        .locomotion
+        .player_anim
+        .as_ref()
+        .is_some_and(|a| a.leader == u16::from(host.world.field_leader()));
+    if same && host.player_rig_mesh().is_some() {
+        host.world.take_player_rig_change();
+        return;
+    }
+    bind_lead_rig(host, locomotion_anm);
+}
+
+/// [`rebind_lead_rig`] on the world's rig signal, for a run that draws
+/// nothing: the play hosts do the same beside their mesh upload. `garmel`
+/// `P2[11]` leaves Gala alone in the party, and his idle starts over on his
+/// own bank.
+pub fn follow_lead_rig(host: &mut SceneHost) {
+    if host.world.take_player_rig_change() {
+        let locomotion_anm = locomotion_bundle(host);
+        rebind_lead_rig(host, locomotion_anm.as_ref());
+    }
 }
 
 /// Every bound actor still at the flat default `world_y` takes the floor

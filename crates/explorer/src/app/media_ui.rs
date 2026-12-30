@@ -40,6 +40,9 @@ pub(crate) struct MediaState {
     loaded: Option<(String, Result<Loaded, String>)>,
     frame: usize,
     playing: bool,
+    /// Play the chosen song or movie once it is read: Enter or a double
+    /// click on its row.
+    autoplay: bool,
     /// Wall clock and frame the movie started from (no soundtrack case).
     since: Option<(Instant, usize)>,
     tex: Option<(usize, TextureHandle)>,
@@ -54,6 +57,12 @@ impl MediaState {
     /// The song or ISO path open in the view.
     pub(crate) fn selected(&self) -> Option<&str> {
         self.sel.as_deref()
+    }
+
+    /// The list narrowed to `query`.
+    pub(crate) fn search(&mut self, query: &str) {
+        self.auto_done = true;
+        self.filter = query.to_string();
     }
 }
 
@@ -137,11 +146,18 @@ impl App {
         self.mode = super::Mode::Media;
         self.media.auto_done = true;
         self.media.filter.clear();
+        self.open_media(Some(key));
+    }
+
+    /// Choose `key` in the list, silent until it is played.
+    pub(crate) fn open_media(&mut self, key: Option<String>) {
         self.media.reveal = true;
-        if self.media.sel.as_deref() != Some(key.as_str()) {
+        if self.media.sel != key {
             self.player.stop();
-            self.media.sel = Some(key);
+            self.media.sel = key;
             self.media.frame = 0;
+            self.media.playing = false;
+            self.media.autoplay = false;
         }
     }
 
@@ -189,10 +205,17 @@ impl App {
             .iter()
             .position(|k| self.media.sel.as_deref() == Some(*k));
         let from_search = super::search_keys(ui, "media");
-        let cur = cur.filter(|_| !from_search);
+        let first = from_search.then_some(0);
         let walked = (!ui.egui_wants_keyboard_input() && !order.is_empty())
-            .then(|| super::list_step(ui, cur, order.len() - 1))
+            .then(|| first.or_else(|| super::list_step(ui, cur, order.len() - 1)))
             .flatten();
+        // Enter on the chosen row plays it, as a double click does. A
+        // control that has the keyboard keeps its own Enter.
+        let mut play = cur.is_some()
+            && !from_search
+            && ui.memory(|m| m.focused().is_none())
+            && !egui::Popup::is_any_open(ui.ctx())
+            && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
         if let Some(i) = walked {
             pick = Some(order[i].to_string());
         }
@@ -229,6 +252,7 @@ impl App {
                                 if row.clicked() {
                                     pick = Some(r.key.clone());
                                 }
+                                play |= row.double_clicked();
                                 let picked = pick.as_deref() == Some(r.key.as_str());
                                 if walked.is_some() && picked {
                                     row.scroll_to_me(None);
@@ -259,7 +283,10 @@ impl App {
             self.player.stop();
             self.media.sel = Some(p);
             self.media.frame = 0;
+            self.media.playing = false;
+            self.media.autoplay = false;
         }
+        self.media.autoplay |= play;
 
         // Start or pick up the read of the chosen file.
         if let Some(sel) = self.media.sel.clone() {
@@ -364,6 +391,7 @@ impl App {
         let toggle = matches!(super::transport_key(ui), Some(super::Transport::PlayPause));
         let export_key = self.take_export_key();
         let (mut play, mut export, mut entry) = (toggle && !playing, export_key, false);
+        play |= std::mem::take(&mut self.media.autoplay) && !playing;
         ui.horizontal_wrapped(|ui| {
             play |= ui
                 .button(if playing { "From the start" } else { "Play" })
@@ -418,7 +446,9 @@ impl App {
         ui.label(format!("{} channels", tracks.len()));
         ui.separator();
         let stem = sel.rsplit('/').next().unwrap_or(sel).replace('.', "_");
-        let mut action: Option<(usize, bool)> = None;
+        // Enter on the file plays its first channel.
+        let asked = std::mem::take(&mut self.media.autoplay) && !tracks.is_empty();
+        let mut action: Option<(usize, bool)> = asked.then_some((0, false));
         egui::ScrollArea::vertical().show(ui, |ui| {
             for (i, (file_no, ch_no, rate, channels, secs)) in tracks.iter().enumerate() {
                 ui.horizontal(|ui| {
@@ -498,7 +528,8 @@ impl App {
         let export_key = self.take_export_key();
         let st = &mut self.media;
         st.frame = st.frame.min(n - 1);
-        let mut start: Option<usize> = None;
+        let asked = std::mem::take(&mut st.autoplay) && !st.playing;
+        let mut start: Option<usize> = asked.then_some(st.frame);
         let mut stop = false;
         let mut export = false;
         ui.horizontal(|ui| {
@@ -551,6 +582,8 @@ impl App {
             self.player.stop();
         }
         if let Some(from) = start {
+            // A movie that has played out starts over.
+            let from = if from + 1 >= n { 0 } else { from };
             let st = &mut self.media;
             st.playing = true;
             st.since = Some((Instant::now(), from));

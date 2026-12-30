@@ -469,6 +469,10 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             &mut toggles.battle_funnel_clip_seek,
         ),
         (
+            "LEGAIA_BATTLE_CLIP_FRAME_COST",
+            &mut toggles.battle_clip_frame_cost,
+        ),
+        (
             "LEGAIA_BATTLE_CAPTURE_BAND_COST",
             &mut toggles.battle_capture_band_cost,
         ),
@@ -530,6 +534,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_BATTLE_SELECTOR_SEEK_COST",
             &mut toggles.battle_selector_seek_cost,
+        ),
+        // The apply of a changed audio level
+        // (`WorldToggles::battle_level_change_cost`).
+        (
+            "LEGAIA_BATTLE_LEVEL_CHANGE_COST",
+            &mut toggles.battle_level_change_cost,
+        ),
+        // A summon's drive on PCSX-Redux's own seek times
+        // (`WorldToggles::battle_pcsx_cast_drive`).
+        (
+            "LEGAIA_BATTLE_PCSX_CAST_DRIVE",
+            &mut toggles.battle_pcsx_cast_drive,
         ),
         // The console clock's twin as a census frame's whole price
         // (`WorldToggles::battle_console_twin_cost`).

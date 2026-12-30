@@ -142,8 +142,9 @@ mod tests {
                 w.take_bgm_install_due()
             })
             .unwrap();
-        // The pass that sees the commit, the install and the re-attach.
-        assert_eq!(due, 6);
+        // The commit lands a vsync ahead of the next pass; that pass sees it,
+        // and the install and the re-attach follow a frame each.
+        assert_eq!(due, 1 + 2 * 2);
     }
 
     /// The park word ends the walk: requested and loaded agree on the next

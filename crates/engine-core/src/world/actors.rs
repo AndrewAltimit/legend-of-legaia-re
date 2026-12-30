@@ -36,8 +36,9 @@ impl World {
     /// script arcs / attached lights and, in a field scene, the live field-VM
     /// channels (the placements and bound objects, list `2`'s `FUN_8003BC08`
     /// nodes), the running record contexts (the cutscene timeline and its
-    /// helpers, `FUN_8003BC08` nodes of list `0`), the window sweep's static
-    /// objects (list `8`, `0x8007C36C`) and [`FIELD_POOL_SYSTEM_ACTORS`] for
+    /// helpers, `FUN_8003BC08` nodes of list `0`), a gliding camera's mover,
+    /// the window sweep's static objects (list `8`, `0x8007C36C`) and
+    /// [`FIELD_POOL_SYSTEM_ACTORS`] for
     /// the nodes no engine population stands for. Every shipped `0x37` is a
     /// headroom guard at `0x80..=0x87` live and every `0x36` a spin-wait
     /// until the count drops below `0x76..=0x78`, so the guard fires only
@@ -59,6 +60,7 @@ impl World {
                 + self.terrain.clut_walk_actors
                 + usize::from(self.pause_session_active())
                 + usize::from(self.cutscene.timeline.is_some())
+                + usize::from(self.camera_mover_linked())
                 + self.field_vm.helper_contexts.len()
                 + self.terrain.static_window.spawns.len()
         } else {
@@ -71,6 +73,22 @@ impl World {
             + self.script_actors.arcs.len()
             + self.script_actors.lights.len();
         (0x8E - live.min(0x8E) as i32) as i16
+    }
+
+    /// Whether an op-`0x45` glide's mover holds a node of list `0`: from the
+    /// beat that spawns it (`FUN_801DD310`, one `FUN_80020DE0` node on the
+    /// tick word `FUN_801DC0BC`) through its last step, which marks it dead
+    /// (`0x801DD250..0x801DD260`), until the walk that frees a dead node.
+    /// `garmel`'s Zeto line holds one from before vsync `1650` on, the 129th
+    /// live node of the burst at `1695`, where the spark guard then halts
+    /// three sparks of four.
+    ///
+    /// REF: FUN_801DD310, FUN_801DC0BC, FUN_8002519C
+    fn camera_mover_linked(&self) -> bool {
+        self.locomotion.camera_mover_live
+            || self.camera.state.glide_frames > 0
+            || self.field_vm.glide_lands_next_walk
+            || self.field_vm.dead_mover_slices > 0
     }
 
     /// Per-actor move-VM tick - clean port of `FUN_80021DF4` (lines
@@ -475,13 +493,8 @@ impl World {
     /// actor tick. The `4C 40` scale tweens land in the context's `+0x72`,
     /// the render scale both hosts draw the NPC at.
     pub(crate) fn tick_npc_heading_ramps(&mut self) {
-        // The ops install held (`RampScheduler::install_held`), as this runs
-        // after the scripts; a tick between two game frames releases them.
         let speed = self.ramp_pool_step();
         if speed == 0 {
-            self.npcs.face_ramps.release_held();
-            self.npcs.slot_ramps.release_held();
-            self.npcs.heading_ramps.release_held();
             return;
         }
         if self.npcs.face_ramps.active() != 0 {
@@ -538,23 +551,37 @@ impl World {
     /// Every port of that one pool steps by it (the rumble words, the NPC and
     /// player angle / scale / height tweens, the look angles, the object
     /// tweens and tints, the floor-ladder rungs, the camera offsets, the
-    /// field ripple); a script's install takes no step on its own frame
-    /// (`RampScheduler::install_held`).
+    /// field ripple). [`Self::tick_ramp_pool`] runs ahead of the scripts, so a
+    /// script's install takes no step on its own frame.
     ///
     /// REF: FUN_80036D80, FUN_8002519C
     pub(crate) fn ramp_pool_step(&self) -> u8 {
         self.clock.script_frame_delta().min(u16::from(u8::MAX)) as u8
     }
 
+    /// One visit of the ramp ticker to the tweens a script starts on an
+    /// actor: the player's, the placements', the look angles, the placed
+    /// objects' and the character tints.
+    ///
+    /// The ticker stands on list `0` behind the player's node, so a visit
+    /// comes after his tick (his Y shows the `+0x8E` of the frame before) and
+    /// ahead of every record: a tween a script installs takes no step on that
+    /// frame, and its start value is the word this visit just stored. `doman`
+    /// `P2[1]` restarts the player's height tween from `72` on the frame the
+    /// running one leaves `74` behind.
+    ///
+    /// REF: FUN_80036D80, FUN_8002519C, FUN_8003C5F0
+    pub(crate) fn tick_ramp_pool(&mut self) {
+        self.tick_player_scale_ramp();
+        self.tick_npc_heading_ramps();
+        self.npcs.looks.tick(self.ramp_pool_step());
+        self.tick_object_ramps();
+        self.tick_actor_tints();
+    }
+
     pub(crate) fn tick_player_scale_ramp(&mut self) {
-        // The pool's step; the op installs held
-        // (`RampScheduler::install_held`), as this runs after the scripts. A
-        // tick between two game frames releases the held installs: they
-        // step on the next frame's visit.
         let speed = self.ramp_pool_step();
         if speed == 0 {
-            self.locomotion.player_slot_ramps.release_held();
-            self.locomotion.player_scale_ramps.release_held();
             return;
         }
         if self.locomotion.player_slot_ramps.active() != 0 {
@@ -726,7 +753,13 @@ impl World {
         let mut moved_player = false;
         if let (Some(slot), Some(pos)) = (player_slot, player_pos) {
             seen[usize::from(slot)] = true;
+            let settled = std::mem::take(&mut self.locomotion.motion_settled);
             match self.locomotion.motion_prev.insert(slot, pos) {
+                // What a script's seat or clip poke has settled
+                // ([`Self::settle_player_motion`]): the move behind it is
+                // over, and a mover's last step on the op's own pass lands
+                // after the op.
+                _ if settled => {}
                 // A jump past any walk or run step is a placement (an entry
                 // seat, a warp), not a step: the detection runs ahead of the
                 // scripts that seat the player, so it sees their seat on the
@@ -919,23 +952,32 @@ impl World {
         }
     }
 
-    /// A record's `A2 F8 <id>` poke that binds a **party-bank** clip on the
-    /// player. Over a scene clip retail binds it at the op with the cursor at
-    /// `0` and draws that frame (a PCSX-Redux film of the town01 opening: the hand-down's
-    /// end pokes the idle base, and the same frame reads `+0x5E = 2`,
-    /// `+0x68 = 0`); the player's own tick steps it from the next frame.
-    /// Without the seat the clip waited for the next frame's settle and drew
-    /// the scene clip before for one more frame.
+    /// A record's `A2 F8 <id>` poke (or a `4C 51` seat) that binds a
+    /// **party-bank** clip on the player. The op stores `-2` over the bound id
+    /// `+0x5E` before its consumer call (`0x801DE9A8..0x801DE9B4`,
+    /// `0x801E1964`), so the clip is always bound anew: the cursor goes to `0`
+    /// and the same call steps it under the control word as the op finds it
+    /// (`0x8002057C..0x80020690`). The frame draws the clip one step in, from
+    /// a scene clip as from a bank one: a walk film of `jiji` `P2[7]` binds the
+    /// idle over scene clip `10` with the cursor at `8` on the op's own vsync,
+    /// `rugi` `P2[72]` at `16` on a frame of four. A held clip (`+0x62 & 2`)
+    /// takes no step and draws its first frame.
+    ///
+    /// REF: FUN_800204F8
     pub(crate) fn seat_player_poked_party_clip(
         &mut self,
         pick: &legaia_engine_field::field_player_clip::SettleClipPick,
     ) {
+        self.settle_player_motion();
         if !self.clock.game_tick_live {
             return;
         }
         let Some(slot) = self.player_actor_slot else {
             return;
         };
+        let clamp = self.actors.get(usize::from(slot)).is_some_and(|a| {
+            a.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_CLAMP != 0
+        });
         let Some(anim) = self.locomotion.player_anim.as_mut() else {
             return;
         };
@@ -944,34 +986,60 @@ impl World {
         else {
             return;
         };
-        // Over a bank clip the pick binds and steps on the poke frame: the
-        // same film's `1500` reads `+0x68 = 8` on the frame a landed walk's
-        // idle base binds, and `kor5`'s walk film the same on its `P2[5]`
-        // walk's end.
-        let (source, id, _, _) = anim.playing_clip();
-        if source != "scene" {
-            // The op stores `-2` over the bound id `+0x5E` before its
-            // consumer call (`0x801DE9A8..0x801DE9B4`), so the clip already
-            // playing is bound again and rewound (`0x8002057C..0x8002059C`).
-            // `noaru` `P2[30]` plays clip `5` to its clamp twice in a row.
-            if source == "bank" && id == bank_slot {
-                let clamp = self.actors.get(usize::from(slot)).is_some_and(|a| {
-                    a.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_CLAMP != 0
-                });
-                anim.seat_bank_clip(bank_slot, 0, clamp);
-            }
-            let grid = self.clock.script_frame_delta();
-            if grid > 0 {
-                self.tick_field_player_anim_scaled(grid);
-            }
-            return;
-        }
-        let Some(actor) = self.actors.get_mut(usize::from(slot)) else {
+        let Some(pose) = anim.seat_bank_clip(bank_slot, 0, clamp) else {
             return;
         };
-        let clamp = actor.move_state.local_flags & legaia_engine_vm::actor_tick::CLIP_CLAMP != 0;
-        if let Some(pose) = anim.seat_bank_clip(bank_slot, 0, clamp) {
+        if let Some(actor) = self.actors.get_mut(usize::from(slot)) {
             actor.pose_frame = Some(pose);
+        }
+        let grid = self.clock.script_frame_delta();
+        if grid > 0 {
+            self.tick_field_player_anim_scaled(grid);
+        }
+    }
+
+    /// End the port's motion-derived walk and leave the player's next detected
+    /// move out of it ([`Self::detect_field_actor_motion`]): a script has
+    /// seated him (a tile op is a placement, whatever its distance) or named
+    /// the clip he stands on, and what moved him up to the end of this pass is
+    /// over. Without it the next pass read the jump, or the last step of the
+    /// walk the record had just ended, as a step, and the body flashed the
+    /// walk clip for a frame and started its idle over. A slide that runs on
+    /// (`C1 F8`) is picked up on its second step.
+    pub(crate) fn settle_player_motion(&mut self) {
+        self.locomotion.motion_settled = true;
+        if let Some(anim) = &mut self.locomotion.player_anim {
+            anim.end_script_walk();
+        }
+    }
+
+    /// The step a scene clip poked on the player takes in the op's own
+    /// consumer call, paid in the frame tail that binds the clip: under
+    /// `word`, the player's `+0x62` as the op found it. The ops behind the
+    /// poke write the word again before the tail runs - `deroa` `P2[9]` holds
+    /// clip `15` one step in (`A2 F8 0F`, `AB F8 01`), `chitei2` `P2[13]`
+    /// starts clip `10` while reverse and clamp still stand and only then
+    /// drops them, so retail's cursor rests on `0` for the frame - and their
+    /// bits stay; the call's end latch is added. The clip rate is the op's
+    /// too: `garmel` `P2[11]` pokes clip `43` at `8` and then halves it
+    /// (`CC F8 41`), so the first step is a whole one.
+    ///
+    /// REF: FUN_800204F8
+    pub(crate) fn step_player_poked_scene_clip(&mut self, grid: u16, word: u16, rate: i16) {
+        use legaia_engine_vm::actor_tick::{CLIP_END, CLIP_RESTART};
+        let Some(slot) = self.player_actor_slot.map(usize::from) else {
+            return;
+        };
+        let Some(actor) = self.actors.get_mut(slot) else {
+            return;
+        };
+        let after = std::mem::replace(&mut actor.move_state.local_flags, word);
+        let rate_after = std::mem::replace(&mut self.locomotion.player_clip_rate, rate);
+        self.tick_field_player_anim_scaled(grid);
+        self.locomotion.player_clip_rate = rate_after;
+        if let Some(actor) = self.actors.get_mut(slot) {
+            let latch = actor.move_state.local_flags & CLIP_END;
+            actor.move_state.local_flags = (after & !(word & CLIP_RESTART)) | latch;
         }
     }
 

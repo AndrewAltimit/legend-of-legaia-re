@@ -20,7 +20,9 @@
 -- kept on the first vsync that shows a pass, and again on a later vsync of
 -- the same pass only if the picture changed under it.
 --
--- LEGAIA_FILM_FOG=1 adds fog.csv: the fog pool each pass was drawn with.
+-- LEGAIA_FILM_FOG=1 adds fog.csv: the fog pool each pass was drawn with, its
+-- live count and cap, the walk-region box, the emitter's tile span, the
+-- smoothed camera offset and the first row of the overworld's curvature table.
 --
 -- Breakpoints need the interpreter with the debugger: run without --fast.
 --
@@ -75,6 +77,19 @@ local function fog_records()
     return table.concat(out, " ")
 end
 
+-- The first row of the overworld's curvature table, `-` with none built.
+local function curve()
+    local at = mem.read_u32(0x8007BB04) or 0
+    return mem.in_ram(at) and string.format("%d", signed(mem.read_u16(at), 16)) or "-"
+end
+
+-- Four signed bytes of the scratchpad, as `a:b:c:d`.
+local function tiles(at)
+    local b = {}
+    for i = 0, 3 do b[i + 1] = string.format("%d", signed(mem.read_scratch_u8(at + i), 8)) end
+    return table.concat(b, ":")
+end
+
 function M.wanted() return env.getenv("LEGAIA_FILM_FRAMES", "") == "1" end
 
 function M.arm()
@@ -84,7 +99,7 @@ function M.arm()
     pixels = assert(io.open(env.out_path("frames.raw"), "wb"))
     if env.getenv("LEGAIA_FILM_FOG", "") == "1" then
         fog = assert(io.open(env.out_path("fog.csv"), "w"))
-        fog:write("pass,records\n")
+        fog:write("pass,live,cap,box,view,offset,curve,records\n")
     end
     local names = {}
     for i, w in ipairs(M.WORDS) do names[i] = w[1] end
@@ -104,7 +119,11 @@ function M.arm()
         for _, w in ipairs(M.WORDS) do row[#row + 1] = word(w) end
         for i, v in ipairs(row) do row[i] = string.format("%d", v) end
         passes:write(table.concat(row, ",") .. "\n")
-        if fog then fog:write(drawn .. "," .. fog_records() .. "\n") end
+        if fog then
+            fog:write(table.concat({ drawn, mem.read_u16(0x8007BCA8), mem.read_u16(0x8007BCB0),
+                tiles(0x1F800384), tiles(0x1F8003E8), string.format("%d", signed(mem.read_u32(0x8007BCAC), 32)),
+                curve(), fog_records() }, ",") .. "\n")
+        end
     end)
 end
 

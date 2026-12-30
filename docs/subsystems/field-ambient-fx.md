@@ -228,7 +228,8 @@ lists `3` and `2` (`0x800165A0..0x8001661C`; with `0x1F800394 & 0x10` set, lists
 draw, the part therefore draws first (grade: disassembly).
 
 The port runs the queued part ticks in the world tick just before the placements'
-streams (`World::run_banked_ambient_part_ticks`). It leaves only their VRAM half, the
+streams (`World::run_banked_ambient_part_ticks`), ahead of the talks and the
+touched objects' records, which are list-`2` contexts too. It leaves only their VRAM half, the
 strip rotations and the cycler captures, to the host's `World::step_ambient_fx`. If the
 parts ticked in the host's frame tail, after the placements, each wanderer would take
 the random value that retail gives to a part. In `koin6` flat `12`, in a one-tile-wide
@@ -248,7 +249,24 @@ three sparks, the spawner's walk tick with three more, and the walk ticks of all
 (grade: disassembly and capture). Once the list-`0` scripts have spawned parts, the port
 queues a part pass even when the list was empty at the start
 (`World::bank_part_walk_for_new_parts`). A placement's record runs on list `2`, after
-the part walk, so a part it spawns waits for the next pass.
+the part walk, so a part it spawns waits for the next pass (`AmbientPart::behind_walk`), and a system
+flag a part raises releases such a record's `4C C5` wait on the pass that raised it. `vozz` `P1[7]`,
+the talk at the Genesis tree, does both: on retail's RAM at vsyncs `583` and `820` of its film each part
+it spawned has run exactly as many passes as the port's (grade: capture).
+
+A walk-on record is a list-`0` context as well, so the parts it seats take the walk of the pass
+on which the player crosses its tile. The port runs that part walk behind the crossing's record
+(`World::run_owed_field_npc_ambient`) and ahead of the placements' draws. If the parts waited a
+pass, their cues would sound one pass late and the random stream would part from retail's there.
+In `nilboa` `P2[1]` and `P2[2]` it did, at vsync `133` of the film (grade: capture).
+
+A placed emitter's level is worked out from the camera focus that its own pass sees. The port
+takes the stored focus with the step the camera is about to make on that pass
+(`World::emitter_focus`), since its camera moves after the emitters run. The step
+is the player tick's: the pin on where that tick found the player, held inside the region's edge
+(`FUN_801DB510`, `FUN_801DAA50`). A move that a record makes later in the pass is not in it, so
+the ground fog a record's walk brings in spawns around the player's previous spot
+(`climb_wall`, grade: capture).
 
 The slot is freed one walk after the part stops. The code for a halted actor tests bit
 `0x02000000`. While it is **clear**, the code skips the teardown and sets it
@@ -271,8 +289,9 @@ A part can also halt itself as soon as it is spawned. Ext op `0x37`
 live. It reads the top of the free stack `_DAT_8007C348` (`0x8E - top` live,
 `0x801D4764`). Every shipped `0x37` uses a limit of `0x80..=0x87`, so the test counts
 the whole pool (placements, script handlers and parts). `garmel`'s cave sparks (record
-`15`, `0x728`, four per spawner pass) start with `2F 37 0082`, so a difference of a few
-nodes decides whether a group stays.
+`15`, `0x728`, four per spawner pass) start with `2F 37 0082`, so one node more or less
+decides how many of a group stay. A gliding camera's mover (`FUN_801DC0BC`, on list `0`)
+and a sound emitter, which draws nothing, each count as one.
 
 The table below counts the actors list by list in captured states (`0x8007C34C`,
 `0x8007C350`, `0x8007C354`, `0x8007C36C`; `0x8007C364` is the player pointer, not a
@@ -286,6 +305,8 @@ and the ambient emitter `FUN_801D6058`. The scene adds to list `0`:
   `0x801D6CA4..0x801D6CD4`);
 - the morph-weight actors `FUN_8002174C` that a script spawns;
 - a `FUN_8003BC08` node for each running record context;
+- the camera mover `FUN_801DC0BC` while an op-`0x45` glide runs, until the walk after
+  its last step frees it;
 - the op-`0x49` subsystem actor `FUN_801F159C` while a pause menu, its session or a
   travel art runs;
 - a travel art's opener program `FUN_801D4A60`.
@@ -313,7 +334,7 @@ The port's count is `World::actor_pool_top`. It adds up:
 - its world actors (the player, the submode driver, the scene actor, the morph-weight
   actors and the opener programs), parts, script arcs and lights;
 - in a field scene, its live field-VM channels, its running record contexts (the
-  cutscene timeline and helpers), the window sweep's spawns, the scene's CLUT-walk
+  cutscene timeline and helpers), a gliding camera's mover, the window sweep's spawns, the scene's CLUT-walk
   actors (`FieldTerrain::clut_walk_actors`, the table's entry count, set by the scene
   load) and the subsystem actor while a pause session runs;
 - a constant `10` for the four other handler nodes and the seven sentinels, less the
@@ -694,8 +715,8 @@ bank are at the same address.
 The record's size varies per scene. jou reserves 96 rows and fills 40 (`0x200..=0x227`);
 `rugi` has 21, all filled. jou's lightning director cues `0x20B` and its ambient SFX
 loop cues `0x20E..0x211`, which are rows 11 and 14..17 of its own record 0, all inside
-the filled range. It is not known what each row's `p` / `t` selects inside the scene's
-VAB; the same question is open for the static table.
+the filled range. `p` and `t` are the program and the tone inside the scene's VAB, as in
+the [static table](../formats/sfx-table.md).
 
 This has two consequences:
 
@@ -1136,8 +1157,22 @@ The emitter already runs on the pass when a script sets the gate. The MAN instal
 scene's script sets it on its first pass, and the emitter's handler comes after the
 scripts in the list walk. The first pass after an arrival therefore already draws:
 `doman_arrival_from_korb2` reaches mode `3` on vsync `298` and draws the emitter's `72`
-and two bursts there. The port's element pass runs before its script slices, so on the
-pass when the gate is set it runs once more after them.
+and two bursts there. The port also runs its element pass after the system script's slice
+(`World::step_owed_element_pass`).
+
+The same order holds for a record that the load itself spawned (an op `0x44` in the scene
+script's install slice). The load links it before the field init spawns the emitter, so it
+runs first, and a camera cut it makes is in the globals that the emitter reads on that
+pass. `station3`'s arrival record cuts at vsync `2153` of its film, and retail's three
+puffs of that pass are around the new focus. A record that a script or a tile spawns after
+the load runs behind the emitter. The port runs the emitter ahead of the records only when
+such a later one is live (`World::records_behind_emitter_live`; grade: capture).
+
+Nodes linked later run behind the emitter. The opener of a Door of Wind or a Door of
+Light (`FUN_801D4A60`, spawned by `FUN_801D5A24`) and the pause session that starts it
+are at the tail of the same list, so the opener's sparks take the `rand()` words that
+the emitter leaves (`World::step_owed_program_pass`). A recording of every `rand()` caller
+over `map03` has the emitter's draws first on each pass (grade: capture).
 
 On that pass the pool's live count is still the previous scene's. Only the render walk
 writes the word `_DAT_8007BCA8`; neither the init nor the installer stores it. The

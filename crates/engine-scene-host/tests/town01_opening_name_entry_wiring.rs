@@ -159,10 +159,13 @@ fn town01_opening_timeline_opens_name_entry_at_op49() {
 
     // 5. The timeline resumes (op-0x49 now Done) and eventually completes,
     //    dropping itself so the view reverts from the cutscene camera.
+    //    The cues are taken every tick, as a host's frame tail takes them.
     host.world.locomotion.player_move_cues.clear();
+    let mut cues: Vec<u8> = Vec::new();
     let mut more = 0u32;
     while host.world.cutscene.timeline.is_some() && more < 12000 {
         tick_pressing_through_dialogs(&mut host.world, more);
+        cues.append(&mut host.world.locomotion.player_move_cues);
         more += 1;
     }
     let parked = host.world.cutscene.timeline.as_ref().map(|t| {
@@ -178,7 +181,6 @@ fn town01_opening_timeline_opens_name_entry_at_op49() {
     // record's `A2 F8 30` (+0x030B) then `A2 F8 31` (+0x0352) ExecMoves -
     // the retail anim cue the recomp trace pinned to scene-ANM records
     // 47/48. The world surfaces them as player move cues in order.
-    let cues = &host.world.locomotion.player_move_cues;
     let pos48 = cues.iter().position(|&m| m == 48);
     let pos49 = cues.iter().position(|&m| m == 49);
     assert!(

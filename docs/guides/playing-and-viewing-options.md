@@ -261,7 +261,9 @@ for a single session.
 
 - *Resolution* (`--render-scale`) sets how many pixels the picture is drawn
   with: *Window*, *Native 240p* (426x240 at 16:9), 2x, 3x or 4x. The
-  PlayStation pixel look always uses 240 lines.
+  PlayStation pixel look always uses 240 lines. In the browser, *Window* is the
+  number of lines the picture covers on your screen, from 720 to 2160; a phone
+  or tablet stays at 720.
 - *Pillarbox cutscenes* (`--pillarbox-cutscenes`) plays scripted scenes at
   4:3. It is off by default.
 - The play page takes these from its address for one visit: `?aspect=16:9`
@@ -408,7 +410,7 @@ minigame.
 
 ### Tools
 
-![The F12 panel over a dimmed town on its Tools page: the developer menu focused, then the diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing, overworld markers and effect outlines switches, the party, battle music, teach-a-spell and teach-to pickers and the story flag, with the focused row's help and the controls line below](../../site/img/desktop/port-tools.jpg)
+![The F12 panel over a dimmed town on its Tools page: the developer menu focused, then the diagnostics, debug camera, auto-battle, original battle speed, the emulator timing of cutscene and battle voices, overworld markers and effect outlines switches, the party, battle music, teach-a-spell and teach-to pickers and the story flag, with the focused row's help and the controls line below](../../site/img/desktop/port-tools.jpg)
 
 - *Memory card 2* inserts a card from the launcher's recent cards or the saves
   folder into slot 2 ([memory
@@ -452,9 +454,9 @@ and are not stored:
 | Diagnostics | The engine's diagnostic text rows | `F1` |
 | Debug camera | A wide orbit view of the field instead of the follow camera | `F3` |
 | Auto-battle | From the next round on, each party turn attacks the first living monster by itself | `--no-player-battle` |
-| Battle cadence | On: battles advance once a battle frame, as the original does. Off: once a display frame. | `LEGAIA_BATTLE_FRAME_CADENCE` |
-| Field voice pacing | On: voiced cutscenes use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing. | - |
-| Battle voice pacing | On: voiced battle lines use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing. | - |
+| Original battle speed | On: battles advance once a battle frame, as the original does. Off: once a display frame. | `LEGAIA_BATTLE_FRAME_CADENCE` |
+| Cutscene voices: emulator timing | On: voiced cutscenes use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing. | - |
+| Battle voices: emulator timing | On: voiced battle lines use the CD timing of the PCSX-Redux emulator, which was used to record the original. Off: a console's timing. | - |
 | Overworld markers | A marker over each place on the world map. Not in the original game. | - |
 
 ### Keys

@@ -51,6 +51,13 @@ impl SceneHost {
     ///
     /// REF: FUN_8001E54C
     pub(crate) fn price_owed_bgm_install(&mut self) -> Result<()> {
+        // The second slot's bank, which the poller installs the same way.
+        if let Some(bank) = self.world.take_side_band_install_price_owed() {
+            let cycles = self.index.entry_bytes(bank.prot_entry).map_or(0, |entry| {
+                legaia_engine_system::chunk_install::install_cycles(&entry)
+            });
+            self.world.set_side_band_install_cycles(cycles);
+        }
         let Some(text_id) = self.world.take_bgm_install_price_owed() else {
             return Ok(());
         };
@@ -70,7 +77,7 @@ impl SceneHost {
     /// (`>= 2000`): the whole `[VAB][SEQ]` pair the director uploads + plays
     /// itself (via [`BgmDirector::start_owned_vab`]). Global ids are
     /// `2000 + sound-test slot`, resolved to an extraction PROT entry through
-    /// the piecewise bank map ([`legaia_engine_system::music_labels::prot_entry_for_bgm_id`] -
+    /// the bank map ([`legaia_engine_system::music_labels::prot_entry_for_bgm_id`] -
     /// the bank is not a single linear run). Returns `None` for scene-local ids, ids past
     /// the bank, or when the entry can't be read. This is the global half of
     /// the retail `FUN_800243F0` resolver that [`Self::bgm_seq_bytes`] left

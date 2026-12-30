@@ -1,6 +1,6 @@
 //! Disc-gated regression test: building [`SceneResources::build_targeted`]
 //! for `town01` (Rim Elm) plus the standard field-shared CDNAME blocks
-//! (`init_data` + `player_data`) must keep the vast majority of the
+//! (`FIELD_SHARED_BLOCKS`) must keep the vast majority of the
 //! scene's textured TMD primitives renderable.
 //!
 //! This catches future regressions in the VRAM-pre-pass / prim-filter

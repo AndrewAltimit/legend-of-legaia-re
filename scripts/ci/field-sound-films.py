@@ -56,13 +56,17 @@ See `docs/tooling/walk-film.md`, "The music's columns".
 """
 import argparse
 import concurrent.futures
+import contextlib
 import csv
 import hashlib
+import importlib.util
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -223,8 +227,40 @@ def self_test():
     if not inside(["town01"], ["map01", "town01"]) or inside(["map01", "vozz"], ["map01"]):
         print("self-test: scene subsequence")
         bad += 1
+    bad += self_test_load_edges()
     print("self-test ok" if not bad else f"self-test: {bad} failures")
     return 1 if bad else 0
+
+
+def self_test_load_edges():
+    """walk-film.py's two rules at the end of a load: a cue pushed inside it that the first field
+    vsync has cleared is not owed, and a side-band request made on that vsync pairs with the
+    engine's a row earlier."""
+    spec = importlib.util.spec_from_file_location("walk_film", REPO / "scripts/ci/walk-film.py")
+    wf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(wf)
+    bad = 0
+    head = "mode,word,req,loaded,f_open,f_flags,mv,cv,side_req,side_ack,cues"
+    rows = [(3, 7, 7, "-1;-1;-1;-1"), (2, 7, 7, "-1;-1;-1;524"), (2, 7, 7, "-1;-1;9;524"),
+            (3, 8, 7, "-1;-1;9;-1"), (3, 8, 8, "-1;-1;-1;-1")]
+    with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+        out = Path(d)
+        (out / "walk_film.csv").write_text(f"vsync,{head}\n" + "".join(
+            f"{v},{m},5,1,1,1,1,0x0,0x0,{q},{a},{c}\n" for v, (m, q, a, c) in enumerate(rows, 1)))
+        pushes = wf.cue_pushes(out / "walk_film.csv")
+        got = {}
+        # The engine's request a row early, then one no retail edge asks for.
+        for name, asked in (("early", (7, 7, 8, 8)), ("other", (7, 7, 9, 9))):
+            (out / "engine.csv").write_text("tick,word,swap,track,playing,mk,ck,mv,cv,fired,side_req,side_ack\n" + "".join(
+                f"{t},5,0,5,1,1,0,0x0,0x0,-,{q},7\n" for t, q in enumerate(asked, 1)))
+            got[name] = [(r["side"], r["kind"], r["dt"]) for r in wf.report_music(out) if r["kind"] == "side"]
+    if pushes != [(3, 9)]:
+        print(f"self-test: load pushes {pushes}")
+        bad += 1
+    if got != {"early": [("retail", "side", -1)], "other": [("retail", "side", None)]}:
+        print(f"self-test: load side band {got}")
+        bad += 1
+    return bad
 
 
 def run_film(a, name, state, frames, pad, extra, out_root):

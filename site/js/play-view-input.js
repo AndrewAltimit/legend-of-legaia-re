@@ -200,6 +200,13 @@
         const act = window.__playHotkeyActions && window.__playHotkeyActions[id];
         if (typeof act === 'function') act();
       };
+      /* A page button standing in for a key: no release follows it, and the
+       * picture takes the keyboard back. */
+      this.pressButtonHotkey = (id) => {
+        this._runHotkey(id);
+        this._shotKeyDown = false;
+        this.canvas.focus({ preventScroll: true });
+      };
       window.addEventListener('keydown', this._onHotkey);
       /* Windows delivers `Print Screen` as a release alone: a release with no
        * press before it takes the shot, one press one shot either way. */

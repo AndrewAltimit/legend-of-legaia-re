@@ -480,13 +480,21 @@ pub(super) fn run_one(
         }
     }
     retail.entry_flags = super::npc_census::entry_flags(&entry.label);
-    let engine = match run_engine_with(opts.extracted, &retail, opts.order) {
+    let mut engine = match run_engine_with(opts.extracted, &retail, opts.order) {
         Ok(e) => e,
         Err(e) => {
             report.unseeded = format!("seeding failed: {e:#}");
             return report;
         }
     };
+    // A state its scenario says was reached through a door takes its track
+    // from the engine's own run of that door, as the audio sweep does.
+    if engine.bgm_id != Some(retail.bgm_id)
+        && let Some(door) = &entry.arrival
+        && let Ok((id, held)) = arrival_bgm(opts.extracted, &retail, door)
+    {
+        (engine.bgm_id, engine.bgm_held) = (id, held);
+    }
     super::npc_census::write(opts.extracted, &entry.label, &retail, &engine);
     // The rewound seat on the composer's own floor under the walk.
     retail.reseat_walk_rewind_on_floors(engine.walk_floors, engine.walk_older_step);

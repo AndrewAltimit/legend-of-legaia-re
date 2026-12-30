@@ -81,8 +81,8 @@ keyboard key and a button on your own controller.
   panel](playing-and-viewing-options.md#the-f12-panel), as `F12` does. With L1
   and R1 also held, it is the original game's soft reset.
 
-A line at the bottom of the picture names the useful keys for the first twelve
-seconds, on the title, while you can skip the opening, when you first walk and
+A line at the bottom of the picture names the useful keys: on the title, while
+you can skip the opening, for eight seconds when you first walk in a game, and
 when a long cast begins. It shows the keys you have set, or the buttons of
 your controller if you used that last.
 
@@ -209,7 +209,8 @@ option](playing-from-a-terminal.md#options-for-the-ports-keys).
 Drag with the left mouse button to turn the camera around your character
 (sideways) or tilt it (up and down). The wheel zooms, and a double-click
 resets the camera. On the play page, **Reset camera** does the same and also
-turns the `F3` debug camera off.
+turns the `F3` debug camera off. In the desktop game the mouse pointer hides
+after three seconds and comes back when you move the mouse.
 
 The camera stays where you put it until you walk, then returns to your
 character. You cannot move it while the pause menu is open, or in a cutscene
@@ -241,7 +242,8 @@ enhancements* and in an online room.
 `Print Screen` saves the picture as a PNG, with menus and text. The desktop
 version writes it to a `Legend of Legaia` folder in your pictures folder
 (`~/Pictures/Legend of Legaia` on most Linux desktops,
-`Pictures\Legend of Legaia` on Windows). The play page downloads it. The name
+`Pictures\Legend of Legaia` on Windows). The play page downloads it, and has a
+*Screenshot* button under the picture for the same. The name
 contains the scene and the time, such as `legaia-town01-1762750000.png`.
 
 ### Quit
@@ -272,9 +274,10 @@ move a running game between the desktop and the browser.
 `Page Up` saves the game to one quick-save slot (*Quick save: Rim Elm*).
 `Page Down` loads it from the field, the world map or the title screen (*Quick
 load: Rim Elm (saved 3 min ago)*). The next quick save replaces the last one,
-so use the game's own Save for anything you want to keep.
+so use the game's own Save for anything you want to keep. The play page also has
+buttons for both under the picture.
 
-- Neither key works during a fight, a movie, an open menu or an online room.
+- Neither works during a fight, a movie, an open menu or an online room.
   You also cannot quick-save during a cutscene, because the slot does not
   record how far the scene has played.
 - Quick saves are off in an ironman run and with *No enhancements* /

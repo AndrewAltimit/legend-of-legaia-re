@@ -256,6 +256,9 @@ impl<'a> PatchRun<'a> {
         let chest_mode = parse_mode(chests);
         let steal_mode = parse_mode(steals);
         let mut patcher = DiscPatcher::open(image).map_err(|e| format!("parse disc: {e}"))?;
+        if let Some(problem) = crate::usa_disc_problem(patcher.image()) {
+            return Err(problem);
+        }
 
         // The valid item pool (from SCUS) is needed only by the `random` modes.
         // Shops build their own sellable pool internally, so they don't need the

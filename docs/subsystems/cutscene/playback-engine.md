@@ -43,7 +43,8 @@ transfer as an `FmvHandoff` (field scene + spawn word / resume-in-place / card i
 
 Every host uses one kernel to perform the transfer. `World::finish_cutscene` ends playback and
 parks the finished id; `SceneHost::apply_pending_fmv_handoff` reads `fmv_post_play_handoff` and
-enters the named scene, returning an `FmvHandoffOutcome` the host only formats. The source is a
+enters the named scene (as the overworld when it names a kingdom map: movies `2` and `4` end on
+`map01` and `map02`), returning an `FmvHandoffOutcome` the host only formats. The source is a
 drained edge (`World::take_finished_fmv`), so a host can poll it more than once per frame without
 transferring control twice.
 

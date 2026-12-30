@@ -157,9 +157,19 @@ impl World {
         }
     }
 
+    /// Whether the region latch fills the box with the whole map whatever the
+    /// table holds. That is the game modes `0xE` / `0xF`'s (`0x800181DC`), the
+    /// map display's here. The overworld's walk frame is mode `3`, as a town's,
+    /// and latches its table's box: `map01` stands on `[0, 0, 127, 126]`.
+    ///
+    /// REF: FUN_800180EC
+    pub(crate) fn region_box_is_full_map(&self) -> bool {
+        self.mode == SceneMode::WorldMap && self.world_map.map_display.is_some()
+    }
+
     fn recentre_field_window_unpriced(&mut self, tile_x: i32, tile_z: i32) {
         let table = RegionTable::parse(&self.terrain.map_region_block);
-        let world_map_mode = self.mode == SceneMode::WorldMap;
+        let world_map_mode = self.region_box_is_full_map();
         let (mask, attrs) = field_regions::refresh_region_attributes(
             table.as_ref(),
             tile_x,
@@ -214,7 +224,7 @@ impl World {
         }
         self.terrain.region_attributes.box_bytes = window;
         self.rebuild_static_object_window(window);
-        if let Some(v) = self.npcs.cull_view.as_mut() {
+        for v in self.npcs.published_views_mut() {
             v.attr_box = window;
         }
         true

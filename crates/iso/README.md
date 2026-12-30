@@ -30,6 +30,11 @@ strips that wrapper and exposes a clean ISO9660 view.
   renamed-file case). `diagnose_bytes` works on a head buffer (no `std::fs`);
   `diagnose_path` follows a `.cue` first. The launcher and Explorer show it in
   place of the reader's terminal message.
+- `check` - a read of the whole image: every sector against its stored EDC, the
+  files the damaged ones belong to, and the SHA-256 against the known copies
+  (`check_image`, `KNOWN_HASHES`), with the result worded for a player
+  (`Check::verdict`). The launcher and Explorer run it, and `disc-extract
+  verify` prints it.
 - `region` - product-code heuristics for identifying which retail build
   (USA / JP / EU / debug) you're holding.
 - `write` - the write side: `encode_mode2_form1_sector` recomputes a sector's
@@ -50,7 +55,7 @@ The single binary, `disc-extract`, drives the read path above.
 ```bash
 disc-extract list   <disc.bin>             # ISO9660 listing
 disc-extract extract <disc.bin> <out_dir>  # walk + dump every file
-disc-extract verify  <disc.bin>            # SHA-256 of the .bin
+disc-extract verify  <disc.bin>            # SHA-256 of the .bin, and every sector's checksum
 ```
 
 Verification table for the canonical NA build is in the root [`README.md`](../../README.md);

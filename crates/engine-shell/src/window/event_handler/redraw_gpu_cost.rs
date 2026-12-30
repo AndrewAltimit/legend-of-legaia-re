@@ -366,6 +366,10 @@ pub(super) fn battle_prim_census_screen(
     prims: &[&[legaia_render_kernels::screen_prim::ScreenPrim]],
 ) {
     use legaia_render_kernels::screen_prim::ScreenPrim;
+    // A scene-sorted primitive's own entry (sixteen view units deep), the
+    // overlay's slot for any other.
+    let entry =
+        |p: &ScreenPrim, slot: u32| p.scene_key().map_or(slot, |key| (key / 16.0).ceil() as u32);
     let rows: Vec<_> = prims
         .iter()
         .flat_map(|p| p.iter())
@@ -381,7 +385,7 @@ pub(super) fn battle_prim_census_screen(
                     let c = q.gouraud.map_or(q.color, |g| g[0]);
                     [c as u8, (c >> 8) as u8, (c >> 16) as u8]
                 },
-                ot: q.ot_index,
+                ot: entry(p, q.ot_index),
             },
             ScreenPrim::Flat(q) => legaia_engine_system::prim_census::ScreenRow {
                 xy: q.xy,
@@ -394,7 +398,7 @@ pub(super) fn battle_prim_census_screen(
                     let c = q.gouraud.map_or(q.color, |g| g[0]);
                     [c[0], c[1], c[2]]
                 },
-                ot: q.ot_index,
+                ot: entry(p, q.ot_index),
             },
         })
         .collect();

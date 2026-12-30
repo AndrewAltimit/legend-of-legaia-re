@@ -17,6 +17,8 @@ Town prologues route the facing leg through a story-flag `0x7x`-TEST branch chai
 
 `World::pre_run_field_channel_prologues` (the `FUN_8003A1E4` port) executes every `0x24` / `0x25` prologue against live flags with retail's stop tests (an executed `0x21`, an unmoved PC, a sub-`0x20` byte) and takes the heading from the `4C 51` / `38` / `4C 48` ops on the arm the flags select. `dolk2`'s King Drake turns to index 4 only while `0x178` is clear, and `dolk` `P1[22]` turns on a `38` that follows a `41` glide.
 
+A prologue that names a clip also starts it. Ops `22` and `4C 51` call the clip consumer `FUN_800204F8` themselves (`0x801DEAB4`, `0x801E1A98`), which binds the clip and advances it by one step, at the frame step the departing scene left. The villager is therefore one step into his idle before the first field frame, which takes the second. The port binds after the pre-run, so `World::note_prologue_seat_step` keeps the step for the bind.
+
 For a record that pre-run does not execute, the heading is a static decode of the fall-through leg ([`man_field_scripts::placement_initial_facing`](../../../crates/engine-field/src/man_field_scripts/npc_motion.rs), converted by `facing_index_to_engine_heading`, seeded into `World::npcs.headings` by `World::seed_field_npc_facings`); a later walk overwrites the slot as retail's does. Disc-gated `field_npc_initial_facing_disc.rs`: town01's side-by-side villagers at tiles `(29,22)` / `(30,22)` derive LUT indices 6 (X+) and 2 (X-) and face each other.
 
 ## NPC dynamic facing

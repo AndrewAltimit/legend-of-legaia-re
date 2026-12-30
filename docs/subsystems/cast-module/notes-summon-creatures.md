@@ -114,6 +114,8 @@ Both walks advance once a pass, by the frame step byte `0x1F800393`, not once a 
 
 Terra's arm `0xC` cut takes its TR y off the middle of the living row, as Jedo's arm 26 does (`0x801F7C70..0x801F7DA4`), which keeps the orbiting row in the whirl's centre through arm `0xE`.
 
+Arms `0x13` and `0x14` walk the creature out by `0x20 * step` a pass, and the ring arm `0x11` keeps in the module word `0x801F9420` goes with it (`0x801F8168..0x801F817C`, `0x801F84E0..0x801F84F4`).
+
 ### Ozma
 
 **Tint and loop.** The module eases the row blue (`+0x21C = 4`, `FUN_80050120`'s arm 4), and its arm `0x12` writes a loop window into clip `3`'s entry.
@@ -171,6 +173,10 @@ In arm `0xC` each monster in reach with no clip playing takes a quartered roll, 
 **Fire trail.** Each pass of the chase creates a trail disc on the creature it has just banked (`sh v0,0x48(s4)` at `0x801F7D10`, then `addiu a1,s4,0x44` / `jal 0x80021B04` at `0x801F7D68..0x801F7D74`). The creature anchor's `a1` is the seat's whole angle trio `+0x44..+0x48`, so every disc keeps that pass's bank for its life: a `--retail-parts` recording holds each at `+0x28 = 0x100` or `0xF00` through the turns. Placed on the facing alone, the discs would lie flat and the trail would be wider and brighter than retail's. Any record a module creates on `creature + 0x34` / `creature + 0x44` takes the pitch and roll with the facing (`World::stage_module_arm_spawns`).
 
 With the per-pass chase, the struck body's turn and the idle rate, the `0x8D` film holds retail's stream to the end of the cast and reads `.978` against `.934` (arm 9 `1.000` against `.975`, arm `0xC` `.954` against `.797`).
+
+### Target byte during the chase
+
+Arm 5 stores the row code `9` in the caster's target byte `+0x1DD` (`0x801F6E98`, `0x801F77D8`), and arm `0xFF` puts the victim back (`0x801F7F00`). While the byte names the row, the [near-camera ghost pass](../battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68) keeps every monster solid, however close the chase brings the camera. Theeder's arms 12 to 14 and Zenoir's arms 9 to 12 do the same. Port: `World::mushura_aims_caster_at_the_row`. Grade `disassembly` + `capture`.
 
 ### Closing shot
 
@@ -255,6 +261,10 @@ Grade `disassembly` + `capture`.
 
 <a id="barras-seats"></a>
 
+## Viguro's creature
+
+PROT 0909 has no `FUN_801F19EC` call in its tick body. The call is in arm 0 of the stager `FUN_801F7AF4` (`0x801F7B2C`). The part record `0x801F7E18`, which the tick body's arm 2 spawns, reaches the stager through op `0x20`. Slot 7 therefore holds no node until that call, and nothing of the creature shows in the opening white. The port seats the creature earlier, because its director reads the seat, and keeps it hidden until the stager runs (`World::seat_summon_actor`, `World::seat_viguro_creature`). Grade: disassembly, and capture for the empty slot.
+
 ## Barra's victim
 
 PROT 0917 carries its victim up, round and down with the creature, and the engine applies those writes beside the director (`World::apply_barra_writes`). Below, `w` is the module word `0x801F934C` and `drop` the word at `0x801F935E`; in the disassembly `s3` is the victim and `s4` the creature.
@@ -270,6 +280,8 @@ PROT 0917 carries its victim up, round and down with the creature, and the engin
 | `0xD` | Drops the victim `16 p` a pass to the ground and flies the creature on `y = trunc(15 sin 12w / 8) - 0x2000`, `z = 0x1000 - 2 drop - cos 12w`, pitch `12w + 0xC00`; the landing restores the victim's rate (`0x801F7EA4`) |
 | `0xE` | Continues the creature's flight |
 | `0xF` | Draws the creature off, and on its pass puts the victim back on its saved seat and facing |
+
+**A victim that faded out.** When the cast kills its victim, the body has faded to black by arm `0xF`, and `FUN_80047430` skips the tick of a node whose colour word is zero ([frozen while hidden](../battle-actor-rendering.md)). The exit's stores reach the seat but not the node, so the dead body stays where arm `5` stood it, at `(0, 0, -170)` with yaw `0`, for the rest of the battle. RAM of a felled Zeto shows both (`World::hold_moved_black_nodes`).
 
 Arm `0xF` also runs the target-size framing `FUN_801F0348` on every pass (`jal` at `0x801F805C`) before its shot reads `ctx[+0x6D0]` and frames the victim's display pair. The pitch is `BattleActor::render_pitch`, composed by both hosts as `Rx(-pitch)` outside the facing (the frame flip conjugates it).
 

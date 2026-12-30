@@ -69,11 +69,14 @@ pub enum BattleCamPhase {
 /// | Band | `ctx[7]` | What `FUN_801E295C` arms |
 /// |---|---|---|
 /// | Setup | `0x00`, `0x0A`, `0x0B` | nothing; the last framing stands and the yaw orbits ([`FRAMING_HOLD_STATES`]) |
-/// | Seed | `0x0C` | `FUN_801D5854(ctx[0x13], 6)` (`0x801E2D50`) |
+/// | Seed | `0x0C` | `FUN_801D5854(ctx[0x13], 6)` (`0x801E2D50`); a Run's party arm case `9`, its monster arm nothing |
 /// | Action | `0x14..=0x48` | case `6` per state (`0x14`: `jal 0x801d5854` at `0x801E32E4`) |
 /// | Done | `0x50..=0x52` | case `6` / `8` **per category** ([`done_band_phase`]), under the `ctx[+0x6D8]` tail timer |
 /// | End of action | `0x5A` | the category fork once more ([`end_of_action_phase`], `0x801E6428..0x801E6470`) |
-/// | Run | `0x64..=0x67` | case `9` + the orbit (`jal 0x801d5854`, `li a1,0x9` at `0x801E5BDC`) |
+/// | Party run | `0x64..=0x67` | nothing; the seed's case `9` walks on under the orbit |
+/// | Monster flight | `0x68`, `0x69` | case `6` (`0x801E5AD4`, `0x801E5B0C`) |
+/// | Flight hold | `0x6A` | nothing until the pass that leaves it ([`FLIGHT_HOLD_STATE`]) |
+/// | Flight end | `0x6B` | case `9` + the orbit (`0x801E5BDC`, `0x801E5C0C`; [`FLIGHT_END_STATE`]) |
 ///
 /// **The Done band is a per-action framing, not an idle.** The `0x50` arm
 /// (`0x801E5E90..0x801E5EF4`) and the `0x51` arm (`0x801E5FC0..0x801E6018`)
@@ -124,10 +127,21 @@ pub const fn action_state_frames_the_action(action_state: u8) -> bool {
         // Run band: retail arms case 9 + the orbit here itself.
         | 0x64
             ..=0x67
+        // A monster's flight ends on the same framing and orbit.
+        | FLIGHT_END_STATE
         // Terminal / between-round holds.
         | 0xFD | 0xFE | 0xFF
     )
 }
+
+/// A monster's flight, the hold behind its shot (`0x801E5B5C..0x801E5C04`):
+/// no framing call until the pass that leaves it, so the tween `0x69` armed
+/// last walks on to its endpoint and stands.
+pub const FLIGHT_HOLD_STATE: u8 = 0x6A;
+
+/// The end of a monster's flight (`0x801E5C08..0x801E5C68`): case `9` and the
+/// idle orbit's `-2 * step` on every pass.
+pub const FLIGHT_END_STATE: u8 = 0x6B;
 
 /// The two `ctx[7]` values retail's own orbit gate accepts
 /// (`0x801E2A3C..0x801E2A6C`). [`action_state_frames_the_action`] is the
@@ -368,6 +382,11 @@ pub const fn end_of_action_phase(done: DoneBandInputs) -> BattleCamPhase {
 /// **The post-strike band is case 7 / case 8, not case 6.** See
 /// [`RECOVER_STATES`] and [`ACTION_END_STATES`].
 ///
+/// **The seed frames a party Run through case 9.** `0x0C` skips its case `6`
+/// for category `5` (`0x801E2D3C`), and the party arm calls case `9` on the
+/// same pass (`0x801E2DA0..0x801E2DD8`), one tween over case 9's `0xE`
+/// frames that the run band never arms again.
+///
 /// **The Done band frames per category.** `0x50` / `0x51` arm case `8` for
 /// an Attack (or a dead party target), the orbit for a Run, and
 /// case `6` for everything else - [`done_band_phase`] over `done`, which
@@ -387,6 +406,9 @@ pub fn phase_for_state(
         BattleCamPhase::Submenu
     } else if let Some(phase) = post_strike_phase(action_state, done) {
         phase
+    } else if action_state == super::camera::ACTION_SEED_STATE && done.category == DONE_CATEGORY_RUN
+    {
+        BattleCamPhase::Menu
     } else if DONE_STATES.contains(&action_state) {
         done_band_phase(done)
     } else if action_state == END_OF_ACTION_STATE {

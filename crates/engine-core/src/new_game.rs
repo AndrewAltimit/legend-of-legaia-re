@@ -360,7 +360,7 @@ mod tests {
         for _ in 0..0x14 + 3 * 2 + 1 {
             let pad = PadButton::Right.mask();
             world.set_pad(pad);
-            world.step_name_entry_frame(pad & !prev);
+            world.step_name_entry_pad(pad & !prev);
             prev = pad;
             cursors.push(world.party.name_entry.as_ref().unwrap().cursor);
         }
@@ -373,7 +373,7 @@ mod tests {
         for _ in 0..0x30 {
             let pad = PadButton::Cross.mask();
             world.set_pad(pad);
-            world.step_name_entry_frame(pad & !prev);
+            world.step_name_entry_pad(pad & !prev);
             prev = pad;
         }
         assert_eq!(world.party.name_entry.as_ref().unwrap().name, "VahnE");
@@ -402,7 +402,7 @@ mod tests {
         let mut rise = vec![y(&world)];
         let tick = |w: &mut World, pad: u16| {
             w.input.pump_held(pad);
-            w.step_name_entry_frame(0);
+            w.step_name_entry_pad(0);
             y(w)
         };
         for _ in 0..12 {

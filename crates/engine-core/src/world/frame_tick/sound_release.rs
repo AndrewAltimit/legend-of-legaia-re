@@ -42,27 +42,32 @@ impl World {
     }
 
     /// Vsyncs from the swap poller's stage-2 pass, three game frames behind a
-    /// start, to its stage-4 pass on retail: the payload read stage 3 waits
-    /// on. From the start itself `autorun_bgm_swap_latency.lua` measures 62 (`retock`, word `2001`,
-    /// entry 989 of 78 sectors) and 63 (`town01`, word `2045`, entry 1033 of
-    /// 74 sectors) at frame step 2, and 62 again for words `2022` (27 sectors)
-    /// and `2044` (101 sectors) from `retock`: the read takes 56 vsyncs
-    /// whatever the entry's length, past the 30-vsync settle, so it is what
-    /// holds the walk and one constant serves every track.
+    /// start, to the first stage-3 pass on retail that can find the payload
+    /// read done. The poller looks once a game frame, so a recording bounds
+    /// the read between two passes. Over the swaps of the recorded field
+    /// cutscenes no pass `54` vsyncs in finds it done and every pass `55` or
+    /// more in does (`op_newgame`'s word `2054`: not at `53`, done at `55`).
+    /// The passes of a frame step of 2 mostly fall on `54` and `56`. The read
+    /// takes this long whatever the entry's length, past the 30-vsync settle,
+    /// so one constant serves every track.
     ///
     /// The stage word reads `4` once the stage-3 pass has found the read
     /// done; the load-settled bit 3 rises on the stage-4 pass, a game frame
     /// later (`0x800246D0`), so a start's walk runs this plus one frame step
     /// to bit 3. `ropeway` `P2[31]`'s select at vsync `31` reads the word at
     /// `4` on `93`, bit 3 on `95`, and its sub-op `0xA` commits on that frame
-    /// (`walk_film.csv`'s `sflags` and `stage`); timed to the word, the
-    /// port's commit ran a frame early.
-    pub const BGM_SWAP_READ_VSYNCS: u16 = 56;
+    /// (`walk_film.csv`'s `sflags` and `stage`).
+    pub const BGM_SWAP_READ_VSYNCS: u16 = 55;
+
+    /// Sectors stage 2 asks for of a track: its `0x34800`-byte window.
+    ///
+    /// REF: FUN_800243F0 (0x80024678)
+    pub const BGM_SWAP_READ_SECTORS: u16 = 0x69;
 
     /// [`Self::BGM_SWAP_READ_VSYNCS`] on the drive the field runs on: the
     /// read of the track's `104` sectors ([`Self::field_read_vsyncs`]) and
-    /// the two vsyncs its poll finds it done behind, on either drive (`54.0`
-    /// of the `56` on PCSX-Redux). A drive that seeks takes `66` to `70`.
+    /// the two vsyncs its poll finds it done behind on a drive that seeks,
+    /// which takes `66` to `70`.
     pub(crate) fn bgm_swap_read_vsyncs(&mut self) -> u16 {
         const TRACK_SECTORS: u16 = 104;
         const POLL: u16 = 2;
@@ -87,29 +92,10 @@ impl World {
     /// at frame step 3).
     pub(crate) fn tick_bgm_swap(&mut self, vsyncs: u16) {
         let commit_owed = self.audio.start_pending_commit;
-        let (was_installing, was_stalled) = (
-            self.audio.bgm_swap.installing(),
-            self.audio.bgm_swap.stalled_on_commit(),
-        );
-        self.audio.bgm_swap.tick(vsyncs, commit_owed);
-        // The walk leaves stage 4: stage 5's install (`FUN_8001E54C` at
-        // `0x80024788`) runs on the next game frame's tick, one stage a
-        // frame. Behind a commit the poller's stage-4 pass that sees the
-        // release-ack bit 4 is the frame after the commit's, so the install
-        // is the second frame from here. A cycle-stamped PCSX-Redux profile
-        // of `kor5`'s swap reads the commit, the stage-4 pass, the install
-        // (`113` hblanks) and the re-attach `FUN_80026478` on four frames in
-        // a row.
-        // REF: FUN_800243F0, FUN_8001E54C
-        // Only a frame the model prices pays it: an install while the model
-        // is off (a retail-compare seed's replay, which turns the model on
-        // for the film after it) is no later frame's, so it arms nothing.
-        // Armed anyway, the replayed `nilboa` `P2[7]` install of `2028` was
-        // paid on the film's second frame (`630` hblanks, step `3`), beside
-        // the `0xA` commit's own install that retail pays at vsync `32`.
-        if !was_installing && self.audio.bgm_swap.installing() && self.toggles.field_frame_cost {
-            self.audio.bgm_install_price_frames = if was_stalled { 2 } else { 1 };
+        if let Some((_, age)) = self.audio.poller_read.as_mut() {
+            *age = age.saturating_add(i32::from(vsyncs));
         }
+        self.audio.bgm_swap.tick(vsyncs, commit_owed);
     }
 
     /// The BGM slot's poller pass on this tick's game frame: stage `6`'s
@@ -131,6 +117,9 @@ impl World {
             return;
         }
         let busy = self.battle_prestage_reading();
+        if self.audio.bgm_swap.kicks_next() {
+            self.audio.poller_read = Some((Self::BGM_SWAP_READ_SECTORS, 0));
+        }
         if self.audio.bgm_swap.drive_pass(busy) {
             self.audio.bgm_install_due = true;
             self.audio.bgm_slot_installs = self.audio.bgm_slot_installs.wrapping_add(1);
@@ -150,6 +139,17 @@ impl World {
         self.clock.display_frames += 1;
         self.tick_bgm_swap(1);
         self.bgm_swap_drive_pass();
+    }
+
+    /// Run the score's volume fade `vsyncs` vblanks on. The score calc steps
+    /// it from the vblank handler, so it runs on through a field init, where
+    /// no game frame does: `op_newgame`'s fade starts `72` vsyncs ahead of a
+    /// load and is over `19` vsyncs into it (`walk_film.csv`'s `f_flags`, bit
+    /// `0x20`), while the release it belongs to stands at `74` of its `90`.
+    ///
+    /// REF: FUN_80062F98, FUN_80062004
+    pub fn run_score_fade(&mut self, vsyncs: u16) {
+        self.audio.bgm_fade_vsyncs = self.audio.bgm_fade_vsyncs.saturating_sub(vsyncs);
     }
 
     /// Disarm the timed release, as the BGM slot's stop `FUN_800266E0`
@@ -206,13 +206,24 @@ impl World {
         self.audio.bgm_install_price_owed.take()
     }
 
+    /// The second-slot bank whose install the host has still to price
+    /// ([`Self::set_side_band_install_cycles`]), taken once.
+    pub fn take_side_band_install_price_owed(&mut self) -> Option<super::super::SideBandBank> {
+        self.audio.side_band_install_price_owed.take()
+    }
+
+    /// What stage 4's install of the second slot's bank costs, as
+    /// [`Self::set_bgm_install_cycles`] is the track's.
+    pub fn set_side_band_install_cycles(&mut self, cycles: u32) {
+        self.audio.side_band_install_cycles = cycles;
+    }
+
     /// Price no install for the swap in flight: a harness standing the world
     /// on a state whose own swap had finished, behind a seed that replayed
     /// the start. The next start sets the install's cost again.
     pub fn forgo_bgm_install_price(&mut self) {
         self.audio.bgm_install_cycles = 0;
         self.audio.bgm_install_price_owed = None;
-        self.audio.bgm_install_price_frames = 0;
     }
 
     /// Drain "the swap poller attached the held track" (its stage 6).

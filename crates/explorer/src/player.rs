@@ -106,6 +106,12 @@ fn frames_per_sample(channels: psx_xa::Channels) -> usize {
     }
 }
 
+/// What a player reads when the system gives no sound output; the cause
+/// follows it.
+const NO_SOUND: &str = "No sound: there are no speakers or headphones this program can use. \
+                        Connect them, or close a program that keeps them to itself, and press \
+                        Play again. The system says";
+
 #[derive(Default)]
 pub struct Player {
     out: Option<AudioOut>,
@@ -122,7 +128,7 @@ pub struct Player {
 impl Player {
     fn out(&mut self) -> Result<&AudioOut> {
         if self.out.is_none() {
-            let out = AudioOut::new().context("opening the audio output device")?;
+            let out = AudioOut::new().context(NO_SOUND)?;
             out.set_master_volume(self.volume());
             self.out = Some(out);
         }

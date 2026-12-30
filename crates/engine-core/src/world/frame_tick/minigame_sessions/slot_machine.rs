@@ -33,10 +33,14 @@ impl World {
         let mut machine = self.minigames.slot_machine.take();
         if let Some(m) = machine.as_mut() {
             self.minigames.casino_coins = m.cash_out().max(0) as u32;
-            // Leaving mid-spin must not strand the reel motor.
-            self.audio
-                .sfx_voice_stops
-                .push(legaia_engine_minigames::slot_machine::SPIN_VOICE);
+            // Leaving mid-spin must not strand the reel motor. Retail's
+            // machine is left at rest, and writes no key-off there.
+            use legaia_engine_minigames::slot_machine::SlotPhase;
+            if matches!(m.phase(), SlotPhase::Spinning | SlotPhase::Stopping) {
+                self.audio
+                    .sfx_voice_stops
+                    .push(legaia_engine_minigames::slot_machine::SPIN_VOICE);
+            }
         }
         machine
     }

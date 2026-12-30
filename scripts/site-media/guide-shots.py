@@ -58,8 +58,8 @@ def log(msg):
 
 def shoot_launcher(row, raw):
     """The launcher's first frame, on a scratch home: `settings` "none" (the
-    first run, which finds the disc in Downloads) or "disc" (the disc chosen
-    before); `env` adds the launcher's screenshot switches."""
+    first run, which finds the disc in Downloads), "no-disc" (a first run
+    that finds none) or "disc" (the disc chosen before); `env` adds the launcher's screenshot switches."""
     disc = os.environ.get("LEGAIA_DISC_BIN")
     if not disc:
         sys.exit("guide-shots: LEGAIA_DISC_BIN unset")
@@ -67,7 +67,8 @@ def shoot_launcher(row, raw):
     shutil.rmtree(home, ignore_errors=True)
     (home / "Downloads" / DISC_DIR).mkdir(parents=True)
     staged = home / "Downloads" / DISC_DIR / DISC_NAME
-    staged.symlink_to(Path(disc).resolve())
+    if row.get("settings") != "no-disc":
+        staged.symlink_to(Path(disc).resolve())
     if row.get("settings", "none") == "disc":
         cfg = home / ".config/legaia-engine"
         cfg.mkdir(parents=True)

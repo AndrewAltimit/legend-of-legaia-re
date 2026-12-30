@@ -368,6 +368,57 @@ impl World {
         name
     }
 
+    /// The name the battle label prints for `character`'s art constant
+    /// `action`, off the disc: the arts-name table's record for
+    /// `[character, action - 0x1B]`, else the name the art's animation record
+    /// carries (`+0x10`), which is what names a Super or Miracle finisher.
+    /// `None` without the disc's tables.
+    // REF: FUN_8004C650 (the table walk)
+    // REF: FUN_8004AD80 (`0x8004BC08..0x8004BC38`, the record name first)
+    pub fn battle_art_label(&self, character: legaia_art::Character, action: u8) -> Option<String> {
+        let record = action.checked_sub(0x1B)?;
+        let listed = self
+            .menu
+            .text
+            .as_ref()
+            .and_then(|t| t.arts.as_ref())
+            .and_then(|t| {
+                t.iter()
+                    .find(|e| e.character == character && e.index == record)
+            });
+        let name = match listed {
+            Some(e) => self.art_name_text(e),
+            None => legaia_art::ActionConstant::from_byte(action)
+                .and_then(|a| self.tables.art_records.get(&(character, a)))?
+                .name
+                .clone()?,
+        };
+        (!name.is_empty()).then_some(name)
+    }
+
+    /// The string retail measures for the label of an art the arts-name
+    /// table does not list: the table's record 17 (`0x80076024`).
+    pub fn unlisted_art_label_measure(&self) -> Option<String> {
+        let table = self.menu.text.as_ref()?.arts.as_ref()?;
+        table.get(17).map(|e| self.art_name_text(e))
+    }
+
+    /// An arts-name record as plain text: party-name splices expanded, ink
+    /// escapes dropped.
+    fn art_name_text(&self, e: &legaia_art::arts_table::ArtTableEntry) -> String {
+        let bytes = self.expand_art_name(&e.name_bytes);
+        let mut out = String::with_capacity(bytes.len());
+        let mut b = bytes.into_iter();
+        while let Some(c) = b.next() {
+            if c == 0xCF {
+                b.next();
+            } else {
+                out.push(char::from(c));
+            }
+        }
+        out
+    }
+
     /// The text a dialog `0xC5 XX` token splices: the arts-name table record
     /// for character `XX / 0x40`, art `XX % 0x40` (the arm peels `0x40` off
     /// the operand per character, `0x80036310..0x80036328`, then scans the

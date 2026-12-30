@@ -79,6 +79,8 @@
     const uvs = new Uint8Array(n * 2);
     const ct = new Uint16Array(n * 2);
     const flat = new Uint8Array(n * 4);
+    /* Zeros where a part brings no ground cells. */
+    const ground = parts.some((p) => p.ground && p.ground.length) ? new Float32Array(n * 8) : null;
     /* Zeros where a part brings no normals: the face's own. */
     const nrm = parts.some((p) => p.nrm && p.nrm.length) ? new Float32Array(n * 3) : null;
     const idx = [];
@@ -88,11 +90,12 @@
       uvs.set(p.uvs, b * 2);
       ct.set(p.ct, b * 2);
       if (nrm && p.nrm && p.nrm.length === p.pos.length) nrm.set(p.nrm, b * 3);
+      if (ground && p.ground && p.ground.length === p.pos.length / 3 * 8) ground.set(p.ground, b * 8);
       if (p.flat && p.flat.length) flat.set(p.flat, b * 4);
       else for (let k = 0; k < p.pos.length / 3; k++) flat.set([128, 128, 128, 255], (b + k) * 4);
       for (const ix of p.idx) idx.push(ix + b);
     });
-    return { pos, uvs, ct, flat, nrm, idx: new Uint32Array(idx), bases };
+    return { pos, uvs, ct, flat, nrm, ground, idx: new Uint32Array(idx), bases };
   }
 
   /* Take over the page renderer for a 3D minigame: remember its flags,
@@ -643,7 +646,12 @@
     const ew = rt.play_mg_dance_env_positions();
     if (!ep.length || ep.length !== ew.length) return null;
     const env = { pos: ep, uvs: rt.play_mg_dance_env_uvs(), ct: rt.play_mg_dance_env_cba_tsb(),
-      idx: rt.play_mg_dance_env_indices(), flat: danceFlat(rt, view, 'env'), nrm: danceNormals(rt, 'env') };
+      idx: rt.play_mg_dance_env_indices(), flat: danceFlat(rt, view, 'env'), nrm: danceNormals(rt, 'env'),
+      /* PSX mode seats the walk ground's cells on their emitter's registers,
+       * as the native window does (`VenueHallRecord::ground_refs`). */
+      ground: (view.renderer && view.renderer.psxMode
+        && typeof rt.play_mg_dance_env_ground_refs === 'function')
+        ? rt.play_mg_dance_env_ground_refs() : null };
     let markers = null;
     let markerWorld = null;
     if (rt.play_mg_dance_marker_tiles() > 0) {
@@ -892,6 +900,26 @@
       ? rt.play_mg_dance_scene_frame() : -1;
   }
 
+  /* PSX mode's animated props (the light beams and their fixtures): each
+   * corner through its object's own GTE registers, already in world space, so
+   * its record draws under the identity - the native window's
+   * `VenueDraw::posed_gte` pose. A new scene is built when the mode changes, so
+   * a record never has to take its placement back. */
+  function dancePropsThroughGte(rt, sc) {
+    if (typeof rt.play_mg_dance_props_through_gte !== 'function') return;
+    const w = rt.play_mg_dance_props_through_gte();
+    for (let i = 0; i + 3 <= w.length;) {
+      const rec = sc.hall.markerRecs[w[i] | 0];
+      const first = w[i + 1] | 0, count = w[i + 2] | 0;
+      i += 3;
+      if (rec) {
+        sc.out.set(w.subarray(i, i + count * 3), (sc.markerBase + first) * 3);
+        rec.psx.set(IDENTITY_MODEL);
+      }
+      i += count * 3;
+    }
+  }
+
   function danceFrame(rt, view, skipDraw) {
     let sc = S.scene;
     const gen = danceSceneFrame(rt, view);
@@ -918,6 +946,7 @@
             sc.out.set(ml, sc.markerBase * 3);
             sc.worldPos.set(mw, sc.markerBase * 3);
             addOrigin(sc.worldPos, sc.markerBase * 3, sc.markerBase * 3 + mw.length, sc.world);
+            if (psx) dancePropsThroughGte(rt, sc);
           }
         }
       } else if (sc.markerBase >= 0) {

@@ -22,70 +22,10 @@ pub(super) fn party_member_name(world: &legaia_engine_core::world::World, slot: 
         .unwrap_or_else(|| format!("P{}", slot + 1))
 }
 
-/// A monster's catalog name by actor slot.
+/// A monster's display name by actor slot
+/// ([`legaia_engine_core::world::World::battle_monster_name`]).
 pub fn monster_name(world: &legaia_engine_core::world::World, slot: u8) -> String {
-    let pc = party_count(world);
-    let catalog = |s: usize| -> Option<String> {
-        world
-            .actors
-            .get(s)
-            .and_then(|a| a.battle_monster_id)
-            .and_then(|id| world.tables.monster_catalog.get(id))
-            .map(|d| d.name.clone())
-    };
-    let Some(name) = catalog(slot as usize) else {
-        return format!("M{}", (slot as usize).saturating_sub(pc) + 1);
-    };
-    let Some(ordinal) = (slot as usize).checked_sub(pc) else {
-        return name;
-    };
-    match seat_letters(world, pc).get(ordinal).copied().flatten() {
-        Some(letter) => format!("{name} {}", letter as char),
-        None => name,
-    }
-}
-
-/// The instance letter each monster seat's display name `+0x1BC` carries
-/// (`Skeleton A`, `Gilium Lv3 A`), over the seated slots dead or alive, so a
-/// twin dying does not re-letter the survivor.
-///
-/// The seat installer walks back to the nearest earlier seat of the same
-/// monster id (`0x80055000..0x80055144`). If neither name is lettered yet the
-/// newcomer takes `B` and the earlier one `A` - except during an action,
-/// when the earlier name is left as it is. Past that the newcomer takes the
-/// earlier letter plus one. Seat `4` returns before any of it
-/// (`0x80054D60`).
-///
-/// REF: FUN_80054CB0, FUN_801F78B8
-fn seat_letters(
-    world: &legaia_engine_core::world::World,
-    pc: usize,
-) -> [Option<u8>; legaia_engine_battle::target_picker::FORMATION_SLOTS] {
-    use legaia_engine_battle_vm::battle_action::SplitName;
-    const SLOTS: usize = legaia_engine_battle::target_picker::FORMATION_SLOTS;
-    let seat = |i: usize| {
-        let a = world.actors.get(pc + i).filter(|a| a.battle.max_hp != 0)?;
-        Some((a.battle_monster_id?, a.battle.split_name))
-    };
-    let mut letters = [None; SLOTS];
-    for i in 1..SLOTS {
-        let Some((id, split)) = seat(i) else {
-            continue;
-        };
-        let Some(j) = (0..i).rev().find(|&j| seat(j).is_some_and(|s| s.0 == id)) else {
-            continue;
-        };
-        if letters[j].is_none() {
-            match split {
-                SplitName::Formation => letters[j] = Some(b'A'),
-                SplitName::Divided => {}
-                // Cut back to the plain name's length.
-                SplitName::Cloned => continue,
-            }
-        }
-        letters[i] = Some(letters[j].map_or(b'B', |l| l + 1));
-    }
-    letters
+    world.battle_monster_name(slot, party_count(world))
 }
 
 /// Any actor's display name by slot.
@@ -159,7 +99,7 @@ pub fn battle_active_actor(world: &legaia_engine_core::world::World) -> Option<(
             Some((attacker as u8, name))
         }
         BattleHudPhase::Action => {
-            let slot = world.battle_ctx.active_actor;
+            let slot = world.action_plaque_seat();
             let actor = world.actors.get(slot as usize)?;
             if actor.battle.action_category
                 == legaia_engine_battle_vm::battle_action::ActionCategory::Run.as_byte()

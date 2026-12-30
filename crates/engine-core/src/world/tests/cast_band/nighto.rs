@@ -118,3 +118,35 @@ fn the_nighto_fork_writes_the_victim_on_both_of_its_branches() {
     assert!(kills > 0, "no seed took the kill branch");
     assert!(confuses > 0, "no seed took the confuse branch");
 }
+
+/// Arm 13 puts the victim back on rate `1` on every pass, not only the one
+/// that leaves it (`0x801F7DAC`): a clip that came round in the arm committed
+/// at rate `4`.
+#[test]
+fn nightos_fork_arm_holds_the_victim_on_rate_one() {
+    use legaia_engine_battle_vm::battle_anim_rate::AnimRate;
+    use legaia_engine_cast::seru_magic_ticks::NIGHTO_FORK_ARM;
+    let mut world = module_code_world();
+    world.actors[3].battle.anim_rate = AnimRate(4);
+    world.apply_nighto_victim_rate(NIGHTO_FORK_ARM - 2, 3);
+    assert_eq!(world.actors[3].battle.anim_rate.get(), 4);
+    world.apply_nighto_victim_rate(NIGHTO_FORK_ARM, 3);
+    assert_eq!(world.actors[3].battle.anim_rate.get(), 1);
+}
+
+/// Theeder's closing arm hands the caster its victim back, and keeps the row
+/// code the way-out framing reads (`0x801F80E4`, then `0x801F8124`).
+#[test]
+fn theeders_closing_arm_restores_the_casters_target() {
+    let mut world = module_code_world();
+    assert_eq!(world.cast_module_for(0x82), Some(904));
+    world.casting.summon_actor_slot = Some(7);
+    world.actors[0].battle.active_target = 4;
+    world.run_cast_module_code(0x82, 0).expect("PROT 0904 runs");
+    world.casting.module_cam.victim_slot = Some(4);
+    world.actors[0].battle.active_target = 9;
+    world.casting.module_phase = legaia_engine_cast::cast_module_ticks::CHOREOGRAPHY_DONE_PHASE;
+    world.run_cast_module_code(0x82, 0);
+    assert_eq!(world.actors[0].battle.active_target, 4);
+    assert_eq!(world.casting.module_exit_target, Some(9));
+}

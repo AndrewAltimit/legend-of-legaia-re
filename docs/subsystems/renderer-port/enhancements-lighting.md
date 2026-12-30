@@ -47,6 +47,10 @@ object the tests its own draw loop makes (not parked at the hide box, live on th
 windowed static-object list, through the actor cull at its base position). A wall the
 frame does not draw therefore cannot open a hole over the player. The gate's ray-cast is
 one-sided (a culled back face, such as a sky panel seen from outside, hides nothing).
+The walk ground is in no draw list. The host asks it separately
+(`field_view_window::OccluderGate::hiding_draws`), for the hips alone and only when the draws hide the
+rest of the body, so a path sunk behind a rim still opens the rim. The ground itself
+never dissolves.
 When it starts the fade it also names the draws on the eye-to-body segments
 (`FieldOccluders::occluding_draws_where`).
 

@@ -808,7 +808,9 @@ impl ScriptGate {
             Some(g) => {
                 world.camera.state.glide_frames <= g + glide_slack || mid_page || wait_names_frame
             }
-            None => world.camera.state.glide_frames <= 0,
+            // The count can run out with the mover's last step still owed to
+            // the next walk; the shot is landed behind that step.
+            None => world.camera.state.glide_frames <= 0 && !world.field_vm.glide_lands_next_walk,
         }) && clip_reached;
         // A box chains its `0x24` pages in one panel and holds the context's
         // PC on the first page's lead; retail's record PC steps onto each

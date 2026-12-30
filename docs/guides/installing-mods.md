@@ -101,7 +101,9 @@ it and so loads after it.
   *Remove N unused copies*.
 
 `Delete` removes the selected pack or patched copy. The first press says what
-will be removed and how much space it frees, and the second press removes it.
+will be removed (for a disc copy also how much space it
+frees), and the second press removes it. `Esc` or moving to another
+row keeps it. A removed pack does not go to the recycle bin.
 You cannot remove the disc in use, the packs that came with the game, or a
 pack outside the packs folder.
 

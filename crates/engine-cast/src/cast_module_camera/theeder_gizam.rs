@@ -101,7 +101,7 @@ fn theeder_bolt_hold(st: &ModuleCamState, seat: ModuleSeat, height: i16) -> ArmD
     let pass_end = st.countdown.0 - i32::from(st.countdown.1) * MODULE_DRAIN_PER_TICK;
     ArmDirection {
         ribbons: (pass_end >= 0).then_some(super::capture::CastRibbonRing {
-            points: [[seat.x, height, seat.z]; 16],
+            points: super::capture::ribbon_points(&[[seat.x, height, seat.z]; 4]),
             trail_id: THEEDER_BOLT_TRAIL,
             count: 4,
         }),

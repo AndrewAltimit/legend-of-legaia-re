@@ -155,6 +155,9 @@ body.play-drop-hover .play-shell { outline: 2px dashed var(--accent, #d8b04a); o
    (styles.css pads every body by `--topbar-h`): kept, it pushed the picture
    down by that much and the frame cut off the stage's bottom rows - a mode
    table's action menu and hint bar. */
+/* From the first paint, before the picture is lifted out of the page. */
+html.play-framed, html.play-framed body { background: #000; }
+html.play-framed body:not(.play-embedded) > * { display: none; }
 body.play-embedded { margin: 0; padding: 0; background: #000; overflow: hidden; }
 body.play-embedded .play-screen { max-width: calc(100vh * 4 / 3); max-width: calc(100dvh * 4 / 3); margin: 0 auto; }
 body.play-embedded .play-canvas-wrap { max-width: none; }
@@ -733,6 +736,16 @@ div.play-vis-head { cursor: default; }
 }
 .play-save-status.is-error { color: #d84b4b; }
 .play-card-note.is-error { color: #d84b4b; }
+/* What a control answered, while the Saves panel that keeps the line is shut
+ * or scrolled away (`saveMsg`). */
+.play-toast {
+  position: fixed; z-index: 70; left: 50%; bottom: 1.2rem; transform: translateX(-50%);
+  max-width: min(34rem, calc(100vw - 2rem)); padding: 0.55rem 0.9rem; border-radius: 6px;
+  background: var(--bg-raised); border: 1px solid var(--accent); color: var(--text);
+  font-size: 0.8rem; line-height: 1.45; pointer-events: none;
+}
+.play-toast.is-error { border-color: #d84b4b; }
+.play-embedded .play-toast { display: none; }
 /* The installed-packs list (js/play-pack-library.js). */
 .play-lib { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.45rem; }
 .play-lib.is-drop { outline: 1px dashed var(--accent); outline-offset: 3px; }
@@ -768,6 +781,11 @@ div.play-vis-head { cursor: default; }
 .play-save-status button:hover { border-color: var(--accent); }
 @media (pointer: coarse) { .play-report-btn { min-height: 44px; } }
 </style>
+<script>
+/* Framed by another page (`?embed=1`, the workbench's `?xwpreview=1`): the
+ * picture alone, marked before the first paint. */
+if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentElement.classList.add('play-framed');
+</script>
 <script src="js/audio-toggle.js"></script>
 <script src="js/rom-cache.js"></script>
 <script src="js/disc-info.js"></script>
@@ -990,6 +1008,7 @@ div.play-vis-head { cursor: default; }
         <!-- What the Fullscreen button presents: the picture, and the
              minigame status strip under it. -->
         <div class="play-screen" id="play-screen">
+      <div class="play-toast" id="play-toast" role="status" hidden></div>
           <div class="play-canvas-wrap">
             <canvas id="play-canvas" class="play-canvas" width="960" height="720" tabindex="0"></canvas>
             <canvas id="play-menu-canvas" class="play-menu-overlay" width="960" height="720"></canvas>
@@ -1025,6 +1044,12 @@ div.play-vis-head { cursor: default; }
           <button id="play-fullscreen" class="btn-accent" type="button" title="Show the picture full screen (F11; Esc to exit)">Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
+          <button id="play-quick-save" type="button"
+                  title="Save the running game into the one quick-save slot (Page Up). Not during a fight or a story scene.">Quick save</button>
+          <button id="play-quick-load" type="button"
+                  title="Go back to the quick save (Page Down). Progress since then is lost.">Quick load</button>
+          <button id="play-screenshot" type="button"
+                  title="Download the picture as a PNG, with menus and text (Print Screen).">Screenshot</button>
           <label class="play-volume" title="Master volume, 0-100%: music, sound effects, voices and movies together. Music volume and Sound effects volume below set those two separately. Remembered for your next visit.">
             &#9834; Master volume <input type="range" id="play-volume" min="0" max="100" step="5" value="25">
             <span id="play-volume-value">25%</span>
@@ -1269,8 +1294,8 @@ div.play-vis-head { cursor: default; }
                 <option value="4x">4x (960p)</option>
               </select> <span class="play-vis-name">Resolution</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
-              <p class="play-vis-desc">How many pixels the picture is drawn with: the page&rsquo;s own size, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Window draws at the page's own size. Native is the PS1's 240 lines at the chosen aspect (426x240 at 16:9), and 2x, 3x and 4x are whole multiples of it. PlayStation pixel look always draws its native 240 lines.</p></details>
+              <p class="play-vis-desc">How many pixels the picture is drawn with: as many as it covers on your screen, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Window draws as many lines as the picture covers on your screen, from 720 up to 2160. On a phone or tablet it stays at 720. Native is the PS1's 240 lines at the chosen aspect (426x240 at 16:9), and 2x, 3x and 4x are whole multiples of it. PlayStation pixel look always draws its native 240 lines.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-auto-quality" checked> <span class="play-vis-name">Automatic quality</span>
@@ -1514,15 +1539,15 @@ div.play-vis-head { cursor: default; }
             </label>
             <label class="play-dev-menu"
                    title="Update battles (actions, animation, effects) once per battle frame, as the original does, instead of once per screen refresh. On the desktop, LEGAIA_BATTLE_FRAME_CADENCE=0 turns it off.">
-              <input type="checkbox" id="play-battle-frame-cadence"> Retail battle cadence
+              <input type="checkbox" id="play-battle-frame-cadence"> Original battle speed
             </label>
             <label class="play-dev-menu"
                    title="Time voiced cutscenes to the CD speed of the PCSX-Redux emulator, which was used to record the original, instead of a real console's. On the desktop: LEGAIA_FIELD_CD_TIMING=pcsx-redux. Lasts for this session only.">
-              <input type="checkbox" id="play-field-pcsx-cd-timing"> PCSX-Redux voice pacing
+              <input type="checkbox" id="play-field-pcsx-cd-timing"> Cutscene voices: emulator timing
             </label>
             <label class="play-dev-menu"
                    title="Time the voices in battle (summons, item and Spirit lines, arts shouts) to the CD speed of the PCSX-Redux emulator, which was used to record the original, instead of a real console's. On the desktop: LEGAIA_BATTLE_CD_TIMING=pcsx-redux. Lasts for this session only.">
-              <input type="checkbox" id="play-battle-pcsx-cd-timing"> PCSX-Redux battle voice pacing
+              <input type="checkbox" id="play-battle-pcsx-cd-timing"> Battle voices: emulator timing
             </label>
             <label title="Start a minigame from this scene, as if you had walked through its door (L / O / B / M / K on the desktop). Dance how-to opens the tutorial (U on the desktop). Press Start to leave.">
               Minigame
@@ -1872,6 +1897,8 @@ div.play-vis-head { cursor: default; }
 <script src="js/webgl-tmd.js"></script>
 <script src="js/webgl-tmd-frame-state.js"></script>
 <script src="js/webgl-tmd-assembled-scene.js"></script>
+<script src="js/webgl-tmd-blend-pool.js"></script>
+<script src="js/webgl-tmd-weld.js"></script>
 <script src="js/webgl-fog-volume.js"></script>
 <script src="js/webgl-bloom.js"></script>
 <script src="js/webgl-taa.js"></script>
@@ -1925,6 +1952,43 @@ div.play-vis-head { cursor: default; }
   function showStage() {
     if (stageEl.style.display === 'grid') return;
     stageEl.style.display = 'grid';
+    followPicture();
+  }
+
+  /* A game that opens takes the focus, which scrolls the picture into view. The
+   * disc's lines above it are still filling in then (the cover, the note that
+   * the disc is stored for the next visit), and each one pushes the picture and
+   * the on-screen pad down. Bring it back until the visitor does anything, or
+   * they have stood still for a minute: a slow device takes most of that to
+   * store the disc. */
+  function followPicture() {
+    const above = document.querySelector('.disc-bar');
+    if (!above || typeof ResizeObserver !== 'function') return;
+    const acts = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    let height = above.getBoundingClientRect().height, idle = 0;
+    const end = () => {
+      clearTimeout(idle);
+      grown.disconnect();
+      for (const act of acts) window.removeEventListener(act, end, true);
+    };
+    const settle = () => { clearTimeout(idle); idle = setTimeout(end, 60000); };
+    const grown = new ResizeObserver(() => {
+      const now = above.getBoundingClientRect().height;
+      if (now === height) return;
+      height = now;
+      settle();
+      if (document.fullscreenElement) return;
+      /* To the middle of the room under the top bar, or right under the bar
+       * where the picture fills it (a phone on its side). Not by
+       * `scrollIntoView`: its scroll margins hold the title's pad band. */
+      const r = canvas.getBoundingClientRect();
+      const bar = document.querySelector('.topbar');
+      const top = bar ? bar.getBoundingClientRect().bottom : 0;
+      window.scrollTo({ top: window.scrollY + r.top - top - Math.max(2, (window.innerHeight - top - r.height) / 2) });
+    });
+    for (const act of acts) window.addEventListener(act, end, { capture: true, passive: true });
+    grown.observe(above);
+    settle();
   }
 
   const hud = { rows: document.getElementById('hud-rows') };
@@ -2334,6 +2398,14 @@ div.play-vis-head { cursor: default; }
   let carryPack = null;
 
   async function load(file) {
+    /* A wrong file picked over a running game leaves the game alone. */
+    if (runtime) {
+      const problem = await discFileProblem(file).catch(() => '');
+      if (problem) {
+        statusEl.textContent = `${file.name} was not loaded. ${problem}`;
+        return { rejected: true };
+      }
+    }
     carryPack = baseDisc && expansionBytes && lastExpansionInfo && lastExpansionInfo.ok
       ? { bytes: expansionBytes, name: (lastExpansionInfo.pack && lastExpansionInfo.pack.name) || 'the pack' }
       : null;
@@ -2373,8 +2445,27 @@ div.play-vis-head { cursor: default; }
     fileInput.addEventListener(type, () => { if (!wasm) LegaiaWasm.load().catch(() => {}); }, { once: true });
   }
 
+  /* What the file is, in the desktop programs' words (`disc_file_problem`);
+   * empty for a disc the page may try. */
+  async function discFileProblem(file) {
+    if (!wasm) wasm = await LegaiaWasm.load();
+    const blob = file instanceof Blob ? file : file.blob;
+    if (!(blob instanceof Blob)) return '';
+    const head = await blob.slice(0, wasm.disc_problem_head_len()).arrayBuffer();
+    return wasm.disc_file_problem(file.name || '', new Uint8Array(head), blob.size);
+  }
+
   async function loadDisc(file) {
     statusEl.textContent = 'Loading the engine…';
+    /* A game on another disc (or this one without its patch) ends here: its
+     * view holds that disc's engine, and a scene entered later would run on it. */
+    if (view) {
+      supersedeStarts();
+      view.dispose();
+      view = window.__playView = null;
+      window.__playState = null;
+      prewarmedRenderer = null;
+    }
     /* Beside the read, for the start that follows it (`bootNewGameTitle`). */
     if (!view && !prewarmedRenderer && prewarmTitleEl.checked) {
       try { startRenderer(); } catch (e) { /* the entry reports it */ }
@@ -2385,14 +2476,9 @@ div.play-vis-head { cursor: default; }
       const wasmLoad = wasm ? null : LegaiaWasm.load();
       if (wasmLoad) wasmLoad.catch(() => {});
       if (disc) disc.close();
-      /* What the file is, in the desktop programs' words (`disc_file_problem`);
-       * ahead of a whole read for a file with no PROT.DAT to find. */
+      /* Ahead of a whole read for a file with no PROT.DAT to find. */
       const checkFile = async () => {
-        if (!wasm) wasm = await wasmLoad;
-        const blob = file instanceof Blob ? file : file.blob;
-        if (!(blob instanceof Blob)) return;
-        const head = await blob.slice(0, wasm.disc_problem_head_len()).arrayBuffer();
-        const problem = wasm.disc_file_problem(file.name || '', new Uint8Array(head), blob.size);
+        const problem = await discFileProblem(file);
         if (problem) throw Object.assign(new Error(problem), { discProblem: true });
       };
       disc = window.__playDisc = await LegaiaPlayDisc.open(file, prog, `Reading ${file.name}`, checkFile);
@@ -2465,7 +2551,7 @@ div.play-vis-head { cursor: default; }
       console.warn(err);
       disc = window.__playDisc = null;
       runtime = null;
-      return { rejected: refused };
+      return { rejected: refused, emptied: true };
     }
     statusEl.classList.remove('is-error');
   }
@@ -2704,27 +2790,48 @@ div.play-vis-head { cursor: default; }
     };
     let hasScene = false;
     try { hasScene = JSON.parse(runtime.play_pack_modes_json()).modes.length > 0; } catch (e) { hasScene = false; }
-    if (hasScene && view) { showStage(); seat(); return; }
-    if (map) expansionEnterMap(map, '');
-    else if (scene) enter(scene);
-    let tries = 0;
-    const wait = setInterval(() => {
-      let up = false;
-      try { up = JSON.parse(runtime.play_pack_modes_json()).modes.some(m => m.id === id); } catch (e) { up = false; }
-      if (up) { clearInterval(wait); seat(); } else if (++tries > 240) {
-        clearInterval(wait);
-        statusEl.textContent = 'The game mode did not start: its map never finished loading.';
-      }
-    }, 250);
+    if (hasScene && view && !loading) { showStage(); seat(); return; }
+    /* The pack's games are listed as soon as it is on, before the map is in,
+     * and an entry clears the seat: seat the game once the entry is over. */
+    if (map) whenEntered(expansionEnterMap(map, ''), seat);
+    else if (scene) whenEntered(enter(scene), seat);
+    else statusEl.textContent = 'This game names no map to be played on. Enter a scene first.';
   }
 
   /* Enter map `id` of the active pack through the page's ordinary entry. */
   function expansionEnterMap(id, spawn) {
-    if (!runtime || !id) return;
+    if (!runtime || !id) return Promise.resolve(false);
     supersedeStarts();
     const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
     const name = (m && m.name) || id;
-    enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), { place: (m && m.name) || '' });
+    return enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), {
+      place: (m && m.name) || '',
+      steps: (v) => v.expansionMapSteps(id, spawn || ''),
+      stepCount: 5,
+    });
+  }
+
+  /* Enter map `id` in slices with the page's thread free in between, for
+   * the workbench's 3D preview, whose editor runs on it too. `progress` hears
+   * `(what, done, total)`. The old map's last frame stays up until the new
+   * one is drawn. Throws what the engine threw. */
+  async function expansionOpenMap(id, spawn, progress) {
+    supersedeStarts();
+    const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
+    const opening = view;
+    opening.stop();
+    try {
+      const slices = opening.expansionMapSlices(id, spawn || '');
+      for (;;) {
+        const { value, done } = slices.next();
+        if (done) { sceneEntered((m && m.name) || id, value, true); return; }
+        progress(...value);
+        await LegaiaUtil.nextTask();
+      }
+    } finally {
+      opening.resyncClock();
+      opening.start();
+    }
   }
 
   /* The workbench's edit-test loop (js/play-expansion-live.js): a Play here
@@ -2738,6 +2845,7 @@ div.play-vis-head { cursor: default; }
       return lastExpansionInfo;
     },
     enterMap: expansionEnterMap,
+    openMap: expansionOpenMap,
     status: expansionMsg,
     /* A hot reload took: these are the bytes a rebuilt engine reloads. */
     adopted: (bytes) => { expansionBytes = bytes; },
@@ -2938,8 +3046,9 @@ div.play-vis-head { cursor: default; }
           name: name.replace(/\.[^.]+$/, ''), format: ext ? ext.toLowerCase() : null,
         });
       } else {
-        try { await RomCache.put(f); } catch (err) { /* plays uncached */ }
-        await load(f);
+        /* Kept for the next visit once the page has taken it, as a picked one is. */
+        const r = await load(f);
+        if (!(r && r.rejected)) { try { await RomCache.put(f); } catch (err) { /* plays uncached */ } }
       }
     });
   })();
@@ -3041,7 +3150,7 @@ div.play-vis-head { cursor: default; }
     /* A save imported from the bar while the boot title is still up replaces
      * that New Game. (The title's own Continue finishes the title first, so
      * nothing is live by the time it lands here.) */
-    if (cancelBootTitle) supersedeStarts();
+    if (cancelBootTitle || !document.getElementById('play-preparing').hidden) supersedeStarts();
     let place = '';
     try { place = typeof runtime.play_parked_place === 'function' ? runtime.play_parked_place() : ''; } catch (e) { place = ''; }
     whenEntered(enterWith('the saved scene', (v) => {
@@ -3208,7 +3317,8 @@ div.play-vis-head { cursor: default; }
   });
 
   /* A scene is entered: name it, and start the view on it. */
-  function sceneEntered(label, st) {
+  /* `keepFocus`: the author may be typing in the workbench by now. */
+  function sceneEntered(label, st, keepFocus) {
     activePackMap = (st && st.expansion_map && st.expansion_map.id) || null;
     if (st && st.scene) active = st.scene;
     renderList(searchEl.value);
@@ -3225,7 +3335,7 @@ div.play-vis-head { cursor: default; }
     statusEl.textContent = runningStatus(running);
     statusScene = (st && st.scene) || active || label;
     window.__playState = st;
-    canvas.focus();
+    if (!keepFocus) canvas.focus();
   }
 
   /* Enter a scene with `run(view)`, which returns the engine's state JSON.
@@ -3286,8 +3396,8 @@ div.play-vis-head { cursor: default; }
       view.holdPad(true);
       entry.push(...(how.steps ? how.steps(view) : [() => { run(view); }, () => { view.drawHeldFrame(); }]));
     });
-    const count = how.steps ? 4 : 2;
-    for (let i = 0; i < count; i++) steps.push(() => { entry[i](); });
+    const count = how.stepCount || (how.steps ? 4 : 2);
+    for (let i = 0; i < count; i++) steps.push(() => entry[i]());
     steps.push(() => pictureReady(alive));
     const result = await window.LegaiaPlayLoading.run(rt, {
       over: menuCanvas, steps, alive, cold, reason: how.reason,
@@ -4103,11 +4213,10 @@ div.play-vis-head { cursor: default; }
    * stage, which the page has scrolled past once the picture is in view: a
    * first-time player on the title had no key named anywhere on
    * screen. Keys are the bound ones, or the controller's buttons once one was
-   * pressed last. The walking line is for the first steps of a visit and goes
-   * after `WALK_HINT_MS` of showing. */
+   * pressed last. The engine says which hint shows and for how long
+   * (`play_key_hint`): the walking line stands once behind a New Game or a
+   * loaded save. */
   const keyHintEl = document.getElementById('play-key-hint');
-  const WALK_HINT_MS = 12000;
-  let walkHintLeft = WALK_HINT_MS, walkHintAt = 0;
   const keyFor = (button) => {
     let k = '';
     try { k = window.legaiaPadPromptFor ? window.legaiaPadPromptFor(button) : ''; } catch (e) { k = ''; }
@@ -4120,16 +4229,12 @@ div.play-vis-head { cursor: default; }
   }
   function runningKeyHint() {
     let which = 0;
-    try { which = typeof runtime.play_key_hint === 'function' ? runtime.play_key_hint() : 0; } catch (e) { which = 0; }
-    const now = performance.now();
-    if (which === 2 && walkHintLeft > 0) {
-      if (walkHintAt) walkHintLeft -= Math.min(now - walkHintAt, 100);
-      walkHintAt = now;
+    try { which = typeof runtime.play_key_hint === 'function' ? runtime.play_key_hint(performance.now()) : 0; } catch (e) { which = 0; }
+    if (which === 2) {
       const arrows = window.legaiaLastInputDevice && window.legaiaLastInputDevice() !== 'keyboard' ? 'D-pad' : 'Arrow keys';
       setKeyHint(`${arrows}: walk    ${keyFor('Cross')}: talk, confirm    ${keyFor('Start')}: menu`);
       return;
     }
-    walkHintAt = 0;
     setKeyHint(which === 1 ? `Hold ${keyFor('Select')} to skip the opening` : '');
   }
 
@@ -4245,6 +4350,7 @@ div.play-vis-head { cursor: default; }
   /* ---------------- saves: export / import / resume ---------------- */
 
   const saveStatusEl  = document.getElementById('save-status');
+  const toastEl       = document.getElementById('play-toast');
   const saveExportBtn = document.getElementById('save-export');
   const saveImportEl  = document.getElementById('save-import');
   const savesStripEl  = document.getElementById('play-saves-strip');
@@ -4271,6 +4377,12 @@ div.play-vis-head { cursor: default; }
     /* The dance's floor (`play_mg_dance_floor`: 0 qualifier, 1 finals, 2
      * how-to, 3 free play); without it the door warp's own floor. */
     floor: embedQuery.has('floor') ? parseInt(embedQuery.get('floor'), 10) : null,
+    /* What a new game has none of and the counters refuse to play without:
+     * casino coins, and with `tackle=1` a rod and lures. */
+    coins: embedQuery.has('coins') ? parseInt(embedQuery.get('coins'), 10) : null,
+    tackle: embedQuery.get('tackle') === '1',
+    /* A save's fishing record, `play_mg_set_fishing_record`'s seven numbers. */
+    fishing: embedQuery.has('fishing') ? embedQuery.get('fishing').split(',').map(Number) : null,
   } : null;
   /* `?cast=<spell id>[&target=<seat>][&scene=<label>][&embed=1]`: open a
    * battle straight off the disc load and cast that spell in it. `?art=<arrows>
@@ -4298,8 +4410,8 @@ div.play-vis-head { cursor: default; }
   /* `?xwpreview=1`: the expansion workbench's 3D preview frames this page
    * (js/play-expansion-live.js); it shows the picture alone, as `embed=1`. */
   if (embedQuery.get('embed') === '1' || embedQuery.get('xwpreview') === '1') {
-    /* Only the picture: lift the screen out of the page chrome (the shared
-     * layout injects its rail and header around the content). */
+    /* Only the picture: lift the screen out of the page, whose shared layout
+     * builds no header or rail in a frame (`play-framed`, js/layout.js). */
     const lift = () => {
       const screen = document.getElementById('play-screen');
       if (!screen) return;
@@ -4387,6 +4499,14 @@ div.play-vis-head { cursor: default; }
       if (req.level && typeof rt.cheat_apply === 'function') {
         rt.cheat_apply('level', Math.max(1, Math.min(99, req.level)), '');
       }
+      if (typeof rt.cheat_apply === 'function') {
+        if (req.coins > 0) rt.cheat_apply('coins', req.coins, '');
+        /* The Light Lure and the Old Rod, by item id. */
+        if (req.tackle) { rt.cheat_apply('item', 99, '0x9d'); rt.cheat_apply('item', 1, '0xa0'); }
+      }
+      if (req.fishing && req.fishing.length === 7 && req.fishing.every(Number.isFinite)) {
+        rt.play_mg_set_fishing_record(...req.fishing);
+      }
       /* `lead`: the roster record the legs seat (retail's is always Vahn). */
       if (req.lead != null && typeof rt.play_mg_set_muscle_fighter === 'function'
           && !rt.play_mg_set_muscle_fighter(req.lead)) {
@@ -4403,6 +4523,7 @@ div.play-vis-head { cursor: default; }
       } else {
         rt.play_mg_debug_warp(req.sub);
       }
+      window.__playMinigameUp = true;      /* the purse is dealt: a page that frames this one may read it */
     } catch (e) { console.warn('minigame launch', e); }
     canvas.focus();
   }
@@ -4410,12 +4531,25 @@ div.play-vis-head { cursor: default; }
   function saveMsg(msg, isError) {
     saveStatusEl.textContent = msg;
     saveStatusEl.classList.toggle('is-error', !!isError);
+    const r = saveStatusEl.getBoundingClientRect();
+    toast(r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight ? '' : msg, isError);
+  }
+  let toastTimer = 0;
+  function toast(msg, isError) {
+    clearTimeout(toastTimer);
+    toastEl.hidden = !msg;
+    toastEl.textContent = msg;
+    toastEl.classList.toggle('is-error', !!isError);
+    if (msg) toastTimer = setTimeout(() => { toastEl.hidden = true; }, 6000);
   }
 
   function setSaveUi(enabled) {
     saveExportBtn.disabled = !enabled;
     saveImportEl.disabled = !enabled;
-    if (enabled) saveMsg('Export the running session, or import a .lgsf / memory-card save.');
+    if (enabled) {
+      saveStatusEl.textContent = 'Export the running session, or import a .lgsf / memory-card save.';
+      saveStatusEl.classList.remove('is-error');
+    }
   }
 
   function downloadBytes(bytes, filename) {
@@ -4977,7 +5111,8 @@ div.play-vis-head { cursor: default; }
     if (free !== -1) insertCard(free, id);
   }
 
-  saveExportBtn.addEventListener('click', exportSession);
+  /* The second click of a double click asks for no second file. */
+  saveExportBtn.addEventListener('click', (e) => { if (e.detail < 2) exportSession(); });
   saveImportEl.addEventListener('change', async () => {
     const f = saveImportEl.files && saveImportEl.files[0];
     if (!f) return;
@@ -5589,18 +5724,27 @@ div.play-vis-head { cursor: default; }
   }
   window.addEventListener('resize', fitPixelExact);
   /* *Match window* follows the browser window's shape (and the screen's in
-   * fullscreen): re-size the canvases when it changes. */
-  window.addEventListener('resize', () => {
+   * fullscreen), and the *Window* resolution the canvas's size on the display:
+   * re-size the canvases when either changes. */
+  function followWindow() {
     const shape = shapeHost();
-    if (shape && shape.viewAspectLabel === 'window' && shape._applyNativeResolution) {
+    if (shape && shape._applyNativeResolution
+        && (shape.viewAspectLabel === 'window' || shape.renderScaleLabel === 'window')) {
       shape._applyNativeResolution();
       fitPixelExact();
     }
-  });
+  }
+  window.addEventListener('resize', followWindow);
+  if (typeof ResizeObserver === 'function') {
+    /* Once the size has stood for a moment: a drag or a sliding panel would
+     * otherwise reallocate the picture on every step of it. */
+    let settle = 0;
+    new ResizeObserver(() => { clearTimeout(settle); settle = setTimeout(followWindow, 150); }).observe(canvas);
+  }
   (function watchDpr() {
     if (typeof matchMedia !== 'function') return;
     const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
-    const again = () => { fitPixelExact(); watchDpr(); };
+    const again = () => { fitPixelExact(); followWindow(); watchDpr(); };
     if (mq.addEventListener) mq.addEventListener('change', again, { once: true });
   })();
   /* The automatic step-down's note: what is off, and that the saved options are
@@ -5608,11 +5752,12 @@ div.play-vis-head { cursor: default; }
   const qualityNoteEl = document.getElementById('play-quality-note');
   const QUALITY_NAMES = {
     ssao: 'ambient occlusion off', shadows: 'lamp shadows off',
-    scale75: '3D picture at 75%', scale50: '3D picture at 50%',
+    lines720: '720-line 3D picture', scale75: '540-line 3D picture', scale50: '360-line 3D picture',
   };
   function showQualitySteps(steps) {
-    /* 50% says it for 75%. */
-    const shown = steps.filter((id) => id !== 'scale75' || !steps.includes('scale50'));
+    /* The lowest line count says it for the ones before it. */
+    const sizes = ['lines720', 'scale75', 'scale50'].filter((id) => steps.includes(id));
+    const shown = steps.filter((id) => !sizes.includes(id) || id === sizes[sizes.length - 1]);
     qualityNoteEl.classList.toggle('is-hidden', !shown.length);
     document.getElementById('play-quality-text').textContent = shown.length
       ? `Lowered for this session to keep the frame rate: ${shown.map((id) => QUALITY_NAMES[id]).join(', ')}. Your saved options are unchanged.`
@@ -5686,7 +5831,10 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
   viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
-  renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
+  renderScaleEl.addEventListener('change', () => {
+    if (view) for (const id of ['lines720', 'scale75', 'scale50']) view.noteQualityChoice(id);
+    applyViewShape(); fitPixelExact(); canvas.focus();
+  });
   pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
   uiLayoutEl.addEventListener('change', () => { applyUiLayout(); canvas.focus(); });
   displayFilterEl.addEventListener('change', () => { applyDisplayFilter(); canvas.focus(); });
@@ -6853,6 +7001,16 @@ div.play-vis-head { cursor: default; }
    * the 4:3 wrap is laid out inside it (see the `.play-screen:fullscreen`
    * rules). The GL canvas is CSS-sized, so no backing-store resize is needed.
    * Safari still needs the webkit-prefixed entry points. */
+  /* The same actions as their keys, for a phone, a tablet or a keyboard
+   * without them. */
+  for (const [id, hotkey] of [['play-quick-save', 'quick_save'], ['play-quick-load', 'quick_load'],
+    ['play-screenshot', 'screenshot']]) {
+    document.getElementById(id).addEventListener('click', () => {
+      const v = window.__playView;
+      if (v && typeof v.pressButtonHotkey === 'function') v.pressButtonHotkey(hotkey);
+    });
+  }
+
   const fsBtn = document.getElementById('play-fullscreen');
   const canvasWrap = document.getElementById('play-screen');
   const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -6915,7 +7073,7 @@ div.play-vis-head { cursor: default; }
   window.__playLoad = load;
   window.__playEnter = enter;
 
-  RomCache.attach(fileInput, { onLoad: load });
+  RomCache.attach(fileInput, { onLoad: load, check: false });
   LegaiaPlayReport.install(document.getElementById('play-copy-report'));
 })();
 </script>

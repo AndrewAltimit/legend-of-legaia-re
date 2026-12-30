@@ -2282,6 +2282,7 @@ dependencies = [
  "legaia-engine-system",
  "legaia-game-tables",
  "legaia-minigame-formats",
+ "legaia-overlay-images",
  "legaia-render-kernels",
  "legaia-scene-formats",
  "legaia-tmd",
@@ -2337,6 +2338,7 @@ dependencies = [
  "legaia-engine-vm",
  "legaia-font",
  "legaia-game-tables",
+ "legaia-overlay-images",
  "legaia-save",
  "legaia-scene-formats",
  "legaia-translate",
@@ -2350,6 +2352,7 @@ dependencies = [
 name = "legaia-engine-minigame-scenes"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "legaia-actor-formats",
  "legaia-container-formats",
  "legaia-engine-battle",
@@ -2660,6 +2663,7 @@ dependencies = [
  "legaia-engine-camera",
  "legaia-engine-cheats",
  "legaia-engine-core",
+ "legaia-engine-dialog",
  "legaia-engine-effects",
  "legaia-engine-expansion",
  "legaia-engine-field",
@@ -2839,6 +2843,7 @@ dependencies = [
  "legaia-font",
  "legaia-game-tables",
  "legaia-minigame-formats",
+ "legaia-overlay-images",
  "legaia-render-kernels",
  "legaia-ui-formats",
  "log",
@@ -3157,6 +3162,7 @@ dependencies = [
  "legaia-engine-fishing",
  "legaia-engine-menu-runtime",
  "legaia-engine-menus",
+ "legaia-engine-minigame-scenes",
  "legaia-engine-minigames",
  "legaia-engine-mode",
  "legaia-engine-motion-vm",
@@ -3171,6 +3177,7 @@ dependencies = [
  "legaia-engine-vm",
  "legaia-engine-world-views",
  "legaia-game-tables",
+ "legaia-minigame-formats",
  "legaia-overlay-images",
  "legaia-patcher",
  "legaia-prot",
@@ -3420,6 +3427,7 @@ dependencies = [
 name = "legaia-web-minigames"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "console_error_panic_hook",
  "js-sys",
  "legaia-actor-formats",

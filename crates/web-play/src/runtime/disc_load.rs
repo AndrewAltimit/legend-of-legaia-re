@@ -96,8 +96,8 @@ impl LegaiaRuntime {
         image: &S,
     ) -> Result<DiscFiles, JsValue> {
         use psx_iso::image::{
-            extract_cdname_txt_source, extract_prot_dat_source, extract_scus_source,
-            is_mode2_2352_source, walk_iso_source,
+            extract_cdname_txt_source, extract_prot_dat_source, is_mode2_2352_source,
+            walk_iso_source,
         };
         self.disc_files = walk_iso_source(image);
         // A director built before this disc loaded learns its XA extents.
@@ -117,12 +117,7 @@ impl LegaiaRuntime {
             .and_then(|cnf| legaia_prot::DiscVersion::from_system_cnf(&cnf));
         // The PAL speed option reaches the clock once the disc says PAL.
         self.apply_pal_clock();
-        let scus = extract_scus_source(image).or_else(|| {
-            let version = self.disc_version?;
-            let map = legaia_prot::build_map::BuildMap::for_version(version)?;
-            let own = psx_iso::iso9660::read_file_in_source(image, version.executable())?;
-            map.usa_view_of_exe(&own)
-        });
+        let scus = legaia_web_minigames::disc_files::executable(image);
         Ok((Some(prot), extract_cdname_txt_source(image), scus))
     }
 

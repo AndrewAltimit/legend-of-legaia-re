@@ -4,7 +4,7 @@
 
 use super::*;
 use legaia_engine_battle_loop::round_flow::PendingPartyAction;
-use legaia_engine_battle_vm::battle_action::BattleActionHost;
+use legaia_engine_battle_vm::battle_action::{ActionState, BattleActionHost};
 use legaia_engine_mode::mode::SceneMode;
 
 /// Vahn (seat 0) committed a strike on the monster in seat 1, wearing the
@@ -138,4 +138,29 @@ fn the_timed_message_drains_by_the_pass_step() {
             .is_none_or(|b| b.leaving()),
         "two step-3 passes spend a six-vsync hold"
     );
+}
+
+/// The attacker a counter stopped has staged no swing: the pass that swaps
+/// the actors and leaves the loop on the counterer's one byte lands nothing,
+/// and the counterer's clip carries the one hit.
+#[test]
+fn a_one_swing_counter_lands_no_hit_on_the_swap() {
+    let mut world = counter_world(true);
+    let mut swing = battle_anim::pose_test_clip(0x0C, 8, 0);
+    swing.effect_script = vec![0u8; 0x88];
+    world.actors[0].battle_action_clips = Some(std::sync::Arc::new(vec![Some(swing); 0x20]));
+    world.battle.auto_combo.queues[0] = Some(vec![0x0C]);
+    world.actors[1].battle.active_target = 0;
+    world.actors[1].battle.params[0] = 0x05;
+    world.battle_ctx.active_actor = 1;
+    world.battle_ctx.action_state = ActionState::AttackChain.as_byte();
+    world.battle_ctx.counter_pending = 1;
+    world.live_battle_tick();
+    assert_eq!(world.battle_ctx.active_actor, 0, "the counterer acts");
+    assert_eq!(
+        world.battle_ctx.action_state,
+        ActionState::AttackRecovery.as_byte()
+    );
+    assert_eq!(world.actors[1].battle.hp, 100);
+    assert_eq!(world.actors[1].battle.damage_accum, 0);
 }

@@ -25,6 +25,12 @@ line crosses a pixel boundary exactly half way:
   row, `319` and `223`, out of a sloped line (`639` on the slot machine's display,
   `LineRule::PcsxReduxWide`).
 
+The two also disagree on a line that is too long. The console draws nothing once a line
+spans `1024` pixels across or `512` down. PCSX-Redux (`CheckCoordL`) skips one only when
+it spans more than that and its smaller coordinate on that axis is negative, so a long
+line that starts on the screen is drawn. Deadly Rain links such a streak, `(-179, 817)`
+to `(68, 53)`, on one pass against Lucifer, and the recording shows it.
+
 The slot machine's paylines use it on the 640-wide display
 ([paylines](../minigame-slot-machine.md#the-paylines-are-3d-lines---fun_801d3380)).
 Their diagonals cross a row boundary half way at step 177 of 354, so the two rules

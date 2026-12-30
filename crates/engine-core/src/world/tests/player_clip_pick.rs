@@ -550,3 +550,150 @@ fn a_scene_entry_spawns_the_player_with_a_looping_clip() {
         crate::world::PLAYER_SPAWN_CLIP_WORD
     );
 }
+
+/// A record's end-latch wait on the player reads the body's own loop, however
+/// far a copy of the cursor had run without it.
+#[test]
+fn the_script_cursor_stands_on_the_bodys_loop() {
+    let mut w = world_with_bank();
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    anim.seat_bank_clip(1, 24, false);
+    let step = anim.playing_step().unwrap() as i16;
+    let clip = w.player_script_clip(99);
+    assert_eq!((clip.cursor, clip.frames, clip.rate), (24, 6, step));
+    // A poked move of the leader's bank is the same clip under its own id.
+    clip.anim_id = 2;
+    clip.cursor = 80;
+    assert_eq!(w.player_script_clip(99).cursor, 24);
+    // Another clip's copy is left to run.
+    let clip = w.player_script_clip(99);
+    (clip.anim_id, clip.cursor) = (5, 80);
+    assert_eq!(w.player_script_clip(99).cursor, 80);
+}
+
+/// A script's seat (`A3 F8 <tx> <tz>`) one tile over is no walk step.
+#[test]
+fn a_scripted_seat_does_not_start_the_walk() {
+    let mut w = world_with_bank();
+    w.detect_field_actor_motion();
+    let mut ctx = FieldCtx {
+        script_id: 0xF8,
+        flags: 0x0100_0000,
+        ..Default::default()
+    };
+    let mut host = FieldHostImpl { world: &mut w };
+    vm::field::step(&mut host, &mut ctx, &[0x23, 0x01, 0x01], 0);
+    w.detect_field_actor_motion();
+    let slot = w.player_actor_slot.unwrap();
+    assert!(!w.locomotion.actor_moving.contains(&slot));
+    // The same distance walked is one.
+    w.actors[usize::from(slot)].move_state.world_x += 16;
+    w.detect_field_actor_motion();
+    assert!(w.locomotion.actor_moving.contains(&slot));
+}
+
+/// The follow focus' pin is the player's place on a game frame's own tick, on
+/// the overworld as in a field; a vsync between two frames keeps the last.
+#[test]
+fn the_player_pin_is_noted_once_a_game_frame() {
+    let mut w = world_with_bank();
+    let slot = usize::from(w.player_actor_slot.unwrap());
+    w.clock.game_tick_fired = true;
+    w.actors[slot].move_state.world_x = 100;
+    w.note_player_pin();
+    w.actors[slot].move_state.world_x = 140;
+    w.clock.game_tick_fired = false;
+    w.note_player_pin();
+    let x = |w: &World| w.locomotion.player_pins.map(|p| p.map(|p| p[0]));
+    assert_eq!(x(&w)[1], Some(100));
+    w.clock.game_tick_fired = true;
+    w.note_player_pin();
+    assert_eq!(x(&w), [Some(100), Some(140)]);
+}
+
+/// Op `4C C0` on the player draws one random word and seats the clip he plays
+/// on that frame. A scene clip the same script named has not bound yet, so the
+/// frame waits for it; a player who plays no clip draws nothing.
+#[test]
+fn a_random_phase_on_the_player_lands_on_the_clip_he_is_given() {
+    let mut w = world_with_bank();
+    let slot = usize::from(w.player_actor_slot.unwrap());
+    let cursor = |w: &World| {
+        let (source, _, cursor, _) = w.locomotion.player_anim.as_ref().unwrap().playing_clip();
+        (source, cursor)
+    };
+    w.locomotion
+        .player_anim
+        .as_mut()
+        .unwrap()
+        .seat_bank_clip(3, 0, false);
+    w.locomotion.player_clip = 0;
+    let rng = w.rng_state;
+    assert!(!w.randomize_player_clip_phase());
+    assert_eq!((w.rng_state, cursor(&w)), (rng, ("bank", 0)));
+
+    // The word the op will draw, off a copy of the generator.
+    let drawn = |w: &mut World| {
+        let was = w.rng_state;
+        let word = w.next_rand();
+        w.rng_state = was;
+        word
+    };
+    w.rng_state = 0x1234_5678;
+    while drawn(&mut w) % 6 == 0 {
+        w.next_rand();
+    }
+    w.locomotion.player_clip = 4;
+    let word = drawn(&mut w);
+    assert!(w.randomize_player_clip_phase());
+    assert_eq!(cursor(&w), ("bank", (word % 6) << 4));
+    let pose = w.actors[slot].pose_frame.as_ref().unwrap();
+    let anim = w.locomotion.player_anim.as_mut().unwrap();
+    assert_eq!(pose.bone_outputs, anim.seat_phase(word).bone_outputs);
+
+    // A seat still queued for the frame tail: the draw waits beside it.
+    let stood = cursor(&w);
+    w.locomotion.player_move_cues.push(5);
+    let word = drawn(&mut w);
+    assert!(w.randomize_player_clip_phase());
+    assert_eq!(cursor(&w), stood);
+    assert_eq!(w.locomotion.player_phase_draw.take(), Some(word));
+    w.locomotion.player_move_cues.clear();
+
+    // A scene record named by the script, resolved in the frame tail.
+    let scene = synth_anm_bundle(&[(2, 7), (2, 7)]);
+    w.locomotion
+        .player_anim
+        .as_mut()
+        .unwrap()
+        .select_scene_record(Some(1));
+    while drawn(&mut w) % 7 == 0 {
+        w.next_rand();
+    }
+    let word = drawn(&mut w);
+    let before = cursor(&w);
+    assert!(w.randomize_player_clip_phase());
+    assert_eq!(cursor(&w), before, "the old clip keeps its frame");
+    w.drain_field_anim_cues(Some(&scene), None, |_| None);
+    assert_eq!(cursor(&w), ("scene", (word % 7) << 4));
+    assert_eq!(w.locomotion.player_phase_draw, None, "the draw is spent");
+}
+
+/// A poke of the clip the player already plays starts it over and steps it
+/// once: the op stores `-2` over the bound id ahead of its consumer call
+/// (`0x801DE9B4`), so the call never finds the id unchanged.
+#[test]
+fn a_talks_second_poke_of_the_same_clip_starts_it_over() {
+    let mut w = world_with_anim();
+    w.locomotion.player_party_bank = true;
+    w.locomotion.clip_override = 0;
+    w.locomotion.party_clip_meta = vec![(8, false, 0); 64];
+    w.clock.game_tick_live = true;
+    w.clock.game_tick_fired = true;
+    w.clock.frame_step = 2;
+    let player = legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET;
+    w.poke_player_clip_behind_tick(4);
+    w.props.bank.actor_clip_mut(player).unwrap().cursor = 72;
+    w.poke_player_clip_behind_tick(4);
+    assert_eq!(w.props.bank.actor_clip(player).unwrap().cursor, 16);
+}

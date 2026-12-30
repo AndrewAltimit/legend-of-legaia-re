@@ -1029,6 +1029,7 @@ fn a_door_releases_the_scenes_emitters() {
         vm_entered: false,
         last_image_moves: 0,
         scroll_fired: false,
+        behind_walk: false,
     });
     world.raise_keep_audio_across_field_init();
     world.release_scene_emitters();
@@ -1069,6 +1070,7 @@ fn the_intro_drops_an_emitters_key_latch() {
         vm_entered: false,
         last_image_moves: 0,
         scroll_fired: false,
+        behind_walk: false,
     });
     let mut session = legaia_engine_battle::encounter::EncounterSession::new(
         legaia_engine_battle::encounter::EncounterTracker::new(
@@ -1114,6 +1116,20 @@ fn the_bgm_op_sub_5_arms_the_timed_sound_release() {
     assert_eq!(arm.deadline, 4);
     assert_eq!(arm.shim_deadline(), 5, "deadline | 1");
     assert!(world.audio.sound_release.armed);
+}
+
+#[test]
+fn a_score_fade_runs_on_through_a_load() {
+    let mut world = World::new();
+    world.arm_sound_release(90);
+    assert_eq!(world.audio.bgm_fade_vsyncs, 91);
+    // A load's vsyncs step the fade and leave the release's count alone.
+    let elapsed = world.audio.sound_release.elapsed;
+    world.run_score_fade(60);
+    assert_eq!(world.audio.bgm_fade_vsyncs, 31);
+    assert_eq!(world.audio.sound_release.elapsed, elapsed);
+    world.run_score_fade(60);
+    assert_eq!(world.audio.bgm_fade_vsyncs, 0);
 }
 
 #[test]

@@ -531,6 +531,7 @@ fn the_catch_hud_matches() {
             depth: rng.below(0x1001) as i32,
             tension: rng.below(0x1001) as i32,
             gauges_visible: rng.below(2) == 0,
+            pens: Default::default(),
         };
         cpu.mem.wr32(0x801D_927C, s.record as u32);
         cpu.mem.wr32(0x801D_9178, s.line_extent as u32);

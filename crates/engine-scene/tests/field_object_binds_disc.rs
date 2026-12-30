@@ -382,7 +382,7 @@ fn cupboard_frame_zero_is_the_closed_door() {
 
     // Object-space AABBs of the three objects, unposed and posed at frame 0.
     let obj_aabb = |oi: usize, offsets: Option<&[([i16; 3], [i16; 3])]>| -> ([f32; 3], [f32; 3]) {
-        let mut one = rt.tmd.clone();
+        let mut one = (*rt.tmd).clone();
         one.objects = vec![rt.tmd.objects[oi].clone()];
         let (vm, cm) = match offsets {
             Some(o) => (

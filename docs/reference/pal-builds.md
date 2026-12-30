@@ -48,10 +48,14 @@ The text encoding, the accent cells and the way to transfer an official translat
 | Shop: every shop found, its window in the disc's words | yes | yes | yes | yes |
 | Save and load from the pause menu | screens only | yes | yes | yes |
 | Level-up and victory windows | yes | yes | yes | yes |
-| Minigames, inns, chests, the rest of the story | not verified | not verified | not verified | openings of four minigames |
-| Legaia Explorer, asset viewer | read through the map | same | same | Explorer launched and looked at |
-| Browser play page | by the same code | pause menu pages, overworld, a battle's menus | by the same code | title and opening narration |
-| Patcher, randomizer, translation import, disc patches | USA only | USA only | USA only | USA only |
+| Status, magic, equipment, options and load pages | yes | yes | yes | yes |
+| Fishing, slot machine, Baka Fighter, Muscle Dome, dance: menus, rules, HUD | yes | yes | yes | yes |
+| An inn stay, the staff roll | yes | yes | yes | yes |
+| Chests, the story played from end to end | not verified | not verified | not verified | not verified |
+| Legaia Explorer | read through the map | same | same | launched and looked at |
+| Browser asset pages: viewer, characters, NPCs, bestiary, magic, arts, shops, media, minigames | yes | yes | yes | yes |
+| Browser play page: pause menu, magic page, shop, a battle's menus, the five minigames | yes | yes, and the overworld | yes | yes, and the title and opening narration |
+| Patcher, randomizer, translation import and workbench, disc patches | USA only | USA only | USA only | USA only |
 | 50 Hz timing (*PAL speed* row, `--pal-50hz`; off by default) | yes | yes | yes | yes, ticks and music timed |
 
 "Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
@@ -200,7 +204,9 @@ The engine's disc layer uses a map to present a PAL disc in USA coordinates, so 
 
 The executable's laid-out text gets the same address treatment as an overlay's.
 
-Some strings the USA code names with a `lui` pair are reached through a pointer table on a PAL build, such as the memory-card notices. No run covers those, so a map ends with hand-placed lines, `alias usa len other`, applied after the runs: the table's word is laid over the USA `lui`, and the string reader (`string_refs::resolve` in `overlay-images`) takes a word that lies inside the image as the address itself. `build-map` keeps an overlay's lines when it writes over an existing map.
+Some strings the USA code names with a `lui` pair are reached through a pointer table on a PAL build, such as the memory-card notices. No run covers those, so a map ends with hand-placed lines, `alias usa len other`, applied after the runs: the table's word is laid over the USA `lui`, and the string reader (`string_refs::resolve` in `overlay-images`) takes a word that lies inside the image as the address itself. `build-map` keeps an overlay's lines when it writes over an existing map. An alias also places a moved instruction, for a constant that is read off the code, and it is looked at before the runs when an address is translated.
+
+A run can end inside a string, because two builds' strings may open with the same bytes. An address of such a string is sent to the copy behind the USA-shaped half, so the string is read whole.
 
 With both discs the view can be compared with the USA image: inside the mapped runs, a word of the view either equals the USA word or names something the map cannot place.
 
@@ -283,12 +289,14 @@ The hit cluster's words are the battle overlay's immediates: the count word is 7
 
 ## Menu text
 
-A string from the disc is held as one character per font byte, so an accent cell is never read as UTF-8 and never dropped. The launcher and other screens in a system font convert it with `legaia_font::latin::plain_text`. Four places depend on the build's own text:
+A string from the disc is held as one character per font byte, so an accent cell is never read as UTF-8 and never dropped. The launcher and other screens in a system font convert it with `legaia_font::latin::plain_text`. These places depend on the build's own text:
 
 - **Shop names** may be longer than a USA one and carry accents; the shop finder accepts both ([`shop_stock`](../../crates/scene-formats/src/shop_stock.rs)). `every_shop_has_the_usa_stock` checks that each disc has the USA disc's shops with the same goods.
 - **Place names** keep their accents on the save screen, in the saved block and on the map labels. `every_place_name_reads` checks every scene that has a name on the USA disc.
 - **Memory-card notices** of two rows (a `|` in the string) get a box `14 * rows - 1` tall, and a box is `13 * (width / 12)` wide where the USA one counts letters (French `0x801DF24C..0x801DF298`).
 - **The block badge** (`No. 1`) sits half the line's width and `0x1A` left of the panel's centre, on the write panel and the confirm prompt (German `0x801E3D20..0x801E3D74`). The USA overlay has it at a fixed place, which the German and Italian write messages would run into.
+- **Columns** a translated word would run into sit at the build's own offsets: the Options values, the status pager's right triangle, the shop's detail rows, the minigames' HUDs and menus. The engine reads each off the `li` or `addiu` that sets it in the disc's code (`string_refs::addiu_constant` in `overlay-images`) and keeps the NTSC-U value where the instruction is not found.
+- **The Italian status page** stands its six stats in one column and its seven equipment rows in another beside them, from `0x62` right of the window's pen (Italian `0x801D47E4..0x801D4DEC`), where the other builds have a two-column grid for each. `MenuPoolLabels::status_stacked` tells the two apart by that offset.
 
 ## Open work
 
@@ -297,5 +305,5 @@ A string from the disc is held as one character per font byte, so an accent cell
 - **The x-tab's typing pace.** The pen escape (above) types as two units of the typewriter; the PAL glyph count's rule for it is not traced. Its drawn place is not compared with a retail recording.
 - **Battle chrome.** Only the Spanish battle was set beside a retail one. The Italian round prompt's second chip reads `Esegui` because the disc does: the Italian executable's chip pool holds `Auto`, `Comando`, `Tutti`, `PM`, `Attacca`, `Oggetto`, `Esegui`, `Inizia` in the slots where the NTSC-U one holds `Auto`, `Command`, `All`, `MP`, `Attack`, `Item`, `Run`, `Begin`, and its options screen renders the Field Move `Run` as `Esegui` too; the escape the confirm names is the battle overlay's `Fuggi`, as the Spanish one's is `Escapar`.
 - **RAM addresses.** A reader that recognises a routine by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match on a PAL disc. Mapping the cells needs pairs measured from aligned instructions on both builds, which the map does not carry yet.
-- **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc, and the play page's pack and patch tools are untested on one.
+- **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc, and the play page's pack and patch tools are untested on one. The ROM patcher and the translation workbench pages name the release of a PAL disc and say that only the USA one can be changed.
 - **Europe-English.** No image was available to measure. It needs one `build-map` run and a row in `BuildMap::for_version`.

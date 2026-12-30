@@ -142,8 +142,8 @@ impl BakaChrome {
     /// [`result_banner_spawns`] places and the announcer line
     /// [`result_xa`] starts. Retail raises them once per round off the
     /// banner sub-state `DAT_801DBF84`; the duel holds that latch.
-    pub fn raise_result(&mut self, r: RoundResult) {
-        self.results = result_banner_spawns(r)
+    pub fn raise_result(&mut self, r: RoundResult, two_words: bool) {
+        self.results = result_banner_spawns(r, two_words)
             .into_iter()
             .map(|(id, x, y)| ChromeActor {
                 x,

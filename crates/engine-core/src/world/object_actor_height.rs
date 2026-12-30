@@ -36,8 +36,7 @@ const ACTOR_Y_FROM_8E: u32 = 0x2000_0000;
 impl World {
     /// Schedule a tween on object-bind actor `record`'s `slot` (`record` is
     /// the channel key, [`legaia_engine_field::field_channels::object_channel_keys`]) from `start`
-    /// to `end` over `ticks` frames. A later tween of the same word replaces
-    /// the earlier one.
+    /// to `end` over `ticks` frames, behind any tween still running on it.
     pub(crate) fn schedule_object_ramp(
         &mut self,
         record: u16,
@@ -46,31 +45,26 @@ impl World {
         end: i32,
         ticks: u16,
     ) {
-        let ramps = &mut self.field_vm.object_slot_ramps;
-        ramps.retain(|r| !(r.record == record && r.slot == slot));
         // A negative count (`legaia_engine_motion_vm::ambient_motion::script_ramp_ticks`)
         // lands on the endpoint on the first tick.
-        ramps.push(ObjectSlotRamp::new(record, slot, start, end, ticks));
+        self.field_vm
+            .object_slot_ramps
+            .push(ObjectSlotRamp::new(record, slot, start, end, ticks));
     }
 
-    /// One actor tick of the object words a script tweens: step every live
-    /// tween, then pin each object actor carrying `0x20000000` to
-    /// `-(+0x8E)` (the height arm's first branch).
-    pub(crate) fn tick_object_actor_heights(&mut self) {
-        self.tick_object_glide_legs();
-        let pool_step = i32::from(self.ramp_pool_step());
-        let mut ramps = std::mem::take(&mut self.field_vm.object_slot_ramps);
-        if pool_step == 0 {
-            // Between two game frames the pool takes no step.
-            self.field_vm.object_slot_ramps = ramps;
-            ramps = Vec::new();
+    /// One visit of the ramp ticker to the placed objects' tweens, in install
+    /// order: two on one word leave the newer one's value, and the older one
+    /// shows again once the newer has landed.
+    ///
+    /// REF: FUN_80036D80
+    pub(crate) fn tick_object_ramps(&mut self) {
+        let step = i32::from(self.ramp_pool_step());
+        if step == 0 {
+            return;
         }
-        let mut landed = Vec::new();
-        for (i, r) in ramps.iter_mut().enumerate() {
-            let (v, done) = r.visit(pool_step);
-            if done {
-                landed.push(i);
-            }
+        let mut ramps = std::mem::take(&mut self.field_vm.object_slot_ramps);
+        ramps.retain_mut(|r| {
+            let (v, done) = r.visit(step);
             if let Some(c) = self
                 .field_vm
                 .channels
@@ -81,6 +75,7 @@ impl World {
                     ObjectRampSlot::Height8E => c.ctx.field_8e = v as i16,
                     ObjectRampSlot::Pitch24 => c.ctx.field_24 = v as i16,
                     ObjectRampSlot::Roll28 => c.ctx.field_28 = v as i16,
+                    ObjectRampSlot::Heading26 => c.ctx.field_26 = v as u16,
                     ObjectRampSlot::Scale72 => c.ctx.field_72 = v as u16,
                     ObjectRampSlot::Rate6A => c.ctx.field_6a = v as i16,
                     // Kind 3 stores the whole word (`sw` at `0x80036FC8`),
@@ -89,23 +84,23 @@ impl World {
                     // 24-bit read does.
                     ObjectRampSlot::TintColour => c.ctx.field_74 = v as u32 & 0x00FF_FFFF,
                     ObjectRampSlot::TintBlend => c.ctx.field_78 = v as u16,
+                    ObjectRampSlot::Shatter7A => c.ctx.field_7a = v as i16,
                 }
             }
-        }
-        let mut i = 0;
-        ramps.retain(|_| {
-            i += 1;
-            !landed.contains(&(i - 1))
+            !done
         });
-        if pool_step > 0 {
-            self.field_vm.object_slot_ramps = ramps;
-        }
+        self.field_vm.object_slot_ramps = ramps;
+    }
+
+    /// One actor tick of the placed objects' heights: pin each actor carrying
+    /// `0x20000000` to `-(+0x8E)` (the height arm's first branch).
+    pub(crate) fn tick_object_actor_heights(&mut self) {
+        self.tick_object_glide_legs();
         for c in self.field_vm.channels.iter_mut().filter(|c| c.object_bind) {
             if c.ctx.flags & ACTOR_Y_FROM_8E != 0 {
                 c.ctx.world_y = c.ctx.field_8e.wrapping_neg() as u16;
             }
         }
-        self.tick_actor_tints();
     }
 
     /// Arm a compass walk (`(body0, body1, rate)`, the parked `37` / `41`
@@ -470,6 +465,29 @@ impl World {
             .collect()
     }
 
+    /// Object key ([`Self::object_draw_keys`]) -> op-`43 07` deformation of
+    /// every placed object whose `+0x7A` is non-zero: the object draw
+    /// (`FUN_8001B964`) hands it to the shatter renderer `FUN_80029888`, as a
+    /// placement's ([`Self::field_npc_shatter`]). `rugi`'s warp pads break
+    /// their light up this way once the player has landed (`C3 05 07 01 07
+    /// ..`, twenty vsyncs). Both hosts swap the draw's mesh for its shards.
+    // REF: FUN_8001B964, FUN_80029888
+    pub fn object_shatters(
+        &self,
+    ) -> std::collections::HashMap<usize, legaia_render_kernels::shatter::ShatterInput> {
+        self.field_vm
+            .channels
+            .iter()
+            .filter(|c| c.object_bind && c.ctx.field_7a != 0)
+            .filter_map(|c| {
+                let row = self.shatter_row(c.ctx.face_rotation);
+                let input = legaia_render_kernels::shatter::ShatterInput::new(c.ctx.field_7a, row)?;
+                Some((c.placement_index, input))
+            })
+            .flat_map(|(k, s)| self.object_draw_keys(k).map(move |k| (k, s)))
+            .collect()
+    }
+
     /// Object key ([`Self::object_draw_keys`]) of every object whose colour
     /// word a script has written: op `4C 81` and its ramps store the 24-bit
     /// colour over the whole word, so the flag bits the spawner put in its top
@@ -593,6 +611,46 @@ impl World {
 mod tests {
     use super::*;
 
+    /// `rugi`'s warp record breaks the landing pad's light up with `C3 05 07
+    /// 01 07 00 00 00 ..` over twenty vsyncs: the level climbs on the pad's
+    /// own words, not on the record's, and a `C3 05 08` puts it back whole.
+    #[test]
+    fn a_shatter_aimed_at_an_object_breaks_that_object_up() {
+        use legaia_engine_vm::field::FieldActorHost;
+        let mut w = World::new();
+        w.field_vm.channels = vec![legaia_engine_field::field_channels::FieldChannel {
+            placement_index: 5,
+            ctx: Default::default(),
+            record_offset: 0,
+            pc: 0,
+            done: false,
+            object_bind: true,
+        }];
+        w.field_vm.executing_object = Some(5);
+        let mut ctx = w.field_vm.channels[0].ctx.clone();
+        ctx.face_rotation = 1;
+        crate::world::FieldHostImpl { world: &mut w }
+            .actor_face_rotation_setup(&mut ctx, 1, 7, [0; 4], 20);
+        w.field_vm.channels[0].ctx = ctx;
+        w.field_vm.executing_object = None;
+        assert!(w.object_shatters().is_empty(), "whole until the ramp steps");
+        for _ in 0..10 {
+            w.tick_ramp_pool();
+        }
+        let s = w.object_shatters()[&5];
+        assert_eq!(s.word, 7 << 16 | 0x800, "half way at ten of twenty");
+        for _ in 0..10 {
+            w.tick_ramp_pool();
+        }
+        assert_eq!(w.object_shatters()[&5].word & 0xFFFF, 0x1000);
+        assert!(w.field_vm.object_slot_ramps.is_empty());
+        w.field_vm.executing_object = Some(5);
+        let mut ctx = w.field_vm.channels[0].ctx.clone();
+        crate::world::FieldHostImpl { world: &mut w }.actor_face_reset(&mut ctx);
+        w.field_vm.channels[0].ctx = ctx;
+        assert!(w.object_shatters().is_empty());
+    }
+
     #[test]
     fn immediate_tint_writes_both_words() {
         let mut w = World::default();
@@ -669,7 +727,7 @@ mod tests {
         let mut stone = legaia_engine_vm::field::FieldCtx::default();
         w.set_actor_tint(&mut stone, Some(0x0A), false, 0, 0x1000, 0x10);
         for _ in 0..0x10 {
-            w.tick_object_actor_heights();
+            w.tick_ramp_pool();
         }
         assert_eq!(w.object_draw_tints().get(&0x0A), Some(&(0, 0x1000)));
 
@@ -682,7 +740,7 @@ mod tests {
         w.field_vm.stepping_view.clear();
         w.field_vm.channels = channels;
         for left in (0..8).rev() {
-            w.tick_object_actor_heights();
+            w.tick_ramp_pool();
             let want = (left > 0).then_some((0, left * 0x200));
             assert_eq!(w.object_draw_tints().get(&0x0A).copied(), want);
         }
@@ -710,7 +768,7 @@ mod tests {
         w.land_pending_object_tints();
         assert!(w.field_vm.actor_tints.is_empty());
         for _ in 0..4 {
-            w.tick_object_actor_heights();
+            w.tick_ramp_pool();
         }
         assert_eq!(w.object_draw_tints().get(&5), Some(&(0x102030, 0x800)));
     }
@@ -772,5 +830,21 @@ mod tests {
         assert_eq!((c.ctx.world_x, c.ctx.world_z), (3872, 4032));
         assert_eq!(c.ctx.flags & 0x400, 0, "the landed leg releases the halt");
         assert!(w.field_vm.object_glide_legs.is_empty());
+    }
+
+    /// Two tweens on one word: the newer one's value shows while it runs, and
+    /// the older one, never cancelled, shows again behind it.
+    #[test]
+    fn an_older_tween_shows_again_when_the_newer_one_lands() {
+        let mut w = World::default();
+        w.field_vm.channels = vec![channel(5, 5, true)];
+        w.schedule_object_ramp(5, ObjectRampSlot::Height8E, 0, 80, 8);
+        w.schedule_object_ramp(5, ObjectRampSlot::Height8E, 400, 200, 2);
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            w.tick_ramp_pool();
+            seen.push(w.field_vm.channels[0].ctx.field_8e);
+        }
+        assert_eq!(seen, [300, 200, 30, 40]);
     }
 }

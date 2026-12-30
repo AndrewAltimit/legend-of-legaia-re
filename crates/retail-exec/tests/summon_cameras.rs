@@ -236,6 +236,11 @@ impl Target {
             self.focus[0] = -i32::from(g.focus_xz[0]);
             self.focus[2] = -i32::from(g.focus_xz[1]);
         }
+        if let Some(g) = arm.seat_store {
+            self.angles[1] = i32::from(g.yaw);
+            self.focus[0] = -i32::from(g.focus_xz[0]);
+            self.focus[2] = -i32::from(g.focus_xz[1]);
+        }
         if arm.drift_after_shot {
             drift(self);
         }

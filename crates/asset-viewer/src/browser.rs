@@ -663,9 +663,10 @@ impl App {
         let (name, count) = (b.name_for(b.current), b.last_count);
         let detail = std::mem::take(&mut display.title);
         display.title = format!(
-            "{name} - {}  (the last entry is {})  -  {}",
-            display.kind(),
+            "{name} (entry {} of {})  -  {}  -  {}",
+            b.current,
             count.saturating_sub(1),
+            display.kind(),
             self.keys_hint()
         );
         self.apply(display);

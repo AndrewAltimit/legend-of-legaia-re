@@ -350,6 +350,11 @@ impl World {
     /// `y_off` `2080`) draws at the `-480` floor tier in every retail capture,
     /// which puts the cliff ring across the top of the frame.
     ///
+    /// In a scene that allows saving, as every kingdom map does, the class bits
+    /// are not asked for (`lbu 0x8007B6A8` at `0x8003BC80`): every landmark
+    /// stands on the floor once it has been in view. `map02`'s windmills
+    /// (`y_off` `-16`) stand at their tile's `-24` in retail's memory.
+    ///
     /// The `0x2000` glide variant converges on the same floor and is listed
     /// too; the `0x20000000` law (`-(+0x8E)`) is
     /// [`Self::object_draw_displacements`]' business.
@@ -358,11 +363,18 @@ impl World {
         self.field_vm
             .channels
             .iter()
-            .filter(|c| {
-                c.object_bind && c.ctx.flags & 0x2000_0000 == 0 && c.ctx.flags & 0x0002_0200 != 0
-            })
+            .filter(|c| self.object_follows_floor(c))
             .flat_map(|c| self.object_draw_keys(c.placement_index))
             .collect()
+    }
+
+    /// Whether `c`'s object is one of [`Self::object_floor_follow_records`].
+    /// An object has one channel, so this and a look in that set under the
+    /// channel's own key agree, and this builds nothing.
+    fn object_follows_floor(&self, c: &legaia_engine_field::field_channels::FieldChannel) -> bool {
+        c.object_bind
+            && c.ctx.flags & 0x2000_0000 == 0
+            && (self.party.scene_save_allowed || c.ctx.flags & 0x0002_0200 != 0)
     }
 
     /// The Y a host **bakes** a placed object bound to `record` at, standing
@@ -424,7 +436,6 @@ impl World {
     // REF: FUN_8001ADA4 (case 5 draws at the actor position), FUN_8003A55C
     pub fn object_draw_displacements(&self) -> std::collections::HashMap<usize, [i32; 3]> {
         let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ as u16;
-        let follow = self.object_floor_follow_records();
         self.field_vm
             .channels
             .iter()
@@ -452,7 +463,7 @@ impl World {
                 // live ladder, so its rise is the floor's between the two -
                 // a script that walks it, and one that installs a ladder
                 // under it (`rikuroa`'s cave-mouth summit, `4C 9E`).
-                let dy = if follow.contains(&c.placement_index) {
+                let dy = if self.object_follows_floor(c) {
                     self.sample_field_floor_height(lx, lz)
                         - self.sample_field_floor_height_spawned(i32::from(sx), i32::from(sz))
                 } else {
@@ -666,6 +677,7 @@ impl World {
                 self.draw_placement_spawn_phases(&man_file, &man);
             }
         }
+        self.npcs.prologue_steps.clear();
         self.field_vm.entry_prerun = true;
         self.step_field_channel_prologues(None);
         self.field_vm.entry_prerun = false;
@@ -1320,6 +1332,7 @@ impl World {
         self.npcs.clip_tick_undo.clear();
         self.npcs.clip_cursors.clear();
         self.npcs.phase_draws.clear();
+        self.npcs.prologue_steps.clear();
         self.npcs.faces.clear();
         self.npcs.face_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();
         self.npcs.clip_rate_live.clear();
@@ -1423,12 +1436,22 @@ impl World {
     /// channel whose first opcode is `0x24`/`0x25`, step the field VM until
     /// the op was a `0x21` NOP, the PC stalls, a dialog byte is reached, or
     /// the context yields/halts - the retail inline loop's exact stop set.
+    ///
+    /// An op that names another actor runs on that actor's context. The sweep
+    /// spawns and runs the objects one by one behind the placements, so a
+    /// placement or an earlier object answers; an id with no actor yet hands
+    /// the pc back (`0x801DE8B4` -> `0x801E3624`) and the loop stops there.
+    /// `korb3`'s record 19 raises bit 31 on itself and on record 17
+    /// (`B1 13 1F`, `B1 11 1F`): the two halves of the crater's rim.
+    // REF: FUN_8003C83C, FUN_801DE840 (`0x801DE894..0x801DE8E0`)
     pub(super) fn pre_run_object_channel_prologues(
         &mut self,
         channels: &mut [legaia_engine_field::field_channels::FieldChannel],
         man: &[u8],
     ) {
-        for c in channels.iter_mut() {
+        for i in 0..channels.len() {
+            let (spawned, rest) = channels.split_at_mut(i);
+            let c = &mut rest[0];
             let Some(bc) = man.get(c.record_offset..) else {
                 c.done = true;
                 continue;
@@ -1450,6 +1473,16 @@ impl World {
                 if op & 0x7F < 0x20 {
                     // Dialog byte: the retail pre-run loop stops here.
                     break;
+                }
+                let named = vm::field::peek_extended(bc, pc)
+                    .filter(|&t| t != 0xF8 && t != 0xFB && u16::from(t) != c.ctx.script_id);
+                if let Some(id) = named {
+                    let Some(next_pc) = self.object_prologue_cross_op(spawned, c, bc, pc, id)
+                    else {
+                        break;
+                    };
+                    c.pc = next_pc;
+                    continue;
                 }
                 // The bind's own context is the one executing: an op-`0x4B`
                 // here arms the bound object's morph lanes.
@@ -1496,6 +1529,60 @@ impl World {
                     }
                 }
             }
+        }
+    }
+
+    /// One op of an object's bind-time prologue that names another actor
+    /// ([`Self::pre_run_object_channel_prologues`]): `id` among the
+    /// placements, then the objects `spawned` so far. The next pc, or `None`
+    /// where the loop stops (no such actor yet, or the op did not advance).
+    fn object_prologue_cross_op(
+        &mut self,
+        spawned: &mut [legaia_engine_field::field_channels::FieldChannel],
+        caller: &mut legaia_engine_field::field_channels::FieldChannel,
+        bc: &[u8],
+        pc: usize,
+        id: u8,
+    ) -> Option<usize> {
+        use legaia_engine_field::field_channels::resolve_target;
+        let mut placements = std::mem::take(&mut self.field_vm.channels);
+        let result = match resolve_target(&placements, id) {
+            Some(ci) => {
+                self.field_vm.executing_channel = u8::try_from(placements[ci].placement_index).ok();
+                let target = &mut placements[ci].ctx;
+                let mut host = FieldHostImpl { world: self };
+                Some(vm::field::step_with_caller(
+                    &mut host,
+                    target,
+                    &mut caller.ctx,
+                    false,
+                    bc,
+                    pc,
+                ))
+            }
+            None => resolve_target(spawned, id).map(|ci| {
+                let target = &mut spawned[ci];
+                let (key, before) = (target.placement_index, target.ctx.flags);
+                self.field_vm.executing_object = Some(key as u16);
+                let mut host = FieldHostImpl { world: self };
+                let r = vm::field::step_with_caller(
+                    &mut host,
+                    &mut target.ctx,
+                    &mut caller.ctx,
+                    false,
+                    bc,
+                    pc,
+                );
+                self.poke_object_prop_cflags(key, before, target.ctx.flags);
+                r
+            }),
+        };
+        self.field_vm.executing_channel = None;
+        self.field_vm.executing_object = None;
+        self.field_vm.channels = placements;
+        match result? {
+            FieldStepResult::Advance { next_pc } if next_pc != pc => Some(next_pc),
+            _ => None,
         }
     }
 }

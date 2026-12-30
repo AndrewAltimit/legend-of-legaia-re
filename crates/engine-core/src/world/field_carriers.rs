@@ -40,7 +40,7 @@ impl World {
         self.npcs.face_legs.clear();
         self.npcs.rotate_legs.clear();
         self.npcs.glide_legs.clear();
-        self.npcs.glide_legs_handed.clear();
+        self.npcs.legs_handed.clear();
         self.npcs.landed_ticks.clear();
         self.npcs.talk_player_landed = None;
         self.npcs.talk_handed_at = None;
@@ -89,6 +89,7 @@ impl World {
         n.clip_held.clear();
         n.clip_tick_undo.clear();
         n.phase_draws.clear();
+        n.prologue_steps.clear();
         n.faces.clear();
         n.face_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();
         n.heading_ramps = legaia_engine_motion_vm::ambient_motion::RampScheduler::new();
@@ -336,9 +337,9 @@ impl World {
                     self.npcs.glide_speeds.insert(slot, speed);
                 }
             }
-            // Walk-touch events ride any non-parked placement (door warps are
-            // Portal-classified, throw-back teleports are usually on guard
-            // NPCs) - the locomotion's touch dispatch posts them on contact.
+            // Walk-touch events ride any non-parked placement; the
+            // locomotion's touch dispatch posts one on contact when the
+            // actor's flags are off the touch class (`check_field_walk_touch`).
             if let Some(event) = legaia_engine_field::man_field_scripts::placement_walk_touch_event(
                 man_file, man, &placement,
             ) {
@@ -749,6 +750,14 @@ impl World {
             Some(crate::world::FieldInteractTarget::Object(anchor)) => {
                 if self.start_prop_interaction(anchor) {
                     self.dialog.input_consumed = true;
+                    // The controller posts the touch from the player's tick,
+                    // and the object's own tick comes later in the same walk,
+                    // so the record's first slice is this frame's, as behind
+                    // a contact touch ([`Self::tick_prop_interactions`]):
+                    // retail's lever, switch and spring records stand on
+                    // their first line on the pass that took the press.
+                    // REF: FUN_801D01B0 (`0x801D086C`), FUN_8002519C, FUN_80039B7C
+                    self.with_list_two_context(|w| w.step_prop_interaction_slice(true));
                     return;
                 }
             }

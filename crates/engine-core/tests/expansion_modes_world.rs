@@ -158,6 +158,24 @@ fn poker_settles_the_net_stack_into_the_coin_bank() {
     assert_eq!(granted, vec![format!("{net:+} coins")]);
 }
 
+/// The rules card and the games' panels stand where a place's name does, and a
+/// host seats a game the moment its map is in, with the name just come up.
+#[test]
+fn a_game_takes_the_place_name_down() {
+    use legaia_engine_dialog::text_balloon::TextBalloon;
+    let mut w = field_world();
+    w.expansion.briefed.clear();
+    w.cutscene.text_balloon = Some(TextBalloon::spawn(b"Tower High Table"));
+    w.enter_pack_mode("builtin-poker").unwrap();
+    assert!(w.expansion.mode_seat.as_ref().unwrap().briefing);
+    assert!(w.cutscene.text_balloon.is_none());
+
+    let mut w = field_world();
+    w.cutscene.text_balloon = Some(TextBalloon::spawn(b"Tower High Table"));
+    w.open_pack_mode_picker();
+    assert!(w.cutscene.text_balloon.is_none());
+}
+
 #[test]
 fn golf_plays_every_hole_and_pays_a_win() {
     let mut w = field_world();

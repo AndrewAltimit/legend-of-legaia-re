@@ -489,6 +489,17 @@ fn slot_views_carries_the_single_retail_status_element() {
     assert_eq!(views[0].level, 12);
 }
 
+/// `Faint` reads the record's copy of the HP, one pass behind the actor's.
+#[test]
+fn faint_waits_for_the_records_copy_of_the_hp() {
+    let mut hud = BattleHud::new();
+    hud.slots[0].alive = false;
+    hud.sync_record_alive(0, true);
+    assert_eq!(hud.slots[0].status_sprite(), 0);
+    hud.sync_record_alive(0, false);
+    assert_eq!(hud.slots[0].status_sprite(), 0x20);
+}
+
 #[test]
 fn a_seated_status_word_drives_the_element_and_the_gauge() {
     // A Curse a cast wrote raw is in the word and not in the tracker: the
@@ -808,6 +819,22 @@ fn a_row_cast_counts_into_the_value_window() {
     assert!(hud.multi_readout.is_none());
 }
 
+/// A row hit opens the value window on the battle frame after the one it
+/// landed on, at the start of its glide (`0x801E80B4..0x801E818C`).
+#[test]
+fn a_row_hit_opens_the_value_window_a_pass_on() {
+    let mut hud = BattleHud::new();
+    hud.arm_multi_readout(0, Some(vec![3, 4]));
+    hud.push_popup(DamagePopup::damage(3, 40));
+    hud.release_cast_open(7);
+    assert!(!hud.multi_readout.as_ref().unwrap().open);
+    hud.step_slides(Some(3));
+    hud.release_cast_open(8);
+    let m = hud.multi_readout.as_ref().unwrap();
+    assert!(m.open);
+    assert_eq!(m.age, 0);
+}
+
 /// The target-select pair: a new key spawns the incoming plaque at elapsed
 /// `0` with the old one going out; the same key keeps the glide running;
 /// the outgoing plaque is dropped once the sixteen-frame glide lands.
@@ -1004,4 +1031,22 @@ fn a_seated_popup_ring_replaces_the_replays_numerals() {
     assert_eq!(hud.popups[1].timer, 192);
     hud.tick_frame(Some(3));
     assert_eq!(hud.popups.len(), 1, "the older one's draw retired it");
+}
+
+/// The row's plates finish their way out past the band's end.
+#[test]
+fn a_closing_value_row_outlives_its_actions_band() {
+    use legaia_engine_battle_vm::battle_action::ActionState as S;
+    let mut hud = BattleHud::new();
+    hud.arm_multi_readout(0, Some(vec![3, 4]));
+    hud.multi_readout.as_mut().unwrap().open = true;
+    let end = S::EndOfAction.as_byte();
+    assert!(!hud.multi_readout_leaving(end, false));
+    assert!(hud.multi_readout_leaving(end, true));
+    hud.close_combo_on_fade_down(S::DoneFadeDown.as_byte(), true);
+    hud.step_slides(Some(12));
+    assert!(hud.multi_readout_leaving(end, true));
+    assert!(hud.multi_readout_leaving(S::Begin.as_byte(), false));
+    hud.step_slides(Some(4));
+    assert!(!hud.multi_readout_leaving(end, true));
 }

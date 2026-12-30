@@ -267,6 +267,9 @@ pub enum StageEffect {
     /// `FUN_80050E74` - the spawn table's flush: every part a
     /// [`StageEffect::Spawn`] seated is retired (`+0x10 |= 8`).
     KillSpawns,
+    /// The backdrop pair's cue weight `+0x78` at `0x1000`
+    /// (`0x801F6EE4..0x801F6EF8`): both copies draw black.
+    BlankBackdrop,
     /// `FUN_80024E80(&DAT_801C9070)` - a fade.
     Fade(FadeTemplate),
     /// `FUN_801D99BC` - the HUD handle list's hard reset.
@@ -676,6 +679,7 @@ pub fn form_transition_tick(
             }
             v.ctx_243 = 1;
             v.ctx_278 = 3;
+            out.push(BlankBackdrop);
             // `jal 0x80050E74` at `0x801F6EF4`: the rays go under the flash.
             out.push(KillSpawns);
             out.push(Fade(TRANSITION_RELEASE));
@@ -908,11 +912,16 @@ mod tests {
         form_transition_tick(&mut st, &mut v, 1, &mut rng);
         let mut ys = Vec::new();
         let mut exit_at = None;
+        let mut blanked = 0;
         for i in 0..0x400 {
             let e = form_transition_tick(&mut st, &mut v, 1, &mut rng);
             if v.phase <= 2 {
                 ys.push(v.camera.tr[1]);
             }
+            blanked += e
+                .iter()
+                .filter(|e| **e == StageEffect::BlankBackdrop)
+                .count();
             if e.contains(&StageEffect::ExitBattle) {
                 exit_at = Some(i);
                 break;
@@ -925,6 +934,7 @@ mod tests {
                 .all(|s| s.render_flag == 0xFF && s.colour == 0)
         );
         assert_eq!((v.ctx_243, v.ctx_278), (1, 3));
+        assert_eq!(blanked, 1, "the backdrop pair goes black once");
         // 0x200 + 0x80 + 0x80 frames of countdown.
         assert_eq!(exit_at, Some(0x200 + 0x80 + 0x80 - 1));
     }

@@ -58,8 +58,8 @@ impl SceneResources {
                             entry_idx: entry.idx,
                             offset: hit.offset,
                             byte_len: hit.byte_len,
-                            tmd,
-                            raw: payload,
+                            tmd: tmd.into(),
+                            raw: payload.into(),
                         });
                         *tmd_count += 1;
                     }
@@ -103,8 +103,8 @@ impl SceneResources {
                                     entry_idx: entry.idx,
                                     offset: rng.start,
                                     byte_len: payload.len(),
-                                    tmd,
-                                    raw: payload,
+                                    tmd: tmd.into(),
+                                    raw: payload.into(),
                                 });
                                 *tmd_count += 1;
                             }

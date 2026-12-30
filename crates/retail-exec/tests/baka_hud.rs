@@ -177,7 +177,7 @@ fn the_duel_hud_draws_what_the_port_draws() {
         assert_eq!(cpu.call(HUD, &[]), Stop::Returned, "case {case}");
 
         let hud = hud_frame(&input);
-        let want = duel_hud_packets(&hud, &[], &frame_cells);
+        let want = duel_hud_packets(&hud, &[], &frame_cells, &Default::default());
         let mut bars = 0;
         let got: Vec<DuelHudPacket> = linked
             .borrow()

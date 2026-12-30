@@ -95,6 +95,10 @@ impl World {
             },
             |_| held,
         );
+        // The zeroed cell (`0x8004B3B4`) is the picker's too.
+        if self.battle.steal.stolen[m] != band.stolen[m] {
+            self.battle.monster_ai_state.dat[m] = i32::from(band.stolen[m]);
+        }
         self.battle.steal = band;
         self.raise_death_spoils(spoils);
     }
@@ -145,6 +149,12 @@ impl World {
     /// thief's death hands it back. A party-seat caster has no cell in
     /// retail's band (`[seat - 3]` indexes below it) and records nothing.
     ///
+    /// The item's cell is also the one the monster picker's thieves test
+    /// before they roll Steal ([`MonsterAiState::dat`]), so a thief with loot
+    /// in hand fights on without another try.
+    ///
+    /// [`MonsterAiState::dat`]: legaia_engine_battle::monster_ai::MonsterAiState::dat
+    ///
     /// REF: FUN_801F730C (PROT 0941: the `sw` into `0x801C8FE0 + (seat-3)*4`
     /// at `0x801F7960` / `0x801F7A84` and the `[seat + 5]` bump at
     /// `0x801F7AF0`)
@@ -162,11 +172,15 @@ impl World {
             return;
         }
         match outcome {
-            StealOutcome::FromBag { item } => self.battle.steal.stolen[m] = item,
+            StealOutcome::FromBag { item } => {
+                self.battle.steal.stolen[m] = item;
+                self.battle.monster_ai_state.dat[m] = i32::from(item);
+            }
             StealOutcome::FromMonster {
                 item, hit: true, ..
             } => {
                 self.battle.steal.stolen[m] = item;
+                self.battle.monster_ai_state.dat[m] = i32::from(item);
                 self.battle.steal.took[m] = self.battle.steal.took[m].wrapping_add(1);
             }
             _ => {}
@@ -254,6 +268,9 @@ impl World {
             .steal_caption
             .as_ref()
             .is_some_and(|c| c.owner != self.battle_ctx.active_actor)
+            // The Done band's unload glides the bar out over the next turn's
+            // wait passes; it goes once landed.
+            && !self.battle.message_bar_glide.is_some_and(|g| g.inbound)
         {
             self.battle.steal_caption = None;
         }
@@ -283,6 +300,57 @@ impl World {
         {
             self.battle.steal_caption = None;
             self.battle.message_bar_glide = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use legaia_engine_battle::monster_ai::{MonsterAiCtx, decide};
+    use legaia_engine_cast::cast_arm_ticks::StealOutcome;
+
+    /// A thief with loot in hand never rolls Steal again: the item lies in the
+    /// cell its picker tests, and its death empties it.
+    #[test]
+    fn a_thief_with_loot_in_hand_does_not_steal_again() {
+        for outcome in [
+            StealOutcome::FromBag { item: 0x84 },
+            StealOutcome::FromMonster {
+                chance: 50,
+                item: 0x84,
+                roll: 0,
+                hit: true,
+            },
+        ] {
+            let mut w = World::new();
+            w.enter_battle(3, 2);
+            let ctx = MonsterAiCtx {
+                party_keys: [0; 3],
+                party_status: [0; 3],
+                monster_id: 0x04,
+                monster_index: 1,
+                caster_slot: 4,
+                hp: 100,
+                max_hp: 100,
+                mp: 0,
+                party_count: 3,
+                monster_count: 2,
+                field_flags: 0,
+                allies_with_mp: 0,
+                spirit_gauge: 0,
+                core_category: 0,
+            };
+            // Every roll lands.
+            let steals = |w: &mut World| {
+                decide(&ctx, &mut w.battle.monster_ai_state, &mut || 0)
+                    .is_some_and(|c| c.spell_id == 0x51)
+            };
+            assert!(steals(&mut w), "empty hands");
+            w.stash_cast_steal(4, outcome);
+            assert!(!steals(&mut w), "loot in hand");
+            w.resolve_monster_death_spoils(4);
+            assert_eq!(w.battle.monster_ai_state.dat[1], 0);
         }
     }
 }

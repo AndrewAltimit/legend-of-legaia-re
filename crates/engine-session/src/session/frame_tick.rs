@@ -8,7 +8,9 @@ impl<S: AudioSink> BootSession<S> {
     /// The seated score's calcs for the vblank that opens the next world
     /// tick and the three behind it ([`Self::score_blank_seat`]): `None`
     /// with no seat, `Some(None)` where the next tick lies outside it.
-    pub fn score_blank_seat_cycles(&self) -> Option<Option<[u32; 4]>> {
+    pub fn score_blank_seat_cycles(
+        &self,
+    ) -> Option<Option<legaia_engine_core::world::ScoreBlanks>> {
         let (first, calcs) = self.score_blank_seat.as_ref()?;
         let next = self.host.world.score_tick + 1;
         let at = |j: u64| {
@@ -16,14 +18,7 @@ impl<S: AudioSink> BootSession<S> {
                 .checked_sub(*first)
                 .and_then(|i| calcs.get(usize::try_from(i).ok()?).copied())
         };
-        Some(at(0).map(|c0| {
-            [
-                c0,
-                at(1).unwrap_or(0),
-                at(2).unwrap_or(0),
-                at(3).unwrap_or(0),
-            ]
-        }))
+        Some(at(0).map(|_| std::array::from_fn(|j| at(j as u64).unwrap_or(0))))
     }
 
     /// The controller rumble the frame's last tick left
@@ -70,10 +65,11 @@ impl<S: AudioSink> BootSession<S> {
     ///
     /// The camera is the frame the scene draws through: `FUN_8003F348` runs
     /// inside the field render pass, under that pass's matrices, so a scripted
-    /// shot takes the sheets with it. The glide is the host's and is stepped in
-    /// its redraw, after the tick, so this reads the shot the host last drew
-    /// (`field_fog_shot`), one frame old; a driver with no glide has none and
-    /// keeps the follow frame. `centre` is the host's scene centre, the frame
+    /// shot takes the sheets with it, on the frame that moves it. The camera
+    /// has ticked by the time this runs, so its globals hold this frame's
+    /// pose; it is read as the camera stored it, never at the smooth camera's
+    /// lead, because the step is simulation.
+    /// `centre` is the host's scene centre, the frame
     /// resolver's fallback with no lead actor. Returns the field-FX
     /// projection the frame resolved to - `Some` in game mode 3 whenever the
     /// frame has a field view, whether or not the script gate let the step
@@ -87,9 +83,7 @@ impl<S: AudioSink> BootSession<S> {
             world.fog.pending_dt = 0;
             return None;
         }
-        let shot = self
-            .field_fog_shot
-            .filter(|_| legaia_engine_world_views::camera_view::cutscene_owns_camera(world));
+        let shot = fog_shot(world, &self.camera, centre);
         let frame = legaia_engine_world_views::camera_view::resolve_field_camera(
             world,
             &self.camera,
@@ -126,9 +120,7 @@ impl<S: AudioSink> BootSession<S> {
         if !legaia_engine_core::world::World::fog_mode(world.mode) || !world.fog.gate {
             return;
         }
-        let shot = self
-            .field_fog_shot
-            .filter(|_| legaia_engine_world_views::camera_view::cutscene_owns_camera(world));
+        let shot = fog_shot(world, &self.camera, centre);
         let frame = legaia_engine_world_views::camera_view::resolve_field_camera(
             world,
             &self.camera,
@@ -379,56 +371,23 @@ impl<S: AudioSink> BootSession<S> {
         }
     }
 
-    /// One frame under the naming prompt: the edge drives the entry SM
-    /// (`World::step_name_entry`), one display frame passes and the camera's
-    /// half still runs, because retail's field frame keeps stepping the
-    /// camera mover around the prompt actor - the opening's last glide lands
-    /// under it. `false` when no prompt is open. The native window's
-    /// per-tick arm calls this too.
+    /// The naming prompt's own step of a tick: the edge drives the entry SM
+    /// (`World::step_name_entry_pad`) and its cues are routed. `false` when no
+    /// prompt is open. The tick itself goes on to the field: the prompt is an
+    /// actor of the field's list, so retail's frame runs on around it - the
+    /// player and the villagers stay in their idles, the walkers walk, the
+    /// opening's last camera glide lands - and only the script that opened it
+    /// waits. [`Self::tick`] takes this step for a caller that has not
+    /// claimed the tick ([`Self::claim_tick`]).
+    // REF: FUN_801F03F0, FUN_801DC0BC
     pub fn step_name_entry_frame(&mut self, edge: u16) -> bool {
         if !self.host.world.name_entry_active() {
             return false;
         }
         self.host.world.step_name_entry_pad(edge);
-        self.pass_name_entry_frame();
-        // The field's frame runs on around the prompt actor, and its head
-        // (`FUN_80016B6C`) drains the cue ring the prompt pushes into.
         self.route_field_sfx();
+        self.prompt_stepped = true;
         true
-    }
-
-    /// `steps` frames under the naming prompt with no edge of their own: a
-    /// host whose input clock is the display frame (the browser page routes
-    /// one edge per animation frame through `World::step_name_entry`) passes
-    /// the sim steps that frame owes here. No-op when no prompt is open.
-    ///
-    /// Each step is one retail frame, which under the prompt is one vsync:
-    /// the name-entry actor holds the frame-step floor at `1` while it is up
-    /// (`FUN_801F03F0`, save `0x801F0468` / hold `0x801F0488`), and the
-    /// field frame it runs inside steps the camera mover once. So the
-    /// camera's half runs once **per step** - zero times on a redraw that
-    /// owes no step, twice on one that owes two - which is also what
-    /// [`Self::step_name_entry_frame`] runs per tick. A host that ran it
-    /// once per display frame stepped the mover (and drew the shake stream)
-    /// at its refresh rate.
-    // REF: FUN_801F03F0, FUN_801DC0BC
-    pub fn pass_name_entry_frames(&mut self, steps: u32) {
-        if !self.host.world.name_entry_active() {
-            return;
-        }
-        for _ in 0..steps {
-            self.pass_name_entry_frame();
-        }
-    }
-
-    /// One display frame under the prompt and the camera's half of it.
-    fn pass_name_entry_frame(&mut self) {
-        self.host.world.name_entry_display_frames(1);
-        legaia_engine_field::frame_step::camera_after_world_tick(
-            &mut self.camera,
-            &mut self.host.world,
-            false,
-        );
     }
 
     pub fn tick(&mut self) -> Result<SceneTickEvent> {
@@ -439,20 +398,17 @@ impl<S: AudioSink> BootSession<S> {
         if !self.host_drains_queues {
             std::mem::take(&mut self.queue_marks).drop_stale(&mut self.host.world);
         }
-        // The naming prompt (field-VM op `0x49`, the opening's pc `0x02C6`) is
-        // modal: the field is frozen under it and every pad edge drives the
-        // entry SM. The edge is the one the caller's `set_pad` just made.
-        // Before this arm only the two window hosts routed the prompt, so any
-        // driver that ticks the session - every headless run - parked on it
-        // forever. The native window still takes its own arm first (it also
-        // skips its per-frame tail); both call the same kernel.
         if !std::mem::take(&mut self.pause_opened_by_claim) {
             self.step_pause_wipe();
         }
         let input = &self.host.world.input;
         let edge = input.pad() & !input.pad_prev();
-        if self.step_name_entry_frame(edge) {
-            return Ok(SceneTickEvent::Stepped);
+        // The naming prompt (field-VM op `0x49`, the opening's pc `0x02C6`)
+        // takes the pad's edges; the claim has stepped it for a host that
+        // makes one. The field ticks on under it.
+        if !std::mem::take(&mut self.prompt_stepped) {
+            self.step_name_entry_frame(edge);
+            self.prompt_stepped = false;
         }
         // The mode table's outer level, once per frame, ahead of everything
         // else - retail's `main` (`FUN_80015E90`, `0x8001615C..0x8001620C`)
@@ -520,6 +476,7 @@ impl<S: AudioSink> BootSession<S> {
         );
         let event = self.host.tick()?;
         self.finish_pause_spawn();
+        self.finish_pause_pass();
         if let Some(bgm) = self.bgm.as_mut() {
             // SceneHost::route_bgm_events drains the world's pending BGM
             // events and dispatches into the director.
@@ -579,4 +536,19 @@ impl<S: AudioSink> BootSession<S> {
         self.frames += 1;
         Ok(event)
     }
+}
+
+/// The scripted shot the fog walk projects through this frame, or `None` while
+/// the follow camera has it.
+///
+/// REF: FUN_8003F348
+fn fog_shot(
+    world: &legaia_engine_core::world::World,
+    camera: &legaia_engine_field::camera::Camera,
+    centre: [f32; 2],
+) -> Option<legaia_engine_camera::psx_camera::FieldCameraView> {
+    use legaia_engine_world_views::camera_view::{cutscene_owns_camera, cutscene_view};
+    cutscene_owns_camera(world).then(|| {
+        legaia_engine_field::frame_step::scripted_view(camera, cutscene_view(world, centre))
+    })
 }

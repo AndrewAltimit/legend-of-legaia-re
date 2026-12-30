@@ -1401,6 +1401,175 @@ fn the_ghost_pass_reads_the_pose_it_is_handed() {
     assert_eq!(far, 0);
 }
 
+/// `ctx[+0x13]` keeps the finished actor until the next seed `0x0C` stores
+/// over it (`0x801E2C5C`), so on the wait pass that stores `0x0C` the finished
+/// actor's target is still the one the ghost pass leaves solid.
+/// REF: FUN_8004DC68, FUN_801E295C
+#[test]
+fn the_wait_pass_keeps_the_finished_actors_target_solid() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    use legaia_engine_camera::projection::BattleCamPose;
+    let ghosted = |ran: u8| {
+        let mut world = World::new();
+        world.enter_battle(3, 2);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        // Seat 0 struck monster 3; monster 4 is armed next, at seat 1.
+        world.actors[0].battle.active_target = 3;
+        world.actors[0].battle.action_category = 3;
+        world.actors[4].battle.active_target = 1;
+        world.actors[4].battle.action_category = 3;
+        world.battle_ctx.active_actor = 4;
+        world.battle_ctx.action_state = 0x0C;
+        world.battle.seeded_seat = Some(if ran == 0x0C { 4 } else { 0 });
+        world.battle.sm_ran_state = Some(ran);
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].move_state.world_x = 0;
+        world.actors[3].move_state.world_z = -960;
+        world.refresh_battle_camera_ghost_on(BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 1280.0, 4915.0],
+            focus: [0.0; 3],
+            roll: 0.0,
+        });
+        world.actors[3].battle.flag_word & 0x8300_0000 != 0
+    };
+    assert!(!ghosted(0x0A), "the wait pass");
+    assert!(ghosted(0x0C), "the seed names the next actor");
+}
+
+/// The Done tail a capture replays ran on the finished actor: its target stays
+/// solid, whichever seat the turn now waiting was opened on.
+/// REF: FUN_8004DC68
+#[test]
+fn a_replayed_done_tail_reads_the_finished_actor() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    let ghosted = |z: i16, prior_target: u8, waiting: Option<u8>| {
+        let mut world = World::new();
+        world.enter_battle(3, 2);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        world.battle_ctx.action_state = 0x0A;
+        world.battle.sm_ran_state = Some(0x0A);
+        world.battle.seeded_seat = waiting;
+        world.actors[2].battle.active_target = 4;
+        world.actors[2].battle.action_category = 3;
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].move_state.world_x = 0;
+        world.actors[3].move_state.world_z = z;
+        world.refresh_prior_action_ghost(0, 3, prior_target);
+        assert_eq!(world.battle.sm_ran_state, Some(0x0A));
+        world.actors[3].battle.flag_word & 0x8300_0000 != 0
+    };
+    let near = (-4096..4096)
+        .step_by(64)
+        .find(|&z| ghosted(z, 4, None))
+        .expect("a place the camera's test point reaches");
+    assert!(ghosted(near, 4, Some(2)), "not the finished actor's target");
+    assert!(!ghosted(near, 3, None));
+    assert!(!ghosted(near, 3, Some(2)), "a round opened on seat 2");
+}
+
+/// The pass that ends an action leaves the gate `0x5A` in the state byte, so
+/// a body the finished actor's shot stands in is a ghost on it, although the
+/// port has armed the next turn. The gate's own pass clears it.
+/// REF: FUN_8004DC68, FUN_801E295C (`0x801E6478`)
+#[test]
+fn the_pass_that_ends_an_action_still_ghosts_a_near_body() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    use legaia_engine_camera::projection::BattleCamPose;
+    let ghosted = |gate: Option<u8>| {
+        let mut world = World::new();
+        world.enter_battle(3, 1);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        world.actors[2].battle.active_target = 1;
+        world.actors[2].battle.action_category = 4;
+        world.battle_ctx.active_actor = 0;
+        world.battle_ctx.action_state = 0x00;
+        world.battle.seeded_seat = Some(2);
+        world.battle.sm_ran_state = Some(if gate.is_some() { 0x51 } else { 0x5A });
+        world.battle.turn_gate_seat = gate;
+        // The armed actor aims at the body; the word is not his yet.
+        world.actors[0].battle.active_target = 3;
+        world.actors[0].battle.action_category = 3;
+        world.actors[3].battle_monster_id = Some(1);
+        world.actors[3].move_state.world_x = 0;
+        world.actors[3].move_state.world_z = -960;
+        world.refresh_battle_camera_ghost_on(BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 1280.0, 4915.0],
+            focus: [0.0; 3],
+            roll: 0.0,
+        });
+        world.actors[3].battle.flag_word & 0x8300_0000 != 0
+    };
+    assert!(ghosted(Some(2)), "the pass that stores the gate");
+    assert!(!ghosted(None), "the gate's own pass");
+}
+
+/// The group aim counts a monster by its colour word, not its HP: one a cast
+/// has just felled still counts, one whose death fade has run out does not.
+/// REF: FUN_801DCEAC (`0x801DCF54`)
+#[test]
+fn the_group_aim_counts_a_felled_monster_until_it_has_faded() {
+    let mut world = World::new();
+    world.enter_battle(3, 2);
+    for (slot, x) in [(3, 1000), (4, 3000)] {
+        world.actors[slot].battle_monster_id = Some(1);
+        world.actors[slot].battle.hp = 10;
+        world.actors[slot].battle.render_color = 0x2008_0200;
+        world.actors[slot].move_state.world_x = x;
+        world.actors[slot].move_state.world_z = 0;
+    }
+    let centre = |w: &World, shown| w.battle_group_aim(9, shown).map(|g| g.centroid_x);
+    assert_eq!(centre(&world, false), Some(-2000));
+    world.actors[4].battle.hp = 0;
+    assert_eq!(centre(&world, false), Some(-2000), "felled, still drawn");
+    world.actors[4].battle.render_color = 0;
+    world.actors[4].battle.render_flag = 0xFF;
+    assert_eq!(centre(&world, false), Some(-1000), "faded out");
+    // A living monster the band hid counts only once the module shows it.
+    world.actors[4].battle.hp = 10;
+    assert_eq!(centre(&world, false), Some(-1000));
+    assert_eq!(centre(&world, true), Some(-2000));
+}
+
+/// Mushura's module turns the caster's target byte to the whole row from arm
+/// 6 to its closing arm, so the ghost pass leaves a monster the camera stands
+/// in solid. REF: FUN_801F69D8 (PROT 0915, `0x801F6E98`), FUN_8004DC68
+#[test]
+fn mushuras_chase_keeps_the_monster_row_solid() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    use legaia_engine_camera::projection::BattleCamPose;
+    let ghosted = |phase: u8, state: u8| {
+        let mut world = World::new();
+        world.enter_battle(3, 2);
+        world.battle.round_flow.phase = RoundPhase::Execute;
+        world.battle_ctx.active_actor = 0;
+        world.battle_ctx.action_state = state;
+        world.actors[0].battle.active_target = 3;
+        world.actors[4].battle_monster_id = Some(1);
+        world.actors[4].battle.hp = 10;
+        world.actors[4].battle.max_hp = 10;
+        world.actors[4].move_state.world_x = 0;
+        world.actors[4].move_state.world_z = -960;
+        assert_eq!(world.cast_module_for(0x8D), Some(915));
+        world.arm_summon_stager(0, 0x8D);
+        world.casting.module_phase = phase;
+        world.refresh_battle_camera_ghost_on(BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            tr: [0.0, 1280.0, 4915.0],
+            focus: [0.0; 3],
+            roll: 0.0,
+        });
+        world.actors[4].battle.flag_word & 0x8300_0000 != 0
+    };
+    assert!(ghosted(5, 0x36), "before arm 5's store");
+    assert!(!ghosted(6, 0x36), "through the chase");
+    assert!(ghosted(6, 0x37), "after the module");
+}
+
 /// The armed tint eases back to the neutral word, the blend drains, and
 /// the selector retires - `FUN_80050120` arm 0 over the `FUN_80050F30`
 /// per-lane ease, in the disassembly's order (`0x800501A4..0x80050210`):
@@ -1747,6 +1916,29 @@ fn a_body_struck_behind_its_tick_leans_into_the_reaction() {
         // entry's step of `64` on it.
         let z = world.actors[0].pose_frame.as_ref().unwrap().bone_outputs[0].0[2];
         assert_eq!(z, drawn);
+    }
+}
+
+/// A summon creature's arm stages its next clip behind the creature's tick
+/// (PROT 0922's arm 18): the draw leans into that clip on the same pass. Any
+/// other seat's queue byte waits for the seat's own tick.
+#[test]
+fn a_creature_leans_into_the_clip_its_arm_stages() {
+    for (creature, drawn) in [(Some(0), 164), (None, 64)] {
+        let mut world = end_step_world(64);
+        let mut clips = (*world.actors[0].battle_action_clips.clone().unwrap()).clone();
+        clips[5] = Some(end_step_clip(5, 200, 200, 0));
+        world.set_actor_battle_action_clips(0, std::sync::Arc::new(clips));
+        world.actors[0].battle_animation.as_mut().unwrap().step = 64;
+        for _ in 0..3 {
+            world.tick_battle_animations();
+        }
+        world.casting.summon_actor_slot = creature;
+        world.casting.summon_hp_word = creature.map(|_| 100);
+        world.actors[0].battle.queued_anim = 5;
+        world.lean_into_staged_reaction(0);
+        let z = world.actors[0].pose_frame.as_ref().unwrap().bone_outputs[0].0[2];
+        assert_eq!(z, drawn, "creature {creature:?}");
     }
 }
 
@@ -3086,4 +3278,182 @@ fn jettes_block_raises_the_shatter_word_off_the_reaction_channel() {
     assert_eq!(world.actors[foe].battle.current_anim, 0);
     world.tick_jette_shatter_hook();
     assert_eq!(world.actors[foe].battle.shatter, 32 * 18);
+}
+
+/// The walk leaves its deal behind even when the pool was idle, so a part
+/// that draws after it on the pass still takes its words ahead of the first
+/// child's mirror word (retail ticks the parts before `jal 0x801E0080` at
+/// `0x80048128`). A pass without a walk leaves none.
+#[test]
+fn a_walk_over_an_idle_pool_still_leaves_its_deal() {
+    let mut world = World::new();
+    world.enter_battle(1, 1);
+    world.toggles.battle_sm_frame_cadence = true;
+    world.battle.anim_pass_vsyncs = 2;
+    world.battle.walker_sweeps_owed = 2;
+    world.tick_battle_anim_pass();
+    let deal = world.battle.walker_mirror_deal.take().expect("a deal");
+    assert_eq!(deal.1, world.rng_state);
+    assert!(deal.2.is_empty(), "no child took a word");
+    world.tick_battle_anim_pass();
+    assert!(world.battle.walker_mirror_deal.is_none());
+}
+
+/// The natural end commits whatever byte is staged, under any stage bits
+/// (`0x80047B48..0x80047B58`): a clip staged under bit 1 on the pass the
+/// idle loop ends starts there, though the loop's first keyframe is short of
+/// the bit's gate frame.
+#[test]
+fn a_loops_end_commits_a_byte_staged_under_the_gated_cut() {
+    use legaia_engine_battle_vm::battle_action::ActorFlags;
+    let mut world = staged_anim_test_world();
+    world.apply_battle_pose(0, legaia_engine_battle_vm::battle_action::Pose::Idle as u8);
+    world.actors[0].battle.queued_anim = 0x0C;
+    world.actors[0]
+        .battle
+        .flag_bits
+        .set(ActorFlags::ADVANCE_DONE);
+    // Short of the gate frame, inside the cycle: the idle keeps playing.
+    world.actors[0].battle_animation.as_mut().unwrap().step = 1;
+    world.tick_battle_animations();
+    assert_ne!(world.actors[0].battle.current_anim, 0x0C, "gated");
+    // The cycle ends: the byte goes in.
+    world.actors[0].battle_animation.as_mut().unwrap().step = 2048;
+    world.tick_battle_animations();
+    assert_eq!(world.actors[0].battle.current_anim, 0x0C);
+}
+
+/// The zero-colour skip heads the node tick (`0x800474D4..0x800474E0`): a
+/// finished clip's natural end and the heading's copy into the node wait
+/// behind it.
+#[test]
+fn a_node_drawn_black_holds_its_natural_end_and_its_heading() {
+    let mut world = staged_anim_test_world();
+    world.actors[0].battle_monster_id = Some(1);
+    world.actors[0].battle.queued_anim = 0x0C;
+    world.commit_staged_battle_anim(0);
+    world.actors[0].battle_animation.as_mut().unwrap().step = 1;
+    world.tick_battle_animations();
+    world.actors[0].battle.queued_anim = 0;
+    world.actors[0].battle_animation.as_mut().unwrap().step = 2048;
+    assert_eq!(world.actors[0].battle.current_anim, 0x0C, "in flight");
+    world.battle.node_yaw_hold = vec![Some(0x400)];
+    world.actors[0].battle_node_colour_zero = Some(true);
+    world.tick_battle_animations();
+    assert_eq!(world.actors[0].battle.current_anim, 0x0C, "no commit");
+    assert_eq!(world.battle_node_yaw(0), Some(0x400));
+    world.actors[0].battle_node_colour_zero = Some(false);
+    world.tick_battle_animations();
+    world.tick_battle_animations();
+    assert_eq!(world.actors[0].battle.current_anim, 0);
+    assert_eq!(
+        world.battle_node_yaw(0),
+        Some(world.actors[0].battle.facing_angle)
+    );
+}
+
+/// A cast module that moves a seat whose node draws black writes the live
+/// trios alone: the node keeps its place and heading until a tick that is not
+/// skipped copies them (`0x80048064..0x800480A0`).
+#[test]
+fn a_black_node_stays_where_it_stood_when_a_module_moves_its_seat() {
+    let mut world = staged_anim_test_world();
+    world.toggles.battle_sm_frame_cadence = true;
+    world.actors[0].active = true;
+    world.actors[0].battle_monster_id = Some(1);
+    world.actors[0].move_state.world_x = 0;
+    world.actors[0].move_state.world_z = -170;
+    world.actors[0].battle.facing_angle = 0;
+    world.actors[0].battle.render_color = 0;
+    world.actors[0].battle.render_flag =
+        legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+    world.actors[0].battle_node_colour_zero = Some(true);
+    let before = world.black_node_roots();
+    assert_eq!(before.len(), 1);
+    world.actors[0].move_state.world_x = -548;
+    world.actors[0].move_state.world_z = 249;
+    world.actors[0].battle.facing_angle = 2260;
+    world.hold_moved_black_nodes(&before);
+    assert_eq!(
+        world.battle_node_place(0).map(|p| [p[0], p[2]]),
+        Some([0, -170])
+    );
+    assert_eq!(world.battle_node_yaw(0), Some(0));
+    // Lit again, the draw's after-image walk leaves the node on the seat's
+    // place ahead of any tick (`0x80049570..0x8004958C`); the heading waits.
+    world.actors[0].battle.render_color = 0x2008_0200;
+    world.actors[0].battle.render_flag = 0;
+    assert_eq!(
+        world.battle_node_place(0).map(|p| [p[0], p[2]]),
+        Some([-548, 249])
+    );
+    assert_eq!(world.battle_node_yaw(0), Some(0));
+    // The tick copies both.
+    world.actors[0].battle_node_colour_zero = Some(false);
+    world.tick_battle_animations();
+    world.tick_battle_animations();
+    assert_eq!(
+        world.battle_node_place(0).map(|p| [p[0], p[2]]),
+        Some([-548, 249])
+    );
+    assert_eq!(world.battle_node_yaw(0), Some(2260));
+}
+
+/// The defeat sink reads the node's word as last drawn
+/// (`0x80050368..0x8005037C`): the pass that spends the lanes still sinks,
+/// and the next one does not.
+#[test]
+fn the_pass_that_spends_a_corpses_colour_still_sinks_it() {
+    let mut world = staged_anim_test_world();
+    world.party.party_count = 0;
+    let a = &mut world.actors[0];
+    a.battle_monster_id = Some(1);
+    a.battle.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DEFEAT_FADE;
+    a.battle.render_color = 0;
+    a.battle_node_colour_zero = Some(false);
+    world.battle.defeat_sink_frame = None;
+    world.tick_battle_defeat_sink();
+    assert!(world.actors[0].battle.floor_clip, "drawn lit: sinks");
+    world.actors[0].battle.floor_clip = false;
+    world.actors[0].battle_node_colour_zero = Some(true);
+    world.battle.defeat_sink_frame = None;
+    world.tick_battle_defeat_sink();
+    assert!(!world.actors[0].battle.floor_clip, "drawn black: rests");
+}
+
+/// The pass a stage module cuts the camera on is tested against the pose the
+/// walker stood on, for that one pass; the module's own camera decides the
+/// passes after it.
+/// REF: FUN_8004DC68
+#[test]
+fn a_modules_cut_is_tested_on_the_pose_before_it() {
+    use legaia_engine_battle_loop::round_flow::RoundPhase;
+    let mut world = World::new();
+    world.enter_battle(3, 1);
+    world.toggles.battle_sm_frame_cadence = false;
+    world.battle.round_flow.phase = RoundPhase::Execute;
+    world.battle_ctx.action_state = 0x1E;
+    world.battle_ctx.active_actor = 0;
+    world.actors[0].battle.active_target = 3;
+    world.actors[1].battle.max_hp = 10;
+    world.actors[1].move_state.world_x = 0;
+    world.actors[1].move_state.world_z = -960;
+    use legaia_engine_battle_vm::battle_cam_script::{BattleCamPhase, BattleCamera};
+    world.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+    let before = world.battle_cam_pose();
+    let ghost_bits = |world: &mut World| {
+        world.tick_battle_camera_ghost();
+        world.actors[1].battle.flag_word & 0x8300_0000
+    };
+    let walker = ghost_bits(&mut world);
+    world.battle.stage_camera = Some(legaia_engine_battle::battle_stage_module::StageCamera {
+        pitch: 0,
+        yaw: 0,
+        tr: [0, 1280, 4915],
+        focus: [0, 0, 8000],
+    });
+    assert_ne!(world.battle_cam_pose(), before);
+    world.battle.stage_camera_cut = true;
+    assert_eq!(ghost_bits(&mut world), walker, "the cut's own pass");
+    assert_ne!(ghost_bits(&mut world), walker, "the pass after it");
 }

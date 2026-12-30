@@ -186,6 +186,8 @@ impl World {
         // Every empty pool seat starts the fight on the origin.
         self.battle.empty_seat_ground = [(0, 0); 7];
         self.battle.seed_recentre_held = false;
+        self.battle.turn_gate_seat = None;
+        self.battle.seeded_seat = None;
         self.battle.formation_second_cleared = false;
         self.battle.capture_reseat = None;
         self.battle.capture_reseat_bars.clear();
@@ -195,6 +197,7 @@ impl World {
         // No pass has drawn this fight's bodies yet.
         self.battle.readout_trios.clear();
         self.battle.record_status.clear();
+        self.battle.record_alive.clear();
         self.battle.readout_pairs.clear();
         // The battle scene setup re-seeds object-effect row 0
         // (`0x80055DDC..0x80055DF8`).

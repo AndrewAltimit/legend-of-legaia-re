@@ -292,12 +292,20 @@ fn the_voice_banks_install_is_charged_to_the_pass_that_makes_it() {
             w.tick();
         }
         w.battle.sequencer_work = 0;
+        let step = w.battle.pass_step();
         w.tick_battle_end_sequence();
-        (w.battle.sequencer_work, w.battle.victory.unwrap().phase)
+        (
+            w.battle.sequencer_work,
+            w.battle.victory.unwrap().phase,
+            step,
+        )
     };
-    let (work, phase) = held(33);
+    let (work, phase, step) = held(33);
     assert_eq!(work, VICTORY_BANK_PASS_WORK);
-    assert_eq!(phase, VictoryPhase::Loading { frames_left: 33 });
+    let VictoryPhase::Loading { frames_left } = phase else {
+        panic!("the second read is out, got {phase:?}");
+    };
+    assert_eq!(frames_left, 33 + u16::from(step), "33 and the pass's step");
 }
 
 /// The faces' victory counter `gp+0x9EA`: closed while the sequence loads,
@@ -335,4 +343,36 @@ fn the_win_poses_face_clocks_from_the_results_frame() {
         last = now;
     }
     assert!(steps > 50 && last >= 0x100, "{steps} passes to {last}");
+}
+
+/// The second read is timed from poll to poll, a pass's own length into it:
+/// started at two vsyncs a pass and polled at three, the results open on the
+/// pass `32` vsyncs past the one that started it.
+#[test]
+fn a_pass_that_lengthens_under_the_reward_read_does_not_wait_one_more() {
+    use legaia_engine_battle::victory::{VictoryPhase, victory_wait_from_pass};
+    let opened_after = |from: u8, first: u16, step: u8| {
+        let mut w = world_won_by(0);
+        w.toggles.battle_sm_frame_cadence = true;
+        pose_picked(&mut w);
+        let mut seq = w.battle.victory.unwrap();
+        seq.phase = VictoryPhase::Loading {
+            frames_left: victory_wait_from_pass(33, from),
+        };
+        seq.reward_wait = 0;
+        w.battle.victory = Some(seq);
+        for t in 1..60u16 {
+            let pass = t >= first && (t - first).is_multiple_of(u16::from(step));
+            w.battle.anim_pass_vsyncs = if pass { step } else { 0 };
+            w.tick_battle_end_sequence();
+            let phase = w.battle.victory.unwrap().phase;
+            if !matches!(phase, VictoryPhase::Loading { .. }) {
+                return t;
+            }
+        }
+        panic!("the results never opened");
+    };
+    assert_eq!(opened_after(2, 2, 2), 34);
+    assert_eq!(opened_after(3, 3, 3), 33);
+    assert_eq!(opened_after(2, 2, 3), 32);
 }

@@ -33,11 +33,10 @@
 //!
 //! The retail field / town engine doesn't only load the scene's own
 //! CDNAME block - it also keeps a small number of shared blocks resident
-//! in VRAM across every field transition. The two confirmed examples are
-//! `init_data` (PROT 0; shared UI/sprite atlas slots) and `player_data`
-//! (PROT 876; the player character TMD + 256x256 atlas at VRAM
-//! `fb=(768, 0)`). These survive scene transitions because they live in
-//! VRAM slots the per-scene loader never touches.
+//! in VRAM across every field transition: `player_data` (PROT 876; the
+//! player character TMD + 256x256 atlas at VRAM `fb=(768, 0)`). They survive
+//! scene transitions because they live in VRAM slots the per-scene loader
+//! never touches.
 //!
 //! Callers that want this engine-side parity drive
 //! [`SceneResources::build_with_shared`] and pass [`FIELD_SHARED_BLOCKS`]
@@ -70,10 +69,17 @@ use tmd_pools::*;
 /// resident across scene transitions. Pair with
 /// [`SceneResources::build_with_shared`] to match the runtime VRAM layout.
 ///
-/// `init_data` (PROT 0) holds shared sprite / UI tiles at VRAM
-/// `fb=(704, 0)` and `fb=(704, 256)`. `player_data` (PROT 876) holds
-/// the player-character TMD + 256x256 atlas at VRAM `fb=(768, 0)` with
-/// CLUT at `(0, 500)`.
+/// `player_data` (PROT 876) holds the player-character TMD + 256x256 atlas
+/// at VRAM `fb=(768, 0)` with CLUT at `(0, 500)`.
+///
+/// The block CDNAME calls `init_data` is not one of them. The name's own
+/// bytes are raw TOC entry 0, the boot system UI, which
+/// [`BuildOptions::system_ui`] layers under every build. The extraction entry
+/// the name resolves to (PROT 0, raw entry 2, the dev tree's `title.pak`)
+/// holds two TIMs at `(704, 0)` and `(704, 256)` with CLUTs on rows 484 and
+/// 485 that retail never uploads: the boot reads the entry into a buffer
+/// (`FUN_801CECD0`, `0x801CEEF0`) whose pointer `0x801F3EBC` nothing reads
+/// back.
 ///
 /// `battle_data` (PROT 865..869) holds the character / monster TMDs
 /// the retail engine loads at battle scene init via the
@@ -91,7 +97,7 @@ use tmd_pools::*;
 /// [`docs/formats/battle-data-pack.md`] for the corpus methodology
 /// and [`docs/subsystems/asset-loader.md`] for the dispatch
 /// boundaries between field and battle.
-pub const FIELD_SHARED_BLOCKS: &[&str] = &["init_data", "player_data"];
+pub const FIELD_SHARED_BLOCKS: &[&str] = &["player_data"];
 
 /// CDNAME blocks the retail engine pre-loads before any battle
 /// scene fires: the four player battle files `PLAYER1..4` (retail
@@ -142,7 +148,7 @@ fn override_tmds(scene: &Scene) -> Vec<ResolvedTmd> {
                 entry_idx,
                 offset: 0,
                 byte_len: raw.len(),
-                tmd,
+                tmd: tmd.into(),
                 raw: raw.clone(),
             })
         })
@@ -165,8 +171,8 @@ fn override_npc_tmds(scene: &Scene) -> Vec<ResolvedTmd> {
                 entry_idx: *entry_idx,
                 offset: 0,
                 byte_len: raw.len(),
-                tmd,
-                raw: raw.clone(),
+                tmd: tmd.into(),
+                raw: raw.clone().into(),
             })
         })
         .collect()

@@ -44,17 +44,6 @@ const MONSTER_VOICE_CLIP_VA: u32 = 0x8007_87AF;
 /// class the Magic arm compares against `0x14`.
 const SPELL_TABLE_VA: u32 = 0x8007_54C8;
 
-/// Vsyncs the port's selector seek runs ahead of [`cd::seek_vsyncs`]' count.
-/// Retail's selector sends the seek inside the pass that reads the side-band
-/// stage down, `0.6` of a vsync before that pass's first blank, and the port's
-/// runs on the vsync behind that pass; the poll sees the seek complete within
-/// one vsync of the head's arrival and not two. Frame-stepped on Mednafen, a
-/// seek of `20.67` vsyncs leaves `0x0A` `22` vsyncs past that pass's first
-/// blank (`battle_gimard_tail_fire_a`, `noa_levelup_fight_pre`,
-/// `overworld_gobu_gobu_strike_pre`) and one of `22.48` leaves it `24` past
-/// (`tetsu_spar_vahn_string_pre`), all on step `2`.
-const SELECTOR_SEEK_LEAD_VSYNCS: u32 = 2;
-
 impl World {
     /// One battle frame of the seek-ahead selector: advance the drive to this
     /// vsync, decide, and on an arm latch the clip and send the seek. Returns
@@ -77,6 +66,7 @@ impl World {
         let step = self.voice_seek_step(self.audio.battle_xa_busy_frames != 0);
         match step {
             bv::BattleVoiceStep::Arm { clip } => {
+                let sent_at = self.battle.sideband_dropped_in.take();
                 self.battle.voice_seek_latch = i32::from(clip);
                 // The seek's three commands, each waited out in `CdSync`
                 // (`grounded_cost::SELECTOR_SEEK_CYCLES`).
@@ -88,9 +78,17 @@ impl World {
                 if let Some(lba) = cd::clip_lba(u32::from(clip)) {
                     self.battle.voice_seek_drive.seek_seat = self.voice_seek_time_seat();
                     let drive = &mut self.battle.voice_seek_drive;
-                    drive.seek(lba);
-                    if drive.seek_seat.is_none() {
-                        drive.busy = drive.busy.saturating_sub(SELECTOR_SEEK_LEAD_VSYNCS);
+                    if drive.seek_seat.is_some() {
+                        drive.seek(lba);
+                    } else {
+                        // Retail's selector runs behind the applier's drop, in
+                        // the same pass; the port hears of the drop as that
+                        // pass ends.
+                        let since =
+                            sent_at.map_or(0, |at| self.clock.display_frames.saturating_sub(at));
+                        drive.busy = (drive.busy + cd::selector_seek_vsyncs(drive.lba, lba))
+                            .saturating_sub(since.min(u64::from(u32::MAX)) as u32);
+                        drive.lba = lba;
                     }
                 }
                 Some(clip)
@@ -135,21 +133,60 @@ impl World {
     ///
     /// REF: FUN_8004DA00
     fn voice_seek_step(&self, busy: bool) -> bv::BattleVoiceStep {
-        let seat = self.voice_seek_seat();
-        let retail_seat = self.retail_actor_category(seat);
+        self.voice_seek_step_at(
+            busy,
+            if self.battle.end.is_none() {
+                0xFF
+            } else {
+                0xFE
+            },
+            self.battle.voice_seek_latch,
+            // `ctx[+0x26B]` is up only for the win-pose stream, which the
+            // battle-end byte already declines.
+            self.battle_ctx.menu_open,
+            self.voice_seek_phase(),
+        )
+    }
+
+    /// Where the head stands as a won fight's end signal goes up. The `0x51`
+    /// band of the killing action has streamed the pose's own slot, and the
+    /// selector has run behind it with every gate open: it left for the file
+    /// of the seat the action end's pick drew, or stayed when that seat has
+    /// no voice to fetch.
+    pub(in crate::world) fn voice_seek_head_at_victory(&self, pose_slot_end: u32) -> u32 {
+        match self.voice_seek_step_at(false, 0xFF, VOICE_SEEK_IDLE, 0, 0x51) {
+            bv::BattleVoiceStep::Arm { clip } => cd::clip_lba(u32::from(clip)),
+            _ => None,
+        }
+        .unwrap_or(pose_slot_end)
+    }
+
+    /// The decision on given gates: the seat, its action and the tables are
+    /// the world's.
+    fn voice_seek_step_at(
+        &self,
+        busy: bool,
+        stream_gate: u8,
+        latch: i32,
+        side_band_stage: u8,
+        phase: u8,
+    ) -> bv::BattleVoiceStep {
+        let (retail_seat, seat) = self.voice_seek_seat();
         let party = retail_seat < bv::SEAT_PARTY_COUNT;
-        let (class, id) = if party {
-            self.voice_seek_party_action(seat)
-        } else {
-            (0, 0)
+        let (class, id) = match seat {
+            Some(seat) if party => self.voice_seek_party_action(seat),
+            _ => (0, 0),
         };
         let mut party_order = [0u8; 8];
+        // An empty monster seat's cell reads `0`.
         let mut monster_index = [0u8; 8];
         let mut spell_class = [0u8; 256];
         let mut spell_known = true;
         if party {
-            party_order[usize::from(retail_seat)] =
-                self.party_roster_slot(usize::from(seat)) as u8 + 1;
+            if let Some(seat) = seat {
+                party_order[usize::from(retail_seat)] =
+                    self.party_roster_slot(usize::from(seat)) as u8 + 1;
+            }
             if class == 2 {
                 match self.voice_seek_spell_class(id) {
                     Some(c) => spell_class[usize::from(id)] = c,
@@ -160,9 +197,8 @@ impl World {
             // `0x8007BD09 + 7` is `0x8007BD10`, the party order's first byte:
             // the last monster seat reads seat 0's party slot as its cell.
             monster_index[7] = self.party_roster_slot(0) as u8 + 1;
-        } else if let Some(id) = self
-            .actors
-            .get(usize::from(seat))
+        } else if let Some(id) = seat
+            .and_then(|seat| self.actors.get(usize::from(seat)))
             .and_then(|a| a.battle_monster_id)
         {
             monster_index[usize::from(retail_seat)] = id.min(0xFF) as u8;
@@ -180,23 +216,34 @@ impl World {
         };
         bv::battle_voice_step(
             busy,
-            if self.battle.end.is_none() {
-                0xFF
-            } else {
-                0xFE
-            },
-            self.battle.voice_seek_latch,
+            stream_gate,
+            latch,
             bv::BattleVoiceCtx {
-                // `ctx[+0x26B]` is up only for the win-pose stream, which the
-                // battle-end byte already declines.
                 suppress: 0,
-                side_band_stage: self.battle_ctx.menu_open,
-                phase: self.battle_ctx.action_state,
+                side_band_stage,
+                phase,
                 seat: retail_seat,
             },
             bv::BattleVoiceAction { class, id },
             tables,
         )
+    }
+
+    /// `ctx[+0x7]` as the selector tests it (`beq v1,0x5a` at `0x8004DA68`).
+    /// A round's end stores `0xFF` there and the byte keeps it through the
+    /// next round's command band, so the seek for the round's first turn goes
+    /// out under the menu. The port's byte rests on `0x5A` through that band.
+    fn voice_seek_phase(&self) -> u8 {
+        use legaia_engine_battle_loop::round_flow::RoundPhase;
+        use legaia_engine_battle_vm::battle_action::ActionState;
+        let byte = self.battle_ctx.action_state;
+        if self.battle.round_flow.phase == RoundPhase::Command
+            && byte == ActionState::EndOfAction.as_byte()
+        {
+            ActionState::RoundEnd.as_byte()
+        } else {
+            byte
+        }
     }
 
     /// Whether `FUN_8003F2B8(1)` in state `0x0A` still answers busy: the
@@ -210,7 +257,8 @@ impl World {
     }
 
     /// The head after a battle CD-XA clip starts reading: its file.
-    pub(in crate::world) fn stand_voice_seek_head_on_clip(&mut self, clip: u32) {
+    /// Public for a harness that seats a recording's drive.
+    pub fn stand_voice_seek_head_on_clip(&mut self, clip: u32) {
         if let Some(lba) = cd::clip_lba(clip) {
             self.battle.voice_seek_drive = cd::CdDrive::at(lba);
             self.battle.voice_seek_drive_at = self.clock.display_frames;
@@ -233,6 +281,7 @@ impl World {
         self.battle.voice_seek_latch = 0;
         self.battle.voice_seek_drive = cd::CdDrive::at(cd::SIDE_BAND_LBA);
         self.battle.voice_seek_drive_at = 0;
+        self.battle.sideband_dropped_in = None;
         self.battle.selector_seek_after_read = false;
         self.battle.selector_seek_cycles = 0;
         self.battle.selector_seek_charged = false;
@@ -281,11 +330,19 @@ impl World {
             })
     }
 
-    /// `ctx[+0x274]`, the turn picker's last pick: the parked pick until it
-    /// dispatches, the acting seat after.
-    fn voice_seek_seat(&self) -> u8 {
-        self.parked_turn_pick()
-            .map_or(self.battle_ctx.active_actor, |(seat, _)| seat)
+    /// `ctx[+0x274]`, the turn picker's last pick, as `(retail seat, engine
+    /// seat)`: the parked pick until it dispatches, the acting seat after.
+    /// Once every key is spent the pick still draws one of the seven seats
+    /// and stores it, so a round's last action leaves a seat of the tie list
+    /// there, an empty one (`None`) as likely as any other.
+    fn voice_seek_seat(&self) -> (u8, Option<u8>) {
+        if let Some(retail) = self.spent_pick_seat() {
+            return (retail, self.battle_seat_map().engine(retail));
+        }
+        let seat = self
+            .parked_turn_pick()
+            .map_or(self.battle_ctx.active_actor, |(seat, _)| seat);
+        (self.retail_actor_category(seat), Some(seat))
     }
 
     /// A party seat's `+0x1DE` category and `+0x1DF` id as the selector reads
@@ -340,6 +397,12 @@ impl World {
             let off = legaia_game_tables::item_names::file_offset_for_va(scus, va)?;
             scus.get(off).copied()
         })
+    }
+
+    /// The voice file `0x800787AF` names for the monster in `seat`.
+    pub(in crate::world) fn monster_voice_clip(&self, seat: u8) -> Option<u8> {
+        let id = self.actors.get(usize::from(seat))?.battle_monster_id?;
+        self.monster_voice_clips()?.get(usize::from(id)).copied()
     }
 
     /// The disc's `0x800787AF` table, read off the resident SCUS.
@@ -406,8 +469,8 @@ mod tests {
             Some(0),
             "Spirit seeks (slot - 1) * 2"
         );
-        let law = cd::seek_vsyncs(head, cd::clip_lba(0).unwrap());
-        assert_eq!(held_vsyncs(&mut w), law - super::SELECTOR_SEEK_LEAD_VSYNCS);
+        let law = cd::selector_seek_vsyncs(head, cd::clip_lba(0).unwrap());
+        assert_eq!(held_vsyncs(&mut w), law);
         // The latch holds: no second seek for the same action.
         assert_eq!(w.tick_voice_seek_selector(), None);
         assert_eq!(w.battle.voice_seek_latch, 0);
@@ -421,6 +484,39 @@ mod tests {
         w.battle_ctx.menu_open = 1;
         assert_eq!(w.tick_voice_seek_selector(), None);
         assert_eq!(w.battle.voice_seek_latch, super::VOICE_SEEK_IDLE);
+        assert_eq!(held_vsyncs(&mut w), 0);
+    }
+
+    /// The seek behind a turn pick's read leaves in the pass whose applier
+    /// drops the stage, three vsyncs before the port's selector hears of it at
+    /// step `2`: the wait is over on the pass `22` vsyncs past that one.
+    #[test]
+    fn a_seek_behind_the_picks_read_leaves_in_the_dropping_pass() {
+        let mut w = pre_action(CdTiming::Mednafen);
+        w.clock.display_frames = 103;
+        w.battle.sideband_dropped_in = Some(100);
+        assert_eq!(w.tick_voice_seek_selector(), Some(0));
+        assert_eq!(103 + held_vsyncs(&mut w), 122);
+        assert_eq!(w.battle.sideband_dropped_in, None);
+        let head = w.battle.voice_seek_drive.lba;
+        assert_eq!(Some(head), cd::clip_lba(0), "the head stands on the clip");
+    }
+
+    /// A later round's menu stands on the byte the last round left, and the
+    /// first turn's seek still goes out under it: the wait is over by the time
+    /// the round executes.
+    #[test]
+    fn a_later_rounds_first_seek_runs_under_the_menu() {
+        use legaia_engine_battle_loop::round_flow::RoundPhase;
+        let mut w = pre_action(CdTiming::Mednafen);
+        w.battle_ctx.action_state = S::EndOfAction.as_byte();
+        w.battle.round_flow.phase = RoundPhase::Execute;
+        assert_eq!(w.tick_voice_seek_selector(), None, "`0x5A` declines");
+        w.battle.round_flow.phase = RoundPhase::Command;
+        assert_eq!(w.tick_voice_seek_selector(), Some(0));
+        w.clock.display_frames += 60;
+        w.battle.round_flow.phase = RoundPhase::Execute;
+        w.battle_ctx.action_state = S::PreActionWait.as_byte();
         assert_eq!(held_vsyncs(&mut w), 0);
     }
 

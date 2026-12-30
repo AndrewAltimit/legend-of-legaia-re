@@ -98,6 +98,8 @@ pub struct BakaTally {
     gold_pending: i32,
     fast_forward: bool,
     cues: Vec<u8>,
+    /// The label seats (`BakaSeats::tally`).
+    seats: [i32; 7],
 }
 
 impl BakaTally {
@@ -112,6 +114,7 @@ impl BakaTally {
             gold_pending: 0,
             fast_forward: false,
             cues: Vec::new(),
+            seats: legaia_minigame_formats::baka_opponents::BakaSeats::default().tally,
         }
     }
 
@@ -177,14 +180,15 @@ impl BakaTally {
         use crate::baka_cabinet::{SheetCell, number_field};
         const VALUE_X: i32 = 0xA6;
         let [round, combo, vital, coin] = self.fade.map(|f| f * 10);
+        let x = self.seats;
         let mut out = vec![
-            SheetCell::at(0x15, 0x60, 0x38, round),
-            SheetCell::at(0x17, 0x5E, 0x4C, combo),
-            SheetCell::at(0x18, 0x5B, 0x60, vital),
-            SheetCell::at(0x1E, 0x58, 0x88, coin),
-            SheetCell::at(0x1F, 0x88, 0x88, coin),
-            SheetCell::at(0x20, 0x5D, 0x9C, coin),
-            SheetCell::at(0x1F, 0x88, 0x9C, coin),
+            SheetCell::at(0x15, x[0], 0x38, round),
+            SheetCell::at(0x17, x[1], 0x4C, combo),
+            SheetCell::at(0x18, x[2], 0x60, vital),
+            SheetCell::at(0x1E, x[3], 0x88, coin),
+            SheetCell::at(0x1F, x[4], 0x88, coin),
+            SheetCell::at(0x20, x[5], 0x9C, coin),
+            SheetCell::at(0x1F, x[6], 0x9C, coin),
             SheetCell::at(0x16, 0x90, 0x38, round),
             SheetCell::at(0x16, 0x90, 0x4C, combo),
             SheetCell::at(0x16, 0x90, 0x60, vital),
@@ -207,6 +211,12 @@ impl BakaTally {
     /// `DAT_801DBEE4` only clears at the fighter select (`0x801CF8F0`).
     pub fn with_total(mut self, total: i32) -> Self {
         self.total = total;
+        self
+    }
+
+    /// Draw the labels at this disc's seats.
+    pub fn with_seats(mut self, seats: [i32; 7]) -> Self {
+        self.seats = seats;
         self
     }
 

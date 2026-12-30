@@ -23,18 +23,32 @@ impl<'a> FieldActorHost for FieldHostImpl<'a> {
                 flags: payload_4,
             },
         );
-        let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx) else {
-            return;
-        };
         let (start, end, frames) = if target > 0 {
             (0, 0x1000, i32::from(target))
         } else {
             (0x1000, 0, -i32::from(target))
         };
+        // A placed object's words are its context's own.
+        if let Some(record) = self.world.field_vm.executing_object {
+            use legaia_engine_field::object_tint::{ObjectRampSlot, ObjectSlotRamp};
+            ctx.field_7a = start as i16;
+            self.world.field_vm.object_slot_ramps.push(ObjectSlotRamp {
+                record,
+                slot: ObjectRampSlot::Shatter7A,
+                start,
+                end,
+                total: frames,
+                remaining: frames,
+            });
+            return;
+        }
+        let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx) else {
+            return;
+        };
         let face = self.world.npcs.faces.entry(slot).or_insert((face_id, 0));
         face.0 = face_id;
         use legaia_engine_motion_vm::ambient_motion::{Ramp, RampKind};
-        self.world.npcs.face_ramps.install_held(Ramp {
+        self.world.npcs.face_ramps.install(Ramp {
             dest: 0x7A,
             owner: u32::from(slot),
             start,
@@ -48,6 +62,10 @@ impl<'a> FieldActorHost for FieldHostImpl<'a> {
     // Op `43 08` (`0x801DF7AC`): `+0x6D = 0`, `+0x7A = 0` - the actor draws
     // undeformed again. A ramp still live keeps writing `+0x7A`, as retail's.
     fn actor_face_reset(&mut self, ctx: &mut FieldCtx) {
+        if self.world.field_vm.executing_object.is_some() {
+            ctx.field_7a = 0;
+            return;
+        }
         if let Some(HeadingOwner::Placement(slot)) = self.world.heading_owner(ctx)
             && let Some(face) = self.world.npcs.faces.get_mut(&slot)
         {
@@ -55,12 +73,13 @@ impl<'a> FieldActorHost for FieldHostImpl<'a> {
         }
     }
 
-    // Op `4C C0` (arm `0x801E260C`): seat a placement's clip at a random
-    // phase - see [`World::randomize_npc_clip_phase`].
+    // Op `4C C0` (arm `0x801E260C`): seat a placement's or the player's
+    // clip at a random phase - see [`World::randomize_npc_clip_phase`].
     fn randomize_clip_phase(&mut self, ctx: &mut FieldCtx) -> bool {
         match self.world.heading_owner(ctx) {
             Some(HeadingOwner::Placement(slot)) => self.world.randomize_npc_clip_phase(slot),
-            _ => false,
+            Some(HeadingOwner::Player) => self.world.randomize_player_clip_phase(),
+            None => false,
         }
     }
 

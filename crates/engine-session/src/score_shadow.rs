@@ -84,7 +84,7 @@ pub struct ScoreShadow {
 }
 
 /// Vblanks the shadow's sequencer runs ahead of the world.
-const AHEAD: usize = 3;
+const AHEAD: usize = legaia_engine_core::world::SCORED_BLANKS - 1;
 
 /// Where the shadow's own SPU keeps a track's samples: all of sound RAM past
 /// the capture buffers.
@@ -204,7 +204,13 @@ impl ScoreShadow {
         let replays = world.audio.bgm_replays();
         let replayed = replays != self.replays;
         self.replays = replays;
-        let replay = (self.paused && !paused) || replayed;
+        // The other ops that lower the pause bit (a start, a commit) call no
+        // replay: the held score stays silent until an install. The commit
+        // of `town01`'s attack record lowers it at vsync `1072`, two game
+        // frames ahead of the re-attach that plays the battle track.
+        let by_slot = world.toggles.field_cost_counted_paths;
+        let lowered = self.paused && !paused;
+        let replay = replayed || (lowered && !by_slot);
         // A stop of the slot's occupant (the timed release's expiry, a
         // commit's release of the held score) silences it until the next
         // start installs: `korb3` `P2[2]`'s release fades and stops its score
@@ -214,7 +220,7 @@ impl ScoreShadow {
             self.stops = stops;
             self.stopped = true;
         }
-        let by_slot = world.toggles.field_cost_counted_paths;
+        self.stopped |= by_slot && lowered && !replayed;
         let closes = world.audio.bgm_slot_closes();
         self.stopped |= by_slot && closes != self.closes;
         self.closes = closes;
@@ -251,6 +257,13 @@ impl ScoreShadow {
         self.keyed = [0, self.keyed[0]];
         self.last = 0;
         self.paused = paused;
+        // Either start runs `FUN_80026478`, whose volume sets flag every
+        // record a score has keyed: the calc behind it flushes them all.
+        let reattached = if by_slot && (started || kept) {
+            self.voices()
+        } else {
+            0
+        };
         // The world installs a swapped score on a game frame, and this step
         // reads it on the vsync behind: the vblank that opens it is the
         // first whose calc `FUN_80062F98` finds the slot playing, so it
@@ -286,6 +299,10 @@ impl ScoreShadow {
                     programs: seq.vsync_programs(),
                     controls: seq.vsync_controls(),
                     extra_layers: seq.vsync_extra_layers(),
+                    reattached: 0,
+                    scanned: seq.vsync_walks().scanned,
+                    remixed: seq.vsync_walks().remixed,
+                    released: seq.vsync_walks().released,
                 },
                 seq.owned_voices(),
             ));
@@ -293,21 +310,24 @@ impl ScoreShadow {
         let (note_ons, events, owned) = self.ahead.pop_front().unwrap_or_default();
         self.owned |= owned;
         self.clocks.pop_front();
-        self.events = events;
+        self.events = ScoreEvents {
+            reattached,
+            ..events
+        };
         self.keyed[0] = note_ons + events.extra_layers;
         self.last = note_ons;
         note_ons
     }
 
     /// The score calc's cycles over a quiet vblank for the vblank the last
-    /// [`Self::step`] counted and the three behind it
+    /// [`Self::step`] counted and the [`AHEAD`] behind it
     /// (`field_frame_units::score_vblank_cycles`, `World::note_score_blank_cycles`):
     /// each one's own note-ons and events, and the flush of the tones the
     /// vblank before it keyed. A score that is paused, stopped or replayed
     /// from a stop reads quiet.
-    pub fn blank_cycles(&self) -> [u32; 4] {
+    pub fn blank_cycles(&self) -> legaia_engine_core::world::ScoreBlanks {
         use legaia_engine_core::world::field_frame_units::score_vblank_cycles;
-        let mut out = [0; 4];
+        let mut out = [0; AHEAD + 1];
         let mut flushed = self.keyed[1];
         let calcs = std::iter::once((self.last, self.events))
             .chain(self.ahead.iter().map(|&(n, ev, _)| (n, ev)));
@@ -330,6 +350,12 @@ impl ScoreShadow {
     /// on retail; the shadow does not see those, two to four a scene.
     pub fn voices(&self) -> u32 {
         self.owned.count_ones()
+    }
+
+    /// Add `owned` to the voices a score has keyed: what a retail state's
+    /// records held before the replay's score ran. A harness seat.
+    pub fn seat_owned_voices(&mut self, owned: u32) {
+        self.owned |= owned;
     }
 
     /// The track the shadow plays.

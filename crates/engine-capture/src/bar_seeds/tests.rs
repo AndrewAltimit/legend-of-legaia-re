@@ -16,6 +16,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             defeat_lanes: None,
             status: 0,
             init_key: None,
+            decided_strike: None,
             heal_latch: false,
             gauge: None,
             split_name: Default::default(),
@@ -31,6 +32,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             defeat_lanes: Some(0),
             status: 0,
             init_key: None,
+            decided_strike: None,
             heal_latch: false,
             gauge: None,
             split_name: legaia_engine_battle_vm::battle_action::SplitName::Cloned,
@@ -46,6 +48,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             defeat_lanes: None,
             status: 0x1,
             init_key: Some(0),
+            decided_strike: None,
             heal_latch: false,
             gauge: None,
             split_name: Default::default(),
@@ -61,6 +64,7 @@ fn bar_seeds_round_trip_through_the_child_env() {
             defeat_lanes: Some(0xd0d),
             status: 0x1C10,
             init_key: Some(154),
+            decided_strike: Some((1, [7, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])),
             heal_latch: false,
             gauge: None,
             split_name: Default::default(),
@@ -92,6 +96,7 @@ fn an_empty_seat_seed_stands_the_seat() {
         defeat_lanes: None,
         status: 0,
         init_key: None,
+        decided_strike: None,
         heal_latch: false,
         gauge: None,
         split_name: Default::default(),
@@ -123,6 +128,7 @@ fn a_ground_seed_holds_the_seed_recentre() {
         defeat_lanes: None,
         status: 0,
         init_key: None,
+        decided_strike: None,
         heal_latch: false,
         gauge: None,
         split_name: Default::default(),
@@ -152,6 +158,7 @@ fn the_heal_latch_rides_the_bars_entry() {
         defeat_lanes: None,
         status: 0,
         init_key: Some(300),
+        decided_strike: None,
         heal_latch: true,
         gauge: None,
         split_name: Default::default(),
@@ -174,6 +181,7 @@ fn a_raised_pool_seats_and_round_trips() {
         defeat_lanes: None,
         status: 0,
         init_key: Some(0),
+        decided_strike: None,
         heal_latch: false,
         gauge: None,
         split_name: Default::default(),
@@ -204,6 +212,7 @@ fn a_gates_keys_are_the_states_with_the_acting_seats_spent() {
         defeat_lanes: None,
         status: 0,
         init_key,
+        decided_strike: None,
         heal_latch: false,
         gauge: None,
         split_name: Default::default(),
@@ -235,6 +244,7 @@ fn a_felled_member_the_capture_holds_alive_stands_up() {
         defeat_lanes: None,
         status: 0,
         init_key: None,
+        decided_strike: None,
         heal_latch: false,
         gauge: None,
         split_name: Default::default(),
@@ -283,6 +293,59 @@ fn the_states_turn_keys_land_on_their_pool_seats() {
     assert_eq!(keys, [0, 41, 107, 108]);
 }
 
+/// The round behind a film's first action plays the state's own commands.
+#[test]
+fn the_states_turns_land_on_their_seats() {
+    use legaia_engine_battle_loop::round_flow::PendingPartyAction as Pending;
+    let mut world = legaia_engine_core::world::World::new();
+    world.party.party_count = 2;
+    while world.actors.len() < 4 {
+        world.actors.push(Default::default());
+    }
+    let turns = parse_state_turns(
+        "1;190,215,0,76,72,0,0;3:4:0d0c0f0e000000000000000000000000:a,4:3:00000000000000001000000000000000,-;12,82,0",
+    )
+    .unwrap();
+    seat_state_turns(&mut world, &turns);
+    let agl: Vec<_> = world.actors[..4].iter().map(|a| a.battle.agl).collect();
+    assert_eq!(agl, [190, 215, 76, 72]);
+    assert_eq!(world.actors[1].battle.spirit_gauge, 82);
+    assert_eq!(world.battle_mode(), 1);
+    assert!(matches!(
+        world.battle.round_flow.pending,
+        [
+            Some(Pending::Attack { target: 3 }),
+            Some(Pending::Spirit),
+            None
+        ]
+    ));
+    assert_eq!(
+        world.battle.take_auto_attack_queue(0),
+        Some(vec![0x0D, 0x0C, 0x0F, 0x0E])
+    );
+    assert_eq!(world.battle.auto_combo.flags, [true, false, false]);
+}
+
+/// A confused monster keeps its delegation group at a film's gate; a party
+/// seat's comes from its own Rage passive.
+#[test]
+fn a_confused_monsters_group_stands_at_the_gate() {
+    use legaia_engine_battle_vm::status_effects::display_flags::CONFUSE_GROUP;
+    let mut world = legaia_engine_core::world::World::new();
+    world.party.party_count = 1;
+    while world.actors.len() < 2 {
+        world.actors.push(Default::default());
+    }
+    let seeds = bar_seeds_from_env("0:10:0:0:0:0:s380,1:10:0:0:0:0:s380");
+    assert_eq!(seeds.len(), 2);
+    reseat_bar_status(&mut world, &seeds);
+    assert_eq!(world.actors[0].battle.field_flags & CONFUSE_GROUP, 0);
+    assert_eq!(
+        world.actors[1].battle.field_flags & CONFUSE_GROUP,
+        CONFUSE_GROUP
+    );
+}
+
 /// A film's gate stands a monster on the element and the stolen item the
 /// state's RAM holds; a seat with no monster is left alone.
 #[test]
@@ -319,4 +382,20 @@ fn the_states_cue_ring_lands_on_every_slot() {
         ]
     );
     assert_eq!(parse_cue_ring("1:0,2:0"), None);
+}
+
+/// The lead-in's own Rot goes and the capture's stands, limb by limb.
+#[test]
+fn rotted_limbs_stand_on_the_captures_word() {
+    use legaia_engine_battle_vm::status_effects::display_flags::ROT_MASK;
+    let mut world = legaia_engine_core::world::World::new();
+    while world.actors.len() < 2 {
+        world.actors.push(Default::default());
+    }
+    seed_status(&mut world, 0, 0x08);
+    seed_status(&mut world, 1, 0x38);
+    reseat_rot(&mut world, 0, 0);
+    reseat_rot(&mut world, 1, 0x18);
+    assert_eq!(world.raw_status_word(0) & ROT_MASK, 0);
+    assert_eq!(world.raw_status_word(1) & ROT_MASK, 0x18);
 }

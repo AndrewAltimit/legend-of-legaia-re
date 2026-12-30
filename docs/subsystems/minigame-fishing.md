@@ -150,7 +150,7 @@ stateDiagram-v2
 
 | State | Role |
 |---|---|
-| `0` | Rod / type select: queues a small menu, reads a select edge, and on confirm grants the inventory rod + lure items (`func_0x800421d4` ids `0x9d..0xa2`: Light / Normal / Heavy Lure, Old / Deluxe / Legendary Rod) and advances to `1`. |
+| `0` | Debug rod / type select. An entry from the field skips to state `1` ([below](#the-tackle-select-is-a-debug-path)). Otherwise it queues a small menu, reads a select edge, and on confirm grants the inventory rod + lure items (`func_0x800421d4` ids `0x9d..0xa2`: Light / Normal / Heavy Lure, Old / Deluxe / Legendary Rod) and advances to `1`. |
 | `1` | Scene / actor setup: spawns the [shore party](#the-shore-party-and-the-venue-camera) (`func_0x80020de0`), picks the venue `DAT_801d90d0` ([Venue select](#venue-select)), initialises camera-tint bytes, falls through to `0x32`. |
 | `0x32` | Sets state `10`. |
 | `10` (`0xa`) | Run-loop init: zeroes the per-cast working set - tension `DAT_801d9168`, depth `DAT_801d9298`, cast power `DAT_801d9274` (seeded `0x40`) and its direction `DAT_801d9278`, the spawn latch `DAT_801d9294`. It also stores the fade level `DAT_801d905c = 0xFF` (`0x801CF874`). |
@@ -167,6 +167,15 @@ stateDiagram-v2
 | `0x64..0x66`, `0x6e`, `0x78..0x7a` | The [hub menu](#the-hub-menu) and its sub-screens. |
 | `0x96` | "You have lost the lure" / no-rod end screen; a button edge advances to `200`. |
 | `200` (`0xc8`) | Exit: re-runs the lure gate (the no-lure line stays drawn when it fails), ramps a subtractive grey wash `FUN_80024EE4(0, 2, grey)` to black (`DAT_801d90c0` gains the frame step, level `x8` held at `0xFF` from `0x100`) and, once full with the XA drive word `0x8007BC20` idle, plays the leaving cue and tears the mode down. The engine runs the same fade (`PondSession::exit_fade_level`, `World::fishing_exit_fade_push_args`); its venue plays no XA, so the word is idle. |
+
+<a id="the-tackle-select-is-a-debug-path"></a>
+
+**State 0 is a debug path.** It tests the entry word `_DAT_8007B8B8` first and goes straight to
+state `1` when the word is non-zero (`0x801CF494..0x801CF4B4`). A mode change from the field to a
+minigame stores `1` there (`0x800163E0..0x80016414` in `FUN_80016230`, next mode `0x18` with the
+current mode `3`). The word is zero when the overlay is opened from the developer menu, whose init
+clears it (`0x801CE9C4` in PROT 0971), and then the select grants a rod and lures. Grade
+`disassembly`.
 
 ### Game tick
 
@@ -692,6 +701,8 @@ Retail draws the line as **one** GPU packet a frame, built at the tail of the lu
 
 **The fish end** is the lure actor's `+0x14 / +0x18` with its height zeroed (`sh zero,0x3a(sp)` at `0x801D3A90`), projected by `RTPS` (`FUN_8003D368`) through the scene camera. The polar helper call just before it (`0x801D3AA0`, radius `0x100`) writes two stack words that nothing reads, so it does not offset the point. The unclipped projection is kept at `0x801D9198`.
 
+The lure's tick runs after the lead's, and the last view built before it is the sky strip's. In PSX mode the port projects the fish end through those camera globals with the GTE's rounding, not through the drawn frame's camera.
+
 The rod end of the line is a vertex of the rod model. `0x801D9194` is written by the rod actor (`0x801D1FB4`), which projects `+0x128` into the staged vertex array of its model's object 0: vertex 37. The cast lock spawns the rod actor from the template at `0x801D8FDC` with its model word set to `_DAT_8007B6F8 + _DAT_80084454 + 0x19` (`0x801CFC34..0x801CFC4C`) - scene models `0x19..0x1B` of the venue bundle, one per rod. All three are the same 42-vertex shaft; vertex 37 is the centre of its last ring, on the axis at the far end.
 
 The rod actor is posed in **view space**:
@@ -715,6 +726,15 @@ The rod actor is posed in **view space**:
 
 When a rod with a fish on is bent past its cap and the countdown `_DAT_801D90C4` has run out, the creak cue `0x201` is stored in ring slot 1 (`0x801D2BD0`) and the countdown restarts at `rand() % 200 + 60` vsyncs.
 
+**The reel's whirr** is a looping sound on SPU voice `0x13`. The press that starts an idle reel keys it on (`0x801D2EB8`), and four sites key it off:
+
+- the lure tick, on each frame the pull is spent with neither reel button held (`0x801D2F30`)
+- the line-break arm (`0x801D3C0C`)
+- the landed-fish arm (`0x801D3C98`)
+- shore state `0xA` (`0x801CF830`), which every return to the shore passes through. An empty line wound in stores state `0x32`, and `0x32` sets `0xA`.
+
+Port: `LureActor::pull_step`, `PondSession::break_line`, the landing arm and `PondSession::shore_fade_step`, on `REEL_WHIRR_VOICE`.
+
 Port: `fishing_actors` - `RodMesh` (the three rods and the bend, lifted off the venue scene's bank), `RodActor` (`tick` = `FUN_801D1C5C`, `drive` = the lure tick's rod writes), `rod_tip_screen` (the integer matrix chain and `RTPS` with the UNR divide, `legaia_render_kernels::gte::divide`) and `fishing_line` (the clip and the packet).
 
 `PondSession` spawns the rod at the cast lock and exposes `line_frame`, which every host calls once a frame with its own projection of the fish end. The native window and the browser play page project through the venue camera (`fishing_venue::fishing_line_frame`) and wrap the packet with `engine-ui::fishing::line`; the minigames page projects the session's own lure (`fishing_pond_state_json`'s `lure_pos`, the tracked point `LureActor::tracked`) with its height zeroed, as for the packet's fish end, and draws a line between the endpoints that `fishing_line_json` returns.
@@ -737,6 +757,10 @@ The dispatcher loads `ZSF3 = 0x555 >> s` and `ZSF4 = 0x400 >> s` with `s` the sc
 
 Port: `fishing_actors::rod_faces` (per-vertex projection, both culls, the two averages, the cutoff and the bucket) over `RodMesh::prims`, with the pose that the rod actor records each tick (`RodActor::pose`), reached through `PondSession::rod_faces`. The native window and the browser play page wrap each face with `engine-ui::fishing::rod::fishing_rod_prim` and submit them ahead of the line in the same screen-prim pass. The minigames page fills the faces `fishing_rod_json` returns in the same draw order, each face in its corners' mean colour (its canvas has no per-vertex colour, so Gouraud quads lose their gradient there).
 
+### Pond records in PSX mode
+
+Each placed record of the pond's map loads its own `RT` and `TR` before its mesh is drawn, and the translation is rounded down to whole units once per record. Baking the map in world space folds that rounding into each corner separately and moves some corners a pixel. In PSX mode the port therefore places every record through its own registers; the clean frame keeps the world-space bake.
+
 ### Shore party and venue camera
 
 <a id="the-shore-party-and-the-venue-camera"></a>
@@ -755,6 +779,8 @@ Each body is posed at its clip cursor `+0x68`: the three clips carry the blend b
 
 **The lead's tick** (`FUN_801d2278`) writes `TR.y = 0x400 - 6 * (+0x16)`, decrements the timer `DAT_801d9060` by the frame step, and once it has gone negative (`bgez` at `0x801D22EC`, so a dwell of `n` holds for `n + 1` single-step frames) rolls a dwell of `rand() % 200 + 0x78` and a point out in the water (BIOS `rand`): an offset of an on-stack copy of the actor's `+0x14..+0x18` trio, `x` plus a jitter and `z + 0x400` plus a jitter, `y` kept (`0x801D22A4..0x801D23C8`). It spawns a ripple there (`FUN_80021B04(sp+0x10, sp+0x18, record, 0x1000)`, `0x801D23FC`), with record `0x801D8ED8` on `rand() & 1` and `0x801D8F44` otherwise, rotated by `(0, rand() & 0xFFF, 0)`, the roll's first draw.
 Both records are move-buffer parts (`[i16 model_sel = 0][u16 0][bytecode]`) whose bytecode makes the part a render-mode-4 default-arm node (op `0x13`): what draws is the procedural ring `FUN_80028158` builds ([`effect_default_arm`](../../crates/engine-effects/src/effect_default_arm.rs)), and the program ends the part. Nothing writes the position back, so the lead does not move. In the idle state (`DAT_801d926c == 0xc`) the D-pad (`0x8000` / `0x2000`) turns his facing `+0x26` in `0x40` steps clamped `0x700..0x900`, and the camera yaw and focus follow him. In every other state (the fades, the hub, the point exchange) he and the camera do not move, but the ripples continue; the port gates the pad on `PondSession::aims_the_lead`.
+
+**The rings' clock.** A ring part ticks once a game frame on that frame's step, as every part does (`FUN_80021DF4`), not once a vsync. The lure's ring is seated after the parts have ticked, so on the frame it appears it has only the run of its own seat behind it. *(disassembly)*
 
 **The camera** the same state reads: angles `(0, 0, 0)`, `TR.x = 0` and `TR.z = 0x974` from `FUN_801d78c0`; `TR.y = 0x400 - 6 * y = 0x700`, yaw `-((facing + 0x800) & 0xFFF)` and the focus `(-x, 0, -z)` from `FUN_801d2278`; and `H = 0x140`, which the setup stores at `0x801CF764` in place of the field's `0x200`. Under the field's 6x world scale this gives a level camera behind the party, with the lead's head just below the centre of the frame and all three members visible from the waist up.
 
@@ -1282,7 +1308,7 @@ The retail tables, kernels and screens above are confirmed. The points below des
 - **Off-screen latch.** The latch's value `3` is ported too: `PondSession::line_frame_retail` projects the spawn point through the venue camera on each line frame, latches outside `-0x20..0x161`, and on an in-water frame breaks the line in place of the packet. The latch is cleared only by the cast lock (`0x801CFBEC`), so a latch raised in flight breaks the line on landing. Only a host that projects through the venue's own camera runs it (`fishing_venue::fishing_line_frame` with `venue_camera`); the minigames page's fitted framing calls `line_frame` and takes no off-screen breaks, and a point behind the port's eye latches nothing.
   On an ordinary cast the spawn point sits at the frame's centre column (`x` `157..160` over a full cast and fight on the play page), so the latch is set only when a fish turns the camera far to one side. Pinned by `fishing_line_frame::a_spawn_point_driven_off_screen_breaks_the_line` and `a_latch_raised_in_flight_breaks_the_line_on_landing`.
 - **State `0x2d`** has no writer on the disc. The driver's state word `0x801D926C` is referenced only from the fishing overlay, and every one of its stores resolves: literal `0`, `1`, `0xA`, `0x14`, `0x19`, `0x1E`, `0x20`, `0x28`, `0x32`, `0x64`, `0x66`, `0x78..0x7A`, `0x96`, `0xC8`, and `state + 1` in cases `0xA`, `0xB`, `0xC`, `0x14`, `0x21`, `0x22`. None yields `0x2D`. Its timer `0x801D9268` is stored only inside case `0x2D` itself (the advance at `0x801CFF70` and the zero at `0x801CFF78`), so the miss / retry banner `FUN_801d6f10` is unreachable in retail. The same is true in the port: nothing starts `FishingBanners::miss`.
-- **Mode states `0`, `0xb`, `200`.** These are not values of `PondPhase`. State `0`'s tackle grant is not ported. The two fades are counters on the session (`PondSession::shore_fade_level` and `exit_fade_level`). State `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)), and state `200`'s runs on every frame of the exit fade.
+- **Mode states `0`, `0xb`, `200`.** These are not values of `PondPhase`. State `0`'s tackle grant is not ported, because no entry from the field reaches it ([above](#the-tackle-select-is-a-debug-path)). The two fades are counters on the session (`PondSession::shore_fade_level` and `exit_fade_level`). State `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)), and state `200`'s runs on every frame of the exit fade.
 
 ## Case notes
 

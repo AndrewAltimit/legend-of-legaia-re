@@ -44,6 +44,7 @@ impl Sequencer {
             vsync_programs: 0,
             vsync_controls: 0,
             vsync_extra_layers: 0,
+            vsync_walks: VoiceWalks::default(),
             channels: [ChannelState::default(); CHANNELS],
             active: Vec::new(),
             master_vol: 127,
@@ -275,6 +276,13 @@ impl Sequencer {
     /// REF: FUN_80066308, FUN_80066B00, FUN_80065978
     pub fn vsync_extra_layers(&self) -> u32 {
         self.vsync_extra_layers
+    }
+
+    /// The voice records the last vsync's events touched.
+    ///
+    /// REF: FUN_80066B00, FUN_8006861C, FUN_80067480
+    pub fn vsync_walks(&self) -> VoiceWalks {
+        self.vsync_walks
     }
 
     /// How many voices the last flush with a key-on wrote registers for: what

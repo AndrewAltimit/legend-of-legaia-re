@@ -444,6 +444,7 @@ fn a_win_pays_what_retail_pays() {
             window_opened: false,
             stream_landed_at: 0,
             stream_cleared: false,
+            signal_step: 2,
             rest_after_pick: 0,
             reward_wait: 0,
             teardown_load: None,

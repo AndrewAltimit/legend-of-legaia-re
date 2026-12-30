@@ -1073,6 +1073,10 @@ pub(super) enum Cmd {
         /// Write the per-carrier x per-op table here as CSV.
         #[arg(long)]
         csv: Option<PathBuf>,
+        /// Write every clean instruction here as CSV: its scene, record, offset,
+        /// op, jump targets and message text (game text: keep it local).
+        #[arg(long)]
+        sites: Option<PathBuf>,
         /// Report only this op (`4C CF`, `4CCF`, `39`), listing its carriers.
         #[arg(long)]
         only: Option<String>,

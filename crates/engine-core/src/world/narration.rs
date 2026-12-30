@@ -70,6 +70,8 @@ impl World {
     /// The screen also holds the frame-step floor at `1` while it is open and
     /// hands the scene's floor back on close
     /// ([`legaia_engine_menus::name_entry::NameEntry::saved_frame_step_floor`]).
+    /// The floor falls in the screen's own second frame, not in the script
+    /// op ([`Self::lower_name_entry_floor`]).
     pub fn open_name_entry(&mut self, slot: usize) {
         let initial = self.party_name(slot).to_string();
         // The disc's advance table rides in so the append arm applies
@@ -84,9 +86,30 @@ impl World {
         }
         entry.saved_frame_step_floor = Some(self.clock.frame_step_floor);
         entry.open_window(self.clock.frame_step);
+        entry.frames_to_floor = 2;
         self.field_vm.submode_screen.repeat = Default::default();
-        self.set_frame_step_floor(1);
         self.party.name_entry = Some(entry);
+    }
+
+    /// A game frame opens under the naming screen: count its state machine's
+    /// frames to the one that lowers the step floor.
+    ///
+    /// The script op spawns the screen's actor, which first ticks on the next
+    /// frame. That frame runs state `0`, which saves the floor
+    /// (`0x801F0468`); the frame after runs state `1`, which stores `1`
+    /// (`0x801F0488`). The pacer reads the floor at that frame's end, so the
+    /// scene's own step still times both frames.
+    ///
+    /// REF: FUN_801F03F0, FUN_80016B6C
+    pub(in crate::world) fn lower_name_entry_floor(&mut self) {
+        if let Some(entry) = self.party.name_entry.as_mut()
+            && entry.frames_to_floor > 0
+        {
+            entry.frames_to_floor -= 1;
+            if entry.frames_to_floor == 0 {
+                self.install_frame_step_floor(1);
+            }
+        }
     }
 
     /// `true` while the name-entry overlay is active.
@@ -143,11 +166,11 @@ impl World {
     }
 
     /// Take the screen down and hand the scene its frame-step floor back.
-    fn close_name_entry(&mut self) {
+    pub fn close_name_entry(&mut self) {
         if let Some(entry) = self.party.name_entry.take()
             && let Some(floor) = entry.saved_frame_step_floor
         {
-            self.set_frame_step_floor(floor);
+            self.install_frame_step_floor(floor);
         }
     }
 
@@ -220,56 +243,6 @@ impl World {
             self.close_name_entry();
         }
         step.committed
-    }
-
-    /// One frame of the modal naming prompt, from a pad **edge** word (bits
-    /// newly pressed this frame, the [`Self::set_pad`] layout).
-    ///
-    /// While the prompt is open the field is frozen (the op-`0x49` gate holds
-    /// the script, and the timeline waits on [`Self::name_entry_active`]), so
-    /// a frame is: route the edge into the entry SM, and advance the frame
-    /// counter the caret blinks off. Returns `true` when the prompt owned the
-    /// frame - the caller then skips the rest of its world tick - and `false`
-    /// when no prompt is open.
-    ///
-    /// This is the one routing every host shares: the native window's
-    /// per-tick arm and [`legaia_engine_scene_host::scene_host::SceneHost`]-driving sessions
-    /// (`BootSession::tick`, and so every headless driver) both call it. The
-    /// browser page runs the same pair on its own two clocks - one edge per
-    /// display frame into [`Self::step_name_entry`], the frame counter per
-    /// sim step.
-    pub fn step_name_entry_frame(&mut self, edge: u16) -> bool {
-        if !self.name_entry_active() {
-            return false;
-        }
-        self.step_name_entry_pad(edge);
-        self.name_entry_display_frames(1);
-        true
-    }
-
-    /// `steps` display frames pass under the naming prompt.
-    ///
-    /// The prompt is not a mode of its own: op `0x49` sub-3 hands off to an
-    /// actor (`func_0x80020de0(0x8007065c, ...)` on the field list), and the
-    /// field frame loop keeps running around it - only the opening's script
-    /// is parked. So the camera mover (`FUN_801DC0BC`) keeps stepping, and the
-    /// 16-frame glide the opening stages one op before the `49 03`
-    /// (`town01` P2[3] `+0x2B1`: pitch `292`, yaw `-510`, eye
-    /// `(-600, 8, 3840)`) lands under the prompt - the shot every retail
-    /// capture of the screen holds, with Vahn standing in the upper left. The
-    /// engine's two glide clocks both run on
-    /// [`legaia_engine_vm::frame_clock::FrameClock::display_frames`], so the prompt advances
-    /// it along with the caret's [`Self::frame`]; the hosts then run their
-    /// camera half as on any frame.
-    // REF: FUN_801DC0BC
-    pub fn name_entry_display_frames(&mut self, steps: u32) {
-        self.frame = self.frame.wrapping_add(u64::from(steps));
-        self.clock.display_frames += u64::from(steps);
-        // Every prompt step is a whole one-vsync frame (the actor holds the
-        // floor at `1`), so each credits the mover's clock too.
-        self.clock.credited_frames += u64::from(steps);
-        let glide = &mut self.camera.state.glide_frames;
-        *glide = (*glide - steps as i32).max(0);
     }
 
     /// A narration page's text with its name escapes resolved: the
@@ -879,7 +852,9 @@ impl World {
         // (`0x801F1648..0x801F16A4`), which the plain close's phase 5 does
         // (`0x801ED520`) and the two travel arts' phases never do.
         // REF: FUN_801F159C, FUN_801ED308 (`0x801ED530..0x801ED578`)
-        self.expansion.cutscene.locks_player()
+        // The naming prompt parks the record that opened it, engaged bit up.
+        self.name_entry_active()
+            || self.expansion.cutscene.locks_player()
             || self.pause_session_active()
             || self.scene_transition_hold.is_some()
             || self.pending_named_scene_transition.is_some()
@@ -1317,7 +1292,14 @@ impl World {
             self.field_vm.dead_mover_slices = 2;
         }
         self.field_vm.engaged_ahead_of_records = self.engaged_bit_holds_system_pass();
-        self.step_cutscene_timeline();
+        // A boss stager's record runs on its own placement's node.
+        let owner = self
+            .cutscene
+            .timeline
+            .as_ref()
+            .filter(|tl| !tl.done)
+            .and_then(|tl| tl.interaction_slot);
+        self.noting_flags_ahead_of(owner, Self::step_cutscene_timeline);
         self.step_helper_contexts();
         // The records have had this frame's slice: the mover's last step is
         // behind them from the next frame on.
@@ -1464,26 +1446,47 @@ impl World {
         }
     }
 
-    /// A record that ends with an NPC compass walk (`C1 <id> b0 b1`) still
-    /// in flight: the leg is the target's, not the record's. The arm seats
-    /// the op on the target's `+0x94` and raises its `0x400`, and the walk
-    /// kernel steps it from the target's own tick until it lands, whatever
-    /// the record that armed it does next. The port's leg lives on the
-    /// record, so a record that ends here (a door record's `3F` and its
-    /// `26 FF FF` park, a frame cap) hands its legs to the placement walk
-    /// the field tick steps ([`crate::world::FieldNpcState::glide_legs`]).
-    /// `juui1`'s vortex exit (`P2[0]`) glides flats `9..=11` on toward the
-    /// player under its closing flash and `3F` to `rugi`: dropped with the
-    /// record, the three stood still four passes short of retail's.
+    /// A record that ends with an NPC leg still in flight - a compass walk
+    /// (`C1 <id> b0 b1`), a turn (`B8 <id> op0 op1`) or a face-at (`CC <id>
+    /// 85 ..`): the leg is the target's, not the record's. The arm seats the
+    /// op on the target's `+0x94` and raises its `0x400`, and the walk kernel
+    /// steps it from the target's own tick until it lands, whatever the
+    /// record that armed it does next. The port's leg lives on the record,
+    /// so a record that ends here (a door record's `3F` and its `26 FF FF`
+    /// park, a frame cap) hands its legs to the placement legs the field
+    /// tick steps ([`Self::tick_field_npc_face_legs`]). `juui1`'s vortex exit
+    /// (`P2[0]`) glides flats `9..=11` on toward the player under its closing
+    /// flash and `3F` to `rugi`: dropped with the record, the three stood
+    /// still four passes short of retail's. `conc`'s night guard (flat `45`)
+    /// is told `B8 2D 84 0A` by the last op ahead of its record's `21`, and
+    /// turns for five passes after the record is gone.
     ///
-    /// REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003BC08, FUN_8003774C (the 0x37 / 0x41 arm)
-    pub(crate) fn hand_npc_glides_to_kernel(
+    /// The player's own turn has no placement to take it and lands here.
+    ///
+    /// REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003BC08, FUN_8003774C (cases 0x37 / 0x41, 0x38, 0x4C)
+    pub(crate) fn hand_npc_legs_to_kernel(
         &mut self,
         tl: &mut legaia_engine_field::cutscene_timeline::CutsceneTimeline,
     ) {
         for glide in std::mem::take(&mut tl.npc_glides) {
-            self.npcs.glide_legs_handed.insert(glide.slot);
+            self.npcs.legs_handed.insert(glide.slot);
             self.npcs.glide_legs.insert(glide.slot, glide);
+        }
+        for face in std::mem::take(&mut tl.npc_faces) {
+            self.npcs.legs_handed.insert(face.slot);
+            self.npcs.face_legs.insert(face.slot, face.ramp);
+        }
+        for turn in std::mem::take(&mut tl.npc_facings) {
+            if let Some(slot) = turn.slot {
+                self.npcs.legs_handed.insert(slot);
+                self.npcs.rotate_legs.insert(slot, turn);
+            } else if let Some(h) =
+                legaia_engine_field::man_field_scripts::facing_index_to_engine_heading(
+                    turn.program[1] & 0xF,
+                )
+            {
+                self.set_timeline_facing(None, h);
+            }
         }
     }
 
@@ -1507,31 +1510,61 @@ impl World {
     ///
     /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
     pub fn step_walk_on_first_slice(&mut self) {
-        self.with_slice_behind_the_tick(Self::step_cutscene_timeline);
+        let placement = self.timeline_is_a_placements();
+        self.with_slice_behind_the_tick(!placement, Self::step_cutscene_timeline);
     }
 
     /// Run a record's `slice` behind the world tick, then give every
-    /// placement clip it bound and every object it started the frame's own
-    /// tick, which retail's walk reaches after the record.
+    /// placement clip it bound, every object it started and every effect part
+    /// it seated the frame's own tick, which retail's walk reaches after the record.
+    ///
+    /// `list_zero` is whether the record stands on list `0`, ahead of the
+    /// parts; a placement's own stands behind them.
     ///
     /// REF: FUN_8002519C, FUN_800204F8
-    fn with_slice_behind_the_tick(&mut self, slice: impl FnOnce(&mut Self)) {
+    fn with_slice_behind_the_tick(&mut self, list_zero: bool, slice: impl FnOnce(&mut Self)) {
         self.npcs.owed_frame_ticks = Some(Default::default());
         self.props.late_slice = true;
+        let morphs = self.morph_words();
+        let parts = self.ambient.fx.len();
         slice(self);
         self.props.late_slice = false;
         self.tick_late_started_props();
         let owed = self.npcs.owed_frame_ticks.take().unwrap_or_default();
         let grid = self.clock.script_frame_delta();
+        if grid > 0 {
+            self.step_morphs_behind_slice(&morphs, grid.min(u16::from(u8::MAX)) as u8);
+            if list_zero {
+                self.walk_parts_seated_behind_tick(parts);
+            }
+        }
         if grid > 0 && self.field_npc_clips_advance() {
             for slot in owed {
                 self.tick_npc_clip_slot(slot, grid);
             }
         }
+        // A move the slice made is this pass's own: the offset ease copies
+        // the footing at the head of the next, so it reads him settled.
+        self.keep_ease_footing();
+    }
+
+    /// Whether the timeline is a placement's own record, on list `2`.
+    fn timeline_is_a_placements(&self) -> bool {
+        (self.cutscene.timeline.as_ref()).is_some_and(|tl| tl.interaction_slot.is_some())
+    }
+
+    /// One slice of the cutscene timeline: a record context's, or a
+    /// placement's own record where it runs as the interaction timeline.
+    pub fn step_cutscene_timeline(&mut self) {
+        if self.timeline_is_a_placements() {
+            self.with_list_two_context(Self::run_cutscene_timeline_slice);
+        } else {
+            self.run_cutscene_timeline_slice();
+        }
     }
 
     // REF: FUN_8003BDE0
-    pub fn step_cutscene_timeline(&mut self) {
+    fn run_cutscene_timeline_slice(&mut self) {
         let Some(mut tl) = self.cutscene.timeline.take() else {
             return;
         };
@@ -1812,6 +1845,13 @@ impl World {
                 } else {
                     panel.advance_page();
                 }
+                // The turn walks the talker's cursor past the page it leaves, as
+                // the last page's press does, so it restarts the hold too. The
+                // press that opens a picker leaves the cursor where it is.
+                // REF: FUN_80039B7C (0x80039C78..0x80039C88)
+                if !panel.menu_active() {
+                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                }
                 closed = panel.is_done();
             } else if !panel.opening_call_now() {
                 panel.confirm_while_typing();
@@ -1940,10 +1980,16 @@ impl World {
                 } else {
                     panel.advance_page();
                 }
+                // The turn walks the talker's cursor past the page it leaves, as
+                // the last page's press does, so it restarts the hold too. The
+                // press that opens a picker leaves the cursor where it is.
+                // REF: FUN_80039B7C (0x80039C78..0x80039C88)
+                if !panel.menu_active() {
+                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                }
                 if panel.is_done() {
                     tl.pc = panel.pc;
                     let held = HeldBox::after_press(panel, post_page_byte(panel));
-                    self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                     self.dialog.close_box(&held);
                     tl.held_box = Some(held);
                     tl.dialog = None;
@@ -2114,30 +2160,10 @@ impl World {
             tl.done = true;
             self.note_capped_timeline(&tl, true);
         }
-        // A record that ends while an NPC turn it armed is still ramping:
-        // retail's turn belongs to the NPC's own walk kernel and finishes
-        // without the record, so land it on its compass entry here rather
-        // than leave the actor frozen mid-ramp.
         Self::hold_finished_record_for_walk(&mut tl);
         if tl.done {
             self.land_player_walk_past_record(&mut tl);
-            self.hand_npc_glides_to_kernel(&mut tl);
-            for mut face in std::mem::take(&mut tl.npc_faces) {
-                for _ in 0..WALK_PARK_TIMEOUT {
-                    if self.step_npc_face_leg(face.slot, &mut face.ramp) {
-                        break;
-                    }
-                }
-            }
-            for fw in std::mem::take(&mut tl.npc_facings) {
-                if let Some(h) =
-                    legaia_engine_field::man_field_scripts::facing_index_to_engine_heading(
-                        fw.program[1] & 0xF,
-                    )
-                {
-                    self.set_timeline_facing(fw.slot, h);
-                }
-            }
+            self.hand_npc_legs_to_kernel(&mut tl);
         }
         if tl.arms_prologue_handoff {
             // Safety net: if the record terminated without executing its
@@ -2245,7 +2271,7 @@ impl World {
             return;
         };
         let others = std::mem::replace(&mut self.field_vm.helper_contexts, vec![tl]);
-        self.with_slice_behind_the_tick(Self::step_helper_contexts);
+        self.with_slice_behind_the_tick(true, Self::step_helper_contexts);
         self.field_vm.helper_contexts.splice(0..0, others);
     }
 
@@ -2376,7 +2402,7 @@ impl World {
         }
         for tl in contexts.iter_mut().filter(|tl| tl.done) {
             self.land_player_walk_past_record(tl);
-            self.hand_npc_glides_to_kernel(tl);
+            self.hand_npc_legs_to_kernel(tl);
         }
         contexts.retain(|tl| !tl.done);
         self.field_vm.helper_contexts = contexts;

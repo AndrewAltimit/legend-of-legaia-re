@@ -68,7 +68,7 @@ impl LegaiaRuntime {
         f.env_tmds
             .iter()
             .enumerate()
-            .filter(|&(_, &i)| res.tmds.get(i).is_some_and(|t| t.raw == *raw))
+            .filter(|&(_, &i)| res.tmds.get(i).is_some_and(|t| *t.raw == raw[..]))
             .map(|(k, _)| k as u32)
             .collect()
     }

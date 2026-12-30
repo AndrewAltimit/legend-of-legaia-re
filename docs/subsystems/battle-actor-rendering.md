@@ -232,7 +232,7 @@ Every path through `FUN_8004AD80` converges at `0x8004BDD8`: the new entry is in
 | `7` | - | `+0x1DA = 8` |
 | `8` | - | `+0x1DC` bit `0x8` set (the latch that stops root motion, `0x80047D20`) |
 
-`+0x1DA` is what the natural-end path commits next. `FUN_80047430` (`0x80047B30..0x80047B58`) replaces it with `0` when `+0x1DC` bit `0x4` is set, masks `+0x1DC &= 0xF8` (bit `0x8` survives) and calls the commit.
+`+0x1DA` is what the natural-end path commits next. `FUN_80047430` (`0x80047B30..0x80047B58`) replaces it with `0` when `+0x1DC` bit `0x4` is set, masks `+0x1DC &= 0xF8` (bit `0x8` survives) and calls the commit. It tests neither stage bit, so a clip staged under bit `1` on the pass a loop ends starts on that pass and does not wait for the gate frame of the next cycle. A win pose does this when the results open on the last pass of the idle.
 
 ```mermaid
 stateDiagram-v2
@@ -519,6 +519,7 @@ A body close to the camera is drawn as a faint translucent ghost (mode `3`, `B +
 - **Pose used.** The test uses the camera pose of the previous pass, so a body goes translucent a pass late on a camera that is closing on it. `FUN_8004DC68` runs in the controller node `FUN_80046A20`, ahead of the walker task `FUN_8002149C` in the node list, so it reads the pose the walker left on the pass before. `World::tick_battle_camera_ghost` runs ahead of the camera step for this reason. A one-frame shot is the same: its builder `FUN_801D829C` arms it and the walker lands it after the pass, so on the frame of a cut the bodies ghost by the old framing. The captured strike band confirms it ([case notes](battle-actor-rendering/case-notes.md#near-camera-ghost-pass)).
 - **Exceptions to that.** No ghost if the body is the acting actor; the command-flow byte `ctx[+6]` is below `0x1F` or one of `0x32` / `0x6E` / `0xFE`; the action state is below `0x0B`; or it is the actor's target while `ctx[+6]` is `0x64` / `0x65` (or `0xFF` with the actor's category in `1..=3`).
 - **Whole-side scopes** clear a side: target byte `8` keeps the party's bits, `9` keeps the monsters', anything above clears both.
+- **Summon modules** can change the target byte while they run. Theeder, Zenoir and Mushura store `9` on the caster for their sweep or chase, so the monster row stays solid until the module ends.
 - **Nothing ghosts** during a run (category `5`), on a pre-emptive round (`ctx[+0x290] == 1`), in action state `0x0B`, or after the battle ends with `ctx[+0x26B]` raised.
 - **Magic casts** (action states `0x28..=0x2E`, `MagicCastBegin` through `MagicExit`) ghost the caster's whole side, then clear the caster and its target: the allies fade while the spell plays and the one it lands on stays solid.
 
@@ -715,7 +716,9 @@ The browser play page runs the same `Field → Battle` edge through `legaia_web_
 
 ### Hidden seats
 
-**Frozen while hidden.** A monster or summon creature that a module hides stops animating until it is shown. Past the party seats, `FUN_80047430` reads the render node's colour word and jumps to its epilogue when the low 24 bits are zero (`lw v0,0x74(s5)`, `beq v0,zero,0x800480B0` at `0x800474D4..0x800474E0`): no cursor advance, no commit, no clip cue. The tint pass leaves `+0x74` at zero only under the hide, `+0x04 = 0` with `+0x21C = 0xFF`, so a creature seated hidden holds its first frames until shown (Terra's clip 0 stays on cursor `12` through arms 3..5). Port: the tick's early `continue` on `Actor::battle_node_colour_zero`.
+**Frozen while hidden.** A monster or summon creature that a module hides stops animating until it is shown. Past the party seats, `FUN_80047430` reads the render node's colour word and jumps to its epilogue when the low 24 bits are zero (`lw v0,0x74(s5)`, `beq v0,zero,0x800480B0` at `0x800474D4..0x800474E0`): no cursor advance, no commit, no clip cue. The tint pass leaves `+0x74` at zero only under the hide, `+0x04 = 0` with `+0x21C = 0xFF`, so a creature seated hidden holds its first frames until shown (Terra's clip 0 stays on cursor `12` through arms 3..5).
+
+The test is at the head of the tick, so a finished clip's natural end waits behind it, and so do the copies of the seat's place and heading into the node (`0x80048064..0x800480A0`). A module that moves a black seat leaves its body where it was. Port: the tick's early `continue` on `Actor::battle_node_colour_zero`, with the node's copies in `BattleState::node_place_hold` and `node_yaw_hold`.
 
 **Hidden behind the camera.** A monster hidden there keeps animating. Only the draw tick refreshes `+0x74`, and the render dispatcher `FUN_8001ADA4` reaches the draw tick only for a node at view depth `0xA1` or deeper (`slti v0,v0,0xa1` at `0x8001AE9C` / `0x8001AEE8`), so the body keeps the word it last drew with. Water Crystals' arm 2 hides Freed (`+0x04 = 0`, `+0x21C = 0xFF`, `0x801F6F40..0x801F6F44`) under a cut to its victim. A retail recording with a watch on Freed's node holds no `+0x74` store from arm 1 to the show in arm 5, and Freed's idle cursor advances throughout. Port: `World::latch_battle_node_colours` latches the hide's zero at the end of each anim pass only for a body at view depth `0xA1` or deeper.
 
@@ -724,6 +727,8 @@ The browser play page runs the same `Field → Battle` edge through `legaia_web_
 ### Clip morphs and shared kernels
 
 **Clip morphs.** A monster, summon creature or party clip whose entry names [clip-morph lanes](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858) deforms the mesh while it plays (`FUN_800495C8` before the draw, `FUN_80049858` after it). Both hosts take the blended clone from `World::battle_morphed_tmd`: the native window builds its posed mesh from it (`build_posed_actor_overrides`), the page poses `play_battle_actor_morph`'s object-local positions instead of the rest upload. A party member's lanes come out of the equipped sections ([player battle files](../formats/battle-data-pack.md#clip-morphs-equipment-sections--entry-0x04--0x08)): a weapon that bends through its own swing.
+
+A body that shatters takes its triangles off the same blended mesh, since the blend comes ahead of both renderers (`0x80048A7C`; the shatter's call is at `0x80048FC0`).
 
 Shared with the native window from one kernel: the phase-scripted camera (`battle_cam_script`), the ground grid's per-draw depth cue, the battle-intro screen-prim emitter (`tick_battle_intro`), the mid-battle summon-creature spawn (`spawn_summon_creature_web`), the tint / ghost / blend plan (`play_battle_body_blend`), the weapon trail, the move-FX streak and clip ribbon, the after-image ghosts, and the floating damage numerals and `N HIT` / `TOTAL` counter (`engine-ui::battle_numerals`, sampling retail's 24x24 cells off the resident battle effect atlas; the page falls back to font-atlas text only on frames before the battle VRAM exists).
 

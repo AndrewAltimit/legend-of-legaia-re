@@ -136,6 +136,7 @@ impl SceneHost {
     }
 
     pub fn enter_field_scene(&mut self, name: &str, record_index: usize) -> Result<()> {
+        let entry_vram = self.entry_vram.take();
         self.load_scene(name)?;
         let ring_before = self.world.queued_sfx_ring_ops();
         // Sparring-tutorial prompt corpus (PROT 0967). Unconditional and
@@ -181,6 +182,11 @@ impl SceneHost {
         self.world.dialog.inline = None;
         self.world.dialog.current = None;
         self.world.cutscene.card = None;
+        // The naming prompt belongs to the script that opened it. Retail
+        // cannot leave the scene under it; a host's scene list, a loaded save
+        // and a New Game over a running one can, and a prompt carried across
+        // holds the pad of every scene after it.
+        self.world.close_name_entry();
         self.world.field_vm.channels.clear();
         self.world.field_vm.object_slot_ramps.clear();
         self.world.field_vm.actor_tints.clear();
@@ -276,7 +282,8 @@ impl SceneHost {
         // byte `0x1F800393` is not the field init's to write (it stores only
         // the floor), and the load's mode-2 frames run no pacer, so a field
         // entered from a priced field opens on the departing scene's step
-        // (`opstati` opens at `opdeene`'s `3`, `opurud` at `opstati`'s `2`)
+        // (`opstati` opens at `opdeene`'s `3`, `opurud` at `opstati`'s `2`,
+        // the overworld behind the opening and behind `garmel` at `2`)
         // and the cleared ring resolves the next one off its first frame.
         // REF: FUN_801D6704, FUN_80016B6C
         let carried = self
@@ -287,11 +294,14 @@ impl SceneHost {
         // A capture's frame-time ring is that scene's load history.
         self.world.clock.clear_frame_cost();
         self.world.clock.carried_frame_step = None;
-        self.world.clock.frame_step = if legaia_engine_scene::scene::is_world_map_scene(name) {
+        // The step word crosses the load, onto the overworld as well: a film of
+        // `vozz` to `map01` opens on `2`, one of `map03` to `station3` on `3`.
+        let unknown = if legaia_engine_scene::scene::is_world_map_scene(name) {
             WORLD_MAP_MEASURED_FRAME_STEP
         } else {
-            carried.unwrap_or(2).clamp(2, 4)
+            2
         };
+        self.world.clock.frame_step = carried.unwrap_or(unknown).clamp(2, 4);
         let (record_bytes, stager_entry_bytes): (Vec<u8>, Vec<u8>) = {
             let scene = self
                 .scene
@@ -1299,10 +1309,20 @@ impl SceneHost {
                 // upload still holds the scene before's words, its cyclers'
                 // recolours included (`WorldToggles::field_vram_carry`).
                 // `opstati` and `opurud` capture `opdeene`'s CLUT rows there.
-                if self.world.toggles.field_vram_carry
-                    && let Some(prev) = self.resources.as_ref()
-                {
-                    res.vram.carry_unwritten(&prev.vram, &res.scene_tim_rects);
+                // A game's first scene enters over the title's, and so does
+                // the first scene of a host that ran no title.
+                if self.world.toggles.field_vram_carry {
+                    let title = match (&entry_vram, &self.resources) {
+                        (None, None) => legaia_engine_scene::scene::title_vram(&self.index),
+                        _ => None,
+                    };
+                    let prev = entry_vram
+                        .as_ref()
+                        .or(self.resources.as_ref().map(|prev| &prev.vram))
+                        .or(title.as_ref());
+                    if let Some(prev) = prev {
+                        res.vram.carry_unwritten(prev, &res.scene_tim_rects);
+                    }
                 }
                 // What a battle's return reloads: the scene's own TIMs as the
                 // load placed them (`World::reload_field_tims`). The overworld's
@@ -1665,16 +1685,16 @@ pub fn field_cost_table(
             t.tmd.objects.iter().fold([0u32; 4], |mut acc, o| {
                 acc[0] += o.header.n_primitive;
                 acc[1] += o.vertices.len() as u32;
-                for g in legaia_tmd::legaia_prims::iter_groups_lenient(
+                for g in legaia_tmd::legaia_prims::group_headers_lenient_iter(
                     &t.raw,
                     o.primitives_byte_offset,
                     o.primitives_byte_size,
                 ) {
-                    let n = u32::from(g.header.count);
-                    if g.header.n_vertices() == 4 {
+                    let n = u32::from(g.count);
+                    if g.n_vertices() == 4 {
                         acc[2] += n;
                     }
-                    if (0x10..=0x17).contains(&g.header.flags) {
+                    if (0x10..=0x17).contains(&g.flags) {
                         acc[3] += n;
                     }
                 }
@@ -1759,13 +1779,14 @@ pub fn field_cost_table(
     };
     let (ground_tiers, ground_sorted) = FieldCostTable::ground_tiers_from_map(&map);
     // One leaf-walk geometry per distinct decoration or placed mesh.
+    legaia_engine_core::world::field_deco_outcomes::DecoGeom::begin_build();
     let mut geom_of = std::collections::HashMap::new();
     let mut decoration_geoms = Vec::new();
     for d in terrain.iter().chain(&placed) {
         if let Some(t) = res.tmds.get(d.res_tmd) {
             geom_of.entry(d.res_tmd).or_insert_with(|| {
                 decoration_geoms.push(
-                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::shared(
                         &t.tmd, &t.raw,
                     ),
                 );
@@ -1786,7 +1807,7 @@ pub fn field_cost_table(
             (&g.tmd, &g.raw[..], live(i))
         } else {
             let t = res.tmds.get(i)?;
-            (&t.tmd, &t.raw[..], usize::MAX)
+            (&*t.tmd, &t.raw[..], usize::MAX)
         };
         Some(*posed_of.entry((head, i)).or_insert_with(|| {
             posed_geoms.push(

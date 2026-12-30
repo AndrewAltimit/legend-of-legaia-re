@@ -614,7 +614,8 @@ impl BakaFight {
                 self.score_rows[2],
                 self.cfg[1].gold_reward as i32,
             ])
-            .with_total(self.cabinet.high_score()),
+            .with_total(self.cabinet.high_score())
+            .with_seats(self.cabinet.seats.tally),
         );
     }
 

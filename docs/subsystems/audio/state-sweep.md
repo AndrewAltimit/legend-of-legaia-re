@@ -247,10 +247,16 @@ him.
 
 ### Where the entry script ran
 
-The entry scripts of `koin1` and `doman` choose their track by a box test on the player's position.
-A state saved in a room behind an inner door lies outside the boxes, so the script would choose
-again from the wrong place. The player stands on the state's entry operand
-(`_DAT_80073EF4` / `_DAT_80073EF8`) for the entry's first slice and takes the state's own seat behind it.
+An entry script can test the player's position. `koin1` and `doman` choose their track by a box test,
+`balden2` retires the chests of the half of the map the player did not enter by, and `retona` installs
+the camera of the region he entered in. A state saved in a room behind an inner door lies outside
+those boxes. For the entry's first eight passes the comparison therefore puts the player on the
+state's entry operand (`_DAT_80073EF4` / `_DAT_80073EF8`), and then on the state's own position. The
+still comparison, the audio sweep and the [NPC casts](../../tooling/npc-casts.md) all do this.
+
+A door the player used later can have undone what the entry did. After the eight passes, a system flag
+that they raised and the state has clear is cleared again, and a visible-tile window that is not the
+state's goes back to the field default.
 
 ### Credits
 

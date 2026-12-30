@@ -95,7 +95,7 @@ fn rikuroa_op21_rows_reach_the_part_shatter() {
             res,
         )
         .into_iter()
-        .map(|i| (res.tmds[i].tmd.clone(), res.tmds[i].raw.clone()))
+        .map(|i| ((*res.tmds[i].tmd).clone(), res.tmds[i].raw.to_vec()))
         .collect();
     let mesh_of = |d: &legaia_engine_effects::summon::SummonPartDraw| {
         let (tmd, raw) = pack.get(d.model_index).expect("the part's pack slot");

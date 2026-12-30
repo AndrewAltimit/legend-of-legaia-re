@@ -283,6 +283,22 @@ impl BgmSwapPoller {
         )
     }
 
+    /// The next poller pass is stage `2`'s, which kicks the payload read.
+    pub fn kicks_next(&self) -> bool {
+        matches!(self.state, BgmSwapState::Loading { kick: 1, .. })
+    }
+
+    /// The next poller pass is stage `4`'s last, which closes the parked
+    /// source and leaves for the install.
+    pub fn settles_next(&self) -> bool {
+        self.state == BgmSwapState::Installing { passes: 3 }
+    }
+
+    /// The next poller pass is stage `5`'s, the install `FUN_8001E54C`.
+    pub fn installs_next(&self) -> bool {
+        self.state == BgmSwapState::Installing { passes: 2 }
+    }
+
     /// Stages `4..=6` after bit 3: the walk counts down to the re-attach.
     pub fn installing(&self) -> bool {
         matches!(self.state, BgmSwapState::Installing { .. })
@@ -431,6 +447,16 @@ impl SideBandLoad {
     /// A load is between its request and its acknowledge.
     pub fn in_flight(&self) -> bool {
         self.stage.is_some()
+    }
+
+    /// The next poller pass is stage `2`'s, which kicks the payload read.
+    pub fn kicks_next(&self) -> bool {
+        self.stage == Some(SideBandStage::Opening { passes: 1 })
+    }
+
+    /// The next poller pass is stage `4`'s, which installs the bank.
+    pub fn installs_next(&self) -> bool {
+        self.stage == Some(SideBandStage::Closing { passes: 2 })
     }
 
     /// Advance `vsyncs`; `game_frame` says the tick carries a game frame's

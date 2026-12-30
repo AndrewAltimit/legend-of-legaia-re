@@ -362,3 +362,35 @@ fn every_state_of_the_gate_maze_leads_on_and_out() {
         );
     }
 }
+
+/// The way out stands in two objects, records 17 and 19, and once `0x41C` is
+/// up record 19's bind prologue raises bit 31 on both (`B1 13 1F`,
+/// `B1 11 1F`), so both link ten buckets nearer. A PCSX-Redux state of the
+/// room after the last fight holds both at `+0x10 = 0x88018881`.
+#[test]
+fn both_halves_of_the_rim_draw_in_the_near_buckets() {
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted disc not found (set LEGAIA_EXTRACTED_DIR)");
+        return;
+    };
+    let near = |open: bool| {
+        let cfg = BootConfig {
+            scene: "korb3".into(),
+            enable_audio: false,
+        };
+        let mut s = NativeSession::open(&extracted, &cfg).expect("open session");
+        if open {
+            s.host.world.system_flag_set(0x41C);
+        }
+        s.enter_field_live("korb3", &FieldLiveOpts::default())
+            .expect("enter korb3");
+        let near = s.host.world.near_bucket_object_records();
+        [17, 19].map(|record| near.contains(&record))
+    };
+    assert_eq!(near(false), [false, false]);
+    assert_eq!(near(true), [true, true]);
+}

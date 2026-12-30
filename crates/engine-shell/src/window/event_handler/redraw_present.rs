@@ -384,9 +384,11 @@ static AUDIO_WAV_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 
 /// An end film's anchors (`LEGAIA_DIAG_CAST_SEQ_END`), the ticks the
 /// recorder first saw the end signal, the results frame, the battle's exit
-/// and the field (`u64::MAX` until then): what a scripted press
+/// and the field, then the tick the sound recorder met the capture's gate
+/// (`u64::MAX` until then): what a scripted press
 /// (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`, [`end_film_pad`]) counts from.
-static END_FILM_ANCHORS: [std::sync::atomic::AtomicU64; 4] = [
+static END_FILM_ANCHORS: [std::sync::atomic::AtomicU64; 5] = [
+    std::sync::atomic::AtomicU64::new(u64::MAX),
     std::sync::atomic::AtomicU64::new(u64::MAX),
     std::sync::atomic::AtomicU64::new(u64::MAX),
     std::sync::atomic::AtomicU64::new(u64::MAX),
@@ -453,7 +455,7 @@ pub(super) fn end_film_xp_seat() -> Option<Vec<usize>> {
 }
 
 /// Mark an end film's anchor (`0` signal, `1` results frame, `2` exit, `3`
-/// field) on its first tick; `true` on that tick.
+/// field, `4` the sound recorder's gate) on its first tick; `true` on that tick.
 fn end_film_mark(anchor: usize, tick: u64) -> bool {
     END_FILM_ANCHORS[anchor]
         .compare_exchange(
@@ -468,9 +470,11 @@ fn end_film_mark(anchor: usize, tick: u64) -> bool {
 /// `LEGAIA_DIAG_CAST_SEQ_END_PRESSES=<anchor>+<ticks>:<BUTTON>[:<hold>],..`:
 /// the pad mask an end film's scripted presses hold on `tick`, each counted
 /// from its anchor (`s` the end signal, `r` the results frame, `x` the
-/// battle's exit, `f` the field), the engine half of the probe's
-/// `LEGAIA_END_PRESSES`. A harness seat.
-pub(super) fn end_film_pad(tick: u64) -> u16 {
+/// battle's exit, `f` the field, `g` the sound recorder's gate, held only
+/// while the fight runs: the field behind a seeded one stands on no
+/// recording), the engine
+/// half of the probe's `LEGAIA_END_PRESSES`. A harness seat.
+pub(super) fn end_film_pad(tick: u64, in_battle: bool) -> u16 {
     // `LEGAIA_DIAG_CAST_SEQ_BEGIN=run`: Right (Run at the round prompt) and
     // Left (its confirm) by turns, a tap every 40 ticks until the film starts
     // on a granted flee, the engine half of the probe's `LEGAIA_RUN_AWAY`.
@@ -497,7 +501,9 @@ pub(super) fn end_film_pad(tick: u64) -> u16 {
                 let parsed = (|| {
                     let (at, rest) = word.split_once(':')?;
                     let (anchor, off) = at.split_once('+')?;
-                    let anchor = ["s", "r", "x", "f"].iter().position(|a| *a == anchor)?;
+                    let anchor = ["s", "r", "x", "f", "g"]
+                        .iter()
+                        .position(|a| *a == anchor)?;
                     let (btn, hold) = rest.split_once(':').unwrap_or((rest, "4"));
                     let btn = legaia_engine_system::input::PadButton::from_name(btn)?;
                     Some((anchor, off.parse().ok()?, btn.mask(), hold.parse().ok()?))
@@ -513,7 +519,10 @@ pub(super) fn end_film_pad(tick: u64) -> u16 {
         .iter()
         .filter(|&&(anchor, off, _, hold)| {
             let t0 = END_FILM_ANCHORS[anchor].load(std::sync::atomic::Ordering::Relaxed);
-            t0 != u64::MAX && tick >= t0 + off && tick < t0 + off + hold
+            t0 != u64::MAX
+                && (anchor != 4 || in_battle)
+                && tick >= t0 + off
+                && tick < t0 + off + hold
         })
         .fold(0, |m, p| m | p.2)
 }
@@ -1279,6 +1288,15 @@ impl PlayWindowApp {
             .is_some_and(|t| tick >= t);
         if rec.gate.is_none() && at_arm && (self.capture_gate_met() || from_tick || in_seek_wait) {
             rec.gate = Some(tick);
+            end_film_mark(4, tick);
+            // A state recorded from a tick has no gate for the frame's own
+            // seats to read (`ScreenshotCapture::recorded_seek_over`).
+            if self.session.host.world.toggles.battle_cd_timing
+                != legaia_engine_core::world::CdTiming::PcsxRedux
+                && let Some(sc) = &self.screenshot
+            {
+                sc.recorded_seek_over.set(true);
+            }
             // A frame held inside a blocking seek has outrun its step, and the
             // replay's own hold is what places it.
             if rec.phase >= u64::from(self.session.host.world.battle.frame_clock.step) {
@@ -2305,7 +2323,7 @@ impl PlayWindowApp {
                     w.battle_ctx.action_state,
                     u8::from(bh::battle_panels_visible(w)),
                     bh::battle_readout_bar_slot(w).map_or(-1, i64::from),
-                    bh::battle_multi_readout_rows(w).map_or(-1, |r| r.len() as i64),
+                    bh::battle_multi_readout_rows(w, false).map_or(-1, |r| r.len() as i64),
                     len(bh::battle_move_name(w)),
                     len(bh::battle_active_actor(w).map(|a| a.1)),
                     len(bh::battle_target_plaque(w).map(|a| a.0)),
@@ -3233,6 +3251,9 @@ impl PlayWindowApp {
             .ok()
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
+        if let Some(owned) = legaia_parity::retail_compare::score_voices_of_state(path) {
+            self.session.score_shadow.seat_owned_voices(owned);
+        }
         let world = &mut self.session.host.world;
         // The state's first calc is the vblank behind the recording's first
         // row: the gate pass stands in the state's own frame and the pass

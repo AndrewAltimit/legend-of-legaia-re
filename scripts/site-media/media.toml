@@ -305,6 +305,13 @@ kind = "launcher"
 settings = "none"
 
 [[guide]]
+name = "launcher-no-disc"
+file = "launcher-no-disc.png"
+caption = "the launcher's first start with no disc image found: how to get one, in three steps"
+kind = "launcher"
+settings = "no-disc"
+
+[[guide]]
 name = "launcher-update"
 file = "launcher-update.png"
 caption = "the launcher with the disc ready and an Update button for the newest release"

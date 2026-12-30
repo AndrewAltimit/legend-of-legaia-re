@@ -59,6 +59,9 @@ pub struct BattleSpellMenuModel {
     pub description: Vec<String>,
     /// The highlighted spell's level and effective MP cost.
     pub level_mp: Option<(u8, u16)>,
+    /// The two tabs' labels off the disc (placement records `0x64` and
+    /// `0x1F`), `None` without its tables.
+    pub tab_labels: Option<[String; 2]>,
 }
 
 /// Sub-phase of the battle Magic submenu.

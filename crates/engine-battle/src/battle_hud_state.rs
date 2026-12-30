@@ -430,6 +430,14 @@ impl BattleHud {
         }
     }
 
+    /// Seat whether the character record's copy of the slot's HP is above
+    /// zero (`World::record_alive`), the status element's `Faint` test.
+    pub fn sync_record_alive(&mut self, slot: u8, alive: bool) {
+        if let Some(s) = self.slots.get_mut(slot as usize) {
+            s.record_alive = Some(alive);
+        }
+    }
+
     /// Mark a slot as inactive (empty actor pool entry). Clears name and
     /// gauges so the renderer skips the row.
     pub fn clear_slot(&mut self, slot: u8) {
@@ -522,9 +530,11 @@ impl BattleHud {
             if let Some(row) = m.rows.iter_mut().find(|(s, _)| *s == popup.slot) {
                 row.1 += u32::from(popup.amount);
                 if !self.combo_held {
-                    m.open = true;
-                    m.closing = false;
-                    m.age = 0;
+                    // The flag the finisher raises for a row hit
+                    // (`0x801DE428`) is answered a pass on, as a single
+                    // target's is: `0x801E80B4..0x801E818C` spawns the
+                    // value and plate records at their seat A.
+                    self.pending_cast_open = Some(None);
                 }
             }
         } else if !popup.is_heal
@@ -589,7 +599,14 @@ impl BattleHud {
         let landed = *stamp.get_or_insert(frame);
         if frame > landed {
             self.pending_cast_open = None;
-            if let Some(c) = self.combo.as_mut().filter(|_| !self.combo_held) {
+            if self.combo_held {
+                return;
+            }
+            if let Some(m) = self.multi_readout.as_mut() {
+                m.open = m.rows.iter().any(|&(_, v)| v > 0);
+                m.closing = false;
+                m.age = 0;
+            } else if let Some(c) = self.combo.as_mut() {
                 c.hidden = false;
                 c.age = 0;
             }
@@ -758,6 +775,23 @@ impl BattleHud {
             }
             None => self.multi_readout = None,
         }
+    }
+
+    /// Whether the value row is on its way out behind its action: its closing
+    /// glide runs, or the pass that ended the band is the one that starts it
+    /// ([`Self::close_combo_on_fade_down`]).
+    pub fn multi_readout_leaving(&self, action_state: u8, torn_down: bool) -> bool {
+        self.multi_readout.as_ref().is_some_and(|m| {
+            m.open
+                && if m.closing {
+                    m.age < COMBO_SLIDE_FRAMES
+                } else {
+                    torn_down
+                        && action_state
+                            == legaia_engine_battle_vm::battle_action::ActionState::EndOfAction
+                                .as_byte()
+                }
+        })
     }
 
     /// Close the cluster in the action SM's `0x51` fade-down, as retail

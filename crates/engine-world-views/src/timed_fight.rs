@@ -42,6 +42,7 @@ pub fn timed_fight_strip(world: &legaia_engine_core::world::World) -> Option<Tim
         .to_string();
     Some(TimedFightStrip {
         label,
+        pens: world.battle.ui_strings.timed_strip_pens(),
         turns_left: timed_fight_turns_left(u32::from(world.battle_mode())),
         hp_left: hp_left_percent(a.battle.hp, a.battle.max_hp),
     })

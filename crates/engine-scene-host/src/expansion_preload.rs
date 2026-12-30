@@ -50,6 +50,11 @@ pub const PREPARED_MAP_CAPACITY: usize = 5;
 /// or two.
 pub const PREPARED_MAP_BUDGET: usize = 96 * 1024 * 1024;
 
+/// The budget while neighbours are not prepared ([`MapPreloader::enabled`]
+/// off, as under the expansion workbench's editor camera): the author picks
+/// any map, and two large ones come to more than [`PREPARED_MAP_BUDGET`].
+pub const PICKED_MAP_BUDGET: usize = 2 * PREPARED_MAP_BUDGET;
+
 /// Everything a pack map's entry builds before it touches the running world.
 pub struct PreparedMap {
     /// The map's id (`maps/<id>.toml`).
@@ -101,7 +106,7 @@ impl PreparedMap {
     pub fn approx_bytes(&self) -> usize {
         let o = &self.overrides;
         let mut n = o.field_map.len()
-            + o.added_tmds.iter().map(Vec::len).sum::<usize>()
+            + o.added_tmds.iter().map(|m| m.len()).sum::<usize>()
             + o.vram_patches
                 .iter()
                 .map(|p| p.words.len() * 2)
@@ -128,11 +133,49 @@ impl PreparedMap {
 /// The derivation, ahead of `map`'s entry, of what the hosts build from its
 /// static draws ([`legaia_engine_scene::expansion_map::warm`]). `None` for a
 /// map whose resource build failed.
-fn warm_job(index: &ProtIndex, map: &PreparedMap) -> Option<WarmJob> {
+fn warm_job(index: &ProtIndex, map: &PreparedMap) -> Option<MapWarmJob> {
     let mut scene = Scene::load(index, &map.base_name).ok()?;
     scene.overrides = Some(map.overrides.clone());
     let res = (**map.build.as_ref()?).clone();
-    Some(WarmJob::new(index, scene, res))
+    let job = WarmJob::new(index, &scene, res);
+    Some(MapWarmJob {
+        geoms: job.meshes(),
+        job,
+    })
+}
+
+/// Bytes of mesh a step of [`MapWarmJob::step`] walks for the cost table.
+const STEP_GEOM_BYTES: usize = 64 * 1024;
+
+/// [`WarmJob`] and what the entry's frame-cost table derives from the same
+/// meshes ([`legaia_engine_core::world::field_deco_outcomes::DecoGeom`]).
+struct MapWarmJob {
+    /// The meshes still to walk for the cost table.
+    geoms: Vec<usize>,
+    job: WarmJob,
+}
+
+impl MapWarmJob {
+    /// Derive a few milliseconds' worth. `true` while more is left.
+    fn step(&mut self) -> bool {
+        if self.geoms.is_empty() {
+            return self.job.step();
+        }
+        legaia_engine_scene::mesh_memo::warming(|| {
+            let mut bytes = 0;
+            while bytes < STEP_GEOM_BYTES
+                && let Some(i) = self.geoms.pop()
+            {
+                if let Some(t) = self.job.resources().tmds.get(i) {
+                    bytes += t.raw.len();
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::shared(
+                        &t.tmd, &t.raw,
+                    );
+                }
+            }
+        });
+        true
+    }
 }
 
 /// The maps `def`'s exits lead to, in exit order, each once.
@@ -469,18 +512,98 @@ pub struct MapPreloader {
     /// In order of request.
     pending: Vec<(String, Pending)>,
     /// Without worker threads, the maps just prepared whose static products
-    /// are still to derive ([`warm_job`]), a product a step; a worker derives
+    /// are still to derive ([`warm_job`]), a few meshes a step; a worker derives
     /// them itself once it has handed its map over.
-    warming: VecDeque<Warming>,
+    warming: VecDeque<(String, Warming)>,
+    /// When each map's products were last derived or asked for, in scene
+    /// builds ([`legaia_engine_scene::coplanar_draws::builds`]).
+    warmed: std::collections::HashMap<String, u64>,
 }
 
-/// A prepared map's [`WarmJob`], made on its first step.
+/// A prepared map's [`MapWarmJob`], made on its first step.
 enum Warming {
     Queued(Arc<PreparedMap>),
-    Running(Box<WarmJob>),
+    Running(Box<MapWarmJob>),
+}
+
+impl Warming {
+    /// Take one step. `None` once nothing is left.
+    fn step(self, index: &ProtIndex) -> Option<Self> {
+        match self {
+            Self::Queued(map) => warm_job(index, &map).map(|job| Self::Running(Box::new(job))),
+            Self::Running(mut job) => job.step().then_some(Self::Running(job)),
+        }
+    }
+}
+
+/// A new version of the running pack, its map prepared a slice at a time
+/// while the version before it stays on screen
+/// ([`crate::scene_host::SceneHost::stage_expansion_reload`]). Nothing the
+/// running map reads changes until the version is activated
+/// ([`MapPreloader::adopt`]).
+pub struct StagedReload {
+    pack: Arc<ExpansionPack>,
+    job: Option<PrepareJob>,
+    ready: Option<Arc<PreparedMap>>,
+    warming: Option<Warming>,
+}
+
+impl StagedReload {
+    /// The pack staged.
+    pub fn pack(&self) -> &Arc<ExpansionPack> {
+        &self.pack
+    }
+
+    /// Run the next step. `true` while more is left. A map that cannot be
+    /// prepared is left to its entry, which says why.
+    pub fn step(&mut self, index: &ProtIndex) -> bool {
+        if let Some(job) = self.job.as_mut() {
+            match job.step(index, &self.pack) {
+                Ok(None) => return true,
+                Ok(Some(done)) => {
+                    let done = Arc::new(done);
+                    self.warming = Some(Warming::Queued(done.clone()));
+                    self.ready = Some(done);
+                }
+                Err(e) => log::warn!("expansion: preparing map '{}' failed: {e:#}", job.map_id()),
+            }
+            self.job = None;
+        } else {
+            self.warming = self.warming.take().and_then(|w| w.step(index));
+        }
+        self.warming.is_some()
+    }
 }
 
 impl MapPreloader {
+    /// Stage `pack` for a reload that enters `map_id` again; a map the cache
+    /// already holds as `pack` defines it needs no preparation.
+    pub fn stage(&self, pack: Arc<ExpansionPack>, map_id: Option<&str>) -> StagedReload {
+        let kept = |id: &str| {
+            self.ready.iter().any(|p| p.map_id == id)
+                && self.pack.as_ref().is_some_and(|old| {
+                    old.maps.get(id) == pack.maps.get(id) && old.assets == pack.assets
+                })
+        };
+        let job = map_id
+            .filter(|id| pack.maps.contains_key(*id) && !kept(id))
+            .map(PrepareJob::new);
+        StagedReload {
+            pack,
+            job,
+            ready: None,
+            warming: None,
+        }
+    }
+
+    /// Make a staged version the cache's own, its prepared map with it.
+    pub fn adopt(&mut self, staged: StagedReload) {
+        self.sync_pack(&staged.pack);
+        if let Some(map) = staged.ready {
+            self.insert(map);
+        }
+    }
+
     /// Forget everything prepared or preparing (a worker still running
     /// finishes into a dropped channel).
     pub fn clear(&mut self) {
@@ -512,6 +635,15 @@ impl MapPreloader {
         }
     }
 
+    /// Stop every background preparation: what is queued, and what is still
+    /// to derive from the maps just prepared. The maps already prepared stay,
+    /// and so does a preparation running on a worker thread.
+    pub fn cancel_background(&mut self) {
+        self.pending
+            .retain(|(_, p)| !matches!(p, Pending::Stepped(_)));
+        self.warming.clear();
+    }
+
     /// The ids of the maps prepared and ready, least recently used first.
     pub fn ready_maps(&self) -> Vec<&str> {
         self.ready.iter().map(|p| p.map_id.as_str()).collect()
@@ -530,8 +662,13 @@ impl MapPreloader {
     fn insert(&mut self, p: Arc<PreparedMap>) {
         self.ready.retain(|r| r.map_id != p.map_id);
         self.ready.push_back(p);
+        let budget = if self.enabled {
+            PREPARED_MAP_BUDGET
+        } else {
+            PICKED_MAP_BUDGET
+        };
         while self.ready.len() > PREPARED_MAP_CAPACITY
-            || (self.ready.len() > 1 && self.approx_bytes() > PREPARED_MAP_BUDGET)
+            || (self.ready.len() > 1 && self.approx_bytes() > budget)
         {
             self.ready.pop_front();
         }
@@ -650,24 +787,7 @@ impl MapPreloader {
         else {
             return self.step_warming(index);
         };
-        let job = match &mut self.pending[i].1 {
-            Pending::Stepped(job) => job,
-            #[cfg(not(target_arch = "wasm32"))]
-            Pending::Worker(_) => return false,
-        };
-        match job.step(index, pack) {
-            Ok(None) => {}
-            Ok(Some(done)) => {
-                self.pending.remove(i);
-                let done = Arc::new(done);
-                self.warming.push_back(Warming::Queued(done.clone()));
-                self.insert(done);
-            }
-            Err(e) => {
-                let (id, _) = self.pending.remove(i);
-                log::warn!("expansion: preparing map '{id}' failed: {e:#}");
-            }
-        }
+        self.step_pending(i, index, pack);
         !self.warming.is_empty()
             || self
                 .pending
@@ -675,18 +795,84 @@ impl MapPreloader {
                 .any(|(_, p)| matches!(p, Pending::Stepped(_)))
     }
 
-    /// Derive one product of the oldest map still to warm. `true` while more
-    /// are left.
-    fn step_warming(&mut self, index: &ProtIndex) -> bool {
-        let more = match self.warming.pop_front() {
-            None => return false,
-            Some(Warming::Queued(map)) => warm_job(index, &map).map(Box::new),
-            Some(Warming::Running(mut job)) => job.step(index).then_some(job),
+    /// Run the next phase of the stepped preparation at `pending[i]`.
+    fn step_pending(&mut self, i: usize, index: &ProtIndex, pack: &ExpansionPack) {
+        let Pending::Stepped(job) = &mut self.pending[i].1 else {
+            return;
         };
-        if let Some(job) = more {
-            self.warming.push_front(Warming::Running(job));
+        match job.step(index, pack) {
+            Ok(None) => {}
+            Ok(Some(done)) => {
+                let (id, _) = self.pending.remove(i);
+                let done = Arc::new(done);
+                self.warming.push_back((id, Warming::Queued(done.clone())));
+                self.insert(done);
+            }
+            Err(e) => {
+                let (id, _) = self.pending.remove(i);
+                log::warn!("expansion: preparing map '{id}' failed: {e:#}");
+            }
         }
+    }
+
+    /// Derive the next few products of the oldest map still to warm. `true`
+    /// while more are left.
+    fn step_warming(&mut self, index: &ProtIndex) -> bool {
+        self.step_warming_at(0, index);
         !self.warming.is_empty()
+    }
+
+    fn step_warming_at(&mut self, i: usize, index: &ProtIndex) {
+        let Some((id, w)) = self.warming.remove(i) else {
+            return;
+        };
+        if let Some(w) = w.step(index) {
+            self.warming.insert(i, (id, w));
+        }
+    }
+
+    /// Run a slice of `map_id`'s own preparation, ahead of an entry that is
+    /// about to be made ([`Self::obtain`]): its next phase, then the products
+    /// the host derives from it. `true` while more is left; a map on a worker
+    /// leaves nothing, and one already prepared only the products the memos
+    /// have dropped since. A map that cannot be
+    /// prepared is left to the entry, which says why.
+    pub fn step_map(
+        &mut self,
+        index: &Arc<ProtIndex>,
+        pack: &Arc<ExpansionPack>,
+        map_id: &str,
+    ) -> bool {
+        self.sync_pack(pack);
+        self.drain();
+        if let Some(i) = self.warming.iter().position(|(id, _)| id == map_id) {
+            self.step_warming_at(i, index);
+            let now = legaia_engine_scene::coplanar_draws::builds();
+            self.warmed.insert(map_id.to_string(), now);
+            return self.warming.iter().any(|(id, _)| id == map_id);
+        }
+        if let Some(map) = self.ready.iter().find(|p| p.map_id == map_id).cloned() {
+            let now = legaia_engine_scene::coplanar_draws::builds();
+            let last = self.warmed.insert(map_id.to_string(), now);
+            // A map another path prepared keeps its products as that left them.
+            if last.is_none_or(|b| now - b + 1 < legaia_engine_scene::mesh_memo::KEEP_BUILDS) {
+                return false;
+            }
+            (self.warming).push_back((map_id.to_string(), Warming::Queued(map)));
+            return true;
+        }
+        if !pack.maps.contains_key(map_id) {
+            return false;
+        }
+        let i = (self.pending.iter().position(|(id, _)| id == map_id)).unwrap_or_else(|| {
+            let job = Pending::Stepped(PrepareJob::new(map_id));
+            self.pending.push((map_id.to_string(), job));
+            self.pending.len() - 1
+        });
+        self.step_pending(i, index, pack);
+        let stepped =
+            |(id, p): &(String, Pending)| id == map_id && matches!(p, Pending::Stepped(_));
+        self.warming.iter().any(|(id, _)| id == map_id) || self.pending.iter().any(stepped)
     }
 }
 
@@ -707,7 +893,7 @@ fn spawn_worker(
             let warm = r.as_ref().ok().and_then(|map| warm_job(&index, map));
             let gone = tx.send(r.map_err(|e| format!("{e:#}"))).is_err();
             if let Some(mut job) = warm.filter(|_| !gone) {
-                while job.step(&index) {}
+                while job.step() {}
             }
         })
         .ok()?;

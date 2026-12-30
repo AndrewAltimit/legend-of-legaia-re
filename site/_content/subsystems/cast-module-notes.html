@@ -142,6 +142,8 @@
   </ul>
   <p>A phase fitted to the Mednafen vsync gaps but run on the step-4 clock (<code>0x40 + 0x100 * k</code>) would sound <code>s82</code>'s arm-12 and arm-13 cues 28 ticks early. Arm 13 removes one trail entry per pass, so on retail's step 3 the trail empties in 45 vsyncs where the engine's step 4 takes 60.</p>
 
+  <h3 id="theeder-closing-arm">Closing arm</h3>
+  <p>Arm 11 saves the victim in the module word <code>0x801F9200</code> (<code>0x801F7980</code>) and sets the caster's target byte <code>+0x1DD</code> to the row code <code>9</code>. Arm <code>0xFF</code> first calls the camera's case 8 on the caster (<code>0x801F80E4</code>), while the byte still names the row, and then puts the victim back (<code>0x801F811C..0x801F8124</code>). The way-out shot therefore frames the caster alone, and the action states after the module see one victim again.</p>
   <h3 id="beam-packets">Beam packets</h3>
   <span id="arms-8-to-13-the-beam-is-drawn-as-packets"></span>
   <p>The beam is not made of effect records. The arms build its drawing packets directly:</p>

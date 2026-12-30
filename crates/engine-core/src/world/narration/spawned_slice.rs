@@ -56,6 +56,7 @@ impl World {
         self.cutscene.in_timeline = modal;
         self.field_vm.in_spawned_record_slice = true;
         self.field_vm.emitter_behind_stepping = tl.ahead_of_emitter;
+        self.field_vm.first_slice_stepping = first_slice;
         self.field_vm.widget_behind_stepping =
             self.field_vm.widget_behind(tl.installed_tick, self.frame);
         let mut channels = std::mem::take(&mut self.field_vm.channels);
@@ -432,7 +433,14 @@ impl World {
         // through on the next visit.
         // REF: FUN_800204F8 (0x800206E4..0x8002072C)
         if let Some(width) = tl.player_clip_wait.take() {
-            if tl.player_clip_ticks > 0 && !self.player_clip_end_latched() {
+            // The latch is what the spin reads. The countdown stands in only
+            // for a clip that cannot raise it (none bound, held, reversed);
+            // one left over from an earlier poke must not end a wait on the
+            // clip playing now. `doman` `P2[27]` runs `AC F8 08` / `AD F8 08`
+            // over the idle loop, and retail waits out that whole pass.
+            if !self.player_clip_end_latched()
+                && (tl.player_clip_ticks > 0 || self.player_clip_vsyncs_to_end().is_some())
+            {
                 tl.player_clip_wait = Some(width);
                 self.field_vm.channels = channels;
                 self.field_vm.stepping_view.clear();
@@ -474,11 +482,11 @@ impl World {
             while budget > 0 {
                 budget -= 1;
                 let pc = tl.pc;
-                // The slice's first op is in a script actor's mean tick.
-                if slice_ops > 0 {
-                    host.world
-                        .note_record_op(tl.bytecode.get(pc..).unwrap_or(&[]));
-                }
+                host.world.note_record_op(
+                    &channels,
+                    tl.bytecode.get(pc..).unwrap_or(&[]),
+                    slice_ops == 0,
+                );
                 slice_ops += 1;
                 // Arrived at an inline narration block.
                 //
@@ -1126,6 +1134,18 @@ impl World {
                         }
                         if let Some(s) = slot {
                             if let Some((_, ci)) = target {
+                                // An actor nothing has moved yet walks from
+                                // where its context was seated, as the compass
+                                // walk below does: `deroa`'s moving block
+                                // (flat 15) stands on its spawn seat until
+                                // a record's `C7 0F 3A 66 31`, and without the
+                                // seat it stood on the far tile at once and
+                                // the record never waited for it.
+                                // REF: FUN_8003774C (case 0x47)
+                                host.world.npcs.positions.entry(s).or_insert((
+                                    channels[ci].ctx.world_x as i16,
+                                    channels[ci].ctx.world_z as i16,
+                                ));
                                 channels[ci].ctx.world_x = tx as u16;
                                 channels[ci].ctx.world_z = tz as u16;
                             }
@@ -1149,6 +1169,7 @@ impl World {
                                     // at `0x80037BEC`).
                                     m.state.approach = b2 >> 4;
                                 }
+                                host.world.step_npc_motion_armed_behind_walk(s);
                                 // The record runs on past the walk (`li s7,4`
                                 // in the delay slot at `0x801DF030`), the
                                 // player's as well as an NPC's.
@@ -1590,6 +1611,18 @@ impl World {
                             continue;
                         }
                     }
+                    // `CC F8 C0`: the player's clip starts at a random frame,
+                    // one `rand()` drawn (arm `0x801E260C` on `s5`, the
+                    // player object).
+                    // REF: FUN_801DE840 (`0x801E260C..0x801E2670`)
+                    if op == 0x4C && tl.bytecode.get(pc + 2) == Some(&0xC0) {
+                        host.world.randomize_player_clip_phase();
+                        if pc < tl.visited.len() {
+                            tl.visited[pc] = true;
+                        }
+                        tl.pc = pc + 3;
+                        continue;
+                    }
                     // The player's box test (`CD F8 x0 z0 x1 z1 ..`): the
                     // `0x4D` arm reads `s5`'s `+0x14` / `+0x18`, and `s5` is
                     // the player object `FUN_8003C83C(0xF8)` resolved, so the
@@ -1668,7 +1701,7 @@ impl World {
                         // strides into the leader's own bank, which the
                         // settle's slot pick already plays.
                         if let Some(id) = host.world.player_move_cue(&pick) {
-                            host.world.locomotion.player_move_cues.push(id);
+                            host.world.queue_player_move_cue(id);
                         }
                         tl.player_move_frames = CHANNEL_WAIT_PARK_TIMEOUT;
                         if pc < tl.visited.len() {

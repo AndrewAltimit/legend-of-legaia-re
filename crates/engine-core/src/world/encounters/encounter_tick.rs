@@ -260,6 +260,12 @@ impl World {
         self.battle.intro.is_some() || self.encounters.intro_load_hold.is_some()
     }
 
+    /// The field score is off for a fight that is starting and has not begun
+    /// yet ([`Self::key_field_bgm_off_for_intro`]).
+    pub fn field_music_off_for_intro(&self) -> bool {
+        self.audio.bgm_keyed_off_for_intro
+    }
+
     /// What the display shows of the field while an encounter opens.
     ///
     /// Retail's frame pacer `FUN_80016B6C` puts the page drawn last on screen

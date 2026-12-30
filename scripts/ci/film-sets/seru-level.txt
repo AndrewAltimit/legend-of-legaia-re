@@ -56,3 +56,17 @@ s9D_l9 --spell 0x9D --state party_basic_attack_vs_gobu_gobu --target 9 --learned
 s9E_l9 --spell 0x9E --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s9E_l9/retail
 s9F_l9 --spell 0x9F --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/s9F_l9/retail
 sA0_l9 --spell 0xA0 --state party_basic_attack_vs_gobu_gobu --target 9 --learned 9 --monster-hp 9999 --retail-from captures/film-retail/seru-level/sA0_l9/retail
+# The same casts away from that one fight: a mid-level tier on another stage, from the seat the state stands on, on one target or a whole side
+orb_l7_ropeway --spell 0x89 --state battle_ropeway_orb_strike --caster 255 --target 8 --learned 7 --party-hp 700 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/orb_l7_ropeway/retail
+freed_l7_nilboa --spell 0x8A --state battle_nilboa_lava_face_strike --caster 255 --target 9 --learned 7 --monster-hp 9999 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/freed_l7_nilboa/retail
+nova_l3_teien --spell 0x8B --state battle_teien_berserker_strike --caster 255 --target 3 --learned 3 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/nova_l3_teien/retail
+nova_l7_deene --spell 0x8B --state battle_deene_neo_bison_strike --caster 255 --target 4 --learned 7 --monster-hp 9999 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/nova_l7_deene/retail
+gola_l5_jou_three --spell 0x8C --state battle_jou_puera_v3_strike --caster 255 --target 9 --learned 5 --monster-hp 9999 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/gola_l5_jou_three/retail
+gola_l7_taiku_zora --spell 0x8C --state battle_taiku_zora_strike --caster 255 --target 9 --learned 7 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/gola_l7_taiku_zora/retail
+barra_l7_garmel_zeto --spell 0x8F --state battle_garmel_zeto_strike --caster 255 --target 3 --learned 7 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/barra_l7_garmel_zeto/retail
+kemaro_l5_nilboa_neo_grude --spell 0x90 --state battle_nilboa_neo_grude_strike --caster 255 --target 5 --learned 5 --monster-hp 9999 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/kemaro_l5_nilboa_neo_grude/retail
+spoon_l7_tunnelb --spell 0x91 --state battle_tunnelb_mush_mush_strike --caster 255 --target 8 --learned 7 --party-hp 700 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/spoon_l7_tunnelb/retail
+iota_l7_jagaroom --spell 0x93 --state battle_jagaroom_van_saryu_strike --caster 255 --target 9 --learned 7 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/iota_l7_jagaroom/retail
+puera_l5_bylon --spell 0x94 --state battle_bylon_gimard_v2_strike --caster 255 --target 9 --learned 5 --monster-hp 9999 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/puera_l5_bylon/retail
+gilium_l5_tower --spell 0x95 --state battle_tower_guardian_strike --caster 255 --target 9 --learned 5 --monster-hp 9999 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/gilium_l5_tower/retail
+gilium_l7_stone --spell 0x95 --state battle_stone_gold_face_strike --caster 255 --target 9 --learned 7 --frames 12000 --retail-from captures/film-retail/battle-unfilmed-2/gilium_l7_stone/retail

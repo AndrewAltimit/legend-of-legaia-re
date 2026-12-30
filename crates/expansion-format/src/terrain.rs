@@ -37,6 +37,8 @@
 //! water = { level = -12, cells = [{ tpage = 9, clut = 31880, tile = 56 }] }
 //! ```
 
+use std::ops::Range;
+
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
@@ -848,9 +850,25 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 
 /// One 3x3 box-blur pass over `h` (`cols x rows`), edges clamped.
 fn blur(h: &[f32], cols: usize, rows: usize) -> Vec<f32> {
-    let mut out = vec![0.0; h.len()];
-    for j in 0..rows {
-        for i in 0..cols {
+    blur_in(h, cols, rows, 0..cols, 0..rows)
+}
+
+/// `run` with `by` more at either end, inside `0..n`.
+fn grown(run: &Range<usize>, by: usize, n: usize) -> Range<usize> {
+    run.start.saturating_sub(by)..(run.end + by).min(n)
+}
+
+/// [`blur`] of the vertices `across x down` alone, the rest as they are.
+fn blur_in(
+    h: &[f32],
+    cols: usize,
+    rows: usize,
+    across: Range<usize>,
+    down: Range<usize>,
+) -> Vec<f32> {
+    let mut out = h.to_vec();
+    for j in down {
+        for i in across.clone() {
             let mut s = 0.0;
             for dj in -1isize..=1 {
                 for di in -1isize..=1 {
@@ -987,15 +1005,16 @@ impl MapDef {
             terrain: t.clone(),
             tiles: self.tiles.clone(),
             size: self.size,
-            floor_heights: self.floor_heights.clone(),
+            ladder: self.floor_ladder(),
         };
         if let Some(s) = surface_memo_get(&key) {
-            return Ok(Some((*s).clone()));
+            return Ok(Some(s.surface.clone()));
         }
         let grid = self.tile_grid()?;
         let field = (*memoed_heightfield(self, t, &grid)?).clone();
-        let s = surface(self, t, &grid, field);
-        surface_memo_put(key, std::sync::Arc::new(s.clone()));
+        let built = surface(self, t, &grid, field, surface_memo_near(&key).as_deref());
+        let s = built.surface.clone();
+        surface_memo_put(key, std::sync::Arc::new(built));
         Ok(Some(s))
     }
 
@@ -1106,7 +1125,8 @@ struct SurfaceKey {
     terrain: TerrainDef,
     tiles: crate::map::TileLayer,
     size: Option<[u16; 2]>,
-    floor_heights: Vec<i16>,
+    /// The floor heights with the ground motions' rungs in them.
+    ladder: Option<[i16; FLOOR_TIERS]>,
 }
 
 /// How many built surfaces [`MapDef::terrain_surface`] and built fields
@@ -1115,7 +1135,17 @@ struct SurfaceKey {
 /// own.
 const SURFACE_MEMO: usize = 8;
 
-type SurfaceMemo = Vec<(SurfaceKey, std::sync::Arc<TerrainSurface>)>;
+type SurfaceMemo = Vec<(SurfaceKey, std::sync::Arc<BuiltSurface>)>;
+
+/// A surface with what each of its quads was painted from besides the
+/// heights, for the next one ([`surface`]).
+struct BuiltSurface {
+    surface: TerrainSurface,
+    /// Each map tile's material.
+    per_tile: Vec<Option<u16>>,
+    /// Each map tile's distance from the walkable floor.
+    reach_of: Option<Vec<u8>>,
+}
 
 fn surface_memo() -> std::sync::MutexGuard<'static, SurfaceMemo> {
     static MEMO: std::sync::Mutex<SurfaceMemo> = std::sync::Mutex::new(Vec::new());
@@ -1123,7 +1153,7 @@ fn surface_memo() -> std::sync::MutexGuard<'static, SurfaceMemo> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-fn surface_memo_get(key: &SurfaceKey) -> Option<std::sync::Arc<TerrainSurface>> {
+fn surface_memo_get(key: &SurfaceKey) -> Option<std::sync::Arc<BuiltSurface>> {
     let mut memo = surface_memo();
     let i = memo.iter().position(|(k, _)| k == key)?;
     // Most recently used last.
@@ -1133,7 +1163,22 @@ fn surface_memo_get(key: &SurfaceKey) -> Option<std::sync::Arc<TerrainSurface>> 
     Some(s)
 }
 
-fn surface_memo_put(key: SurfaceKey, s: std::sync::Arc<TerrainSurface>) {
+/// The surface last built from a terrain that differs from `key`'s in its
+/// strokes and its tiles alone, on a map of its size.
+fn surface_memo_near(key: &SurfaceKey) -> Option<std::sync::Arc<BuiltSurface>> {
+    let bare = |t: &TerrainDef| {
+        let mut t = t.clone();
+        t.shapes.clear();
+        t
+    };
+    let terrain = bare(&key.terrain);
+    let memo = surface_memo();
+    (memo.iter().rev())
+        .find(|(k, _)| k.size == key.size && bare(&k.terrain) == terrain)
+        .map(|(_, s)| s.clone())
+}
+
+fn surface_memo_put(key: SurfaceKey, s: std::sync::Arc<BuiltSurface>) {
     let mut memo = surface_memo();
     memo.retain(|(k, _)| *k != key);
     memo.push((key, s));
@@ -1158,12 +1203,13 @@ fn memoed_heightfield(
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     };
     let key = FieldKey {
-        map: SurfaceKey {
-            terrain: t.clone(),
-            tiles: def.tiles.clone(),
-            size: def.size,
-            floor_heights: def.floor_heights.clone(),
-        },
+        shape: (t.resolution, t.skirt, t.smooth, t.seed),
+        shapes: t.shapes.clone(),
+        materials: (t.materials.iter())
+            .map(|m| (m.chars.clone(), m.lift, m.roughness))
+            .collect(),
+        ladder: def.floor_ladder(),
+        origin: def.tiles.origin,
         grid: grid.clone(),
     };
     {
@@ -1186,11 +1232,17 @@ fn memoed_heightfield(
     Ok(field)
 }
 
-/// What [`heightfield`] reads: the map's fields and the grid resolved from
-/// them, which [`MapDef::terrain_walls`] takes from its caller.
+/// What [`heightfield`] reads. A terrain whose cells were rewritten to copies
+/// in the map's own VRAM ([`TerrainDef::borrowed`]) has the heights it had.
 #[derive(PartialEq)]
 struct FieldKey {
-    map: SurfaceKey,
+    /// Resolution, skirt, smoothing passes and seed.
+    shape: (u8, u8, u8, u64),
+    shapes: Vec<TerrainShape>,
+    /// Each material's characters, lift and roughness.
+    materials: Vec<(String, f32, f32)>,
+    ladder: Option<[i16; FLOOR_TIERS]>,
+    origin: [u8; 2],
     grid: TileGrid,
 }
 
@@ -1259,6 +1311,94 @@ fn heightfield(def: &MapDef, t: &TerrainDef, grid: &TileGrid) -> Result<Heightfi
     })
 }
 
+/// The rectangle `[x0, z0, x1, z1]` (map-local tiles) outside which `shape`
+/// changes no height; `None` for one that reaches everywhere, or whose
+/// numbers do not bound it.
+fn shape_reach(shape: &TerrainShape) -> Option<[f32; 4]> {
+    let round = |points: &[[f32; 2]], r: f32| {
+        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for p in points {
+            b = [
+                b[0].min(p[0]),
+                b[1].min(p[1]),
+                b[2].max(p[0]),
+                b[3].max(p[1]),
+            ];
+        }
+        let r = r.max(0.01);
+        let finite = points.iter().flatten().all(|v| v.is_finite());
+        finite.then_some([b[0] - r, b[1] - r, b[2] + r, b[3] + r])
+    };
+    let square = |[c0, r0, c1, r1]: [u16; 4], edge: f32| {
+        round(
+            &[
+                [f32::from(c0.min(c1)), f32::from(r0.min(r1))],
+                [f32::from(c0.max(c1)) + 1.0, f32::from(r0.max(r1)) + 1.0],
+            ],
+            edge,
+        )
+    };
+    let (reach, sizes) = match shape {
+        TerrainShape::Raise { at, radius, height } => {
+            (round(&[*at], *radius), [*radius, *height, 0.0])
+        }
+        TerrainShape::Ridge {
+            from,
+            to,
+            radius,
+            height,
+        } => (round(&[*from, *to], *radius), [*radius, *height, 0.0]),
+        TerrainShape::Plateau {
+            rect,
+            height,
+            edge,
+            roughness,
+            ..
+        } => (
+            square(*rect, edge.max(0.01) + roughness.max(0.0)),
+            [*height, *edge, *roughness],
+        ),
+        TerrainShape::Ramp {
+            from,
+            to,
+            radius,
+            height,
+        } => (
+            round(&[*from, *to], *radius),
+            [*radius, height[0], height[1]],
+        ),
+        TerrainShape::Flatten {
+            at,
+            radius,
+            height,
+            strength,
+        } => (
+            round(&[*at], *radius),
+            [*radius, height.unwrap_or(0.0), *strength],
+        ),
+        TerrainShape::Smooth {
+            at,
+            radius,
+            strength,
+        } => (round(&[*at], *radius), [*radius, *strength, 0.0]),
+        TerrainShape::Stroke {
+            path,
+            radius,
+            height,
+            strength,
+            ..
+        } => (
+            round(path, *radius),
+            [*radius, height.unwrap_or(0.0), *strength],
+        ),
+        TerrainShape::Heightmap { rect, .. } => (rect.and_then(|r| square(r, 0.0)), [0.0; 3]),
+        TerrainShape::Noise {
+            rect, amplitude, ..
+        } => (rect.and_then(|r| square(r, 1.0)), [*amplitude, 0.0, 0.0]),
+    };
+    reach.filter(|b| b.iter().chain(&sizes).all(|v| v.is_finite()))
+}
+
 fn apply_shape(
     h: &mut [f32],
     cols: usize,
@@ -1268,9 +1408,54 @@ fn apply_shape(
     terrain_seed: u64,
     map_rect: [f32; 4],
 ) {
+    let reach = shape_reach(shape);
+    apply_shape_in(h, cols, rows, uv, shape, terrain_seed, map_rect, reach);
+}
+
+/// [`apply_shape`] on the vertices of `reach` alone, every one with `None`.
+#[allow(clippy::too_many_arguments)]
+fn apply_shape_in(
+    h: &mut [f32],
+    cols: usize,
+    rows: usize,
+    uv: &impl Fn(usize, usize) -> [f32; 2],
+    shape: &TerrainShape,
+    terrain_seed: u64,
+    map_rect: [f32; 4],
+    reach: Option<[f32; 4]>,
+) {
+    // Outside its reach a shape adds exactly nothing.
+    let (across, down) = match reach {
+        Some([x0, z0, x1, z1]) => {
+            // Vertices a tile, and the map-local coordinate of vertex 0.
+            let (u0, v0) = (uv(0, 0)[0], uv(0, 0)[1]);
+            let per = 1.0 / (uv(1, 0)[0] - u0);
+            let run = |lo: f32, hi: f32, at: f32, n: usize| {
+                let a = ((lo - at) * per).floor() - 1.0;
+                let b = ((hi - at) * per).ceil() + 2.0;
+                let a = a.clamp(0.0, n as f32) as usize;
+                a..(b.clamp(0.0, n as f32) as usize).max(a)
+            };
+            (run(x0, x1, u0, cols), run(z0, z1, v0, rows))
+        }
+        None => (0..cols, 0..rows),
+    };
+    let blurred = |h: &[f32]| {
+        let mut b = h.to_vec();
+        for left in (0..3).rev() {
+            b = blur_in(
+                &b,
+                cols,
+                rows,
+                grown(&across, left, cols),
+                grown(&down, left, rows),
+            );
+        }
+        b
+    };
     let each = |h: &mut [f32], f: &mut dyn FnMut([f32; 2], f32) -> f32| {
-        for j in 0..rows {
-            for i in 0..cols {
+        for j in down.clone() {
+            for i in across.clone() {
                 let k = j * cols + i;
                 h[k] = f(uv(i, j), h[k]);
             }
@@ -1329,8 +1514,8 @@ fn apply_shape(
         } => {
             let height = height.unwrap_or_else(|| {
                 let (mut sum, mut n) = (0.0, 0.0);
-                for j in 0..rows {
-                    for i in 0..cols {
+                for j in down.clone() {
+                    for i in across.clone() {
                         let p = uv(i, j);
                         let w = cos_falloff((p[0] - at[0]).hypot(p[1] - at[1]), radius);
                         sum += h[j * cols + i] * w;
@@ -1349,12 +1534,9 @@ fn apply_shape(
             radius,
             strength,
         } => {
-            let mut b = h.to_vec();
-            for _ in 0..3 {
-                b = blur(&b, cols, rows);
-            }
-            for j in 0..rows {
-                for i in 0..cols {
+            let b = blurred(h);
+            for j in down.clone() {
+                for i in across.clone() {
                     let p = uv(i, j);
                     let k = j * cols + i;
                     let m = (cos_falloff((p[0] - at[0]).hypot(p[1] - at[1]), radius) * strength)
@@ -1392,8 +1574,8 @@ fn apply_shape(
                 StrokeOp::Flatten => {
                     let level = height.unwrap_or_else(|| {
                         let (mut sum, mut n) = (0.0, 0.0);
-                        for j in 0..rows {
-                            for i in 0..cols {
+                        for j in down.clone() {
+                            for i in across.clone() {
                                 let w = cos_falloff(dist(uv(i, j)), radius);
                                 sum += h[j * cols + i] * w;
                                 n += w;
@@ -1407,12 +1589,9 @@ fn apply_shape(
                     })
                 }
                 StrokeOp::Smooth => {
-                    let mut b = h.to_vec();
-                    for _ in 0..3 {
-                        b = blur(&b, cols, rows);
-                    }
-                    for j in 0..rows {
-                        for i in 0..cols {
+                    let b = blurred(h);
+                    for j in down.clone() {
+                        for i in across.clone() {
                             let k = j * cols + i;
                             let m =
                                 (cos_falloff(dist(uv(i, j)), radius) * strength).clamp(0.0, 1.0);
@@ -1608,8 +1787,107 @@ fn walkable_distance(grid: &TileGrid, reach: u8) -> Option<Vec<u8>> {
     Some(d)
 }
 
-fn surface(def: &MapDef, t: &TerrainDef, grid: &TileGrid, field: Heightfield) -> TerrainSurface {
+/// What of a surface built before stands in the next one: a vertex's colour
+/// and a quad's paint are functions of the terrain's settings, the heights
+/// round them, and the materials and walkable distances of the tiles the
+/// noise can carry a boundary across.
+struct Unchanged<'a> {
+    last: &'a BuiltSurface,
+    cols: usize,
+    /// Whether each vertex's height changed, row by row.
+    height: Vec<bool>,
+    /// Changed tiles over and left of each corner, `(w + 1) x (h + 1)`.
+    tiles: Vec<u32>,
+    /// The changed-tile columns (rows) a quad column (row) reads.
+    across: Vec<(usize, usize)>,
+    down: Vec<(usize, usize)>,
+    width: usize,
+}
+
+impl<'a> Unchanged<'a> {
+    fn new(
+        last: &'a BuiltSurface,
+        t: &TerrainDef,
+        grid: &TileGrid,
+        field: &Heightfield,
+        mats: &[ResolvedMaterial],
+        per_tile: &[Option<u16>],
+        reach_of: Option<&[u8]>,
+    ) -> Option<Self> {
+        let was = &last.surface.field;
+        if (was.cols, was.rows, was.res, was.skirt)
+            != (field.cols, field.rows, field.res, field.skirt)
+            || last.per_tile.len() != per_tile.len()
+            || last.reach_of.is_some() != reach_of.is_some()
+            || last.surface.materials != mats
+            || !t.blend.is_finite()
+        {
+            return None;
+        }
+        let (w, h) = (grid.width, grid.height);
+        let mut tiles = vec![0u32; (w + 1) * (h + 1)];
+        for r in 0..h {
+            let mut row = 0;
+            for c in 0..w {
+                let k = r * w + c;
+                let far = reach_of.is_some_and(|d| last.reach_of.as_ref().unwrap()[k] != d[k]);
+                row += u32::from(far || last.per_tile[k] != per_tile[k]);
+                tiles[(r + 1) * (w + 1) + c + 1] = tiles[r * (w + 1) + c + 1] + row;
+            }
+        }
+        // A quad's own span, the noise's warp either way, the bilinear
+        // neighbour and a tile to spare.
+        let reads = |quads: usize, n: usize| -> Vec<(usize, usize)> {
+            let (res, skirt) = (field.res as f32, field.skirt as f32);
+            let by = t.blend.abs() + 1.5;
+            (0..=quads)
+                .map(|q| {
+                    let at = q as f32 / res - skirt;
+                    let lo = (at - by).floor().clamp(0.0, (n - 1) as f32);
+                    let hi = (at + 1.0 / res + by).floor().clamp(0.0, (n - 1) as f32);
+                    (lo as usize, hi as usize + 1)
+                })
+                .collect()
+        };
+        Some(Self {
+            last,
+            cols: field.cols,
+            height: (was.heights.iter().zip(&field.heights))
+                .map(|(a, b)| a != b)
+                .collect(),
+            tiles,
+            across: reads(field.cols - 1, w),
+            down: reads(field.rows - 1, h),
+            width: w + 1,
+        })
+    }
+
+    /// Whether the tiles and the heights of vertices `is x js` read as they
+    /// did for quad `(i, j)`.
+    fn same(&self, i: usize, j: usize, is: Range<usize>, js: Range<usize>) -> bool {
+        let ((x0, x1), (y0, y1)) = (self.across[i], self.down[j]);
+        let sum = |x: usize, y: usize| self.tiles[y * self.width + x];
+        sum(x1, y1) + sum(x0, y0) == sum(x0, y1) + sum(x1, y0)
+            && js.into_iter().all(|j| {
+                !self.height[j * self.cols + is.start..j * self.cols + is.end].contains(&true)
+            })
+    }
+}
+
+/// Build the surface. `last`, a surface of a terrain with these settings on a
+/// map of this size ([`surface_memo_near`]), gives back the vertices and quads
+/// nothing changed for.
+fn surface(
+    def: &MapDef,
+    t: &TerrainDef,
+    grid: &TileGrid,
+    field: Heightfield,
+    last: Option<&BuiltSurface>,
+) -> BuiltSurface {
     let (mats, per_tile) = tile_materials(t, def, grid);
+    let reach_of = walkable_distance(grid, t.detail_reach);
+    let kept = last
+        .and_then(|l| Unchanged::new(l, t, grid, &field, &mats, &per_tile, reach_of.as_deref()));
     let (cols, rows, res, skirt) = (field.cols, field.rows, field.res, field.skirt);
     let tile_mat = |c: isize, r: isize| -> Option<u16> {
         let c = c.clamp(0, grid.width as isize - 1) as usize;
@@ -1640,6 +1918,17 @@ fn surface(def: &MapDef, t: &TerrainDef, grid: &TileGrid, field: Heightfield) ->
     let mut colors = Vec::with_capacity(cols * rows);
     for j in 0..rows {
         for i in 0..cols {
+            if let Some(k) = &kept
+                && k.same(
+                    i,
+                    j,
+                    i.saturating_sub(1)..(i + 2).min(cols),
+                    j.saturating_sub(1)..(j + 2).min(rows),
+                )
+            {
+                colors.push(k.last.surface.colors[colors.len()]);
+                continue;
+            }
             let (u, v) = to_uv(i as f32, j as f32);
             let mut tint = [0.0f32; 3];
             let mut wsum = 0.0;
@@ -1705,7 +1994,6 @@ fn surface(def: &MapDef, t: &TerrainDef, grid: &TileGrid, field: Heightfield) ->
     // Each tile's distance from the walkable floor, in tiles (Chebyshev),
     // when `detail_reach` limits where a boundary draws in full; a skirt
     // quad counts its overshoot past the map's edge.
-    let reach_of = walkable_distance(grid, t.detail_reach);
     let in_reach = |tc: isize, tr: isize| -> bool {
         let Some(d) = &reach_of else { return true };
         let c = tc.clamp(0, grid.width as isize - 1);
@@ -1716,22 +2004,28 @@ fn surface(def: &MapDef, t: &TerrainDef, grid: &TileGrid, field: Heightfield) ->
     };
     // The winning material at each vertex: a quad whose corners or
     // triangles disagree lies on a boundary and is subdivided.
-    let vertex_win: Vec<Option<u16>> = if detail > 1 {
-        (0..rows)
-            .flat_map(|j| (0..cols).map(move |i| (i, j)))
-            .map(|(i, j)| {
-                let (u, v) = to_uv(i as f32, j as f32);
-                rank(u, v).first().map(|&(m, _)| m)
-            })
-            .collect()
-    } else {
-        Vec::new()
+    let mut vertex_win: Vec<Option<Option<u16>>> = vec![None; cols * rows];
+    let mut win = |i: usize, j: usize| {
+        *vertex_win[j * cols + i].get_or_insert_with(|| {
+            let (u, v) = to_uv(i as f32, j as f32);
+            rank(u, v).first().map(|&(m, _)| m)
+        })
     };
     let mut fine = std::collections::BTreeMap::new();
     let cliff_slope = t.cliff.as_ref().map(|c| c.slope);
     let mut paint = Vec::with_capacity((cols - 1) * (rows - 1));
     for j in 0..rows - 1 {
         for i in 0..cols - 1 {
+            if let Some(k) = &kept
+                && k.same(i, j, i..i + 2, j..j + 2)
+            {
+                let was = &k.last.surface;
+                if let Some(subs) = was.fine.get(&paint.len()) {
+                    fine.insert(paint.len(), subs.clone());
+                }
+                paint.push(was.paint[paint.len()]);
+                continue;
+            }
             let (u, v) = to_uv(i as f32 + 0.5, j as f32 + 0.5);
             let (ii, jj) = (i as isize, j as isize);
             let hs = [
@@ -1820,7 +2114,6 @@ fn surface(def: &MapDef, t: &TerrainDef, grid: &TileGrid, field: Heightfield) ->
                 })
             };
             if detail > 1 && full {
-                let win = |a: usize, b: usize| vertex_win[b * cols + a];
                 let mats = [
                     tris[0].0.map(|g| g.0),
                     tris[1].0.map(|g| g.0),
@@ -1852,14 +2145,19 @@ fn surface(def: &MapDef, t: &TerrainDef, grid: &TileGrid, field: Heightfield) ->
             paint.push(tris.map(to_paint));
         }
     }
-    TerrainSurface {
-        field,
-        materials: mats,
-        colors,
-        paint,
-        detail,
-        fine,
-        water: t.water.clone(),
+    drop(kept);
+    BuiltSurface {
+        surface: TerrainSurface {
+            field,
+            materials: mats,
+            colors,
+            paint,
+            detail,
+            fine,
+            water: t.water.clone(),
+        },
+        per_tile,
+        reach_of,
     }
 }
 

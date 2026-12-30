@@ -28,6 +28,7 @@ legaia-engine-capture.workspace = true
 legaia-engine-core.workspace = true
 legaia-engine-fishing.workspace = true
 legaia-engine-minigames.workspace = true
+legaia-engine-minigame-scenes.workspace = true
 legaia-engine-motion-vm.workspace = true
 legaia-engine-save-state.workspace = true
 legaia-engine-battle-hud.workspace = true
@@ -82,6 +83,7 @@ legaia-disc-patch.workspace = true
 legaia-randomizer.workspace = true
 legaia-patcher.workspace = true
 legaia-ui-formats.workspace = true
+legaia-minigame-formats.workspace = true
 psx-lzs.workspace = true
 
 [lints]

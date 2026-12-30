@@ -86,7 +86,7 @@ fn cells(def: &MapDef, out: &FieldImage, base_len: usize) -> Vec<([i32; 2], Vec<
             }
             let mesh = usize::from(u16::from_le_bytes([rb[0x10], rb[0x11]]));
             let (x, z) = def.tile_centre(c, r);
-            v.push(([x, z], out.added_tmds[mesh - base_len].clone()));
+            v.push(([x, z], out.added_tmds[mesh - base_len].to_vec()));
         }
     }
     v
@@ -414,4 +414,124 @@ fn a_soft_boundary_draws_over_the_ground_it_blends() {
         );
     }
     assert!(overlays > 0, "the terrain carries a soft boundary");
+}
+
+/// One raised corner meshes the tiles round it again and no others. The memo
+/// is the process's and keeps two builds, so a test running beside this one
+/// can empty it: the fewest of several edits is what an edit costs.
+#[test]
+fn an_edited_corner_meshes_only_the_tiles_round_it() {
+    let def = def();
+    let grid = def.tile_grid().unwrap();
+    let none = Default::default();
+    let mut s = def.terrain_surface().unwrap().unwrap();
+    let at = s.field.cols * (s.field.rows / 2) + s.field.cols / 2;
+    let meshed = |s: &TerrainSurface| {
+        let before = TILES_MESHED.get();
+        let n = tile_meshes(&def, &grid, s, None, &none, None)
+            .unwrap()
+            .len();
+        (TILES_MESHED.get() - before, n)
+    };
+    let mut fewest = usize::MAX;
+    let mut tiles = 0;
+    for _ in 0..24 {
+        meshed(&s);
+        s.field.heights[at] += 8;
+        let (n, all) = meshed(&s);
+        fewest = fewest.min(n);
+        tiles = all;
+    }
+    // The normals of a quad read one corner past it.
+    assert!(
+        (1..=9).contains(&fewest),
+        "{fewest} of {tiles} tiles meshed"
+    );
+    assert!(tiles > 9, "the map has more tiles than an edit touches");
+}
+
+/// A tile mesh kept from an earlier build is the one a fresh build makes,
+/// through every input an edit can change.
+#[test]
+fn a_kept_tile_mesh_is_the_fresh_one_after_each_edit() {
+    let mut def = def();
+    let sheet = FoamSheet {
+        tpage: 0x1F,
+        u0: 0,
+        v0: 0,
+        cluts: [0x7FC0, 0x7FC1, 0x7FC2, 0x7FC3],
+    };
+    let grid = def.tile_grid().unwrap();
+    let mut stp = std::collections::BTreeMap::new();
+    let mut vram = psx_tim::Vram::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut check = |def: &MapDef,
+                     s: &TerrainSurface,
+                     foam: Option<&FoamSheet>,
+                     stp: &std::collections::BTreeMap<u16, u16>,
+                     vram: Option<&psx_tim::Vram>| {
+        let got = tile_meshes(def, &grid, s, foam, stp, vram).unwrap();
+        let f = &s.field;
+        let mut want: Vec<TileMesh> = Vec::new();
+        for r in 0..grid.height {
+            for c in 0..grid.width {
+                let quads: Vec<_> = (0..f.rows - 1)
+                    .flat_map(|j| (0..f.cols - 1).map(move |i| (i, j)))
+                    .filter(|&(i, j)| {
+                        owner(j, f.res, f.skirt, grid.height) == r
+                            && owner(i, f.res, f.skirt, grid.width) == c
+                    })
+                    .collect();
+                let (cx, cz) = def.tile_centre(c as u16, r as u16);
+                if let Some(raw) = tile_mesh(s, &quads, [cx, cz], foam, stp, vram).unwrap() {
+                    want.push(([c as u16, r as u16], raw.into()));
+                }
+            }
+        }
+        assert!(got == want, "a kept tile differs from a fresh one");
+        seen.insert(got);
+    };
+    let none = Default::default();
+    let base = def.terrain_surface().unwrap().unwrap();
+    check(&def, &base, None, &none, None);
+    let at = base.field.cols * (base.field.rows / 2) + base.field.cols / 2;
+    let quad = (base.field.cols - 1) * (base.field.rows / 2) + base.field.cols / 2;
+    let mut s = base.clone();
+    s.field.heights[at] += 40;
+    check(&def, &s, None, &none, None);
+    s.colors[at] = [1, 2, 3];
+    check(&def, &s, None, &none, None);
+    let mut p = s.paint.iter().flatten().flatten().next().copied().unwrap();
+    p.cell.tile ^= 1;
+    s.paint[quad][0] = Some(p);
+    check(&def, &s, None, &none, None);
+    p.orient ^= 3;
+    s.paint[quad][1] = Some(p);
+    check(&def, &s, None, &none, None);
+    let over = AtlasCell {
+        tpage: 12,
+        clut: 32005,
+        tile: 3,
+    };
+    p.overlay = Some((over, 2));
+    s.paint[quad][1] = Some(p);
+    stp.insert(over.clut, 0x7F00);
+    check(&def, &s, None, &stp, None);
+    stp.insert(over.clut, 0x7F01);
+    check(&def, &s, None, &stp, None);
+    s.detail = 2;
+    s.fine.insert(quad, vec![[Some(p), None]; 4]);
+    check(&def, &s, None, &stp, None);
+    // Nothing uploaded: the boundary quad draws whole.
+    check(&def, &s, None, &stp, Some(&vram));
+    vram.write_block(0, 0, 1024, 512, &vec![1; 2 * 1024 * 512]);
+    check(&def, &s, None, &stp, Some(&vram));
+    s.water = Some(
+        toml::from_str("level = 8\ncells = [{ tpage = 9, clut = 31880, tile = 56 }]").unwrap(),
+    );
+    check(&def, &s, None, &stp, None);
+    check(&def, &s, Some(&sheet), &stp, None);
+    def.tiles.origin[0] += 1;
+    check(&def, &s, Some(&sheet), &stp, None);
+    assert!(seen.len() >= 11, "the edits show: {}", seen.len());
 }

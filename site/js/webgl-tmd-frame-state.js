@@ -222,6 +222,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   _bindPrimRefs(m, positions, indices, span) {
     const gl = this.gl;
     const locs = this.locPrimC || [];
+    m.primRefsDue = false;
     /* A re-pose that moved only the vertices `span` (`[lo, hi)`) of a mesh
      * whose plan, data and buffer already stand: refill and re-send only
      * the vertices whose primitive has a corner in it. */
@@ -270,6 +271,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           if (m.primLinks) m.primLinks.masked = maskedQuads(m.primPlan, indices, positions);
         }
         if (m.primPlan && m.primPlan.length === n * 5) {
+          if (this.deferPrimRefs && !m.primRefBuf) {
+            for (const l of locs) this._defaultAttrib(l);
+            m.hasPrimRefs = true;
+            m.primRefsDue = true;
+            m.primRefLen = 0;
+            return;
+          }
           if (!m.primRefData || m.primRefData.length !== n * 13) m.primRefData = new Float32Array(n * 13);
           refs = fillPrimRefs(m.primPlan, positions, m.primRefData,
             m.primLinks);
@@ -300,6 +308,34 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (let k = 0; k < 4; k++) {
       this._streamAttrib(locs[k], sizes[k], gl.FLOAT, false, 52, offs[k]);
     }
+  }
+
+  /* A mesh uploaded under `deferPrimRefs` has its corner words sent by the
+   * first draw that reads them: they are more than half of what a mesh holds,
+   * and on a clean frame only a draw near the camera asks
+   * (webgl-tmd-weld.js). Leaves `m`'s vertex array bound. */
+  _needPrimRefs(m) {
+    if (!m.primRefsDue) return;
+    const gl = this.gl;
+    const data = this._primRefWords(m, 0, m.vertexCount);
+    gl.bindVertexArray(m.vao);
+    m.primRefsDue = false;
+    m.primRefBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.primRefBuf);
+    m.primRefLen = data.length;
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const sizes = [4, 3, 3, 3];
+    const offs = [0, 16, 28, 40];
+    for (let k = 0; k < 4; k++) this._streamAttrib(this.locPrimC[k], sizes[k], gl.FLOAT, false, 52, offs[k]);
+  }
+
+  /* The corner words of a mesh's vertices `[from, to)`, in scratch the next
+   * call uses again. */
+  _primRefWords(m, from, to) {
+    const need = m.vertexCount * 13;
+    if (!this._primRefScratch || this._primRefScratch.length < need) this._primRefScratch = new Float32Array(need);
+    fillPrimRefs(m.primPlan, m.cpuPositions, this._primRefScratch, m.primLinks, from, to);
+    return this._primRefScratch.subarray(from * 13, to * 13);
   }
 
   /* The game's dither word (`Renderer::set_draw_dither`): gates PSX mode's
@@ -617,6 +653,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const idx = rec.cpuIndices;
     if (!pos || !idx || pos.length === 0) return;
     const normals = rec.cpuNormals || computeSmoothNormals(pos, idx, rec.cpuFlat);
+    /* For the shared vertices, which let it go once made (webgl-tmd-weld.js). */
+    rec.smoothed = this._weldFrame && !rec.lastPositions ? normals : null;
     if (rec.normBuf && rec.normLen === normals.length) {
       /* A re-pose: same size, and the VAO's pointer still stands. */
       gl.bindBuffer(gl.ARRAY_BUFFER, rec.normBuf);

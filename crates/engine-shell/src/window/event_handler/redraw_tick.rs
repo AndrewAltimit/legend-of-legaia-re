@@ -188,6 +188,10 @@ impl PlayWindowApp {
         gp.set_mapping(&self.mapping.gamepad);
         gp.set_dead_zone(self.options_state.stick_dead_zone_fraction());
         let poll = gp.poll();
+        // The last one pulled: the prompts go back to the keys.
+        if !poll.disconnected.is_empty() && gp.connected_names().is_empty() {
+            self.last_pad = None;
+        }
         // A press is a Key Config capture (taken by the screen only while it
         // waits) and makes the controller the input prompts name.
         if let Some((name, glyphs)) = poll.capture {
@@ -267,7 +271,7 @@ impl PlayWindowApp {
         } = self.pad_taps.take_frame(key_pad | self.gamepad_held);
         // The controller's way to the settings panel; the frame it opens on
         // already belongs to the panel, so Start never reaches the pause menu.
-        if !self.hotkey_help
+        let opens = !self.hotkey_help
             && !self.scripted_run()
             && self.win.renderer.is_some()
             && self.netplay.is_none()
@@ -275,8 +279,8 @@ impl PlayWindowApp {
             && crate::window::settings_panel::settings_chord(
                 first_tick_pad,
                 first_tick_pad & !self.prev_pad,
-            )
-        {
+            );
+        if opens {
             self.open_panel();
         }
         // The settings panel holds the game still and reads the pad itself.
@@ -290,7 +294,11 @@ impl PlayWindowApp {
                 self.started_at.elapsed().as_millis() as u64,
             );
             let edge = (first_tick_pad & !self.prev_pad) | repeat;
-            self.panel_pad_edge(edge);
+            // The Start that opened the panel is spent: read again, it would
+            // close it on the same frame.
+            if !opens {
+                self.panel_pad_edge(edge);
+            }
             self.prev_pad = held_pad;
         }
         // *Pause when not focused* holds the world as the panel does, and
@@ -586,14 +594,9 @@ impl PlayWindowApp {
                 self.prev_pad = self.pad;
                 return false;
             }
-            TickOwner::NameEntry(_) => {
-                // The session routed the prompt's cues; the tick's audio frame
-                // sounds them, as it does on any field frame.
-                self.tick_sfx();
-                self.tick_field_party_hud();
-                self.prev_pad = self.pad;
-                return false;
-            }
+            // The prompt took the tick's edge; the field's frame runs on
+            // around it, on a neutral pad.
+            TickOwner::NameEntry(_) => {}
             TickOwner::PrologueSkip(target) => {
                 match self.session.enter_field_live(target, &self.field_live_opts) {
                     Ok(mode) => {
@@ -650,14 +653,18 @@ impl PlayWindowApp {
         let field_pad = self.step_simple_dialog_picker(field_pad);
         let field_suspended = owner == TickOwner::OverlayScreen;
         self.arm_cast_step_track();
+        self.release_film_ground_hold();
         let field_pad = self.resolve_tick_pad(field_pad);
         let field_pad = field_pad & net_pad_filter & !taken;
         // A suspending screen's tick is not the field's: the tick claim has
         // pumped the pad for the screen's cursor auto-repeat, and a second
         // pump here (on a neutral word) would clear it. The published pad
         // stays where the field's last tick left it, as on the page.
-        if !field_suspended {
-            self.session.host.world.set_pad(field_pad);
+        match owner {
+            _ if field_suspended => {}
+            // The prompt's claim has pumped too; its field stands neutral.
+            TickOwner::NameEntry(_) => self.session.host.world.rest_field_pad(),
+            _ => self.session.host.world.set_pad(field_pad),
         }
         if field_suspended {
             // A shop / prize exchange: the field is frozen, tail included -
@@ -684,7 +691,13 @@ impl PlayWindowApp {
             }
             return false;
         }
-        self.tick_field_tail(pressed_edge);
+        // The prompt has spent its tick's edge.
+        let tail_edge = if matches!(owner, TickOwner::NameEntry(_)) {
+            0
+        } else {
+            pressed_edge
+        };
+        self.tick_field_tail(tail_edge);
         true
     }
 
@@ -932,7 +945,10 @@ impl PlayWindowApp {
             };
             // An end film's presses, counted from the battle-end anchors the
             // recorder marked (`LEGAIA_DIAG_CAST_SEQ_END_PRESSES`).
-            let end_pad = super::redraw_present::end_film_pad(self.tick_no);
+            let end_pad = super::redraw_present::end_film_pad(
+                self.tick_no,
+                self.session.host.world.mode == SceneMode::Battle,
+            );
             if let Some(seed) = super::redraw_present::end_film_rand_seat() {
                 let world = &mut self.session.host.world;
                 eprintln!(
@@ -1037,6 +1053,26 @@ impl PlayWindowApp {
         }
     }
 
+    /// A film's own action is seeded on the capture's ground, which its seed
+    /// recentre already moved, so the capture seeds hold the recentre
+    /// (`BattleState::seed_recentre_held`). The turns behind the film's Done
+    /// band seed on the ground that action left, and retail recentres each of
+    /// them (`FUN_801EFE44` at `0x801E2D44`): the hold ends with the action.
+    fn release_film_ground_hold(&mut self) {
+        let w = &self.session.host.world;
+        if w.mode == SceneMode::Battle
+            && w.battle.seed_recentre_held
+            && w.battle_ctx.action_state == 0x51
+            && std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_some()
+            && super::redraw_present::CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed)
+        {
+            let battle = &mut self.session.host.world.battle;
+            battle.seed_recentre_held = false;
+            battle.capture_reseat = None;
+            battle.capture_reseat_bars.clear();
+        }
+    }
+
     /// Where a step track opens. `LEGAIA_DIAG_CAST_STEP_ARM=state,phase,word`
     /// names the state's own instant inside a summon band: the first pass
     /// that leaves the action SM under `(state, phase)` with the band word
@@ -1078,7 +1114,7 @@ impl PlayWindowApp {
                 let w = &self.session.host.world;
                 w.battle_ctx.action_state == 0x65 && w.battle_ctx.absorbed_seru != 0
             }
-            None => self.cast_film_begun(),
+            None => self.cast_film_at(true),
         }
     }
 
@@ -1086,6 +1122,12 @@ impl PlayWindowApp {
     /// rule: the capture's gate for a `LEGAIA_DIAG_CAST_SEQ_BEGIN=gate` film,
     /// else the acting seat's cast begin (`0x28`, or `0x3C`).
     pub(super) fn cast_film_begun(&self) -> bool {
+        self.cast_film_at(false)
+    }
+
+    /// [`Self::cast_film_begun`], or with `seats` the pass the film's step
+    /// and `rand()` tracks start on (`BattleState::film_seats_on`).
+    fn cast_film_at(&self, seats: bool) -> bool {
         let w = &self.session.host.world;
         if std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate") {
             self.capture_gate_met()
@@ -1099,7 +1141,11 @@ impl PlayWindowApp {
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok());
             w.mode == SceneMode::Battle
-                && w.battle.film_begins_on(w.battle_ctx.action_state)
+                && if seats {
+                    w.battle.film_seats_on(w.battle_ctx.action_state, a < pc)
+                } else {
+                    w.battle.film_begins_on(w.battle_ctx.action_state)
+                }
                 && seat.is_none_or(|s| s == acting)
         }
     }
@@ -1196,6 +1242,14 @@ impl PlayWindowApp {
                         world.install_effect_child_snapshot(&children);
                     }
                     world.install_effect_master_snapshot(&masters);
+                }
+                // ... and the boss stage: its palette cyclers on the state's
+                // phase, and the arrival's columns gone where the state's RAM
+                // holds none (`LEGAIA_SEAT_ARRIVAL_GONE`): a replay reaches
+                // its first strike inside their life. A seat of the harness.
+                world.land_stage_cyclers();
+                if sc.seat_arrival_gone.take() {
+                    world.retire_stage_spawns();
                 }
                 // ... and the effect-script table's parts, the hit rays and
                 // sparks of a state saved inside a swing

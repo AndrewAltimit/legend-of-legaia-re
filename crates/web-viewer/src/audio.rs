@@ -12,6 +12,8 @@
 //! returns owned `Vec<i16>` / metadata structs. The wasm-bindgen boundary
 //! lives in [`crate::LegaiaAudio`].
 
+use std::borrow::Cow;
+
 use legaia_prot::toc_index::{EntryMeta, parse_prot_toc};
 use psx_iso::image::{FileEntry, read_raw_sector, walk_iso_files};
 use psx_vab::{VabReport, find_vabs, parse as parse_vab};
@@ -67,7 +69,7 @@ pub fn enumerate_vabs(disc: &[u8], entries: &[EntryMeta]) -> Vec<VabSummary> {
 ///
 /// The `sound_test_*` fields carry the curated `music_01` sound-test join
 /// (`legaia_engine_system::music_labels`): when this entry falls inside the
-/// global BGM bank (extraction 990..=1071) it resolves to a debug sound-test
+/// global BGM bank (extraction 988..=1068) it resolves to a debug sound-test
 /// row - id, human title, in-game context. The boot/battle `sound_data2`
 /// copies and the dev banks carry a SEQ but no catalogued name, so those
 /// fields stay `None` (an honest "uncatalogued copy").
@@ -100,19 +102,24 @@ fn track_title(t: &legaia_gamedata::MusicTrack) -> Option<String> {
 pub fn enumerate_bgm_pairs(disc: &[u8], entries: &[EntryMeta]) -> Vec<BgmPair> {
     let mut out = Vec::new();
     for e in entries {
-        let Some(buf) = entry_buf(disc, e) else {
+        let Some(stream) = track_stream(disc, entries, e.index) else {
             continue;
         };
-        let Some(vab_off) = buf.windows(4).position(|w| w == b"pBAV") else {
+        let buf: &[u8] = &stream;
+        let split = if matches!(stream, Cow::Owned(_)) {
+            legaia_engine_system::chunk_install::owned_bank_offsets(buf).map(|s| (s.vab, s.seq))
+        } else {
+            // Require the SEQ to come *after* the VAB; the scene_vab_stream
+            // wrapper places the SEQ inside a trailing streaming chunk past
+            // the VAB body.
+            buf.windows(4).position(|w| w == b"pBAV").and_then(|vab| {
+                let seq = buf[vab..].windows(4).position(|w| w == b"pQES")?;
+                Some((vab, vab + seq))
+            })
+        };
+        let Some((vab_off, seq_off)) = split else {
             continue;
         };
-        // Require the SEQ to come *after* the VAB; the scene_vab_stream
-        // wrapper places the SEQ inside a trailing streaming chunk past the
-        // VAB body.
-        let Some(seq_rel) = buf[vab_off..].windows(4).position(|w| w == b"pQES") else {
-            continue;
-        };
-        let seq_off = vab_off + seq_rel;
         let Ok(report) = parse_vab(buf, vab_off) else {
             continue;
         };
@@ -152,13 +159,12 @@ pub struct SoundTestEntry {
     pub relocalization: Option<String>,
     /// The source flags this row as a guess / dev placeholder.
     pub uncertain: bool,
-    /// The bank's extraction-space PROT entry for this slot, resolved through
-    /// the piecewise bank map (`988 + index` below the gap, `990 + index`
-    /// above it) - never by re-deriving a single base.
+    /// The extraction-space PROT entry the game's own music test loads for
+    /// this row (`988 + index`).
     pub prot_index: u32,
     /// True when a playable VAB+SEQ pair actually exists at `prot_index` on
-    /// this disc. The four pochi-filled dev slots (and any pack that never
-    /// shipped) resolve to a name but carry no audio.
+    /// this disc ([`track_stream`]). The placeholder slots resolve to a name
+    /// but carry no audio.
     pub playable: bool,
     pub vab_offset: u32,
     pub seq_offset: u32,
@@ -183,7 +189,6 @@ pub fn sound_test_entries(disc: &[u8], entries: &[EntryMeta]) -> Vec<SoundTestEn
         let Some(t) = ml::track_for_sound_test_index(index) else {
             continue;
         };
-        // The bank is piecewise (a 2-entry gap at index 68); this honors it.
         let Some(prot_index) = ml::prot_entry_for_sound_test_index(index) else {
             continue;
         };
@@ -435,6 +440,31 @@ pub fn decode_str_frame_rgba(frame: &StrVideoFrame) -> Vec<u8> {
     psx_mdec::MdecDecoder::new(frame.width, frame.height)
         .decode_frame(&frame.bitstream)
         .unwrap_or_default()
+}
+
+/// The bytes a track's `vab_offset` / `seq_offset` index: its PROT entry, or
+/// for the ending theme the score's entry and the bank's composed into one
+/// stream, as the field initialiser loads the pair
+/// ([`legaia_engine_system::mode_entry_init::two_part_bgm_stream`]).
+pub fn track_stream<'a>(
+    disc: &'a [u8],
+    entries: &[EntryMeta],
+    prot_index: u32,
+) -> Option<Cow<'a, [u8]>> {
+    use legaia_engine_system::music_labels::{ENDING_BANK_ENTRY, ENDING_SCORE_ENTRY};
+    let find = |index: u32| {
+        let e = entries.iter().find(|x| x.index == index)?;
+        entry_buf(disc, e)
+    };
+    let entry = find(prot_index)?;
+    if prot_index == ENDING_BANK_ENTRY
+        && let Some(pair) = find(ENDING_SCORE_ENTRY).and_then(|score| {
+            legaia_engine_system::mode_entry_init::two_part_bgm_stream(score, entry)
+        })
+    {
+        return Some(Cow::Owned(pair));
+    }
+    Some(Cow::Borrowed(entry))
 }
 
 fn entry_buf<'a>(disc: &'a [u8], e: &EntryMeta) -> Option<&'a [u8]> {

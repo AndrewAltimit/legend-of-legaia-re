@@ -106,6 +106,19 @@ impl FieldPartyHud {
         self.last = None;
     }
 
+    /// The other half of [`Self::seat`]: the state's short-idle marker
+    /// `_DAT_8007B5F4`, which the last fight's hand-off raised and which holds
+    /// the rearmed countdown at zero until the first frame the player stands
+    /// free, and its player's engaged bit. An engaged player's last pass took
+    /// the rearm arm, so the vsyncs before the next one keep that decision.
+    pub fn seat_hold(&mut self, short_idle: bool, engaged: bool) {
+        self.short_idle = short_idle;
+        self.engaged_prev = engaged;
+        if engaged {
+            self.last = Some(HudDecision::Rearmed { timer: self.timer });
+        }
+    }
+
     /// Clamp a running idle countdown to at most `max` frames. A no-op while
     /// the kernel is rearming (no cached position): the capture harness's
     /// phase alignment ([`hud_countdown_cap`]) uses it where the idle is longer

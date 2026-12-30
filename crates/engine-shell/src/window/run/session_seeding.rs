@@ -240,6 +240,24 @@ impl BattleEntry {
     }
 }
 
+/// The two retail tracks of a filmed fight, for a fight `--battle` starts and
+/// for one the launch reaches by itself (the Muscle Dome's bouts). Harness
+/// seats: nothing here runs without the variables.
+pub(super) fn apply_retail_track_env(world: &mut legaia_engine_core::world::World) {
+    use legaia_engine_battle_loop::frame_clock::{RetailRandTrack, RetailStepTrack};
+    let text = |k| std::env::var_os(k).and_then(|p| std::fs::read_to_string(p).ok());
+    // `LEGAIA_CAST_STEP_TRACK=<file>` (the cast-sequence oracle's
+    // `--retail-steps`): run the action on a recording's own frame steps.
+    if let Some(t) = text("LEGAIA_CAST_STEP_TRACK") {
+        world.battle.retail_step_track = Some(RetailStepTrack::parse(&t));
+    }
+    // `LEGAIA_CAST_RAND_TRACK=<file>` (the cast-sequence oracle's
+    // `--rand-track`): seat each band pass on retail's `rand()` word.
+    if let Some(t) = text("LEGAIA_CAST_RAND_TRACK") {
+        world.battle.retail_rand_track = Some(RetailRandTrack::parse(&t));
+    }
+}
+
 /// Arm the `--battle` fight on a world that has just entered its scene.
 ///
 /// The battle is driven through `World::force_encounter`, which hands the
@@ -401,14 +419,7 @@ pub(in crate::window) fn arm_requested_battle(session: &mut NativeSession, spec:
         world.battle.frame_step_seed_phase_on_entry = true;
     }
 
-    // `LEGAIA_CAST_STEP_TRACK=<file>` (the cast-sequence oracle's
-    // `--retail-steps`): run the action on a recording's own frame steps.
-    if let Some(text) =
-        std::env::var_os("LEGAIA_CAST_STEP_TRACK").and_then(|p| std::fs::read_to_string(p).ok())
-    {
-        world.battle.retail_step_track =
-            Some(legaia_engine_battle_loop::frame_clock::RetailStepTrack::parse(&text));
-    }
+    apply_retail_track_env(world);
 
     // `LEGAIA_SEAT_DEATH_GAME_DEAL=a,b,c,d`: a capture's dealt Death Game
     // table, past the arm that dealt it (the retail-compare seed).
@@ -417,14 +428,6 @@ pub(in crate::window) fn arm_requested_battle(session: &mut NativeSession, spec:
         if let Ok(table) = <[u8; 4]>::try_from(t) {
             world.battle.death_game_deal_seat = Some(table);
         }
-    }
-    // `LEGAIA_CAST_RAND_TRACK=<file>` (the cast-sequence oracle's
-    // `--rand-track`): seat each band pass on retail's `rand()` word.
-    if let Some(text) =
-        std::env::var_os("LEGAIA_CAST_RAND_TRACK").and_then(|p| std::fs::read_to_string(p).ok())
-    {
-        world.battle.retail_rand_track =
-            Some(legaia_engine_battle_loop::frame_clock::RetailRandTrack::parse(&text));
     }
 
     // `LEGAIA_SEAT_SEED_MP_UNPAID=1`: the seeded cast below has not paid its MP
@@ -443,8 +446,8 @@ pub(in crate::window) fn arm_requested_battle(session: &mut NativeSession, spec:
         let (x, z, f) = (it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?);
         Some((x as i16, z as i16, (f & 0xFFF) as u16))
     });
-    // `LEGAIA_DIAG_INFLIGHT_CATEGORY=1|4[:agl,agl,agl[:variant]]`: the seed below uses
-    // an item, or takes the Spirit turn, instead of casting a spell
+    // `LEGAIA_DIAG_INFLIGHT_CATEGORY=1|4|5[:agl,agl,agl[:variant]]`: the seed below uses
+    // an item, takes the Spirit turn or runs, instead of casting a spell
     // (`BattleState::inflight_category`), with the party's live AGL
     // (`BattleState::inflight_agl`) and the recording's camera variant
     // (`BattleState::inflight_variant`).

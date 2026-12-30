@@ -25,8 +25,8 @@ use legaia_engine_ui::menu::window_painters::{
     two_line_choice_panel_draws_for,
 };
 use legaia_engine_ui::{
-    OptionsPopupDraw, OptionsRowView, PauseMagicCaster, PauseMagicInfo, PauseMagicPhase,
-    PauseMagicView, TextDraw, confirm_prompt_draws, confirm_prompt_hand_pos,
+    OPTIONS_VALUE_DX, OptionsPopupDraw, OptionsRowView, PauseMagicCaster, PauseMagicInfo,
+    PauseMagicPhase, PauseMagicView, TextDraw, confirm_prompt_draws, confirm_prompt_hand_pos,
     magic_screen_draws_for_with, menu_ink_color, menu_numeral_cell, options_draws_for,
     options_popup_hand_pos, text_draws_for,
 };
@@ -928,6 +928,7 @@ fn the_options_window_and_its_popup_match() {
             edit.then_some(&away),
             false,
             (r.x, r.y),
+            OPTIONS_VALUE_DX,
         );
         same_text(&rig, &log, &text, &what);
         // The cursor row's hand (`FUN_8002B994` kind 0 at `0x801D29DC`, the
@@ -962,7 +963,15 @@ fn the_options_window_and_its_popup_match() {
             cursor: choice as u8,
             left: false,
         };
-        let text = options_draws_for(&rig.font, &[], 0, Some(&popup), false, (r.x, r.y));
+        let text = options_draws_for(
+            &rig.font,
+            &[],
+            0,
+            Some(&popup),
+            false,
+            (r.x, r.y),
+            OPTIONS_VALUE_DX,
+        );
         let labels: Vec<Ev> = log
             .iter()
             .map(|e| match e {

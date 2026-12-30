@@ -124,7 +124,13 @@ fn world_map_load_uses_kingdom_landmark_pack() {
             .resources
             .as_ref()
             .expect("world-map scene resources built");
-        let n = res.tmds.len();
+        // The one-object copies the decorations draw stand past the pack, one
+        // at most for each of its meshes.
+        let copy = legaia_engine_scene::field_env::CELL_MESH_ENTRY;
+        let (copies, pack): (Vec<_>, Vec<_>) = res.tmds.iter().partition(|t| t.entry_idx == copy);
+        assert!(copies.iter().all(|t| t.tmd.objects.len() == 1));
+        assert!(copies.len() <= landmarks, "{scene}: {}", copies.len());
+        let n = pack.len();
         // The walk-view pool must be the kingdom landmark pack and nothing
         // else: at least the full pack, and not the sibling-range continent
         // overview pack (+43/+70 TMDs) or stray battle meshes. A small margin
@@ -136,8 +142,7 @@ fn world_map_load_uses_kingdom_landmark_pack() {
              the world-overview continent pack leaked in)"
         );
         // Every loaded TMD must come from the single primary kingdom entry.
-        let entries: std::collections::BTreeSet<u32> =
-            res.tmds.iter().map(|t| t.entry_idx).collect();
+        let entries: std::collections::BTreeSet<u32> = pack.iter().map(|t| t.entry_idx).collect();
         assert_eq!(
             entries.len(),
             1,
@@ -148,8 +153,7 @@ fn world_map_load_uses_kingdom_landmark_pack() {
         // atlas (the prim filter drops un-textured prims; a healthy world map
         // keeps the large majority of meshes). Guards against a regression
         // where the atlas stops covering the landmark texture pages.
-        let nonempty = res
-            .tmds
+        let nonempty = pack
             .iter()
             .filter(|t| !t.build_filtered_vram_mesh(&res.vram).indices.is_empty())
             .count();

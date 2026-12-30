@@ -424,10 +424,14 @@ impl World {
                         .copied()
                         .flatten()
                         .unwrap_or(a.battle.facing_angle);
+                    let m = &a.move_state;
+                    let [x, y, z] = self
+                        .battle_node_place(i)
+                        .unwrap_or([m.world_x, m.world_y, m.world_z]);
                     [
-                        f32::from(a.move_state.world_x),
-                        f32::from(a.move_state.world_y),
-                        f32::from(a.move_state.world_z),
+                        f32::from(x),
+                        f32::from(y),
+                        f32::from(z),
                         f32::from(yaw & 0xFFF),
                     ]
                 })
@@ -627,12 +631,7 @@ impl World {
     /// phase as [`Self::battle_draw_pose`]; the live root otherwise (the
     /// facing masked to `0..4096`). `None` past the actor table.
     pub fn battle_draw_root(&self, slot: usize) -> Option<([f32; 3], f32)> {
-        let a = self.actors.get(slot)?;
-        let mut pos = [
-            f32::from(a.move_state.world_x),
-            f32::from(a.move_state.world_y),
-            f32::from(a.move_state.world_z),
-        ];
+        let mut pos = self.battle_node_place(slot)?.map(f32::from);
         let mut facing = f32::from(self.battle_node_yaw(slot)? & 0xFFF);
         if let (Some(lag), Some(d)) = (
             self.battle_present.lag(),
@@ -1079,10 +1078,8 @@ impl World {
     pub fn battle_draw_root_i16(&self, slot: usize) -> Option<([i16; 2], u16)> {
         let a = self.actors.get(slot)?;
         if self.battle_present.lag().is_none() {
-            return Some((
-                [a.move_state.world_x, a.move_state.world_z],
-                a.battle.facing_angle,
-            ));
+            let [x, _, z] = self.battle_node_place(slot)?;
+            return Some(([x, z], a.battle.facing_angle));
         }
         let (p, f) = self.battle_draw_root(slot)?;
         Some((
@@ -1143,6 +1140,28 @@ mod tests {
 
     fn set_yaw(w: &mut World, yaw: i32) {
         w.battle.stage_camera.as_mut().unwrap().yaw = yaw;
+    }
+
+    /// The smooth draw takes a body from the place the plain draw does: its
+    /// node's while the body is black, its seat's as soon as it is lit.
+    #[test]
+    fn a_held_place_is_drawn_only_while_the_body_is_black() {
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.actors[0].move_state.world_x = -548;
+        w.battle.node_place_hold = vec![Some([0, 0, -170])];
+        for (flag, x) in [
+            (
+                legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN,
+                0.0,
+            ),
+            (0, -548.0),
+        ] {
+            w.actors[0].battle.render_flag = flag;
+            w.observe_battle_present();
+            assert_eq!(w.battle_present.cur.roots[0].map(|r| r[0]), Some(x));
+            assert_eq!(w.battle_node_place(0).map(|p| f32::from(p[0])), Some(x));
+        }
     }
 
     /// Across a frame of three vsyncs the draw walks from the old frame's
@@ -1654,7 +1673,7 @@ mod tests {
     #[test]
     fn ribbon_points_step_with_the_camera() {
         let ring = |x: i16, count: u8| legaia_engine_cast::cast_module_camera::CastRibbonRing {
-            points: [[x, -192, 0]; 16],
+            points: [[x, -192, 0]; legaia_engine_cast::cast_module_camera::RIBBON_CALLS],
             trail_id: 5,
             count,
         };

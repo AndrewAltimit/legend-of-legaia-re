@@ -391,7 +391,7 @@ impl LegaiaRuntime {
         if let Some(h) = self.scene_host.host_mut()
             && h.world.take_player_rig_change()
         {
-            legaia_engine_session::scene_actors::bind_lead_rig(h, self.locomotion_anm.as_ref());
+            legaia_engine_session::scene_actors::rebind_lead_rig(h, self.locomotion_anm.as_ref());
             self.build_player_rig();
         }
     }

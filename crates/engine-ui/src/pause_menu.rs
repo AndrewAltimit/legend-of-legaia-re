@@ -1311,6 +1311,9 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.rects.pen(window_ids::STATUS_PARTY_LIST),
                     ctx.rects.pen(window_ids::STATUS_CONDITION),
                     ctx.rects.pen(window_ids::STATUS_SUMMARY),
+                    ctx.rects
+                        .table()
+                        .map_or(crate::STATUS_PAGER_RIGHT_DX, |t| t.labels.pager_right_dx()),
                     ctx.origin,
                     ctx.scale,
                 ));
@@ -1323,6 +1326,10 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
         }
         PauseScreen::Options(v) => {
             let pen = ctx.rects.pen(window_ids::OPTIONS_MAIN);
+            let value_dx = ctx
+                .rects
+                .table()
+                .map_or(crate::OPTIONS_VALUE_DX, |t| t.labels.options_value_dx());
             let mut popup_texts = Vec::new();
             match v.rebind.as_ref() {
                 // Key Config sub-screen: the same window and tab, different
@@ -1340,7 +1347,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 None if v.popup.is_some() && ctx.rects.layout_placed() => {
                     let edited = v.popup.as_ref().is_some_and(|p| !p.left);
                     texts.extend(crate::options_row_draws_for(
-                        ctx.font, v.rows, v.cursor, edited, pen,
+                        ctx.font, v.rows, v.cursor, edited, pen, value_dx,
                     ));
                     popup_texts = v
                         .popup
@@ -1356,6 +1363,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                         v.popup.as_ref(),
                         v.leaving,
                         pen,
+                        value_dx,
                     ));
                 }
             }

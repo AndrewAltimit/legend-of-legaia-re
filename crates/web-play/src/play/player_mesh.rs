@@ -220,8 +220,7 @@ impl LegaiaRuntime {
             &h.world,
             cells.as_ref(),
         );
-        f.occluders
-            .occluding_draws_where([eye_x, eye_y, eye_z], centre, |d| gate.drawn(d))
+        gate.hiding_draws(&f.occluders, [eye_x, eye_y, eye_z], centre)
     }
 
     /// The camera-occlusion fade's **per-draw mask** for this frame, as the

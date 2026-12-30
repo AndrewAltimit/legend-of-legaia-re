@@ -11,7 +11,7 @@
 --     --scenario garmel_field_card_boot --frames 120 --out-dir <dir>
 --
 -- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR, LEGAIA_POKE (the walk
--- film's player seat), LEGAIA_PAGE_AFTER (the cutscene films' pager, so a
+-- film's player seat), LEGAIA_RAM_POKE (its words), LEGAIA_PAGE_AFTER (the cutscene films' pager, so a
 -- cutscene film's state is read through its pages); LEGAIA_PAD_SCRIPT holds
 -- `A-B:BTN` spans in vsyncs from the load (the walk film's spans), so a
 -- state can be read under the same pad its film replays; LEGAIA_CTX_LOG=1
@@ -97,6 +97,13 @@ local pokes = {}
 for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
     pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
 end
+-- LEGAIA_RAM_POKE `V:ADDR:WIDTH:VALUE` entries: the walk film's words.
+local ram_pokes = {}
+for v, a, w, val in string.gmatch(probe.getenv("LEGAIA_RAM_POKE", ""), "(%d+):(%x+):(%d):(%w+)") do
+    v = tonumber(v)
+    ram_pokes[v] = ram_pokes[v] or {}
+    table.insert(ram_pokes[v], { tonumber(a, 16), tonumber(w), tonumber(val) })
+end
 -- LEGAIA_PAGE_AFTER: the walk film's pager (`autorun_field_walk_film.lua`),
 -- Cross held PAGE_HOLD vsyncs after a page or picker wait has stood
 -- PAGE_AFTER, so a cutscene film's state runs the record its film ran.
@@ -114,6 +121,10 @@ local function page_press(state)
     return down
 end
 local function drive_pad(el)
+    for _, p in ipairs(ram_pokes[el] or {}) do
+        local write = ({ [1] = probe.write_u8, [2] = probe.write_u16, [4] = probe.write_u32 })[p[2]]
+        write(p[1], p[3])
+    end
     if pokes[el] then
         local pl = probe.read_u32(PLAYER_PTR)
         if probe.in_ram(pl) then

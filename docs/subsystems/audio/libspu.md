@@ -173,6 +173,12 @@ via [`PsxSpu::reverb_registers`](../../../crates/mednafen/src/spu.rs) / `voice_r
   `0x32` gives `0x3264`. The one other route to it is the sequencer's controller-91 handler
   `FUN_800611E4`, and no score on the disc carries that controller.
 
+`parity/tests/spu_global_registers.rs` compares the same registers in every PCSX-Redux state of the
+library with the port's values. All of them have this preset, depth and work area, master volume
+`0x3FFF`, no noise voice and no pitch modulation. The exception is `publisher_logos`, whose master
+volume and reverb depth both read 0 because it was taken during the sound init. `SPUCNT` is `0xC081`,
+or `0xC085` (CD reverb on) in some states of game mode 25, the minigame hub.
+
 The engine installs this setting once at SPU init with
 [`Spu::set_retail_reverb`](../../../crates/engine-audio/src/spu.rs), `ReverbMode::StudioC` at the
 measured depth `reverb::RETAIL_OUTPUT_VOL`. The `StreamResampler` in

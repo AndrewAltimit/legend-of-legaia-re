@@ -124,6 +124,27 @@ pub(crate) struct PlatformInput {
     pub(crate) disconnected: Vec<String>,
 }
 
+/// A controller's name as the notices and the Controls page show it: without
+/// the maker's company name, and short enough for a line.
+#[cfg_attr(not(gilrs), allow(dead_code))]
+fn shown_name(name: &str) -> String {
+    const MAKERS: [&str; 3] = [
+        "Sony Interactive Entertainment ",
+        "Sony Computer Entertainment ",
+        "Microsoft Corporation ",
+    ];
+    const LONGEST: usize = 30;
+    let short = (MAKERS.iter())
+        .find_map(|m| name.strip_prefix(m))
+        .unwrap_or(name)
+        .trim();
+    if short.chars().count() <= LONGEST {
+        return short.to_string();
+    }
+    let cut: String = short.chars().take(LONGEST - 3).collect();
+    format!("{}...", cut.trim_end())
+}
+
 /// Where a [`GamepadHost`] reads its controllers from.
 enum Source {
     /// The platform backend.
@@ -283,7 +304,7 @@ impl GamepadHost {
             return g
                 .gamepads()
                 .filter(|(_, gp)| gp.is_connected())
-                .map(|(_, gp)| gp.name().to_string())
+                .map(|(_, gp)| shown_name(gp.name()))
                 .collect();
         }
         Vec::new()
@@ -556,12 +577,12 @@ fn poll_gilrs(
                 }
             }
             gilrs::EventType::Connected => {
-                let name = gilrs.gamepad(ev.id).name().to_string();
+                let name = shown_name(gilrs.gamepad(ev.id).name());
                 log::info!("gamepad: {name} connected");
                 out.connected.push(name);
             }
             gilrs::EventType::Disconnected => {
-                let name = gilrs.gamepad(ev.id).name().to_string();
+                let name = shown_name(gilrs.gamepad(ev.id).name());
                 log::info!("gamepad: {name} disconnected");
                 out.disconnected.push(name);
             }
@@ -602,6 +623,17 @@ fn poll_gilrs(
 mod tests {
     use super::*;
     use legaia_engine_system::gamepad::{STANDARD_BUTTONS, standard_button};
+
+    #[test]
+    fn a_long_controller_name_fits_its_line() {
+        assert_eq!(shown_name("Xbox 360 Controller"), "Xbox 360 Controller");
+        assert_eq!(
+            shown_name("Sony Interactive Entertainment DualSense Wireless Controller"),
+            "DualSense Wireless Controller"
+        );
+        let long = shown_name("Generic Maker   USB  Joystick With Twelve Buttons");
+        assert!(long.len() <= 30 && long.ends_with("..."), "{long}");
+    }
 
     #[test]
     fn gilrs_buttons_land_on_the_shared_layout_by_position() {

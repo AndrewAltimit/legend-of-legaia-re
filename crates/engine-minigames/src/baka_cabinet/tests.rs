@@ -422,7 +422,8 @@ fn a_won_match_banks_the_prize_and_a_lost_one_forfeits_the_pot() {
 
 #[test]
 fn the_choice_sheet_lights_the_picked_side_and_swaps_the_arrows() {
-    let s = choice_sheet(0, 0);
+    const SHEET: [i32; 4] = [0x94, 0xAC, 0x4C, 0x100];
+    let s = choice_sheet(0, 0, SHEET);
     assert_eq!(
         s[0],
         SheetCell {
@@ -438,7 +439,7 @@ fn the_choice_sheet_lights_the_picked_side_and_swaps_the_arrows() {
     assert_eq!((s[2].widget, s[2].brightness), (WIDGET_NEXT_GAME, 0xA0));
     assert_eq!((s[3].widget, s[3].brightness), (WIDGET_PAY_OUT, 0x40));
     assert_eq!((s[4].x, s[4].y), (0x70, 0xCC));
-    let s = choice_sheet(1, 0x10);
+    let s = choice_sheet(1, 0x10, SHEET);
     assert_eq!(
         s[1],
         SheetCell {
@@ -700,7 +701,7 @@ fn duel_hud_packets_follow_the_renderers_link_order() {
         width: 8,
         uv: [(0, 0), (7, 0), (0, 15), (7, 15)],
     };
-    let p = duel_hud_packets(&hud, &hud_widget_table(), &[cell; 3]);
+    let p = duel_hud_packets(&hud, &hud_widget_table(), &[cell; 3], &Default::default());
     let cells: Vec<(&crate::baka_fighter::HudWidgetQuad, u32)> = p
         .iter()
         .filter_map(|p| match p {
@@ -747,7 +748,7 @@ fn duel_hud_high_score_cells_start_on_0x28() {
         high_score: 1234,
         ..Default::default()
     });
-    let p = duel_hud_packets(&hud, &hud_widget_table(), &[]);
+    let p = duel_hud_packets(&hud, &hud_widget_table(), &[], &Default::default());
     let digits: Vec<_> = p
         .iter()
         .filter_map(|p| match p {

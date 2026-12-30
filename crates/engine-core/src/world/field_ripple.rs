@@ -27,17 +27,6 @@ pub struct FieldRipple {
     /// `_DAT_8007BCD0` / `_DAT_8007BCD4` / `_DAT_8007BCD8`.
     pub words: [i32; 3],
     ramps: RampScheduler,
-    /// Ramps the script installed this frame. Retail's frame runs the
-    /// player handler's arm, then the ramp scheduler (`FUN_80036D80`), then
-    /// the scripts, so a ramp takes its first step on the frame after the
-    /// op (capture: the word holds its value through the op's frame).
-    pending: Vec<Ramp>,
-    /// The words as the frame's arm reads them: their values at the end of
-    /// the previous frame. The player handler arms the emitter before this
-    /// frame's script writes and ramp tick land (capture: a word written on
-    /// one frame reaches `_DAT_801F3520` on the next, and a ramping word
-    /// leads it by a frame).
-    armed: [i32; 3],
     /// `_DAT_801F3518`, the angle the emitter advances and keeps.
     pub angle: u32,
     /// This frame's band extents, `(x_a, x_b, x_c)` per display row, while
@@ -67,11 +56,10 @@ impl FieldRipple {
             eprintln!("[field-ripple] sub {sub:#X} -> {target} over {ticks}");
         }
         self.ramps.free_owner(DEST[k]);
-        self.pending.retain(|r| r.dest != DEST[k]);
         if ticks == 0 {
             self.words[k] = target;
         } else {
-            self.pending.push(Ramp {
+            self.ramps.install(Ramp {
                 dest: DEST[k],
                 owner: DEST[k],
                 start: self.words[k],
@@ -84,14 +72,21 @@ impl FieldRipple {
     }
 
     /// One frame, in retail's order: the arm and the emitter off the words
-    /// the last frame left, then the ramp scheduler, then this frame's
-    /// script ramps join it (the scripts ran before this call). `field` is
-    /// whether the field overlay runs this frame (its player handler arms
-    /// the emitter); `frame_step` is `DAT_1F800393`.
+    /// the last frame left, then the ramp scheduler. It runs ahead of the
+    /// frame's scripts, as the player handler and the scheduler stand ahead
+    /// of every record on the actor walk, so a word a script writes reaches
+    /// the emitter on the next frame and a ramp takes its first step there,
+    /// whichever way the record's slice was reached (capture: the word holds
+    /// its value through the op's frame, a word written on one frame reaches
+    /// `_DAT_801F3520` on the next, and a ramping word leads it by a frame).
+    /// `field` is whether the field overlay runs this frame (its player
+    /// handler arms the emitter); `frame_step` is `DAT_1F800393`.
+    ///
+    /// REF: FUN_801D1344, FUN_80036D80, FUN_8002519C
     pub fn step(&mut self, field: bool, frame_step: u8, trig: &dyn Fn(u16) -> i16) {
         // `FUN_801D1344`'s arm and the emitter, off the words the previous
         // frame left.
-        let [scale, step, layer] = self.armed;
+        let [scale, step, layer] = self.words;
         if !field || (scale == 0 && step == 0) {
             self.rows = None;
         } else {
@@ -127,10 +122,6 @@ impl FieldRipple {
                 self.words[k] = w.value;
             }
         }
-        for r in self.pending.drain(..) {
-            self.ramps.install(r);
-        }
-        self.armed = self.words;
     }
 }
 
@@ -140,7 +131,13 @@ impl World {
     /// The world ticks once a vsync; the player handler, the emitter and
     /// the ramp scheduler run once a game frame, so the step runs on the
     /// vsync that is one (every vsync while the game-tick clock is down) and
-    /// the rows stand between two.
+    /// the rows stand between two. It runs once the vsync is known to open a
+    /// frame and ahead of that frame's scripts, so a word a record writes
+    /// inside the frame, or a walk-on record's first slice behind the world
+    /// tick, reaches the emitter on the next frame alike (`rugi` `P2[67]`).
+    /// Ahead of the clock it read the vsync before's answer: the step then
+    /// fell inside the frame, behind its scripts, and `ropeway` `P2[31]`
+    /// drew and paid for its bands from vsync `3459`, a frame before retail.
     pub(crate) fn tick_field_ripple(&mut self) {
         let field = matches!(self.mode, SceneMode::Field | SceneMode::WorldMap);
         if field && self.clock.game_tick_live && !self.clock.game_tick_fired {
@@ -157,7 +154,9 @@ impl World {
     /// The ripple's band extents this frame, `(x_a, x_b, x_c)` for each of
     /// the 224 display rows from the top, or `None` while it is not drawn.
     pub fn field_ripple_rows(&self) -> Option<&[[i16; 3]]> {
-        self.field_ripple.rows.as_deref()
+        matches!(self.mode, SceneMode::Field | SceneMode::WorldMap)
+            .then_some(self.field_ripple.rows.as_deref())
+            .flatten()
     }
 }
 
@@ -172,10 +171,10 @@ mod tests {
         r.write_or_ramp(0xC, 2, 0);
         r.write_or_ramp(0xA, 0x96, 0x3C);
         r.write_or_ramp(0xB, 0x64, 0x3C);
+        assert_eq!(r.words[0], 0, "a ramp takes no step on the op's frame");
         r.step(true, 2, &flat);
         assert!(r.rows.is_none(), "the arm reads last frame's words");
-        assert_eq!(r.words[0], 0, "a ramp steps first on the next frame");
-        r.step(true, 2, &flat);
+        assert_eq!(r.words[0], 5, "150 over 60 vsyncs, two a frame");
         r.step(true, 2, &flat);
         let rows = r.rows.clone().expect("armed");
         assert_eq!(rows.len(), BAND_COUNT);
@@ -187,7 +186,6 @@ mod tests {
         assert_eq!(r.words[..2], [0x96, 0x64]);
         r.write_or_ramp(0xA, 0, 0);
         r.write_or_ramp(0xB, 0, 0);
-        r.step(true, 2, &flat);
         r.step(true, 2, &flat);
         assert!(r.rows.is_none());
         // Off the field, the words stay but nothing draws.
@@ -207,8 +205,8 @@ mod tests {
         r.write_or_ramp(0xA, 80, 0);
         r.step(true, 2, &flat);
         r.write_or_ramp(0xA, 0, 240);
-        let mut seen = Vec::new();
-        for _ in 0..10 {
+        let mut seen = vec![r.words[0]];
+        for _ in 0..9 {
             r.step(true, 2, &flat);
             seen.push(r.words[0]);
         }
@@ -222,5 +220,33 @@ mod tests {
         // One frame for the op, then the truncating lerp reads 0 at two
         // vsyncs left (`80 * 2 / 240`).
         assert_eq!(frames, 120);
+    }
+
+    /// The words step on the vsync that opens a game frame, not on the one
+    /// behind it: a step a vsync late falls after the frame's scripts and
+    /// draws a word they wrote a frame early.
+    #[test]
+    fn the_step_falls_on_the_vsync_that_opens_a_frame() {
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.set_frame_step_floor(2);
+        for _ in 0..8 {
+            w.tick();
+        }
+        w.field_ripple.write_or_ramp(0xA, 0x40, 0);
+        w.field_ripple.write_or_ramp(0xB, 0x64, 0);
+        let (mut opened, mut held) = (0, 0);
+        for _ in 0..12 {
+            let before = w.field_ripple.angle;
+            w.tick();
+            let stepped = w.field_ripple.angle != before;
+            assert_eq!(stepped, w.clock.game_tick_fired);
+            if stepped {
+                opened += 1;
+            } else {
+                held += 1;
+            }
+        }
+        assert_eq!((opened, held), (6, 6));
     }
 }

@@ -32,6 +32,17 @@ heal). `flags` does the same for the flag bank. A miss there is a bit that the e
 entry scripts wrote during the settle window, or a bit that is lost when the save is
 written and read back.
 
+## The camera channel
+
+The channel compares the headless probe's own camera, as its drive left it, with the camera words in the state's RAM. It does not describe the picture: the picture child is seated on the sidecar's recorded camera, so a still can score `1.0` in pixels with a `camera` below `1`. A low value says that the probe stopped at another point of a camera move than the state did. The usual cases are:
+
+- an approach shot, where the angles and the projection agree and only the focus point is some units off, because the bodies it follows are a pass or two behind;
+- an approach whose orbit counter the probe has not reached. The alignment leaves the yaw and the focus unaligned there, and the shot still aims at the default yaw;
+- a state on an action's setup, which still holds the previous action's closing shot;
+- a camera ease in flight on the field.
+
+To decide whether the engine's camera is at fault, film the same state: `film-strict.py` compares every following frame against the recording.
+
 ## The facing channel
 
 The channel compares headings: the player's, and each placement's. A heading that

@@ -126,6 +126,12 @@ the window in that capture) - and the published view is taken after the
 frame's op-`0x46` events land, since retail's op writes the scratchpad
 outright.
 
+Retail culls an actor on its own tick, after the player's tick has moved the camera, and
+draws it in the same frame. The hosts therefore draw by the view the camera's tick left
+on this vsync (`FieldNpcState::draw_view`), which `World::field_actor_culled_in_window`
+reads. With the view of the tick before, a player set down in another place stood there
+for one frame without its landmarks.
+
 Every partition-1 placement passes the `0x20200` test on its own class bit
 `0x20000` (the seater `FUN_8003A1E4` ORs it in at `0x8003A3A4..0x8003A3B4`),
 so retail rewrites every visible placement's Y on every actor tick.
@@ -787,6 +793,7 @@ Two breakpoints confirm this on `town01` (`s3_rimelm_freeroam`): a placed object
 The object nodes spawn after every placement, so they sit between the placements still in spawn order and the ones a seat op relinked to the tail. The engine reads the bit once a tick, so `World::ambient_engage_release_held` holds the streams ahead of the owner for that one pass.
 The owner itself starts on the clearing pass. Its node runs the record before the stream (`FUN_8003BC08`: the runner at `0x8003BD34`, the stream at `0x8003BD98`), and the `21` that clears the player's bit also drops the owner's `+0x10 & 0x100` (`0x80039E68..0x80039E7C`), the stream's other deferral input. A walk film of `town01_npc16_dialogue_first_page` shows it: talker `52` turns `128` past its restored heading on the pass its record ends, `53` behind it turns on the same pass, and `75` and `79` ahead of it start a pass later.
 An owner may have no box on screen and no stream of its own. A placement's touch record that holds the player (a boss stager's) runs on its node the same way, and the port names it by the interaction timeline's placement or the touch's outstanding heading save; one with no stream sits where the spawn loop put it, behind the channels of a lower slot still in spawn order. An interpreter film of `rim_elm_queen_bee_battle` shows it: flat `57`'s record ends at vsync `84` and its heading goes back to the saved `0`, flat `73` behind it turns on that pass, and flats `43` and `45` ahead of it turn on the next.
+A stream picks its variant by a system flag, so the list order also decides which value of the flag it reads on a pass where a talk's record writes it: the streams ahead of the talker read the old value and the ones behind it the new one. In `rugi`, flag `0x64A` switches flats `40..43` from a turning to a still variant, and the talker's record writes it. The port keeps a copy of the flag bank from before the record's slice (`FieldNpcState::flags_ahead_of_talker`) and gives it to the streams ahead of the talker for that pass. Grade `disassembly` + `capture` (`rugi@v0_1_pre_battle_tetsu`, talks `40..43`).
 The engine ticks the streams after the frame's talk probe, the talk's record and its teardown (`World::release_talk_facing`), since all three run ahead of list 2 on retail: a talk that opens on a pass stops every stream on that pass, and one that ends on a pass starts the talker and the streams behind it on that pass. If the streams were ticked before the talk, every villager would resume one game frame later than in retail.
 
 The other draw at this layer is the placement spawner's: `FUN_8003A1E4` binds a placement's header clip through `FUN_800204F8` and, when the header anim byte is non-zero, seats `+0x68 = (rand() % frames) << 4` (`0x8003A410`) before its prologue slice, once per placement at scene entry and once per `4C D2` re-seat. `World::draw_placement_spawn_phases` and the re-seat take the draw at that point in the sequence and hand it to the clip bind through `FieldNpcState::phase_draws`, the same hand-off as op `4C C0`. On `map01` and `cave01` the placement count with a move (`6`, `7`) is the capture's count of draws at `0x8003A410` on those entries.
@@ -1073,17 +1080,20 @@ films' player heights. A cycle-stamped recording of `noaru`
 `P2[31]` shows the order itself: on each of its `C3 12 07 ..` face tweens the
 actor walk enters the ticker (`ra 0x800252BC`) and then, inside the same
 walk, the record's op enters the installer (`ra 0x801DF7A4`), and the ticker
-next runs on the following game frame. A port whose scheduler ticks after the
-scripts in one world tick installs through `RampScheduler::install_held`,
-which passes the slot over on the next tick (the player's tweens, the NPCs'
-`4C 48` heading, `43 07` face and slot tweens, the look angles). A tick between two game frames releases it instead
-(`RampScheduler::release_held`), so an install from a runner whose passes
-fall a vsync off the pool's, such as the touched record's inline runner,
-steps on the next frame's visit too. A port that
-ticks ahead of them (the floor-ladder rungs, the camera offsets) installs
-plainly and gets the same frame without this. A tween's length in vsyncs is the same
+next runs on the following game frame. The port ticks the script-started tweens
+ahead of the scripts too (`World::tick_ramp_pool`), so an install needs no
+special case, and a tween's start value is the word the ticker has just
+stored: `doman`'s `P2[1]` restarts the player's height from `72` on the frame
+its running tween leaves `74` behind. A tween's length in vsyncs is the same
 either way. The shared clock makes its values change on game frames, as in retail, and
 not on the vsyncs between them.
+
+**Two tweens on one word.** The installer looks for a free slot and never for
+one that already drives the destination, so an older tween stays in the pool
+beside a newer one. The ticker visits them in install order and the newer value
+shows. When the newer tween ends first, the older one shows again: in the
+`doman` lift film the player's height goes back from `-42` to the `-39`, `-37`
+and `-35` of the tween before it.
 
 #### `FUN_80037018` is not a slot of this pool
 

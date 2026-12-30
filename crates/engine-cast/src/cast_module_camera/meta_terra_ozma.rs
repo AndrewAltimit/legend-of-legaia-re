@@ -450,7 +450,7 @@ pub fn ozma_bolt_ring() -> capture::CastRibbonRing {
         *p = [sin / 4, -0xC0, cos / 8 - 0x500];
     }
     capture::CastRibbonRing {
-        points,
+        points: capture::ribbon_points(&points),
         trail_id: OZMA_BOLT_TRAIL,
         count: 8,
     }

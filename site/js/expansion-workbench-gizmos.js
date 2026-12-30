@@ -716,6 +716,8 @@ function paletteEl() {
   const el = h('div', { class: 'xw-pal', role: 'region', 'aria-label': 'Objects to place' });
   const tabRow = h('div', { class: 'xw-pal-tabs', role: 'tablist', 'aria-label': 'Object categories' });
   const items = h('div', { class: 'xw-pal-items' });
+  // Where the row stands, kept as it moves: reading it lays the page out.
+  items.addEventListener('scroll', () => { if (items.isConnected) G.palLeft = items.scrollLeft; }, { passive: true });
   // A vertical wheel scrolls the row.
   items.addEventListener('wheel', (e) => {
     if (e.deltaX || !e.deltaY) return;
@@ -1236,17 +1238,20 @@ const SHELL_TOOLS = {
 
 function fillShellCatalog() {
   const { el, mode } = G.shellCat;
+  /* The palette stands in the strip already: putting it back would have the
+   * page laid out twice, once for its scroll position. */
+  const pal = mode === 'objects' ? paletteEl() : null;
+  if (pal && el.childNodes.length === 1 && el.firstChild === pal) return;
+  const left = G.palLeft || 0;
   el.innerHTML = '';
   if (mode === 'build') {
     el.append(h('div', { class: 'xw-hint' }, 'Click anything in the 3D view to pick it up; drag it to move it (it turns red where it cannot stand), R turns it, Delete removes it, Ctrl+Z takes any change back. Camera: right drag orbits, middle drag or Space + drag pans, the wheel zooms, T looks straight down.'));
     return;
   }
-  if (mode === 'objects') {
-    const pal = paletteEl();
-    const row = G.pal && G.pal.items;
-    const left = row ? row.scrollLeft : 0;
+  if (pal) {
     el.append(pal);
-    if (row) row.scrollLeft = left;
+    const row = G.pal && G.pal.items;
+    if (row && left) row.scrollLeft = left;
     return;
   }
   el.append(catalogEl(h('div', { class: 'xw-pieces', role: 'region', 'aria-label': 'Build catalog' }), MODE_GROUPS[mode]));

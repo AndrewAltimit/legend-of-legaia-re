@@ -76,7 +76,20 @@ impl World {
         // caster's `+0x1DD` to the enemy-row code `9`, so a live read from
         // arm 9 on named no seat: arm 10 tested reach from an empty slot's
         // pair and arm 11 lost its finisher to the splash.
-        let victim_slot = if entry == 908 && phase_entry != ticks_a::ZENOIR_LATCH_ARM {
+        //
+        // PROT 0904 re-reads the byte every pass (`lbu s6,0x1dd(v0)` at
+        // `0x801F6A28`), the row code included from arm 12 on; only its arm
+        // `0xFF` puts the victim arm 11 saved back (`0x801F811C`).
+        let latched = match entry {
+            904 => phase_entry == legaia_engine_cast::cast_module_ticks::CHOREOGRAPHY_DONE_PHASE,
+            908 => phase_entry != ticks_a::ZENOIR_LATCH_ARM,
+            _ => false,
+        };
+        if entry == 904 && latched {
+            // Kept from the arm's first run: the byte is restored behind it.
+            self.casting.module_exit_target.get_or_insert(live_victim);
+        }
+        let victim_slot = if latched {
             self.casting.module_cam.victim_slot.unwrap_or(live_victim)
         } else {
             live_victim
@@ -143,14 +156,9 @@ impl World {
             923 => {
                 for (call_arm, caller) in std::mem::take(&mut self.casting.module_stager_calls) {
                     ticks::gilium_stager(&mut ctx, call_arm);
-                    // Arm 1 halts arm 8's last three parts and spawns its
-                    // grey flash fade.
+                    // Arm 1 spawns its grey flash fade; its halts ran on the
+                    // calling frame (`World::run_summon_part_stager_calls`).
                     if call_arm == 1 {
-                        for slot in ticks::GILIUM_STAGER_HALTS {
-                            self.casting.kill_parked_module_part(
-                                legaia_overlay_images::cast_presentation::HandleSlot::Abs(slot),
-                            );
-                        }
                         let mut fade = None;
                         legaia_engine_system::fade::spawn_fade(
                             &mut fade,
@@ -260,19 +268,20 @@ impl World {
         // whatever ran before left.
         //
         // The same call heads an arm of seven more, each before a shot that
-        // reads the word: PROT 0906 arm `0xD` (`0x801F7570`), 0907 arm `0xB`
-        // (`0x801F7C1C`), 0910 arm 9 (`0x801F796C`), 0916 arm `0x11`
-        // (`0x801F7CE4`), 0918 arm `0xE` (`0x801F7EA4`), and behind a seat
-        // target (`bVar < 8`) 0914 arm `0xD` (`0x801F75DC`) and 0920 arm 8
-        // (`0x801F75E0`). Without it those shots read the summon band's `0x600`.
+        // reads the word: PROT 0907 arm `0xB` (`0x801F7C1C`), 0910 arm 9
+        // (`0x801F796C`), 0916 arm `0x11` (`0x801F7CE4`), 0918 arm `0xE`
+        // (`0x801F7EA4`), and behind a seat target (`bVar < 8`) 0906 arm
+        // `0xD` (`0x801F7514..0x801F7570`), 0914 arm `0xD` (`0x801F75DC`) and
+        // 0920 arm 8 (`0x801F75E0`). Without it those shots read the summon
+        // band's `0x600`, which a group cast keeps through state `0x37`.
         let seat_target = self
             .actors
             .get(usize::from(caster_slot))
             .is_some_and(|a| a.battle.active_target < 8);
         if matches!(
             (entry, ctx.phase),
-            (917, 0xF) | (906, 0xD) | (907, 0xB) | (910, 9) | (916, 0x11) | (918, 0xE)
-        ) || (seat_target && matches!((entry, ctx.phase), (914, 0xD) | (920, 8)))
+            (917, 0xF) | (907, 0xB) | (910, 9) | (916, 0x11) | (918, 0xE)
+        ) || (seat_target && matches!((entry, ctx.phase), (906, 0xD) | (914, 0xD) | (920, 8)))
         {
             let d = self.cast_target_frame_depth(caster_slot);
             self.battle.camera_frame_height = d;
@@ -508,6 +517,7 @@ impl World {
         run.tr_z_store = direction.and_then(|d| d.tr_z_store);
         run.roll_store = direction.and_then(|d| d.roll_store);
         run.globals_store = direction.and_then(|d| d.globals_store);
+        run.seat_store = direction.and_then(|d| d.seat_store);
         let mut capture_held = false;
         let mut water_column_settle = false;
         let mut capture_arm = None;
@@ -2494,6 +2504,7 @@ impl World {
             run.vram_move = p.vram_move.or(run.vram_move);
             run.camera_end_frame |= p.end_frame;
             run.globals_store = p.globals_store.or(run.globals_store);
+            run.seat_store = p.seat_store.or(run.seat_store);
             if let Some(pd) = p.drift {
                 let mut d = run.capture_drift.unwrap_or_default();
                 d.pitch = d.pitch.wrapping_add(pd.pitch);
@@ -3130,6 +3141,9 @@ impl World {
                 caster_slot,
                 spell_id,
             );
+        }
+        if entry == 907 {
+            self.apply_nighto_victim_rate(phase_in, victim_slot);
         }
         // The summon-creature directors' HP and colour-word stores, after
         // the views' fold-back like PROT 0908's.

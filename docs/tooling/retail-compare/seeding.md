@@ -355,6 +355,9 @@ The falling weight is now copied for a round prompt as it is for an action
 from
 `.9946`). Grade `disassembly` + `capture`.
 
+A still of a PCSX-Redux state is drawn with that core's share of a frame for clip polls
+(`LEGAIA_SEAT_RECOMPILER`). A film names its core from its own log.
+
 A harvest recipe does not replay to its original's frame. The run walks, fights and
 picks on the emulator's own timing, and the recorder needs the interpreter, whose
 pacing differs from the recompiler that the harvests ran on. The recaptures are

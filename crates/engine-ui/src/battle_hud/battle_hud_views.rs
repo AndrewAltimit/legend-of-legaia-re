@@ -552,6 +552,8 @@ pub struct BattleHudFrame<'a> {
     /// module's centre constant or typed-in X. The placement-record label
     /// ignores it.
     pub move_name_pen: crate::battle_name_banner::LabelPen,
+    /// Rows a module line stands under its usual `y = 0x96`.
+    pub move_name_module_dy: i32,
     /// The bottom-right target plaque (placement record 81): the monster a
     /// party member's action is aimed at and its element badge, on a blue
     /// plate whose right cap ends at `x = 312`, on the bar's row.

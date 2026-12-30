@@ -159,8 +159,10 @@ pub const CHOICE_POT_PEN: (i32, i32) = (0x78, 0xCC);
 /// the picked side, blinking between `0x80` and `0xA0` on bit 4 of the blink
 /// phase (`andi 0x10` / `sltiu 1` / `sll 5`), the unlit one (`0x31`) at
 /// `0x40`. Both cells hold a left arrow, and the one at `0xAC` is drawn mirrored. "GET COIN" sits under them at `(0x70, 0xCC)`; the pot numeral at
-/// [`CHOICE_POT_PEN`] is the host's, off the live accumulator.
-pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
+/// [`CHOICE_POT_PEN`] is the host's, off the live accumulator. The seats are
+/// the NTSC-U disc's; `seats` is this one's (`BakaSeats::sheet`).
+pub fn choice_sheet(menu_cursor: i32, blink: i32, seats: [i32; 4]) -> [SheetCell; 5] {
+    let [left, right, next_x, pay_x] = seats;
     let lit = 0x80 | (i32::from(blink & 0x10 == 0) << 5);
     let cell = |widget, x, brightness| SheetCell {
         widget,
@@ -169,19 +171,19 @@ pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
         brightness,
         glyph: None,
         // The store `0x801D0C68` / `0x801D0CD0` ahead of the second arrow.
-        mirror: x == 0xAC,
+        mirror: x == right,
     };
     let (left_arrow, right_arrow, next, pay) = if menu_cursor & 1 == 0 {
         (
-            cell(WIDGET_ARROW_LIT, 0x94, lit),
-            cell(WIDGET_ARROW_DIM, 0xAC, 0x40),
+            cell(WIDGET_ARROW_LIT, left, lit),
+            cell(WIDGET_ARROW_DIM, right, 0x40),
             0xA0,
             0x40,
         )
     } else {
         (
-            cell(WIDGET_ARROW_DIM, 0x94, 0x40),
-            cell(WIDGET_ARROW_LIT, 0xAC, lit),
+            cell(WIDGET_ARROW_DIM, left, 0x40),
+            cell(WIDGET_ARROW_LIT, right, lit),
             0x40,
             0xA0,
         )
@@ -189,8 +191,8 @@ pub fn choice_sheet(menu_cursor: i32, blink: i32) -> [SheetCell; 5] {
     [
         left_arrow,
         right_arrow,
-        cell(WIDGET_NEXT_GAME, 0x4C, next),
-        cell(WIDGET_PAY_OUT, 0x100, pay),
+        cell(WIDGET_NEXT_GAME, next_x, next),
+        cell(WIDGET_PAY_OUT, pay_x, pay),
         SheetCell {
             widget: WIDGET_GET_COIN,
             x: 0x70,

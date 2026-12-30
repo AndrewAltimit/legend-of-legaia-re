@@ -421,7 +421,7 @@
     <li>Both masters&rsquo; children take slots and mirror words sweep by sweep, in master order.</li>
     <li>Neither can use a slot that the walk frees later. When the pool is full, this decides which sprites are dropped.</li>
   </ul>
-  <p>The port&rsquo;s part tick runs after the walker. A late spawn puts the pool back to the slots the walk began with, creates the master and runs the walk again (<code>Pool::rewind_walk</code>, <code>Pool::rewalk</code>). The mirror words already drawn are handed out again in the new walk&rsquo;s order, and a second spawn of the same frame joins the same walk. Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>The port&rsquo;s part tick runs after the walker. A late spawn puts the pool back to the slots the walk began with, creates the master and runs the walk again (<code>Pool::rewind_walk</code>, <code>Pool::rewalk</code>). The mirror words already drawn are handed out again in the new walk&rsquo;s order, and a second spawn of the same frame joins the same walk. A part that draws random words of its own, such as Spoon&rsquo;s sparkles over each healed member, takes them ahead of the walker&rsquo;s mirror words in the same way. Grade <code>disassembly</code> + <code>capture</code>.</p>
   <details class="disclosure">
     <summary>Recordings behind the order, the burst triggers and a known difference</summary>
     <div class="disclosure-body">

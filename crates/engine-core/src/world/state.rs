@@ -138,7 +138,7 @@ pub struct World {
     /// The CLUT-cell cycler uploads the frame in flight was priced with as
     /// it opened (calls, texels, zero texels, achromatic texels): a count of what the frame's
     /// own tick uploads, which the re-price keeps.
-    pub field_cost_open_cyclers: (u32, u32, u32, u32, u32),
+    pub field_cost_open_cyclers: (u32, u32, u32, u32, u32, Option<u32>),
     /// The price being taken is the re-price of a frame whose own tick has
     /// run ([`World::field_frame_price_now`]).
     pub field_cost_repricing: bool,
@@ -197,10 +197,10 @@ pub struct World {
     /// The score calc's cycles over a quiet vblank for the vblank that opens
     /// the vsync about to tick and the three after it
     /// (`World::note_score_blank_cycles`), taken as the tick starts.
-    pub score_blanks_pending: Option<[u32; 4]>,
+    pub score_blanks_pending: Option<super::ScoreBlanks>,
     /// [`Self::score_blanks_pending`] as the tick in progress took it, with
     /// the [`Self::score_tick`] its first entry's vblank opened.
-    pub score_blanks: Option<(u64, [u32; 4])>,
+    pub score_blanks: Option<(u64, super::ScoreBlanks)>,
     /// The score calc's cycles for the channel volume / pan changes and
     /// pitch bends of the vblank that opens the next vsync
     /// (`World::note_score_vsync_events`), taken as the tick starts.
@@ -357,6 +357,10 @@ pub struct World {
     /// leaves the title: a New Game ([`World::begin_new_game`]) and a card
     /// load.
     pub man_load_boot_latch: bool,
+    /// Games begun on this world: one up at a New Game
+    /// ([`Self::begin_new_game`]) and at a card load. What a host shows once a
+    /// game asks it.
+    pub games_begun: u32,
     /// What the last scene load wrote to flag
     /// [`super::narration::MAN_LOAD_FIRST_SCENE_FLAG`], for a card load
     /// that re-applies the save's bank over the landing
@@ -683,7 +687,7 @@ impl World {
             field_cost_priced: false,
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
-            field_cost_open_cyclers: (0, 0, 0, 0, 0),
+            field_cost_open_cyclers: (0, 0, 0, 0, 0, None),
             field_cost_repricing: false,
             field_cost_open_xa_left: 0,
             field_cost_xa_left_open: None,
@@ -741,6 +745,7 @@ impl World {
             player_pack_dropped: false,
             launch_fade: None,
             man_load_boot_latch: false,
+            games_begun: 0,
             man_load_first_scene: false,
             encounters: EncounterState::new(),
             pending_field_events: Vec::new(),
@@ -976,6 +981,11 @@ impl World {
         }
     }
 
+    /// The title that is up is a cold one: no game ran since power-on.
+    pub fn title_is_cold(&self) -> bool {
+        self.title_rand.is_some() && !self.game_behind_title
+    }
+
     /// A New Game leaves the title: the stream goes on from the word the title
     /// held, and the pacer starts with no frame in flight. Not part of
     /// [`Self::begin_new_game`], which a host also runs over a loaded scene
@@ -1014,6 +1024,7 @@ impl World {
         // A New Game leaves the title: its first scene load is the first
         // since boot.
         self.man_load_boot_latch = true;
+        self.games_begun = self.games_begun.wrapping_add(1);
         // The staged run's rules take over (retail when nothing is staged).
         self.begin_run_new_game();
         self.flags.story_flags = 0;

@@ -215,6 +215,23 @@ impl BattleCamera {
         self.pose.focus[2] = focus_xz[1];
     }
 
+    /// A module arm's straight stores of yaw and the focus pair (world units)
+    /// behind a shot it armed on the same pass. A one-frame shot stands
+    /// landed here as it is armed, where retail's task has not walked yet:
+    /// this puts the task back in flight, so this pass's walker
+    /// (`FUN_8002149C`) steps every lane by its increment and lands it on the
+    /// shot's endpoint once at or past it. A lane whose increment is `0`
+    /// keeps the store.
+    pub fn store_module_seat(&mut self, yaw: f32, focus_xz: [f32; 2]) {
+        self.pose.yaw = yaw.rem_euclid(4096.0);
+        self.pose.focus[0] = focus_xz[0];
+        self.pose.focus[2] = focus_xz[1];
+        if let Some(g) = self.module_glide.as_mut() {
+            g.steps_left = None;
+            g.per_vsync = true;
+        }
+    }
+
     /// A module arm's straight store of the roll global `0x8007B794`
     /// (PROT 0928's arms 3 and 4, `sh` at `0x801F70B4` / `0x801F7208` /
     /// `0x801F73B4`): it holds until the next store.

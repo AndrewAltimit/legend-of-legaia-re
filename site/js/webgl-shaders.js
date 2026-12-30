@@ -340,8 +340,11 @@ uniform vec4 u_gte_eye;
 /* An instanced run of one mesh's placements (renderAssembled's opaque pass):
  * each instance's affine model rides a_inst_m0..3 (the matrix's columns, xyz)
  * and its depth-cue word their w lanes, in place of u_model and u_cue (the
- * fourth lane's mode plus four times its link word, see primMeanW). 0 (the
- * GL default, every other draw) reads the uniforms. */
+ * fourth lane's mode plus four times its link word, see primMeanW). 2: a draw
+ * of many placements' vertices (webgl-tmd-blend-pool.js), whose a_inst_m3 is
+ * each vertex's placement: its translation, and its depth lift in place of
+ * u_depth_lift; the rest is the uniforms. 0 (the GL default, every other
+ * draw) reads the uniforms. */
 uniform int u_instanced;
 uniform vec4 u_cue;
 /* LEGAIA_NO_INSTANCING (TmdRenderer's fallback when the full program will
@@ -848,13 +851,13 @@ vec2 depthAffine(mat4 m) {
 uniform float u_prim_mean_depth;
 /* The view depth place of the way through an ordering-table entry. SZ saturates
  * at 0xFFFF, so every triangle past it links at one entry; from there on an
- * entry takes the room of 256, its links the near half and the ground grid the
- * far one, on a battle frame (engine-render's prim_entry_w). */
+ * entry takes the room of 256, its links the far half and the ground grid the
+ * near one, on a battle frame (engine-render's prim_entry_w). */
 float primEntryW(int entry, float place) {
   int shift = int(u_prim_near.z);
   int full = ((0x555 >> shift) * 3 * 0xFFFF) >> 14;
   if (entry < full || u_prim_near.y != 1.0) return (float(entry) + place) * float(4 << shift) / u_prim_near.y;
-  return (float(full) + 256.0 * (float(entry - full) + 0.5 * place)) * float(4 << shift) / u_prim_near.y;
+  return (float(full) + 256.0 * (float(entry - full) + 0.5 + 0.5 * place)) * float(4 << shift) / u_prim_near.y;
 }
 /* The depth of a primitive in a frame drawn by entry (setLinkEntries; twin of
  * engine-render's prim_link_entry_w): its integer ordering-table entry, stepped
@@ -890,7 +893,7 @@ float primMeanW(mat4 m, float vw) {
   /* An instanced run's instance carries its own link word above its cue
    * mode in a_inst_m3.w (TmdRenderer._instanceRun); the run shares the
    * uniform's order bits. */
-  if (u_instanced != 0) full = full % 64 + 64 * (int(a_inst_m3.w + 0.5) / 4);
+  if (u_instanced == 1) full = full % 64 + 64 * (int(a_inst_m3.w + 0.5) / 4);
   /* Above the order bits, one more than the draw's link base
    * (LINK_WORD_STRIDE, TmdRenderer._meanWord). */
   int linked = full / 64;
@@ -906,11 +909,11 @@ float primMeanW(mat4 m, float vw) {
   }
   if (a_prim_c0.w < 2.5) return -1.0;
   /* The ground grid's one entry in a frame drawn by entry: what links past it
-   * paints first and the grid covers it. Its tiles stand behind the entry's own
-   * links, the first linked nearest (engine-render's far_pinned_entry_depth). */
+   * paints first and the grid covers it. Its tiles stand in front of the entry's
+   * own links, the first linked nearest (engine-render's far_pinned_entry_depth). */
   if (u_far_slice == 1 && linked > 0 && u_gte_sat.z > 0.0) {
     float tile = min((fract(a_prim_c0.w) * 2097152.0 + 0.5) / 4096.0, 1.0);
-    return primEntryW(0x3FEC >> int(u_prim_near.z), 1.0 + tile);
+    return primEntryW(0x3FEC >> int(u_prim_near.z), tile - 1.0);
   }
   /* Each corner as the GTE's SZ holds it: one behind the eye counts as 0. */
   float w0 = max((m * vec4(a_prim_c0.xyz, 1.0)).w, 0.0);
@@ -1349,10 +1352,11 @@ vec4 primCornerWeight() {
 }
 
 void main() {
-  bool inst = u_instanced != 0;
+  bool inst = u_instanced == 1;
   mat4 model = inst
     ? mat4(vec4(a_inst_m0.xyz, 0.0), vec4(a_inst_m1.xyz, 0.0), vec4(a_inst_m2.xyz, 0.0), vec4(a_inst_m3.xyz, 1.0))
     : u_model;
+  if (u_instanced == 2) model[3] = vec4(a_inst_m3.xyz, 1.0);
   /* A merged part run's part and model (u_gte_draw 3); nothing is fetched on
    * any other draw. */
   bool partRun = u_gte_draw == 3;
@@ -1546,7 +1550,7 @@ void main() {
   }
   if (dropS > 0.0) v_depth_w = gl_Position.w > 0.0 ? -1.0 / dropS : -1.0;
   float liftOriginW = (drawMvp)[3].w;
-  float liftE = liftOriginW > 0.0 ? u_depth_lift / liftOriginW : 0.0;
+  float liftE = liftOriginW > 0.0 ? (u_instanced == 2 ? a_inst_m3.w : u_depth_lift) / liftOriginW : 0.0;
   if (liftE > 0.0 && liftE < 0.5 && gl_Position.w > 0.0) {
     vec2 lab = depthAffine(drawMvp);
     float nearW = gl_Position.w * (1.0 - liftE);
@@ -1688,6 +1692,8 @@ uniform int u_occl_allow;
 /* PSX rasterisation word, shared with the vertex stage (see there):
  * xy = framebuffer size, w = 15-bit dither on. */
 uniform vec4 u_psx;
+/* The frame's GTE registers, shared with the vertex stage: x = SZ per w. */
+uniform vec4 u_gte_sat;
 /* The frame's dither cut (setDitherCut; engine-render's set_dither_cut): a
  * draw-mode packet that lowered the dither bit part of the way down a battle
  * frame's table, as the link w of the entry past it. A primitive linked
@@ -2602,8 +2608,12 @@ void main() {
   /* Double-sided pair copies: draw only the copy facing the camera under
    * this view's parity (see u_pair_front). The CLUT decode below masks the
    * flag bit out ((cba >> 6) & 511 covers CBA bits 6..14 only). */
+  /* PSX mode shows both copies of a pair whose halves face opposite ways:
+   * retail links a quad on either half (engine-render's pair_copy_hidden).
+   * Not in a battle (u_gte_sat.x 1), whose backdrop twins are one packet. */
   if ((cba & 0x8000u) != 0u && u_pair_front < 2
-      && frontFacing() != (u_pair_front != 0)) discard;
+      && frontFacing() != (u_pair_front != 0)
+      && !(u_psx.z >= 0.5 && u_gte_sat.x > 1.5 && quadFolded())) discard;
   /* Retail NCLIP: on this page's assembled chain the camera-facing (retail
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */

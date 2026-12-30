@@ -16,7 +16,7 @@ A party member's attack on a monster shows no readout at all, and a monster's ca
 
 The openers test the target byte once, so a group cast raises no bar even after the band rewrites its `8` / `9` to a slot (`sb t2,0x1dd(s3)` at `0x801E42D0` / `0x801E431C`). `evolved_0x91_midcast`, Holy Eyes from a lone Vahn, holds `0` mid-cast and its handle list carries no bar. The port draws the bar only after an opener ran this action (`BattleState::readout_bar_glide`).
 
-A counterattack keeps the elements of the action it interrupts. The strike loop's swap gives the monster's action to the counterer without running a seed, so the bar the monster's seed opened for its party target (the counterer) stays up, and the combo cluster is never opened. `battle_vahn_tri_somersault_super`'s glide slots hold the bar at `(16, 192)` and the move name, and no cluster record. Port: `BattleState::counter_hud`, read by the bar and combo-style predicates.
+A counterattack keeps the elements of the action it interrupts. The strike loop's swap gives the monster's action to the counterer without running a seed, so the bar the monster's seed opened for its party target (the counterer) stays up and the plate goes on showing the monster's name to the end of the action. The combo cluster opens on the counterer's applied hit, as on any other (`0x801EEA68`); `battle_vahn_tri_somersault_super` holds no cluster record because it is taken before that hit. Port: `BattleState::counter_hud`, read by the bar predicate and by `World::action_plaque_seat`.
 
 ## Action-phase records
 
@@ -96,6 +96,8 @@ The action seed `FUN_801E6D84` lists every living monster in `0x801F6978` when t
 
 Port: `BattleHud::multi_readout`, `battle_value_readout::multi_row_cluster`, `battle_multi_readout_plates`, and `battle_value_readout::MULTI_ROW_SLIDE_SIGN`, compared with the placement table by `value_readout::the_value_readout_tears_down_and_draws_as_retail`. The retail states behind this are in the [case notes](#case-notes).
 
+**Targets that fall.** The list is made when the action starts, so a monster that the cast fells keeps its plate and value until the window closes (`0x801E6E70..0x801E6F90`). The flag pass opens the window on the pass after the hit is added (`0x801E80B4..0x801E818C`). Grade `disassembly` + `capture`.
+
 **Plate height.** A plate rises on its own seat pair, not on the value rows' glide scaled down. The HUD glide step `FUN_801D9BBC` sets `y = 236 + (194 - 236) * elapsed / total` (`mult`, then a truncating `div`, `0x801D9CB4..0x801D9CC4`). The negative quotient truncates up, so a plate between two rows is drawn on the lower one. `theeder_summon_value_rows_rising` holds its three plates a row below the rows' `160`-unit glide scaled to `42` units. Port: `battle_value_readout::multi_plate_dy`.
 
 **Plate names.** A row's plate prints the seat's **name line** `ctx + 0x292 + (seat - 3) * 0x20` (`0x801E6EF0..0x801E6F78`), not the plaque's name. The battle install cuts it from the record's name (`FUN_80054CB0`, `0x80054D68..0x80054FF4`): past a `> ` lead, past the `^X` caret escape and its space, up to the `$` level mark. A line measuring `0x40` or wider whose last space is at index `3` or later becomes its first letter, a `.` and the rest from that space. The twin letters (`Gimard A`) go to the plaque's `+0x1BC` copy only, so a row carries no instance letter, no level mark and no element badge. Port: `monster_catalog::battle_name_line`, which `battle_multi_readout_plates` prints; `monster_install::the_seat_name_line_is_retails` compares it with retail.
@@ -125,7 +127,7 @@ Every action element that the `0x51` fade-down closes leaves on a glide. The ban
 - the Spirit pair `0x0F` / `0x52`, under the `ctx[+0x19]` latch;
 - the actor plaque `0x44`, for every category but Run;
 - the combo cluster, record 80, when the action landed damage (`_DAT_8007BD14 != 0`, `FUN_801D8DE8(0x50, 1)` at `0x801E6360`);
-- the target plaque, record 81, only for a monster target under categories `1..=3` (`FUN_801D8DE8(0x51, 1)` at `0x801E6344`). It slides from its row back to `y = 236`. A plaque the sweep does not spawn again is gone at the wipe.
+- the target plaque, record 81, only for a monster target under categories `1..=3` (`FUN_801D8DE8(0x51, 1)` at `0x801E6344`). It slides from its row back to `y = 236`. After a cast that opened the value row, the sweep closes the row's own values and plates instead and jumps past `0x51` and `0x50` (`0x801E6248..0x801E630C`). A plaque the sweep does not spawn again is gone at the wipe.
 
 All of them start on the one pass and run the same sixteen vsyncs, which outlast the band, so the next actor's `0x0A` still shows them low on the screen. The `*_pre_*` monster-cast states record the closes of what came before them: Kemaro's strike on Noa (bar, plaque, cluster), a party-wide item (the three panels and the plaque), a Spirit turn (the AP bar and plate and the plaque). A `0x51` capture taken before the teardown still shows the cluster at rest (`noa_levelup_fight_pre`). The continuation band `0x52` shows neither cluster nor target plaque (`rim_elm_gimard_seru_capture_after`).
 

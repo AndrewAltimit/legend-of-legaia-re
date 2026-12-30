@@ -378,6 +378,16 @@ impl Renderer {
                             sp::FLAG_WALK_BOXED,
                         )
                     } else {
+                        // That emulator paints the half `v1 v2 v3` first
+                        // (`drawPolyShade4`, `drawPoly4TGEx4`): a folded
+                        // quad's halves overlap, and an averaged pixel keeps
+                        // more of the one drawn last.
+                        let base = 4 * quad_n as u32;
+                        if let Some(halves) = geo.indices.get_mut(6 * quad_n..6 * quad_n + 6)
+                            && halves == [base, base + 1, base + 2, base + 1, base + 2, base + 3]
+                        {
+                            halves.rotate_left(3);
+                        }
                         let (far_x, far_y) = (2.0 * x1 - x0, 2.0 * y1 - y0);
                         (
                             [[x0, y0], [far_x, y0], [x0, far_y], [x0, y0]],

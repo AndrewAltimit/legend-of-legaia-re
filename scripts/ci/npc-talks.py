@@ -315,6 +315,14 @@ def at(track, v):
     return hit
 
 
+def settled(pair, rt, et):
+    """`pair`, a value list a side, or the lists `rt` / `et` read to the end of
+    the settle window where one of the pair is cut short and those agree."""
+    n = min(len(pair[0]), len(pair[1]))
+    cut = len(pair[0]) != len(pair[1]) and pair[0][:n] == pair[1][:n]
+    return [rt, et] if cut and rt == et else pair
+
+
 def span(track, a, b):
     hit = at(track, a)
     return ([hit] if hit else []) + [r for t, r in track if a < t <= b]
@@ -424,6 +432,13 @@ def compare(cache, out, label, flat):
                    runs(r["clip"] for r in span(talker_e, press - 1, end))]
     row["player"] = [runs(h12(r["heading"]) for r in rp if press - 1 <= r["vsync"] <= end),
                      runs(h12(r["heading"]) for r in ep if press - 1 <= r["tick"] <= end)]
+    # A value one side takes on the last vsyncs before `end` is read on both:
+    # where one list is the start of the other, the settle window decides.
+    late = {"heading": (talker_r, talker_e, lambda r: h12(r["heading"])),
+            "clip": (talker_r, talker_e, lambda r: r["clip"]),
+            "player": ([(r["vsync"], r) for r in rp], [(r["tick"], r) for r in ep], lambda r: h12(r["heading"]))}
+    for k, (a, b, value) in late.items():
+        row[k] = settled(row[k], *(runs(value(r) for r in span(t, press - 1, last)) for t in (a, b)))
     # A record spawned for the talk has a node of its own with no actor behind
     # it: nothing of it is drawn, so it has no pose to pair.
     # Nor does a placed object the talk ran through (a shop counter): the
@@ -534,6 +549,10 @@ def self_test():
     tr = [(1, {"h": 1}), (5, {"h": 2}), (9, {"h": 3})]
     assert at(tr, 0) is None and at(tr, 5)["h"] == 2 and at(tr, 8)["h"] == 2
     assert [r["h"] for r in span(tr, 6, 9)] == [2, 3]
+    # A turn on vsync 512 against 513, the score closing at 512.
+    assert settled([[2048], [2048, 0]], [2048, 0], [2048, 0]) == [[2048, 0]] * 2
+    assert settled([[2048], [2048, 0]], [2048], [2048, 0]) == [[2048], [2048, 0]]
+    assert settled([[1, 2], [2, 1]], [1], [1]) == [[1, 2], [2, 1]]
     same = {"opens": [True, True], "heading": [[1, 2, 1], [1, 2, 1]], "player": [[0], [0]], "clip": [[5], [5]],
             "after": [[1], [1]], "before": [], "others": []}
     assert verdict(same) == []

@@ -105,6 +105,16 @@ The cave wall of `rikuroa_field_cave_exit_arrival`, seated at `(8768, 4800)` wit
 `+0x10 = 0x08828881`, links every primitive at its farthest corner less the ten buckets, and the
 mist sheets pass behind parts of it.
 
+The flag op can name another object. `B1 <id> 1F` is `31 1F` in its cross-context form: the
+dispatcher resolves the id among the actors that exist (`FUN_8003C83C`) and raises the bit
+there. A bind prologue runs while the objects are being spawned, so it can reach any
+placement and the objects of earlier records. If nobody answers, the op returns its own
+address (`0x801DE8B4`) and the prologue stops at it. `korb3`'s crater rim is two objects, and
+the later one's prologue raises the bit on both: in the retail RAM both hold
+`+0x10 = 0x88018881`, and every packet of both links at its farthest corner less ten buckets.
+The only other prologue on the disc that addresses another object is `concnow`'s record 41.
+Port: `World::pre_run_object_channel_prologues`. Grade `disassembly` + `capture`.
+
 A move-VM part takes it from its own program: op `2F 15` raises `0x800000` in the part's
 `+0x10`, and the render dispatcher tests the word on the path every drawing kind
 reaches, the draw-kind-4 emitters' included (`effect_ribbon::links_near_buckets`,
@@ -725,8 +735,11 @@ can hardly separate one link from the next at that distance, so from that entry 
 port gives each entry the room of `256` (`prim_entry_w`, the page's `primEntryW`). In a
 frame drawn by entry the grid takes the depth of its own entry too
 (`far_pinned_entry_depth`), so a quad linked past it paints first and the grid covers
-it. The grid links after every body and part, so its tiles are in the far half of the
-entry's room, behind the entry's other links, and the first tile linked is the nearest.
+it. The grid links ahead of every body and part, so within the entry it is drawn last and
+covers them: its tiles are in the near half of the entry's room, and the first tile linked
+is the nearest. The ordering tables of a Spikefish Flute and of a Mega Tail Fire film hold
+`232` and `468` tiles in entry `0xFFB`, all of them behind the last of the far triangles
+in the order the GPU walks.
 Both apply in PSX mode only: a clean battle keeps the grid behind everything.
 
 ### Backdrops in the far bucket

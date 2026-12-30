@@ -307,6 +307,7 @@ A retail capture that pokes `21` at a page end on `retock_innkeeper_talk_open` (
 So the picker controls are MES `0x27` / `0x28` / `0x29` **and `0x2A`**:
 
 - The open byte is matched as `byte & 0x7F`, so both the bare `0x27..0x2A` form and the high-bit `0xA7..0xAA` form are accepted; the field scripts use the bare form.
+- A menu may have fewer labels than options. Drawing a row does not test its first byte: the row walk steps over as many bytes as the string length routine `FUN_8003CA38` counts (`0x801D9B60..0x801D9BA8`), so the rows without a label show the script bytes behind the last one as text. The developer flag switches in `bubu2`, `jiji`, `koin1`, `koin3`, `ropeway` and `taiku` have four options and one label, and the byte behind the label is `0x21`. `legaia_mes::picker` opens such a menu when that byte is `0x21`. Grade `disassembly` for the row walk, `capture` for the menu opening (the NPC talks of those scenes); the text of the extra rows has not been compared with a retail picture.
 - Each picker state computes the box rect from N with constants in the code (above; there is no per-N table) and clamps the choice cursor at `*(DAT_801c6ea4 + 0xc)`.
 - On confirm in the picker (`case 0x12` / `0x14` / `0x16` / `0x18`), the pager reads the **continuation byte at `pbVar14[N*2 + 1]`** (past the N-option jump table) - same `0x24` / `0x48` / `0x4C 0xFF` jump table as the post-page dispatch - and advances. The chosen index is in `*(DAT_801c6ea4 + 0xc)`.
 

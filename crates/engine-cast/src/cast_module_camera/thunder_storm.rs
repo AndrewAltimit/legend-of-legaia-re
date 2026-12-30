@@ -54,7 +54,7 @@ fn storm_ring(caster: ModuleSeat, word: i32) -> CastRibbonRing {
         ];
     }
     CastRibbonRing {
-        points,
+        points: super::capture::ribbon_points(&points),
         trail_id: RING_TRAIL,
         count: RING_COUNT as u8,
     }

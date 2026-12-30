@@ -318,22 +318,28 @@ pub fn buy_quantity_draws_for(
     let mut out = Vec::new();
     match held {
         Some(count) => {
-            out.extend(text_draws_for(
-                &font.layout_ascii(labels.have_head),
-                (rect.x, rect.y),
-                MENU_TEXT_WHITE,
-            ));
+            let head = font.layout_ascii(labels.have_head);
+            // The PAL routine measures the head and seats the count and the
+            // tail after it (`addiu a2,s0,0x4` / `addiu a3,s0,0x16`, Spanish
+            // `0x801D659C..0x801D65D0`).
+            let (count_dx, tail_dx) = if font.has_dialog_face() {
+                let w = head.advance_x as i32;
+                (w + 4, w + 0x16)
+            } else {
+                (0x20, 0x30)
+            };
+            out.extend(text_draws_for(&head, (rect.x, rect.y), MENU_TEXT_WHITE));
             out.extend(digits_draws(
                 font,
                 u64::from(count),
-                rect.x + 0x20,
+                rect.x + count_dx,
                 rect.y,
                 2,
                 MENU_TEXT_WHITE,
             ));
             out.extend(text_draws_for(
                 &font.layout_ascii(labels.have_tail),
-                (rect.x + 0x30, rect.y),
+                (rect.x + tail_dx, rect.y),
                 MENU_TEXT_WHITE,
             ));
         }

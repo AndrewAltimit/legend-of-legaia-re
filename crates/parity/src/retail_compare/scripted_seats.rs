@@ -505,8 +505,8 @@ fn spawn_seats(
     )
 }
 
-/// Frames [`spawn_history_seats`] runs past the entry.
-const SPAWN_SETTLE_TICKS: usize = 16;
+/// Frames past the entry by which a spawn section's compass step has landed.
+pub(super) const SPAWN_SETTLE_TICKS: usize = 16;
 
 /// The retail placements, standing on a seat, whose heading is a compass
 /// literal a beat turns them to ([`BeatMoves::turns`]), or who stand on a
@@ -586,6 +586,7 @@ mod tests {
             flags: 0,
             ambient,
             ambient_op: None,
+            watch: u16::MAX,
         };
         let seats = scripted_seats(
             &beats,
@@ -615,6 +616,7 @@ mod tests {
             flags: 0,
             ambient,
             ambient_op: None,
+            watch: u16::MAX,
         };
         let seats = scripted_heading_seats(
             &beats,
@@ -654,6 +656,7 @@ mod tests {
             flags: 0,
             ambient: false,
             ambient_op: None,
+            watch: u16::MAX,
         };
         let seats = scripted_seats(
             &beats,

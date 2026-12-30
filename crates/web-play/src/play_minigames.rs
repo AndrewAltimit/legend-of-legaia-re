@@ -145,6 +145,9 @@ const SECTOR: usize = 0x800;
 /// The standalone bundle's readers (`parse_prot_toc`, `Archive::from_bytes`)
 /// walk this exactly as they walk the disc's own file, so nothing about
 /// their entry arithmetic is duplicated here - only the container is.
+///
+/// An entry goes in as [`ProtIndex::entry_bytes`] reads it, so a mapped PAL
+/// build's overlays arrive at the USA addresses the bundle's readers use.
 pub(crate) fn compact_prot_image(index: &ProtIndex) -> Option<Vec<u8>> {
     let entries = index.entries();
     let count = entries.iter().map(|e| e.index + 1).max()? as usize;
@@ -157,14 +160,9 @@ pub(crate) fn compact_prot_image(index: &ProtIndex) -> Option<Vec<u8>> {
         lbas.push(cursor);
         let wanted = COMPACT_PROT_ENTRIES.iter().any(|r| r.contains(&p));
         let bytes = if wanted {
-            entries
-                .iter()
-                .find(|e| e.index == p)
-                .and_then(|e| {
-                    index
-                        .prot_dat_raw_bytes(e.byte_offset, e.size_bytes as usize)
-                        .ok()
-                })
+            index
+                .entry_bytes(p)
+                .map(|b| b.as_ref().clone())
                 .unwrap_or_default()
         } else {
             Vec::new()

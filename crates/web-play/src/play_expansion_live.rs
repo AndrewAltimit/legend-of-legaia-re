@@ -40,12 +40,46 @@ impl LegaiaRuntime {
         self.reload_expansion_core(bytes).to_string()
     }
 
+    /// The first of a reload's three calls when the page shares its thread
+    /// with an editor (the workbench's 3D preview): read `.lxpack` `bytes` and
+    /// stage them, the running map drawing and playing on. `checked` says the
+    /// sender validated the pack and made the bundle
+    /// (`LegaiaRuntime::read_expansion`). Returns `{ ok: true, staged: true
+    /// }`, or [`Self::reload_expansion`]'s refusal. A reload staged before and
+    /// not committed is dropped.
+    pub fn stage_expansion_reload(&mut self, bytes: &[u8], checked: bool) -> String {
+        self.stage_expansion_reload_core(bytes, checked).to_string()
+    }
+
+    /// Prepare the staged version's map for about `ms` milliseconds: `true`
+    /// while more is left. Nothing on screen changes.
+    pub fn step_expansion_reload(&mut self, ms: f64) -> bool {
+        self.step_expansion_reload_core(ms)
+    }
+
+    /// Make the staged version the running one and enter its map again, the
+    /// player where they stand now: [`Self::reload_expansion`]'s answer. The
+    /// render state is left to [`Self::play_load_build_render_state`], and the
+    /// page draws no frame until that has run.
+    pub fn commit_expansion_reload(&mut self) -> String {
+        self.commit_expansion_reload_core().to_string()
+    }
+
     /// Enter pack maps without their place-name banner and arrival cutscene
     /// (`SceneHost::quiet_expansion_arrivals`): the workbench's 3D preview
     /// sets it, and clears it to watch the arrival as a player would.
     pub fn expansion_set_quiet_arrivals(&mut self, on: bool) {
         if let Some(h) = self.scene_host.host_mut() {
             h.quiet_expansion_arrivals = on;
+        }
+    }
+
+    /// Prepare the maps the running pack map's exits lead to while the player
+    /// stands idle, or stop (`SceneHost::switch_expansion_preload`): the
+    /// workbench's 3D preview has it off while the map is being edited.
+    pub fn expansion_set_preload(&mut self, on: bool) {
+        if let Some(h) = self.scene_host.host_mut() {
+            h.switch_expansion_preload(on);
         }
     }
 
@@ -101,6 +135,68 @@ impl LegaiaRuntime {
         yaw: f32,
     ) -> bool {
         self.expansion_place_prop_core(i, col, row, ox, oz, yaw)
+    }
+
+    /// The placement that draws prop `i` of the active map (the index the
+    /// `field_placement_*` lists share), `-1` with none or more than one.
+    /// Two props on one spot are told apart by it.
+    pub fn expansion_prop_placement(&self, i: u32) -> i32 {
+        self.prop_placement(i)
+            .and_then(|p| i32::try_from(p).ok())
+            .unwrap_or(-1)
+    }
+
+    /// Move the draw of prop `i` from where the map's definition has it to
+    /// map-local tile `(col, row)` with offset `(ox, oz)`, turned to `yaw`
+    /// degrees, and answer how far it rose, world units: the floor under its
+    /// new origin less the floor under its old one, as the build measures
+    /// them. An animated prop's model is composed from this draw each frame
+    /// ([`Self::field_placement_live_models`]). The coplanar lift stays the
+    /// one the last build gave it, as the page's own draw keeps it. `None`
+    /// without one placement for the prop or off the map. Called ahead of
+    /// [`Self::expansion_place_prop`], which moves the definition.
+    pub fn expansion_move_prop_draw(
+        &mut self,
+        i: u32,
+        col: u32,
+        row: u32,
+        ox: i32,
+        oz: i32,
+        yaw: f32,
+    ) -> Option<i32> {
+        let placement = self.prop_placement(i)?;
+        let active = self.scene_host.host()?.world.expansion.map.as_ref()?;
+        let (col, row) = (u16::try_from(col).ok()?, u16::try_from(row).ok()?);
+        if usize::from(col) >= active.grid.width || usize::from(row) >= active.grid.height {
+            return None;
+        }
+        let def = &active.def;
+        let old = def.props.get(i as usize)?;
+        let ladder = def.floor_ladder().unwrap_or_default();
+        let stand = |tile: [u16; 2], ox: i32, oz: i32| {
+            let (cx, cz) = def.tile_centre(tile[0], tile[1]);
+            let (x, z) = (cx + ox, cz + oz);
+            let floor = if active.has_terrain() {
+                active.terrain_floor_at(x, z).unwrap_or(0)
+            } else {
+                let corners = active.grid.corners(&ladder, tile[0].into(), tile[1].into());
+                corners.floor_at(ox as f32, oz as f32).round() as i32
+            };
+            [x, floor, z]
+        };
+        let from = stand(old.tile, old.offset[0].into(), old.offset[2].into());
+        let to = stand([col, row], ox, oz);
+        let f = self.field.as_mut()?;
+        let d = &mut f.placements[placement];
+        let lift = f.coplanar_offsets.get(d).copied();
+        d.world_x += to[0] - from[0];
+        d.world_y -= to[1] - from[1];
+        d.world_z += to[2] - from[2];
+        d.rot_y = legaia_engine_scene::expansion_map::psx_angle(yaw);
+        if let Some(lift) = lift {
+            f.coplanar_offsets.insert(*d, lift);
+        }
+        Some(to[1] - from[1])
     }
 
     /// Move lamp `i` of the active map's lighting to map-local tile
@@ -181,34 +277,110 @@ impl LegaiaRuntime {
 }
 
 impl LegaiaRuntime {
+    /// The refusal of a reload while the player is on a pack map but not on
+    /// its field - a fight, a card screen, a mode round: activation would take
+    /// the map out from under it, so the reload waits until the field is back.
+    fn reload_busy(seat: &ExpansionReloadSeat) -> Option<Value> {
+        let ExpansionReloadSeat::Busy { map } = seat else {
+            return None;
+        };
+        Some(json!({
+            "ok": false,
+            "busy": true,
+            "map": map,
+            "reentered": false,
+            "errors": ["the game is in a fight, a screen or a cutscene: the pack reloads once it is back on the field"],
+        }))
+    }
+
+    fn reload_seat(&self) -> ExpansionReloadSeat {
+        (self.scene_host.host()).map_or(ExpansionReloadSeat::OffPack, |h| h.expansion_reload_seat())
+    }
+
     /// JsValue-free body of [`Self::reload_expansion`].
     pub(crate) fn reload_expansion_core(&mut self, bytes: &[u8]) -> Value {
         let t0 = now_ms();
-        let before = self
-            .scene_host
-            .host()
-            .map(|h| h.expansion_reload_seat())
-            .unwrap_or(ExpansionReloadSeat::OffPack);
-        // On a pack map but not on its field - a fight, a card screen, a
-        // mode round: activation would take the map out from under it, so
-        // the reload waits until the field is back.
-        if let ExpansionReloadSeat::Busy { map } = &before {
-            return json!({
-                "ok": false,
-                "busy": true,
-                "map": map,
-                "reentered": false,
-                "errors": ["the game is in a fight, a screen or a cutscene: the pack reloads once it is back on the field"],
-            });
+        let before = self.reload_seat();
+        if let Some(busy) = Self::reload_busy(&before) {
+            return busy;
         }
-        let mut v: Value =
-            serde_json::from_str(&self.load_expansion_core(bytes)).unwrap_or_default();
+        let loaded = self.load_expansion_core(bytes);
+        self.reenter_after_reload(before, &loaded, t0)
+    }
+
+    /// Body of [`Self::stage_expansion_reload`].
+    pub(crate) fn stage_expansion_reload_core(&mut self, bytes: &[u8], checked: bool) -> Value {
+        self.staged_reload = None;
+        let seat = self.reload_seat();
+        if let Some(busy) = Self::reload_busy(&seat) {
+            return busy;
+        }
+        let (pack, warnings) = match self.read_expansion(bytes, checked) {
+            Ok(r) => r,
+            Err(refusal) => {
+                let mut v: Value = serde_json::from_str(&refusal).unwrap_or_default();
+                v["map"] = json!(self.active_pack_map());
+                v["reentered"] = json!(false);
+                return v;
+            }
+        };
+        let Some(host) = self.scene_host.host() else {
+            return json!({ "ok": false, "reentered": false, "errors": ["load the disc first: a pack activates against it"] });
+        };
+        let map = match &seat {
+            ExpansionReloadSeat::Field { map, .. } => Some(map.as_str()),
+            _ => None,
+        };
+        let staged = host.stage_expansion_reload(std::sync::Arc::new(pack), map);
+        self.staged_reload = Some((staged, warnings));
+        json!({ "ok": true, "staged": true })
+    }
+
+    /// Body of [`Self::step_expansion_reload`].
+    pub(crate) fn step_expansion_reload_core(&mut self, ms: f64) -> bool {
+        let (Some(host), Some((staged, _))) = (self.scene_host.host(), self.staged_reload.as_mut())
+        else {
+            return false;
+        };
+        crate::runtime::run_slice(ms, || staged.step(&host.index))
+    }
+
+    /// Body of [`Self::commit_expansion_reload`].
+    pub(crate) fn commit_expansion_reload_core(&mut self) -> Value {
+        let t0 = now_ms();
+        let Some((staged, warnings)) = self.staged_reload.take() else {
+            return json!({ "ok": false, "reentered": false, "errors": ["no reload is staged"] });
+        };
+        // Read again: the player played on while the map was prepared.
+        let before = self.reload_seat();
+        if let Some(busy) = Self::reload_busy(&before) {
+            return busy;
+        }
+        let loaded = self.activate_expansion_core(staged.pack().clone(), warnings, |host, _| {
+            host.adopt_expansion_reload(staged)
+        });
+        self.load_split_entry = true;
+        let v = self.reenter_after_reload(before, &loaded, t0);
+        // Nothing left for a second call when no map was entered.
+        self.load_split_entry &= v["reentered"] == json!(true);
+        v
+    }
+
+    fn active_pack_map(&self) -> Option<&str> {
+        (self.scene_host.host()).and_then(|h| h.active_expansion_map())
+    }
+
+    /// The pack answered `loaded` (the load's JSON): put the player back on
+    /// the map `before` had them on. `t0` is when the reload started.
+    fn reenter_after_reload(
+        &mut self,
+        before: ExpansionReloadSeat,
+        loaded: &str,
+        t0: f64,
+    ) -> Value {
+        let mut v: Value = serde_json::from_str(loaded).unwrap_or_default();
         if v["ok"] != json!(true) {
-            v["map"] = json!(
-                self.scene_host
-                    .host()
-                    .and_then(|h| h.active_expansion_map())
-            );
+            v["map"] = json!(self.active_pack_map());
             v["reentered"] = json!(false);
             return v;
         }
@@ -371,6 +543,14 @@ impl LegaiaRuntime {
             .headings
             .insert(slot, (i16::from(facing) * 0x200 + 0x800) & 0x0FFF);
         true
+    }
+
+    fn prop_placement(&self, i: u32) -> Option<usize> {
+        let record = legaia_engine_scene::expansion_map::PROP_RECORD_BASE + i as usize;
+        let f = self.field.as_ref()?;
+        let mut at = f.placement_keys.iter().enumerate();
+        let (p, _) = at.find(|(_, k)| **k == Some(record))?;
+        at.all(|(_, k)| *k != Some(record)).then_some(p)
     }
 
     /// Body of [`Self::expansion_place_prop`].
@@ -976,6 +1156,71 @@ mod tests {
         assert!(!rt.expansion_place_prop_core(9999, 0, 0, 0, 0, 0.0));
     }
 
+    /// Disc-gated: every prop's draw, moved and turned in place, stands where
+    /// a rebuild with the edited definition puts it, the animated ones with
+    /// it, and props that share a tile's spot are each moved by index.
+    #[test]
+    fn prop_draws_moved_in_place_match_a_rebuild() {
+        let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        let bytes = std::fs::read(disc).expect("read the disc");
+        let files = sample_pack_files();
+        let pack = legaia_expansion_format::ExpansionPack::from_files(&files).unwrap();
+        let mut rt = LegaiaRuntime::new();
+        assert!(rt.load_disc(bytes, String::new()).is_ok());
+        let (mut still, mut animated) = (0, 0);
+        for map in ["genesis_1f", "genesis_3f", "isles_village"] {
+            let _ = rt.load_expansion_core(&bundle(&files));
+            rt.enter_expansion_map_core(map, "").expect("enter");
+            let mut edited = pack.clone();
+            let props = &mut edited.maps.get_mut(map).unwrap().props;
+            for (i, p) in props.iter_mut().enumerate() {
+                // The page rebuilds for a tilted prop's turn.
+                let turn = if p.rotation[0] == 0.0 && p.rotation[2] == 0.0 {
+                    90.0
+                } else {
+                    0.0
+                };
+                let [c, r] = p.tile.map(u32::from);
+                let (ox, oz) = (i32::from(p.offset[0]) + 24, i32::from(p.offset[2]) - 16);
+                let yaw = p.rotation[1] + turn;
+                if rt
+                    .expansion_move_prop_draw(i as u32, c, r, ox, oz, yaw)
+                    .is_none()
+                {
+                    continue;
+                }
+                p.offset[0] += 24;
+                p.offset[2] -= 16;
+                p.rotation[1] += turn;
+                if p.animate.is_empty() {
+                    still += 1
+                } else {
+                    animated += 1
+                }
+            }
+            let stand = |rt: &LegaiaRuntime| -> Vec<_> {
+                let f = rt.field.as_ref().unwrap();
+                (0..pack.maps[map].props.len() as u32)
+                    .filter_map(|i| rt.prop_placement(i))
+                    .map(|p| &f.placements[p])
+                    .map(|d| (d.res_tmd, [d.world_x, d.world_y, d.world_z], d.rot_y))
+                    .collect()
+            };
+            let moved = stand(&rt);
+            let r = rt.reload_expansion_core(&bundle(&edited.to_files().unwrap()));
+            assert_eq!(r["ok"], true, "{r}");
+            assert_eq!(moved, stand(&rt), "{map}: props in place == rebuilt");
+        }
+        assert!(
+            still > 0 && animated > 0,
+            "{still} still, {animated} animated"
+        );
+        assert_eq!(rt.expansion_move_prop_draw(9999, 1, 0, 1, 0, 0.0), None);
+    }
+
     /// Disc-gated, ignored (a measurement, not a check): what a hot reload
     /// of the largest map the format allows costs, split into the engine's
     /// map entry and the page's scene build. The workbench doc's cost table
@@ -1080,6 +1325,233 @@ mod tests {
         );
     }
 
+    /// Everything a build makes that the page draws or queries - the uploaded
+    /// arrays and meshes, the occluders, the coplanar lifts, the fog ground,
+    /// the collision grid, the frame cost table and the overlay's layers - as
+    /// one hash, with the triangle count.
+    fn fingerprint(rt: &mut LegaiaRuntime) -> (u64, usize) {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        std::hash::Hash::hash(&scene_build(rt), &mut h);
+        let f = rt.field.as_ref().unwrap();
+        std::hash::Hash::hash(&format!("{:?}", f.occluders), &mut h);
+        let mut lifts: Vec<String> = f
+            .coplanar_offsets
+            .iter()
+            .map(|(d, o)| format!("{d:?} {o:?}"))
+            .collect();
+        lifts.sort();
+        std::hash::Hash::hash(&lifts, &mut h);
+        if let Some(h) = rt.scene_host.host_mut() {
+            h.world.fog_volume.resolve_ground_source();
+        }
+        let fog = rt
+            .scene_host
+            .host()
+            .and_then(|h| h.world.fog_volume.ground_field().map(|g| format!("{g:?}")));
+        std::hash::Hash::hash(&fog, &mut h);
+        let mut overlay = rt.expansion_overlay();
+        overlay.as_object_mut().unwrap().remove("player");
+        std::hash::Hash::hash(&overlay.to_string(), &mut h);
+        let world = &rt.scene_host.host().unwrap().world;
+        std::hash::Hash::hash(&world.terrain.collision_grid, &mut h);
+        std::hash::Hash::hash(&format!("{:?}", world.field_cost_table), &mut h);
+        // Each distinct mesh the page uploads, as `ensure` builds it.
+        let mut slots: Vec<(u32, u32)> = rt
+            .field_terrain_slots()
+            .into_iter()
+            .map(|s| (s, 0))
+            .chain(
+                rt.field_placement_slots()
+                    .into_iter()
+                    .zip(rt.field_placement_anim_ids()),
+            )
+            .collect();
+        slots.sort_unstable();
+        slots.dedup();
+        let mut tris = 0;
+        for (slot, anim) in slots {
+            if rt.field_mesh_posed(slot, anim).is_err() {
+                continue;
+            }
+            let idx = rt.field_mesh_indices();
+            tris += idx.len() / 3;
+            let bits: Vec<u32> = rt
+                .field_mesh_positions()
+                .iter()
+                .map(|f| f.to_bits())
+                .collect();
+            std::hash::Hash::hash(&bits, &mut h);
+            std::hash::Hash::hash(&idx, &mut h);
+            std::hash::Hash::hash(&rt.field_mesh_uvs(), &mut h);
+            std::hash::Hash::hash(&rt.field_mesh_cba_tsb(), &mut h);
+            std::hash::Hash::hash(&rt.field_mesh_flat_rgba(), &mut h);
+        }
+        (std::hash::Hasher::finish(&h), tris)
+    }
+
+    /// A random edit of `def`, as the workbench's brushes, sculpt tools and
+    /// drags make them.
+    fn random_edit(
+        def: &mut legaia_expansion_format::map::MapDef,
+        rnd: &mut impl FnMut(usize) -> usize,
+    ) {
+        use legaia_expansion_format::terrain::TerrainShape;
+        let (w, h) = {
+            let g = def.tile_grid().unwrap();
+            (g.width, g.height)
+        };
+        match (rnd(4), def.terrain.as_mut()) {
+            (0, Some(t)) => t.shapes.push(TerrainShape::Raise {
+                at: [rnd(w) as f32 + 0.5, rnd(h) as f32 + 0.5],
+                radius: 1.0 + rnd(3) as f32,
+                height: rnd(60) as f32 - 20.0,
+            }),
+            (1, _) if !def.props.is_empty() => {
+                let n = def.props.len();
+                let p = &mut def.props[rnd(n)];
+                p.offset[0] = rnd(60) as i16 - 30;
+                p.rotation[1] = (rnd(24) * 15) as f32;
+            }
+            _ => {
+                let chars: Vec<char> = (def.tiles.legend.keys())
+                    .filter_map(|k| k.chars().next())
+                    .collect();
+                let ch = chars[rnd(chars.len())];
+                let (c, r, side) = (rnd(w), rnd(h), 1 + rnd(3));
+                for row in def.tiles.rows.iter_mut().skip(r).take(side) {
+                    let mut line: Vec<char> = row.chars().collect();
+                    for t in line.iter_mut().skip(c).take(side) {
+                        *t = ch;
+                    }
+                    *row = line.into_iter().collect();
+                }
+            }
+        }
+    }
+
+    /// Disc-gated: a map edited and reloaded a slice at a time, over and over
+    /// in one page, is what a page that never saw it before builds from the
+    /// same pack - everything [`fingerprint`] reads. The fresh build runs in a
+    /// process of its own, so nothing the edits left in memory reaches it.
+    #[test]
+    fn a_run_of_staged_edits_builds_what_a_fresh_page_builds() {
+        const CHILD: &str = "LEGAIA_DIAG_FRESH_MAP";
+        const NAME: &str =
+            "play_expansion_live::tests::a_run_of_staged_edits_builds_what_a_fresh_page_builds";
+        let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        let enter = |map: &str, pack: &[u8]| {
+            let mut rt = LegaiaRuntime::new();
+            let bytes = std::fs::read(&disc).expect("read the disc");
+            assert!(rt.load_disc(bytes, String::new()).is_ok());
+            let v: Value = serde_json::from_str(&rt.load_expansion_core(pack)).unwrap();
+            assert_eq!(v["ok"], true, "{v}");
+            rt.enter_expansion_map_core(map, "").expect("enter");
+            rt
+        };
+        if let Ok(arg) = std::env::var(CHILD) {
+            let (map, file) = arg.split_once('=').unwrap();
+            let mut rt = enter(map, &std::fs::read(file).unwrap());
+            println!("\nfresh {:016x}", fingerprint(&mut rt).0);
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("legaia-staged-edits-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rounds: usize = std::env::var("LEGAIA_DIAG_STAGED_ROUNDS")
+            .ok()
+            .and_then(|r| r.parse().ok())
+            .unwrap_or(4);
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut rnd = |n: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 33) as usize % n
+        };
+        let mut runs = Vec::new();
+        for map in [
+            "isles_thornwood",
+            "isles_village",
+            "isles_grotto",
+            "genesis_5f",
+        ] {
+            let mut pack =
+                legaia_expansion_format::ExpansionPack::from_files(&sample_pack_files()).unwrap();
+            let mut rt = enter(map, &bundle(&pack.to_files().unwrap()));
+            let mut undo = Vec::new();
+            let mut done = 0;
+            while done < rounds {
+                if done == 2 {
+                    // Back to the version before the last.
+                    let _ = undo.pop();
+                    pack = undo.pop().unwrap();
+                } else {
+                    undo.push(pack.clone());
+                    for _ in 0..1 + rnd(2) {
+                        random_edit(pack.maps.get_mut(map).unwrap(), &mut rnd);
+                    }
+                }
+                let bytes = bundle(&pack.to_files().unwrap());
+                let t = std::time::Instant::now();
+                let v = rt.stage_expansion_reload_core(&bytes, false);
+                if v["ok"] != true {
+                    // The edit broke a rule: the page would not send it.
+                    pack = undo.pop().unwrap();
+                    continue;
+                }
+                assert_eq!(v["staged"], true, "{v}");
+                let mut longest = std::time::Duration::ZERO;
+                loop {
+                    let t = std::time::Instant::now();
+                    let more = rt.step_expansion_reload_core(0.0);
+                    longest = longest.max(t.elapsed());
+                    if !more {
+                        break;
+                    }
+                }
+                let staged = t.elapsed();
+                let v = rt.commit_expansion_reload_core();
+                assert_eq!(v["reentered"], true, "{v}");
+                assert!(rt.rebuild_render_state().is_ok());
+                eprintln!(
+                    "{map} {done}: {:?}, staged in {staged:?}, longest step {longest:?}",
+                    t.elapsed()
+                );
+                let file = dir.join(format!("{map}-{done}.lxpack"));
+                std::fs::write(&file, bytes).unwrap();
+                runs.push((map, done, file, fingerprint(&mut rt).0));
+                done += 1;
+            }
+        }
+        for some in runs.chunks(3) {
+            let children: Vec<_> = (some.iter())
+                .map(|(map, _, file, _)| {
+                    std::process::Command::new(std::env::current_exe().unwrap())
+                        .args([NAME, "--exact", "--nocapture"])
+                        .env(CHILD, format!("{map}={}", file.display()))
+                        .stdout(std::process::Stdio::piped())
+                        .stderr(std::process::Stdio::null())
+                        .spawn()
+                        .unwrap()
+                })
+                .collect();
+            for ((map, k, _, edited), child) in some.iter().zip(children) {
+                let out = child.wait_with_output().unwrap();
+                let out = String::from_utf8_lossy(&out.stdout);
+                assert!(
+                    out.contains(&format!("\nfresh {edited:016x}")),
+                    "{map}, edit {k}: {edited:016x} against {}",
+                    out.lines()
+                        .find(|l| l.starts_with("fresh"))
+                        .unwrap_or("no build")
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Disc-gated, ignored (a measurement): each Isles map's entry cost on
     /// the play page's path - the engine's map entry, the page's scene build
     /// and the arrays it uploads - then the workbench's rebuild of it (a
@@ -1101,63 +1573,6 @@ mod tests {
         assert!(rt.load_disc(bytes, String::new()).is_ok());
         let v: Value = serde_json::from_str(&rt.load_expansion_core(&pack)).unwrap();
         assert_eq!(v["ok"], true, "{v}");
-        // Everything a build makes that the page draws or queries: the
-        // uploaded arrays and meshes, the occluders, the coplanar lifts and
-        // the fog ground, as one hash (a change of output shows as a change
-        // of hash).
-        let fingerprint = |rt: &mut LegaiaRuntime| -> (u64, usize) {
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            std::hash::Hash::hash(&scene_build(rt), &mut h);
-            let f = rt.field.as_ref().unwrap();
-            std::hash::Hash::hash(&format!("{:?}", f.occluders), &mut h);
-            let mut lifts: Vec<String> = f
-                .coplanar_offsets
-                .iter()
-                .map(|(d, o)| format!("{d:?} {o:?}"))
-                .collect();
-            lifts.sort();
-            std::hash::Hash::hash(&lifts, &mut h);
-            if let Some(h) = rt.scene_host.host_mut() {
-                h.world.fog_volume.resolve_ground_source();
-            }
-            let fog = rt
-                .scene_host
-                .host()
-                .and_then(|h| h.world.fog_volume.ground_field().map(|g| format!("{g:?}")));
-            std::hash::Hash::hash(&fog, &mut h);
-            // Each distinct mesh the page uploads, as `ensure` builds it.
-            let mut slots: Vec<(u32, u32)> = rt
-                .field_terrain_slots()
-                .into_iter()
-                .map(|s| (s, 0))
-                .chain(
-                    rt.field_placement_slots()
-                        .into_iter()
-                        .zip(rt.field_placement_anim_ids()),
-                )
-                .collect();
-            slots.sort_unstable();
-            slots.dedup();
-            let mut tris = 0;
-            for (slot, anim) in slots {
-                if rt.field_mesh_posed(slot, anim).is_err() {
-                    continue;
-                }
-                let idx = rt.field_mesh_indices();
-                tris += idx.len() / 3;
-                let bits: Vec<u32> = rt
-                    .field_mesh_positions()
-                    .iter()
-                    .map(|f| f.to_bits())
-                    .collect();
-                std::hash::Hash::hash(&bits, &mut h);
-                std::hash::Hash::hash(&idx, &mut h);
-                std::hash::Hash::hash(&rt.field_mesh_uvs(), &mut h);
-                std::hash::Hash::hash(&rt.field_mesh_cba_tsb(), &mut h);
-                std::hash::Hash::hash(&rt.field_mesh_flat_rgba(), &mut h);
-            }
-            (std::hash::Hasher::finish(&h), tris)
-        };
         for map in [
             "isles_beach",
             "isles_village",

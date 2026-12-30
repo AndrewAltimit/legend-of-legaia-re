@@ -227,7 +227,7 @@ pub struct ModuleCamState {
     /// The host's answer to `FUN_8004E2F0(7, victim) == 0` - the creature in
     /// reach of the cast's victim. `None` where the host cannot answer.
     pub creature_in_range: Option<bool>,
-    /// `FUN_801DCEAC(9, ..)` over the live enemy row, as the host last
+    /// `FUN_801DCEAC(9, ..)` over the drawn enemy row, as the host last
     /// measured it: the negated centroid (a focus trio's `x` / `z`) and the
     /// extent. `None` with no live monster.
     pub row_aim: Option<legaia_engine_battle_vm::battle_target_group::GroupAim>,
@@ -710,6 +710,9 @@ pub struct ArmDirection {
     /// one) armed keeps walking from the stored values on its own increments
     /// and remaining arcs ([`ModuleGlobalsStore`]).
     pub globals_store: Option<ModuleGlobalsStore>,
+    /// A straight store of the yaw global and the focus pair alone, landed
+    /// after [`Self::shot`] and under the task it armed ([`ModuleSeatStore`]).
+    pub seat_store: Option<ModuleSeatStore>,
     /// `Some` when [`Self::drift`] lands a global on a stored value (a drift
     /// worked out of the live pose, `ModuleCamState::live_pitch_tr`): the
     /// rest of a pass that hands over on this tick repeats only this rate
@@ -732,6 +735,19 @@ pub struct ModuleGlobalsStore {
     pub yaw: i16,
     pub tr_y: i32,
     pub tr_z: i32,
+    pub focus_xz: [i16; 2],
+}
+
+/// A module arm's straight stores of the yaw global `0x8007B792` and the focus
+/// pair `0x80089118` / `0x80089120` (world units, un-negated) behind a shot it
+/// built on the same pass, as PROT 0917's last arm leaves them
+/// (`0x801F81E4..0x801F8204` behind the builder call at `0x801F8134`). The
+/// walker still steps the shot's task over the stored values that frame, so a
+/// focus lane the shot moved lands back on the shot's endpoint and a lane it
+/// did not move keeps the store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ModuleSeatStore {
+    pub yaw: i16,
     pub focus_xz: [i16; 2],
 }
 
@@ -771,6 +787,12 @@ pub enum ModuleCaptionPen {
     At(i16),
 }
 
+/// The attack-name line of PROT 0907's kill roll: centred on `0xA0`, and
+/// this many rows under the `y = 0x96` every other module line is printed at
+/// (`li v1,0xaa` at `0x801F79C0`, `li a3,0xa0` at `0x801F79CC`).
+pub const NIGHTO_KILL_CAPTION: (ModuleCaptionPen, i16) =
+    (ModuleCaptionPen::Centred(0xA0), 0xAA - 0x96);
+
 /// The pen of the caption PROT `prot_entry` prints as `caption`.
 ///
 /// Every module measures its spell-name line and subtracts the half-width
@@ -788,9 +810,7 @@ pub enum ModuleCaptionPen {
 /// PROT 0907's attack name at `0x6A` (`0x801F7980`). PROT 0907 draws the
 /// head string only when its init roll `rand() % 8` (`0x801F6B7C`, word
 /// `0x801F8534`) is non-zero; its zero arm draws the creature record name
-/// (the same text on the US disc) centred on `0xA0` at `y = 0xAA`
-/// (`0x801F799C..0x801F79E8`). The port does not model that roll and takes
-/// the seven-in-eight arm.
+/// (the same text on the US disc) at [`NIGHTO_KILL_CAPTION`]'s pen and row.
 pub fn module_caption_pen(prot_entry: u32, caption: ModuleCaption) -> ModuleCaptionPen {
     use ModuleCaptionPen::{At, Centred};
     match (caption, prot_entry) {
@@ -1375,6 +1395,7 @@ impl ArmDirection {
         tr_z_store: None,
         roll_store: None,
         globals_store: None,
+        seat_store: None,
         rest_drift: None,
     };
     pub(super) const PASS: Self = Self {
@@ -1398,6 +1419,7 @@ impl ArmDirection {
         tr_z_store: None,
         roll_store: None,
         globals_store: None,
+        seat_store: None,
         rest_drift: None,
     };
     pub(super) fn shot(shot: ModuleShot) -> Self {
@@ -2146,8 +2168,9 @@ pub const fn sideband_wait_arm(prot_entry: u32) -> Option<u8> {
 /// this arm. `zenoir_summon_mid_cast` holds phase 3 with slot 7
 /// still empty (`+0x14C == 0`, the seat at `(0, 0, 0)`), one arm short.
 ///
-/// PROT 0909 (Viguro) is absent: its seat lives in `FUN_801F7AF4`, which
-/// no reference in its image calls.
+/// PROT 0909 (Viguro) is absent: its installer call is in arm 0 of its
+/// stager `FUN_801F7AF4` (`0x801F7B2C`), which the part record `0x801F7E18`
+/// that the tick body's arm 2 spawns reaches through op `0x20`.
 ///
 /// REF: FUN_801F19EC
 pub const fn module_seat_arm(prot_entry: u32) -> Option<u8> {

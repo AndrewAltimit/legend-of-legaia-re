@@ -68,6 +68,9 @@ pub fn swept_cells(focus: [i32; 3]) -> ViewCells {
 pub struct MapDisplayGeometry {
     stamps: Vec<Stamp>,
     meshes: HashMap<usize, LinkMesh>,
+    /// The meshes of more than one object, cut to the one a decoration draws
+    /// (`field_env::lay_cell_meshes`).
+    cell_meshes: HashMap<usize, LinkMesh>,
     /// The ground cells' corners and page words.
     ground: Vec<([[i16; 3]; 4], u16)>,
 }
@@ -148,6 +151,12 @@ impl MapDisplayGeometry {
         for slot in 0..slots {
             if let Some((tmd, raw)) = pack(slot) {
                 out.meshes.insert(slot, LinkMesh::from_tmd(tmd, raw));
+                if tmd.objects.len() > 1 {
+                    let mut cut = tmd.clone();
+                    cut.objects.truncate(1);
+                    let cut = LinkMesh::from_tmd(&cut, raw);
+                    out.cell_meshes.insert(slot, cut);
+                }
             }
         }
         if let Ok(Some(hf)) = scene.walk_heightfield(index) {
@@ -267,7 +276,8 @@ impl MapDisplayGeometry {
                 .and_then(|k| models.get(&k))
                 .and_then(|&m| usize::try_from(m).ok())
                 .unwrap_or(s.slot);
-            let Some(mesh) = self.meshes.get(&slot) else {
+            let cut = self.cell_meshes.get(&slot).filter(|_| s.decoration);
+            let Some(mesh) = cut.or_else(|| self.meshes.get(&slot)) else {
                 continue;
             };
             let mut model = s.model.to_cols_array();

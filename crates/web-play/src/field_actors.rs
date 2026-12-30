@@ -361,7 +361,7 @@ impl FieldActors {
                 .tmds
                 .get(e.placement.model_index as usize)
                 .ok_or("actor mesh: model out of range")?;
-            (t.tmd.clone(), t.raw.clone())
+            ((*t.tmd).clone(), t.raw.to_vec())
         };
         if let Some(bones) = self.mesh_cut_of(host, banks, e) {
             tmd.objects.truncate(bones);
@@ -608,6 +608,19 @@ impl FieldActors {
             p.window(&mut corners, (&m.positions, &m.indices, object_ids), &input);
         }
         corners.into_iter().flatten().collect()
+    }
+
+    /// The selected mesh's CLUT / texture-page words as catalog entry `i`'s
+    /// shards take them (`shatter::shard_tpage`).
+    pub fn mesh_shard_cba_tsb(&self, host: &SceneHost, i: u32) -> Vec<u16> {
+        let word = (self.entry(i))
+            .and_then(|e| host.world.field_npc_draw_tint(e.placement.index))
+            .map_or(0, |(word, _)| word);
+        (self.cur().map(|(_, m, _, _)| m.cba_tsb.iter()))
+            .into_iter()
+            .flatten()
+            .flat_map(|&[cba, tsb]| [cba, legaia_render_kernels::shatter::shard_tpage(tsb, word)])
+            .collect()
     }
 
     #[allow(clippy::type_complexity)]

@@ -273,6 +273,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       this.sceneMeshes.set(meshId, m);
     }
     m.aabb = computeAabb(positions);
+    this._markStreams(m);
     m.morphReach = 0;
     m.vertexCount = positions.length / 3;
     gl.bindVertexArray(m.vao);
@@ -324,6 +325,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     m.cpuPositions = positions;
     m.cpuIndices = indices;
     m.cpuFlat = m.hasFlat ? flatRgba : null;
+    m.flatLive = false;
     /* A stream that carries the native pass's own normals (the baked FX
      * parts, `play_battle_fx_normals`) binds those instead of smoothing. */
     m.cpuNormals = (normals && normals.length === positions.length) ? normals : null;
@@ -437,6 +439,17 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
     }
     const root = (i) => { while (items[i].group !== i) i = items[i].group; return i; };
+    /* The pooled placements share one order whether they meet or not: they
+     * draw as one, and prims that share no pixel land the same in any. */
+    this._semiVp = vp;
+    if (this._poolOn()) {
+      this._poolItems(items);
+      let first = -1;
+      for (let i = 0; i < items.length; i++) {
+        if (!items[i].slot) continue;
+        if (first < 0) first = i; else items[i].group = first;
+      }
+    }
     /* Snapped corners for the overlap test where the snap is the only rule
      * that moves a corner on the screen: the overworld's bend moves rows the
      * CPU projection does not see. */
@@ -450,7 +463,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       if (it.forced) {
         it.prims = { rects: Float32Array.from(it.rect), bits: Uint8Array.of(it.bits) };
       } else {
-        this._clipInto(mvp, vp, it.p, this._placementModel(it.p, it.m));
+        const mvp = this._clipInto(this._semiPrimMvp || (this._semiPrimMvp = new Float32Array(16)), vp, it.p,
+          this._placementModel(it.p, it.m));
         const { prims } = it.m.semiTail;
         const off = this.psxMode ? null : semiPrimsOff(new Uint8Array(prims.length / 3), prims,
           it.m.cpuIndices, it.m.cpuPositions, mvp, rows);
@@ -458,11 +472,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       }
       return it.prims;
     };
-    let joined = false;
+    const primCount = (it) => (it.forced || it.overlay ? 1 : it.m.semiTail.prims.length / 3);
+    let joined = items.some((it, i) => it.group !== i);
     for (let i = 0; i < items.length; i++) {
       const a = items[i];
       for (let j = i + 1; j < items.length; j++) {
         const b = items[j];
+        if (a.slot && b.slot) continue;
         if (semiUnordered(a, a.bits, b, b.bits)) continue;
         if (a.rect[0] > b.rect[2] || b.rect[0] > a.rect[2] || a.rect[1] > b.rect[3] || b.rect[1] > a.rect[3]) continue;
         const ra = root(i), rb = root(j);
@@ -473,7 +489,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           /* The cells of one shadow share edges and no pixel: their own
            * corners decide, not their grown boxes. */
           if (overlayMeet && !overlayMeet(a.overlay, b.overlay)) continue;
-        } else if (!semiPrimsMeet(primsOf(a), primsOf(b), a.m === b.m && !!a.m && !a.forced && !b.forced)) continue;
+        } else if (primCount(a) * primCount(b) <= SEMI_MEET_BUDGET && !semiPrimsMeet(primsOf(a), primsOf(b), a.m === b.m && !!a.m && !a.forced && !b.forced)) continue;
         if (ra !== rb) { items[rb].group = ra; joined = true; }
       }
     }
@@ -491,8 +507,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       for (const it of g) {
         if (it.overlay) it.overlay.grouped = true;
         else seen.add(it.p);
-        /* Every member's prim rectangles: the draw batches read them. */
-        primsOf(it);
+        /* Every member's prim rectangles: the draw batches read them. A
+         * pooled member's are worked out when a batch first asks. */
+        if (!it.slot) primsOf(it);
       }
       out.push(g);
     }
@@ -505,7 +522,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (c.overlays) {
       return c.overlays.some(({ rect: r }) => !(x0 > r[2] || r[0] > x1 || y0 > r[3] || r[1] > y1));
     }
-    const ta = it.prims.tris;
+    if (c.spans) return this._poolBatchMeets(c, x0, y0, x1, y1);
+    /* No snapped corners for a pooled prim: a clean frame has none. */
+    const ta = it.prims && it.prims.tris;
     const cp = c.it.prims;
     for (const j of c.prims) {
       const r = cp.rects, o = j * 4;
@@ -544,6 +563,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     overlays.sort((a, b) => (b.sortKey - a.sortKey) || (b.sortSeq - a.sortSeq));
   }
 
+  /* Scratch for a merged group of `n` entries. */
+  _mergeRoomFor(n) {
+    if (this._mergeKey && this._mergeKey.length >= n) return;
+    const cap = Math.max(256, n * 2);
+    this._mergeKey = new Float64Array(cap);
+    this._mergeSeq = new Float64Array(cap);
+    this._mergeItem = new Int32Array(cap);
+    this._mergePrim = new Int32Array(cap);
+    this._mergeOrderIdx = new Uint32Array(cap);
+    this._mergePacked = new Float64Array(cap);
+  }
+
   /* One group's blend entries for this frame, far to near: every semi prim
    * of every member keyed as the window keys it (`psx_blend::push_draw_prims`
    * / `push_forced_draw`: the clip w of the prim's centroid, or of a forced
@@ -556,21 +587,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * member `this._mergeItem[e]`, prim `this._mergePrim[e]` (-1: the forced
    * mesh's whole range). */
   _orderSemiGroup(group, vp) {
-    let n = 0;
-    for (const it of group) {
-      if (it.forced || it.overlay) { n += 1; continue; }
-      const o = this._mergeOrder(it.m);
-      n += o ? o.seq.length : 0;
-    }
-    if (!this._mergeKey || this._mergeKey.length < n) {
-      const cap = Math.max(256, n * 2);
-      this._mergeKey = new Float64Array(cap);
-      this._mergeSeq = new Float64Array(cap);
-      this._mergeItem = new Int32Array(cap);
-      this._mergePrim = new Int32Array(cap);
-      this._mergeOrderIdx = new Uint32Array(cap);
-      this._mergePacked = new Float64Array(cap);
-    }
     const key = this._mergeKey, seq = this._mergeSeq, item = this._mergeItem, prim = this._mergePrim;
     const mvp = this._semiMvp;
     /* Past any mesh's prim count, so a placement's prims rank together. */
@@ -606,7 +622,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const o = this._mergeOrder(it.m);
       if (!o) continue;
       const link = this._linkDraw(it.p, it.m);
-      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp, it.m.primPlan, link, it.prims.off, true);
+      orderSemiPrims(o, it.m.cpuIndices, it.m.cpuPositions, mvp, it.m.primPlan, link, it.prims && it.prims.off, true);
       if (link) {
         for (const k of o.order) {
           key[at] = o.key[k];
@@ -725,6 +741,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const m = this.sceneMeshes.get(meshId);
     if (!m || !m.baseIndices || !m.uvCt || !cbaTsb || cbaTsb.length !== m.vertexCount * 2) return;
     m.meshKey = null;
+    this._markStreams(m);
     gl.bindVertexArray(m.vao);
     for (let i = 0; i < m.vertexCount; i++) {
       m.uvCt[i * 4 + 2] = cbaTsb[i * 2];
@@ -751,6 +768,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const m = this.sceneMeshes.get(meshId);
     if (!m || !m.baseIndices || !m.uvCt || !indices || indices.length !== m.indexCount) return;
     m.meshKey = null;
+    this._markStreams(m);
     const ct = new Uint16Array(m.vertexCount * 2);
     for (let i = 0; i < m.vertexCount; i++) {
       ct[i * 2] = m.uvCt[i * 4 + 2];
@@ -801,6 +819,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     }
     if (!last || last.length !== positions.length) m.lastPositions = new Float32Array(positions.length);
     m.lastPositions.set(positions);
+    this._markStreams(m);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
     m.aabb = computeAabb(positions);
@@ -851,6 +870,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const m = this.sceneMeshes.get(meshId);
     if (!m || !m.hasFlat || !m.flatBuf || !flatRgba || flatRgba.length === 0) return;
     m.meshKey = null;
+    this._markStreams(m);
+    /* `cpuFlat` stays the upload's: no copy may be made from it now. */
+    m.flatLive = true;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.flatBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, flatRgba);
   }
@@ -933,6 +955,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   clearScene() {
     this.freeSceneMeshRecords(this.sceneMeshes.values());
     this.sceneMeshes.clear();
+    this._dropPool();
   }
 
   /* Empty the scene mesh table without freeing anything: the meshes come
@@ -964,8 +987,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.deleteBuffer(m.ctBuf);
       if (m.flatBuf) gl.deleteBuffer(m.flatBuf);
       if (m.primRefBuf) gl.deleteBuffer(m.primRefBuf);
+      if (m.poolBuf) gl.deleteBuffer(m.poolBuf);
       gl.deleteBuffer(m.idxBuf);
       if (m.normBuf) gl.deleteBuffer(m.normBuf);
+      if (this._unweld) this._unweld(m, false);
     }
   }
 
@@ -1478,6 +1503,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       /* Set on the first draw, then only on a change. */
       let occlAllow = -1;
       let meanDepth = -1;
+      /* Clean frames draw a mesh's shared vertices (webgl-tmd-weld.js). */
+      const welds = !stageOnly && !!this._weldFrame && this._weldFrame(stageKeys);
+      const stageW = this._stageWidth(w, h) || 320;
       for (const [meshId, list] of byMesh) {
         const m = this.sceneMeshes.get(meshId);
         if (m.indexCount === 0 || list.length === 0) continue;
@@ -1490,6 +1518,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           flatColorsOn = wantFlat;
         }
         this._ensureNormals(m);
+        if (!welds) this._needPrimRefs(m);
         gl.bindVertexArray(m.vao);
         for (let i = 0; i < list.length;) {
           const p = list[i];
@@ -1543,10 +1572,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           }
           if (!stageOnly) stageFxLink(p);
           if (run) {
+            this._needPrimRefs(m);
             this._drawInstanceRun(m, run.count, run.gte);
             i += run.count;
           } else {
-            gl.drawElements(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0);
+            const weld = welds ? this._weldOf(m, p, vp, model, stageW) : null;
+            if (weld) {
+              gl.bindVertexArray(weld.vao);
+              gl.drawElements(gl.TRIANGLES, m.indexCount, weld.type, 0);
+              if (i + 1 < list.length) gl.bindVertexArray(m.vao);
+            } else {
+              gl.drawElements(gl.TRIANGLES, m.indexCount, gl.UNSIGNED_INT, 0);
+            }
             i++;
           }
         }
@@ -1611,6 +1648,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locUseFlatColors, wantFlat);
         flatColorsOn = wantFlat;
       }
+      this._needPrimRefs(m);
       gl.bindVertexArray(m.vao);
     };
     let blendFar = 0;
@@ -1706,6 +1744,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.enable(gl.BLEND);
       blendOn = true;
     };
+    this._turnFrame(vp);
     const groups = this._semiGroups(byMesh, vp, mergedSet, overlays, overlayMeet);
     for (const [meshId, list] of byMesh) {
       const m = this.sceneMeshes.get(meshId);
@@ -1777,11 +1816,22 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
        * the same way, across the groups too: each run of them is a program
        * switch, and a frame's shadows mostly touch nothing of each other's. */
       const batches = [];
+      this._heldDrawn = null;
       for (const group of groups || []) {
-        const n = this._orderSemiGroup(group, vp);
-        const order = this._mergeOrderIdx, item = this._mergeItem, prim = this._mergePrim;
+        const key = batches.length ? null : this._heldKey(group, vp);
+        const held = key && (this._heldBatches(group, key) || this._turnBatches(group, key, vp));
+        if (held) { batches.push(...held); continue; }
+        /* The pooled entries are about to be listed anew over the held ones. */
+        if (!key && group.some((it) => it.slot)) this._held = null;
+        const { ids, n } = this._semiEntries(group, vp);
+        const item = this._mergeItem, prim = this._mergePrim;
         for (let e = 0; e < n; e++) {
-          const it = group[item[order[e]]], k = prim[order[e]];
+          if (ids[e] < POOL_LONE) {
+            e = this._batchPooled(batches, group, ids, e, n) - 1;
+            continue;
+          }
+          const lone = ids[e] - POOL_LONE;
+          const it = group[item[lone]], k = prim[lone];
           const mode = it.overlay ? 0 : k < 0 ? (it.p.forceSemi & 3) : it.m.mergeOrder.prims[k * 3];
           const bit = semiModeBit(mode);
           /* The entry's rectangle: a batch it does not touch is no bar. */
@@ -1795,14 +1845,16 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
               if (it.overlay ? c.overlays : (c.it === it && c.mode === mode && c.prims)) { at = b; break; }
               /* Two groups share no pixel that their order shows in. */
               if (c.group !== group && !c.overlays) continue;
-              if (semiUnordered(it, bit, c.it, c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
+              if (semiUnordered(it, bit, c.it, c.bit)) continue;
+              this._batchBox(c);
+              if (x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
               /* The batch's box meets the entry's; its prims decide, the
                * snapped triangles where there are some. A batch with no prim
                * list (a forced mesh's whole range) is a bar, and so is one
                * past the budget. */
-              const held = c.prims || c.overlays;
+              const held = c.spans ? c.count : (c.prims || c.overlays || '').length;
               if (!held) break;
-              tests += held.length;
+              tests += held;
               if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(it, k, x0, y0, x1, y1, c)) break;
             }
           }
@@ -1819,6 +1871,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             if (y1 > c.y1) c.y1 = y1;
           }
         }
+        if (key) { this._holdBatches(group, batches); this._keepTurn(group, key, vp, batches); }
       }
       /* The ones that meet no blend at all go with any run there is. */
       if (loose.length) {
@@ -1829,6 +1882,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       /* Every batch's indices, one run a mesh, so a mesh's go up in one write
        * however many batches its prims fall into. */
       const runs = new Map();
+      this._uploadPoolIndices(batches);
       for (const c of batches) {
         if (!c.prims) continue;
         let run = runs.get(c.it.m);
@@ -1849,9 +1903,31 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
         }
       }
+      /* The pooled state the last draw staged; null after any other draw. */
+      let pooled = null;
+      const endPooled = () => {
+        if (pooled) gl.uniform1i(this.locInstanced, 0);
+        pooled = null;
+      };
       for (const c of batches) {
+        if (!c.spans) endPooled();
         if (c.overlays) {
           drawOverlays(c.overlays);
+          continue;
+        }
+        if (c.spans) {
+          /* The state every pooled placement of the batch shares, from one
+           * of them; its vertices carry the rest. */
+          const { own } = c;
+          if (own !== pooled) {
+            stagePlacement(own.p, own.m);
+            stageMesh(own.m);
+            gl.bindVertexArray(this._pool.vao);
+            if (!pooled) gl.uniform1i(this.locInstanced, 2);
+            pooled = own;
+          }
+          this._setSemiBlend(c.mode, this.locSemiMode);
+          gl.drawElements(gl.TRIANGLES, c.count * 3, gl.UNSIGNED_INT, c.at * 4);
           continue;
         }
         const it = c.it;
@@ -1870,6 +1946,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         this._setSemiBlend(c.mode, this.locSemiMode);
         gl.drawElements(gl.TRIANGLES, c.prims.length * 3, gl.UNSIGNED_INT, (room + c.at) * 4);
       }
+      endPooled();
     }
     if (cueOn !== undefined && cueOn !== this.cueParams) {
       this._setCue(this.cueParams);

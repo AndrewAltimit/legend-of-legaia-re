@@ -489,7 +489,12 @@ impl World {
             self.dialog.script_yield_latch = true;
         }
         let live = self.script_runner_context_live();
-        let ended = self.dialog.script_engaged_prev && !live;
+        // A record whose scene change is what ended it never reaches the
+        // release arm: the latch goes up into the next scene with it.
+        // `ropeway`'s ride shows its boxes and leaves for `station3`, whose
+        // party readout the retail film draws 57 vsyncs in: `0x10` of this
+        // hold and the `0x28` countdown, not the load's `0x28` twice.
+        let ended = self.dialog.script_engaged_prev && !live && !self.scene_change_in_flight();
         self.dialog.script_engaged_prev = live;
         if !live
             && self.dialog.script_yield_latch

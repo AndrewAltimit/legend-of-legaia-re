@@ -277,6 +277,7 @@ impl LegaiaRuntime {
             && let Err(e) = ironman_autosave(card, &sf, &resume, Some(&index))
         {
             crate::console_log(&format!("ironman: autosave failed: {e}"));
+            self.run_unsaved = true;
         }
         self.cards_written[0] = true;
         entered
@@ -359,5 +360,35 @@ mod tests {
         rt.poll_run_rules();
         assert_eq!(rt.play_fallen_run(), "fffffffffffffffd");
         assert_eq!(sum["run"], "fffffffffffffffd");
+    }
+
+    /// A card with no block free takes no autosave: the page hears of it,
+    /// once. Skips and passes without `LEGAIA_DISC_BIN`.
+    #[test]
+    fn an_ironman_run_with_no_room_on_the_card_says_so() {
+        let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
+            eprintln!("[skip] LEGAIA_DISC_BIN unset");
+            return;
+        };
+        let mut rt = LegaiaRuntime::new();
+        let disc = std::fs::read(disc).expect("the disc");
+        assert!(rt.load_disc(disc, String::new()).is_ok());
+        use legaia_save::card;
+        let mut full = vec![0u8; card::CARD_SIZE];
+        full[..2].copy_from_slice(&card::CARD_MAGIC);
+        for i in 1..=card::DIR_FRAMES {
+            // Another game's one-block file.
+            full[i * card::DIR_FRAME_SIZE] = 0x51;
+        }
+        rt.cards[0] = Some(legaia_save::emu::MountedCard::from_bytes(full, "full").unwrap());
+        rt.world_mut().run_rules.rules.ironman = Some(Default::default());
+        rt.world_mut().run_rules.run_id = 7;
+        rt.world_mut().run_rules.autosave_due = true;
+        rt.poll_run_rules();
+        assert_eq!(
+            rt.play_card_notices_json(),
+            r#"["Ironman: the run could not be saved"]"#
+        );
+        assert_eq!(rt.play_card_notices_json(), "[]");
     }
 }

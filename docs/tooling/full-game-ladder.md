@@ -144,6 +144,6 @@ snapshot, so the ladder arms
 snapshot, as a card load does.
 
 `BootSession::tick` routes the naming prompt's pad edges to
-`World::step_name_entry_frame` and drains the per-tick queues, as both play hosts
+`World::step_name_entry_pad` and drains the per-tick queues, as both play hosts
 do, so a headless test that only calls it gets through the opening's op `0x49`.
 

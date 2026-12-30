@@ -46,6 +46,7 @@ fn part_with(
         vm_entered: false,
         last_image_moves: 0,
         scroll_fired: false,
+        behind_walk: false,
     }
 }
 

@@ -10,11 +10,11 @@ use legaia_engine_audio::AudioSink;
 pub fn cmd_play_str(
     str_file: &Path,
     disc: Option<&Path>,
-    win_width: u32,
-    win_height: u32,
+    _win_width: u32,
+    _win_height: u32,
 ) -> Result<()> {
     let mut event_loop = crate::platform::LoopLease::take()?;
-    play_str_in(&mut event_loop, str_file, disc, win_width, win_height, true)
+    play_str_in(&mut event_loop, str_file, disc, true, true)
 }
 
 /// Play a movie on an event loop the caller owns, and hand the loop back when
@@ -26,9 +26,8 @@ pub(crate) fn play_str_in(
     event_loop: &mut EventLoop<()>,
     str_file: &Path,
     disc: Option<&Path>,
-    _win_width: u32,
-    _win_height: u32,
     controller: bool,
+    sound: bool,
 ) -> Result<()> {
     use crate::cutscene_av::{CutsceneAudio, decode_str_av_from_disc, decode_str_video_only};
     use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
@@ -70,9 +69,10 @@ pub(crate) fn play_str_in(
         }
     );
 
-    // Open the audio device only when there is a track to play. A device
+    // Open the audio device only when there is a track to play and the run is
+    // not a silent one (`--no-audio`). A device
     // failure (CI / headless) degrades to wall-clock-paced video, not an error.
-    let audio_out = if audio.is_some() {
+    let audio_out = if sound && audio.is_some() {
         match legaia_engine_audio::AudioOut::new() {
             Ok(a) => {
                 // The play window's master volume (the options file, a

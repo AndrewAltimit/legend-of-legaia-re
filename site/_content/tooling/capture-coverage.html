@@ -48,6 +48,8 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
       <tr><td>Party strikes</td><td>each character's direction chain and Hyper Art</td><td>a party member is in an attack state with a swing or the Hyper Art starter queued first</td></tr>
       <tr><td>Party arts</td><td>every Regular, Hyper, Super and Miracle Art of the three characters</td><td>a party member in an attack state has the art in its action queue</td></tr>
       <tr><td>Battle items</td><td>every item the battle item window can use</td><td>a party member is using that item</td></tr>
+      <tr><td>Battle situations</td><td>pairs of an action kind and a situation that can occur with it, such as a target that falls, a party member who is down, a status on the actor or a blocked hit, and the outcomes: a run, a Seru that is absorbed or not, a boss that changes form, a wipe</td><td>films only: the recording shows the situation</td></tr>
+      <tr><td>Player casts with three members standing</td><td>the player casts above</td><td>films only: the cast is played with all three party members standing</td></tr>
       <tr><td>Cast modules</td><td>the 64 slot-B images</td><td>a cast in progress loads the module</td></tr>
       <tr><td>Cutscenes</td><td>every partition-2 script record that controls the camera and shows text or uses two or more other actors</td><td>a field state has that record running; a <a href="walk-film.html#cutscene-films">cutscene film</a> opens it</td></tr>
       <tr><td>Menu screens</td><td>every reachable sub-screen, the title family and the map display</td><td>a menu state shows it</td></tr>
@@ -60,6 +62,8 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
     <li><strong>A monster&rsquo;s scripted cast</strong> uses an id that is not in its record. The report takes the AI switch&rsquo;s casts from the engine&rsquo;s table and marks them <code>(scripted)</code>. Casts from a duel&rsquo;s own script are added to the list when a capture shows one.</li>
     <li><strong>Which module a cast loads</strong> follows the two loader paths of the <a href="../subsystems/cast-module.html">cast module</a> page: the summon band by id, a capture-class record by its own index.</li>
   </ul>
+  <h3 id="field-situations">Field situations</h3>
+  <p>A picture of a scene says little about its lift or its lever. <code>field-situations.py</code> lists the field's mechanisms (hops, warps, lifts, levers, chests, shops, random fights, places on foot) with the retail recordings that show each. It joins every script instruction on the disc with the script positions that the recordings log on every vsync, so a mechanism counts when its script ran and not when the scene was visited. The films of these mechanisms are <a href="walk-film.html#picture-films">picture films</a>.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
     <p>Whether the port matches the original at a covered moment. <em>Held</em> means that some state shows the item, and <em>scored</em> means that the state has an image score in the baseline. For how close the port is, see the <a href="retail-compare.html">corpus</a>.</p>

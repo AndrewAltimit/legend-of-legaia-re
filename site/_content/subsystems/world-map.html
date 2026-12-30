@@ -457,6 +457,7 @@
   <p>These rules have the following results:</p>
   <ul class="bullets">
     <li><strong>After a door or a load</strong> the readout appears <code>0x28</code> frames after the player regains control. Every map install sets the pad hold to <code>0x28</code>, and the countdown stays full until the hold ends (<a href="field-locomotion-internals.html#post-load-hold">the post-load hold</a>).</li>
+    <li><strong>A step restarts the countdown one frame later.</strong> The routine runs before the pad and the scripts move the player, so it compares the position the frame started with.</li>
     <li><strong>After a fight</strong> it appears on the first frame the player has control. The encounter sets the short-idle marker, and nothing clears it because the battle and its intro replace the HUD's overlay, so the countdown starts at zero.</li>
     <li><strong>In scripted scenes</strong> it does not appear. The script runner raises the player's engaged bit on every frame it steps a spawned context, which keeps resetting the countdown. This includes every ending scene. The bit is read one frame late, so the panel is still drawn on the frame a script first engages the player.</li>
     <li><strong>With the menu lock</strong> (op <code>2E 1B</code>) it never appears (<a href="world-map-case-notes.html#menu-lock-scenes">examples</a>).</li>

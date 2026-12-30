@@ -91,17 +91,20 @@ impl World {
     /// carries its record's `+0x1E` byte there (`FUN_80020F88`,
     /// `0x80020FC0..0x80020FC8`).
     pub fn field_actor_culled_at(&self, x: i16, z: i16, radius: i16) -> bool {
-        let Some(window) = self.npcs.cull_view.as_ref().map(|v| v.window) else {
-            return false;
-        };
-        self.field_actor_culled_in_window(x, z, radius, window)
+        let view = self.npcs.cull_view.as_ref();
+        view.is_some_and(|v| field_actor_culled(x, z, radius, self.map_view_fades(), v))
     }
 
-    /// [`Self::field_actor_culled_at`] against `window` in place of the
-    /// published view's own: the cull a host draws by under a pulled-back
-    /// distance preset, whose crop walks a widened window
-    /// (`engine-scene::field_view_window::widened_window`). The focus and
-    /// the region box stay the published view's.
+    /// The cull a host draws by: [`Self::field_actor_culled_at`] over the
+    /// frame's own view ([`crate::world::FieldNpcState::draw_view`]), against
+    /// `window` in place of the view's (under a pulled-back distance preset
+    /// the crop walks a widened window,
+    /// `engine-scene::field_view_window::widened_window`). The focus and the
+    /// region box stay the view's.
+    ///
+    /// Retail's cull runs on each actor's tick (`jal` at `0x8003BC34`), behind
+    /// the player's, which has moved the camera: a player set down somewhere
+    /// else stands among that place's landmarks on the same frame.
     pub fn field_actor_culled_in_window(
         &self,
         x: i16,
@@ -109,19 +112,22 @@ impl World {
         radius: i16,
         window: [i8; 4],
     ) -> bool {
-        let Some(view) = self.npcs.cull_view.as_ref() else {
+        let Some(view) = self.npcs.draw_view() else {
             return false;
         };
         let view = &FieldCullView { window, ..*view };
-        // The ramp word stays at `0xFF` under the map display: only the field
-        // init behind it clears it, so the survey shows every actor.
-        let fade = self.world_map.map_display.is_some()
+        field_actor_culled(x, z, radius, self.map_view_fades(), view)
+    }
+
+    /// `_DAT_8007BAF4 != 0`, which shows every actor. The ramp word stays at
+    /// `0xFF` under the map display: only the field init behind it clears it.
+    fn map_view_fades(&self) -> bool {
+        self.world_map.map_display.is_some()
             || self
                 .world_map
                 .ctrl
                 .as_ref()
-                .is_some_and(|c| c.entry_fade.ramp != 0);
-        field_actor_culled(x, z, radius, fade, view)
+                .is_some_and(|c| c.entry_fade.ramp != 0)
     }
 }
 

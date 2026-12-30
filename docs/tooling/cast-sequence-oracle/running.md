@@ -66,6 +66,7 @@ Both sides unless the row says otherwise.
 | `--caster <seat>` | Seat whose queued action is rewritten (default `0`; `255` = whichever party seat acts first). A seat `>= 3` is a monster: the engine side then seeds `LEGAIA_BATTLE_MONSTER_CAST` |
 | `--target <seat>` | Target seat (default `3`); `8` is the whole party, `9` every monster |
 | `--item <id>` / `--spirit` | Film a party member's battle item or Spirit turn instead of a spell: the probe writes category `1` or `4` and the commit clip `+0x1E7`, and the engine seeds the same action ([item films](other-films.md#item-and-spirit-films)) |
+| `--run` | Film a run, a party member's or with `--monster-pick` a monster's ([Run films](other-films.md#run-films)). |
 | `--every <n>` | Retail vsyncs between frames (default `2`; the engine records every tick) |
 | `--battle-end <vsyncs>` | Both sides: film through the battle's end and this many vsyncs of the field after it ([the filming the end of a battle](battle-end.md#the-battle-end-films)). Retail records on the breakpoint core, and `--tail` is the cap (`3000` by default here) |
 | `--end-presses <spec>` | With `--battle-end`, both sides: `<anchor>+<vsyncs>:<BUTTON>[:<hold>]` presses, comma separated, each counted from `s` (the end signal), `r` (the results frame), `x` (the battle's exit) or `f` (the field's first vsync) |
@@ -88,6 +89,7 @@ Both sides unless the row says otherwise.
 | `--retail-from DIR` | Use a finished recording (relative to the repo root) as `retail/`, symlinked; a film set line names its recording this way, and `--recapture` is ignored beside it |
 | `--engine-env K=V` | Extra environment for the engine child |
 | `--sound-tolerance <n>` | Sound channel: ticks a cue still matches at (default `6`) |
+| `--actions <n>` | Score the round's first `n` actions instead of the film's own alone; `--tail` has to cover them ([one action, or several](camera.md#one-action-or-several)) |
 | `--no-sound` | Engine: keep the child's `--no-audio`, so no audio director and no `sfx.csv` |
 | `LEGAIA_CAST_SEQ_EXE=<path>` (environment) | Score another `legaia-engine` build without rebuilding the tree's |
 | `LEGAIA_FILM_LIBRARY=<dir>` (environment) | Both sides: a save library other than `saves/library`, for a state not yet registered there. It must hold every state the batch names |
@@ -167,6 +169,7 @@ The driver sets these for the engine child. They are listed for running the chil
 | `LEGAIA_DIAG_FILM_APPROACH=<attack>,<guard>` (engine child) | A `--physical` film's block-roll approach terms `ctx[+0x6D2]` / `ctx[+0x6D4]`, read off the state and stood on the battle at the gate (`--no-state-approach` leaves the replay's own) ([the approach terms](enemy-set.md#the-approach-terms-on-a-physical-film)). A harness seat |
 | `LEGAIA_DIAG_FILM_TARGET_RING=<four slots>` (engine child) | A `--physical` film's recent-target ring `0x8007BDBC`, read off the state and stood on the battle at the gate: the monster picker redraws a target the ring holds, so state `0x50`'s draws follow it. A harness seat |
 | `LEGAIA_DIAG_FILM_TURN_KEYS=<seven keys>` (engine child) | A `--physical` film's initiative keys `+0x16C`, read off the state and stood on the seats at the gate ([turn keys](engine-seeds.md#turn-keys-at-the-gate)). A spell film seats them on the cast begin where the recording kept that vsync's RAM. A harness seat |
+| `LEGAIA_DIAG_FILM_TURNS=<round>;<7 agl>;<3 commands>;<3 ap>` (engine child) | With `--actions`, the rest of the round read off the state ([the rest of the round](engine-seeds.md#the-rest-of-the-round)) |
 | `LEGAIA_DIAG_FILM_CUE_RING=<id>:<countdown>,..` (engine child) | The sound cue ring's four slots of a `--physical` film's state, stood on the host's ring at the gate ([the cue ring](engine-seeds.md#the-cue-ring-at-the-gate)). A harness seat |
 | `LEGAIA_DIAG_FILM_MONSTERS=<element>:<stolen>:<took>,..` (engine child) | Per monster seat of a `--physical` film, the record copy's element and the stolen band's cells, read off the state and stood on the seats at the gate ([elements and loot](engine-seeds.md#elements-and-stolen-items-at-the-gate)). A harness seat |
 | `LEGAIA_BATTLE_COST_RING=e0,..,e15;cursor` (engine child, from the still) | The state's ring, which the gate seats after its own pass has pushed; the driver adds the push of the frame the state was saved inside, read off the recording (its first frame-counter bump past the state's, `0x8007B798`, and that row's `cost`), since the seat overwrites the engine's gate push, and without it every entry ages out a pass after retail's (Ironhead's step falls `3` to `2` a pass late). A harness seat |
@@ -181,6 +184,7 @@ The driver sets these for the engine child. They are listed for running the chil
 | `LEGAIA_SEAT_CYCLER_STEP=<vsyncs>` (engine child) | The recording's first frame step, which a seeded cycler's lead runs at when the recording kept no RAM image at the cast begin |
 | `LEGAIA_SEAT_SEED_MP_UNPAID=1` (engine child) | The seeded cast has not paid its MP: the seed credits no price back, and the `0x28` debit wraps on the state's MP as retail's does ([the caster's MP](recordings.md#the-casters-mp)). The driver sets it on every non-physical film |
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](clock-and-waits.md#the-side-band-reads-seek)), `--engine-env` overrides it |
+| `LEGAIA_SEAT_RECOMPILER=1` (engine child) | The recording was made on PCSX-Redux's recompiler, by its own log, whose clip polls take a smaller share of the time than the interpreter's ([the share](../../subsystems/battle-stage-camera/frame-cost-grounded.md#polls-share-of-the-time)) |
 
 ### Step tracks
 
@@ -198,4 +202,6 @@ A Mednafen track timed off `VSync`'s return
 step alone on it, and the modelled drive takes the `n` vsyncs off the clip it is playing
 (`RetailStepTrack::take_wall_vsyncs`). Vsyncs already marked `over=n` are left out of it. Neo Star Slash's capture arms run six to fifteen vsyncs a
 step-`4` frame: without the word the cast's opening line still held the drive at Noa's KO, and her
-shout fell back to the ring cue `0x62` where retail plays the clip.
+shout fell back to the ring cue `0x62` where retail plays the clip. The clock of a summon's PCSX-Redux
+drive adds the sum of these words (`RetailStepTrack::wall_vsyncs`), because the seek in flight
+continues while the frame that sent it is blocked.

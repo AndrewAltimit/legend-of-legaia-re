@@ -40,7 +40,7 @@
 //! converted to retail Y-down).
 
 use crate::field_env::EnvDraw;
-use crate::mesh_memo::{ContentKey, MeshMemo};
+use crate::mesh_memo::{ContentKey, KEEP_BUILDS, MeshMemo, PackedTris};
 use crate::scene_resources::SceneResources;
 
 /// Half a standing character's height, world units (the mesh is ~130 tall).
@@ -324,7 +324,21 @@ struct DrawRange {
 
 /// Each mesh's occluder triangles, by its bytes and the VRAM they were
 /// gated against ([`crate::mesh_memo`]).
-static OCCLUDER_MEMO: MeshMemo<(Vec<[f32; 3]>, Vec<u32>)> = MeshMemo::new(64 << 20);
+static OCCLUDER_MEMO: MeshMemo<PackedTris> = MeshMemo::new(64 << 20).keeping(KEEP_BUILDS);
+
+/// `rt`'s occluder triangles, kept by content.
+pub(crate) fn occluder_mesh(
+    rt: &crate::scene_resources::ResolvedTmd,
+    res: &SceneResources,
+) -> std::sync::Arc<PackedTris> {
+    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
+    OCCLUDER_MEMO.get_or(key, || {
+        let (positions, indices) = occluder_triangles(rt, &res.vram);
+        let t = PackedTris::new(&positions, &indices);
+        let bytes = t.bytes();
+        (t, bytes)
+    })
+}
 
 /// One mesh's occluder triangles in object space (both halves, the
 /// filters [`FieldOccluders::build`] lists applied): positions and the
@@ -334,10 +348,14 @@ fn occluder_triangles(
     vram: &psx_tim::Vram,
 ) -> (Vec<[f32; 3]>, Vec<u32>) {
     let semi = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT;
-    let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered(&rt.tmd, &rt.raw, |cba, tsb, uvs| {
-        vram.prim_has_texture_data(cba, tsb, uvs)
-            && vram.prim_opaque_fraction(cba, tsb, uvs) >= OCCLUDER_MIN_OPACITY
-    });
+    let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(
+        &rt.tmd,
+        &rt.raw,
+        |cba, tsb, uvs| {
+            vram.prim_has_texture_data(cba, tsb, uvs)
+                && vram.prim_opaque_fraction(cba, tsb, uvs) >= OCCLUDER_MIN_OPACITY
+        },
+    );
     let mut positions = mesh.positions;
     let mut indices = Vec::with_capacity(mesh.indices.len());
     // ABE gate on the BUILT stream: the filter closure above receives the
@@ -369,6 +387,18 @@ fn occluder_triangles(
         }
     }
     (positions, indices)
+}
+
+/// The triangles `indices` makes of `positions`; one naming a corner past
+/// the stream is left out.
+fn mesh_tris<'a>(
+    positions: &'a [[f32; 3]],
+    indices: &'a [u32],
+) -> impl Iterator<Item = [[f32; 3]; 3]> + 'a {
+    (indices.as_chunks::<3>().0.iter()).filter_map(|t| {
+        let corner = |i: u32| positions.get(i as usize).copied();
+        Some([corner(t[0])?, corner(t[1])?, corner(t[2])?])
+    })
 }
 
 /// World-space static-occluder set for one assembled field scene.
@@ -423,23 +453,17 @@ impl FieldOccluders {
     ) -> Self {
         use std::collections::HashMap;
         use std::sync::Arc;
-        type Tris = (Vec<[f32; 3]>, Vec<u32>);
         OCCLUDER_MEMO.begin_build();
-        let mut cache: HashMap<usize, Option<Arc<Tris>>> = HashMap::new();
+        crate::mesh_memo::begin_keys_build();
+        let mut cache: HashMap<usize, Option<Arc<PackedTris>>> = HashMap::new();
         let mut out = Self::default();
         for (list, draws) in draw_lists.iter().enumerate() {
             for d in *draws {
-                let mesh = cache.entry(d.res_tmd).or_insert_with(|| {
-                    let rt = res.tmds.get(d.res_tmd)?;
-                    let key = ContentKey::of_mesh_in_vram(&rt.tmd, &rt.raw, &res.vram);
-                    Some(OCCLUDER_MEMO.get_or(key, || {
-                        let t = occluder_triangles(rt, &res.vram);
-                        let bytes = t.0.len() * 12 + t.1.len() * 4;
-                        (t, bytes)
-                    }))
-                });
+                let mesh = cache
+                    .entry(d.res_tmd)
+                    .or_insert_with(|| Some(occluder_mesh(res.tmds.get(d.res_tmd)?, res)));
                 if let Some(m) = mesh {
-                    out.add_instanced_mesh_bound(&m.0, &m.1, d, list, binds);
+                    out.add_tris_bound(m.iter(), d, list, binds);
                 }
             }
         }
@@ -465,8 +489,18 @@ impl FieldOccluders {
         list: usize,
         binds: Option<&std::collections::HashMap<(u8, u8), crate::field_env::ObjectBind>>,
     ) {
+        self.add_tris_bound(mesh_tris(positions, indices), d, list, binds);
+    }
+
+    fn add_tris_bound(
+        &mut self,
+        tris: impl Iterator<Item = [[f32; 3]; 3]>,
+        d: &EnvDraw,
+        list: usize,
+        binds: Option<&std::collections::HashMap<(u8, u8), crate::field_env::ObjectBind>>,
+    ) {
         let start = self.draws.len();
-        self.add_instanced_mesh_from(positions, indices, d, list);
+        self.add_tris(tris, d, list);
         if list == OCCLUDER_LIST_PLACEMENTS
             && let Some(dr) = self.draws.get_mut(start)
         {
@@ -484,25 +518,22 @@ impl FieldOccluders {
         d: &EnvDraw,
         list: usize,
     ) {
+        self.add_tris(mesh_tris(positions, indices), d, list);
+    }
+
+    fn add_tris(&mut self, tris: impl Iterator<Item = [[f32; 3]; 3]>, d: &EnvDraw, list: usize) {
         // The draw's own placement (`Rx * Ry * Rz` then the world position,
         // `EnvDraw::place_point`), so a tilted placement occludes where it is
         // drawn rather than where a yaw-only bake would stand it.
-        let xf = |v: [f32; 3]| -> [f32; 3] { d.place_point(v, [0.0; 3]) };
+        let xf = d.placer();
         let arms = d.anim_id == 0;
         let start = self.tris.len();
         let mut lo = [f32::INFINITY; 3];
         let mut hi = [f32::NEG_INFINITY; 3];
         // The drawn area, and the part of it that faces up.
         let (mut area, mut flat) = (0.0f32, 0.0f32);
-        for tri in indices.as_chunks::<3>().0 {
-            let (Some(a), Some(b), Some(cc)) = (
-                positions.get(tri[0] as usize),
-                positions.get(tri[1] as usize),
-                positions.get(tri[2] as usize),
-            ) else {
-                continue;
-            };
-            let w = [xf(*a), xf(*b), xf(*cc)];
+        for tri in tris {
+            let w = tri.map(xf);
             if faces_only_down(&w) {
                 continue;
             }
@@ -705,7 +736,35 @@ impl FieldOccluders {
         centre: [f32; 3],
         drawn: impl Fn(&OccluderDraw) -> bool,
     ) -> Option<FadeDraws> {
-        if !self.fully_occluded_where(eye, centre, &drawn) {
+        self.occluding_draws_over_ground(eye, centre, drawn, |_, _| false)
+    }
+
+    /// [`Self::occluding_draws_where`] with the walk ground, which is in no
+    /// draw list here: `ground_hides(eye, point)` says whether the floor
+    /// stands over that segment. It is asked for the hips alone, and only once
+    /// the draws hide the rest of the body: a character on a path sunk behind a
+    /// lip shows nothing when the lip hides the head and the slope under it
+    /// hides the legs. The ground itself never dissolves.
+    pub fn occluding_draws_over_ground(
+        &self,
+        eye: [f32; 3],
+        centre: [f32; 3],
+        drawn: impl Fn(&OccluderDraw) -> bool,
+        ground_hides: impl Fn([f32; 3], [f32; 3]) -> bool,
+    ) -> Option<FadeDraws> {
+        const HIPS: usize = 2;
+        let hidden = !self.is_empty()
+            && Self::sample_points(eye, centre)
+                .iter()
+                .enumerate()
+                // The hips last: the ground is the dearer question.
+                .filter(|&(i, _)| i != HIPS)
+                .all(|(_, p)| self.segment_blocked_where(eye, *p, &drawn))
+            && {
+                let hips = Self::sample_points(eye, centre)[HIPS];
+                self.segment_blocked_where(eye, hips, &drawn) || ground_hides(eye, hips)
+            };
+        if !hidden {
             return None;
         }
         let mut out = FadeDraws::default();

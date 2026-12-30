@@ -8,9 +8,13 @@
 //! object's arrays, so an object's primitive section copies verbatim into a
 //! new file as long as the object keeps its own arrays.
 
+use std::sync::Arc;
+
 use anyhow::{Context, Result, bail};
 use legaia_tmd::descriptor::Descriptor;
 use legaia_tmd::legaia_prims;
+
+use crate::mesh_memo::{ContentKey, MeshMemo};
 
 /// Bytes of a TMD header (`id`, `flags`, `nobj`).
 const HEADER: usize = 12;
@@ -196,6 +200,44 @@ fn read_part(pi: usize, raw: &[u8]) -> Result<Vec<SrcObj>> {
         });
     }
     Ok(out)
+}
+
+/// Each baked mesh by its parts, kept over the last two maps built
+/// ([`crate::mesh_memo`]): an edit leaves most of a map's cells the parts they
+/// had.
+static BAKE_MEMO: MeshMemo<Arc<[u8]>> = MeshMemo::new(32 << 20);
+
+/// Start a map's bakes.
+pub fn begin_bakes() {
+    BAKE_MEMO.begin_build();
+}
+
+/// [`bake_cached`], or the mesh the same parts baked to before.
+pub fn bake_kept(parts: &[Placed<'_>], cache: &mut BakeCache) -> Result<Arc<[u8]>> {
+    let mut bytes = Vec::with_capacity(parts.len() * 96);
+    for p in parts {
+        bytes.extend_from_slice(&ContentKey::of_bytes(p.raw).to_bytes());
+        let mut put = |v: &[f32]| {
+            v.iter()
+                .for_each(|v| bytes.extend(v.to_bits().to_le_bytes()))
+        };
+        put(&p.offset);
+        put(&p.rotation);
+        put(&[p.scale]);
+        if let Some((m, t)) = &p.frame {
+            put(&m.concat());
+            put(t);
+        }
+        // Each part's length, so a frame is not read as the next part.
+        bytes.push(u8::from(p.frame.is_some()));
+    }
+    let key = ContentKey::of_bytes(&bytes);
+    if let Some(mesh) = BAKE_MEMO.get(&key) {
+        return Ok((*mesh).clone());
+    }
+    let mesh: Arc<[u8]> = bake_cached(parts, cache)?.into();
+    BAKE_MEMO.put(key, Arc::new(mesh.clone()), mesh.len());
+    Ok(mesh)
 }
 
 /// [`bake`] reading each distinct part once through `cache`, which can be

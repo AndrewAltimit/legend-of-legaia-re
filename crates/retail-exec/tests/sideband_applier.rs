@@ -12,6 +12,8 @@
 //! - a `0xCB`-and-above base's third slot: the raw CLUT row with its
 //!   transparency bits raised, the page, and the part pool copied out from
 //!   `RAW_SLOT_PART_POOL_OFFSET`;
+//! - the passes' cycles: the raw slot's copy against the frame cost's
+//!   `RAW_SLOT_COPY_CYCLES`, every other stage next to nothing;
 //! - a pass held while the transfer is busy (`ctx[+0x26B]`), and the restart
 //!   the head takes on a transfer fault.
 
@@ -20,6 +22,7 @@ use legaia_actor_formats::summon_readef::{
     RAW_SLOT_PART_POOL_BYTES, RAW_SLOT_PART_POOL_OFFSET, SLOT_BYTES, SlotKind,
     aux_slot_is_texture_upload, parse,
 };
+use legaia_engine_battle_loop::grounded_cost::RAW_SLOT_COPY_CYCLES;
 use legaia_engine_battle_vm::battle_action::sideband_slot_count;
 use psx_retail_exec::{A0, A1, Stop};
 use std::cell::RefCell;
@@ -107,7 +110,21 @@ fn the_sideband_applier_is_retails() {
                     cpu.mem.wr8(CTX + 0x26B, 0);
                     held += 1;
                 }
+                let stage = cpu.mem.rd8(CTX + 0x276);
                 assert_eq!(cpu.call(APPLIER, &[]), Stop::Returned);
+                // The raw slot's copy, less the two `LoadImage` calls
+                // (hooked here, `1.7` thousand cycles each on a state); a
+                // transparent CLUT entry skips its store.
+                let cost = cpu.cost_pcsx();
+                if stage == 6 && base >= 0xCB {
+                    let want = RAW_SLOT_COPY_CYCLES.0;
+                    assert!(
+                        (want - 4_000..want - 2_500).contains(&cost),
+                        "base {base:#x}: {cost}"
+                    );
+                } else {
+                    assert!(cost < 400, "base {base:#x} stage {stage}: {cost}");
+                }
                 passes += 1;
                 assert!(passes < 16, "base {base:#x}: the stage never drops");
             }

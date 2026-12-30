@@ -58,10 +58,14 @@ fn the_strike_loop_hands_the_monsters_strike_to_the_counterer() {
     assert_ne!(world.actors[0].battle.queued_anim, 0, "Vahn's first swing");
     assert!(world.battle.target_plate_cleared);
     assert_eq!(legaia_engine_battle_hud::battle_target_plaque(&world), None);
-    // The HUD stays the monster's seed's: the bar for its target (Vahn),
-    // and no combo cluster (`battle_vahn_tri_somersault_super`).
+    // The HUD stays the monster's seed's: the bar for its target (Vahn) and
+    // the plate with the monster's name. Vahn's hits count into a cluster.
     assert_eq!(world.battle.counter_hud, Some(0));
-    assert_eq!(legaia_engine_battle_hud::battle_combo_style(&world), None);
+    assert_eq!(world.action_plaque_seat(), 1);
+    assert_eq!(
+        legaia_engine_battle_hud::battle_combo_style(&world),
+        Some(legaia_engine_battle_vm::battle_value_readout::ComboStyle::HitTotal)
+    );
     assert_eq!(
         legaia_engine_battle_hud::battle_readout_bar_slot(&world),
         Some(0)

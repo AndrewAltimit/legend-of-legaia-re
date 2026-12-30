@@ -345,6 +345,13 @@ impl World {
         // module owns the fight nothing else runs.
         // REF: FUN_80046A20
         if self.tick_battle_sideband() {
+            // A film's module frames take the recording's steps, as its
+            // action passes do. Without a track they keep the last action's
+            // step: the engine has no price for a module's frame.
+            let film = self.battle.retail_step_track.as_ref();
+            if film.is_some_and(|t| t.armed()) && self.battle.pass_step() != 0 {
+                self.stage_pass_frame_cost();
+            }
             return None;
         }
 
@@ -838,9 +845,11 @@ impl World {
         // One SM pass a battle frame (`World::battle_sm_pass_due`); the
         // ticks between passes run the per-vsync passes above and below.
         let sm_pass = self.battle_sm_pass_due();
-        let boss_transition = sm_pass
-            && self.battle_ctx.action_state == ActionState::DoneCleanup.as_byte()
-            && self.run_boss_transition_arm();
+        self.battle.sm_pressed |= self.input.retail_pad().pressed as u16;
+        // `World::step_battle` parks the state, ahead of the pass's step.
+        if sm_pass && self.battle_ctx.action_state == ActionState::DoneCleanup.as_byte() {
+            self.run_boss_transition_arm();
+        }
 
         // The menu SM's gate on the pass grid: every pass runs it, ahead of
         // the action SM (`FUN_80046A20`, `0x80047014` / `0x80047048`).
@@ -868,18 +877,26 @@ impl World {
             // A shot the last pass handed the camera and no camera step
             // took is that pass's; this pass re-arms its own.
             self.battle.spell_cam = None;
-            self.battle.sm_ran_state = Some(self.battle_ctx.action_state);
+            // A turn change's first pass is retail's gate `0x5A` on the
+            // finished seat (`BattleState::turn_gate_seat`).
+            let gate = (self.battle.turn_gate_seat.take())
+                .filter(|_| self.battle_ctx.action_state == ActionState::Begin.as_byte());
+            self.battle.sm_ran_state = Some(match gate {
+                Some(_) => ActionState::EndOfAction.as_byte(),
+                None => self.battle_ctx.action_state,
+            });
             self.battle.sm_ran_frame_height = Some(self.battle.camera_frame_height);
-            self.battle.sm_ran_actor = Some(self.battle_ctx.active_actor);
+            self.battle.sm_ran_actor = Some(gate.unwrap_or(self.battle_ctx.active_actor));
+            if !matches!(self.battle.sm_ran_state, Some(0x00 | 0x0A | 0x0B)) {
+                self.battle.seeded_seat = self.battle.sm_ran_actor;
+            }
             let outcome = self.step_battle();
+            self.battle.sm_pressed = 0;
             self.battle.sm_ran_target_clip = Some(self.battle_target_clip_tests());
             outcome
         } else {
             StepOutcome::Stay
         };
-        if boss_transition {
-            self.battle_ctx.action_state = ActionState::IdleHold.as_byte();
-        }
 
         // Cast band: fold the owed outcome at retail's seam (the frame the
         // band leaves `0x29`; the summon route folds in its stager).
@@ -962,9 +979,13 @@ impl World {
         // catalog), or a synthetic party slot - and that keeps its single
         // edge-triggered application: the AGL-budget swings, resolved as
         // immediate hits and applied as one combo total.
+        //
+        // The cursor is the seat's the step left acting: a counterattack
+        // swap (`0x801E3664..0x801E36DC`) stages the counterer's byte on the
+        // same pass, and the attacker it stopped has staged none.
         let strike_cursor_after = self
             .actors
-            .get(chain_actor)
+            .get(usize::from(self.battle_ctx.active_actor))
             .map(|a| a.battle.strike_index)
             .unwrap_or(0);
         if let StepOutcome::Transition { from, to } = outcome
@@ -1235,7 +1256,9 @@ impl World {
     ///
     /// PORT: FUN_801F12D0 (the turn seed's stage walk, on passes)
     fn step_sideband_passes(&mut self, now: u64) {
-        let xa_busy = self.audio.battle_xa_busy_frames != 0;
+        let sounding = self.audio.battle_xa_busy_frames != 0;
+        let seeks = self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux;
         let loading = self.battle.loader_walk.is_some();
         let base = self.battle_ctx.summon_frame_idx;
         // Over `5378` recorded passes under a read, every one the rule names
@@ -1247,6 +1270,7 @@ impl World {
         };
         let tracked = track.is_some_and(|t| t.armed());
         let stage_seat = self.casting.sideband_stage_seat;
+        let mut raw_slot_copied = false;
         let Some(st) = self.casting.sideband_turn_passes.as_mut() else {
             return;
         };
@@ -1255,11 +1279,15 @@ impl World {
             // transfer SM saw on the pass before it.
             let older = st.starts[1];
             st.starts = [Some(now), st.starts[0]];
-            if let Some(vsyncs) = stage_seat.filter(|_| st.summon) {
-                if now - st.seed >= u64::from(vsyncs) {
-                    st.slots_left = 0;
-                }
-            } else if loading {
+            // That applier read the drive word at its own pass's start.
+            // PCSX-Redux's windows are timed against the pass behind it.
+            let before = st.sounding.replace(sounding);
+            let xa_busy = if seeks {
+                before.unwrap_or(sounding)
+            } else {
+                sounding
+            };
+            if loading {
                 // The loader has not reached its call of the applier
                 // (`jal 0x801F17F8` at `0x80052750`).
                 st.request = now;
@@ -1296,6 +1324,13 @@ impl World {
                     )
                 {
                     st.slots_left = st.slots_left.saturating_sub(1);
+                    // The third of four slots is the raw one, copied out by
+                    // the applier itself. A turn seed's step stands for the
+                    // pass before, whose price is already pushed, and no
+                    // turn seeds a four-slot base.
+                    raw_slot_copied = st.summon
+                        && st.slots_left == 1
+                        && legaia_engine_battle_vm::battle_action::sideband_slot_count(base) == 4;
                     // The next slot's request is that applier's next pass.
                     st.request = now;
                     st.issue = None;
@@ -1305,8 +1340,25 @@ impl World {
                     st.head = st.head.map(|_| st.lba);
                 }
             }
+            // A film's own stage names the pass it falls on; the walk above
+            // still times the slots, whose sectors the frame cost counts.
+            if let Some(vsyncs) = stage_seat.filter(|_| st.summon) {
+                st.slots_left = if now - st.seed >= u64::from(vsyncs) {
+                    0
+                } else {
+                    st.slots_left.max(1)
+                };
+            }
         }
-        if st.slots_left == 0 {
+        let dropped = st.slots_left == 0;
+        let applier_pass = st.starts[1];
+        if raw_slot_copied {
+            let (pcsx, console) = legaia_engine_battle_loop::grounded_cost::RAW_SLOT_COPY_CYCLES;
+            self.battle.uncounted_cycles += pcsx;
+            self.battle.uncounted_console_cycles += console;
+        }
+        if dropped {
+            self.battle.sideband_dropped_in = applier_pass;
             self.battle_ctx.menu_open = 0;
             self.casting.sideband_turn_passes = None;
             self.casting.sideband_read_left = None;
@@ -1345,6 +1397,7 @@ impl World {
         self.casting.sideband_turn_passes = Some(
             legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
                 slots_left: ba::sideband_slot_count(base),
+                sounding: None,
                 request: at,
                 seed: at,
                 issue: None,
@@ -1441,6 +1494,7 @@ impl World {
         self.audio.battle_xa_cue_frame = Some(self.battle_frame_id());
         self.audio.battle_xa_poll_wait = None;
         self.time_funnel_clip(cue.clip, cue.duration_sectors);
+        self.hold_seeking_drive_word(cue.clip);
         self.stand_voice_seek_head_on_clip(cue.clip);
         self.audio.battle_xa_cues.push(cue);
     }
@@ -1769,6 +1823,7 @@ mod sideband_hold_tests {
             w.casting.sideband_turn_passes = Some(
                 legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses {
                     slots_left: 1,
+                    sounding: None,
                     request: 99,
                     seed: 99,
                     issue: Some(100),

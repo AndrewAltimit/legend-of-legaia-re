@@ -66,7 +66,15 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
         u = 255.0 + (x - r.y) * 64.0 / max(r.z - r.y, 1.0);
     }
     if (ru.mode.x > 0.5) {
-        u = floor(u) + 0.5;
+        // Whole numbers: an `f32` quotient that should land on a texel may
+        // come out a hair under it, and the floor then takes its neighbour.
+        let xi = i32(x);
+        let ri = vec3<i32>(r.xyz);
+        if (xi < ri.y) {
+            u = f32((xi - ri.x) * 255 / max(ri.y - ri.x, 1)) + 0.5;
+        } else {
+            u = 255.5 + f32((xi - ri.y) * 64 / max(ri.z - ri.y, 1));
+        }
     }
     let first = max(i32(ru.vp.x - margin * ru.vp.z), 0);
     let past = min(i32(ru.vp.x + (320.0 + margin) * ru.vp.z), i32(textureDimensions(t_src).x));

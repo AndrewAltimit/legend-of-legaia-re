@@ -344,6 +344,7 @@ impl PlayWindowApp {
                         &tim0, &tim1,
                     ),
                     table,
+                    seats: hud::CourseCardSeats::from_overlay(&arena_raw),
                     atlas,
                     stills,
                     white_y,
@@ -389,6 +390,7 @@ impl PlayWindowApp {
         let sprites = legaia_engine_screens::minigame_hud::muscle_hub_sprites(
             &self.session.host.world,
             &assets.table,
+            assets.seats,
             &assets.palette_stp,
         );
         if sprites.is_empty() {

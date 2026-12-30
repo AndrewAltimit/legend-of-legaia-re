@@ -687,13 +687,13 @@ pub fn barra_direct(st: &mut ModuleCamState, phase: u8, seats: ModuleCamSeats) -
             // The exit puts the victim back on its saved seat and stores the
             // camera straight onto it after the shot: the focus words
             // `0x80089118` / `0x80089120` on the seat, the yaw global on its
-            // heading negated (`0x801F81B4..0x801F8204`).
+            // heading negated (`0x801F81B4..0x801F8204`). The shot's walker
+            // task steps over them on the same frame ([`ModuleSeatStore`]).
             let back = st.saved_victim.unwrap_or(v);
             let exit = ArmDirection {
-                shot: shot.shot.map(|s| ModuleShot {
-                    angles: [s.angles[0], (back.facing as i16).wrapping_neg(), 0],
-                    focus: [back.x.wrapping_neg(), 0, back.z.wrapping_neg()],
-                    ..s
+                seat_store: Some(ModuleSeatStore {
+                    yaw: (back.facing as i16).wrapping_neg(),
+                    focus_xz: [back.x, back.z],
                 }),
                 ..shot
             };

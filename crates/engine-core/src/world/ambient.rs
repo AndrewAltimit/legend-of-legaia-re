@@ -425,6 +425,10 @@ pub struct AmbientPart {
     /// arm), which the frame-cost model prices
     /// ([`super::WorldToggles::field_cost_scroll_fire`]).
     pub scroll_fired: bool,
+    /// Seated by a list-`2` context on a pass whose part walk was already
+    /// over in retail's order: the walk this pass still owes here skips the
+    /// part once ([`World::with_list_two_context`]).
+    pub behind_walk: bool,
 }
 
 /// A mode-3 part's own capture buffer and what its arm did this tick.
@@ -449,9 +453,33 @@ pub struct CyclerCapture {
     /// recolour's `RGB -> HSV` leaves them on its saturation test, before
     /// the hue division ([`achromatic_texels`]).
     pub grey: u32,
+    /// What the recolour of [`Self::texels`] under the arm's last effect
+    /// costs (`clut_cell_fx::hsv_cell_cycles`): its adds decide which wraps,
+    /// clamps and sextants the texels take.
+    pub cycles: u32,
     /// Op `0x2C` ran on this tick: the capture is read once the tick's
     /// uploads have landed.
     pub due: bool,
+}
+
+impl AmbientPart {
+    /// Price the arm's recolour into [`CyclerCapture::cycles`]: its captured
+    /// texels under the effect it last wrote, or under none before the first.
+    fn price_recolour(&mut self) {
+        let Some(texels) = &self.cycler.texels else {
+            return;
+        };
+        let idle = clut_cell_fx::ClutCellFx {
+            rect: (0, 0, 0, 0),
+            h_add: 0,
+            s_add: 0,
+            v_add: 0,
+            mode: 0,
+            white: 0,
+        };
+        let fx = self.cell_fx.unwrap_or(idle);
+        self.cycler.cycles = clut_cell_fx::hsv_cell_cycles(texels, &fx) as u32;
+    }
 }
 
 /// The non-zero texels of a capture whose three 5-bit channels are equal.
@@ -909,6 +937,10 @@ impl World {
                 continue;
             };
             let word = |off: usize| seed.words.get(off / 2).copied().unwrap_or(0);
+            // A posed part stands on a block the words only point at.
+            if word(0x5A) == 6 {
+                continue;
+            }
             let pos = [0x14, 0x16, 0x18].map(|o| word(o) as i16);
             if let Some(i) = self.push_ambient_part(id, pos, [0; 3]) {
                 self.ambient.fx[i].state.load_actor_words(word);
@@ -916,6 +948,43 @@ impl World {
             }
         }
         stood
+    }
+
+    /// Put a retail state's own words on the live sprite sheets
+    /// ([`AmbientPartSeed`]), record by record in list order, behind
+    /// [`Self::seat_ambient_part_vm`]. A flipbook sheet's program adds one
+    /// cell to its texture and palette words a turn, so a sheet put on the
+    /// state's program over the engine's own words runs past the end of its
+    /// strip: `deene`'s waterfall mist drew the cliff texture behind it.
+    /// Returns how many were seated.
+    pub fn seat_ambient_sheet_words(&mut self, seeds: &[AmbientPartSeed]) -> usize {
+        let mut used: std::collections::HashMap<usize, usize> = Default::default();
+        let mut seated = 0;
+        for seed in seeds {
+            let word = |off: usize| seed.words.get(off / 2).copied().unwrap_or(0);
+            if word(0x56) != 4 || word(0x9E) & 0x4000 == 0 {
+                continue;
+            }
+            let off = seed.record_off as usize;
+            let n = used.entry(off).or_insert(0);
+            let part = self
+                .ambient
+                .fx
+                .iter_mut()
+                .filter(|p| {
+                    !p.finished
+                        && p.record_off == off
+                        && p.state.move_substate == 4
+                        && p.state.field_9e & 0x4000 != 0
+                })
+                .nth(*n);
+            *n += 1;
+            if let Some(part) = part {
+                part.state.load_actor_words(word);
+                seated += 1;
+            }
+        }
+        seated
     }
 
     /// Rebase seeds whose `record_off` holds the record's absolute address
@@ -1238,6 +1307,7 @@ impl World {
             .draw_kind_and_mode();
         state.move_substate = kind;
         state.move_submode = mode;
+        let behind_walk = self.seats_behind_part_walk();
         self.ambient.fx.push(AmbientPart {
             record_off,
             model_sel,
@@ -1254,6 +1324,7 @@ impl World {
             vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
+            behind_walk,
         });
         Some(self.ambient.fx.len() - 1)
     }
@@ -1515,6 +1586,43 @@ impl World {
         // did not take them (no frame was drawn) has nothing to copy from.
         self.ambient.torn_down = 0;
         self.ambient.vram_grabs.clear();
+        self.walk_ambient_parts(0);
+        // The scene-entry VDF pulse (enhancement - `legaia_engine_field::vdf_pulse`) rides
+        // the same ambient game tick.
+        let step = self.clock.frame_step.max(1);
+        if let Some(pulse) = self.ambient.entry_vdf_pulse.as_mut() {
+            let dirty = pulse.tick(step);
+            self.ambient.morph_dirty_slots.extend(dirty);
+        }
+    }
+
+    /// Give the parts a list-`0` record seated behind the pass's part walk
+    /// (index `from` on) the walk tick they would have had in it. Retail
+    /// steps that record ahead of list `1`, and links each part at the
+    /// list's tail; the port runs a walk-on record's first slice behind the
+    /// tick, and holds the part walk for it on a tile crossing but not on a
+    /// spawn by op `0x44`. `nilboa` `P2[81]`, which `P2[116]` spawns that way,
+    /// opens on the wind loop (`34 30 0C`), whose
+    /// first wait of `106` ends `106` vsyncs after its first cue on the film
+    /// and every later one two vsyncs past its count.
+    ///
+    /// REF: FUN_80016444, FUN_8002519C, FUN_80021B04
+    pub(crate) fn walk_parts_seated_behind_tick(&mut self, from: usize) {
+        // A walk still banked or held for the crossing
+        // ([`Self::run_owed_field_npc_ambient`]) reaches them itself.
+        if from >= self.ambient.fx.len()
+            || self.ambient.pending_game_ticks > 0
+            || (self.npcs.ambient_owed && self.ambient.walk_pass_unbanked)
+            || self.ambient.venue_restore.is_some()
+        {
+            return;
+        }
+        self.walk_ambient_parts(from);
+        self.ambient.ticked_ahead = self.ambient.ticked_ahead.max(1);
+    }
+
+    /// One pass of the part list from index `from`.
+    fn walk_ambient_parts(&mut self, from: usize) {
         // The wait-timer drain per game tick: retail decrements `+0x54` by
         // `DAT_1F800393 * DAT_1F80037D` (frame step x the rate byte `8`,
         // `clut_cell_fx::SPEED_SCALAR`) per tick, so `WAIT_SET v` holds `v`
@@ -1529,8 +1637,12 @@ impl World {
         // scene, `FUN_80019D50` stamped on PCSX-Redux); a pass later each
         // fell a frame behind.
         // REF: FUN_8002519C, FUN_80021B04
-        let mut idx = 0;
+        let mut idx = from;
         while idx < self.ambient.fx.len() {
+            if std::mem::take(&mut self.ambient.fx[idx].behind_walk) {
+                idx += 1;
+                continue;
+            }
             if self.toggles.part_teardown_walk
                 && self.ambient.fx[idx].finished
                 && self.ambient.fx[idx].scroll_fx.is_empty()
@@ -1595,7 +1707,10 @@ impl World {
                     && let Some(fx) =
                         clut_cell_fx::mode3_integrate(st, self.clock.frame_step.max(1))
                 {
-                    self.ambient.fx[idx].cell_fx = Some(fx);
+                    let part = &mut self.ambient.fx[idx];
+                    if part.cell_fx.replace(fx) != Some(fx) {
+                        part.price_recolour();
+                    }
                 }
                 let st = &self.ambient.fx[idx].state;
                 if legaia_engine_effects::part_motion::runs_motion_block(st) {
@@ -1636,13 +1751,6 @@ impl World {
                 }
             }
         }
-        // The scene-entry VDF pulse (enhancement - `legaia_engine_field::vdf_pulse`) rides
-        // the same ambient game tick.
-        let step = self.clock.frame_step.max(1);
-        if let Some(pulse) = self.ambient.entry_vdf_pulse.as_mut() {
-            let dirty = pulse.tick(step);
-            self.ambient.morph_dirty_slots.extend(dirty);
-        }
     }
 
     /// What the emitter arm reads of the world this tick: the stored camera
@@ -1658,7 +1766,7 @@ impl World {
     ) -> legaia_engine_vm::sfx_emitter::EmitterListener {
         use legaia_engine_mode::mode::GameMode;
         legaia_engine_vm::sfx_emitter::EmitterListener {
-            focus_stored: (self.camera.focus_stored[0], self.camera.focus_stored[1]),
+            focus_stored: self.emitter_focus(),
             voice_volume: self.audio.levels.voice_volume,
             mono: self.toggles.retail_options.sound != 0,
             scale: (0x80, 0x80),
@@ -1677,6 +1785,24 @@ impl World {
             frame_step: i32::from(self.clock.frame_step.max(1)),
             speed: clut_cell_fx::SPEED_SCALAR as i32,
         }
+    }
+
+    /// The focus this pass's emitters measure against: the camera's stored
+    /// one, carried by the player's walk or a script's cut of this pass.
+    ///
+    /// Retail's player tick pins the focus (`FUN_801DB510`) and a script's op
+    /// `0x45` writes it on list `0`, ahead of the parts on list `1`. The
+    /// port's camera ticks behind the world, so its stored focus is the last
+    /// pass's, a step behind him ([`super::World::follow_focus_step`]).
+    // REF: FUN_801DB510, FUN_801DE084, FUN_80021DF4
+    fn emitter_focus(&self) -> (i32, i32) {
+        let step = self.with_snapped_focus(self.cutscene.element_focus_step);
+        // The step is off the published view's focus.
+        let [x, z] = self
+            .npcs
+            .cull_view
+            .map_or(self.camera.focus_stored, |v| v.focus_stored);
+        (x + step[0], z + step[1])
     }
 
     /// The live ambient parts that are `0x4000` sprite-arm nodes (move-VM
@@ -1984,6 +2110,33 @@ impl World {
         self.ambient.ticked_ahead = (self.ambient.ticked_ahead + ticks).min(600);
     }
 
+    /// Run a list-`2` context's slice: a placement's own record (a talk, or
+    /// a stager resumed as the interaction timeline) or a placed object's.
+    ///
+    /// The frame's walk `FUN_80016444` hands `FUN_8002519C` the parts' list
+    /// `1` ahead of the placements' list `2`, so a part such a record seats
+    /// takes its spawn-time run and then waits for the next pass. The port
+    /// steps the records ahead of the banked part walk, so the parts they
+    /// seat are marked and that walk passes over them. `vozz`'s tree record
+    /// (`P1[7]`) seats two parts at vsync `581` whose programs wait `32`
+    /// vsyncs: retail's timers read `240` behind the pass at `583`, one
+    /// step's drain off the `256` the seat left, and the flag their last
+    /// sibling raises releases the record's `4C C5 0B 00` at `1041`.
+    ///
+    // REF: FUN_80016444, FUN_8002519C, FUN_80021B04, FUN_8003BC08
+    pub(crate) fn with_list_two_context(&mut self, slice: impl FnOnce(&mut Self)) {
+        let outer = std::mem::replace(&mut self.ambient.list_two_runs, true);
+        slice(self);
+        self.ambient.list_two_runs = outer;
+    }
+
+    /// Whether a part seated now stands behind the pass's part walk while the
+    /// port still owes that walk.
+    fn seats_behind_part_walk(&self) -> bool {
+        self.ambient.list_two_runs
+            && (self.ambient.pending_game_ticks > 0 || self.ambient.walk_pass_unbanked)
+    }
+
     /// Bank the part walk of a pass whose part list was empty when the actor
     /// pool fired but holds parts now: parts the list-`0` script contexts
     /// (the record contexts and the system script) seated on this pass.
@@ -2193,6 +2346,7 @@ impl World {
             self.ambient.fx[i].cycler.lit = texels.iter().filter(|&&c| c != 0).count() as u32;
             self.ambient.fx[i].cycler.grey = achromatic_texels(&texels);
             self.ambient.fx[i].cycler.texels = Some(texels);
+            self.ambient.fx[i].price_recolour();
         }
     }
 
@@ -2451,6 +2605,7 @@ mod part_vm_seat_tests {
             vm_entered: false,
             last_image_moves: 0,
             scroll_fired: false,
+            behind_walk: false,
         }
     }
 
@@ -2506,6 +2661,33 @@ mod part_vm_seat_tests {
             "each part stands where the state holds it"
         );
         assert!(!w.ambient.fx.iter().any(|p| p.record_off == 0x999));
+    }
+
+    /// A flipbook sheet turns by adding to its cell, so it takes the state's
+    /// cell with the state's program; another kind of part keeps its words.
+    #[test]
+    fn a_states_sheets_stand_on_its_own_cells() {
+        let words = |kind: u16, cell: u16| {
+            let mut words = vec![0u16; 0xD8 / 2];
+            (words[0x56 / 2], words[0x9E / 2], words[0xA8 / 2]) = (kind, 0x4000, cell);
+            AmbientPartSeed {
+                record_off: 0x40,
+                words,
+            }
+        };
+        let mut sheet = part(0x40);
+        (sheet.state.move_substate, sheet.state.field_9e) = (4, 0x4000);
+        let mut w = World::new();
+        w.ambient.fx = vec![part(0x40), sheet.clone(), sheet];
+        let seeds = [words(3, 7), words(4, 80), words(4, 120)];
+        assert_eq!(w.seat_ambient_sheet_words(&seeds), 2);
+        let cells: Vec<u16> = w
+            .ambient
+            .fx
+            .iter()
+            .map(|p| p.state.actor_u16(0xA8))
+            .collect();
+        assert_eq!(cells, [0, 80, 120]);
     }
 
     /// A program whose last op is a spent loop runs on into the record behind

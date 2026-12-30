@@ -24,6 +24,13 @@ pub struct MenuTextTables {
     /// The report window's drop line template, raw MES bytes
     /// ([`legaia_ui_formats::screen_elements::drop_line_template`]).
     pub drop_line: Option<Vec<u8>>,
+    /// Where the post-battle report seats its two figures, off the
+    /// sentence's pen: the `li a3` of the EXP and the gold record
+    /// (`0x8004F674` / `0x8004F6A8`), which a PAL build moves.
+    pub report_figures: Option<[i32; 2]>,
+    /// The battle spell window's `Lv` and `MP` tab labels: the strings of
+    /// screen elements `0x64` and `0x1F`.
+    pub spell_tab_labels: Option<[String; 2]>,
     /// The item-detail printer's tables (`FUN_800337B0`): raw descriptions,
     /// the equipment slot templates and stat labels, per-id kind and bonus
     /// record ([`crate::shop::ItemDetailTables`]).
@@ -70,6 +77,18 @@ impl MenuTextTables {
                 })
                 .collect(),
             drop_line: legaia_ui_formats::screen_elements::drop_line_template(scus),
+            report_figures: (|| {
+                let pen =
+                    |va| legaia_overlay_images::string_refs::addiu_constant(scus, 0x8000_F800, va);
+                Some([pen(0x8004_F674)?, pen(0x8004_F6A8)?])
+            })(),
+            spell_tab_labels: (|| {
+                let label = |r| {
+                    legaia_ui_formats::screen_elements::payload_string(scus, r)
+                        .map(|b| legaia_font::bytes_text(&b))
+                };
+                Some([label(0x64)?, label(0x1F)?])
+            })(),
             item_detail: crate::shop::ItemDetailTables::from_scus(scus),
             remove_row: legaia_ui_formats::screen_elements::remove_row_label(scus),
         }

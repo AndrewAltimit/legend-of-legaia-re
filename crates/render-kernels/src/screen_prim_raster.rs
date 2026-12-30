@@ -345,6 +345,59 @@ fn pcsx_interp(tx: [i32; 3], ty: [i32; 3], a: [i32; 3], p: (i32, i32)) -> i32 {
     start.wrapping_add(step.wrapping_mul(column)) >> 16
 }
 
+/// The console's value of a varying at pixel `p` of a triangle (`gpu_interp`
+/// in the native shaders): both gradients in q12, truncated, stepped from the
+/// corner the GPU starts at off that corner's value plus one half.
+fn gpu_interp(tx: [i32; 3], ty: [i32; 3], a: [i32; 3], p: (i32, i32)) -> i32 {
+    let den = (tx[1] - tx[0]) * (ty[2] - ty[1]) - (tx[2] - tx[1]) * (ty[1] - ty[0]);
+    let k = if tx[1] <= tx[0] {
+        1 + usize::from(tx[2] <= tx[1])
+    } else if tx[2] < tx[0] {
+        2
+    } else {
+        0
+    };
+    if den == 0 {
+        return a[k];
+    }
+    let gx = ((a[1] - a[0]) * (ty[2] - ty[1]) - (a[2] - a[1]) * (ty[1] - ty[0])) * 4096 / den;
+    let gy = ((tx[1] - tx[0]) * (a[2] - a[1]) - (tx[2] - tx[1]) * (a[1] - a[0])) * 4096 / den;
+    (a[k] * 4096 + 2048 + gx * (p.0 - tx[k]) + gy * (p.1 - ty[k])) >> 12
+}
+
+/// The corner values `a` at pixel `p` of an upright quad (corners in packet
+/// order), on the triangle that draws the pixel: PCSX-Redux's walk with
+/// `pcsx`, the console's interpolator without. For a host that draws a scaled
+/// `POLY_GT4` as sprites and has to know each pixel's texel itself.
+pub fn upright_quad_values<const N: usize>(
+    xy: [(i32, i32); 4],
+    a: [[i32; 4]; N],
+    p: (i32, i32),
+    pcsx: bool,
+) -> [i32; N] {
+    let (w, h) = (xy[3].0 - xy[0].0, xy[3].1 - xy[0].1);
+    // Where the shared edge crosses the row: the console gives a pixel on it to
+    // the half on its right, and that emulator's span opens on its whole part.
+    let run = w * (h - (p.1 - xy[0].1));
+    let first = xy[0].0
+        + if pcsx {
+            run / h.max(1)
+        } else {
+            (run + h - 1) / h.max(1)
+        };
+    let t = usize::from(p.0 >= first);
+    let tx = core::array::from_fn(|k| xy[t + k].0);
+    let ty = core::array::from_fn(|k| xy[t + k].1);
+    a.map(|v| {
+        let c = core::array::from_fn(|k| v[t + k]);
+        if pcsx {
+            pcsx_interp(tx, ty, c, p)
+        } else {
+            gpu_interp(tx, ty, c, p)
+        }
+    })
+}
+
 /// PCSX-Redux's ordered-dither offsets by `(y & 3) * 4 + (x & 3)`
 /// (`psx_pcsx_dither_offset` in the native shaders).
 const PCSX_DITHER: [u32; 16] = [0, 7, 1, 6, 5, 2, 4, 3, 6, 1, 7, 0, 3, 4, 2, 5];
@@ -684,5 +737,33 @@ mod tests {
         // m8 = (31 * 0x7E) >> 4 = 244; offsets 0, 7, 1, 6 on row 0.
         let row: Vec<u8> = (0..4).map(|x| img[x * 4]).collect();
         assert_eq!(row, [247, 255, 247, 255]);
+    }
+
+    /// A shrunk banner quad (217 texels over 273 columns): the console rounds
+    /// each step to the nearest texel, PCSX-Redux truncates it, and both take
+    /// a pixel right of the shared edge from the second triangle.
+    #[test]
+    fn an_upright_quad_reads_its_own_triangle() {
+        let xy = [(23, 24), (296, 24), (23, 103), (296, 103)];
+        let u = [0, 217, 0, 217];
+        let at = |x, y, pcsx| upright_quad_values(xy, [u], (x, y), pcsx)[0];
+        let row = |y, pcsx| (23..296).map(|x| at(x, y, pcsx)).collect::<Vec<_>>();
+        for y in [24, 60, 102] {
+            let (console, redux) = (row(y, false), row(y, true));
+            for (i, (c, r)) in console.iter().zip(&redux).enumerate() {
+                let plane = 217.0 * i as f64 / 273.0;
+                assert!(
+                    (f64::from(*c) - plane).abs() < 1.0,
+                    "row {y} column {i}: {c}"
+                );
+                assert!(
+                    (plane - f64::from(*r)).abs() < 1.1,
+                    "row {y} column {i}: {r}"
+                );
+            }
+            assert_ne!(console, redux);
+        }
+        // `217 / 273` a column: column 1 stands at 0.79.
+        assert_eq!((at(24, 24, false), at(24, 24, true)), (1, 0));
     }
 }

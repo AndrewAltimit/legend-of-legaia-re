@@ -82,6 +82,11 @@ enum Cmd {
         /// its interrupt (`Memory::gpu_dma`, as `battle-cost --mode dma`).
         #[arg(long)]
         gpu_dma: bool,
+        /// With `--interrupts`: list each interrupt a frame took, as its bits
+        /// in `I_STAT`, where it landed and how long it ran (hblanks from the
+        /// frame handler's entry), up to the pacer's own `VSync(1)`.
+        #[arg(long)]
+        irqs: bool,
         /// One CSV row per routine per frame instead of the table.
         #[arg(long)]
         csv: bool,
@@ -457,6 +462,7 @@ fn main() -> Result<()> {
             interrupts,
             pad_exchange,
             gpu_dma,
+            irqs,
             calls,
             funcs,
             hist,
@@ -515,7 +521,13 @@ fn main() -> Result<()> {
                 );
             }
             for f in 0..frames {
+                run.cpu.irq_log.clear();
+                let opened = run.cpu.mem.clock;
                 let fc = run.frame()?;
+                if irqs {
+                    let raw = run.cpu.mem.rd32(0x8007_B6C4);
+                    println!("{}", irq_line(f, &run, opened, raw));
+                }
                 if f == 0 && !run.cpu.marks.is_empty() {
                     let mut out = String::from("pc,clock,reg\n");
                     for (pc, c, r) in &run.cpu.mark_log {
@@ -600,6 +612,24 @@ fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The interrupts of one frame that fall inside its measured time, `ring`
+/// hblanks from `opened`.
+fn irq_line(f: usize, run: &FrameRunner, opened: u64, ring: u32) -> String {
+    let hb = |c: u64| c as f64 / PCSX_CYCLES_PER_HBLANK;
+    let inside: Vec<_> = run
+        .cpu
+        .irq_log
+        .iter()
+        .filter(|i| i.at >= opened && hb(i.at - opened) < f64::from(ring))
+        .collect();
+    let sum: u64 = inside.iter().map(|i| i.cycles).sum();
+    let mut s = format!("irqs {f} ring {ring} n {} sum {:.2}", inside.len(), hb(sum));
+    for i in inside {
+        s += &format!(" {}@{:.1}:{:.2}", i.bits, hb(i.at - opened), hb(i.cycles));
+    }
+    s
 }
 
 fn battle_cost(

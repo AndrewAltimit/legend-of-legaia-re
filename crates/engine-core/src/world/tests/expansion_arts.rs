@@ -82,7 +82,7 @@ fn pack() -> Arc<ExpansionPack> {
     Arc::new(ExpansionPack::from_files(&files).expect("pack parses"))
 }
 
-fn record(action: u8, commands: &[legaia_art::Command]) -> legaia_art::ArtRecord {
+pub(super) fn record(action: u8, commands: &[legaia_art::Command]) -> legaia_art::ArtRecord {
     legaia_art::ArtRecord {
         action: legaia_art::ActionConstant::from_byte(action).expect("art constant"),
         commands: commands.to_vec(),

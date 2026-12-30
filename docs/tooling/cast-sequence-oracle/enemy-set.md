@@ -185,17 +185,23 @@ drive (`FUN_8003D764`). No seeded field represents that, and the replay's line e
 own lead-in started it. In `battle_jou_party_vahn_chain_late`, retail's frames take nine vsyncs
 each for `66` vsyncs past the gate.
 
-The driver reads the span off the recording (`recording_xa_left`): a first frame that overruns its
-step and whose ring entry reads the clamp `0x2BC`, then frames of six vsyncs or more, up to the
-first shorter one. The engine sets the line to that length at the gate (`LEGAIA_SEAT_XA_LEFT`,
-`World::seat_battle_xa_left`). Of the arts and strike sets this applies to Vahn's Chain late and
-Gala's Flying Knee late. A recording whose line starts after the state is left alone (Tornado
-Flame's second frame is its cue pass).
+The driver reads the line's place from the state's RAM (`recording_xa_left`). The stop watch keeps
+the arm it is in at `gp+0x928`, the head's last sector at `gp+0x970` and the clip's end sector at
+`gp+0x974`. The sectors between the two say when the `Pause` can go out, to within the drive's wait
+for a read's second sector. Inside that window the recording's own frames say where the polls end:
+the first frame whose ring entry falls under the clamp `0x2BC` opens unloaded, and where the
+unloaded frames clamp too, the last frame that outran its step was the last loaded one. The engine
+sets the line to that length at the gate (`LEGAIA_SEAT_XA_LEFT`, `World::seat_battle_xa_left`). It
+applies to every film that opens inside a line. A state whose stop watch is idle is left alone.
 
-The ring entry is needed because a state's own frame can also run a vsync long. Fire Blow's and
-Explosive Fist's open states are one frame before the shout's cue, and their first frames cost
-`570` and `578`. Set mid-line, they priced the pass before the commit under polls that had not
-started.
+### Drive ahead of an injected turn
+
+An item or a Spirit turn is written into the recording at state `0x0A`, after the seek-ahead
+selector `FUN_8004DA00` has parked the drive for the action the state held. An Attack's file and a
+Spirit's are the member's own bank, `(char - 1) * 2` (`0x8004DAFC`). The driver reads the held
+action and the member off the state (`injected_voice_head`), and the film's child stands the drive
+there as the cast begins (`LEGAIA_SEAT_VOICE_HEAD`, `World::stand_voice_seek_head_on_clip`). A turn
+chosen in the menu parks the drive for its own action, so a played battle does not use this.
 
 <a id="the-backdrop-angle-at-the-cast-begin"></a>
 

@@ -675,3 +675,17 @@ fn a_posed_two_sided_sheet_has_no_smooth_normal() {
         );
     }
 }
+
+#[test]
+fn a_build_without_normals_is_the_filtered_build_otherwise() {
+    let buf = synth_pyramid_tmd();
+    let tmd = parse(&buf).unwrap();
+    let want = tmd_to_vram_mesh(&tmd, &buf);
+    let got = tmd_to_vram_mesh_filtered_no_normals(&tmd, &buf, |_, _, _| true);
+    assert!(!got.indices.is_empty() && got.normals.is_empty());
+    assert_eq!(got.positions, want.positions);
+    assert_eq!(got.indices, want.indices);
+    assert_eq!(got.uvs, want.uvs);
+    assert_eq!(got.cba_tsb, want.cba_tsb);
+    assert_eq!(got.colors, want.colors);
+}

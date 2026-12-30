@@ -300,7 +300,9 @@ fn compose_screen_packets(
             under.extend(drop_shadows);
             under.extend(pack_mode_world);
         }
-        under.extend(crate::expansion_modes::pack_mode_prims(world));
+        let hud = crate::expansion_modes::pack_mode_prims(world);
+        link_past(&mut under, &hud);
+        under.extend(hud);
         return (under, over);
     }
 
@@ -582,9 +584,37 @@ pub fn expansion_cutscene_prims(world: &World) -> Vec<ScreenPrim> {
     out
 }
 
+/// Move `stage` past the farthest ordering-table bucket `hud` links at, in
+/// its own order, so every HUD prim draws over every stage piece. The pieces
+/// link by distance and the HUD by draw order, so left alone a near piece
+/// drew over the rules card. A piece sorted into the scene keeps its bucket:
+/// it is its place there.
+fn link_past(stage: &mut [ScreenPrim], hud: &[ScreenPrim]) {
+    let Some(base) = hud.iter().map(ScreenPrim::ot_index).max() else {
+        return;
+    };
+    for p in stage.iter_mut().filter(|p| p.scene_key().is_none()) {
+        let (ScreenPrim::Flat(FlatQuad { ot_index, .. })
+        | ScreenPrim::Textured(ScreenQuad { ot_index, .. })) = p;
+        *ot_index = ot_index.saturating_add(base + 1);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A game's pieces stand behind its HUD however near they are, and keep
+    /// their order among themselves.
+    #[test]
+    fn a_games_pieces_link_behind_its_hud() {
+        let mut stage = [tag(16), tag(0x8_0000)].concat();
+        let hud = [tag(0x2000), tag(0x1fff)].concat();
+        link_past(&mut stage, &hud);
+        assert_eq!(tags(&stage), vec![0x2011, 0x8_2001]);
+        link_past(&mut stage, &[]);
+        assert_eq!(tags(&stage), vec![0x2011, 0x8_2001]);
+    }
 
     /// Under PSX rasterisation a Cross Beam body sorts into the scene at
     /// entry `0x400`; a head keeps its place over the frame.

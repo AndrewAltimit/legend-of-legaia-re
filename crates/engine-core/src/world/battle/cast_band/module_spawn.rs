@@ -24,6 +24,10 @@ fn scripted_fight_alone(
     entry == 931 && matches!(record, SpawnRecord::Module(0x801F_93E0..=0x801F_9518))
 }
 
+/// PROT 0909 (Viguro), whose creature is installed by its stager and not by
+/// an arm of its tick body.
+const VIGURO_ENTRY: u32 = 909;
+
 impl World {
     /// A host seated the summon creature at actor `slot`: adopt the seat,
     /// place it where the seat installer `FUN_801F19EC` leaves it, and mark
@@ -127,6 +131,16 @@ impl World {
         a.battle.flag_word = 0;
         a.battle.render_flag = 0;
         a.battle.impact_state = 0;
+        // PROT 0909's installer runs in its stager's arm 0 (`jal 0x801F19EC`
+        // at `0x801F7B2C`), called by the record arm 2 spawns, so retail has
+        // no slot-7 node up to there. The seat the port stands early for its
+        // director is hidden and still until then
+        // (`World::seat_viguro_creature`): lit, it stood in front of the lens
+        // under the opening white of a cast framed low over the caster.
+        if entry == Some(VIGURO_ENTRY) {
+            a.battle.render_flag = 0xFF;
+            a.battle.render_color = 0;
+        }
         // `sh zero,0x1ba` (`0x801F1E94`): the shatter word a previous
         // creature's module raised on this seat (six summons shatter their
         // own creature), which the draw copies to the node's `+0x7A` and

@@ -110,12 +110,16 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, ModifiersState, NamedKey, PhysicalKey};
 use winit::window::WindowId;
 
+#[path = "launcher_window/checking.rs"]
+mod checking;
 #[path = "launcher_window/mobile.rs"]
 mod mobile;
 #[path = "launcher_window/patching.rs"]
 mod patching;
 #[path = "launcher_window/prepare.rs"]
 pub(crate) mod prepare;
+#[path = "launcher_window/start_page.rs"]
+mod start_page;
 #[path = "launcher_window/step_writer.rs"]
 mod step_writer;
 
@@ -146,6 +150,8 @@ const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
 /// The Mods page's question after a first Delete on a removable row
 /// ([`LauncherApp::confirm_remove`]); `Esc` takes it back.
 const REMOVE_AGAIN: &str = "Press Delete again to remove";
+/// A step past either end of any list (`Home`, `End`).
+const WHOLE_LIST: i32 = 1 << 20;
 /// What the launcher says after the player answered no to the system
 /// installer's question.
 const UPDATE_DECLINED: &str = "Not updated. Press Update to try again.";
@@ -361,6 +367,7 @@ pub(crate) fn run_after(
     }
     app.adopt_last_crash();
     app.offer_kept_game();
+    app.open_start_page();
     let event_loop = match picker_event_loop() {
         Ok(l) => l,
         Err(e) => no_window(&format!("{e:#}")),
@@ -369,6 +376,7 @@ pub(crate) fn run_after(
         .run_app(&mut app)
         .context("launcher event loop")?;
     app.drop_patching();
+    app.stop_checking();
     if let Some(why) = app.win.open_error.take() {
         no_window(&why);
     }
@@ -851,6 +859,9 @@ enum Panel {
     Mods,
     /// The device page of a phone or handheld ([`mobile`]).
     Device,
+    /// A first start with no disc: how to get and choose one
+    /// ([`start_page`]).
+    Start,
 }
 
 /// What a row of the Recent page acts on.
@@ -873,6 +884,12 @@ enum RecentKind {
     Note,
     /// The Recent page's way into the disc finder.
     FindDisc,
+    /// Read the whole disc in use for damage ([`checking`]).
+    CheckDisc,
+    /// The start page: a page of the project's site.
+    OpenUrl(&'static str),
+    /// The start page: the options.
+    ShowOptions,
     /// The disc finder: a folder to open (or the one above).
     Folder(PathBuf),
     /// The finder: a file to try as what it was opened for
@@ -966,6 +983,12 @@ struct LauncherApp {
     /// When the last patch run ended: an `Esc` meant to stop it that comes
     /// a moment late does not quit the launcher.
     patch_ended: Option<Instant>,
+    /// The disc being read for damage, and what the last read found
+    /// ([`checking`]).
+    checking: Option<checking::CheckJob>,
+    checked: Option<checking::Checked>,
+    /// When a missing disc was last looked for.
+    moved_looked: Instant,
     font: legaia_font::Font,
     /// Whether [`Self::font`] is the disc's own (vs the built-in one).
     disc_font: bool,
@@ -1240,6 +1263,9 @@ impl LauncherApp {
             asking: None,
             patching: None,
             patch_ended: None,
+            checking: None,
+            checked: None,
+            moved_looked: Instant::now(),
             pad: None,
             controllers: Vec::new(),
             nav_repeat: NavRepeat::default(),
@@ -1557,6 +1583,10 @@ impl LauncherApp {
                 )];
                 status.extend(note.map(|n| (n, ACCENT)));
                 self.status = Some(status);
+                if self.panel == Panel::Start {
+                    self.panel = Panel::Options;
+                }
+                self.check_disc(false);
             }
             Err(p) => {
                 log::warn!("launcher: {p}");
@@ -1876,6 +1906,16 @@ impl LauncherApp {
             self.focus = Item::ChooseDisc;
             return;
         };
+        // Unplugged or moved since it was chosen: said here, before a game
+        // window opens and fails.
+        if !info.bin.is_file() {
+            let gone = DiscProblem::Moved(info.path.clone());
+            self.status = Some(problem_message(&gone));
+            self.problem = Some(gone);
+            self.disc = None;
+            self.focus = Item::ChooseDisc;
+            return;
+        }
         if let Some(problem) = self.expansion_problem() {
             self.status = Some(vec![(problem, WARN)]);
             self.focus = Item::Expansion;
@@ -1934,6 +1974,7 @@ impl LauncherApp {
             self.save_settings();
             self.refresh_recent_offer();
         }
+        self.stop_checking();
         // The game reads them as it starts.
         self.writer.flush();
         if crate::platform::get().is_some() {
@@ -2033,9 +2074,19 @@ impl LauncherApp {
         true
     }
 
-    /// The first Delete on a removable row asks, the second removes.
+    /// Whether the question of [`Self::confirm_remove`] is on the screen.
+    fn asks_removal(&self) -> bool {
+        self.pending_remove.is_some()
+            && self.status.as_ref().is_some_and(|m| {
+                m.first()
+                    .is_some_and(|(line, _)| line.starts_with(REMOVE_AGAIN))
+            })
+    }
+
+    /// The first Delete on a removable row asks, the second removes. A
+    /// question that has left the help box since is asked again.
     fn confirm_remove(&mut self, path: &Path, what: String) -> bool {
-        if self.pending_remove.as_deref() == Some(path) {
+        if self.asks_removal() && self.pending_remove.as_deref() == Some(path) {
             self.pending_remove = None;
             return true;
         }
@@ -2046,10 +2097,24 @@ impl LauncherApp {
 
     /// Delete on a pack row: remove an installed pack (asked twice).
     fn remove_pack(&mut self, path: &Path) {
-        let Some(dir) = launcher::packs_dir() else {
-            return;
-        };
-        if launcher::remove_installed_pack(path, &dir).is_err() && !path.exists() {
+        if let Some(dir) = launcher::packs_dir() {
+            self.remove_pack_in(path, &dir);
+        }
+    }
+
+    /// [`Self::remove_pack`] with the packs folder named. Nothing is deleted
+    /// before the second press.
+    fn remove_pack_in(&mut self, path: &Path, dir: &Path) {
+        if !path.exists() {
+            // Gone already: only the list still names it.
+            self.drop_pack(path);
+            self.status = Some(vec![(
+                format!(
+                    "{} is gone from the disk and off the list.",
+                    file_name_of(path)
+                ),
+                DIM,
+            )]);
             return;
         }
         let inside = path
@@ -2071,20 +2136,22 @@ impl LauncherApp {
         ) {
             return;
         }
-        match launcher::remove_installed_pack(path, &dir) {
+        match launcher::remove_installed_pack(path, dir) {
             Ok(()) => {
-                let set: Vec<PathBuf> = self
-                    .settings
-                    .enabled_packs()
-                    .into_iter()
-                    .filter(|p| p != path)
-                    .collect();
-                self.apply_pack_set(set);
-                self.packs = find_packs();
+                self.drop_pack(path);
                 self.status = Some(vec![(format!("Removed {}.", file_name_of(path)), DIM)]);
             }
             Err(e) => self.status = Some(vec![(e, WARN)]),
         }
+    }
+
+    /// A pack that is no longer on the disk leaves the enabled set and the
+    /// list.
+    fn drop_pack(&mut self, path: &Path) {
+        let mut set = self.settings.enabled_packs();
+        set.retain(|p| p != path);
+        self.packs = find_packs();
+        self.apply_pack_set(set);
     }
 
     /// Delete on a patched copy's row: remove it (asked twice); never the
@@ -2673,6 +2740,9 @@ impl LauncherApp {
             if let Some(i) = self.controllers.iter().position(|n| n == name) {
                 self.controllers.remove(i);
             }
+            if self.controllers.is_empty() {
+                self.pad_last = None;
+            }
             self.win.request_redraw();
         }
         if let Some((_, glyphs)) = poll.capture {
@@ -2716,7 +2786,7 @@ impl LauncherApp {
                 PadNav::Horizontal(d) => self.horizontal(d, evl),
                 PadNav::Page(d) => self.step_option(d * (self.lines_shown() as i32 - 2)),
                 PadNav::Back => {
-                    self.go_back();
+                    self.step_back();
                 }
                 // The desktop's file dialog cannot be worked with a
                 // controller: Cross opens the launcher's own finder there.
@@ -2862,6 +2932,8 @@ impl LauncherApp {
                     self.focus = Item::ChooseDisc;
                 }
                 self.status = Some(msg);
+                // A damaged copy stops the game too, and says nothing of it.
+                self.check_disc(false);
                 self.offer_crash_copy();
                 evl.set_control_flow(ControlFlow::Wait);
                 self.open_window(evl);
@@ -3259,14 +3331,7 @@ impl LauncherApp {
             },
             Item::Expansion if dir < 0 => self.clear_expansion(),
             Item::Expansion => {
-                self.finder = None;
-                self.status = None;
-                if self.panel == Panel::Mods {
-                    self.panel = Panel::Options;
-                } else {
-                    self.panel = Panel::Mods;
-                    self.build_recent();
-                }
+                self.toggle_list_page(Panel::Mods);
             }
             Item::Options => self.show_options(),
             Item::OptFilter => {
@@ -3288,7 +3353,7 @@ impl LauncherApp {
                         Panel::Controls
                     }
                     Panel::Controls => Panel::Options,
-                    Panel::Recent | Panel::Mods | Panel::Device => {
+                    Panel::Recent | Panel::Mods | Panel::Device | Panel::Start => {
                         self.finder = None;
                         self.rebind = KeyRebindSession::new(Mapping::load_or_default(Path::new(
                             launcher::INPUT_FILE,
@@ -3298,14 +3363,7 @@ impl LauncherApp {
                 };
             }
             Item::Recent => {
-                self.finder = None;
-                self.status = None;
-                if self.panel == Panel::Recent {
-                    self.panel = Panel::Options;
-                } else {
-                    self.build_recent();
-                    self.panel = Panel::Recent;
-                }
+                self.toggle_list_page(Panel::Recent);
             }
             Item::RecentRow(row) => self.activate_recent(row, dir, evl),
             Item::Bind(row) => {
@@ -3456,11 +3514,7 @@ impl LauncherApp {
         // the keys, a removal on the Mods page) is taken back first, as the
         // `F12` panel takes back its armed reset before it closes: `Esc`
         // never leaves a page with a question still standing.
-        let asking = self.status.as_ref().is_some_and(|m| {
-            m.first()
-                .is_some_and(|(line, _)| line.starts_with(REMOVE_AGAIN))
-        });
-        let take_back = self.reset_armed || (self.pending_remove.is_some() && asking);
+        let take_back = self.reset_armed || self.asks_removal();
         self.reset_armed = false;
         self.pending_remove = None;
         if take_back {
@@ -3476,11 +3530,30 @@ impl LauncherApp {
             self.reveal_recent();
             return true;
         }
+        // The first start's page is its first screen: `Esc` quits from it.
+        if self.panel == Panel::Start {
+            return false;
+        }
         if self.panel != Panel::Options {
             self.leave_page();
             return true;
         }
         self.clear_filter()
+    }
+
+    /// `Esc` or Circle: one level back ([`Self::go_back`]), then from a row
+    /// of the option list to the buttons beside it. `false` on the buttons,
+    /// where `Esc` quits and Circle does nothing: an `Esc` too many after a
+    /// search or a changed setting does not close the launcher.
+    fn step_back(&mut self) -> bool {
+        if self.go_back() {
+            return true;
+        }
+        let in_list = matches!(self.focus, Item::Opt(_) | Item::OptReset | Item::OptFilter);
+        if in_list {
+            self.switch_column();
+        }
+        in_list
     }
 
     /// List every setting again, the focus where it was; `false` when they
@@ -3548,6 +3621,20 @@ impl LauncherApp {
         }
     }
 
+    /// The *Mods* or *Recent* button: that page, from any other one, or the
+    /// options when it is open already.
+    fn toggle_list_page(&mut self, page: Panel) {
+        self.finder = None;
+        self.status = None;
+        if self.panel == page {
+            self.panel = Panel::Options;
+        } else {
+            // The page first: `build_recent` fills the one that is open.
+            self.panel = page;
+            self.build_recent();
+        }
+    }
+
     /// The *Options* button: the options in the right column, from any page.
     fn show_options(&mut self) {
         self.finder = None;
@@ -3558,7 +3645,10 @@ impl LauncherApp {
     /// Whether the right column shows a list of rows (the Recent page or
     /// the Mods page; both are [`Self::recent`]).
     fn list_page(&self) -> bool {
-        matches!(self.panel, Panel::Recent | Panel::Mods | Panel::Device)
+        matches!(
+            self.panel,
+            Panel::Recent | Panel::Mods | Panel::Device | Panel::Start
+        )
     }
 
     /// The button that opened the list page on show.
@@ -3566,6 +3656,7 @@ impl LauncherApp {
         match self.panel {
             Panel::Mods => Item::Expansion,
             Panel::Device => Item::Panel,
+            Panel::Start => Item::ChooseDisc,
             _ => Item::Recent,
         }
     }
@@ -3864,6 +3955,10 @@ impl LauncherApp {
             self.build_device();
             return;
         }
+        if self.panel == Panel::Start {
+            self.build_start();
+            return;
+        }
         let mut rows = Vec::new();
         let mut lines = Vec::new();
         let mut row = |entry: RecentEntry, lines: &mut Vec<RecentLine>| {
@@ -4027,6 +4122,7 @@ impl LauncherApp {
             },
             &mut lines,
         );
+        let check = self.disc.is_some().then(|| self.check_row());
         for path in discs {
             let in_use = self.disc.as_ref().is_some_and(|d| d.path == path);
             let (value, ink, help) = if in_use {
@@ -4063,6 +4159,9 @@ impl LauncherApp {
                 },
                 &mut lines,
             );
+        }
+        if let Some(check) = check {
+            row(check, &mut lines);
         }
         // Memory cards.
         lines.push(RecentLine::Heading("Memory cards"));
@@ -4141,6 +4240,13 @@ impl LauncherApp {
                 self.play(evl, false, Some(&path))
             }
             RecentKind::FindDisc => self.open_finder(),
+            RecentKind::CheckDisc => self.press_check(),
+            RecentKind::OpenUrl(url) => self.open_url(url),
+            RecentKind::ShowOptions => {
+                self.show_options();
+                self.focus = Item::Panel;
+                self.switch_column();
+            }
             RecentKind::ShareReport => self.hand_over_device_report(true),
             RecentKind::CopyReport => self.hand_over_device_report(false),
             RecentKind::DownloadPage => {
@@ -4301,7 +4407,7 @@ impl LauncherApp {
                 self.remove_patched(&copy);
             }
             RecentKind::SetAside(path) => {
-                if self.delete_armed.as_ref() != Some(&path) {
+                if self.delete_armed.as_ref() != Some(&path) || self.status.is_none() {
                     self.status = Some(vec![(
                         "This deletes the kept game for good. Do the same again to \
                          delete it."
@@ -4324,6 +4430,9 @@ impl LauncherApp {
             | RecentKind::NewCard
             | RecentKind::Note
             | RecentKind::FindDisc
+            | RecentKind::CheckDisc
+            | RecentKind::OpenUrl(_)
+            | RecentKind::ShowOptions
             | RecentKind::Folder(_)
             | RecentKind::FinderFile(_)
             | RecentKind::AddPack
@@ -4335,6 +4444,11 @@ impl LauncherApp {
             | RecentKind::CopyReport
             | RecentKind::DownloadPage
             | RecentKind::RemoveUnusedPatched => return,
+        }
+        // The question is about this row: the focus stays on it for the
+        // second press.
+        if self.asks_removal() {
+            return;
         }
         self.after_recent_change(self.list_button());
     }
@@ -4519,7 +4633,7 @@ impl LauncherApp {
                     v.push(Item::Device);
                 }
             }
-            Panel::Recent | Panel::Mods | Panel::Device => v.extend(
+            Panel::Recent | Panel::Mods | Panel::Device | Panel::Start => v.extend(
                 self.recent
                     .iter()
                     .enumerate()
@@ -4539,23 +4653,30 @@ impl LauncherApp {
         self.reveal_focus();
     }
 
-    /// Move the focus `delta` option rows, stopping at the list's ends
-    /// (Page Up / Page Down / Home / End).
+    /// Move the focus `delta` rows of the option list or of a list page
+    /// (the saves, the packs, a folder), stopping at the list's ends (Page
+    /// Up / Page Down / Home / End).
     fn step_option(&mut self, delta: i32) {
-        if self.panel != Panel::Options {
+        let rows: Vec<Item> = if self.list_page() {
+            let mut rows = self.order();
+            rows.retain(|i| matches!(i, Item::RecentRow(_)));
+            rows
+        } else if self.panel == Panel::Options {
+            self.shown_rows().into_iter().map(Item::Opt).collect()
+        } else {
             return;
-        }
-        let rows = self.shown_rows();
+        };
         let n = rows.len() as i32;
         if n == 0 {
             return;
         }
-        let cur = match self.focus {
-            Item::Opt(r) => rows.iter().position(|o| *o == r).unwrap_or(0) as i32,
-            _ if delta < 0 => n,
-            _ => -1,
+        let cur = match rows.iter().position(|i| *i == self.focus) {
+            Some(i) => i as i32,
+            None if matches!(self.focus, Item::Opt(_)) => 0,
+            None if delta < 0 => n,
+            None => -1,
         };
-        self.focus = Item::Opt(rows[(cur + delta).clamp(0, n - 1) as usize]);
+        self.focus = rows[(cur + delta).clamp(0, n - 1) as usize];
         self.status = None;
         self.reveal_focus();
     }
@@ -4614,7 +4735,9 @@ impl LauncherApp {
                         .first()
                         .map_or(Item::OptFilter, |r| Item::Opt(*r)),
                     Panel::Controls => Item::Bind(0),
-                    Panel::Recent | Panel::Mods | Panel::Device => self.first_recent_row(),
+                    Panel::Recent | Panel::Mods | Panel::Device | Panel::Start => {
+                        self.first_recent_row()
+                    }
                 };
                 // A row of the other page (the panel switched since) or one
                 // that is gone does not count.
@@ -4689,6 +4812,7 @@ impl LauncherApp {
             Panel::Options => Item::Options,
             Panel::Mods => Item::Expansion,
             Panel::Controls | Panel::Device => Item::Panel,
+            Panel::Start => Item::ChooseDisc,
             Panel::Recent => Item::Recent,
         };
         let extra_w = c.stage.extra_w;
@@ -4802,7 +4926,9 @@ impl LauncherApp {
         match self.panel {
             Panel::Options => self.options_panel(c, panel, hits),
             Panel::Controls => self.controls_panel(c, panel, hits),
-            Panel::Recent | Panel::Mods | Panel::Device => self.recent_panel(c, panel, hits),
+            Panel::Recent | Panel::Mods | Panel::Device | Panel::Start => {
+                self.recent_panel(c, panel, hits)
+            }
         }
     }
 
@@ -5099,9 +5225,9 @@ impl LauncherApp {
         c.rect(card, CARD);
         let (accent, head) = match (&self.disc, &self.problem) {
             (Some(d), _) => (
-                GOOD,
+                if self.disc_is_damaged() { WARN } else { GOOD },
                 format!(
-                    "Legend of Legaia ({}{}) - ready{}{}",
+                    "Legend of Legaia ({}{}) - {}{}{}",
                     d.version().name(),
                     match d.text {
                         launcher::DiscText::Release
@@ -5112,6 +5238,11 @@ impl LauncherApp {
                         launcher::DiscText::Release => String::new(),
                         launcher::DiscText::Patched => ", patched".into(),
                         launcher::DiscText::Translated(l) => format!(", {}", l.english),
+                    },
+                    if self.disc_is_damaged() {
+                        "damaged copy"
+                    } else {
+                        "ready"
                     },
                     if d.is_experimental() {
                         ", experimental"
@@ -5788,7 +5919,12 @@ impl LauncherApp {
     /// started on and the key that restores it.
     fn help_lines(&self) -> Vec<Message> {
         if let Some(s) = &self.status {
-            return s.clone();
+            // Whatever the system said is put in plain words here, where
+            // every message passes.
+            return s
+                .iter()
+                .map(|(line, ink)| (legaia_app_theme::io_text::plain(line), *ink))
+                .collect();
         }
         // A path being typed: the card shows it, the box says what the keys
         // do with it (the focused button's help would not).
@@ -5798,6 +5934,7 @@ impl LauncherApp {
         let mut lines = vec![(self.help_text(), DIM)];
         if self.focus == Item::ChooseDisc
             && self.pad_last.is_none()
+            && self.panel == Panel::Options
             && self.disc.is_none()
             && self.recent_offer.is_none()
         {
@@ -5980,12 +6117,15 @@ impl ApplicationHandler for LauncherApp {
             self.status = Some(vec![(why, WARN)]);
             self.win.request_redraw();
         }
+        self.poll_checking(evl);
+        self.poll_moved_disc();
         self.poll_asking(evl);
         self.poll_patching(evl);
         self.poll_game(evl);
         self.poll_update(evl);
         self.poll_preparing(evl);
         self.pad_input(evl);
+        self.wake_for_checks(evl);
     }
 
     fn exiting(&mut self, _evl: &ActiveEventLoop) {
@@ -6209,7 +6349,14 @@ impl ApplicationHandler for LauncherApp {
                     event.logical_key,
                     Key::Named(NamedKey::Enter | NamedKey::Space)
                 );
-                if settling || (event.repeat && activation) {
+                // Nor does a held Delete answer the question it just raised.
+                let held_delete = event.repeat
+                    && self.list_page()
+                    && matches!(
+                        event.logical_key,
+                        Key::Named(NamedKey::Delete | NamedKey::Backspace)
+                    );
+                if settling || held_delete || (event.repeat && activation) {
                     return;
                 }
                 if self.awaiting_key().is_some() {
@@ -6249,7 +6396,7 @@ impl ApplicationHandler for LauncherApp {
                         if typing {
                             self.typed.clear();
                             self.typed_tried = false;
-                        } else if !self.go_back()
+                        } else if !self.step_back()
                             && self
                                 .patch_ended
                                 .is_none_or(|t| t.elapsed() > Duration::from_millis(1500))
@@ -6315,10 +6462,10 @@ impl ApplicationHandler for LauncherApp {
                         self.step_option(self.lines_shown() as i32 - 2);
                     }
                     Key::Named(NamedKey::Home) if !typing => {
-                        self.step_option(-(launcher::option_rows().len() as i32));
+                        self.step_option(-WHOLE_LIST);
                     }
                     Key::Named(NamedKey::End) if !typing => {
-                        self.step_option(launcher::option_rows().len() as i32);
+                        self.step_option(WHOLE_LIST);
                     }
                     Key::Named(NamedKey::ArrowLeft) | Key::Named(NamedKey::ArrowRight)
                         if !typing =>
@@ -7323,7 +7470,7 @@ fn problem_message(p: &DiscProblem) -> Vec<Message> {
         ),
         DiscProblem::Missing(_) | DiscProblem::Moved(_) => (
             "The file is not there: moved, renamed, or on a drive that is not connected.".into(),
-            "Choose it again where it is now.".into(),
+            "Connect the drive or choose the file again.".into(),
         ),
         DiscProblem::Unreadable { reason, fix, .. } => (
             sentence(reason),
@@ -8593,6 +8740,7 @@ mod tests {
                 (FIRST_RUN_LEGEND.into(), GOOD),
             ],
         ));
+        out.extend(checking::messages());
         let path = PathBuf::from("/home/player/Games/Legend of Legaia (USA).bin");
         let problems = [
             DiscProblem::NotSet,
@@ -9259,6 +9407,108 @@ mod tests {
         app.leave_page();
         assert_eq!(app.finder, None);
         assert_eq!(app.panel, Panel::Options);
+    }
+
+    /// Circle on an option goes to the buttons, where a second one stays; a
+    /// search is cleared first.
+    #[test]
+    fn circle_leaves_the_option_list_for_the_buttons() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.panel = Panel::Options;
+        app.focus = Item::Opt(app.shown_rows()[0]);
+        app.step_back();
+        let button = app.focus;
+        assert!(BUTTONS.contains(&button), "{button:?}");
+        assert!(!app.step_back(), "Esc quits from the buttons only");
+        assert_eq!(app.focus, button);
+        app.focus = Item::Opt(app.shown_rows()[0]);
+        app.find = "fog".into();
+        app.step_back();
+        assert!(app.find.is_empty());
+        assert!(matches!(app.focus, Item::Opt(_)));
+    }
+
+    /// The first Delete on an installed pack asks and deletes nothing; the
+    /// second one removes it. A question that left the help box is asked
+    /// again.
+    #[test]
+    fn delete_removes_a_pack_on_the_second_press_only() {
+        let packs = tempfile::tempdir().unwrap();
+        let pack = packs.path().join("mine");
+        std::fs::create_dir(&pack).unwrap();
+        std::fs::write(pack.join("pack.toml"), "id = \"mine\"").unwrap();
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.panel = Panel::Mods;
+        app.remove_pack_in(&pack, packs.path());
+        assert!(app.asks_removal());
+        assert!(
+            pack.join("pack.toml").is_file(),
+            "one press deletes nothing"
+        );
+        app.status = None;
+        app.remove_pack_in(&pack, packs.path());
+        assert!(pack.join("pack.toml").is_file(), "the question was gone");
+        app.remove_pack_in(&pack, packs.path());
+        assert!(!pack.exists());
+        assert!(!app.asks_removal());
+    }
+
+    /// Delete on a row keeps the focus on it while the question stands.
+    #[test]
+    fn a_removal_question_keeps_the_focus_on_its_row() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.toggle_list_page(Panel::Mods);
+        let copy = launcher::PatchedCopy {
+            cue: PathBuf::from("copy.cue"),
+            bin: PathBuf::from("copy.bin"),
+            bytes: 1,
+        };
+        app.recent[0].kind = RecentKind::PatchedDisc(copy);
+        app.focus = Item::RecentRow(0);
+        app.forget_recent(0);
+        assert!(app.asks_removal());
+        assert_eq!(app.focus, Item::RecentRow(0));
+    }
+
+    /// A list page opened from the other one shows its own rows.
+    #[test]
+    fn a_list_page_opened_from_another_shows_its_own_rows() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        let has = |app: &LauncherApp, k: RecentKind| app.recent.iter().any(|e| e.kind == k);
+        app.panel = Panel::Options;
+        for _ in 0..2 {
+            app.toggle_list_page(Panel::Mods);
+            assert!(has(&app, RecentKind::AddPack) && !has(&app, RecentKind::FindDisc));
+            app.toggle_list_page(Panel::Recent);
+            assert!(has(&app, RecentKind::FindDisc) && !has(&app, RecentKind::AddPack));
+        }
+        app.toggle_list_page(Panel::Recent);
+        assert_eq!(app.panel, Panel::Options);
+    }
+
+    /// Home, End and the page keys work a list page as they do the options,
+    /// and pass over its notes.
+    #[test]
+    fn the_page_keys_work_a_list_page() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.panel = Panel::Recent;
+        let row = |i: usize| RecentEntry {
+            kind: RecentKind::Folder(PathBuf::from(format!("{i}"))),
+            ..RecentEntry::note("row")
+        };
+        app.recent = std::iter::once(RecentEntry::note("note"))
+            .chain((1..60).map(row))
+            .collect();
+        app.recent_lines = (0..60).map(RecentLine::Row).collect();
+        app.focus = Item::Recent;
+        app.step_option(WHOLE_LIST);
+        assert_eq!(app.focus, Item::RecentRow(59));
+        assert!(app.recent_scroll > 0, "the last row is in view");
+        app.step_option(-10);
+        assert_eq!(app.focus, Item::RecentRow(49));
+        app.step_option(-WHOLE_LIST);
+        assert_eq!(app.focus, Item::RecentRow(1));
+        assert_eq!(app.recent_scroll, 1);
     }
 
     /// With a controller in hand, the memory card chooser opens the finder

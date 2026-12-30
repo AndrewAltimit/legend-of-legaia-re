@@ -477,3 +477,167 @@ fn a_cell_pick_does_not_depend_on_the_pointer_width() {
     assert_eq!(pick_index(u64::MAX, 7), (u64::MAX % 7) as usize);
     assert_eq!(pick_index(5, 0), 0);
 }
+
+/// A small generator for the edit tests below.
+fn dice(seed: u64) -> impl FnMut(u32) -> u32 {
+    let mut state = seed;
+    move |n| {
+        state = splitmix64(state);
+        (state >> 33) as u32 % n
+    }
+}
+
+/// One random stroke on a 10 x 6 map.
+fn random_shape(rnd: &mut impl FnMut(u32) -> u32) -> TerrainShape {
+    let mut num = |lo: f32, hi: f32| lo + (hi - lo) * rnd(1000) as f32 / 1000.0;
+    let at = [num(-2.0, 12.0), num(-2.0, 8.0)];
+    let to = [num(-2.0, 12.0), num(-2.0, 8.0)];
+    let (radius, height, strength) = (num(-0.2, 4.0), num(-60.0, 60.0), num(0.0, 1.0));
+    let rect = [
+        num(0.0, 9.0) as u16,
+        num(0.0, 5.0) as u16,
+        num(0.0, 9.0) as u16,
+        num(0.0, 5.0) as u16,
+    ];
+    let some = num(0.0, 1.0) < 0.5;
+    match num(0.0, 11.0) as u32 {
+        0 => TerrainShape::Raise { at, radius, height },
+        1 => TerrainShape::Ridge {
+            from: at,
+            to,
+            radius,
+            height,
+        },
+        2 => TerrainShape::Plateau {
+            rect,
+            height,
+            edge: radius,
+            roughness: strength,
+            seed: 5,
+        },
+        3 => TerrainShape::Ramp {
+            from: at,
+            to,
+            radius,
+            height: [height, 10.0],
+        },
+        4 => TerrainShape::Flatten {
+            at,
+            radius,
+            height: some.then_some(height),
+            strength,
+        },
+        5 => TerrainShape::Smooth {
+            at,
+            radius,
+            strength,
+        },
+        6 => TerrainShape::Noise {
+            rect: some.then_some(rect),
+            amplitude: height / 8.0,
+            scale: 2.0,
+            octaves: 3,
+            seed: 7,
+        },
+        7 => TerrainShape::Heightmap {
+            image: "a.png".into(),
+            rect: some.then_some(rect),
+            height: [0.0, height],
+            strength,
+            add: strength < 0.5,
+            data: HeightImage(Some(std::sync::Arc::new(GrayImage {
+                w: 2,
+                h: 2,
+                v: vec![0.1, 0.9, 0.4, 0.7],
+            }))),
+        },
+        k => TerrainShape::Stroke {
+            path: vec![at, to, [3.0, 3.0]],
+            radius,
+            op: [StrokeOp::Raise, StrokeOp::Flatten, StrokeOp::Smooth][(k as usize - 8).min(2)],
+            height: some.then_some(height),
+            strength,
+        },
+    }
+}
+
+/// A stroke worked out over its own reach leaves the heights the whole field
+/// worked out would have.
+#[test]
+fn a_stroke_over_its_reach_is_the_stroke_over_the_field() {
+    let mut rnd = dice(11);
+    let (res, skirt) = (4usize, 2usize);
+    let (cols, rows) = (14 * res + 1, 10 * res + 1);
+    let uv = |i: usize, j: usize| [i, j].map(|k| k as f32 / res as f32 - skirt as f32);
+    let rect = [0.0, 0.0, 10.0, 6.0];
+    let mut h: Vec<f32> = (0..cols * rows).map(|_| rnd(80) as f32 / 3.0).collect();
+    let mut bounded = 0;
+    for round in 0..600 {
+        let shape = random_shape(&mut rnd);
+        bounded += usize::from(shape_reach(&shape).is_some());
+        let mut whole = h.clone();
+        apply_shape_in(&mut whole, cols, rows, &uv, &shape, 3, rect, None);
+        apply_shape(&mut h, cols, rows, &uv, &shape, 3, rect);
+        assert_eq!(h, whole, "round {round}: {shape:?}");
+        for v in &mut h {
+            *v = v.clamp(-200.0, 200.0);
+        }
+    }
+    assert!(bounded > 400, "{bounded}");
+}
+
+/// The surface built after an edit from the one before it is the surface
+/// built whole, over a run of random tile edits and strokes.
+#[test]
+fn the_surface_after_an_edit_is_the_whole_build() {
+    let settings = [
+        "smooth = 1\nblend = 0.6\nsoften = 0.3\ndetail = 2\ndetail_reach = 1\nskirt = 2",
+        "smooth = 0\nblend = 1.4\nsoften = 0.1\ndetail = 3\nresolution = 4\nskirt = 1",
+        "smooth = 0\nblend = 0.0\nskirt = 0\nresolution = 1",
+    ];
+    let mut kept = 0;
+    for (k, s) in settings.iter().enumerate() {
+        let mut m = map(&format!(
+            "\"#\" = {{ walls = \"all\", ground = {{ kind = \"texture\", tpage = 12, clut = 3, tile = 3 }} }}\n\
+             \" \" = {{ void = true }}\n\
+             [terrain]\n{s}\n\
+             cliff = {{ slope = 0.9, cells = [{{ tpage = 3, clut = 3, tile = 3 }}] }}\n\
+             water = {{ level = -10, cells = [{{ tpage = 4, clut = 4, tile = 4 }}] }}\n\
+             materials = [{{ name = \"a\", chars = \".\", tint = [90, 128, 100], roughness = 3, cells = [{{ tpage = 1, clut = 1, tile = 1 }}, {{ tpage = 1, clut = 1, tile = 2 }}] }}]"
+        ));
+        let mut rnd = dice(20 + k as u64);
+        for round in 0..60 {
+            for _ in 0..1 + rnd(2) {
+                if rnd(3) == 0 {
+                    let shapes = &mut m.terrain.as_mut().unwrap().shapes;
+                    if rnd(3) == 0 {
+                        shapes.pop();
+                    } else {
+                        shapes.push(random_shape(&mut rnd));
+                    }
+                } else {
+                    let (c, r) = (rnd(10) as usize, rnd(6) as usize);
+                    let mut row: Vec<char> = m.tiles.rows[r].chars().collect();
+                    row[c] = ['.', '^', '#', ' '][rnd(4) as usize];
+                    m.tiles.rows[r] = row.into_iter().collect();
+                }
+            }
+            let (grid, t) = (m.tile_grid().unwrap(), m.terrain.as_ref().unwrap());
+            let key = SurfaceKey {
+                terrain: t.clone(),
+                tiles: m.tiles.clone(),
+                size: m.size,
+                ladder: m.floor_ladder(),
+            };
+            kept += usize::from(surface_memo_near(&key).is_some());
+            let field = heightfield(&m, t, &grid).unwrap();
+            let whole = surface(&m, t, &grid, field, None).surface;
+            assert_eq!(
+                m.terrain_surface().unwrap().unwrap(),
+                whole,
+                "map {k}, round {round}"
+            );
+        }
+    }
+    assert!(kept > 100, "most builds had one before them: {kept}");
+}

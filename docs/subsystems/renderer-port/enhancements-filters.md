@@ -177,16 +177,17 @@ The renderer is not deferred. Shading stays forward, and the small G-buffer pre-
 exists only to feed the screen-space pass:
 
 1. **pre-pass** (`renderer/ssao.rs`) - the scene's textured and untextured draws again,
-   under the same uniform slots and the same `vs_main` as the main pass, into one
-   `Rgba32Float` target: `rgb` the view-space normal, `a` the linear view depth (clip
-   `w`). With the same vertex entry and the same depth test, the same fragment is kept
+   under the same uniform slots and the same `vs_main` as the main pass, into two
+   targets: the view-space normal (`Rgba16Float`) and the linear view depth (`R32Float`,
+   clip `w`). With the same vertex entry and the same depth test, the same fragment is kept
    at every pixel. The fragment entries (`fs_ssao_prepass`) repeat the opaque entries'
    discards (effect clip, NCLIP, double-sided copies, the occlusion fade's screen door,
    transparent texels and the STP texels a semi prim defers), so the G-buffer covers
-   exactly the opaque fragments the frame shows. The depth goes into an `R32Float`
-   target as well, because the AO pass reads many pixels far apart and needs only their
-   depth. The page's scene shader writes the same second target. It borrows the main
-   depth target, which the main pass clears again.
+   exactly the opaque fragments the frame shows. The depth stands apart because the AO
+   pass reads many pixels far apart and needs only their depth, and the normals are half
+   floats because the pre-pass writes every pixel of the picture. The page's scene shader
+   writes the same depth target beside a full word of normal and depth. The pre-pass
+   borrows the main depth target, which the main pass clears again.
 2. **AO** - per pixel, twelve samples on a golden-angle spiral rotated by
    interleaved gradient noise. It also writes the G-buffer word of the pixel each texel
    stands for into a target of the AO's size, which the blur and the upsample read. The

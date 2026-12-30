@@ -124,9 +124,9 @@ impl BakaFight {
             let ran = self.cabinet.state();
             let out = self.frame_tick(f.edge, f.held, pot, f.step.max(1));
             self.frame_span = f.span;
-            let cost = self.price_frame(ran);
+            let (_, ring) = self.price_frame(ran);
             self.pacer.end_seated_frame(
-                cost,
+                ring,
                 self.step_floor,
                 f.step.clamp(1, 255) as u8,
                 f.span.max(1) as u32,
@@ -145,7 +145,7 @@ impl BakaFight {
                 self.installs_held += 1;
                 self.install_wait = if self.installs_held > 1 {
                     super::NEXT_OPPONENT_INSTALL_LOAD_VSYNCS
-                } else if self.pacer.timing() == super::pacing::CdPollTiming::Console {
+                } else if self.pacer.timing() != super::pacing::CdPollTiming::PcsxRedux {
                     super::CONSOLE_OPPONENT_INSTALL_LOAD_VSYNCS
                 } else {
                     super::OPPONENT_INSTALL_LOAD_VSYNCS
@@ -222,16 +222,18 @@ impl BakaFight {
     /// cabinet state the frame opened in: the arm that did the frame's work,
     /// whatever state it stored on its way out.
     fn end_frame(&mut self, ran: u32) {
-        let cost = self.price_frame(ran);
-        let span = self.pacer.end_frame(cost, self.step_floor);
+        let (cost, ring) = self.price_frame(ran);
+        let span = self.pacer.end_frame(ring, self.step_floor);
         if let Some(p) = self.retail_pad.as_mut() {
             p.close(cost, span);
         }
         self.frame_span = span as i32;
     }
 
-    /// What the frame just run costs, the polls of a line it cued included.
-    fn price_frame(&mut self, ran: u32) -> u32 {
+    /// What the frame just run costs, the polls of a line it cued included:
+    /// its CPU work, which the pad's sample waits behind, and what the ring
+    /// stores.
+    fn price_frame(&mut self, ran: u32) -> (u32, u32) {
         if let Some(xa) = self.chrome_frame.xa {
             self.pacer.cue_xa(xa.dur);
         }
@@ -240,15 +242,15 @@ impl BakaFight {
             ghosts[*seat & 1] += f.drawn() as u32;
         }
         let parts = self.impact.parts().iter();
-        let work = super::pacing::frame_work(
-            ran,
-            super::pacing::FrameExtras {
-                ghosts,
-                walls: self.camera.walls_drawn(),
-                impact_parts: parts.filter(|p| p.draw().is_some()).count() as u32,
-            },
-        );
-        self.pacer.frame_cost(work)
+        let extras = super::pacing::FrameExtras {
+            ghosts,
+            walls: self.camera.walls_drawn(),
+            impact_parts: parts.filter(|p| p.draw().is_some()).count() as u32,
+        };
+        let cpu = self
+            .pacer
+            .frame_cost(super::pacing::frame_work(ran, extras));
+        (cpu, self.pacer.ring_cost(cpu, ran, extras))
     }
 
     /// The game tick of [`Self::frame`] on the frame's step and its edge
@@ -597,7 +599,8 @@ impl BakaFight {
         ) else {
             return;
         };
-        self.chrome.raise_result(result);
+        self.chrome
+            .raise_result(result, self.cabinet.seats.result_two_words);
         self.result_latch = true;
     }
 

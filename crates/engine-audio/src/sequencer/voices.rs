@@ -314,6 +314,7 @@ impl Sequencer {
             };
             if self.stage_mix(spu, voice, channel_tail(head, pan)) {
                 matched = true;
+                self.vsync_walks.remixed += 1;
             }
         }
         matched
@@ -512,6 +513,7 @@ impl Sequencer {
             &self.voice_age[..n],
             req_prio,
         );
+        self.vsync_walks.scanned += chosen.unwrap_or(n) as u32;
         // No idle voice and no steal candidate: every sounding voice outranks
         // the request, so the note is dropped (retail returns the out-of-range
         // voice count).

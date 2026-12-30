@@ -221,9 +221,7 @@ fn committed_art_byte(
 /// `0x8004BBB8..0x8004BC38`). `None` where the label is centred on its own
 /// width, which the port does for every name unless
 /// `WorldToggles::centre_finisher_label` is off.
-pub fn battle_move_name_measured_as(
-    world: &legaia_engine_core::world::World,
-) -> Option<&'static str> {
+pub fn battle_move_name_measured_as(world: &legaia_engine_core::world::World) -> Option<String> {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
     let a = world.battle_ctx.active_actor;
     if world.toggles.centre_finisher_label || usize::from(a) >= party_count(world) {
@@ -240,7 +238,11 @@ pub fn battle_move_name_measured_as(
     let art = legaia_art::ActionConstant::from_byte(b)?;
     (world.expansion_pack_art_name(a, b).is_none()
         && !legaia_art::tables::art_in_name_table(character, art))
-    .then_some(legaia_art::tables::UNLISTED_ART_LABEL_MEASURE)
+    .then(|| {
+        world
+            .unlisted_art_label_measure()
+            .unwrap_or_else(|| legaia_art::tables::UNLISTED_ART_LABEL_MEASURE.to_string())
+    })
 }
 
 /// The name label retail draws under the action (placement records 76 /
@@ -322,10 +324,13 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
             return None;
         }
         let (character, b) = committed_art_byte(world, a)?;
-        world.expansion_pack_art_name(a, b).or_else(|| {
-            let art = legaia_art::ActionConstant::from_byte(b)?;
-            legaia_art::tables::art_display_name(character, art).map(str::to_string)
-        })
+        world
+            .expansion_pack_art_name(a, b)
+            .or_else(|| world.battle_art_label(character, b))
+            .or_else(|| {
+                let art = legaia_art::ActionConstant::from_byte(b)?;
+                legaia_art::tables::art_display_name(character, art).map(str::to_string)
+            })
     } else if runs_a_spell(&actor.battle) {
         // PROT 0954's arm 9 re-opens the label on the landed outcome's name
         // (`FUN_801D8DE8(0x4C, 0)` at `0x801F7CD4`, the string at
@@ -513,12 +518,43 @@ pub fn battle_move_name_module_pen(
     if !battle_move_name_is_module_line(world) {
         return None;
     }
+    if let Some((pen, _)) = nighto_kill_caption(world) {
+        return Some(pen);
+    }
     let actor = world.actors.get(world.battle_ctx.active_actor as usize)?;
     let entry = world.cast_module_for(actor.battle.params[0])?;
     Some(legaia_engine_cast::cast_module_camera::module_caption_pen(
         entry,
         world.casting.module_caption?,
     ))
+}
+
+/// Rows a module's own line stands under the `y = 0x96` its module prints
+/// it at: Nighto's attack name on the kill roll, `0` for every other line.
+pub fn battle_move_name_module_dy(world: &legaia_engine_core::world::World) -> i32 {
+    if !battle_move_name_is_module_line(world) {
+        return 0;
+    }
+    nighto_kill_caption(world).map_or(0, |(_, dy)| i32::from(dy))
+}
+
+/// The pen and row of Nighto's attack name when the cast rolled the instant
+/// death, resisted or not: the module word `0x801F8534` alone forks the line
+/// (`beq v0,zero` at `0x801F796C`).
+fn nighto_kill_caption(
+    world: &legaia_engine_core::world::World,
+) -> Option<(
+    legaia_engine_cast::cast_module_camera::ModuleCaptionPen,
+    i16,
+)> {
+    use legaia_engine_cast::cast_module_camera::{ModuleCaption, NIGHTO_KILL_CAPTION};
+    use legaia_engine_cast::seru_magic_ticks::NightoOutcome;
+    (world.casting.module_caption == Some(ModuleCaption::AttackName)
+        && matches!(
+            world.casting.module_nighto_outcome,
+            Some(NightoOutcome::Kill | NightoOutcome::KillResisted)
+        ))
+    .then_some(NIGHTO_KILL_CAPTION)
 }
 
 /// The full-width message bar's line (HUD element `0x5B`, placement record
@@ -1064,17 +1100,7 @@ pub(super) fn seed_plates_reach_the_target_arm(category: u8) -> bool {
     !matches!(category, 0 | 4 | 5)
 }
 
-/// The three Seru-magic ids `FUN_801E6D84` sends down its **row** arm
-/// instead of the single-target plaque, whatever their target byte
-/// (`li v0,0x8d` / `0x86` / `0x82` and the three `beq` at
-/// `0x801E6E4C..0x801E6E68`): Mushura, Zenoir and Theeder. The row arm
-/// counts the living monsters and stages their names
-/// (`0x801E6E70..0x801E6F90`) and opens no plate of its own, so
-/// `theeder_summon_mid_cast`, `zenoir_summon_mid_cast` and
-/// `mushura_summon_mid_cast` hold only the actor plaque in their handle
-/// lists while the single-target casts beside them (`nighto`, `swordie`)
-/// also hold record 81.
-pub const ROW_PLATE_SPELL_IDS: [u8; 3] = [0x8D, 0x86, 0x82];
+pub use legaia_engine_battle_vm::battle_cue_group::ROW_PLATE_SPELL_IDS;
 
 /// The bottom-right target plaque (placement record 81): the monster an
 /// action is aimed at, with its element badge - or `None`.
@@ -1187,7 +1213,14 @@ pub fn battle_target_plaque(
 /// aim at one seat). A party-wide or single-target cast lists none, and neither
 /// does a monster's: only a party or creature attacker raises the flag
 /// (`0x801DE3DC..0x801DE428`).
-pub fn battle_multi_readout_rows(world: &legaia_engine_core::world::World) -> Option<Vec<u8>> {
+///
+/// `armed`: the running action has listed its row already. The seed counts the
+/// living monsters once (`0x801E6E70..0x801E6F90`), so a cast that fells some or
+/// all of them keeps the row it opened on.
+pub fn battle_multi_readout_rows(
+    world: &legaia_engine_core::world::World,
+    armed: bool,
+) -> Option<Vec<u8>> {
     use legaia_engine_battle::spells::SpellTarget;
     use legaia_engine_battle_vm::battle_action::ActionCategory;
     if battle_hud_phase(world) != BattleHudPhase::Action
@@ -1209,7 +1242,7 @@ pub fn battle_multi_readout_rows(world: &legaia_engine_core::world::World) -> Op
         .spell_catalog
         .get(id)
         .is_some_and(|d| d.target == SpellTarget::AllEnemies);
-    (forced || (all_enemies && living.len() > 1))
+    (forced || (all_enemies && (armed || living.len() > 1)))
         .then(|| living.into_iter().map(|s| s as u8).collect())
 }
 

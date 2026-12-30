@@ -721,12 +721,20 @@ impl SummonScene {
                     world_pos: [s.world_x as f32, s.world_y as f32, s.world_z as f32],
                     rot: crate::effect_ribbon::node_rotation(s),
                     flags_52: s.field_52,
-                    // The battle overlay's ribbon emitter is not traced to
-                    // the prim dispatcher's winding test: both sides.
-                    single_sided: false,
+                    // The case falls into the model draw (`0x8001B160`) and
+                    // the prim dispatcher under the node's own word, like the
+                    // two SCUS emitters'. Every shipped ribbon carries
+                    // `0xC9000000`, both sides.
+                    single_sided: !legaia_render_kernels::sprite_arm::ColourWord::of(s)
+                        .double_sided
+                        && crate::part_shatter::part_shatter_word(s) == 0,
                     tessellated: false,
                     near_buckets: crate::effect_ribbon::links_near_buckets(s.flags),
-                    off_screen_test: false,
+                    // The packets go through the prim dispatcher under the
+                    // node's own word (`FUN_8001ADA4` case 4), whose kind-19
+                    // leaf reads the bit at `0x800456EC`.
+                    off_screen_test: legaia_render_kernels::sprite_arm::ColourWord::of(s)
+                        .quads_off_screen,
                     far_corner: false,
                     object_effect_kind: s.field_42,
                     object_effect_scale: f32::from(s.field_72) / 4096.0,

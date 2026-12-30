@@ -146,6 +146,14 @@ pub const CUE_CYCLES: u32 = 3500;
 /// nothing.
 pub const NODE_HIDDEN_CYCLES: u32 = 61;
 
+/// The view depth a part's origin has to reach: one short of it, with its
+/// scale up and no exempt bit (`+0x52 & 0x20`), leaves the walk behind its
+/// transform, ahead of the probe, the build and the draw
+/// (`0x8001B1A8..0x8001B1DC`).
+pub const NODE_NEAR_DEPTH: f32 = 160.0;
+/// The walk past such a node, the same on every one of five summon states.
+pub const NODE_NEAR_CYCLES: u32 = 233;
+
 /// The on-screen probe `FUN_8001B73C` by the point it leaves on: `145`
 /// cycles on its first, `19` a point that fails before it, `59` a later
 /// `RTPT` batch of three, `414` when all nine fail.

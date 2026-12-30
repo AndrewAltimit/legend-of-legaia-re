@@ -37,6 +37,29 @@ fn the_viguro_stager_runs_from_the_cast_band_seam() {
     assert_eq!(world.casting.module_phase, 1, "arm 0 advances ctx+0x279");
 }
 
+/// Viguro's creature has no node until its stager's arm 0 installs it
+/// (`0x801F7B2C`): the seat the port stands before that is hidden, and every
+/// other creature's shows from its seat arm.
+#[test]
+fn viguros_creature_is_hidden_until_its_stager_installs_it() {
+    let mut world = module_code_world();
+    let seated = |world: &mut World, spell: u8| {
+        world.casting.summon_stager = Some(legaia_engine_battle_loop::cast_band::SummonStager {
+            caster: 0,
+            spell_id: spell,
+            phase: legaia_engine_battle_loop::cast_band::SummonPhase::Armed,
+            frames: 0,
+            spawn: [0; 3],
+            goal: [0; 3],
+            walked: false,
+        });
+        world.seat_summon_actor(7);
+        world.actors[7].battle.render_flag
+    };
+    assert_eq!(seated(&mut world, 0x88), 0);
+    assert_eq!(seated(&mut world, 0x87), 0xFF);
+}
+
 /// A creature seated on a slot a field handler actor still holds draws: the
 /// seat is a new node, with no handler and no model of the scene's.
 #[test]
@@ -427,6 +450,15 @@ fn terra_walks_its_whirl_and_orbit_once_a_pass() {
     let s = &world.casting.active_summon.as_ref().unwrap().parts[0].state;
     assert_eq!(s.field_7a, u16::from(step));
     assert_eq!(s.world_y, 4 * i16::from(step));
+    // The ring arm `0x11` keeps walks out with the creature in arms `0x13` and
+    // `0x14` (`0x801F8168..0x801F817C`, `0x801F84E0..0x801F84F4`).
+    world.casting.active_summon.as_mut().unwrap().parts[0].tag = Some(0x801F_903C);
+    for (arm, repeat) in [(0x12, false), (0x13, false), (0x13, true), (0x14, false)] {
+        world.casting.module_pass_repeat = repeat;
+        world.apply_terra_writes(arm, false, 1, 9);
+    }
+    let s = &world.casting.active_summon.as_ref().unwrap().parts[0].state;
+    assert_eq!(s.world_z, 2 * 0x20 * i16::from(step));
     world.casting.module_terra_orbit = (0, 0);
     for repeat in [false, true, true, false] {
         world.casting.module_pass_repeat = repeat;

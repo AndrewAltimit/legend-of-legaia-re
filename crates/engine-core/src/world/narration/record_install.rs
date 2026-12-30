@@ -329,6 +329,7 @@ impl World {
             self.field_vm.channels_man = Some(std::sync::Arc::new(man.to_vec()));
             self.npcs.clip_cursors.clear();
             self.npcs.phase_draws.clear();
+            self.npcs.prologue_steps.clear();
             self.npcs.clip_held.clear();
             self.npcs.clip_rate_live.clear();
             self.npcs.clip_bones.clear();

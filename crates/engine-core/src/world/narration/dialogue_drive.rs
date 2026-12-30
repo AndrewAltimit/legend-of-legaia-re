@@ -57,7 +57,13 @@ impl World {
         {
             screen.retired_this_pass = false;
         }
-        self.step_talk_frame(confirm, up, down);
+        let talker = self
+            .dialog
+            .inline
+            .as_ref()
+            .filter(|id| !id.done && id.prop_anchor.is_none())
+            .and_then(|id| id.npc_slot);
+        self.noting_flags_ahead_of(talker, |w| w.step_talk_frame(confirm, up, down));
         // The record's `0x21` writes the saved heading back inside the SM,
         // and the kernel behind it takes a turn the record left in flight on
         // from there: `bubu1` `P1[2]` ends on `CC 19 85 00 00 1A`, and its
@@ -80,6 +86,24 @@ impl World {
         }
         if let Some(slot) = self.own_talk_turn_slot() {
             self.step_talker_turn(slot);
+        }
+    }
+
+    /// Run a slice of placement `owner`'s record, keeping the system-flag
+    /// bank it found for the streams the actor walk reaches ahead of it
+    /// ([`FieldNpcState::flags_ahead_of_talker`]).
+    ///
+    /// [`FieldNpcState::flags_ahead_of_talker`]: crate::world::FieldNpcState::flags_ahead_of_talker
+    // REF: FUN_80039B7C, FUN_8002519C
+    pub(in crate::world) fn noting_flags_ahead_of(
+        &mut self,
+        owner: Option<u8>,
+        slice: impl FnOnce(&mut Self),
+    ) {
+        let before = owner.map(|slot| (slot, self.flags.system_flags.clone()));
+        slice(self);
+        if let Some(noted) = before.filter(|(_, bank)| *bank != self.flags.system_flags) {
+            self.npcs.flags_ahead_of_talker = Some(noted);
         }
     }
 
@@ -308,11 +332,17 @@ impl World {
                     } else {
                         panel.advance_page();
                     }
+                    // The turn walks the talker's cursor past the page it leaves, as
+                    // the last page's press does, so it restarts the hold too. The
+                    // press that opens a picker leaves the cursor where it is.
+                    // REF: FUN_80039B7C (0x80039C78..0x80039C88)
+                    if !panel.menu_active() {
+                        self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
+                    }
                     if panel.is_done() {
                         id.pc = legaia_mes::dialog_box::shown_text_end(&panel.bytes, panel.pc);
                         let post = panel.bytes.get(id.pc).map(|b| b & 0x7F);
                         let held = HeldBox::after_press(panel, post);
-                        self.dialog.touch_hold = legaia_engine_field::dialog_state::TEXT_TOUCH_HOLD;
                         self.dialog.close_box(&held);
                         id.held_box = Some(held);
                         id.panel = None;
@@ -938,30 +968,7 @@ impl World {
                 && let Some(&move_id) = id.bytecode.get(id.pc + 2)
             {
                 if target == legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET {
-                    let was = host.world.props.bank.actor_clip(target).map(|a| a.anim_id);
-                    host.world.bind_player_script_clip(move_id);
-                    // The op's own consumer call (`jal 0x800204F8` at
-                    // `0x801DEAB4`) re-points the clip and steps it, and the
-                    // player's tick ran ahead of the touched record in the
-                    // frame's walk: the poked clip takes this frame's step
-                    // at the op. `retock`'s innkeeper nods the player with
-                    // `A2 F8 04` and retail's cursor reads `16` (rate `8`,
-                    // step `2`) on the op's frame, so the `AD F8 08` spin
-                    // behind it releases seven frames later, not eight.
-                    // REF: FUN_801DE840 (0x801DEAAC..0x801DEAB4), FUN_800204F8
-                    let grid = host.world.clock.script_frame_delta();
-                    if host.world.clock.game_tick_live
-                        && grid > 0
-                        && was != Some(move_id)
-                        && let Some(a) = host.world.props.bank.actor_clip_mut(target)
-                    {
-                        a.tick_scaled(grid);
-                    }
-                    // The drawn clip takes the same consumer call, as a
-                    // spawned record's poke does (`World::step_spawned_slice`).
-                    host.world.clear_player_clip_end_latch();
-                    let pick = host.world.field_player_script_clip(move_id);
-                    host.world.seat_player_poked_party_clip(&pick);
+                    host.world.poke_player_clip_behind_tick(move_id);
                 } else {
                     let fallback = host.world.player_clip_frames_hint();
                     host.world
@@ -1051,7 +1058,7 @@ impl World {
                 .filter(|&target| {
                     let hint = host.world.player_clip_frames_hint();
                     let flags = if target == legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET {
-                        Some(host.world.props.bank.player_clip(hint).flags)
+                        Some(host.world.player_script_clip(hint).flags)
                     } else if let Some(live) = host.world.npc_live_clip_for_target(target) {
                         // A field NPC never poked with a clip: its own
                         // looping cursor stands in, as the player's does.
@@ -2198,6 +2205,14 @@ impl World {
                         m.state.speed = crate::world::field_npc_walk_step_speed(0x80, b2 & 7);
                         m.state.approach = b2 >> 4;
                     }
+                    // The placements behind the caller in the actor walk tick
+                    // after it, so the leg's first step falls on this pass:
+                    // `doman` `P2[27]` walks Noa and Gala back to Vahn
+                    // (`C7 1F` / `C7 20 29 51 33`), both a step along on the
+                    // pass that arms them in the retail film.
+                    if !self.passed_by_talker(slot) {
+                        self.step_npc_motion_armed_behind_walk(slot);
+                    }
                 } else {
                     self.npcs.positions.insert(slot, (tx, tz));
                 }
@@ -2797,7 +2812,7 @@ impl World {
     pub(crate) fn tick_field_npc_face_legs(&mut self) {
         // Legs a record that ended this tick handed over have had this
         // frame's step on the record's own frame.
-        let handed = std::mem::take(&mut self.npcs.glide_legs_handed);
+        let handed = std::mem::take(&mut self.npcs.legs_handed);
         // On the game-frame grid: a vsync between two game frames moves no
         // leg, and a game frame spends the frame step.
         let grid = self.clock.script_frame_delta();
@@ -2809,7 +2824,7 @@ impl World {
         // REF: FUN_8003774C (case 0x38)
         let own = self.own_talk_turn_slot();
         for (slot, mut leg) in std::mem::take(&mut self.npcs.rotate_legs) {
-            if own == Some(slot) {
+            if own == Some(slot) || handed.contains(&slot) {
                 self.npcs.rotate_legs.insert(slot, leg);
                 continue;
             }
@@ -2854,7 +2869,7 @@ impl World {
                 let Some(mut ramp) = faces.remove(&slot) else {
                     continue;
                 };
-                if own == Some(slot) {
+                if own == Some(slot) || handed.contains(&slot) {
                     self.npcs.face_legs.insert(slot, ramp);
                     continue;
                 }

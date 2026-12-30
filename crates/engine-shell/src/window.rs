@@ -63,6 +63,7 @@ mod geometry;
 mod headless;
 #[path = "window/hud.rs"]
 mod hud;
+mod idle_cursor;
 #[path = "window/load_screen.rs"]
 mod load_screen;
 #[path = "window/menu_draws.rs"]

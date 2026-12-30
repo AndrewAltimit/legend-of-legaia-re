@@ -14,11 +14,11 @@
       "recording": "dcb124c6ee53",
       "ops": 55,
       "made": 49,
-      "last": -1,
+      "last": 0,
       "widest": 1,
-      "camera": 1854,
+      "camera": 23,
       "vsyncs": 4084,
-      "scenes": 0
+      "scenes": 1
     },
     "bylon_mist": {
       "recording": "d87af6aabf49",
@@ -34,9 +34,9 @@
       "recording": "1c8c3770a2ea",
       "ops": 209,
       "made": 138,
-      "last": 3,
-      "widest": 5,
-      "camera": 1122,
+      "last": -1,
+      "widest": 2,
+      "camera": 1172,
       "vsyncs": 7999,
       "scenes": 1
     },
@@ -46,7 +46,7 @@
       "made": 195,
       "last": 0,
       "widest": 1,
-      "camera": 120,
+      "camera": 4,
       "vsyncs": 7479,
       "scenes": 1
     },
@@ -66,7 +66,7 @@
       "made": 216,
       "last": -1,
       "widest": 3,
-      "camera": 719,
+      "camera": 662,
       "vsyncs": 8172,
       "scenes": 1
     },
@@ -76,7 +76,7 @@
       "made": 79,
       "last": 0,
       "widest": 0,
-      "camera": 4,
+      "camera": 0,
       "vsyncs": 4758,
       "scenes": 1
     },
@@ -104,9 +104,9 @@
       "recording": "aa2b288b04e7",
       "ops": 110,
       "made": 51,
-      "last": 5,
-      "widest": 88,
-      "camera": 1677,
+      "last": -7,
+      "widest": 87,
+      "camera": 1295,
       "vsyncs": 4687,
       "scenes": 1
     },
@@ -114,9 +114,9 @@
       "recording": "f254af417004",
       "ops": 161,
       "made": 105,
-      "last": -6,
-      "widest": 6,
-      "camera": 472,
+      "last": -5,
+      "widest": 5,
+      "camera": 316,
       "vsyncs": 5759,
       "scenes": 1
     },
@@ -124,9 +124,9 @@
       "recording": "628ee0fa0fed",
       "ops": 112,
       "made": 77,
-      "last": -2,
-      "widest": 2,
-      "camera": 31,
+      "last": 0,
+      "widest": 1,
+      "camera": 27,
       "vsyncs": 4999,
       "scenes": 1
     },
@@ -134,9 +134,9 @@
       "recording": "17430ebb9c3a",
       "ops": 224,
       "made": 141,
-      "last": 2,
-      "widest": 2,
-      "camera": 549,
+      "last": 0,
+      "widest": 3,
+      "camera": 3,
       "vsyncs": 8509,
       "scenes": 1
     },
@@ -146,7 +146,7 @@
       "made": 22,
       "last": 0,
       "widest": 1,
-      "camera": 14,
+      "camera": 0,
       "vsyncs": 3743,
       "scenes": 0
     },
@@ -155,8 +155,8 @@
       "ops": 84,
       "made": 35,
       "last": -6,
-      "widest": 12,
-      "camera": 422,
+      "widest": 6,
+      "camera": 366,
       "vsyncs": 3999,
       "scenes": 1
     },
@@ -174,9 +174,9 @@
       "recording": "065e877db58a",
       "ops": 81,
       "made": 30,
-      "last": 2,
-      "widest": 2,
-      "camera": 3,
+      "last": 0,
+      "widest": 1,
+      "camera": 1,
       "vsyncs": 1393,
       "scenes": 1
     },
@@ -243,12 +243,12 @@
     "zeto_defeat": {
       "recording": "2887f60d4854",
       "ops": 144,
-      "made": 45,
-      "last": 2,
-      "widest": 2,
-      "camera": 1142,
+      "made": 62,
+      "last": 1,
+      "widest": 146,
+      "camera": 142,
       "vsyncs": 3461,
-      "scenes": 0
+      "scenes": 1
     },
     "zeto_pre": {
       "recording": "a396c5d06581",

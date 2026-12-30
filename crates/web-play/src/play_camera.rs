@@ -92,25 +92,7 @@ impl LegaiaRuntime {
         // and the overworld walk arm's player position; a pinned `[0, 0]`
         // framed the world origin instead of the map.
         let aabb = self.scene_aabb();
-        let scripted = self.cutscene_owns_frame();
         let cutscene = self.frame_cutscene_view(aabb);
-        let target = self
-            .host_view_at(aabb)
-            .expect("checked above")
-            .scripted_target();
-        let (host, camera) = self.scene_host.host_cam().expect("checked above");
-        let lead = legaia_engine_world_views::camera_view::camera_present_lead(&host.world, camera);
-        // The fog pool's next render step projects through this shot
-        // (`BootSession::step_field_fog`). It is simulation, so it takes the
-        // shot as the camera stored it, never the draw's lead.
-        let fog_shot = if lead.is_stored() {
-            cutscene
-        } else {
-            scripted.then(|| legaia_engine_field::frame_step::scripted_view(camera, target))
-        };
-        if let Some(session) = self.scene_host.session_mut() {
-            session.field_fog_shot = fog_shot;
-        }
         let (host, camera) = self.scene_host.host_cam().expect("checked above");
         legaia_engine_world_views::screen_passes::HostView::new(&host.world, camera, aabb)
             .presented()
@@ -286,7 +268,7 @@ impl LegaiaRuntime {
             camera_frame::prim_gpu_span_h(
                 mode,
                 retail_camera,
-                self.scene_host.camera().globals.0[9] as f32,
+                self.scene_host.camera().gte_h() as f32,
             ),
             camera_frame::prim_link_scale(mode, retail_camera, curve_scale),
         );
@@ -318,7 +300,7 @@ impl LegaiaRuntime {
             camera_frame::gte_saturation(
                 mode,
                 retail_camera,
-                self.scene_host.camera().globals.0[9] as f32,
+                self.scene_host.camera().gte_h() as f32,
                 curve_scale,
                 match mode {
                     SceneMode::Fishing => {
@@ -675,7 +657,7 @@ impl LegaiaRuntime {
         let gte = camera_frame::gte_saturation(
             world.mode,
             true,
-            self.scene_host.camera().globals.0[9] as f32,
+            self.scene_host.camera().gte_h() as f32,
             1.0,
             None,
         );
@@ -699,7 +681,7 @@ impl LegaiaRuntime {
     /// than against a pinned constant: a scene's entry beat may glide slot
     /// `9` (town01's names `500`), so the value is a per-frame output.
     pub fn play_camera_gte_h(&self) -> f32 {
-        match self.scene_host.camera().globals.h() {
+        match self.scene_host.camera().gte_h() {
             0 => camera_frame::FIELD_H,
             v => v as f32,
         }

@@ -286,6 +286,9 @@ pub fn battle_panels_visible(world: &legaia_engine_core::world::World) -> bool {
         BattleHudPhase::Action if world.mode == legaia_engine_mode::mode::SceneMode::MuscleDome => {
             false
         }
+        // The teardown wipes the element list (`FUN_801D99BC` at
+        // `0x801E6170`), so nothing raised before it stands past the close.
+        BattleHudPhase::Action if world.battle.action_hud_wiped => false,
         BattleHudPhase::Action => {
             let a = world.battle_ctx.active_actor;
             world.actors.get(a as usize).is_some_and(|actor| {

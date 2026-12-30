@@ -243,6 +243,8 @@ pub(super) struct MuscleHubAssets {
     /// Pristine parsed sprite table, cloned per frame - the retail emitters
     /// write their variant back into the shared records.
     pub(super) table: Vec<legaia_engine_ui::muscle_dome_hud::HudSprite>,
+    /// Where the course card's strips sit on this disc.
+    pub(super) seats: legaia_engine_ui::muscle_dome_hud::CourseCardSeats,
     /// GPU-resident atlas (vertically stacked `(sheet, sub-palette)` blocks).
     pub(super) atlas: legaia_engine_render::UploadedSpriteAtlas,
     /// `(still variant, atlas y offset)` of each ringside still baked into
@@ -444,6 +446,8 @@ pub(super) struct PlayWindowApp {
     /// The renderer's pipelines are all built: until then a redraw shows the
     /// loading screen and runs no tick ([`Self::draw_pipeline_loading`]).
     pub(super) pipelines_ready: bool,
+    /// The window's size since the last frame, not taken up yet.
+    pub(super) resized: Option<(u32, u32)>,
     /// Keeps presses made before a screen could be seen out of it
     /// ([`Self::close_gate`]).
     pub(super) screen_gate: legaia_engine_session::screen_gate::ScreenGate,
@@ -1342,6 +1346,8 @@ pub(super) struct PlayWindowApp {
     /// Latest cursor X (window pixels), fed by `CursorMoved` so a drag that
     /// starts before any motion has an anchor.
     pub(super) cursor_x: f64,
+    /// Whether the pointer shows over the picture.
+    pub(super) idle_cursor: super::idle_cursor::IdleCursor,
     /// Latest cursor Y, the pitch half of [`Self::cursor_x`]'s anchor.
     pub(super) cursor_y: f64,
     /// Field party-status HUD driver (`FUN_801D0D38`): the idle countdown and
@@ -1437,7 +1443,7 @@ pub(super) struct PlayWindowApp {
     pub(super) options_save_error: std::cell::RefCell<Option<String>>,
     /// The start-up line pointing at that panel ([`StartupHint`]).
     pub(super) startup_hint: StartupHint,
-    /// The walking line's budget over the first steps of play
+    /// When the walking line shows
     /// ([`legaia_engine_session::key_hint::WalkHintClock`]), the page's
     /// walking hint's rule; shown only where [`StartupHint`] is armed.
     pub(super) walk_hint: std::cell::Cell<legaia_engine_session::key_hint::WalkHintClock>,

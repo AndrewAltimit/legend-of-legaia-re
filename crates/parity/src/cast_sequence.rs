@@ -314,13 +314,19 @@ impl Side {
     /// fall while the previous actor's `0x51` plays out. Those leading rows
     /// are dropped first, or that actor's Done band would end the cast's
     /// recording before it began.
+    pub fn first_action_only(self) -> Self {
+        self.first_actions(1)
+    }
+
     /// Without the first `n` rows of the recording.
     pub fn drop_leading(mut self, n: usize) -> Self {
         self.rows.drain(..n.min(self.rows.len()));
         self
     }
 
-    pub fn first_action_only(mut self) -> Self {
+    /// [`Self::first_action_only`], for the first `n` actions of the round: a
+    /// film that goes on past its Done band scores the turns behind it too.
+    pub fn first_actions(mut self, n: usize) -> Self {
         let lead = self
             .rows
             .iter()
@@ -335,8 +341,14 @@ impl Side {
             .find(|r| r.shot.is_some())
             .map_or(0, |r| r.t);
         let mut done: Option<u8> = None;
+        let mut left = n.max(1);
         let cut = self.rows.iter().position(|r| match done {
-            Some(seat) => r.acting != seat || matches!(r.st7, 0x0A | 0x0C),
+            Some(seat) if r.acting != seat || matches!(r.st7, 0x0A | 0x0C) => {
+                left -= 1;
+                done = None;
+                left == 0
+            }
+            Some(_) => false,
             None => {
                 if r.t >= first_shot && matches!(r.st7, 0x50 | 0x51 | 0x5A | 0x65) {
                     done = Some(r.acting);
@@ -762,14 +774,41 @@ pub fn read_png_frame(path: &Path) -> Result<Frame> {
     Ok(Frame { rgb, hires: None })
 }
 
+/// Which action of the round each segment belongs to: the count of Done bands
+/// (`0x50` / `0x51` / `0x5A`) an earlier action left behind it.
+fn action_of(segs: &[Segment]) -> Vec<u32> {
+    let (mut n, mut acted, mut done) = (0, false, false);
+    segs.iter()
+        .map(|s| {
+            match s.key {
+                Key::State(0x50 | 0x51 | 0x5A) => done = acted,
+                Key::State(st) if st >= 0xE0 => {}
+                _ => {
+                    n += u32::from(done);
+                    (acted, done) = (true, false);
+                }
+            }
+            n
+        })
+        .collect()
+}
+
 /// Align two segment lists on their keys (longest common subsequence):
 /// `(retail index, engine index)` for each aligned pair.
+///
+/// Where the first list (retail's) holds more than one action, a segment
+/// aligns only inside the action of its own number: two turns of a round walk
+/// the same states, and a state one side skips would otherwise take the next
+/// turn's.
 pub fn align(a: &[Segment], b: &[Segment]) -> Vec<(usize, usize)> {
     let (n, m) = (a.len(), b.len());
+    let (at, bt) = (action_of(a), action_of(b));
+    let single = at.last().is_none_or(|&t| t == 0);
+    let same = |i: usize, j: usize| a[i].key == b[j].key && (single || at[i] == bt[j]);
     let mut dp = vec![vec![0u32; m + 1]; n + 1];
     for i in (0..n).rev() {
         for j in (0..m).rev() {
-            dp[i][j] = if a[i].key == b[j].key {
+            dp[i][j] = if same(i, j) {
                 dp[i + 1][j + 1] + 1
             } else {
                 dp[i + 1][j].max(dp[i][j + 1])
@@ -778,7 +817,7 @@ pub fn align(a: &[Segment], b: &[Segment]) -> Vec<(usize, usize)> {
     }
     let (mut i, mut j, mut out) = (0, 0, Vec::new());
     while i < n && j < m {
-        if a[i].key == b[j].key {
+        if same(i, j) {
             out.push((i, j));
             i += 1;
             j += 1;
@@ -1346,7 +1385,10 @@ pub fn compare_with(
             FrameClass::Scene
         }
     };
-    // Each post-wait segment takes the clock its scene pairs score best on:
+    // Each post-wait segment takes the clock its scene pairs score best on,
+    // by the share of pixels equal to the bit: the tolerant share reads a
+    // white swirl a pass late as nearly whole, and one real difference in a
+    // few frames of the segment then moved every other pair off its pass.
     // what a segment shows runs on the module's arm clock (effects the arm
     // spawns) or on the clock that ran through the wait (a fade or a rise
     // spawned before it).
@@ -1361,7 +1403,7 @@ pub fn compare_with(
                 .entry(j.ri)
                 .or_insert_with(|| vec![(0.0, 0); shifts.len()]);
             for (k, s) in sc.iter().enumerate() {
-                v[k].0 += s.within;
+                v[k].0 += s.exact;
                 v[k].1 += 1;
             }
         }
@@ -1795,6 +1837,10 @@ pub struct CastSequenceArgs {
     /// (the driver counts them from `cam.csv`, [`Side::drop_leading`]).
     #[arg(long, default_value_t = 0)]
     pub engine_skip: usize,
+    /// Actions of the round to score, from the first: the turns behind a
+    /// film's own, where both recordings run on past its Done band.
+    #[arg(long, default_value_t = 1)]
+    pub actions: usize,
     /// Write only `camera.csv` and `sound.json`: no frame is read, so a
     /// recording whose frames have been deleted still scores both.
     #[arg(long)]
@@ -1802,11 +1848,12 @@ pub struct CastSequenceArgs {
 }
 
 pub fn run(a: CastSequenceArgs) -> Result<()> {
-    let retail = Side::read(&a.retail)?.first_action_only();
+    let retail = Side::read(&a.retail)?.first_actions(a.actions);
     let engine = Side::read(&a.engine)?.drop_leading(a.engine_skip);
     std::fs::create_dir_all(&a.out)?;
     crate::cast_sequence_camera::write_camera_csv(&retail, &engine, &a.out)?;
-    let sound = crate::cast_sequence_sound::compare_dirs(&retail, &engine, a.sound_tolerance)?;
+    let sound =
+        crate::cast_sequence_sound::compare_dirs(&retail, &engine, a.sound_tolerance, a.actions)?;
     if let Some(v) = crate::cast_sequence_voices::compare_dirs(&retail, &engine, a.sound_tolerance)?
     {
         println!("{}: {}", a.label, v.summary());
@@ -2014,6 +2061,33 @@ mod tests {
         assert_eq!(Key::of(0x35, 4), Key::of(0x36, 4));
         assert_eq!(Key::of(0x33, 9), Key::State(0x33));
         assert_eq!(Key::of(0x70, 2), Key::Capture(2));
+    }
+
+    /// Two turns of a round walk the same states: one the engine skipped does
+    /// not take the next turn's.
+    #[test]
+    fn alignment_stays_inside_an_action() {
+        let states = |s: &[u8]| -> Vec<Segment> {
+            s.iter()
+                .enumerate()
+                .map(|(i, &st)| seg(Key::State(st), i as u64, i as u64))
+                .collect()
+        };
+        let r = states(&[0x1E, 0x1F, 0x20, 0x50, 0x5A, 0x0A, 0x1E, 0x1F, 0x20, 0x50]);
+        let e = states(&[0x1E, 0x50, 0x5A, 0x0A, 0x1E, 0x1F, 0x20, 0x50]);
+        assert_eq!(
+            align(&r, &e),
+            vec![
+                (0, 0),
+                (3, 1),
+                (4, 2),
+                (5, 3),
+                (6, 4),
+                (7, 5),
+                (8, 6),
+                (9, 7)
+            ]
+        );
     }
 
     #[test]

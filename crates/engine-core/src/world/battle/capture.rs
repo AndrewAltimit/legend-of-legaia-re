@@ -285,7 +285,12 @@ impl World {
     /// band banked ([`Self::accrue_summon_spell_xp`]).
     pub(in crate::world) fn run_summon_magic_level_check(&mut self) {
         if let Some((caster, spell_id, gain)) = self.casting.pending_level_check.take() {
-            self.bank_summon_spell_xp(caster, spell_id, gain);
+            // The finisher banks every roll as it lands (`0x801DE5C4`). The
+            // port's fold closes the cast on the module's first hit, so what
+            // the later ones earned (Swordie's second to fourth slash) is
+            // still held here.
+            let late = std::mem::take(&mut self.casting.module_hit_xp);
+            self.bank_summon_spell_xp(caster, spell_id, gain.saturating_add(late));
         }
     }
 

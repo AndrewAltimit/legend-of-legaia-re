@@ -261,9 +261,10 @@ impl World {
         // The grounded table holds retail's own cost of both on every pass (the
         // opening's within `25` hblanks), where the measured rows are one
         // fight's steps and leave the ring a rung out for sixteen passes.
-        let grounded_open_tail = self.battle_grounded_in_force()
-            && self.battle.linked_polys.is_some()
-            && self.battle.derived_units.is_some();
+        let grounded_open_tail = self.band_on_grounded_table()
+            || (self.battle_grounded_in_force()
+                && self.battle.linked_polys.is_some()
+                && self.battle.derived_units.is_some());
         let summon_tail = summon_tail && !grounded_open_tail;
         let opening_priced = opening
             && (grounded_open_tail || (console_clock && self.toggles.battle_summon_opening_census));
@@ -500,6 +501,15 @@ impl World {
                 // Both pricings of this census for the recorder, whichever
                 // one the push takes (`BattleState::price_diag`).
                 let mut grounded = None;
+                // The Cross Beam's packet builder, whose packets are a screen
+                // layer the census does not count either.
+                if let Some(c) = self.cross_beam_draw() {
+                    use legaia_render_kernels::cast_beam as beam;
+                    let cycles = u64::from(beam::cross_beam_cycles(c));
+                    self.battle.uncounted_cycles += cycles;
+                    self.battle.uncounted_console_cycles +=
+                        cycles * beam::CROSS_BEAM_CONSOLE_MILLI / 1000;
+                }
                 // The counted routines that link nothing the census reads.
                 let own = wash + self.battle.uncounted_cycles;
                 if let Some(units) = self.battle.derived_units {
@@ -635,6 +645,7 @@ impl World {
         self.battle.me_decode_cycles = 0;
         self.battle.uncounted_cycles = 0;
         self.battle.uncounted_console_cycles = 0;
+        self.battle.uncounted_transfers = 0;
         self.battle.selector_seek_cycles = 0;
         self.battle.clip_issue_cycles = 0;
         let with_me = |w: u16| {
@@ -699,7 +710,11 @@ impl World {
         // The frame's cycles under the grounded table with no blank in, which
         // a clip's polls stretch (`grounded_cost::polled_hblanks`).
         let grounded_open = grounded_diag
-            .filter(|_| self.battle_grounded_in_force() || self.band_on_grounded_table())
+            .filter(|_| {
+                self.battle_grounded_in_force()
+                    || self.band_on_grounded_table()
+                    || self.clip_loads_grounded_frame()
+            })
             .map(|(_, t, gw)| {
                 (
                     legaia_engine_battle_loop::grounded_cost::open_cycles(&t, &gw),
@@ -760,6 +775,7 @@ impl World {
         // clip's read span runs the frame on the CD interrupt path
         // (`FUN_8005DAB0`) once the stream is up, and an arm table's step
         // stands in for a cost the world cannot price.
+        let poll_share = self.clip_poll_share();
         let price =
             |poly: Option<u16>, work: u16, work_line: u16| -> (Option<u16>, u16, u16, u16) {
                 let poll_wait = self.audio.battle_xa_poll_wait;
@@ -771,7 +787,7 @@ impl World {
                             if let Some((open, held, score)) = grounded_open =>
                         {
                             legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                                open, wait, polls_left, held, &score,
+                                poll_share, open, wait, polls_left, held, &score,
                             )
                         }
                         // ... and the same share under a module's own line: the
@@ -783,7 +799,7 @@ impl World {
                                 && n > 1 =>
                         {
                             legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                                open, 0, polls_left, held, &score,
+                                poll_share, open, 0, polls_left, held, &score,
                             )
                         }
                         // A clip whose seek the port times: its polls open `wait`
@@ -917,7 +933,12 @@ impl World {
                 };
                 (loaded, cpu, cost, span)
             };
+        // A module's `CdlSetloc` that waited for the selector's seek ran inside
+        // this pass, and the driver's entry counts it.
+        let drive_hold = std::mem::take(&mut self.casting.drive_hold_cycles).div_ceil(2146);
+        let drive_hold = u16::try_from(drive_hold).unwrap_or(u16::MAX);
         let (loaded, cpu, cost, span) = price(poly, work, work_line);
+        let cost = cost.saturating_add(drive_hold);
         self.battle.frame_cpu_cost = cpu;
         self.battle.waited_table_cost = self.battle.drawn_table_cost;
         if let Some(u) = self.battle.derived_units {
@@ -982,7 +1003,7 @@ impl World {
                     if let Some((open, held, score)) = grounded_open =>
                 {
                     legaia_engine_battle_loop::grounded_cost::polled_hblanks(
-                        open, 0, polls_left, held, &score,
+                        poll_share, open, 0, polls_left, held, &score,
                     )
                 }
                 (Some(_), Some(work), CdTiming::PcsxRedux) => {
@@ -1176,6 +1197,7 @@ impl World {
                 + wash
                 + u64::from(self.battle.sequencer_work) * 2152,
             own_console_cycles: self.battle.uncounted_console_cycles,
+            own_transfers: self.battle.uncounted_transfers,
             cd_command_cycles: self.pass_cd_command_cycles(),
             blank_score: self.pass_blank_score(),
             open_score: self.pass_open_score(),
@@ -1213,7 +1235,10 @@ impl World {
         } else {
             0
         };
-        seek + end_read + self.battle.clip_issue_cycles
+        let level = self.battle.level_change_voices.map_or(0, |n| {
+            gc::LEVEL_CHANGE_CYCLES.0 + u64::from(n) * gc::LEVEL_CHANGE_CYCLES.1
+        });
+        seek + end_read + self.battle.clip_issue_cycles + level
     }
 
     /// The score calc of each vertical blank the pass being priced can
@@ -1223,14 +1248,23 @@ impl World {
     /// handed a count over and with `WorldToggles::battle_score_blank_cost`
     /// lowered. A console's clock prices the same calcs at its own rate
     /// (`console_cost::SCORE_CALC_MILLI`).
-    fn pass_blank_score(&self) -> [Option<u32>; 4] {
-        let mut out = [None; 4];
+    fn pass_blank_score(&self) -> legaia_engine_battle_loop::grounded_cost::BlankScore {
+        use legaia_engine_battle_loop::{frame_clock::CdTiming, grounded_cost as gc};
+        let mut out = [None; gc::SCORED_BLANKS];
         if !self.toggles.battle_score_blank_cost {
             return out;
         }
         if let Some(open) = self.battle.pass_open_score_tick {
             for (n, slot) in out.iter_mut().enumerate() {
                 *slot = self.score_blank_cycles_at(open + 1 + n as u64);
+            }
+            // The blank behind a level change writes the voices it marked.
+            if let (Some(first), Some(n), CdTiming::PcsxRedux) = (
+                out[0].as_mut(),
+                self.battle.level_change_voices,
+                self.toggles.battle_cd_timing,
+            ) {
+                *first += u32::from(n) * gc::LEVEL_CHANGE_BLANK_CYCLES;
             }
         }
         out
@@ -1255,6 +1289,31 @@ impl World {
         self.battle.pass_open_score_tick = Some(self.score_tick);
         self.battle.pass_open_score_cycles =
             self.score_blank_cycles_at(self.score_tick).unwrap_or(0);
+        self.note_level_change();
+    }
+
+    /// The frame-begin pass's compare of the live audio level with the one it
+    /// last applied. The setter compares the halved level again, so a level
+    /// that moves by one marks the voices every second time.
+    ///
+    /// REF: FUN_8001698C (`0x80016A1C..0x80016A38`), FUN_8002614C
+    fn note_level_change(&mut self) {
+        let rest = self.audio.levels.configured_level;
+        let level = self.battle.audio_level_live.unwrap_or(rest) >> 1;
+        let applied = self.battle.audio_level_applied.replace(level);
+        // The voices a one-vsync pass marked are written by the blank this
+        // pass opens on, ahead of its start.
+        let [now, before, _] = self.battle.frame_start_ticks;
+        let one_vsync = matches!((now, before), (Some(a), Some(b)) if a == b + 1);
+        self.battle.pass_open_level_cycles = match self.battle.level_change_voices {
+            Some(n) if one_vsync => {
+                u32::from(n) * legaia_engine_battle_loop::grounded_cost::LEVEL_CHANGE_BLANK_CYCLES
+            }
+            _ => 0,
+        };
+        self.battle.level_change_voices = (applied.is_some_and(|a| a != level)
+            && self.toggles.battle_level_change_cost)
+            .then_some(self.score_voices);
     }
 
     /// Where the side-band slot the stage walk is timing stands against the
@@ -1588,6 +1647,16 @@ impl World {
             })
     }
 
+    /// The share of the time a clip's polls take on the PCSX-Redux core the
+    /// recording under replay was made on ([`CastFxState::recompiler_seat`]).
+    ///
+    /// [`CastFxState::recompiler_seat`]: legaia_engine_battle_loop::cast_fx_state::CastFxState::recompiler_seat
+    fn clip_poll_share(&self) -> u64 {
+        legaia_engine_battle_loop::grounded_cost::clip_poll_share_milli(
+            self.casting.recompiler_seat,
+        )
+    }
+
     /// Whether a cast module's band costs what its frames draw, times the
     /// share the stop watch's polls leave while the module's line plays, and
     /// no recorded step: an enemy cast's
@@ -1609,6 +1678,14 @@ impl World {
                 self.toggles.battle_summon_band_cost
                     && (self.toggles.battle_cd_timing != CdTiming::Console
                         || self.toggles.battle_summon_band_console)
+            }
+            // The close-up ahead of the arms and the two states behind them,
+            // where the measured rows are one fight's: PCSX-Redux's timing
+            // alone, the consoles' opening having its own rule
+            // (`WorldToggles::battle_summon_opening_census`).
+            Some(S::SummonFadeIn | S::SummonActorFreeze | S::SummonVerifyAlive | S::SummonDone) => {
+                self.toggles.battle_summon_band_cost
+                    && self.toggles.battle_cd_timing == CdTiming::PcsxRedux
             }
             _ => false,
         };
@@ -1794,11 +1871,37 @@ impl World {
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
     }
 
+    /// Whether the frames a clip's polls load run on the grounded table's own
+    /// cycles, whatever prices the fight's other frames
+    /// ([`crate::world::WorldToggles::battle_clip_frame_cost`]). The stop
+    /// watch `FUN_8003D764` takes its share of the time whichever player
+    /// started the clip, so a heal's line, an item's voice and a shout stretch
+    /// the frame's work as a cast module's line does. PCSX-Redux's timing
+    /// alone.
+    pub(in crate::world) fn clip_frames_on_grounded_table(&self) -> bool {
+        self.toggles.battle_clip_frame_cost
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.toggles.battle_poly_frame_cost
+            && self.toggles.battle_census_retail_culls
+            && self.toggles.battle_frame_span_law
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some()
+    }
+
+    /// Whether the pass being priced runs under a clip's polls on
+    /// [`Self::clip_frames_on_grounded_table`].
+    fn clip_loads_grounded_frame(&self) -> bool {
+        self.battle_xa_passes_since_cue().is_some() && self.clip_frames_on_grounded_table()
+    }
+
     /// Whether a pass's price is the grounded table's whole, each part and
-    /// walker branch by the path it took: the table in force, or a cast
-    /// module's band on its own frames.
+    /// walker branch by the path it took: the table in force, a cast
+    /// module's band on its own frames, or a clip's polls on the frame.
     fn grounded_paths_in_force(&self) -> bool {
-        self.battle_grounded_in_force() || self.band_on_own_frames()
+        self.battle_grounded_in_force()
+            || self.band_on_own_frames()
+            || self.clip_loads_grounded_frame()
     }
 
     /// The walk of the frame the census counted, while the price reads it
@@ -2968,6 +3071,11 @@ impl World {
     /// capture child (`CastFxState::capture_seek_recorded`) it is
     /// PCSX-Redux's measured hold instead, which answers a seek of any length
     /// in a few vsyncs and which the children's seeds stand on.
+    ///
+    /// The `0x6E` hold is that drive's too: the head stands on the acting
+    /// monster's voice file, where the selector's seek left it, and the module's
+    /// read pays the way in ([`Self::capture_module_read_vsyncs`]). Under
+    /// PCSX-Redux's timing it is that emulator's measured hold.
     // REF: FUN_8003EAE4, FUN_8003F2B8, FUN_8003DE7C
     pub(in crate::world) fn arm_capture_read_wait(&mut self, to: u8) {
         use legaia_engine_battle_vm::battle_action::ActionState as S;
@@ -2989,7 +3097,8 @@ impl World {
                 self.battle.capture_read_until = 0;
                 return;
             }
-            BRANCH_READ_VSYNCS
+            self.capture_module_read_vsyncs()
+                .unwrap_or(BRANCH_READ_VSYNCS)
         } else if to == S::MagicCaptureFade.as_byte() {
             if self.casting.drive_seek_seat.is_some() || self.casting.capture_seek_recorded {
                 FADE_READ_VSYNCS
@@ -3002,6 +3111,33 @@ impl World {
             return;
         };
         self.battle.capture_read_until = self.clock.display_frames + vsyncs;
+    }
+
+    /// Vsyncs `0x6E` waits for the module's read on a drive that takes time to
+    /// seek: from the voice file the selector parked the head on to the module,
+    /// its sectors and the pause. `None` on a recording drive, with the load
+    /// pauses skipped, or without a resident module.
+    ///
+    /// Three monster specials recorded on Mednafen (Earthquake, Big Wave,
+    /// Scythe Wind) all read from `XA9` (`69273`) to `47713..=47769` and leave
+    /// `0x6E` `28` vsyncs after they entered it.
+    fn capture_module_read_vsyncs(&self) -> Option<u64> {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if self.toggles.battle_cd_timing == CdTiming::PcsxRedux
+            || self.toggles.skip_load_holds
+            || self.casting.drive_seek_seat.is_some()
+            || self.casting.capture_seek_recorded
+        {
+            return None;
+        }
+        let head = cd::clip_lba(self.capture_voice_clip()?)?;
+        let caster = self.actors.get(usize::from(self.battle_ctx.active_actor))?;
+        let entry = self.cast_module_for(caster.battle.params[0])?;
+        let bytes = &self.casting.effect_pool.as_ref()?.module(entry)?.bytes;
+        let sectors = bytes.len().div_ceil(2048) as u32;
+        let milli = cd::seeking_read_vsyncs_milli(head, cd::CAPTURE_MODULE_LBA, sectors);
+        Some(u64::from(milli.div_ceil(1000)))
     }
 
     /// Cycles the CD commands of the pass that enters `to` hold it for. A cast
@@ -3026,13 +3162,16 @@ impl World {
     }
 
     /// The clip file the capture band's `0x6E` seeks for the acting seat's
-    /// cast: retail reads it off the per-monster table `0x800787AF`
-    /// (`0x801E4F18..0x801E4F3C`), the file the module's own head cue then
-    /// plays from, so the port takes it off that cue
+    /// cast: the per-monster table `0x800787AF`
+    /// (`0x801E4F18..0x801E4F3C`). Without the disc's executable it is the file
+    /// the module's own head cue plays from
     /// ([`legaia_engine_battle_vm::battle_cd_drive::voice_cue_clip`]).
-    /// `None` without a resident module or a head cue.
+    /// `None` without either.
     fn capture_voice_clip(&self) -> Option<u32> {
         use legaia_engine_battle_vm::battle_cast_cue as cue;
+        if let Some(clip) = self.monster_voice_clip(self.battle_ctx.active_actor) {
+            return Some(u32::from(clip));
+        }
         let spell = self
             .actors
             .get(usize::from(self.battle_ctx.active_actor))?
@@ -3472,6 +3611,7 @@ impl World {
         self.battle.record_status = (0..self.actors.len())
             .map(|i| self.raw_status_word(i as u8))
             .collect();
+        self.battle.record_alive = self.actors.iter().map(|a| a.battle.liveness != 0).collect();
         // What the previous pass's draw stored, for this frame's readout
         // (`BattleState::readout_trios`).
         self.battle.readout_trios = (0..self.actors.len())
@@ -3671,8 +3811,10 @@ impl World {
         }
         self.effect_pool.close_walk();
         let slots = std::mem::take(&mut self.effect_pool.mirror_deals);
+        // A walk that drew nothing is kept too: the parts that spawn behind it
+        // draw all their legs ahead of the first child's mirror word.
         self.battle.walker_mirror_deal =
-            (!slots.is_empty()).then_some((ahead, self.rng_state, slots));
+            (walker_sweeps > 0).then_some((ahead, self.rng_state, slots));
         // The fitted leaves were measured with a burst's master caught up by
         // a walk of its own (`Pool::catch_up_master`), whose sweeps they
         // count beside the frame's where that one found a slot live. The grounded walk counts the one retail
@@ -3855,6 +3997,7 @@ impl World {
             let phase = self.casting.module_phase;
             self.casting.module_pass_repeat = i != 0;
             self.casting.module_tick_drift = None;
+            self.casting.module_tick_cut_drift = None;
             self.casting.module_tick_nudge = None;
             self.casting.module_tick_creature_pitch = 0;
             self.casting.module_tick_after_drift = None;
@@ -3863,10 +4006,8 @@ impl World {
             // retail's clock (the whole pass's product in one `subu`), and
             // its re-arm adds to that residue.
             self.casting.module_cam.countdown.1 = delta - 1 - i;
-            let opened_on = self
-                .casting
-                .module_mule_backdrop_follow
-                .then(|| self.battle_cam_pose());
+            let opened_on = self.battle_cam_pose();
+            let mule = self.casting.module_mule_backdrop_follow;
             live = tick(self);
             if !live || self.casting.module_phase != phase {
                 if !cadence && live && self.casting.module_phase != phase {
@@ -3882,9 +4023,7 @@ impl World {
                     let owed = u16::from(delta - 1 - i);
                     self.tip_summon_creature(self.casting.module_tick_creature_pitch * owed);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
-                    if let Some(pose) = opened_on {
-                        self.store_mule_handover_origin(&pose, i32::from(delta - i));
-                    }
+                    self.store_handover_origin(phase, mule, &opened_on, i32::from(delta - i));
                 } else if !live
                     && matches!(
                         self.battle_ctx.action_state,
@@ -3928,33 +4067,48 @@ impl World {
         live
     }
 
-    /// Mule's backdrop origin on a pass that hands over. The tail stores it
-    /// off the globals the arm's whole drift left
-    /// (`0x801F8B08..0x801F8BF8`, behind the arm), and the shot the arm armed
-    /// lands in the walker behind that. The handing-over tick stored it ahead
-    /// of its own drift: `pose` is the camera that tick opened on, `ticks`
-    /// the pass's ticks from it on, so the origin is `pose` walked by the
-    /// tick's drift and nudge that many times. Arm 15 turns `2` yaw units a
-    /// vsync into arm 16, and its last pass stood a texel short.
-    fn store_mule_handover_origin(
+    /// Mule's or Palma's backdrop origin on a pass that hands over. The tail
+    /// stores it off the globals the arm's whole drift left
+    /// (`0x801F8B08..0x801F8BF8` in PROT 0915, `0x801F8C78..0x801F8D98` in
+    /// PROT 0928, both behind the arm), and the shot the arm armed lands in
+    /// the walker behind that. The handing-over tick stored it ahead of its
+    /// own drift: `pose` is the camera that tick opened on, `ticks` the
+    /// pass's ticks from it on, so the origin is `pose` walked by the tick's
+    /// drift and nudge that many times. Mule's arm 15 turns `2` yaw units a
+    /// vsync into arm 16, and its last pass stood a texel short. Palma's arm 8
+    /// lowers TR y by `p / 2` (`0x801F79B8..0x801F79C4`): the recording's RAM
+    /// reads `48` with the row `162` on the pass that cuts, where the opening
+    /// `64` gave `161`. Palma's arms 3 and 4 store the camera globals
+    /// themselves, which [`Self::module_pass`] reads back.
+    fn store_handover_origin(
         &mut self,
+        phase: u8,
+        mule: bool,
         pose: &legaia_engine_camera::projection::BattleCamPose,
         ticks: i32,
     ) {
-        let d = self.casting.module_tick_drift;
+        let palma = self.casting.module_palma_pass && !matches!(phase, 3 | 4);
+        let d = self
+            .casting
+            .module_tick_drift
+            .or(self.casting.module_tick_cut_drift);
         let n = self.casting.module_tick_nudge;
-        if d.is_none() && n.is_none() {
+        if !(mule || palma) || (d.is_none() && n.is_none()) {
             return;
         }
         let sum = |a: Option<i16>, b: Option<i16>| {
             (i32::from(a.unwrap_or(0)) + i32::from(b.unwrap_or(0))) * ticks
         };
-        let (u, v) = legaia_engine_cast::cast_module_camera::mule_backdrop_origin(
-            pose.pitch as i32 + sum(d.map(|d| d.pitch), n.map(|n| n.pitch)),
-            pose.yaw as i32 + sum(d.map(|d| d.yaw), None),
-            pose.tr[0] as i32 + sum(d.map(|d| d.tr_x), n.map(|n| n.tr_x)),
-            pose.tr[1] as i32 + sum(d.map(|d| d.tr_y), n.map(|n| n.tr_y)),
-        );
+        let pitch = pose.pitch as i32 + sum(d.map(|d| d.pitch), n.map(|n| n.pitch));
+        let yaw = pose.yaw as i32 + sum(d.map(|d| d.yaw), None);
+        let tr_y = pose.tr[1] as i32 + sum(d.map(|d| d.tr_y), n.map(|n| n.tr_y));
+        if palma {
+            self.store_palma_sky_origin_at(pitch, yaw, tr_y);
+            return;
+        }
+        let tr_x = pose.tr[0] as i32 + sum(d.map(|d| d.tr_x), n.map(|n| n.tr_x));
+        let (u, v) =
+            legaia_engine_cast::cast_module_camera::mule_backdrop_origin(pitch, yaw, tr_x, tr_y);
         let wash = &mut self.casting.module_pres.wash;
         wash.u_base = u;
         wash.v_base = v;
@@ -4362,6 +4516,62 @@ mod tests {
         let got = w.battle.camera.as_ref().unwrap().pose();
         assert_eq!(got.yaw, want.yaw);
         assert_eq!(got.tr[2], want.tr[2]);
+    }
+
+    /// Palma's arm 8 lowers TR y and cuts on one pass. The epilogue stores the
+    /// starfield's row ahead of the cut, off the camera the arm's whole drift
+    /// left: neither the opening TR y nor the shot's.
+    #[test]
+    fn palmas_starfield_reads_the_camera_ahead_of_the_cut() {
+        use legaia_engine_battle_vm::battle_cam_script::{
+            BattleCamPhase, BattleCamera, ModuleShot,
+        };
+        const CUT: ModuleShot = ModuleShot {
+            angles: [0, 2048, 0],
+            tr: [0, 1152, 819],
+            focus: [0, 0, 0],
+            frames: 1,
+        };
+        fn drift_then_cut(w: &mut World) -> bool {
+            w.casting.module_palma_pass = true;
+            w.store_palma_sky_origin();
+            let d = legaia_engine_cast::cast_module_camera::CaptureDrift {
+                tr_y: -4,
+                ..Default::default()
+            };
+            w.casting.module_tick_drift = Some(d);
+            let cam = w.battle.camera.as_mut().unwrap();
+            cam.drift_module(d.pitch, d.yaw, d.tr_y, d.tr_z);
+            let (pose, raw_z) = CUT.pose();
+            cam.arm_module_shot(pose, raw_z, u32::from(CUT.frames));
+            w.casting.module_tick_after_drift = Some((None, Some(CUT)));
+            w.casting.module_phase = 9;
+            true
+        }
+        let mut w = World::new();
+        w.toggles.battle_sm_frame_cadence = true;
+        w.set_battle_frame_step(4);
+        w.casting.module_phase = 8;
+        w.battle.camera = Some(BattleCamera::new(BattleCamPhase::Menu, 0));
+        let open = w.battle_cam_pose();
+        // Stand the camera on a row edge, `16` above it.
+        let to_edge = 64 - (open.tr[1] as i32).rem_euclid(64);
+        w.battle
+            .camera
+            .as_mut()
+            .unwrap()
+            .drift_module(0, 0, to_edge as i16, 0);
+        let open = w.battle_cam_pose();
+        let row = |tr_y: i32| {
+            w.casting
+                .module_palma_sky
+                .origin(open.pitch as i32, open.yaw as i32, tr_y)
+                .v
+        };
+        let want = row(open.tr[1] as i32 - 16);
+        assert_ne!(want, row(open.tr[1] as i32));
+        w.module_pass(drift_then_cut);
+        assert_eq!(w.casting.module_pres.wash.v_base, want);
     }
 
     /// A summon arm that drifts and then builds a long shot from the drifted
@@ -5552,6 +5762,13 @@ mod tests {
         assert!(after.abs_diff(own) <= 2, "{after} against {own}");
     }
 
+    /// A host's hand-over of four counted blanks and quiet ones behind them.
+    fn four_blanks(first: [u32; 4]) -> crate::world::ScoreBlanks {
+        let mut out = [0; crate::world::SCORED_BLANKS];
+        out[..4].copy_from_slice(&first);
+        out
+    }
+
     /// A pass reads the score calcs of the blanks its time will span off
     /// what the host handed over, whether its push comes before the next
     /// tick takes the hand-over or after, on every timing, and reads none
@@ -5564,27 +5781,94 @@ mod tests {
         w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
         w.score_tick = 40;
         w.battle.pass_open_score_tick = Some(40);
-        assert_eq!(w.pass_blank_score(), [None; 4], "no host count");
+        assert_eq!(w.pass_blank_score()[..4], [None; 4], "no host count");
         // Handed over behind tick 40: the vblanks that open ticks 41..=44.
-        w.note_score_blank_cycles([11, 22, 33, 44]);
+        w.note_score_blank_cycles(four_blanks([11, 22, 33, 44]));
         assert_eq!(
-            w.pass_blank_score(),
+            w.pass_blank_score()[..4],
             [Some(11), Some(22), Some(33), Some(44)]
         );
         // The next tick takes it; the pass still reads the same blanks.
         w.score_tick = 41;
         w.score_blanks = w.score_blanks_pending.take().map(|c| (41, c));
         assert_eq!(
-            w.pass_blank_score(),
+            w.pass_blank_score()[..4],
             [Some(11), Some(22), Some(33), Some(44)]
         );
         // A pass that opened a tick later reads from its own first blank.
         w.battle.pass_open_score_tick = Some(41);
-        assert_eq!(w.pass_blank_score(), [Some(22), Some(33), Some(44), None]);
+        assert_eq!(
+            w.pass_blank_score()[..4],
+            [Some(22), Some(33), Some(44), Some(0)]
+        );
+        assert_eq!(
+            w.pass_blank_score().last(),
+            Some(&None),
+            "past the hand-over"
+        );
         w.toggles.battle_cd_timing = CdTiming::Console;
-        assert_eq!(w.pass_blank_score(), [Some(22), Some(33), Some(44), None]);
+        assert_eq!(
+            w.pass_blank_score()[..4],
+            [Some(22), Some(33), Some(44), Some(0)]
+        );
         w.toggles.battle_score_blank_cost = false;
-        assert_eq!(w.pass_blank_score(), [None; 4]);
+        assert_eq!(w.pass_blank_score()[..4], [None; 4]);
+    }
+
+    /// The setter compares the halved level, so a duck of one a pass is
+    /// applied on every second one, and only that pass and its first blank
+    /// pay for it.
+    #[test]
+    fn a_duck_of_one_is_applied_every_second_pass() {
+        use legaia_engine_battle_loop::{frame_clock::CdTiming, grounded_cost as gc};
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+        w.audio.levels.configured_level = 215;
+        w.score_voices = 20;
+        w.note_level_change();
+        let mut applied = Vec::new();
+        for _ in 0..6 {
+            w.ramp_audio_level(75, 1, false);
+            w.note_level_change();
+            applied.push(w.pass_cd_command_cycles());
+        }
+        let one = gc::LEVEL_CHANGE_CYCLES.0 + 20 * gc::LEVEL_CHANGE_CYCLES.1;
+        assert_eq!(applied, [0, one, 0, one, 0, one]);
+        w.score_tick = 40;
+        w.battle.pass_open_score_tick = Some(40);
+        w.note_score_blank_cycles(four_blanks([11, 22, 33, 44]));
+        assert_eq!(
+            w.pass_blank_score()[0],
+            Some(11 + 20 * gc::LEVEL_CHANGE_BLANK_CYCLES)
+        );
+        w.toggles.battle_cd_timing = CdTiming::Mednafen;
+        assert_eq!(w.pass_cd_command_cycles(), 0);
+        assert_eq!(w.pass_blank_score()[0], Some(11));
+    }
+
+    /// The voices a level change marked are written by the next blank. Behind a
+    /// pass of one vsync that is the blank the next pass opens on; a longer
+    /// pass has taken it already.
+    #[test]
+    fn a_level_change_is_written_in_the_opening_blank_behind_a_short_pass() {
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        let opening = |vsyncs: u64, change: bool| {
+            let mut w = World::new();
+            w.audio.levels.configured_level = 215;
+            w.score_voices = 20;
+            w.note_level_change();
+            if change {
+                w.battle.audio_level_live = Some(150);
+            }
+            w.note_level_change();
+            w.battle.frame_start_ticks = [Some(100 + vsyncs), Some(100), None];
+            w.note_level_change();
+            w.battle.pass_open_level_cycles
+        };
+        assert_eq!(opening(1, true), 20 * gc::LEVEL_CHANGE_BLANK_CYCLES);
+        assert_eq!(opening(2, true), 0);
+        assert_eq!(opening(1, false), 0);
     }
 
     /// A turn pick's slot read stands against the pass being priced by the
@@ -5965,16 +6249,18 @@ mod tests {
     }
 
     /// The grounded table prices a summon's opening and tail states off their
-    /// own census, where the default keeps the states' measured rows.
+    /// own census, whatever prices the fight; with the band's own cost down
+    /// the default keeps the states' measured rows.
     #[test]
     fn the_grounded_table_prices_a_summons_opening_and_tail() {
         use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
         use legaia_engine_cast::cast_module_frame_step::CdTiming;
-        let price = |state: u8, grounded: bool, path_cycles: u32| {
+        let price = |state: u8, grounded: bool, band: bool, path_cycles: u32| {
             let mut w = World::new();
             w.mode = legaia_engine_mode::mode::SceneMode::Battle;
             w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
             w.toggles.battle_grounded_frame_cost = grounded;
+            w.toggles.battle_summon_band_cost = band;
             w.party.party_count = 3;
             w.battle_ctx.action_state = state;
             w.note_linked_polys(900);
@@ -5990,12 +6276,37 @@ mod tests {
             w.battle.push_diag.0
         };
         for state in [0x33, 0x34, 0x37, 0x38] {
-            assert_eq!(price(state, false, 100_000), price(state, false, 400_000));
-            assert!(
-                price(state, true, 100_000) + 100 < price(state, true, 400_000),
-                "{state:#x}"
-            );
+            let steady = price(state, false, false, 100_000);
+            assert_eq!(steady, price(state, false, false, 400_000));
+            for (grounded, band) in [(true, false), (false, true)] {
+                assert!(
+                    price(state, grounded, band, 100_000) + 100
+                        < price(state, grounded, band, 400_000),
+                    "{state:#x}"
+                );
+            }
         }
+    }
+
+    /// The cycles a module's `CdlSetloc` waited behind the selector's seek are
+    /// part of the pass that sent it, once.
+    #[test]
+    fn a_held_seek_command_is_paid_by_its_own_pass() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_cd_timing =
+            legaia_engine_cast::cast_module_frame_step::CdTiming::PcsxRedux;
+        w.battle_ctx.action_state = 0x33;
+        w.note_linked_polys(900);
+        let mut push = |held: u64| {
+            w.casting.drive_hold_cycles = held;
+            w.push_frame_cost(None);
+            assert_eq!(w.casting.drive_hold_cycles, 0);
+            w.battle.push_diag.0
+        };
+        let quiet = push(0);
+        assert_eq!(push(2146 * 40 + 1), quiet + 41);
+        assert_eq!(push(0), quiet);
     }
 
     /// The console twin prices a census frame on the grounded table's console

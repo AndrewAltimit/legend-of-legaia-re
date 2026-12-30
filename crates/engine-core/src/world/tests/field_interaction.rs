@@ -1389,6 +1389,21 @@ fn a_latch_across_a_scene_load_fires_on_the_first_unlocked_tick() {
     assert!(!world.dialog.script_yield_latch, "the latch is spent");
 }
 
+/// A record its own scene change tears down does not pass the release arm,
+/// so its latch is still up when the next scene's first pass runs.
+#[test]
+fn a_record_that_leaves_the_scene_keeps_its_latch() {
+    let mut world = talk_world_with_participants();
+    world.dialog.script_yield_latch = true;
+    world.dialog.script_engaged_prev = true;
+    world.actors[0].move_state.flags |= 0x0008_0000;
+    world.pending_scene_transition = Some(3);
+    assert!(world.scene_change_in_flight());
+    world.tick_script_release_hold();
+    assert_eq!(world.field_warp_words().1, 0);
+    assert!(world.dialog.script_yield_latch);
+}
+
 /// The **player's** request route: a Square press, through `World::set_pad`.
 ///
 /// Retail reads the newly-pressed word `_DAT_8007B874` AND packed bit `0x80`

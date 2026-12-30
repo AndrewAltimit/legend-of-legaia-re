@@ -20,11 +20,18 @@
 //! Addresses only; the strings are read from the user's disc.
 
 use crate::fishing_species::FISHING_OVERLAY_BASE_VA;
+use legaia_overlay_images::string_refs::{self, StrRef};
 
 /// VA of the first lure-label token; label `i` is at `+ 4 * i`.
 pub const LURE_LABEL_VA: u32 = 0x801C_EFA4;
 /// VA of the caption drawn before the count.
 pub const LURES_LEFT_VA: u32 = 0x801C_EFBC;
+/// The `lui` / `addiu` pair that loads the caption: a PAL disc keeps a
+/// longer word elsewhere.
+pub const LURES_LEFT_REF: StrRef = StrRef::Pair {
+    lui: 0x801D_150C,
+    lo: 0x801D_1510,
+};
 /// VA of the caption drawn after the count.
 pub const LURE_SUFFIX_VA: u32 = 0x801C_EFC4;
 /// The MES token byte that prints an item name (`0xC2, id`).
@@ -39,6 +46,54 @@ pub struct FishingCaptionsRaw {
     pub lures_left: Vec<u8>,
     /// The caption after the count.
     pub suffix: Vec<u8>,
+    /// The catch HUD's columns on this disc.
+    pub pens: CatchHudPens,
+}
+
+/// The x of the catch HUD's columns (`FUN_801D1580`), which a PAL build
+/// moves for its wider captions. [`Default`] is the NTSC-U disc's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CatchHudPens {
+    /// A length's whole number.
+    pub whole: i16,
+    /// Its tenths.
+    pub tenths: i16,
+    /// The captions of the three rows.
+    pub caption: i16,
+    /// The unit after the upper length.
+    pub unit: i16,
+    /// The cast power's number.
+    pub percent: i16,
+}
+
+impl Default for CatchHudPens {
+    fn default() -> Self {
+        Self {
+            whole: 0xDA,
+            tenths: 0xE8,
+            caption: 0xD4,
+            unit: 0x114,
+            percent: 0xE4,
+        }
+    }
+}
+
+impl CatchHudPens {
+    /// Read the columns off the `li a1` instructions of the draws.
+    pub fn from_overlay(overlay: &[u8]) -> Self {
+        let d = Self::default();
+        let at = |va, usa| {
+            string_refs::addiu_constant(overlay, FISHING_OVERLAY_BASE_VA, va)
+                .map_or(usa, |v| v as i16)
+        };
+        Self {
+            whole: at(0x801D_1638, d.whole),
+            tenths: at(0x801D_1668, d.tenths),
+            caption: at(0x801D_1690, d.caption),
+            unit: at(0x801D_16B4, d.unit),
+            percent: at(0x801D_1774, d.percent),
+        }
+    }
 }
 
 fn c_string(overlay: &[u8], va: u32, max: usize) -> Option<Vec<u8>> {
@@ -61,8 +116,18 @@ pub fn parse(overlay: &[u8]) -> Option<FishingCaptionsRaw> {
     }
     Some(FishingCaptionsRaw {
         lure_items,
-        lures_left: c_string(overlay, LURES_LEFT_VA, 8)?,
+        lures_left: c_string(
+            overlay,
+            string_refs::resolve(
+                &[(LURES_LEFT_VA, LURES_LEFT_REF)],
+                overlay,
+                FISHING_OVERLAY_BASE_VA,
+                LURES_LEFT_VA,
+            ),
+            16,
+        )?,
         suffix: c_string(overlay, LURE_SUFFIX_VA, 8)?,
+        pens: CatchHudPens::from_overlay(overlay),
     })
 }
 

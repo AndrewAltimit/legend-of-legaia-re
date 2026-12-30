@@ -127,9 +127,53 @@ pub fn is_valid_path(path: &str) -> bool {
             .all(|c| !c.is_empty() && c != "." && c != "..")
 }
 
+/// Each file of the last bundle written through it, as the bundle stores it:
+/// an editor writes its pack again after every edit, most of it unchanged.
+#[derive(Default)]
+pub struct WrittenFiles(std::collections::BTreeMap<String, WrittenFile>);
+
+struct WrittenFile {
+    raw: Vec<u8>,
+    method: u8,
+    /// The deflated bytes, or none for a file stored as it is.
+    deflated: Vec<u8>,
+    digest: [u8; DIGEST_LEN],
+}
+
+impl WrittenFile {
+    fn new(raw: &[u8]) -> Result<Self> {
+        let deflated = deflate(raw)?;
+        let (method, deflated) = if deflated.len() < raw.len() {
+            (METHOD_DEFLATE, deflated)
+        } else {
+            (METHOD_STORED, Vec::new())
+        };
+        Ok(Self {
+            raw: raw.to_vec(),
+            method,
+            deflated,
+            digest: Sha256::digest(raw).into(),
+        })
+    }
+
+    fn stored(&self) -> &[u8] {
+        match self.method {
+            METHOD_STORED => &self.raw,
+            _ => &self.deflated,
+        }
+    }
+}
+
 /// Serialise a pack tree into `.lxpack` bytes. Deterministic: the same tree
 /// gives the same bytes.
 pub fn write_bundle(files: &PackFiles) -> Result<Vec<u8>> {
+    write_bundle_again(files, &mut WrittenFiles::default())
+}
+
+/// [`write_bundle`], a file `last` holds with the same bytes not compressed
+/// again. The bundle is the one [`write_bundle`] makes.
+pub fn write_bundle_again(files: &PackFiles, last: &mut WrittenFiles) -> Result<Vec<u8>> {
+    last.0.retain(|path, _| files.contains_key(path));
     ensure!(
         files.len() <= MAX_ENTRIES,
         "{} files exceed the bundle limit of {MAX_ENTRIES}",
@@ -152,20 +196,19 @@ pub fn write_bundle(files: &PackFiles) -> Result<Vec<u8>> {
             total <= MAX_TOTAL_LEN,
             "the pack exceeds the {MAX_TOTAL_LEN}-byte bundle limit"
         );
-        let deflated = deflate(raw)?;
-        let (method, stored) = if deflated.len() < raw.len() {
-            (METHOD_DEFLATE, deflated)
-        } else {
-            (METHOD_STORED, raw.clone())
-        };
+        if last.0.get(path).is_none_or(|f| f.raw != *raw) {
+            last.0.insert(path.clone(), WrittenFile::new(raw)?);
+        }
+        let file = &last.0[path];
+        let stored = file.stored();
         table.extend_from_slice(&(path.len() as u16).to_le_bytes());
-        table.push(method);
+        table.push(file.method);
         table.push(0);
         table.extend_from_slice(&(raw.len() as u32).to_le_bytes());
         table.extend_from_slice(&(stored.len() as u32).to_le_bytes());
-        table.extend_from_slice(&Sha256::digest(raw));
+        table.extend_from_slice(&file.digest);
         table.extend_from_slice(path.as_bytes());
-        data.extend_from_slice(&stored);
+        data.extend_from_slice(stored);
     }
     let mut out = Vec::with_capacity(HEADER_LEN + table.len() + data.len() + DIGEST_LEN);
     out.extend_from_slice(&MAGIC);
@@ -396,6 +439,33 @@ mod tests {
         assert_eq!(read_bundle(&a).unwrap(), files);
         // The repetitive map compressed; the 2-byte note was stored.
         assert!(a.len() < files.values().map(Vec::len).sum::<usize>() + 400);
+    }
+
+    /// A bundle written over the files kept from the one before is the bundle
+    /// written afresh: files changed, added, dropped and put back.
+    #[test]
+    fn a_bundle_written_again_is_the_bundle() {
+        let mut last = WrittenFiles::default();
+        let mut files = sample();
+        let names: Vec<String> = files.keys().cloned().collect();
+        for round in 0..12usize {
+            let name = &names[round % names.len()];
+            match round % 4 {
+                0 => files.get_mut(name).unwrap().extend_from_slice(b"\n# more"),
+                1 => {
+                    files.insert(format!("assets/{round}.bin"), vec![round as u8; 300]);
+                }
+                2 => {
+                    files.remove(&format!("assets/{}.bin", round - 1));
+                }
+                _ => {}
+            }
+            assert_eq!(
+                write_bundle_again(&files, &mut last).unwrap(),
+                write_bundle(&files).unwrap(),
+                "round {round}"
+            );
+        }
     }
 
     #[test]

@@ -104,22 +104,20 @@ fn play_intro_movie(
     scene: &str,
     disc: Option<&Path>,
     str_file: Option<&Path>,
-    auto_str: Option<&Path>,
     cutscene_map: &legaia_engine_scene::scene::CutsceneMap,
     screenshot: bool,
+    sound: bool,
 ) -> Result<()> {
-    let resolved_str: Option<&Path> = str_file.or(auto_str);
-    let skip_auto_str = screenshot && str_file.is_none();
-    if skip_auto_str {
+    if screenshot && str_file.is_none() {
         // No phase-1 window; fall through to the scene window.
-    } else if let Some(str_path) = resolved_str {
-        play_str_in(event_loop, str_path, None, 640, 480, !screenshot)?;
+    } else if let Some(str_path) = str_file {
+        play_str_in(event_loop, str_path, None, !screenshot, sound)?;
     } else if let (Some(disc_path), None) = (disc, str_file) {
         // Disc mode, no explicit file: resolve the scene's MV*.STR via the
         // cutscene map / heuristic and play it from the disc with audio.
         if let Some(rel) = cutscene_map.resolve(scene) {
             let iso_path = Path::new(&rel);
-            match play_str_in(event_loop, iso_path, Some(disc_path), 640, 480, !screenshot) {
+            match play_str_in(event_loop, iso_path, Some(disc_path), !screenshot, sound) {
                 Ok(()) => {}
                 Err(e) => {
                     eprintln!("info: scene '{scene}' STR '{rel}' not played from disc ({e:#})")
@@ -444,14 +442,19 @@ pub(super) fn cmd_play_window_with_record(
     // `RUST_LOG=error`, where a logged marker never reached it and every
     // later crash read as this one.
     eprintln!("{}", legaia_engine_capture::EVENT_LOOP_OPEN_MARKER);
+    let audio_detached = std::env::var_os("LEGAIA_AUDIO_DETACHED").is_some_and(|v| v != "0");
     play_intro_movie(
         &mut event_loop,
         scene,
         disc,
-        str_file,
-        auto_str.as_deref(),
+        if screenshot.is_some() {
+            str_file
+        } else {
+            str_file.or(auto_str.as_deref())
+        },
         &cutscene_map,
         screenshot.is_some(),
+        enable_audio && !audio_detached,
     )?;
 
     let resumed_file = debug_seeds.resume_save.clone();
@@ -465,7 +468,7 @@ pub(super) fn cmd_play_window_with_record(
         // every cue on a machine whose sound device it must not hold.
         // `LEGAIA_CAPTURE_AUDIO_WAV` records the mix the same way, pulled a
         // tick at a time instead of by a device.
-        audio_detached: std::env::var_os("LEGAIA_AUDIO_DETACHED").is_some_and(|v| v != "0")
+        audio_detached: audio_detached
             || std::env::var_os("LEGAIA_CAPTURE_AUDIO_WAV").is_some_and(|v| !v.is_empty()),
         world_map,
         boot_ui,
@@ -751,6 +754,8 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     apply_debug_cheats(&mut session, &debug_seeds);
     if let Some(spec) = battle {
         arm_launch_battle(&mut session, spec, boot_ui, party);
+    } else {
+        apply_retail_track_env(&mut session.host.world);
     }
 
     // The scene's render resources and the UI assets, decoded before the
@@ -764,8 +769,15 @@ pub(super) fn assemble_play_window(launch: PlayWindowLaunch<'_>) -> Result<PlayW
     } else {
         None
     };
-    #[cfg_attr(not(feature = "oracles"), allow(unused_mut))]
     let mut scene_res = build_window_scene_resources(&session)?;
+    // The first scene since power-on loads over the title's VRAM, as the
+    // scene host's own build of it did.
+    if session.host.world.toggles.field_vram_carry
+        && let Some(title) = legaia_engine_scene::scene::title_vram(&session.host.index)
+    {
+        let rects = &scene_res.scene_tim_rects;
+        scene_res.vram.carry_unwritten(&title, rects);
+    }
     // A walk film opens behind the seat's settle, whose palette edits and
     // VRAM copies stand in the session's own image. A minigame builds its
     // venue over the scene's.

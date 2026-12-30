@@ -19,6 +19,8 @@ pub enum ObjectRampSlot {
     Pitch24,
     /// `+0x28` - the Z Euler angle (`4C 44`).
     Roll28,
+    /// `+0x26` - the heading (`4C 48`).
+    Heading26,
     /// `+0x72` - the render scale (`4C 40`).
     Scale72,
     /// `+0x6A` - the clip rate (`4C 41`).
@@ -27,6 +29,8 @@ pub enum ObjectRampSlot {
     TintColour,
     /// `+0x78` - the tint blend (`4C 81`, scheduler type 2).
     TintBlend,
+    /// `+0x7A` - the shatter level (`43 07`, scheduler type 2).
+    Shatter7A,
 }
 
 /// One live tween on an object-bind actor, keyed by the actor's flat record

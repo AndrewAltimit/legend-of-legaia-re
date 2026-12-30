@@ -50,6 +50,9 @@ pub const TIMED_FIGHT_HP_LEFT_DIGITS: usize = 3;
 pub struct TimedFightStripView<'a> {
     /// The format string off the disc (the two field labels, space padded).
     pub label: &'a str,
+    /// The two numbers' columns ([`TIMED_FIGHT_TURNS_LEFT_X`],
+    /// [`TIMED_FIGHT_HP_LEFT_X`] except on the Spanish disc).
+    pub pens: [i32; 2],
     /// `Turns Left` digit.
     pub turns_left: u32,
     /// `HP Left` percentage.
@@ -79,16 +82,8 @@ pub fn timed_fight_strip_text_draws(
     let (x, y, _, _) = TIMED_FIGHT_STRIP_RECT;
     let mut out = text_draws_for(&font.layout_ascii(view.label), (x, y), MENU_TEXT_WHITE);
     for (value, off, digits) in [
-        (
-            view.turns_left,
-            TIMED_FIGHT_TURNS_LEFT_X,
-            TIMED_FIGHT_TURNS_LEFT_DIGITS,
-        ),
-        (
-            view.hp_left,
-            TIMED_FIGHT_HP_LEFT_X,
-            TIMED_FIGHT_HP_LEFT_DIGITS,
-        ),
+        (view.turns_left, view.pens[0], TIMED_FIGHT_TURNS_LEFT_DIGITS),
+        (view.hp_left, view.pens[1], TIMED_FIGHT_HP_LEFT_DIGITS),
     ] {
         let text = field_text(value, digits);
         let pen = (number_pen_x(font, x + off, digits, &text), y);
@@ -125,6 +120,7 @@ mod tests {
         let font = legaia_font::Font::placeholder();
         let view = TimedFightStripView {
             label: "   T:     H: ",
+            pens: [TIMED_FIGHT_TURNS_LEFT_X, TIMED_FIGHT_HP_LEFT_X],
             turns_left: 3,
             hp_left: 47,
         };

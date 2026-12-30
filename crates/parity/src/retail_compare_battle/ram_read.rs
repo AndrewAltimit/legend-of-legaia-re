@@ -2820,6 +2820,16 @@ impl RetailBattle {
                     })
                     .map(|seat| seat as u8)
             },
+            queued_strikes: (0..8u32)
+                .map(|slot| {
+                    let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
+                    (in_ram(p) && game_anchors::u8_at(ram, p + 0x1DE) == 3).then(|| {
+                        let swings =
+                            std::array::from_fn(|i| game_anchors::u8_at(ram, p + 0x1DF + i as u32));
+                        (game_anchors::u8_at(ram, p + 0x1DD), swings)
+                    })
+                })
+                .collect(),
             init_keys: (0..8u32)
                 .map(|slot| {
                     let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);

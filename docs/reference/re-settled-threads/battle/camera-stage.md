@@ -154,7 +154,8 @@ that sets the defender's reaction from `+0x1F3`. The sting `0x10C` needs an effe
 - **The condition before both.** `0x801EEA88` / `0x801EEAA0` require `s7 != 0` and
   `s7 == actor[s4][+0x1F3]`. `s7` is the pose byte that is written to `+0x1DA` at `0x801EEC6C`. Of
   the fourteen instructions that can set it before the comparison, one loads `+0x1F3`. That
-  reaction depends on `sltu s0,s1` at `0x801EC878`, whose threshold is not known.
+  reaction depends on `sltu s0,s1` at `0x801EC878`, the [block roll](../../../subsystems/battle-formulas.md#block-roll):
+  the pose is loaded when the attacker's score `s0` is below the defender's `s1`.
 - **A third condition.** `0x801EEAB8 slti v0,v0,0x2` reads `_DAT_8007BC20`, a debug counter that
   the executable calls `xa_flag`. It is the state of the XA drive (`FUN_80016B6C` prints it at
   `0x80016EB8..0x80016EC0`, `FUN_8004DA00` clears it in five places) and not a character's level.

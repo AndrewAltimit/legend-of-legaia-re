@@ -402,6 +402,15 @@ pub fn mednafen_pause_cycles(sector: u32) -> u64 {
     1_124_584 + u64::from(sector) * 42_596 / (75 * 60)
 }
 
+/// Mednafen's cycles from a clip's `CdlSetloc` to the answer of the `Pause`
+/// past its end sector, the head at `from`: how long the drive word
+/// `0x8007BC20` stays up for a clip of `span` vsyncs in the file at `to`.
+pub fn mednafen_clip_word_cycles(from: u32, to: u32, span: u32) -> u64 {
+    mednafen_clip_open_cycles(from, to)
+        + mednafen_clip_load_cycles(span)
+        + mednafen_pause_cycles(to + (span * 5).div_ceil(2))
+}
+
 /// Vsyncs from issuing a seek from `from` to `to` to the command's completion.
 pub fn seek_vsyncs(from: u32, to: u32) -> u32 {
     let cycles = physical_seek_cycles(from, to);
@@ -409,6 +418,90 @@ pub fn seek_vsyncs(from: u32, to: u32) -> u32 {
     // cycles * vsync_hz / cpu_hz, rounded up.
     let v = (cycles * VSYNC_MILLIHZ).div_ceil(per_vsync_milli);
     v as u32 + LOGICAL_SEEK_VSYNCS
+}
+
+/// Vsyncs from the pass that sends the seek-ahead selector's seek to the first
+/// whose poll in state `0x0A` (`FUN_8003F2B8(1)`) finds it answered: the
+/// physical seek and the one sector the head settles over behind it. The
+/// selector and the poll stand at the same place in their passes, `0.3` of a
+/// vsync in. Eight turns of three Mednafen step recordings
+/// (`overworld_battle_bg_angle_a`, `minigame_muscle_dome`,
+/// `party_battle_gobu_gobu`) take `21.07` vsyncs over the `14_700` sectors
+/// from the side-band file to `XA1.XA`, `20.67` of them travel.
+pub fn selector_seek_vsyncs(from: u32, to: u32) -> u32 {
+    let cycles = physical_seek_cycles(from, to) + SECTOR_CYCLES;
+    cycles.div_ceil(CONSOLE_VSYNC_CYCLES) as u32
+}
+
+/// CPU cycles from a `CdlSeekL` to its answer on PCSX-Redux where the head
+/// stands on another sector, whatever the distance: `1_811_513` and
+/// `1_811_524` on two summons' recordings (`cast-sequence.py --cd-trace`),
+/// the `CdlSetmode` that waits on it read as the end.
+pub const PCSX_SEEK_ANSWER_CYCLES: u64 = 1_811_520;
+
+/// The same where the head stands on the sector already: `6_175`.
+pub const PCSX_PARKED_SEEK_CYCLES: u64 = 6_175;
+
+/// CPU cycles from a `CdlSeekL` to the library sending the next command, which
+/// `CdControl` holds until the drive has answered: `1_817_573` and
+/// `1_817_662` on Horn's and Mule's recordings.
+pub const PCSX_SEEK_HOLD_CYCLES: u64 = 1_817_600;
+
+/// CPU cycles into its pass that a summon module's arm reaches the drive: its
+/// `FUN_8003F2B8(1)` poll, or the `CdlSetloc` of its seek (`7.3` to `8.3`
+/// hblanks on seven recordings, `13.5` on an eighth).
+pub const PCSX_MODULE_COMMAND_CYCLES: u64 = 17_000;
+
+/// CPU cycles from that `CdlSetloc` to the arm's `CdlSeekL`.
+pub const PCSX_MODULE_SEEK_ISSUE_CYCLES: u64 = 11_800;
+
+/// CPU cycles into its pass that the battle seek-ahead selector sends its
+/// `CdlSeekL` (`FUN_8004DA00`, behind the modules): `24.6` to `28.3` hblanks
+/// on eight recordings.
+pub const PCSX_SELECTOR_SEEK_CYCLES: u64 = 56_000;
+
+/// The last `CdlSeekL` of a cast on PCSX-Redux, timed in CPU cycles.
+///
+/// REF: FUN_8003EAE4, FUN_8003F2B8, FUN_8004DA00
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PcsxSeek {
+    /// The sector it stands the head on.
+    pub lba: u32,
+    /// When it went out, in cycles of the world's vsync clock.
+    pub sent: u64,
+    /// Whether the head stood there already.
+    pub parked: bool,
+}
+
+impl PcsxSeek {
+    /// A seek sent at `at` behind `last`.
+    pub fn sent(last: Option<Self>, lba: u32, at: u64) -> Self {
+        Self {
+            lba,
+            sent: at,
+            parked: last.is_some_and(|s| s.lba == lba),
+        }
+    }
+
+    /// `CdSync(1)` at `now`: the seek still runs.
+    pub fn busy(&self, now: u64) -> bool {
+        let takes = if self.parked {
+            PCSX_PARKED_SEEK_CYCLES
+        } else {
+            PCSX_SEEK_ANSWER_CYCLES
+        };
+        now < self.sent + takes
+    }
+
+    /// Cycles a command issued at `now` waits for this seek.
+    pub fn holds(&self, now: u64) -> u64 {
+        let takes = if self.parked {
+            PCSX_PARKED_SEEK_CYCLES
+        } else {
+            PCSX_SEEK_HOLD_CYCLES
+        };
+        (self.sent + takes).saturating_sub(now)
+    }
 }
 
 /// The drive as a cast sees it: where the head is bound and how many vsyncs
@@ -492,6 +585,28 @@ impl CdDrive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Horn's module seeks on the pass behind the selector's and Mule's two
+    /// vsyncs behind it: their recordings hold the `CdlSetloc` for `592.2` and
+    /// `339.1` hblanks, and the poll after them finds the drive done.
+    #[test]
+    fn a_seek_holds_the_command_behind_it() {
+        let hb = |cycles: u64| cycles as f64 / 2146.3;
+        let selector = PcsxSeek::sent(None, 1, PCSX_SELECTOR_SEEK_CYCLES);
+        for (vsyncs, recorded) in [(1u64, 592.2), (2, 339.1)] {
+            let at = vsyncs * PCSX_VSYNC_CYCLES + PCSX_MODULE_COMMAND_CYCLES;
+            let held = selector.holds(at);
+            assert!((hb(held) - recorded).abs() < 11.0, "{}", hb(held));
+            let own = PcsxSeek::sent(Some(selector), 2, at + held);
+            assert!(own.busy(at + held + 3 * PCSX_VSYNC_CYCLES));
+            assert!(!own.busy(at + held + 4 * PCSX_VSYNC_CYCLES));
+        }
+        // Five vsyncs on, nothing is left to wait for; a seek to the sector
+        // the head stands on answers at once.
+        assert_eq!(selector.holds(5 * PCSX_VSYNC_CYCLES), 0);
+        let same = PcsxSeek::sent(Some(selector), 1, 5 * PCSX_VSYNC_CYCLES);
+        assert!(same.parked && !same.busy(6 * PCSX_VSYNC_CYCLES));
+    }
 
     /// Frame-stepped Mednafen reads, command to the pause's end:
     /// `rim_elm_gimard_seru_capture_after`'s results and return (the first
@@ -584,6 +699,16 @@ mod tests {
     /// opening of the pass whose `CdlSetloc` sits `83` hblanks in (the commit
     /// and its `"ME"` decode), each within a tenth of a vsync on the frame's
     /// clock, the constant standing `53` samples ahead of it for the cues'.
+    /// The attacker's grunt over a blocked strike, `XA30.XA` from the parked
+    /// `XA1.XA`: two step recordings hold the drive word from vsync `1157.3`
+    /// to `1236.2` and from `1705.3` to `1784.2`.
+    #[test]
+    fn a_grunt_holds_the_drive_word_past_its_pause() {
+        let cycles = mednafen_clip_word_cycles(XA_FILE_LBA[0], XA_FILE_LBA[29], 0x26);
+        let vsyncs = cycles as f64 / CONSOLE_VSYNC_CYCLES as f64;
+        assert!((vsyncs - 78.9).abs() < 0.5, "{vsyncs}");
+    }
+
     #[test]
     fn a_shout_sounds_where_mednafen_reads_its_channel() {
         let spu = |cycles: f64| cycles * 44_100.0 / CPU_HZ as f64;

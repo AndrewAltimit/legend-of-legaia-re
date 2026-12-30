@@ -190,8 +190,19 @@ pub const ATTRACT_MOVIE_WAIT_VSYNCS: u16 = 59;
 pub const ATTRACT_CARD_INIT_VSYNCS: u16 = 102;
 
 /// Vsyncs of game mode `0x17` behind it before the wash's level falls: the
-/// title's overlay is resident, so its `Init` reads nothing.
-pub const ATTRACT_TITLE_INIT_VSYNCS: u16 = 3;
+/// title's overlay is resident, so its `Init` reads nothing. A film of the
+/// level's word reads `0x100` on the mode's first two rows and `0xF8` on the
+/// third.
+pub const ATTRACT_TITLE_INIT_VSYNCS: u16 = 2;
+
+/// The count the card's last picture ahead of the attract movie shows, plus
+/// one. The arm that fires the movie clears both frame buffers at once
+/// (`ClearImage` of `0x140 x 0x1E0`, `0x801DDD3C..0x801DDD60`) while the
+/// pictures of the counts from here down are still on their way to the
+/// display, so a retail film goes from the shade of count `2` to black.
+///
+/// REF: FUN_801DD35C
+pub const ATTRACT_CLEARED_BELOW: i32 = 2;
 
 impl TitleSession {
     pub fn new() -> Self {
@@ -329,7 +340,9 @@ impl TitleSession {
     /// ([`crate::title_overlay::backdrop_shade`]), and black from there to the
     /// movie's first picture.
     pub fn card_shade(&self) -> u8 {
-        if matches!(self.phase, TitlePhase::Attract { .. }) {
+        if matches!(self.phase, TitlePhase::Attract { .. })
+            || self.attract_enabled && self.menu.countdown < ATTRACT_CLEARED_BELOW
+        {
             return 0;
         }
         crate::title_overlay::backdrop_shade(1, self.menu.countdown, 0, 0).unwrap_or(0)

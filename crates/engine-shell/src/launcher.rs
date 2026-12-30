@@ -2541,7 +2541,7 @@ fn problem_names(word: &str, row: OptionRow) -> bool {
 /// Where the launcher keeps what `query` asks for, when it is not among the
 /// settings: the keys, the languages and the saves have pages of their own.
 pub fn page_for(query: &str) -> Option<&'static str> {
-    const PAGES: [(&[&str], &str); 3] = [
+    const PAGES: [(&[&str], &str); 4] = [
         (
             &[
                 "keyboard", "keys", "buttons", "bindings", "rebind", "remap", "controls",
@@ -2568,6 +2568,10 @@ pub fn page_for(query: &str) -> Option<&'static str> {
         (
             &["saves", "savegame", "continue", "discs", "iso", "memory"],
             "Your saves, discs and memory cards are on the Recent page.",
+        ),
+        (
+            &["damaged", "verify", "check", "corrupt", "checksum"],
+            "The Recent page checks your disc for damage.",
         ),
     ];
     let query = query.trim().to_lowercase();
@@ -2807,12 +2811,13 @@ fn aspect_label(a: legaia_engine_camera::widescreen::ViewAspect) -> &'static str
     }
 }
 
-/// The *Temporal AA* row's value as shown: DLSS names why it cannot run
-/// on this build and machine, and resolves with TAA then.
+/// The *Temporal AA* row's value as shown: where DLSS cannot run on this
+/// build and machine, what runs in its place. The reason is longer than the
+/// row; the `Ins` key's notice and the log give it.
 fn temporal_aa_label(t: legaia_engine_camera::temporal_aa::TemporalAa) -> String {
     use legaia_engine_camera::temporal_aa::TemporalAa;
     match (t, legaia_engine_render::dlss_unavailable_reason()) {
-        (TemporalAa::Dlss, Some(why)) => format!("DLSS (unavailable: {why})"),
+        (TemporalAa::Dlss, Some(_)) => "DLSS (uses TAA)".to_string(),
         (t, _) => t.display().to_string(),
     }
 }
@@ -2975,7 +2980,7 @@ impl OptionRow {
     pub fn help(self) -> &'static str {
         match self {
             Self::Preset => {
-                "Enhanced: this port's improvements. Original: No enhancements and PlayStation pixel look, both on. Delete goes back to Enhanced."
+                "Enhanced: a sharp, wide picture and better light. Original: as on the PlayStation."
             }
             Self::Picture => {
                 "Sets all the picture filters at once. Crisp turns them off. Smooth, Scanlines, CRT and LCD turn some on."

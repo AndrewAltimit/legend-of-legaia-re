@@ -275,7 +275,7 @@ where
 
 /// [`build_vram_targeted_from_buffers`] over two DMA layers: the first
 /// `base_len` buffers are a **lower layer** - blocks resident before the
-/// scene loads, such as the shared `init_data` block's TIMs - and the rest are
+/// scene loads, such as a shared block's TIMs - and the rest are
 /// the scene's own. See [`LayerMask`] for what the split changes: a scene
 /// CLUT block replaces every lower-layer word it covers, its `0x0000` entries
 /// included, while scene CLUT blocks still merge among themselves.
@@ -451,10 +451,8 @@ where
 /// was resident before the scene loaded. Retail uploads the scene's TIMs with
 /// `LoadImage`, which replaces every word of the rect, zeros included, so a
 /// scene CLUT's transparent entry 0 lands as `0x0000` whatever the boot image
-/// held there. Merging across the boundary kept the shared `init_data` TIM's
-/// 256-wide `(0, 484)` row under `tower`'s foliage CLUTs - `0x8023` at
-/// `(192, 484)` and `(208, 484)`, an opaque near-black - and every vine and
-/// grass quad drew its cutout background as a dark-brown card.
+/// held there. Merged across the boundary, an opaque resident word under a
+/// cutout palette's entry 0 draws every cutout background as a solid card.
 ///
 /// Nor does it reach across two scene blocks of different rects. The
 /// over-collected race is one palette rect written by several TIMs; a 16-colour
@@ -717,9 +715,8 @@ mod tests {
     }
 
     /// A scene CLUT's `0x0000` entry replaces a lower-layer word (the shared
-    /// block's row resident before the scene loads), as `LoadImage` does: the
-    /// `tower` foliage CLUTs' transparent entry 0 over `init_data`'s `(0, 484)`
-    /// row. Two scene CLUTs on one row still merge.
+    /// block's row resident before the scene loads), as `LoadImage` does. Two
+    /// scene CLUTs on one row still merge.
     #[test]
     fn layered_scene_clut_zero_replaces_lower_layer_word() {
         let shared = tim_4bpp_at(/*img*/ 500, 0, /*clut*/ 0, 484);

@@ -285,8 +285,13 @@ impl TutorialText {
         let at = |va: u32| overlay.get(va.checked_sub(base)? as usize..);
         let string = |va: u32| -> Option<Vec<u8>> {
             let tail = at(va)?;
-            let end = tail.iter().take(CAPTION_MAX).position(|&b| b == 0)?;
-            Some(tail[..end].to_vec())
+            // The byte after an escape's lead byte is its operand: `CE 00`,
+            // the Cross button, does not end the line.
+            let mut end = 0;
+            while *tail.get(end).filter(|_| end < CAPTION_MAX)? != 0 {
+                end += 1 + usize::from((0xC0..=0xCF).contains(&tail[end]));
+            }
+            Some(tail.get(..end)?.to_vec())
         };
         let word = |va: u32| Some(u32::from_le_bytes(*at(va)?.first_chunk()?));
         let mut lines = std::collections::BTreeMap::new();

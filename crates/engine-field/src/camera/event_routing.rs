@@ -62,6 +62,8 @@ impl Camera {
         self.zone.pending_at.extend(at);
         self.zone.script_snapped = false;
         self.zone.script_eye_written = [false; 2];
+        self.zone.script_focus_written = [false; 2];
+        self.zone.block_at_player_tick = None;
         // The player tick's per-frame zone re-query leads the frame, so its
         // block (and visible-tile window) lands before the frame's script
         // events: a record's Configure, op `0x46` or LOAD overwrites it, as
@@ -157,6 +159,10 @@ impl Camera {
                     // first (the arrival actor's own tick), so the unmasked
                     // slots hold the scene's shot.
                     self.prime_zone_before_script(world);
+                    let behind_mover = world.take_glide_arm_behind_mover();
+                    if behind_mover {
+                        self.walk_mover_ahead_of_op(world);
+                    }
                     let mut staged = self.globals.stage();
                     for p in &params {
                         if (p.slot as usize) < AXIS_COUNT {
@@ -173,15 +179,22 @@ impl Camera {
                     let after_walk = apply_trigger != 0 && world.take_glide_arm_after_walk();
                     if apply_trigger == 0 {
                         self.globals = target;
+                        self.zone.h_before_ease = None;
                         self.mover = None;
                         for (axis, written) in self.zone.script_eye_written.iter_mut().enumerate() {
                             *written |= params.iter().any(|p| usize::from(p.slot) == 3 + axis);
                         }
+                        for (axis, written) in self.zone.script_focus_written.iter_mut().enumerate()
+                        {
+                            *written |= params.iter().any(|p| usize::from(p.slot) == 6 + 2 * axis);
+                        }
                     } else {
                         // A fresh mover linked behind the walk's last node
                         // steps from the next frame; a live one keeps its
-                        // node and steps this frame.
-                        self.mover_first_step_waits = after_walk && self.mover.is_none();
+                        // node and steps this frame, unless the walk had
+                        // passed it before the op ran.
+                        self.mover_first_step_waits =
+                            after_walk && (behind_mover || self.mover.is_none());
                         let mut mv = self.mover.take().unwrap_or_default();
                         let mut live = self.globals.0;
                         [live[3], live[4]] = self.eye_after_player_shake(world);
@@ -212,6 +225,8 @@ impl Camera {
                     if let Ok(rec) = <[u8; crate::field_regions::ZONE_RECORD_STRIDE]>::try_from(
                         payload.as_slice(),
                     ) {
+                        let block = self.zone.config;
+                        self.zone.block_at_player_tick.get_or_insert(block);
                         self.zone.load_record(&rec);
                     }
                     applied += 1;
@@ -231,8 +246,12 @@ impl Camera {
                         self.run_zone_request_under_script(world);
                     }
                     let after_walk = apply_trigger > 0 && world.take_glide_arm_after_walk();
+                    let behind_mover = world.take_glide_arm_behind_mover();
+                    if behind_mover {
+                        self.walk_mover_ahead_of_op(world);
+                    }
                     let at = world.take_apply_player();
-                    let fresh = self.mover.is_none();
+                    let fresh = behind_mover || self.mover.is_none();
                     self.apply_follow_shot(world, apply_trigger, mode, at);
                     self.mover_first_step_waits = after_walk && fresh && self.mover.is_some();
                     applied += 1;

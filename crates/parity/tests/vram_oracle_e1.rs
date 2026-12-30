@@ -161,17 +161,8 @@ fn vram_oracle_e1_all_scenarios_byte_exact() {
             std::fs::read_to_string(extracted.join("CDNAME.TXT")).expect("read CDNAME.TXT");
         let index = legaia_engine_scene::scene::ProtIndex::from_bytes(prot, Some(&cdname))
             .expect("build ProtIndex");
-        let mut rects = legaia_engine_scene::scene::effect_texture_image_rects(&index)
-            .expect("befect effect-texture rects");
-        // The `init_data` shared UI-tile pages are journey-dependent
-        // residency (overworld transit leaves kingdom-bundle content over
-        // parts of the rect), so they get the same pooled cross-scene
-        // treatment as the befect band - see `block_image_rects`.
-        rects.extend(
-            legaia_engine_scene::scene::block_image_rects(&index, "init_data")
-                .expect("init_data block rects"),
-        );
-        rects
+        legaia_engine_scene::scene::effect_texture_image_rects(&index)
+            .expect("befect effect-texture rects")
     };
 
     let mut failures = Vec::new();

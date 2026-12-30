@@ -66,6 +66,8 @@ or its frame is a fade.
 | side effects | the nineteen Seru casts of `0x81..=0x95` less `0x85` and `0x8E`, each at the magic levels `3`, `5`, `7` and `9` its side effect steps at | films only: the film's `--learned` level reaches the step |
 | monster deaths | every monster a formation of the disc seats | films only: the monster's HP reaches `0` in the recording's `meta.csv` |
 | status effects | the ailment bits a retail writer sets in a battle actor's `+0x16E` | films only: a living seat holds the bit in the recording's state or cast-begin RAM |
+| battle situations | pairs of an action kind (party attack, cast, item, Spirit turn, enemy attack, enemy cast) and a situation that can occur with it, from `SITUATIONS` in [`film_situations.py`](../../scripts/ci/film_situations.py) | films only: the recording's `meta.csv`, `seats.csv` and RAM show the situation, for example a target that falls, a party member who is down, a status on the actor or a blocked hit. The outcomes in `OUTCOMES` are items too: a run, an absorbed Seru, one that falls without being absorbed, a boss that changes form, a wipe |
+| player casts with three members standing | the player casts above | films only: the cast is played with all three party members standing |
 | cast modules | the slot-B images PROT `0903..=0966` | a cast in progress loads the module ([below](#which-module-a-cast-pages)) |
 | mode classes | the corpus classes | a state of the class |
 | cutscenes | every partition-2 record that stages the camera (op `0x45`) over a text or two or more other actors, less those system flag `7` blocks, which every played state holds raised | a field state has the record's context running (`+0x10 & 0x100`) with that flat index at `+0x50` |
@@ -112,6 +114,54 @@ The report ends on a **scene parts** table, one row a scene: its stills, its
 placements and those with a motion stream, the tracks its scripts name, its
 palette fades, morphs, lights and tints, the story flags its spawn sections
 test, and how many settings of those flags the corpus holds.
+
+<a id="field-situations"></a>
+
+### Field situations
+
+A still or a film of a scene says little about its lift or its lever. [`scripts/ci/field-situations.py`](../../scripts/ci/field-situations.py)
+answers for the field's mechanisms what the census answers for battles:
+
+```bash
+scripts/ci/field-situations.py                             # the situations, with the films that show each
+scripts/ci/field-situations.py --ops                       # every field-VM op: sites, scenes, and how many a film runs
+scripts/ci/field-situations.py --records jiji              # one scene's records, run or not
+scripts/ci/field-situations.py --without field-situations  # the same without one set's recordings
+```
+
+It takes every instruction of every scene from `asset field-op-census --sites` and the record cursors (`+0x9E`) that
+the scored recordings log for each placement and event. An instruction counts as run when it lies on the shortest way
+from one logged cursor to the next. A record at rest on its first cursor or behind its `21` yield has run nothing,
+so a screen that opens from that resting place leaves no trace; the list names the film itself for those.
+
+[`film-sets/situations.toml`](../../scripts/ci/film-sets/situations.toml) holds the list: a name, and the records,
+offsets, ops or films that show it. A new mechanism gets a row there before it gets a film.
+[`film-sets/field-situations.txt`](../../scripts/ci/film-sets/field-situations.txt) is the set that films them, scored by
+[`motion-films.py`](walk-film.md) like the walking films. Most of its films start with the player put beside the
+mechanism (`poke`), which moves him in retail's RAM and in the engine alike and leaves the scene's own script to do the rest.
+
+### Filmed one way
+
+A film shows an action once: on one battle stage, from one seat, on one target, with so many
+members and monsters standing. Each of them can change the picture, so the dimensions above can
+read full while an action has never been compared on a second stage. The report's
+**Filmed one way** section counts it
+([`film_variety.py`](../../scripts/ci/film_variety.py)): it groups the action films by the attack,
+spell or art they play and reads each film's scene, actor, target, living seats and Seru level off
+its recording. The table gives, for each kind of action, how many have been seen on one scene only,
+on one target only, or at one party size only. The list under it names the actions, those of the
+monsters in the most formation rows first.
+
+[`film-sets/enemy-seats.txt`](../../scripts/ci/film-sets/enemy-seats.txt) holds enemy casts filmed
+a second way, and the rows at the end of `seru-level.txt` and `monster-death.txt` do the same for
+Seru casts and deaths. A cast that sweeps the whole party is the one to film with another number of
+members, because every member's bolts, numerals and reactions then share the same few passes.
+
+The recorder keeps a capped number of pictures, and a long cast can run on past the last one. The
+arms behind it look filmed and have never been compared. The **Films cut short** section lists the
+recordings that end this way, with the arm the pictures stop at, and says whether another film shows
+the end. [`film-sets/summon-whole.txt`](../../scripts/ci/film-sets/summon-whole.txt) holds Juggernaut
+and the Ra-Seru to the last frame of the cast.
 
 <a id="which-module-a-cast-pages"></a>
 

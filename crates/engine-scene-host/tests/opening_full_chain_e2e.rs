@@ -190,6 +190,29 @@ fn new_game_opening_chains_naturally_with_zero_input() {
     eprintln!("[opening] natural zero-input chain reached town01 name entry");
 }
 
+/// The naming prompt belongs to the opening. A scene picked while it is up
+/// (the page's scene list, a pack map, a new game) takes it down, or it would
+/// lie over every later scene and hold the pad.
+#[test]
+fn a_scene_entered_over_the_name_entry_closes_it() {
+    let Some(mut host) = skip_or_host() else {
+        return;
+    };
+    host.world.begin_new_game();
+    host.world.cutscene.entering_town01_opening = true;
+    host.enter_field_scene(legaia_game_tables::new_game::OPENING_SCENE, 0)
+        .expect("enter town01");
+    for _ in 0..4000 {
+        if host.world.name_entry_active() {
+            break;
+        }
+        host.world.tick();
+    }
+    assert!(host.world.name_entry_active(), "the opening asks the name");
+    host.enter_field_scene("town0c", 0).expect("enter town0c");
+    assert!(!host.world.name_entry_active(), "the prompt left with it");
+}
+
 #[test]
 fn confirm_skips_the_opening_to_town01_name_entry() {
     let Some(mut host) = skip_or_host() else {

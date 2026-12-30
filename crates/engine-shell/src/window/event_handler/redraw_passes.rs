@@ -51,18 +51,6 @@ impl PlayWindowApp {
     /// tick's framebuffer grabs project through.
     pub(in crate::window) fn note_frame_field_view(&mut self, cutscene_cam: Option<CutsceneCam>) {
         self.frame_cutscene_view = cutscene_cam.map(cutscene_view);
-        // The fog pool's next render step is simulation, so it projects
-        // through the shot as the camera stored it, never the smooth
-        // camera's lead (`frame_step::scripted_view_led`).
-        self.session.field_fog_shot = match self.frame_cutscene_view {
-            Some(_) if !self.host_view().lead.is_stored() => {
-                Some(legaia_engine_field::frame_step::scripted_view(
-                    &self.session.camera,
-                    self.host_view().scripted_target(),
-                ))
-            }
-            shot => shot,
-        };
         self.last_frame_field_view = self
             .host_view()
             .frame(self.frame_cutscene_view)
@@ -333,6 +321,11 @@ impl PlayWindowApp {
         input: &legaia_render_kernels::shatter::ShatterInput,
     ) -> Option<(UploadedVramMesh, bool)> {
         let (tmd, raw) = self.scene_tmd_data.get(tmd_idx)?;
+        // The playing clip's morph lanes, blended ahead of either renderer
+        // (`jal 0x800495C8` at `0x80048A7C`, the shatter's call at
+        // `0x80048FC0`).
+        let morphed = self.session.host.world.battle_morphed_tmd(ai, tmd);
+        let tmd = morphed.as_ref().unwrap_or(tmd);
         let masked = legaia_engine_world_views::battle_draws::battle_drawn_objects(
             &self.session.host.world,
             ai,

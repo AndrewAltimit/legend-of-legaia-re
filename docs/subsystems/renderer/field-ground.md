@@ -294,8 +294,12 @@ of two halves of which retail shows one.
 The port keeps the scene's models whole, since a placed object can share a
 mesh with a cell (`conc2`, `retock`). `field_env::lay_cell_meshes` adds a copy cut
 to the first object for each mesh a cell needs one for, and
-`field_env::draw_first_objects` points the cells at the copies. Overworld maps
-and expansion maps are left as they are.
+`field_env::draw_first_objects` points the cells at the copies. Expansion maps
+are left as they are.
+
+The overworld's sweep `FUN_801F69D8` hands over the same entry (`addiu s5, v0, 0xC` at
+`0x801F7178`, `jal` at `0x801F7254`). Some of `map03`'s mountains carry a sheet of
+additive haze as their second object, and only the ones placed as landmarks show it.
 
 <a id="a-decoration-cell-with-record-flag-0x800-sorts-at-its-farthest-corner"></a>
 

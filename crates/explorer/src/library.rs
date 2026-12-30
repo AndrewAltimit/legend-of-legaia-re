@@ -50,6 +50,9 @@ pub struct Library {
     /// The boot executable's name (`SCUS_942.54`, `SCES_019.44`, ...), from
     /// `SYSTEM.CNF` or, for a folder, the executable sitting in it.
     pub exe: Option<String>,
+    /// Why the game cannot start from this disc although its release plays:
+    /// its program is damaged, or a patch changed the program's size.
+    pub program_problem: Option<String>,
     /// The archive, held as the engine's own index so scene builds
     /// (`legaia_engine_scene`) read from the same single copy of `PROT.DAT`.
     pub index: Arc<ProtIndex>,
@@ -220,6 +223,29 @@ fn read_iso_file(disc: &mut RawDisc, f: &IsoFile) -> Result<Vec<u8>> {
     Ok(buf)
 }
 
+/// The game launcher's own test of a disc's program (`exe`), read the way the
+/// engine reads it: `None` for one that starts, and for a release that does
+/// not play at all, which [`crate::launch::playable_disc`] words.
+fn program_problem(bin: &Path, exe: &str) -> Option<String> {
+    use legaia_engine_scene::vfs::{DiscVfs, Vfs};
+    use legaia_prot::DiscVersion;
+    if !DiscVersion::from_executable(exe).is_some_and(DiscVersion::plays) {
+        return None;
+    }
+    let usa = DiscVersion::Usa.executable();
+    let read = DiscVfs::open(bin).and_then(|vfs| vfs.read(usa));
+    match read {
+        Ok(program) if program.starts_with(b"PS-X EXE") => None,
+        Err(_) if !exe.eq_ignore_ascii_case(usa) => Some(format!(
+            "The game program {exe} on this disc is damaged, or a patch changed its size. The \
+             game cannot start from it."
+        )),
+        _ => Some(format!(
+            "The game program {exe} on this disc is damaged. Make the disc image again to play."
+        )),
+    }
+}
+
 impl Library {
     /// Validate and load `path` (disc image, `.cue`, or extracted folder).
     pub fn open(path: &Path) -> Result<Self> {
@@ -259,6 +285,7 @@ impl Library {
             format!("{place} ({})", d.executable)
         });
         let exe = detected.map(|d| d.executable);
+        let program_problem = exe.as_deref().and_then(|exe| program_problem(bin, exe));
         let index = ProtIndex::from_bytes(prot_bytes, cdname_text.as_deref())
             .context("parsing the PROT.DAT TOC")?;
         Ok(Self {
@@ -268,6 +295,7 @@ impl Library {
             iso_files,
             region,
             exe,
+            program_problem,
             index: Arc::new(index),
         })
     }
@@ -282,6 +310,7 @@ impl Library {
             iso_files: Vec::new(),
             region: None,
             exe: folder_executable(dir),
+            program_problem: None,
             index: Arc::new(index),
         })
     }

@@ -492,3 +492,19 @@ fn the_band_defers_the_level_check_to_its_return() {
     assert_eq!(world.drain_magic_level_ups(), vec![(0, 0x81, 2)]);
     assert_eq!(world.battle_ctx.levelup_banner_element, 0x65);
 }
+
+/// The fold closes a cast on its module's first hit, and Swordie rolls three
+/// more behind it. The finisher banks each roll as it lands (`0x801DE5C4`), so
+/// the level check that ends the cast reads all four.
+#[test]
+fn rolls_behind_the_fold_reach_the_level_check() {
+    let mut world = summon_xp_world(4000, 4000);
+    world.tables.magic_xp_thresholds = Some([17, 50, 92, 144, 208, 288, 392, 536]);
+    world.battle_ctx.action_state = 0x36;
+    world.accrue_summon_spell_xp(0, 0x81, 5);
+    world.casting.module_hit_xp = 15;
+    world.run_summon_magic_level_check();
+    assert_eq!(xp_of(&world, 0x81), 20);
+    assert_eq!(world.casting.module_hit_xp, 0, "banked once");
+    assert_eq!(world.drain_magic_level_ups(), vec![(0, 0x81, 2)]);
+}

@@ -51,6 +51,15 @@ use legaia_engine_mode::mode::SceneMode;
 /// frame before at any frame step the resolver picks.
 const HISTORY: usize = 16;
 
+/// How far ahead of the frame time's read the pad builder copies the pad, in
+/// hblanks x 100: `1130` cycles from the first byte `FUN_8001822C` takes of
+/// the libpad buffer (`0x8001829C`) to `FUN_800173BC`'s root-counter read
+/// (`0x800174CC`), the same on every field state measured (`retail-exec
+/// frame-cost --marks`).
+///
+/// REF: FUN_8001822C, FUN_800173BC
+const PAD_COPY_LEAD_X100: i64 = 53;
+
 /// The retail pad pipeline's state ([`World::retail_frame_pad`]).
 #[derive(Debug, Clone, Default)]
 pub struct PadLatency {
@@ -161,8 +170,22 @@ impl World {
             Some(515..=525) => 2 * 263,
             Some(measured) => measured,
             None => {
-                ((self.field_cost_x100(cost) + self.field_cost_open_delay_x100) / 100) as i32
-                    + offset
+                let end_x100 = self.field_cost_x100(cost)
+                    + self.field_cost_open_delay_x100
+                    + i64::from(offset) * 100;
+                // The builder copies the pad ahead of the time's read, so a
+                // vblank between the two is in the time and not in the pad.
+                let vblank =
+                    super::field_frame_units::vblank_interrupt_x100(self.field_cost_clock());
+                let past = end_x100 % (263 * 100) - vblank;
+                if self.toggles.field_cost_counted_paths
+                    && end_x100 >= 263 * 100
+                    && (0..PAD_COPY_LEAD_X100).contains(&past)
+                {
+                    (end_x100 / 100) as i32 - 263
+                } else {
+                    (end_x100 / 100) as i32
+                }
             }
         };
         let k = ((end.max(0) / 263) as u8).min(step - 1);
@@ -530,6 +553,31 @@ mod tests {
         assert_eq!(sample(17), Some(0));
     }
 
+    /// A vblank between the builder's copy and the time's read is in the
+    /// frame's time and not in its pad (`kor5` `P2[5]`'s last box, vsync
+    /// `3414`: a time of `527` whose Cross waits a frame).
+    #[test]
+    fn a_vblank_behind_the_pad_copy_is_not_in_the_sample() {
+        let sample = |x100: i64| {
+            let mut w = World::new();
+            w.toggles.immediate_pad = false;
+            w.mode = SceneMode::Field;
+            w.clock.game_tick_live = true;
+            w.clock.frame_step = 3;
+            w.clock.frame_cost = Some((x100 / 100) as i32);
+            w.field_cost_exact_x100 = x100;
+            w.clock.actor_vsync_accum = 2;
+            w.retail_frame_pad(0);
+            w.clock.sim_ticks += 1;
+            let open = w.clock.sim_ticks;
+            w.seat_field_pad_sample(true);
+            w.pad_latency.sample_tick.map(|s| s.wrapping_sub(open))
+        };
+        assert_eq!(sample(51_400), Some(0), "short of the second vblank");
+        assert_eq!(sample(52_680), Some(0), "the vblank between the two");
+        assert_eq!(sample(52_800), Some(1), "past it");
+    }
+
     /// A re-price of the frame in flight moves its sample: the open read the
     /// price of the frame before, and the seat stays on the open's tick.
     #[test]
@@ -539,7 +587,7 @@ mod tests {
         w.mode = SceneMode::Field;
         w.clock.game_tick_live = true;
         w.clock.frame_step = 2;
-        w.clock.frame_cost = Some(264);
+        w.clock.frame_cost = Some(270);
         w.clock.actor_vsync_accum = 1;
         w.retail_frame_pad(0);
         w.clock.sim_ticks += 1;

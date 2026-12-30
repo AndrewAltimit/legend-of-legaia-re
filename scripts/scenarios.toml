@@ -21354,3 +21354,69 @@ expected_game_mode = 0x15
 expected_active_scene = "town0d"
 ram_poked = ["the player's position and heading written before the talk", "the rand() seed word 0x80009010 written once in the talk", "Vahn's HP written back to full at the round prompt"]
 topics = ["battle", "approach", "Tetsu", "town0d", "harvest"]
+
+[[scenarios]]
+label = "map01_counter_pick_dark_ogre"
+backup_fingerprint = "0807e47b1764a307b461ddf9aa2fc54a4a9449ab5dda601677e2f57a5435c1f2"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, Dark Ogre (seat 3, monster id 109, swings 080909) one vsync into its approach on Vahn, who wears the Counterattack passive; its pick has rolled the counterattack (0x801F6970 set). RETAIL disc: arts_input_start_gala_nail played on by autorun_battle_harvest.lua (single swings for the party) until the roll came up."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["formation row 0 of the live MAN rewritten (a synthetic fight)", "party HP at round prompts", "monster HP at round prompts"]
+topics = ["battle", "approach", "Dark Ogre", "counterattack", "map01", "harvest"]
+
+[[scenarios]]
+label = "map01_preemptive_noa_approach"
+backup_fingerprint = "0a3a069773ae20f1cac8de370c21c41b0bd6a7a9bcd41b2124efb9be75de12c0"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, a pre-emptive round (ctx[+0x291] = 2): Noa (seat 1) one vsync into her approach on seat 3 (monster id 7). RETAIL disc: arts_input_start_gala_nail played on by autorun_battle_harvest.lua (single swings for the party) until an encounter rolled the advantage."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["party HP at round prompts"]
+topics = ["battle", "approach", "pre-emptive", "map01", "harvest"]
+
+[[scenarios]]
+label = "map01_venom_dark_ogre_approach"
+backup_fingerprint = "c6f6d1573e485b1d8aa914622cf28605e7d4b7c31e04fc58a55ababb856199e4"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, Dark Ogre (seat 3, monster id 109, swings 07080707) carrying Venom, one vsync into its approach on Noa. RETAIL disc: arts_input_start_gala_nail played on by autorun_battle_harvest.lua (single swings for the party)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["formation row 0 of the live MAN rewritten (a synthetic fight)", "party HP at round prompts", "monster HP at round prompts", "status word +0x16E of seat 3 written 1 at round prompts"]
+topics = ["battle", "approach", "Dark Ogre", "Venom", "map01", "harvest"]
+
+[[scenarios]]
+label = "map01_gala_approach_on_venom_dark_ogre"
+backup_fingerprint = "f2797ded117a1faa731a95d9f1867d1fb5383c9a1b32bc271495da1162c9add3"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, Gala (seat 2) one vsync into his approach on Dark Ogre (seat 3, monster id 109), who carries Venom. RETAIL disc: arts_input_start_gala_nail played on by autorun_battle_harvest.lua (single swings for the party)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["formation row 0 of the live MAN rewritten (a synthetic fight)", "party HP at round prompts", "monster HP at round prompts", "status word +0x16E of seat 3 written 1 at round prompts"]
+topics = ["battle", "approach", "Gala", "Venom", "map01", "harvest"]
+
+[[scenarios]]
+label = "map01_gimard_v3_venom_cast"
+backup_fingerprint = "f71e92ac86f6851f5f96c7117060530b831a2b2b04fca66d2b1cce6c8ff3d4ad"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, Gimard (seat 3, monster id 12) with Venom, one vsync before the cast begin of its picked spell 0x61. RETAIL disc: arts_input_start_gala_nail played on by autorun_battle_harvest.lua until the monster rolled a cast."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["formation row 0 of the live MAN rewritten (a synthetic fight)", "party HP at round prompts", "monster HP at round prompts", "status word +0x16E of seat 3 set to 1 (Venom) at round prompts"]
+topics = ["battle", "cast", "Gimard", "Venom", "map01", "harvest"]
+
+[[scenarios]]
+label = "map01_noa_approach_on_cort"
+backup_fingerprint = "a58e8919087f826a0d42bbc8c7e1699cccab79df84445c69e1df892778098c59"
+film_only = "Starts a film; no still is scored from it."
+description = "map01 battle, Noa (seat 1) one vsync into her approach on Cort (seat 3, monster id 181), whose defeat hands the fight to his next form. RETAIL disc: arts_input_start_gala_nail played on by autorun_battle_harvest.lua (single swings for the party)."
+phase = "battle"
+expected_game_mode = 0x15
+expected_active_scene = "map01"
+ram_poked = ["formation row 0 of the live MAN rewritten (a synthetic fight)", "party HP at round prompts"]
+topics = ["battle", "approach", "Cort", "form change", "map01", "harvest"]

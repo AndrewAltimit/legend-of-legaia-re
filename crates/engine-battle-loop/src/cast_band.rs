@@ -167,6 +167,9 @@ pub struct CastModuleCodeRun {
     /// shot and under the walker task in flight
     /// (`ArmDirection::globals_store`).
     pub globals_store: Option<legaia_engine_cast::cast_module_camera::ModuleGlobalsStore>,
+    /// The arm's straight stores of yaw and focus behind its shot
+    /// (`ArmDirection::seat_store`).
+    pub seat_store: Option<legaia_engine_cast::cast_module_camera::ModuleSeatStore>,
     /// A capture director's absolute camera stores on this pass
     /// ([`legaia_engine_cast::cast_module_camera::CaptureCamArm::pose_set`]).
     pub capture_pose_set: Option<legaia_engine_cast::cast_module_camera::CapturePoseSet>,

@@ -224,6 +224,7 @@ pub fn retail_actor_facings(ram: &[u8]) -> Vec<ActorFacing> {
                 flags: game_anchors::u32_at(ram, n + 0x10),
                 ambient: retail_ambient_heading(ram, n),
                 ambient_op: retail_stream_heading_op(ram, n),
+                watch: super::npc_census::retail_watch(ram, n),
             })
         })
         .collect()
@@ -3543,9 +3544,10 @@ fn cell_levels(ram: &[u8], n: u32) -> Option<legaia_engine_core::world::ambient:
     })
 }
 
-/// The live sheets and effect nodes of a retail state (`+0x5A` in `0..=2`),
-/// whole, in list order: a palette cycler, a VRAM scroller and a posed part
-/// also stand on what they captured, which these words do not hold.
+/// The live sheets and effect nodes of a retail state (`+0x5A` in `0..=2`)
+/// and its keyframe-pose parts (`6`), whole, in list order: a palette cycler
+/// and a VRAM scroller also stand on what they captured, which these words do
+/// not hold, and a posed part on its block ([`retail_part_keyframes`]).
 pub fn retail_whole_parts(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::AmbientPartSeed> {
     const RECORD_BYTES: u32 = 0xD8;
     let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
@@ -3554,7 +3556,7 @@ pub fn retail_whole_parts(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient:
         .filter(|&n| {
             game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
                 && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
-                && (0..=2).contains(&game_anchors::i16_at(ram, n + 0x5A))
+                && matches!(game_anchors::i16_at(ram, n + 0x5A), 0..=2 | 6)
         })
         .filter_map(|n| {
             let record_off = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;

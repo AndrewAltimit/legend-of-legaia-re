@@ -279,14 +279,15 @@ fn tri_overlap_area(a: &TriRec, b: &TriRec) -> f32 {
 /// discard, not a nudge - run that pass FIRST). Returns the number of
 /// triangles moved.
 pub fn separate_coplanar_prims(mesh: &mut VramMesh) -> usize {
-    separate_coplanar_prims_with(mesh, true)
+    separate_coplanar_prims_by(mesh, overlap_pairs)
 }
 
-/// [`separate_coplanar_prims`] with the pair search's sweep on or off
-/// ([`overlap_pairs`]).
-fn separate_coplanar_prims_with(mesh: &mut VramMesh, sweep: bool) -> usize {
-    // The maps below are keyed lookups: the pairs come back as an ordered
-    // set, the colouring walks a sorted order and each ranked triangle
+/// [`separate_coplanar_prims`] over the pairs `pairs` finds.
+fn separate_coplanar_prims_by(
+    mesh: &mut VramMesh,
+    pairs: fn(&[TriRec]) -> Vec<(usize, usize)>,
+) -> usize {
+    // The maps below are keyed lookups: the pairs come back in order, the colouring walks a sorted order and each ranked triangle
     // moves its own vertices, so no iteration order reaches the result and
     // the fast hasher stands in for SipHash.
     let tris: Vec<[u32; 3]> = mesh
@@ -338,24 +339,9 @@ fn separate_coplanar_prims_with(mesh: &mut VramMesh, sweep: bool) -> usize {
             bb,
         });
     }
-    // Bucket by quantized plane; d straddles land in adjacent buckets.
-    let mut buckets: FastMap<(i32, i32, i32, i64), Vec<usize>> = FastMap::default();
-    for (i, r) in recs.iter().enumerate() {
-        let base = (
-            (r.n[0] * 512.0).round() as i32,
-            (r.n[1] * 512.0).round() as i32,
-            (r.n[2] * 512.0).round() as i32,
-        );
-        for dd in -1..=1i64 {
-            buckets
-                .entry((base.0, base.1, base.2, (r.d / 2.0).floor() as i64 + dd))
-                .or_default()
-                .push(i);
-        }
-    }
     // Overlap edges between coplanar rec pairs.
     let mut edges: FastMap<usize, Vec<usize>> = FastMap::default();
-    for (i, j) in overlap_pairs(&recs, buckets.into_values().collect(), sweep) {
+    for (i, j) in pairs(&recs) {
         edges.entry(i).or_default().push(j);
         edges.entry(j).or_default().push(i);
     }
@@ -413,59 +399,77 @@ fn separate_coplanar_prims_with(mesh: &mut VramMesh, sweep: bool) -> usize {
     moved
 }
 
-/// The coplanar overlapping pairs `(i, j)`, `i < j`, among the rec
-/// `buckets` [`separate_coplanar_prims`] builds.
+/// A triangle's plane normal, quantized: only triangles of one key pair.
+fn normal_key(r: &TriRec) -> [i16; 3] {
+    r.n.map(|c| (c * 512.0).round() as i16)
+}
+
+/// How far apart along their normal two triangles of one surface may lie.
+const SAME_PLANE: f32 = 0.05;
+
+/// Whether two triangles of one [`normal_key`] are one surface's and overlap
+/// by enough to fight.
+fn overlaps(a: &TriRec, b: &TriRec) -> bool {
+    if dot(a.n, b.n) < 0.9999 || (a.d - b.d).abs() > SAME_PLANE {
+        return false;
+    }
+    let ov = tri_overlap_area(a, b);
+    ov >= 4.0 && ov >= 0.02 * a.area.min(b.area)
+}
+
+/// The coplanar overlapping pairs `(i, j)`, `i < j`, of `recs`, in order.
 ///
-/// Two triangles whose projected boxes do not overlap with positive area
-/// cannot overlap by the area a pair needs, so with `sweep` each bucket is
-/// walked in box order and only pairs whose boxes overlap on the sweep
-/// axis are compared - the same pairs as the all-pairs walk (`sweep =
-/// false`, kept for the test that holds the two equal) without its cost on
-/// a large flat floor: a sculpted terrain cell is thousands of
-/// near-coplanar prims in one bucket.
-fn overlap_pairs(
-    recs: &[TriRec],
-    mut buckets: Vec<Vec<usize>>,
-    sweep: bool,
-) -> std::collections::BTreeSet<(usize, usize)> {
-    let mut out = std::collections::BTreeSet::new();
-    for members in &mut buckets {
-        if sweep {
-            members.sort_by(|&a, &b| {
-                recs[a].bb[0][0]
-                    .total_cmp(&recs[b].bb[0][0])
-                    .then(a.cmp(&b))
-            });
+/// The triangles are sorted by normal and then by distance, and a gap wider
+/// than [`SAME_PLANE`] parts two runs no pair can span. Two triangles whose
+/// projected boxes do not overlap with positive area cannot overlap by the
+/// area a pair needs, so each run is walked in box order and only triangles
+/// whose boxes overlap on that axis are compared: a sculpted terrain cell is
+/// thousands of near-coplanar prims in one run.
+fn overlap_pairs(recs: &[TriRec]) -> Vec<(usize, usize)> {
+    let mut order: Vec<([i16; 3], f32, u32)> = (recs.iter().enumerate())
+        .map(|(i, r)| (normal_key(r), r.d, i as u32))
+        .collect();
+    order.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let mut out = Vec::new();
+    let mut run: Vec<(f32, u32)> = Vec::new();
+    for near in order.chunk_by(|a, b| a.0 == b.0 && b.1 - a.1 <= SAME_PLANE) {
+        if near.len() < 2 {
+            continue;
         }
-        for xi in 0..members.len() {
-            let ax_max = recs[members[xi]].bb[1][0];
-            for yi in (xi + 1)..members.len() {
-                if sweep && recs[members[yi]].bb[0][0] >= ax_max {
+        run.clear();
+        run.extend(near.iter().map(|&(_, _, i)| (recs[i as usize].bb[0][0], i)));
+        run.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        for (k, &(_, i)) in run.iter().enumerate() {
+            let a = &recs[i as usize];
+            for &(lo, j) in &run[k + 1..] {
+                if lo >= a.bb[1][0] {
                     break;
                 }
-                let (i, j) = (members[xi].min(members[yi]), members[xi].max(members[yi]));
-                if i == j {
+                let b = &recs[j as usize];
+                if a.bb[1][1] <= b.bb[0][1] || b.bb[1][1] <= a.bb[0][1] {
                     continue;
                 }
-                let (a, b) = (&recs[i], &recs[j]);
-                if sweep && (a.bb[1][1] <= b.bb[0][1] || b.bb[1][1] <= a.bb[0][1]) {
-                    continue;
+                let (i, j) = (i.min(j) as usize, i.max(j) as usize);
+                if overlaps(&recs[i], &recs[j]) {
+                    out.push((i, j));
                 }
-                if dot(a.n, b.n) < 0.9999 || (a.d - b.d).abs() > 0.05 {
-                    continue;
-                }
-                if out.contains(&(i, j)) {
-                    continue;
-                }
-                let ov = tri_overlap_area(a, b);
-                if ov < 4.0 || ov < 0.02 * a.area.min(b.area) {
-                    continue;
-                }
-                out.insert((i, j));
             }
         }
     }
+    out.sort_unstable();
     out
+}
+
+/// What [`overlap_pairs`] stands for: every pair compared.
+#[cfg(test)]
+fn overlap_pairs_of_all(recs: &[TriRec]) -> Vec<(usize, usize)> {
+    (0..recs.len())
+        .flat_map(|i| (i + 1..recs.len()).map(move |j| (i, j)))
+        .filter(|&(i, j)| {
+            let (a, b) = (&recs[i], &recs[j]);
+            normal_key(a) == normal_key(b) && overlaps(a, b)
+        })
+        .collect()
 }
 
 /// Whether [`resolve_hybrid`] nudges ([`set_coplanar_nudge`]).
@@ -722,8 +726,8 @@ mod tests {
         }
         let m = mesh_from_tris(&tris);
         let (mut swept, mut all) = (m.clone(), m);
-        let a = separate_coplanar_prims_with(&mut swept, true);
-        let b = separate_coplanar_prims_with(&mut all, false);
+        let a = separate_coplanar_prims_by(&mut swept, overlap_pairs);
+        let b = separate_coplanar_prims_by(&mut all, overlap_pairs_of_all);
         assert!(a > 0);
         assert_eq!(a, b);
         assert_eq!(swept.positions, all.positions);

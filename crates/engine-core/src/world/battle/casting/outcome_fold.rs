@@ -67,9 +67,14 @@ impl World {
                     // channel where the seat's bytes hold it: Cort's, which
                     // his shield's break writes. The reaction channel plays
                     // it, and the same id committed behind it would drop the
-                    // ladder's get-up, and the get-up's cue with it.
+                    // ladder's get-up, and the get-up's cue with it. On
+                    // retail's cadence the reaction is still only staged here
+                    // (`Self::stage_battle_reaction_entry`).
                     if let Some(a) = self.actors.get_mut(target as usize)
-                        && a.battle_reaction_entry == Some(a.battle.queued_anim)
+                        && a.battle_reaction_stage
+                            .map(|(entry, _)| entry)
+                            .or(a.battle_reaction_entry)
+                            == Some(a.battle.queued_anim)
                     {
                         a.battle.queued_anim = 0;
                     }

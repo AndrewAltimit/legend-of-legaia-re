@@ -402,8 +402,9 @@ animated, so a bit set on it then is not cleared by a clip ending and is still s
 summon. Code outside the cast modules that sets bit `0x4` includes `0x80042144` (the hit flinch of
 `FUN_800402F4`, the item and Spirit flinch), `0x8004F8D0` and the commit code at `0x8004BF08` in
 `SCUS_942.54`, and `0x801E19DC`, `0x801E4868`, `0x801E5E9C` and `0x801EEC84` in PROT entry 0898.
-That list comes from a pattern scan and may be incomplete. It is not traced which of them can be
-given slot 7.
+The commit site applies to whichever actor's clip is installed, but only when the new clip is a
+get-up (tag byte `5`, `0x8004BEEC..0x8004BF08`). That list comes from a pattern scan and may be
+incomplete. It is not traced which of the others can be given slot 7.
 
 ### Addresses
 

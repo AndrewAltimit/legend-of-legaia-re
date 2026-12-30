@@ -73,7 +73,9 @@ pub mod resident_disc;
 mod retail_obs;
 mod save_flags;
 mod score_seat;
-pub use score_seat::{score_blank_cycles_after, score_blank_cycles_after_state};
+pub use score_seat::{
+    score_blank_cycles_after, score_blank_cycles_after_state, score_voices_of_state,
+};
 mod cycler_trace;
 mod scripted_seats;
 mod sheet_cell;
@@ -264,6 +266,8 @@ pub struct CorpusEntry {
     pub entered_under_flags: Vec<u16>,
     /// The scenario's `kept_bgm` ([`RetailObs::kept_bgm`]).
     pub kept_bgm: Option<u16>,
+    /// The scenario's `arrival`: the door the state was reached through.
+    pub arrival: Option<psx_ram_image::scenarios::ScenarioArrival>,
     /// The scenario's `memory_card`, resolved under the library's `cards/`
     /// directory: `Ok` the image on disk, `Err` the file name that is not
     /// there. A card-screen state mounts it on the engine side.
@@ -338,6 +342,7 @@ pub fn enumerate_corpus(manifest: &ScenarioManifest, library: &Path) -> Vec<Corp
                     spawned_under_flags: sc.spawned_under_flags.clone(),
                     entered_under_flags: sc.entered_under_flags.clone(),
                     kept_bgm: sc.kept_bgm,
+                    arrival: sc.arrival.clone(),
                     memory_card: sc.memory_card.as_ref().map(|name| {
                         let p = library.join("cards").join(name);
                         if p.is_file() {

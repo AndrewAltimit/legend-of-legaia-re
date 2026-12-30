@@ -146,6 +146,8 @@ fn drive_noa_intro(mut each: impl FnMut(Sample) -> bool) -> Option<()> {
                 p.mask()
             };
             session.step_name_entry_frame(edge);
+            session.host.world.set_pad(0);
+            session.tick().expect("tick");
             continue;
         }
         // Cross through the dialogue.

@@ -162,7 +162,24 @@ impl LegaiaRuntime {
 
             let mut session_done = false;
             let mut edge = edge;
-            let mut save_edge = None;
+            // Step the grid cursor and gate an empty-block Load BEFORE the
+            // session ticks, so a confirm on the same edge commits the cell
+            // the player is looking at. The blip goes off the edge the grid
+            // let through (a grid confirm the flow refused still sounds,
+            // `blip_edge`), and ahead of the step too: the press on a card
+            // port starts the card check, which reads no pad and would
+            // silence the press that opened it.
+            let mut save_blip = 0;
+            if let Some(m) = self.play_menu.as_mut()
+                && let Some(PlaySub::Session(session)) = m.sub.as_mut()
+                && let FieldMenuSubsession::Save(s) = session.as_mut()
+            {
+                edge = m.save_flow.before_tick(s, edge);
+                save_blip = m.save_flow.blip_edge(edge);
+            }
+            if save_blip != 0 {
+                let _ = self.play_menu_edge_blip(save_blip, false);
+            }
             // Consumed once per tick whether or not a rebind screen is open:
             // a key latched while none is would be stale by the next frame
             // and must not survive to be bound later. Same rule as the native
@@ -172,18 +189,11 @@ impl LegaiaRuntime {
             if let Some(m) = self.play_menu.as_mut()
                 && let Some(PlaySub::Session(session)) = m.sub.as_mut()
             {
-                // Step the grid cursor and gate an empty-block Load BEFORE
-                // the session ticks, so a confirm on the same edge commits
-                // the cell the player is looking at.
                 // Key Config labels the controller pressed last.
                 if let (Some(style), FieldMenuSubsession::Config(s)) =
                     (crate::pad_bindings::last_pad(), session.as_mut())
                 {
                     s.set_pad_style(style);
-                }
-                if let FieldMenuSubsession::Save(s) = session.as_mut() {
-                    edge = m.save_flow.before_tick(s, edge);
-                    save_edge = Some(edge);
                 }
                 // The shared step (with the Status screen's Triangle -> Arts
                 // editor extension); it hands back a committed rebind. A
@@ -216,16 +226,6 @@ impl LegaiaRuntime {
             // rewriting `legaia-input.toml`.
             if let Some(mapping) = rebound.as_ref() {
                 crate::pad_bindings::store_mapping(mapping);
-            }
-            // The save screen's blip, off the edge its grid let through.
-            // A grid confirm the flow refused still sounds (`blip_edge`).
-            let save_edge = save_edge.map(|e| {
-                self.play_menu
-                    .as_ref()
-                    .map_or(e, |m| m.save_flow.blip_edge(e))
-            });
-            if let Some(e) = save_edge.filter(|&e| e != 0) {
-                let _ = self.play_menu_edge_blip(e, false);
             }
             if session_done {
                 // Fold the finished session's result into the live world

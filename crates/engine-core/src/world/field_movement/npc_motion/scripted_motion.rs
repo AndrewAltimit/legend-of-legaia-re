@@ -174,36 +174,59 @@ impl World {
         if grid == 0 {
             return;
         }
+        self.npcs.motions_walked_tick = Some(self.clock.sim_ticks);
         let slots: Vec<u8> = self.npcs.motions.keys().copied().collect();
         for slot in slots {
-            let Some(motion) = self.npcs.motions.get_mut(&slot) else {
-                continue;
-            };
-            let target = legaia_engine_motion_vm::motion_vm::MotionTarget {
-                x: motion.target.0,
-                y: 0,
-                z: motion.target.1,
-                id: 0,
-            };
-            motion.state.walk_iterations = grid;
-            let result = legaia_engine_motion_vm::motion_vm::step(
-                &mut motion.state,
-                target,
-                &FIELD_NPC_MOTION_PROGRAM,
-            );
-            let pos = (motion.state.world_x, motion.state.world_z);
-            // The walker's heading is the one the `0x47` step itself snapped
-            // onto the eight-point compass, stored on every frame the leg
-            // runs (the tail `0x80037D4C..0x80037DDC`). Gating the copy on
-            // the VM's own write leaves a heading some other writer posed
-            // standing once the leg is done.
-            if motion.state.yaw_written {
-                self.npcs.headings.insert(slot, motion.state.yaw as i16);
-            }
-            self.npcs.positions.insert(slot, pos);
-            if result == legaia_engine_motion_vm::motion_vm::StepResult::Done {
-                self.npcs.motions.remove(&slot);
-            }
+            self.step_field_npc_motion(slot, grid);
+        }
+    }
+
+    /// The first step of a walk a record armed on `slot` behind this frame's
+    /// [`Self::tick_field_npc_motions`]: the scene host runs a walk-on
+    /// record's first slice after the world tick, where retail walks the
+    /// placements behind the record on the same frame. `deroa`'s moving block
+    /// (flat 15, `C7 0F 3A 66 31`) is `32` units along on the pass that arms
+    /// it. A walk armed ahead of the tick is stepped by the tick itself.
+    ///
+    /// REF: FUN_8002519C, FUN_8003BC08, FUN_8003774C (case 0x47)
+    pub(crate) fn step_npc_motion_armed_behind_walk(&mut self, slot: u8) {
+        let grid = self.clock.script_frame_delta();
+        if grid != 0 && self.npcs.motions_walked_tick == Some(self.clock.sim_ticks) {
+            self.step_field_npc_motion(slot, grid);
+        }
+    }
+
+    /// One game frame of the walk leg on `slot`.
+    ///
+    /// REF: FUN_8003774C (case 0x47)
+    fn step_field_npc_motion(&mut self, slot: u8, grid: u16) {
+        let Some(motion) = self.npcs.motions.get_mut(&slot) else {
+            return;
+        };
+        let target = legaia_engine_motion_vm::motion_vm::MotionTarget {
+            x: motion.target.0,
+            y: 0,
+            z: motion.target.1,
+            id: 0,
+        };
+        motion.state.walk_iterations = grid;
+        let result = legaia_engine_motion_vm::motion_vm::step(
+            &mut motion.state,
+            target,
+            &FIELD_NPC_MOTION_PROGRAM,
+        );
+        let pos = (motion.state.world_x, motion.state.world_z);
+        // The walker's heading is the one the `0x47` step itself snapped
+        // onto the eight-point compass, stored on every frame the leg
+        // runs (the tail `0x80037D4C..0x80037DDC`). Gating the copy on
+        // the VM's own write leaves a heading some other writer posed
+        // standing once the leg is done.
+        if motion.state.yaw_written {
+            self.npcs.headings.insert(slot, motion.state.yaw as i16);
+        }
+        self.npcs.positions.insert(slot, pos);
+        if result == legaia_engine_motion_vm::motion_vm::StepResult::Done {
+            self.npcs.motions.remove(&slot);
         }
     }
 

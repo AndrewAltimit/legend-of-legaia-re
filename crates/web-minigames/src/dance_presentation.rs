@@ -97,6 +97,9 @@ pub(crate) struct DanceEnv {
     /// heightfield's in raw world space), for a host that draws each record
     /// under its own placement ([`Self::records`]).
     local: Vec<f32>,
+    /// The walk ground's first vertex and its cells
+    /// (`field_ground::flat_refs`), which PSX mode places and samples it by.
+    ground: Option<(usize, Vec<[f32; 8]>)>,
     /// Each record's vertex run and placement, in the native window's draw
     /// order (the venue's draws, then the walk ground).
     records: Vec<DanceRecord>,
@@ -417,11 +420,16 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
         .filter(|h| !h.indices.is_empty())
     {
         let base = (out.positions.len() / 3) as u32;
+        let sunk = legaia_engine_scene::field_ground::render_positions(&hf);
+        out.ground = Some((
+            base as usize,
+            legaia_engine_scene::field_ground::flat_refs(&hf, &sunk),
+        ));
         // The kernels the window's ground runs (`heightfield_to_vram_mesh`):
         // the sink below the env floor art, which shares its plane, and the
         // winding turned onto the scene meshes' side, or the hall's cull
         // drops every cell of it.
-        for [x, y, z] in legaia_engine_scene::field_ground::render_positions(&hf) {
+        for [x, y, z] in sunk {
             out.positions.push(x - origin.0);
             out.positions.push(y - origin.1);
             out.positions.push(z - origin.2);

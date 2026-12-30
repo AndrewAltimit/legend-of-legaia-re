@@ -30,6 +30,15 @@ fn site(rel: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
 }
 
+/// `text` up to and with the first `end`: a whole function or property,
+/// however long the page makes it.
+fn through<'a>(text: &'a str, end: &str) -> &'a str {
+    let at = text
+        .find(end)
+        .unwrap_or_else(|| panic!("no {end:?} after the start"));
+    &text[..at + end.len()]
+}
+
 #[test]
 fn the_dome_theme_is_started_by_the_leg_not_the_tab() {
     let page = site("_content/minigames.html");
@@ -40,13 +49,13 @@ fn the_dome_theme_is_started_by_the_leg_not_the_tab() {
     let confirm_at = page
         .find("function muscleConfirm()")
         .expect("muscleConfirm");
-    let confirm = &page[confirm_at..confirm_at + 400];
+    let confirm = through(&page[confirm_at..], "\n  }\n");
     assert!(
         !confirm.contains("MgBgm.start('muscle')"),
         "a confirm press must not start the arena theme"
     );
     let frame_at = page.find("function muscleFrame()").expect("muscleFrame");
-    let frame = &page[frame_at..frame_at + 700];
+    let frame = through(&page[frame_at..], "\n  }\n");
     assert!(
         frame.contains("legMusic"),
         "the frame gates the theme on the leg"
@@ -55,7 +64,7 @@ fn the_dome_theme_is_started_by_the_leg_not_the_tab() {
 
     let js = site("js/minigame-muscle.js");
     let at = js.find("legMusic:").expect("renderer exports legMusic");
-    let body = &js[at..at + 300];
+    let body = through(&js[at..], ",\n");
     for leg_mode in ["'select'", "'playback'"] {
         assert!(body.contains(leg_mode), "legMusic covers {leg_mode}");
     }

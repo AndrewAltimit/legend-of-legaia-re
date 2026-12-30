@@ -373,6 +373,14 @@ impl InputState {
         self.record_screen_held(mask);
     }
 
+    /// Publish a pad mask on a tick [`Self::pump_held`] has already pumped:
+    /// the field running on around a prompt that took the pad. The pump
+    /// keeps the button really held, so the prompt's cursor goes on
+    /// repeating.
+    pub fn publish_pumped(&mut self, mask: u16) {
+        self.publish_pad(mask);
+    }
+
     /// Replace the pad mask. The previous frame's mask is rotated into
     /// `pad_prev` so edge queries reflect the transition between the last
     /// and current call.
@@ -942,7 +950,10 @@ impl Mapping {
         toml::from_str(&text).unwrap_or_default()
     }
 
-    /// Persist to a TOML file. Creates parent directories as needed.
+    /// Persist to a TOML file. Creates parent directories as needed. The
+    /// text goes into a file beside it that is then renamed over it, so a
+    /// full disk leaves the old bindings whole: a file cut short does not
+    /// parse, and [`Self::load_or_default`] answers it with the defaults.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent()
             && !parent.as_os_str().is_empty()
@@ -950,7 +961,16 @@ impl Mapping {
             std::fs::create_dir_all(parent)?;
         }
         let text = toml::to_string(self)?;
-        std::fs::write(path, text)?;
+        // A link keeps pointing at the file it names.
+        let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let mut staging = path.as_os_str().to_owned();
+        staging.push(".tmp");
+        let staging = std::path::PathBuf::from(staging);
+        std::fs::write(&staging, text)
+            .and_then(|()| std::fs::rename(&staging, &path))
+            .inspect_err(|_| {
+                let _ = std::fs::remove_file(&staging);
+            })?;
         Ok(())
     }
 }
@@ -976,6 +996,25 @@ mod tests {
         assert_eq!(fired[0], 0);
         assert!((31..40).contains(&fired[1]), "{fired:?}");
         assert!(fired[1..].windows(2).all(|w| w[1] - w[0] == 8), "{fired:?}");
+    }
+
+    /// The old file is replaced whole, never written over in place: its
+    /// bytes are still there under a second name.
+    #[test]
+    fn a_save_never_leaves_the_bindings_cut_short() {
+        let dir = std::env::temp_dir().join(format!("legaia-bindings-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, before) = (dir.join("input.toml"), dir.join("before.toml"));
+        super::Mapping::default().save(&path).unwrap();
+        let old = std::fs::read(&path).unwrap();
+        std::fs::hard_link(&path, &before).unwrap();
+        let mut m = super::Mapping::default();
+        m.bindings.insert("F1".into(), "Cross".into());
+        m.save(&path).unwrap();
+        assert_eq!(std::fs::read(&before).unwrap(), old);
+        assert_eq!(super::Mapping::load_or_default(&path).bindings, m.bindings);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

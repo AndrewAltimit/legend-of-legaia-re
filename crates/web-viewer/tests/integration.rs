@@ -24,11 +24,11 @@ mod hub_palette_stp_real;
 mod ocean_assets;
 mod overworld_decoration_cue_js;
 mod overworld_ground_cue_glsl;
+mod pal_disc_real;
 mod scene_lighting_real;
 mod sfx_cues_real;
-mod shop_vendors_real;
-// --- lane P ---
 mod shop_items_real;
+mod shop_vendors_real;
 mod str_video;
 mod summon_view_real;
 mod town_identity;

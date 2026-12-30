@@ -116,6 +116,8 @@ const MAY_DIFFER: &[(&str, &str)] = &[
         "pass_open_score_cycles",
         "the opening blank's own score calc",
     ),
+    // The driver's last applied level is no fight's own (`gp+0x3D4`).
+    ("audio_level_applied", "the level the last frame applied"),
     ("anim_pass_frame", "frame id"),
     ("defeat_sink_frame", "frame id"),
     // The world's one rand stream has moved on: the camera's draws, the
@@ -137,6 +139,9 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     ("sm_ran_target_clip", "per pass"),
     // The film recorder's copy of the word the newest pass opened on.
     ("pass_rand_in", "rand stream"),
+    // The newest walk's words, which every pass's walk deals again before
+    // the part tick reads them.
+    ("walker_mirror_deal", "rand stream"),
     // The last ring push, which every pass's own push overwrites before the
     // film seat that reads it can run.
     ("last_push", "per pass"),

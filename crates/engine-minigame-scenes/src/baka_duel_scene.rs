@@ -89,6 +89,8 @@ pub struct BakaDuelAssets {
     pub cameo_bank: Option<legaia_actor_formats::player_anm::PlayerAnmBundle>,
     /// The overlay's two-record blit table (`&DAT_801DBE84`), the wink.
     pub blit_rects: Vec<bo::BakaBlitRect>,
+    /// The duel HUD's seats on this disc.
+    pub seats: bo::BakaSeats,
     /// The overlay's 51-record HUD widget table (`DAT_801D7160`), which the
     /// cabinet's and the round chrome's quads index
     /// ([`legaia_engine_minigames::baka_fighter_chrome::hud_widget_quads`]).
@@ -138,6 +140,7 @@ impl BakaDuelAssets {
             && let Some(raw) = read_prot(bo::BAKA_OVERLAY_PROT_INDEX)
             && let Ok(img) = legaia_overlay_images::static_overlay::as_loaded(&raw, rec)
         {
+            out.seats = bo::BakaSeats::from_overlay(&img);
             out.blit_rects = bo::parse_blit_rects(&img).unwrap_or_default();
             out.hud_widgets = bo::parse_baka_hud(&img).unwrap_or_default();
             out.bar_frame = bo::parse_baka_bar_frame(&img)
@@ -1979,6 +1982,7 @@ impl BakaDuelSurface {
             hud,
             &assets.hud_widgets,
             &assets.bar_frame,
+            &assets.seats,
         )
     }
 

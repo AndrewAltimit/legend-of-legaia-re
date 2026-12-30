@@ -254,12 +254,11 @@ pub fn viguro_direct(st: &mut ModuleCamState, phase: u8, _: ModuleCamSeats) -> A
             // The pass: one streak and three records on the focus.
             let [cx, _, cz] = row_focus(st);
             let at = [cx.wrapping_neg(), 0, cz.wrapping_neg()];
-            let points = [at; 16];
             ArmDirection {
                 spawns: &VIGURO_CHARGE_SPAWNS,
                 arm_point: Some((at, [0; 3])),
                 ribbons: Some(super::capture::CastRibbonRing {
-                    points,
+                    points: super::capture::ribbon_points(&[at]),
                     trail_id: VIGURO_STREAK_TRAIL,
                     count: 1,
                 }),
@@ -279,7 +278,10 @@ pub fn viguro_direct(st: &mut ModuleCamState, phase: u8, _: ModuleCamSeats) -> A
             let pass_w = st.countdown.0 + (i32::from(st.frame_step.max(1)) - 1) * (p / 4);
             ArmDirection {
                 ribbons: Some(super::capture::CastRibbonRing {
-                    points: viguro_charge_ring([cx.wrapping_neg(), cz.wrapping_neg()], pass_w),
+                    points: super::capture::ribbon_points(&viguro_charge_ring(
+                        [cx.wrapping_neg(), cz.wrapping_neg()],
+                        pass_w,
+                    )),
                     trail_id: VIGURO_STREAK_TRAIL,
                     count: 16,
                 }),

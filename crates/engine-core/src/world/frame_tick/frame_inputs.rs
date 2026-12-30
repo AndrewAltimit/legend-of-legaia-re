@@ -176,6 +176,16 @@ impl World {
         self.input.set_pad_unrecorded(mask);
         self.locomotion.run_button_held = mask & self.locomotion.run_button_mask != 0;
     }
+
+    /// Give the field a neutral pad on a tick whose claim already pumped the
+    /// real one: the naming prompt reads the pad, and the field's frame runs
+    /// on around it. A second pump on the neutral word would end the repeat
+    /// of a direction held on the prompt's grid.
+    pub fn rest_field_pad(&mut self) {
+        let mask = self.retail_frame_pad(0);
+        self.input.publish_pumped(mask);
+        self.locomotion.run_button_held = false;
+    }
 }
 
 type DiagRandLog = std::sync::Mutex<std::io::LineWriter<std::fs::File>>;

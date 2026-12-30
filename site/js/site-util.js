@@ -39,8 +39,14 @@
 
   /* Hand the viewer a file to save. `data` is a Blob or anything a Blob
    * accepts (a typed array, a string); the object URL is revoked a few
-   * seconds later, once the download has started. */
+   * seconds later, once the download has started. A double click on the
+   * button that calls this is one download, not two of the same file. */
+  var lastDownload = { name: '', at: -1e9 };
   function downloadFile(data, filename) {
+    var now = performance.now();
+    var again = lastDownload.name === filename && now - lastDownload.at < 600;
+    lastDownload = { name: filename, at: now };
+    if (again) return;
     var blob = data instanceof Blob
       ? data
       : new Blob([data], { type: 'application/octet-stream' });
@@ -280,8 +286,46 @@
     }
   }
 
+  /* Show `url` in an iframe, or empty it with ''. Setting `src` again adds a
+   * step to the browser's history, and Back then walked through the games a
+   * page had opened instead of leaving the page. `frame.dataset.at` is what
+   * the frame was last sent to. A page opened here reads the site's cached
+   * disc, so it waits for a disc just picked to be stored; the promise says
+   * whether there is one. */
+  function frameGo(frame, url) {
+    if (!url) {
+      if (frame.dataset.at) frame.contentWindow.location.replace('about:blank');
+      frame.dataset.at = '';
+      return Promise.resolve(false);
+    }
+    frame.dataset.at = url;
+    var cache = window.RomCache;
+    var stored = cache ? cache.whenStored().then(cache.meta) : Promise.resolve(null);
+    return stored.catch(function () { return null; }).then(function (disc) {
+      if (frame.dataset.at === url) {
+        frame.contentWindow.location.replace(new URL(url, document.baseURI).href);
+      }
+      return !!disc;
+    });
+  }
+
   window.escapeHtml = escapeHtml;
+  /* Settles in a task of its own, for work cut into slices: the page answers
+   * input and draws in between. A timer started from a timer waits 4 ms or
+   * more, and a second in a hidden tab; a message does not. */
+  const waitingTasks = [];
+  let taskPort = null;
+  function nextTask() {
+    if (!taskPort) {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => waitingTasks.shift()();
+      taskPort = port2;
+    }
+    return new Promise((go) => { waitingTasks.push(go); taskPort.postMessage(0); });
+  }
+
   window.LegaiaUtil = {
+    nextTask: nextTask,
     escapeHtml: escapeHtml,
     rgbaCanvas: rgbaCanvas,
     downloadFile: downloadFile,
@@ -289,5 +333,6 @@
     modulatedSprite: modulatedSprite,
     subtractShade: subtractShade,
     installMethods: installMethods,
+    frameGo: frameGo,
   };
 })();

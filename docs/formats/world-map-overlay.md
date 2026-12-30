@@ -877,14 +877,8 @@ exports `slot4_wireframe_lines` / `slot4_wireframe_points` /
    ids come from the scene's MAN script (`actor[+0x5C]`), so to name a clip ("the windmill's spin" rather than "the clip actor `+0x64 = 39` plays") the scene scripts have to be read. Only bodies 0-2 (the party walk) are named.
 2. Dispatcher banks 2 (`0xA0`) and 3 (`0xF0`). These banks have real handlers, but the world-map capture never selects them. Recording `cmd_flags` in other game modes would show which caller, if any, passes `0x04000000` /
    `0x20000000`.
-3. Use of `_DAT_8007B824`: `FUN_8001F05C` case 2 with
-   `param_3 == 1` sets `_DAT_8007B704 = size; _DAT_8007B824 = pack_count`
-   (the sole SCUS store of `_DAT_8007B824`, at `0x8001F2F8`), and
-   `FUN_8001E1B4` later resets the install cursor from it
-   (`DAT_8007B774 = _DAT_8007B824`). No dumped caller passes `1`: the
-   direct callers `FUN_80020224`, `FUN_8002541C` and
-   `overlay_baka_fighter_801d4c50` pass `s6`, `0` and `0`, and no dumped
-   caller of `FUN_80020224` passes `1`. Whether the game uses this mechanism for persistent slots is not known; a write breakpoint on `_DAT_8007B824` would show it ([`pcsx-redux-automation.md`](../tooling/pcsx-redux-automation.md)).
+
+`_DAT_8007B824`, the persistent-slot base, always reads zero. Its one store (`0x8001F2F8`, `FUN_8001F05C` case 2) runs only when the third argument is non-zero, and every caller passes zero: the six overlay callers of `FUN_80020224` (`0x801D6B0C` in PROT 0897, and one each in 0972, 0975, 0976, 0977 and 0980) set `a0 = 0`, which it hands on as that argument (`0x800202AC`), and the direct callers pass a literal zero. Grade `disassembly`.
 
 `scripts/ghidra-analysis/scan_funcs_for_addr_range.py` finds no function that loads an address in `0x8007C190..0x8007C1E0` (`DAT_8007C018[94..113]`); only the loops over the whole table reach those entries.
 

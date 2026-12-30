@@ -165,6 +165,9 @@ pub fn saved_entry_seat(
 pub trait CardLoadHost {
     /// The live world the save hydrates.
     fn card_load_world(&mut self) -> &mut legaia_engine_core::world::World;
+    /// Stage the title's VRAM for the entry that follows to load over
+    /// ([`crate::scene_host::SceneHost::leave_title_vram`]).
+    fn card_load_leave_title_vram(&mut self, cold: bool);
     /// The CDNAME label of the scene the host has running, if any.
     fn card_load_running_scene(&self) -> Option<String>;
     /// Enter `scene` for a resume of `save` (whose own resume label is
@@ -208,16 +211,26 @@ pub fn resume_card_load(
     // the credits' field-init load.
     host.card_load_world().audio.credits_latch = false;
     host.card_load_world().field_init_hold = 0;
+    // The reload takes the running game with it, wherever it stood: an
+    // opening in play, a departure already parked behind the streaming actor,
+    // a fight whose spin was running. Left up, the opening's next leg played
+    // in the saved scene and the door carried the saved party through it.
+    host.card_load_world().abandon_opening_chain();
+    host.card_load_world().pending_scene_transition = None;
     // The same reload takes the credits' records screen (op `49 0C`) and
     // its park with it.
     host.card_load_world().drop_field_submode_screen_for_title();
     host.card_load_world().load_story_flags(&save);
     // A card load leaves the title: its scene load is the first since boot.
     host.card_load_world().man_load_boot_latch = true;
+    let begun = &mut host.card_load_world().games_begun;
+    *begun = begun.wrapping_add(1);
+    let cold = host.card_load_world().title_is_cold();
     // A game runs from here, so the next title holds its stream.
     host.card_load_world().title_rand = None;
     let current = host.card_load_running_scene();
     let landing = land_save(save_scene, current.as_deref(), |scene| {
+        host.card_load_leave_title_vram(cold);
         host.card_load_enter(scene, &save, save_scene)
     });
     // The transient word `0x1F800394` is no part of a retail card: the
@@ -305,6 +318,7 @@ mod tests {
         fn card_load_world(&mut self) -> &mut legaia_engine_core::world::World {
             &mut self.world
         }
+        fn card_load_leave_title_vram(&mut self, _cold: bool) {}
         fn card_load_running_scene(&self) -> Option<String> {
             self.running.clone()
         }

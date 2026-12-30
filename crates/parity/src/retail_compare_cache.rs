@@ -173,6 +173,7 @@ impl ResultCache {
         hash_str(&mut h, &format!("{:?}", entry.spawned_under_flags));
         hash_str(&mut h, &format!("{:?}", entry.entered_under_flags));
         hash_str(&mut h, &format!("{:?}", entry.kept_bgm));
+        hash_str(&mut h, &format!("{:?}", entry.arrival));
         hash_file(&mut h, &entry.path).ok()?;
         match &entry.staging_source {
             Some((emulator, source)) => {

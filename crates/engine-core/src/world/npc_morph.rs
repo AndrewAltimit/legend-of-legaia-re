@@ -46,6 +46,15 @@ pub enum MorphOwner {
     Object(u16),
 }
 
+/// Where an envelope stood before its last step: the lane weights, the
+/// lane-done mask `+0x7C` and the control word `+0x62`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MorphStep {
+    weights: [u16; vdf_morph::ACTOR_MORPH_LANES],
+    done: u32,
+    word: u16,
+}
+
 impl MorphOwner {
     /// The owner a script actor's channel stands for.
     pub(crate) fn of(c: &legaia_engine_field::field_channels::FieldChannel) -> Option<Self> {
@@ -91,6 +100,7 @@ impl World {
     pub fn arm_field_morph(&mut self, owner: MorphOwner, count: u8, base_id: u8, frames: &[u8]) {
         let st = self.npcs.morphs.entry(owner).or_default();
         arm_lanes(st, count, base_id, frames);
+        self.npcs.morphs_before_step.remove(&owner);
         self.mark_morph_dirty(owner);
     }
 
@@ -366,7 +376,72 @@ impl World {
         if self.npcs.morphs.is_empty() {
             return;
         }
+        self.npcs.morphs_before_step.clear();
         let owners: Vec<MorphOwner> = self.npcs.morphs.keys().copied().collect();
+        self.step_morphs(owners, frame_delta);
+    }
+
+    /// The control words (`+0x62`, the `+0x10 & 0x1000` gate) of every armed
+    /// morph, as they stand before a slice that runs behind the frame's anim
+    /// tick ([`Self::step_morphs_behind_slice`]).
+    pub(crate) fn morph_words(&self) -> Vec<(MorphOwner, u16, bool)> {
+        self.npcs
+            .morphs
+            .keys()
+            .filter_map(|&owner| {
+                let ctx = &self.field_vm.channels[self.morph_channel(owner)?].ctx;
+                let gate = ctx.flags & STATUS_FLAG_ENVELOPE_ACTIVE != 0;
+                Some((owner, ctx.local_flags, gate))
+            })
+            .collect()
+    }
+
+    /// Give the morphs a slice armed or steered the frame's envelope step
+    /// again, behind it. The records a crossing spawns stand on a list ahead
+    /// of the placements and objects, so retail's envelope reads the words
+    /// the slice left; the port runs the slice behind the tick that already
+    /// stepped them. `jouind` `P2[13]` lets go of flat `10`'s lanes
+    /// (`AC 0A 0A`) in its first slice, and the film has them moving on that
+    /// frame.
+    ///
+    /// `before` is [`Self::morph_words`] ahead of the slice. A steered morph
+    /// goes back to where the tick found it and takes the slice's bits there;
+    /// an armed one starts from the arm's zero weights.
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8, FUN_80020740
+    pub(crate) fn step_morphs_behind_slice(
+        &mut self,
+        before: &[(MorphOwner, u16, bool)],
+        frame_delta: u8,
+    ) {
+        let mut owed = Vec::new();
+        for (owner, word, gate) in self.morph_words() {
+            let was = before.iter().find(|b| b.0 == owner);
+            let stepped = self.npcs.morphs_before_step.get(&owner).copied();
+            match (was, stepped) {
+                (Some(&(_, w, g)), Some(_)) if (w, g) == (word, gate) => continue,
+                (Some(&(_, w, _)), Some(at)) => {
+                    let Some(st) = self.npcs.morphs.get_mut(&owner) else {
+                        continue;
+                    };
+                    for (i, &weight) in at.weights.iter().enumerate() {
+                        vdf_morph::set_keyframe_weight(st, i, weight);
+                    }
+                    st.field_7c = at.done;
+                    if let Some(ci) = self.morph_channel(owner) {
+                        let steered = (w ^ word) & MORPH_ENV_BITS;
+                        self.field_vm.channels[ci].ctx.local_flags = (word & !MORPH_ENV_BITS)
+                            | ((at.word & !steered) | (word & steered)) & MORPH_ENV_BITS;
+                    }
+                }
+                _ => {}
+            }
+            owed.push(owner);
+        }
+        self.step_morphs(owed, frame_delta);
+    }
+
+    fn step_morphs(&mut self, owners: Vec<MorphOwner>, frame_delta: u8) {
         for owner in owners {
             let Some(ci) = self.morph_channel(owner) else {
                 continue;
@@ -378,6 +453,18 @@ impl World {
             let Some(st) = self.npcs.morphs.get_mut(&owner) else {
                 continue;
             };
+            let mut weights = [0; vdf_morph::ACTOR_MORPH_LANES];
+            for (i, w) in weights.iter_mut().enumerate() {
+                *w = vdf_morph::keyframe_weight(st, i);
+            }
+            self.npcs.morphs_before_step.insert(
+                owner,
+                MorphStep {
+                    weights,
+                    done: st.field_7c,
+                    word: local,
+                },
+            );
             let active = flags & STATUS_FLAG_ENVELOPE_ACTIVE != 0;
             let was_active = st.flags & STATUS_FLAG_ENVELOPE_ACTIVE != 0;
             if !active {
@@ -827,5 +914,161 @@ mod tests {
         w.npcs.morphs.get_mut(&MorphOwner::Object(0)).unwrap().flags &=
             !STATUS_FLAG_ENVELOPE_ACTIVE;
         assert_eq!(w.current_morph_deltas(1, 0, 4).unwrap()[0], [0, 75, 0]);
+    }
+
+    /// A record's first slice that lets go of held lanes behind the frame's
+    /// envelope step gives them that step (`jouind` `P2[13]`, `AC 0A 0A`);
+    /// lanes the slice left alone are not stepped twice.
+    #[test]
+    fn a_late_slice_steps_the_lanes_it_released() {
+        use legaia_engine_field::field_channels::FieldChannel;
+        let mut w = World::default();
+        let rate = [204u16.to_le_bytes(), 204u16.to_le_bytes()].concat();
+        for rec in [3u16, 4] {
+            w.field_vm.channels.push(FieldChannel {
+                placement_index: usize::from(rec),
+                ctx: legaia_engine_vm::field::FieldCtx {
+                    script_id: rec,
+                    flags: STATUS_FLAG_ENVELOPE_ACTIVE,
+                    // Object 3 is held; object 4 runs.
+                    local_flags: if rec == 3 { 0x400 } else { 0 },
+                    ..Default::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: false,
+                object_bind: true,
+            });
+            w.arm_field_morph(MorphOwner::Object(rec), 1, 0, &rate);
+        }
+        let weight = |w: &World, rec: u16| {
+            vdf_morph::keyframe_weight(&w.npcs.morphs[&MorphOwner::Object(rec)], 0)
+        };
+        // Up to the first step of the way down, which the hold stops.
+        while weight(&w, 4) == weight(&w, 3) {
+            w.tick_npc_morphs_scaled(2);
+        }
+        let down = weight(&w, 4);
+        assert!(down < weight(&w, 3), "held at the peak");
+        let before = w.morph_words();
+        w.field_vm.channels[0].ctx.local_flags &= !0x400;
+        w.step_morphs_behind_slice(&before, 2);
+        assert_eq!(weight(&w, 3), down, "released in time for this frame");
+        assert_eq!(weight(&w, 4), down, "stepped once");
+        w.tick_npc_morphs_scaled(2);
+        assert_eq!(weight(&w, 3), weight(&w, 4));
+    }
+
+    /// A slice behind the tick that sets or clears an envelope bit, or turns
+    /// the envelope on or off, leaves the morph as if it had run ahead of the
+    /// tick, wherever in its cycle the envelope stands.
+    #[test]
+    fn a_late_steer_lands_where_an_early_one_does() {
+        use legaia_engine_field::field_channels::FieldChannel;
+        const OWNER: MorphOwner = MorphOwner::Object(3);
+        let rate = [204u16.to_le_bytes(), 300u16.to_le_bytes()].concat();
+        let world = |start: u16, phase: u32| {
+            let mut w = World::default();
+            w.field_vm.channels.push(FieldChannel {
+                placement_index: 3,
+                ctx: legaia_engine_vm::field::FieldCtx {
+                    script_id: 3,
+                    flags: STATUS_FLAG_ENVELOPE_ACTIVE,
+                    local_flags: start,
+                    ..Default::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: false,
+                object_bind: true,
+            });
+            w.arm_field_morph(OWNER, 1, 0, &rate);
+            for _ in 0..phase {
+                w.tick_npc_morphs_scaled(2);
+            }
+            w
+        };
+        let state = |w: &World| {
+            let st = &w.npcs.morphs[&OWNER];
+            let ctx = &w.field_vm.channels[0].ctx;
+            (lane_weights(st), st.field_7c, ctx.local_flags, ctx.flags)
+        };
+        let (mut steered, mut turned) = (0, 0);
+        for (start, phase) in (0..64u16).flat_map(|s| (0..40).map(move |p| (s << 10, p))) {
+            let word = |w: &World| w.field_vm.channels[0].ctx.local_flags;
+            let mut ticked = world(start, phase);
+            let at = word(&ticked);
+            ticked.tick_npc_morphs_scaled(2);
+            let own = at ^ word(&ticked);
+            turned += u32::from(own != 0);
+            for bit in (10..16).map(|b| 1u16 << b) {
+                // A bit the tick moved itself reads the same either way.
+                if own & bit != 0 {
+                    continue;
+                }
+                let mut early = world(start, phase);
+                early.field_vm.channels[0].ctx.local_flags ^= bit;
+                early.tick_npc_morphs_scaled(2);
+                let mut late = world(start, phase);
+                late.tick_npc_morphs_scaled(2);
+                let before = late.morph_words();
+                late.field_vm.channels[0].ctx.local_flags ^= bit;
+                late.step_morphs_behind_slice(&before, 2);
+                assert_eq!(
+                    state(&late),
+                    state(&early),
+                    "{start:#x} phase {phase} bit {bit:#x}"
+                );
+                steered += 1;
+            }
+            let mut early = world(start, phase);
+            early.field_vm.channels[0].ctx.flags &= !STATUS_FLAG_ENVELOPE_ACTIVE;
+            early.tick_npc_morphs_scaled(2);
+            let mut late = world(start, phase);
+            late.tick_npc_morphs_scaled(2);
+            let before = late.morph_words();
+            late.field_vm.channels[0].ctx.flags &= !STATUS_FLAG_ENVELOPE_ACTIVE;
+            late.step_morphs_behind_slice(&before, 2);
+            assert_eq!(state(&late), state(&early), "{start:#x} phase {phase} gate");
+        }
+        assert!(steered > 200 && turned > 1, "{steered} {turned}");
+    }
+
+    /// Lanes a late slice arms - on a new owner, or over ones the tick has
+    /// stepped - start from zero and take the frame's step.
+    #[test]
+    fn lanes_a_late_slice_arms_take_the_frames_step() {
+        use legaia_engine_field::field_channels::FieldChannel;
+        let rate = [204u16.to_le_bytes(), 204u16.to_le_bytes()].concat();
+        let mut w = World::default();
+        for rec in [3u16, 4] {
+            w.field_vm.channels.push(FieldChannel {
+                placement_index: usize::from(rec),
+                ctx: legaia_engine_vm::field::FieldCtx {
+                    script_id: rec,
+                    flags: STATUS_FLAG_ENVELOPE_ACTIVE,
+                    ..Default::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: false,
+                object_bind: true,
+            });
+        }
+        let weight = |w: &World, rec: u16| {
+            vdf_morph::keyframe_weight(&w.npcs.morphs[&MorphOwner::Object(rec)], 0)
+        };
+        w.arm_field_morph(MorphOwner::Object(3), 1, 0, &rate);
+        w.tick_npc_morphs_scaled(2);
+        let first = weight(&w, 3);
+        assert_ne!(first, 0);
+        w.tick_npc_morphs_scaled(2);
+        assert!(weight(&w, 3) > first);
+        let before = w.morph_words();
+        for rec in [3, 4] {
+            w.arm_field_morph(MorphOwner::Object(rec), 1, 0, &rate);
+        }
+        w.step_morphs_behind_slice(&before, 2);
+        assert_eq!([weight(&w, 3), weight(&w, 4)], [first; 2]);
     }
 }

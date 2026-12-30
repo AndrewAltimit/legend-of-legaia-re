@@ -41,6 +41,9 @@ use legaia_engine_mode::mode::SceneMode;
 
 use legaia_engine_system::rotation_lut::RotationLut;
 
+/// The target byte that names the whole monster row.
+const TARGET_MONSTER_ROW: u8 = 9;
+
 impl World {
     /// This battle's map between engine slots and retail pool slots - the one
     /// crossing every retail `slot < 3` test and every retail-numbered table
@@ -104,11 +107,34 @@ impl World {
         let ctx_was = (self.battle_ctx.active_actor, self.battle_ctx.action_state);
         self.battle_ctx.active_actor = seat;
         self.battle_ctx.action_state = 0x51;
+        // The tail ran on its own actor, whichever seat the turn waiting now
+        // was opened on.
+        let ran_was = self.battle.sm_ran_state.replace(0x51);
+        let gate_was = self.battle.turn_gate_seat.take();
         let pose = self.battle_cam_pose();
         self.camera_ghost_pass_on(pose);
+        self.battle.sm_ran_state = ran_was;
+        self.battle.turn_gate_seat = gate_was;
         (self.battle_ctx.active_actor, self.battle_ctx.action_state) = ctx_was;
         let a = &mut self.actors[usize::from(seat)];
         (a.battle.action_category, a.battle.active_target) = actor_was;
+    }
+
+    /// Whether PROT 0915 (Mushura) holds its **caster's** target byte `+0x1DD`
+    /// on the whole monster row: arm 5 stores `9` there on the pass that
+    /// leaves it (`0x801F6E98`, again at `0x801F77D8`) and arm `0xFF` puts the
+    /// victim back (`0x801F7F00`). While it stands, the ghost pass's
+    /// whole-side scope clears every monster, so the row stays solid however
+    /// close the chase brings the camera to it. The engine keeps the caster's
+    /// own target through the chase, where the module's kernels read the
+    /// victim by it; PROT 0904 and 0908 store the byte itself.
+    // REF: FUN_801F69D8 (PROT 0915)
+    fn mushura_aims_caster_at_the_row(&self, acting: u8) -> bool {
+        self.battle_ctx.action_state == 0x36
+            && self.casting.module_phase > 5
+            && self.casting.summon_stager.as_ref().is_some_and(|st| {
+                st.caster == acting && self.cast_module_for(st.spell_id) == Some(915)
+            })
     }
 
     /// One frame of the ghost pass. No-op outside battle.
@@ -135,15 +161,18 @@ impl World {
         // A cut a module arm built on this pass is the walker's to land, after
         // this read (PROT 0946's arm 6 on `noaru_slippery_v2_pre_big_wave`:
         // the ally the pan ghosted stays a ghost for the cut's first frame).
+        let cut = std::mem::take(&mut self.battle.stage_camera_cut);
         let pose = match self.battle.camera.as_ref() {
-            Some(cam) if self.battle.stage_camera.is_none() => cam.pose_before_walker(),
+            Some(cam) if self.battle.stage_camera.is_none() || cut => cam.pose_before_walker(),
             _ => self.battle_cam_pose(),
         };
         self.camera_ghost_pass_on(pose);
     }
 
     fn camera_ghost_pass_on(&mut self, pose: legaia_engine_camera::projection::BattleCamPose) {
-        use legaia_engine_battle_vm::battle_action::{GhostInputs, GhostSlot, camera_ghost_pass};
+        use legaia_engine_battle_vm::battle_action::{
+            ActionState, GhostInputs, GhostSlot, camera_ghost_pass,
+        };
         if self.mode != SceneMode::Battle {
             return;
         }
@@ -169,10 +198,26 @@ impl World {
         // `ctx[+0x13]`, with the end-of-battle sequence's pose actor
         // standing in ([`Self::retail_acting_slot`]): without it a win
         // landed by another seat ghosts the framed leader.
-        let acting_e = self.retail_acting_slot();
+        // Through a turn's wait states the byte still names the actor that
+        // finished, whose target stays exempt: the wait pass that stores
+        // `0x0C` runs this test ahead of the seed that rewrites the byte.
+        // The pass that ends the action leaves `0x5A` in the state byte, where
+        // the port has armed the next turn already.
+        let gate = (self.battle.turn_gate_seat)
+            .filter(|_| self.battle_ctx.action_state == ActionState::Begin.as_byte());
+        let acting_e = match (self.battle.sm_ran_state, self.battle.seeded_seat) {
+            _ if gate.is_some() => gate.unwrap_or(0),
+            (Some(0x00 | 0x0A | 0x0B), Some(seat)) if self.battle.victory.is_none() => seat,
+            _ => self.retail_acting_slot(),
+        };
         let (target_e, category) = self.actors.get(usize::from(acting_e)).map_or((0, 0), |a| {
             (a.battle.active_target, a.battle.action_category)
         });
+        let target_e = if self.mushura_aims_caster_at_the_row(acting_e) {
+            TARGET_MONSTER_ROW
+        } else {
+            target_e
+        };
         let inputs = GhostInputs {
             yaw: (pose.yaw.rem_euclid(4096.0)) as u16,
             focus_x: pose.focus[0] as i32,
@@ -188,7 +233,10 @@ impl World {
                     f => f,
                 },
             },
-            state: self.battle_ctx.action_state,
+            state: match gate {
+                Some(_) => ActionState::EndOfAction.as_byte(),
+                None => self.battle_ctx.action_state,
+            },
             formation: self.battle_ctx.formation_advantage,
             battle_end: if self.battle.victory.is_some() {
                 0xFE

@@ -43,6 +43,44 @@ fn state_builds_without_a_window() {
     );
 }
 
+/// A disc whose game program is damaged opens for browsing, and Play says why
+/// it stays off, as the game's launcher refuses that disc.
+#[test]
+fn a_damaged_game_program_turns_play_off() {
+    use legaia_explorer::launch::playable_disc;
+    use legaia_explorer::library::Library;
+    use std::io::{Read, Seek, SeekFrom, Write};
+    let Some(disc) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let lib = Library::open(&disc).unwrap();
+    assert_eq!(playable_disc(&lib), Ok(disc.clone()));
+    let exe = lib
+        .iso_files
+        .iter()
+        .find(|f| f.path == "SCUS_942.54")
+        .unwrap();
+    let copy = scratch("damaged").join("damaged.bin");
+    std::fs::copy(&disc, &copy).unwrap();
+    let mut f = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&copy)
+        .unwrap();
+    let head = u64::from(exe.lba) * 2352 + 24;
+    let mut magic = [0u8; 8];
+    f.seek(SeekFrom::Start(head)).unwrap();
+    f.read_exact(&mut magic).unwrap();
+    assert_eq!(&magic, b"PS-X EXE");
+    f.seek(SeekFrom::Start(head)).unwrap();
+    f.write_all(&[0; 8]).unwrap();
+    drop(f);
+    let why = playable_disc(&Library::open(&copy).unwrap()).unwrap_err();
+    std::fs::remove_file(&copy).unwrap();
+    assert!(why.contains("SCUS_942.54 on this disc is damaged"), "{why}");
+}
+
 /// A dropped expansion pack or memory card is named for what it is (they
 /// belong to the game's launcher), and of several dropped paths the window
 /// opens the one that can be a source, the `.cue` over its `.bin`.

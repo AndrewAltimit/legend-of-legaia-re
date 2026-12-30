@@ -321,6 +321,7 @@ mod battle_party_hp_seed;
 mod battle_queue_gates;
 mod battle_return_camera;
 mod battle_rot_gate;
+mod battle_seat_word;
 mod battle_small_party_seats;
 mod battle_small_party_settle_gate_disc;
 mod battle_special_ai;

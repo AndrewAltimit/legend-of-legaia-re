@@ -126,12 +126,13 @@ impl World {
     }
 
     pub fn system_flag_test(&self, idx: u16) -> bool {
-        let byte = (idx >> 3) as usize;
-        if byte < self.flags.system_flags.len() {
-            self.flags.system_flags[byte] & (0x80u8 >> (idx & 7)) != 0
-        } else {
-            false
-        }
+        Self::flag_in_bank(&self.flags.system_flags, idx)
+    }
+
+    /// [`Self::system_flag_test`] on a bank the caller holds.
+    pub(crate) fn flag_in_bank(bank: &[u8], idx: u16) -> bool {
+        bank.get(usize::from(idx >> 3))
+            .is_some_and(|b| b & (0x80u8 >> (idx & 7)) != 0)
     }
 
     /// Replace the field-VM bytecode buffer + reset PC. Engines call this
@@ -465,6 +466,14 @@ impl World {
         // step.
         if pre_state == legaia_engine_battle_vm::battle_action::ActionState::DoneCleanup.as_byte() {
             self.pick_at_action_end();
+            // The sweep's form-change arm ran at the state's head: the SM
+            // stands on `0xFD` and the advance to `0x51` does not run
+            // (`World::run_boss_transition_arm`).
+            if self.battle.stage_id == legaia_engine_battle::battle_sideband::STAGE_FORM_TRANSITION
+            {
+                self.battle_ctx.action_state =
+                    legaia_engine_battle_vm::battle_action::ActionState::IdleHold.as_byte();
+            }
         }
         // The third: the Spikefish flute's flee (`World::spikefish_outcome`)
         // stores the run band's wait state and its countdown from inside

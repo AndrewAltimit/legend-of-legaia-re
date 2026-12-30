@@ -531,6 +531,10 @@ pub(super) fn summon_return<H: BattleActionHost + ?Sized>(
     {
         host.ui_element(message, 0);
         ctx.message_id = message;
+        // The same store (`sb v0,0x18(v1)` at `0x801F3D28`) is the element the
+        // Done band's teardown unloads first, which is what takes the line
+        // down: it carries no hold of its own.
+        ctx.action_ui_element = message;
     }
     // Restore actor visibility - the same predicate as the hide loop
     // (`0x801E4CDC..0x801E4D28`; the `+0x8 = 0x81000000` render-word

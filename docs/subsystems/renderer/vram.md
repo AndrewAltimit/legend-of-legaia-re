@@ -80,8 +80,7 @@ boot-then-scene order:
    [`npc-palette.md`](../../formats/npc-palette.md#boot-resident-strip-band-rows-510511).
 2. **The shared CDNAME blocks**
    [`FIELD_SHARED_BLOCKS`](../../../crates/engine-scene/src/scene_resources.rs)
-   (`init_data` + `player_data`) - what retail keeps resident across field
-   transitions.
+   (`player_data`) - what retail keeps resident across field transitions.
 3. **The scene's own TIMs**, in two passes
    (`build_vram_targeted_from_buffers`): first every useful **image** block
    (overlaps a mesh's texture-page region and does not overlap another
@@ -130,31 +129,32 @@ from about 11.5k to about 250. The flag defaults `false`.
 An overworld's slot-0 atlas is a known, ordered DMA list, and retail's `LoadImage`
 replaces every word of each CLUT block, transparent zeros included. After the merge pass
 the build re-writes the atlas's CLUT blocks in pack order, so the last write stays.
-Under merge-zeros alone a boot-resident `init_data` row survives beneath a kingdom
-CLUT's entry 0: on `map03` the row-484 slot at `x = 240` (the trees' base quads) keeps
-`0x8023`, an opaque near-black, where retail has `0x0000`. Both hosts build the
-overworld VRAM through this kernel. Test:
+Under merge-zeros alone an earlier block's word survives beneath a kingdom CLUT's
+entry 0, where retail has `0x0000`: on `map03` the row-484 slot at `x = 240` is the
+palette of the trees' base quads. Both hosts build the overworld VRAM through this
+kernel. Test:
 `engine-core/tests/world_map_kingdom_clut_overwrite.rs`.
 
 <a id="the-merge-stops-at-the-shared-block-layer"></a>
 
 ### Extent of the CLUT merge
 
-The shared blocks' TIMs (`init_data`) are uploaded before the scene's own and represent
+The shared blocks' TIMs are uploaded before the scene's own and represent
 content resident before the scene loads, so the build hands them to
 `build_vram_targeted_layered` / `build_vram_full_layered` as a lower layer. A scene CLUT
 block replaces every lower-layer word it covers, `0x0000` entries included, as
 `LoadImage` does. Scene CLUT blocks still merge among themselves, and a zero never
 overwrites a cell the scene layer already owns.
 
-The split keeps `init_data`'s 256-wide row-484 CLUT from surviving under the scene
-palettes' transparent entries. Merged, `tower`'s foliage CLUTs at `(192, 484)` and
-`(208, 484)` would keep `0x8023` and draw the vine and grass cutouts on dark-brown
-cards. The row-484 case covers about thirty field scenes (`town01`, `cave01`, `tunnelb`,
-`rayman`, `nilboa`, `bylon` among them, and row 485 on `dolk` / `ropeway`). On the four
-with a retail state in the library (`town01`, `dolk2`, `tunnelb`, `cave01`) every word
-the split changes equals retail's VRAM. Both hosts build field VRAM through this kernel.
-Test: `engine-core/tests/scene_clut_over_shared_layer.rs`.
+Merged, an opaque resident word would stay under a scene palette's transparent entry:
+`tower`'s foliage CLUTs at `(192, 484)` and `(208, 484)` would draw the vine and grass
+cutouts on solid cards. Both hosts build field VRAM through this kernel. Test:
+`engine-world-views/tests/scene_clut_over_shared_layer.rs`.
+
+Extraction entry 0 is no such block, although CDNAME's `init_data` resolves to it. Its two
+TIMs (images `(704, 0)` and `(704, 256)`, CLUTs on rows 484 and 485) are in no retail
+state of the library: the boot reads the entry and uploads nothing from it
+([`boot.md`](../boot.md#the-loader-fun_801cecd0)).
 
 <a id="the-merge-is-one-rects-race-not-a-rows"></a>
 

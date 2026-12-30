@@ -47,6 +47,33 @@ pub(crate) struct SceneLightCache {
     pub props: Vec<PropLights>,
 }
 
+/// A mesh's emitter samples by `(res_tmd, clip)`, object space.
+pub(crate) type MeshEmitters = std::collections::HashMap<(usize, u8), Vec<sl::EmitterSample>>;
+
+/// Tag a built env mesh's emissive prims (TSB bit 13, the native window's
+/// env-mesh rule; the shaders read them only while enhanced lighting is on)
+/// and collect its emitter samples.
+pub(crate) fn tagged_emitters(
+    rtmd: &legaia_engine_scene::scene_resources::ResolvedTmd,
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    flat: &[u8],
+    vram: &psx_tim::Vram,
+) -> Vec<sl::EmitterSample> {
+    let hit = sl::tag_emissive_hybrid(&rtmd.raw, mesh, flat, vram);
+    let mut em = sl::hybrid_mesh_emitters(
+        &mesh.positions,
+        &mesh.cba_tsb,
+        &mesh.colors,
+        flat,
+        &mesh.indices,
+        Some((vram, &mesh.uvs)),
+    );
+    if let Some(h) = hit {
+        em.push(sl::curated_mesh_sample(&h));
+    }
+    em
+}
+
 impl LegaiaRuntime {
     fn scene_name(&self) -> String {
         self.scene_host
@@ -101,8 +128,8 @@ impl LegaiaRuntime {
         };
         if let (Some(f), Some(res)) = (self.field.as_ref(), self.res()) {
             let mut samples = Vec::new();
-            let mut per_mesh: std::collections::HashMap<(usize, u8), Vec<sl::EmitterSample>> =
-                std::collections::HashMap::new();
+            // The upload built most of these meshes already.
+            let mut per_mesh = f.emitters.clone();
             for d in f.terrain.iter().chain(&f.placements) {
                 let em = per_mesh.entry((d.res_tmd, d.anim_id)).or_insert_with(|| {
                     let Some(rtmd) = res.tmds.get(d.res_tmd) else {
@@ -123,19 +150,7 @@ impl LegaiaRuntime {
                             rtmd, &res.vram,
                         ),
                     };
-                    let hit = sl::tag_emissive_hybrid(&rtmd.raw, &mut mesh, &flat, &res.vram);
-                    let mut em = sl::hybrid_mesh_emitters(
-                        &mesh.positions,
-                        &mesh.cba_tsb,
-                        &mesh.colors,
-                        &flat,
-                        &mesh.indices,
-                        Some((&res.vram, &mesh.uvs)),
-                    );
-                    if let Some(h) = hit {
-                        em.push(sl::curated_mesh_sample(&h));
-                    }
-                    em
+                    tagged_emitters(rtmd, &mut mesh, &flat, &res.vram)
                 });
                 if em.is_empty() {
                     continue;

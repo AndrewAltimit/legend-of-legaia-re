@@ -215,6 +215,35 @@ impl World {
         Some((a.move_state.world_y, a.move_state.world_z))
     }
 
+    /// The player's `+0x1E` / `+0x20` for the next pass's offset ease: the
+    /// footing as this pass's records left it.
+    pub(crate) fn keep_ease_footing(&mut self) {
+        if matches!(
+            self.mode,
+            legaia_engine_mode::mode::SceneMode::Field
+                | legaia_engine_mode::mode::SceneMode::WorldMap
+        ) && self.clock.game_tick_fired
+            && let Some(top) = self.player_footing_yz()
+        {
+            self.camera.ease_prev_yz = Some(top);
+        }
+    }
+
+    /// Note where the frame found the player, for the party readout's
+    /// stationary compare ([`crate::world::FieldLocomotion::player_pos_at_readout`]).
+    /// A move made later in the frame, by the pad or by a record, reads as a
+    /// move on the next one.
+    ///
+    /// REF: FUN_801D0D38, FUN_801D1344 (`0x801D1660`)
+    pub(crate) fn keep_readout_pos(&mut self) {
+        if self.clock.game_tick_fired || !self.clock.game_tick_live {
+            self.locomotion.player_pos_at_readout = self
+                .player_actor_slot
+                .and_then(|s| self.actors.get(usize::from(s)))
+                .map(|a| (a.move_state.world_x, a.move_state.world_z));
+        }
+    }
+
     pub fn tick_camera_offset_ease(&mut self) {
         let (y, z) = match self
             .player_actor_slot
@@ -230,7 +259,11 @@ impl World {
                 return;
             }
         };
-        let (prev_y, prev_z) = self.camera.ease_prev_yz.unwrap_or((y, z));
+        // The player a field entry allocates stands at height `0` until his
+        // first settle, so an arrival on raised ground opens with a step off
+        // the gap: `concnow`, floor `-256`, reads `12` on its first pass and
+        // `map01`, floor `-48`, `3`. A fight's return is the same entry.
+        let (prev_y, prev_z) = self.camera.ease_prev_yz.unwrap_or((0, z));
         self.camera.offset_ease = legaia_engine_field::camera_ease::ease_camera_offset(
             legaia_engine_field::camera_ease::CameraEaseInput {
                 pad: self.flags.story_flags,
@@ -260,7 +293,32 @@ impl World {
         }
     }
 
+    /// The bars, eased moves and floor oscillators of a retail-paced pass,
+    /// each stepped by the frame's step byte.
+    ///
+    /// Their nodes stand on list `0` behind the player's, the system
+    /// channel's and the records', and a spawner links a new one at the tail:
+    /// the player settles onto the rungs of the pass before, and a node a
+    /// script makes takes its first step on the pass that made it. The step
+    /// byte is the last frame's length, so an arrival's first pass steps the
+    /// departing scene's (`concnow` opens with its four rungs three steps
+    /// along).
+    ///
+    /// REF: FUN_8002519C, FUN_801DA930, FUN_801DDE34
+    pub(crate) fn step_owed_timer_pass(&mut self) {
+        if std::mem::take(&mut self.cutscene.timer_pass_owed) {
+            self.step_timer_nodes(self.clock.frame_step.max(1));
+        }
+    }
+
+    /// One vsync of the timer nodes and of the pools beside them.
     pub fn tick_field_timer_actors(&mut self, frame_delta: u8) {
+        self.step_timer_nodes(frame_delta);
+        self.tick_ladder_pools();
+    }
+
+    /// The bars, the eased moves and the floor oscillators.
+    fn step_timer_nodes(&mut self, frame_delta: u8) {
         // The bar envelope. It retires itself at phase 3, and the published
         // height is what both hosts' screen-prim pass reads.
         if let Some(bars) = self.presentation.cinematic_bars.as_mut() {
@@ -318,7 +376,12 @@ impl World {
             bobs.append(&mut self.terrain.floor_tier_bobs);
             self.terrain.floor_tier_bobs = bobs;
         }
+    }
 
+    /// The ramp pool's rungs and camera offsets, and a pack map's living
+    /// ground. The pool's node stands ahead of the system channel's, so these
+    /// run ahead of the frame's scripts whichever walk is on.
+    pub(crate) fn tick_ladder_pools(&mut self) {
         // Move-VM sub-op `0x29` ramps on the same ladder, through the SCUS
         // property-ramp pool (`FUN_80036D80`). A rung past the LUT is
         // retail writing off the end of the array, which the port declines.

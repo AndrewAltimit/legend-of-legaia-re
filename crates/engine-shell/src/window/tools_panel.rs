@@ -7,8 +7,8 @@
 //! menu* box and its battle tools are: nothing here is written to a settings
 //! file, so a developer tool cannot come back on by itself on a later start.
 //! The browser play page's twins are its dev-menu box, Auto-battle box,
-//! *Overworld markers* box, *Retail battle cadence* box, Minigame list,
-//! *Effect outlines* box, two *PCSX-Redux voice pacing* boxes, Party field, Battle BGM field, Learn spell row,
+//! *Overworld markers* box, *Original battle speed* box, Minigame list,
+//! *Effect outlines* box, two *emulator timing* boxes, Party field, Battle BGM field, Learn spell row,
 //! *Start a battle here* button, GameShark box (a file here: a window has
 //! no text field), *Export session* button and *Copy report* button.
 
@@ -31,12 +31,12 @@ pub(super) enum ToolRow {
     /// The battle pass on retail's cadence (`LEGAIA_BATTLE_FRAME_CADENCE`).
     BattleCadence,
     /// Voiced field cutscenes paced on PCSX-Redux's CD timing
-    /// (`LEGAIA_FIELD_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux voice
-    /// pacing* box.
+    /// (`LEGAIA_FIELD_CD_TIMING=pcsx-redux`): the page's *Cutscene
+    /// voices: emulator timing* box.
     FieldVoicePacing,
     /// Voiced battle frames paced on PCSX-Redux's CD timing
-    /// (`LEGAIA_BATTLE_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux battle
-    /// voice pacing* box.
+    /// (`LEGAIA_BATTLE_CD_TIMING=pcsx-redux`): the page's *Battle
+    /// voices: emulator timing* box.
     BattleVoicePacing,
     /// The port's overworld markers (`LEGAIA_WORLD_MAP_MARKERS`).
     OverworldMarkers,
@@ -84,7 +84,7 @@ pub(super) enum ToolRow {
 impl ToolRow {
     /// Whether the original game runs with this switch on. A switch is drawn
     /// in the settings page's "differs from the original" ink only when it
-    /// differs: *Battle cadence* is on in the original, so its default On is
+    /// differs: *Original battle speed* is on in the original, so its default On is
     /// plain and its Off is marked.
     const fn original_on(self) -> bool {
         matches!(self, ToolRow::BattleCadence)
@@ -115,17 +115,17 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 31] = [
     ),
     (
         ToolRow::BattleCadence,
-        "Battle cadence",
+        "Original battle speed",
         "On: battles run at the original's speed. Off: they advance on every display frame.",
     ),
     (
         ToolRow::FieldVoicePacing,
-        "Field voice pacing",
+        "Cutscene voices: emulator timing",
         "Voice timing in cutscenes. On: as in the PCSX-Redux emulator. Off: as on a console.",
     ),
     (
         ToolRow::BattleVoicePacing,
-        "Battle voice pacing",
+        "Battle voices: emulator timing",
         "Voice timing in battle. On: as in the PCSX-Redux emulator. Off: as on a console.",
     ),
     (

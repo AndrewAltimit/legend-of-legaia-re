@@ -597,12 +597,14 @@ impl LegaiaArts {
         let prot = if psx_iso::image::is_mode2_2352_disc(&bytes) {
             voice_files = extract_voice_files(&bytes);
             // Arts-voice cue tables (art action constant -> voice channel) live
-            // in SCUS_942.54; parse them so each art maps to its real channel.
-            voice_table = psx_iso::image::extract_scus(&bytes)
+            // in the executable; parse them so each art maps to its real channel.
+            let files = disc_files::read(&bytes)
+                .ok_or_else(|| JsValue::from_str("arts: PROT.DAT not found in this disc image"))?;
+            voice_table = files
+                .exe
                 .as_deref()
                 .and_then(ArtsVoiceTable::parse_from_scus);
-            psx_iso::image::extract_prot_dat(&bytes)
-                .ok_or_else(|| JsValue::from_str("arts: PROT.DAT not found in this disc image"))?
+            files.prot
         } else {
             bytes
         };

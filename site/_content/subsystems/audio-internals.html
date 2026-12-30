@@ -75,6 +75,7 @@
     </tbody>
   </table>
   <p>Stages 0 to 2 take one game frame each, and stages 0 and 1 also wait while the drive is busy. A track asked for in a scene&rsquo;s first frames can start late for that reason: the <code>opurud</code> scene of the opening asks for one on the frame the battle effect file starts to load, and the swap waits two frames for the drive.</p>
+  <p>A door&rsquo;s load waits on the same reads: the new track first, then the scene&rsquo;s own sound bank. On a drive that takes time to seek, their length depends on where the previous read left the head, so the new track starts at a different moment through each door. The port calculates both reads for the door at hand.</p>
   <p>The same poller handles the side-band bank separately. A bank for sound slot 3 (requests 2000 to 2999) comes in one read of 56 vsyncs. A bank for slot 6 (1000 to 1999, or 3000 and up) comes in two, of 43 and 36.</p>
   <p>The figure shows a swap controlled by the script. The table after it lists every bit of the flag word.</p>
   <figure class="diagram">
@@ -372,6 +373,7 @@
   <h4 id="summon-voices-wait-on-the-cd-drive">CD seeks before a voice</h4>
   <p>A summon's voice waits for the CD drive. The summon module seeks to its voice&rsquo;s file and waits for the seek before it plays the line, and that seek queues behind one the battle has just issued for the caster&rsquo;s fanfare. The port models mednafen&rsquo;s drive controller for these times.</p>
   <p>A monster&rsquo;s special and a boss cast wait in the same way. The battle seeks the drive to the monster&rsquo;s voice file and polls the seek before the module&rsquo;s first state. The port uses the same drive model for that poll: about half a second for Zora&rsquo;s Glare, while PCSX-Redux completes any seek in a few vsyncs. For a state saved during that seek, the port takes the remaining time from the emulator&rsquo;s controller state.</p>
+  <p>The voice for a round&rsquo;s first turn is sought while the command menu is open, so the turn starts without a wait once the last command is entered. This holds in every round.</p>
   <p>Seek times vary across drives and emulators, and the port keeps one model. The channel therefore accepts the voice anywhere in a seek window: the part of the engine&rsquo;s recording after the drive wait is aligned on its own, from the engine&rsquo;s whole wait earlier to <code>max(8, wait / 2)</code> vsyncs later. The shift and window are printed per state.</p>
   <h4 id="aligning-the-cast-to-the-recording">Alignment</h4>
   <p>A saved state contains two moments: the picture on screen, and memory, which is two game frames ahead of the picture. The emulator's recording continues from the memory. The engine&rsquo;s recording therefore starts at the same moment, on the state&rsquo;s own vsync and with its history of frame times. Aligned this way the voices of Orb, Theeder, Nighto, Swordie and Gizam start within three vsyncs of the emulator&rsquo;s, one to four seconds into the cast.</p>

@@ -34,12 +34,14 @@ mod effect_textures;
 mod prot_index;
 mod resolvers;
 mod scene_ty;
+mod title_vram;
 
 pub use cutscene::*;
 pub use effect_textures::*;
 pub use prot_index::*;
 pub use resolvers::*;
 pub use scene_ty::*;
+pub use title_vram::*;
 
 #[cfg(test)]
 mod tests;

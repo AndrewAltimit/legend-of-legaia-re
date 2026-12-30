@@ -86,6 +86,12 @@ pub const TITLE_TIM_ALTERNATE_SOURCES: &[(u16, usize)] = &[];
 /// File offset within PROT 0890 where the main title TIM begins.
 pub const TITLE_TIM_OFFSET: usize = 0x14228;
 
+/// File offset within PROT 0890 of the title's backdrop TIM: a 4bpp page at
+/// image `(512, 0)`, 160 words by 256, whose 256-entry CLUT on row `490` is
+/// all zero. The entry is a chunk stream, so the TIM starts past a four-byte
+/// chunk header.
+pub const TITLE_BACKDROP_TIM_OFFSET: usize = 0x4;
+
 /// Total byte length of the title TIM (header + CLUT block + pixel
 /// block). The main title is 256x256 8bpp + 256-colour CLUT:
 /// `8 + (12 + 256*2) + (12 + 256*256) = 66080` bytes.

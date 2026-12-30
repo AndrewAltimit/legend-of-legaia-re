@@ -669,7 +669,7 @@ fn the_round_sms_body_faces_clocks_and_bannering_as_retail_does() {
         let cued = xa.borrow().clone();
         match want {
             Some(r) => {
-                let ids: Vec<u16> = result_banner_spawns(r).iter().map(|s| s.0).collect();
+                let ids: Vec<u16> = result_banner_spawns(r, true).iter().map(|s| s.0).collect();
                 assert_eq!(spawned, ids, "{at}: banners ({r:?})");
                 let c = result_xa(r);
                 assert_eq!(

@@ -343,13 +343,12 @@
 
 <section class="doc-section" id="open">
   <h2>Open questions</h2>
-  <p>The byte layout is known. Three questions remain about how the bank is used.</p>
+  <p>The byte layout is known. Two questions remain about how the bank is used.</p>
   <ol class="bullets">
     <li>Which actor plays which clip. The format is fully decoded; clip ids come from the scene's MAN script (<code>actor[+0x5C]</code>), so to name a clip ("the windmill's spin" rather than "the clip actor <code>+0x64 = 39</code> plays") the scene scripts have to be read. Only bodies 0-2 (the party walk) are named.</li>
     <li>Dispatcher banks 2 (<code>0xA0</code>) and 3 (<code>0xF0</code>). These banks have real handlers, but the world-map capture never selects them. Recording <code>cmd_flags</code> in other game modes would show which caller, if any, passes <code>0x04000000</code> / <code>0x20000000</code>. Candidates are debug render modes, battle reuse of the dispatcher, or cutscenes.</li>
-    <li>Use of <code>_DAT_8007B824</code>: <code>FUN_8001F05C</code> case 2 with <code>param_3 == 1</code> sets <code>_DAT_8007B704 = size; _DAT_8007B824 = pack_count</code> (the sole SCUS store of <code>_DAT_8007B824</code>, at <code>0x8001F2F8</code>), and <code>FUN_8001E1B4</code> later resets the install cursor from it (<code>DAT_8007B774 = _DAT_8007B824</code>).
-      <p>No dumped caller passes <code>1</code>: the direct callers <code>FUN_80020224</code>, <code>FUN_8002541C</code> and <code>overlay_baka_fighter_801d4c50</code> pass <code>s6</code>, <code>0</code> and <code>0</code>, and no dumped caller of <code>FUN_80020224</code> passes <code>1</code>. Whether the game uses this mechanism for persistent slots is not known; a write breakpoint on <code>_DAT_8007B824</code> would show it (<a href="../tooling/pcsx-redux-automation.html">PCSX-Redux automation</a>).</p></li>
   </ol>
+  <p><code>_DAT_8007B824</code>, the persistent-slot base, always reads zero. Its one store (<code>0x8001F2F8</code>) runs only when the third argument of <code>FUN_8001F05C</code> is non-zero, and every caller passes zero.</p>
   <p><code>scripts/ghidra-analysis/scan_funcs_for_addr_range.py</code> finds no function that loads an address in <code>0x8007C190..0x8007C1E0</code> (<code>DAT_8007C018[94..113]</code>); only the loops over the whole table reach those entries.</p>
 </section>
 

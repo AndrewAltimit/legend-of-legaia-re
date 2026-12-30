@@ -192,6 +192,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 .muscle-battle-frame[hidden] { display: none; }
 .mg-engine-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
 .mg-engine-row[hidden] { display: none; }
+.mg-purse { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
+.mg-purse[hidden] { display: none; }
 .muscle-duel {
   position: relative; width: 100%; max-width: 640px; margin: 0.9rem auto;
   aspect-ratio: 4 / 3; background: #0b0b10;
@@ -239,6 +241,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 <script src="js/webgl-tmd.js"></script>
 <script src="js/webgl-tmd-frame-state.js"></script>
 <script src="js/webgl-tmd-assembled-scene.js"></script>
+<script src="js/webgl-tmd-blend-pool.js"></script>
 <script src="js/audio-toggle.js"></script>
 <script src="js/minigame-bgm.js"></script>
 <script src="js/field-actors.js"></script>
@@ -363,6 +366,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       </div>
       <iframe id="mg-engine" class="muscle-battle-frame" hidden
               allow="autoplay; fullscreen" title="Minigame on the play page's engine"></iframe>
+      <div class="mg-purse" role="status" hidden></div>
 
       <!-- ---------------- dance ---------------- -->
       <section class="mg-panel" data-game="dance">
@@ -761,6 +765,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
              screens, exactly as on the play page and the native window. -->
         <iframe id="muscle-battle" class="muscle-battle-frame" hidden
                 allow="autoplay; fullscreen" title="Muscle Dome contest"></iframe>
+        <div class="mg-purse" role="status" hidden></div>
         <div class="muscle-duel" id="muscle-duel">
           <canvas id="muscle-gl" width="640" height="480"></canvas>
           <canvas id="muscle-hud" class="muscle-hud-canvas" width="640" height="480"></canvas>
@@ -1122,14 +1127,21 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const floorOn = active === 'dance' && engineHosted(active);
     if (floorEl) { floorEl.hidden = !floorOn; $('mg-engine-floor-label').hidden = !floorOn; }
     if (active === 'dance' && floorEl) q.floor = String(floorEl.value);
-    const want = on ? 'play.html?' + new URLSearchParams(q) : '';
+    /* What the game is, apart from the purse: that moves while it is played. */
+    const game = on ? new URLSearchParams(q).toString() : '';
+    /* What was won last, before the frame is hidden or sent elsewhere. */
+    if (!on && frame.dataset.at) purseRead(frame);
     frame.hidden = !on;
     if (!on) {
-      if (frame.getAttribute('src')) frame.removeAttribute('src');
-      frame.dataset.want = '';
-    } else if (frame.dataset.want !== want) {
-      frame.dataset.want = want;
-      frame.src = want;
+      LegaiaUtil.frameGo(frame, '');
+      frame.dataset.game = '';
+      purseReset();
+    } else if (frame.dataset.game !== game) {
+      purseReset();
+      frame.dataset.game = game;
+      /* The engine starts a new game, whose purse and tackle box are empty. */
+      Object.assign(q, purseQuery(active));
+      LegaiaUtil.frameGo(frame, 'play.html?' + new URLSearchParams(q));
       frame.addEventListener('load', () => { try { frame.focus(); } catch (e) {} }, { once: true });
     }
     /* The page's own panel steps aside while the engine hosts its game. */
@@ -1141,16 +1153,100 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     }
   }
 
+  /* ---- the purse of a game the engine hosts ----
+   *
+   * The engine's game starts from the coins of the session (or the fishing
+   * record of the loaded save) and what is won there comes back here: coins
+   * into the session, as this page's own machine and duel put them, and the
+   * fishing record into the save when the player asks. */
+  let purse = null;            /* the engine's purse as last read */
+  function purseFrame() {
+    if (active === 'muscle') return muscleHost() === 'battle' ? $('muscle-battle') : null;
+    return engineHosted() ? $('mg-engine') : null;
+  }
+  function purseQuery(game) {
+    const q = {};
+    const cs = window.LegaiaSaves && LegaiaSaves.coinSession();
+    if (game === 'slot') q.coins = String(slotStartBalance());
+    else if (cs && (game === 'baka' || game === 'muscle')) q.coins = String(cs.coins);
+    if (game === 'fishing') {
+      if (fishSave) {
+        q.fishing = [fishSave.points, fishSave.lure, fishSave.rod, fishSave.best,
+                     fishSave.best_fish, fishSave.casts, fishSave.purchased].join(',');
+      } else q.tackle = '1';
+    }
+    return q;
+  }
+  function purseReset() {
+    purse = null;
+    document.querySelectorAll('.mg-purse').forEach((el) => { el.hidden = true; });
+  }
+  function purseRead(frame = purseFrame()) {
+    let now = null;
+    try {
+      const w = frame && !frame.hidden && frame.contentWindow;
+      /* A frame sent to another game runs the one before it until that opens. */
+      const there = w && w.location.href === new URL(frame.dataset.at, document.baseURI).href;
+      if (there && w.__playMinigameUp) now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
+    } catch (e) { /* the frame is between two pages */ }
+    if (!now) return;
+    const was = purse;
+    purse = now;
+    if (was && was.coins !== now.coins) {
+      const cs = LegaiaSaves.coinSession();
+      if (cs) {
+        LegaiaSaves.updateCoinSessionCoins(Math.min(now.coins, 9999999));
+        slotResyncPending = true;
+      } else if (now.coins > was.coins) LegaiaSaves.addCoinsWon(now.coins - was.coins);
+    }
+    if (was && now.fishing.points > was.fishing.points) {
+      const d = LegaiaSaves.getMinigames().fishing || {};
+      const last = now.fishing.points - was.fishing.points;
+      LegaiaSaves.putMinigame('fishing', {
+        lastCatch: last, bestCatch: Math.max(d.bestCatch || 0, last), plays: (d.plays || 0) + 1,
+      });
+    }
+    if (!was || JSON.stringify(was) !== JSON.stringify(now)) purseShow(frame, now);
+  }
+  function purseShow(frame, now) {
+    const el = frame.nextElementSibling;
+    if (active === 'dance') return;
+    el.hidden = false;
+    el.textContent = '';
+    const say = document.createElement('span');
+    el.appendChild(say);
+    if (active === 'fishing') {
+      say.textContent = `Fishing points: ${now.fishing.points.toLocaleString()}. `
+        + (fishSave ? '' : 'Load a save above before you start, and you can keep them in it.');
+      if (!fishSave) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mg-btn';
+      b.textContent = 'Write record to save';
+      b.addEventListener('click', () => fishingWriteSave(now.fishing)
+        .then((line) => { say.textContent = line; }));
+      el.appendChild(b);
+      return;
+    }
+    const cs = LegaiaSaves.coinSession();
+    say.textContent = cs
+      ? `Coins in your session: ${cs.coins.toLocaleString()}. Export in the save bar above writes them to the save.`
+      : `Coins won and not yet in a save: ${LegaiaSaves.coinsWon().toLocaleString()}. They go to the next save you load above.`;
+  }
+
   function setTab(game) {
+    /* What the game being left has won last. */
+    if (api) purseRead();
     active = game;
     tabsEl.querySelectorAll('.mg-tab').forEach(b =>
       b.classList.toggle('is-active', b.dataset.game === game));
     document.querySelectorAll('.mg-panel').forEach(p =>
       p.classList.toggle('is-active', p.dataset.game === game));
+    /* Leaving the dome tab closes the arena's embedded runtime, whichever
+     * host the next game has. */
+    if (game !== 'muscle' && typeof muscleBattleStop === 'function') muscleBattleStop();
     engineHostSync();
     if (engineHosted(game)) return;
-    /* Leaving the dome tab closes the arena's embedded runtime. */
-    if (game !== 'muscle' && typeof muscleBattleStop === 'function') muscleBattleStop();
     if (game === 'muscle' && api && typeof muscleHost === 'function'
         && muscleHost() === 'battle') muscleReset();
     /* Leaving the dance stops its BGM loop. */
@@ -1208,9 +1304,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const RENDER_SECONDS = 45;     /* loop-detection budget */
 
     /* Each game's disc-pinned global BGM id (2000 + music_01 sound-test slot).
-     * The bank map is piecewise - an extraction entry here is 988 + slot, not
-     * 990 + slot - so an id back-derived from an extraction number must use
-     * the former or it lands two tracks early.
+     * An extraction entry is 988 + slot (990 is the bank's raw TOC base), so
+     * an id back-derived from an extraction number must use 988 or it lands
+     * two tracks early.
      *  - baka: the duel overlay init (FUN_801CF00C) loads raw index 0x415 =
      *    extraction 1043 = slot 55, "Sol disco fever" (a Sol minigame).
      *  - slot: the overlay starts nothing; it inherits the casino floor
@@ -1283,7 +1379,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
    * frame would be a whole extra 3D / raster pass - on a machine already too
    * slow for 60 Hz that spirals. They run at most one frame per rAF, so a
    * slow machine plays them in slow motion, as it always did. */
-  let simLast = 0;
+  let simLast = 0, purseAt = 0;
   function loop() {
     if (api) {
       pollMgGamepad();
@@ -1293,6 +1389,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         steps = simLast ? api.drain_sim_steps(now - simLast) : 1;
       }
       simLast = now;
+      if (purseFrame() && now - purseAt > 250) { purseAt = now; purseRead(); }
       if (engineHosted()) {
         /* The play page's runtime in #mg-engine steps the game. */
       } else if (active === 'fishing') {
@@ -2128,6 +2225,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   window.MgSession = {
     onSaveLoaded() {
       slotResyncPending = true;
+      /* The save's fishing record, then a hosted game over on its purse. */
+      if (api) fishingReadSave().then(() => {
+        if (fishLive) fishingStart();
+        const frame = $('mg-engine');
+        if (engineHosted() && active !== 'dance') { frame.dataset.game = ''; engineHostSync(); }
+        else if (active === 'muscle' && muscleHost() === 'battle') muscleReset();
+      });
       if (api) {
         const st = JSON.parse(api.slot_state_json());
         if (!st.live || st.phase === 'idle') {
@@ -2560,6 +2664,14 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     fishingReadSave().then(fishingStart);
   }
 
+  /* A save by its id: one stored in this browser, or a block of the memory
+   * card the play page's own Save screen writes. */
+  function savedCard(mod, id) {
+    if (!LegaiaSaves.isBrowserTileId(id)) return LegaiaSaves.getSession(id);
+    const meta = LegaiaSaves.browserCardTiles(mod).find((t) => t.id === id);
+    return meta ? { bytes: LegaiaSaves.getBrowserCard(), meta } : null;
+  }
+
   /* Pull the persistent fishing block out of the save the coin session
    * loaded (points / best / lure / rod / casts / one-time prize latches).
    * Resolves with null when no card save is loaded. */
@@ -2567,12 +2679,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     fishSave = null;
     if (!window.LegaiaSaves || !LegaiaSaves.coinSession) return Promise.resolve(null);
     const cs = LegaiaSaves.coinSession();
-    const stored = cs && LegaiaSaves.getSession(cs.saveId);
-    if (!stored || !stored.meta || stored.meta.kind !== 'card') {
+    if (!cs) {
       fishingSaveRow();
       return Promise.resolve(null);
     }
     return LegaiaWasm.load().then((mod) => {
+      const stored = savedCard(mod, cs.saveId);
+      if (!stored || !stored.meta || stored.meta.kind !== 'card') { fishingSaveRow(); return null; }
       const j = JSON.parse(mod.card_fishing_json(stored.bytes, stored.meta.block));
       fishSave = Object.assign(j, { id: cs.saveId, block: stored.meta.block,
                                     name: stored.meta.name || cs.saveId });
@@ -2608,20 +2721,25 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (!api || !fishSave) return;
     const st = JSON.parse(api.fishing_pond_state_json());
     if (!st.live) return;
-    const stored = LegaiaSaves.getSession(fishSave.id);
-    if (!stored) return;
-    LegaiaWasm.load().then((mod) => {
+    st.purchased = fishingPurchasedMask();
+    fishingWriteSave(st).then((line) => verdict($('fishing-verdict'), line, /^Wrote/.test(line) ? 'good' : 'bad'));
+  }
+
+  /* `r` (the record's seven words) into the loaded save; answers with the
+   * line to show. */
+  function fishingWriteSave(r) {
+    return LegaiaWasm.load().then((mod) => {
+      const stored = savedCard(mod, fishSave.id);
+      if (!stored) return 'That save is no longer stored in this browser.';
       const patched = mod.card_patch_fishing(
         stored.bytes, fishSave.block,
-        st.points, st.lure, st.rod, st.best, st.best_fish, st.casts,
-        fishingPurchasedMask());
-      LegaiaSaves.putSession(Object.assign({}, stored.meta), patched);
-      verdict($('fishing-verdict'),
-        `Wrote ${st.points.toLocaleString()} points (+ tackle, casts, prize latches) into "${fishSave.name}" - download it from the save bar.`, 'good');
-      fishingReadSave();
-    }).catch((err) => {
-      verdict($('fishing-verdict'), 'Export failed: ' + (err && err.message || err), 'bad');
-    });
+        r.points, r.lure, r.rod, r.best, r.best_fish, r.casts, r.purchased);
+      const kept = LegaiaSaves.isBrowserTileId(fishSave.id) ? LegaiaSaves.putBrowserCard(patched)
+        : LegaiaSaves.putSession(Object.assign({}, stored.meta), patched);
+      if (kept === null) return 'The save could not be stored: this browser has no room left for it.';
+      const line = `Wrote ${r.points.toLocaleString()} points (+ tackle, casts, prize latches) into "${fishSave.name}" - download it from the save bar.`;
+      return fishingReadSave().then(() => line);
+    }).catch((err) => 'Export failed: ' + (err && err.message || err));
   }
 
   /* The session's one-time prize mask (returned inside the exchange JSON's
@@ -2812,10 +2930,6 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     };
     hold('fishing-reel-a', 0x40);
     hold('fishing-reel-b', 0x80);
-    /* A freshly-loaded save re-seeds the record mid-session. */
-    window.addEventListener('legaia-coin-session-change', () => {
-      if (api && fishLive) fishingReadSave().then(() => fishingStart());
-    });
   })();
 
   /* ================= muscle dome ================= */
@@ -2931,7 +3045,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   }
   function muscleBattleStop() {
     const frame = $('muscle-battle');
-    if (frame && frame.getAttribute('src')) frame.removeAttribute('src');
+    if (frame) LegaiaUtil.frameGo(frame, '');
   }
   /* Open the contest in the play page's runtime: the koin1 course menu's
    * pick and the party level go in the query, and the frame's own disc
@@ -2940,11 +3054,12 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const frame = $('muscle-battle');
     if (!frame) return;
     const o = muscleOpts();
-    const q = new URLSearchParams({
+    purseReset();
+    const q = new URLSearchParams(Object.assign({
       minigame: '5', course: String(o.course), level: String(o.level),
       lead: String(o.char), embed: '1',
-    });
-    frame.src = 'play.html?' + q.toString();
+    }, purseQuery('muscle')));
+    LegaiaUtil.frameGo(frame, 'play.html?' + q.toString());
     frame.addEventListener('load', () => { try { frame.focus(); } catch (e) {} }, { once: true });
   }
 
@@ -3089,6 +3204,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         return;
       }
       api = new mod.LegaiaMinigames();
+      window.__mgApi = api;   /* for the page's checks */
       /* Adopt the engine's keyboard layout (`Mapping::web_default` through
        * `pad_bindings_json`) - the free function lives on the module
        * namespace, so this needs no runtime. Every control below is named as

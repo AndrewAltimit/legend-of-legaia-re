@@ -49,13 +49,13 @@ pub struct NpcRow {
 }
 
 /// No [`NpcRow::watch`].
-const NOBODY: u16 = 0xFFFF;
+pub(super) const NOBODY: u16 = 0xFFFF;
 
 /// The actor node `n` was last turned to by a face op with no budget
 /// (`4C 85` / `8E` / `8F`, whose payload pointer stays at `+0x94`).
 ///
 /// REF: FUN_801DE840 (`0x4C` nibble 8 sub `5` / `E` / `F`), FUN_8003774C
-fn retail_watch(ram: &[u8], n: u32) -> u16 {
+pub(super) fn retail_watch(ram: &[u8], n: u32) -> u16 {
     let op = game_anchors::u32_at(ram, n + 0x94);
     if !(0x8000_0000..0x801F_FFF0).contains(&op) {
         return NOBODY;
@@ -160,34 +160,6 @@ pub(super) fn engine_npc_rows(world: &legaia_engine_core::world::World, n0: u16)
 /// Whether this run writes the census.
 pub(super) fn enabled() -> bool {
     std::env::var_os("LEGAIA_DIAG_NPC_CENSUS").is_some()
-}
-
-/// The passes of the entry script that run with the player on the tile the
-/// scene was entered at.
-const ENTRY_TICKS: u64 = 8;
-
-/// Run the first passes of a state's scene with the player where retail
-/// entered it (`_DAT_80073EF4`), ahead of the seat the state was saved on.
-/// `balden2` `P1[0]` retires the chests or the statues of its other half by
-/// a box test on the arriving player, so a state saved in the half the player
-/// did not arrive in holds the cast of the half they did.
-pub(super) fn run_entry(
-    session: &mut NativeSession,
-    retail: &RetailObs,
-    director: &mut RecordingDirector,
-) -> Result<()> {
-    let (x, z) = retail.entry_operand;
-    if !retail.scripts.running.is_empty()
-        || retail.class != StateClass::Field
-        || !session.host.debug_seat_standing(x, z)
-    {
-        return Ok(());
-    }
-    for _ in 0..ENTRY_TICKS {
-        session.tick()?;
-        super::engine_run::route_bgm(session, director)?;
-    }
-    Ok(())
 }
 
 /// `<dir>/<label>.flags`: the system flag bank a cast was entered on.

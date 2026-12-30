@@ -521,14 +521,37 @@ impl World {
                 continue;
             }
             self.note_cue_slice(i);
-            // This slice's tail copies the seat's heading into its node.
-            if only.is_none()
-                && let Some(h) = self.battle.node_yaw_hold.get_mut(i)
-            {
-                *h = None;
-            }
             fresh[i] = self.actors[i].battle_clip_commits
                 != self.battle.anim_slice_commits.get(i).copied().unwrap_or(0);
+            // A seat past the party with a zero colour word does not tick at
+            // all (`lw v0,0x74(s5)`, the low 24 bits, `beq v0,zero,0x800480B0`
+            // at `0x800474D4..0x800474E0`): no advance, no commit, no clip
+            // cue. A row parked under the hide holds its clip with no sound
+            // (Palma's flinch), and a creature hidden on its seat holds its
+            // first frames until a module shows it (Terra's arms 3..6).
+            // The test heads the tick, so a finished clip's natural end waits
+            // behind it too: a corpse lifted out of black (Cort's form change
+            // clears `+0x21C`) draws one lit pass before the end's commit
+            // puts it back into the fade (`0x8004B66C`).
+            // PORT: FUN_80047430 (`0x800474D4..0x800474E0`, the zero-colour skip)
+            if self.battle_node_tick_skipped(i) {
+                // The pass's root motion is skipped with it
+                // (`BattleState::anim_slice_skipped`).
+                if let Some(s) = self.battle.anim_slice_skipped.get_mut(i) {
+                    *s = true;
+                }
+                continue;
+            }
+            // This slice's tail copies the seat's heading into its node
+            // (`0x80048084..0x800480A0`), which the skip above jumps.
+            if only.is_none() {
+                if let Some(h) = self.battle.node_yaw_hold.get_mut(i) {
+                    *h = None;
+                }
+                if let Some(h) = self.battle.node_place_hold.get_mut(i) {
+                    *h = None;
+                }
+            }
             // Hit-reaction chaining first: a finished reaction clip takes the
             // natural-end path and the next commit's reaction arms - the
             // `FUN_8004AD80` clip-tag ladder's staged entry (get-up behind a
@@ -551,21 +574,6 @@ impl World {
             // PORT: FUN_80047430 (`0x80047638..0x800476D4`, the frozen idle)
             if self.battle_seat_frozen_idle(i) {
                 self.finish_battle_node_slice(i, commit_after, hits, &mut foreign);
-                continue;
-            }
-            // A seat past the party with a zero colour word does not tick at
-            // all (`lw v0,0x74(s5)`, the low 24 bits, `beq v0,zero,0x800480B0`
-            // at `0x800474D4..0x800474E0`): no advance, no commit, no clip
-            // cue. A row parked under the hide holds its clip with no sound
-            // (Palma's flinch), and a creature hidden on its seat holds its
-            // first frames until a module shows it (Terra's arms 3..6).
-            // PORT: FUN_80047430 (`0x800474D4..0x800474E0`, the zero-colour skip)
-            if self.battle_node_tick_skipped(i) {
-                // The pass's root motion is skipped with it
-                // (`BattleState::anim_slice_skipped`).
-                if let Some(s) = self.battle.anim_slice_skipped.get_mut(i) {
-                    *s = true;
-                }
                 continue;
             }
             // A module's bump the skip held (`CastFxState::module_bump_deferred`)
@@ -926,10 +934,13 @@ impl World {
                 // twice: back off the arrival, then forward onto the edge
                 // again, and Warman struck from `(138, 333)` where retail's
                 // one walk back and the swing's root step leave `(136, 325)`.
-                let hands_over = (self.summon_seat_waits_for_cycle(i)
-                    || self.loop_cut_locked(i)
-                    || self.bare_stage_waits_for_cycle(i))
-                    && self.actors[i].battle.queued_anim != self.actors[i].battle.current_anim;
+                //
+                // The end commits whatever byte `+0x1DA` holds, under any
+                // stage bits (`0x80047B48..0x80047B58` tests none): a win
+                // pose staged under bit 1 on the pass the idle ends goes in
+                // there, not at the next cycle's gate frame.
+                let hands_over =
+                    self.actors[i].battle.queued_anim != self.actors[i].battle.current_anim;
                 if !hands_over {
                     // The re-installed entry's solo byte (`0x8004BE18`), ahead
                     // of the camera reset: a looping clip that carries it dims
@@ -944,8 +955,7 @@ impl World {
                     self.commit_solo_handoff(solo);
                     self.note_active_clip_commit(i);
                 }
-                // The natural-end commit installs whatever `+0x1DA` holds:
-                // a byte staged over the summon creature's loop waits here
+                // A byte staged over the summon creature's loop waits here
                 // ([`Self::summon_seat_waits_for_cycle`]).
                 // So does a byte whose bit-0 cut the loop's `+0x76` lock
                 // refused ([`Self::loop_cut_locked`]).
@@ -1086,9 +1096,15 @@ impl World {
     /// leans into the reaction's first one, not the idle's. A retail RAM image
     /// of `garmel_zeto_pre_poisonous_bubbles`'s hit pass holds Vahn on clip
     /// `0`, cursor `132`, with `4` queued behind it.
+    ///
+    /// A summon creature's clip is staged the same way, by the arm that shows
+    /// it: PROT 0922's arm 18 stores `+0x1DA` and `+0x1DC` at
+    /// `0x801F801C..0x801F8020` behind the creature's tick, and the pass draws
+    /// the last frame of clip `4` half-way into the first of clip `5`.
     // REF: FUN_8004998C (`0x80049A98..0x80049BD0`, the queue byte read at the decode)
     pub(in crate::world) fn lean_into_staged_reaction(&mut self, i: usize) {
-        if self.actors[i].battle_reaction_stage.is_none() {
+        let creature = self.casting.summon_actor_slot == Some(i as u8);
+        if self.actors[i].battle_reaction_stage.is_none() && !creature {
             return;
         }
         let Some(key) = self.actors[i]
@@ -1144,6 +1160,9 @@ impl World {
             if drawn_deep == Some(true) {
                 let zero = self.battle_node_colour_is_zero(i);
                 self.actors[i].battle_node_colour_zero = Some(zero);
+                if !zero && let Some(h) = self.battle.node_place_hold.get_mut(i) {
+                    *h = None;
+                }
             }
         }
     }
@@ -1407,6 +1426,67 @@ impl World {
             }
             self.battle.node_yaw_hold[k].get_or_insert(old);
         }
+    }
+
+    /// The place and heading of every seat whose node tick is skipped
+    /// ([`Self::battle_node_tick_skipped`]), for
+    /// [`Self::hold_moved_black_nodes`] behind a cast module's seat writes.
+    pub(in crate::world) fn black_node_roots(&self) -> Vec<(usize, [i16; 3], u16)> {
+        if !self.toggles.battle_sm_frame_cadence {
+            return Vec::new();
+        }
+        (0..self.actors.len().min(8))
+            .filter(|&i| self.actors[i].active && self.battle_node_tick_skipped(i))
+            .map(|i| {
+                let a = &self.actors[i];
+                let m = &a.move_state;
+                (i, [m.world_x, m.world_y, m.world_z], a.battle.facing_angle)
+            })
+            .collect()
+    }
+
+    /// Leave the draw nodes of `before`'s seats where they stood. A cast
+    /// module writes the live trios `+0x34` / `+0x44` alone, and the copy
+    /// into the node is the seat's own tick, which a zero colour word skips:
+    /// a victim that faded out under the cast stays where the module stood it
+    /// when the module puts its seat back. RAM behind Barra's arm `0xF` holds
+    /// a felled Zeto's node at `(0, 0, -170)`, yaw `0`, for the rest of the
+    /// battle, his seat at `(-548, 0, 249)`, yaw `2260`.
+    // PORT: FUN_80047430 (`0x800474D4..0x800474E0` over `0x80048064..0x800480A0`, the trio copies a black seat misses)
+    pub(in crate::world) fn hold_moved_black_nodes(&mut self, before: &[(usize, [i16; 3], u16)]) {
+        let n = self.actors.len();
+        for &(i, place, yaw) in before {
+            let a = &self.actors[i];
+            let m = &a.move_state;
+            if [m.world_x, m.world_y, m.world_z] != place {
+                self.battle.node_place_hold.resize(n, None);
+                self.battle.node_place_hold[i].get_or_insert(place);
+            }
+            if self.actors[i].battle.facing_angle != yaw {
+                self.battle.node_yaw_hold.resize(n, None);
+                self.battle.node_yaw_hold[i].get_or_insert(yaw);
+            }
+        }
+    }
+
+    /// The place seat `slot`'s body draws at: its node's copy
+    /// ([`BattleState::node_place_hold`]), else the seat's own. A lit body
+    /// draws at its seat whatever its node held: the after-image walk ahead
+    /// of the draw ends on the seat's trio (`0x80049570..0x8004958C`). RAM
+    /// at Palma's arm 14 exit has the target's node moved with its seat on
+    /// the pass its colour comes back, the clip cursor still.
+    // REF: FUN_80049348
+    pub fn battle_node_place(&self, slot: usize) -> Option<[i16; 3]> {
+        let m = &self.actors.get(slot)?.move_state;
+        Some(
+            self.battle
+                .node_place_hold
+                .get(slot)
+                .copied()
+                .flatten()
+                .filter(|_| self.battle_node_colour_is_zero(slot))
+                .unwrap_or([m.world_x, m.world_y, m.world_z]),
+        )
     }
 
     /// The heading seat `slot`'s body draws under: its node's copy

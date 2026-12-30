@@ -159,7 +159,8 @@ impl World {
             return;
         }
         let parked = !busy && clip == u32::from(char_id.wrapping_sub(1)) * 2;
-        let wait = if self.battle_grounded_in_force() {
+        let grounded = self.battle_grounded_in_force() || self.clip_frames_on_grounded_table();
+        let wait = if grounded {
             if !parked {
                 self.battle.clip_issue_cycles =
                     legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
@@ -192,7 +193,7 @@ impl World {
                 // To the hblank: the window's last vsync is a partial one.
                 // The grounded frame cost counts the clip's whole sectors
                 // (`fc::arts_shout_sector_window_hblanks`).
-                let h = if self.battle_grounded_in_force() {
+                let h = if grounded {
                     let read = wait
                         + legaia_engine_battle_loop::grounded_cost::SHOUT_READ_BEHIND_SEEK_HBLANKS;
                     fc::arts_shout_sector_window_hblanks(read, span)
@@ -229,11 +230,12 @@ impl World {
             return;
         }
         let parked = cd::clip_lba(clip) == Some(self.battle.voice_seek_drive.lba);
-        if !parked && self.battle_grounded_in_force() {
+        if !parked && (self.battle_grounded_in_force() || self.clip_frames_on_grounded_table()) {
             self.battle.clip_issue_cycles = gc::CLIP_SEEK_ISSUE_CYCLES;
         }
-        // No `"ME"` decode runs ahead of these cues.
-        let wait = gc::shout_read_hblanks(0, 0, parked);
+        // A Spirit's stance is committed on the pass that cues its voice: the
+        // `"ME"` decode runs ahead of the polls.
+        let wait = gc::shout_read_hblanks(0, self.battle.me_decode_cycles, parked);
         let span = duration.min(u32::from(u16::MAX)) as u16;
         let read = wait + gc::SHOUT_READ_BEHIND_SEEK_HBLANKS;
         let h = fc::arts_shout_sector_window_hblanks(read, span);
@@ -245,25 +247,56 @@ impl World {
         self.audio.battle_xa_retail_left = window;
     }
 
-    /// Time a summon module's line on PCSX-Redux's drive: the player
-    /// `FUN_8003D53C` sends `CdlSetloc`, `CdlSetmode` and the seek from the
-    /// cue's pass and its `CdlReadS` once the seek answers
-    /// ([`ARTS_SHOUT_SEEK_POLL_HBLANKS`](legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_SEEK_POLL_HBLANKS)),
-    /// and the stop watch `FUN_8003D764` polls from there to the `Pause` past
-    /// the clip's end sector, as it does for an arts shout. Two fights'
-    /// `--cd-trace` recordings of Gimard's `686`-vsync line read `186211` to
-    /// `186311` hblanks from `CdlReadS` to `Pause`; the sector law gives
-    /// `186394`.
+    /// The vsyncs the clip just started holds the drive word `0x8007BC20` on a
+    /// drive that takes time to seek: from the `CdlSetloc` of `FUN_8003D53C`
+    /// through the seek in from where the head stands, the clip's sectors and
+    /// the `Pause` past its end sector, whose answer lets `FUN_8003EE00` clear
+    /// the word (`0x8003EE2C`). The side-band applier restarts its stream
+    /// while the word is up (`0x801F12D0..0x801F1300`). A blocked strike's
+    /// `38`-vsync grunt holds it `79` vsyncs on two Mednafen step recordings
+    /// (`overworld_battle_bg_angle_a`, `minigame_muscle_dome`), and the Done
+    /// band behind it lasts `134` and `138` against `82` with no clip.
+    ///
+    /// REF: FUN_8003D53C, FUN_8003D764, FUN_8003EE00
+    pub(in crate::world) fn hold_seeking_drive_word(&mut self, clip: u32) {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let Some(to) = cd::clip_lba(clip) else {
+            return;
+        };
+        if self.toggles.battle_cd_timing == CdTiming::PcsxRedux {
+            return;
+        }
+        let from = self.battle.voice_seek_drive.lba;
+        let span = u32::from(self.audio.battle_xa_busy_frames);
+        let held = cd::mednafen_clip_word_cycles(from, to, span).div_ceil(cd::CONSOLE_VSYNC_CYCLES);
+        self.audio.battle_xa_busy_frames = held.min(u64::from(u16::MAX)) as u16;
+    }
+
+    /// Time a summon module's line on PCSX-Redux's drive, as
+    /// [`Self::time_arts_voice_seek`] times a shout: the player
+    /// `FUN_8003D53C` seeks `clip`'s file from the cue's pass, sends its
+    /// `CdlReadS` once the seek answers, and the stop watch `FUN_8003D764`
+    /// polls from there to the `Pause` past the clip's end sector. Most
+    /// modules park the drive on that file with an arm of their own
+    /// (`module_drive_arms`), so the polls load the cue's own pass; where the
+    /// module parked another file the seek runs through the next passes. Two
+    /// fights' `--cd-trace` recordings of Gimard's `686`-vsync line read
+    /// `186211` to `186311` hblanks from `CdlReadS` to `Pause`; the sector law
+    /// gives `186394`.
     ///
     /// REF: FUN_8003D53C, FUN_8003D764
-    pub(in crate::world) fn time_summon_line(&mut self, span: u16) {
-        use legaia_engine_battle_loop::frame_clock as fc;
-        let wait = fc::ARTS_SHOUT_SEEK_POLL_HBLANKS;
-        if self.battle_grounded_in_force() {
-            self.battle.clip_issue_cycles =
-                legaia_engine_battle_loop::grounded_cost::CLIP_SEEK_ISSUE_CYCLES;
+    pub(in crate::world) fn time_summon_line(&mut self, clip: u32, span: u16) {
+        use legaia_engine_battle_loop::{frame_clock as fc, grounded_cost as gc};
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let parked = cd::clip_lba(clip) == Some(self.casting.drive.lba);
+        let wait = gc::summon_line_read_hblanks(parked);
+        // The band's frames are the grounded table's whatever prices the fight.
+        if !parked {
+            self.battle.clip_issue_cycles = gc::CLIP_SEEK_ISSUE_CYCLES;
         }
-        let h = fc::arts_shout_sector_window_hblanks(wait, span);
+        let read = wait + gc::SHOUT_READ_BEHIND_SEEK_HBLANKS;
+        let h = fc::arts_shout_sector_window_hblanks(read, span);
         let vsyncs = h.div_ceil(fc::HBLANKS_PER_VSYNC);
         self.audio.battle_xa_frame_load = true;
         self.audio.battle_xa_poll_wait = Some(wait);

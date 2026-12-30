@@ -309,10 +309,16 @@ impl PlayWindowApp {
             if record.is_some_and(|r| parked.contains(&r)) {
                 continue;
             }
+            // Under a GTE placement the prop stands without its lift, and no
+            // draw of it takes the lift out a second time: a re-staged model
+            // the clip leaves unposed stood three quarters of a unit low.
             let mut seat = p.model;
-            if place.is_some() {
+            let lift = if place.is_some() {
                 seat.w_axis -= p.lift.extend(0.0);
-            }
+                Vec3::ZERO
+            } else {
+                p.lift
+            };
             let base = match record.and_then(|r| turns.get(&r)) {
                 Some(t) => Mat4::from_cols_array(
                     &legaia_engine_scene::field_env::turn_placed_model(&seat.to_cols_array(), t),
@@ -347,7 +353,7 @@ impl PlayWindowApp {
                     record,
                     key: p.key,
                     placed: false,
-                    lift: p.lift,
+                    lift,
                 };
                 if let Some(id) = live {
                     if let Some(&Some(i)) = self.field_pack_meshes.get(id) {
@@ -387,7 +393,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
-                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
+                        lift,
                     });
                 }
                 if let Some(i) = p.baked.color {
@@ -397,7 +403,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
-                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
+                        lift,
                     });
                 }
                 continue;
@@ -428,7 +434,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed: false,
-                        lift: p.lift,
+                        lift,
                     };
                     if let Some(&Some(i)) = self.field_pack_meshes.get(id) {
                         baked_v.push(frame(i));
@@ -498,7 +504,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
-                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
+                        lift,
                     });
                 }
             }
@@ -525,7 +531,7 @@ impl PlayWindowApp {
                         record,
                         key: p.key,
                         placed,
-                        lift: if place.is_some() { Vec3::ZERO } else { p.lift },
+                        lift,
                     });
                 }
             }

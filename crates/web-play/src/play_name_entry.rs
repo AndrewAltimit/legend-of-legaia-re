@@ -69,9 +69,9 @@ impl LegaiaRuntime {
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
-    /// `true` while the name-entry overlay is up. The page freezes the field
-    /// and routes every pad edge into [`Self::name_entry_input`] while this
-    /// holds - the overlay is modal, exactly as it is natively.
+    /// `true` while the name-entry overlay is up. The overlay is modal: the
+    /// page routes every pad edge into [`Self::name_entry_input`] while this
+    /// holds, and the field ticks on behind it, as natively.
     pub fn name_entry_is_active(&self) -> bool {
         self.scene_host
             .host()
@@ -87,12 +87,8 @@ impl LegaiaRuntime {
     /// entry closes, the name is in the party record, and the op-`0x49` gate
     /// releases the suspended opening script on its next step.
     ///
-    /// Input only: the caret clock is [`Self::name_entry_advance_frames`].
-    /// The two are separate because they run on different clocks - one edge
-    /// per display frame, but `World::frame` per SIM tick (the native window
-    /// advances it once per tick while the field is frozen under the
-    /// overlay). Folding the counter in here made the blink period a
-    /// property of the monitor's refresh rate.
+    /// Input only: the caret blinks off `World::frame`, which the field's own
+    /// ticks advance under the prompt.
     pub fn name_entry_input(&mut self, edge: u16) -> bool {
         let Some(h) = self.scene_host.host_mut() else {
             return false;

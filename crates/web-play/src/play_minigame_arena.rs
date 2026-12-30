@@ -67,6 +67,8 @@ pub(crate) struct MuscleUi {
     /// Pristine parse of the PROT 0977 sprite table; the emitters write
     /// variants back, so every frame runs over a copy.
     sprite_table: Option<Vec<HudSprite>>,
+    /// Where the course card's strips sit on this disc.
+    seats: hud::CourseCardSeats,
     /// The hub pages' palette STP classes (whether a semi packet blends).
     palette_stp: legaia_engine_ui::ringside_backdrop::HubPaletteStp,
     /// This frame's hub screen primitives, built by
@@ -116,6 +118,10 @@ impl LegaiaRuntime {
                 Some(rounds.get(n)?.monster_id as u16)
             });
         ui.sprite_table = raw.as_deref().map(hud::parse_sprite_table);
+        ui.seats = raw
+            .as_deref()
+            .map(hud::CourseCardSeats::from_overlay)
+            .unwrap_or_default();
         if let Some((t0, t1)) = self.muscle_hub_tims() {
             self.minigame_ui.muscle.palette_stp =
                 legaia_engine_ui::ringside_backdrop::HubPaletteStp::from_tims(&t0, &t1);
@@ -163,7 +169,12 @@ impl LegaiaRuntime {
         let (Some(table), Some(host)) = (ui.sprite_table.as_ref(), self.scene_host.host()) else {
             return Vec::new();
         };
-        legaia_engine_screens::minigame_hud::muscle_hub_sprites(&host.world, table, &ui.palette_stp)
+        legaia_engine_screens::minigame_hud::muscle_hub_sprites(
+            &host.world,
+            table,
+            ui.seats,
+            &ui.palette_stp,
+        )
     }
 
     /// The ringside still variant the hub draws this frame, if any.
@@ -1564,6 +1575,30 @@ impl LegaiaRuntime {
         self.minigame_art()
             .map(|a| a.dance_env_normals())
             .unwrap_or_default()
+    }
+
+    /// `LegaiaMinigames::dance_env_ground_refs`.
+    pub fn play_mg_dance_env_ground_refs(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_env_ground_refs())
+            .unwrap_or_default()
+    }
+
+    /// The hall's animated props placed through the GTE under the staged venue
+    /// camera, for a PSX-mode frame
+    /// (`LegaiaMinigames::dance_props_through_gte`). Empty before the venue is
+    /// staged.
+    pub fn play_mg_dance_props_through_gte(&self) -> Vec<f32> {
+        let Some(world) = self.scene_host.host().map(|h| &h.world) else {
+            return Vec::new();
+        };
+        match (self.minigame_art(), world.minigames.dance_venue.as_ref()) {
+            (Some(art), Some(staged)) => art.dance_props_through_gte(
+                &staged.camera,
+                world.minigames.dance.as_ref().map(|d| d.hall_props()),
+            ),
+            _ => Vec::new(),
+        }
     }
 
     pub fn play_mg_dance_marker_tiles(&self) -> u32 {

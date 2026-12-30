@@ -449,9 +449,9 @@ impl LegaiaSummons {
     /// TOC. Returns `{"entries": N}` JSON; errors throw.
     pub fn load_disc(&mut self, bytes: Vec<u8>) -> Result<String, JsValue> {
         let prot = if psx_iso::image::is_mode2_2352_disc(&bytes) {
-            psx_iso::image::extract_prot_dat(&bytes).ok_or_else(|| {
-                JsValue::from_str("summons: PROT.DAT not found in this disc image")
-            })?
+            disc_files::read(&bytes)
+                .ok_or_else(|| JsValue::from_str("summons: PROT.DAT not found in this disc image"))?
+                .prot
         } else {
             bytes
         };

@@ -315,6 +315,11 @@ pub struct FieldVmState {
     /// spawner stood last on the actor list: the record waits for the next
     /// frame's walk ([`crate::world::World::record_spawn_waits_a_walk`]).
     pub late_record_spawns: Vec<u8>,
+    /// The pending named scene change was sent by a context the frame's walk
+    /// of actor list `0` ends on, or has already passed: the streaming actor
+    /// it links first ticks on the next frame's walk
+    /// ([`crate::world::World::take_scene_packet_waits_a_walk`]).
+    pub scene_packet_waits_a_walk: bool,
     /// The global indices among [`Self::pending_record_spawns`] the scene's
     /// cold load spawned, ahead of the ambient emitter
     /// ([`legaia_engine_field::cutscene_timeline::CutsceneTimeline::ahead_of_emitter`]).
@@ -325,6 +330,9 @@ pub struct FieldVmState {
     pub ambient_emitter_linked: bool,
     /// The record executing now stands ahead of the emitter.
     pub emitter_behind_stepping: bool,
+    /// The record executing now runs its first slice: its node was linked at
+    /// the tail of list `0` on this walk, behind everything linked earlier.
+    pub first_slice_stepping: bool,
     /// The world tick a record's narration roller was linked on
     /// (`FUN_80037174`, on list `0`'s tail), while it is up.
     pub roller_linked_tick: Option<u64>,
@@ -485,9 +493,11 @@ impl FieldVmState {
             actor_tints: std::collections::HashMap::new(),
             pending_record_spawns: Vec::new(),
             late_record_spawns: Vec::new(),
+            scene_packet_waits_a_walk: false,
             load_record_spawns: Vec::new(),
             ambient_emitter_linked: true,
             emitter_behind_stepping: false,
+            first_slice_stepping: false,
             roller_linked_tick: None,
             widget_linked_tick: None,
             widget_linked_before: None,

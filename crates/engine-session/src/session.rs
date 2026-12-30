@@ -193,10 +193,6 @@ pub struct BootSession<S: AudioSink> {
     /// Wall-clock frame counter, separate from `host.world.frame` (which
     /// includes pause-time skips when those land).
     pub frames: u64,
-    /// The scripted shot the host's last redraw drew through, which the fog
-    /// pool's per-tick render step projects by ([`Self::step_field_fog`]).
-    /// `None` on a frame the follow camera owned and on a host with no glide.
-    pub field_fog_shot: Option<legaia_engine_camera::psx_camera::FieldCameraView>,
     /// New-game starting-party template parsed from the boot source's
     /// `SCUS_942.54`, if present. Used by [`BootSession::begin_new_game`] to
     /// seed a faithful starting roster; `None` when the executable couldn't be
@@ -352,6 +348,10 @@ pub struct BootSession<S: AudioSink> {
     /// the wipe counts from the vsync after the accept's, so this tick's
     /// [`Self::tick`] leaves it be.
     pause_opened_by_claim: bool,
+    /// The naming prompt has taken its step of the tick about to run
+    /// ([`Self::step_name_entry_frame`]), from [`Self::claim_tick`] or a
+    /// driver of its own: [`Self::tick`] does not step it again.
+    prompt_stepped: bool,
     /// The pad buttons whose edge opens the pause menu: [`MENU_BUTTONS`],
     /// or retail's own mask with Select in it for a driver that has no
     /// settings chord ([`Self::set_menu_buttons`]).
@@ -450,7 +450,6 @@ impl<S: AudioSink> BootSession<S> {
         swap(&mut self.mode_seat, &mut other.mode_seat);
         swap(&mut self.cast_pace, &mut other.cast_pace);
         swap(&mut self.pause_wipe, &mut other.pause_wipe);
-        swap(&mut self.field_fog_shot, &mut other.field_fog_shot);
     }
 
     /// Shut down the audio stream and clear the scene. Idempotent.
@@ -611,7 +610,7 @@ mod tests {
         // the wipe down and torn down.
         assert!(s.pause_session_holds_player());
         while s.pause_session_holds_player() {
-            s.step_pause_wipe();
+            s.tick().expect("tick");
         }
         // With the hold skipped (the enhanced default) there is no such frame.
         s.host.world.mode = SceneMode::Field;
