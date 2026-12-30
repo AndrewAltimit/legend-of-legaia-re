@@ -1148,6 +1148,12 @@ pub(super) fn battle_image(
             legaia_engine_capture::field_seeds::part_keyframes_env(&retail.return_part_keyframes),
         ));
     }
+    if retail.return_title_row != 0 {
+        env.push((
+            "LEGAIA_DIAG_RETURN_TITLE_ROW",
+            retail.return_title_row.to_string(),
+        ));
+    }
     if let Some(w) = retail
         .return_view_window
         .filter(|_| !retail.return_part_vm.is_empty())

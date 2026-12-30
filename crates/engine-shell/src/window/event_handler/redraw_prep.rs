@@ -91,6 +91,9 @@ impl PlayWindowApp {
                 // A film's encounter step counter, the RAM's
                 // (`LEGAIA_DIAG_RETURN_STEP_COUNTER`): no fight writes it, and
                 // the return tops up one below 487 with two `rand()` draws.
+                if let Some(row) = sc.seat_return_title_row.take() {
+                    self.session.mode_seat.set_title_row(row);
+                }
                 if let Some(n) = sc.seat_return_step_counter.take() {
                     self.session.host.world.set_encounter_step_counter(n);
                     log::info!("capture: seated the encounter step counter {n}");

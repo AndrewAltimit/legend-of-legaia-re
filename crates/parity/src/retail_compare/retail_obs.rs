@@ -80,6 +80,11 @@ pub struct RetailObs {
     /// alone, so it is the one the field it returns to had. Handed to the
     /// child as `LEGAIA_DIAG_RETURN_VIEW_WINDOW`.
     pub return_view_window: Option<[i8; 4]>,
+    /// The title menu's row counter `_DAT_8007B820` on a battle state: no
+    /// title resets it, so a party wipe opens the title on the row the
+    /// session was started from. Handed to the child as
+    /// `LEGAIA_DIAG_RETURN_TITLE_ROW`.
+    pub return_title_row: u8,
     /// The walk-region box, scratchpad `0x1F800384..87`, as the last
     /// re-centre latched it (`FUN_800180EC`), on a field state. Not always
     /// the box of the player's tile: a state whose player was moved by a
@@ -824,6 +829,7 @@ impl RetailObs {
             ),
             view_window: None,
             return_view_window: None,
+            return_title_row: 0,
             region_box: None,
             score_ram: None,
             menu_lock: false,
@@ -1723,6 +1729,9 @@ impl RetailObs {
                 super::seeds::retail_stashed_whole_parts(ram, v);
             self.return_streams = retail_stashed_streams(ram, v);
             self.return_field = retail_stashed_field(ram, v);
+        }
+        if self.class == StateClass::Battle {
+            self.return_title_row = game_anchors::u8_at(ram, super::seeds::TITLE_ROW) & 1;
         }
         if let Some(v) = vram
             && self.class == StateClass::Battle

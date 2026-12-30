@@ -130,7 +130,14 @@ impl PlayWindowApp {
         let Some(sc) = self.screenshot.as_ref() else {
             return;
         };
-        if sc.strike_deal.is_none() || !self.capture_gate_met() {
+        if !self.capture_gate_met() {
+            return;
+        }
+        legaia_engine_capture::battle_drive::hold_fatal_party_hp(
+            &mut self.session.host.world,
+            true,
+        );
+        if sc.strike_deal.is_none() {
             return;
         }
         let hand = sc.battle_drive.as_ref().and_then(|d| d.strike_hand());

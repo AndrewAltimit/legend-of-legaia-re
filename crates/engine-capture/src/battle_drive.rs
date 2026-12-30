@@ -1915,8 +1915,8 @@ impl BattleDrive {
         let ours = world.mode == SceneMode::Battle
             && world.battle_ctx.active_actor == engine_seat(seat, pc);
         let state = world.battle_ctx.action_state;
-        if seat >= 3 {
-            hold_fatal_party_hp(world, ours && state >= ACTION_SEED_STATE);
+        if seat >= 3 && category == 3 {
+            hold_fatal_party_hp(world, false);
         }
         // The target's idle loop at the action seed
         // ([`ActionSteer::approach_idle`]): once, on the first tick the
@@ -2746,20 +2746,21 @@ pub(crate) fn unlearn_spell(record: &mut legaia_save::CharacterRecord, spell_id:
 #[cfg(test)]
 mod tests;
 
-/// A film of a monster's killing blow stands every party member on `1` HP
-/// from the first battle tick, where another monster's turn ahead of the
-/// driven one would end the fight. The seats stand on their maximum until the
-/// driven action's seed (`landed`), then back on `1`. A harness seat; a fight
+/// A film of a monster's killing strike stands every party member on `1` HP
+/// from the first battle tick, where another monster's turn, or a round the
+/// driven one spends on another strike, would end the fight. The seats stand
+/// on their maximum until the film's gate (`landed`), then back on `1`. A harness seat; a fight
 /// that did not open on `1` HP all round is left alone.
-fn hold_fatal_party_hp(world: &mut legaia_engine_core::world::World, landed: bool) {
+pub fn hold_fatal_party_hp(world: &mut legaia_engine_core::world::World, landed: bool) {
     if world.mode != SceneMode::Battle || world.battle.fatal_hp_held == Some(false) {
         return;
     }
     let pc = usize::from(world.party.party_count.clamp(1, 3));
-    let armed = world.battle.fatal_hp_held.is_some();
-    let party = world.actors.iter_mut().take(pc);
-    if !armed && !party.map(|a| &a.battle).all(|b| b.hp == 1 && b.max_hp > 1) {
-        return;
+    if world.battle.fatal_hp_held.is_none() {
+        let mut party = world.actors.iter().take(pc).map(|a| &a.battle);
+        if landed || !party.all(|b| b.hp == 1 && b.max_hp > 1) {
+            return;
+        }
     }
     world.battle.fatal_hp_held = Some(!landed);
     for a in world.actors.iter_mut().take(pc) {

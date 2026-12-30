@@ -1043,6 +1043,10 @@ pub struct ScreenshotConfig {
     /// counter `_DAT_8007B5FC` out of its RAM, seated on the replay's first
     /// battle frame. A harness seat.
     pub seat_return_step_counter: std::cell::Cell<Option<i32>>,
+    /// `LEGAIA_DIAG_RETURN_TITLE_ROW=<0|1>`: a battle state's title row
+    /// counter (`_DAT_8007B820`), which a party wipe's title opens on. Set by
+    /// the retail-compare image channel.
+    pub seat_return_title_row: std::cell::Cell<Option<u8>>,
     /// `LEGAIA_SEAT_RETURN_FOG_LIVE=n`: a battle state's live fog sheet count
     /// `_DAT_8007BCA8` out of its RAM, seated beside the step counter. The
     /// first pass back in the field compares the count the last field pass
@@ -2458,6 +2462,11 @@ impl ScreenshotConfig {
             seat_return_part_vm_armed: std::cell::Cell::new(false),
             seat_return_fog_live: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_RETURN_FOG_LIVE")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok()),
+            ),
+            seat_return_title_row: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_TITLE_ROW")
                     .ok()
                     .and_then(|v| v.trim().parse().ok()),
             ),
