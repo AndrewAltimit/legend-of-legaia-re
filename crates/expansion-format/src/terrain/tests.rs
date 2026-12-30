@@ -641,3 +641,25 @@ fn the_surface_after_an_edit_is_the_whole_build() {
     }
     assert!(kept > 100, "most builds had one before them: {kept}");
 }
+
+/// Every ground of the sample pack is painted the same with and without
+/// looking past a point whose materials are all one.
+#[test]
+fn a_ground_of_one_material_is_painted_as_the_scored_one() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/sample");
+    let pack = crate::ExpansionPack::from_dir(&root).expect("the sample loads");
+    let mut n = 0;
+    for def in pack.maps.values() {
+        let Some(t) = &def.terrain else { continue };
+        let grid = def.tile_grid().unwrap();
+        let build = |all: bool| {
+            SCORE_ALL.set(all);
+            let field = def.terrain_heightfield().unwrap().unwrap();
+            surface(def, t, &grid, field, None).surface
+        };
+        assert_eq!(build(false), build(true));
+        n += 1;
+    }
+    SCORE_ALL.set(false);
+    assert!(n > 0);
+}

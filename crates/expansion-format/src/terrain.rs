@@ -1874,6 +1874,13 @@ impl<'a> Unchanged<'a> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Score a point's materials even where there is one: what the tests
+    /// hold the shortcut against.
+    static SCORE_ALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Build the surface. `last`, a surface of a terrain with these settings on a
 /// map of this size ([`surface_memo_near`]), gives back the vertices and quads
 /// nothing changed for.
@@ -1963,6 +1970,18 @@ fn surface(
     // tile grid) plus a dithering noise of its own. Best first.
     let rank = |u: f32, v: f32| -> Vec<(u16, f32)> {
         let warp = t.blend;
+        // Where every tile the warp can reach is one material, that one wins
+        // with no other to score it against: most of a map.
+        let reach = warp.abs() + 0.501;
+        let span = |c: f32| (c - reach).floor() as isize..=(c + reach).floor() as isize;
+        let only = tile_mat(u.floor() as isize, v.floor() as isize);
+        #[cfg(test)]
+        let shortcut = !SCORE_ALL.get();
+        #[cfg(not(test))]
+        let shortcut = true;
+        if shortcut && span(v).all(|r| span(u).all(|c| tile_mat(c, r) == only)) {
+            return only.map(|m| (m, 1.0)).into_iter().collect();
+        }
         let (wu, wv) = (
             u + warp * (fbm(t.seed ^ 0x5741_5250, u * 0.45, v * 0.45, 3) - 0.5) * 2.0,
             v + warp * (fbm(t.seed ^ 0x5741_5251, u * 0.45, v * 0.45, 3) - 0.5) * 2.0,

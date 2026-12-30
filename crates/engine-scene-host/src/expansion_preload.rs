@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use legaia_engine_scene::expansion_map::detail::{
-    MeshLibrary, needs_library, resolve_materials, resolve_mesh_library,
+    LibraryJob, MeshLibrary, needs_library, resolve_materials,
 };
 use legaia_engine_scene::expansion_map::warm::WarmJob;
 use legaia_engine_scene::expansion_map::{
@@ -198,8 +198,12 @@ pub struct PrepareJob {
 }
 
 enum Phase {
-    /// The base scene's field layer and the mesh library.
+    /// The base scene's field layer, and the mesh library begun.
     Library,
+    /// The ground the library paints.
+    Ground(Box<(LibraryDone, LibraryJob)>),
+    /// The library's meshes.
+    Meshes(Box<(LibraryDone, LibraryJob)>),
     /// The terrain's tile meshes, a run of tiles a step.
     Tiles(Box<LibraryDone>),
     /// The field image and the materials.
@@ -262,7 +266,24 @@ impl PrepareJob {
             .with_context(|| format!("pack '{}' has no map '{map_id}'", pack.manifest.id))?;
         let phase = std::mem::replace(&mut self.phase, Phase::Done);
         self.phase = match phase {
-            Phase::Library => Phase::Tiles(Box::new(library_phase(index, pack, def, &map_id)?)),
+            Phase::Library => match library_phase(index, def, &map_id)? {
+                (l, Some(job)) => Phase::Ground(Box::new((l, job))),
+                (l, None) => Phase::Tiles(Box::new(l)),
+            },
+            Phase::Ground(mut l) => {
+                l.1.lay_ground(def)
+                    .with_context(|| format!("map '{map_id}' meshes"))?;
+                Phase::Meshes(l)
+            }
+            Phase::Meshes(l) => {
+                let (mut l, job) = *l;
+                let entry = l.geometry.map(|(e, _)| e);
+                let library = job
+                    .finish(index, def, &pack.assets, &l.base, entry)
+                    .with_context(|| format!("map '{map_id}' meshes"))?;
+                l.library = Some(library);
+                Phase::Tiles(Box::new(l))
+            }
             Phase::Tiles(mut l) => {
                 if let Some(lib) = l.library.as_mut()
                     && legaia_engine_scene::expansion_map::terrain::mesh_library_tiles(
@@ -293,10 +314,9 @@ impl PrepareJob {
 
 fn library_phase(
     index: &ProtIndex,
-    pack: &ExpansionPack,
     def: &MapDef,
     map_id: &str,
-) -> Result<LibraryDone> {
+) -> Result<(LibraryDone, Option<LibraryJob>)> {
     let grid = def
         .tile_grid()
         .with_context(|| format!("map '{map_id}' tiles"))?;
@@ -319,15 +339,11 @@ fn library_phase(
     let geometry = legaia_engine_scene::scene_resources::field_geometry_pack(&base);
     // Meshes from other scenes, model assets and decorations resolve
     // against the disc and the pack's assets before the image is built.
-    let library = if needs_library(def, geometry.map(|(e, _)| e)) {
-        Some(
-            resolve_mesh_library(index, def, &pack.assets, &base, geometry.map(|(e, _)| e))
-                .with_context(|| format!("map '{map_id}' meshes"))?,
-        )
-    } else {
-        None
-    };
-    Ok(LibraryDone {
+    let job = needs_library(def, geometry.map(|(e, _)| e))
+        .then(|| LibraryJob::new(index, def, &base))
+        .transpose()
+        .with_context(|| format!("map '{map_id}' meshes"))?;
+    let done = LibraryDone {
         grid,
         base_name,
         base,
@@ -335,8 +351,9 @@ fn library_phase(
         base_lut,
         geometry_entry,
         geometry,
-        library,
-    })
+        library: None,
+    };
+    Ok((done, job))
 }
 
 fn image_phase(def: &MapDef, map_id: &str, l: LibraryDone) -> Result<ImageDone> {

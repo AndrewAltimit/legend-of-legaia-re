@@ -348,12 +348,20 @@ fn occluder_triangles(
     vram: &psx_tim::Vram,
 ) -> (Vec<[f32; 3]>, Vec<u32>) {
     let semi = legaia_tmd::mesh::TSB_SEMI_TRANSPARENT_BIT;
+    // By palette, page and box of UVs, which is all either test reads: most
+    // of a mesh's prims repeat a few.
+    let mut opaque: legaia_tmd::mesh::FastMap<(u16, u16, [u8; 4]), bool> = Default::default();
     let mesh = legaia_tmd::mesh::tmd_to_vram_mesh_filtered_no_normals(
         &rt.tmd,
         &rt.raw,
         |cba, tsb, uvs| {
-            vram.prim_has_texture_data(cba, tsb, uvs)
-                && vram.prim_opaque_fraction(cba, tsb, uvs) >= OCCLUDER_MIN_OPACITY
+            let uv_box = (uvs.iter()).fold([u8::MAX, 0, u8::MAX, 0], |b, &(u, v)| {
+                [b[0].min(u), b[1].max(u), b[2].min(v), b[3].max(v)]
+            });
+            *opaque.entry((cba, tsb, uv_box)).or_insert_with(|| {
+                vram.prim_has_texture_data(cba, tsb, uvs)
+                    && vram.prim_opaque_fraction(cba, tsb, uvs) >= OCCLUDER_MIN_OPACITY
+            })
         },
     );
     let mut positions = mesh.positions;
@@ -457,12 +465,17 @@ impl FieldOccluders {
         crate::mesh_memo::begin_keys_build();
         let mut cache: HashMap<usize, Option<Arc<PackedTris>>> = HashMap::new();
         let mut out = Self::default();
+        for d in draw_lists.iter().copied().flatten() {
+            cache
+                .entry(d.res_tmd)
+                .or_insert_with(|| Some(occluder_mesh(res.tmds.get(d.res_tmd)?, res)));
+        }
+        let placed = draw_lists.iter().copied().flatten();
+        let tris = placed.filter_map(|d| Some(cache.get(&d.res_tmd)?.as_ref()?.len()));
+        out.tris.reserve(tris.sum());
         for (list, draws) in draw_lists.iter().enumerate() {
             for d in *draws {
-                let mesh = cache
-                    .entry(d.res_tmd)
-                    .or_insert_with(|| Some(occluder_mesh(res.tmds.get(d.res_tmd)?, res)));
-                if let Some(m) = mesh {
+                if let Some(Some(m)) = cache.get(&d.res_tmd) {
                     out.add_tris_bound(m.iter(), d, list, binds);
                 }
             }

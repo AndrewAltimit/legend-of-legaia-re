@@ -357,12 +357,12 @@ pub(crate) fn smooth_normals_into(
 /// A fast non-cryptographic hasher for integer keys (the FxHash mix): the
 /// smooth-normal bins key on quantised positions a mesh build hashes once
 /// per corner, where SipHash was a measurable share of a scene build.
-#[derive(Default)]
-pub(crate) struct BinHasher(u64);
+#[derive(Debug, Default)]
+pub struct BinHasher(u64);
 
 /// A map hashed with [`BinHasher`], for the mesh passes' keyed lookups whose
 /// result never depends on the map's iteration order.
-pub(crate) type FastMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<BinHasher>>;
+pub type FastMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<BinHasher>>;
 
 impl std::hash::Hasher for BinHasher {
     fn finish(&self) -> u64 {

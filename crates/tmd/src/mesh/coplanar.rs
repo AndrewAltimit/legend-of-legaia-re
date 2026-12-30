@@ -53,12 +53,13 @@ struct VKey(i64, i64, i64);
 
 fn vkey(p: [f32; 3]) -> VKey {
     // Env-mesh vertices are integer PSX coordinates; round defensively so a
-    // posed/scaled variant still keys consistently.
-    VKey(
-        (p[0] * 16.0).round() as i64,
-        (p[1] * 16.0).round() as i64,
-        (p[2] * 16.0).round() as i64,
-    )
+    // posed/scaled variant still keys consistently. `round` is a call where
+    // the target has no instruction for it, and `trunc` is not.
+    let key = |c: f32| {
+        let c = c * 16.0;
+        (if c.trunc() == c { c } else { c.round() }) as i64
+    };
+    VKey(key(p[0]), key(p[1]), key(p[2]))
 }
 
 /// Mark both copies of every exact-duplicate opposite-winding triangle pair
@@ -79,7 +80,12 @@ pub fn mark_double_sided_pairs(mesh: &mut VramMesh) -> usize {
         .iter()
         .map(|c| [c[0], c[1], c[2]])
         .collect();
-    let mut by_triple: FastMap<[VKey; 3], Vec<usize>> = FastMap::default();
+    // Each key's triangles as a chain through `next`, in order: a list a key
+    // is an allocation for nearly every triangle.
+    const END: u32 = u32::MAX;
+    let mut by_triple: FastMap<[VKey; 3], (u32, u32)> =
+        FastMap::with_capacity_and_hasher(tris.len(), Default::default());
+    let mut next = vec![END; tris.len()];
     for (t_idx, t) in tris.iter().enumerate() {
         let mut k = [
             vkey(mesh.positions[t[0] as usize]),
@@ -91,7 +97,14 @@ pub fn mark_double_sided_pairs(mesh: &mut VramMesh) -> usize {
             continue;
         }
         k.sort_by_key(|v| (v.0, v.1, v.2));
-        by_triple.entry(k).or_default().push(t_idx);
+        let t = t_idx as u32;
+        by_triple
+            .entry(k)
+            .and_modify(|(_, last)| {
+                next[*last as usize] = t;
+                *last = t;
+            })
+            .or_insert((t, t));
     }
     let same_cyclic = |a: [VKey; 3], b: [VKey; 3]| -> bool {
         (0..3).any(|r| (0..3).all(|i| a[i] == b[(i + r) % 3]))
@@ -105,9 +118,16 @@ pub fn mark_double_sided_pairs(mesh: &mut VramMesh) -> usize {
     };
     let mut pairs = 0usize;
     let mut flagged: Vec<u32> = Vec::new();
-    for group in by_triple.values() {
-        if group.len() < 2 {
+    let mut group: Vec<usize> = Vec::new();
+    for &(first, last) in by_triple.values() {
+        if first == last {
             continue;
+        }
+        group.clear();
+        let mut at = first;
+        while at != END {
+            group.push(at as usize);
+            at = next[at as usize];
         }
         // Greedy pair-up: each triangle joins at most one pair, and only with
         // an opposite-winding partner.

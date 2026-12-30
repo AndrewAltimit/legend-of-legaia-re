@@ -184,7 +184,7 @@ pub fn mesh_planes(positions: &[[f32; 3]], indices: &[u32]) -> MeshPlanes {
         hi: [f32; 3],
         init: bool,
     }
-    let mut acc: HashMap<(i32, i32, i32, i64), Acc> = HashMap::new();
+    let mut acc: legaia_tmd::mesh::FastMap<(i32, i32, i32, i64), Acc> = Default::default();
     for t in indices.as_chunks::<3>().0 {
         let (Some(&v0), Some(&v1), Some(&v2)) = (
             positions.get(t[0] as usize),
@@ -455,7 +455,7 @@ pub fn coplanar_draw_offsets(
     // walked in the last build - the same scene rebuilt - takes its lifts
     // back.
     let Some(key) = offsets_key(draws, planes_of) else {
-        return offsets_walk(draws, planes_of, PairWalk::Grouped);
+        return offsets_walk(draws, planes_of, PairWalk::Binned);
     };
     OFFSETS_MEMO.begin_build();
     let lifts = OFFSETS_MEMO.get_or(key, || {
@@ -463,7 +463,7 @@ pub fn coplanar_draw_offsets(
         let mut last = lock_last_walk();
         let hits = (last.as_ref())
             .and_then(|l| l.hits_after_edit(draws, planes_of, &world))
-            .unwrap_or_else(|| grouped_pair_hits(&world, draws, RANGE_ENTRIES));
+            .unwrap_or_else(|| binned_pair_hits(&world, draws, usize::MAX));
         let o = lifts_of_hits(draws, &world, &hits);
         *last = Some(LastWalk::new(draws, planes_of, &world, hits));
         let bytes = lifts_bytes(&o);
@@ -588,9 +588,7 @@ impl LastWalk {
         let mut edit = self.after_edit(draws, planes_of, world)?;
         edit.sift(draws, world, usize::MAX);
         let mut search = edit.search();
-        for range in key_ranges(&edit.planes, RANGE_ENTRIES) {
-            search.search(&edit.planes, draws, range);
-        }
+        while search.step(&edit.planes, draws, usize::MAX) {}
         Some(edit.finish(search))
     }
 }
@@ -651,18 +649,22 @@ impl PlaneIndex {
         n.map(|c| (c * Self::CELLS).round() as i8)
     }
 
+    /// Every cell a normal of the same surface as `n` can be in.
+    fn cells_near(n: [f32; 3]) -> impl Iterator<Item = [i8; 3]> {
+        let n = n.map(|c| c * Self::CELLS);
+        let (lo, hi) = (
+            n.map(|c| (c - Self::APART).round() as i8),
+            n.map(|c| (c + Self::APART).round() as i8),
+        );
+        (lo[0]..=hi[0]).flat_map(move |x| {
+            (lo[1]..=hi[1]).flat_map(move |y| (lo[2]..=hi[2]).map(move |z| [x, y, z]))
+        })
+    }
+
     fn new(planes: impl Iterator<Item = usize>, world: &[WorldPlane]) -> Self {
         let mut cells: HashMap<[i8; 3], IndexCell> = HashMap::new();
         for p in planes {
-            let n = world[p].n.map(|c| c * Self::CELLS);
-            let (lo, hi) = (
-                n.map(|c| (c - Self::APART).round() as i8),
-                n.map(|c| (c + Self::APART).round() as i8),
-            );
-            let cells_of = (lo[0]..=hi[0]).flat_map(|x| {
-                (lo[1]..=hi[1]).flat_map(move |y| (lo[2]..=hi[2]).map(move |z| [x, y, z]))
-            });
-            for near in cells_of {
+            for near in Self::cells_near(world[p].n) {
                 let cell = cells.entry(near).or_insert_with(|| {
                     // The least axis of the cell's normal, where no normal
                     // of the cells round it has its greatest there.
@@ -798,9 +800,8 @@ fn lifts_bytes(o: &HashMap<EnvDraw, [f32; 3]>) -> usize {
     o.len() * (std::mem::size_of::<EnvDraw>() + 16)
 }
 
-/// Entries of a [`LiftJob`] step's [`KeyRange`]: a few milliseconds' worth.
-const JOB_ENTRIES: u32 = 1 << 17;
-/// Planes a [`LiftJob`] step sifts ([`EditSearch::sift`]), as long a step.
+/// Planes a [`LiftJob`] step sifts ([`EditSearch::sift`]) or searches
+/// ([`PairSearch::step`]): a few milliseconds' worth.
 const JOB_PLANES: usize = 1 << 13;
 
 /// [`coplanar_draw_offsets`] run in steps, its lifts left in the memo for the
@@ -809,10 +810,8 @@ pub struct LiftJob {
     key: ContentKey,
     draws: Vec<EnvDraw>,
     world: Vec<WorldPlane>,
-    /// The ranges left, the next one last; `None` until an edit's planes are
-    /// sifted.
-    ranges: Option<Vec<KeyRange>>,
-    search: PairSearch,
+    /// `None` until an edit's planes are sifted.
+    search: Option<PairSearch>,
     /// The part to search when an edit left the rest as it was.
     edit: Option<EditSearch>,
     /// What [`LAST_WALK`] keeps of this job, less the pairs until they are
@@ -836,36 +835,35 @@ impl LiftJob {
             key,
             draws,
             world,
-            ranges: None,
-            search: PairSearch::default(),
+            search: edit.is_none().then(PairSearch::default),
             edit,
             walk,
         })
     }
 
-    /// Search one range, or keep the lifts of the pairs found. `true` while
-    /// more is left.
+    /// Search some of the planes, or keep the lifts of the pairs found. `true`
+    /// while more is left.
     pub fn step(&mut self) -> bool {
-        let Some(ranges) = self.ranges.as_mut() else {
-            if let Some(edit) = self.edit.as_mut() {
-                if edit.sift(&self.draws, &self.world, JOB_PLANES) {
-                    return true;
-                }
-                self.search = edit.search();
+        let Some(search) = self.search.as_mut() else {
+            if let Some(edit) = self.edit.as_mut()
+                && edit.sift(&self.draws, &self.world, JOB_PLANES)
+            {
+                return true;
             }
-            let planes = self.edit.as_ref().map_or(&self.world, |e| &e.planes);
-            let mut ranges = key_ranges(planes, JOB_ENTRIES);
-            ranges.reverse();
-            self.ranges = Some(ranges);
+            self.search = Some(
+                self.edit
+                    .as_ref()
+                    .map(EditSearch::search)
+                    .unwrap_or_default(),
+            );
             return true;
         };
-        if let Some(range) = ranges.pop() {
-            let planes = self.edit.as_ref().map_or(&self.world, |e| &e.planes);
-            self.search.search(planes, &self.draws, range);
+        let planes = self.edit.as_ref().map_or(&self.world, |e| &e.planes);
+        if search.step(planes, &self.draws, JOB_PLANES) {
             return true;
         }
         let mut walk = std::mem::take(&mut self.walk);
-        let search = std::mem::take(&mut self.search);
+        let search = self.search.take().unwrap_or_default();
         walk.hits = match self.edit.take() {
             Some(edit) => edit.finish(search),
             None => search.finish(),
@@ -954,12 +952,12 @@ enum PairWalk {
     /// Every bucket, its pairs swept along a free axis ([`bucket_pairs`]).
     #[cfg(test)]
     Buckets,
-    /// Each normal key once ([`grouped_pair_hits`]): the pass the scene
-    /// build runs.
-    Grouped,
-    /// The same over key ranges of at most this many entries.
+    /// Each pair looked for once, where its boxes meet
+    /// ([`binned_pair_hits`]): the pass the scene build runs.
+    Binned,
+    /// The same in steps of this many planes.
     #[cfg(test)]
-    Ranges(u32),
+    Steps(usize),
 }
 
 /// One recorded plane pair: where the bucket walk meets it first (the
@@ -1031,18 +1029,6 @@ fn plane_keys(w: &WorldPlane, mut each: impl FnMut((i32, i32, i32), i64)) {
     });
 }
 
-/// The packed keys ([`bucket_key`]) of [`plane_keys`] within `range`.
-fn plane_keys_in(w: &WorldPlane, range: KeyRange, mut each: impl FnMut(u64)) {
-    near_normals(w, |k| {
-        let normal = (bucket_key(k, 0) >> D_BITS) as u32;
-        if (range.0..range.1).contains(&normal)
-            && let Some(d) = key_distance(w, k)
-        {
-            each(bucket_key(k, d));
-        }
-    });
-}
-
 /// A plane's distance quantum along key `k`'s unit normal, `None` for a key
 /// too short to carry a direction.
 fn key_distance(w: &WorldPlane, k: (i32, i32, i32)) -> Option<i64> {
@@ -1055,13 +1041,16 @@ fn key_distance(w: &WorldPlane, k: (i32, i32, i32)) -> Option<i64> {
     Some((dot(nq, w.point) / 2.0).floor() as i64)
 }
 
+/// A plane's own quantized normal.
+fn normal_key(w: &WorldPlane) -> (i32, i32, i32) {
+    let c = |c: f32| (c * 128.0).round() as i32;
+    (c(w.n[0]), c(w.n[1]), c(w.n[2]))
+}
+
 /// A plane's rounded normal and the 26 keys around it.
+#[cfg(test)]
 fn near_normals(w: &WorldPlane, mut each: impl FnMut((i32, i32, i32))) {
-    let base = (
-        (w.n[0] * 128.0).round() as i32,
-        (w.n[1] * 128.0).round() as i32,
-        (w.n[2] * 128.0).round() as i32,
-    );
+    let base = normal_key(w);
     for dx in -1..=1i32 {
         for dy in -1..=1i32 {
             for dz in -1..=1i32 {
@@ -1122,206 +1111,176 @@ fn bucket_pair_hits(world: &[WorldPlane], draws: &[EnvDraw], prune: bool) -> Vec
     hits
 }
 
-/// `bucket_pair_hits` without the buckets: each normal key's planes are
-/// gathered once, and a pair is met once per key rather than once per
-/// bucket of it.
+/// `bucket_pair_hits` without the buckets: the pairs that pass
+/// [`classify_pair`] are found by where the planes lie, and the bucket each is
+/// met at follows from the two planes ([`first_bucket`]).
 ///
-/// Two planes share a bucket of key `k` exactly when their distance quanta
-/// along `k` are at most 2 apart, and the first such bucket is
-/// `(k, max(d) - 1)`; the keys are walked in order, so a pair's first key with a shared
-/// bucket gives the bucket the walk records it at. Within one key the pairs
-/// are found by a sweep along an axis no member's normal is dominant on, and
-/// cut on the second such axis when there is one: a pair that records
-/// anything has boxes within [`SLIDE_REACH`] on every axis but the lower
-/// plane's dominant one (see `bucket_pairs`). Sorting the hits by bucket
-/// and planes then gives the bucket walk's order. A floor map's one ground
-/// plane is the case it is for: the bucket walk sorted ~8 million bucket
-/// entries for a 120 x 120 map, and met its ground's tiles in every bucket of
-/// the straddle.
+/// The lower plane of a pair looks for the other among the planes binned
+/// alike, by coarse normal ([`PlaneIndex::cell`]) and by the squares of
+/// [`BIN_SIZE`] its box covers in its own plane. A plane is put under every
+/// coarse normal one of its surface can round to, and seen along every axis such a
+/// normal can have its greatest component on, so the pair is in one bin of the lower
+/// plane's; where the boxes share several squares, the least one takes it.
+/// A pair that records anything has boxes within [`SLIDE_REACH`] on both
+/// axes of the lower plane's square, so none is missed.
 ///
-/// The keys are taken a [`KeyRange`] at a time, in order, so the search can
-/// stop between two ([`LiftJob`]) and never holds every plane's 27 entries at
-/// once (a pack village's 360 000 planes made one list of 156 MB, which the
-/// browser's memory never gave back).
+/// A decorated map's planes are mostly far from one another: a pack
+/// village's 360 000 have some ten million bucket keys, nearly all with one plane, and
+/// sorting those took longer than anything else in preparing the map.
 #[derive(Default)]
 struct PairSearch {
-    /// The pairs recorded so far, whatever key they were met under.
-    seen: std::collections::HashSet<(u32, u32)>,
     hits: Vec<PairHit>,
     /// With planes named here, only the pairs with one of them.
     fresh: Vec<bool>,
+    /// The planes binned so far.
+    binned: usize,
+    /// The bins by view axis and column, each a list of [`bin_entry`]s.
+    columns: Vec<Vec<u64>>,
+    /// The columns searched so far.
+    searched: usize,
 }
 
-/// Normal keys (the bits of [`bucket_key`] above the distance), `lo..hi`.
-type KeyRange = (u32, u32);
+/// The side of a bin's square, in world units: two field tiles.
+const BIN_SIZE: f32 = 256.0;
 
-/// The distance bits of a [`bucket_key`].
-const D_BITS: u32 = 34;
+/// How far round its box the lower plane of a pair looks: [`SLIDE_REACH`],
+/// with a unit to spare for the rounding of a coordinate.
+const LOOK_REACH: f32 = SLIDE_REACH + 1.0;
 
-/// Entries a [`KeyRange`] holds at most in a pass run in one go, unless one
-/// normal key alone has more.
-const RANGE_ENTRIES: u32 = 1 << 20;
+/// Squares a map is cut into along an axis; what lies past the ends is in
+/// the end ones.
+const BIN_COUNT: usize = 256;
 
-/// Cut the normal keys `world`'s planes are bucketed under into ranges of at
-/// most `max` entries each, a single key's never split.
-fn key_ranges(world: &[WorldPlane], max: u32) -> Vec<KeyRange> {
-    let key = |k| (bucket_key(k, 0) >> D_BITS) as u32;
-    // Entries by the key's first two components, then by the third where
-    // those alone hold too many.
-    let mut coarse = vec![0u32; 1 << 18];
-    for w in world {
-        near_normals(w, |k| coarse[(key(k) >> 9) as usize] += 1);
-    }
-    let heavy: HashMap<u32, usize> = (coarse.iter().enumerate())
-        .filter(|&(_, &n)| n > max)
-        .enumerate()
-        .map(|(slot, (c, _))| (c as u32, slot))
-        .collect();
-    let mut fine = vec![[0u32; 512]; heavy.len()];
-    if !heavy.is_empty() {
-        for w in world {
-            near_normals(w, |k| {
-                let k = key(k);
-                if let Some(&slot) = heavy.get(&(k >> 9)) {
-                    fine[slot][(k & 511) as usize] += 1;
-                }
-            });
-        }
-    }
-    let mut out = Vec::new();
-    let (mut lo, mut held) = (0u32, 0u32);
-    let mut take = |at: u32, n: u32| {
-        if held > 0 && held + n > max {
-            out.push((lo, at));
-            (lo, held) = (at, 0);
-        }
-        held += n;
-    };
-    for (c, &n) in coarse.iter().enumerate().filter(|&(_, &n)| n > 0) {
-        let at = (c as u32) << 9;
-        match heavy.get(&(c as u32)) {
-            None => take(at, n),
-            Some(&slot) => {
-                for (z, &n) in fine[slot].iter().enumerate().filter(|&(_, &n)| n > 0) {
-                    take(at + z as u32, n);
+/// The square coordinate `v` is in.
+fn bin_of(v: f32) -> usize {
+    // A cast saturates, so everything short of the first is in it.
+    ((v / BIN_SIZE + (BIN_COUNT / 2) as f32) as usize).min(BIN_COUNT - 1)
+}
+
+/// The two axes of the square a plane is seen in along `view`.
+fn bin_axes(view: usize) -> (usize, usize) {
+    [(1, 2), (0, 2), (0, 1)][view]
+}
+
+/// One plane in one bin of a column: the bin's normal cell and row, whether
+/// the plane is there to look or to be found, and the plane. In order, a bin's
+/// lookers come first, each kind by plane.
+fn bin_entry(cell: [i8; 3], row: usize, found: bool, plane: usize) -> u64 {
+    let cell = cell.iter().fold(0, |a, &c| a * 32 + (c + 16) as u64);
+    (cell << 41) | ((row as u64) << 33) | (u64::from(found) << 32) | plane as u64
+}
+
+/// The first bucket, in key order, that holds both planes of a pair, `None`
+/// when none does: of the normal keys near both, the first where their
+/// distance quanta are at most 2 apart.
+fn first_bucket(a: &WorldPlane, b: &WorldPlane) -> Option<u64> {
+    let (ka, kb) = (normal_key(a), normal_key(b));
+    let both = |x: i32, y: i32| (x.max(y) - 1)..=(x.min(y) + 1);
+    for x in both(ka.0, kb.0) {
+        for y in both(ka.1, kb.1) {
+            for z in both(ka.2, kb.2) {
+                let k = (x, y, z);
+                if let (Some(da), Some(db)) = (key_distance(a, k), key_distance(b, k))
+                    && (da - db).abs() <= 2
+                {
+                    return Some(bucket_key(k, da.max(db) - 1));
                 }
             }
         }
     }
-    if held > 0 {
-        out.push((lo, 1 << 27));
-    }
-    out
+    None
 }
 
 impl PairSearch {
-    /// Record the pairs met under the keys of `range`.
-    fn search(&mut self, world: &[WorldPlane], draws: &[EnvDraw], range: KeyRange) {
-        let Self { seen, hits, fresh } = self;
-        // `(key, plane)` per normal key a plane is bucketed under, the key's
-        // distance quantum in the low bits: sorted, a run of one normal key
-        // is that key's planes by distance, then plane.
-        let mut entries: Vec<(u64, u32)> = Vec::new();
-        for (i, w) in world.iter().enumerate() {
-            let near = |x: i32| (bucket_key((x, 0, 0), 0) >> (D_BITS + 18)) as u32;
-            let x = (w.n[0] * 128.0).round() as i32;
-            if near(x + 1) < range.0 >> 18 || near(x - 1) > (range.1 - 1) >> 18 {
-                continue;
+    /// Bin the next `planes` of `world`, or once all are, search columns
+    /// holding about as many. `true` while more is left.
+    fn step(&mut self, world: &[WorldPlane], draws: &[EnvDraw], planes: usize) -> bool {
+        if self.binned < world.len() {
+            let end = self.binned.saturating_add(planes).min(world.len());
+            self.columns.resize_with(3 * BIN_COUNT, Vec::new);
+            for i in self.binned..end {
+                self.bin(world, i);
             }
-            plane_keys_in(w, range, |key| entries.push((key, i as u32)));
+            self.binned = end;
+            return true;
         }
-        entries.sort_unstable();
-        const D_MASK: u64 = (1 << D_BITS) - 1;
-        let d_of = |key: u64| (key & D_MASK) as i64;
-        // One window's members: (lo, hi on the sweep axis, plane, distance).
-        let mut win: Vec<(f32, f32, u32, i64)> = Vec::new();
-        let mut start = 0;
-        while start < entries.len() {
-            let normal = entries[start].0 & !D_MASK;
-            let mut end = start + 1;
-            while end < entries.len() && entries[end].0 & !D_MASK == normal {
-                end += 1;
-            }
-            let group = &entries[start..end];
-            start = end;
-            if group.len() < 2 {
-                continue;
-            }
-            let mut dominant = [false; 3];
-            for &(_, p) in group {
-                dominant[dominant_axis(world[p as usize].n)] = true;
-            }
-            let mut free = (0..3).filter(|&ax| !dominant[ax]);
-            let (sweep, cut) = (free.next(), free.next());
-            // Runs of one distance quantum.
-            let mut runs: Vec<(usize, usize)> = Vec::new();
-            let mut r0 = 0;
-            for k in 1..=group.len() {
-                if k == group.len() || d_of(group[k].0) != d_of(group[r0].0) {
-                    runs.push((r0, k));
-                    r0 = k;
+        let mut done = 0;
+        while done < planes && self.searched < self.columns.len() {
+            let mut column = std::mem::take(&mut self.columns[self.searched]);
+            self.search_column(world, draws, &mut column);
+            self.searched += 1;
+            done += column.len();
+        }
+        self.searched < self.columns.len()
+    }
+
+    /// Put plane `i` in its bins.
+    fn bin(&mut self, world: &[WorldPlane], i: usize) {
+        let w = &world[i];
+        let mut put = |view: usize, cell: [i8; 3], reach: f32, found: bool| {
+            let (u, v) = bin_axes(view);
+            for col in bin_of(w.lo[u] - reach)..=bin_of(w.hi[u] + reach) {
+                let column = &mut self.columns[view * BIN_COUNT + col];
+                for row in bin_of(w.lo[v] - reach)..=bin_of(w.hi[v] + reach) {
+                    column.push(bin_entry(cell, row, found, i));
                 }
             }
-            for (ri, &(s, _)) in runs.iter().enumerate() {
-                let d = d_of(group[s].0);
-                // The runs a pair with a plane of this run as its lower quantum
-                // can reach: distance d, d + 1, d + 2.
-                let last = runs[ri..]
-                    .iter()
-                    .take_while(|&&(rs, _)| d_of(group[rs].0) <= d + 2)
-                    .last()
-                    .map_or(s, |&(_, re)| re);
-                win.clear();
-                for &(key, p) in &group[s..last] {
-                    let w = &world[p as usize];
-                    let (lo, hi) = match sweep {
-                        Some(ax) => (w.lo[ax], w.hi[ax]),
-                        None => (0.0, 0.0),
+        };
+        put(dominant_axis(w.n), PlaneIndex::cell(w.n), LOOK_REACH, false);
+        let size = w.n.map(f32::abs);
+        let most = size.iter().fold(0.0f32, |m, &c| m.max(c));
+        for near in PlaneIndex::cells_near(w.n) {
+            for (view, &c) in size.iter().enumerate() {
+                // Another normal of the surface is within `APART` on each
+                // axis, so its greatest component is within twice that.
+                if c + 2.0 * PlaneIndex::APART / PlaneIndex::CELLS >= most {
+                    put(view, near, 0.0, true);
+                }
+            }
+        }
+    }
+
+    /// Record the pairs met in column [`Self::searched`].
+    fn search_column(&mut self, world: &[WorldPlane], draws: &[EnvDraw], column: &mut [u64]) {
+        let (view, col) = (self.searched / BIN_COUNT, self.searched % BIN_COUNT);
+        let (u, v) = bin_axes(view);
+        column.sort_unstable();
+        for bin in column.chunk_by(|a, b| a >> 33 == b >> 33) {
+            let row = (bin[0] >> 33) as usize % BIN_COUNT;
+            let (look, find) = bin.split_at(bin.partition_point(|e| e >> 32 & 1 == 0));
+            let mut find = find;
+            for &e in look {
+                let i = e as u32;
+                // Only a plane above it: the lower one looks.
+                while find.first().is_some_and(|&f| f as u32 <= i) {
+                    find = &find[1..];
+                }
+                let a = &world[i as usize];
+                let (alo, ahi) = (
+                    [a.lo[u] - LOOK_REACH, a.lo[v] - LOOK_REACH],
+                    [a.hi[u] + LOOK_REACH, a.hi[v] + LOOK_REACH],
+                );
+                for &f in find {
+                    let j = f as u32;
+                    let b = &world[j as usize];
+                    if b.lo[u] > ahi[0] || b.hi[u] < alo[0] || b.lo[v] > ahi[1] || b.hi[v] < alo[1]
+                    {
+                        continue;
+                    }
+                    if !self.fresh.is_empty() && !self.fresh[i as usize] && !self.fresh[j as usize]
+                    {
+                        continue;
+                    }
+                    let Some(abutment) = classify_pair(world, draws, i as usize, j as usize) else {
+                        continue;
                     };
-                    win.push((lo, hi, p, d_of(key)));
-                }
-                if sweep.is_some() {
-                    win.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.2.cmp(&y.2)));
-                }
-                for (x, &(_, hi, p, dp)) in win.iter().enumerate() {
-                    for &(qlo, _, q, dq) in &win[x + 1..] {
-                        // `planes_within_slide_reach`'s own comparison, so the
-                        // cut is exact in floats; `lo - SLIDE_REACH` only grows
-                        // along the window.
-                        if sweep.is_some()
-                            && (qlo - SLIDE_REACH).partial_cmp(&hi)
-                                != Some(std::cmp::Ordering::Less)
-                        {
-                            break;
-                        }
-                        if dp.min(dq) != d {
-                            continue; // met in the window of the lower quantum
-                        }
-                        let (i, j) = (p.min(q), p.max(q));
-                        if !fresh.is_empty() && !fresh[i as usize] && !fresh[j as usize] {
-                            continue;
-                        }
-                        if let Some(ax) = cut {
-                            let (a, b) = (&world[i as usize], &world[j as usize]);
-                            if !(a.lo[ax] - SLIDE_REACH < b.hi[ax]
-                                && b.lo[ax] - SLIDE_REACH < a.hi[ax])
-                            {
-                                continue;
-                            }
-                        }
-                        // The pure tests first: a pair met again under another key
-                        // gives the same answer, and only a recorded one is kept
-                        // in `seen` (most candidates are not, and hashing each
-                        // one cost more than the tests).
-                        let Some(abutment) = classify_pair(world, draws, i as usize, j as usize)
-                        else {
-                            continue;
-                        };
-                        if !seen.insert((i, j)) {
-                            continue;
-                        }
-                        hits.push(PairHit {
-                            key: normal | (dp.max(dq) - 1).clamp(0, D_MASK as i64) as u64,
+                    // The least square the two boxes share takes the pair.
+                    if (bin_of(alo[0].max(b.lo[u])), bin_of(alo[1].max(b.lo[v]))) != (col, row) {
+                        continue;
+                    }
+                    if let Some(key) = first_bucket(a, b) {
+                        self.hits.push(PairHit {
+                            key,
                             i,
                             j,
                             abutment,
@@ -1339,12 +1298,10 @@ impl PairSearch {
     }
 }
 
-/// The whole search at once, over ranges of at most `max` entries.
-fn grouped_pair_hits(world: &[WorldPlane], draws: &[EnvDraw], max: u32) -> Vec<PairHit> {
+/// The whole search, in steps of `planes`.
+fn binned_pair_hits(world: &[WorldPlane], draws: &[EnvDraw], planes: usize) -> Vec<PairHit> {
     let mut search = PairSearch::default();
-    for range in key_ranges(world, max) {
-        search.search(world, draws, range);
-    }
+    while search.step(world, draws, planes) {}
     search.finish()
 }
 
@@ -1372,8 +1329,8 @@ fn offsets_walk(
         #[cfg(test)]
         PairWalk::Buckets => bucket_pair_hits(&world, draws, true),
         #[cfg(test)]
-        PairWalk::Ranges(max) => grouped_pair_hits(&world, draws, max),
-        PairWalk::Grouped => grouped_pair_hits(&world, draws, RANGE_ENTRIES),
+        PairWalk::Steps(planes) => binned_pair_hits(&world, draws, planes),
+        PairWalk::Binned => binned_pair_hits(&world, draws, usize::MAX),
     };
     lifts_of_hits(draws, &world, &hits)
 }
@@ -1870,23 +1827,23 @@ mod tests {
         }
         let full = offsets_walk(&draws, &planes_of, PairWalk::Full);
         let pruned = offsets_walk(&draws, &planes_of, PairWalk::Buckets);
-        let grouped = offsets_walk(&draws, &planes_of, PairWalk::Grouped);
+        let binned = offsets_walk(&draws, &planes_of, PairWalk::Binned);
         for max in [1, 50, 5000] {
-            let ranges = offsets_walk(&draws, &planes_of, PairWalk::Ranges(max));
-            assert_eq!(ranges, full, "ranges of {max}");
+            let steps = offsets_walk(&draws, &planes_of, PairWalk::Steps(max));
+            assert_eq!(steps, full, "steps of {max}");
         }
         assert!(!full.is_empty(), "the field has conflicts to resolve");
         assert_eq!(pruned, full);
-        assert_eq!(grouped, full);
+        assert_eq!(binned, full);
     }
 
-    /// The grouped walk records what the bucket walk records, in its order,
+    /// The binned walk records what the bucket walk records, in its order,
     /// over tilted placements: every draw turned on all three axes by a
     /// pseudo-random angle, many near the same plane (shared normal keys,
     /// distance quanta one and two apart), so pairs meet first under tilted
     /// keys and in the windows of the lower quantum.
     #[test]
-    fn grouped_walk_matches_the_bucket_walk_under_rotation() {
+    fn binned_walk_matches_the_bucket_walk_under_rotation() {
         let mut planes_of = HashMap::new();
         let (p, i) = floor_quad(96.0);
         planes_of.insert(0, mesh_planes(&p, &i));
@@ -1950,11 +1907,11 @@ mod tests {
         assert!(full.len() > 50, "the field records pairs: {}", full.len());
         assert!(full.iter().any(|h| h.abutment) && full.iter().any(|h| !h.abutment));
         assert_eq!(bucket_pair_hits(&world, &draws, true), full);
-        for max in [1, 500, RANGE_ENTRIES] {
-            assert_eq!(grouped_pair_hits(&world, &draws, max), full);
+        for max in [1, 500, usize::MAX] {
+            assert_eq!(binned_pair_hits(&world, &draws, max), full);
         }
         assert_eq!(
-            offsets_walk(&draws, &planes_of, PairWalk::Grouped),
+            offsets_walk(&draws, &planes_of, PairWalk::Binned),
             offsets_walk(&draws, &planes_of, PairWalk::Full)
         );
 
@@ -2045,10 +2002,10 @@ mod tests {
         assert!(from_all.is_none_or(|h| h == bucket_pair_hits(&world, few, false)));
     }
 
-    /// Disc-gated (an `extracted/` tree): on every field scene the grouped
+    /// Disc-gated (an `extracted/` tree): on every field scene the binned
     /// walk records the bucket walk's pairs, in its order.
     #[test]
-    fn grouped_walk_matches_the_bucket_walk_on_every_field_scene() {
+    fn binned_walk_matches_the_bucket_walk_on_every_field_scene() {
         use crate::scene::{ProtIndex, Scene};
         use crate::scene_resources::{BuildOptions, FIELD_SHARED_BLOCKS, SceneLoadKind};
         if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
@@ -2125,8 +2082,8 @@ mod tests {
                 })
                 .collect();
             let reference = bucket_pair_hits(&world, &draws, true);
-            for max in [JOB_ENTRIES / 16, RANGE_ENTRIES] {
-                assert_eq!(grouped_pair_hits(&world, &draws, max), reference, "{name}");
+            for max in [JOB_PLANES / 16, usize::MAX] {
+                assert_eq!(binned_pair_hits(&world, &draws, max), reference, "{name}");
             }
             scenes += 1;
             recorded += reference.len();
