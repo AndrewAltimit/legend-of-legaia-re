@@ -418,7 +418,8 @@ fn a_soft_boundary_draws_over_the_ground_it_blends() {
 
 /// One raised corner meshes the tiles round it again and no others. The memo
 /// is the process's and keeps two builds, so a test running beside this one
-/// can empty it: the fewest of several edits is what an edit costs.
+/// can empty it, or have built the same edit already: the fewest of several
+/// edits that meshed anything is what an edit costs.
 #[test]
 fn an_edited_corner_meshes_only_the_tiles_round_it() {
     let def = def();
@@ -439,7 +440,9 @@ fn an_edited_corner_meshes_only_the_tiles_round_it() {
         meshed(&s);
         s.field.heights[at] += 8;
         let (n, all) = meshed(&s);
-        fewest = fewest.min(n);
+        if n > 0 {
+            fewest = fewest.min(n);
+        }
         tiles = all;
     }
     // The normals of a quad read one corner past it.
