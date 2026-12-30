@@ -568,7 +568,12 @@ impl PlayWindowApp {
         if let Some(r) = self.win.renderer.as_ref() {
             r.set_psx_texel_rule(legaia_engine_render::PsxTexelRule::Gpu);
         }
+        // The upload derives the props' lights from the models of now; a run
+        // in this look has had them since the scene was entered. The static
+        // ones follow this look's own meshes (`set_coplanar_nudge`).
+        let props = self.scene_prop_lights.clone();
         self.rebind_live_npc_models();
+        self.scene_prop_lights = props;
         self.rebuild_battle_stage();
         self.sweep_view = Some(crate::window::SweepView {
             aspect: self.view_aspect(),

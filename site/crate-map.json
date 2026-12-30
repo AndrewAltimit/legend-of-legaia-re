@@ -4111,6 +4111,7 @@
     "cue_differential",
     "mode_trace_oracle",
     "parallel",
+    "pcm_lag",
     "pcm_oracle",
     "pcm_retail",
     "retail_compare",

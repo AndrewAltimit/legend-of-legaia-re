@@ -209,7 +209,7 @@ The engine keeps compiled pipelines in `~/.cache/legaia-engine/pipeline-cache/`.
 
 ### A check between two pieces of work
 
-`--only checkpoint` answers whether a merged tree is sound, and leaves the long measurements to the full gate. It runs the `repo` group, the lints, the ratchets, the wasm build and `site-flows`, the audio sweep, the cue films, two NPC sets, and every sixteenth still with both smoke tiers (`retail-compare.py --sample 16`). It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. The preset is `PRESETS` in the script. Add gates that belong to the change: `--only checkpoint,tests-disc`.
+`--only checkpoint` answers whether a merged tree is sound, and leaves the long measurements to the full gate. It runs the `repo` group, the lints, the ratchets, the wasm build and `site-flows`, the audio sweep, the cue films, two NPC sets, and every sixteenth still with both smoke tiers (`retail-compare.py --sample 16`). It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. On 20 cores it takes six to seven minutes when the crates and the wasm bundle are built, and several more when the bundle is stale. The preset is `PRESETS` in the script. Add gates that belong to the change: `--only checkpoint,tests-disc`.
 
 ### What runs once
 
