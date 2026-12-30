@@ -63,6 +63,9 @@ const LIMITS = {
   'painter fills for one repainted tile': 200,
 };
 const MIN_SLICES = 12;
+/** How long to wait for the page before calling a build lost. The checks count work, not
+ * time, and a computer busy with other gates has taken over a minute to open the map. */
+const WAIT_MS = 180000;
 const MIN_EDIT_SLICES = 4;
 
 const srv = await serveSite(site);
@@ -135,7 +138,7 @@ try {
   const shared = () => frame.waitForFunction(() => {
     const r = window.__xwView().renderer;
     return r._weldList && !r._weldList.length && !r._weldWant.size;
-  }, null, { timeout: 60000 });
+  }, null, { timeout: WAIT_MS });
   const sent = async (map) => {
     await frame.evaluate(() => { window.__work.bytes = 0; window.__work.meshes = 0; });
     await open(map);
@@ -272,10 +275,12 @@ try {
     rows[1] = [...rows[1]].reverse().join('');
     window.__xwCtx.changed(true);
   });
+  const asked = Date.now();
   const arrived = await page.waitForFunction((n) => {
     const s = window.__xwState.preview.state();
     return s.last.n > n + 1 && s.last.ok;
-  }, n, { timeout: 20000 }).then(() => true, () => false);
+  }, n, { timeout: WAIT_MS }).then(() => true, () => false);
+  console.log(`     that edit took ${Date.now() - asked} ms`);
   check('an edit made while the frame was busy', arrived ? 'built' : 'never built', arrived, 'built');
   if (arrived) await edit(() => window.__xwCtx.undo());
   // A dropped prop, with the defaults its form and the drag write into it.
