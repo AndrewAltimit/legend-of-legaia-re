@@ -139,5 +139,7 @@ it. The folder's name contains a hash of the image and a hash of the extractor's
 binary, so a change to either makes a new tree and deletes the old one. The files
 are never uploaded, and the extractor's own output, which lists files of the disc,
 goes to a log in the cache folder. The save library, the captures and the function
-dumps are not on the runner's checkout, so the tests that read those still skip
-there.
+dumps are not in the runner's checkout, so the tests that read those still skip
+there, the ladder's parts B and C among them. The job allows 300 such skips,
+which is above what those inputs account for and well below what a missing tree
+would add.

@@ -4,6 +4,8 @@
 
 # Disc-extracted Sony bytes. NEVER commit (see CLAUDE.md, NOTICE).
 /extracted/
+# The same as a link to a tree kept elsewhere (scripts/ci/extract-for-tests.sh).
+/extracted
 # `legaia-engine export-glb` output (Sony-derived geometry/textures for
 # local Unity/VRChat world building) - same rule.
 /glb-export/
