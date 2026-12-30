@@ -185,7 +185,7 @@ The total time depends on two parts of about equal length. One is the set of gat
 
 - **The ladder** leaves the suite when `ladder-b` and `ladder-c` are both in the run. Cargo runs test binaries one at a time, so inside `tests-disc` part C held up every binary after it. The gate passes `run-disc-tests.sh` the module as `LEGAIA_DISC_TEST_SKIP`, and the two ladder gates run all of it between them. With either left out (`--only tests-disc`, `--skip ladder-c`) the suite keeps the whole module, and `--resume` reruns a suite whose left-out tests the new run does not hold. No workflow sets the variable, and `--selftest` fails if one does.
 - **The ladder's binary** is shared by every run, which also skips cargo's lock.
-- **`wasm-build`** is answered by a freshness stamp that vouches for a shipped-profile bundle from this tree.
+- **`wasm-build`** is answered by a freshness stamp that vouches for a shipped-profile bundle from this tree. The site's pages are generated again either way.
 - **The engine** is read through `LEGAIA_ENGINE_BIN`, so the suite's relink of `target/release-test/legaia-engine` with other features cannot pull the binary out from under the drivers.
 
 Ratchet modes measure fresh whatever the flags: `--check` reads no result cache. The parallel ones write the same report at any job count.

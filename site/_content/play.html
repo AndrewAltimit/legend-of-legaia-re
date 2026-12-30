@@ -1958,8 +1958,9 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   /* A game that opens takes the focus, which scrolls the picture into view. The
    * disc's lines above it are still filling in then (the cover, the note that
    * the disc is stored for the next visit), and each one pushes the picture and
-   * the on-screen pad down. Bring it back until they have stood still, or
-   * until the visitor does anything. */
+   * the on-screen pad down. Bring it back until the visitor does anything, or
+   * they have stood still for a minute: a slow device takes most of that to
+   * store the disc. */
   function followPicture() {
     const above = document.querySelector('.disc-bar');
     if (!above || typeof ResizeObserver !== 'function') return;
@@ -1970,7 +1971,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       grown.disconnect();
       for (const act of acts) window.removeEventListener(act, end, true);
     };
-    const settle = () => { clearTimeout(idle); idle = setTimeout(end, 4000); };
+    const settle = () => { clearTimeout(idle); idle = setTimeout(end, 60000); };
     const grown = new ResizeObserver(() => {
       const now = above.getBoundingClientRect().height;
       if (now === height) return;
