@@ -177,7 +177,10 @@ impl WorldSaveState for World {
                 inventory,
                 item_slots,
                 minigames: legaia_save::MinigameSave {
-                    casino_coins: self.minigames.casino_coins,
+                    // At a slot machine the coins are the machine's: the bank
+                    // still holds what the player walked in with.
+                    casino_coins: (self.minigames.slot_machine.as_ref())
+                        .map_or(self.minigames.casino_coins, |m| m.balance().max(0) as u32),
                     point_card: self.minigames.point_card,
                     fishing_points: self.minigames.fishing_points,
                     fishing_lure: self.minigames.fishing_lure,

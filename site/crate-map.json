@@ -2469,8 +2469,10 @@
     "engine-battle-vm",
     "engine-expansion",
     "engine-field",
+    "engine-minigames",
     "engine-world-views",
     "expansion-format",
+    "minigame-formats",
     "prot",
     "scene-formats"
    ],
