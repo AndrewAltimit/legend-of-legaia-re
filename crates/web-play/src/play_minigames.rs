@@ -607,6 +607,15 @@ impl LegaiaRuntime {
         true
     }
 
+    /// Why the page may not start a minigame, a game mode or the card screen
+    /// now (`World::host_launch_refusal`, the native window's own rule), as a
+    /// sentence for the status line; empty when it may.
+    pub fn play_launch_refusal(&self) -> String {
+        let host = self.scene_host.host();
+        let why = host.and_then(|h| h.world.host_launch_refusal());
+        why.unwrap_or_default().to_string()
+    }
+
     /// The dance's how-to tutorial (retail's setumei floor, the Disco King
     /// actor beside the run), entered straight off the hall's overlay as
     /// the native window's `U` key enters it

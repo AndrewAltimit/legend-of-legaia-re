@@ -18,6 +18,31 @@ impl PlayWindowApp {
             || self.key_card_screen(code, state)
     }
 
+    /// `true` when `code` would start one of the games, modes or the card
+    /// screen where the world refuses it (`World::host_launch_refusal`), and
+    /// the reason goes on screen. The keys that leave a running one pass.
+    pub(in crate::window) fn launch_refused(&mut self, code: KeyCode, state: ElementState) -> bool {
+        use KeyCode::*;
+        let launches = matches!(code, Backquote | Backslash)
+            || [KeyK, KeyU, KeyL, KeyO, KeyM, KeyB]
+                .into_iter()
+                .any(|key| self.chord(code, key));
+        let world = &self.session.host.world;
+        if !launches
+            || state != ElementState::Pressed
+            || self.boot_ui.is_active()
+            || world.card_screen_open()
+            || !matches!(world.mode, SceneMode::Field | SceneMode::WorldMap)
+        {
+            return false;
+        }
+        let Some(why) = world.host_launch_refusal() else {
+            return false;
+        };
+        self.show_notice(why.into());
+        true
+    }
+
     /// `\` (backslash): open the active pack's card menu (binder, boosters,
     /// sell, deck) over the field or the overworld - the twin of the pause
     /// menu's card row; pressed inside it, close it. Inert without pack

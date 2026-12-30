@@ -6650,11 +6650,23 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * session that opens is the one the door installs. Fishing enters
    * directly (`play_fishing_start`), as the native window's `L` does. */
   const mgWarpEl = document.getElementById('play-mg-warp');
+  /* True, with the reason on the status line, when a conversation or a shop
+   * is up: nothing starts over an open text box. */
+  const launchRefused = (rt) => {
+    if (!rt || typeof rt.play_launch_refusal !== 'function') return false;
+    const why = rt.play_launch_refusal();
+    if (why) {
+      saveMsg(why, true);
+      canvas.focus();
+    }
+    return !!why;
+  };
   mgWarpEl.addEventListener('change', () => {
     const howTo = mgWarpEl.value === 'howto';
     const sub = parseInt(mgWarpEl.value, 10);
     mgWarpEl.value = '';
     const rt = window.__playRuntime;
+    if (launchRefused(rt)) return;
     /* The dance tutorial enters off the hall's overlay, as the native U
      * key does, not through the door warp (whose floor the story flags pick). */
     if (rt && howTo && typeof rt.play_mg_dance_how_to === 'function') {
@@ -6704,6 +6716,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       canvas.focus();
       return;
     }
+    if (launchRefused(rt)) return;
     let err = '';
     try {
       err = id === 'picker'
@@ -6754,6 +6767,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       canvas.focus();
       return;
     }
+    if (launchRefused(rt)) return;
     const ok = !!rt.play_cards_open(screen);
     saveMsg(ok ? 'Card screen open. Start leaves.'
                : 'You can open the card screen in the field or the overworld, with a pack that has cards.', !ok);

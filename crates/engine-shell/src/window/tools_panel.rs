@@ -954,6 +954,10 @@ impl PlayWindowApp {
                 }
             }
             ToolRow::Enter(key) => {
+                if let Some(why) = self.session.host.world.host_launch_refusal() {
+                    self.tools_page.note = Some(why.into());
+                    return;
+                }
                 // The row presses its key's chord (`PlayWindowApp::chord`).
                 let held = std::mem::replace(&mut self.ctrl_held, true);
                 let entered = self.minigame_key(key, ElementState::Pressed);

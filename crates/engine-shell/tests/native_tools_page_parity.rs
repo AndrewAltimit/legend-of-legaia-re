@@ -275,6 +275,42 @@ fn the_how_to_dance_opens_on_both_hosts() {
     assert!(!rt.play_mg_dance_how_to(), "not again inside the dance");
 }
 
+/// No minigame, mode or card screen starts over an open text box or a shop:
+/// the box would stay on top of it with the pad. Both hosts read the world's
+/// one rule (`World::host_launch_refusal`), the window from its Tools row and
+/// its key, the page before its pickers.
+#[test]
+fn a_conversation_refuses_a_minigame_on_both_hosts() {
+    use legaia_engine_mode::mode::SceneMode;
+    let Some(disc) = disc() else { return };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    w.display_frame(0, 30);
+    let talk = || vec![0x1F, b'a', 0x00];
+    w.session_mut().host.world.start_inline_dialogue(talk());
+    let refused = w.tools_press("Dance how-to").expect("the row");
+    assert_eq!(refused.as_deref(), Some("Finish the conversation first."));
+    assert_ne!(w.session().host.world.mode, SceneMode::Dance);
+
+    let world = &mut w.session_mut().host.world;
+    world.dialog.inline = None;
+    world.shops.shop_open = true;
+    let refused = w.tools_press("Dance how-to").expect("the row");
+    assert_eq!(refused.as_deref(), Some("Leave the shop first."));
+    w.session_mut().host.world.shops.shop_open = false;
+    w.tools_press("Dance how-to").expect("the row");
+    assert_eq!(w.session().host.world.mode, SceneMode::Dance);
+
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
+        .expect("load_disc");
+    rt.enter_field("town01").expect("enter_field");
+    assert_eq!(rt.play_launch_refusal(), "");
+    let page = include_str!("../../../site/_content/play.html");
+    assert_eq!(page.matches("if (launchRefused(rt)) return;").count(), 3);
+}
+
 /// The window loads an expansion pack while the game runs, as the page's
 /// pack library does: a pack folder dropped on it goes in through the reload
 /// path, its maps head the Scenes page, and a pick there enters one. A fight

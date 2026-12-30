@@ -245,6 +245,7 @@ impl PlayWindowApp {
         if self.panel_key(code, state, repeat)
             || self.debug_spawn_key(code, state)
             || self.netplay_key(code, state, repeat)
+            || self.launch_refused(code, state)
             || self.minigame_key(code, state)
             || self.option_key(code, state, repeat)
             || self.help_key(code, state)

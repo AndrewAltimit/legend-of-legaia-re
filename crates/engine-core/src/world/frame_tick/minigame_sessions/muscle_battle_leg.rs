@@ -80,6 +80,21 @@ impl World {
         self.request_minigame_warp(sub_id);
     }
 
+    /// Why a host may not start a minigame, a game mode or the card screen
+    /// over the running field, as a sentence for the player; `None` when it
+    /// may. Retail starts none of them from under a conversation or a shop:
+    /// the script that owns the box is the one that opens the door. A launch
+    /// over an open box left the box on top of the minigame, with the pad.
+    pub fn host_launch_refusal(&self) -> Option<&'static str> {
+        if self.dialogue_owns_input() {
+            Some("Finish the conversation first.")
+        } else if self.shops.shop_open || self.shops.prize_exchange_open {
+            Some("Leave the shop first.")
+        } else {
+            None
+        }
+    }
+
     /// The course the menu last picked: the one course flag set, or `None`
     /// when no menu pick stands.
     pub fn chosen_muscle_course(&self) -> Option<usize> {
