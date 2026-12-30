@@ -45,6 +45,17 @@ fn fft(re: &mut [f64], im: &mut [f64], twiddle: &[(f64, f64)], inverse: bool) {
     }
 }
 
+fn norm(v: &[f64]) -> f64 {
+    v.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
+
+/// The part of `b` that `a` meets at the lags `lo..=hi`.
+fn reached<'a>(a: &[f64], b: &'a [f64], lo: i64, hi: i64) -> &'a [f64] {
+    let from = lo.clamp(0, b.len() as i64);
+    let to = (hi + a.len() as i64).clamp(from, b.len() as i64);
+    &b[from as usize..to as usize]
+}
+
 /// `sum(a[t] * b[t + lag])` for every `lag` in `lo..=hi`, `b` reading zero
 /// outside its samples, each within [`TOLERANCE`] of the summed value.
 ///
@@ -53,7 +64,10 @@ fn fft(re: &mut [f64], im: &mut [f64], twiddle: &[(f64, f64)], inverse: bool) {
 fn cross_dots(a: &[f64], b: &[f64], lo: i64, hi: i64) -> Vec<f64> {
     let lags = (hi - lo + 1).max(0) as usize;
     let mut out = vec![0.0; lags];
-    if lags == 0 || a.is_empty() {
+    // One transform takes both signals, so its rounding on either is the
+    // louder one's: they go in at one loudness, and silence is not put through.
+    let (na, nb) = (norm(a), norm(reached(a, b, lo, hi)));
+    if lags == 0 || na == 0.0 || nb == 0.0 {
         return out;
     }
     let n = (4 * lags).min(a.len() + lags).next_power_of_two().max(2);
@@ -71,10 +85,10 @@ fn cross_dots(a: &[f64], b: &[f64], lo: i64, hi: i64) -> Vec<f64> {
         let from = (i * block) as i64 + lo;
         for (t, v) in re.iter_mut().enumerate() {
             let at = usize::try_from(from + t as i64).ok();
-            *v = at.and_then(|k| b.get(k)).copied().unwrap_or(0.0);
+            *v = at.and_then(|k| b.get(k)).map_or(0.0, |x| x / nb);
         }
         im.fill(0.0);
-        im[..part.len()].copy_from_slice(part);
+        im.iter_mut().zip(part).for_each(|(v, x)| *v = x / na);
         fft(&mut re, &mut im, &twiddle, false);
         // B = (X(k) + conj X(-k)) / 2, A = (X(k) - conj X(-k)) / 2i; B * conj A.
         for k in 0..n {
@@ -86,15 +100,15 @@ fn cross_dots(a: &[f64], b: &[f64], lo: i64, hi: i64) -> Vec<f64> {
         }
         fft(&mut pr, &mut pi, &twiddle, true);
         for (o, v) in out.iter_mut().zip(&pr) {
-            *o += v / n as f64;
+            *o += v / n as f64 * (na * nb);
         }
     }
     out
 }
 
 /// The lags of `lo..=hi`, `step` apart, that can hold the highest
-/// `dot(lag) / norm(lag)` with `dot(lag) = sum(a[t] * b[t + lag])`, in order.
-/// A lag `norm` has no answer for is not a candidate, as the caller's own
+/// `dot(lag) / scale(lag)` with `dot(lag) = sum(a[t] * b[t + lag])`, in order.
+/// A lag `scale` has no answer for is not a candidate, as the caller's own
 /// search would pass it over. Every lag that ties with the highest is in, so a
 /// search over these alone, summed exactly, ends on the lag the full one does.
 pub fn contenders(
@@ -102,19 +116,15 @@ pub fn contenders(
     b: &[f64],
     (lo, hi): (i64, i64),
     step: usize,
-    norm: impl Fn(i64) -> Option<f64>,
+    scale: impl Fn(i64) -> Option<f64>,
 ) -> Vec<i64> {
     let dots = cross_dots(a, b, lo, hi);
-    let length = |v: &[f64]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
-    // Only the part of `b` the lags reach entered the transform.
-    let from = lo.clamp(0, b.len() as i64) as usize;
-    let to = (hi + a.len() as i64).clamp(from as i64, b.len() as i64) as usize;
-    let slack = TOLERANCE * length(a) * length(&b[from..to]);
+    let slack = TOLERANCE * norm(a) * norm(reached(a, b, lo, hi));
     let bounds: Vec<(i64, f64, f64)> = (lo..=hi)
         .zip(&dots)
         .step_by(step)
         .filter_map(|(lag, dot)| {
-            let n = norm(lag)?;
+            let n = scale(lag)?;
             Some((lag, (dot - slack) / n, (dot + slack) / n))
         })
         .collect();
@@ -213,6 +223,13 @@ mod tests {
             |l| if l < 60 { None } else { norm(l) },
         );
         assert_eq!(got.first(), Some(&100));
+        // A signal a millionth as loud as the other names the same lags.
+        let faint: Vec<f64> = b.iter().map(|x| x * 1e-6).collect();
+        let quiet = Energy::new(&faint);
+        let got = contenders(&a, &faint, (0, 1000), 1, |l| {
+            Some(quiet.over(l, l + 500).sqrt())
+        });
+        assert!((0..=1000).step_by(50).all(|l| got.contains(&l)), "{got:?}");
         // Silence: every lag ties.
         assert_eq!(
             contenders(&a, &[0.0; 900], (0, 9), 1, |_| Some(1.0)).len(),
