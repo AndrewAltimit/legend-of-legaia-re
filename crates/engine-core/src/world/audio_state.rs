@@ -69,6 +69,71 @@ pub enum FieldAudioLevel {
     Rest,
 }
 
+/// The live audio level `_DAT_8007B910`. Field scripts (op `4C 4D`), the battle's
+/// ducks and the MAN loader all store in this one cell, and nothing between a
+/// script and a fight's first action does: a fight started from a scene that
+/// turned the music down plays its theme at the scene's level until the first
+/// `0x51` band raises it to the configured one.
+///
+/// The audio director steps its own copy of the cell for the sound. This one
+/// is what the world prices its frames by, with or without a sound device.
+#[derive(Debug, Clone, Default)]
+pub struct LiveAudioLevel {
+    /// The stored level, `None` while it rests on the configured one.
+    stored: Option<i32>,
+    /// A timed `4C 4D`'s job in the shared ramp pool.
+    ramp: legaia_engine_motion_vm::ambient_motion::RampScheduler,
+    /// The job was installed this tick, whose own step it does not take.
+    fresh: bool,
+}
+
+impl LiveAudioLevel {
+    /// The cell, over the `configured` level `_DAT_8008457C`.
+    pub fn get(&self, configured: i32) -> i32 {
+        self.stored.unwrap_or(configured)
+    }
+
+    pub(crate) fn store(&mut self, level: i32) {
+        self.stored = Some(level);
+    }
+
+    /// The MAN loader's and the `0x51` band's store of the configured level.
+    pub(crate) fn rest(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Op `4C 4D`: `share` of `configured` in `1/0x1000`, outright or over
+    /// `ticks` (`0x801E16F0..0x801E1764`).
+    pub(crate) fn script(&mut self, share: i32, ticks: u16, configured: i32) {
+        use legaia_engine_motion_vm::ambient_motion::{Ramp, RampKind, script_ramp_ticks};
+        let end = share.wrapping_mul(configured) >> 12;
+        self.ramp.reset_pool();
+        if ticks == 0 {
+            self.stored = Some(end);
+            return;
+        }
+        self.ramp.install(Ramp {
+            dest: 0,
+            owner: 0,
+            start: self.get(configured),
+            end,
+            total: script_ramp_ticks(ticks),
+            remaining: script_ramp_ticks(ticks),
+            kind: RampKind::U32,
+        });
+        self.fresh = true;
+    }
+
+    /// One tick of the pool at `speed` ([`crate::world::World::ramp_pool_step`]).
+    pub(crate) fn step(&mut self, speed: u8) {
+        if speed > 0 && !std::mem::take(&mut self.fresh) {
+            for w in self.ramp.tick(speed) {
+                self.stored = Some(w.value);
+            }
+        }
+    }
+}
+
 /// Audio-side state: BGM selection and resume, the SFX cue / delay slots, sound-bank handshakes and the battle SFX / XA / shout cue queues.
 #[derive(Debug)]
 pub struct AudioState {
@@ -565,6 +630,8 @@ pub struct AudioState {
     /// the session's audio frame
     /// ([`crate::world::World::take_field_audio_levels`]).
     pub(crate) field_levels: Vec<FieldAudioLevel>,
+    /// The live audio level those stores and the battle's ducks move.
+    pub(crate) live_level: LiveAudioLevel,
 }
 
 impl AudioState {
@@ -716,6 +783,7 @@ impl AudioState {
             sound_arm: None,
             levels: legaia_save::card::RetailAudioLevels::COLD_RESET,
             field_levels: Vec::new(),
+            live_level: LiveAudioLevel::default(),
             sfx_cue_delays: legaia_engine_system::scus_leaf_kernels::SfxCueDelays::new(
                 legaia_engine_system::scus_leaf_kernels::SFX_CUE_SLOTS,
             ),

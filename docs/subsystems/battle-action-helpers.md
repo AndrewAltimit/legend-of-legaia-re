@@ -1008,9 +1008,11 @@ Each arm moves the cell once a pass:
 
 Palma is the only cast module on the disc that writes the cell. The battle score falls silent under her starfield and comes back to the summon's half level before the attack ends.
 
-Port: `BattleActionHost::duck_audio_level` (and `World::ramp_audio_level` for Palma) -> `BattleEvent::RampAudioLevel`, one per pass. `engine-session`'s `AudioDirector` holds the cell (`duck_level`, seeded `0xD7`) and stores each one behind the frame's apply (`level_frame`, [level timing](audio/port-sequencer.md#the-bgm-plays-the-level-one-frame-back)).
+The start of a fight does not touch the cell. Outside the battle arms it is written by the cold reset, a Load, the MAN loader (`0x8003B6B4`, skipped on the way back from a fight), field op `4C 4D`, the world map's sub-list and the front-end screens. So when a script has turned the scene's music down and a fight follows in the same scene, the fight's theme plays at the lowered level. The first action's `0x51` band brings it back up. Played on Mednafen from a spar entered at `157` of `215`, the level stays `157` through the load, the prompt and the first turn, and climbs by `4` a pass in that turn's done band.
 
-The `0x51` band's exit stores the configured level outright (`0x801E6118..0x801E6124`, `BattleEvent::RestAudioLevel`), so the ramp back never outlasts the band. Both play hosts hand the events to the director through `BootSession::route_battle_audio`, their shared battle-audio step.
+Port: `BattleActionHost::duck_audio_level` (and `World::ramp_audio_level` for Palma) -> `BattleEvent::RampAudioLevel`, one per pass. `engine-session`'s `AudioDirector` holds the cell for the sound (`duck_level`, seeded `0xD7`) and stores each one behind the frame's apply (`level_frame`, [level timing](audio/port-sequencer.md#the-bgm-plays-the-level-one-frame-back)).
+
+The `0x51` band's exit stores the configured level outright (`0x801E6118..0x801E6124`, `BattleEvent::RestAudioLevel`), so the ramp back never outlasts the band. The world keeps the same cell (`World::live_audio_level`) for the frame prices that depend on it. Both play hosts hand the events to the director through `BootSession::route_battle_audio`, their shared battle-audio step.
 
 <a id="battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout"></a>
 ### Battle voice cues

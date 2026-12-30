@@ -19,13 +19,7 @@ impl<'a> FieldScreenHost for FieldHostImpl<'a> {
         // ticks by the shared pool (`0x801E16F0..0x801E1764`). The cell is
         // the session's, so the operands are handed to it.
         if sub == 0xD {
-            self.world
-                .audio
-                .field_levels
-                .push(crate::world::FieldAudioLevel::Script {
-                    share: target,
-                    ticks,
-                });
+            self.world.store_script_audio_level(target, ticks);
             return;
         }
         // Subs A..C: the field ripple's words, in every field scene

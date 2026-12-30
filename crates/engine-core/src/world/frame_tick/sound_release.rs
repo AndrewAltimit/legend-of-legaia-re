@@ -15,17 +15,14 @@ impl World {
     /// (`0x800267E4`). Those two extra cells land in [`crate::world::AudioState::sound_arm`] so a
     /// host driving the shim has the exact arguments. The ramp itself is the
     /// director's (`BgmDirector::timed_release_fade`, the decrescendo on the
-    /// field-BGM slot's sequencer); the latched level here is the value
-    /// retail's MAN loader rests `_DAT_8007B910` on at every scene load - the
-    /// configured level `_DAT_8008457C` ([`crate::world::AudioState::levels`]),
-    /// `0xD7` from a cold boot and a loaded save's own word after a load.
+    /// field-BGM slot's sequencer).
     ///
     /// PORT: FUN_800267A8
     /// REF: FUN_800267FC, FUN_80062004
     pub fn arm_sound_release(&mut self, deadline_vsyncs: i32) {
         self.audio.sound_release.arm(deadline_vsyncs);
         // The shim's decrescendo: `(level << 15) >> 16` over `deadline | 1`.
-        let vol = (self.audio.levels.configured_level << 15) >> 16;
+        let vol = (self.live_audio_level() << 15) >> 16;
         self.audio.bgm_fade_vsyncs =
             crate::world::field_frame_units::score_fade_vsyncs(deadline_vsyncs, vol);
         self.audio.bgm_fade_period =
@@ -37,7 +34,7 @@ impl World {
             // field op's `s16` may be negative, and the shim then gets
             // `deadline | 1` of that word.
             deadline_vsyncs as u32,
-            self.audio.levels.configured_level,
+            self.live_audio_level(),
         ));
     }
 

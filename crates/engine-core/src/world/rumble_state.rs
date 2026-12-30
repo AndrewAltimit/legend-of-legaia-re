@@ -181,6 +181,8 @@ impl World {
     pub fn tick_rumble(&mut self) {
         let speed = self.ramp_pool_step();
         self.rumble.step(speed);
+        // The live audio level's job runs in the same pool.
+        self.audio.live_level.step(speed);
     }
 
     /// The controller output this tick produced, for the host's gamepad.

@@ -636,12 +636,9 @@ impl World {
             // slot, so its id is 0. The only reader is the `FadeFieldBgm`
             // effect, whose consumer addresses that slot.
             bgm_voice_id: 0,
-            // `_DAT_8007B910` - the live audio level. The engine models no
-            // field-mode duck, so the level sits where the MAN loader rests
-            // it: the configured level `_DAT_8008457C` (`0xD7` from a cold
-            // boot, a loaded save's own word after a load;
-            // `docs/subsystems/battle-action.md` § audio duck).
-            audio_level: self.audio.levels.configured_level,
+            // `_DAT_8007B910` - the live audio level, the scene's own where a
+            // script turned the music down (`4C 4D`).
+            audio_level: self.live_audio_level(),
             // `DAT_8007B8C2`, the build halfword: non-zero on the retail
             // disc, where phase 5 takes the PROT-index lookup. The dev
             // build's zero would name the by-path one in `intro_effects`.

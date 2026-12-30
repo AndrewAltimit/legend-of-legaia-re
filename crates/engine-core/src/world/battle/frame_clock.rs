@@ -1298,8 +1298,7 @@ impl World {
     ///
     /// REF: FUN_8001698C (`0x80016A1C..0x80016A38`), FUN_8002614C
     fn note_level_change(&mut self) {
-        let rest = self.audio.levels.configured_level;
-        let level = self.battle.audio_level_live.unwrap_or(rest) >> 1;
+        let level = self.live_audio_level() >> 1;
         let applied = self.battle.audio_level_applied.replace(level);
         // The voices a one-vsync pass marked are written by the blank this
         // pass opens on, ahead of its start.
@@ -5859,7 +5858,7 @@ mod tests {
             w.score_voices = 20;
             w.note_level_change();
             if change {
-                w.battle.audio_level_live = Some(150);
+                w.audio.live_level.store(150);
             }
             w.note_level_change();
             w.battle.frame_start_ticks = [Some(100 + vsyncs), Some(100), None];
