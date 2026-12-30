@@ -39,6 +39,14 @@ enum Cmd {
         #[arg(long)]
         pcs: String,
     },
+    /// The CPU time the frame in progress still has to run at the state, up to
+    /// its own cost read (`0x800174CC`), interrupts out: `pc,clock,hblanks`.
+    /// Two states inside one frame give the share of the time between them
+    /// that went to its own code.
+    Remaining {
+        #[command(flatten)]
+        state: StateArg,
+    },
     /// One actor's render-list iteration on the first whole frame (after
     /// `--skip`), broken into the actor pass's units:
     /// `unit,count,cycles,cycles_per_unit`.
@@ -365,6 +373,21 @@ fn main() -> Result<()> {
             for (pc, clock) in psx_retail_exec::field_units::marks_after(&s, units.skip, &pcs)? {
                 println!("{pc:08X},{clock}");
             }
+        }
+        Cmd::Remaining { state } => {
+            let s = state.load()?;
+            let mut run = FrameRunner::with_routines(&s, &[]);
+            let from = run.cpu.mem.clock;
+            if run.cpu.resume(s.pc, 0x8001_74CC, 1, run.budget) != psx_retail_exec::Stop::Returned {
+                bail!("remaining: the frame never reads its cost");
+            }
+            let left = run.cpu.mem.clock - from;
+            println!("pc,clock,hblanks");
+            println!(
+                "{:08X},{left},{:.2}",
+                s.pc,
+                left as f64 / PCSX_CYCLES_PER_HBLANK
+            );
         }
         Cmd::ActorDraws(a) => {
             let s = a.state.load()?;

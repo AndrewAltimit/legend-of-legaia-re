@@ -126,6 +126,10 @@ walked from `*(0x1F8003F4) + 4 * len - 4`).
 | `--poke ADDR=VALUE` (or `*PTR+OFF=VALUE`, through the word at `PTR`) | writes a halfword once the state's frame in progress has run out, to try a change on a retail state. `--poke '*8007C364+42=1'` sends the player's model through the object-effect clip arm for every frame after |
 | `--skip N` (`actor-draws`, `actor-ticks`) | lists the frame after `N` more whole frames, for a film whose change comes later than the first |
 
+`remaining` prints the CPU time the frame in progress still has to run, from the state to its own
+cost read (`0x800174CC`) with no interrupt taken. Two states inside one frame therefore show how
+much of the time between them went to its own code.
+
 `first-passes` resumes a state as the census does (vblank interrupt taken, the CD-ROM answered
 from `LEGAIA_DISC_BIN`). It prints the state's frame phase and step beside the vblanks to each of
 the next frame-handler entries, so it shows from the code where retail's first game frames open
