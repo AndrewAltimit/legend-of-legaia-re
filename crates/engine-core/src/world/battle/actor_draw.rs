@@ -668,7 +668,10 @@ impl World {
         let row = b
             .shatter_row
             .map_or_else(Default::default, |id| self.shatter_row(id));
-        legaia_render_kernels::shatter::ShatterInput::new(b.shatter as i16, row)
+        legaia_render_kernels::shatter::ShatterInput::new(
+            b.node_shatter.unwrap_or(b.shatter) as i16,
+            row,
+        )
     }
 
     /// Whether battle body `actor_idx` is off screen under a hide: its
