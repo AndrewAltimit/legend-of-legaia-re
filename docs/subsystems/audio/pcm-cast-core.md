@@ -310,7 +310,8 @@ fade into its next scene, a minigame's front end.
 The score and the scene changes are the engine's own, so no waveform lines up with the
 recording's. Each second is compared on its band envelopes (four bands and both sides, twenty a
 second) at its own best lag. `mix_within` is the share of seconds within `2.5` dB and `mix_lag`
-the widest lag among them.
+the widest lag among them. The envelopes are read every three vsyncs on each side, at retail's
+`59.826` a second and the film's `60`, so a lag is not the two clocks drifting apart.
 
 A score that starts late is late in every second after it, and each second is read over two, so a
 true lag is one its neighbours share. A second whose best lag differs from both neighbours' by
@@ -319,20 +320,20 @@ driver says so.
 
 | State | `mix_within` | `mix_lag` | What it crosses |
 |---|---|---|---|
-| `noa_levelup_fight_pre` | `0.84` | `0.10` s | the battle score's ramp, the close and the field track's head |
+| `noa_levelup_fight_pre` | `0.89` | `0.15` s | the battle score's ramp, the close and the field track's head |
 | `rim_elm_gimard_seru_capture_after` | `0.91` | `0.10` s | the same from a scripted fight, with the river behind it |
-| `noa_levelup_banner` | `0.88` | `0.35` s | the victory theme under the level-up banner, its close and the field track's head; seconds `0`, `1` and `6..8` are outside the tolerance, and from second `2` each second's level is within `1` dB of the recording's |
-| `door_warp_town01_to_map01`, `door_warp_rim_elm_to_mei_house` | `1.00`, `1.00` | `0.15` s | a town's track from mid-score, through the heard walk film ([seats](#seats-of-the-mix-channel)) |
-| `keikoku_chest_open` | `1.00` | `0.10` s | the same, at a chest |
-| `minigame_fishing` | `1.00` | `0.15` s | the fishing shore, idle, on the venue's track |
-| `player_steal_skeleton_banner` | `1.00` | `0.15` s | a steal's banner, then the battle theme over an idle command menu |
-| `minigame_muscle_dome` | `1.00` | `0.10` s | the ROUND card's line, silence, the battle theme |
-| `minigame_baka_fighter` | `1.00` | `0.10` s | the duel's theme |
+| `noa_levelup_banner` | `0.88` | `0.40` s | the victory theme under the level-up banner, its close and the field track's head; seconds `0`, `1` and `6..8` are outside the tolerance, and from second `2` each second's level is within `1` dB of the recording's |
+| `door_warp_town01_to_map01`, `door_warp_rim_elm_to_mei_house` | `1.00`, `1.00` | `0.00` s | a town's track from mid-score, through the heard walk film ([seats](#seats-of-the-mix-channel)) |
+| `keikoku_chest_open` | `1.00` | `0.00` s | the same, at a chest |
+| `minigame_fishing` | `1.00` | `0.00` s | the fishing shore, idle, on the venue's track |
+| `player_steal_skeleton_banner` | `1.00` | `0.00` s | a steal's banner, then the battle theme over an idle command menu |
+| `minigame_muscle_dome` | `1.00` | `0.05` s | the ROUND card's line, silence, the battle theme |
+| `minigame_baka_fighter` | `1.00` | `0.00` s | the duel's theme |
 | `new_game_cutscene_intro_a` | `1.00` | `0.10` s | the prologue |
-| `vahn_walks_out`, `rim_elm_zoom_intro` | `1.00`, `1.00` | `0.05`, `0.15` s | Rim Elm's opening: the river alone, then the town's track over it |
+| `vahn_walks_out`, `rim_elm_zoom_intro` | `1.00`, `1.00` | `0.05`, `0.10` s | Rim Elm's opening: the river alone, then the town's track over it |
 
 A battle end is read from its score's ramp on, because a replay can be anywhere in the fight's
-score. Both returns' fields open within `0.1` s of mednafen's, on the [seeking drive's
+score. Both returns' fields open within `0.15` s of mednafen's, on the [seeking drive's
 reads](../cutscene/credits-hold.md#a-return-on-a-seeking-drive).
 
 ### Seats of the mix channel
