@@ -218,8 +218,15 @@ The engine keeps compiled pipelines in `~/.cache/legaia-engine/pipeline-cache/`.
 - **The ladder's binary** is shared by every run, which also skips cargo's lock.
 - **`wasm-build`** is answered by a freshness stamp that vouches for a shipped-profile bundle from this tree. The site's pages are generated again either way.
 - **The engine** is read through `LEGAIA_ENGINE_BIN`, so the suite's relink of `target/release-test/legaia-engine` with other features cannot pull the binary out from under the drivers.
+- **Shader pipelines** are compiled once per machine and read back from the engine's own cache file, including the ones built when an effect is first drawn. The graphics driver keeps a cache too, under each program's name, but it stops taking entries when it is full. A copied or renamed engine then compiled the same pipelines in every process, which cost over ten CPU seconds each time.
 
 Ratchet modes measure fresh whatever the flags: `--check` reads no result cache. The parallel ones write the same report at any job count.
+
+### What a film costs
+
+A battle film starts the engine twice: once to get the replay's command from `retail-compare`, and once to record. A short film spends most of its time on those two starts, and a long one on simulating and drawing its frames. Scoring decodes each frame once and skips the arithmetic for a pair whose bytes are equal.
+
+Between merges, `film-strict.py --gate --reuse DIR` films only what an engine or script change can have moved ([reusing an earlier run](cast-sequence-oracle/strict-score.md#reusing-an-earlier-run)).
 
 ## Profiling without perf
 

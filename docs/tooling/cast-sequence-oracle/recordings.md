@@ -59,7 +59,10 @@ so no `.ppf` beside the image reaches it.
 
 The driver runs `retail-compare --images --filter <state>` with
 `LEGAIA_RC_CHILD_LOG=1` once to get the image child's command: the card-load
-resume, `--battle <row>`, the stage, the HUD bars and the RNG seed. It then
+resume, `--battle <row>`, the stage, the HUD bars and the RNG seed. The still itself is not used, so
+`LEGAIA_DIAG_RC_SEED_ONLY=1` skips the second run that would take it. A child that gets no GPU device is
+started again, and the driver refuses a command from one that never got a device, because that command
+is incomplete. It then
 runs that command without the state's own drive and gate, with the cast seeded and
 the recorder on:
 
@@ -70,6 +73,8 @@ the recorder on:
 | `LEGAIA_DIAG_CAST_SEQ` | the recording directory |
 | `LEGAIA_DIAG_CAST_SEQ_SEAT` | only a cast by this seat (retail numbering) starts the recording |
 | `LEGAIA_DIAG_CAST_SEQ_EVERY` / `_TAIL` / `_MAX` | frame cadence in ticks (`1`; `0` writes the rows and draws nothing), ticks past the Done band before exit (`60`), frame cap (`2000`; the driver passes `4000`, past the retail side's span) |
+| `LEGAIA_DIAG_CAST_SEQ_SETTLED` | `1` draws each frame until two readbacks agree. By default a frame is drawn once, and drawn again only if a texel came back transparent |
+| `LEGAIA_DIAG_PIPELINE_THREADS` | `0`: the child builds a pipeline when it first draws with it, and does not warm up the ones it never uses |
 
 The engine child starts from a replay of the state, so several values have to be copied from
 the recording or the state. They are harness seats: no play path sets them.

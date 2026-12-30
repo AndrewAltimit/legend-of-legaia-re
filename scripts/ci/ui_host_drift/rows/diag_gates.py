@@ -298,6 +298,8 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_BEGIN", "additive": False, "note": "start the LEGAIA_DIAG_CAST_SEQ recording on the capture's own gate instead of on cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_POSE", "additive": False, "note": "the LEGAIA_DIAG_CAST_SEQ child stands on retail's pose at cast begin; capture seating, draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_VOICES", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ: logs every voice key-on and the score's volume and tempo; pulls the device-less mix; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAST_SEQ_SETTLED", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ: draw each frame until two readbacks agree instead of once; draws nothing of its own"},
+    {"env": "LEGAIA_DIAG_RC_SEED_ONLY", "additive": False, "note": "retail-compare for a film's seed: write the child's command and skip the re-run that takes the still; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_EVERY", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cadence, 0 for the rows alone; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_AMBIENT", "additive": False, "note": "the LEGAIA_* names a film's child inherited from the shell, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_OVERRIDES", "additive": False, "note": "the --engine-env settings a film's child ran with, written to its config.txt for the strict score's configuration check; draws nothing"},
