@@ -193,6 +193,10 @@ pub fn triangle_units(
     if den == 0.0 {
         return 0;
     }
+    // Without a cache to walk, a row costs its width alone.
+    if tex.is_none() {
+        return span_rows([[x0, y0], [x1, y1], [x2, y2]], core, kind, clip);
+    }
     // The UV plane, for the texel walk.
     let uvf = |i: usize, k: usize| f64::from(c[i].1[k]);
     let grad = |k: usize| {
@@ -254,6 +258,75 @@ pub fn triangle_units(
                     let v = (bv + dvdx * k).max(0.0) as u32;
                     units += t.fetch(u, v);
                 }
+            }
+        }
+    }
+    units
+}
+
+/// `ceil(xa + (xb - xa) * (y - ya) / (yb - ya))` for `y` from `at` up a row at
+/// a time, with no division past the first.
+struct EdgeRows {
+    x: i32,
+    rem: i32,
+    step: i32,
+    step_rem: i32,
+    rows: i32,
+}
+
+impl EdgeRows {
+    fn new([xa, ya]: [i32; 2], [xb, yb]: [i32; 2], at: i32) -> Self {
+        let (dx, rows) = (xb - xa, yb - ya);
+        let n = dx * (at - ya) + rows - 1;
+        Self {
+            x: xa + n.div_euclid(rows),
+            rem: n.rem_euclid(rows),
+            step: dx.div_euclid(rows),
+            step_rem: dx.rem_euclid(rows),
+            rows,
+        }
+    }
+
+    fn next(&mut self) -> i32 {
+        let x = self.x;
+        self.x += self.step;
+        self.rem += self.step_rem;
+        if self.rem >= self.rows {
+            self.rem -= self.rows;
+            self.x += 1;
+        }
+        x
+    }
+}
+
+/// [`triangle_units`] of a triangle whose texels are not walked: `c` sorted
+/// by Y, `core` its core corner. The rows the walk passes and stops at are
+/// counted, not visited, and an edge's crossing is exact in integers: under
+/// `512` rows a crossing that is not whole stands at least `1/512` clear of the
+/// column below it, far past the walk's `1e-9`.
+fn span_rows([a, b, c]: [[i32; 2]; 3], core: usize, kind: PolyKind, clip: Clip) -> u64 {
+    let [cx0, cy0, cx1, cy1] = clip;
+    let mut units = 0u64;
+    for (from, to, dec) in [(a, b, core != 0), (b, c, core == 2)] {
+        let (ya, yb) = (from[1], to[1]);
+        let (lo, hi) = (ya.max(cy0), yb.min(cy1 + 1));
+        // The rows on the side the walk starts from, up to the clip.
+        let passed = if dec {
+            yb - ya.max(cy1 + 1)
+        } else {
+            yb.min(cy0) - ya
+        };
+        units += 2 * passed.max(0) as u64;
+        if lo >= hi {
+            continue;
+        }
+        let mut long = EdgeRows::new(a, c, lo);
+        let mut short = EdgeRows::new(from, to, lo);
+        for _ in lo..hi {
+            let (l, s) = (long.next(), short.next());
+            let (xs, xe) = (l.min(s).max(cx0), l.max(s).min(cx1 + 1));
+            if xe > xs {
+                units += span_units((xe - xs) as u64, kind);
             }
         }
     }
@@ -389,6 +462,41 @@ mod tests {
             triangle_units(tri([[0, 0], [10, 0], [20, 0]]), GT, CLIP, None),
             0
         );
+    }
+
+    /// The integer rows against the walk they stand in for, which an
+    /// untextured triangle with a cache still takes.
+    #[test]
+    fn counted_rows_match_the_walked_ones() {
+        let mut seed = 0x1234_5678u32;
+        let mut next = |span: i32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as i32 % span
+        };
+        let kinds = [(false, false), (true, false), (false, true)].map(|(shaded, semi)| PolyKind {
+            shaded,
+            semi,
+            ..Default::default()
+        });
+        let mut drawn = 0;
+        for n in 0..60_000 {
+            // Slivers, tile-sized, screen-sized and past the size limits.
+            let span = [6, 40, 330, 1200][n % 4];
+            let at = [next(700) - 200, next(500) - 130];
+            let c = tri(std::array::from_fn(|_| {
+                [at[0] + next(span) - span / 2, at[1] + next(span) - span / 2]
+            }));
+            let kind = kinds[n % 3];
+            let clip = [CLIP, [0, 4, 319, 227], [30, 20, 60, 21]][n / 4 % 3];
+            let walked = triangle_units(c, kind, clip, Some(&mut TexCache::default()));
+            assert_eq!(
+                triangle_units(c, kind, clip, None),
+                walked,
+                "{c:?} in {clip:?}"
+            );
+            drawn += u32::from(walked > 0);
+        }
+        assert!(drawn > 20_000, "{drawn}");
     }
 
     #[test]

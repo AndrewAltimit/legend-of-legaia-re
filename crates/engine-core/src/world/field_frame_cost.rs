@@ -1444,7 +1444,9 @@ impl World {
     /// `son_arrival_from_doman`).
     pub fn install_field_cost_table(&mut self, table: Option<FieldCostTable>) {
         self.field_cost_live_models.get_mut().clear();
-        self.field_cost_scratch.get_mut().sweep = None;
+        let scratch = self.field_cost_scratch.get_mut();
+        scratch.sweep = None;
+        scratch.ground = None;
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
         self.field_table_built = 0;
@@ -2727,6 +2729,7 @@ impl World {
         view: &PlacedOutcomeView<'_>,
         geom: &super::field_deco_outcomes::DecoGeom,
         scratch: &mut Vec<(i32, i32, i64)>,
+        prices: &mut super::field_deco_outcomes::PriceMemo,
     ) {
         let word = view
             .live
@@ -2832,9 +2835,10 @@ impl World {
                     scratch,
                 )
             }
-            None => super::field_deco_outcomes::price_decoration(
+            None if morphed.is_some() => super::field_deco_outcomes::price_decoration(
                 geom, &t, cued, offtest, exact_far, scratch,
             ),
+            None => prices.decoration(geom, &t, cued, offtest, exact_far, scratch),
         };
         f.placed_outcome_cycles_x10 += f.take_path(&price);
         // The bank the counts went in under (`FieldFrameFeatures::add_placed`).
@@ -3144,9 +3148,15 @@ impl World {
             exact_paths: self.toggles.field_cost_exact_paths,
             lut: self.terrain.floor_height_lut,
         });
-        let (mut ground_row, last_sweep) = {
+        let (mut ground_row, last_sweep, mut held_ground, mut ground_corners, mut prices) = {
             let mut s = self.field_cost_scratch.borrow_mut();
-            (std::mem::take(&mut s.ground_row), s.sweep.take())
+            (
+                std::mem::take(&mut s.ground_row),
+                s.sweep.take(),
+                s.ground.take(),
+                std::mem::take(&mut s.ground_corners),
+                std::mem::take(&mut s.prices),
+            )
         };
         let held_sweep = last_sweep.filter(|s| Some(&s.view) == sweep_view.as_ref());
         if let Some(s) = &held_sweep {
@@ -3322,54 +3332,25 @@ impl World {
         if !table.ground.is_empty() {
             let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
             let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
-            let c0 = cells.first[0];
-            let r0 = (cells.first[1] - 1) & 0x7F;
             f.ground_rows = rows as u32;
             f.ground_window_cells = (cols * rows) as u32;
-            // The emitter's near test (`0x801F6F60..0x801F6F6C`): after the
-            // `RTPT` of the cell's corners, a third corner (`(col, row + 1)`)
-            // nearer than `SZ 0x40` drops the cell before its quad; the
-            // depth-sorted bit then picks the far corner's sort
-            // (`0x801F6F94..`).
-            let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
-            let lut = &self.terrain.floor_height_lut;
-            for j in 0..rows {
-                for i in 0..cols {
-                    let (col, row) = (c0 + i, (r0 + j) & 0x7F);
-                    if !table.ground_at(col, row) {
-                        continue;
-                    }
-                    f.ground_cells += 1;
-                    let Some(g) = gte.as_ref() else {
-                        continue;
-                    };
-                    let corner = |dc: i32, dr: i32| {
-                        let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
-                        let y = table.ground_height(col + dc, row + dr, lut);
-                        g.rtps([at(col + dc), y, at(r0 + j + dr)])
-                    };
-                    let depth = |dc: i32, dr: i32| corner(dc, dr).sz;
-                    let third = depth(0, 1);
-                    if f.console && third >= 0x40 {
-                        f.gpu_units += ground_quad_units([
-                            corner(0, 0).sxy,
-                            corner(1, 0).sxy,
-                            corner(0, 1).sxy,
-                            corner(1, 1).sxy,
-                        ]);
-                    }
-                    if third < 0x40 {
-                        f.ground_far_cells += 1;
-                    } else if table.ground_sorted_at(col, row) {
-                        f.ground_sorted_cells += 1;
-                        if self.toggles.field_cost_counted_paths {
-                            let (second, fourth) = (depth(1, 0), depth(1, 1));
-                            f.ground_sort_moves +=
-                                u32::from(second > third) + u32::from(fourth > second.max(third));
-                        }
-                    }
-                }
-            }
+            let view = GroundView {
+                gte: self.npcs.cull_camera.as_ref().map(placed_cull_gte),
+                cells,
+                lut: self.terrain.floor_height_lut,
+                timed: f.console,
+                sort_moves: self.toggles.field_cost_counted_paths,
+            };
+            let ground = match held_ground.filter(|g| g.view == view) {
+                Some(g) => g,
+                None => table.ground_cost(view, &mut ground_corners),
+            };
+            f.ground_cells += ground.cells;
+            f.ground_far_cells += ground.far_cells;
+            f.ground_sorted_cells += ground.sorted_cells;
+            f.ground_sort_moves += ground.sort_moves;
+            f.gpu_units += ground.gpu_units;
+            held_ground = Some(ground);
         }
         let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
         scaled.clear();
@@ -3511,7 +3492,7 @@ impl World {
                         .and_then(|i| table.decoration_geoms.get(i as usize))
                         .map(|g| &**g)
                 })) {
-                    self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
+                    self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch, &mut prices);
                 }
                 if let Some(r) = p.bind {
                     f.add_morph(self.field_morph_work(MorphOwner::Object(r), &p.mesh));
@@ -3862,22 +3843,22 @@ impl World {
                 // top byte the dispatcher stored at `0x800433D8`; `andi
                 // v1,v1,0x40` at `0x800456EC`); the other cued leaves test
                 // every kept primitive.
-                let price = geom.price(
-                    cued,
-                    colour & 0x4000_0000 != 0,
-                    (self.toggles.field_cost_exact_paths || bend.is_some())
-                        .then_some(colour & 0x1000_0000 != 0),
-                    self.npcs.clip_bones.get(&slot).copied(),
-                    &bones,
-                    |o, n| {
-                        lanes
-                            .as_ref()
-                            .map(|l| self.morph_deltas_for(l, o as u32, n))
-                    },
-                    &t,
-                    &mut posed_verts,
-                    &mut scratch,
-                );
+                let offtest = colour & 0x4000_0000 != 0;
+                let far = (self.toggles.field_cost_exact_paths || bend.is_some())
+                    .then_some(colour & 0x1000_0000 != 0);
+                let objects = self.npcs.clip_bones.get(&slot).copied();
+                let (verts, corners) = (&mut posed_verts, &mut scratch);
+                let price = match lanes.as_ref() {
+                    Some(l) => {
+                        let morph = |o, n| Some(self.morph_deltas_for(l, o as u32, n));
+                        geom.price(
+                            cued, offtest, far, objects, &bones, morph, &t, verts, corners,
+                        )
+                    }
+                    None => prices.posed(
+                        geom, cued, offtest, far, objects, &bones, &t, verts, corners,
+                    ),
+                };
                 f.npc_outcome_cycles_x10 += f.take_path(&price);
                 let priced = if cued {
                     &mut f.npc_cued_outcome_kinds
@@ -4000,7 +3981,8 @@ impl World {
                     )
                     .bent(bend)
                     .timed(f.console);
-                    let price = geom.price(
+                    let price = prices.posed(
+                        geom,
                         cued,
                         false,
                         self.toggles.field_cost_exact_paths.then_some(false),
@@ -4011,7 +3993,6 @@ impl World {
                             _ => None,
                         },
                         &pose.bones,
-                        |_, _| None,
                         &t,
                         &mut posed_verts,
                         &mut scratch,
@@ -4253,13 +4234,13 @@ impl World {
             .bent(bend)
             .looking(self.actor_look(LookKey::Player))
             .timed(f.console);
-            let price = geom.price(
+            let price = prices.posed(
+                geom,
                 f.player_cued,
                 f.player_cued,
                 self.toggles.field_cost_exact_paths.then_some(false),
                 None,
                 &pose.bone_outputs,
-                |_, _| None,
                 &t,
                 &mut posed_verts,
                 &mut scratch,
@@ -4842,6 +4823,9 @@ impl World {
             samples,
             ground_row,
             sweep,
+            ground: held_ground,
+            ground_corners,
+            prices,
         };
         Some(f)
     }
@@ -5096,6 +5080,114 @@ pub struct FieldCostScratch {
     pub ground_row: Vec<(i32, i32, i32)>,
     /// The last sweep's totals under the view they were taken in.
     pub sweep: Option<SweepCost>,
+    /// The ground cells' totals under theirs.
+    pub ground: Option<GroundCost>,
+    /// Two rows of the ground's corners.
+    pub ground_corners: Vec<Option<legaia_render_kernels::gte::Rtps>>,
+    /// The models priced last.
+    pub prices: super::field_deco_outcomes::PriceMemo,
+}
+
+/// What [`GroundCost`] is taken under, beside the scene's table.
+#[derive(Debug, Clone, PartialEq)]
+struct GroundView {
+    gte: Option<legaia_render_kernels::gte::FieldGteView>,
+    cells: ViewCells,
+    lut: [i16; 16],
+    /// Count the quads' GPU time.
+    timed: bool,
+    /// Count the depth-sorted cells' maximum moves.
+    sort_moves: bool,
+}
+
+/// What the ground emitter does with the window's cells, held as
+/// [`SweepCost`] is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroundCost {
+    view: GroundView,
+    cells: u32,
+    far_cells: u32,
+    sorted_cells: u32,
+    sort_moves: u32,
+    gpu_units: u64,
+}
+
+impl FieldCostTable {
+    /// Walk the ground window's cells under `view`.
+    ///
+    /// The emitter's near test (`0x801F6F60..0x801F6F6C`): after the `RTPT`
+    /// of the cell's corners, a third corner (`(col, row + 1)`) nearer than
+    /// `SZ 0x40` drops the cell before its quad; the depth-sorted bit then
+    /// picks the far corner's sort (`0x801F6F94..`).
+    fn ground_cost(
+        &self,
+        view: GroundView,
+        corners: &mut Vec<Option<legaia_render_kernels::gte::Rtps>>,
+    ) -> GroundCost {
+        let (cells, lut) = (view.cells, view.lut);
+        let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
+        let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
+        let c0 = cells.first[0];
+        let r0 = (cells.first[1] - 1) & 0x7F;
+        let mut out = GroundCost {
+            view,
+            cells: 0,
+            far_cells: 0,
+            sorted_cells: 0,
+            sort_moves: 0,
+            gpu_units: 0,
+        };
+        // The corners asked for so far, the row's upper line then its lower:
+        // the lower one is the next row's upper.
+        let width = cols as usize + 1;
+        corners.clear();
+        corners.resize(2 * width, None);
+        for j in 0..rows {
+            if j > 0 {
+                corners.copy_within(width.., 0);
+                corners[width..].fill(None);
+            }
+            for i in 0..cols {
+                let (col, row) = (c0 + i, (r0 + j) & 0x7F);
+                if !self.ground_at(col, row) {
+                    continue;
+                }
+                out.cells += 1;
+                let Some(g) = out.view.gte.as_ref() else {
+                    continue;
+                };
+                let mut corner = |dc: i32, dr: i32| {
+                    *corners[dr as usize * width + (i + dc) as usize].get_or_insert_with(|| {
+                        let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
+                        let y = self.ground_height(col + dc, row + dr, &lut);
+                        g.rtps([at(col + dc), y, at(r0 + j + dr)])
+                    })
+                };
+                let third = corner(0, 1);
+                if third.sz < 0x40 {
+                    out.far_cells += 1;
+                    continue;
+                }
+                if out.view.timed {
+                    out.gpu_units += ground_quad_units([
+                        corner(0, 0).sxy,
+                        corner(1, 0).sxy,
+                        third.sxy,
+                        corner(1, 1).sxy,
+                    ]);
+                }
+                if self.ground_sorted_at(col, row) {
+                    out.sorted_cells += 1;
+                    if out.view.sort_moves {
+                        let (second, fourth) = (corner(1, 0).sz, corner(1, 1).sz);
+                        out.sort_moves +=
+                            u32::from(second > third.sz) + u32::from(fourth > second.max(third.sz));
+                    }
+                }
+            }
+        }
+        out
+    }
 }
 
 /// The decorations' leaf outcomes and the overworld ground's cells, with
@@ -5755,6 +5847,51 @@ mod tests {
         w.mode = legaia_engine_mode::mode::SceneMode::Battle;
         w.release_field_frame_cost();
         assert!(!w.field_cost_hud_drawn, "leaving the priced modes drops it");
+    }
+
+    /// The ground's hold follows what moves its cells: the ladder, the camera
+    /// and the window. A line past the map's last row wraps to its first.
+    #[test]
+    fn held_ground_cells_are_the_cells_of_their_view() {
+        let mut w = World::new();
+        w.install_field_cost_table(Some(FieldCostTable {
+            ground: vec![0x5FFF_FFFF_FFFF_FFFF_FFFF_FFF7_FFFF_FFFF; 128],
+            ground_sorted: vec![0x3333 << 24; 128],
+            ground_tiers: (0..128 * 128).map(|i| (i % 7) as u8).collect(),
+            ..FieldCostTable::default()
+        }));
+        w.toggles.field_cost_counted_paths = true;
+        w.toggles.field_console_frame_cost = true;
+        w.toggles.field_cd_timing = crate::world::CdTiming::Mednafen;
+        w.npcs.cull_view = Some(town01_view());
+        w.npcs.cull_camera = Some(vahn_camera());
+        let count = |w: &World| {
+            let f = w.field_frame_features().unwrap();
+            let sorts = (f.ground_sorted_cells, f.ground_sort_moves);
+            (f.ground_cells, f.ground_far_cells, sorts, f.gpu_units)
+        };
+        let same_as_fresh = |w: &World| {
+            let held = count(w);
+            assert_eq!(count(w), held);
+            w.field_cost_scratch.borrow_mut().ground = None;
+            assert_eq!(count(w), held);
+            held
+        };
+        let first = same_as_fresh(&w);
+        assert!(first.0 > 0);
+        w.field_cost_scratch
+            .borrow_mut()
+            .ground
+            .as_mut()
+            .unwrap()
+            .cells = 1;
+        assert_eq!(count(&w).0, 1);
+        w.terrain.floor_height_lut = std::array::from_fn(|i| i as i16 * -90);
+        assert_eq!(same_as_fresh(&w).0, first.0);
+        w.npcs.cull_camera.as_mut().unwrap().0[5] += 2600;
+        same_as_fresh(&w);
+        w.npcs.cull_view.as_mut().unwrap().focus_stored = [-4160, -200];
+        same_as_fresh(&w);
     }
 
     /// A frame priced again through the same view takes the last sweep's

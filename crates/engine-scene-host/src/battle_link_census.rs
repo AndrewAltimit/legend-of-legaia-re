@@ -99,6 +99,10 @@ impl PrimGpu {
 /// One TMD object's vertices and primitives.
 #[derive(Debug, Clone, Default)]
 pub struct LinkObject {
+    /// What [`HeldTally`] knows this object's geometry by: unique to each
+    /// object read off a TMD, `0` for one whose vertices were staged since,
+    /// which is counted afresh every time.
+    id: u64,
     pub(crate) verts: Vec<[f32; 3]>,
     pub(crate) prims: Vec<LinkPrim>,
     /// The object's primitive groups, each one a pass of the dispatcher's
@@ -131,6 +135,7 @@ impl LinkMesh {
     fn at_corners_of(&self, tmd: &legaia_tmd::Tmd) -> Self {
         let mut out = self.clone();
         for (o, m) in out.objects.iter_mut().zip(&tmd.objects) {
+            o.id = 0;
             if o.verts.len() == m.vertices.len() {
                 for (v, w) in o.verts.iter_mut().zip(&m.vertices) {
                     *v = [w.x, w.y, w.z].map(f32::from);
@@ -197,7 +202,9 @@ impl LinkMesh {
                     }
                 }
             }
+            static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
             out.objects.push(LinkObject {
+                id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                 verts,
                 prims,
                 groups,
@@ -377,9 +384,58 @@ pub struct LinkScratch {
     /// The bodies' and ghosts' linked packets this count, in link order, at their GTE
     /// corners ([`battle_body_packets`]).
     packets: Vec<LinkedPacket>,
+    /// Buckets the packets being collected stand behind their own: a ghost's.
+    deeper: u32,
+    /// The objects this count tallied, in order, and the count before it
+    /// with its packets.
+    tallies: Vec<HeldTally>,
+    held: Vec<HeldTally>,
+    held_packets: Vec<LinkedPacket>,
+    /// The last ground grid walked, by its camera.
+    grid: Option<(
+        legaia_engine_camera::projection::BattleCamPose,
+        legaia_engine_battle_vm::battle_ground_grid::GridWalk,
+    )>,
+}
+
+/// Everything an object's tally is a function of.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct TallyKey {
+    object: u64,
+    bone: Option<Bone>,
+    rotate: bool,
+    /// The clip transform's bits.
+    m: [u32; 16],
+    faces: Faces,
+    offscreen_reject: bool,
+    retail_rules: bool,
+    bank: LeafBank,
+    split: bool,
+    collect: Option<bool>,
+    deeper: u32,
+}
+
+/// One object's tally and where its packets stand in the count that made it.
+/// The game steps every two vsyncs or more and the census runs on each, so
+/// most counts find the camera, the placements and the poses where the last
+/// one left them.
+#[derive(Debug, Clone, Copy)]
+struct HeldTally {
+    key: TallyKey,
+    tally: PrimTally,
+    packets: (usize, usize),
 }
 
 impl LinkScratch {
+    /// Open a count: the last one's tallies and packets become the held ones.
+    fn begin(&mut self) {
+        self.bodies.clear();
+        std::mem::swap(&mut self.held, &mut self.tallies);
+        std::mem::swap(&mut self.held_packets, &mut self.packets);
+        self.tallies.clear();
+        self.packets.clear();
+    }
+
     /// The packets the drawn bodies linked on the last count, in link
     /// order, at their GTE corners: the bodies' share of the frame's table
     /// as retail's leaves build it, every face whose `NCLIP` is zero among
@@ -413,6 +469,60 @@ pub fn body_key(world: &World, slot: usize) -> Option<u32> {
 /// topology and fate: the linked primitives, those the off-screen reject
 /// drops, and those the near floor or the winding test drops before it.
 fn tally_object(
+    obj: &LinkObject,
+    bone: Option<&([i16; 3], [i16; 3])>,
+    rotate: bool,
+    m: &[f32; 16],
+    faces: Faces,
+    offscreen_reject: bool,
+    scratch: &mut LinkScratch,
+) -> PrimTally {
+    let key = TallyKey {
+        object: obj.id,
+        bone: bone.copied(),
+        rotate,
+        m: m.map(f32::to_bits),
+        faces,
+        offscreen_reject,
+        retail_rules: scratch.retail_rules,
+        bank: scratch.bank,
+        split: scratch.split,
+        collect: scratch.collect,
+        deeper: scratch.deeper,
+    };
+    let from = scratch.packets.len();
+    // The count before walked the same objects in the same order, but for a
+    // body that came or went.
+    let held = scratch
+        .held
+        .get(scratch.tallies.len())
+        .filter(|h| obj.id != 0 && h.key == key);
+    let tally = match held {
+        Some(h) => {
+            let (a, b) = h.packets;
+            scratch
+                .packets
+                .extend_from_slice(&scratch.held_packets[a..b]);
+            h.tally
+        }
+        None => {
+            let t = tally_afresh(obj, bone, rotate, m, faces, offscreen_reject, scratch);
+            for p in &mut scratch.packets[from..] {
+                p.bucket += scratch.deeper;
+            }
+            t
+        }
+    };
+    scratch.tallies.push(HeldTally {
+        key,
+        tally,
+        packets: (from, scratch.packets.len()),
+    });
+    tally
+}
+
+/// [`tally_object`]'s count itself.
+fn tally_afresh(
     obj: &LinkObject,
     bone: Option<&([i16; 3], [i16; 3])>,
     rotate: bool,
@@ -1077,8 +1187,7 @@ pub fn battle_link_count(
     scratch.retail_rules = world.toggles.battle_derived_frame_cost
         || world.toggles.battle_grounded_frame_cost
         || world.toggles.battle_census_retail_culls;
-    scratch.bodies.clear();
-    scratch.packets.clear();
+    scratch.begin();
     let pose = world.battle_cam_pose();
     // The camera the window composes, `cam` (the focus on the scaled stage);
     // the aspect does not move a cull.
@@ -1125,7 +1234,11 @@ pub fn battle_link_count(
     out.stage_tally = units.prims;
     if world.battle_ground_grid_drawn() {
         let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
-        let walk = grid::grid_walk(&pose, BATTLE_WORLD_SCALE, cells, cells);
+        let walk = match &scratch.grid {
+            Some((at, walk)) if *at == pose => *walk,
+            _ => grid::grid_walk(&pose, BATTLE_WORLD_SCALE, cells, cells),
+        };
+        scratch.grid = Some((pose, walk));
         out.grid = (walk.kept * grid::QUADS_PER_CELL) as u32;
         units.grid_cells = Some(walk.kept as u32);
         units.grid_walk_cycles = walk.cycles;
@@ -1315,7 +1428,7 @@ pub fn battle_link_count(
             .then_some(true);
         let word = legaia_engine_battle::battle_afterimage::ghost_draw_word(g.color);
         scratch.bank = LeafBank::of(word, 1);
-        let own = scratch.packets.len();
+        scratch.deeper = GHOST_BUCKETS;
         let (n, objects, tally) = count_body(
             mesh,
             Some(&g.pose.bone_outputs),
@@ -1327,9 +1440,7 @@ pub fn battle_link_count(
         );
         scratch.bank = LeafBank::default();
         scratch.collect = None;
-        for p in &mut scratch.packets[own..] {
-            p.bucket += GHOST_BUCKETS;
-        }
+        scratch.deeper = 0;
         // The ghost walk re-draws through the body's node, whose `+0x7A` it
         // leaves alone.
         let shatters = world.toggles.battle_leaf_shatter && world.battle_actor_shatter(i).is_some();
@@ -2053,6 +2164,7 @@ mod tests {
     fn quad_object(z: f32, half: f32, centre: [f32; 2]) -> LinkObject {
         let [cx, cy] = centre;
         LinkObject {
+            id: 0,
             // Counter-clockwise in NDC as (v0, v1, v2).
             verts: vec![
                 [(cx - half) * z, (cy - half) * z, z],
@@ -2082,6 +2194,55 @@ mod tests {
             &mut LinkScratch::default(),
         )
         .linked()
+    }
+
+    /// A held tally answers for the object it was made of under the same
+    /// transform, packets and all, and for nothing else.
+    #[test]
+    fn a_held_tally_is_the_count_it_stands_for() {
+        let retail = || LinkScratch {
+            retail_rules: true,
+            collect: Some(true),
+            ..Default::default()
+        };
+        let object = |id: u64, z: f32| LinkObject {
+            id,
+            ..quad_object(z, 0.2, [0.0, 0.0])
+        };
+        let moved = [([4i16, 0, 9], [0i16, 300, 0])];
+        let (near, far) = (object(1, 400.0), object(2, 900.0));
+        let mut held = retail();
+        // Each frame's draws: the object, its bone and how deep it links.
+        type Draw<'a> = (&'a LinkObject, Option<&'a Bone>, u32);
+        let still: [Draw; 3] = [(&near, None, 0), (&far, None, 0), (&near, None, 20)];
+        let posed: [Draw; 3] = [
+            (&near, Some(&moved[0]), 0),
+            (&far, None, 0),
+            (&near, None, 7),
+        ];
+        let fewer: [Draw; 2] = [(&far, None, 0), (&near, None, 20)];
+        for frame in [&still[..], &still, &posed, &posed, &fewer, &still, &fewer] {
+            held.begin();
+            let mut fresh = retail();
+            for &(o, bone, deeper) in frame {
+                (held.deeper, fresh.deeper) = (deeper, deeper);
+                let count =
+                    |s: &mut LinkScratch| tally_object(o, bone, true, &EYE, Faces::Both, false, s);
+                assert_eq!(count(&mut held), count(&mut fresh));
+            }
+            assert_eq!(held.packets, fresh.packets);
+            assert_eq!(held.packets.len(), frame.len());
+        }
+        // The hold is what answers: a doctored tally comes back.
+        held.begin();
+        held.held[0].tally.path_cycles = 1;
+        held.deeper = 0;
+        let mut count = |o: &LinkObject| {
+            tally_object(o, None, true, &EYE, Faces::Both, false, &mut held).path_cycles
+        };
+        assert_eq!(count(&far), 1);
+        // One whose vertices were staged since is counted every time.
+        assert_ne!(count(&object(0, 400.0)), 1);
     }
 
     /// A shattering mesh counts its drawn objects, vertices and shards, and
