@@ -216,6 +216,10 @@ A drawn cell costs `452` cycles on its straight path and its dispatcher `176`, o
 
 `cave01`'s twenty-seven drawn cells all carry normals and cost `1090` each on retail's walk. Grade `disassembly`, the counts from `retail-exec field-units`.
 
+A cell's height is the average of its four corner tiles' rungs on the live floor ladder (`0x801F7668..0x801F76E0`), not the ladder the scene shipped. A door's record can install another ladder (op `4C 9E`), as `retona`'s far rooms do, and the model then prices the cells at their new height. This matters because the off-screen test drops other primitives there: `744,060` cycles for the pass against retail's `743,775`, where the shipped ladder gave `754,253`.
+
+An animated prop at render scale `0` costs `209` cycles in the actor walk and draws nothing: `FUN_8001B964` returns at its `+0x72` test. `balden2` keeps four of them in view. Grade `capture`.
+
 ## When a part enters the VM
 
 A frame is priced as it opens and again on the vsync after, off what its own ticks did. Read from the wait timer, that second price names the next frame's move-VM passes, because the tick has already moved the timer on. Each part therefore records whether its last tick entered the VM (`AmbientPart::vm_entered`), and the second price reads that.

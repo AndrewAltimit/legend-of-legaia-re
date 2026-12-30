@@ -773,6 +773,10 @@ pub const PROBE_MODEL_ENTRY_CYCLES: i32 = 18;
 const LIST_DROPPED_CYCLES: i64 = 61;
 const LIST_SYSTEM_CYCLES: i64 = 50;
 const LIST_SYSTEM_ENTRIES: i64 = 5;
+/// What an animated actor (draw kind `1`) at render scale `0` adds to a
+/// dropped entry: `FUN_8001B964` entered and left at its `+0x72` test
+/// (`209` cycles the entry, `retail-exec actor-units` on `balden2`).
+pub(super) const POSED_ZERO_SCALE_CYCLES: i32 = 209 - LIST_DROPPED_CYCLES as i32;
 /// A CLUT-walk actor's list entry (`FUN_8001ADA4` case `0xB`): `103` cycles
 /// while its accumulator is under the frame's hold, `1541..1544` on the
 /// frame it copies its cell (`retail-exec actor-draws` on `map01`'s and

@@ -135,6 +135,9 @@ impl MeshCost {
 pub struct CostCell {
     pub col: u8,
     pub row: u8,
+    /// The rungs [`Self::pos`]'s height was resolved from, so it follows a
+    /// ladder a script moved.
+    pub floor: legaia_engine_scene::field_env::FloorAnchor,
     pub radius: u8,
     pub prims: u16,
     pub verts: u16,
@@ -3275,6 +3278,17 @@ impl World {
             .as_ref()
             .filter(|_| self.toggles.field_cost_counted_paths && bend.is_none());
         let mut facing_turns = [None; 8];
+        // The pass takes each cell's height off the live ladder
+        // (`0x801F7668..0x801F76E0`), and a door's record can install another
+        // one (op `4C 9E`): `retona`'s far rooms stand on `-64` a rung.
+        let wave = (self.toggles.field_cost_counted_paths && !table.overworld)
+            .then(|| {
+                legaia_engine_scene::field_env::FloorWave::from_scene_and_world(
+                    Some(self.terrain.floor_height_lut_header.map(i16::wrapping_neg)),
+                    &self.terrain.floor_height_lut,
+                )
+            })
+            .flatten();
         for d in &table.decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
@@ -3284,13 +3298,15 @@ impl World {
                     table.decoration_geoms.get(d.geom as usize).map(|g| &**g),
                 ) {
                     use super::field_deco_outcomes::DecoTransform;
+                    let [x, y, z] = d.pos;
+                    let pos = [x, y + wave.map_or(0, |w| w.offset(&d.floor)), z];
                     let t = match facing_cells.filter(|_| d.view_skip != 0) {
                         Some(camera) => {
                             let turned = facing_turns[usize::from(d.view_skip >> 7 & 7)]
                                 .get_or_insert_with(|| facing_cell_turn(camera, d.view_skip));
-                            DecoTransform::facing_cell(g, turned, d.pos, d.angles)
+                            DecoTransform::facing_cell(g, turned, pos, d.angles)
                         }
-                        None => DecoTransform::new(g, d.pos, d.angles),
+                        None => DecoTransform::new(g, pos, d.angles),
                     }
                     .bent(bend)
                     .timed(f.console);
@@ -3574,6 +3590,11 @@ impl World {
                 f.placed_unlisted_draws += 1;
                 f.placed_unlisted_prims += u32::from(p.prims);
                 f.placed_parked_draws += u32::from(is_parked);
+            } else if p.posed && p.object.is_some_and(|k| zero_scale.contains(&k)) {
+                // The animated walk returns at its scale test, before its
+                // matrix and its meshes (`0x8001B998..0x8001B9A0`): `balden2`
+                // keeps four such props in view at `209` cycles each.
+                f.actor_extra_cycles += super::field_frame_units::POSED_ZERO_SCALE_CYCLES;
             } else if !(!p.posed && p.object.is_some_and(|k| zero_scale.contains(&k)))
                 && gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g))
             {
@@ -5994,6 +6015,58 @@ mod tests {
         same_as_fresh(&w);
         w.npcs.cull_view.as_mut().unwrap().focus_stored = [-4160, -200];
         same_as_fresh(&w);
+    }
+
+    /// A decoration cell is priced where the live ladder stands it: a door's
+    /// record that lifts its rung prices as the cell baked that much higher.
+    #[test]
+    fn a_moved_ladder_carries_the_decorations() {
+        use super::super::field_deco_outcomes::{DecoGeom, DecoPrim};
+        let world = |y: i32| {
+            let mut w = World::new();
+            w.toggles.field_frame_cost = true;
+            let mut geom = DecoGeom {
+                verts: vec![[-40, 0, 0], [40, 0, 0], [0, -80, 0]],
+                ..DecoGeom::default()
+            };
+            geom.prims.push(DecoPrim {
+                v: [0, 2, 1, 0],
+                quad: false,
+                kind: 18,
+                uv: [[0; 2]; 4],
+                page: 0,
+            });
+            w.install_field_cost_table(Some(FieldCostTable {
+                decoration_geoms: vec![std::sync::Arc::new(geom)],
+                decorations: vec![CostCell {
+                    col: 32,
+                    row: 92,
+                    floor: legaia_engine_scene::field_env::FloorAnchor {
+                        corners: Some([3; 4]),
+                        nibble: None,
+                    },
+                    pos: [32 * 128 + 64, y, 92 * 128 + 64],
+                    cued: true,
+                    offtest: true,
+                    ..CostCell::default()
+                }],
+                ..FieldCostTable::default()
+            }));
+            w.npcs.cull_view = Some(town01_view());
+            w.npcs.cull_camera = Some(vahn_camera());
+            w
+        };
+        let price = |w: &World| {
+            let f = w.field_frame_features().unwrap();
+            assert_eq!(f.decoration_draws, 1);
+            f.decoration_outcome_cycles_x10
+        };
+        let mut w = world(0);
+        let at_rest = price(&w);
+        w.terrain.floor_height_lut[3] = -4000;
+        let lifted = price(&w);
+        assert_ne!(lifted, at_rest, "off the top of the screen");
+        assert_eq!(lifted, price(&world(-4000)));
     }
 
     /// A frame priced again through the same view takes the last sweep's

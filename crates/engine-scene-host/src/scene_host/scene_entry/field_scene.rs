@@ -1850,6 +1850,7 @@ pub fn field_cost_table(
                 let [p, v, q, l] = size(d.res_tmd);
                 CostCell {
                     pos: [d.world_x, d.world_y, d.world_z],
+                    floor: d.floor,
                     angles: [d.rot_x, d.rot_y, d.rot_z],
                     view_skip: d.view_skip,
                     cued: d.cull_radius != 0 || d.far_corner_order,
