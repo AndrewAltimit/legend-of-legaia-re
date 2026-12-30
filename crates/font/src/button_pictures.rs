@@ -49,6 +49,29 @@ pub fn set_button_pictures(pictures: [ButtonPicture; BUTTON_ESCAPES]) {
     PICTURES.set(pictures);
 }
 
+/// The picture cells: the disc's own button sprites by operand, then the
+/// Xbox pictures and the Nintendo ones by standard position.
+pub const PICTURE_CELLS: usize = 3 * BUTTON_ESCAPES;
+
+/// Which of the [`PICTURE_CELLS`] the button `name` (`Triangle`) is drawn
+/// from now, for a screen that draws a pad button outside the disc's text.
+/// Below [`BUTTON_ESCAPES`] it is the disc's sprite of that operand; from
+/// there on [`picture_rgba`] has the picture.
+pub fn picture_cell(name: &str) -> Option<usize> {
+    let op = BUTTON_ESCAPE_NAMES.iter().position(|n| *n == name)?;
+    Some(cell_index(op as u8, BUTTON_ESCAPES))
+}
+
+/// The 16x16 RGBA picture of cell `cell` of another maker's pad; `None` for
+/// the disc's own.
+pub fn picture_rgba(cell: usize) -> Option<Vec<u8>> {
+    let i = cell
+        .checked_sub(BUTTON_ESCAPES)
+        .filter(|_| cell < PICTURE_CELLS)?;
+    let (label, ink) = LABELS[i];
+    Some(draw(16, 16, i % BUTTON_ESCAPES < 4, label, ink))
+}
+
 /// The cell index operand `op` draws from: itself, or one of the cells
 /// [`drawn_icons`] appends after the disc's.
 pub(crate) fn cell_index(op: u8, disc_cells: usize) -> usize {
@@ -65,32 +88,34 @@ pub(crate) fn cell_index(op: u8, disc_cells: usize) -> usize {
     }
 }
 
+const PALE: [u8; 3] = [214, 214, 214];
+
+/// Letter and ink of the Xbox pictures, then of the Nintendo ones, each by
+/// standard position.
+const LABELS: [(&str, [u8; 3]); 2 * BUTTON_ESCAPES] = [
+    ("A", [96, 208, 96]),
+    ("B", [232, 88, 80]),
+    ("X", [104, 152, 248]),
+    ("Y", [240, 200, 64]),
+    ("LB", PALE),
+    ("RB", PALE),
+    ("LT", PALE),
+    ("RT", PALE),
+    ("B", PALE),
+    ("A", PALE),
+    ("Y", PALE),
+    ("X", PALE),
+    ("L", PALE),
+    ("R", PALE),
+    ("ZL", PALE),
+    ("ZR", PALE),
+];
+
 /// The Xbox pictures, then the Nintendo ones, by standard position, each in
 /// the cell of the disc's sprite `like` (its size, seat and advance).
 pub(crate) fn drawn_icons(like: &EscapeIcon) -> Vec<EscapeIcon> {
-    const PALE: [u8; 3] = [214, 214, 214];
-    const XBOX: [(&str, [u8; 3]); BUTTON_ESCAPES] = [
-        ("A", [96, 208, 96]),
-        ("B", [232, 88, 80]),
-        ("X", [104, 152, 248]),
-        ("Y", [240, 200, 64]),
-        ("LB", PALE),
-        ("RB", PALE),
-        ("LT", PALE),
-        ("RT", PALE),
-    ];
-    const NINTENDO: [(&str, [u8; 3]); BUTTON_ESCAPES] = [
-        ("B", PALE),
-        ("A", PALE),
-        ("Y", PALE),
-        ("X", PALE),
-        ("L", PALE),
-        ("R", PALE),
-        ("ZL", PALE),
-        ("ZR", PALE),
-    ];
-    XBOX.iter()
-        .chain(&NINTENDO)
+    LABELS
+        .iter()
         .enumerate()
         .map(|(i, (label, ink))| EscapeIcon {
             rgba: draw(like.w, like.h, i % BUTTON_ESCAPES < 4, label, *ink),
@@ -195,6 +220,15 @@ mod tests {
         assert_eq!(font.escape_cell(0), Some(retail[1]));
         assert_eq!(font.escape_cell(1), Some(retail[1]));
         assert_eq!(font.escape_cell(8), Some(retail[8]), "not a button");
+        // A screen that draws the button itself gets the same picture.
+        assert_eq!(picture_cell("Triangle"), Some(BUTTON_ESCAPES + 3));
+        assert_eq!(picture_cell("Cross"), Some(1));
+        assert_eq!(picture_cell("Start"), None);
+        assert_eq!(
+            picture_rgba(BUTTON_ESCAPES + 3).unwrap(),
+            drawn_icons(&like)[3].rgba
+        );
+        assert_eq!((picture_rgba(3), picture_rgba(PICTURE_CELLS)), (None, None));
         // The letter is drawn, in its ink, inside the button.
         let (rgba, aw) = (font.atlas_rgba(), font.atlas_dimensions().0);
         let px = |x: u32, y: u32| {

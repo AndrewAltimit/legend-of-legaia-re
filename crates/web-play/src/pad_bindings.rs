@@ -138,6 +138,33 @@ fn draw_button_pictures() {
     }));
 }
 
+/// Take the *Controller buttons* option and retail mode from the page's
+/// stores, for a page that plays without a [`LegaiaRuntime`] (the minigames
+/// page). A runtime sets both itself, and again when they change.
+#[wasm_bindgen]
+pub fn pad_adopt_options() {
+    set_button_pictures(
+        crate::runtime::load_persisted_options().button_pictures,
+        crate::play_toggles::load_persisted_switches().retail,
+    );
+}
+
+/// The picture cell the PSX button `button` is drawn from
+/// (`legaia_font::button_pictures::picture_cell`): below 8 the disc's own
+/// sprite of that index, from there on [`pad_button_cell_rgba`]'s. `-1` for a
+/// name that is no action button.
+#[wasm_bindgen]
+pub fn pad_button_cell(button: &str) -> i32 {
+    legaia_font::button_pictures::picture_cell(button).map_or(-1, |c| c as i32)
+}
+
+/// The 16x16 RGBA picture of cell `cell` ([`pad_button_cell`]); empty for the
+/// disc's own.
+#[wasm_bindgen]
+pub fn pad_button_cell_rgba(cell: u32) -> Vec<u8> {
+    legaia_font::button_pictures::picture_rgba(cell as usize).unwrap_or_default()
+}
+
 /// A key was pressed: prompts name keys again.
 pub fn note_keyboard() {
     LAST_TOUCH.with(|c| c.set(false));
@@ -566,8 +593,12 @@ mod tests {
         assert_eq!(press(series), "Y");
         set_button_pictures(ButtonPictures::Xbox, false);
         assert_eq!(press(generic), "Y");
+        assert_eq!(pad_button_cell("Triangle"), 8 + 3, "drawn as a Y");
+        assert_eq!(pad_button_cell_rgba(11).len(), 16 * 16 * 4);
         set_button_pictures(ButtonPictures::PlayStation, true);
         assert_eq!(press(series), "Triangle");
+        assert_eq!(pad_button_cell("Triangle"), 3, "retail mode: the disc's");
+        assert!(pad_button_cell_rgba(3).is_empty());
         set_button_pictures(ButtonPictures::Automatic, false);
         note_keyboard();
         assert_eq!(prompt_label("Cross").as_deref(), Some("Z"));
