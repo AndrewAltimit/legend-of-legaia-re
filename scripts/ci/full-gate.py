@@ -644,13 +644,17 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
                 )
             )
     # A look has to be the picture a process in that mode draws. A sample of them is drawn
-    # that way and compared file by file.
+    # that way and compared file by file. The folder outlives a run, and the comparison takes
+    # every picture in it: an earlier run's go first, or a state the sample has since left
+    # would be judged on another engine's picture.
     looks_out = drop("looks-agree")
     p.add(
         Gate(
             "looks-agree",
             "retail",
             "\n".join(
+                f"mkdir -p \"{looks_out}/{mode}\"\n"
+                f"find \"{looks_out}/{mode}\" -maxdepth 1 -name '*.png' -delete\n"
                 f"python3 scripts/ci/retail-compare.py --sample 40 --smoke {mode} --no-build --jobs {image_jobs(a.jobs)} "
                 f"--smoke-reference \"{drop('retail-compare')}\" --out \"{looks_out}/{mode}\"\n"
                 f"python3 scripts/ci/retail-compare.py --same-pictures \"{looks_out}/{mode}\" \"{drop('retail-compare')}/{mode}\""
@@ -1810,6 +1814,14 @@ def selftest() -> int:
                 check(n in plan.gates, f"{name} waits for {n}, which is no gate")
             check(not g.quiet or g.pool == MAIN, f"{name} is quiet on the ladder's budget")
         check({n for n, g in plan.gates.items() if g.quiet} == {"pages", "cost-ratchet"}, "the quiet gates")
+        looks = str(plan.gates["looks-agree"].cmd).split("\n")
+        for mode in ("clean", "enhanced"):
+            folder = plan.out / "reports" / "looks-agree" / mode
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "of_an_earlier_run.png").write_bytes(b"")
+            clears = [c for c in looks if c.startswith("find ") and str(folder) in c]
+            subprocess.run(["bash", "-c", "\n".join(clears)], check=True)
+            check(not any(folder.iterdir()), f"looks-agree leaves an earlier run's {mode} pictures")
         for n in START_FIRST:
             check(n in plan.gates, f"START_FIRST names {n}, which is no gate")
         for preset in PRESETS:
