@@ -54,9 +54,10 @@ impl World {
     /// what reaches the character record, so the party's statuses do not
     /// outlive an ordinary battle.
     ///
-    /// The engine keeps no status in the record: an arena leg's statuses
-    /// stay in the tracker instead, which is where the next battle reads
-    /// them from.
+    /// The word is written to the record's `+0x12E` as each party tick of
+    /// that frame copies it (`FUN_80047430`, `0x80048040`): the field HUD and
+    /// the menus read it there. An arena leg's statuses also stay in the
+    /// tracker, which is where the next battle reads them from.
     fn battle_exit_party_reset(&mut self) {
         let word = self.special_battle_word();
         let n = usize::from(self.party.party_count).min(self.actors.len());
@@ -68,6 +69,17 @@ impl World {
                 legaia_engine_battle_vm::battle_formulas::battle_exit_party_reset(word, 1, hp0);
             if status == 0 {
                 self.battle.status_effects.drop_slot(member as u8);
+            }
+            let word = self.battle.status_effects.display_flags(member as u8);
+            let slot = self.party_roster_slot(member);
+            if let Some(w) = self
+                .party
+                .roster
+                .members
+                .get_mut(slot)
+                .and_then(|r| r.raw.get_mut(0x12E..0x130))
+            {
+                w.copy_from_slice(&word.to_le_bytes());
             }
             let b = &mut self.actors[member].battle;
             if hp != b.hp {

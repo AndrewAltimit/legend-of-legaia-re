@@ -170,6 +170,31 @@ fn battle_exit_clears_ailments_unless_the_arena_bit() {
     assert_eq!(run(0x100), (true, 1), "the arena bit keeps the party's");
 }
 
+/// The exit's cleared word reaches the character record (`0x80048040`), where
+/// the field HUD reads it: a member cured by the exit is not drawn as ailing.
+#[test]
+fn battle_exit_writes_the_status_word_to_the_record() {
+    let run = |word: u32| {
+        let mut world = special_world(1, word);
+        let slot = world.party_roster_slot(0);
+        while world.party.roster.members.len() <= slot {
+            let blank = legaia_save::CharacterRecord::zeroed();
+            world.party.roster.members.push(blank);
+        }
+        world.party.roster.members[slot].raw[0x12E..0x130].copy_from_slice(&[1, 0]);
+        world.battle.status_effects.apply(0, StatusKind::Venom);
+        let held = world.battle.status_effects.display_flags(0);
+        world.battle.end = Some(BattleEndCause::Escaped);
+        world.finish_battle();
+        let raw = &world.party.roster.members[slot].raw;
+        (u16::from_le_bytes([raw[0x12E], raw[0x12F]]), held)
+    };
+    assert_eq!(run(0).0, 0);
+    let (kept, held) = run(0x100);
+    assert_ne!(held, 0);
+    assert_eq!(kept, held, "the arena bit keeps the word");
+}
+
 /// `0x801E7B40..0x801E7B68`: the success arm adds one to the records'
 /// escape tally unless the word's `0x100` bit forced the flee, which retail
 /// tests first and branches past the store.
