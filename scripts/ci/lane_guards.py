@@ -20,11 +20,12 @@ Imported by the film and comparison drivers (`retail-compare.py`,
   `cargo test` rebuilds one) fails each film with an unhelpful clap error, or
   leaves a stale binary behind. The guard asks the binary for
   `retail-compare --help` and stops with the build command when it is missing.
-- `recorded_core(folder)` / `frame_price_env(folder, tool)` - PCSX-Redux runs
+- `recorded_core(folder)` / `frame_price_env(folder, tool, core)` - PCSX-Redux runs
   its interpreter under a breakpoint and its recompiler under `--fast`, and
   the two charge a frame differently, so a film's frames are priced on the
-  core its recording ran on. The recorder's `pcsx.log` names it; a folder
-  with no such line is refused.
+  core its recording ran on. The recorder's `pcsx.log` names it, unless the
+  caller knows a film copied in from another run; a folder with no such line
+  is refused.
 - `foreign_target_dir()` - a `CARGO_TARGET_DIR` inside another worktree
   reuses that tree's artefacts, because workspace members are keyed by
   relative path. The guard names the other worktree.
@@ -170,11 +171,11 @@ def recorded_core(folder: Path) -> str | None:
     return {b"Interpreted": "interpreter", b"Dynarec": "recompiler"}.get(named[-1]) if named else None
 
 
-def frame_price_env(folder: Path, tool: str) -> dict[str, str]:
+def frame_price_env(folder: Path, tool: str, core: str | None = None) -> dict[str, str]:
     """The engine's variables that price a film's field frames as its recorder
     did: on that core's clock, and on no offset from the state's ring, which
     the core that saved the state filled."""
-    core = recorded_core(folder)
+    core = core or recorded_core(folder)
     if core is None:
         raise SystemExit(f"[{tool}] {folder}: pcsx.log names no CPU type, so its frames cannot be priced; record it again")
     return {"LEGAIA_FIELD_COST_RECOMPILER_CORE": str(int(core == "recompiler")), "LEGAIA_RC_NO_COST_ANCHOR": "1"}
@@ -254,6 +255,7 @@ def selftest() -> int:
         check(frame_price_env(Path(tmp), "t")["LEGAIA_FIELD_COST_RECOMPILER_CORE"] == "0", "an interpreter's film")
         log.write_bytes(b"CPU type: Interpreted\nCPU type: Dynarec (arm64)\n")
         check(frame_price_env(Path(tmp), "t")["LEGAIA_FIELD_COST_RECOMPILER_CORE"] == "1", "the last run's core counts")
+        check(frame_price_env(Path(tmp), "t", "interpreter")["LEGAIA_FIELD_COST_RECOMPILER_CORE"] == "0", "a named core wins")
 
     # The real manifest: every mod-family label carries a resident_patch.
     real = scenarios()

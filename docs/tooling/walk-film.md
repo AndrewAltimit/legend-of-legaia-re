@@ -1560,15 +1560,18 @@ the talk never ends. The engine skips the op and finishes the talk.
 
 The recorder arms a Lua breakpoint, so the talks run on PCSX-Redux's interpreter with the debugger
 hook, while the cutscene and walk films run on the recompiler ([emulator
-core](#emulator-core-of-the-state-and-of-the-film)). Every recording in the talk caches names the
-interpreter in its `pcsx.log`. The two cores charge the same frame differently, so `npc-talks.py`
-reads the core from that log (`lane_guards.frame_price_env`) and sets two variables for the engine:
+core](#emulator-core-of-the-state-and-of-the-film)). The two cores charge the same frame
+differently, so `npc-talks.py` reads the core from the recording's `pcsx.log`
+(`lane_guards.frame_price_env`) and sets two variables for the engine:
 
 - `LEGAIA_FIELD_COST_RECOMPILER_CORE` is `0` for the interpreter and `1` for the recompiler.
 - `LEGAIA_RC_NO_COST_ANCHOR=1` drops the offset from the state's ring, because the core that saved
   the state filled that ring.
 
-A folder whose log names no core is refused.
+A folder whose log names no core is refused. Nine talks were recorded with `run_probe.sh --fast` and
+copied into a folder that holds an interpreter's log. `ON_RECOMPILER` in the script lists them. The
+same talk recorded again on the interpreter (`tunnelc_field_route_walk:10`) costs `3..10` hblanks
+more in every frame, which is the difference between the two clocks.
 
 If the frames of a scene cost almost as much as one of the limits, a talk there can have another
 step than in retail even when every term of the cost is right:
@@ -1598,9 +1601,10 @@ Grade `capture`.
 
 Two more differences come from the state. `koin1_field_route_walk`'s ring has about `503`, but its
 frames cost `455..468` once the film runs. Retail replaces the ring in sixteen frames and has step
-`2` from vsync `56`; an offset taken from the ring keeps the old level. `conc3_mist_night_free_displayed` has step `3` for sixteen frames in retail because its first
-frame after the load measures `513`. The port calculates `500` for it, and is within `2` on the next
-two frames.
+`2` from vsync `56`; an offset taken from the ring keeps the old level.
+`conc3_mist_night_free_displayed` has step `3` for sixteen frames in retail because its first frame
+after the load measures `513`. The port calculates `500` for it, and is within `2` on the next two
+frames.
 
 Recordings from before the recorder waited for the pad controller's entry can have a smaller region
 than their poke names, because the ground pass wrote the old corner back. `vozz_field_card_boot:11`
