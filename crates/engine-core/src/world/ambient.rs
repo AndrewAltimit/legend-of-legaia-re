@@ -838,7 +838,12 @@ impl World {
     /// record the engine runs no part of is left alone, and one it holds
     /// more of than retail sheds the surplus, the last in list order
     /// (`garmel_zeto_appears_rising`'s spark record `0x728`: thirty-six
-    /// against retail's twenty-nine). Returns `(seated, retail parts)`.
+    /// against retail's twenty-nine). So goes every part of a record the
+    /// state holds none of: each takes a node of the actor pool, and a
+    /// spawner's guard counts them (`kor_field_route_walk` holds fourteen
+    /// parts, the seed's settle twenty-two, and the Door of Light's sparkles
+    /// then met `2F 37 0078` two parts early). Returns `(seated, retail
+    /// parts)`.
     pub fn seat_ambient_part_vm(&mut self, seeds: &[AmbientVmSeed]) -> (usize, usize) {
         let mut used: std::collections::HashMap<usize, usize> = Default::default();
         let mut seated = 0;
@@ -907,6 +912,13 @@ impl World {
                 .skip(n)
             {
                 part.finished = true;
+            }
+        }
+        if !seeds.is_empty() {
+            for part in &mut self.ambient.fx {
+                if !part.finished && !used.contains_key(&part.record_off) {
+                    part.finished = true;
+                }
             }
         }
         (seated, seeds.len())
@@ -2711,11 +2723,15 @@ mod part_vm_seat_tests {
     }
 
     /// A record the seed grew more parts of than the state holds sheds the
-    /// surplus, the last in list order (`garmel`'s spark record `0x728`).
+    /// surplus, the last in list order (`garmel`'s spark record `0x728`), and
+    /// a record the state holds none of goes whole. No seeds at all is a
+    /// caller with nothing to say, and leaves the pool alone.
     #[test]
     fn a_state_holding_fewer_parts_of_a_record_sheds_the_surplus() {
         let mut w = World::new();
         w.ambient.fx = vec![part(0x728), part(0x728), part(0x728), part(0x196)];
+        assert_eq!(w.seat_ambient_part_vm(&[]), (0, 0));
+        assert!(w.ambient.fx.iter().all(|p| !p.finished));
         assert_eq!(w.seat_ambient_part_vm(&[seed(0x728, 5, 8, 7)]), (1, 1));
         let live: Vec<(usize, i16)> = w
             .ambient
@@ -2724,7 +2740,7 @@ mod part_vm_seat_tests {
             .filter(|p| !p.finished)
             .map(|p| (p.record_off, p.state.world_x))
             .collect();
-        assert_eq!(live, [(0x728, 7), (0x196, 0)]);
+        assert_eq!(live, [(0x728, 7)]);
     }
 
     /// A battle state's parked parts name their records by address; the

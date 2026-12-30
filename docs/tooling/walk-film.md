@@ -352,6 +352,10 @@ copies of the engine's first part of that record, each with its own program.
 `map02_field_door_hop`'s spawner `0x148` has eighteen `0x1D6` children against the engine's eight,
 and each child's random-operand op (`0x801D371C`) draws on its own pass, so the film's `rand()`
 agrees to its end. If the engine has more, the extra ones are removed from the end of the list.
+A record that the state has no live part of is removed completely. Every part takes a node of the
+actor pool, and the spawn guards count nodes: `kor_field_route_walk` has fourteen parts against the
+engine's twenty-two, and with the extra eight the guard refused two of the Door of Light's sparkles
+(`door_light`, vsyncs `479` to `551`).
 `garmel_zeto_appears_rising` has twenty-nine parts of the spark record `0x728` against the engine's
 thirty-six. Without the extra parts, the film calculates a cost of `318` against retail's `312`
 (`332` with them).
