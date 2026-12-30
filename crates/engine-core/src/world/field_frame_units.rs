@@ -1561,17 +1561,14 @@ impl CostClock {
     }
 }
 
-/// The interrupts a field frame's time takes on PCSX-Redux, in hblanks x
-/// 100, by the vblanks the time spans: none, one, two. A vblank lands in
-/// the frame's time whole or not at all, so the time steps by the
+/// The interrupts a field frame's time takes on PCSX-Redux's interpreter, in
+/// hblanks x 100, by the vblanks the time spans: none, one, two. A vblank
+/// lands in the frame's time whole or not at all, so the time steps by the
 /// interrupt's cost as it crosses each `263` hblanks, rather than growing a
-/// share of one per hblank of work. Read off the PCSX-Redux walk films of
-/// the frame-cost set (`12,740` frames under the `0x2D0` rung): each
-/// frame's measured time against the interpreter's work for the same frame
-/// with no interrupt taken (`retail-exec frame-cost`), `2.2` hblanks a
-/// frame inside one vblank (DMA and CD-ROM completions), `13.8` across one,
-/// `22.6` across two. A third adds a vblank's handler (`11` hblanks).
-const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
+/// share of one per hblank of work. Read as [`RECOMPILER_INTERRUPT_X100`] is:
+/// over the same states each figure stands `0.3..0.5` hblanks above the
+/// recompiler's. A third vblank adds its handler (`11` hblanks).
+const FRAME_INTERRUPT_X100: [i64; 3] = [290, 1445, 2625];
 const VBLANK_HANDLER_X100: i64 = 1100;
 /// [`FRAME_INTERRUPT_X100`] on the recompiler's clock
 /// ([`recompiler_saved_cycles`]): the ring sample `retail-exec frame-cost
