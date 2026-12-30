@@ -505,10 +505,10 @@ impl ReadyMark {
 }
 
 /// The view format and the adapter line of a
-/// [`crate::Renderer::pipeline_needs`] text.
+/// [`crate::Renderer::pipeline_needs`] text; a format alone names no adapter.
 pub(crate) fn split_needs(needs: &str) -> Option<(wgpu::TextureFormat, &str)> {
     use wgpu::TextureFormat as F;
-    let (format, adapter) = needs.split_once(' ')?;
+    let (format, adapter) = needs.split_once(' ').unwrap_or((needs, ""));
     // Every format a swapchain offers, as `choose_surface_format` views it.
     [
         F::Bgra8Unorm,
@@ -589,8 +589,7 @@ impl Cache {
         self.write(false);
     }
 
-    /// [`Self::save`] once every pipeline is built (`complete`): written
-    /// whatever is there.
+    /// [`Self::save`], and with `complete` once every pipeline is built.
     fn write(&self, complete: bool) {
         if !self.keep {
             return;
@@ -609,7 +608,7 @@ impl Cache {
         if now.is_some() && now == *seen && stored.has(&data) {
             return;
         }
-        if !complete && others_hold_more(*seen, now, store::file_len(data.len())) {
+        if others_hold_more(*seen, now, store::file_len(data.len())) {
             log::debug!("pipeline cache: another process has written a fuller one");
             return;
         }
@@ -856,6 +855,15 @@ impl Pipes {
                 t.elapsed().as_secs_f64() * 1e3,
                 std::thread::current().name().unwrap_or("?")
             );
+            // Kept at once when it took long, as the warm-up keeps its own: a
+            // process that ends without dropping its renderer (a capture)
+            // left the next one to compile it again.
+            if t.elapsed() >= SLOW_BUILD
+                && !WARMING.get()
+                && let Some(c) = cache
+            {
+                crate::profile::uncounted(|| c.save());
+            }
             p
         }))));
         self.declared.push(Declared {
@@ -1099,6 +1107,18 @@ impl PipeKeeper {
             sum.1 += d.weight;
         }
         sum
+    }
+
+    /// Build every declared pipeline here and now and keep them. Returns how
+    /// many there are.
+    pub(crate) fn build_all(&self) -> usize {
+        for d in &self.pipes {
+            let _ = &*d.pipe;
+        }
+        if let Some(c) = &self.cache {
+            c.save();
+        }
+        self.pipes.len()
     }
 
     /// The window draws in `look` from here on: its pipelines count into

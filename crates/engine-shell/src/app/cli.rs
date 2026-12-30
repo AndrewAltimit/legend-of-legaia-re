@@ -75,8 +75,11 @@ pub(crate) enum Cmd {
     #[command(hide = true)]
     PrepareGraphics {
         /// The screen format and graphics card the launcher's window found.
+        /// Without it: the usual screen format on this machine's card, to the
+        /// end whatever its input does (the test gate's, before the steps
+        /// that draw).
         #[arg(long)]
-        needs: String,
+        needs: Option<String>,
     },
     /// Load one scene's assets headlessly and print a summary line.
     /// Use this to verify the asset chain produces the right state without

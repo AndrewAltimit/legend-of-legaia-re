@@ -1852,11 +1852,7 @@ pub(super) fn battle_image(
     ) {
         Ok(ef) => {
             if let Some(dir) = opts.out_dir {
-                let _ = crate::retail_compare_image::write_side_by_side(
-                    &dir.join(format!("{}.png", entry.label)),
-                    rf,
-                    &ef,
-                );
+                crate::retail_compare_image::write_report_frames(dir, &entry.label, rf, &ef);
             }
             Some(crate::retail_compare_image::score(rf, &ef))
         }

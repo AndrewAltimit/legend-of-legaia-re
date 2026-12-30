@@ -3,7 +3,7 @@
 //! argument surface and the file output.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
@@ -68,6 +68,16 @@ pub struct RetailCompareArgs {
     /// `--smoke-check` measures against.
     #[arg(long)]
     pub smoke_reference: Option<PathBuf>,
+    /// Have each image child draw its captured tick in the smoke tier's modes
+    /// too, into `<out>/clean` and `<out>/enhanced`: the pictures two further
+    /// runs with `--render` would write, for the price of two draws.
+    #[arg(long, requires = "images")]
+    pub looks: bool,
+    /// Check the frames the run at `--smoke-reference` drew with `--looks` in
+    /// the mode `--render` names, and run no state. Refused when that run did
+    /// not finish or was another engine's.
+    #[arg(long, requires = "smoke_check")]
+    pub drawn: bool,
     /// Capture-coverage census: read every corpus state's scene, class and
     /// on-screen battle action plus the disc's monster / spell / formation
     /// lists, write them as JSON to this path and exit without seeding the
@@ -96,6 +106,9 @@ pub struct RetailCompareArgs {
 }
 
 pub fn run(args: RetailCompareArgs) -> Result<()> {
+    if args.drawn {
+        return check_drawn_looks(&args);
+    }
     let (m, l, e) = resolve_dirs();
     let manifest_path = args.manifest.or(m).context("no scripts/scenarios.toml")?;
     let library = args.library.or(l).context("no save library")?;
@@ -150,13 +163,22 @@ pub fn run(args: RetailCompareArgs) -> Result<()> {
         args.cache.is_none()
             || (args.write_baseline.is_none()
                 && args.check_baseline.is_none()
-                && args.smoke_check.is_none()),
+                && args.smoke_check.is_none()
+                && !args.looks),
         "--cache is for iterating: a baseline write or check always measures"
     );
     crate::retail_compare_image::set_frame_render(args.render);
     let exe = std::env::current_exe()?;
     std::fs::create_dir_all(&args.out)?;
     let out = std::fs::canonicalize(&args.out)?;
+    if args.looks {
+        anyhow::ensure!(
+            args.render == FrameRender::Psx,
+            "--looks draws the smoke tier beside the accuracy mode: leave --render out"
+        );
+        clear_looks(&out)?;
+        crate::retail_compare_image::draw_looks();
+    }
     let (reports, timings) = run_corpus_timed(&RunOptions {
         extracted: &extracted,
         library: &library,
@@ -188,6 +210,9 @@ pub fn run(args: RetailCompareArgs) -> Result<()> {
             "states": reports,
         }))?,
     )?;
+    if args.looks {
+        std::fs::write(out.join(LOOKS_STAMP), engine_stamp()?)?;
+    }
     println!(
         "retail-compare: {} states, {} seeded ({} on a patched disc), mean state score {:.3} \
          retail -> {}",
@@ -257,34 +282,162 @@ pub fn run(args: RetailCompareArgs) -> Result<()> {
     }
     if let Some(p) = args.smoke_check {
         anyhow::ensure!(args.images, "--smoke-check scores frames: pass --images");
-        let b: Baseline = serde_json::from_str(&std::fs::read_to_string(&p)?)?;
         let reference = args
             .smoke_reference
             .as_deref()
             .context("--smoke-check needs --smoke-reference")?;
-        let frame_of = |label: &str| -> Option<SmokeFrame> {
-            let name = format!("{label}.png");
-            let (accuracy, a_size) =
-                crate::retail_compare_image::engine_panel_rgba_sized(&reference.join(&name))?;
-            let (frame, f_size) =
-                crate::retail_compare_image::engine_panel_rgba_sized(&out.join(&name))?;
-            SmokeFrame::measure_sized(&accuracy, a_size, &frame, f_size)
-        };
-        let breaks = b.smoke_breaks(&reports, &frame_of);
-        for r in &breaks {
-            eprintln!("[smoke-break] {r}");
-        }
-        anyhow::ensure!(
-            breaks.is_empty(),
-            "{} frame(s) in render mode {:?} read as broken against the accuracy frames",
-            breaks.len(),
-            args.render
-        );
-        println!(
-            "smoke tier {:?} holds against the accuracy frames in {}",
-            args.render,
-            reference.display()
-        );
+        smoke_check(&p, &reports, args.render, reference, &out)?;
     }
     Ok(())
+}
+
+/// Written beside a finished `--looks` run's report: the engine that drew it.
+const LOOKS_STAMP: &str = "looks.txt";
+
+/// This engine's binary, as a digest.
+fn engine_stamp() -> Result<String> {
+    use sha2::Digest as _;
+    let exe = std::fs::read(std::env::current_exe()?)?;
+    Ok(sha2::Sha256::digest(exe)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+/// Remove an earlier run's stamp and look pictures, so none of them can be
+/// read as this run's.
+fn clear_looks(out: &Path) -> Result<()> {
+    let _ = std::fs::remove_file(out.join(LOOKS_STAMP));
+    for (_, name) in crate::retail_compare_image::LOOKS {
+        let Ok(files) = std::fs::read_dir(out.join(name)) else {
+            continue;
+        };
+        for f in files.flatten() {
+            if f.path().extension().is_some_and(|x| x == "png") {
+                std::fs::remove_file(f.path())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `--drawn`: the smoke check over a finished `--looks` run's frames.
+fn check_drawn_looks(args: &RetailCompareArgs) -> Result<()> {
+    let (Some(baseline), Some(run)) = (&args.smoke_check, &args.smoke_reference) else {
+        anyhow::bail!("--drawn needs --smoke-check and --smoke-reference");
+    };
+    let (_, name) = crate::retail_compare_image::LOOKS
+        .into_iter()
+        .find(|(mode, _)| *mode == args.render)
+        .context("--drawn checks --render clean or enhanced")?;
+    let stamp = std::fs::read_to_string(run.join(LOOKS_STAMP)).unwrap_or_default();
+    anyhow::ensure!(
+        !stamp.is_empty(),
+        "{} holds no finished --looks run",
+        run.display()
+    );
+    anyhow::ensure!(
+        stamp == engine_stamp()?,
+        "{} was drawn by another engine: run it again",
+        run.display()
+    );
+    #[derive(serde::Deserialize)]
+    struct Report {
+        states: Vec<crate::retail_compare::StateReport>,
+    }
+    let report: Report = serde_json::from_str(&std::fs::read_to_string(run.join("report.json"))?)?;
+    println!(
+        "retail-compare: {} states drawn {name} beside the accuracy run in {}",
+        report.states.len(),
+        run.display()
+    );
+    smoke_check(baseline, &report.states, args.render, run, &run.join(name))
+}
+
+/// Hold the frames in `out` against the accuracy frames in `reference`.
+fn smoke_check(
+    baseline: &Path,
+    reports: &[crate::retail_compare::StateReport],
+    render: FrameRender,
+    reference: &Path,
+    out: &Path,
+) -> Result<()> {
+    let b: Baseline = serde_json::from_str(&std::fs::read_to_string(baseline)?)?;
+    let frame_of = |label: &str| -> Option<SmokeFrame> {
+        let name = format!("{label}.png");
+        let (accuracy, a_size) =
+            crate::retail_compare_image::engine_panel_rgba_sized(&reference.join(&name))?;
+        let (frame, f_size) =
+            crate::retail_compare_image::engine_panel_rgba_sized(&out.join(&name))?;
+        SmokeFrame::measure_sized(&accuracy, a_size, &frame, f_size)
+    };
+    let breaks = b.smoke_breaks(reports, &frame_of);
+    for r in &breaks {
+        eprintln!("[smoke-break] {r}");
+    }
+    anyhow::ensure!(
+        breaks.is_empty(),
+        "{} frame(s) in render mode {:?} read as broken against the accuracy frames",
+        breaks.len(),
+        render
+    );
+    println!(
+        "smoke tier {:?} holds against the accuracy frames in {}",
+        render,
+        reference.display()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser as _;
+
+    #[derive(clap::Parser)]
+    struct Cli {
+        #[command(flatten)]
+        args: RetailCompareArgs,
+    }
+
+    fn drawn(run: &Path, baseline: &Path, render: &str) -> Result<()> {
+        let args = Cli::try_parse_from([
+            "retail-compare".as_ref(),
+            "--images".as_ref(),
+            "--drawn".as_ref(),
+            "--render".as_ref(),
+            render.as_ref(),
+            "--smoke-check".as_ref(),
+            baseline.as_os_str(),
+            "--smoke-reference".as_ref(),
+            run.as_os_str(),
+        ])?;
+        super::run(args.args)
+    }
+
+    /// The smoke check reads a `--looks` run only when it finished and this
+    /// engine drew it.
+    #[test]
+    fn drawn_looks_are_refused_without_this_engines_stamp() {
+        let dir = tempfile::tempdir().unwrap();
+        let (run, baseline) = (dir.path(), dir.path().join("baseline.json"));
+        let b = serde_json::to_string(&Baseline::from_reports(&[])).unwrap();
+        std::fs::write(&baseline, b).unwrap();
+        std::fs::write(run.join("report.json"), r#"{"states": []}"#).unwrap();
+
+        let said = |r: Result<()>| r.unwrap_err().to_string();
+        assert!(said(drawn(run, &baseline, "clean")).contains("no finished --looks run"));
+        std::fs::write(run.join(LOOKS_STAMP), "0123").unwrap();
+        assert!(said(drawn(run, &baseline, "clean")).contains("another engine"));
+        std::fs::write(run.join(LOOKS_STAMP), engine_stamp().unwrap()).unwrap();
+        drawn(run, &baseline, "clean").unwrap();
+        assert!(said(drawn(run, &baseline, "psx")).contains("clean or enhanced"));
+
+        // A run that starts takes the last one's stamp and pictures away.
+        std::fs::create_dir(run.join("clean")).unwrap();
+        std::fs::write(run.join("clean/a.png"), "").unwrap();
+        clear_looks(run).unwrap();
+        assert!(!run.join("clean/a.png").exists());
+        assert!(said(drawn(run, &baseline, "clean")).contains("no finished --looks run"));
+    }
 }

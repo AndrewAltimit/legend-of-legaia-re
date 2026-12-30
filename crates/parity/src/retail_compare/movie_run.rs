@@ -134,11 +134,7 @@ pub(super) fn run_movie(
         return;
     };
     if let Some(dir) = opts.out_dir {
-        let _ = crate::retail_compare_image::write_side_by_side(
-            &dir.join(format!("{}.png", entry.label)),
-            rf,
-            &frame,
-        );
+        crate::retail_compare_image::write_movie_frames(dir, &entry.label, rf, &frame);
     }
     let mut ch = BTreeMap::new();
     ch.insert("image".to_string(), round3(score.within));

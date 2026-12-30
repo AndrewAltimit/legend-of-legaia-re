@@ -645,8 +645,9 @@ pub(super) fn run_one(
                 Ok(ef) => {
                     let score = crate::retail_compare_image::score(rf, &ef);
                     if let Some(dir) = opts.out_dir {
-                        let _ = crate::retail_compare_image::write_side_by_side(
-                            &dir.join(format!("{}.png", entry.label)),
+                        crate::retail_compare_image::write_report_frames(
+                            dir,
+                            &entry.label,
                             rf,
                             &ef,
                         );
@@ -855,11 +856,7 @@ fn title_front_run(
     ) {
         Ok(ef) => {
             if let Some(dir) = opts.out_dir {
-                let _ = crate::retail_compare_image::write_side_by_side(
-                    &dir.join(format!("{}.png", entry.label)),
-                    rf,
-                    &ef,
-                );
+                crate::retail_compare_image::write_report_frames(dir, &entry.label, rf, &ef);
             }
             let score = crate::retail_compare_image::score(rf, &ef);
             report.channels.insert("image".into(), round3(score.within));
@@ -973,11 +970,7 @@ pub(super) fn menu_image(
     ) {
         Ok(ef) => {
             if let Some(dir) = opts.out_dir {
-                let _ = crate::retail_compare_image::write_side_by_side(
-                    &dir.join(format!("{}.png", entry.label)),
-                    rf,
-                    &ef,
-                );
+                crate::retail_compare_image::write_report_frames(dir, &entry.label, rf, &ef);
             }
             if menu.card_grid {
                 *panel = Some(crate::retail_compare_image::panel_score(

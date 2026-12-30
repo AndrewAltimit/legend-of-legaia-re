@@ -692,6 +692,18 @@ impl PlayWindowApp {
         light_prims: &[legaia_render_kernels::screen_prim::ScreenPrim],
     ) {
         let target = |scene| present_target(scene, screen_prims, light_prims);
+        // The captured tick in a further look (`draw_capture_looks`): its
+        // picture and nothing else, the tick's records are written.
+        let look = (self.screenshot.as_ref()).and_then(|sc| sc.look_path.borrow_mut().take());
+        if let Some(path) = look {
+            let shot = r
+                .capture_rgba_settled(&|| target(scene))
+                .and_then(|img| write_capture_png(&path, &img));
+            if let Err(e) = shot {
+                eprintln!("capture look {}: {e:#}", path.display());
+            }
+            return;
+        }
         #[cfg(feature = "oracles")]
         self.record_audio_wav();
         #[cfg(feature = "oracles")]
@@ -754,6 +766,20 @@ impl PlayWindowApp {
                             img.height,
                             self.tick_no
                         );
+                        // No other look where a second draw is not a first
+                        // one's equal: a frame that builds on the ones before
+                        // it, and a minigame, whose scene is uploaded as the
+                        // mode it opened in packs it. A tick about to be taken
+                        // again has none to draw either.
+                        if let Some(sc) = self.screenshot.as_ref()
+                            && !sc.looks.is_empty()
+                            && !path.with_extension("retake").exists()
+                            && !self.session.host.world.battle_frame_ring_keep()
+                            && !self.session.host.world.in_minigame()
+                        {
+                            sc.looks_due.set(true);
+                            return;
+                        }
                         crate::window::exit_process(0);
                     }
                     Err(e) => {

@@ -107,6 +107,31 @@ impl FrameRender {
     }
 }
 
+/// The smoke-tier modes an accuracy child draws its captured tick in again
+/// ([`draw_looks`]), each under its own name in the report directory.
+pub const LOOKS: [(FrameRender, &str); 2] = [
+    (FrameRender::Clean, "clean"),
+    (FrameRender::Enhanced, "enhanced"),
+];
+
+static DRAW_LOOKS: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+
+/// Have every accuracy child of this process draw its captured tick in the
+/// smoke tier's modes too ([`LOOKS`]).
+pub fn draw_looks() {
+    let _ = DRAW_LOOKS.set(());
+}
+
+/// The looks this run draws, with the report directory each has under `out`:
+/// what a run of its own in that mode would write there.
+fn looks_of(out: &Path) -> impl Iterator<Item = (FrameRender, &'static str, PathBuf)> + '_ {
+    let on = DRAW_LOOKS.get().is_some() && frame_render() == FrameRender::Psx;
+    LOOKS
+        .iter()
+        .filter(move |_| on)
+        .map(|&(mode, name)| (mode, name, out.join(name)))
+}
+
 static FRAME_RENDER: std::sync::OnceLock<FrameRender> = std::sync::OnceLock::new();
 
 /// Choose the render mode of every image child this process runs; the
@@ -710,8 +735,77 @@ pub fn engine_frame(
 /// (the battle half passes `--battle <row>` / `--party`), and the capture
 /// tick and the entry chosen by the caller, plus extra environment for the
 /// child (the battle half's `LEGAIA_BATTLE_STAGE`).
+///
+/// Under [`draw_looks`] the same child draws the smoke tier's frames of the
+/// tick. A look it did not write has a child of its own, as a run in that mode
+/// has.
 #[allow(clippy::too_many_arguments)]
 pub fn engine_frame_with(
+    exe: &Path,
+    extracted: &Path,
+    scene: &str,
+    seat: Option<(i16, i16)>,
+    extra: &[String],
+    env: &[(&str, String)],
+    tick: u64,
+    out_dir: Option<&Path>,
+    label: &str,
+    entry: FrameEntry<'_>,
+) -> Result<Frame> {
+    let looks: Vec<_> = out_dir.into_iter().flat_map(looks_of).collect();
+    let mut list = String::new();
+    for (_, name, dir) in &looks {
+        let shot = work_dir(Some(dir)).join(format!("{label}.png"));
+        std::fs::create_dir_all(work_dir(Some(dir)))?;
+        let _ = std::fs::remove_file(&shot);
+        let sep = if list.is_empty() { "" } else { ";" };
+        list.push_str(&format!("{sep}{name}={}", shot.display()));
+    }
+    let mut own = env.to_vec();
+    if !list.is_empty() {
+        own.push(("LEGAIA_CAPTURE_LOOKS", list));
+    }
+    let frame = child_frame(
+        frame_render(),
+        exe,
+        extracted,
+        scene,
+        seat,
+        extra,
+        &own,
+        tick,
+        out_dir,
+        label,
+        entry,
+    )?;
+    for (mode, name, dir) in &looks {
+        if work_dir(Some(dir)).join(format!("{label}.png")).exists() {
+            continue;
+        }
+        eprintln!("retail-compare: {label}: {name} drawn by a child of its own");
+        if let Err(e) = child_frame(
+            *mode,
+            exe,
+            extracted,
+            scene,
+            seat,
+            extra,
+            env,
+            tick,
+            Some(dir),
+            label,
+            entry,
+        ) {
+            eprintln!("retail-compare: {label}: {name}: {e:#}");
+        }
+    }
+    Ok(frame)
+}
+
+/// One `play-window` child drawing in `render`, and its retakes.
+#[allow(clippy::too_many_arguments)]
+fn child_frame(
+    render: FrameRender,
     exe: &Path,
     extracted: &Path,
     scene: &str,
@@ -767,7 +861,6 @@ pub fn engine_frame_with(
     // on the ambient CLUT cyclers. `LaunchFidelity::retail` is the list. The
     // accuracy mode adds `--psx-render`: the frame drawn at the display's own
     // 320x240 with retail's snap and dither (`FrameRender`).
-    let render = frame_render();
     let pcsx_redux = CAPTURE_EMULATOR.with(|c| c.get()) == "pcsx-redux";
     if render == FrameRender::Psx && pcsx_redux {
         cmd.env("LEGAIA_PSX_CAPTURE_RASTER", "pcsx-redux");
@@ -940,6 +1033,28 @@ pub fn work_dir(out_dir: Option<&Path>) -> PathBuf {
         .map(Path::to_path_buf)
         .unwrap_or_else(|| std::env::temp_dir().join("legaia-retail-compare"))
         .join("engine")
+}
+
+/// Write a state's side-by-side picture into the report directory `out`, and
+/// each look's into its own directory under it ([`draw_looks`]).
+pub fn write_report_frames(out: &Path, label: &str, retail: &Frame, engine: &Frame) {
+    let name = format!("{label}.png");
+    let _ = write_side_by_side(&out.join(&name), retail, engine);
+    for (_, _, dir) in looks_of(out) {
+        let drawn = read_png_rgba(&work_dir(Some(&dir)).join(&name))
+            .and_then(|(rgba, w, h)| Frame::from_engine_capture(&rgba, w, h));
+        if let Ok(f) = drawn {
+            let _ = write_side_by_side(&dir.join(&name), retail, &f);
+        }
+    }
+}
+
+/// [`write_report_frames`] of a frame no look changes (a movie's).
+pub fn write_movie_frames(out: &Path, label: &str, retail: &Frame, engine: &Frame) {
+    let name = format!("{label}.png");
+    for dir in std::iter::once(out.to_path_buf()).chain(looks_of(out).map(|(_, _, d)| d)) {
+        let _ = write_side_by_side(&dir.join(&name), retail, engine);
+    }
 }
 
 /// Write `retail | engine | |diff|` as one PNG for a human reader.
