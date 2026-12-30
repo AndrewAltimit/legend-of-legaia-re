@@ -265,6 +265,8 @@ Three more seats come from what the turns before the cast left:
 - **A shield raised after the state.** Cort's Mystic Shield can go up between the state and the cast.
   `raised_shield_seat` reads the raise off the image and lands the shield and its texture page,
   rolled on by the passes since.
+  A state that holds the shield up itself takes the page the same way when the recording has the
+  image: the page does not roll on every vsync between the state and the cast.
 - **The colour wash.** A cast clears neither the scroll `ctx[+0x32A]` nor the rest of the wash block,
   so the second cast of a fight that uses the wash starts on the scroll the first one left. The
   image's block lands with the puff accumulator (`LEGAIA_SEAT_CAST_WASH`).

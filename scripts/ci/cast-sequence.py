@@ -2587,6 +2587,16 @@ def bars_with_status(bars: str, ram: bytes, party: int) -> str:
 MYSTIC_SHIELD_PAGE = (0x180, 0x100, 0x20, 0xFF)
 
 
+def holds_shield_page_alone(rects: str) -> bool:
+    """Whether a `LEGAIA_SEAT_VRAM_RECTS` file is the Mystic Shield's page and nothing else."""
+    x, y, w, h = MYSTIC_SHIELD_PAGE
+    try:
+        b = Path(rects).read_bytes() if rects else b""
+    except OSError:
+        return False
+    return len(b) == 8 + 2 * w * h and struct.unpack_from("<4H", b) == (x, y, w, h)
+
+
 def raised_shield_seat(out: Path, cast: int, ram: bytes) -> dict[str, str]:
     """Cort's Mystic Shield raised between the state and the recording's cast:
     the seed `retail-compare` gives a state that already holds one, with the
@@ -3253,6 +3263,15 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if not a.physical and "LEGAIA_BATTLE_MYSTIC_SHIELD" not in env:
         cast = int(done.get("cast", "-1"))
         env.update(raised_shield_seat(out, cast, cast_ram_of(out, cast, None)))
+    elif not a.physical and holds_shield_page_alone(env.get("LEGAIA_SEAT_VRAM_RECTS", "")):
+        # The state holds the shield up too, and the turns between it and the
+        # cast roll the page only on the passes that draw it: the page itself
+        # at the cast begin, over the state's rolled on by the vsyncs between.
+        cast = int(done.get("cast", "-1"))
+        if seat := raised_shield_seat(out, cast, cast_ram_of(out, cast, None)):
+            env.pop("LEGAIA_SEAT_VRAM_RECTS_LEAD", None)
+            env.pop("LEGAIA_SEAT_VRAM_RECTS_LEAD_STEP", None)
+            env.update(seat)
     # The colour-wash block an earlier cast of the fight left in the battle
     # context: no cast start clears it, so the scroll `ctx[+0x32A]` a module
     # does not store runs on from there (a second Big Wave's sky bands).
