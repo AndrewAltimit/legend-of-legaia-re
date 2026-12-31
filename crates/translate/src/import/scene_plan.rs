@@ -64,7 +64,10 @@ fn prepare_segment(
     report.room(&entry.key, old_len);
     let cur = &buf[off..term];
     // Already applied: exact (a grown/shrunk write) or space-padded (same-size).
-    if cur == translated || cur == pad_segment(translated, old_len).as_slice() {
+    // A longer translation is neither, also where the line on the disc is its
+    // beginning ("No" and "Non").
+    let padded = || cur == pad_segment(translated, old_len).as_slice();
+    if cur == translated || (translated.len() < old_len && padded()) {
         report.already_applied += 1;
         report.already_keys.push(entry.key.clone());
         return SegPrep::Already;
@@ -430,5 +433,36 @@ fn plan_man_edits(
         plan.writes.push((man.man_offset as u64, stream));
         plan.applied
             .extend(applied.iter().map(|(_, _, en)| en.key.clone()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What [`prepare_segment`] makes of `text` for the line `disc`.
+    fn prepare(disc: &[u8], text: &[u8]) -> (SegPrep, usize) {
+        let mut buf = vec![0x1F];
+        buf.extend_from_slice(disc);
+        buf.push(0);
+        let entry: Entry = serde_json::from_str(&format!(
+            r#"{{"key": "man:4:0x1", "translation": "", "budget": {}}}"#,
+            disc.len()
+        ))
+        .expect("an entry");
+        let mut report = ImportReport::default();
+        let prep = prepare_segment(&buf, &entry, 1, None, text, &mut report);
+        (prep, report.already_applied)
+    }
+
+    /// "No" on the disc is the beginning of "Non", not "Non" already written.
+    #[test]
+    fn a_line_that_begins_the_translation_is_not_already_applied() {
+        assert!(matches!(
+            prepare(b"No", b"Non"),
+            (SegPrep::Ready { old_len: 2 }, 0)
+        ));
+        assert!(matches!(prepare(b"Non", b"Non"), (SegPrep::Already, 1)));
+        assert!(matches!(prepare(b"Non  ", b"Non"), (SegPrep::Already, 1)));
     }
 }
