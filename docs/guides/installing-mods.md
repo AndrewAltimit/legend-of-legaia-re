@@ -212,7 +212,11 @@ The Mods page with a translation in use.
 - **Which disc a patch needs.** Its author names the release. The Brazilian
   Portuguese translation by somentedan, for example, is an `.xdelta` for the
   Spanish disc, so it needs that disc. The game's own *Português do Brasil*
-  has the same translation for the USA disc.
+  is for the USA disc. It combines that translation
+  ([published by joao13traducoes](https://joao13traducoes.com/2026/06/ps1-legend-of-legaia-somentedan/))
+  with the one by Angélica
+  ([Cantinho da Angélica](https://angelica1690.github.io/cantinho-da-angelica/projetos/legend-of-legaia/),
+  version 1.0.0), edited by this project.
 - **On Android** the app has no *Language* list. Download the pack
   ([Brazilian Portuguese](https://andrewaltimit.github.io/legend-of-legaia-re/lang/pt-BR.yaml),
   [French](https://andrewaltimit.github.io/legend-of-legaia-re/lang/fr.yaml),
