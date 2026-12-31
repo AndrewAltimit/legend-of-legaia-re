@@ -1487,6 +1487,7 @@
    "bins": [],
    "lib": true,
    "modules": [
+    "browser",
     "fault",
     "reopen",
     "watch"
@@ -1494,12 +1495,13 @@
    "band": "kernels",
    "track": "engine",
    "rank": 1,
-   "role": "the desktop's controllers: which buttons a pad has, the library's faults and reopening",
-   "scope": "The desktop's controllers, read through gilrs for the game, the launcher, the asset viewer and Explorer: which button is which on a listed, unlisted or oddly mapped pad, and a library fault that does not end the program.",
+   "role": "the desktop's and the pages' controllers: which buttons a pad has, the library's faults and reopening",
+   "scope": "The desktop's controllers, read through gilrs for the game, the launcher, the asset viewer and Explorer, and the site's, from the browser: which button is which on a listed, unlisted or oddly mapped pad, and a library fault that does not end the program.",
    "dependents": [
     "asset-viewer",
     "engine-shell",
-    "explorer"
+    "explorer",
+    "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-controllers/README.md"
   },
@@ -5288,6 +5290,7 @@
     "engine-battle-vm",
     "engine-camera",
     "engine-cheats",
+    "engine-controllers",
     "engine-core",
     "engine-dialog",
     "engine-effects",
