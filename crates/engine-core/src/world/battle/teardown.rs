@@ -603,6 +603,8 @@ impl World {
         self.battle.end_read = None;
         self.battle.end = None;
         self.battle.loot_applied = false;
+        // What the fight inflicted goes with it, on both sides.
+        self.adopt_record_statuses();
         self.expansion_end_battle();
         self.run_rules_end_battle();
         self.battle.spoils_frames = 0;

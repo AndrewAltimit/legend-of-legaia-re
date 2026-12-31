@@ -226,6 +226,27 @@ fn a_field_cure_clears_the_record_s_status_word() {
     }
 }
 
+/// The words live in the save window a New Game zeroes: the old game's
+/// ailments do not reach the new one's party.
+#[test]
+fn a_new_game_starts_with_no_ailments() {
+    let mut world = arena_leaver(&[0], StatusKind::Venom);
+    world.begin_new_game();
+    assert_eq!(world.battle.status_effects.display_flags(0), 0);
+}
+
+/// A fight dropped by a load or a scene pick takes its ailments with it.
+#[test]
+fn an_abandoned_fight_leaves_no_ailments() {
+    let mut world = special_world(1, 0);
+    world.mode = SceneMode::Battle;
+    world.battle.status_effects.apply(0, StatusKind::Toxic);
+    world.battle.status_effects.apply(1, StatusKind::Venom);
+    world.abandon_live_battle();
+    let left = [0, 1].map(|i| world.battle.status_effects.display_flags(i));
+    assert_eq!(left, [0, 0]);
+}
+
 /// A field world whose `active` party just left an arena leg, the first of
 /// them carrying `kind`.
 fn arena_leaver(active: &[u8], kind: StatusKind) -> World {

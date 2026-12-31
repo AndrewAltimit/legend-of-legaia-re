@@ -1096,6 +1096,8 @@ impl World {
             t.reset();
         }
         self.battle.end = None;
+        // The records' ailment words are in that window too.
+        self.battle.status_effects = Default::default();
         self.game_over = false;
         self.game_over_hold = false;
         self.clock.play_time_seconds = 0;

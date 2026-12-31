@@ -76,26 +76,8 @@ pub fn seedable_status_bits(word: u16) -> u16 {
 
 /// Raise the ailments `word` carries on engine slot `slot`.
 pub(crate) fn seed_status(world: &mut legaia_engine_core::world::World, slot: u8, word: u16) {
-    use legaia_engine_battle_vm::status_effects::{StatusKind, display_flags as f};
     let tracker = &mut world.battle.status_effects;
-    for (bit, kind) in [
-        (f::VENOM, StatusKind::Venom),
-        (f::TOXIC, StatusKind::Toxic),
-        (f::STONE, StatusKind::Stone),
-        (f::NUMB, StatusKind::Numb),
-        (f::SLEEP, StatusKind::Sleep),
-        (f::CURSE, StatusKind::Curse),
-    ] {
-        if word & bit != 0 {
-            tracker.apply(slot, kind);
-        }
-    }
-    for (limb, bit) in f::ROT_LIMBS.iter().enumerate() {
-        if word & bit != 0 {
-            tracker.apply(slot, StatusKind::Rot);
-            tracker.set_rot_limb(slot, limb as u8);
-        }
-    }
+    tracker.raise_word(slot, seedable_status_bits(word));
 }
 
 /// Stand every seeded combatant's initiative key `+0x16C` on the capture's,

@@ -402,6 +402,30 @@ impl StatusEffectTracker {
         v.len() != before
     }
 
+    /// Raise every ailment the packed word `word` carries on `slot`, over what
+    /// it already holds: the inverse of [`Self::display_flags`].
+    pub fn raise_word(&mut self, slot: u8, word: u16) {
+        for kind in [
+            StatusKind::Venom,
+            StatusKind::Toxic,
+            StatusKind::Stone,
+            StatusKind::Confuse,
+            StatusKind::Numb,
+            StatusKind::Sleep,
+            StatusKind::Curse,
+        ] {
+            if word & kind.display_bit() != 0 {
+                self.apply(slot, kind);
+            }
+        }
+        for (limb, bit) in display_flags::ROT_LIMBS.iter().enumerate() {
+            if word & bit != 0 {
+                self.apply(slot, StatusKind::Rot);
+                self.set_rot_limb(slot, limb as u8);
+            }
+        }
+    }
+
     /// Forget every status on `slot` without queueing a
     /// [`StatusEvent::Cleared`] - the slot's combatant is gone (a battle's
     /// monster seat at the battle's end), so nothing is cured and nothing
