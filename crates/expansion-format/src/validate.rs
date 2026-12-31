@@ -91,6 +91,12 @@ struct PendingRef {
 pub struct Checker<'a> {
     pack: &'a ExpansionPack,
     file: String,
+    found: Found,
+}
+
+/// What the rules have written so far.
+#[derive(Default)]
+struct Found {
     issues: Vec<Issue>,
     /// kind -> local id -> the file that declared it.
     declared: BTreeMap<&'static str, BTreeMap<String, String>>,
@@ -112,13 +118,7 @@ impl<'a> Checker<'a> {
         Self {
             pack,
             file: String::new(),
-            issues: Vec::new(),
-            declared: BTreeMap::new(),
-            pending: Vec::new(),
-            disc_refs: Vec::new(),
-            geometry_refs: Vec::new(),
-            trace: Vec::new(),
-            stage_refs: Vec::new(),
+            found: Found::default(),
         }
     }
 
@@ -133,7 +133,7 @@ impl<'a> Checker<'a> {
     }
 
     fn push(&mut self, severity: Severity, path: &str, field: &str, message: String) {
-        self.issues.push(Issue {
+        self.found.issues.push(Issue {
             severity,
             path: path.to_string(),
             field: field.to_string(),
@@ -163,7 +163,8 @@ impl<'a> Checker<'a> {
     /// definition of the same kind uses it. Declared ids are local; the
     /// pack id is their namespace.
     pub fn declare(&mut self, kind: &'static str, id: &str, field: &str) {
-        self.trace
+        self.found
+            .trace
             .push((kind, id.to_string(), self.file.clone(), field.to_string()));
         if id.contains(':') {
             self.error(
@@ -182,7 +183,13 @@ impl<'a> Checker<'a> {
             return;
         }
         let file = self.file.clone();
-        match self.declared.entry(kind).or_default().entry(id.to_string()) {
+        match self
+            .found
+            .declared
+            .entry(kind)
+            .or_default()
+            .entry(id.to_string())
+        {
             std::collections::btree_map::Entry::Occupied(prev) => {
                 let prev = prev.get().clone();
                 self.error(
@@ -201,9 +208,10 @@ impl<'a> Checker<'a> {
     /// pack; `other:id` must name a pack listed in `requires`, and is
     /// resolved by the engine once that pack is loaded.
     pub fn reference(&mut self, kind: &'static str, id: &str, field: &str) {
-        self.trace
+        self.found
+            .trace
             .push((kind, id.to_string(), self.file.clone(), field.to_string()));
-        self.pending.push(PendingRef {
+        self.found.pending.push(PendingRef {
             kind,
             id: id.to_string(),
             path: self.file.clone(),
@@ -217,7 +225,8 @@ impl<'a> Checker<'a> {
         if let Err(e) = r.check_range() {
             self.error(field, e);
         } else {
-            self.disc_refs
+            self.found
+                .disc_refs
                 .push((self.file.clone(), field.to_string(), r.clone()));
         }
     }
@@ -226,7 +235,7 @@ impl<'a> Checker<'a> {
     /// geometry pack: checked against the pack's length when the resolver
     /// knows it ([`DiscResolver::scene_geometry_len`]).
     pub fn geometry_index(&mut self, field: &str, scene: &str, index: u16) {
-        self.geometry_refs.push((
+        self.found.geometry_refs.push((
             self.file.clone(),
             field.to_string(),
             scene.to_string(),
@@ -239,7 +248,7 @@ impl<'a> Checker<'a> {
     /// streams when the resolver knows them
     /// ([`DiscResolver::battle_stage_count`]).
     pub fn battle_stage(&mut self, field: &str, scene: &str, index: Option<u8>) {
-        self.stage_refs.push((
+        self.found.stage_refs.push((
             self.file.clone(),
             field.to_string(),
             scene.to_string(),
@@ -256,7 +265,7 @@ impl<'a> Checker<'a> {
             .iter()
             .map(|r| dep_id(r))
             .collect();
-        let pending = std::mem::take(&mut self.pending);
+        let pending = std::mem::take(&mut self.found.pending);
         for p in pending {
             let local = match p.id.split_once(':') {
                 Some((pack, id)) if pack == own => id,
@@ -277,6 +286,7 @@ impl<'a> Checker<'a> {
                 None => p.id.as_str(),
             };
             let found = self
+                .found
                 .declared
                 .get(p.kind)
                 .is_some_and(|ids| ids.contains_key(local));
@@ -292,13 +302,13 @@ impl<'a> Checker<'a> {
     }
 
     fn resolve_disc(&mut self, resolver: &dyn DiscResolver) {
-        let refs = std::mem::take(&mut self.disc_refs);
+        let refs = std::mem::take(&mut self.found.disc_refs);
         for (path, field, r) in refs {
             if let Err(e) = resolver.resolve(&r) {
                 self.push(Severity::Error, &path, &field, format!("{r}: {e}"));
             }
         }
-        for (path, field, scene, index) in std::mem::take(&mut self.geometry_refs) {
+        for (path, field, scene, index) in std::mem::take(&mut self.found.geometry_refs) {
             if let Some(len) = resolver.scene_geometry_len(&scene)
                 && usize::from(index) >= len
             {
@@ -327,7 +337,7 @@ impl<'a> Checker<'a> {
                 );
             }
         }
-        for (path, field, scene, index) in std::mem::take(&mut self.stage_refs) {
+        for (path, field, scene, index) in std::mem::take(&mut self.found.stage_refs) {
             match resolver.battle_stage_count(&scene) {
                 Some(0) => self.push(
                     Severity::Error,
@@ -358,35 +368,74 @@ pub fn validate(pack: &ExpansionPack) -> Vec<Issue> {
 /// Validate a parsed pack, resolving every [`DiscRef`] through `resolver`
 /// when one is supplied.
 pub fn validate_with(pack: &ExpansionPack, resolver: Option<&dyn DiscResolver>) -> Vec<Issue> {
-    let mut cx = Checker::new(pack);
-    cx.file = "pack.toml".into();
-    check_manifest(&mut cx);
-    for (path, bytes) in &pack.assets {
-        check_asset(&mut cx, &format!("assets/{path}"), bytes);
-    }
-    check_asset_budget(&mut cx);
-    check_ui_layout(&mut cx);
-    for name in pack.maps.keys() {
-        cx.file = format!("maps/{name}.toml");
-        cx.declare("map", name, "");
+    let mut job = ValidateJob::default();
+    while job.step(pack, resolver) {}
+    job.into_issues()
+}
+
+/// [`validate_with`] a part at a time, for a host whose frames share the
+/// thread: the same checks in the same order.
+#[derive(Default)]
+pub(crate) struct ValidateJob {
+    found: Found,
+    /// Steps run: the pack as a whole, then its sections one by one, then
+    /// what needs every one of them.
+    at: usize,
+}
+
+impl ValidateJob {
+    /// Run the next part, over the same pack every time. `true` while more is
+    /// left.
+    pub(crate) fn step(
+        &mut self,
+        pack: &ExpansionPack,
+        resolver: Option<&dyn DiscResolver>,
+    ) -> bool {
+        let mut cx = Checker::new(pack);
+        cx.found = std::mem::take(&mut self.found);
+        let sections = sections(pack);
+        match self.at {
+            0 => {
+                cx.file = "pack.toml".into();
+                check_manifest(&mut cx);
+                for (path, bytes) in &pack.assets {
+                    check_asset(&mut cx, &format!("assets/{path}"), bytes);
+                }
+                check_asset_budget(&mut cx);
+                check_ui_layout(&mut cx);
+                for name in pack.maps.keys() {
+                    cx.file = format!("maps/{name}.toml");
+                    cx.declare("map", name, "");
+                }
+                for (file, rules) in &sections {
+                    cx.file.clone_from(file);
+                    rules.declare(&mut cx);
+                }
+            }
+            n if n <= sections.len() => {
+                let (file, rules) = &sections[n - 1];
+                cx.file.clone_from(file);
+                rules.check(&mut cx);
+            }
+            n if n == sections.len() + 1 => {
+                cx.resolve_references();
+                if let Some(resolver) = resolver {
+                    cx.resolve_disc(resolver);
+                }
+            }
+            // The progression lints over the reference model (warnings only).
+            _ => cx.found.issues.extend(crate::flow::lint(pack)),
+        }
+        let last = self.at == sections.len() + 2;
+        self.found = cx.found;
+        self.at += 1;
+        !last
     }
 
-    let sections = sections(pack);
-    for (file, rules) in &sections {
-        cx.file.clone_from(file);
-        rules.declare(&mut cx);
+    /// What the parts run so far found.
+    pub(crate) fn into_issues(self) -> Vec<Issue> {
+        self.found.issues
     }
-    for (file, rules) in &sections {
-        cx.file.clone_from(file);
-        rules.check(&mut cx);
-    }
-    cx.resolve_references();
-    if let Some(resolver) = resolver {
-        cx.resolve_disc(resolver);
-    }
-    // The progression lints over the reference model (warnings only).
-    cx.issues.extend(crate::flow::lint(pack));
-    cx.issues
 }
 
 /// Every content id the section rules declare or reference, as `(kind,
@@ -409,12 +458,27 @@ pub fn declarations_and_references(
         cx.file.clone_from(file);
         rules.check(&mut cx);
     }
-    cx.trace
+    cx.found.trace
 }
 
 /// Validate a raw pack tree: file layout and names, parsing, then
 /// everything [`validate_with`] checks.
 pub fn validate_files(files: &PackFiles, resolver: Option<&dyn DiscResolver>) -> Vec<Issue> {
+    let mut issues = layout_issues(files);
+    match ExpansionPack::from_files(files) {
+        Ok(pack) => issues.extend(validate_with(&pack, resolver)),
+        Err(e) => issues.push(Issue {
+            severity: Severity::Error,
+            path: "pack.toml".into(),
+            field: String::new(),
+            message: format!("{e:#}"),
+        }),
+    }
+    issues
+}
+
+/// The names of a raw pack tree's files against the pack layout.
+pub(crate) fn layout_issues(files: &PackFiles) -> Vec<Issue> {
     let mut issues = Vec::new();
     let mut issue = |severity, path: &str, message: String| {
         issues.push(Issue {
@@ -438,10 +502,6 @@ pub fn validate_files(files: &PackFiles, resolver: Option<&dyn DiscResolver>) ->
                 "not part of the pack layout; the loader ignores it".into(),
             );
         }
-    }
-    match ExpansionPack::from_files(files) {
-        Ok(pack) => issues.extend(validate_with(&pack, resolver)),
-        Err(e) => issue(Severity::Error, "pack.toml", format!("{e:#}")),
     }
     issues
 }
@@ -477,7 +537,7 @@ pub fn trust_issues(files: &PackFiles) -> Vec<Issue> {
             format!("assets total {assets_total} bytes, over the {MAX_ASSETS_TOTAL}-byte budget"),
         );
     }
-    cx.issues
+    cx.found.issues
 }
 
 fn sections(pack: &ExpansionPack) -> Vec<(String, &dyn SectionRules)> {
@@ -1765,6 +1825,7 @@ laps = 1
         cx.resolve_references();
         cx.resolve_disc(&NoMonsterFive);
         let fields: Vec<String> = cx
+            .found
             .issues
             .iter()
             .map(|i| format!("{}:{}", i.path, i.field))
@@ -1806,7 +1867,7 @@ laps = 1
         cx.battle_stage("c", "nostage", None);
         cx.battle_stage("d", "unknown", Some(9));
         cx.resolve_disc(&Stages);
-        let fields: Vec<&str> = cx.issues.iter().map(|i| i.field.as_str()).collect();
+        let fields: Vec<&str> = cx.found.issues.iter().map(|i| i.field.as_str()).collect();
         assert_eq!(fields, ["b", "c"]);
     }
 }

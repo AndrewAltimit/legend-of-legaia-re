@@ -161,7 +161,11 @@ fn refuse(kind: ImportErrorKind, message: impl Into<String>) -> ImportError {
 
 /// Read `.lxpack` bytes through every import gate.
 pub fn import_bundle(bytes: &[u8]) -> Result<Imported, ImportError> {
-    let files = bundle::read_bundle(bytes).map_err(|e| {
+    import_files(open_bundle(bytes)?)
+}
+
+fn open_bundle(bytes: &[u8]) -> Result<PackFiles, ImportError> {
+    bundle::read_bundle(bytes).map_err(|e| {
         let kind = match bundle::error_kind(&e) {
             BundleErrorKind::NotABundle => ImportErrorKind::NotABundle,
             BundleErrorKind::Corrupt => ImportErrorKind::Corrupt,
@@ -170,13 +174,28 @@ pub fn import_bundle(bytes: &[u8]) -> Result<Imported, ImportError> {
             BundleErrorKind::BadPath => ImportErrorKind::BadPath,
         };
         refuse(kind, format!("{e:#}"))
-    })?;
-    import_files(files)
+    })
 }
 
 /// The gates past the bundle itself, over a tree from anywhere.
 pub fn import_files(files: PackFiles) -> Result<Imported, ImportError> {
-    let trust = validate::trust_issues(&files);
+    gates(&files)?;
+    let pack = ExpansionPack::from_files(&files).map_err(unparsable)?;
+    let summary = PackSummary::of(&pack, &files);
+    Ok(Imported {
+        files,
+        pack,
+        summary,
+    })
+}
+
+fn unparsable(e: anyhow::Error) -> ImportError {
+    refuse(ImportErrorKind::Unparsable, format!("{e:#}"))
+}
+
+/// The gates ahead of the parse: trust, then the format and engine versions.
+fn gates(files: &PackFiles) -> Result<(), ImportError> {
+    let trust = validate::trust_issues(files);
     if let Some(first) = trust.first() {
         let more = match trust.len() {
             1 => String::new(),
@@ -210,14 +229,84 @@ pub fn import_files(files: PackFiles) -> Result<Imported, ImportError> {
         };
         return Err(refuse(kind, format!("{who}: {why}")));
     }
-    let pack = ExpansionPack::from_files(&files)
-        .map_err(|e| refuse(ImportErrorKind::Unparsable, format!("{e:#}")))?;
-    let summary = PackSummary::of(&pack, &files);
-    Ok(Imported {
-        files,
-        pack,
-        summary,
-    })
+    Ok(())
+}
+
+/// Bytes of map text a step of [`ReadJob::step`] parses: a few milliseconds'
+/// worth in the browser. A larger map takes a step of its own.
+const MAP_BYTES_A_STEP: usize = 16 * 1024;
+
+/// A bundle read as [`import_bundle`] and then [`validate::validate_files`]
+/// read it, a part at a time ([`Self::step`]), for a host whose frames share
+/// the thread. The pack is parsed once, for both.
+pub struct ReadJob {
+    validate: bool,
+    stage: ReadStage,
+}
+
+enum ReadStage {
+    Bundle(Vec<u8>),
+    Gates(PackFiles),
+    Parse(PackFiles, Box<crate::ParseJob>),
+    Validate(Box<(Imported, validate::ValidateJob)>),
+    Done,
+}
+
+impl ReadJob {
+    /// The job for `.lxpack` `bytes`; without `validate` it stops at the
+    /// import gates, and finds no issue.
+    pub fn new(bytes: Vec<u8>, validate: bool) -> Self {
+        Self {
+            validate,
+            stage: ReadStage::Bundle(bytes),
+        }
+    }
+
+    /// Read the next part. The import and the validator's issues once it is
+    /// through; a refusal ends the job.
+    pub fn step(&mut self) -> Result<Option<(Imported, Vec<Issue>)>, ImportError> {
+        self.stage = match std::mem::replace(&mut self.stage, ReadStage::Done) {
+            ReadStage::Bundle(bytes) => ReadStage::Gates(open_bundle(&bytes)?),
+            ReadStage::Gates(files) => {
+                gates(&files)?;
+                ReadStage::Parse(files, Box::default())
+            }
+            ReadStage::Parse(files, mut job) => {
+                match job.step(&files, MAP_BYTES_A_STEP).map_err(unparsable)? {
+                    None => ReadStage::Parse(files, job),
+                    Some(pack) => {
+                        let summary = PackSummary::of(&pack, &files);
+                        let i = Imported {
+                            files,
+                            pack,
+                            summary,
+                        };
+                        if !self.validate {
+                            return Ok(Some((i, Vec::new())));
+                        }
+                        ReadStage::Validate(Box::new((i, Default::default())))
+                    }
+                }
+            }
+            ReadStage::Validate(mut v) => {
+                if v.1.step(&v.0.pack, None) {
+                    ReadStage::Validate(v)
+                } else {
+                    let (i, job) = *v;
+                    let mut issues = validate::layout_issues(&i.files);
+                    issues.extend(job.into_issues());
+                    return Ok(Some((i, issues)));
+                }
+            }
+            ReadStage::Done => {
+                return Err(refuse(
+                    ImportErrorKind::Unparsable,
+                    "the bundle was read already",
+                ));
+            }
+        };
+        Ok(None)
+    }
 }
 
 /// The errors [`validate::validate_files`] finds, as `file: field: message`
@@ -433,5 +522,77 @@ mod tests {
             at += 46 + name_len;
         }
         assert_eq!(back, t);
+    }
+
+    /// Read in steps or at once, a bundle comes to the same pack, issues and
+    /// refusals.
+    #[test]
+    fn a_bundle_read_in_steps_is_the_one_read_at_once() {
+        let stepped = |b: &[u8], validate| {
+            let mut job = ReadJob::new(b.to_vec(), validate);
+            let mut steps = 0;
+            loop {
+                steps += 1;
+                match job.step() {
+                    Ok(None) => {}
+                    Ok(Some(r)) => return (Ok(r), steps),
+                    Err(e) => return (Err((e.kind, e.message)), steps),
+                }
+            }
+        };
+        let once = |b: &[u8], validate: bool| {
+            let i = import_bundle(b).map_err(|e| (e.kind, e.message))?;
+            let issues = if validate {
+                validate::validate_files(&i.files, None)
+            } else {
+                Vec::new()
+            };
+            Ok((i, issues))
+        };
+        let same = |a: &Result<(Imported, Vec<Issue>), _>,
+                    b: &Result<(Imported, Vec<Issue>), _>| match (a, b) {
+            (Ok((a, x)), Ok((b, y))) => {
+                a.files == b.files
+                    && a.pack == b.pack
+                    && format!("{:?}", a.summary) == format!("{:?}", b.summary)
+                    && x == y
+            }
+            (Err(a), Err(b)) => a == b,
+            _ => false,
+        };
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packs/sample");
+        let whole = crate::read_files(std::path::Path::new(dir)).unwrap();
+        let mut trees = vec![whole.clone()];
+        let mut edit = |path: &str, bytes: &[u8]| {
+            let mut t = whole.clone();
+            t.insert(path.into(), bytes.into());
+            trees.push(t);
+        };
+        // An unknown file, references to nothing, two maps that do not parse,
+        // a section that does not, a newer format, a program.
+        edit("notes.txt", b"hello");
+        edit("quests.toml", b"");
+        edit("maps/isles_beach.toml", b"tiles = 3");
+        edit("items.toml", b"= nothing");
+        edit("pack.toml", b"schema = 99");
+        edit("assets/run.exe", b"MZ");
+        let mut two = trees[3].clone();
+        two.insert("maps/genesis_1f.toml".into(), b"\xff".to_vec());
+        trees.push(two);
+        let mut bundles: Vec<Vec<u8>> = (trees.iter())
+            .filter_map(|t| bundle::write_bundle(t).ok())
+            .collect();
+        assert!(bundles.len() >= 6, "{}", bundles.len());
+        bundles.push(b"not a pack".to_vec());
+        let mut refused = 0;
+        for b in &bundles {
+            for validate in [true, false] {
+                let (got, steps) = stepped(b, validate);
+                assert!(same(&got, &once(b, validate)));
+                refused += usize::from(got.is_err());
+                assert!(got.is_err() || steps > 8, "{steps} steps");
+            }
+        }
+        assert!(refused >= 8, "{refused}");
     }
 }
