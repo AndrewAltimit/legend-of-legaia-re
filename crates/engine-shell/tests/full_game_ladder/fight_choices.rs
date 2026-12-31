@@ -450,6 +450,46 @@ pub(super) fn wanted_point_card(
     (strike > spell.max(measured).max(swings)).then_some((POINT_CARD_ID, ANY_TARGET))
 }
 
+/// The Fury Boosts the hand keeps for Koru's race: one for each of the two
+/// typists, and the one the solo duels in front of it can cost over the one
+/// `nivora`'s road gives back.
+const RACE_FURIES: u32 = 3;
+
+/// Whether the bag's Fury Boosts are Koru's: outside a solo duel, on a stretch
+/// of the continuous run before the race, with [`RACE_FURIES`] or fewer left.
+/// No counter sells one and the road there gives four. A dealt run (stream 4)
+/// drank one at Zeto and two at Dohati, met Koru with none and lost
+/// twelve times, since a reload brings none back.
+fn fury_kept_for_race(w: &legaia_engine_core::world::World) -> bool {
+    use legaia_engine_menus::items::ItemEffect;
+    const ROAD: [&str; 9] = [
+        "zeto_dungeon_late",
+        "sky_gardens",
+        "fire_path",
+        "mt_letona",
+        "ratayu",
+        "dohati_castle",
+        "sol_tower",
+        "sol_tower_b2",
+        "usha_research",
+    ];
+    let ahead = continuous::STRETCH_TO.with(|s| ROAD.contains(&s.borrow().as_str()));
+    ahead
+        && !solo_duel(w)
+        && w.party
+            .inventory
+            .iter()
+            .filter(|&(id, _)| {
+                w.tables
+                    .item_catalog
+                    .get(*id)
+                    .is_some_and(|e| matches!(e.effect, ItemEffect::ActionGauge))
+            })
+            .map(|(_, &n)| u32::from(n))
+            .sum::<u32>()
+            <= RACE_FURIES
+}
+
 /// The Fury Boost worth using now, and on whom (the acting member itself):
 /// in a fight that forbids running against a foe of ten times the party's
 /// largest HP or more, a member whose Miracle Art string costs more than its
@@ -460,6 +500,9 @@ pub(super) fn wanted_point_card(
 /// turn spent buys a Miracle Art every round after. Koru's timed fight
 /// (`0xB6`: 20000 HP, the all-party finisher on round counter `4`) is lost on
 /// spells and short Arts strings alone.
+///
+/// On the road to Koru the bag keeps [`RACE_FURIES`] of them back
+/// ([`fury_kept_for_race`]).
 pub(super) fn wanted_fury_item(
     w: &legaia_engine_core::world::World,
     ids: impl Iterator<Item = u8>,
@@ -494,7 +537,7 @@ pub(super) fn wanted_fury_item(
     {
         return None;
     }
-    if !miracle_armed(w, actor) {
+    if !miracle_armed(w, actor) || fury_kept_for_race(w) {
         return None;
     }
     // A race's boosts are its planner's ([`race_choice`]): a boost pays at
