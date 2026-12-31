@@ -4313,7 +4313,7 @@ changes = [
 
 [[loosening]]
 file = "scripts/ci/audio-pcm-baseline.json"
-reason = "The fight's music starts 0.15 s further from the recording's than before. What moved it is not traced; the sound itself scores as it did."
+reason = "The music behind the fight starts 0.15 s ahead of the recording's: the port prices a frame retail measures at 535 hblanks under its two-vsync edge, so the fight ends about 6 vsyncs sooner. The other 0.10 s was the scorer's, which put a 59.826 Hz recording against a 60 Hz film. The sound itself scores as it did."
 changes = [
   ["states/noa_levelup_fight_pre/mix_lag", 0.1, 0.25],
 ]

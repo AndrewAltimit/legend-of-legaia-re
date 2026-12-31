@@ -1137,13 +1137,13 @@
       "cues": {
         "retail": 16,
         "paired": 16,
-        "widest": 4,
+        "widest": 2,
         "engine_only": 0
       },
       "heard": {
         "retail": 8,
         "paired": 8,
-        "widest": 2,
+        "widest": 1,
         "engine_only": 0
       },
       "word": {
@@ -1835,7 +1835,7 @@
       }
     },
     "town01_p2_20": {
-      "recording": "8b52a386f7eb",
+      "recording": "8aeb9fb2f38b",
       "cues": {
         "retail": 1,
         "paired": 1,
@@ -1857,12 +1857,18 @@
       "emitter": {
         "retail": 2,
         "paired": 2,
-        "widest": 6,
+        "widest": 0,
         "engine_only": 0
       },
       "cuekey": {
         "retail": 4,
         "paired": 4,
+        "widest": 0,
+        "engine_only": 0
+      },
+      "level": {
+        "retail": 4263,
+        "paired": 4263,
         "widest": 0,
         "engine_only": 0
       },
@@ -2280,7 +2286,7 @@
       "word": {
         "retail": 8,
         "paired": 8,
-        "widest": 6,
+        "widest": 3,
         "engine_only": 0
       },
       "emitter": {
@@ -2292,7 +2298,7 @@
       "cuekey": {
         "retail": 7,
         "paired": 7,
-        "widest": 5,
+        "widest": 2,
         "engine_only": 1
       },
       "score": {
