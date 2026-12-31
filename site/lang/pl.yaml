@@ -55903,7 +55903,7 @@ sections:
     translation: 'innej drogi.'
     budget: 13
   - key: 'man:726:0xcd4'
-    translation: 'Terra, klamczucho!'
+    translation: 'Terra, klamiesz!'
     budget: 16
   - key: 'man:726:0xd24'
     translation: '{c1:01}: Nie! Nie!'
@@ -75014,6 +75014,114 @@ sections:
     translation: 'musi byc stopiona.'
     budget: 22
   ui_menu:
+  - key: 'ui:897:0x801cf08c'
+    translation: 'Do ekwipunku'
+    budget: 15
+  - key: 'ui:897:0x801cf0d4'
+    translation: 'Twe zetony'
+    budget: 11
+  - key: 'ui:897:0x801cf0e0'
+    translation: 'Ile kupic'
+    budget: 15
+  - key: 'ui:897:0x801cf0f0'
+    translation: 'Twe zloto'
+    budget: 11
+  - key: 'ui:897:0x801cf0fc'
+    translation: 'Razem'
+    budget: 11
+  - key: 'ui:897:0x801cf108'
+    translation: 'OK?'
+    budget: 3
+  - key: 'ui:897:0x801cf10c'
+    translation: 'Tak'
+    budget: 3
+  - key: 'ui:897:0x801cf110'
+    translation: 'Nie'
+    budget: 3
+  - key: 'ui:897:0x801cf114'
+    translation: 'Moca Drzewa Genezy'
+    budget: 35
+  - key: 'ui:897:0x801cf138'
+    translation: 'Leczyc'
+    budget: 7
+  - key: 'ui:897:0x801cf140'
+    translation: 'Zapis/Odcz.'
+    budget: 11
+  - key: 'ui:897:0x801cf14c'
+    translation: '{c1:63} i druzyna: sily wrocily.'
+    budget: 35
+  - key: 'ui:897:0x801cf170'
+    translation: '{c1:63}: sily wrocily.'
+    budget: 31
+  - key: 'ui:897:0x801cf190'
+    translation: 'Wroc'
+    budget: 7
+  - key: 'ui:897:0x801cf198'
+    translation: 'Koniec gry'
+    budget: 11
+  - key: 'ui:897:0x801cf650'
+    translation: 'Rezygnacja?'
+    budget: 11
+  - key: 'ui:897:0x801cf748'
+    translation: '[Anonim]'
+    budget: 10
+  - key: 'ui:898:0x801f4b98'
+    translation: 'Duch'
+    budget: 7
+  - key: 'ui:898:0x801f4ba0'
+    translation: 'Obrona'
+    budget: 7
+  - key: 'ui:898:0x801f4ba8'
+    translation: 'Meta'
+    budget: 7
+  - key: 'ui:898:0x801f4bb2'
+    translation: 'Terra'
+    budget: 5
+  - key: 'ui:898:0x801f4bbc'
+    translation: 'Ozma'
+    budget: 7
+  - key: 'ui:898:0x801f4bd0'
+    translation: 'Meta zdobyl moc '
+    budget: 27
+  - key: 'ui:898:0x801f4bec'
+    translation: 'Terra zdobyl moc '
+    budget: 31
+  - key: 'ui:898:0x801f4c0c'
+    translation: 'Ozma zdobyl moc '
+    budget: 27
+  - key: 'ui:898:0x801f4c2c'
+    translation: '{c1:01}-druzyna'
+    budget: 11
+  - key: 'ui:898:0x801f4c38'
+    translation: ' wygral walke!|Zdobyto           Exp. i           G.'
+    budget: 63
+  - key: 'ui:898:0x801f4c78'
+    translation: '{c1:01}-druzyne pokonano.'
+    budget: 27
+  - key: 'ui:898:0x801f4c94'
+    translation: ' stracil sily.'
+    budget: 23
+  - key: 'ui:898:0x801f4cac'
+    translation: ' pomyslnie uciekl.'
+    budget: 23
+  - key: 'ui:898:0x801f4cc4'
+    translation: ' nie mogl uciec.'
+    budget: 19
+  - key: 'ui:898:0x801f4cd8'
+    translation: '{c1:01}-druzyna zaskoczyla.'
+    budget: 31
+  - key: 'ui:898:0x801f4cf8'
+    translation: '{c1:01} zaskoczyl wroga.'
+    budget: 23
+  - key: 'ui:898:0x801f4d10'
+    translation: 'Zasadzka!'
+    budget: 11
+  - key: 'ui:898:0x801f4d1c'
+    translation: 'Start'
+    budget: 7
+  - key: 'ui:898:0x801f4d24'
+    translation: 'Uciekaj'
+    budget: 7
   - key: 'ui:899:0x801ce81c'
     translation: 'Ukryj'
     budget: 11
@@ -75275,60 +75383,103 @@ sections:
   - key: 'ui:899:0x801cec6c'
     translation: '@Wymiana'
     budget: 11
-  - key: 'ui:898:0x801f4b98'
-    translation: 'Duch'
-    budget: 7
-  - key: 'ui:898:0x801f4ba0'
-    translation: 'Obrona'
-    budget: 7
-  - key: 'ui:898:0x801f4ba8'
-    translation: 'Meta'
-    budget: 7
-  - key: 'ui:898:0x801f4bb2'
-    translation: 'Terra'
-    budget: 5
-  - key: 'ui:898:0x801f4bbc'
-    translation: 'Ozma'
-    budget: 7
-  - key: 'ui:898:0x801f4bd0'
-    translation: 'Meta zdobyl moc '
+  - key: 'ui:899:0x801cef28'
+    translation: 'Sprawdzam MEMORY CARD'
     budget: 27
-  - key: 'ui:898:0x801f4bec'
-    translation: 'Terra zdobyl moc '
-    budget: 31
-  - key: 'ui:898:0x801f4c0c'
-    translation: 'Ozma zdobyl moc '
-    budget: 27
-  - key: 'ui:898:0x801f4c2c'
-    translation: '{c1:01}-druzyna'
-    budget: 11
-  - key: 'ui:898:0x801f4c38'
-    translation: ' wygral walke!|Zdobyto           Exp. i           G.'
-    budget: 63
-  - key: 'ui:898:0x801f4c78'
-    translation: '{c1:01}-druzyne pokonano.'
-    budget: 27
-  - key: 'ui:898:0x801f4c94'
-    translation: ' stracil sily.'
-    budget: 23
-  - key: 'ui:898:0x801f4cac'
-    translation: ' pomyslnie uciekl.'
-    budget: 23
-  - key: 'ui:898:0x801f4cc4'
-    translation: ' nie mogl uciec.'
+  - key: 'ui:899:0x801cef44'
+    translation: 'Wystapil blad.'
     budget: 19
-  - key: 'ui:898:0x801f4cd8'
-    translation: '{c1:01}-druzyna zaskoczyla.'
-    budget: 31
-  - key: 'ui:898:0x801f4cf8'
-    translation: '{c1:01} zaskoczyl wroga.'
+  - key: 'ui:899:0x801cef8c'
+    translation: 'Brak MEMORY CARD'
     budget: 23
-  - key: 'ui:898:0x801f4d10'
-    translation: 'Zasadzka!'
-    budget: 11
-  - key: 'ui:898:0x801f4d1c'
-    translation: 'Start'
+  - key: 'ui:899:0x801cefb0'
+    translation: 'Brak danych|Legend of Legaia'
+    budget: 47
+  - key: 'ui:899:0x801cefe0'
+    translation: 'Za malo wolnych blokow|na MEMORY CARD'
+    budget: 39
+  - key: 'ui:899:0x801cf04c'
+    translation: 'MEMORY CARD bez formatu'
+    budget: 27
+  - key: 'ui:899:0x801cf068'
+    translation: 'Formatowac?'
+    budget: 23
+  - key: 'ui:899:0x801cf080'
+    translation: 'Tak'
+    budget: 3
+  - key: 'ui:899:0x801cf084'
+    translation: 'Nie'
     budget: 7
-  - key: 'ui:898:0x801f4d24'
-    translation: 'Uciekaj'
+  - key: 'ui:899:0x801cf08c'
+    translation: 'Formatowanie nieudane'
+    budget: 31
+  - key: 'ui:899:0x801cf0ac'
+    translation: 'Formatowanie...'
+    budget: 19
+  - key: 'ui:899:0x801cf0c0'
+    translation: 'Nie wyjmuj MEMORY CARD'
+    budget: 27
+  - key: 'ui:899:0x801cf0ec'
+    translation: 'Sformatowano.'
+    budget: 23
+  - key: 'ui:899:0x801cf134'
+    translation: 'Nie mozna wczytac.'
+    budget: 23
+  - key: 'ui:899:0x801cf14c'
+    translation: 'Dane uszkodzone'
+    budget: 15
+  - key: 'ui:899:0x801cf15c'
+    translation: 'Usun na ekranie|MEMORY CARD PlayStation.'
+    budget: 47
+  - key: 'ui:899:0x801cf1e0'
+    translation: 'Nie zapisano.'
+    budget: 15
+  - key: 'ui:899:0x801cf1f0'
+    translation: 'Wczytano.'
+    budget: 19
+  - key: 'ui:899:0x801cf204'
+    translation: 'Zapisano.'
+    budget: 19
+  - key: 'ui:899:0x801cf330'
+    translation: 'Stary plik'
+    budget: 15
+  - key: 'ui:899:0x801cf340'
+    translation: 'Czas '
+    budget: 7
+  - key: 'ui:899:0x801cf34c'
+    translation: 'To nie zapis Legend of Legaia.'
+    budget: 31
+  - key: 'ui:899:0x801cf36c'
+    translation: 'Mozna zapisac.'
+    budget: 15
+  - key: 'ui:899:0x801cf37c'
+    translation: 'Pusto'
+    budget: 7
+  - key: 'ui:899:0x801cf384'
+    translation: 'Wroc'
+    budget: 7
+  - key: 'ui:899:0x801cf4e8'
+    translation: 'Sprawdzam.'
+    budget: 15
+  - key: 'ui:899:0x801cf500'
+    translation: 'Zapisac?'
+    budget: 23
+  - key: 'ui:899:0x801cf518'
+    translation: 'Nadpisac?'
+    budget: 27
+  - key: 'ui:899:0x801cf534'
+    translation: 'Wczytac?'
+    budget: 23
+  - key: 'ui:899:0x801cf550'
+    translation: 'Zapisywanie'
+    budget: 23
+  - key: 'ui:899:0x801cf568'
+    translation: 'Wczytuje'
+    budget: 11
+  system_text:
+  - key: 'scus:str:0x80010c5c'
+    translation: 'Nic do kupienia.'
+    budget: 27
+  - key: 'scus:str:0x8007b444'
+    translation: 'Zapis'
     budget: 7

@@ -209,6 +209,10 @@ fn shipped_packs_carry_no_source_text() {
     }
 }
 
+/// Labels with no word short enough for the English one's place: the importer
+/// moves them, as `translate space` reports on a disc.
+const LONGER_AND_MOVED: &[(&str, &str)] = &[("de", "ui:897:0x801cf110")];
+
 /// Every translation encodes into the retail glyph set (printable ASCII - the
 /// font has no accented Latin, so packs must be ASCII-folded), and every name
 /// and label fits the byte budget of the string it replaces. A dialog line's
@@ -239,7 +243,9 @@ fn shipped_pack_translations_encode_within_budget() {
                 let dialog = e.key.starts_with("man:") || e.key.starts_with("raw:");
                 match markup::encode(&e.translation, target) {
                     Ok(bytes) => assert!(
-                        dialog || bytes.len() <= e.budget,
+                        dialog
+                            || bytes.len() <= e.budget
+                            || LONGER_AND_MOVED.contains(&(name.as_str(), e.key.as_str())),
                         "{name}.yaml [{section}] {}: {} bytes over its {} byte budget",
                         e.key,
                         bytes.len(),

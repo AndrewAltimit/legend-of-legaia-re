@@ -70709,6 +70709,114 @@ sections:
     translation: 'deve sciolto ormai.'
     budget: 22
   ui_menu:
+  - key: 'ui:897:0x801cf08c'
+    translation: 'Aggiungi'
+    budget: 15
+  - key: 'ui:897:0x801cf0d4'
+    translation: 'Gettoni'
+    budget: 11
+  - key: 'ui:897:0x801cf0e0'
+    translation: 'Da comprare'
+    budget: 15
+  - key: 'ui:897:0x801cf0f0'
+    translation: 'Il tuo oro'
+    budget: 11
+  - key: 'ui:897:0x801cf0fc'
+    translation: 'Totale'
+    budget: 11
+  - key: 'ui:897:0x801cf108'
+    translation: 'OK?'
+    budget: 3
+  - key: 'ui:897:0x801cf10c'
+    translation: 'Si'
+    budget: 3
+  - key: 'ui:897:0x801cf110'
+    translation: 'No'
+    budget: 3
+  - key: 'ui:897:0x801cf114'
+    translation: 'Col potere dell''Albero Genesi,'
+    budget: 35
+  - key: 'ui:897:0x801cf138'
+    translation: 'Cura'
+    budget: 7
+  - key: 'ui:897:0x801cf140'
+    translation: 'Salva/Car.'
+    budget: 11
+  - key: 'ui:897:0x801cf14c'
+    translation: 'La squadra di {c1:63} si riprende.'
+    budget: 35
+  - key: 'ui:897:0x801cf170'
+    translation: '{c1:63} si riprende.'
+    budget: 31
+  - key: 'ui:897:0x801cf190'
+    translation: 'Avanti'
+    budget: 7
+  - key: 'ui:897:0x801cf198'
+    translation: 'Fine gioco'
+    budget: 11
+  - key: 'ui:897:0x801cf650'
+    translation: 'Rinunci?'
+    budget: 11
+  - key: 'ui:897:0x801cf748'
+    translation: '[Anonimo]'
+    budget: 10
+  - key: 'ui:898:0x801f4b98'
+    translation: 'Spirito'
+    budget: 7
+  - key: 'ui:898:0x801f4ba0'
+    translation: 'Difesa'
+    budget: 7
+  - key: 'ui:898:0x801f4ba8'
+    translation: 'Meta'
+    budget: 7
+  - key: 'ui:898:0x801f4bb2'
+    translation: 'Terra'
+    budget: 5
+  - key: 'ui:898:0x801f4bbc'
+    translation: 'Ozma'
+    budget: 7
+  - key: 'ui:898:0x801f4bd0'
+    translation: 'Meta ottiene il potere di '
+    budget: 27
+  - key: 'ui:898:0x801f4bec'
+    translation: 'Terra ottiene il potere di '
+    budget: 31
+  - key: 'ui:898:0x801f4c0c'
+    translation: 'Ozma ottiene il potere di '
+    budget: 27
+  - key: 'ui:898:0x801f4c2c'
+    translation: 'Team {c1:01}'
+    budget: 11
+  - key: 'ui:898:0x801f4c38'
+    translation: ' ha vinto la lotta!|Ottieni           Exp. e           G.'
+    budget: 63
+  - key: 'ui:898:0x801f4c78'
+    translation: 'Team {c1:01} annientato.'
+    budget: 27
+  - key: 'ui:898:0x801f4c94'
+    translation: ' e senza forze.'
+    budget: 23
+  - key: 'ui:898:0x801f4cac'
+    translation: ' fugge con successo.'
+    budget: 23
+  - key: 'ui:898:0x801f4cc4'
+    translation: ' non e fuggito.'
+    budget: 19
+  - key: 'ui:898:0x801f4cd8'
+    translation: 'Team {c1:01} sorprende.'
+    budget: 31
+  - key: 'ui:898:0x801f4cf8'
+    translation: '{c1:01} sorprende il nemico.'
+    budget: 23
+  - key: 'ui:898:0x801f4d10'
+    translation: 'Imboscata!'
+    budget: 11
+  - key: 'ui:898:0x801f4d1c'
+    translation: 'Inizio'
+    budget: 7
+  - key: 'ui:898:0x801f4d24'
+    translation: 'Fuga'
+    budget: 7
   - key: 'ui:899:0x801ce81c'
     translation: 'Nascondi'
     budget: 11
@@ -70973,60 +71081,103 @@ sections:
   - key: 'ui:899:0x801cec6c'
     translation: '@Scambia'
     budget: 11
-  - key: 'ui:898:0x801f4b98'
-    translation: 'Spirito'
-    budget: 7
-  - key: 'ui:898:0x801f4ba0'
-    translation: 'Difesa'
-    budget: 7
-  - key: 'ui:898:0x801f4ba8'
-    translation: 'Meta'
-    budget: 7
-  - key: 'ui:898:0x801f4bb2'
-    translation: 'Terra'
-    budget: 5
-  - key: 'ui:898:0x801f4bbc'
-    translation: 'Ozma'
-    budget: 7
-  - key: 'ui:898:0x801f4bd0'
-    translation: 'Meta ottiene il potere di '
+  - key: 'ui:899:0x801cef28'
+    translation: 'Verifica MEMORY CARD'
     budget: 27
-  - key: 'ui:898:0x801f4bec'
-    translation: 'Terra ottiene il potere di '
-    budget: 31
-  - key: 'ui:898:0x801f4c0c'
-    translation: 'Ozma ottiene il potere di '
-    budget: 27
-  - key: 'ui:898:0x801f4c2c'
-    translation: 'Team {c1:01}'
-    budget: 11
-  - key: 'ui:898:0x801f4c38'
-    translation: ' ha vinto la lotta!|Ottieni           Exp. e           G.'
-    budget: 63
-  - key: 'ui:898:0x801f4c78'
-    translation: 'Team {c1:01} annientato.'
-    budget: 27
-  - key: 'ui:898:0x801f4c94'
-    translation: ' e senza forze.'
-    budget: 23
-  - key: 'ui:898:0x801f4cac'
-    translation: ' fugge con successo.'
-    budget: 23
-  - key: 'ui:898:0x801f4cc4'
-    translation: ' non e fuggito.'
+  - key: 'ui:899:0x801cef44'
+    translation: 'Errore.'
     budget: 19
-  - key: 'ui:898:0x801f4cd8'
-    translation: 'Team {c1:01} sorprende.'
-    budget: 31
-  - key: 'ui:898:0x801f4cf8'
-    translation: '{c1:01} sorprende il nemico.'
+  - key: 'ui:899:0x801cef8c'
+    translation: 'Nessuna MEMORY CARD'
     budget: 23
-  - key: 'ui:898:0x801f4d10'
-    translation: 'Imboscata!'
-    budget: 11
-  - key: 'ui:898:0x801f4d1c'
-    translation: 'Inizio'
+  - key: 'ui:899:0x801cefb0'
+    translation: 'Nessun dato di|Legend of Legaia'
+    budget: 47
+  - key: 'ui:899:0x801cefe0'
+    translation: 'Blocchi liberi|insufficienti'
+    budget: 39
+  - key: 'ui:899:0x801cf04c'
+    translation: 'MEMORY CARD non format.'
+    budget: 27
+  - key: 'ui:899:0x801cf068'
+    translation: 'Formattare?'
+    budget: 23
+  - key: 'ui:899:0x801cf080'
+    translation: 'Si'
+    budget: 3
+  - key: 'ui:899:0x801cf084'
+    translation: 'No'
     budget: 7
-  - key: 'ui:898:0x801f4d24'
-    translation: 'Fuga'
+  - key: 'ui:899:0x801cf08c'
+    translation: 'Formattazione impossibile'
+    budget: 31
+  - key: 'ui:899:0x801cf0ac'
+    translation: 'Formattazione...'
+    budget: 19
+  - key: 'ui:899:0x801cf0c0'
+    translation: 'Non togliere MEMORY CARD'
+    budget: 27
+  - key: 'ui:899:0x801cf0ec'
+    translation: 'Formattazione finita.'
+    budget: 23
+  - key: 'ui:899:0x801cf134'
+    translation: 'Impossibile caricare.'
+    budget: 23
+  - key: 'ui:899:0x801cf14c'
+    translation: 'Dati rovinati.'
+    budget: 15
+  - key: 'ui:899:0x801cf15c'
+    translation: 'Elimina dalla schermata|MEMORY CARD PlayStation'
+    budget: 47
+  - key: 'ui:899:0x801cf1e0'
+    translation: 'Non salvato.'
+    budget: 15
+  - key: 'ui:899:0x801cf1f0'
+    translation: 'Caricato.'
+    budget: 19
+  - key: 'ui:899:0x801cf204'
+    translation: 'Salvato.'
+    budget: 19
+  - key: 'ui:899:0x801cf330'
+    translation: 'Vecchio file'
+    budget: 15
+  - key: 'ui:899:0x801cf340'
+    translation: 'Tempo '
+    budget: 7
+  - key: 'ui:899:0x801cf34c'
+    translation: 'Non di Legend of Legaia.'
+    budget: 31
+  - key: 'ui:899:0x801cf36c'
+    translation: 'Salvabile.'
+    budget: 15
+  - key: 'ui:899:0x801cf37c'
+    translation: 'Vuoto'
+    budget: 7
+  - key: 'ui:899:0x801cf384'
+    translation: 'Esci'
+    budget: 7
+  - key: 'ui:899:0x801cf4e8'
+    translation: 'Verifica.'
+    budget: 15
+  - key: 'ui:899:0x801cf500'
+    translation: 'Salvare?'
+    budget: 23
+  - key: 'ui:899:0x801cf518'
+    translation: 'Sovrascrivere?'
+    budget: 27
+  - key: 'ui:899:0x801cf534'
+    translation: 'Caricare?'
+    budget: 23
+  - key: 'ui:899:0x801cf550'
+    translation: 'Salvataggio in corso'
+    budget: 23
+  - key: 'ui:899:0x801cf568'
+    translation: 'Caricamento'
+    budget: 11
+  system_text:
+  - key: 'scus:str:0x80010c5c'
+    translation: 'Niente da acquistare.'
+    budget: 27
+  - key: 'scus:str:0x8007b444'
+    translation: 'Salva'
     budget: 7
