@@ -4465,3 +4465,15 @@ changes = [
   ["films/hub_won/cues/spread", 3, 4],
   ["films/hub_won/track/spread", 148, 151],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Ambient occlusion draws its depth and normals past the edge of the picture, so that the shade there no longer comes and goes with a wall outside it. The wider frame takes in draws the picture does not show. With that border set to nothing every one of these counts is back at its old value or below."
+changes = [
+  ["counts/browser/battle/enhanced/gl_draws_per_frame", 37.88, 38.41],
+  ["counts/browser/cast/enhanced/gl_draws_per_frame", 33.94, 34.0],
+  ["counts/browser/town01/enhanced/gl_draws_per_frame", 76.08, 83.03],
+  ["counts/browser/world_map/enhanced/gl_draws_per_frame", 59.53, 59.79],
+  ["counts/native/town01/enhanced/alloc_kb_per_frame", 682.2, 696.2],
+  ["counts/native/world_map/enhanced/alloc_kb_per_frame", 738.8, 745.5],
+]
