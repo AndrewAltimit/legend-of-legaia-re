@@ -81,6 +81,9 @@ the current camera with its `z` row replaced
 (`legaia_render_kernels::temporal_aa::reproject_basis`). The draw-order depth
 adjustments move clip `z` and never `w`, so the hardware depth would misplace the field
 ground. The previous camera gives the point's old position on screen.
+With SSAO on the G-buffer is wider than the picture
+([the band](enhancements-filters.md#the-band-past-the-picture)), and the read is offset by
+the band (`TaaUniforms.hist.w`, `u_hist.w`).
 
 A moving actor's own motion is not in the vectors, because per-draw previous transforms
 would need a velocity attachment on every scene pipeline. Its pixels therefore depend on

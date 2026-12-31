@@ -215,7 +215,7 @@
   <h2>Enhancement passes</h2>
   <p>These passes are additions of the port. When a pass is off, the frame is pixel-identical to the faithful render. Defaults and switches are in the <a href="engine.html#current-knobs-and-defaults">settings tables</a>.</p>
   <h3 id="enh-lighting">Enhanced lighting</h3>
-  <p>Shades the scene for a time of day, adds point lights at lamps, brightens primitives tagged as emissive, and draws glow sprites and light shafts. A light takes its brightness and colour from its emitter. An emissive primitive ignores point lights, because it would otherwise be lit by its own glow. Both hosts compute the lights in a shared kernel; shadows from individual lamps are available only in the native renderer.</p>
+  <p>Shades the scene for a time of day, adds point lights at lamps, brightens primitives tagged as emissive, and draws glow sprites and light shafts. A light takes its brightness and colour from its emitter. An emissive primitive ignores point lights, because it would otherwise be lit by its own glow. Both hosts compute the lights in a shared kernel, and each draws the shadows of individual lamps itself.</p>
   <h3 id="enh-occlusion">Camera-occlusion fade</h3>
   <p>Dissolves walls that stand between the camera and the player into a 4x4 screen-door pattern. It starts only when five rays show that the character is completely hidden by geometry the frame draws, and it affects only the meshes on those rays. The ground counts as hiding the character where a slope covers the legs, but the ground itself never dissolves.</p>
   <h3 id="enh-fog">Volumetric ground fog</h3>

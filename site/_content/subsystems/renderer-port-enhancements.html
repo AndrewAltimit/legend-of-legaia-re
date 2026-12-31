@@ -7,16 +7,17 @@
 <section class="doc-section" id="enhancement-details">
   <h2>Lighting, occlusion and fog</h2>
   <h3 id="enhanced-lighting">Enhanced lighting</h3>
-  <p>Enhanced lighting shades the scene under a time-of-day mood, adds lamp point lights, draws emissive-tagged primitives at a gain and composites glow sprites and light shafts. It follows three rules:</p>
+  <p>Enhanced lighting shades the scene under a time-of-day mood, adds lamp point lights, draws emissive-tagged primitives at a gain and composites glow sprites and light shafts. It follows these rules:</p>
   <ul class="bullets">
     <li>A light is as bright as its emitter, so a faint additive sheet gives a faint light and a green glow a green one.</li>
     <li>An emissive primitive ignores the point lights, so that a glow is not lit by the light derived from it.</li>
     <li>A lamp whose cell is outside the visible-tile crop still lights the cells that are drawn, but it has no halo, because the halo would float over the clear colour.</li>
     <li>A wide glowing sheet, such as a curtain or a fall of water, lights what stands beside it and has no halo.</li>
+    <li>The eight lamps nearest the player give light. Where there are more, a lamp fades out before it leaves the eight, so its light does not switch off in one frame.</li>
   </ul>
-  <p>The derivation is in the shared kernel, so both hosts light from the same values. Only the wgpu renderer draws per-light shadows.</p>
+  <p>The derivation is in the shared kernel, so both hosts light from the same values. Each host draws the shadows of the lamps itself.</p>
   <h3 id="ambient-occlusion">Ambient occlusion</h3>
-  <p>Ambient occlusion (SSAO, on by default; <kbd>Home</kbd> or <code>--no-ssao</code> turns it off) darkens creases and contact points from a depth and normal pre-pass of the opaque scene. The result is blurred along depth and normal edges and multiplied in right after the opaque draws, so water, glass, halos, effects and the HUD are not darkened.</p>
+  <p>Ambient occlusion (SSAO, on by default; <kbd>Home</kbd> or <code>--no-ssao</code> turns it off) darkens creases and contact points from a depth and normal pre-pass of the opaque scene. The result is blurred along depth and normal edges and multiplied in right after the opaque draws, so water, glass, halos, effects and the HUD are not darkened. The pre-pass draws a band past each edge of the picture, so the shade a wall or a roof casts stays when the wall or roof itself moves out of view.</p>
   <ul class="bullets">
     <li>Characters are not darkened, because the estimator would treat an arm against a torso as a crevice. They still occlude other surfaces, so there is a contact shadow on the ground under their feet.</li>
     <li>In battle, the backdrop shell, the ground grid and the backdrop's ribbon are treated as environment and get the same ambient occlusion as a field floor.</li>

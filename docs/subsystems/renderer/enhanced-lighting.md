@@ -125,7 +125,11 @@ derived from it.
   actor's live anchor every frame (`World::field_npc_live_anchor`).
 - **Selection.** The `MAX_SCENE_LIGHTS` (8) lights nearest the player shade each frame,
   scaled by the mood's lamp strength; attenuation is `(1 - (d/r)^2)^2` with a
-  half-Lambert wrap.
+  half-Lambert wrap. In a scene with more lamps than that, a lamp dims over the last
+  `LIGHT_FADE` (256) units before the place of the nearest lamp left out, so it is dark
+  when it leaves the set and takes no pool, shadow or halo away in one frame. The fade
+  covers at most `LIGHT_FADE_SHARE` (0.6) of the way from the nearest lamp, which keeps
+  its full light.
 
 ## Shadows
 
@@ -138,9 +142,12 @@ sub-toggle off the lamps keep shading unshadowed (each light's `color.w = 0`, no
 pass). The browser page draws the same shadows into its own depth array.
 
 The window recovers each draw's model from its MVP (`view_proj^-1 * mvp`) for both the
-shading and the shadow pass, and both must group the product the same way. When the
-shadow pass grouped it as `(light_vp * view_proj^-1) * mvp`, it rounded a ground draw
-under its own depth on some frames, and whole tiles under a lamp blinked dark.
+shading and the shadow pass (`scene_lights::ModelRecovery`), in double precision. In
+single precision the result moves by a unit or two from frame to frame as the camera
+walks, because the depth row of a perspective is its `w` row less the near plane. That is
+enough to take a face the lamp sees edge-on in and out of its own shadow: the tree in Rim
+Elm's basin, whose lamp stands inside its trunk, blinked while the player walked round it.
+The page has the model matrices themselves and recovers nothing.
 
 ## Glow sprites (used in place of bloom)
 
