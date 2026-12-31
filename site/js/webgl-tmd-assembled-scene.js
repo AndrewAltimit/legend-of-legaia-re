@@ -2013,7 +2013,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     try {
       if (!this._ssaoPass) this._ssaoPass = new window.LegaiaSsaoPass(gl);
       const pass = this._ssaoPass;
-      if (pass.beginPrepass(w, h, guard)) {
+      if (pass.beginPrepass(w, h, guard, this.canvas.height)) {
         /* (Re)creating the pass's targets binds them on the active unit: a
          * pre-pass drawn over one samples a colour target through `u_vram`,
          * and every draw of that frame fails with a sampler-type mismatch. */

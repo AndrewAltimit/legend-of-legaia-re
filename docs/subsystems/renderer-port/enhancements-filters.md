@@ -259,7 +259,9 @@ includes the native `320 x 240` frame: a half-resolution texel there would
 span two stage pixels, and PSX mode's snapped edges walking across it read
 as shimmer. Larger targets run AO and the blur at half resolution on each
 axis and upsample with a joint-bilateral blend (bilinear weights times the
-blur's depth and normal terms). The AO is applied after the PSX dither, so in
+blur's depth and normal terms). The size that counts is the whole picture's,
+also where temporal AA draws the 3D smaller, so a lower upscale quality never
+costs more AO. The AO is applied after the PSX dither, so in
 PSX mode it is a smooth term over the 15-bit frame.
 
 **Contact shadows.** These are part of the AO term, under the same toggle. While

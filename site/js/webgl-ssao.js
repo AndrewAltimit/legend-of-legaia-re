@@ -32,7 +32,7 @@
 (function () {
   'use strict';
 
-  /* Drawing buffers at or below this many rows run AO at full resolution
+  /* Pictures at or below this many rows run AO at full resolution
    * (`FULL_RES_MAX_HEIGHT`); above it at half on each axis. */
   const FULL_RES_MAX_HEIGHT = 540;
 
@@ -366,12 +366,14 @@ void main() {
       this.targets = null;
     }
 
-    _ensure(w, h, guard) {
+    _ensure(w, h, guard, shownH) {
       const had = this.targets;
-      if (had && had.w === w && had.h === h && had.guard === guard) return;
+      /* By the whole picture, as the window does: a 3D half drawn smaller than
+       * it (the upscale quality) must not cost more AO. */
+      const d = shownH <= FULL_RES_MAX_HEIGHT ? 1 : 2;
+      if (had && had.w === w && had.h === h && had.guard === guard && had.d === d) return;
       this._free();
       const gl = this.gl;
-      const d = h <= FULL_RES_MAX_HEIGHT ? 1 : 2;
       const aw = Math.ceil(w / d), ah = Math.ceil(h / d);
       const gw = w + 2 * guard, gh = h + 2 * guard;
       const depth = gl.createRenderbuffer();
@@ -404,12 +406,13 @@ void main() {
     /* Bind and clear the G-buffer, `guard` pixels wider than the picture on
      * each side, for the scene's pre-pass draws: depth to
      * the far plane, every texel empty (`w = 0`, which the passes read as
-     * "no surface" and leave unoccluded). Returns false when the drawing
+     * "no surface" and leave unoccluded). `shownH` is the height of the picture
+     * the frame ends up in, `h` or more. Returns false when the drawing
      * buffer is empty. */
-    beginPrepass(w, h, guard) {
+    beginPrepass(w, h, guard, shownH) {
       const gl = this.gl;
       if (!(w > 0 && h > 0)) return false;
-      this._ensure(w, h, guard);
+      this._ensure(w, h, guard, shownH);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets.gbufFbo);
       gl.viewport(0, 0, w + 2 * guard, h + 2 * guard);
       gl.clearColor(0, 0, 0, 0);
