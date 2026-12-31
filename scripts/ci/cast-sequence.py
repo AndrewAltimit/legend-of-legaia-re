@@ -3124,6 +3124,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # (`LEGAIA_DIAG_FILM_SCORE_STATE`, `PlayWindowApp::seat_film_score`).
     if (score_state := state_file(out)) and "LEGAIA_DIAG_FILM_SCORE_STATE" not in env:
         env["LEGAIA_DIAG_FILM_SCORE_STATE"] = score_state
+        # The film opens on the cast, and the score has played on from the
+        # state through the vsyncs the recording ran ahead of it.
+        ran_in = int(done.get("cast", 1) or 1) - 1
+        if ran_in > 0:
+            env.setdefault("LEGAIA_DIAG_FILM_SCORE_SHIFT", str(-ran_in))
     if (steps := state_step_counter(out)) is not None:
         env["LEGAIA_DIAG_RETURN_STEP_COUNTER"] = str(steps)
     if (live := state_fog_live(out)) is not None and live < 0x100:

@@ -140,14 +140,14 @@
     },
     "gaza2_s81_kill": {
       "recording": "8a1b45bc9b8b",
-      "image": 0.9991,
+      "image": 0.9877,
       "states": {
         "end_gate": {
           "retail": 3,
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 1.0,
+          "image": 0.9607,
           "cam_yaw": 0,
           "cam_tr": 0
         },
@@ -156,7 +156,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9996,
+          "image": 0.949,
           "cam_yaw": 0,
           "cam_tr": 0
         },
@@ -165,27 +165,27 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9978,
+          "image": 0.9445,
           "cam_yaw": 0,
           "cam_tr": 0
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
-          "gap": 1,
+          "gap": 0,
           "rand": 1,
-          "image": 0.9993,
-          "cam_yaw": 1,
-          "cam_tr": 1
+          "image": 0.9485,
+          "cam_yaw": 9,
+          "cam_tr": 13
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9998,
-          "cam_yaw": 0,
-          "cam_tr": 0
+          "image": 0.9631,
+          "cam_yaw": 3,
+          "cam_tr": 9
         },
         "return_load": {
           "retail": 281,

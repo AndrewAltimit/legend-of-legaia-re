@@ -4395,7 +4395,7 @@ changes = [
 
 [[loosening]]
 file = "scripts/ci/battle-end-baseline.json"
-reason = "The equal random word was a coincidence: the draws were off by one and by minus two from the fifth arm on and cancelled. They are retail's through the ninth arm now, and the port draws eight too many from the tenth on, whose cause is open."
+reason = "The equal random word was a coincidence: the draws were off by one and by minus two from the fifth arm on and cancelled. They are retail's through the ninth arm now, and the port draws eight too many from the tenth on: the film seeds the burning body's leftover 8 off, and the port runs one pass more at step 4 there. With both put right every pass sheds what retail's does."
 changes = [
   ["films/gaza2_s81_kill/states/end_gate/rand", 1, 0],
   ["films/gaza2_s81_kill/states/stream_hold/rand", 1, 0],
@@ -4421,4 +4421,19 @@ reason = "A report-only value that stayed at its old reading when the row it bel
 changes = [
   ["states/zenoir_summon_mid_cast/piece_cast_core_corr", 0.9998, 0.2097],
   ["states/zenoir_summon_mid_cast/piece_cast_corr", 0.9983, 0.2103],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The frame price counts two things retail's frame runs and it left out: the tick of a cast's creature, and a fallen member's. The frames of the Neo Star Slash are 5 to 7 hblanks nearer retail's for it, and one of them now stands at 241, where the step change asks for sixteen under 241 and retail's dearest reads 239 to 240 over six recordings. The old price passed by being 4 too low. The change to the lower step comes late, so the fight ends out of step; on retail's own steps every frame of the film is retail's."
+changes = [
+  ["films/gaza2_s81_kill/states/end_gate/image", 1.0, 0.9607],
+  ["films/gaza2_s81_kill/states/exit_fade/cam_tr", 6, 9],
+  ["films/gaza2_s81_kill/states/exit_fade/cam_yaw", 2, 3],
+  ["films/gaza2_s81_kill/states/exit_fade/image", 0.9998, 0.9631],
+  ["films/gaza2_s81_kill/states/load_hold/image", 0.9917, 0.9445],
+  ["films/gaza2_s81_kill/states/results_hold/cam_tr", 12, 13],
+  ["films/gaza2_s81_kill/states/results_hold/cam_yaw", 8, 9],
+  ["films/gaza2_s81_kill/states/results_hold/image", 0.9764, 0.9485],
+  ["films/gaza2_s81_kill/states/stream_hold/image", 0.9951, 0.949],
 ]
