@@ -99,21 +99,20 @@
     return mask;
   }
 
-  /* Gamepad API -> the PSX pad. Not a table here either: each pad's button
-   * values and axes go to the engine's fold (`gamepad_fold`,
-   * `GamepadMapping::fold_pad`), the one the native window runs gilrs
-   * through, over the player's controller table (rebound in Options > Key
-   * Config, stored with the keys) at the player's stick dead zone. A pad that
-   * does not report the `standard` mapping folds through the table's raw half,
-   * with its d-pad read off a hat the engine finds from the axes' resting
-   * values (taken the first time the pad is seen).
+  /* Gamepad API -> the PSX pad. Not a table here either: the engine reads each
+   * pad's button values and axes into named buttons (`gamepad_read`,
+   * `legaia_engine_controllers::browser`), finding the d-pad and the triggers
+   * wherever a pad that does not report the `standard` mapping has them, and
+   * folds the names (`gamepad_fold`), as the native window does gilrs', over
+   * the player's controller table (rebound in Options > Key Config, stored
+   * with the keys) at the player's stick dead zone.
    *
-   * Against a bundle that predates `gamepad_fold` the page falls back to the
+   * Against a bundle that predates `gamepad_read` the page falls back to the
    * fixed layout (`gamepad_layout_json`), standard order, every pad; against
    * one that predates that too no controller is read - a degraded mode, said
    * so on the console, rather than a second layout here. */
   let GP_LAYOUT = null;
-  /* The object whose `gamepad_fold` (and `play_menu_pad_button`, for a Key
+  /* The object whose `gamepad_read` / `gamepad_fold` (and `play_menu_pad_button`, for a Key
    * Config capture) this page calls: the runtime, or the module namespace. */
   let FOLD_SRC = null;
   let CAPTURE_SRC = null;
@@ -128,7 +127,7 @@
     }
     if (typeof src.play_menu_pad_button === 'function') CAPTURE_SRC = src;
     /* A runtime outranks the module namespace: it also serves the dead zone. */
-    if (typeof src.gamepad_fold === 'function'
+    if (typeof src.gamepad_read === 'function'
         && (!FOLD_SRC || typeof src.stick_dead_zone === 'function')) FOLD_SRC = src;
   }
   function adoptGamepadLayout(src) {
@@ -171,10 +170,94 @@
     held() { return Array.from(virtualHeld); },
   };
 
-  /* Per connected pad (keyed by index and id): the axes as first seen, the
-   * raw buttons held at the last poll, and whether it reports `standard`. */
+  /* Per connected pad (keyed by index and id): the buttons held at the last
+   * poll, those held at the last look between two polls (`now`) and those
+   * pressed since the poll (`taps`), all by capture name. */
   const padState = new Map();
   const padKey = (gp) => gp.index + '|' + gp.id;
+  function connectedPads() {
+    let pads = [];
+    try { pads = Array.from((navigator.getGamepads && navigator.getGamepads()) || []); } catch (e) { pads = []; }
+    return pads.filter((gp) => gp && gp.connected);
+  }
+  /* The names of the buttons `gp` holds now. Without the engine's reader (a
+   * stale bundle, or none loaded yet) the buttons alone, by number. */
+  function heldNames(gp) {
+    const vals = gp.buttons.map((b) => (b.pressed ? 1 : (b.value || 0)));
+    const standard = gp.mapping === 'standard';
+    if (!FOLD_SRC) {
+      return new Set(vals.map((v, i) => (v > 0.5 ? (standard ? 'Pad' : 'Raw') + i : '')).filter(Boolean));
+    }
+    let names = '';
+    try {
+      names = FOLD_SRC.gamepad_read(gp.index, standard, gp.id, navigator.userAgent || '', vals, Array.from(gp.axes));
+    } catch (e) { names = ''; }
+    return new Set(names ? names.split(',') : []);
+  }
+  /* The player's stick dead zone in percent. */
+  function deadZone() {
+    try { if (typeof FOLD_SRC.stick_dead_zone === 'function') return FOLD_SRC.stick_dead_zone() | 0; } catch (e) {}
+    return 50;
+  }
+  /* Look at every pad: a button that went down since the last look is a tap
+   * until the next poll. */
+  function samplePads() {
+    const seen = new Set();
+    for (const gp of connectedPads()) {
+      const key = padKey(gp);
+      seen.add(key);
+      let st = padState.get(key);
+      if (!st) {
+        st = { held: new Set(), now: new Set(), taps: new Set() };
+        padState.set(key, st);
+      }
+      const now = heldNames(gp);
+      for (const name of now) if (!st.now.has(name)) st.taps.add(name);
+      st.now = now;
+      st.gp = gp;
+    }
+    for (const key of Array.from(padState.keys())) if (!seen.has(key)) dropPad(key);
+  }
+  /* The controller the page's rebind list is labelled for: the one pressed
+   * last, or the first there is. */
+  let lastPad = '';
+  window.legaiaPadForRebind = () => {
+    const live = connectedPads();
+    const gp = live.find((p) => padKey(p) === lastPad) || live[0];
+    if (!gp) return { standard: true, id: '' };
+    const standard = gp.mapping === 'standard';
+    if (!standard && FOLD_SRC) { try { FOLD_SRC.gamepad_guess(gp.buttons.length); } catch (e) {} }
+    return { standard, id: gp.id };
+  };
+  function dropPad(key) {
+    padState.delete(key);
+    try { if (FOLD_SRC) FOLD_SRC.gamepad_forget(parseInt(key, 10)); } catch (e) {}
+  }
+  /* The Gamepad API has no events for buttons, so one that is down and up
+   * again between two display frames is only seen by looking in between. The
+   * browsers read the hardware about every 4 ms; so does this, while a pad is
+   * connected and the page polls and is shown. */
+  const SAMPLE_MS = 4;
+  let sampler = 0, polledAt = 0;
+  function stopSampler() { clearInterval(sampler); sampler = 0; }
+  function armSampler() {
+    polledAt = performance.now();
+    if (sampler || !padState.size || document.hidden) return;
+    sampler = setInterval(() => {
+      if (!padState.size || document.hidden || performance.now() - polledAt > 500) stopSampler();
+      else samplePads();
+    }, SAMPLE_MS);
+  }
+  /* A hidden page gets no frames: what was tapped before it went is not
+   * played when it comes back. */
+  if (document.addEventListener) {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return;
+      stopSampler();
+      for (const st of padState.values()) st.taps.clear();
+      virtualTaps.clear();
+    });
+  }
   /* Controller presses since the last flush, for Key Config. */
   let captures = [];
   /* Which device the prompts follow: the engine decides the label
@@ -192,8 +275,11 @@
   }
 
   /* The pad buttons every connected gamepad holds now, through the engine's
-   * fold, and the on-screen control's. */
-  function gamepadButtons() {
+   * fold, and the on-screen control's. A button pressed and let go since the
+   * last poll counts as held for this one. `taps`, if given, takes the
+   * buttons with a press of their own since then, held at the last poll or
+   * not. */
+  function gamepadButtons(taps) {
     const out = new Set([...virtualHeld, ...virtualTaps]);
     virtualTaps.clear();
     /* A swallowed button is let go once no controller holds it: a second
@@ -203,80 +289,67 @@
       for (const name of Array.from(captureSwallow)) if (!now.has(name)) captureSwallow.delete(name);
     }
     if (FOLD_SRC) {
-      let pads = [];
-      try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
-      /* Read once a frame, and only with a pad connected: a frame with none
-       * makes no call into the engine. */
+      samplePads();
+      armSampler();
+      /* Asked for only with a pad connected: a frame with none makes no call
+       * into the engine. */
       let dz = -1;
-      const seen = new Set();
-      for (const gp of pads) {
-        if (!gp || !gp.connected) continue;
-        if (dz < 0) {
-          dz = 50;
-          try { if (typeof FOLD_SRC.stick_dead_zone === 'function') dz = FOLD_SRC.stick_dead_zone() | 0; } catch (e) {}
-        }
-        const key = padKey(gp);
-        seen.add(key);
-        let st = padState.get(key);
-        if (!st) {
-          st = { rest: Array.from(gp.axes), held: new Set(), standard: gp.mapping === 'standard' };
-          padState.set(key, st);
-        }
-        const vals = gp.buttons.map((b) => (b.pressed ? 1 : (b.value || 0)));
-        const held = new Set();
-        vals.forEach((v, i) => { if (v > 0.5) held.add(i); });
+      for (const st of padState.values()) {
+        const gp = st.gp;
+        if (dz < 0) dz = deadZone();
+        const tapped = st.taps;
+        const held = new Set([...st.now, ...tapped]);
+        st.taps = new Set();
         /* An out-of-game rebind wait has the controllers: nothing reaches
          * the game while it is open, and the button that made the bind
-         * stays out until let go (`captureBlocks`). */
+         * stays out until let go. */
         if (captureHeld) { st.held = held; continue; }
-        captureBlocks(gp, vals, held);
+        for (const name of captureSwallow) held.delete(name);
         /* A button held through a rebind stays out until let go
          * (`swallowHeldPads`). */
+        const before = st.held;
+        st.held = new Set(held);
         if (st.swallow) {
-          for (const i of Array.from(st.swallow)) {
-            if (held.has(i)) vals[i] = 0; else st.swallow.delete(i);
+          for (const name of Array.from(st.swallow)) {
+            if (st.now.has(name)) held.delete(name); else st.swallow.delete(name);
           }
         }
-        let pressed = false;
-        for (const i of held) {
-          if (!st.held.has(i)) {
-            captures.push({ standard: st.standard, index: i, id: gp.id });
-            pressed = true;
-          }
+        const standard = gp.mapping === 'standard';
+        const again = [];
+        for (const name of held) {
+          if (before.has(name) && !tapped.has(name)) continue;
+          captures.push({ standard, name, id: gp.id });
+          again.push(name);
         }
         /* A controller button went down: the on-screen controls' Auto rule
          * hides them (the native `Event::PadPress`). */
-        if (pressed) {
+        if (again.length) {
+          lastPad = padKey(gp);
           try { window.dispatchEvent(new CustomEvent('legaia-pad-press')); } catch (e) {}
         }
-        st.held = held;
-        let mask = 0;
-        try {
-          mask = FOLD_SRC.gamepad_fold(st.standard, vals, Array.from(gp.axes), st.rest, gp.id, dz);
-        } catch (e) { mask = 0; }
+        const fold = (names, x, y) => {
+          try {
+            return FOLD_SRC.gamepad_fold(standard, Array.from(names).join(','), x, y, gp.id, dz);
+          } catch (e) { return 0; }
+        };
+        /* The table's guess is by the pad, so before each one's fold. */
+        if (!standard) { try { FOLD_SRC.gamepad_guess(gp.buttons.length); } catch (e) {} }
+        const mask = fold(held, gp.axes[0] || 0, gp.axes[1] || 0);
         if (mask) noteDevice('pad');
         bitNames(mask, out);
+        if (taps && again.length) bitNames(fold(again, 0, 0), taps);
       }
-      for (const key of Array.from(padState.keys())) if (!seen.has(key)) padState.delete(key);
       return out;
     }
     if (!GP_LAYOUT) return out;
     const names = GP_LAYOUT.buttons;
     const dead = GP_LAYOUT.stick_dead_zone;
-    const press = GP_LAYOUT.press_threshold;
-    let pads = [];
-    try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
-    for (const gp of pads) {
-      if (!gp || !gp.connected || captureHeld) continue;
-      const vals = gp.buttons.map((b) => (b.pressed ? 1 : (b.value || 0)));
-      const held = new Set();
-      vals.forEach((v, i) => { if (v > 0.5) held.add(i); });
-      captureBlocks(gp, vals, held);
-      gp.buttons.forEach((b, i) => {
-        if (!vals[i]) return;
-        const name = names[i];
-        if (name && (b.pressed || b.value > press)) out.add(name);
-      });
+    for (const gp of connectedPads()) {
+      if (captureHeld) continue;
+      for (const held of heldNames(gp)) {
+        const name = names[parseInt(held.slice(3), 10)];
+        if (name && !captureSwallow.has(held)) out.add(name);
+      }
       const [x, y] = [gp.axes[0] || 0, gp.axes[1] || 0];
       if (x <= -dead) out.add('Left');
       if (x >= dead) out.add('Right');
@@ -291,7 +364,7 @@
    * The edge half both helpers below share. Call once per display frame. */
   function pollGamepadEdges() {
     const taps = new Set(virtualTaps);
-    const now = gamepadButtons();
+    const now = gamepadButtons(taps);
     const pressed = [], released = [];
     for (const name of now) if (!gamepadHeld.has(name) || taps.has(name)) pressed.push(name);
     for (const name of gamepadHeld) if (!now.has(name)) released.push(name);
@@ -334,7 +407,7 @@
     captures = [];
     if (!CAPTURE_SRC) return;
     for (const c of list) {
-      try { CAPTURE_SRC.play_menu_pad_button(c.standard, c.index, c.id); } catch (e) { return; }
+      try { CAPTURE_SRC.play_menu_pad_button(c.standard, c.name, c.id); } catch (e) { return; }
     }
   }
   /* For a page whose controls are named buttons (the minigames page): it
@@ -380,23 +453,10 @@
   /* The capture names held when a wait ended (the bind's own press among
    * them): each stays out of the fold until released. */
   let captureSwallow = new Set();
-  function captureBlocks(gp, vals, held) {
-    if (!captureSwallow.size) return;
-    const prefix = gp.mapping === 'standard' ? 'Pad' : 'Raw';
-    for (const name of Array.from(captureSwallow)) {
-      if (!name.startsWith(prefix)) continue;
-      const i = parseInt(name.slice(prefix.length), 10);
-      if (held.has(i)) { vals[i] = 0; held.delete(i); }
-    }
-  }
   function captureNow() {
     const out = new Set();
-    let pads = [];
-    try { pads = (navigator.getGamepads && navigator.getGamepads()) || []; } catch (e) { pads = []; }
-    for (const gp of pads) {
-      if (!gp || !gp.connected) continue;
-      const prefix = gp.mapping === 'standard' ? 'Pad' : 'Raw';
-      gp.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) out.add(prefix + i); });
+    for (const gp of connectedPads()) {
+      for (const name of heldNames(gp)) out.add(name);
     }
     return out;
   }
@@ -410,6 +470,9 @@
     if (hit) {
       captureHeld = null;
       captureSwallow = now;
+      /* The bind is of the table as this pad has it. */
+      const by = connectedPads().find((gp) => heldNames(gp).has(hit));
+      if (by) { lastPad = padKey(by); window.legaiaPadForRebind(); }
     }
     return hit;
   };
@@ -441,20 +504,19 @@
     const idle = strong <= 0 && weak <= 0;
     if (same && (idle || now - rumbleLast.at < RUMBLE_EFFECT_MS / 2)) return;
     rumbleLast = { strong, weak, at: now };
-    let pads = [];
-    try { pads = Array.from(navigator.getGamepads() || []); } catch (e) { return; }
-    for (const gp of pads) {
-      const act = gp && gp.connected && gp.vibrationActuator;
+    for (const gp of connectedPads()) {
+      const act = gp.vibrationActuator;
       if (!act) continue;
+      /* A pad that refuses the effect, at once or in its promise, plays on
+       * without it. */
       try {
-        if (idle) {
-          if (typeof act.reset === 'function') act.reset();
-        } else {
-          act.playEffect('dual-rumble', {
+        const done = idle
+          ? (typeof act.reset === 'function' ? act.reset() : null)
+          : act.playEffect('dual-rumble', {
             duration: RUMBLE_EFFECT_MS, strongMagnitude: strong, weakMagnitude: weak,
           });
-        }
-      } catch (e) { /* a pad that refuses the effect keeps playing silently */ }
+        if (done && typeof done.catch === 'function') done.catch(() => {});
+      } catch (e) { /* as above */ }
     }
   };
 
@@ -484,23 +546,51 @@
     if (typeof window.__playShowNotice === 'function') window.__playShowNotice(text);
     else console.info('[legaia] ' + text);
   }
+  const GUESSED = 'This browser does not know this controller, so its buttons are guessed.';
   function padStatus() {
     const el = document.getElementById('play-pad-status');
     if (!el) return;
-    let pads = [];
-    try { pads = Array.from((navigator.getGamepads && navigator.getGamepads()) || []); } catch (e) {}
-    const live = pads.filter((gp) => gp && gp.connected);
+    const live = connectedPads();
     el.textContent = live.length
       ? live.map((gp) => shortId(gp.id) + (gp.mapping === 'standard' ? '' : ' (buttons guessed)')).join(', ')
       : 'No controller (press a button on one)';
+    const guess = document.getElementById('play-pad-guess');
+    if (guess) {
+      guess.hidden = !live.some((gp) => gp.mapping !== 'standard');
+      guess.textContent = GUESSED + ' Press each one to see what arrives, and change a wrong one under Rebind keys and buttons.';
+    }
+    padHeld();
+    if (live.length && !heldTimer) heldTimer = setInterval(padHeld, 50);
+  }
+  /* `#play-pad-held`, where a page has one: what each controller holds, as the
+   * controller numbers or names it, so a player can press every button and
+   * see what arrives. Looked at only while the line is in view on the page. */
+  let heldTimer = 0;
+  function padHeld() {
+    const el = document.getElementById('play-pad-held');
+    const live = connectedPads();
+    if (!el || !live.length) {
+      clearInterval(heldTimer);
+      heldTimer = 0;
+      if (el) el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    if (document.hidden || (el.getClientRects && !el.getClientRects().length)) return;
+    const text = live.map((gp) => {
+      const names = Array.from(heldNames(gp)).join(',');
+      try {
+        return FOLD_SRC.gamepad_held_words(names, gp.axes[0] || 0, gp.axes[1] || 0, gp.id, deadZone());
+      } catch (e) { return names.replace(/(?:Raw|Pad)(\d+)/g, (_, n) => ' Btn ' + (+n + 1)).trim(); }
+    }).filter(Boolean).join(' / ');
+    const line = 'Pressed: ' + (text || 'nothing');
+    if (el.textContent !== line) el.textContent = line;
   }
   /* The always-visible controller badge (`[data-pad-badge]`: a gamepad icon
    * and one line), so a player sees at a glance that a controller works and
    * whether the browser has found theirs. */
   function padBadge() {
-    let pads = [];
-    try { pads = Array.from((navigator.getGamepads && navigator.getGamepads()) || []); } catch (e) {}
-    const live = pads.filter((gp) => gp && gp.connected);
+    const live = connectedPads();
     document.querySelectorAll('[data-pad-badge]').forEach((badge) => {
       badge.dataset.state = live.length ? 'on' : 'off';
       const text = badge.querySelector('[data-pad-badge-text]');
@@ -516,21 +606,17 @@
    * rule, native `Platform::controllers`). */
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', padBadge);
   else padBadge();
-  window.legaiaPadCount = () => {
-    let pads = [];
-    try { pads = Array.from((navigator.getGamepads && navigator.getGamepads()) || []); } catch (e) {}
-    return pads.filter((gp) => gp && gp.connected).length;
-  };
+  window.legaiaPadCount = () => connectedPads().length;
   window.addEventListener('gamepadconnected', (e) => {
     const gp = e.gamepad;
     padNotice('Controller connected: ' + shortId(gp.id)
-      + (gp.mapping === 'standard' ? '' : ' - no standard layout, buttons guessed; set them in Options > Key Config'));
+      + (gp.mapping === 'standard' ? '' : '. Its buttons are guessed; set them in Options > Key Config'));
     padStatus();
     padBadge();
   });
   window.addEventListener('gamepaddisconnected', (e) => {
     const gp = e.gamepad;
-    padState.delete(padKey(gp));
+    dropPad(padKey(gp));
     padNotice('Controller disconnected: ' + shortId(gp.id));
     padStatus();
     padBadge();

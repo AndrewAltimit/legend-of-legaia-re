@@ -262,7 +262,7 @@ Two more rules cover controllers, whose layout looks like an array of PSX button
   belongs to the engine
   ([`legaia_engine_system::gamepad::GamepadMapping`](../../../crates/engine-system/src/gamepad.rs),
   the rebindable `[gamepad]` half of the binding table). A page passes each pad's button values
-  and axes to `gamepad_fold`, which the native window runs gilrs through. A bundle without it uses
+  and axes to `gamepad_read` and the names it answers to `gamepad_fold`. A bundle without them uses
   the fixed default `gamepad_layout_json`.
 - `navigator.getGamepads` is read only by `site/js/pad-bindings.js`
   (`GAMEPAD_ADOPTER`); every page reads controllers through its

@@ -299,23 +299,23 @@ impl LegaiaRuntime {
         }
     }
 
-    /// Hand the menu one controller press: button `index` of a pad whose
-    /// `Gamepad.mapping` is `"standard"` (`standard`) or not, `id` its
-    /// `Gamepad.id`. The controller twin of [`Self::play_menu_key`]: only
+    /// Hand the menu one controller press: `name` is the button's capture name
+    /// (`crate::pad_bindings::gamepad_read`), `standard` whether the pad's
+    /// `Gamepad.mapping` is `"standard"`, `id` its `Gamepad.id`. The controller twin of [`Self::play_menu_key`]: only
     /// the Key Config screen consumes it, while it waits, binding the row's
     /// controller button (`legaia_engine_system::gamepad::capture_name`).
-    /// Returns `true` when latched (a menu is open and the index has a slot).
-    pub fn play_menu_pad_button(&mut self, standard: bool, index: u32, id: &str) -> bool {
-        use legaia_engine_system::gamepad::{ButtonSpace, capture_name};
+    /// Returns `true` when latched (a menu is open and `name` is a button).
+    pub fn play_menu_pad_button(&mut self, standard: bool, name: &str, id: &str) -> bool {
+        use legaia_engine_system::gamepad::{ButtonSpace, parse_capture_name};
         let space = if standard {
             ButtonSpace::Standard
         } else {
             ButtonSpace::Raw
         };
         crate::pad_bindings::note_pad(space, id);
-        let Some(name) = capture_name(space, index as usize) else {
+        if parse_capture_name(name).is_none() {
             return false;
-        };
+        }
         match self.play_menu.as_mut() {
             Some(m) => {
                 m.pending_key = Some(name.to_string());

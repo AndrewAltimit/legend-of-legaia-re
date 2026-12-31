@@ -175,14 +175,16 @@ model numbers and how the game reads it. Add it to your bug report. The log
 
 ### The controller's buttons are wrong in the browser
 
-Browsers do not recognise every controller, especially Firefox on Linux. The
-game then says that the buttons are guessed. Set the wrong ones in *Key
-Config* (press Select on the pause menu's Options screen). They are stored for
-that controller.
+Browsers do not recognise every controller, and two browsers can disagree about
+the same one. The game then says that the buttons are guessed. Open *Controls*
+above the game and press each button: the *Pressed* line shows which one
+arrives. Change a wrong one under *Rebind keys and buttons*, or in *Key Config*
+during the game (press Select on the pause menu's Options screen). What you set
+is kept for every controller that this browser does not recognise.
 
-If the page does not see the controller at all, press one of its buttons. A
-recognised controller has the browser's `standard` mapping. For others the
-page assumes the driver's button order and reads the D-pad from the hat.
+If the page does not see the controller at all, press one of its buttons. If
+the *Pressed* line stays at *nothing*, the browser gets nothing from the
+controller: try it in another browser, or use the desktop game.
 
 ## Notes for one system
 

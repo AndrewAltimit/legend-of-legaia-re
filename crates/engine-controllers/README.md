@@ -8,6 +8,7 @@ button table.
 
 | Module | Scope |
 |---|---|
+| `browser` | The same indices from a browser's Gamepad API, for the site's pages: the d-pad and the triggers of a pad the browser does not know, and the triggers Firefox on Linux leaves on axes. It needs no gilrs and shares `watch`'s table of triggers on one axis. |
 | `watch` | What each controller is, and which of its buttons mean what: the database row, the driver's own names, or a guess for a pad nobody names. It also corrects d-pads and triggers that share an axis, and the X and Y of unlisted Linux pads. What it finds goes to the log, without serial numbers or addresses. |
 | `fault` | Tells a panic inside gilrs from one of ours, and turns it into an error. |
 | `reopen` | When the library is opened again: three times after faults, with growing pauses, and at most twice per connect for a Microsoft pad that Windows offers as a plain joystick. |
@@ -33,4 +34,4 @@ controller look wrongly classed. `:N` after the word repeats it N times.
 ## Features
 
 `read` (on by default) reads real controllers. Without it, and on Android, the
-crate is only the types a host shows controllers with.
+crate is only `browser` and the types a host shows controllers with.

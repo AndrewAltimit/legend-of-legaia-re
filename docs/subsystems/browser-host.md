@@ -419,15 +419,43 @@ it closes reaches the game only after a release. The view's ticks and the music 
 
 ## Controllers (`pad_bindings` + `pad-bindings.js`)
 
-`pad-bindings.js` is the one reader of `navigator.getGamepads()`. Once a frame it
-hands each connected pad's button values and axes to `gamepad_fold`, the engine's
-`GamepadMapping::fold_pad` over the live binding table's `[gamepad]` half, at the
-stick dead zone the runtime stores (`stick_dead_zone`). A pad whose
-`Gamepad.mapping` is not `"standard"` folds through the table's raw half; the axes
-the page saw when the pad first appeared are its resting values, from which the
-engine finds a hat (`RawHat::detect`: a DirectInput POV axis resting past `1`, or
-a last pair of axes resting at `0` on a pad with six or more). Every connected
-pad's word is ORed into the one player.
+`pad-bindings.js` is the one reader of `navigator.getGamepads()`. It hands each
+connected pad's button values and axes to `gamepad_read`, which answers the names
+of the buttons held (`Pad0` by the W3C standard index, `Raw3` by number), and once
+a frame it passes the names and the left stick to `gamepad_fold`. That is
+`GamepadMapping::fold_held` over the live binding table's `[gamepad]` half, at the
+stick dead zone the runtime stores (`stick_dead_zone`). Every connected pad's word
+is ORed into the one player.
+
+The reader is `legaia_engine_controllers::browser`. For a pad whose
+`Gamepad.mapping` is not `"standard"`, the buttons are numbers and the rest is on
+axes:
+
+- The d-pad is on a hat, which `RawHat::watch` finds by watching the axes: one
+  axis that reads past `1` when nothing is held, or the last two of six or more
+  axes, which only ever stand at `-1`, `0` or `1`. A pad without a stick has its
+  d-pad on the first two axes, which are read as the left stick.
+- Triggers that share an axis, or read it backwards, are read by the pad's row in
+  the table the desktop uses (`watch::TRIGGER_ROWS`). On a pad with 11 buttons or
+  fewer, axes 2 and 5 are the triggers when both rest at `-1`.
+- The numbers fold through the table's raw half. Until the player rebinds it, it
+  holds a guess that depends on the number of buttons (`gamepad_guess`,
+  `GamepadMapping::adopt_raw_guess`): one order for 11, one for 15 and more, and the
+  desktop's for the rest.
+
+Firefox on Linux gives most pads the `standard` mapping and leaves their analog
+triggers on the axes after the fourth, where the reader finds them too.
+
+The Gamepad API has no button events. While a pad is connected and the page is
+shown, a 4 ms timer looks at the pads between frames, so a press that is over
+before the next frame still counts as held for that frame. A look is not made
+more often because the browsers read the hardware at about that rate. Presses
+from before the tab was hidden are dropped.
+
+The *Controls* card lists the connected pads (`#play-pad-status`), says when the
+buttons are guessed (`#play-pad-guess`), and shows what each pad holds now
+(`#play-pad-held`, `gamepad_held_words`). *Rebind keys and buttons* names the
+buttons of the pad pressed last.
 
 A fresh press is also handed to `play_menu_pad_button`, which only the Options
 screen's Key Config consumes while a row waits; the bind lands in the same table
@@ -435,10 +463,10 @@ and storage key (`legaia.bindings`) as a key bind. When the binding revision mov
 the page keeps every held button out of the fold until it is let go
 (`swallowHeldPads`), since the button that made the bind is a different PSX
 button through the new table. `gamepadconnected` / `gamepaddisconnected` are said
-on the notice line and listed in `#play-pad-status`. The last device pressed
+on the notice line. The last device pressed
 drives the prompts: a fold that holds anything notes the pad (its own buttons only
 when `pad_identity` is sure of `Gamepad.id`), a keydown notes the keyboard, and `pad_prompt_label` answers
-for either. A bundle without `gamepad_fold` falls back to the fixed default
+for either. A bundle without `gamepad_read` falls back to the fixed default
 layout (`gamepad_layout_json`) for every pad.
 
 ## FMV beats (`play_fmv`)

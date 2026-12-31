@@ -96,7 +96,7 @@ impl ControllerStatus {
 /// the tests cover each system on any of them.
 #[cfg_attr(not(gilrs), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Os {
+pub(crate) enum Os {
     Windows,
     Linux,
     Mac,
@@ -214,9 +214,8 @@ fn trigger_of(code: u32, right_stick: bool) -> Option<usize> {
 }
 
 /// Which part of its axis a trigger is on.
-#[cfg_attr(not(gilrs), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Part {
+pub(crate) enum Part {
     Whole,
     /// All of it, pulled at the low end (`a3~`).
     Inverted,
@@ -225,10 +224,9 @@ enum Part {
     Falling,
 }
 
-#[cfg_attr(not(gilrs), allow(dead_code))]
 impl Part {
     /// The trigger's value on an axis that reads `0` to `1`.
-    fn value(self, axis: f32) -> f32 {
+    pub(crate) fn value(self, axis: f32) -> f32 {
         match self {
             Self::Whole => axis,
             Self::Inverted => 1.0 - axis,
@@ -239,48 +237,66 @@ impl Part {
     }
 }
 
-/// The left and the right trigger's [`Part`], by the id gilrs gives the pad:
+/// The left and the right trigger's axis and [`Part`], by the id gilrs gives
+/// the pad:
 /// the rows of its controller database that put both on one axis, or one on a
 /// falling or inverted axis. Where a row has the same axis twice and no sign,
 /// the pad is an Xbox 360 one, and the parts are those of the other rows of
-/// that driver.
+/// that driver. The desktop has the axis from gilrs; a browser numbers a
+/// pad's axes as the rows do.
+#[rustfmt::skip]
+const TRIGGER_ROWS: [(&str, [(usize, Part); 2]); 27] = {
+    use Part::*;
+    [
+        // Windows.
+        ("03000000ab1200000103000000000000", [(2, Rising), (2, Falling)]), // Afterglow Xbox Controller (no signs in the row)
+        ("030000003807000002cb000000000000", [(2, Rising), (2, Falling)]), // Cyborg (no signs in the row)
+        ("03000000a306000022f6000000000000", [(3, Rising), (3, Falling)]), // Cyborg V.3 Rumble
+        ("030000000d0f00006401000000000000", [(2, Rising), (2, Falling)]), // Hori Fighting Commander Octa
+        ("030000006d0400000bc2000000000000", [(5, Inverted), (2, Inverted)]), // Logitech WingMan Action Pad
+        ("0300000038070000efbe000000000000", [(2, Rising), (2, Falling)]), // NEO SE (no signs in the row)
+        ("030000005509000000b4000000000000", [(2, Rising), (2, Falling)]), // NVIDIA Virtual
+        ("0300000009120000072f000000000000", [(2, Falling), (5, Falling)]), // OrangeFox86 DreamPicoPort
+        ("030000004c0500006802000000000000", [(3, Inverted), (4, Inverted)]), // PS3 Controller
+        ("0300000032150000a602000000000000", [(2, Rising), (2, Falling)]), // Razer Huntsman V3 Pro
+        ("030000006f0e00001f01000000000000", [(2, Rising), (2, Falling)]), // Rock Candy (no signs in the row)
+        ("03000000341a00000208000000000000", [(4, Falling), (4, Whole)]), // Speedlink 6555
+        ("03000000de280000ff11000000000000", [(2, Rising), (2, Falling)]), // Steam Virtual Gamepad
+        ("030000004f04000003d0000000000000", [(3, Falling), (4, Falling)]), // Thrustmaster Run N Drive PlayStation Controller
+        ("030000004f04000008d0000000000000", [(3, Inverted), (4, Inverted)]), // Thrustmaster Run N Drive PlayStation Controller
+        ("030000004f04000087b6000000000000", [(5, Falling), (5, Rising)]), // TWCS Throttle
+        ("030000005e0400008e02000000000000", [(2, Rising), (2, Falling)]), // Xbox 360 Controller
+        ("03000000ad1b00008e02000000000000", [(2, Rising), (2, Falling)]), // Xbox 360 Controller (no signs in the row)
+        ("030000005e040000a102000000000000", [(2, Rising), (2, Falling)]), // Xbox 360 Receiver
+        ("030000005e0400000a0b000000000000", [(2, Rising), (2, Falling)]), // Xbox Adaptive Controller
+        ("03000000120c00001088000000000000", [(2, Inverted), (5, Inverted)]), // Xbox Controller
+        ("030000005e040000ea02000000000000", [(2, Rising), (2, Falling)]), // Xbox One Controller
+        ("030000002c3600000100000000000000", [(4, Falling), (4, Rising)]), // Yawman Arrow
+        // Mac OS X.
+        ("03000000a306000022f6000001030000", [(3, Rising), (3, Falling)]), // Cyborg V3 Rumble Pad PlayStation Controller
+        // Linux.
+        ("05000000503200000210000047010000", [(5, Rising), (4, Falling)]), // Atari VCS Modern Controller
+        ("03000000a306000022f6000011010000", [(3, Rising), (3, Falling)]), // Cyborg V3 Rumble
+        ("03000000401700007f05000001010000", [(4, Falling), (5, Falling)]), // Raphnet GC and N64 Adapter
+    ]
+};
+
+/// The triggers' [`TRIGGER_ROWS`] parts of the pad with gilrs' id `id`.
 #[cfg_attr(not(gilrs), allow(dead_code))]
 fn trigger_parts(id: &str) -> Option<[Part; 2]> {
-    use Part::*;
-    #[rustfmt::skip]
-    const ROWS: [(&str, [Part; 2]); 27] = [
-        // Windows.
-        ("03000000ab1200000103000000000000", [Rising, Falling]), // Afterglow Xbox Controller (no signs in the row)
-        ("030000003807000002cb000000000000", [Rising, Falling]), // Cyborg (no signs in the row)
-        ("03000000a306000022f6000000000000", [Rising, Falling]), // Cyborg V.3 Rumble
-        ("030000000d0f00006401000000000000", [Rising, Falling]), // Hori Fighting Commander Octa
-        ("030000006d0400000bc2000000000000", [Inverted, Inverted]), // Logitech WingMan Action Pad
-        ("0300000038070000efbe000000000000", [Rising, Falling]), // NEO SE (no signs in the row)
-        ("030000005509000000b4000000000000", [Rising, Falling]), // NVIDIA Virtual
-        ("0300000009120000072f000000000000", [Falling, Falling]), // OrangeFox86 DreamPicoPort
-        ("030000004c0500006802000000000000", [Inverted, Inverted]), // PS3 Controller
-        ("0300000032150000a602000000000000", [Rising, Falling]), // Razer Huntsman V3 Pro
-        ("030000006f0e00001f01000000000000", [Rising, Falling]), // Rock Candy (no signs in the row)
-        ("03000000341a00000208000000000000", [Falling, Whole]), // Speedlink 6555
-        ("03000000de280000ff11000000000000", [Rising, Falling]), // Steam Virtual Gamepad
-        ("030000004f04000003d0000000000000", [Falling, Falling]), // Thrustmaster Run N Drive PlayStation Controller
-        ("030000004f04000008d0000000000000", [Inverted, Inverted]), // Thrustmaster Run N Drive PlayStation Controller
-        ("030000004f04000087b6000000000000", [Falling, Rising]), // TWCS Throttle
-        ("030000005e0400008e02000000000000", [Rising, Falling]), // Xbox 360 Controller
-        ("03000000ad1b00008e02000000000000", [Rising, Falling]), // Xbox 360 Controller (no signs in the row)
-        ("030000005e040000a102000000000000", [Rising, Falling]), // Xbox 360 Receiver
-        ("030000005e0400000a0b000000000000", [Rising, Falling]), // Xbox Adaptive Controller
-        ("03000000120c00001088000000000000", [Inverted, Inverted]), // Xbox Controller
-        ("030000005e040000ea02000000000000", [Rising, Falling]), // Xbox One Controller
-        ("030000002c3600000100000000000000", [Falling, Rising]), // Yawman Arrow
-        // Mac OS X.
-        ("03000000a306000022f6000001030000", [Rising, Falling]), // Cyborg V3 Rumble Pad PlayStation Controller
-        // Linux.
-        ("05000000503200000210000047010000", [Rising, Falling]), // Atari VCS Modern Controller
-        ("03000000a306000022f6000011010000", [Rising, Falling]), // Cyborg V3 Rumble
-        ("03000000401700007f05000001010000", [Falling, Falling]), // Raphnet GC and N64 Adapter
-    ];
-    ROWS.iter().find(|(row, _)| *row == id).map(|(_, p)| *p)
+    let (_, triggers) = TRIGGER_ROWS.iter().find(|(row, _)| *row == id)?;
+    Some(triggers.map(|(_, part)| part))
+}
+
+/// The triggers of the pad with these USB ids, as [`TRIGGER_ROWS`] has them
+/// for `os`. A Windows row's id ends in zeros where the others have the
+/// pad's version.
+pub(crate) fn triggers_by_ids(os: Os, vendor: u16, product: u16) -> Option<[(usize, Part); 2]> {
+    let le = |v: u16| format!("{:04x}", v.swap_bytes());
+    let ids = format!("{}0000{}0000", le(vendor), le(product));
+    (TRIGGER_ROWS.iter())
+        .find(|(row, _)| row[8..24] == ids && row.ends_with("00000000") == (os == Os::Windows))
+        .map(|(_, triggers)| *triggers)
 }
 
 /// The two directions of an axis read as one button's value, `0` to `1` with

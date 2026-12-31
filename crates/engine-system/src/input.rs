@@ -872,7 +872,7 @@ impl Mapping {
         }
         Self {
             bindings: b,
-            gamepad: crate::gamepad::GamepadMapping::web_default(),
+            gamepad: crate::gamepad::GamepadMapping::default(),
         }
     }
 

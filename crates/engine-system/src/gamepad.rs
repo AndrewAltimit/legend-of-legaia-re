@@ -8,8 +8,8 @@
 //! - the native window hands it the buttons gilrs reports, renamed to the
 //!   W3C standard-mapping index (`GamepadMapping::fold`);
 //! - the browser pages read `navigator.getGamepads()` and hand each pad's
-//!   button values and axes to the same fold (`gamepad_fold` in `web-play`),
-//!   so no page writes the table down a second time.
+//!   button values and axes to `legaia_engine_controllers::browser`, which
+//!   names what is held in the same index spaces for the same fold.
 //!
 //! The default layout is the W3C "standard" gamepad mapping: the bottom /
 //! right / left / top face buttons are Cross / Circle / Square / Triangle, the
@@ -19,19 +19,15 @@
 //! [`STICK_DEAD_ZONE`] by default). The PSX pad has no analog fold-in on any
 //! host (see `InputState::set_pad_reports`), so the stick is digital here.
 //!
-//! A browser pad that does not report the `standard` mapping (an unknown
-//! controller in Firefox on Linux is the common case) arrives with its
-//! buttons in the driver's own order. Those fold through a second table,
-//! [`GamepadMapping::raw_buttons`], whose default guesses the standard order
-//! for the first sixteen buttons, plus a d-pad read off a hat
-//! ([`RawHat::detect`]). Key Config fixes whatever the guess gets wrong: a
-//! rebind made with such a pad writes the raw table.
-//!
-//! The native window has such pads too: one neither gilrs' controller
-//! database nor its driver names. Its default guess is the order most of
-//! the database's own pads have ([`DRIVER_BUTTONS`]); the browser's stays
-//! the standard order, which the pads a browser leaves unnamed (an
-//! XInput-style pad in Firefox on Linux) follow for the face buttons.
+//! A pad nobody names arrives with its buttons in the driver's own order: in
+//! the native window one that neither gilrs' controller database nor its
+//! driver names, in a browser one that does not report the `standard` mapping.
+//! Those fold through a second table, [`GamepadMapping::raw_buttons`]. Its
+//! default is a guess, the order most of the controller database's own pads
+//! have ([`DRIVER_BUTTONS`]); a browser gives no more than the number of
+//! buttons, and that picks between three orders
+//! ([`GamepadMapping::adopt_raw_guess`]). Key Config fixes whatever the guess
+//! gets wrong: a rebind made with such a pad writes the raw table.
 //!
 //! Rebinding a controller button runs through the same screen as a key: the
 //! session waiting for a key also takes a controller press, which the host
@@ -75,6 +71,35 @@ pub const DRIVER_BUTTONS: [PadButton; 16] = {
     b[2] = PadButton::Circle;
     b
 };
+
+/// [`DRIVER_BUTTONS`] for a pad with 11 buttons, by number: A, B, X, Y, LB, RB,
+/// Back, Start, Guide and the sticks, with the triggers on axes, as the Linux
+/// driver for Xbox pads numbers them. 137 of the database's 187 rows for
+/// Windows, macOS and Linux whose highest button is the eleventh are so.
+const ELEVEN_BUTTONS: [&str; 11] = [
+    "Cross", "Circle", "Square", "Triangle", "L1", "R1", "Select", "Start", "", "L3", "R3",
+];
+
+/// [`DRIVER_BUTTONS`] for a pad with 15 buttons or more: A, B, C, X, Y, Z,
+/// L1, R1, L2, R2, Select, Start, Mode and the sticks, the order of the HID
+/// gamepad usages. 121 of the database's 271 rows with 15 buttons have it, and
+/// 82 more have it with each pair of face buttons swapped.
+const FIFTEEN_BUTTONS: [&str; 15] = [
+    "Cross", "Circle", "", "Square", "Triangle", "", "L1", "R1", "L2", "R2", "Select", "Start", "",
+    "L3", "R3",
+];
+
+/// The guess for a pad nobody names, from the number of its buttons.
+fn raw_guess(buttons: usize) -> Vec<String> {
+    let names: &[&str] = match buttons {
+        11 => &ELEVEN_BUTTONS,
+        15.. => &FIFTEEN_BUTTONS,
+        _ => return table_of(&DRIVER_BUTTONS, RAW_BUTTON_COUNT),
+    };
+    let mut t: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+    t.resize(RAW_BUTTON_COUNT, String::new());
+    t
+}
 
 /// Left-stick deflection, in `[-1, 1]`, past which the stick holds a d-pad
 /// direction.
@@ -249,39 +274,51 @@ pub struct PadStyle {
     pub space: ButtonSpace,
 }
 
-/// Where a non-standard pad's d-pad is, read off the axes' resting values
-/// (the first poll after the pad appears, before anything is held).
+/// Where a non-standard browser pad's d-pad is, found by watching its axes
+/// ([`Self::watch`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RawHat {
-    /// No hat found: the d-pad comes from buttons and the stick alone.
+    /// No hat found yet: the d-pad comes from buttons and the stick alone.
     #[default]
     None,
-    /// A DirectInput point-of-view hat folded into one axis (Chromium on
-    /// Windows): eight directions at `-1 + 2k/7`, neutral past `1`.
+    /// A point-of-view hat folded into one axis (Windows, and Firefox on
+    /// macOS): eight directions at `-1 + 2k/7`, neutral outside `-1..=1`.
     Pov(usize),
-    /// A hat reported as two axes of `-1` / `0` / `1` (the Linux joystick
-    /// API's `ABS_HAT0X` / `ABS_HAT0Y`), after the sticks and triggers.
+    /// A hat reported as two axes of `-1` / `0` / `1` (Linux, `ABS_HAT0X` /
+    /// `ABS_HAT0Y`), after the sticks and triggers.
     Pair(usize, usize),
+    /// The last two axes are a stick or triggers: there is no hat.
+    Absent,
 }
 
 impl RawHat {
-    /// Find the hat from `rest`, each axis' value with nothing held.
+    /// Look for the hat in one more reading of the axes.
     ///
-    /// A POV axis rests past `1` (its neutral code), which no stick or
+    /// A POV axis leaves `-1..=1` when nothing is held, which no stick or
     /// trigger does. Otherwise a pad with six or more axes is taken to end on
-    /// a two-axis hat when its last two axes rest at `0` - a trigger rests at
-    /// `-1`, which is what keeps a six-axis pad of two sticks and two
-    /// triggers from reading its triggers as a held d-pad. A heuristic: a
-    /// pad that breaks it is fixed by binding its d-pad buttons in Key Config.
-    pub fn detect(rest: &[f32]) -> Self {
-        if let Some(i) = rest.iter().position(|&v| v > 1.05 && v < 1.6) {
-            return Self::Pov(i);
+    /// a two-axis hat once its last two axes are at `0` together, until one
+    /// of them stops between the ends, which a hat never does. Reading on
+    /// matters: a pad can appear with the d-pad held, and a browser can give
+    /// `0` for an axis that has not moved yet. A pad that breaks the rule is
+    /// fixed by binding its d-pad buttons in Key Config.
+    pub fn watch(&mut self, axes: &[f32]) {
+        if matches!(self, Self::Pov(_)) {
+            return;
         }
-        let n = rest.len();
-        if n >= 6 && rest[n - 2].abs() < 0.1 && rest[n - 1].abs() < 0.1 {
-            return Self::Pair(n - 2, n - 1);
+        if let Some(i) = axes.iter().position(|v| v.abs() > 1.05) {
+            *self = Self::Pov(i);
+            return;
         }
-        Self::None
+        let n = axes.len();
+        if n < 6 || *self == Self::Absent {
+            return;
+        }
+        let pair = [axes[n - 2].abs(), axes[n - 1].abs()];
+        if pair.iter().any(|v| (0.1..0.9).contains(v)) {
+            *self = Self::Absent;
+        } else if pair.iter().all(|v| *v < 0.1) {
+            *self = Self::Pair(n - 2, n - 1);
+        }
     }
 
     /// The d-pad bits the hat holds in `axes`.
@@ -293,7 +330,7 @@ impl RawHat {
             PadButton::Left.mask(),
         );
         match self {
-            Self::None => 0,
+            Self::None | Self::Absent => 0,
             Self::Pov(i) => {
                 let Some(&v) = axes.get(i) else { return 0 };
                 if !(-1.05..=1.05).contains(&v) {
@@ -342,6 +379,10 @@ pub struct GamepadMapping {
     pub buttons: Vec<String>,
     /// PSX button per raw index, for a pad with no standard mapping.
     pub raw_buttons: Vec<String>,
+    /// The player has rebound a button of a pad with no standard mapping:
+    /// [`Self::raw_buttons`] is no guess any more.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub raw_edited: bool,
     /// The left stick drives the d-pad.
     pub stick_dpad: bool,
 }
@@ -354,36 +395,43 @@ fn table_of(buttons: &[PadButton], len: usize) -> Vec<String> {
 
 impl Default for GamepadMapping {
     fn default() -> Self {
-        let raw = if cfg!(target_arch = "wasm32") {
-            STANDARD_BUTTONS
-        } else {
-            DRIVER_BUTTONS
-        };
         Self {
             buttons: table_of(&STANDARD_BUTTONS, STANDARD_BUTTON_COUNT),
-            raw_buttons: table_of(&raw, RAW_BUTTON_COUNT),
+            raw_buttons: table_of(&DRIVER_BUTTONS, RAW_BUTTON_COUNT),
+            raw_edited: false,
             stick_dpad: true,
         }
     }
 }
 
 impl GamepadMapping {
-    /// The browser's default: unnamed pads in the standard order
-    /// ([`DRIVER_BUTTONS`] has the desktop's).
-    pub fn web_default() -> Self {
-        Self {
-            raw_buttons: table_of(&STANDARD_BUTTONS, RAW_BUTTON_COUNT),
-            ..Self::default()
-        }
+    /// [`Self::raw_buttons`] is a default nobody has changed. A file from
+    /// before [`Self::raw_edited`] was written can only be told by its
+    /// contents; the standard order was the default then.
+    fn raw_is_a_guess(&self) -> bool {
+        !self.raw_edited
+            && (self.raw_buttons == table_of(&STANDARD_BUTTONS, RAW_BUTTON_COUNT)
+                || [0, 11, 15]
+                    .iter()
+                    .any(|n| self.raw_buttons == raw_guess(*n)))
     }
 
     /// A desktop bindings file written before the desktop read unnamed pads
-    /// holds the browser's guess in [`Self::raw_buttons`], which nothing
-    /// used: put the desktop's in its place. A table with a rebind in it is
-    /// the player's and stays.
+    /// holds the standard order in [`Self::raw_buttons`], which nothing
+    /// used: put the desktop's guess in its place. A table with a rebind in
+    /// it is the player's and stays.
     pub(crate) fn adopt_driver_order(&mut self) {
-        if self.raw_buttons == table_of(&STANDARD_BUTTONS, RAW_BUTTON_COUNT) {
-            self.raw_buttons = table_of(&DRIVER_BUTTONS, RAW_BUTTON_COUNT);
+        self.adopt_raw_guess(0);
+    }
+
+    /// Put the guess for an unnamed pad of `buttons` buttons in
+    /// [`Self::raw_buttons`], unless the player has rebound that table.
+    pub fn adopt_raw_guess(&mut self, buttons: usize) {
+        if self.raw_is_a_guess() {
+            let guess = raw_guess(buttons);
+            if self.raw_buttons != guess {
+                self.raw_buttons = guess;
+            }
         }
     }
 
@@ -439,6 +487,7 @@ impl GamepadMapping {
             return None;
         }
         let old = self.indices_for(space, button);
+        self.raw_edited |= space == ButtonSpace::Raw;
         let table = self.table_mut(space);
         let displaced = PadButton::from_name(&table[index]).filter(|b| *b != button);
         for &i in &old {
@@ -480,32 +529,18 @@ impl GamepadMapping {
         mask
     }
 
-    /// Fold one browser pad: its button values (`Gamepad.buttons[i].value`,
-    /// `1` for a pressed digital button), its axes, and for a raw pad the
-    /// axes' resting values ([`RawHat::detect`]).
-    pub fn fold_pad(
+    /// Fold what one controller holds, buttons of either space, and its left
+    /// stick (`y` down-positive).
+    pub fn fold_held(
         &self,
-        space: ButtonSpace,
-        buttons: &[f32],
-        axes: &[f32],
-        rest: &[f32],
+        held: impl IntoIterator<Item = (ButtonSpace, usize)>,
+        stick: (f32, f32),
         dead_zone: f32,
     ) -> u16 {
-        let mut mask = 0;
-        for (index, &value) in buttons.iter().enumerate() {
-            if value > BUTTON_PRESS_THRESHOLD
-                && let Some(button) = self.button_for(space, index)
-            {
-                mask |= button.mask();
-            }
-        }
-        if self.stick_dpad && axes.len() >= 2 {
-            mask |= stick_dpad_with(axes[0], axes[1], dead_zone);
-        }
-        if space == ButtonSpace::Raw {
-            mask |= RawHat::detect(rest).dpad(axes);
-        }
-        mask
+        let word = (held.into_iter())
+            .filter_map(|(space, i)| self.button_for(space, i))
+            .fold(0, |w, b| w | b.mask());
+        word | self.fold([], [stick], dead_zone)
     }
 }
 
@@ -802,55 +837,111 @@ mod tests {
         assert_eq!(off.fold([], [(1.0, 1.0)], 0.5), 0, "stick off");
     }
 
-    #[test]
-    fn raw_hats_are_found_from_the_resting_axes() {
-        // Chromium / Windows DirectInput: POV on axis 9, neutral 3.28/7.
-        let mut rest = vec![0.0; 10];
-        rest[9] = 1.2857;
-        let hat = RawHat::detect(&rest);
-        assert_eq!(hat, RawHat::Pov(9));
-        let mut axes = rest.clone();
-        axes[9] = -1.0;
-        assert_eq!(hat.dpad(&axes), PadButton::Up.mask());
-        axes[9] = -1.0 + 4.0 / 7.0;
-        assert_eq!(hat.dpad(&axes), PadButton::Right.mask());
-        axes[9] = 1.0;
-        assert_eq!(
-            hat.dpad(&axes),
-            PadButton::Up.mask() | PadButton::Left.mask()
-        );
-        axes[9] = 0.0;
-        assert_eq!(hat.dpad(&axes), 0, "between codes is no direction");
-        axes[9] = 1.2857;
-        assert_eq!(hat.dpad(&axes), 0, "neutral");
-        // Linux joystick API: sticks, triggers, then ABS_HAT0X / Y.
-        let rest = [0.0, 0.0, -1.0, 0.0, 0.0, -1.0, 0.0, 0.0];
-        assert_eq!(RawHat::detect(&rest), RawHat::Pair(6, 7));
-        let mut axes = rest;
-        axes[7] = 1.0;
-        assert_eq!(RawHat::Pair(6, 7).dpad(&axes), PadButton::Down.mask());
-        // Two sticks and two triggers: the triggers rest at -1, no hat.
-        assert_eq!(
-            RawHat::detect(&[0.0, 0.0, 0.0, 0.0, -1.0, -1.0]),
-            RawHat::None
-        );
-        assert_eq!(RawHat::detect(&[0.0, 0.0, 0.0, 0.0]), RawHat::None);
+    fn hat_after(readings: &[&[f32]]) -> RawHat {
+        let mut hat = RawHat::default();
+        for axes in readings {
+            hat.watch(axes);
+        }
+        hat
     }
 
     #[test]
-    fn a_raw_pad_folds_through_its_own_table_and_hat() {
+    fn a_hat_on_one_axis_is_found_by_its_neutral_value() {
+        // Neutral codes 8 and 15 of a hat that counts 0 to 7, 0 of one that
+        // counts 1 to 8.
+        for neutral in [1.2857, 3.2857, -1.2857] {
+            let mut axes = [0.0; 10];
+            axes[9] = neutral;
+            let hat = hat_after(&[&axes]);
+            assert_eq!(hat, RawHat::Pov(9), "{neutral}");
+            assert_eq!(hat.dpad(&axes), 0, "neutral");
+            let mut at = |v| {
+                axes[9] = v;
+                hat.dpad(&axes)
+            };
+            assert_eq!(at(-1.0), PadButton::Up.mask());
+            assert_eq!(at(-1.0 + 4.0 / 7.0), PadButton::Right.mask());
+            assert_eq!(at(1.0), PadButton::Up.mask() | PadButton::Left.mask());
+            assert_eq!(at(0.0), 0, "between codes is no direction");
+        }
+        // The pad appears with Up held on it; the release shows the hat.
+        let (mut held, mut free) = ([0.0; 10], [0.0; 10]);
+        (held[9], free[9]) = (-1.0, 1.2857);
+        assert_eq!(hat_after(&[&held, &free]), RawHat::Pov(9));
+    }
+
+    #[test]
+    fn a_hat_on_two_axes_only_ever_stands_at_the_ends_or_the_middle() {
+        // Linux: sticks, triggers, then ABS_HAT0X / Y.
+        let rest = [0.0, 0.0, -1.0, 0.0, 0.0, -1.0, 0.0, 0.0];
+        let down = [0.0, 0.0, -1.0, 0.0, 0.0, -1.0, 0.0, 1.0];
+        assert_eq!(hat_after(&[&rest]), RawHat::Pair(6, 7));
+        assert_eq!(hat_after(&[&down]), RawHat::None);
+        assert_eq!(hat_after(&[&down, &rest, &down]), RawHat::Pair(6, 7));
+        assert_eq!(RawHat::Pair(6, 7).dpad(&down), PadButton::Down.mask());
+        // Two sticks and two triggers: resting at -1, or given as 0 until
+        // they first move.
+        let triggers = [0.0, 0.0, 0.0, 0.0, -1.0, -1.0];
+        assert_eq!(hat_after(&[&triggers]), RawHat::None);
+        let moved = [0.0, 0.0, 0.0, 0.0, 0.0, -0.4];
+        assert_eq!(hat_after(&[&[0.0; 6], &moved, &triggers]), RawHat::Absent);
+        assert_eq!(hat_after(&[&[0.0; 4]]), RawHat::None);
+    }
+
+    #[test]
+    fn an_unnamed_pads_order_is_guessed_from_its_button_count() {
         let mut m = GamepadMapping::default();
-        let rest = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-        let mut axes = rest;
-        axes[4] = -1.0;
-        let w = m.fold_pad(ButtonSpace::Raw, &[0.0, 0.0, 1.0], &axes, &rest, 0.5);
-        assert_eq!(w, PadButton::Circle.mask() | PadButton::Left.mask());
+        let mut at = |n, i| {
+            m.adopt_raw_guess(n);
+            m.button_for(ButtonSpace::Raw, i)
+        };
+        for n in [8, 10, 12, 13, 14] {
+            assert_eq!(at(n, 0), Some(PadButton::Square), "{n}");
+            assert_eq!(at(n, 9), Some(PadButton::Start), "{n}");
+        }
+        assert_eq!(at(11, 0), Some(PadButton::Cross));
+        assert_eq!(at(11, 7), Some(PadButton::Start));
+        assert_eq!(at(11, 8), None, "Guide");
+        assert_eq!(at(15, 3), Some(PadButton::Square));
+        assert_eq!(at(16, 11), Some(PadButton::Start));
+    }
+
+    /// A rebind is kept whatever pad comes next, one that ends on a default
+    /// order too; a table stored before the flag existed is told by its
+    /// contents.
+    #[test]
+    fn a_rebound_raw_table_is_never_guessed_over() {
+        let mut m = GamepadMapping::default();
+        m.bind(ButtonSpace::Raw, 0, PadButton::Cross);
+        m.bind(ButtonSpace::Raw, 1, PadButton::Circle);
+        assert_eq!(m.raw_buttons, table_of(&STANDARD_BUTTONS, RAW_BUTTON_COUNT));
+        let kept = m.clone();
+        m.adopt_raw_guess(11);
+        m.adopt_driver_order();
+        assert_eq!(m, kept);
+        let text = toml::to_string(&m).unwrap();
+        assert_eq!(toml::from_str::<GamepadMapping>(&text).unwrap(), kept);
+        // As an older page stored its untouched default, and a rebind.
+        m.raw_edited = false;
+        m.adopt_raw_guess(0);
+        assert_eq!(m, GamepadMapping::default());
+        m.raw_buttons[4] = "Start".into();
+        let old = m.clone();
+        m.adopt_raw_guess(11);
+        assert_eq!(m, old);
+    }
+
+    #[test]
+    fn what_a_pad_holds_folds_through_both_tables() {
+        let mut m = GamepadMapping::default();
+        let held = [(ButtonSpace::Raw, 2), (ButtonSpace::Standard, 14)];
+        let left = PadButton::Left.mask();
+        let w = m.fold_held(held, (0.0, 0.0), 0.5);
+        assert_eq!(w, PadButton::Circle.mask() | left);
         m.bind(ButtonSpace::Raw, 2, PadButton::Triangle);
-        let w = m.fold_pad(ButtonSpace::Raw, &[0.0, 0.0, 1.0], &rest, &rest, 0.5);
-        assert_eq!(w, PadButton::Triangle.mask());
-        // A standard pad reads no hat off its axes.
-        let w = m.fold_pad(ButtonSpace::Standard, &[], &axes, &rest, 0.5);
-        assert_eq!(w, 0);
+        let w = m.fold_held(held, (0.0, 1.0), 0.5);
+        let down = PadButton::Down.mask();
+        assert_eq!(w, PadButton::Triangle.mask() | left | down);
     }
 
     #[test]

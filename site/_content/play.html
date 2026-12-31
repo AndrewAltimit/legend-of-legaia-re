@@ -963,6 +963,8 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
           <label><input type="checkbox" id="play-touch-hide-on-pad" checked> Hide them for a controller</label>
         </div>
         <p class="play-pad-line">Controller: <span id="play-pad-status">No controller (press a button on one)</span></p>
+        <p class="play-pad-line" id="play-pad-guess" hidden></p>
+        <p class="play-pad-line" id="play-pad-held" hidden></p>
         <details class="play-rebind" id="play-rebind">
           <summary title="Assign each button to a key or a controller button, with or without a game running. During a game, the pause menu's Key Config does the same. Remembered for your next visit.">Rebind keys and buttons</summary>
           <p class="play-pad-line" id="play-rebind-status" aria-live="polite">Change a row, then press a key or a controller button. Esc cancels.</p>
@@ -1764,10 +1766,11 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       A game controller plays the whole game, menus and minigames included, with no setup. Connect it by USB or
       Bluetooth, before or after the page loads, and press any button on it; the <em>Controller</em> line under
       <em>Controls</em> shows the name the browser gives it. Buttons follow their position on the pad (bottom
-      Cross, right Circle, left Square, top Triangle) and the left stick or the d-pad walks. You can connect more than one controller, and each one moves the player. <em>Rebind keys and buttons</em> under the picture, or
+      Cross, right Circle, left Square, top Triangle) and the left stick or the d-pad walks. You can connect more than one controller, and each one moves the player. <em>Rebind keys and buttons</em> under <em>Controls</em>, or
       Key Config in the pause menu's Options, rebinds any button, and the stick dead zone is set under
       <em>Controls</em>. If the browser does not know a controller's layout, the page guesses its buttons and says
-      so in the notice line. Set the wrong ones once in Key Config.
+      so in the notice line. The <em>Pressed</em> line under <em>Controls</em> shows each button as you press it;
+      change the wrong ones once under <em>Rebind keys and buttons</em>.
     </p>
 
     <h4>On a phone</h4>
@@ -6668,7 +6671,10 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   let rebindWaiting = null;
   async function rebindModule() {
     if (!wasm) wasm = await LegaiaWasm.load();
-    return (wasm && typeof wasm.pad_rebind_rows_json === 'function') ? wasm : null;
+    if (!wasm || typeof wasm.gamepad_read !== 'function') return null;
+    /* The list works before a game: the controllers' reader is the module's. */
+    window.legaiaAdoptPadBindings(wasm);
+    return wasm;
   }
   async function renderRebindRows() {
     const mod = await rebindModule();
@@ -6677,7 +6683,8 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       return;
     }
     let rows = [];
-    try { rows = JSON.parse(mod.pad_rebind_rows_json()); } catch (e) { rows = []; }
+    const pad = window.legaiaPadForRebind();
+    try { rows = JSON.parse(mod.pad_rebind_rows_json(pad.standard, pad.id)); } catch (e) { rows = []; }
     rebindRowsEl.textContent = '';
     rows.forEach((r, i) => {
       const k = document.createElement('kbd');
