@@ -247,8 +247,8 @@ def main() -> int:
     if not exe and "native" not in a.skip_part and (REPO / "extracted/PROT.DAT").exists() and os.environ.get("DISPLAY"):
         built = build_exe()
         # A private copy: the next cargo build with other features overwrites the target's.
-        scratch = Path(tempfile.mkdtemp(prefix="cost-ratchet-bin-"))
-        exe = scratch / "legaia-engine"
+        scratch = tempfile.TemporaryDirectory(prefix="cost-ratchet-bin-")
+        exe = Path(scratch.name) / "legaia-engine"
         shutil.copy2(built, exe)
 
     runs = []
