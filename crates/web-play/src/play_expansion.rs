@@ -394,7 +394,13 @@ impl LegaiaRuntime {
     /// is kept dormant and written back into the next save. A party the
     /// pack installed stays in the boot files until the page loads its disc
     /// again ([`Self::installed_party_json`] says whether one is in).
+    ///
+    /// What was being got ready for it goes too: a version staged by
+    /// [`Self::stage_expansion_reload`], its map with it, and a bundle being
+    /// read.
     pub fn unload_expansion(&mut self) {
+        self.staged_reload = None;
+        self.pack_read.drop_reading();
         if let Some(host) = self.scene_host.host_mut() {
             host.world.deactivate_expansion();
         }
@@ -879,7 +885,22 @@ mod tests {
         assert!(!field.placements.is_empty(), "the map's props draw");
         let info: serde_json::Value = serde_json::from_str(&rt.expansion_info_json()).unwrap();
         assert_eq!(info["map"], "genesis_1f");
+        // A reload staged and a read begun when the pack goes off go with it.
+        let staged = rt.stage_expansion_reload_core(&sample_pack_bundle(), false);
+        assert_eq!(staged["staged"], true, "{staged}");
         rt.unload_expansion();
         assert!(!rt.scene_host.host().unwrap().world.expansion.is_active());
+        assert!(rt.staged_reload.is_none(), "a prepared map kept");
+    }
+
+    /// Turning the pack off drops a read under way: nothing will ask for it,
+    /// and it holds the whole bundle.
+    #[test]
+    fn unloading_drops_a_read_under_way() {
+        let mut rt = LegaiaRuntime::new();
+        rt.expansion_read_begin(&sample_pack_bundle(), false);
+        assert!(rt.expansion_read_step(0.0), "more is left");
+        rt.unload_expansion();
+        assert!(!rt.expansion_read_step(0.0), "the read goes on");
     }
 }

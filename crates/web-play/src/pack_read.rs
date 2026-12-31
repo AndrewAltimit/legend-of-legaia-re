@@ -62,6 +62,11 @@ impl PackRead {
         self.reading = (!self.has(bytes, validate)).then(|| Reading::new(bytes, validate));
     }
 
+    /// Drop the read under way, if any. The last bundle read is kept.
+    pub fn drop_reading(&mut self) {
+        self.reading = None;
+    }
+
     /// Run the next part of the read. `true` while more is left.
     pub fn step(&mut self) -> bool {
         self.try_step().unwrap_or(false)
