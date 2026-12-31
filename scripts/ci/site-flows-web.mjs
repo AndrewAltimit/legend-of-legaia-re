@@ -844,7 +844,8 @@ const FLOWS = {
     await page.click('#rom-run');
     await until('the patch made', () => page.evaluate(() => !document.getElementById('rom-ppf').hidden || document.getElementById('rom-status').classList.contains('rom-status-err')), 120000);
     must(!(await page.evaluate(() => document.getElementById('rom-status').classList.contains('rom-status-err'))), await text('rom-status'));
-    const [ppf] = await Promise.all([page.waitForEvent('download'), page.click('#rom-ppf')]);
+    /* The page saves the disc's .cue half a second after the patch is made, so a download is taken by its name. */
+    const [ppf] = await Promise.all([page.waitForEvent('download', (d) => d.suggestedFilename().endsWith('.ppf')), page.click('#rom-ppf')]);
     const bytes = fs.readFileSync(await ppf.path());
     must(bytes.subarray(0, 5).toString() === 'PPF30' && bytes.length > 100000, `a patch of ${bytes.length} bytes`);
     return page;
