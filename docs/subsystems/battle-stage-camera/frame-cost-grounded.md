@@ -466,6 +466,15 @@ the hidden monster, its node still reads `0x7F7F7F` and its tick runs in full; i
 the word is zero and the tick leaves. The port latches the word per body as
 `BattleState::dark_nodes`.
 
+The rule holds inside the casts that hide every monster. RAM states of four films were read on the
+interpreter: Jou against three monsters twice, Drake against two, and Neo Windhash. A monster's colour (the
+word's top byte aside) is zero on the passes where the port drops its tick and lit on the passes where it keeps it. Three dark
+monsters take the pass from `37594` cycles to `25706`. The four films drift `1.6` to `4.1` vsyncs more
+with the rule than without it, because the ticks had been standing in for time the price lacks. In
+Jou's arms `9`, `11` and `13` the port prices a pass `8` to `15` hblanks under retail's. On the one
+frame compared, in arm `11`, its work without the wait for the GPU stands within `5` hblanks of the
+interpreter's, which points at the wait. Grade `capture` for the colours, open for the shortfall.
+
 Gaza's second fight turns on this. Spell `0x81` fades every body, and the frame at vsync `823`
 costs `241` hblanks, the last that reaches the step threshold. Without the walker the port priced
 `240` and left step `2` a pass early. Grade `disassembly`, with states of summon `0x87` and of that
